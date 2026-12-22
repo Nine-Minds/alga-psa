@@ -34,6 +34,8 @@ export async function loadEnterpriseSsoProviderRegistryImpl(): Promise<
       listOAuthAccountLinksForUser: (oauthAccountLinks as any).listOAuthAccountLinksForUser,
       isAutoLinkEnabledForTenant: (ssoAutoLink as any).isAutoLinkEnabledForTenant,
       hasVerifiedCanonicalEntraContactLink: (ssoProviders as any).hasVerifiedCanonicalEntraContactLink,
+      canUseUnmappedMicrosoftClientPortalContinuity: (ssoProviders as any)
+        .canUseUnmappedMicrosoftClientPortalContinuity,
     };
   } catch {
     return null;

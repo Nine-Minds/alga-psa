@@ -59,3 +59,10 @@ export async function hasVerifiedCanonicalEntraContactLink(_input: {
 }): Promise<boolean> {
   return false;
 }
+
+export async function canUseUnmappedMicrosoftClientPortalContinuity(_input: {
+  tenant: string;
+  userId: string;
+}): Promise<boolean> {
+  return false;
+}

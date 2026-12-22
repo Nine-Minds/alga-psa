@@ -162,6 +162,11 @@ export interface VerifyCanonicalEntraContactLinkInput {
   microsoftTenantId?: string;
 }
 
+export interface UnmappedMicrosoftClientPortalContinuityInput {
+  tenant: string;
+  userId: string;
+}
+
 export class OAuthAccountLinkConflictError extends Error {
   constructor(message: string) {
     super(message);

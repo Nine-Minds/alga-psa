@@ -13,8 +13,10 @@ const dbState = vi.hoisted(() => ({
   authAccountByUserRow: undefined as Record<string, unknown> | undefined,
   entraLinkByIdentityRows: [] as Array<Record<string, unknown>>,
   entraLinkByContactRow: undefined as Record<string, unknown> | undefined,
+  entraClientMappingsRows: [] as Array<Record<string, unknown>>,
   managedTenantRow: undefined as Record<string, unknown> | undefined,
   tenantSettingsRow: undefined as Record<string, unknown> | undefined,
+  throwOnTable: undefined as string | undefined,
 }));
 
 vi.mock('@ee/lib/integrations/entra/reconciliationQueueService', () => ({
@@ -43,6 +45,9 @@ vi.mock('@alga-psa/db/admin', () => ({
           return chain;
         },
         limit: async () => {
+          if (dbState.throwOnTable === table) {
+            throw new Error(`simulated db failure on ${table}`);
+          }
           if (table === 'users') {
             return dbState.clientUsersByEmailRows;
           }
@@ -52,6 +57,9 @@ vi.mock('@alga-psa/db/admin', () => ({
           return [];
         },
         first: async () => {
+          if (dbState.throwOnTable === table) {
+            throw new Error(`simulated db failure on ${table}`);
+          }
           if (table === 'users') {
             return dbState.userByIdRow;
           }
@@ -69,6 +77,27 @@ vi.mock('@alga-psa/db/admin', () => ({
               return dbState.entraLinkByContactRow;
             }
             return dbState.entraLinkByIdentityRows[0];
+          }
+          if (table === 'entra_client_tenant_mappings') {
+            const excludedStates = new Set(
+              rawClauses
+                .filter((clause) => clause.sql.toLowerCase().includes('not in'))
+                .flatMap((clause) => (clause.bindings ?? []).map((b) => String(b).toLowerCase()))
+            );
+            return dbState.entraClientMappingsRows.find((row) => {
+              if ('client_id' in filters && row.client_id !== filters.client_id) {
+                return false;
+              }
+              if ('is_active' in filters && Boolean(row.is_active) !== Boolean(filters.is_active)) {
+                return false;
+              }
+              const normalizedState =
+                typeof row.mapping_state === 'string' ? row.mapping_state.trim().toLowerCase() : '';
+              if (excludedStates.size > 0 && excludedStates.has(normalizedState)) {
+                return false;
+              }
+              return true;
+            });
           }
           if (table === 'entra_managed_tenants') {
             return dbState.managedTenantRow;
@@ -103,8 +132,10 @@ describe('OAuth profile mapping user boundaries', () => {
     dbState.authAccountByUserRow = undefined;
     dbState.entraLinkByIdentityRows = [];
     dbState.entraLinkByContactRow = undefined;
+    dbState.entraClientMappingsRows = [];
     dbState.managedTenantRow = undefined;
     dbState.tenantSettingsRow = undefined;
+    dbState.throwOnTable = undefined;
   });
 
   it('T005: authenticates only active tenant-scoped client users when user_type=client is requested', async () => {
@@ -798,5 +829,296 @@ describe('OAuth profile mapping user boundaries', () => {
         microsoftTenantId: 'ENTRA-TID-SHARED',
       })
     ).resolves.toBe(false);
+  });
+
+  it('S9/Option B: canUseUnmappedMicrosoftClientPortalContinuity classifies mapped, retired, metadata-bound, linked, malformed, and error states fail-closed', async () => {
+    const { canUseUnmappedMicrosoftClientPortalContinuity } = await import(
+      '../../../lib/auth/ssoProviders'
+    );
+
+    const baseUser = {
+      user_id: 'portal-optb-1',
+      email: 'optb@standalone.test',
+      user_type: 'client',
+      tenant: tenantId,
+      is_inactive: false,
+      contact_id: 'contact-optb-1',
+      client_portal_entra_metadata: null,
+    };
+    const baseContact = {
+      contact_name_id: 'contact-optb-1',
+      client_id: 'client-optb',
+      is_inactive: false,
+    };
+
+    const resetBase = () => {
+      dbState.userByIdRow = { ...baseUser };
+      dbState.contactsRow = { ...baseContact };
+      dbState.clientUsersByEmailRows = [{ user_id: 'portal-optb-1' }];
+      dbState.entraClientMappingsRows = [];
+      dbState.entraLinkByContactRow = undefined;
+      dbState.authAccountByUserRow = undefined;
+      dbState.throwOnTable = undefined;
+    };
+
+    // 1. Clean unmapped, unlinked client -> true
+    resetBase();
+    await expect(
+      canUseUnmappedMicrosoftClientPortalContinuity({ tenant: tenantId, userId: 'portal-optb-1' })
+    ).resolves.toBe(true);
+
+    // 2. Active mapping_state='mapped' -> false
+    resetBase();
+    dbState.entraClientMappingsRows = [
+      {
+        mapping_id: 'map-1',
+        client_id: 'client-optb',
+        mapping_state: 'mapped',
+        is_active: true,
+        client_portal_entra_provisioning_mode: 'built_in',
+      },
+    ];
+    await expect(
+      canUseUnmappedMicrosoftClientPortalContinuity({ tenant: tenantId, userId: 'portal-optb-1' })
+    ).resolves.toBe(false);
+
+    // 3. Active mapping_state='mapped' with client_portal_entra_provisioning_mode='disabled' -> false
+    resetBase();
+    dbState.entraClientMappingsRows = [
+      {
+        mapping_id: 'map-disabled',
+        client_id: 'client-optb',
+        mapping_state: 'mapped',
+        is_active: true,
+        client_portal_entra_provisioning_mode: 'disabled',
+      },
+    ];
+    await expect(
+      canUseUnmappedMicrosoftClientPortalContinuity({ tenant: tenantId, userId: 'portal-optb-1' })
+    ).resolves.toBe(false);
+
+    // 4. Pending needs_review row bound to client -> false
+    resetBase();
+    dbState.entraClientMappingsRows = [
+      {
+        mapping_id: 'map-review',
+        client_id: 'client-optb',
+        mapping_state: 'needs_review',
+        is_active: true,
+      },
+    ];
+    await expect(
+      canUseUnmappedMicrosoftClientPortalContinuity({ tenant: tenantId, userId: 'portal-optb-1' })
+    ).resolves.toBe(false);
+
+    // 5. Retired mapping (is_active=false) -> true
+    resetBase();
+    dbState.entraClientMappingsRows = [
+      {
+        mapping_id: 'map-retired',
+        client_id: 'client-optb',
+        mapping_state: 'mapped',
+        is_active: false,
+      },
+    ];
+    await expect(
+      canUseUnmappedMicrosoftClientPortalContinuity({ tenant: tenantId, userId: 'portal-optb-1' })
+    ).resolves.toBe(true);
+
+    // 6. Explicitly unmapped / skipped / skip_for_now -> true
+    for (const state of ['unmapped', 'skipped', 'skip_for_now']) {
+      resetBase();
+      dbState.entraClientMappingsRows = [
+        {
+          mapping_id: `map-${state}`,
+          client_id: 'client-optb',
+          mapping_state: state,
+          is_active: true,
+        },
+      ];
+      await expect(
+        canUseUnmappedMicrosoftClientPortalContinuity({ tenant: tenantId, userId: 'portal-optb-1' })
+      ).resolves.toBe(true);
+    }
+
+    // 7. client_portal_entra_metadata bindings -> false
+    for (const boundMeta of [
+      { managed: true },
+      { clientId: 'client-optb' },
+      { mappingId: 'map-old' },
+      { managedTenantId: 'mt-1' },
+      { entraTenantId: 'tid-1' },
+      { entraObjectId: 'oid-1' },
+    ]) {
+      resetBase();
+      dbState.userByIdRow = { ...baseUser, client_portal_entra_metadata: boundMeta };
+      await expect(
+        canUseUnmappedMicrosoftClientPortalContinuity({ tenant: tenantId, userId: 'portal-optb-1' })
+      ).resolves.toBe(false);
+    }
+
+    // 8. Malformed / non-object metadata -> false (fail closed)
+    for (const malformedMeta of ['{not-valid-json', '[]', '123', ['bad'], 42, true]) {
+      resetBase();
+      dbState.userByIdRow = { ...baseUser, client_portal_entra_metadata: malformedMeta };
+      await expect(
+        canUseUnmappedMicrosoftClientPortalContinuity({ tenant: tenantId, userId: 'portal-optb-1' })
+      ).resolves.toBe(false);
+    }
+
+    // 9. Missing contact, inactive contact, missing client_id, duplicate client email -> false
+    resetBase();
+    dbState.contactsRow = undefined;
+    await expect(
+      canUseUnmappedMicrosoftClientPortalContinuity({ tenant: tenantId, userId: 'portal-optb-1' })
+    ).resolves.toBe(false);
+
+    resetBase();
+    dbState.contactsRow = { ...baseContact, is_inactive: true };
+    await expect(
+      canUseUnmappedMicrosoftClientPortalContinuity({ tenant: tenantId, userId: 'portal-optb-1' })
+    ).resolves.toBe(false);
+
+    resetBase();
+    dbState.contactsRow = { ...baseContact, client_id: null };
+    await expect(
+      canUseUnmappedMicrosoftClientPortalContinuity({ tenant: tenantId, userId: 'portal-optb-1' })
+    ).resolves.toBe(false);
+
+    resetBase();
+    dbState.clientUsersByEmailRows = [
+      { user_id: 'portal-optb-1' },
+      { user_id: 'portal-optb-dup' },
+    ];
+    await expect(
+      canUseUnmappedMicrosoftClientPortalContinuity({ tenant: tenantId, userId: 'portal-optb-1' })
+    ).resolves.toBe(false);
+
+    // 10. Active entra_contact_links on contact -> false
+    resetBase();
+    dbState.entraLinkByContactRow = { link_id: 'active-link-1' };
+    await expect(
+      canUseUnmappedMicrosoftClientPortalContinuity({ tenant: tenantId, userId: 'portal-optb-1' })
+    ).resolves.toBe(false);
+
+    // 11. Existing Microsoft user_auth_accounts row -> false
+    resetBase();
+    dbState.authAccountByUserRow = {
+      user_id: 'portal-optb-1',
+      provider_account_id: 'oid-existing',
+    };
+    await expect(
+      canUseUnmappedMicrosoftClientPortalContinuity({ tenant: tenantId, userId: 'portal-optb-1' })
+    ).resolves.toBe(false);
+
+    // 12. DB lookup throw -> false
+    resetBase();
+    dbState.throwOnTable = 'entra_client_tenant_mappings';
+    await expect(
+      canUseUnmappedMicrosoftClientPortalContinuity({ tenant: tenantId, userId: 'portal-optb-1' })
+    ).resolves.toBe(false);
+  });
+
+  it('S9/Option B: mapOAuthProfileToExtendedUser missing-oid guard fails closed for mapped, metadata-bound, or already-linked users and allows unmapped unlinked continuity when autoLinkClient is off', async () => {
+    const { isOAuthMappingFailure, mapOAuthProfileToExtendedUser } = await import(
+      '../../../lib/auth/ssoProviders'
+    );
+
+    const baseUser = {
+      user_id: 'portal-missing-oid-1',
+      email: 'no-oid@standalone.test',
+      username: 'no-oid@standalone.test',
+      first_name: 'No',
+      last_name: 'Oid',
+      user_type: 'client',
+      tenant: tenantId,
+      is_inactive: false,
+      contact_id: 'contact-missing-oid-1',
+    };
+
+    const resetMissingOidState = () => {
+      dbState.contactsRow = {
+        contact_name_id: 'contact-missing-oid-1',
+        client_id: 'client-standalone',
+        is_inactive: false,
+      };
+      dbState.clientUsersByEmailRows = [{ user_id: 'portal-missing-oid-1' }];
+      dbState.entraClientMappingsRows = [];
+      dbState.entraLinkByContactRow = undefined;
+      dbState.authAccountByUserRow = undefined;
+      dbState.tenantSettingsRow = { settings: { sso: { autoLinkClient: false } } };
+      dbState.throwOnTable = undefined;
+    };
+
+    // 1. Mapped client + missing oid -> rejected fail-closed.
+    resetMissingOidState();
+    dbState.entraClientMappingsRows = [
+      {
+        mapping_id: 'map-active',
+        client_id: 'client-standalone',
+        mapping_state: 'mapped',
+        is_active: true,
+      },
+    ];
+    findUserByEmailTenantAndTypeMock.mockResolvedValueOnce(baseUser);
+    const mappedMissingOid = await mapOAuthProfileToExtendedUser({
+      provider: 'microsoft',
+      email: 'no-oid@standalone.test',
+      profile: { tid: 'entra-tid-1' },
+      tenantHint: tenantId,
+      userTypeHint: 'client',
+    });
+    expect(isOAuthMappingFailure(mappedMissingOid)).toBe(true);
+    expect(mappedMissingOid.authFailure?.code).toBe('no_matching_user');
+
+    // 2. Metadata-bound user on unmapped client + missing oid -> rejected fail-closed.
+    resetMissingOidState();
+    findUserByEmailTenantAndTypeMock.mockResolvedValueOnce({
+      ...baseUser,
+      client_portal_entra_metadata: { managed: true, entraObjectId: 'oid-bound' },
+    });
+    const metadataBoundMissingOid = await mapOAuthProfileToExtendedUser({
+      provider: 'microsoft',
+      email: 'no-oid@standalone.test',
+      profile: { tid: 'entra-tid-1' },
+      tenantHint: tenantId,
+      userTypeHint: 'client',
+    });
+    expect(isOAuthMappingFailure(metadataBoundMissingOid)).toBe(true);
+    expect(metadataBoundMissingOid.authFailure?.code).toBe('no_matching_user');
+
+    // 3. Already-linked user (existing Microsoft user_auth_accounts row) + missing oid -> rejected fail-closed.
+    resetMissingOidState();
+    dbState.authAccountByUserRow = {
+      user_id: 'portal-missing-oid-1',
+      provider_account_id: 'oid-linked',
+    };
+    findUserByEmailTenantAndTypeMock.mockResolvedValueOnce(baseUser);
+    const alreadyLinkedMissingOid = await mapOAuthProfileToExtendedUser({
+      provider: 'microsoft',
+      email: 'no-oid@standalone.test',
+      profile: { tid: 'entra-tid-1' },
+      tenantHint: tenantId,
+      userTypeHint: 'client',
+    });
+    expect(isOAuthMappingFailure(alreadyLinkedMissingOid)).toBe(true);
+    expect(alreadyLinkedMissingOid.authFailure?.code).toBe('no_matching_user');
+
+    // 4. Unmapped, unlinked user + autoLinkClient=false + missing oid -> allowed for read-only Option B continuity.
+    resetMissingOidState();
+    findUserByEmailTenantAndTypeMock.mockResolvedValueOnce(baseUser);
+    const unmappedContinuityMissingOid = await mapOAuthProfileToExtendedUser({
+      provider: 'microsoft',
+      email: 'no-oid@standalone.test',
+      profile: { tid: 'entra-tid-ext' },
+      tenantHint: tenantId,
+      userTypeHint: 'client',
+    });
+    expect(isOAuthMappingFailure(unmappedContinuityMissingOid)).toBe(false);
+    expect(unmappedContinuityMissingOid).toMatchObject({
+      id: 'portal-missing-oid-1',
+      clientId: 'client-standalone',
+      contactId: 'contact-missing-oid-1',
+    });
   });
 });

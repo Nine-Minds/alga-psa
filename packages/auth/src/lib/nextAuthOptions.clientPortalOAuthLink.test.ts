@@ -5,7 +5,9 @@ const findOAuthAccountLinkMock = vi.fn();
 const listOAuthAccountLinksForUserMock = vi.fn();
 const isAutoLinkEnabledForTenantMock = vi.fn();
 const hasVerifiedCanonicalEntraContactLinkMock = vi.fn();
+const canUseUnmappedMicrosoftClientPortalContinuityMock = vi.fn();
 const upsertOAuthAccountLinkMock = vi.fn();
+let includeUnmappedContinuityHelper = true;
 const decodeOAuthJwtPayloadMock = vi.fn();
 const applyOAuthAccountHintsMock = vi.fn(async (user: unknown) => user);
 const cookieGetMock = vi.fn();
@@ -45,6 +47,12 @@ vi.mock('./sso/registry', () => ({
     isAutoLinkEnabledForTenant: (...args: unknown[]) => isAutoLinkEnabledForTenantMock(...args),
     hasVerifiedCanonicalEntraContactLink: (...args: unknown[]) =>
       hasVerifiedCanonicalEntraContactLinkMock(...args),
+    ...(includeUnmappedContinuityHelper
+      ? {
+          canUseUnmappedMicrosoftClientPortalContinuity: (...args: unknown[]) =>
+            canUseUnmappedMicrosoftClientPortalContinuityMock(...args),
+        }
+      : {}),
     upsertOAuthAccountLink: (...args: unknown[]) => upsertOAuthAccountLinkMock(...args),
   }),
   registerSSOProvider: vi.fn(),
@@ -136,6 +144,8 @@ describe('NextAuth S9 Microsoft client-portal OAuth linking guards and scope', (
     listOAuthAccountLinksForUserMock.mockResolvedValue([]);
     isAutoLinkEnabledForTenantMock.mockResolvedValue(false);
     hasVerifiedCanonicalEntraContactLinkMock.mockResolvedValue(false);
+    canUseUnmappedMicrosoftClientPortalContinuityMock.mockResolvedValue(false);
+    includeUnmappedContinuityHelper = true;
     upsertOAuthAccountLinkMock.mockResolvedValue(undefined);
     cookieGetMock.mockReturnValue(undefined);
   });
@@ -467,7 +477,7 @@ describe('NextAuth S9 Microsoft client-portal OAuth linking guards and scope', (
     expect(upsertOAuthAccountLinkMock).not.toHaveBeenCalled();
   });
 
-  it('CE boundary: default SSO registry hasVerifiedCanonicalEntraContactLink fails closed to false', async () => {
+  it('CE boundary: default SSO registry hasVerifiedCanonicalEntraContactLink and canUseUnmappedMicrosoftClientPortalContinuity fail closed to false', async () => {
     const actualRegistry = await vi.importActual<typeof import('./sso/registry')>('./sso/registry');
     actualRegistry.resetSSORegistry();
     await expect(
@@ -478,5 +488,200 @@ describe('NextAuth S9 Microsoft client-portal OAuth linking guards and scope', (
         microsoftTenantId: 'tid-1',
       })
     ).resolves.toBe(false);
+    await expect(
+      actualRegistry.getSSORegistry().canUseUnmappedMicrosoftClientPortalContinuity({
+        tenant: 'tenant-1',
+        userId: 'portal-user-1',
+      })
+    ).resolves.toBe(false);
+  });
+
+  it('S9/Option B: allows unbound Microsoft client-portal sign-in for unmapped clients when autoLinkClient is disabled without writing user_auth_accounts', async () => {
+    decodeOAuthJwtPayloadMock.mockReturnValue({ oid: 'oid-unmapped', tid: 'entra-tid-ext' });
+    canUseUnmappedMicrosoftClientPortalContinuityMock.mockResolvedValueOnce(true);
+
+    const result = await invokeSignIn(
+      {
+        id: 'portal-unmapped-1',
+        email: 'unmapped@standalone.test',
+        tenant: 'tenant-1',
+        user_type: 'client',
+        clientId: 'client-unmapped',
+        contactId: 'contact-unmapped',
+      },
+      {
+        provider: 'azure-ad',
+        providerAccountId: 'portal-unmapped-1',
+        id_token: 'mock-id-token',
+      }
+    );
+
+    expect(result).toBe(true);
+    expect(canUseUnmappedMicrosoftClientPortalContinuityMock).toHaveBeenCalledWith({
+      tenant: 'tenant-1',
+      userId: 'portal-unmapped-1',
+    });
+    expect(upsertOAuthAccountLinkMock).not.toHaveBeenCalled();
+  });
+
+  it('S9/Option B: fails closed when unmapped-client continuity helper throws, canonical verifier throws, or helper is missing from registry', async () => {
+    decodeOAuthJwtPayloadMock.mockReturnValue({ oid: 'oid-err', tid: 'entra-tid-1' });
+    canUseUnmappedMicrosoftClientPortalContinuityMock.mockRejectedValueOnce(new Error('db unavailable'));
+
+    const continuityThrowResult = await invokeSignIn(
+      {
+        id: 'portal-err-1',
+        email: 'err@alpha.test',
+        tenant: 'tenant-1',
+        user_type: 'client',
+      },
+      {
+        provider: 'azure-ad',
+        providerAccountId: 'portal-err-1',
+        id_token: 'mock-id-token',
+      }
+    );
+    expect(continuityThrowResult).toBe(false);
+    expect(upsertOAuthAccountLinkMock).not.toHaveBeenCalled();
+
+    // Canonical link verifier throw must fail closed immediately without falling through to unmapped continuity.
+    canUseUnmappedMicrosoftClientPortalContinuityMock.mockClear();
+    hasVerifiedCanonicalEntraContactLinkMock.mockRejectedValueOnce(new Error('canonical db error'));
+    canUseUnmappedMicrosoftClientPortalContinuityMock.mockResolvedValueOnce(true);
+    const canonicalThrowResult = await invokeSignIn(
+      {
+        id: 'portal-err-2',
+        email: 'err2@alpha.test',
+        tenant: 'tenant-1',
+        user_type: 'client',
+      },
+      {
+        provider: 'azure-ad',
+        providerAccountId: 'portal-err-2',
+        id_token: 'mock-id-token',
+      }
+    );
+    expect(canonicalThrowResult).toBe(false);
+    expect(canUseUnmappedMicrosoftClientPortalContinuityMock).not.toHaveBeenCalled();
+    expect(upsertOAuthAccountLinkMock).not.toHaveBeenCalled();
+
+    // Missing/undefined registry helper fails closed.
+    includeUnmappedContinuityHelper = false;
+    const missingHelperResult = await invokeSignIn(
+      {
+        id: 'portal-err-3',
+        email: 'err3@alpha.test',
+        tenant: 'tenant-1',
+        user_type: 'client',
+      },
+      {
+        provider: 'azure-ad',
+        providerAccountId: 'portal-err-3',
+        id_token: 'mock-id-token',
+      }
+    );
+    expect(missingHelperResult).toBe(false);
+    expect(upsertOAuthAccountLinkMock).not.toHaveBeenCalled();
+  });
+
+  it('S9/Option B: missing oid / providerAccountId allows read-only continuity only for unmapped unlinked non-linking flows and never writes user_auth_accounts', async () => {
+    // 1. Unmapped, unlinked, autoLinkClient=false, non-linking, id_token has pairwise sub only (no oid) -> ALLOWED without upsert.
+    decodeOAuthJwtPayloadMock.mockReturnValue({ sub: 'pairwise-sub-only', tid: 'entra-tid-ext' });
+    canUseUnmappedMicrosoftClientPortalContinuityMock.mockResolvedValueOnce(true);
+
+    const unmappedSubOnly = await invokeSignIn(
+      {
+        id: 'portal-unmapped-no-oid',
+        email: 'no-oid@standalone.test',
+        tenant: 'tenant-1',
+        user_type: 'client',
+      },
+      {
+        provider: 'azure-ad',
+        providerAccountId: 'portal-unmapped-no-oid',
+        id_token: 'mock-id-token-sub-only',
+      }
+    );
+    expect(unmappedSubOnly).toBe(true);
+    expect(upsertOAuthAccountLinkMock).not.toHaveBeenCalled();
+
+    // 2. Unmapped, unlinked, autoLinkClient=false, missing both id_token and providerAccountId -> ALLOWED without upsert.
+    decodeOAuthJwtPayloadMock.mockReturnValue(undefined);
+    canUseUnmappedMicrosoftClientPortalContinuityMock.mockResolvedValueOnce(true);
+
+    const unmappedNoAccountId = await invokeSignIn(
+      {
+        id: 'portal-unmapped-no-id',
+        email: 'no-id@standalone.test',
+        tenant: 'tenant-1',
+        user_type: 'client',
+      },
+      {
+        provider: 'azure-ad',
+      }
+    );
+    expect(unmappedNoAccountId).toBe(true);
+    expect(upsertOAuthAccountLinkMock).not.toHaveBeenCalled();
+
+    // 3. Explicit signed link flow without oid -> DENIED even if unmapped continuity helper would return true.
+    const issuedAt = Date.now();
+    const nonce = 'missing-oid-link-nonce';
+    const signature = createHmac('sha256', 'unit-test-secret')
+      .update(`portal-unmapped-link:${nonce}:${issuedAt}`)
+      .digest('hex');
+    const signedState = Buffer.from(
+      JSON.stringify({
+        mode: 'link',
+        nonce,
+        nonceIssuedAt: issuedAt,
+        nonceSignature: signature,
+      }),
+      'utf8'
+    ).toString('base64url');
+    canUseUnmappedMicrosoftClientPortalContinuityMock.mockResolvedValueOnce(true);
+
+    const signedLinkMissingOid = await invokeSignIn(
+      {
+        id: 'portal-unmapped-link',
+        email: 'link@standalone.test',
+        tenant: 'tenant-1',
+        user_type: 'client',
+      },
+      {
+        provider: 'azure-ad',
+        providerAccountId: 'portal-unmapped-link',
+        id_token: 'mock-id-token-sub-only',
+        state: signedState,
+      }
+    );
+    expect(signedLinkMissingOid).toBe(false);
+    expect(upsertOAuthAccountLinkMock).not.toHaveBeenCalled();
+
+    // 4. Existing Microsoft user_auth_accounts link without oid -> DENIED even if continuity helper were mocked true.
+    listOAuthAccountLinksForUserMock.mockResolvedValueOnce([
+      {
+        tenant: 'tenant-1',
+        user_id: 'portal-linked-no-oid',
+        provider: 'microsoft',
+        provider_account_id: 'oid-existing',
+      },
+    ]);
+    canUseUnmappedMicrosoftClientPortalContinuityMock.mockResolvedValueOnce(true);
+
+    const linkedMissingOid = await invokeSignIn(
+      {
+        id: 'portal-linked-no-oid',
+        email: 'linked@standalone.test',
+        tenant: 'tenant-1',
+        user_type: 'client',
+      },
+      {
+        provider: 'azure-ad',
+        providerAccountId: 'portal-linked-no-oid',
+        id_token: 'mock-id-token-sub-only',
+      }
+    );
+    expect(linkedMissingOid).toBe(false);
+    expect(upsertOAuthAccountLinkMock).not.toHaveBeenCalled();
   });
 });

@@ -197,26 +197,54 @@ interface ParsedClientPortalEntraMetadata {
   entraObjectId?: string;
 }
 
-function parseClientPortalEntraMetadata(raw: unknown): ParsedClientPortalEntraMetadata {
+interface ClientPortalEntraMetadataInspection {
+  ok: boolean;
+  hasBinding: boolean;
+  parsed: ParsedClientPortalEntraMetadata;
+}
+
+const UNMAPPED_ENTRA_CLIENT_MAPPING_STATES = ['unmapped', 'skipped', 'skip_for_now'] as const;
+const UNMAPPED_ENTRA_CLIENT_MAPPING_STATE_SET = new Set<string>(
+  UNMAPPED_ENTRA_CLIENT_MAPPING_STATES,
+);
+
+function hasNonEmptyMetadataField(value: unknown): boolean {
+  if (value === null || value === undefined) {
+    return false;
+  }
+  if (typeof value === 'string') {
+    return value.trim().length > 0;
+  }
+  return true;
+}
+
+function inspectClientPortalEntraMetadata(raw: unknown): ClientPortalEntraMetadataInspection {
+  if (raw === null || raw === undefined) {
+    return { ok: true, hasBinding: false, parsed: { managed: false } };
+  }
+
   let obj: Record<string, unknown> | null = null;
-  if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
-    obj = raw as Record<string, unknown>;
-  } else if (typeof raw === 'string' && raw.trim().length > 0) {
-    try {
-      const parsed = JSON.parse(raw);
-      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-        obj = parsed as Record<string, unknown>;
-      }
-    } catch {
-      obj = null;
+  if (typeof raw === 'string') {
+    const trimmed = raw.trim();
+    if (trimmed.length === 0) {
+      return { ok: true, hasBinding: false, parsed: { managed: false } };
     }
+    try {
+      const parsed = JSON.parse(trimmed);
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+        return { ok: false, hasBinding: true, parsed: { managed: false } };
+      }
+      obj = parsed as Record<string, unknown>;
+    } catch {
+      return { ok: false, hasBinding: true, parsed: { managed: false } };
+    }
+  } else if (typeof raw === 'object' && !Array.isArray(raw)) {
+    obj = raw as Record<string, unknown>;
+  } else {
+    return { ok: false, hasBinding: true, parsed: { managed: false } };
   }
 
-  if (!obj) {
-    return { managed: false };
-  }
-
-  return {
+  const parsed: ParsedClientPortalEntraMetadata = {
     managed: obj.managed === true,
     clientId: coerceString(obj.clientId),
     mappingId: coerceString(obj.mappingId),
@@ -224,6 +252,185 @@ function parseClientPortalEntraMetadata(raw: unknown): ParsedClientPortalEntraMe
     entraTenantId: normalizeEntraIdentifier(obj.entraTenantId),
     entraObjectId: normalizeEntraIdentifier(obj.entraObjectId),
   };
+
+  const managedBound =
+    obj.managed === true ||
+    (typeof obj.managed === 'string' && obj.managed.trim().toLowerCase() === 'true');
+  const hasBinding =
+    managedBound ||
+    hasNonEmptyMetadataField(obj.clientId) ||
+    hasNonEmptyMetadataField(obj.mappingId) ||
+    hasNonEmptyMetadataField(obj.managedTenantId) ||
+    hasNonEmptyMetadataField(obj.entraTenantId) ||
+    hasNonEmptyMetadataField(obj.entraObjectId);
+
+  return { ok: true, hasBinding, parsed };
+}
+
+function parseClientPortalEntraMetadata(raw: unknown): ParsedClientPortalEntraMetadata {
+  return inspectClientPortalEntraMetadata(raw).parsed;
+}
+
+async function hasDuplicateClientPortalEmailWithDb(
+  knex: any,
+  tenantId: string,
+  normalizedEmail: string,
+): Promise<boolean> {
+  const { tenantDb } = await import('@alga-psa/db');
+  const duplicateQuery = tenantDb(knex, tenantId)
+    .table('users')
+    .where({ user_type: 'client' })
+    .andWhereRaw('lower(email) = ?', [normalizedEmail])
+    .select(['user_id']);
+  if (typeof (duplicateQuery as any).limit === 'function') {
+    const matchingClientUsers = (await (duplicateQuery as any).limit(2)) as Array<
+      Record<string, unknown>
+    >;
+    if (Array.isArray(matchingClientUsers) && matchingClientUsers.length > 1) {
+      return true;
+    }
+  }
+  return false;
+}
+
+async function isClientAutoLinkEnabledWithDb(knex: any, tenantId: string): Promise<boolean> {
+  const { tenantDb } = await import('@alga-psa/db');
+  const record = await tenantDb(knex, tenantId)
+    .table('tenant_settings')
+    .select('settings')
+    .first();
+
+  if (!record?.settings) {
+    return false;
+  }
+
+  let parsed: Record<string, unknown> | null = null;
+  if (typeof record.settings === 'string') {
+    const raw = JSON.parse(record.settings);
+    if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
+      parsed = raw as Record<string, unknown>;
+    }
+  } else if (typeof record.settings === 'object' && !Array.isArray(record.settings)) {
+    parsed = record.settings as Record<string, unknown>;
+  }
+
+  const sso = parsed?.sso;
+  if (sso && typeof sso === 'object' && !Array.isArray(sso)) {
+    return Boolean((sso as Record<string, unknown>).autoLinkClient);
+  }
+  return false;
+}
+
+async function evaluateUnmappedMicrosoftClientPortalContinuityWithDb(params: {
+  knex: any;
+  tenantId: string;
+  user: IUser;
+  resolvedClientId?: string;
+  resolvedContactId?: string;
+  skipDuplicateEmailCheck?: boolean;
+}): Promise<boolean> {
+  const { knex, tenantId, user, skipDuplicateEmailCheck } = params;
+
+  try {
+    if (!tenantId || !user?.user_id || user.is_inactive || user.user_type !== 'client') {
+      return false;
+    }
+
+    const metadataInspection = inspectClientPortalEntraMetadata(
+      (user as any).client_portal_entra_metadata,
+    );
+    if (!metadataInspection.ok || metadataInspection.hasBinding) {
+      return false;
+    }
+
+    const normalizedEmail = coerceString(user.email)?.toLowerCase();
+    if (!normalizedEmail) {
+      return false;
+    }
+
+    if (!skipDuplicateEmailCheck) {
+      const hasDuplicateEmail = await hasDuplicateClientPortalEmailWithDb(
+        knex,
+        tenantId,
+        normalizedEmail,
+      );
+      if (hasDuplicateEmail) {
+        return false;
+      }
+    }
+
+    let resolvedClientId = coerceString(params.resolvedClientId);
+    let resolvedContactId = coerceString(params.resolvedContactId);
+    if (!resolvedClientId || !resolvedContactId) {
+      const contactContext = await resolveClientPortalContactContext(knex, tenantId, user);
+      if (!contactContext.ok || !contactContext.clientId || !contactContext.contactId) {
+        return false;
+      }
+      resolvedClientId = contactContext.clientId;
+      resolvedContactId = contactContext.contactId;
+    }
+
+    const { tenantDb } = await import('@alga-psa/db');
+
+    const activeClientMapping = await tenantDb(knex, tenantId)
+      .table('entra_client_tenant_mappings')
+      .where({
+        client_id: resolvedClientId,
+        is_active: true,
+      })
+      .andWhereRaw(
+        "coalesce(lower(trim(mapping_state)), '') not in (?, ?, ?)",
+        [...UNMAPPED_ENTRA_CLIENT_MAPPING_STATES],
+      )
+      .select(['mapping_id', 'mapping_state', 'is_active'])
+      .first();
+
+    if (activeClientMapping) {
+      const rowActive = activeClientMapping.is_active !== false;
+      const rowState = coerceString(activeClientMapping.mapping_state)?.toLowerCase() ?? '';
+      if (rowActive && !UNMAPPED_ENTRA_CLIENT_MAPPING_STATE_SET.has(rowState)) {
+        return false;
+      }
+    }
+
+    const activeContactLink = await tenantDb(knex, tenantId)
+      .table('entra_contact_links')
+      .where({
+        contact_name_id: resolvedContactId,
+        is_active: true,
+      })
+      .select(['link_id'])
+      .first();
+
+    if (activeContactLink) {
+      return false;
+    }
+
+    const existingMicrosoftLink = await tenantDb(knex, tenantId)
+      .table('user_auth_accounts')
+      .where({
+        provider: 'microsoft',
+        user_id: user.user_id,
+      })
+      .select(['user_id', 'provider_account_id'])
+      .first();
+
+    if (existingMicrosoftLink) {
+      return false;
+    }
+
+    return true;
+  } catch (error) {
+    logger.warn(
+      '[auth] Failed to evaluate unmapped Microsoft client-portal continuity; failing closed',
+      {
+        tenantId,
+        userId: user?.user_id,
+        error: error instanceof Error ? error.message : String(error),
+      },
+    );
+    return false;
+  }
 }
 
 async function recordMicrosoftSignInConflictBestEffort(
@@ -472,6 +679,37 @@ async function validateMicrosoftSignInEvidence(params: {
   }
 
   if (!microsoftObjectId) {
+    const canUseUnmappedContinuity = await evaluateUnmappedMicrosoftClientPortalContinuityWithDb({
+      knex,
+      tenantId,
+      user,
+      resolvedClientId,
+      resolvedContactId,
+      skipDuplicateEmailCheck: true,
+    });
+
+    if (canUseUnmappedContinuity) {
+      let autoLinkClientEnabled = true;
+      try {
+        autoLinkClientEnabled = await isClientAutoLinkEnabledWithDb(knex, tenantId);
+      } catch (error) {
+        logger.warn(
+          '[auth] Failed to inspect autoLinkClient during missing-oid Microsoft client-portal sign-in; failing closed',
+          {
+            email: normalizedEmail,
+            tenant: tenantId,
+            userId: user.user_id,
+            error: error instanceof Error ? error.message : String(error),
+          },
+        );
+        return { ok: false, code: 'no_matching_user' };
+      }
+
+      if (!autoLinkClientEnabled) {
+        return { ok: true };
+      }
+    }
+
     logger.warn('[auth] Client portal Microsoft sign-in missing Entra object ID (oid)', {
       email: normalizedEmail,
       tenant: tenantId,
@@ -900,6 +1138,57 @@ export async function hasVerifiedCanonicalEntraContactLink(input: {
       userId,
       error: error instanceof Error ? error.message : String(error),
     });
+    return false;
+  }
+}
+
+export async function canUseUnmappedMicrosoftClientPortalContinuity(input: {
+  tenant: string;
+  userId: string;
+}): Promise<boolean> {
+  const tenantId = coerceString(input.tenant);
+  const userId = coerceString(input.userId);
+
+  if (!tenantId || !userId) {
+    return false;
+  }
+
+  try {
+    const { getAdminConnection } = await import('@alga-psa/db/admin');
+    const { tenantDb } = await import('@alga-psa/db');
+    const knex = await getAdminConnection();
+
+    const userRow = (await tenantDb(knex, tenantId)
+      .table('users')
+      .where({ user_id: userId, user_type: 'client' })
+      .select([
+        'user_id',
+        'email',
+        'user_type',
+        'is_inactive',
+        'contact_id',
+        'client_portal_entra_metadata',
+      ])
+      .first()) as IUser | undefined;
+
+    if (!userRow || userRow.is_inactive) {
+      return false;
+    }
+
+    return await evaluateUnmappedMicrosoftClientPortalContinuityWithDb({
+      knex,
+      tenantId,
+      user: userRow,
+    });
+  } catch (error) {
+    logger.warn(
+      '[auth] Failed to check unmapped Microsoft client-portal continuity; failing closed',
+      {
+        tenantId,
+        userId,
+        error: error instanceof Error ? error.message : String(error),
+      },
+    );
     return false;
   }
 }

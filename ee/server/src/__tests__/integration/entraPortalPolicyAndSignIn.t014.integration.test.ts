@@ -219,6 +219,7 @@ import {
 } from '@ee/lib/auth/oauthAccountLinks';
 import {
   applyOAuthAccountHints,
+  canUseUnmappedMicrosoftClientPortalContinuity,
   decodeOAuthJwtPayload,
   hasVerifiedCanonicalEntraContactLink,
   isOAuthMappingFailure,
@@ -425,6 +426,7 @@ describe('Entra portal policy, Microsoft sign-in validation, and conflict isolat
       listOAuthAccountLinksForUser,
       isAutoLinkEnabledForTenant,
       hasVerifiedCanonicalEntraContactLink,
+      canUseUnmappedMicrosoftClientPortalContinuity,
       upsertOAuthAccountLink: async (input) => {
         if (state.nextUpsertError) {
           const err = state.nextUpsertError;
@@ -1833,24 +1835,214 @@ describe('Entra portal policy, Microsoft sign-in validation, and conflict isolat
       is_inactive: false,
     });
 
-    // 10a. Unmapped client + autoLinkClient: false + no signed link -> denied by final callback, zero OAuth rows created.
-    const unmappedDenied = await runMicrosoftClientSignInEndToEnd({
+    // 10a. Option B: Unmapped client + autoLinkClient: false + unlinked user (no conflict, no metadata) ->
+    //      ALLOWED for email-match continuity with zero user_auth_accounts rows created.
+    const unmappedAllowed = await runMicrosoftClientSignInEndToEnd({
       email: unmappedEmail,
       tenantId,
       oid: unmappedOid,
       tid: externalEntraTid,
     });
-    expect(isOAuthMappingFailure(unmappedDenied.mapped)).toBe(false);
-    expect(unmappedDenied.mapped).toMatchObject({
+    expect(isOAuthMappingFailure(unmappedAllowed.mapped)).toBe(false);
+    expect(unmappedAllowed.mapped).toMatchObject({
       id: unmappedUserId,
       clientId: unmappedClient,
       contactId: unmappedContactId,
     });
-    expect(unmappedDenied.signInResult).toBe(false);
+    expect(unmappedAllowed.signInResult).toBe(true);
     expect(
       await db('user_auth_accounts').where({
         tenant: tenantId,
         user_id: unmappedUserId,
+        provider: 'microsoft',
+      })
+    ).toHaveLength(0);
+
+    // 10a-ii. Option B missing-oid parity for unmapped, unlinked client:
+    //         non-linking read-only continuity is allowed without writing user_auth_accounts,
+    //         while explicit Connect SSO signed link flow without oid fails closed.
+    const unmappedMissingOidAllowed = await runMicrosoftClientSignInEndToEnd({
+      email: unmappedEmail,
+      tenantId,
+      tid: externalEntraTid,
+    });
+    expect(isOAuthMappingFailure(unmappedMissingOidAllowed.mapped)).toBe(false);
+    expect(unmappedMissingOidAllowed.signInResult).toBe(true);
+    expect(
+      await db('user_auth_accounts').where({
+        tenant: tenantId,
+        user_id: unmappedUserId,
+        provider: 'microsoft',
+      })
+    ).toHaveLength(0);
+
+    const unmappedSignedMissingOidDenied = await runMicrosoftClientSignInEndToEnd({
+      email: unmappedEmail,
+      tenantId,
+      tid: externalEntraTid,
+      connectSsoClientUserId: unmappedUserId,
+      signedState: buildSignedLinkState(unmappedUserId),
+    });
+    expect(isOAuthMappingFailure(unmappedSignedMissingOidDenied.mapped)).toBe(false);
+    expect(unmappedSignedMissingOidDenied.signInResult).toBe(false);
+    expect(
+      await db('user_auth_accounts').where({
+        tenant: tenantId,
+        user_id: unmappedUserId,
+        provider: 'microsoft',
+      })
+    ).toHaveLength(0);
+
+    // 10a-iii. Option B edge matrix under autoLinkClient: false:
+    //   - Mapped client with provisioning_mode='disabled' -> DENIED.
+    const disabledMappedClient = await seedClient(tenantId, 'Mapped Disabled Portal Client');
+    const disabledMappedDirId = await seedManagedDirectory(
+      tenantId,
+      randomUUID(),
+      'Mapped Disabled Dir'
+    );
+    await seedMapping({
+      tenantId,
+      managedTenantId: disabledMappedDirId,
+      clientId: disabledMappedClient,
+      partitionCriteria: null,
+      provisioningMode: 'disabled',
+    });
+    const disabledMappedEmail = 'disabled-mapped@conflict.test';
+    const disabledMappedContactId = randomUUID();
+    const disabledMappedUserId = randomUUID();
+    await db('contacts').insert({
+      tenant: tenantId,
+      contact_name_id: disabledMappedContactId,
+      client_id: disabledMappedClient,
+      full_name: 'Disabled Mapped Contact',
+      email: disabledMappedEmail,
+      is_inactive: false,
+    });
+    await db('users').insert({
+      tenant: tenantId,
+      user_id: disabledMappedUserId,
+      username: disabledMappedEmail,
+      email: disabledMappedEmail,
+      hashed_password: 'hashed-password',
+      first_name: 'Disabled',
+      last_name: 'Mapped',
+      user_type: 'client',
+      contact_id: disabledMappedContactId,
+      is_inactive: false,
+    });
+    const disabledMappedDenied = await runMicrosoftClientSignInEndToEnd({
+      email: disabledMappedEmail,
+      tenantId,
+      oid: randomUUID(),
+      tid: externalEntraTid,
+    });
+    expect(isOAuthMappingFailure(disabledMappedDenied.mapped)).toBe(false);
+    expect(disabledMappedDenied.signInResult).toBe(false);
+    expect(
+      await db('user_auth_accounts').where({
+        tenant: tenantId,
+        user_id: disabledMappedUserId,
+        provider: 'microsoft',
+      })
+    ).toHaveLength(0);
+
+    //   - Client with ONLY a retired mapping (is_active = false, no active links, no metadata) -> ALLOWED without OAuth write.
+    const retiredMappedClient = await seedClient(tenantId, 'Retired Mapping Client');
+    const retiredDirId = await seedManagedDirectory(tenantId, randomUUID(), 'Retired Dir');
+    await db('entra_client_tenant_mappings').insert({
+      tenant: tenantId,
+      mapping_id: randomUUID(),
+      managed_tenant_id: retiredDirId,
+      client_id: retiredMappedClient,
+      mapping_state: 'mapped',
+      is_active: false,
+      revision: 1,
+      client_portal_entra_provisioning_mode: 'built_in',
+      client_portal_entitlement_membership_mode: 'transitive',
+    });
+    const retiredEmail = 'retired-mapped@conflict.test';
+    const retiredContactId = randomUUID();
+    const retiredUserId = randomUUID();
+    await db('contacts').insert({
+      tenant: tenantId,
+      contact_name_id: retiredContactId,
+      client_id: retiredMappedClient,
+      full_name: 'Retired Mapping Contact',
+      email: retiredEmail,
+      is_inactive: false,
+    });
+    await db('users').insert({
+      tenant: tenantId,
+      user_id: retiredUserId,
+      username: retiredEmail,
+      email: retiredEmail,
+      hashed_password: 'hashed-password',
+      first_name: 'Retired',
+      last_name: 'User',
+      user_type: 'client',
+      contact_id: retiredContactId,
+      is_inactive: false,
+    });
+    const retiredAllowed = await runMicrosoftClientSignInEndToEnd({
+      email: retiredEmail,
+      tenantId,
+      oid: randomUUID(),
+      tid: externalEntraTid,
+    });
+    expect(isOAuthMappingFailure(retiredAllowed.mapped)).toBe(false);
+    expect(retiredAllowed.signInResult).toBe(true);
+    expect(
+      await db('user_auth_accounts').where({
+        tenant: tenantId,
+        user_id: retiredUserId,
+        provider: 'microsoft',
+      })
+    ).toHaveLength(0);
+
+    //   - User with client_portal_entra_metadata binding on an unmapped client -> DENIED.
+    const metaBoundEmail = 'meta-bound@unmapped-client.test';
+    const metaBoundContactId = randomUUID();
+    const metaBoundUserId = randomUUID();
+    const metaBoundOid = randomUUID();
+    await db('contacts').insert({
+      tenant: tenantId,
+      contact_name_id: metaBoundContactId,
+      client_id: unmappedClient,
+      full_name: 'Metadata Bound Contact',
+      email: metaBoundEmail,
+      is_inactive: false,
+    });
+    await db('users').insert({
+      tenant: tenantId,
+      user_id: metaBoundUserId,
+      username: metaBoundEmail,
+      email: metaBoundEmail,
+      hashed_password: 'hashed-password',
+      first_name: 'Meta',
+      last_name: 'Bound',
+      user_type: 'client',
+      contact_id: metaBoundContactId,
+      is_inactive: false,
+      client_portal_entra_metadata: JSON.stringify({
+        managed: true,
+        clientId: unmappedClient,
+        entraTenantId: externalEntraTid,
+        entraObjectId: metaBoundOid,
+      }),
+    });
+    const metaBoundDenied = await runMicrosoftClientSignInEndToEnd({
+      email: metaBoundEmail,
+      tenantId,
+      oid: metaBoundOid,
+      tid: externalEntraTid,
+    });
+    expect(isOAuthMappingFailure(metaBoundDenied.mapped)).toBe(false);
+    expect(metaBoundDenied.signInResult).toBe(false);
+    expect(
+      await db('user_auth_accounts').where({
+        tenant: tenantId,
+        user_id: metaBoundUserId,
         provider: 'microsoft',
       })
     ).toHaveLength(0);
@@ -1877,6 +2069,17 @@ describe('Entra portal policy, Microsoft sign-in validation, and conflict isolat
       .where({ tenant: tenantId, user_id: unmappedUserId, provider: 'microsoft' })
       .first();
     expect(unmappedSignedLinkRow?.provider_account_id).toBe(unmappedOid);
+
+    // 10b-ii. Once linked in user_auth_accounts, omitting oid on the unmapped client MUST fail closed (cannot bypass oid check).
+    const linkedMissingOidDenied = await runMicrosoftClientSignInEndToEnd({
+      email: unmappedEmail,
+      tenantId,
+      tid: externalEntraTid,
+    });
+    expect(isOAuthMappingFailure(linkedMissingOidDenied.mapped)).toBe(true);
+    expect(linkedMissingOidDenied.mapped.authFailure?.code).toBe('no_matching_user');
+    expect(typeof linkedMissingOidDenied.signInResult).toBe('string');
+    expect(String(linkedMissingOidDenied.signInResult)).toContain('/auth/client-portal/signin?');
 
     // 10c. Unmapped client + autoLinkClient: true:
     //      First verify non-conflict upsert failure fails closed (false), then verify normal upsert succeeds and links.
