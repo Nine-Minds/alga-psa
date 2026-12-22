@@ -78,6 +78,8 @@
     "partial": "Gedeeltelik betaal",
     "draft": "Konsep",
     "finalized": "Gefinaliseer",
+    "voided": "Nietig verklaar",
+    "voidedNotPayable": "Nietig verklaar – nie betaalbaar nie",
     "sendEmail": "Stuur per e-pos",
     "sendEmailFailed": "Die faktuur kon nie per e-pos gestuur word nie. Probeer asseblief weer.",
     "loadFailed": "Die faktuurbesonderhede kon nie gelaai word nie. Probeer asseblief weer.",
