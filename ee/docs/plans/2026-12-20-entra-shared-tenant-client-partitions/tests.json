@@ -41,7 +41,7 @@
       "F030"
     ],
     "description": "Remap and unmap one sibling with live links. Verify explicit reconciliation, unchanged other rows and jobs, no implicit departures or expansion, and rejection of an obsolete queue action.",
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "T005",

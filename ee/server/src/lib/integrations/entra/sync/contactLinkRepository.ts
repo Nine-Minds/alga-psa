@@ -11,7 +11,6 @@ import {
   assertNotPendingReconciliation,
   assertSnapshotFreshness,
   isEntraContactLinkGuardError,
-  isKnexTransaction,
   lockAndValidateManagedDirectoryMappings,
   mergeSnapshotWatermarkIntoLinkMetadata,
   selectCanonicalEntraLinkForUpdate,
@@ -193,155 +192,63 @@ export async function upsertEntraContactLinkActive(
   const hasMappingId = mappingId.length > 0;
   const hasExpectedRevision = input.expectedMappingRevision !== undefined;
 
-  // Strict total lock order Steps 1 & 2: lock entra_managed_tenants (FOR SHARE) and
-  // active confirmed entra_client_tenant_mappings (ORDER BY mapping_id ASC, FOR SHARE)
-  // BEFORE the per-identity advisory lock and entra_contact_links (FOR UPDATE).
-  let resolvedManagedTenantId: string | null = input.managedTenantId ?? null;
-  let resolvedMappingId: string | null = hasMappingId ? mappingId : null;
+  // Strict total lock order Steps 1 & 2: lock entra_managed_tenants (FOR SHARE,
+  // fallback FOR UPDATE) and active confirmed entra_client_tenant_mappings
+  // (ORDER BY mapping_id ASC, FOR SHARE, fallback FOR UPDATE) BEFORE the
+  // per-identity advisory lock (Step 3) and entra_contact_links (Step 4).
+  const { managedTenantId: resolvedManagedTenantId, activeMappings } =
+    await lockAndValidateManagedDirectoryMappings(trx, {
+      tenantId: input.tenantId,
+      managedTenantId: input.managedTenantId,
+      entraTenantId: input.user.entraTenantId,
+      expectedSiblingMappings: input.expectedSiblingMappings,
+    });
 
-  if (input.expectedSiblingMappings !== undefined || isKnexTransaction(trx)) {
-    const { managedTenantId, activeMappings } = await lockAndValidateManagedDirectoryMappings(
-      trx,
+  const matchingMapping = activeMappings.find(
+    (row) => row.clientId === clientId && (!hasMappingId || row.mappingId === mappingId)
+  );
+  if (!matchingMapping) {
+    throw new EntraContactLinkGuardError(
+      'INACTIVE_MAPPING',
+      'No active confirmed Entra mapping matches this client and directory.',
       {
-        tenantId: input.tenantId,
-        managedTenantId: input.managedTenantId,
+        clientId,
+        managedTenantId: resolvedManagedTenantId,
+        mappingId: hasMappingId ? mappingId : null,
         entraTenantId: input.user.entraTenantId,
-        expectedSiblingMappings: input.expectedSiblingMappings,
       }
     );
-    resolvedManagedTenantId = managedTenantId;
+  }
 
-    const matchingMapping = activeMappings.find(
-      (row) => row.clientId === clientId && (!hasMappingId || row.mappingId === mappingId)
-    );
-    if (!matchingMapping) {
+  const resolvedMappingId = matchingMapping.mappingId;
+  const actualRevision = matchingMapping.revision;
+  if (hasExpectedRevision) {
+    if (!Number.isInteger(actualRevision) || actualRevision !== input.expectedMappingRevision) {
       throw new EntraContactLinkGuardError(
-        'INACTIVE_MAPPING',
-        'No active confirmed Entra mapping matches this client and directory.',
-        {
-          clientId,
-          managedTenantId,
-          mappingId: hasMappingId ? mappingId : null,
-          entraTenantId: input.user.entraTenantId,
-        }
-      );
-    }
-
-    resolvedMappingId = matchingMapping.mappingId;
-    const actualRevision = matchingMapping.revision;
-    if (hasExpectedRevision) {
-      if (!Number.isInteger(actualRevision) || actualRevision !== input.expectedMappingRevision) {
-        throw new EntraContactLinkGuardError(
-          'STALE_MAPPING_REVISION',
-          `Entra mapping revision ${actualRevision} does not match expected revision ${input.expectedMappingRevision}.`,
-          {
-            clientId,
-            mappingId: matchingMapping.mappingId,
-            expectedMappingRevision: input.expectedMappingRevision,
-            actualMappingRevision: actualRevision,
-          }
-        );
-      }
-    } else if (!Number.isInteger(actualRevision) || actualRevision < 1) {
-      throw new EntraContactLinkGuardError(
-        'INACTIVE_MAPPING',
-        `Entra mapping ${matchingMapping.mappingId} has an invalid revision.`,
+        'STALE_MAPPING_REVISION',
+        `Entra mapping revision ${actualRevision} does not match expected revision ${input.expectedMappingRevision}.`,
         {
           clientId,
           mappingId: matchingMapping.mappingId,
+          expectedMappingRevision: input.expectedMappingRevision,
           actualMappingRevision: actualRevision,
         }
       );
     }
-  } else {
-    // Backward-compatible path for lightweight unit-test mocks without full
-    // transaction semantics or expectedSiblingMappings. Still runs before
-    // advisory/link locks to preserve total lock order.
-    const mappingQuery = db
-      .table('entra_client_tenant_mappings as m')
-      .where({
-        'm.client_id': clientId,
-        'm.is_active': true,
-        'm.mapping_state': 'mapped',
-        't.entra_tenant_id': input.user.entraTenantId,
-      })
-      .select({
-        mapping_id: 'm.mapping_id',
-        managed_tenant_id: 'm.managed_tenant_id',
-        client_id: 'm.client_id',
-        revision: 'm.revision',
-      });
-    db.tenantJoin(
-      mappingQuery,
-      'entra_managed_tenants as t',
-      'm.managed_tenant_id',
-      't.managed_tenant_id'
-    );
-
-    if (hasMappingId) {
-      mappingQuery.andWhere('m.mapping_id', mappingId);
-    }
-    if (input.managedTenantId) {
-      mappingQuery.andWhere('m.managed_tenant_id', input.managedTenantId);
-    }
-
-    const lockable = mappingQuery as Knex.QueryBuilder & {
-      forShare?: () => Knex.QueryBuilder;
-      forUpdate?: () => Knex.QueryBuilder;
-    };
-    const lockedMappingQuery =
-      typeof lockable.forShare === 'function'
-        ? lockable.forShare()
-        : typeof lockable.forUpdate === 'function'
-          ? lockable.forUpdate()
-          : mappingQuery;
-    const mappingRow = await lockedMappingQuery.first();
-    if (!mappingRow?.mapping_id) {
-      throw new EntraContactLinkGuardError(
-        'INACTIVE_MAPPING',
-        'No active confirmed Entra mapping matches this client and directory.',
-        {
-          clientId,
-          managedTenantId: input.managedTenantId ?? null,
-          mappingId: hasMappingId ? mappingId : null,
-          entraTenantId: input.user.entraTenantId,
-        }
-      );
-    }
-
-    resolvedManagedTenantId = mappingRow.managed_tenant_id
-      ? String(mappingRow.managed_tenant_id)
-      : resolvedManagedTenantId;
-    resolvedMappingId = String(mappingRow.mapping_id);
-
-    const actualRevision = Number(mappingRow.revision);
-    if (hasExpectedRevision) {
-      if (!Number.isInteger(actualRevision) || actualRevision !== input.expectedMappingRevision) {
-        throw new EntraContactLinkGuardError(
-          'STALE_MAPPING_REVISION',
-          `Entra mapping revision ${actualRevision} does not match expected revision ${input.expectedMappingRevision}.`,
-          {
-            clientId,
-            mappingId: resolvedMappingId,
-            expectedMappingRevision: input.expectedMappingRevision,
-            actualMappingRevision: actualRevision,
-          }
-        );
+  } else if (!Number.isInteger(actualRevision) || actualRevision < 1) {
+    throw new EntraContactLinkGuardError(
+      'INACTIVE_MAPPING',
+      `Entra mapping ${matchingMapping.mappingId} has an invalid revision.`,
+      {
+        clientId,
+        mappingId: matchingMapping.mappingId,
+        actualMappingRevision: actualRevision,
       }
-    } else if (!Number.isInteger(actualRevision) || actualRevision < 1) {
-      throw new EntraContactLinkGuardError(
-        'INACTIVE_MAPPING',
-        `Entra mapping ${resolvedMappingId} has an invalid revision.`,
-        {
-          clientId,
-          mappingId: resolvedMappingId,
-          actualMappingRevision: actualRevision,
-        }
-      );
-    }
+    );
   }
 
-  // Strict total lock order Step 3: per-identity transaction-scoped advisory lock.
+  // Strict total lock order Step 3: per-identity transaction-scoped advisory lock
+  // (delegates to canonical lockEntraIdentityAdvisoryInTrx shared with S14).
   await acquireEntraIdentityTransitionLock(trx, {
     tenantId: input.tenantId,
     entraTenantId: input.user.entraTenantId,
@@ -372,7 +279,6 @@ export async function upsertEntraContactLinkActive(
     entraTenantId: input.user.entraTenantId,
     entraObjectId: input.user.entraObjectId,
   });
-
   assertExistingOwnerAllowed(existing, clientId, input);
 
   const now = new Date().toISOString();

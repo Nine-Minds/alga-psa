@@ -2,6 +2,10 @@ import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import { compareCanonical, normalizeEntraId } from '../ownership/criteria';
 import { toNullableBooleanValue } from '../entraRowMappers';
+import {
+  ENTRA_CONTACT_IDENTITY_ADVISORY_LOCK_PREFIX,
+  lockEntraIdentityAdvisoryInTrx,
+} from './identityLock';
 
 export type EntraContactLinkGuardErrorCode =
   | 'MISSING_CLIENT_ID'
@@ -127,7 +131,7 @@ export interface LockedActiveEntraMappingRow {
   deactivateExcludedContacts: boolean | null;
 }
 
-export const ENTRA_IDENTITY_TRANSITION_LOCK_PREFIX = 'entra_identity_transition:';
+export const ENTRA_IDENTITY_TRANSITION_LOCK_PREFIX = ENTRA_CONTACT_IDENTITY_ADVISORY_LOCK_PREFIX;
 export const ENTRA_PENDING_RECONCILIATION_LINK_STATUS = 'pending_reconciliation';
 export const DEFAULT_ENTRA_MAX_SNAPSHOT_AGE_MS = 30 * 60_000;
 
@@ -184,23 +188,6 @@ export function areExpectedSiblingMappingsEqual(
   return true;
 }
 
-function normalizeLockKeySegment(value: string): string {
-  return normalizeEntraId(value) ?? String(value).trim().toLowerCase();
-}
-
-/**
- * Step 3 of the strict deadlock-free total lock order across all Entra writers:
- *
- *   1. `entra_managed_tenants` (`FOR SHARE` for sync/queue readers; `FOR UPDATE` for mapping editors)
- *   2. `entra_client_tenant_mappings` (`ORDER BY mapping_id ASC`, `FOR SHARE` for sync/queue readers;
- *      `FOR UPDATE` for mapping editors)
- *   3. Per-identity transaction-scoped PostgreSQL advisory lock (`pg_advisory_xact_lock`)
- *   4. `entra_contact_links` row (`FOR UPDATE` via `selectCanonicalEntraLinkForUpdate`)
- *   5. `entra_transition_pending_effects` and `entra_contact_reconciliation_queue` (`FOR UPDATE` / writes)
- *
- * Serializes concurrent workers on the same `(tenantId, entraTenantId, entraObjectId)`
- * even when no `entra_contact_links` row exists yet.
- */
 export async function acquireEntraIdentityTransitionLock(
   trx: Knex.Transaction,
   params: {
@@ -212,12 +199,7 @@ export async function acquireEntraIdentityTransitionLock(
   if (typeof trx.raw !== 'function') {
     return;
   }
-  const lockNamespace = `${ENTRA_IDENTITY_TRANSITION_LOCK_PREFIX}${params.tenantId.trim()}`;
-  const lockIdentity = `${normalizeLockKeySegment(params.entraTenantId)}:${normalizeLockKeySegment(params.entraObjectId)}`;
-  await trx.raw('SELECT pg_advisory_xact_lock(hashtext(?), hashtext(?))', [
-    lockNamespace,
-    lockIdentity,
-  ]);
+  await lockEntraIdentityAdvisoryInTrx(trx, params);
 }
 
 /**
@@ -578,6 +560,7 @@ export async function lockAndValidateManagedDirectoryMappings(
     managedTenantId?: string | null;
     entraTenantId: string;
     expectedSiblingMappings?: readonly EntraExpectedSiblingMapping[];
+    allowMissingDirectory?: boolean;
   }
 ): Promise<{
   managedTenantId: string;
@@ -593,10 +576,20 @@ export async function lockAndValidateManagedDirectoryMappings(
       ? { managed_tenant_id: managedTenantIdInput }
       : { entra_tenant_id: params.entraTenantId }
   );
-  const managedTenantRow = await applyRowShareLock(managedTenantQuery).first([
-    'managed_tenant_id',
-    'entra_tenant_id',
-  ]);
+  if (!managedTenantIdInput && typeof managedTenantQuery.orderBy === 'function') {
+    managedTenantQuery.orderBy('managed_tenant_id', 'asc');
+  }
+  const lockedManagedQuery = applyRowShareLock(managedTenantQuery) as Knex.QueryBuilder & {
+    first?: (cols?: string[]) => Promise<Record<string, unknown> | undefined>;
+    select?: (cols?: string[]) => Promise<Array<Record<string, unknown>>>;
+  };
+  let managedTenantRow: Record<string, unknown> | undefined;
+  if (typeof lockedManagedQuery.first === 'function') {
+    managedTenantRow = await lockedManagedQuery.first(['managed_tenant_id', 'entra_tenant_id']);
+  } else if (typeof lockedManagedQuery.select === 'function') {
+    const rows = await lockedManagedQuery.select(['managed_tenant_id', 'entra_tenant_id']);
+    managedTenantRow = Array.isArray(rows) ? rows[0] : undefined;
+  }
 
   if (
     !managedTenantRow?.managed_tenant_id ||
@@ -606,6 +599,12 @@ export async function lockAndValidateManagedDirectoryMappings(
       normalizeEntraId(String(managedTenantRow.entra_tenant_id)) !==
         normalizeEntraId(params.entraTenantId))
   ) {
+    if (params.allowMissingDirectory && params.expectedSiblingMappings === undefined) {
+      return {
+        managedTenantId: '',
+        activeMappings: [],
+      };
+    }
     throw new EntraContactLinkGuardError(
       'INACTIVE_MAPPING',
       `No managed Entra directory found for ${managedTenantIdInput || params.entraTenantId}.`,
@@ -631,13 +630,31 @@ export async function lockAndValidateManagedDirectoryMappings(
     mappingsQuery.orderBy('mapping_id', 'asc');
   }
 
-  const rawRows = (await applyRowShareLock(mappingsQuery).select([
-    'mapping_id',
-    'managed_tenant_id',
-    'client_id',
-    'revision',
-    'deactivate_excluded_contacts',
-  ])) as Array<Record<string, unknown>>;
+  const lockedMappingsQuery = applyRowShareLock(mappingsQuery) as Knex.QueryBuilder & {
+    select?: (cols?: string[]) => Promise<Array<Record<string, unknown>>>;
+    first?: (cols?: string[]) => Promise<Record<string, unknown> | undefined>;
+  };
+  let rawRows: Array<Record<string, unknown>>;
+  if (typeof lockedMappingsQuery.select === 'function') {
+    rawRows = await lockedMappingsQuery.select([
+      'mapping_id',
+      'managed_tenant_id',
+      'client_id',
+      'revision',
+      'deactivate_excluded_contacts',
+    ]);
+  } else if (typeof lockedMappingsQuery.first === 'function') {
+    const row = await lockedMappingsQuery.first([
+      'mapping_id',
+      'managed_tenant_id',
+      'client_id',
+      'revision',
+      'deactivate_excluded_contacts',
+    ]);
+    rawRows = row ? [row] : [];
+  } else {
+    rawRows = [];
+  }
 
   const activeMappings: LockedActiveEntraMappingRow[] = (Array.isArray(rawRows) ? rawRows : [])
     .filter((row) => Boolean(row?.mapping_id && row?.client_id))

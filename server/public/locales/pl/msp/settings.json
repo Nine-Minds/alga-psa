@@ -5384,6 +5384,7 @@
       "missingFieldNamed": "Brakuje wymaganego pola roli użytkownika: {{field}}.",
       "nameRequired": "Nazwa roli jest wymagana.",
       "builtInRename": "Nie można zmieniać nazw wbudowanych ról.",
+      "builtInReserved": "Nazwy wbudowanych ról są zarezerwowane.",
       "duplicateName": "Rola o nazwie „{{name}}” już istnieje dla tego portalu.",
       "lastMspAdmin": "Organizacja musi zachować co najmniej jednego aktywnego użytkownika z rolą MSP Admin.",
       "lastRole": "Użytkownik musi zachować co najmniej jedną rolę. Najpierw przypisz inną rolę, a potem usuń tę.",

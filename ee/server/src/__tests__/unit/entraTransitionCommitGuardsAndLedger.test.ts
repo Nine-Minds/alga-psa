@@ -62,7 +62,7 @@ function makeSnapshot(overrides: Partial<EntraDirectorySnapshot> = {}): EntraDir
 }
 
 describe('S8 Commit Guards (F024, F031)', () => {
-  it('acquires a deterministic two-key transaction-scoped advisory lock per (tenant, entraTenantId, entraObjectId)', async () => {
+  it('acquires a deterministic transaction-scoped advisory lock per (tenant, entraTenantId, entraObjectId) matching S14 canonical identityLock', async () => {
     const rawSpy = vi.fn(async () => ({ rows: [] }));
     const trx = { raw: rawSpy } as any;
 
@@ -74,8 +74,8 @@ describe('S8 Commit Guards (F024, F031)', () => {
 
     expect(rawSpy).toHaveBeenCalledTimes(1);
     expect(rawSpy).toHaveBeenCalledWith(
-      'SELECT pg_advisory_xact_lock(hashtext(?), hashtext(?))',
-      [`${ENTRA_IDENTITY_TRANSITION_LOCK_PREFIX}tenant-abc`, 'entra-dir-1:obj-upper-42']
+      'SELECT pg_advisory_xact_lock(hashtextextended(?, 0))',
+      [`${ENTRA_IDENTITY_TRANSITION_LOCK_PREFIX}:tenant-abc:entra-dir-1:obj-upper-42`]
     );
   });
 

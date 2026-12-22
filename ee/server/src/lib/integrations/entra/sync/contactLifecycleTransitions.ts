@@ -5,8 +5,9 @@ import { createTenantKnex, runWithTenant } from '@/lib/db';
 import { tenantDb, withTransaction } from '@alga-psa/db';
 import { ContactModel } from '@alga-psa/shared/models/contactModel';
 import { trackContactUpdates } from '@alga-psa/shared/lib/contacts/contactEvents';
-import { normalizeEntraId } from '../ownership/criteria';
+import { compareCanonical, normalizeEntraId } from '../ownership/criteria';
 import {
+  clearExcludedContactRetainedDiscrepanciesBatchWithDb,
   clearExcludedContactRetainedDiscrepanciesWithDb,
   queueExcludedContactRetainedDiscrepancyWithDb,
 } from '../reconciliationQueueService';
@@ -178,15 +179,20 @@ export async function applyEntraContactExclusionWithDb(
     // Strict total lock order Steps 1 & 2: lock entra_managed_tenants (FOR SHARE) and
     // active confirmed entra_client_tenant_mappings (ORDER BY mapping_id ASC, FOR SHARE)
     // BEFORE the per-identity advisory lock and entra_contact_links (FOR UPDATE).
-    const { managedTenantId: resolvedManagedTenantId } =
+    // Preserves no-op / non-throwing semantics when directory is absent and no
+    // expectedSiblingMappings guard was requested.
+    const { managedTenantId: lockedManagedTenantId } =
       await lockAndValidateManagedDirectoryMappings(trx, {
         tenantId: input.tenantId,
         managedTenantId: input.managedTenantId,
         entraTenantId: transition.identity.entraTenantId,
         expectedSiblingMappings: input.expectedSiblingMappings,
+        allowMissingDirectory: input.expectedSiblingMappings === undefined,
       });
+    const resolvedManagedTenantId = lockedManagedTenantId || input.managedTenantId || null;
 
-    // Strict total lock order Step 3: per-identity transaction-scoped advisory lock.
+    // Strict total lock order Step 3: per-identity transaction-scoped advisory lock
+    // (delegates to canonical lockEntraIdentityAdvisoryInTrx shared with S14).
     await acquireEntraIdentityTransitionLock(trx, {
       tenantId: input.tenantId,
       entraTenantId: transition.identity.entraTenantId,
@@ -504,6 +510,183 @@ export async function applyEntraContactExclusion(
 }
 
 // ============================================================================
+// F008: Mapping-Retirement Orphaned Link Exclusion / Release
+// ============================================================================
+
+export interface ApplyEntraMappingRetirementLinkExclusionInput {
+  tenantId: string;
+  managedTenantId: string;
+  clientId: string;
+  mappingId: string;
+  linkId: string;
+  contactNameId: string;
+  entraTenantId: string;
+  entraObjectId: string;
+  reason: 'mapping_unmapped' | 'mapping_remapped';
+  deactivateContact: boolean;
+  /**
+   * Internal flag for multi-link callers (`unmapEntraMappingWithDb`, `remapEntraMappingWithDb`)
+   * that defer `excluded_contact_retained` queue cleanup to a single transaction-wide ascending
+   * `queue_item_id` lock pass after all links are processed. Defaults to `false`.
+   */
+  skipQueueDiscrepancyCleanup?: boolean;
+}
+
+export interface ApplyEntraMappingRetirementLinkExclusionResult {
+  linkId: string;
+  contactNameId: string;
+  entraObjectId: string;
+  linkDeactivated: boolean;
+  contactDeactivated: boolean;
+  preservedManualInactivity: boolean;
+  transitionId: string | null;
+}
+
+/**
+ * Reconciles a single active `entra_contact_links` row orphaned by unmapping or
+ * retargeting its owning mapping row inside the caller's transaction (F008).
+ *
+ * Always records an `exclusion` transition (never a `departure` transition and
+ * never `disabled_upstream`/`deleted_upstream`). When `deactivateContact` is
+ * `true`, deactivates sync-eligible active contacts with `excluded_by_filter`
+ * via `trackContactUpdates` while preserving manual-inactivity protection. When
+ * `deactivateContact` is `false`, leaves the local contact record untouched and
+ * releases only the orphaned link.
+ */
+export async function applyEntraMappingRetirementLinkExclusionInTrx(
+  trx: Knex.Transaction,
+  input: ApplyEntraMappingRetirementLinkExclusionInput
+): Promise<ApplyEntraMappingRetirementLinkExclusionResult> {
+  const db = tenantDb(trx, input.tenantId);
+  const now = trx.fn.now();
+
+  const linkRow = await db
+    .table('entra_contact_links')
+    .where({
+      link_id: input.linkId,
+      client_id: input.clientId,
+      entra_tenant_id: input.entraTenantId,
+      entra_object_id: input.entraObjectId,
+      is_active: true,
+    })
+    .first(['link_id', 'contact_name_id', 'client_id', 'is_active']);
+
+  if (!linkRow?.link_id) {
+    return {
+      linkId: input.linkId,
+      contactNameId: input.contactNameId,
+      entraObjectId: input.entraObjectId,
+      linkDeactivated: false,
+      contactDeactivated: false,
+      preservedManualInactivity: false,
+      transitionId: null,
+    };
+  }
+
+  const linkId = String(linkRow.link_id);
+  const contactNameId = String(linkRow.contact_name_id);
+
+  let contactDeactivated = false;
+  let preservedManualInactivity = false;
+
+  if (input.deactivateContact) {
+    const contactRow = await db
+      .table('contacts')
+      .where({
+        contact_name_id: contactNameId,
+        client_id: input.clientId,
+      })
+      .first(['contact_name_id', 'is_inactive', 'entra_sync_status_reason']);
+
+    if (contactRow?.contact_name_id) {
+      if (!contactRow.is_inactive && contactRow.entra_sync_status_reason === null) {
+        await trackContactUpdates(trx, input.tenantId, [contactNameId], ['is_inactive'], () =>
+          db
+            .table('contacts')
+            .where({
+              contact_name_id: contactNameId,
+              client_id: input.clientId,
+              is_inactive: false,
+            })
+            .whereNull('entra_sync_status_reason')
+            .update({
+              is_inactive: true,
+              entra_account_enabled: true,
+              entra_sync_status: 'inactive',
+              entra_sync_status_reason: 'excluded_by_filter',
+              last_entra_sync_at: now,
+              updated_at: now,
+            })
+        );
+        contactDeactivated = true;
+      } else if (contactRow.is_inactive && contactRow.entra_sync_status_reason === null) {
+        // Preserve manual inactivity: never stamp a sync status reason onto a
+        // contact an operator deactivated manually.
+        preservedManualInactivity = true;
+      }
+    }
+  }
+
+  await db
+    .table('entra_contact_links')
+    .where({
+      link_id: linkId,
+      client_id: input.clientId,
+      is_active: true,
+    })
+    .update({
+      is_active: false,
+      link_status: 'inactive',
+      last_synced_at: now,
+      updated_at: now,
+    });
+
+  if (input.deactivateContact && !input.skipQueueDiscrepancyCleanup) {
+    await clearExcludedContactRetainedDiscrepanciesWithDb(trx, {
+      tenantId: input.tenantId,
+      clientId: input.clientId,
+      entraTenantId: input.entraTenantId,
+      entraObjectId: input.entraObjectId,
+      clearedReason: input.reason,
+    });
+  }
+
+  const { transitionId } = await recordEntraContactLinkTransition(trx, {
+    tenantId: input.tenantId,
+    linkId,
+    managedTenantId: input.managedTenantId,
+    entraTenantId: input.entraTenantId,
+    entraObjectId: input.entraObjectId,
+    transitionKind: 'exclusion',
+    reason: input.reason,
+    fromClientId: input.clientId,
+    fromContactNameId: contactNameId,
+    fromMappingId: input.mappingId,
+    toClientId: null,
+    toContactNameId: null,
+    toMappingId: null,
+    sourceDeactivated: contactDeactivated,
+    discrepancySurfaced: false,
+    metadata: {
+      reconciliationAction: input.deactivateContact
+        ? 'deactivate_links_and_contacts'
+        : 'retain_contacts_release_links',
+      preservedManualInactivity,
+    },
+  });
+
+  return {
+    linkId,
+    contactNameId,
+    entraObjectId: input.entraObjectId,
+    linkDeactivated: true,
+    contactDeactivated,
+    preservedManualInactivity,
+    transitionId,
+  };
+}
+
+// ============================================================================
 // F027: Confirmed Departure (Disabled / Deleted) Reconciliation
 // ============================================================================
 
@@ -566,15 +749,17 @@ export async function applyEntraContactDepartureWithDb(
     // Strict total lock order Steps 1 & 2: lock entra_managed_tenants (FOR SHARE) and
     // active confirmed entra_client_tenant_mappings (ORDER BY mapping_id ASC, FOR SHARE)
     // BEFORE the per-identity advisory lock and entra_contact_links (FOR UPDATE).
-    // Empty activeMappings is allowed when expectedSiblingMappings is omitted, so
-    // valid departures on inactive mappings continue to work.
-    const { managedTenantId: resolvedManagedTenantId } =
+    // Empty activeMappings or absent directory is allowed when expectedSiblingMappings
+    // is omitted, so valid departures on inactive/missing mappings continue to work.
+    const { managedTenantId: lockedManagedTenantId } =
       await lockAndValidateManagedDirectoryMappings(trx, {
         tenantId: input.tenantId,
         managedTenantId: input.managedTenantId,
         entraTenantId: transition.identity.entraTenantId,
         expectedSiblingMappings: input.expectedSiblingMappings,
+        allowMissingDirectory: input.expectedSiblingMappings === undefined,
       });
+    const resolvedManagedTenantId = lockedManagedTenantId || input.managedTenantId || null;
 
     // Strict total lock order Step 3: per-identity transaction-scoped advisory lock.
     await acquireEntraIdentityTransitionLock(trx, {
@@ -929,7 +1114,8 @@ export async function applyEntraContactReturnWithDb(
       );
     }
 
-    // Strict total lock order Step 3: per-identity transaction-scoped advisory lock.
+    // Strict total lock order Step 3: per-identity transaction-scoped advisory lock
+    // (delegates to canonical lockEntraIdentityAdvisoryInTrx shared with S14).
     await acquireEntraIdentityTransitionLock(trx, {
       tenantId: input.tenantId,
       entraTenantId: input.user.entraTenantId,
@@ -1540,7 +1726,7 @@ export async function reconcilePlannedDirectoryTransfers(
  * when `dryRun: true`.
  */
 export async function clearResolvedExcludedDiscrepanciesForPlanWithDb(
-  knex: Knex,
+  knex: Knex | Knex.Transaction,
   plan: EntraDirectorySyncPlan,
   options?: { dryRun?: boolean; targetClientId?: string | null }
 ): Promise<{ resolved: number; queueItemIds: string[] }> {
@@ -1553,7 +1739,11 @@ export async function clearResolvedExcludedDiscrepanciesForPlanWithDb(
       ? options.targetClientId.trim()
       : null;
 
-  const resolvedIds: string[] = [];
+  const targetsByEntraTenantId = new Map<
+    string,
+    Array<{ clientId: string; entraObjectId: string }>
+  >();
+
   for (const transition of plan.transitions) {
     if (transition.kind !== 'same_owner') {
       continue;
@@ -1561,17 +1751,44 @@ export async function clearResolvedExcludedDiscrepanciesForPlanWithDb(
     if (targetClientId && transition.targetClientId !== targetClientId) {
       continue;
     }
-    const cleared = await clearExcludedContactRetainedDiscrepanciesWithDb(knex, {
-      tenantId: plan.tenantId,
-      clientId: transition.targetClientId,
-      entraTenantId: transition.identity.entraTenantId,
-      entraObjectId: transition.identity.entraObjectId,
-      clearedReason: 'matched_again',
-      snapshotId: plan.snapshotId,
-      snapshotRevision: plan.snapshotRevision,
-    });
-    resolvedIds.push(...cleared.queueItemIds);
+    const normalizedEntraTenantId = normalizeEntraId(transition.identity.entraTenantId);
+    const scopedClientId =
+      typeof transition.targetClientId === 'string' ? transition.targetClientId.trim() : '';
+    const normalizedEntraObjectId = normalizeEntraId(transition.identity.entraObjectId);
+    if (!normalizedEntraTenantId || !scopedClientId || !normalizedEntraObjectId) {
+      continue;
+    }
+    const existing = targetsByEntraTenantId.get(normalizedEntraTenantId);
+    if (existing) {
+      existing.push({ clientId: scopedClientId, entraObjectId: normalizedEntraObjectId });
+    } else {
+      targetsByEntraTenantId.set(normalizedEntraTenantId, [
+        { clientId: scopedClientId, entraObjectId: normalizedEntraObjectId },
+      ]);
+    }
   }
 
-  return { resolved: resolvedIds.length, queueItemIds: resolvedIds };
+  if (targetsByEntraTenantId.size === 0) {
+    return { resolved: 0, queueItemIds: [] };
+  }
+
+  const sortedEntraTenantIds = Array.from(targetsByEntraTenantId.keys()).sort(compareCanonical);
+
+  return withTransaction(knex, async (trx) => {
+    const resolvedIds: string[] = [];
+    for (const entraTenantId of sortedEntraTenantIds) {
+      const targets = targetsByEntraTenantId.get(entraTenantId)!;
+      const cleared = await clearExcludedContactRetainedDiscrepanciesBatchWithDb(trx, {
+        tenantId: plan.tenantId,
+        entraTenantId,
+        targets,
+        clearedReason: 'matched_again',
+        snapshotId: plan.snapshotId,
+        snapshotRevision: plan.snapshotRevision,
+      });
+      resolvedIds.push(...cleared.queueItemIds);
+    }
+
+    return { resolved: resolvedIds.length, queueItemIds: resolvedIds };
+  });
 }
