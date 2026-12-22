@@ -52,6 +52,11 @@ import {
 import { loadManagedDirectorySyncContextWithDb } from '@ee/lib/integrations/entra/sync/syncPlanner';
 import { executeEntraSync } from '@ee/lib/integrations/entra/sync/syncEngine';
 import {
+  markDeletedEntraUsersInactive,
+  markDisabledEntraUsersInactive,
+  markExcludedEntraUsersInactive,
+} from '@ee/lib/integrations/entra/sync/disableHandler';
+import {
   dismissEntraQueueItem,
   queueAmbiguousEntraMatch,
   resolveEntraQueueToExistingContact,
@@ -464,6 +469,7 @@ describe('Entra stale-worker re-evaluation and failed-transition recovery (S8 â€
     await runManagedDirectorySyncWithDb(db, {
       tenantId: env.tenantId,
       managedTenantId: env.managedTenantId,
+      nowMs: Date.parse(t0),
       collectSnapshot: async () => snap0,
     });
 
@@ -544,6 +550,7 @@ describe('Entra stale-worker re-evaluation and failed-transition recovery (S8 â€
       runManagedDirectorySyncWithDb(db, {
         tenantId: env.tenantId,
         managedTenantId: env.managedTenantId,
+        nowMs: Date.parse(t2Fresh),
         initialExpectedSiblingMappings: staleSiblings,
         collectSnapshot: async (_ctx, attempt) =>
           attempt === 0 ? staleSnapshotForA : freshSnapshotForB,
@@ -554,6 +561,7 @@ describe('Entra stale-worker re-evaluation and failed-transition recovery (S8 â€
       runManagedDirectorySyncWithDb(db, {
         tenantId: env.tenantId,
         managedTenantId: env.managedTenantId,
+        nowMs: Date.parse(t2Fresh),
         collectSnapshot: async () => freshSnapshotForB,
       }),
     ]);
@@ -669,15 +677,18 @@ describe('Entra stale-worker re-evaluation and failed-transition recovery (S8 â€
       }
     );
 
+    const t3NewbieMs = Date.parse('2026-12-22T10:10:00.000Z');
     await Promise.all([
       runManagedDirectorySyncWithDb(db, {
         tenantId: env.tenantId,
         managedTenantId: env.managedTenantId,
+        nowMs: t3NewbieMs,
         collectSnapshot: async () => newbieSnap,
       }),
       runManagedDirectorySyncWithDb(db, {
         tenantId: env.tenantId,
         managedTenantId: env.managedTenantId,
+        nowMs: t3NewbieMs,
         collectSnapshot: async () => newbieSnap,
       }),
     ]);
@@ -742,6 +753,7 @@ describe('Entra stale-worker re-evaluation and failed-transition recovery (S8 â€
     await runManagedDirectorySyncWithDb(db, {
       tenantId: env.tenantId,
       managedTenantId: env.managedTenantId,
+      nowMs: Date.parse(t0),
       collectSnapshot: async () => snapInitial,
     });
 
@@ -1149,6 +1161,7 @@ describe('Entra stale-worker re-evaluation and failed-transition recovery (S8 â€
     await runManagedDirectorySyncWithDb(db, {
       tenantId: tenant1.tenantId,
       managedTenantId: tenant1.managedTenantId,
+      nowMs: Date.parse('2026-12-22T12:00:00.000Z'),
       collectSnapshot: async () => snapT1Initial,
     });
 
@@ -1227,6 +1240,7 @@ describe('Entra stale-worker re-evaluation and failed-transition recovery (S8 â€
     await runManagedDirectorySyncWithDb(db, {
       tenantId: tenant2.tenantId,
       managedTenantId: tenant2.managedTenantId,
+      nowMs: Date.parse('2026-12-22T12:05:00.000Z'),
       collectSnapshot: async () => snapT2Earlier,
     });
 
@@ -2378,5 +2392,473 @@ describe('Entra stale-worker re-evaluation and failed-transition recovery (S8 â€
       lastSnapshotRevision: 'rev-base',
       lastSnapshotCollectedAt: tCommitted,
     });
+  }, HOOK_TIMEOUT);
+
+  it('S8 turn-2 repair #1 (PG): excludes blocked enable rows before LIMIT so limit=1 never starves block phase or other identities', async () => {
+    const env = await seedSharedDirectory();
+    const baseMs = Date.parse('2026-12-22T20:00:00.000Z');
+    const sharedCreatedAt = new Date(baseMs).toISOString();
+
+    const executedIds: string[] = [];
+    const registry = new EntraTransitionEffectRegistry();
+    registry.register({
+      effectType: 'repair_block',
+      plan: () => [],
+      execute: async (eff) => {
+        executedIds.push(`block:${eff.effectId}`);
+      },
+    });
+    registry.register({
+      effectType: 'repair_enable',
+      plan: () => [],
+      execute: async (eff) => {
+        executedIds.push(`enable:${eff.effectId}`);
+      },
+    });
+
+    // Part A: Same identity, identical created_at, enable UUID sorts lexicographically BEFORE block UUID.
+    const objSameId = 'obj-repair1-same-id';
+    const trSameId = randomUUID();
+    const contactSameId = randomUUID();
+    const linkSameId = randomUUID();
+    const enableFirstId = '00000000-0000-4000-8000-000000000001';
+    const blockLaterId = 'ffffffff-ffff-4fff-8fff-ffffffffffff';
+
+    await db('contacts').insert({
+      tenant: env.tenantId,
+      contact_name_id: contactSameId,
+      client_id: env.clientB,
+      full_name: 'Starve Same Identity',
+      email: 'starve.same@shared.test',
+      is_inactive: false,
+    });
+    await db('entra_contact_links').insert({
+      tenant: env.tenantId,
+      link_id: linkSameId,
+      contact_name_id: contactSameId,
+      client_id: env.clientB,
+      entra_tenant_id: env.entraTenantId,
+      entra_object_id: objSameId,
+      link_status: ENTRA_PENDING_RECONCILIATION_LINK_STATUS,
+      is_active: false,
+      metadata: JSON.stringify({ pendingReconciliationTransitionId: trSameId }),
+    });
+    await db('entra_transition_pending_effects').insert([
+      {
+        tenant: env.tenantId,
+        effect_id: enableFirstId,
+        transition_id: trSameId,
+        link_id: linkSameId,
+        managed_tenant_id: env.managedTenantId,
+        entra_tenant_id: env.entraTenantId,
+        entra_object_id: objSameId,
+        transition_kind: 'transfer',
+        effect_type: 'repair_enable',
+        phase: 'enable',
+        dedupe_key: `${trSameId}:enable`,
+        payload: JSON.stringify({}),
+        status: 'pending',
+        attempt_count: 0,
+        max_attempts: 5,
+        created_at: sharedCreatedAt,
+        updated_at: sharedCreatedAt,
+      },
+      {
+        tenant: env.tenantId,
+        effect_id: blockLaterId,
+        transition_id: trSameId,
+        link_id: linkSameId,
+        managed_tenant_id: env.managedTenantId,
+        entra_tenant_id: env.entraTenantId,
+        entra_object_id: objSameId,
+        transition_kind: 'transfer',
+        effect_type: 'repair_block',
+        phase: 'block',
+        dedupe_key: `${trSameId}:block`,
+        payload: JSON.stringify({}),
+        status: 'pending',
+        attempt_count: 0,
+        max_attempts: 5,
+        created_at: sharedCreatedAt,
+        updated_at: sharedCreatedAt,
+      },
+    ]);
+
+    // First limit=1 drain MUST skip the blocked enable in SQL, pick & complete the block row,
+    // and leave the link pending until enable completes.
+    const pass1 = await drainPendingEntraTransitionEffectsWithDb(db, {
+      tenantId: env.tenantId,
+      managedTenantId: env.managedTenantId,
+      registry,
+      limit: 1,
+      nowMs: baseMs,
+    });
+    expect(pass1.processed).toBe(1);
+    expect(pass1.completed).toBe(1);
+    expect(pass1.linksPromoted).toBe(0);
+    expect(pass1.outcomes.map((o) => o.effectId)).toEqual([blockLaterId]);
+    expect(executedIds).toEqual([`block:${blockLaterId}`]);
+
+    const linkAfterPass1 = await db('entra_contact_links')
+      .where({ tenant: env.tenantId, link_id: linkSameId })
+      .first();
+    expect(linkAfterPass1.link_status).toBe(ENTRA_PENDING_RECONCILIATION_LINK_STATUS);
+    expect(linkAfterPass1.is_active).toBe(false);
+
+    // Second limit=1 drain picks & completes the now-unblocked enable row and promotes the link!
+    const pass2 = await drainPendingEntraTransitionEffectsWithDb(db, {
+      tenantId: env.tenantId,
+      managedTenantId: env.managedTenantId,
+      registry,
+      limit: 1,
+      nowMs: baseMs + 1_000,
+    });
+    expect(pass2.processed).toBe(1);
+    expect(pass2.completed).toBe(1);
+    expect(pass2.linksPromoted).toBe(1);
+    expect(pass2.outcomes.map((o) => o.effectId)).toEqual([enableFirstId]);
+    expect(executedIds).toEqual([`block:${blockLaterId}`, `enable:${enableFirstId}`]);
+
+    const linkAfterPass2 = await db('entra_contact_links')
+      .where({ tenant: env.tenantId, link_id: linkSameId })
+      .first();
+    expect(linkAfterPass2.link_status).toBe('active');
+    expect(linkAfterPass2.is_active).toBe(true);
+
+    // Part B: Cross-identity starvation under limit=1 â€” blocked enable rows whose block row
+    // is backed off or exhausted MUST NOT crowd out another identity's runnable effect.
+    const backedOffBlockId = randomUUID();
+    const backedOffEnableId = randomUUID();
+    const exhaustedBlockId = randomUUID();
+    const exhaustedEnableId = randomUUID();
+    const otherRunnableId = randomUUID();
+
+    await db('entra_transition_pending_effects').insert([
+      {
+        tenant: env.tenantId,
+        effect_id: backedOffBlockId,
+        managed_tenant_id: env.managedTenantId,
+        entra_tenant_id: env.entraTenantId,
+        entra_object_id: 'obj-repair1-backedoff',
+        transition_kind: 'transfer',
+        effect_type: 'repair_block',
+        phase: 'block',
+        dedupe_key: `repair1-backedoff-b-${backedOffBlockId}`,
+        payload: JSON.stringify({}),
+        status: 'failed',
+        attempt_count: 1,
+        max_attempts: 5,
+        next_attempt_at: new Date(baseMs + 60_000).toISOString(),
+        created_at: new Date(baseMs - 40_000).toISOString(),
+        updated_at: new Date(baseMs - 40_000).toISOString(),
+      },
+      {
+        tenant: env.tenantId,
+        effect_id: backedOffEnableId,
+        managed_tenant_id: env.managedTenantId,
+        entra_tenant_id: env.entraTenantId,
+        entra_object_id: 'obj-repair1-backedoff',
+        transition_kind: 'transfer',
+        effect_type: 'repair_enable',
+        phase: 'enable',
+        dedupe_key: `repair1-backedoff-e-${backedOffEnableId}`,
+        payload: JSON.stringify({}),
+        status: 'pending',
+        attempt_count: 0,
+        max_attempts: 5,
+        created_at: new Date(baseMs - 39_000).toISOString(),
+        updated_at: new Date(baseMs - 39_000).toISOString(),
+      },
+      {
+        tenant: env.tenantId,
+        effect_id: exhaustedBlockId,
+        managed_tenant_id: env.managedTenantId,
+        entra_tenant_id: env.entraTenantId,
+        entra_object_id: 'obj-repair1-exhausted',
+        transition_kind: 'transfer',
+        effect_type: 'repair_block',
+        phase: 'block',
+        dedupe_key: `repair1-exhausted-b-${exhaustedBlockId}`,
+        payload: JSON.stringify({}),
+        status: 'failed',
+        attempt_count: 5,
+        max_attempts: 5,
+        next_attempt_at: null,
+        created_at: new Date(baseMs - 30_000).toISOString(),
+        updated_at: new Date(baseMs - 30_000).toISOString(),
+      },
+      {
+        tenant: env.tenantId,
+        effect_id: exhaustedEnableId,
+        managed_tenant_id: env.managedTenantId,
+        entra_tenant_id: env.entraTenantId,
+        entra_object_id: 'obj-repair1-exhausted',
+        transition_kind: 'transfer',
+        effect_type: 'repair_enable',
+        phase: 'enable',
+        dedupe_key: `repair1-exhausted-e-${exhaustedEnableId}`,
+        payload: JSON.stringify({}),
+        status: 'pending',
+        attempt_count: 0,
+        max_attempts: 5,
+        created_at: new Date(baseMs - 29_000).toISOString(),
+        updated_at: new Date(baseMs - 29_000).toISOString(),
+      },
+      {
+        tenant: env.tenantId,
+        effect_id: otherRunnableId,
+        managed_tenant_id: env.managedTenantId,
+        entra_tenant_id: env.entraTenantId,
+        entra_object_id: 'obj-repair1-other-runnable',
+        transition_kind: 'transfer',
+        effect_type: 'repair_enable',
+        phase: 'enable',
+        dedupe_key: `repair1-other-e-${otherRunnableId}`,
+        payload: JSON.stringify({}),
+        status: 'pending',
+        attempt_count: 0,
+        max_attempts: 5,
+        created_at: new Date(baseMs).toISOString(),
+        updated_at: new Date(baseMs).toISOString(),
+      },
+    ]);
+
+    const crossIdentityDrain = await drainPendingEntraTransitionEffectsWithDb(db, {
+      tenantId: env.tenantId,
+      managedTenantId: env.managedTenantId,
+      registry,
+      limit: 1,
+      nowMs: baseMs,
+    });
+    expect(crossIdentityDrain.processed).toBe(1);
+    expect(crossIdentityDrain.completed).toBe(1);
+    expect(crossIdentityDrain.outcomes.map((o) => o.effectId)).toEqual([otherRunnableId]);
+  }, HOOK_TIMEOUT);
+
+  it('S8 turn-2 repair #2 (PG): legacy disableHandler writers serialize cleanly against concurrent planned transfers with zero deadlocks and preserve pending_reconciliation', async () => {
+    const env = await seedSharedDirectory();
+    const blockRegistry = new EntraTransitionEffectRegistry();
+    blockRegistry.register({
+      effectType: 'race_portal_block',
+      plan: (ctx) =>
+        ctx.transitionKind === 'transfer'
+          ? [{ effectType: 'race_portal_block', phase: 'block', dedupeKey: `${ctx.transitionId}:b` }]
+          : [],
+      execute: async () => {},
+    });
+
+    const cases: Array<{
+      name: string;
+      withBlockEffect: boolean;
+      runFallback: (ref: { entraTenantId: string; entraObjectId: string }) => Promise<number>;
+      expectedReason: string;
+    }> = [
+      {
+        name: 'disabled-no-effects',
+        withBlockEffect: false,
+        runFallback: (ref) => markDisabledEntraUsersInactive(env.tenantId, env.clientA, [ref]),
+        expectedReason: 'disabled_upstream',
+      },
+      {
+        name: 'disabled-with-pending-reconciliation',
+        withBlockEffect: true,
+        runFallback: (ref) => markDisabledEntraUsersInactive(env.tenantId, env.clientA, [ref]),
+        expectedReason: 'disabled_upstream',
+      },
+      {
+        name: 'excluded-no-effects',
+        withBlockEffect: false,
+        runFallback: (ref) => markExcludedEntraUsersInactive(env.tenantId, env.clientA, [ref]),
+        expectedReason: 'excluded_by_filter',
+      },
+      {
+        name: 'excluded-with-pending-reconciliation',
+        withBlockEffect: true,
+        runFallback: (ref) => markExcludedEntraUsersInactive(env.tenantId, env.clientA, [ref]),
+        expectedReason: 'excluded_by_filter',
+      },
+      {
+        name: 'deleted-no-effects',
+        withBlockEffect: false,
+        runFallback: (ref) => markDeletedEntraUsersInactive(env.tenantId, env.clientA, [ref]),
+        expectedReason: 'deleted_upstream',
+      },
+      {
+        name: 'deleted-with-pending-reconciliation',
+        withBlockEffect: true,
+        runFallback: (ref) => markDeletedEntraUsersInactive(env.tenantId, env.clientA, [ref]),
+        expectedReason: 'deleted_upstream',
+      },
+    ];
+
+    let pendingReconciliationRef: { entraTenantId: string; entraObjectId: string; clientBContactId: string; linkId: string } | null = null;
+
+    for (let i = 0; i < cases.length; i += 1) {
+      const testCase = cases[i];
+      const objId = `obj-legacy-race-${i}-${testCase.name}`;
+      const email = `legacy.race.${i}@shared.test`;
+      const contactAId = randomUUID();
+      const linkId = randomUUID();
+
+      await db('contacts').insert({
+        tenant: env.tenantId,
+        contact_name_id: contactAId,
+        client_id: env.clientA,
+        full_name: `Race User ${i}`,
+        email,
+        is_inactive: false,
+      });
+      await db('entra_contact_links').insert({
+        tenant: env.tenantId,
+        link_id: linkId,
+        contact_name_id: contactAId,
+        client_id: env.clientA,
+        entra_tenant_id: env.entraTenantId,
+        entra_object_id: objId,
+        link_status: 'active',
+        is_active: true,
+      });
+
+      const ref = { entraTenantId: env.entraTenantId, entraObjectId: objId };
+      const transferPromise = executeEntraContactTransferWithDb(db, {
+        tenantId: env.tenantId,
+        managedTenantId: env.managedTenantId,
+        fromClientId: env.clientA,
+        fromContactNameId: contactAId,
+        fromLinkId: linkId,
+        fromMappingId: env.mappingA,
+        expectedFromMappingRevision: 1,
+        toClientId: env.clientB,
+        toMappingId: env.mappingB,
+        expectedToMappingRevision: 1,
+        user: buildSnapshotUser(env.entraTenantId, objId, email),
+        snapshotId: `snap-legacy-race-${i}`,
+        snapshotRevision: `rev-legacy-race-${i}`,
+        snapshotCollectedAt: nextMonotonicSnapshotIso(),
+        snapshotComplete: true,
+        ...(testCase.withBlockEffect ? { effectRegistry: blockRegistry } : {}),
+      });
+      const fallbackPromise = testCase.runFallback(ref);
+
+      const [transferOutcome, fallbackOutcome] = await Promise.allSettled([
+        transferPromise,
+        fallbackPromise,
+      ]);
+
+      // Zero PostgreSQL deadlocks (40P01) allowed across either competitor.
+      for (const outcome of [transferOutcome, fallbackOutcome]) {
+        if (outcome.status === 'rejected') {
+          expect((outcome.reason as { code?: string })?.code).not.toBe('40P01');
+        }
+      }
+
+      const linksAfter = await db('entra_contact_links').where({
+        tenant: env.tenantId,
+        entra_tenant_id: env.entraTenantId,
+        entra_object_id: objId,
+      });
+      expect(linksAfter).toHaveLength(1);
+      const canonicalLink = linksAfter[0];
+
+      if (transferOutcome.status === 'fulfilled') {
+        expect(transferOutcome.value.action).toBe('transferred');
+        if (transferOutcome.value.action !== 'transferred') {
+          throw new Error('expected transferred');
+        }
+        expect(canonicalLink.client_id).toBe(env.clientB);
+        if (testCase.withBlockEffect) {
+          expect(canonicalLink.link_status).toBe(ENTRA_PENDING_RECONCILIATION_LINK_STATUS);
+          expect(canonicalLink.is_active).toBe(false);
+          if (fallbackOutcome.status === 'rejected') {
+            expect(fallbackOutcome.reason).toMatchObject({ code: 'PENDING_RECONCILIATION' });
+          } else {
+            expect(fallbackOutcome.value).toBe(0);
+          }
+          if (!pendingReconciliationRef) {
+            pendingReconciliationRef = {
+              entraTenantId: env.entraTenantId,
+              entraObjectId: objId,
+              clientBContactId: transferOutcome.value.toContactNameId,
+              linkId: transferOutcome.value.linkId,
+            };
+          }
+        } else {
+          expect(canonicalLink.link_status).toBe('active');
+          expect(canonicalLink.is_active).toBe(true);
+          expect(fallbackOutcome.status).toBe('fulfilled');
+          if (fallbackOutcome.status === 'fulfilled') {
+            expect(fallbackOutcome.value).toBe(0);
+          }
+        }
+        // Client B's contact MUST remain completely intact and active!
+        const contactB = await db('contacts')
+          .where({
+            tenant: env.tenantId,
+            contact_name_id: transferOutcome.value.toContactNameId,
+            client_id: env.clientB,
+          })
+          .first();
+        expect(contactB.is_inactive).toBe(false);
+        expect(contactB.entra_sync_status_reason).toBeNull();
+      } else {
+        // Fallback won first -> transfer MUST reject with PRIOR_OWNER_MISMATCH (never overwrite).
+        expect(transferOutcome.reason).toMatchObject({ code: 'PRIOR_OWNER_MISMATCH' });
+        expect(fallbackOutcome.status).toBe('fulfilled');
+        if (fallbackOutcome.status === 'fulfilled') {
+          expect(fallbackOutcome.value).toBe(1);
+        }
+        expect(canonicalLink.client_id).toBe(env.clientA);
+        expect(canonicalLink.is_active).toBe(false);
+        expect(canonicalLink.link_status).toBe('inactive');
+        const contactA = await db('contacts')
+          .where({ tenant: env.tenantId, contact_name_id: contactAId, client_id: env.clientA })
+          .first();
+        expect(contactA.is_inactive).toBe(true);
+        expect(contactA.entra_sync_status_reason).toBe(testCase.expectedReason);
+      }
+    }
+
+    // Explicitly verify all 3 legacy writers refuse to mutate a pending_reconciliation identity
+    // owned by the scoped client.
+    const guardObjId = 'obj-legacy-pending-guard';
+    const guardContactId = randomUUID();
+    const guardLinkId = randomUUID();
+    await db('contacts').insert({
+      tenant: env.tenantId,
+      contact_name_id: guardContactId,
+      client_id: env.clientB,
+      full_name: 'Pending Guard User',
+      email: 'pending.guard@shared.test',
+      is_inactive: false,
+    });
+    await db('entra_contact_links').insert({
+      tenant: env.tenantId,
+      link_id: guardLinkId,
+      contact_name_id: guardContactId,
+      client_id: env.clientB,
+      entra_tenant_id: env.entraTenantId,
+      entra_object_id: guardObjId,
+      link_status: ENTRA_PENDING_RECONCILIATION_LINK_STATUS,
+      is_active: false,
+    });
+    const guardRef = { entraTenantId: env.entraTenantId, entraObjectId: guardObjId };
+    await expect(
+      markDisabledEntraUsersInactive(env.tenantId, env.clientB, [guardRef])
+    ).rejects.toMatchObject({ code: 'PENDING_RECONCILIATION' });
+    await expect(
+      markExcludedEntraUsersInactive(env.tenantId, env.clientB, [guardRef])
+    ).rejects.toMatchObject({ code: 'PENDING_RECONCILIATION' });
+    await expect(
+      markDeletedEntraUsersInactive(env.tenantId, env.clientB, [guardRef])
+    ).rejects.toMatchObject({ code: 'PENDING_RECONCILIATION' });
+
+    const guardLinkAfter = await db('entra_contact_links')
+      .where({ tenant: env.tenantId, link_id: guardLinkId })
+      .first();
+    expect(guardLinkAfter.link_status).toBe(ENTRA_PENDING_RECONCILIATION_LINK_STATUS);
+    const guardContactAfter = await db('contacts')
+      .where({ tenant: env.tenantId, contact_name_id: guardContactId })
+      .first();
+    expect(guardContactAfter.is_inactive).toBe(false);
   }, HOOK_TIMEOUT);
 });

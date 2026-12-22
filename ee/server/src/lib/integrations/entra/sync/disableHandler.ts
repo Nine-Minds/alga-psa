@@ -1,6 +1,11 @@
 import { createTenantKnex, runWithTenant } from '@/lib/db';
 import { tenantDb, withTransaction } from '@alga-psa/db';
 import { trackContactUpdates } from '@alga-psa/shared/lib/contacts/contactEvents';
+import {
+  acquireEntraIdentityTransitionLock,
+  assertNotPendingReconciliation,
+  selectCanonicalEntraLinkForUpdate,
+} from './transitionCommitGuards';
 
 export interface EntraIdentityRef {
   entraTenantId: string;
@@ -30,33 +35,77 @@ async function markIdentityInactive(
     return withTransaction(knex, async (trx) => {
       const db = tenantDb(trx, tenantId);
       const now = trx.fn.now();
-      const links = await db.table('entra_contact_links')
-        .where({
-          client_id: scopedClientId,
-          entra_tenant_id: identity.entraTenantId,
-          entra_object_id: identity.entraObjectId,
-        })
-        .select(['contact_name_id']);
 
-      if (links.length === 0) {
+      // Strict total lock order Step 3: per-identity transaction-scoped advisory lock.
+      await acquireEntraIdentityTransitionLock(trx, {
+        tenantId,
+        entraTenantId: identity.entraTenantId,
+        entraObjectId: identity.entraObjectId,
+      });
+
+      // Strict total lock order Step 4: lock canonical entra_contact_links row (FOR UPDATE).
+      const existingLink = await selectCanonicalEntraLinkForUpdate(
+        trx,
+        tenantId,
+        identity.entraTenantId,
+        identity.entraObjectId
+      );
+
+      if (!existingLink?.link_id) {
         return 0;
       }
 
-      const linkedContactIds = links.map((row: any) => String(row.contact_name_id));
-      const contactQuery = db.table('contacts')
-        .where({ client_id: scopedClientId })
-        .whereIn('contact_name_id', linkedContactIds);
+      // Refuse legacy mutations while the identity is mid-recovery.
+      await assertNotPendingReconciliation(trx, {
+        tenantId,
+        entraTenantId: identity.entraTenantId,
+        entraObjectId: identity.entraObjectId,
+        existingLink,
+      });
+
+      if (String(existingLink.client_id ?? '') !== scopedClientId) {
+        return 0;
+      }
+
+      const contactNameId = String(existingLink.contact_name_id);
+      const contactQuery = db
+        .table('contacts')
+        .where({
+          client_id: scopedClientId,
+          contact_name_id: contactNameId,
+        });
       if (protectSharedMailboxes) {
         contactQuery.whereRaw('contact_kind IS DISTINCT FROM ?', ['shared_mailbox']);
       }
-      const contacts = await contactQuery.select(['contact_name_id']);
-      const contactIds = contacts.map((row: any) => String(row.contact_name_id));
-      if (contactIds.length === 0) return 0;
+      const eligibleContact = await contactQuery.first(['contact_name_id']);
+      if (!eligibleContact?.contact_name_id) {
+        return 0;
+      }
 
-      await trackContactUpdates(trx, tenantId, contactIds, ['is_inactive'], () =>
-        db.table('contacts')
-          .where({ client_id: scopedClientId })
-          .whereIn('contact_name_id', contactIds)
+      // Step 4 write before Step 5 write: update entra_contact_links before contacts.
+      await db
+        .table('entra_contact_links')
+        .where({
+          link_id: existingLink.link_id,
+          client_id: scopedClientId,
+          entra_tenant_id: identity.entraTenantId,
+          entra_object_id: identity.entraObjectId,
+          contact_name_id: contactNameId,
+        })
+        .update({
+          is_active: false,
+          link_status: 'inactive',
+          last_synced_at: now,
+          updated_at: now,
+        });
+
+      await trackContactUpdates(trx, tenantId, [contactNameId], ['is_inactive'], () =>
+        db
+          .table('contacts')
+          .where({
+            client_id: scopedClientId,
+            contact_name_id: contactNameId,
+          })
           .update({
             is_inactive: true,
             entra_account_enabled: accountEnabled,
@@ -67,21 +116,7 @@ async function markIdentityInactive(
           })
       );
 
-      await db.table('entra_contact_links')
-        .where({
-          client_id: scopedClientId,
-          entra_tenant_id: identity.entraTenantId,
-          entra_object_id: identity.entraObjectId,
-        })
-        .whereIn('contact_name_id', contactIds)
-        .update({
-          is_active: false,
-          link_status: 'inactive',
-          last_synced_at: now,
-          updated_at: now,
-        });
-
-      return contactIds.length;
+      return 1;
     });
   });
 }
@@ -241,30 +276,83 @@ export async function markExcludedEntraUsersInactive(
       const { knex } = await createTenantKnex();
       return withTransaction(knex, async (trx) => {
         const db = tenantDb(trx, tenantId);
-        const activeLinks = await db.table('entra_contact_links')
+
+        // Strict total lock order Step 3: per-identity transaction-scoped advisory lock.
+        await acquireEntraIdentityTransitionLock(trx, {
+          tenantId,
+          entraTenantId: identity.entraTenantId,
+          entraObjectId: identity.entraObjectId,
+        });
+
+        // Strict total lock order Step 4: lock canonical entra_contact_links row (FOR UPDATE).
+        const existingLink = await selectCanonicalEntraLinkForUpdate(
+          trx,
+          tenantId,
+          identity.entraTenantId,
+          identity.entraObjectId
+        );
+
+        if (!existingLink?.link_id) {
+          return 0;
+        }
+
+        // Refuse legacy mutations while the identity is mid-recovery.
+        await assertNotPendingReconciliation(trx, {
+          tenantId,
+          entraTenantId: identity.entraTenantId,
+          entraObjectId: identity.entraObjectId,
+          existingLink,
+        });
+
+        if (
+          String(existingLink.client_id ?? '') !== scopedClientId ||
+          !Boolean(existingLink.is_active)
+        ) {
+          return 0;
+        }
+
+        const contactNameId = String(existingLink.contact_name_id);
+        const eligibleContact = await db
+          .table('contacts')
           .where({
+            client_id: scopedClientId,
+            contact_name_id: contactNameId,
+            is_inactive: false,
+          })
+          .whereNull('entra_sync_status_reason')
+          .first(['contact_name_id']);
+        if (!eligibleContact?.contact_name_id) {
+          return 0;
+        }
+
+        const now = trx.fn.now();
+
+        // Step 4 write before Step 5 write: update entra_contact_links before contacts.
+        await db
+          .table('entra_contact_links')
+          .where({
+            link_id: existingLink.link_id,
             client_id: scopedClientId,
             entra_tenant_id: identity.entraTenantId,
             entra_object_id: identity.entraObjectId,
+            contact_name_id: contactNameId,
             is_active: true,
           })
-          .select(['contact_name_id']);
-        if (activeLinks.length === 0) return 0;
+          .update({
+            is_active: false,
+            link_status: 'inactive',
+            last_synced_at: now,
+            updated_at: now,
+          });
 
-        const contactIds = activeLinks.map((row: any) => String(row.contact_name_id));
-        const eligibleContacts = await db.table('contacts')
-          .where({ client_id: scopedClientId, is_inactive: false })
-          .whereIn('contact_name_id', contactIds)
-          .whereNull('entra_sync_status_reason')
-          .select(['contact_name_id']);
-        const eligibleIds = eligibleContacts.map((row: any) => String(row.contact_name_id));
-        if (eligibleIds.length === 0) return 0;
-
-        const now = trx.fn.now();
-        await trackContactUpdates(trx, tenantId, eligibleIds, ['is_inactive'], () =>
-          db.table('contacts')
-            .where({ client_id: scopedClientId, is_inactive: false })
-            .whereIn('contact_name_id', eligibleIds)
+        await trackContactUpdates(trx, tenantId, [contactNameId], ['is_inactive'], () =>
+          db
+            .table('contacts')
+            .where({
+              client_id: scopedClientId,
+              contact_name_id: contactNameId,
+              is_inactive: false,
+            })
             .whereNull('entra_sync_status_reason')
             .update({
               is_inactive: true,
@@ -275,16 +363,8 @@ export async function markExcludedEntraUsersInactive(
               updated_at: now,
             })
         );
-        await db.table('entra_contact_links')
-          .where({
-            client_id: scopedClientId,
-            entra_tenant_id: identity.entraTenantId,
-            entra_object_id: identity.entraObjectId,
-            is_active: true,
-          })
-          .whereIn('contact_name_id', eligibleIds)
-          .update({ is_active: false, link_status: 'inactive', last_synced_at: now, updated_at: now });
-        return eligibleIds.length;
+
+        return 1;
       });
     });
   }

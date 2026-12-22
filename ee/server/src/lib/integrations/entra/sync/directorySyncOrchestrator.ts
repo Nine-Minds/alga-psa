@@ -1,6 +1,7 @@
 import type { Knex } from 'knex';
 import type { EntraDirectorySnapshot } from '../snapshot/types';
 import {
+  DEFAULT_ENTRA_MAX_SNAPSHOT_AGE_MS,
   type EntraContactLinkGuardError,
   type EntraContactLinkGuardErrorCode,
   type EntraExpectedSiblingMapping,
@@ -287,6 +288,10 @@ export async function runManagedDirectorySyncWithDb(
     typeof input.targetClientId === 'string' && input.targetClientId.trim().length > 0
       ? input.targetClientId.trim()
       : null;
+  const maxSnapshotAgeMs =
+    input.maxSnapshotAgeMs !== undefined
+      ? input.maxSnapshotAgeMs
+      : DEFAULT_ENTRA_MAX_SNAPSHOT_AGE_MS;
 
   return executeManagedDirectorySyncWithReevaluation<RunManagedDirectorySyncWithDbResult>({
     tenantId: input.tenantId,
@@ -330,7 +335,7 @@ export async function runManagedDirectorySyncWithDb(
           syncRunId: input.syncRunId ?? null,
           mappingRevisionByClientId,
           expectedSiblingMappings,
-          maxSnapshotAgeMs: input.maxSnapshotAgeMs,
+          maxSnapshotAgeMs,
           nowMs: input.nowMs,
           effectRegistry: input.effectRegistry,
           throwOnStaleTransitionError: true,
@@ -370,7 +375,7 @@ export async function runManagedDirectorySyncWithDb(
           snapshotRevision: plan.snapshotRevision,
           snapshotCollectedAt: plan.snapshotCollectedAt,
           snapshotComplete: plan.snapshotComplete,
-          maxSnapshotAgeMs: input.maxSnapshotAgeMs,
+          maxSnapshotAgeMs,
           nowMs: input.nowMs,
           fieldSyncConfig: context.fieldSyncConfig,
           dryRun,

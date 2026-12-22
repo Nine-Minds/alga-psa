@@ -2352,4 +2352,233 @@ describe('S8 Effect Registry, Ledger, Drainage, and Incomplete Reconciliation Re
       blockedByIncompleteBlockPhase: false,
     });
   });
+
+  it('captures claim clock strictly AFTER acquiring advisory and FOR UPDATE locks so lock-wait time never produces an already-expired lease or stale eligibility check', async () => {
+    const leaseMs = 60_000;
+    const t0 = Date.parse('2026-12-22T16:00:00.000Z');
+    const tAfterAdvisoryWait = t0 + 120_000; // > leaseMs (2 minutes)
+    const tAfterForUpdateWait = t0 + 240_000; // another 2 minutes
+
+    // Case 1: Date.now() advances by > inProgressLeaseMs while waiting on advisory lock.
+    // Stored last_attempted_at MUST equal the post-lock timestamp so a concurrent drain
+    // at post-lock time cannot immediately reclaim the fresh lease.
+    const effectsCase1: Array<Record<string, unknown>> = [
+      {
+        effect_id: 'eff-lock-wait-1',
+        tenant: 'tenant-1',
+        transition_id: 'tr-lock-wait',
+        link_id: null,
+        managed_tenant_id: 'mt-1',
+        entra_tenant_id: 'dir-1',
+        entra_object_id: 'obj-lock-wait',
+        transition_kind: 'transfer',
+        effect_type: 'slow_lock_block',
+        phase: 'block',
+        dedupe_key: 'k-lock-wait-1',
+        payload: {},
+        status: 'pending',
+        attempt_count: 0,
+        max_attempts: 5,
+        next_attempt_at: null,
+        last_attempted_at: null,
+        created_at: '2026-12-22T15:59:00.000Z',
+        updated_at: '2026-12-22T15:59:00.000Z',
+      },
+    ];
+
+    let fakeNow = t0;
+    let simulateAdvisoryWait = true;
+    const dateNowSpy = vi.spyOn(Date, 'now').mockImplementation(() => fakeNow);
+
+    const makeMockKnex = (
+      rows: Array<Record<string, unknown>>,
+      hooks?: {
+        onAdvisoryLock?: () => void;
+        onForUpdateFirst?: () => void;
+      }
+    ) => {
+      const knexMock: any = vi.fn((table: string) => {
+        if (table === 'entra_transition_pending_effects') {
+          let filters: Record<string, unknown> = {};
+          let inFilter: { col: string; vals: unknown[] } | null = null;
+          let usedForUpdate = false;
+          const matches = (row: Record<string, unknown>) => {
+            for (const [k, v] of Object.entries(filters)) {
+              if (k === 'tenant') continue;
+              if (row[k] !== v) return false;
+            }
+            if (inFilter && !inFilter.vals.includes(row[inFilter.col])) return false;
+            return true;
+          };
+          const chain: any = {
+            where: vi.fn((f: Record<string, unknown>) => {
+              filters = { ...filters, ...f };
+              return chain;
+            }),
+            andWhere: vi.fn((col: string, val: unknown) => {
+              filters[col] = val;
+              return chain;
+            }),
+            whereIn: vi.fn((col: string, vals: unknown[]) => {
+              inFilter = { col, vals };
+              return chain;
+            }),
+            orderBy: vi.fn(() => chain),
+            limit: vi.fn(() => chain),
+            forUpdate: vi.fn(() => {
+              usedForUpdate = true;
+              return chain;
+            }),
+            select: vi.fn(async () => rows.filter(matches).map((r) => ({ ...r }))),
+            first: vi.fn(async () => {
+              if (usedForUpdate) {
+                hooks?.onForUpdateFirst?.();
+              }
+              const found = rows.find(matches);
+              return found ? { ...found } : undefined;
+            }),
+            update: vi.fn(async (patch: Record<string, unknown>) => {
+              const found = rows.find(matches);
+              if (found) {
+                Object.assign(found, patch);
+                return 1;
+              }
+              return 0;
+            }),
+          };
+          return withTenantScope(chain);
+        }
+        if (table === 'entra_contact_links') {
+          const chain: any = {
+            where: vi.fn(() => chain),
+            andWhere: vi.fn(() => chain),
+            forUpdate: vi.fn(() => chain),
+            select: vi.fn(async () => []),
+            first: vi.fn(async () => undefined),
+          };
+          return withTenantScope(chain);
+        }
+        throw new Error(`Unexpected table ${table}`);
+      });
+      knexMock.raw = vi.fn(async (sql: string) => {
+        if (sql.includes('pg_advisory_xact_lock')) {
+          hooks?.onAdvisoryLock?.();
+        }
+        return { rows: [] };
+      });
+      knexMock.fn = { now: vi.fn(() => 'now') };
+      knexMock.transaction = vi.fn(async (cb: (trx: any) => Promise<unknown>) => cb(knexMock));
+      return knexMock;
+    };
+
+    try {
+      const knexCase1 = makeMockKnex(effectsCase1, {
+        onAdvisoryLock: () => {
+          if (simulateAdvisoryWait) {
+            simulateAdvisoryWait = false;
+            fakeNow = tAfterAdvisoryWait;
+          }
+        },
+      });
+
+      let observedClaimedAt: string | null = null;
+      let secondDrainResult: Awaited<ReturnType<typeof drainPendingEntraTransitionEffectsWithDb>> | null = null;
+
+      const registryCase1 = new EntraTransitionEffectRegistry();
+      registryCase1.register({
+        effectType: 'slow_lock_block',
+        plan: () => [],
+        execute: async (claimed) => {
+          observedClaimedAt = claimed.lastAttemptedAt;
+          // At tAfterAdvisoryWait (the post-lock commit timestamp), the lease MUST be fresh,
+          // so a second drain running right now cannot reclaim the row.
+          secondDrainResult = await drainPendingEntraTransitionEffectsWithDb(knexCase1, {
+            tenantId: 'tenant-1',
+            registry: registryCase1,
+            inProgressLeaseMs: leaseMs,
+          });
+        },
+      });
+
+      const res1 = await drainPendingEntraTransitionEffectsWithDb(knexCase1, {
+        tenantId: 'tenant-1',
+        registry: registryCase1,
+        inProgressLeaseMs: leaseMs,
+      });
+
+      expect(res1.completed).toBe(1);
+      expect(observedClaimedAt).toBe(new Date(tAfterAdvisoryWait).toISOString());
+      expect(effectsCase1[0].last_attempted_at).toBe(new Date(tAfterAdvisoryWait).toISOString());
+      expect(effectsCase1[0].attempt_count).toBe(1);
+      expect(secondDrainResult).toMatchObject({
+        processed: 0,
+        completed: 0,
+        skipped: 1,
+      });
+
+      // Case 2: Date.now() advances by > inProgressLeaseMs while waiting on FOR UPDATE,
+      // AND a prior failed backoff expires during that lock wait.
+      // isEligibleForExecution MUST evaluate against the post-lock timestamp so the row
+      // becomes eligible and commits last_attempted_at = post-lock timestamp.
+      fakeNow = tAfterAdvisoryWait;
+      const backoffExpiresAt = new Date(tAfterAdvisoryWait + 30_000).toISOString();
+      const effectsCase2: Array<Record<string, unknown>> = [
+        {
+          effect_id: 'eff-forupdate-wait-2',
+          tenant: 'tenant-1',
+          transition_id: 'tr-forupdate-wait',
+          link_id: null,
+          managed_tenant_id: 'mt-1',
+          entra_tenant_id: 'dir-1',
+          entra_object_id: 'obj-forupdate-wait',
+          transition_kind: 'transfer',
+          effect_type: 'backoff_during_lock_wait',
+          phase: 'block',
+          dedupe_key: 'k-forupdate-wait-2',
+          payload: {},
+          status: 'failed',
+          attempt_count: 1,
+          max_attempts: 5,
+          next_attempt_at: backoffExpiresAt,
+          last_attempted_at: new Date(t0).toISOString(),
+          created_at: '2026-12-22T15:59:00.000Z',
+          updated_at: '2026-12-22T15:59:00.000Z',
+        },
+      ];
+
+      let simulateForUpdateWait = true;
+      const knexCase2 = makeMockKnex(effectsCase2, {
+        onForUpdateFirst: () => {
+          if (simulateForUpdateWait) {
+            simulateForUpdateWait = false;
+            fakeNow = tAfterForUpdateWait;
+          }
+        },
+      });
+
+      let claimedAtCase2: string | null = null;
+      const registryCase2 = new EntraTransitionEffectRegistry();
+      registryCase2.register({
+        effectType: 'backoff_during_lock_wait',
+        plan: () => [],
+        execute: async (claimed) => {
+          claimedAtCase2 = claimed.lastAttemptedAt;
+        },
+      });
+
+      const res2 = await drainPendingEntraTransitionEffectsWithDb(knexCase2, {
+        tenantId: 'tenant-1',
+        registry: registryCase2,
+        inProgressLeaseMs: leaseMs,
+      });
+
+      expect(res2.completed).toBe(1);
+      expect(claimedAtCase2).toBe(new Date(tAfterForUpdateWait).toISOString());
+      expect(effectsCase2[0].last_attempted_at).toBe(new Date(tAfterForUpdateWait).toISOString());
+      expect(effectsCase2[0].attempt_count).toBe(2);
+      expect(effectsCase2[0].status).toBe('completed');
+    } finally {
+      dateNowSpy.mockRestore();
+    }
+  });
 });
