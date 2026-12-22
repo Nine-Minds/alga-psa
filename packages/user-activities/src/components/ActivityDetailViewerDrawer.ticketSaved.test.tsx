@@ -21,6 +21,11 @@ const mocks = vi.hoisted(() => ({
   fetchActivities: vi.fn(),
 }));
 
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), back: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(),
+}));
+
 vi.mock('@alga-psa/ui/lib/i18n/client', async () => ({
   useTranslation: (await import('react-i18next')).useTranslation,
 }));
@@ -45,7 +50,7 @@ vi.mock('@alga-psa/user-composition/actions/userQueryActions', () => ({
   getAllUsersBasic: vi.fn(async () => []),
 }));
 vi.mock('react-hot-toast', () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
-vi.mock('@alga-psa/notifications/components', () => ({
+vi.mock('@alga-psa/notifications/components/NotificationDetailView', () => ({
   NotificationDetailView: ({ onNavigateToTicket, onNavigateToDocument }: any) => {
     mocks.navigateToTicket = onNavigateToTicket;
     mocks.navigateToDocument = onNavigateToDocument;

@@ -5,7 +5,9 @@
     "quoting": "Quoting",
     "tax": "Tax",
     "payments": "Payments",
-    "costRates": "Cost Rates"
+    "costRates": "Cost Rates",
+    "priceBooks": "Price books",
+    "pricingPolicies": "Pricing policies"
   },
   "general": {
     "currency": {
@@ -937,7 +939,12 @@
       "deactivate": "Failed to deactivate service"
     },
     "emptySearch": "No services match your search.",
-    "clearFilters": "Clear filters"
+    "clearFilters": "Clear filters",
+    "removePrices": {
+      "title": "Retire current prices",
+      "message": "This retires {{retired}} current price row(s), retains {{history}} earlier historical row(s), clears {{cleared}} ordinary future price row(s), and preserves {{bookRows}} future published price book row(s){{books}}.",
+      "confirm": "Remove prices"
+    }
   },
   "products": {
     "title": "Products",
@@ -1095,6 +1102,7 @@
       "summary": "Please fix the following errors:",
       "serviceNameRequired": "Service name is required",
       "serviceTypeRequired": "Service type is required",
+      "currencyRequired": "Select a currency or wait for the default currency to load.",
       "priceRequired": "At least one price is required",
       "billingMethodRequired": "Billing method is required",
       "skuRequiredForHardware": "SKU is required for Hardware",
@@ -1205,10 +1213,22 @@
         "reorderQuantity": "Reorder Quantity",
         "kitPricingMode": "Kit Pricing Mode",
         "kitPricingSum": "Sum of components",
-        "kitPricingFixed": "Fixed price"
+        "kitPricingFixed": "Fixed price",
+        "assetRole": "Asset role",
+        "assetRoleNone": "None",
+        "assetRoleAccessory": "Accessory",
+        "assetRoleConsumable": "Consumable",
+        "assetRoleComponent": "Component",
+        "assetRoleSerializedHint": "Product checkouts from client stock pools are only supported for non-serialized products.",
+        "requestable": "Requestable through service requests"
       },
       "barcode": {
         "label": "Barcode (UPC/EAN)"
+      },
+      "documents": {
+        "label": "Images and files",
+        "help": "Internal only. Use a JPEG or PNG for the product image; HEIC files cannot be shown.",
+        "saveFirst": "To add images and files, create the product first, then edit it."
       }
     },
     "options": {
@@ -1426,6 +1446,7 @@
     },
     "tax": {
       "defaultRequiresActiveRate": "Configure at least one active tax rate before creating default tax settings.",
+      "componentInUse": "Remove this component from composite tax rates before deleting it.",
       "componentNotFound": "Tax component not found. It may have been updated or deleted. Please refresh and try again.",
       "bracketNotFound": "Tax bracket not found. It may have been updated or deleted. Please refresh and try again.",
       "holidayNotFound": "Tax holiday not found. It may have been updated or deleted. Please refresh and try again.",
@@ -1849,6 +1870,444 @@
       "exact": "Exact match",
       "differs": "Differs from catalog",
       "needsDecision": "Needs a decision"
+    }
+  },
+  "priceBooks": {
+    "actions": {
+      "discard": "Discard",
+      "download": "Download",
+      "makeActiveAgain": "Make active again",
+      "menu": "Price book actions",
+      "newFromCsv": "New price book from CSV",
+      "withdraw": "Withdraw",
+      "importReport": "View import report",
+      "importRevisionReport": "View import report (revision {{revision}})"
+    },
+    "columns": {
+      "appliedAt": "Applied",
+      "appliedBy": "Applied by",
+      "currencies": "Currencies",
+      "effectiveDate": "Effective date",
+      "items": "Items",
+      "name": "Name",
+      "status": "Status"
+    },
+    "confirm": {
+      "discardMessage": "Discard the draft \"{{name}}\"?",
+      "discardTitle": "Discard draft",
+      "withdrawMessage": "Withdraw \"{{name}}\"? Its prices have not taken effect yet and will be removed.",
+      "withdrawTitle": "Withdraw price book"
+    },
+    "description": "A price book is a named, dated set of catalog prices. The active one is the latest whose date has arrived.",
+    "errors": {
+      "discardFailed": "Could not discard the price book.",
+      "makeActiveFailed": "Could not create the price book.",
+      "notApplied": "Only an applied price book can be made active again.",
+      "notEnabled": "Price books are not enabled for this account.",
+      "notFound": "Price book not found.",
+      "permissionDenied": "You do not have permission to do this.",
+      "withdrawFailed": "Could not withdraw the price book."
+    },
+    "import": {
+      "apply": "Apply price book",
+      "applying": "Applying the price book…",
+      "back": "Back",
+      "cancel": "Cancel",
+      "config": {
+        "billingMethod": "Billing method for new services",
+        "method": {
+          "fixed": "Fixed",
+          "hourly": "Hourly",
+          "usage": "Usage"
+        },
+        "save": "Update preview",
+        "serviceType": "Service type for new items",
+        "serviceTypePlaceholder": "Select a service type",
+        "required": "Some rows create new items. Choose a service type (and a billing method for new services) below, then select Update preview."
+      },
+      "errors": {
+        "slow": "The import is still running. Check the price book list in a moment.",
+        "unreadable": "That file could not be read. Check that it is a CSV or XLSX file with a header row.",
+        "applyFailed": "The request did not return a final status. The import may have been saved. Use Check saved import status to reopen this job and see its persisted result.",
+        "recoveryState": "Saved job state: {{jobState}}; price book state: {{bookStatus}}. Resume the saved import when ready.",
+        "recoveryPending": "The saved import is still queued or applying. Check its status again shortly.",
+        "recoveryUnavailable": "The saved import status could not be reached. Check again shortly; do not upload the same file as a new book."
+      },
+      "impact": {
+        "columns": {
+          "client": "Client",
+          "contract": "Contract",
+          "line": "Line",
+          "rate": "Rate",
+          "basis": "Pricing basis",
+          "period": "Service period"
+        },
+        "custom": "Keep custom price",
+        "excluded": "Excluded",
+        "monthly": "Monthly revenue change ({{currency}}): {{amount}}",
+        "title": "Contract impact",
+        "unreviewed": "Not yet reviewed",
+        "willChange": "Will change"
+      },
+      "kind": {
+        "product": "Product",
+        "service": "Service"
+      },
+      "map": {
+        "help": "Check which column holds what. Columns set to \"Ignore\" are not imported.",
+        "ignore": "Ignore",
+        "mapsTo": "Maps to",
+        "preview": "Preview",
+        "required": "Map a price column and at least one of SKU, name or item ref.",
+        "sampleValues": "Sample values",
+        "sourceColumn": "Column in file"
+      },
+      "next": "Next",
+      "outcome": {
+        "ambiguous": "Ambiguous",
+        "conflict": "Conflict",
+        "create": "Create",
+        "invalid": "Invalid",
+        "unchanged": "Unchanged",
+        "unmatched": "Unmatched",
+        "update": "Update"
+      },
+      "preview": {
+        "allOutcomes": "All outcomes",
+        "blocked": "{{count}} rows will not be imported. Fix the file and upload it again, or apply the rest.",
+        "columns": {
+          "change": "Change",
+          "currency": "Currency",
+          "current": "Current price",
+          "item": "Item",
+          "kind": "Kind",
+          "new": "New price",
+          "outcome": "Outcome",
+          "row": "Row",
+          "itemAction": "Item action"
+        },
+        "noWrites": "This is a preview. Nothing has been written to the catalog yet."
+      },
+      "result": {
+        "blocked": "Not imported",
+        "created": "Created",
+        "done": "Done",
+        "download": "Download report",
+        "failed": "Failed",
+        "pending": "Pending",
+        "unchanged": "Unchanged",
+        "updated": "Updated",
+        "notPublished": "Import state: {{jobState}}; price book state: {{bookStatus}}. Reopen this job or retry after resolving the reported issue."
+      },
+      "targets": {
+        "category": "Category",
+        "cost": "Cost",
+        "cost_currency": "Cost currency",
+        "currency": "Currency",
+        "description": "Description",
+        "is_active": "Active",
+        "item_kind": "Type (product or service)",
+        "item_ref": "Item ref",
+        "name": "Name",
+        "price": "Price",
+        "priceIn": "Price in {{currency}}",
+        "service_type": "Service type",
+        "sku": "SKU",
+        "unit_of_measure": "Unit of measure"
+      },
+      "title": "New price book from CSV",
+      "upload": {
+        "currency": "Currency for blank currency cells",
+        "effectiveDate": "Effective date",
+        "file": "CSV or XLSX file",
+        "name": "Price book name",
+        "namePlaceholder": "e.g. 2025"
+      },
+      "recovery": {
+        "checkStatus": "Check saved import status"
+      },
+      "basis": {
+        "catalog": "Catalog",
+        "custom": "Custom",
+        "override": "Contract override",
+        "schedule": "Pricing schedule",
+        "unreviewed": "Unreviewed",
+        "excluded": "Excluded"
+      },
+      "itemAction": {
+        "create": "Create item",
+        "match": "Match existing"
+      },
+      "resume": "Review and resume saved import",
+      "marketplace": {
+        "destWholesale": "Wholesale cost → Supplier offer dated cost",
+        "destMsrp": "Suggested retail (MSRP) → Reference only (never published as MSP sell price)",
+        "destSellCurrency": "MSP sell price ({{currency}}) → Catalogue price book",
+        "destSell": "MSP sell price → Catalogue price book",
+        "destinationsTitle": "Monetary column destinations",
+        "columns": {
+          "product": "Product",
+          "offer": "Supplier offer",
+          "wholesale": "Wholesale cost (Offer)",
+          "msrp": "Suggested retail (Ref only)",
+          "sell": "MSP sell price (Catalogue)",
+          "authority": "Source of authority"
+        },
+        "competingBadge": "Competing: {{sources}}",
+        "chooseAuthority": "Select governing source",
+        "authorityConflictMessage": "One or more rows share a supplier offer identity with an existing API or statement cost observation. Choose which source governs before applying; all competing observations remain preserved for reconciliation.",
+        "defaultAuthorityLabel": "Apply source-of-authority policy to conflicting rows",
+        "rowsTitle": "Supplier offer wholesale & reference preview ({{count}} rows)"
+      }
+    },
+    "reactivate": {
+      "confirm": "Create price book",
+      "date": "Effective date",
+      "help": "This creates a new price book with the rates of \"{{name}}\". The original is not changed.",
+      "impact": "{{willChange}} contract lines will change, {{custom}} keep a custom price, {{unreviewed}} are not yet reviewed.",
+      "name": "New price book name",
+      "title": "Make price book active again",
+      "columns": {
+        "client": "Client",
+        "contract": "Contract",
+        "line": "Contract line",
+        "period": "Service period",
+        "currency": "Currency",
+        "rate": "Current → restored",
+        "rateDetails": "Hourly and usage rates",
+        "basis": "Pricing basis"
+      },
+      "monthlyImpact": "Monthly impact ({{currency}}): {{amount}}",
+      "previewPending": "Updating impact preview…",
+      "previewFailed": "Impact preview is unavailable. Change the date to try again.",
+      "rateLine": "{{current}} → {{next}} / {{unit}} · {{source}}",
+      "userTypeRate": "{{userType}}: {{rate}} / hour",
+      "tierRate": "{{min}}–{{max}}: {{rate}} / unit",
+      "rateUnit": {
+        "hour": "hour",
+        "unit": "unit"
+      },
+      "rateSource": {
+        "catalog": "catalog rate",
+        "contractOverride": "contract override",
+        "usageTiers": "configured usage tiers"
+      },
+      "dateConflict": "Another price book or catalog price already occupies that effective date. Choose a different date.",
+      "items": {
+        "title": "Restored rates by item and currency",
+        "item": "Item",
+        "kind": "Kind",
+        "currency": "Currency",
+        "current": "Current",
+        "restored": "Restored",
+        "empty": "This price book restores no rates."
+      },
+      "sections": {
+        "willChange": "Will change",
+        "custom": "Keep custom price",
+        "unreviewed": "Not yet reviewed",
+        "excluded": "Excluded"
+      }
+    },
+    "status": {
+      "active": "Active",
+      "draft": "Draft",
+      "scheduled": "Scheduled",
+      "superseded": "Superseded"
+    },
+    "toast": {
+      "discarded": "Draft discarded.",
+      "reactivated": "Price book created.",
+      "withdrawn": "Price book withdrawn."
+    }
+  },
+  "algapay": {
+    "errors": {
+      "notEnabled": "AlgaPay is not enabled for this account.",
+      "permissionDenied": "Permission denied: algapay:manage_connection is required.",
+      "invalidInput": "Invalid request.",
+      "not_found": "AlgaPay connection not found.",
+      "no_credentials": "The AlgaPay connection has no credentials. Start or reauthorize the connection.",
+      "credentials_rejected": "AlgaPay rejected the stored credentials. Reauthorize the connection.",
+      "invalid_state": "This action is not allowed in the current connection state.",
+      "identity_mismatch": "The AlgaPay connection does not match this installation.",
+      "not_connected": "AlgaPay is not connected.",
+      "connection_unusable": "The AlgaPay connection is not usable for this operation.",
+      "remote_revoke_pending": "The previous AlgaPay connection still has a pending remote disconnect.",
+      "no_default_merchant": "No active default AlgaPay merchant is configured for this account.",
+      "mapping_not_active": "This merchant mapping is not active.",
+      "transfer_reconciliation_pending": "An installation transfer is pending reconciliation.",
+      "immutable_routing": "Existing delegated invoices cannot be re-routed to another merchant or connection.",
+      "missing_grant": "The AlgaPay connection does not hold the required permission grant.",
+      "capability_disabled": "The requested AlgaPay capability is not enabled for this merchant.",
+      "stale_writer_generation": "This installation has been superseded by a newer authorized writer. Complete installation transfer and reconciliation.",
+      "connection_revoked": "This AlgaPay connection has been revoked.",
+      "notConfigured": "AlgaPay is not configured for this installation.",
+      "remote": "AlgaPay could not be reached or refused the request. No changes were made.",
+      "failed": "The AlgaPay action failed."
+    }
+  },
+  "marketplace": {
+    "errors": {
+      "notEnabled": "Marketplace core is not enabled for this account.",
+      "permissionDenied": "Permission denied for marketplace configuration."
+    },
+    "policies": {
+      "title": "Marketplace Pricing Policies",
+      "description": "Reusable append-only pricing rules for markup, target gross margin, fixed rate, or catalogue price publication.",
+      "showArchived": "Show archived policies",
+      "loading": "Loading pricing policies...",
+      "autoApply": "Auto-apply",
+      "actions": {
+        "new": "New pricing policy",
+        "newVersion": "New version",
+        "archive": "Archive",
+        "createPolicy": "Create policy",
+        "saveVersion": "Append version"
+      },
+      "errors": {
+        "nameRequired": "Policy name is required.",
+        "nonNegativeRate": "Enter a non-negative percentage rate.",
+        "marginBelow100": "Target gross margin must be strictly below 100%.",
+        "fixedAmountRequired": "Enter a non-negative fixed unit price."
+      },
+      "toast": {
+        "versionCreated": "New pricing policy version saved.",
+        "created": "Pricing policy created.",
+        "archived": "Pricing policy archived."
+      },
+      "columns": {
+        "name": "Policy",
+        "mode": "Rule",
+        "timing": "Repricing timing",
+        "authority": "Cost authority",
+        "version": "Version",
+        "status": "Status",
+        "actions": "Actions"
+      },
+      "modeSummary": {
+        "markup": "Markup {{rate}}",
+        "targetMargin": "Target margin {{rate}}",
+        "fixedRate": "Fixed {{amount}}",
+        "catalogPrice": "Catalogue price"
+      },
+      "timing": {
+        "renewalOnly": "Renewal only",
+        "nextBoundary": "Next service period boundary"
+      },
+      "authority": {
+        "inheritOffer": "From offer"
+      },
+      "dialog": {
+        "versionTitle": "New version for {{name}}",
+        "createTitle": "Create pricing policy"
+      },
+      "fields": {
+        "name": "Policy name",
+        "namePlaceholder": "e.g. Standard 20% target margin",
+        "description": "Description",
+        "mode": "Pricing mode",
+        "currency": "Currency constraint",
+        "targetMarginPercent": "Target gross margin (%) — strictly below 100%",
+        "markupPercent": "Markup percentage (%) — non-negative",
+        "fixedPrice": "Fixed unit sell price",
+        "repricingTiming": "Repricing timing",
+        "costAuthority": "Cost authority policy",
+        "unit": "Unit constraint (optional)",
+        "unitPlaceholder": "e.g. seat",
+        "effectiveStart": "Effective from",
+        "autoApply": "Allow authorized automatic repricing on eligible boundaries"
+      },
+      "modes": {
+        "markup": "Cost markup (%)",
+        "targetMargin": "Target gross margin (%)",
+        "fixedRate": "Fixed unit rate",
+        "catalogPrice": "Catalogue price"
+      },
+      "archive": {
+        "title": "Archive pricing policy",
+        "message": "Archive \"{{name}}\"? Existing historical pricing decisions remain preserved."
+      }
+    },
+    "product": {
+      "title": "Supplier Offers & Marketplace Pricing",
+      "subtitle": "Map multiple distributor SKUs and terms to this product, choose cost authority when sources compete, and preview rule-driven sell prices.",
+      "loading": "Loading supplier offers & pricing rules...",
+      "actions": {
+        "linkOffer": "Link supplier offer"
+      },
+      "toast": {
+        "authorityUpdated": "Source-of-authority policy updated. All competing cost observations remain preserved.",
+        "offerLinked": "Supplier offer linked to product.",
+        "manualCostSaved": "Attributed manual cost recorded.",
+        "policyRemoved": "Product pricing policy cleared.",
+        "policyAssigned": "Product pricing policy saved.",
+        "alreadyPublished": "Catalogue price was already published (idempotent no-op).",
+        "published": "Catalogue price published."
+      },
+      "errors": {
+        "invalidCost": "Enter a non-negative unit cost.",
+        "noteRequired": "Provide an attribution note explaining the manual wholesale cost.",
+        "publishBlocked": "Catalogue publication blocked by review conflict."
+      },
+      "offers": {
+        "vendor": "Vendor",
+        "offer": "Offer / SKU",
+        "term": "Term",
+        "effectiveCost": "Effective wholesale cost",
+        "governing": "Governing: {{source}}",
+        "competingSources": "Competing: {{sources}}",
+        "msrpRef": "MSRP ref: {{amount}}",
+        "authorityPolicy": "Source of authority",
+        "authorityUnset": "Not set",
+        "recordManualCost": "Manual cost",
+        "empty": "No marketplace supplier offers are linked to this product yet."
+      },
+      "policy": {
+        "title": "Product Pricing Policy",
+        "selectPolicy": "Pricing policy",
+        "none": "None (manual catalogue pricing)",
+        "costBasisOffer": "Cost basis offer",
+        "autoSingleOffer": "Auto (when a single offer is linked)",
+        "authorityOverride": "Cost authority override",
+        "inheritAuthority": "Use offer / policy default",
+        "timingOverride": "Repricing timing override",
+        "inheritTiming": "Use policy default",
+        "effectiveDate": "Publication effective date",
+        "saveRule": "Save product rule",
+        "previewPublish": "Preview catalogue price"
+      },
+      "preview": {
+        "title": "Catalogue Publication Preview",
+        "proposedPrice": "Proposed sell price:",
+        "effectiveDate": "Effective date:",
+        "costBasis": "Wholesale cost: {{cost}} ({{source}})",
+        "apply": "Apply catalogue price"
+      },
+      "linkDialog": {
+        "title": "Link supplier offer",
+        "save": "Link offer",
+        "existingOffer": "Link an unmapped supplier offer (optional)",
+        "createNew": "Create new supplier offer",
+        "vendor": "Vendor / distributor",
+        "noVendor": "Unspecified",
+        "offerName": "Offer name",
+        "offerCode": "Supplier SKU / offer code",
+        "commitmentTerm": "Commitment",
+        "billingTerm": "Billing term",
+        "currency": "Currency",
+        "authority": "Initial cost authority policy"
+      },
+      "manualCost": {
+        "title": "Record manual wholesale cost — {{offer}}",
+        "save": "Record manual cost",
+        "amount": "Unit wholesale cost",
+        "currency": "Currency",
+        "unit": "Unit of measure",
+        "effectiveDate": "Effective start",
+        "note": "Attribution note (required)",
+        "notePlaceholder": "e.g. Distributor email quote ref #4412"
+      }
     }
   }
 }

@@ -9,6 +9,9 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams('category=accounting&accounting_integration=xero'),
 }));
 vi.mock('next/dynamic', () => ({ default: () => () => null }));
+vi.mock('@alga-psa/ui/hooks', () => ({
+  useFeatureFlag: () => ({ enabled: false, loading: false, error: null, resolved: true }),
+}));
 vi.mock('@alga-psa/ui/components/CustomTabs', () => ({
   default: ({ tabs, defaultTab }: { tabs: Array<{ id: string; content: React.ReactNode }>; defaultTab: string }) =>
     tabs.find((tab) => tab.id === defaultTab)?.content,

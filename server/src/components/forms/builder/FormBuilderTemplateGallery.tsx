@@ -5,7 +5,15 @@
  * picking one simply fills the canvas; nothing it adds is locked.
  */
 import React from 'react';
-import * as Icons from 'lucide-react';
+import { FilePlus2, FileText, KeyRound, UserPlus, Wrench, type LucideIcon } from 'lucide-react';
+
+const TEMPLATE_ICON_MAP: Record<string, LucideIcon> = {
+  FilePlus2,
+  FileText,
+  KeyRound,
+  UserPlus,
+  Wrench,
+};
 import { useFormBuilderTranslation } from './i18n';
 import type { FormBuilderTemplate } from './formBuilderTemplates';
 
@@ -30,9 +38,7 @@ export function FormBuilderTemplateGallery({
       </div>
       <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         {templates.map((template) => {
-          const Icon = (Icons as unknown as Record<string, React.ComponentType<{ className?: string }>>)[
-            template.icon
-          ] ?? Icons.FileText;
+          const Icon = TEMPLATE_ICON_MAP[template.icon] ?? FileText;
           return (
             <li key={template.id}>
               <button

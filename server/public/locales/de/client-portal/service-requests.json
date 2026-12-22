@@ -28,7 +28,15 @@
       "minDate": "{{minDate}} oder später wählen.",
       "maxDate": "{{maxDate}} oder früher wählen.",
       "minSelected": "Mindestens {{minSelected}} auswählen.",
-      "maxSelected": "Höchstens {{maxSelected}} auswählen."
+      "maxSelected": "Höchstens {{maxSelected}} auswählen.",
+      "equipment": "Dieser Artikel kann nicht mehr angefordert werden."
+    },
+    "unsupportedField": "Diese Frage ist nicht verfügbar.",
+    "equipment": {
+      "none": "Es ist nichts zum Anfordern verfügbar.",
+      "available": "Verfügbar",
+      "unavailable": "Nicht verfügbar",
+      "availableCount": "{{quantity}} verfügbar"
     }
   },
   "myRequests": {
@@ -53,7 +61,6 @@
     "noTicket": "Kein Ticket"
   },
   "submissionDetail": {
-    "backToMyRequests": "Zurück zu Meine Anfragen",
     "statusSection": "Status",
     "submittedAt": "Eingereicht: {{date}}",
     "submittedAnswersTitle": "Eingereichte Antworten",
@@ -70,7 +77,8 @@
       "service_request_submission_execution_failed": "Verarbeitung fehlgeschlagen",
       "service_request_submission_cancelled": "Anfrage abgebrochen"
     },
-    "unnamedAttachment": "Anhang"
+    "unnamedAttachment": "Anhang",
+    "lookupUnavailable": "(nicht mehr verfügbar)"
   },
   "recent": {
     "title": "Ihre letzten Anfragen",

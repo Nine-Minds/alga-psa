@@ -156,8 +156,6 @@
       "moreActions": "Más acciones",
       "cancel": "Cancelar",
       "previewPdf": "Vista previa del PDF",
-      "backToQuotes": "Volver a cotizaciones",
-      "backToTemplates": "Volver a plantillas de cotización",
       "convertToSalesOrder": "Convertir a orden de venta",
       "convert": "Convertir en…",
       "markAccepted": "Marcar como aceptada"
@@ -262,12 +260,14 @@
       "resent": "Cita resentida.",
       "sent": "Cotización enviada al cliente.",
       "submittedForApproval": "Cotización enviada para aprobación interna.",
-      "markedAccepted": "Cotización marcada como aceptada."
+      "markedAccepted": "Cotización marcada como aceptada.",
+      "imagesLeftOut": "La cotización se envió sin imagen para: {{lines}}"
     },
     "readOnlyNotice": "Esta cita es de sólo lectura. Para realizar cambios, cree una nueva revisión.",
     "validation": {
       "clientRequired": "Se requiere cliente",
-      "titleRequired": "El título es obligatorio a menos que se cree a partir de una plantilla."
+      "titleRequired": "El título es obligatorio a menos que se cree a partir de una plantilla.",
+      "priceRequired": "Introduzca un precio explícito para {{item}} en la moneda de la cotización antes de guardar. Introduzca 0 si el cero es intencional."
     },
     "header": {
       "editTemplate": "Editar plantilla de cotización",
@@ -406,7 +406,6 @@
       "openConvertedInvoice": "Abrir factura convertida",
       "preview": "Avance",
       "saveAsTemplate": "Guardar como plantilla",
-      "back": "Atrás",
       "openConvertedSalesOrder": "Convertido a {{number}}"
     },
     "sections": {
@@ -606,6 +605,11 @@
       "needMoreLocations": "Este cliente solo tiene una ubicación activa. Añada una segunda ubicación en la configuración del cliente para habilitar cotizaciones multi-sede.",
       "allLocationsInUse": "Todas las ubicaciones activas de este cliente ya tienen un grupo en esta cotización.",
       "emptyGroup": "Aún no hay elementos para esta ubicación."
+    },
+    "image": {
+      "afterSave": "La imagen actual del producto se usará después de guardar.",
+      "none": "Sin imagen",
+      "useProduct": "Usar la imagen actual del producto"
     }
   },
   "quoteRecipients": {
@@ -713,9 +717,6 @@
   "quoteApproval": {
     "title": "Aprobaciones de cotizaciones",
     "description": "Revise las cotizaciones en espera de la aprobación del gerente antes de poder enviarlas a los clientes.",
-    "actions": {
-      "backToQuotes": "Volver a cotizaciones"
-    },
     "settings": {
       "label": "Se requiere aprobación antes de enviar",
       "enabled": "Los borradores de cotizaciones deben ser aprobados antes de enviarlos.",
@@ -796,7 +797,6 @@
   },
   "templateEditor": {
     "actions": {
-      "back": "Volver a diseños de cotizaciones",
       "rerun": "Repetición",
       "saveLayout": "Guardar diseño"
     },
@@ -921,7 +921,8 @@
       "missingField": "Falta un campo obligatorio de la cotización.",
       "missingFieldNamed": "Falta un campo obligatorio de la cotización: {{field}}.",
       "templateCannotBeAccepted": "Las plantillas de cotización no se pueden marcar como aceptadas",
-      "onlySentCanBeAccepted": "Solo las cotizaciones enviadas se pueden marcar como aceptadas"
+      "onlySentCanBeAccepted": "Solo las cotizaciones enviadas se pueden marcar como aceptadas",
+      "priceRequired": "Introduzca un precio explícito para el artículo en la moneda de la cotización antes de guardar. Escriba 0 si el cero es intencional."
     },
     "emailLinkReview": {
       "invalidLifetime": "La duración del enlace debe ser un número entero de horas entre 24 y 2160"
@@ -931,12 +932,18 @@
     "accepted": {
       "emailLink": "Aceptado por {{signer}} mediante enlace de correo electrónico, {{date}}",
       "portal": "Aceptado por {{signer}} a través del portal del cliente, {{date}}",
-      "mspMarked": "Marcado como aceptado por el MSP en nombre del cliente, {{date}}"
+      "mspMarked": "Marcado como aceptado por el MSP en nombre del cliente, {{date}}",
+      "external": "Pedido por {{signer}} en una herramienta de cotizaciones externa, {{date}}"
     },
     "rejected": {
       "emailLink": "Rechazado por {{signer}} mediante enlace de correo electrónico, {{date}}",
       "portal": "Rechazado por {{signer}} a través del portal del cliente, {{date}}"
     },
     "title": "({{title}})"
+  },
+  "quoteExternalSource": {
+    "orderedWithNumber": "Pedido en {{source}}, n.º {{number}}",
+    "ordered": "Pedido en {{source}}",
+    "open": "Abrir en {{source}}"
   }
 }

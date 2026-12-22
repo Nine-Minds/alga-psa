@@ -47,6 +47,7 @@
     "daysRemaining": "Pozostało {{count}} {{unit}}"
   },
   "features": {
+    "clientServiceSummary": "Podsumowanie usług klienta",
     "integrations": "Integracje — połącz kalendarz, Microsoft Teams, Entra i inne usługi zewnętrzne",
     "extensions": "Rozszerzenia — instaluj i zarządzaj rozszerzeniami z marketplace w swoim obszarze roboczym",
     "sso": "Logowanie Jednokrotne — skonfiguruj SSO i dostawców tożsamości OAuth dla swojego zespołu",

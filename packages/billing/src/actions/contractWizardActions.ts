@@ -1,5 +1,6 @@
 'use server';
 
+import { lockTenantBilling } from '../lib/billing/billingMutationLock';
 import { wizardLineBillingFrequency } from '../lib/wizardLineBillingFrequency';
 
 
@@ -28,6 +29,7 @@ import {
 } from '@shared/billingClients/recurringAuthoringPolicy';
 import { ClientContractError, createClientContractAssignment, resolveClientContractCurrency } from '@alga-psa/shared/billingClients';
 import { RenewalAssignmentActivationRequiredError } from '@alga-psa/shared/billingClients/clientContracts';
+import { publishedServicePriceRows } from '../lib/catalog/publishedPriceBookRows';
 import {
   listTemplateCurrencies,
   resolveTemplateAmounts,
@@ -74,6 +76,11 @@ import {
   recurringShapeFromWizard,
   type StoredRecurringLine,
 } from '../lib/contractRecurringShape';
+import {
+  normalizeContractBillingTiming,
+  resolveResumedContractBillingTiming,
+  resolveResumedLineBillingTiming,
+} from '../lib/contractWizardBillingTiming';
 import { getContractMonthlyFixedValuesByContract } from '@alga-psa/shared/billingClients/contractMonthlyValue';
 import {
   CadenceOwner,
@@ -918,6 +925,7 @@ export const createContractTemplateFromWizard = withAuth(async (
         enable_after_hours_rate: null,
         after_hours_multiplier: null,
         is_template: true,
+        created_at: nowIso, // Matches the template header; deletion uses it to prove ownership.
       } as any);
       const planId = createdFixedLine.contract_line_id!;
       createdContractLineIds.push(planId);
@@ -1014,6 +1022,7 @@ export const createContractTemplateFromWizard = withAuth(async (
         service_category: null as any,
         contract_line_type: 'Fixed',
         is_template: true,
+        created_at: nowIso,
         minimum_billable_time: null,
         round_up_to_nearest: null,
       } as any);
@@ -1071,6 +1080,7 @@ export const createContractTemplateFromWizard = withAuth(async (
         service_category: null as any,
         contract_line_type: 'Hourly',
         is_template: true,
+        created_at: nowIso,
         minimum_billable_time: submission.minimum_billable_time ?? DEFAULT_HOURLY_MINUTES,
         round_up_to_nearest: submission.round_up_to_nearest ?? DEFAULT_HOURLY_MINUTES,
       } as any);
@@ -1165,6 +1175,7 @@ export const createContractTemplateFromWizard = withAuth(async (
         service_category: null as any,
         contract_line_type: 'Hourly',
         is_template: true,
+        created_at: nowIso,
         minimum_billable_time: submission.minimum_billable_time ?? DEFAULT_HOURLY_MINUTES,
         round_up_to_nearest: submission.round_up_to_nearest ?? DEFAULT_HOURLY_MINUTES,
       } as any);
@@ -1233,6 +1244,7 @@ export const createContractTemplateFromWizard = withAuth(async (
         service_category: null as any,
         contract_line_type: 'Usage',
         is_template: true,
+        created_at: nowIso,
       } as any);
       const usagePlanId = createdUsageLine.contract_line_id!;
       createdContractLineIds.push(usagePlanId);
@@ -1445,6 +1457,9 @@ async function runClientContractWizardSave(
   const copiedLineAnalytics: ContractLineCopiedAnalytics[] = [];
 
   const result = await withTransaction(knex, async (trx: Knex.Transaction) => {
+    // Draft replacement deletes old lines before rebuilding their configurations.
+    // Take the same tenant lock as the line editor before touching either set.
+    await lockTenantBilling(trx, tenant);
     const startDate = normalizeDateOnly(submission.start_date);
     if (!startDate) {
       throw new Error('Contract start date is required');
@@ -1601,6 +1616,7 @@ async function runClientContractWizardSave(
       followsClientSchedule && clientBillingCycle
         ? clientBillingCycle
         : submission.billing_frequency ?? 'monthly';
+    const headerBillingTiming = normalizeContractBillingTiming(submission.billing_timing);
 
     if (existingContractId) {
       const existing = await tenantDb(trx, tenant).table('contracts')
@@ -1662,6 +1678,7 @@ async function runClientContractWizardSave(
           contract_description: submission.description ?? null,
           owner_client_id: submission.client_id,
           billing_frequency: headerBillingFrequency,
+          billing_timing: headerBillingTiming,
           currency_code: resolvedCurrencyCode,
           is_active: !isDraft,
           status: isDraft ? 'draft' : 'active',
@@ -1675,6 +1692,7 @@ async function runClientContractWizardSave(
         contract_description: submission.description ?? null,
         owner_client_id: submission.client_id,
         billing_frequency: headerBillingFrequency,
+        billing_timing: headerBillingTiming,
         currency_code: resolvedCurrencyCode,
         is_active: !isDraft,
         status: isDraft ? 'draft' : 'active',
@@ -1830,34 +1848,15 @@ async function runClientContractWizardSave(
       );
 
       if (serviceIdsNeedingCurrencyCheck.length > 0) {
-        // Get services that have prices in the required currency
-        const servicesWithPricesQuery = tenantDb(trx, tenant).table('service_catalog as sc')
-          .whereIn('sc.service_id', serviceIdsNeedingCurrencyCheck)
-          .select(
-            'sc.service_id',
-            'sc.service_name',
-            'sp.price_id'
-          );
-        tenantDb(trx, tenant).tenantJoin(
-          servicesWithPricesQuery,
-          'service_prices as sp',
-          'sc.service_id',
-          'sp.service_id',
-          {
-            type: 'left',
-            on(join) {
-              join.andOn('sp.currency_code', '=', trx.raw('?', [contractCurrency]));
-            },
-          },
-        );
-        const servicesWithPrices = (await servicesWithPricesQuery) as unknown as Array<{
-          service_id: string;
-          service_name: string;
-          price_id: string | null;
-        }>;
-
-        // Find services that don't have a price in the required currency AND don't have custom rates
-        const missingPriceServices = servicesWithPrices.filter(s => !s.price_id);
+        // Citus cannot route the published-book subquery through the nullable
+        // side of a catalog LEFT JOIN. We already have the tenant's catalog rows.
+        const pricedIds = new Set(await publishedServicePriceRows(trx, tenant)
+          .where('currency_code', contractCurrency)
+          .whereIn('service_id', serviceIdsNeedingCurrencyCheck)
+          .pluck('service_id'));
+        const missingPriceServices = [...new Set(serviceIdsNeedingCurrencyCheck)]
+          .filter(id => !pricedIds.has(id) && serviceCatalogById.has(id))
+          .map(id => serviceCatalogById.get(id));
         if (missingPriceServices.length > 0) {
           throw currencyPricingMissingError(
             contractCurrency,
@@ -2893,6 +2892,7 @@ export const saveQuickAddContract = withAuth(async (
   const copiedLineAnalytics: ContractLineCopiedAnalytics[] = [];
   try {
     const { applied, result } = await withTransaction(knex, async (trx: Knex.Transaction) => {
+      await lockTenantBilling(trx, tenant);
       const current = await Contract.getById(trx, tenant, editingContractId);
       if (!current) {
         // Also the template case: `getById` reads `contracts`, and quick add
@@ -3352,7 +3352,6 @@ export const getDraftContractForResume = withAuth(async (
   let roundUpToNearest: number | undefined;
   let enableProration = false;
   let cadenceOwner: CadenceOwner = 'client';
-  let billingTiming: 'arrears' | 'advance' = 'arrears';
   let storedProductsTiming: 'arrears' | 'advance' | undefined;
   const servicesByLineId = new Map<
     string,
@@ -3362,7 +3361,7 @@ export const getDraftContractForResume = withAuth(async (
   const usageServiceIds: string[] = [];
 
   for (const line of detailedLines) {
-    const servicesWithConfig = await getContractLineServicesWithConfigurations(line.contract_line_id);
+    const servicesWithConfig = await getContractLineServicesWithConfigurations(line.contract_line_id, 'live');
     servicesByLineId.set(line.contract_line_id, servicesWithConfig);
 
     if (line.contract_line_type === 'Hourly') {
@@ -3397,8 +3396,8 @@ export const getDraftContractForResume = withAuth(async (
   );
 
   // Cadence owner comes from the first non-fixed line when there is one, else the first fixed
-  // line, instead of whichever line happens to be last. Billing timing is only a real choice on
-  // Fixed lines (Hourly/Usage always bill in arrears), so it is derived from Fixed lines first.
+  // line, instead of whichever line happens to be last. Billing timing uses the persisted
+  // contract-wide default when stored, falling back to Fixed-first line inference for legacy drafts.
   const linesByPrecedence = [
     ...detailedLines.filter((l) => l.contract_line_type !== 'Fixed'),
     ...detailedLines.filter((l) => l.contract_line_type === 'Fixed'),
@@ -3406,9 +3405,7 @@ export const getDraftContractForResume = withAuth(async (
   cadenceOwner = detailedLines.some((line) => (line.cadence_owner ?? 'client') === 'client')
     ? 'client'
     : linesByPrecedence.find((l) => l.cadence_owner)?.cadence_owner ?? cadenceOwner;
-  billingTiming =
-    [...detailedLines.filter((l) => l.contract_line_type === 'Fixed'), ...detailedLines]
-      .find((l) => l.billing_timing)?.billing_timing ?? billingTiming;
+  const billingTiming = resolveResumedContractBillingTiming(contract.billing_timing, detailedLines);
 
   for (const line of detailedLines) {
     const servicesWithConfig = servicesByLineId.get(line.contract_line_id) ?? [];
@@ -3530,7 +3527,11 @@ export const getDraftContractForResume = withAuth(async (
         storedProductsTiming = line.billing_timing as 'arrears' | 'advance';
       }
       if (mapped.fixedLine) {
-        fixedLines.push({ ...mapped.fixedLine, cadence_owner: line.cadence_owner !== cadenceOwner ? line.cadence_owner : undefined });
+        fixedLines.push({
+          ...mapped.fixedLine,
+          cadence_owner: line.cadence_owner !== cadenceOwner ? line.cadence_owner : undefined,
+          billing_timing: resolveResumedLineBillingTiming(mapped.fixedLine.billing_timing, billingTiming),
+        });
         enableProration = enableProration || mapped.fixedLine.enable_proration;
       }
     } else if (line.contract_line_type === 'Hourly') {
@@ -3821,8 +3822,7 @@ export const getDraftContractForResume = withAuth(async (
     po_required: Boolean(clientContract.po_required),
     fixed_lines: fixedLines,
     // Explicit only when it differs from the contract default, so an inheriting products line stays inheriting.
-    product_billing_timing:
-      storedProductsTiming && storedProductsTiming !== billingTiming ? storedProductsTiming : undefined,
+    product_billing_timing: resolveResumedLineBillingTiming(storedProductsTiming, billingTiming),
     product_services: productServices,
     enable_proration: enableProration,
     recurring_baseline: {

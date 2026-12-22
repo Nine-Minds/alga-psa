@@ -12,6 +12,9 @@
     ],
     "baseUrl": ".",
     "paths": {
+      "@alga-psa/migration-spec": ["../packages/migration-spec/src/index.ts"],
+      "@alga-psa/migration-sdk": ["../packages/migration-sdk/src/index.ts"],
+      "@alga-psa/migration-sources": ["../packages/migration-sources/src/index.ts"],
       "@/empty": [
         "../packages/ee/src"
       ],
@@ -75,6 +78,12 @@
       "@alga-psa/db/*": [
         "../packages/db/src/*",
         "../packages/db/src/lib/*"
+      ],
+      "@alga-psa/event-schemas": [
+        "../packages/event-schemas/src"
+      ],
+      "@alga-psa/event-schemas/*": [
+        "../packages/event-schemas/src/*"
       ],
       "@alga-psa/validation": [
         "../packages/validation/src"
@@ -215,6 +224,24 @@
       ],
       "@alga-psa/ee-threecx/*": [
         "../ee/packages/threecx/src/*"
+      ],
+      "@alga-psa/ee-salesbuildr": [
+        "../ee/packages/salesbuildr/src/index.ts"
+      ],
+      "@alga-psa/ee-salesbuildr/*": [
+        "../ee/packages/salesbuildr/src/*"
+      ],
+      "@alga-psa/ee-yeastar": [
+        "../ee/packages/yeastar/src/index.ts"
+      ],
+      "@alga-psa/ee-yeastar/*": [
+        "../ee/packages/yeastar/src/*"
+      ],
+      "@alga-psa/ee-zoom-phone": [
+        "../ee/packages/zoom-phone/src/index.ts"
+      ],
+      "@alga-psa/ee-zoom-phone/*": [
+        "../ee/packages/zoom-phone/src/*"
       ],
       "@alga-psa/ee-stubs": [
         "../packages/ee/src/index.ts"
@@ -383,6 +410,12 @@
       ],
       "@alga-psa/licensing/*": [
         "../packages/licensing/src/*"
+      ],
+      "@alga-psa/conversations": [
+        "../packages/conversations/src"
+      ],
+      "@alga-psa/conversations/*": [
+        "../packages/conversations/src/*"
       ],
       "@alga-psa/co-managed": [
         "../packages/co-managed/src"

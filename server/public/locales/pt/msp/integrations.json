@@ -1214,7 +1214,6 @@
         "title": "Configurar o Microsoft Entra"
       },
       "summary": {
-        "backToIntegrations": "Voltar às integrações",
         "description": "Descubra os tenants que você gerencia, associe-os a clientes e mantenha os contatos atualizados.",
         "open": "Abrir",
         "title": "Microsoft Entra"
@@ -1491,6 +1490,7 @@
         "serial": "Número de série",
         "archivedLabel": "Arquivado",
         "excludedHint": "Não importado (layout excluído)",
+        "contactsHint": "Sincronizado como contato, não como ativo",
         "buttons": {
           "importAll": "Importe todos os incomparáveis",
           "importingAll": "Importando...",
@@ -1586,7 +1586,8 @@
         "unmapped": "Não mapeado",
         "previous": "Anterior",
         "next": "Próximo",
-        "pageLabel": "Página"
+        "pageLabel": "Página",
+        "imported": "Importado"
       },
       "mapping": {
         "title": "Mapeamentos de empresas",
@@ -1693,7 +1694,8 @@
             "create": "Falha ao criar um tipo de ativo neste layout.",
             "slugConflict": "Já existe um tipo de ativo com este nome. Escolha-o na lista."
           }
-        }
+        },
+        "contactsOption": "Importar como contatos"
       },
       "settings": {
         "title": "Hudu",
@@ -1733,7 +1735,8 @@
           "connected": "Conectado ao Hudu.",
           "testPassedWithPasswords": "O teste de conexão do Hudu foi bem-sucedido. O acesso por senha está habilitado para esta chave.",
           "testPassedNoPasswords": "O teste de conexão do Hudu foi bem-sucedido. O acesso por senha não está habilitado para esta chave.",
-          "disconnected": "Conexão Hudu desconectada."
+          "disconnected": "Conexão Hudu desconectada.",
+          "connectedNewInstance": "Conectado ao Hudu. Esta é uma instância do Hudu diferente, portanto o mapa de layouts de ativos, a lista de clientes em cache, os layouts de contatos selecionados e o relatório da última execução foram apagados: eles se referiam a registros da instância anterior. As direções de sincronização, as políticas e o mapa de campos de contato foram mantidos."
         },
         "errors": {
           "loadStatus": "Falha ao carregar o status da conexão do Hudu.",
@@ -1751,8 +1754,8 @@
         },
         "sync": {
           "title": "Sincronização e automação",
-          "description": "Importe ativos de todos os clientes mapeados de uma só vez e mantenha-os atualizados automaticamente. Mapear uma empresa ou layout apenas configura a integração — os ativos só aparecem após uma importação.",
-          "summary": "{{created}} criados · {{updated}} atualizados · {{skipped}} ignorados · {{failed}} com falha",
+          "description": "Execute de uma só vez todas as sincronizações que você ativou — ativos, além das sincronizações de contatos e da base de conhecimento configuradas abaixo — para todos os clientes mapeados e mantenha-os atualizados automaticamente. Mapear uma empresa ou layout apenas configura a integração; os ativos só aparecem após uma importação. Uma sincronização cuja direção envia ao Hudu grava registros no Hudu.",
+          "summaryAssets": "Ativos: {{created}} criados · {{updated}} atualizados · {{skipped}} ignorados · {{failed}} com falha",
           "toastErrorTitle": "Erro de sincronização do Hudu",
           "importDoneTitle": "Importação do Hudu concluída",
           "syncDoneTitle": "Sincronização do Hudu concluída",
@@ -1762,15 +1765,150 @@
           "syncing2": "Sincronizando…",
           "syncAll": "Sincronizar tudo",
           "autoSyncLabel": "Sincronização automática diária",
-          "autoSyncHint": "Importa automaticamente novos ativos e atualiza os existentes uma vez por dia para cada cliente mapeado.",
+          "autoSyncHint": "Uma vez por dia, para cada cliente mapeado: importa novos ativos, atualiza os existentes e executa cada sincronização ativada abaixo — inclusive as que gravam no Hudu.",
           "neverRun": "Nenhuma execução em todo o locatário ainda.",
-          "lastRun": "Última execução {{at}}: {{created}} criados · {{updated}} atualizados · {{skipped}} ignorados · {{failed}} com falha",
+          "lastRunAssets": "Última execução {{at}} — ativos: {{created}} criados · {{updated}} atualizados · {{skipped}} ignorados · {{failed}} com falha",
+          "lastRunContacts": "Contatos: {{created}} criados · {{updated}} atualizados · {{pushed}} enviados ao Hudu · {{review}} para revisar · {{failed}} com falha",
+          "lastRunKb": "Base de conhecimento: {{created}} importados · {{updated}} atualizados · {{pushed}} enviados ao Hudu · {{failed}} com falha",
           "status": {
             "syncing": "Em execução…",
             "completed": "Concluída",
             "error": "Erro"
           }
         }
+      },
+      "contactSync": {
+        "title": "Sincronização de contatos",
+        "description": "Sincronize os ativos People do Hudu com os contatos do AlgaPSA. Contatos que pertencem à sincronização do Entra nunca recebem alterações de campos do Hudu.",
+        "loading": "Carregando as configurações de sincronização de contatos...",
+        "directionLabel": "Direção",
+        "layoutLabel": "Layout People",
+        "layoutDefault": "Usar os layouts marcados como “Importar como contatos”",
+        "deactivationLabel": "Desativações",
+        "fieldMapLabel": "Mapeamento de campos",
+        "fieldMapHint": "Digite o rótulo do campo do Hudu exatamente como aparece no layout.",
+        "fieldPlaceholder": "Rótulo do campo do Hudu",
+        "issuesTitle": "Não foi possível sincronizar alguns registros:",
+        "conflictBadge": "Conflito",
+        "staleBadge": "Desatualizado",
+        "reviewBadge": "Requer revisão",
+        "syncedBadge": "Sincronizado",
+        "direction": {
+          "pull": "Do Hudu para o AlgaPSA",
+          "push": "Do AlgaPSA para o Hudu",
+          "twoWay": "Bidirecional"
+        },
+        "deactivation": {
+          "mirror": "Espelhar as desativações",
+          "ignore": "Manter os registros ativos"
+        },
+        "fields": {
+          "email": "Email",
+          "phone": "Telefone",
+          "role": "Papel",
+          "notes": "Notas"
+        },
+        "buttons": {
+          "suggest": "Sugerir a partir do layout",
+          "suggesting": "Sugerindo...",
+          "save": "Salvar sincronização de contatos",
+          "saving": "Salvando...",
+          "run": "Sincronizar contatos agora",
+          "running": "Sincronizando...",
+          "clear": "Desvincular",
+          "confirm": "Confirmar vínculo",
+          "keepAlga": "Manter AlgaPSA",
+          "keepHudu": "Manter Hudu",
+          "showMore": "Mostrar mais"
+        },
+        "table": {
+          "contact": "Contato",
+          "huduPerson": "Pessoa do Hudu",
+          "status": "Status"
+        },
+        "success": {
+          "saved": "Configurações de sincronização de contatos salvas.",
+          "suggested": "Mapeamento de campos sugerido a partir do layout do Hudu.",
+          "ran": "{{created}} contatos criados · {{updated}} atualizados · {{pushed}} enviados ao Hudu · {{conflicts}} conflitos · {{review}} para revisar · {{failed}} com falha",
+          "ranDisabled": "Nada a sincronizar: ative primeiro a sincronização de contatos e indique um layout People.",
+          "resolvedAlga": "Os valores do AlgaPSA serão mantidos. Eles são gravados no Hudu na próxima sincronização — use “Sincronizar contatos agora” para aplicá-los imediatamente.",
+          "resolvedHudu": "Os valores do Hudu serão mantidos. Eles são aplicados ao contato na próxima sincronização — use “Sincronizar contatos agora” para aplicá-los imediatamente."
+        },
+        "errors": {
+          "load": "Não foi possível carregar as configurações de sincronização de contatos do Hudu.",
+          "save": "Não foi possível salvar as configurações de sincronização de contatos do Hudu.",
+          "suggest": "Não foi possível ler os campos do layout do Hudu.",
+          "run": "Não foi possível executar a sincronização de contatos do Hudu.",
+          "clear": "Não foi possível remover o vínculo do contato do Hudu.",
+          "confirm": "Não foi possível confirmar o vínculo do contato do Hudu.",
+          "noLayout": "Escolha primeiro um layout People do Hudu.",
+          "resolve": "Não foi possível resolver o conflito do contato do Hudu."
+        },
+        "conflictHint": "Quando os dois lados alteram o mesmo contato, nada é gravado. O vínculo é sinalizado abaixo e aguarda que você escolha qual lado manter.",
+        "layoutWarning": "Este layout não está marcado como “Importar como contatos”. Enquanto a sincronização de contatos estiver ativa, os ativos dele são lidos aqui como pessoas e ficam fora da importação de ativos.",
+        "mappingCount": "Mostrando {{shown}} de {{total}} vínculos",
+        "mappingCapNote": "Mais {{hidden}} vínculos não são mostrados aqui."
+      },
+      "kbSync": {
+        "title": "Sincronização da base de conhecimento",
+        "description": "Sincronize os artigos do Hudu com os artigos da base de conhecimento do AlgaPSA. As imagens hospedadas no Hudu permanecem como links e os blocos que o Hudu não consegue representar são achatados em texto ao enviar.",
+        "loading": "Carregando as configurações da base de conhecimento...",
+        "directionLabel": "Direção",
+        "includeCentralLabel": "Incluir a base de conhecimento central",
+        "includeCentralHint": "Sincronize também os artigos do Hudu que não pertencem a nenhuma empresa. Eles chegam sem restrição de cliente.",
+        "includeDraftsLabel": "Incluir rascunhos",
+        "includeDraftsHint": "Importe também os rascunhos de artigos do Hudu (eles sempre chegam como rascunho) e permita enviar os rascunhos do AlgaPSA.",
+        "pushUnmappedLabel": "Enviar novos artigos",
+        "pushUnmappedHint": "Crie artigos do Hudu para os artigos da base de conhecimento restritos exatamente a este cliente — ou, para a base central, para os artigos sem restrição que não pertencem a nenhum cliente. Um artigo compartilhado por vários clientes nunca é enviado para a base de uma única empresa.",
+        "conflictBadge": "Conflito",
+        "staleBadge": "Desatualizado",
+        "syncedBadge": "Sincronizado",
+        "direction": {
+          "pull": "Do Hudu para o AlgaPSA",
+          "push": "Do AlgaPSA para o Hudu",
+          "twoWay": "Bidirecional"
+        },
+        "buttons": {
+          "save": "Salvar sincronização da base de conhecimento",
+          "saving": "Salvando...",
+          "run": "Sincronizar a base de conhecimento agora",
+          "running": "Sincronizando...",
+          "clear": "Desvincular",
+          "keepAlga": "Manter AlgaPSA",
+          "keepHudu": "Manter Hudu",
+          "showMore": "Mostrar mais"
+        },
+        "table": {
+          "document": "Artigo",
+          "article": "Artigo do Hudu",
+          "status": "Status"
+        },
+        "success": {
+          "saved": "Configurações da base de conhecimento salvas.",
+          "ran": "{{created}} artigos criados · {{updated}} atualizados · {{converted}} importações anteriores convertidas em artigos · {{pushed}} enviados ao Hudu · {{conflicts}} conflitos · {{failed}} com falha",
+          "ranDisabled": "Nada a sincronizar: ative primeiro a sincronização da base de conhecimento.",
+          "resolvedAlga": "O artigo do AlgaPSA será mantido. Ele será gravado no Hudu na próxima sincronização — use \"Sincronizar a base de conhecimento agora\" para aplicá-lo imediatamente.",
+          "resolvedHudu": "O artigo do Hudu será mantido. Ele será aplicado ao artigo do AlgaPSA na próxima sincronização — use \"Sincronizar a base de conhecimento agora\" para aplicá-lo imediatamente."
+        },
+        "errors": {
+          "load": "Não foi possível carregar as configurações da base de conhecimento do Hudu.",
+          "save": "Não foi possível salvar as configurações da base de conhecimento do Hudu.",
+          "run": "Não foi possível executar a sincronização da base de conhecimento do Hudu.",
+          "clear": "Não foi possível remover o vínculo do artigo do Hudu.",
+          "resolve": "Não foi possível resolver o conflito do artigo do Hudu."
+        },
+        "conflictHint": "Quando os dois lados alteram o mesmo artigo, nada é gravado. O vínculo é sinalizado abaixo e aguarda que você escolha qual lado manter.",
+        "issuesTitle": "Não foi possível sincronizar alguns artigos:",
+        "mappingCount": "Mostrando {{shown}} de {{total}} vínculos",
+        "mappingCapNote": "Mais {{hidden}} vínculos não são mostrados aqui.",
+        "newStatusLabel": "Os novos artigos chegam como",
+        "newStatusDraft": "Rascunho",
+        "newStatusPublished": "Publicado",
+        "newAudienceLabel": "Público dos novos artigos",
+        "newAudienceInternal": "Interno",
+        "newAudienceClient": "Cliente",
+        "newArticleHint": "Um artigo importado fica restrito ao cliente do AlgaPSA ao qual a empresa do Hudu está mapeada, portanto, se depois você mudar para o público de clientes, apenas esse cliente o verá. Estas configurações se aplicam a NOVAS importações; uma sincronização posterior atualiza o título e o conteúdo e nunca altera o status, o público, a restrição, a categoria nem o slug de um artigo.",
+        "newArticlePublishedClientHint": "Os artigos importados entram no ar imediatamente no portal do cliente, para o único cliente de cuja empresa do Hudu eles vieram — ninguém os revisa antes. Os artigos da base central não têm restrição de cliente, portanto qualquer usuário do portal os veria."
       }
     },
     "microsoft": {
@@ -2694,6 +2832,32 @@
           },
           "noData": "Não há dados de conformidade disponíveis",
           "summaryError": "Falha ao carregar o resumo de conformidade",
+          "sync": {
+            "details": "Detalhes",
+            "endedWithoutResult": "A sincronização terminou sem informar um resultado.",
+            "failed": {
+              "patches": "Falha na sincronização de patches: {{reason}}",
+              "software": "Falha na sincronização de software: {{reason}}"
+            },
+            "failedCount": "Dispositivos com falha: {{value}}",
+            "partial": {
+              "patches": "Status de patches sincronizado com erros",
+              "software": "Inventário de software sincronizado com erros"
+            },
+            "progress": "{{done}} / {{total}} dispositivos",
+            "retry": "Tentar novamente",
+            "running": {
+              "patches": "Sincronizando status de patches…",
+              "software": "Sincronizando inventário de software…"
+            },
+            "startFailed": "Não foi possível iniciar a sincronização.",
+            "succeeded": {
+              "patches": "Status de patches sincronizado",
+              "software": "Inventário de software sincronizado"
+            },
+            "truncated": "Mostrando os primeiros {{shown}} de {{total}} erros",
+            "updated": "Dispositivos atualizados: {{value}}"
+          },
           "title": "Conformidade de Frota"
         }
       },
@@ -2703,7 +2867,6 @@
         "configure": "Configurar integração",
         "selected": "{{title}} selecionado",
         "title": "Integrações RMM",
-        "backToList": "Todas as integrações RMM",
         "loadingProvider": "Carregando configurações de integração {{title}}...",
         "status": {
           "connected": "Conectado",
@@ -4718,6 +4881,28 @@
           "prerequisite": "Configure primeiro a integração com o Microsoft Teams — o Teams Phone reaproveita o perfil Microsoft dela.",
           "label": "Teams Phone"
         },
+        "zoomPhone": {
+          "label": "Zoom Phone",
+          "description": "Registre chamadas do Zoom Phone, identifique quem liga e crie tickets a partir de mensagens de voz.",
+          "accountId": "ID da conta",
+          "clientId": "ID do cliente",
+          "clientSecret": "Segredo do cliente",
+          "webhookSecret": "Token secreto do webhook",
+          "eventUrl": "URL de notificação de eventos",
+          "copy": "Copiar",
+          "copied": "URL copiada",
+          "scopes": "Escopos necessários",
+          "test": "Testar",
+          "connect": "Conectar",
+          "disconnect": "Desconectar",
+          "passed": "Conectado ao Zoom Phone.",
+          "voicemail": "Criar tickets para mensagens de voz associadas a um cliente",
+          "badCredentials": "Verifique o ID da conta, o ID do cliente, o segredo do cliente e o token secreto do webhook.",
+          "missingScopes": "Conceda os escopos necessários do Zoom Phone.",
+          "requestFailed": "A solicitação falhou. Tente novamente.",
+          "permission": "Você precisa de permissão para gerenciar as configurações do sistema.",
+          "heading": "Zoom Phone · OAuth de servidor para servidor"
+        },
         "threecx": {
           "label": "3CX",
           "description": "Registra chamadas do 3CX como interações e reconhece os autores das chamadas no cliente 3CX por meio do modelo CRM.",
@@ -4800,6 +4985,53 @@
             "cancel": "Cancelar",
             "save": "Criar contato"
           }
+        },
+        "yeastar": {
+          "label": "Yeastar",
+          "description": "Registra as chamadas do Yeastar P-Series como interações, mostra quem está ligando para o técnico cujo ramal está tocando e permite discar pelo AlgaPSA.",
+          "permission": "Você precisa da permissão de configurações do sistema para gerenciar a integração do Yeastar.",
+          "copy": "Copiar",
+          "tierRequired": "A telefonia Yeastar requer o plano Pro.",
+          "pbx": {
+            "title": "API do PBX",
+            "help": "Crie um aplicativo de API no PBX em «Integrations → API» e cole aqui o Client ID e o Client Secret dele. Gravações, o mapeamento de ramais e a discagem com um clique exigem que o AlgaPSA alcance o endereço do PBX.",
+            "baseUrl": "Endereço do PBX",
+            "clientId": "ID do cliente",
+            "clientSecret": "Segredo do cliente",
+            "replaceSecret": "Substituir",
+            "save": "Salvar credenciais",
+            "test": "Testar conexão",
+            "clear": "Remover",
+            "connected": "Conectado",
+            "lastChecked": "Última verificação",
+            "notConnectedHint": "Conecte a API do PBX acima para usar este recurso.",
+            "unreachable": "O AlgaPSA não conseguiu alcançar o endereço do PBX. As chamadas continuam sendo registradas pelo webhook, mas gravações, o mapeamento de ramais e a discagem com um clique exigem que nossos servidores alcancem o PBX.",
+            "refused": "O PBX recusou estas credenciais. Verifique o Client ID e o Client Secret do aplicativo de API."
+          },
+          "webhook": {
+            "title": "Envio de eventos por webhook",
+            "help": "No PBX, adicione um «Webhook Event Push» em «Integrations → API» com esta URL e o método POST, selecione os eventos «Call Status Changed» e «Call End Details», cole abaixo o segredo de assinatura gerado pelo PBX e pressione «Test» no PBX.",
+            "url": "URL do webhook",
+            "secret": "Segredo de assinatura do PBX",
+            "save": "Salvar segredo de assinatura",
+            "verified": "Verificado",
+            "notVerified": "Ainda não verificado",
+            "verifiedAt": "Verificado",
+            "awaiting": "Aguardando o primeiro evento assinado do PBX.",
+            "callStatusMonitor": "Os cartões em tempo real precisam do «Call Status Monitor» ativado nos troncos do PBX. Sem isso, as chamadas continuam sendo registradas ao terminar, mas ninguém vê o cartão de chamada recebida."
+          },
+          "extensions": {
+            "title": "Ramais",
+            "sync": "Sincronizar do PBX",
+            "lastSync": "Última sincronização",
+            "empty": "Nenhum ramal sincronizado ainda.",
+            "emptyAfterSync": "O PBX não retornou ramais; verifique as permissões do aplicativo de API.",
+            "extension": "Ramal",
+            "pbxUser": "Usuário do PBX",
+            "algaUser": "Usuário do AlgaPSA",
+            "unmapped": "Não mapeado",
+            "auto": "correspondido por e-mail"
+          }
         }
       },
       "subscriptionExpires": "A assinatura é renovada antes de",
@@ -4817,11 +5049,25 @@
         "resolved": "Resolvida"
       },
       "callsPanel": {
-        "title": "Chamadas"
+        "title": "Chamadas",
+        "errors": {
+          "chooseClient": "Este contato não está associado a um cliente. Selecione um cliente.",
+          "assignToLink": "Atribua a chamada a um cliente antes de vincular um ticket.",
+          "ticketClient": "Escolha um ticket do cliente ao qual a chamada foi atribuída.",
+          "actionDenied": "Você não tem permissão para executar esta ação.",
+          "changed": "O registro não está mais disponível. Atualize a lista e tente novamente.",
+          "partyMismatch": "O cliente ou o contato da interação não corresponde à chamada. Corrija a interação e tente novamente.",
+          "alreadyLinked": "A interação desta chamada já está vinculada a um ticket.",
+          "failed": "A solicitação falhou. Tente novamente.",
+          "permission": "Você não tem permissão para criar tickets.",
+          "assign": "Atribua a chamada a um cliente antes de criar um ticket.",
+          "board": "Defina um quadro padrão e um status aberto para os tickets.",
+          "priority": "Defina uma prioridade padrão para o quadro padrão."
+        }
       },
       "recentCalls": {
         "title": "Chamadas recentes",
-        "description": "Capturadas após o fim de cada chamada: o Microsoft Graph publica os registros depois da chamada, portanto isto é histórico e não um fluxo ao vivo.",
+        "description": "As chamadas aparecem aqui após o término.",
         "empty": "Nenhuma chamada capturada ainda.",
         "createTicket": "Criar chamado",
         "openTicket": "Abrir chamado",
@@ -4833,6 +5079,7 @@
         "title": "Chamadas sem atribuição",
         "description": "Números que não conseguimos identificar e números compartilhados por mais de um contato. Resolver uma chamada a arquiva na linha do tempo certa.",
         "empty": "Todas as chamadas capturadas estão atribuídas.",
+        "restricted": "Você não tem permissão para ver chamadas sem atribuição.",
         "assignTo": "Atribuir a",
         "searchPlaceholder": "Pesquisar contatos e clientes…",
         "noTargets": "Nenhum contato ou cliente correspondente.",
@@ -4854,6 +5101,20 @@
           "queue": "Uma fila para números não identificados e ambíguos, para que nenhuma chamada seja atribuída por suposição.",
           "providers": "Hoje o Teams Phone; o mesmo núcleo de chamadas sustentará os próximos provedores."
         }
+      },
+      "softphoneLink": {
+        "title": "Link do softphone",
+        "description": "Cole este link na configuração \"abrir URL ao atender\" da sua central telefônica. Ele abre uma tela de ticket pronta, com a pessoa que está ligando já identificada. Funciona com qualquer central, conectada aqui ou não.",
+        "copy": "Copiar",
+        "copied": "Copiado",
+        "hint": "Substitua {number} pelo marcador que a sua central usa para o número de quem liga. Você também pode adicionar &callId= e &direction=inbound."
+      },
+      "autoTicketKinds": {
+        "legend": "Quais chamadas",
+        "answered_incoming": "Chamadas recebidas atendidas",
+        "missed": "Chamadas perdidas",
+        "outgoing": "Chamadas efetuadas",
+        "none": "Enquanto todas as opções estiverem desmarcadas, nenhuma chamada cria ticket automaticamente."
       }
     },
     "qbd": {
@@ -4907,6 +5168,173 @@
           "nonInventory": "Peça sem estoque",
           "inventory": "Peça de estoque"
         }
+      }
+    },
+    "salesbuildr": {
+      "proFeature": {
+        "description": "A integração com o Salesbuildr está disponível na Enterprise Edition."
+      },
+      "title": "Salesbuildr",
+      "description": "O AlgaPSA envia clientes, contatos, produtos com preços e níveis de estoque para a sua conta do Salesbuildr. Nada é lido de volta, exceto para encontrar registros correspondentes.",
+      "loading": "Carregando as configurações do Salesbuildr...",
+      "connection": {
+        "active": "Conectado",
+        "inactive": "Não conectado",
+        "host": "Endereço do Salesbuildr",
+        "hostHelp": "Seu endereço do Salesbuildr, por exemplo https://yourcompany.salesbuildr.com, ou https://yourcompany.eu1-salesbuildr.com para contas da UE. Você também pode colar o endereço da API que termina em /public-api.",
+        "apiKey": "Chave de API",
+        "apiKeyStored": "Há uma chave salva. Insira uma nova para substituí-la.",
+        "apiKeyHelp": "Crie uma chave da API pública no Salesbuildr. Ela é salva como segredo e não é exibida novamente.",
+        "saved": "Conexão salva. Teste-a para ativar a integração.",
+        "test": "Testar conexão",
+        "tested": "Conectado. O AlgaPSA está procurando registros correspondentes.",
+        "disconnect": "Desconectar",
+        "disconnected": "O Salesbuildr está desconectado.",
+        "disconnectTitle": "Desconectar o Salesbuildr?",
+        "disconnectMessage": "A chave de API é excluída e a sincronização é interrompida. Os registros no Salesbuildr permanecem como estão, e os vínculos são mantidos caso você conecte a mesma conta novamente."
+      },
+      "phases": {
+        "client": "Empresas",
+        "contact": "Contatos",
+        "service": "Produtos",
+        "stock": "Estoque"
+      },
+      "status": {
+        "title": "Status da sincronização",
+        "running": "Uma sincronização está em andamento ou prestes a começar.",
+        "lastRun": "Última execução {{time}}: {{result}}",
+        "never": "Nenhuma sincronização foi executada ainda.",
+        "syncNow": "Sincronizar agora",
+        "queued": "A sincronização começará em instantes.",
+        "partialHelp": "A última execução parou antes do fim, geralmente por causa do limite de solicitações do Salesbuildr. A próxima continua de onde ela parou.",
+        "states": {
+          "idle": "não iniciada",
+          "running": "em andamento",
+          "completed": "concluída",
+          "partial": "concluída em parte",
+          "failed": "com falha"
+        },
+        "outcomes": {
+          "ok": "Concluído",
+          "partial": "Concluído em parte",
+          "failed": "Falhou",
+          "skipped": "Não executado"
+        },
+        "columns": {
+          "type": "Tipo",
+          "result": "Resultado",
+          "checked": "Verificados",
+          "sent": "Enviados",
+          "attention": "Precisam de atenção",
+          "finished": "Término"
+        }
+      },
+      "setup": {
+        "help": "Revise primeiro as correspondências abaixo. Nada é criado nem alterado no Salesbuildr até você concluir a configuração.",
+        "finish": "Concluir configuração",
+        "finished": "A configuração foi concluída. A primeira sincronização completa começará em instantes.",
+        "finishTitle": "Concluir a configuração e começar a sincronizar?",
+        "finishMessage": "O AlgaPSA criará novos registros no Salesbuildr ({{create}}) e atualizará os que você vinculou. As correspondências que ainda aguardam revisão ({{review}}) só são enviadas depois que você decidir."
+      },
+      "settings": {
+        "title": "Configurações de sincronização",
+        "description": "O que é enviado ao Salesbuildr e com que frequência.",
+        "interval": "Sincronizar a cada",
+        "intervalOption": "{{minutes}} minutos",
+        "defaultCategory": "Categoria padrão do Salesbuildr",
+        "defaultCategoryHelp": "O Salesbuildr exige uma categoria para cada produto novo. Carregue a lista para escolher uma e, se quiser, outra para cada categoria do AlgaPSA.",
+        "noCategory": "Sem categoria padrão",
+        "useDefault": "Usar a categoria padrão",
+        "loadCategories": "Carregar categorias",
+        "includeServices": "Enviar também os serviços",
+        "includeServicesHelp": "Os serviços são enviados como produtos. Os de preço fixo são marcados como mensais.",
+        "stock": "Enviar níveis de estoque",
+        "stockHelp": "Para produtos com controle de estoque. O estoque reservado ou retido não é contado, nem o estoque guardado para um cliente.",
+        "mode": "Como o estoque é enviado",
+        "modeTotal": "Um total para os locais selecionados",
+        "modePerLocation": "Separadamente para cada local",
+        "locationIdsHelp": "O Salesbuildr não lista os locais dele; peça ao Salesbuildr o ID de cada um. Locais sem ID não são enviados.",
+        "locationIdPlaceholder": "ID do local no Salesbuildr",
+        "save": "Salvar configurações",
+        "saved": "Configurações salvas."
+      },
+      "records": {
+        "title": "Mapeamento de registros",
+        "description": "Como os registros do AlgaPSA estão vinculados ao Salesbuildr. As alterações entram em vigor na próxima sincronização.",
+        "counts": "Vinculados: {{linked}} · Aguardando envio: {{pending}} · Para revisar: {{review}} · Problemas: {{failed}} · Excluídos: {{excluded}}",
+        "search": "Pesquisar por nome",
+        "empty": "Nenhum registro correspondente.",
+        "companyNumberNote": "O Salesbuildr exige um número de empresa e não mostra o atual. Ao vincular uma empresa, o número dela é substituído por um do AlgaPSA.",
+        "confirmAll": "Confirmar todas as correspondências únicas",
+        "confirmedCount": "Correspondências confirmadas: {{confirmed}}.",
+        "saved": "Salvo. Entra em vigor na próxima sincronização.",
+        "filters": {
+          "all": "Todos os registros",
+          "review": "Para revisar",
+          "pending": "Aguardando envio",
+          "linked": "Vinculados",
+          "attention": "Precisam de atenção",
+          "excluded": "Excluídos"
+        },
+        "columns": {
+          "name": "Registro do AlgaPSA",
+          "match": "Registro do Salesbuildr",
+          "status": "Status",
+          "actions": "Ações"
+        },
+        "statuses": {
+          "proposed": "Revisar correspondência",
+          "create": "Será criado",
+          "confirmed": "Será vinculado",
+          "excluded": "Excluído",
+          "synced": "Sincronizado",
+          "error": "Problema",
+          "inactive": "Inativo no Salesbuildr"
+        },
+        "actions": {
+          "confirm": "Confirmar",
+          "create": "Criar no Salesbuildr",
+          "exclude": "Excluir da sincronização",
+          "include": "Incluir novamente",
+          "change": "Escolher outro",
+          "retry": "Tentar novamente"
+        },
+        "issues": {
+          "no_price": "Nenhum preço se aplica hoje na sua moeda padrão, portanto o produto não é oferecido.",
+          "no_category": "Escolha uma categoria padrão do Salesbuildr para que este produto possa ser criado."
+        },
+        "stockIssues": {
+          "no_cost": "O estoque não é enviado: o produto não tem custo na sua moeda padrão.",
+          "rejected": "O Salesbuildr recusou a atualização do estoque. Uma nova tentativa será feita na próxima sincronização."
+        },
+        "dialog": {
+          "title": "Vincular {{name}}",
+          "help": "Pesquise no Salesbuildr e escolha o registro ao qual este deve ser vinculado.",
+          "search": "Pesquisar no Salesbuildr",
+          "noResults": "Nada encontrado.",
+          "select": "Vincular"
+        }
+      },
+      "errors": {
+        "not_configured": "O Salesbuildr ainda não foi configurado.",
+        "invalid_host": "Insira um endereço como https://yourcompany.salesbuildr.com ou https://yourcompany.eu1-salesbuildr.com.",
+        "invalid_settings": "Essas configurações não são válidas. Verifique se há pelo menos um local de estoque selecionado.",
+        "missing_api_key": "Insira a chave de API do Salesbuildr. Um endereço diferente precisa da própria chave.",
+        "unauthorized": "O Salesbuildr recusou a chave de API.",
+        "forbidden": "Você não tem permissão para fazer isso, ou a chave de API não tem acesso.",
+        "not_found": "O registro não existe mais no Salesbuildr.",
+        "rate_limited": "O Salesbuildr está limitando as solicitações. Tente novamente em alguns minutos.",
+        "rejected": "O Salesbuildr recusou o registro.",
+        "unavailable": "Não foi possível acessar o Salesbuildr.",
+        "address_refused": "O endereço do Salesbuildr não leva a um endereço público da internet.",
+        "bad_response": "O Salesbuildr enviou uma resposta que o AlgaPSA não conseguiu ler.",
+        "conflict": "Este registro do Salesbuildr já está vinculado a outro registro.",
+        "already_running": "Uma sincronização ainda está em andamento. Tente novamente quando ela terminar.",
+        "configuration_changed": "A conexão mudou durante o teste. Teste-a novamente.",
+        "inactive": "Teste primeiro a conexão.",
+        "tier": "O Salesbuildr requer o plano Pro.",
+        "cancelled": "A solicitação foi cancelada.",
+        "internal": "Algo deu errado. Tente novamente."
       }
     }
   },

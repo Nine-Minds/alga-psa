@@ -113,7 +113,6 @@
     "loadFailed": "Impossible de charger le contrat",
     "invoicesLoadFailed": "Impossible de charger les factures pour cette affectation de contrat.",
     "deleteFailed": "Impossible de supprimer le contrat",
-    "backToContracts": "Retour aux contrats",
     "viewSourceQuote": "Voir le devis d’origine",
     "clientDrawer": {
       "loading": "Chargement…",
@@ -808,7 +807,10 @@
     "invoiceText": {
       "subtitleLabel": "Sous-titre de la facture"
     },
-    "frequencyMismatch": "Saisie en {{frequency}} — facture à chaque période {{cycle}}"
+    "frequencyMismatch": "Saisie en {{frequency}} — facture à chaque période {{cycle}}",
+    "marketplaceBinding": {
+      "openPanel": "Liaison Marketplace, règles tarifaires et aperçu d'impact"
+    }
   },
   "contractLineEdit": {
     "actions": {
@@ -1405,8 +1407,6 @@
     }
   },
   "templateDetail": {
-    "backToTemplates": "Retour aux modèles",
-    "backToTemplatesArrow": "← Retour aux modèles",
     "composition": {
       "addContractLinesBeforeManaging": "Ajoutez des lignes de contrat à ce modèle avant de gérer les services.",
       "additionalPlans": "Forfaits supplémentaires",
@@ -1704,7 +1704,9 @@
       "recurringUnitRateRequired": "Saisissez un tarif unitaire pour chaque service récurrent.",
       "recurringQuantityWholeNumber": "La quantité récurrente doit être un nombre entier.",
       "fixedQuantityInvalid": "La quantité doit être supérieure ou égale à zéro.",
-      "fixedLineNoService": "La ligne fixe « {{lineName}} » a un montant récurrent mais aucun service sur lequel le facturer. Ajoutez un service avant de terminer."
+      "fixedLineNoService": "La ligne fixe « {{lineName}} » a un montant récurrent mais aucun service sur lequel le facturer. Ajoutez un service avant de terminer.",
+      "productPricingMissing": "Aucun prix catalogue en {{currency}} ni prix unitaire de remplacement pour {{products}}. Saisissez un prix unitaire de remplacement avant de continuer.",
+      "productPricingUnknown": "Les prix catalogue en {{currency}} sont encore en cours de chargement ou n’ont pas pu être vérifiés pour {{products}}. Attendez la fin du chargement des prix ou saisissez un prix unitaire de remplacement avant de continuer."
     },
     "nav": {
       "back": "Retour",
@@ -3308,5 +3310,54 @@
     "clientPeriodWithRate": "Facturer le forfait de {{rate}} chaque {{cycle}} (calendrier du client)",
     "clientPeriod": "Facturer à chaque période {{cycle}} (calendrier client)",
     "bundleRateScope": "Les tarifs du forfait excluent les services facturés à l’unité. Ces services sont facturés séparément selon le calendrier sélectionné."
+  },
+  "marketplaceBinding": {
+    "title": "Liaison de quantité Marketplace et règles tarifaires",
+    "subtitle": "Strictement limité à cette affectation de contrat client ({{currency}}). L'autorité de quantité et la règle de tarification sont configurées indépendamment.",
+    "loading": "Chargement de la liaison Marketplace et des contrôles tarifaires...",
+    "errors": {
+      "subjectRequired": "Sélectionnez un pool ou un abonnement lié pour l'autorité de quantité acquise/attribuée.",
+      "policyRequired": "Sélectionnez une règle de tarification réutilisable pour la dérogation de ligne de contrat.",
+      "fixedPriceRequired": "Saisissez un prix unitaire fixe non négatif.",
+      "applyBlocked": "La publication tarifaire du contrat a été bloquée par un conflit de révision."
+    },
+    "toast": {
+      "bindingSaved": "Liaison d'autorité de quantité enregistrée pour cette ligne de contrat client.",
+      "pricingSaved": "Règle tarifaire de la ligne de contrat mise à jour.",
+      "alreadyApplied": "Le changement tarifaire du contrat était déjà appliqué (sans effet, idempotent).",
+      "applied": "Changement tarifaire du contrat planifié pour la période de service éligible."
+    },
+    "quantitySection": {
+      "title": "1. Liaison d'autorité de quantité",
+      "unbound": "Non liée",
+      "authority": "Autorité de quantité",
+      "subject": "Pool / abonnement lié",
+      "offer": "Base de coût offre fournisseur",
+      "measure": "Mesure",
+      "unit": "Unité de mesure",
+      "staleHours": "Seuil d'obsolescence (heures)",
+      "effectiveStart": "Début d'effet",
+      "effectiveEnd": "Fin d'effet (facultatif)",
+      "save": "Enregistrer la liaison"
+    },
+    "pricingSection": {
+      "title": "2. Contrôle des règles tarifaires (indépendant de la quantité)",
+      "mode": "Source de tarification",
+      "policy": "Règle de tarification",
+      "timing": "Dérogation de calendrier",
+      "offer": "Base de coût offre fournisseur",
+      "costAuthority": "Dérogation d'autorité de coût",
+      "fixedRate": "Prix unitaire fixe convenu",
+      "currency": "Devise du contrat",
+      "save": "Enregistrer la règle tarifaire"
+    },
+    "previewSection": {
+      "periodStart": "Début de la première période éligible",
+      "periodEnd": "Fin de période",
+      "runPreview": "Prévisualiser l'impact sur la première période éligible",
+      "quantityHeading": "Rapprochement des quantités",
+      "pricingHeading": "Impact sur le prix unitaire",
+      "apply": "Activer et appliquer à la période éligible"
+    }
   }
 }

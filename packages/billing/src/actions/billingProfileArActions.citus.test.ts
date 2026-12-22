@@ -11,6 +11,11 @@ import knexFactory from 'knex';
 
 const createTenantKnexMock = vi.hoisted(() => vi.fn());
 
+const permits = vi.hoisted(() => vi.fn(async () => true));
+vi.mock('@alga-psa/authorization/clientScopeAuthorization', () => ({
+  createClientScopeContext: async () => ({ permits }),
+}));
+
 vi.mock('@alga-psa/auth', () => ({
   withAuth: (fn: any) => (...args: unknown[]) =>
     fn(
@@ -40,13 +45,28 @@ vi.mock('@alga-psa/shared/billingClients/billingProfiles', () => ({
 }));
 
 vi.mock('../lib/creditBalance', () => ({
-  getAvailableCreditByProfile: async () => new Map<string, number>(),
-  getUnattributedCredit: async () => 0,
+  getProfileCreditsByCurrency: async () => [],
 }));
 
-import { getClientArSummary } from './billingProfileArActions';
+import { getClientArSummary, getBillingProfileStatement } from './billingProfileArActions';
 
 describe('getClientArSummary SQL shape', () => {
+  it('refuses both profile reads before querying an out-of-scope client', async () => {
+    const knex = knexFactory({ client: 'pg' });
+    const runner = vi.spyOn(knex.client, 'runner');
+    createTenantKnexMock.mockResolvedValue({ knex });
+    permits.mockResolvedValueOnce(false).mockResolvedValueOnce(false);
+    const clientId = '22222222-2222-2222-2222-222222222222';
+    const summary = await getClientArSummary(clientId);
+    const statement = await getBillingProfileStatement({
+      clientId, billingProfileId: 'profile-1', periodStart: '2026-01-01', periodEnd: '2026-02-01',
+    });
+    expect(permits).toHaveBeenCalledWith('client', clientId);
+    expect(JSON.stringify(summary)).toContain('clientBillingAccess');
+    expect(statement).toEqual(summary);
+    expect(runner).not.toHaveBeenCalled();
+  });
+
   it('joins the payments aggregate on the tenant distribution key', async () => {
     const knex = knexFactory({ client: 'pg' });
     const statements: string[] = [];

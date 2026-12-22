@@ -161,12 +161,25 @@ import {
   integrationWebhookReceivedEventPayloadSchema,
 } from './domain/integrationEventSchemas';
 import {
+  marketplaceIssueOpenedEventPayloadSchema,
+  marketplaceRenewalWindowDueEventPayloadSchema,
+} from './domain/marketplaceEventSchemas';
+import {
   assetAssignedEventPayloadSchema,
+  assetCheckedInEventPayloadSchema,
+  assetCheckedOutEventPayloadSchema,
   assetCreatedEventPayloadSchema,
   assetCustodyChangedEventPayloadSchema,
   assetUnassignedEventPayloadSchema,
   assetUpdatedEventPayloadSchema,
   assetWarrantyExpiringEventPayloadSchema,
+  checkoutAcceptedEventPayloadSchema,
+  checkoutApprovedEventPayloadSchema,
+  checkoutCheckinRequestedEventPayloadSchema,
+  checkoutDeclinedEventPayloadSchema,
+  assetCheckinDueEventPayloadSchema,
+  checkoutRejectedEventPayloadSchema,
+  checkoutRequestedEventPayloadSchema,
   fileUploadedEventPayloadSchema,
   mediaProcessingFailedEventPayloadSchema,
   mediaProcessingSucceededEventPayloadSchema,
@@ -532,6 +545,8 @@ const CORE_EVENT_TYPES = [
   'INTEGRATION_TOKEN_EXPIRING',
   'INTEGRATION_TOKEN_REFRESH_FAILED',
   'EXTERNAL_MAPPING_CHANGED',
+  'MARKETPLACE_ISSUE_OPENED',
+  'MARKETPLACE_RENEWAL_WINDOW_DUE',
 
   // Messaging + mentions (legacy)
   'MESSAGE_SENT',
@@ -545,6 +560,15 @@ const CORE_EVENT_TYPES = [
   'ASSET_UNASSIGNED',
   'ASSET_WARRANTY_EXPIRING',
   'ASSET_CUSTODY_CHANGED',
+  'ASSET_CHECKED_OUT',
+  'ASSET_CHECKED_IN',
+  'CHECKOUT_REQUESTED',
+  'CHECKOUT_APPROVED',
+  'CHECKOUT_REJECTED',
+  'CHECKOUT_CHECKIN_REQUESTED',
+  'CHECKOUT_ACCEPTED',
+  'CHECKOUT_DECLINED',
+  'ASSET_CHECKIN_DUE',
   'FILE_UPLOADED',
   'MEDIA_PROCESSING_SUCCEEDED',
   'MEDIA_PROCESSING_FAILED',
@@ -899,6 +923,7 @@ export const ClientContractEventPayloadSchema = BasePayloadSchema.extend({
 
 export const AssetDeletedPayloadSchema = BasePayloadSchema.extend({
   assetId: z.string().guid(),
+  clientId: z.string().guid().optional(),
   userId: z.string().guid().optional(),
   timestamp: z.string().datetime().optional(),
 });
@@ -1613,6 +1638,8 @@ export const CorePayloadSchemas = {
   INTEGRATION_TOKEN_EXPIRING: integrationTokenExpiringEventPayloadSchema,
   INTEGRATION_TOKEN_REFRESH_FAILED: integrationTokenRefreshFailedEventPayloadSchema,
   EXTERNAL_MAPPING_CHANGED: externalMappingChangedEventPayloadSchema,
+  MARKETPLACE_ISSUE_OPENED: marketplaceIssueOpenedEventPayloadSchema,
+  MARKETPLACE_RENEWAL_WINDOW_DUE: marketplaceRenewalWindowDueEventPayloadSchema,
 
   // Messaging + mentions (legacy)
   MESSAGE_SENT: MessageSentPayloadSchema,
@@ -1626,6 +1653,15 @@ export const CorePayloadSchemas = {
   ASSET_UNASSIGNED: assetUnassignedEventPayloadSchema,
   ASSET_WARRANTY_EXPIRING: assetWarrantyExpiringEventPayloadSchema,
   ASSET_CUSTODY_CHANGED: assetCustodyChangedEventPayloadSchema,
+  ASSET_CHECKED_OUT: assetCheckedOutEventPayloadSchema,
+  ASSET_CHECKED_IN: assetCheckedInEventPayloadSchema,
+  CHECKOUT_REQUESTED: checkoutRequestedEventPayloadSchema,
+  CHECKOUT_APPROVED: checkoutApprovedEventPayloadSchema,
+  CHECKOUT_REJECTED: checkoutRejectedEventPayloadSchema,
+  CHECKOUT_CHECKIN_REQUESTED: checkoutCheckinRequestedEventPayloadSchema,
+  CHECKOUT_ACCEPTED: checkoutAcceptedEventPayloadSchema,
+  CHECKOUT_DECLINED: checkoutDeclinedEventPayloadSchema,
+  ASSET_CHECKIN_DUE: assetCheckinDueEventPayloadSchema,
   FILE_UPLOADED: fileUploadedEventPayloadSchema,
   MEDIA_PROCESSING_SUCCEEDED: mediaProcessingSucceededEventPayloadSchema,
   MEDIA_PROCESSING_FAILED: mediaProcessingFailedEventPayloadSchema,
@@ -1799,6 +1835,17 @@ export type InventoryTransferReceivedEvent = z.infer<typeof EventSchemas.INVENTO
 export type InventoryCountSubmittedEvent = z.infer<typeof EventSchemas.INVENTORY_COUNT_SUBMITTED>;
 export type InventoryCountApprovedEvent = z.infer<typeof EventSchemas.INVENTORY_COUNT_APPROVED>;
 export type ServiceRequestSubmittedEvent = z.infer<typeof EventSchemas.SERVICE_REQUEST_SUBMITTED>;
+export type AssetCheckedOutEvent = z.infer<typeof EventSchemas.ASSET_CHECKED_OUT>;
+export type AssetCheckedInEvent = z.infer<typeof EventSchemas.ASSET_CHECKED_IN>;
+export type CheckoutRequestedEvent = z.infer<typeof EventSchemas.CHECKOUT_REQUESTED>;
+export type CheckoutApprovedEvent = z.infer<typeof EventSchemas.CHECKOUT_APPROVED>;
+export type CheckoutRejectedEvent = z.infer<typeof EventSchemas.CHECKOUT_REJECTED>;
+export type CheckoutCheckinRequestedEvent = z.infer<typeof EventSchemas.CHECKOUT_CHECKIN_REQUESTED>;
+export type CheckoutAcceptedEvent = z.infer<typeof EventSchemas.CHECKOUT_ACCEPTED>;
+export type CheckoutDeclinedEvent = z.infer<typeof EventSchemas.CHECKOUT_DECLINED>;
+export type AssetCheckinDueEvent = z.infer<typeof EventSchemas.ASSET_CHECKIN_DUE>;
+export type MarketplaceIssueOpenedEvent = z.infer<typeof EventSchemas.MARKETPLACE_ISSUE_OPENED>;
+export type MarketplaceRenewalWindowDueEvent = z.infer<typeof EventSchemas.MARKETPLACE_RENEWAL_WINDOW_DUE>;
 
 export type Event =
   {

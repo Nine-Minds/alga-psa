@@ -72,6 +72,12 @@ const makeListQuery = (rows: any[]) => {
   return chain;
 };
 
+// Covered on real Postgres in server/src/test/integration/quoteLineImages.integration.test.ts.
+vi.mock('../../src/services/quoteLineImageService', () => ({
+  attachQuoteLineImages: vi.fn(),
+  generatePendingQuoteImagePreviews: vi.fn(),
+  loadQuoteLineThumbnails: vi.fn(async () => ({})),
+}));
 vi.mock('@alga-psa/db', () => ({
   createTenantKnex: (...args: any[]) => createTenantKnex(...args),
   withTransaction: (_conn: any, handler: (trx: typeof mockTrx) => Promise<unknown>) => handler(mockTrx),
@@ -603,7 +609,7 @@ describe('quoteActions', () => {
         is_recurring: true,
         billing_frequency: 'monthly',
       }),
-      { catalogDescriptionSnapshot: null }
+      { catalogDescriptionSnapshot: null, imageSnapshot: undefined }
     );
     expect(QuoteItem.create).toHaveBeenNthCalledWith(
       2,
@@ -615,9 +621,42 @@ describe('quoteActions', () => {
         is_optional: false,
         is_recurring: false,
       }),
-      { catalogDescriptionSnapshot: null }
+      { catalogDescriptionSnapshot: null, imageSnapshot: undefined }
     );
     expect(result).toMatchObject({ quote_id: QUOTE_ID, quote_items: templateQuote.quote_items });
+  });
+
+  it('refuses a missing applicable quote price but persists an explicitly entered zero', async () => {
+    const { createQuoteFromTemplate } = await import('../../src/actions/quoteActions');
+    const base = {
+      client_id: baseQuoteInput.client_id,
+      quote_date: baseQuoteInput.quote_date,
+      valid_until: baseQuoteInput.valid_until,
+    };
+    for (const [localId, label] of [['retired-rate', 'Retired catalog item'], ['foreign-rate', 'Foreign-only item']] as const) {
+      vi.spyOn(Quote, 'getById')
+        .mockResolvedValueOnce(templateQuote as any)
+        .mockResolvedValue({ quote_id: QUOTE_ID, quote_number: `Q-${localId}`, is_template: false, quote_items: [] } as any);
+      const missing = await createQuoteFromTemplate(templateQuote.quote_id, {
+        ...base,
+        items: [{ local_id: localId, description: label, quantity: 1, unit_price: 0, service_name: label, needs_price: true }],
+      } as any);
+      expect(JSON.stringify(missing)).toMatch(new RegExp(`Set an explicit ${label} price.*Enter 0 if zero is intentional`, 'i'));
+      expect(QuoteItem.create).not.toHaveBeenCalled();
+    }
+
+    vi.spyOn(Quote, 'getById')
+      .mockResolvedValueOnce(templateQuote as any)
+      .mockResolvedValue({ quote_id: QUOTE_ID, quote_number: 'Q-0103', is_template: false, quote_items: [] } as any);
+    const explicitResult = await createQuoteFromTemplate(templateQuote.quote_id, {
+      ...base,
+      items: [{ local_id: 'explicit-zero', description: 'Foreign-only item', quantity: 1, unit_price: 0, service_name: 'Foreign-only item', needs_price: false }],
+    } as any);
+    expect(explicitResult).toHaveProperty('quote_id');
+    expect(explicitResult).not.toHaveProperty('actionError');
+    expect(QuoteItem.create).toHaveBeenCalledWith(
+      mockTrx, TENANT_ID, expect.objectContaining({ unit_price: 0 }),
+    );
   });
 
   it('T008: createQuoteFromTemplate carries template-owned fields through to Quote.create', async () => {

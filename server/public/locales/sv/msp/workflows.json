@@ -143,6 +143,7 @@
     }
   },
   "runDetails": {
+    "invalidInteractionType": "Den valda interaktionstypen är inte tillgänglig. Välj en annan typ.",
     "common": {
       "emptyValue": "—"
     },
@@ -535,7 +536,9 @@
         "renewal": "avtalets beslutsdatum för förnyelse",
         "contractEnd": "avtalets slutdatum",
         "warrantyEnd": "tillgångens slutdatum för garantin",
+        "licenseExpiration": "licensens utgångsdatum (eller påminnelsedatum)",
         "maintenanceDue": "underhållets förfallodatum för tillgången",
+        "checkinDue": "tillgångens förväntade återlämningsdatum",
         "ticketDueDate": "ärendets förfallodatum",
         "ticketStatusAge": "dagen då ärendet når antalet dagar i status"
       }
@@ -567,8 +570,7 @@
       "exportCsv": "Exportera CSV",
       "exportJson": "Exportera JSON",
       "close": "Stäng",
-      "viewRunDetails": "Visa körningsdetaljer",
-      "backToEvents": "Tillbaka till händelser"
+      "viewRunDetails": "Visa körningsdetaljer"
     },
     "table": {
       "schemaConflict": "katalog ≠ inskickat",
@@ -630,8 +632,7 @@
     },
     "actions": {
       "refresh": "Uppdatera",
-      "loadMore": "Läs in fler",
-      "backToList": "Tillbaka till dead letter"
+      "loadMore": "Läs in fler"
     },
     "table": {
       "columns": {
@@ -721,7 +722,6 @@
       }
     },
     "toolbar": {
-      "backToList": "Tillbaka till arbetsflöden",
       "newWorkflow": "Nytt arbetsflöde",
       "saveDraft": "Spara utkast",
       "saving": "Sparar…",
@@ -799,7 +799,9 @@
       "dateSourceRenewal": "Beslutsdatum för avtalsförnyelse",
       "dateSourceContractEnd": "Avtalets slutdatum",
       "dateSourceWarranty": "Tillgångens garantislut",
+      "dateSourceLicenseExpiration": "Licensen löper ut",
       "dateSourceMaintenanceDue": "Underhåll av tillgång förfaller",
+      "dateSourceCheckinDue": "Återlämning av tillgång förfaller",
       "dateOffset": "Dagar",
       "dateDirection": "Tidpunkt",
       "before": "Före",
@@ -1221,6 +1223,10 @@
         "maintenance": {
           "label": "Underhåll",
           "description": "Hitta underhåll, länka ärenden, slutför eller hoppa över tillfällen och pausa eller återuppta planer."
+        },
+        "tags": {
+          "label": "Taggar",
+          "description": "Lägg till eller ta bort taggar på ärenden, kunder, kontakter och andra taggbara poster."
         }
       },
       "noMatches": {
@@ -1470,7 +1476,6 @@
         "not_contains_ci": "innehåller inte utan skiftlägeskänslighet",
         "starts_with": "börjar med",
         "ends_with": "slutar med",
-        "not_contains": "innehåller inte",
         "not_starts_with": "börjar inte med",
         "not_ends_with": "slutar inte med",
         "is_empty": "är tomt",
@@ -1712,7 +1717,6 @@
   },
   "taskInbox": {
     "title": "Uppgiftsinkorg",
-    "backToList": "← Tillbaka till uppgiftslistan",
     "tabs": {
       "pending": "Väntande",
       "claimed": "Påtagna",
@@ -1807,8 +1811,7 @@
   },
   "embeddedTaskInbox": {
     "title": "Mina uppgifter",
-    "viewAll": "Visa alla",
-    "backToTasks": "← Tillbaka till uppgifter"
+    "viewAll": "Visa alla"
   },
   "actionButton": {
     "processing": "Bearbetar…",
@@ -2410,8 +2413,7 @@
       "workflows": "Arbetsflöden",
       "runs": "Körningar",
       "currentRunOf": "Körning av {{workflow}}",
-      "currentRun": "Körning {{id}}",
-      "backToWorkflow": "Tillbaka till arbetsflödet"
+      "currentRun": "Körning {{id}}"
     },
     "title": "Studio för arbetsflödeskörningar",
     "communityEdition": {

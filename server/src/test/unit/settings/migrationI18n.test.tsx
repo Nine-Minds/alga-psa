@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 import React from 'react';
 import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { cleanup, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { AMP_ENTITY_TABLES } from '@alga-psa/migration-spec';
+import { AMP_AUXILIARY_TABLES, AMP_ENTITY_TABLES } from '@alga-psa/migration-spec';
 import type { MigrationJobDetails, MigrationJobState } from '../../../lib/migrations/types';
 import {
   MIGRATION_FIELD_KINDS, MIGRATION_FIELD_OWNERSHIP_LABELS, MIGRATION_FIELD_RESOLUTION_LABELS,
@@ -12,19 +13,25 @@ import {
   migrationAssetTypeLabel, migrationDiagnosticMessage, migrationDiffFieldLabel,
   migrationEntityLabel, migrationErrorMessage, migrationFieldKindLabel,
   migrationFieldOwnershipLabel, migrationFieldResolutionLabel, migrationMatchKeyLabel,
-  migrationOutcomeBadge, migrationOutcomeLabel, migrationProgressStateLabel,
-  migrationStateBadge, migrationStepLabel, migrationTargetEntityLabel,
+  migrationOutcomeBadge, migrationOutcomeLabel, migrationProgressStateBadge, migrationProgressStateLabel,
+  migrationStateBadge, migrationStepLabel, migrationTargetEntityLabel, migrationUploadErrorCopy,
 } from '../../../components/settings/migrations/migrationUi';
 
 const locale = vi.hoisted(() => ({ language: 'fr' }));
 const locales = ['de', 'es', 'fr', 'it', 'nl', 'pl', 'pt', 'sv'];
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), back: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(),
+}));
+
 vi.mock('@alga-psa/ui/lib/i18n/client', async () => {
   const { createInstance } = await import('i18next');
   const { readFileSync } = await import('node:fs');
+  const { resolve } = await import('node:path');
   const i18n = createInstance();
   const resources = Object.fromEntries(['en', 'de', 'es', 'fr', 'it', 'nl', 'pl', 'pt', 'sv'].map(language => [language, {
-    'msp/settings': JSON.parse(readFileSync(`${process.cwd()}/public/locales/${language}/msp/settings.json`, 'utf8')),
-    'msp/assets': JSON.parse(readFileSync(`${process.cwd()}/public/locales/${language}/msp/assets.json`, 'utf8')),
+    'msp/settings': JSON.parse(readFileSync(resolve(__dirname, `../../../../public/locales/${language}/msp/settings.json`), 'utf8')),
+    'msp/assets': JSON.parse(readFileSync(resolve(__dirname, `../../../../public/locales/${language}/msp/assets.json`), 'utf8')),
   }]));
   await i18n.init({ resources, fallbackLng: false, interpolation: { escapeValue: false } });
   return { useTranslation: (namespace: string) => ({ t: i18n.getFixedT(locale.language, namespace), i18n: { language: locale.language } }) };
@@ -41,6 +48,8 @@ vi.mock('@/lib/migrations/migrationActions', () => ({
   setMigrationRecordImporterWinsFields: actions.setImporterWins,
   saveMigrationConfiguration: actions.save, executeMigrationJob: actions.execute, preflightMigrationJob: actions.runPreflight, getMigrationReportCsv: actions.csv,
   getMigrationUploadLimit: actions.limit,
+  getMigrationPullCapabilities: async () => ({ sources: [], outboundAddresses: [], allowPrivateAddresses: false }),
+  listMigrationSourceConnections: async () => [],
 }));
 // Source files travel through the chunked session client now; the dialog's own
 // behaviour is what these cases are about, not the transport.
@@ -62,7 +71,7 @@ vi.mock('@alga-psa/ui/components/ConfirmationDialog', () => ({ ConfirmationDialo
   <div role="dialog" aria-label={title}><p>{message}</p><button disabled={isConfirming} onClick={onConfirm}>{confirmLabel}</button><button onClick={onClose}>{cancelLabel}</button></div>
 ) : null }));
 vi.mock('@alga-psa/ui/components/Dialog', () => ({
-  Dialog: ({ isOpen, children }: any) => isOpen ? <div role="dialog">{children}</div> : null,
+  Dialog: ({ isOpen, children, footer }: any) => isOpen ? <div role="dialog">{children}{footer}</div> : null,
   DialogContent: ({ children }: any) => <div>{children}</div>, DialogFooter: ({ children }: any) => <div>{children}</div>,
 }));
 import MigrationRunPanel from '../../../components/settings/migrations/MigrationRunPanel';
@@ -75,7 +84,7 @@ import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
 const progress = { phase: 1, state: 'pending', plannedCount: 3, appliedCount: 1, skippedCount: 0, failedCount: 2 };
 const details = { migrationJobId: 'job-123', state: 'queued', sourceFileName: 'Customer.amp', configuration: {}, entityCounts: { contacts: progress, work_items: progress } } as unknown as MigrationJobDetails;
-const copy = (language = locale.language) => JSON.parse(readFileSync(`${process.cwd()}/public/locales/${language}/msp/settings.json`, 'utf8')).importExport.migration;
+const copy = (language = locale.language) => JSON.parse(readFileSync(resolve(__dirname, `../../../../public/locales/${language}/msp/settings.json`), 'utf8')).importExport.migration;
 const translator = (namespace = 'msp/settings') => renderHook(() => useTranslation(namespace)).result.current.t;
 const element = (id: string) => document.getElementById(id)!;
 
@@ -106,19 +115,50 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.clearAllMocks(); vi.unstubAllGlobals(); });
 
+it.each(['en', 'af', ...locales, 'xx', 'yy'])('translates record selection and exclusions in %s', language => {
+  const pack = copy(language);
+  expect(Object.keys(pack.selection).sort()).toEqual(Object.keys(copy('en').selection).sort());
+  expect(Object.keys(pack.selection.omit).sort()).toEqual(Object.keys(copy('en').selection.omit).sort());
+  for (const value of [pack.errors.recordTypeInvalid, pack.errors.recordTypeRequired, pack.pull.feedState.excluded,
+    pack.conversion.excludedReference, pack.selection.connectWisePullComments, ...Object.values(pack.selection.omit)]) expect(value).toMatch(/\S/);
+  expect(pack.pull.limit.unknownPackage).toContain('{{selected}}');
+  expect(pack.pull.limit.unknownPackage).toContain('{{limit}}');
+  expect(pack.selection.excludedCount).toContain('{{atSource}}');
+  if (language !== 'xx' && language !== 'yy') {
+    expect(pack.errors.cwFilesInvalid).toContain('ConnectWise');
+    expect(pack.errors.mspFilesInvalid).toContain('XLSX');
+  }
+});
+
+it('explains the selected file set and workbook option in English and French', () => {
+  for (const [code, key, en, fr] of [
+    ['AMP_CW_FILES_INVALID', 'cwFilesInvalid', 'selected record types', 'types d’enregistrements choisis'],
+    ['AMP_MSP_FILES_INVALID', 'mspFilesInvalid', 'one XLSX workbook', 'un seul classeur XLSX'],
+  ]) {
+    const upload = migrationUploadErrorCopy(code);
+    expect(upload.defaultValue).toBe(copy('en').errors[key]);
+    expect(upload.defaultValue).toContain(en);
+    expect(translator()(upload.key)).toContain(fr);
+  }
+});
+
 describe.each(locales)('AMP in %s with English fallback disabled', language => {
   beforeEach(() => { locale.language = language; });
 
   it('translates every state, lifecycle step, entity, target type and custom field kind', () => {
     const t = translator(), pack = copy();
-    expect(Object.keys(pack.entities).sort()).toEqual([...AMP_ENTITY_TABLES].sort());
+    expect(Object.keys(pack.entities).sort()).toEqual([...AMP_ENTITY_TABLES, ...AMP_AUXILIARY_TABLES].sort());
     for (const state of Object.keys(MIGRATION_STATE_BADGES) as MigrationJobState[]) {
       expect(migrationStateBadge(state, t)).toEqual({ label: pack.states[state], variant: MIGRATION_STATE_BADGES[state].variant });
       expect(migrationOutcomeBadge(state, {}, t)).toEqual(migrationStateBadge(state, t));
     }
     for (const state of ['pending', 'applying', 'completed', 'cancelled']) expect(migrationProgressStateLabel(state, t)).toBe(pack.states[state]);
+    // A phase row carries its state's tone; only a phase not started is neutral.
+    expect(['pending', 'applying', 'completed', 'failed'].map((state) => migrationProgressStateBadge(state, t).variant))
+      .toEqual(['default-muted', 'info', 'success', 'error']);
     for (const step of MIGRATION_STEPS) expect(migrationStepLabel(step, t)).toBe(pack.steps[step]);
-    for (const entity of AMP_ENTITY_TABLES) expect(migrationEntityLabel(entity, t)).toBe(pack.entities[entity]);
+    expect(pack.entities.time_entries).not.toBe(pack.entities.time_records);
+    for (const entity of [...AMP_ENTITY_TABLES, ...AMP_AUXILIARY_TABLES]) expect(migrationEntityLabel(entity, t)).toBe(pack.entities[entity]);
     for (const [target, entity] of Object.entries(MIGRATION_TARGET_ENTITIES)) expect(migrationTargetEntityLabel(target, t)).toBe(pack.entities[entity]);
     for (const target of Object.keys(pack.targetEntities)) expect(migrationTargetEntityLabel(target, t)).toBe(pack.targetEntities[target]);
     for (const kind of Object.keys(MIGRATION_FIELD_KINDS) as (keyof typeof MIGRATION_FIELD_KINDS)[]) expect(migrationFieldKindLabel(kind, t)).toBe(pack.customFields.kinds[kind]);
@@ -154,7 +194,16 @@ describe.each(locales)('AMP in %s with English fallback disabled', language => {
     const dated = { ...details, state: 'completed' as const, createdAt: timestamp, completedAt: timestamp };
     actions.jobs.mockResolvedValue([dated]);
     actions.details.mockResolvedValue(dated);
-    actions.preflight.mockResolvedValue({ preflightedAt: timestamp, issues: [], plan: [] });
+    actions.preflight.mockResolvedValue({ preflightedAt: timestamp, issues: [], plan: [{ entityType: 'time_entries', stagedCount: 1, toSkipIdentityMapped: 1 }] });
+    const counts = { matched: 0, new: 0, skipped: 1, conflict: 0 };
+    actions.preflightRecords.mockResolvedValue({
+      records: [{
+        migrationStagedRecordId: 'work', entityType: 'time_entries', plannedOutcome: 'skipped',
+        recordLabel: timestamp, recordSubtitle: 'Alex', targetDisplayName: timestamp,
+        conflictCandidates: [], fieldDifferences: [], validationErrors: [],
+      }],
+      totalCount: 1, outcomeCounts: counts, jobOutcomeCounts: counts, entityTypes: ['time_entries'], hasMore: false,
+    });
     actions.records.mockResolvedValue([{ stagedRecordId: 'row-1', sourceRecordId: 'SOURCE-123', entityType: 'contacts', action: 'created', targetEntityType: 'contacts', targetEntityId: 'TARGET-123', createdAt: timestamp, errors: [], warnings: [] }]);
     try {
       render(<MigrationJobsHome onSelectJob={vi.fn()} />);
@@ -165,6 +214,8 @@ describe.each(locales)('AMP in %s with English fallback disabled', language => {
       cleanup();
       render(<MigrationPreflightPanel details={dated} onStateChanged={vi.fn()} />);
       expect(await screen.findByText(translator()('importExport.migration.preflight.preflightedAt', { timestamp: expected }))).toBeTruthy();
+      expect(await screen.findAllByText(expected)).toHaveLength(2);
+      expect(screen.queryByText(timestamp)).toBeNull();
       cleanup();
       render(<MigrationResultsPanel details={dated} />);
       expect(await screen.findByText(translator()('importExport.migration.results.finishedAt', { timestamp: expected }))).toBeTruthy();
@@ -188,7 +239,7 @@ describe.each(locales)('AMP in %s with English fallback disabled', language => {
     const view = render(<MigrationConfigurePanel details={{ ...details, configuration }} onSaved={onSaved} />);
     await screen.findByRole('button', { name: copy().configure.save });
     const checkLabels = () => {
-      const pack = JSON.parse(readFileSync(`${process.cwd()}/public/locales/${locale.language}/msp/assets.json`, 'utf8'));
+      const pack = JSON.parse(readFileSync(resolve(__dirname, `../../../../public/locales/${locale.language}/msp/assets.json`), 'utf8'));
       for (const [slug] of seeded) {
         expect(screen.getByRole('option', { name: pack.quickAddAsset.assetTypes[slug] })).toHaveValue(slug);
       }
@@ -241,6 +292,12 @@ describe.each(locales)('AMP in %s with English fallback disabled', language => {
   it('translates known errors and structured diagnostics without guessing at dynamic prose', () => {
     const t = translator(), pack = copy();
     expect(migrationErrorMessage(new Error('Permission denied for imports & exports'), 'fallback', t)).toBe(pack.errors.permissionDenied);
+    expect(migrationErrorMessage(new Error('Permission denied: service:create is required for new catalog items.'), 'fallback', t))
+      .toBe(pack.errors.catalogCreatePermissionDenied);
+    expect(migrationErrorMessage(new Error('AMP_PERMISSION_DENIED:billing:create'), 'fallback', t))
+      .toBe(pack.messages.AMP_PERMISSION_DENIED.replace('{{permission}}', 'billing:create'));
+    expect(migrationErrorMessage(new Error('Missing attachment exclusion report page.'), 'fallback', t))
+      .toBe(pack.preflight.errors.downloadExclusions);
     expect(migrationErrorMessage(new Error('Job in state completed cannot be cancelled.'), 'fallback', t)).toBe(t('importExport.migration.errors.cancelState', { state: pack.states.completed }));
     for (const [code, value] of Object.entries(pack.diagnostics)) {
       expect(migrationDiagnosticMessage({ code, message: 'server prose', recordCount: 2, entityType: 'contacts', table: 'source_table' }, t)).toBe(t(`importExport.migration.diagnostics.${code}`, { count: 2, entity: pack.entities.contacts, table: 'source_table' }));
@@ -249,7 +306,22 @@ describe.each(locales)('AMP in %s with English fallback disabled', language => {
     expect(migrationDiagnosticMessage({ code: 'PRODUCT_SKU_MATCHES_EXISTING', message: 'retain incomplete diagnostic' }, t)).toBe('retain incomplete diagnostic');
     expect(migrationDiagnosticMessage({ code: 'ASSET_TYPE_UNMAPPED', message: 'Source type: My custom type' }, t)).toBe('Source type: My custom type');
     expect(migrationErrorMessage(new Error('Unstructured server detail'), 'fallback', t)).toBe('Unstructured server detail');
+    const masked = Object.assign(new Error('Minified React error #441; visit https://react.dev/errors/441'), { digest: '1375682503' });
+    expect(migrationErrorMessage(masked, 'fallback', t)).toBe(`fallback ${t('importExport.migration.errors.serverNoDetailsReference', { reference: '1375682503' })}`);
+    expect(migrationErrorMessage(new Error('Minified React error #441; visit https://react.dev/errors/441'), 'fallback', t)).toBe(`fallback ${pack.errors.serverNoDetails}`);
   });
+});
+
+it('localizes missing parents in failed contract and time entry outcomes', async () => {
+  actions.records.mockResolvedValue([
+    { stagedRecordId: 'a', sourceRecordId: 'agreement', entityType: 'contracts', action: 'failed', errors: ['CONTRACT_OWNER_UNAVAILABLE'], warnings: [] },
+    { stagedRecordId: 'c', sourceRecordId: 'denied', entityType: 'time_entries', action: 'failed', errors: ['TIME_ENTRY_SCOPE_DENIED'], warnings: [] },
+    { stagedRecordId: 'b', sourceRecordId: 'work', entityType: 'time_entries', action: 'failed', errors: ['TIME_ENTRY_TICKET_UNAVAILABLE'], warnings: [] },
+  ]);
+  render(<MigrationResultsPanel details={{ ...details, state: 'completed' }} />);
+  expect(await screen.findByText(copy().messages.CONTRACT_OWNER_UNAVAILABLE)).toBeTruthy();
+  expect(screen.getByText(copy().messages.TIME_ENTRY_SCOPE_DENIED)).toBeTruthy();
+  expect(screen.getByText(copy().messages.TIME_ENTRY_TICKET_UNAVAILABLE)).toBeTruthy();
 });
 
 it('updates result filter and target labels on a language switch without reloading records', async () => {
@@ -303,12 +375,35 @@ it('renders a rejected job\'s persisted findings with translated captions and pr
     ...details,
     state: 'rejected',
     failureCode: 'package_rejected',
-    failureDiagnostics: [{ code: 'AMP_UNKNOWN_TABLE', message: 'Table is not allowed', table: 'source_table', recordId: 'ROW-42' }],
+    error: 'AMP_INVALID_VALUE: Contract ends before it starts.\nAMP_INVALID_VALUE: Invalid time entry interval.',
+    failureDiagnostics: [
+      { code: 'AMP_UNKNOWN_TABLE', message: 'Table is not allowed', table: 'source_table', recordId: 'ROW-42' },
+      { code: 'AMP_INVALID_VALUE', messageCode: 'CONTRACT_DATE_ORDER', message: 'Contract ends before it starts.', table: 'contracts' },
+      { code: 'AMP_INVALID_VALUE', messageCode: 'TIME_ENTRY_INTERVAL_INVALID', message: 'Invalid time entry interval.', table: 'time_entries' },
+    ],
   });
   render(<MigrationJobDetail migrationJobId="job-123" onBack={vi.fn()} />);
   await screen.findByText('AMP_UNKNOWN_TABLE');
+  const findings = screen.getByTestId('amp-job-findings').textContent;
+  expect(findings).toContain(copy().diagnostics.CONTRACT_DATE_ORDER);
+  expect(findings).toContain(copy().diagnostics.TIME_ENTRY_INTERVAL_INVALID);
+  expect(document.body).not.toHaveTextContent('Contract ends before it starts.');
+  expect(document.body).not.toHaveTextContent('Invalid time entry interval.');
   expect(screen.getByText(/source_table.*ROW-42/)).toHaveTextContent(translator()('importExport.migration.upload.tableCaption', { table: 'source_table' }));
   expect(screen.getByText(/source_table.*ROW-42/)).toHaveTextContent(translator()('importExport.migration.upload.recordCaption', { recordId: 'ROW-42' }));
+});
+
+it('translates operator exclusions on a rejected job', async () => {
+  actions.details.mockResolvedValue({
+    ...details, state: 'rejected', failureCode: 'package_rejected', failureDiagnostics: [],
+    conversionNotes: [
+      { code: 'RECORD_TYPE_EXCLUDED', message: 'English fallback', params: { type: 'assets' } },
+    ],
+  });
+  render(<MigrationJobDetail migrationJobId="job-123" onBack={vi.fn()} />);
+  const panel = await screen.findByTestId('amp-job-conversion-notes');
+  expect(panel).toHaveTextContent(translator()('importExport.migration.selection.excluded', { name: copy().entities.assets }));
+  expect(panel).not.toHaveTextContent('English fallback');
 });
 
 it('shows the conversion\'s own notes on a prepared job, translated, with the count behind the bound', async () => {
@@ -319,6 +414,8 @@ it('shows the conversion\'s own notes on a prepared job, translated, with the co
     ...details,
     state: 'needs_configuration',
     conversionNotes: [
+      { code: 'RECORD_TYPE_EXCLUDED', message: 'English fallback', params: { type: 'assets', atSource: 27 } },
+      { code: 'EXCLUDED_REFERENCE_CLEARED', message: 'English fallback', params: { column: 'Config_RecID', count: 640 } },
       { code: 'CSV_UNRESOLVED_REFERENCE', message: 'English fallback', sourceRow: 12, params: { feed: 'tickets.csv', column: 'company', value: 'ACME', target: 'organizations' } },
     ],
     conversionNoteCount: 240,
@@ -328,8 +425,10 @@ it('shows the conversion\'s own notes on a prepared job, translated, with the co
   expect(panel).toHaveTextContent(copy().detail.conversionNotes);
   // Translated through the conversion map, not the connector's English prose.
   expect(panel).toHaveTextContent(translator()('importExport.migration.conversion.unresolved', { feed: 'tickets.csv', column: 'company', value: 'ACME', target: 'organizations' }));
+  expect(panel).toHaveTextContent(translator()('importExport.migration.selection.excludedCount', { name: copy().entities.assets, atSource: 27 }));
+  expect(panel).toHaveTextContent(translator()('importExport.migration.conversion.excludedReference', { column: 'Config_RecID', count: 640 }));
   expect(panel).not.toHaveTextContent('English fallback');
-  expect(panel).toHaveTextContent(translator()('importExport.migration.detail.conversionNotesMore', { notes: 239 }));
+  expect(panel).toHaveTextContent(translator()('importExport.migration.detail.conversionNotesMore', { notes: 237 }));
 });
 
 it('shows no conversion-notes panel for a job that carried none', async () => {
@@ -361,7 +460,7 @@ it('renders a board mismatch by its message code, never the raw token', async ()
 });
 
 it('keeps the presentation target map aligned with native workspace targets', () => {
-  const mappingSource = readFileSync(`${process.cwd()}/src/lib/migrations/workspaceMapping.ts`, 'utf8');
+  const mappingSource = readFileSync(resolve(__dirname, '../../../../../packages/jobs/src/lib/migrations/apply/workspaceMapping.ts'), 'utf8');
   for (const [, entity, table] of mappingSource.matchAll(/  (\w+): \{ table: '(\w+)'/g)) {
     expect(MIGRATION_TARGET_ENTITIES[table as keyof typeof MIGRATION_TARGET_ENTITIES]).toBe(entity);
   }
@@ -403,11 +502,15 @@ describe.each([
     ['preflight', 'runPreflight', 'preflight.errors.runFailed', 'amp-run-preflight-button'],
     ['execute', 'execute', 'preflight.errors.startMigration', 'amp-run-migration-button'],
     ['preflight CSV', 'csv', 'preflight.errors.downloadCsv', 'amp-download-preflight-csv-button'],
+    ['prices CSV', 'csv', 'preflight.errors.downloadPrices', 'amp-download-prices'],
+    ['exclusions CSV', 'csv', 'preflight.errors.downloadExclusions', 'amp-download-exclusions'],
     ['preflight JSON', 'preflight', 'preflight.errors.downloadJson', 'amp-download-preflight-json-button'],
     ['outcome CSV', 'csv', 'results.errors.downloadCsv', 'amp-download-outcome-csv-button'],
   ] as const)('updates the %s action error without repeating the action', async (panel, action, key, buttonId) => {
     locale.language = 'en';
-    actions.preflight.mockResolvedValue({ plan: [], issues: [] });
+    const warning = panel === 'prices CSV' ? 'CATALOG_PRICES_DEFERRED'
+      : panel === 'exclusions CSV' ? 'ATTACHMENT_FILES_EXCLUDED' : null;
+    actions.preflight.mockResolvedValue({ plan: [], issues: warning ? [{ code: warning, severity: 'warning' }] : [] });
     const onStateChanged = vi.fn();
     const content = panel === 'cancel' ? <MigrationRunPanel details={details} onStateChanged={onStateChanged} />
       : panel === 'save' ? <MigrationConfigurePanel details={details} onSaved={onStateChanged} />

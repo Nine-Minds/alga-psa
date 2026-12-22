@@ -109,7 +109,6 @@
     "saveDocumentError": "No se pudo guardar el documento",
     "timeEntryUpdatedSuccess": "Entrada de tiempo actualizada correctamente",
     "timeEntryUpdatedError": "No se pudo actualizar la entrada de tiempo",
-    "backToNotification": "Volver a la notificación",
     "documentTitleEdit": "Editar documento",
     "documentTitleViewer": "Visor de documentos",
     "actions": {

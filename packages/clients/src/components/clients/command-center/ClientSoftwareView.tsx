@@ -8,7 +8,7 @@ import { Button } from '@alga-psa/ui/components/Button';
 import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import { isTileActionError } from '@alga-psa/ui/components/bento';
 import { getErrorMessage } from '@alga-psa/ui/lib/errorHandling';
-import { unparseCSV } from '@alga-psa/core';
+import { unparseCSV } from '@alga-psa/core/csvParser';
 import type {
   ClientSoftwareSortField,
   ClientSoftwareSummaryParams,

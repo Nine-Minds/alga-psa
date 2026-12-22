@@ -197,7 +197,7 @@ describe('journey: ticket → time → approval → billing', () => {
       id: serviceTypeId,
       tenant: tenantId,
       name: `Hourly Support ${serviceTypeId.slice(0, 8)}`,
-      order_number: Math.floor(Math.random() * 1000000),
+      order_number: Math.floor(Math.random() * 2_000_000_000),
       created_at: db.fn.now(),
       updated_at: db.fn.now()
     });
@@ -270,7 +270,7 @@ describe('journey: ticket → time → approval → billing', () => {
       name: `Journey Open ${statusId.slice(0, 6)}`,
       status_type: 'ticket',
       is_closed: false,
-      order_number: Math.floor(Math.random() * 1000000),
+      order_number: Math.floor(Math.random() * 2_000_000_000),
       created_at: db.fn.now()
     });
     const boardId = uuidv4();

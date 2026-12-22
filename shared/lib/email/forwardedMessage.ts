@@ -47,6 +47,8 @@ export interface ForwardedHeaderBlock {
   from?: ParsedEmailAddress;
   date?: string;
   subject?: string;
+  /** Index of the first line after the envelope (where the forwarded body may begin). */
+  endIndex: number;
 }
 
 type ForwardedEnvelopeFields = Partial<Record<ForwardedHeaderField, string>>;
@@ -72,8 +74,10 @@ export function parseForwardedHeaderBlock(lines: string[], startIndex = 0): Forw
   const fields: Partial<Record<ForwardedHeaderField, string>> = {};
   let current: ForwardedHeaderField | null = null;
   const endIndex = Math.min(lines.length, startIndex + 10);
+  // One past the last envelope line read; a `break` leaves it on the line that ended the envelope.
+  let consumedEnd = startIndex;
 
-  for (let i = startIndex; i < endIndex; i += 1) {
+  for (let i = startIndex; i < endIndex; i += 1, consumedEnd = i) {
     const rawLine = lines[i];
     const line = rawLine.trim();
     if (!line) break;
@@ -114,7 +118,7 @@ export function parseForwardedHeaderBlock(lines: string[], startIndex = 0): Forw
     from = { email: fromAddresses[0], ...(parsedName ? { name: parsedName } : {}) };
   }
 
-  return { fields, fromAddresses, from, date: fields.sent, subject: fields.subject };
+  return { fields, fromAddresses, from, date: fields.sent, subject: fields.subject, endIndex: consumedEnd };
 }
 
 export interface ForwardedAttachmentInput {
@@ -137,7 +141,7 @@ export type ForwardedSenderAnalysis =
   | { status: 'attributed'; sender: ParsedEmailAddress; source: 'nested-message' | 'text-block' }
   | { status: 'not-applied'; reason: 'no-text-part' | 'ambiguous' };
 
-const FORWARD_MARKER = /^(?:-{2,}\s*forwarded message\s*-{2,}|begin forwarded message:?|-{2,}\s*original message\s*-{2,})$/i;
+export const FORWARD_MARKER = /^(?:-{2,}\s*forwarded message\s*-{2,}|begin forwarded message:?|-{2,}\s*original message\s*-{2,})$/i;
 const HTML_FORWARD_HINT = /forwarded message|begin forwarded message|original message|<b>\s*from:\s*<\/b>/i;
 
 async function senderFromNestedMessages(

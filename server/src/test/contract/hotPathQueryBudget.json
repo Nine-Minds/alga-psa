@@ -15,12 +15,12 @@
     },
     {
       "name": "ticket.list",
-      "statements": 14,
+      "statements": 17,
       "locks": 0
     },
     {
       "name": "ticket.open",
-      "statements": 28,
+      "statements": 30,
       "locks": 0
     },
     {
@@ -65,12 +65,12 @@
     },
     {
       "name": "invoice.generate",
-      "statements": 230,
-      "locks": 4
+      "statements": 224,
+      "locks": 5
     },
     {
       "name": "portal.ticketView",
-      "statements": 16,
+      "statements": 17,
       "locks": 0
     },
     {
@@ -96,7 +96,7 @@
   ],
   "totals": {
     "statements": 504,
-    "locks": 19
+    "locks": 20
   },
   "denylist": [
     "^co_managed_",
@@ -119,12 +119,12 @@
         "steps": [
           {
             "name": "ticket.list",
-            "statements": 14,
+            "statements": 17,
             "locks": 0
           },
           {
             "name": "ticket.open",
-            "statements": 28,
+            "statements": 30,
             "locks": 0
           },
           {

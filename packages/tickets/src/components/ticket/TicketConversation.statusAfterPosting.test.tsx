@@ -5,6 +5,7 @@ import path from 'node:path';
 import React from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, waitFor } from '@testing-library/react';
+import { SchedulingCallbackProvider, StopwatchContextProvider, type CommentTimeLogFieldsProps } from '@alga-psa/ui/context';
 import TicketConversation from './TicketConversation';
 import { TicketDataSourceProvider } from './TicketDataSourceContext';
 import { nativeTicketDataSource } from '../../lib/nativeTicketDataSource';
@@ -615,5 +616,161 @@ describe('status-after-posting option source', () => {
     expect(details).not.toContain(
       '? statusOptions.find((option) => option.value === statusAfterPostingId)',
     );
+  });
+});
+/** Scheduling's fields, reduced to what the composer sees of them. */
+function withScheduling(children: React.ReactNode, stopwatch: Record<string, unknown> = {}) {
+  return (
+    <SchedulingCallbackProvider value={{
+      renderCommentTimeLog: (props: CommentTimeLogFieldsProps) => (
+        <div data-testid="time-fields" data-session={props.stopwatchSession?.session_id ?? ''} data-suggested={props.getSuggestedMinutes?.()}>
+          <button type="button" data-testid="time-suggested" onClick={() => props.onChange({ value: TIME, isValid: true, isSuggested: true })} />
+          <button type="button" data-testid="time-valid" onClick={() => props.onChange({ value: TIME, isValid: true })} />
+          <button type="button" data-testid="time-invalid" onClick={() => props.onChange({ value: { durationMinutes: 0 }, isValid: false })} />
+        </div>
+      ),
+    } as any}>
+      <StopwatchContextProvider value={{ session: null, refresh: vi.fn(), ...stopwatch } as any}>{children}</StopwatchContextProvider>
+    </SchedulingCallbackProvider>
+  );
+}
+const TIME = { durationMinutes: 15, serviceId: 'service-1', isBillable: true };
+
+describe('TicketConversation log time', () => {
+  const TOGGLE = '#ticket-conversation-log-time-toggle';
+  const SEND = '#ticket-conversation-add-comment-btn';
+
+  beforeEach(() => {
+    audienceState.audiences = null;
+    Object.defineProperty(window, 'localStorage', { value: localStorageMock, configurable: true });
+    vi.clearAllMocks();
+  });
+
+  function open(overrides: Partial<TicketConversationProps> = {}, options: { dataSource?: any; stopwatch?: any } = {}) {
+    const conversation = <TicketConversation {...defaultProps} canLogTimeWithComment {...overrides} />;
+    const view = render(withScheduling(
+      options.dataSource
+        ? <TicketDataSourceProvider dataSource={options.dataSource}>{conversation}</TicketDataSourceProvider>
+        : conversation,
+      options.stopwatch,
+    ));
+    const button = view.container.querySelector('#ticket-conversation-show-comment-editor-btn');
+    if (button) fireEvent.click(button);
+    return view;
+  }
+
+  it('sits beside the status select as a tinted button, and opens on its own row with its remove button', () => {
+    const { container, getByTestId } = open();
+    const toggle = container.querySelector(TOGGLE)!;
+    expect(toggle.getAttribute('variant')).toBe('soft');
+    expect(toggle.previousElementSibling!.contains(container.querySelector(SELECT_ID))).toBe(true);
+
+    fireEvent.click(toggle);
+    const panel = container.querySelector('#ticket-conversation-log-time-panel')!;
+    expect(panel.contains(container.querySelector(SELECT_ID))).toBe(false);
+    expect(panel.contains(getByTestId('time-fields'))).toBe(true);
+    expect(container.querySelector('#ticket-conversation-log-time-remove')!.parentElement).toBe(panel);
+    expect(panel.className).not.toContain('flex-wrap');
+  });
+
+  it('is still offered where no status can be picked', () => {
+    const { container } = open({}, { dataSource: statuslessCommentDataSource });
+    expect(container.querySelector(SELECT_ID)).toBeNull();
+    expect(container.querySelectorAll(TOGGLE)).toHaveLength(1);
+  });
+
+  it('hands the suggested minutes to the fields and says where they come from until they are changed', () => {
+    const { container, getByTestId } = open({ getSuggestedMinutes: () => 12 });
+    fireEvent.click(container.querySelector(TOGGLE)!);
+    expect(getByTestId('time-fields').dataset.suggested).toBe('12');
+    fireEvent.click(getByTestId('time-suggested'));
+    expect(container.querySelector('#ticket-conversation-log-time-suggested-hint')).not.toBeNull();
+    fireEvent.click(getByTestId('time-valid'));
+    expect(container.querySelector('#ticket-conversation-log-time-suggested-hint')).toBeNull();
+  });
+
+  it('is collapsed by default and leaves a plain comment as it was', async () => {
+    const onAddNewComment = vi.fn().mockResolvedValue(true);
+    const { container, queryByTestId } = open({ onAddNewComment });
+    expect(container.querySelector(TOGGLE)).not.toBeNull();
+    expect(queryByTestId('time-fields')).toBeNull();
+    fireEvent.click(container.querySelector(SEND)!);
+    await waitFor(() => expect(onAddNewComment).toHaveBeenCalledTimes(1));
+    expect(onAddNewComment.mock.calls[0][7]).toBeUndefined();
+  });
+
+  it('submits the time with the comment and collapses afterwards', async () => {
+    const onAddNewComment = vi.fn().mockResolvedValue(true);
+    const { container, getByTestId, queryByTestId } = open({ onAddNewComment });
+    fireEvent.click(container.querySelector(TOGGLE)!);
+    fireEvent.click(getByTestId('time-valid'));
+    fireEvent.click(container.querySelector(SEND)!);
+    await waitFor(() => expect(onAddNewComment).toHaveBeenCalledTimes(1));
+    expect(onAddNewComment.mock.calls[0][7]).toEqual(TIME);
+    await waitFor(() => expect(queryByTestId('time-fields')).toBeNull());
+  });
+
+  it('keeps the panel after a refusal and blocks sending while it is incomplete', async () => {
+    const onAddNewComment = vi.fn().mockResolvedValue(false);
+    const { container, getByTestId } = open({ onAddNewComment });
+    fireEvent.click(container.querySelector(TOGGLE)!);
+    fireEvent.click(getByTestId('time-invalid'));
+    expect(container.querySelector<HTMLButtonElement>(SEND)!.disabled).toBe(true);
+    fireEvent.click(getByTestId('time-valid'));
+    fireEvent.click(container.querySelector(SEND)!);
+    await waitFor(() => expect(onAddNewComment).toHaveBeenCalledTimes(1));
+    expect(getByTestId('time-fields')).toBeTruthy();
+    // Changing their mind brings back the plain comment.
+    fireEvent.click(container.querySelector('#ticket-conversation-log-time-remove')!);
+    expect(container.querySelector<HTMLButtonElement>(SEND)!.disabled).toBe(false);
+  });
+
+  it('is absent without permission, in the portal, and where the source cannot carry time', () => {
+    const noTime = composeTicketDataSource(nativeTicketDataSource, {
+      capabilities: { ...NATIVE_TICKET_CAPABILITIES, commentTimeEntry: false },
+    });
+    for (const view of [
+      open({ canLogTimeWithComment: false }),
+      open({ hideInternalTab: true }),
+      open({ readOnly: true }),
+      open({}, { dataSource: noTime }),
+    ]) {
+      expect(view.container.querySelector(TOGGLE)).toBeNull();
+      view.unmount();
+    }
+  });
+
+  it('is dropped and disabled while the comment is scheduled', () => {
+    const { container, getByTestId, queryByTestId } = open();
+    fireEvent.click(container.querySelector(TOGGLE)!);
+    fireEvent.click(getByTestId('time-valid'));
+    fireEvent.click(container.querySelector(SCHEDULE_TOGGLE_ID)!);
+    expect(queryByTestId('time-fields')).toBeNull();
+    expect(container.querySelector<HTMLButtonElement>(TOGGLE)!.disabled).toBe(true);
+  });
+
+  it("offers the stopwatch only when it runs on this ticket", () => {
+    const session = { session_id: 'session-1', work_item_type: 'ticket', work_item_id: 'ticket-1' };
+    const here = open({}, { stopwatch: { session } });
+    fireEvent.click(here.container.querySelector(TOGGLE)!);
+    expect(here.getByTestId('time-fields').dataset.session).toBe('session-1');
+    expect(here.container.querySelector('#ticket-conversation-log-time-stopwatch-hint')).not.toBeNull();
+    here.unmount();
+
+    const elsewhere = open({}, { stopwatch: { session: { ...session, work_item_id: 'ticket-2' } } });
+    fireEvent.click(elsewhere.container.querySelector(TOGGLE)!);
+    expect(elsewhere.getByTestId('time-fields').dataset.session).toBe('');
+    expect(elsewhere.container.querySelector('#ticket-conversation-log-time-stopwatch-hint')).toBeNull();
+  });
+
+  it('narrows the audience to the native ones, as a status does', () => {
+    audienceState.audiences = ['requester', 'organization_private', 'shared_it'];
+    const { container } = open();
+    const audiences = () => Array.from(
+      container.querySelector<HTMLSelectElement>('#ticket-conversation-audience-select')!.options,
+    ).map((option) => option.value);
+    expect(audiences()).toContain('shared_it');
+    fireEvent.click(container.querySelector(TOGGLE)!);
+    expect(audiences()).not.toContain('shared_it');
   });
 });

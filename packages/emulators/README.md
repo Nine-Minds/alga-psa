@@ -30,9 +30,17 @@ This starts every emulator on its default port and the console at
 | `huntress` | `@alga-psa/emulator-huntress` | 4090 | Huntress v1 API (account, organizations, agents, incident reports, escalations + escalation resolution) with HTTP Basic auth, `page_token` pagination and the documented `sort_field`/`sort_direction` ordering |
 | `action1` | `@alga-psa/emulator-action1` | 4110 | Action1 v3 API (`/api/3.0`): client-credentials token grant, organizations, managed endpoints with `from`/`limit` paging and the `fields=` gate on update and vulnerability counts, installed software, remote sessions, and the ETP-protected automation endpoint. Comes up with a seeded MSP fleet |
 | `threecx` | `@alga-psa/emulator-threecx` | 4070 | 3CX both ways: the CRM engine client that dials the AlgaPSA 3CX routes (lookup, search, report-call, contacts, report-chat) with the bearer key, and the PBX that AlgaPSA dials back — `/connect/token`, XAPI (users, contacts, call history, recordings), call control with its WebSocket event feed |
+| `yeastar` | `@alga-psa/emulator-yeastar` | 4120 | Yeastar P-Series both ways: the Open API AlgaPSA dials (`get_token`/`refresh_token` with the 8-token cap, `extension/list`, `recording/download`, `call/dial`) and Webhook Event Push back to AlgaPSA — signed test, Call Status Changed (30011) and Call End Details (30012) |
+| `algapay` | `@alga-psa/emulator-algapay` | 4130 | AlgaPay v1 sandbox API (`/v1`): outbound onboarding & writer-generation fencing, customers, payment requests (`If-Match`, `Idempotency-Key`, 24h collection authority), deliveries, automatic confirmations, ordered events, frozen paginated snapshots, payments, payouts, refunds, and fault injection (`lost-response`, `operation-fault`, `event-anomaly`) |
+| `salesbuildr` | `@alga-psa/emulator-salesbuildr` | 4150 | Salesbuildr public API (`/public-api`): companies, contacts, products (single and batch), inventory and categories with `api-key` auth, rate-limit headers, a switchable 429 and lost responses. Comes up with a small account from a previous PSA |
 
 The control API and console share port 9500. Override ports with
 `ALGASIM_CONTROL_PORT` and `ALGASIM_PORT_<ID>` (e.g. `ALGASIM_PORT_SMTP_SINK`).
+
+`algapay` is opt-in: nothing in AlgaPSA calls it yet, so the suite serves it
+only when `ALGASIM_OPT_IN=algapay` is set. `packages/emulators/compose.yml`
+sets it; the e2e stack does not, and the e2e workflow pins the catalog without
+it. A slice that moves an emulator into the default set must update that pin.
 
 To run a subset, or your own set of emulator modules:
 
@@ -69,9 +77,12 @@ Emulators implement the vendor protocol subsets listed in this guide and the
 | Webhooks | Point the integration's webhook/notification URL at `http://localhost:4030/<any path>` |
 | SMTP | Configure the SMTP provider with host `localhost`, port `4040`, no TLS |
 | 3CX | `THREECX_EMULATOR_MODE=true`, then enter `http://localhost:4070` as the PBX base URL on the 3CX integration card |
+| Yeastar | `YEASTAR_EMULATOR_MODE=true`, then enter `http://localhost:4120` as the PBX base URL on the Yeastar integration card. Webhook Event Push goes outbound: name your app's base URL, tenant slug and the card's signing secret with `action yeastar configure` (see [Yeastar P-Series](#yeastar-p-series)) |
 | Level | `LEVELIO_API_BASE_URL=http://localhost:4080`, then save `algasim-level-key` as the Level API key. Webhooks and automations go outbound: register their target URL in the emulator (see [Level](#level)) |
 | Action1 | `ACTION1_API_BASE_URL=http://localhost:4110`, then connect with client id `algasim-action1-client` and secret `algasim-action1-secret` on any region. The variable is server-environment only; with it unset Alga reaches nothing but the five fixed https action1.com origins (see [Action1](#action1)) |
 | Huntress | `HUNTRESS_API_BASE_URL=http://localhost:4090`, then connect with API key `algasim-huntress-key` and secret `algasim-huntress-secret`. No env var is needed either way: the connect card's **Base URL** field is stored as `rmm_integrations.instance_url` and wins over the env default (see [Huntress](#huntress)) |
+| AlgaPay | Sandbox `AlgaPayClient` pointed at `http://localhost:4130/v1` (with `environment: 'sandbox'`); see `packages/emulators/algapay/README.md` for onboarding/seeders, actions, and `lost-response`/`operation-fault`/`event-anomaly` controls |
+| Salesbuildr | `SALESBUILDR_API_BASE_URL=http://localhost:4150` on the web app **and** the Temporal worker, then connect with any `https://<name>.salesbuildr.com` address and the key `algasim-salesbuildr-key` (see [salesbuildr/README.md](salesbuildr/README.md)) |
 
 `TEAMS_EMULATOR_MODE` is the single gate for every Teams override, and it is
 deny-by-default: unless it is explicitly `true` (or `1`), the Teams surface
@@ -568,6 +579,79 @@ Click-to-call from a ticket lands in `algasim state threecx makecalls`; call
 history import reads whatever `cdr-segment` rows you seeded; phonebook push
 shows up in `pbx-contacts`.
 
+### Yeastar P-Series
+
+The `yeastar` emulator plays both sides of the integration on port 4120.
+
+**Open API (server).** AlgaPSA's PBX client dials these. Every route needs a
+`User-Agent` header — the real PBX answers 403 without one — and everything
+past the token endpoints needs `?access_token=<issued token>` on the query
+string, never a header:
+
+| Route | Behaviour |
+| --- | --- |
+| `POST /openapi/v1.0/get_token` | JSON body `username` / `password` (the API application's client id and secret); answers `{ errcode: 0, access_token, access_token_expire_time: 1800, refresh_token, refresh_token_expire_time: 86400 }` for a seeded `pbx-app`, `errcode 10003` otherwise. Tokens expire on the virtual clock, and a ninth valid token silently invalidates the oldest — the real cap, which is what breaks a worker that does not share the cache |
+| `POST /openapi/v1.0/refresh_token` | Swaps a live `refresh_token` for a new pair; `errcode 10003` once it is expired or unknown, which is what sends the client back to `get_token` |
+| `GET /openapi/v1.0/extension/list` | Seeded extensions as `{ number, email_addr, caller_id_name, status }` with `page` / `page_size` and `total_number` |
+| `GET /openapi/v1.0/recording/download?file=<name>` | Answers `{ errcode: 0, file, download_resource_url }`; the URL is relative, exactly as the PBX returns it, and the caller appends its own token |
+| `GET /openapi/v1.0/resource/fetch?file=<name>` | Streams the seeded bytes (a short WAV header by default) as `audio/wav`; `errcode 10006` for an unknown file |
+| `POST /openapi/v1.0/call/dial` | Body `{ caller, callee }`; records the dial, answers `{ errcode: 0, call_id }`, `errcode 10006` when the calling extension is not seeded |
+
+Yeastar's failure shape is HTTP 200 with a non-zero `errcode`, and that is what
+the emulator returns — a client that only checks the status code sees success.
+
+**Webhook Event Push (client).** The emulator posts to the app's Yeastar events
+route with an `X-Signature` it computes over the exact bytes it sends, so the
+app's signature check runs for real. Name the target first:
+
+```bash
+algasim action yeastar configure -p '{"baseUrl":"http://localhost:3000",
+  "tenantSlug":"<the slug in the card s webhook URL>",
+  "signingSecret":"<the secret you pasted into the card>"}'
+```
+
+Then `send-test-event` (the PBX Test button's `{"event":"test"}`, which flips
+the card to **Verified**), `send-call-state { extension, memberStatus,
+callId?, callerNumber?, callerName? }` (a 30011 Call Status Changed, with
+`ALERT`/`RING` raising the incoming-call card, `ANSWER` connecting it and `BYE`
+clearing it) and `send-call-end { callFrom, callTo, type?, status?,
+callDuration?, talkDuration?, timeStart?, recording? }` (a 30012 Call End
+Details, which journals the call and queues its recording). Every delivery,
+its signature and the app's response status land in the `exchanges` state view.
+
+Seeds: `pbx-app { clientId, clientSecret }`, `extension { number, email?,
+callerIdName?, status? }` and `recording { file, callId?, timeStart?,
+bytesBase64? }`.
+
+State views: `config` (the push target, secret masked), `exchanges`,
+`extensions`, `recordings`, `tokens` (masked, with the valid count the PBX caps
+at eight) and `dials`.
+
+Faults: `token-invalid` makes both token endpoints answer `errcode 10003` while
+armed, while tokens already issued keep working — so a refusal during refresh
+can be exercised separately from a refusal during use.
+
+AlgaPSA's Yeastar client only accepts an `https://` base URL unless
+`YEASTAR_EMULATOR_MODE=true` is set on the server and Temporal worker (never in
+production, where the flag is ignored). With it set:
+
+```bash
+algasim seed yeastar pbx-app   -p '{"clientId":"algasim-yeastar","clientSecret":"algasim-yeastar-secret"}'
+algasim seed yeastar extension -p '{"number":"1000","email":"<an Alga user email>","callerIdName":"Ada Byron"}'
+# On the Yeastar card: PBX base URL http://localhost:4120, client id/secret as seeded,
+# then Test connection — the extension map fills and 1000 maps to that user.
+algasim action yeastar configure -p '{"baseUrl":"http://localhost:3000","tenantSlug":"…","signingSecret":"…"}'
+algasim action yeastar send-call-state -p '{"extension":"1000","memberStatus":"ALERT","callerNumber":"+15550001111"}'
+algasim action yeastar send-call-end   -p '{"callFrom":"+15550001111","callTo":"1000","type":"inbound","status":"ANSWERED","callDuration":60,"talkDuration":42}'
+algasim state  yeastar exchanges
+```
+
+The whole walk, including the recording and the click-to-call leg, is the
+`yeastar-call-journey` scenario; its `configure` step ships placeholders on
+purpose, so nothing is ever posted at a host you did not name.
+
+Click-to-call from a ticket lands in `algasim state yeastar dials`.
+
 ### Level
 
 The `levelio` emulator on port 4080 covers both directions of the Level
@@ -1062,3 +1146,16 @@ code exchange no longer inserts implicit default scopes. This follows the
 [Xero authorization flow](https://developer.xero.com/documentation/guides/oauth2/auth-flow/).
 This covers token lifetime and offline-consent behavior, not live sandbox drift,
 JWT signatures, or complete authorization-scope validation.
+
+## Zoom Phone
+
+Set `ZOOM_PHONE_EMULATOR_URL=http://127.0.0.1:4140` on the local EE app and job runner. In the Zoom Phone settings card use account ID `algasim-zoom`, client ID `algasim-client`, client secret `algasim-secret` and webhook token `algasim-webhook`. Seed extensions before connecting with `algasim seed zoom-phone user -p '{"extension":123,"email":"agent@example.org"}'`.
+
+Use the card's event URL for the `validate` and `send` actions. The latter takes the Zoom event name and its payload object. For media, use the emulator origin visible to the worker. The following commands assume `EVENT_URL` is set to the copied URL.
+
+```sh
+algasim action zoom-phone validate -p "{\"url\":\"$EVENT_URL\"}"
+algasim action zoom-phone send -p "{\"url\":\"$EVENT_URL\",\"event\":\"phone.voicemail_received\",\"object\":{\"id\":\"vm1\",\"call_id\":\"call1\",\"caller_number\":\"+12025550100\",\"download_url\":\"http://127.0.0.1:4140/audio/vm1\"}}"
+```
+
+The Playwright test uses `BASE_URL`, `ZOOM_PHONE_EMULATOR_URL` and `ALGASIM_CONTROL_URL` (the suite control origin). Run it against a dedicated EE test stack with a job worker.

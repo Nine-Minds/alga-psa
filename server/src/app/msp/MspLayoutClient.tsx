@@ -38,6 +38,7 @@ import {
   type DataTablePageSizes,
 } from '@alga-psa/ui/components/DataTablePreferences';
 import { TicketNotificationDefaultsProvider } from '@alga-psa/tickets/lib/notificationSuppressionDefaults';
+import { RecordsImportProvider } from '@/components/recordsImport/RecordsImportProvider';
 
 import type { DirectoryShellSeed } from '@/lib/loadDirectoryShell';
 
@@ -46,6 +47,11 @@ import type { DirectoryShellSeed } from '@/lib/loadDirectoryShell';
 const AlgaDeskMspShell = dynamic(() => import("@/components/layout/AlgaDeskMspShell"));
 // Likewise the co-managed customer shell (its password-change form included).
 const CoManagedCustomerShell = dynamic(() => import('@/components/co-managed/CoManagedCustomerShell'));
+export interface MspOnboardingState {
+  needsOnboarding: boolean;
+  canRunOnboarding: boolean;
+  onboardingResolvedServerSide: boolean;
+}
 
 interface Props {
   children: React.ReactNode;
@@ -58,13 +64,19 @@ interface Props {
   /** Date shape resolved from the tenant's country, for DateFormatProvider. */
   dateFormat?: CountryDateFormat | null;
   /** notification_settings.default_dont_notify_customer, seeding ticket notification checkboxes. */
-  dontNotifyCustomerDefault?: boolean;
+  dontNotifyCustomerDefault?: boolean | PromiseLike<boolean>;
   productCode: ProductCode;
   /** The user's principal kind (a seat technician's surface); null for an ordinary MSP user. */
   surfaceKind?: string | null;
-  needsOnboarding: boolean;
+  needsOnboarding?: boolean;
   /** Whether this user may run workspace setup; only they are sent to it. */
   canRunOnboarding?: boolean;
+  /**
+   * Streamed onboarding resolution from MspLayout so workspace setup access and
+   * tenant_settings reads do not block first byte. When supplied, supersedes
+   * the scalar onboarding props once resolved without triggering a fallback POST.
+   */
+  onboardingState?: PromiseLike<MspOnboardingState>;
   initialSidebarCollapsed: boolean;
   initialLocale?: SupportedLocale | null;
   /** Server-embedded i18n resources for the route (skips per-namespace HTTP fetches). */
@@ -116,8 +128,9 @@ export function MspLayoutClient({
   dontNotifyCustomerDefault = false,
   productCode,
   surfaceKind = null,
-  needsOnboarding,
+  needsOnboarding = false,
   canRunOnboarding = false,
+  onboardingState,
   initialSidebarCollapsed,
   initialLocale,
   preloadedLocaleResources,
@@ -142,11 +155,46 @@ export function MspLayoutClient({
     userId: session?.user?.id,
     streamedServerValue: directoryShell?.tablePageSizes,
   });
+  const [streamedOnboarding, setStreamedOnboarding] = useState<MspOnboardingState | null>(null);
   const [clientNeedsOnboarding, setClientNeedsOnboarding] = useState(false);
   const [clientOnboardingCheckComplete, setClientOnboardingCheckComplete] = useState(false);
+
+  useEffect(() => {
+    if (!onboardingState) {
+      setStreamedOnboarding(null);
+      return;
+    }
+    let isCancelled = false;
+    Promise.resolve(onboardingState)
+      .then((resolved) => {
+        if (!isCancelled) {
+          setStreamedOnboarding(resolved);
+        }
+      })
+      .catch(() => {
+        if (!isCancelled) {
+          setStreamedOnboarding({
+            needsOnboarding: false,
+            canRunOnboarding: false,
+            onboardingResolvedServerSide: true,
+          });
+        }
+      });
+    return () => {
+      isCancelled = true;
+    };
+  }, [onboardingState]);
+
+  const onboardingPending = Boolean(onboardingState) && streamedOnboarding === null;
+  const effectiveNeedsOnboarding = streamedOnboarding ? streamedOnboarding.needsOnboarding : needsOnboarding;
+  const effectiveCanRunOnboarding = streamedOnboarding ? streamedOnboarding.canRunOnboarding : canRunOnboarding;
+  const effectiveOnboardingResolvedServerSide = streamedOnboarding
+    ? streamedOnboarding.onboardingResolvedServerSide
+    : onboardingResolvedServerSide;
+
   // Only a user who can complete workspace setup is ever sent to it.
-  const canRunProductOnboarding = productUsesWorkspaceOnboarding(productCode) && canRunOnboarding;
-  const shouldForceOnboarding = canRunProductOnboarding && (needsOnboarding || clientNeedsOnboarding);
+  const canRunProductOnboarding = productUsesWorkspaceOnboarding(productCode) && effectiveCanRunOnboarding;
+  const shouldForceOnboarding = canRunProductOnboarding && (effectiveNeedsOnboarding || clientNeedsOnboarding);
   const redirectCustomerHome = productCode === 'co_managed' && (isOnboardingPage || pathname === '/msp/dashboard' || pathname === '/msp');
   const canShowLicenseBanner =
     selfHostLicensing &&
@@ -168,9 +216,17 @@ export function MspLayoutClient({
     let isCancelled = false;
 
     setClientNeedsOnboarding(false);
+
+    if (onboardingPending) {
+      setClientOnboardingCheckComplete(false);
+      return () => {
+        isCancelled = true;
+      };
+    }
+
     // The server already resolved onboarding from tenant settings; trust it and
     // skip the client re-fetch (avoids a getTenantSettings round-trip on load).
-    setClientOnboardingCheckComplete(onboardingResolvedServerSide);
+    setClientOnboardingCheckComplete(effectiveOnboardingResolvedServerSide);
 
     // A user who cannot run setup is never redirected to it, so there is
     // nothing to look up: skip the tenant settings fetch.
@@ -181,7 +237,7 @@ export function MspLayoutClient({
       };
     }
 
-    if (onboardingResolvedServerSide || needsOnboarding || isOnboardingPage || !sessionTenant) {
+    if (effectiveOnboardingResolvedServerSide || effectiveNeedsOnboarding || isOnboardingPage || !sessionTenant) {
       return () => {
         isCancelled = true;
       };
@@ -222,7 +278,7 @@ export function MspLayoutClient({
     return () => {
       isCancelled = true;
     };
-  }, [needsOnboarding, isOnboardingPage, sessionTenant, onboardingResolvedServerSide, canRunProductOnboarding]);
+  }, [onboardingPending, effectiveNeedsOnboarding, isOnboardingPage, sessionTenant, effectiveOnboardingResolvedServerSide, canRunProductOnboarding]);
 
   const isAlgaDesk = productCode === 'algadesk';
   // Rendered by the shell inside its flex column: the shell root is `fixed inset-0`
@@ -313,7 +369,7 @@ export function MspLayoutClient({
       <CurrencyFormatProvider currencyCode={currencyCode || 'USD'}>
         <DateFormatProvider dateFormat={dateFormat}>
           <TicketNotificationDefaultsProvider dontNotifyCustomer={dontNotifyCustomerDefault}>
-            {content}
+            <RecordsImportProvider>{content}</RecordsImportProvider>
           </TicketNotificationDefaultsProvider>
         </DateFormatProvider>
       </CurrencyFormatProvider>

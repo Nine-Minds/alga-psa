@@ -6587,13 +6587,13 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
         "name": "fields",
         "in": "query",
         "required": false,
-        "description": "Restrict exported columns to this set. Repeat the param or pass a comma-separated list.",
+        "description": "Restrict exported columns to this set (asset fields plus holder_kind, holder_name and checkout_due_date). Repeat the param or pass a comma-separated list.",
         "schema": {
           "type": "array",
           "items": {
             "type": "string"
           },
-          "description": "Restrict exported columns to this set. Repeat the param or pass a comma-separated list."
+          "description": "Restrict exported columns to this set (asset fields plus holder_kind, holder_name and checkout_due_date). Repeat the param or pass a comma-separated list."
         }
       },
       {
@@ -7510,7 +7510,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/assets/{id}/assignments",
     "displayName": "List asset assignment history",
     "summary": "List asset assignment history",
-    "description": "Returns every assignment of the path asset, newest first, with the contact name joined. An asset that does not exist in the authenticated tenant returns 404 rather than an empty array.",
+    "description": "Returns every assignment of the path asset, newest first, with the contact name joined. Ledger-backed: served from contact checkouts in the checkouts table (requested and rejected checkouts are excluded); the response shape is unchanged, and assignment_id is the original asset_assignments.assignment_id (stored as checkouts.legacy_assignment_id), or the checkout_id for assignments created only in the ledger. An asset that does not exist in the authenticated tenant returns 404 rather than an empty array.",
     "tags": [
       "Assets"
     ],
@@ -7700,7 +7700,11 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
             "null"
           ],
           "format": "uuid",
-          "description": "Ticket the equipment was received for; its client must match the asset."
+          "description": "Ticket the equipment was received for. MSP-owned assets are accepted whatever their client; a client-owned asset on another client is refused (400 CLIENT_MISMATCH) unless transfer_to_ticket_client is true."
+        },
+        "transfer_to_ticket_client": {
+          "type": "boolean",
+          "description": "Explicit opt-in with ticket_id: move a client-owned asset recorded on another client to the ticket client and receive it in one transaction. Requires asset update permission on the asset (403/PERMISSION_DENIED otherwise; nothing is changed)."
         },
         "location_id": {
           "type": "string",
@@ -7770,6 +7774,65 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
         "data"
       ],
       "description": "Custody data wrapped in the standard envelope."
+    }
+  },
+  {
+    "id": "get-_api_v1_assets_id_custodyhistory",
+    "method": "get",
+    "path": "/api/v1/assets/{id}/custody-history",
+    "displayName": "Get asset chain-of-custody timeline",
+    "summary": "Get asset chain-of-custody timeline",
+    "description": "One ordered, read-only timeline merging the asset’s checkout ledger, approval decisions, acceptance requests and decisions, custody episodes and events, receiving, delivery and staging steps. Ordered by occurred_at, then source, then source row id. Fields the caller’s asset policy redacts are removed. An asset the caller cannot read answers 404 with no data.",
+    "tags": [
+      "Assets"
+    ],
+    "approvalRequired": false,
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "Asset UUID from assets.asset_id.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Asset UUID from assets.asset_id."
+        }
+      },
+      {
+        "name": "X-Alga-Act-As",
+        "in": "header",
+        "required": false,
+        "description": "Service-principal keys only. The user id of an active internal user to act as. The request then runs as that user (the effective user, recorded as author/actor) with the principal recorded as the delegating principal; permissions are the intersection of the principal and that user. Rejected with ACT_AS_NOT_ALLOWED when the principal is not allowed to act as, ACT_AS_INVALID_TARGET for a missing, inactive, client or service target, and ACT_AS_NOT_SUPPORTED when sent with a human-owned key.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Service-principal keys only. The user id of an active internal user to act as. The request then runs as that user (the effective user, recorded as author/actor) with the principal recorded as the delegating principal; permissions are the intersection of the principal and that user. Rejected with ACT_AS_NOT_ALLOWED when the principal is not allowed to act as, ACT_AS_INVALID_TARGET for a missing, inactive, client or service target, and ACT_AS_NOT_SUPPORTED when sent with a human-owned key."
+        }
+      }
+    ],
+    "responseBodySchema": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "type": "object",
+          "properties": {
+            "entries": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/AssetCustodyHistoryEntry"
+              }
+            }
+          },
+          "required": [
+            "entries"
+          ]
+        }
+      },
+      "required": [
+        "data"
+      ],
+      "description": "Chain-of-custody timeline wrapped in the standard envelope."
     }
   },
   {
@@ -9797,17 +9860,11 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
         "name": "type",
         "in": "query",
         "required": false,
-        "description": "Remote-control protocol (default splashtop).",
+        "description": "Remote connection type id (default splashtop), matched case-insensitively. Known ids: splashtop, teamviewer, vnc, rdp, shell, ninjaone_remote. The provider decides which types a device offers and may publish others; pass them as returned. Malformed ids are rejected with 400.",
         "schema": {
           "type": "string",
-          "enum": [
-            "splashtop",
-            "teamviewer",
-            "vnc",
-            "rdp",
-            "shell"
-          ],
-          "description": "Remote-control protocol (default splashtop)."
+          "maxLength": 64,
+          "description": "Remote connection type id (default splashtop), matched case-insensitively. Known ids: splashtop, teamviewer, vnc, rdp, shell, ninjaone_remote. The provider decides which types a device offers and may publish others; pass them as returned. Malformed ids are rejected with 400."
         }
       },
       {
@@ -10012,6 +10069,141 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
         "pagination": {
           "type": "object",
           "additionalProperties": {}
+        }
+      },
+      "required": [
+        "data"
+      ]
+    }
+  },
+  {
+    "id": "put-_api_v1_assets_id_software",
+    "method": "put",
+    "path": "/api/v1/assets/{id}/software",
+    "displayName": "Replace asset software inventory",
+    "summary": "Replace asset software inventory",
+    "description": "Replaces the complete software list of the asset. Titles absent from the body are marked uninstalled — never deleted, so their install history is kept — and an empty software array is valid and uninstalls everything. Within one title, an OMITTED field keeps the stored value while an explicit null clears it. Two items that resolve to the same catalog identity (same normalized name and publisher) collapse into one row, and the LAST such item in the list wins. At most 5000 items per request. On an asset linked to an RMM (rmm_provider set) the provider periodically replaces this same list from the device, so software added, edited, or removed through this endpoint may be overwritten at the next sync.",
+    "tags": [
+      "Assets"
+    ],
+    "approvalRequired": false,
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "Asset UUID from assets.asset_id.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Asset UUID from assets.asset_id."
+        }
+      },
+      {
+        "name": "X-Alga-Act-As",
+        "in": "header",
+        "required": false,
+        "description": "Service-principal keys only. The user id of an active internal user to act as. The request then runs as that user (the effective user, recorded as author/actor) with the principal recorded as the delegating principal; permissions are the intersection of the principal and that user. Rejected with ACT_AS_NOT_ALLOWED when the principal is not allowed to act as, ACT_AS_INVALID_TARGET for a missing, inactive, client or service target, and ACT_AS_NOT_SUPPORTED when sent with a human-owned key.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Service-principal keys only. The user id of an active internal user to act as. The request then runs as that user (the effective user, recorded as author/actor) with the principal recorded as the delegating principal; permissions are the intersection of the principal and that user. Rejected with ACT_AS_NOT_ALLOWED when the principal is not allowed to act as, ACT_AS_INVALID_TARGET for a missing, inactive, client or service target, and ACT_AS_NOT_SUPPORTED when sent with a human-owned key."
+        }
+      }
+    ],
+    "requestBodySchema": {
+      "type": "object",
+      "properties": {
+        "software": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string",
+                "maxLength": 500,
+                "description": "Software title. With publisher it forms the catalog identity; a title that normalizes to nothing (no letters, digits, \".\", \"+\" or \"-\") is rejected."
+              },
+              "publisher": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 255,
+                "description": "Publisher; part of the catalog identity. Omitted or null means no publisher."
+              },
+              "version": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 100,
+                "description": "Installed version. Omitted keeps the stored value, null clears it."
+              },
+              "install_date": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Calendar date (YYYY-MM-DD); the GET returns this column as a timestamp, so send only its calendar day. Omitted keeps the stored value, null clears it."
+              },
+              "size_bytes": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0,
+                "description": "Size on disk. Omitted keeps the stored value, null clears it."
+              }
+            },
+            "required": [
+              "name"
+            ]
+          },
+          "maxItems": 5000,
+          "description": "The complete list of software currently installed. An empty array is valid and marks everything uninstalled."
+        }
+      },
+      "required": [
+        "software"
+      ]
+    },
+    "responseBodySchema": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "type": "object",
+          "properties": {
+            "installed": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "description": "Titles newly installed or reinstalled by this request (null when the reader may not see install state)."
+            },
+            "uninstalled": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "description": "Titles marked uninstalled by this request."
+            },
+            "total_current": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "description": "Titles currently installed on the asset after the request."
+            }
+          },
+          "required": [
+            "installed",
+            "uninstalled",
+            "total_current"
+          ]
+        },
+        "message": {
+          "type": "string"
         }
       },
       "required": [
@@ -10292,6 +10484,21 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
                   "string",
                   "null"
                 ]
+              },
+              "portal_shared_at": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "When the audit was shared to the client portal. null when it is not shared."
+              },
+              "portal_shared_by": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "uuid",
+                "description": "Internal user who shared the audit to the client portal."
               },
               "client_name": {
                 "type": [
@@ -10594,6 +10801,21 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
                 "null"
               ]
             },
+            "portal_shared_at": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "When the audit was shared to the client portal. null when it is not shared."
+            },
+            "portal_shared_by": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid",
+              "description": "Internal user who shared the audit to the client portal."
+            },
             "client_name": {
               "type": [
                 "string",
@@ -10848,6 +11070,21 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
                 "string",
                 "null"
               ]
+            },
+            "portal_shared_at": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "When the audit was shared to the client portal. null when it is not shared."
+            },
+            "portal_shared_by": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid",
+              "description": "Internal user who shared the audit to the client portal."
             },
             "client_name": {
               "type": [
@@ -11134,6 +11371,21 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
                 "null"
               ]
             },
+            "portal_shared_at": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "When the audit was shared to the client portal. null when it is not shared."
+            },
+            "portal_shared_by": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid",
+              "description": "Internal user who shared the audit to the client portal."
+            },
             "client_name": {
               "type": [
                 "string",
@@ -11400,6 +11652,21 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
                 "null"
               ]
             },
+            "portal_shared_at": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "When the audit was shared to the client portal. null when it is not shared."
+            },
+            "portal_shared_by": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid",
+              "description": "Internal user who shared the audit to the client portal."
+            },
             "client_name": {
               "type": [
                 "string",
@@ -11654,6 +11921,21 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
                 "string",
                 "null"
               ]
+            },
+            "portal_shared_at": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "When the audit was shared to the client portal. null when it is not shared."
+            },
+            "portal_shared_by": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid",
+              "description": "Internal user who shared the audit to the client portal."
             },
             "client_name": {
               "type": [
@@ -11910,6 +12192,21 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
                 "null"
               ]
             },
+            "portal_shared_at": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "When the audit was shared to the client portal. null when it is not shared."
+            },
+            "portal_shared_by": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid",
+              "description": "Internal user who shared the audit to the client portal."
+            },
             "client_name": {
               "type": [
                 "string",
@@ -12046,6 +12343,1570 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
             "missing_count",
             "unexpected_count"
           ]
+        }
+      },
+      "required": [
+        "success",
+        "data"
+      ]
+    }
+  },
+  {
+    "id": "get-_api_v1_licenses",
+    "method": "get",
+    "path": "/api/v1/licenses",
+    "displayName": "List software licenses",
+    "summary": "List software licenses",
+    "description": "Returns paginated software licenses with seat usage counts and masked product key metadata. Plaintext product keys are never returned by this endpoint.",
+    "tags": [
+      "Licenses"
+    ],
+    "approvalRequired": false,
+    "parameters": [
+      {
+        "name": "page",
+        "in": "query",
+        "required": false,
+        "description": "Page number. Defaults to 1.",
+        "schema": {
+          "type": "string",
+          "description": "Page number. Defaults to 1."
+        }
+      },
+      {
+        "name": "limit",
+        "in": "query",
+        "required": false,
+        "description": "Page size, 1 through 100. Defaults to 25.",
+        "schema": {
+          "type": "string",
+          "description": "Page size, 1 through 100. Defaults to 25."
+        }
+      },
+      {
+        "name": "client_id",
+        "in": "query",
+        "required": false,
+        "description": "Filter to licenses owned by this client.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Filter to licenses owned by this client."
+        }
+      },
+      {
+        "name": "software_id",
+        "in": "query",
+        "required": false,
+        "description": "Filter to licenses linked to this software catalog entry.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Filter to licenses linked to this software catalog entry."
+        }
+      },
+      {
+        "name": "vendor_id",
+        "in": "query",
+        "required": false,
+        "description": "Filter to licenses purchased from this vendor.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Filter to licenses purchased from this vendor."
+        }
+      },
+      {
+        "name": "search",
+        "in": "query",
+        "required": false,
+        "description": "Case-insensitive substring match against license name, manufacturer, order number, licensee, client, software, or vendor.",
+        "schema": {
+          "type": "string",
+          "description": "Case-insensitive substring match against license name, manufacturer, order number, licensee, client, software, or vendor."
+        }
+      },
+      {
+        "name": "reassignable",
+        "in": "query",
+        "required": false,
+        "description": "Filter by whether seats can be reassigned after check-in.",
+        "schema": {
+          "type": "string",
+          "enum": [
+            "true",
+            "false"
+          ],
+          "description": "Filter by whether seats can be reassigned after check-in."
+        }
+      },
+      {
+        "name": "X-Alga-Act-As",
+        "in": "header",
+        "required": false,
+        "description": "Service-principal keys only. The user id of an active internal user to act as. The request then runs as that user (the effective user, recorded as author/actor) with the principal recorded as the delegating principal; permissions are the intersection of the principal and that user. Rejected with ACT_AS_NOT_ALLOWED when the principal is not allowed to act as, ACT_AS_INVALID_TARGET for a missing, inactive, client or service target, and ACT_AS_NOT_SUPPORTED when sent with a human-owned key.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Service-principal keys only. The user id of an active internal user to act as. The request then runs as that user (the effective user, recorded as author/actor) with the principal recorded as the delegating principal; permissions are the intersection of the principal and that user. Rejected with ACT_AS_NOT_ALLOWED when the principal is not allowed to act as, ACT_AS_INVALID_TARGET for a missing, inactive, client or service target, and ACT_AS_NOT_SUPPORTED when sent with a human-owned key."
+        }
+      }
+    ],
+    "responseBodySchema": {
+      "type": "object",
+      "properties": {
+        "success": {
+          "type": "boolean"
+        },
+        "data": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/SoftwareLicense"
+          }
+        },
+        "pagination": {
+          "type": "object",
+          "properties": {
+            "page": {
+              "type": "integer"
+            },
+            "limit": {
+              "type": "integer"
+            },
+            "total": {
+              "type": "integer"
+            },
+            "totalPages": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "page",
+            "limit",
+            "total",
+            "totalPages"
+          ]
+        }
+      },
+      "required": [
+        "success",
+        "data",
+        "pagination"
+      ]
+    }
+  },
+  {
+    "id": "post-_api_v1_licenses",
+    "method": "post",
+    "path": "/api/v1/licenses",
+    "displayName": "Create a software license",
+    "summary": "Create a software license",
+    "description": "Creates a software license record. If product_key is supplied, it is written exclusively to the tenant secret provider and returned only in masked form.",
+    "tags": [
+      "Licenses"
+    ],
+    "approvalRequired": false,
+    "parameters": [
+      {
+        "name": "X-Alga-Act-As",
+        "in": "header",
+        "required": false,
+        "description": "Service-principal keys only. The user id of an active internal user to act as. The request then runs as that user (the effective user, recorded as author/actor) with the principal recorded as the delegating principal; permissions are the intersection of the principal and that user. Rejected with ACT_AS_NOT_ALLOWED when the principal is not allowed to act as, ACT_AS_INVALID_TARGET for a missing, inactive, client or service target, and ACT_AS_NOT_SUPPORTED when sent with a human-owned key.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Service-principal keys only. The user id of an active internal user to act as. The request then runs as that user (the effective user, recorded as author/actor) with the principal recorded as the delegating principal; permissions are the intersection of the principal and that user. Rejected with ACT_AS_NOT_ALLOWED when the principal is not allowed to act as, ACT_AS_INVALID_TARGET for a missing, inactive, client or service target, and ACT_AS_NOT_SUPPORTED when sent with a human-owned key."
+        }
+      }
+    ],
+    "requestBodySchema": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255,
+          "description": "Display name of the software license."
+        },
+        "client_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid",
+          "description": "Owning client UUID, or null for an MSP-internal license."
+        },
+        "software_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid",
+          "description": "Optional software_catalog.software_id link."
+        },
+        "manufacturer": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 255
+        },
+        "vendor_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid",
+          "description": "Optional vendors.vendor_id link."
+        },
+        "seats": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Total seat count (>= 1). Defaults to 1."
+        },
+        "product_key": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 4096,
+          "description": "Optional software product key. Stored exclusively in the tenant secret provider and never returned in plaintext on create, update, list, or detail responses."
+        },
+        "licensed_to_name": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 255
+        },
+        "licensed_to_email": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 320
+        },
+        "purchase_date": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "ISO 8601 date or timestamp."
+        },
+        "purchase_cost": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "description": "Purchase cost in minor units (e.g. cents)."
+        },
+        "purchase_cost_currency": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 3,
+          "description": "3-letter ISO 4217 currency code."
+        },
+        "order_number": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 255
+        },
+        "expiration_date": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "ISO 8601 date or timestamp."
+        },
+        "termination_date": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "ISO 8601 date or timestamp."
+        },
+        "notes": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 5000
+        },
+        "reassignable": {
+          "type": "boolean",
+          "description": "Whether checked-out seats may be checked back in and reassigned. Defaults to true."
+        },
+        "requires_acceptance": {
+          "type": "boolean",
+          "description": "Default acceptance requirement for seat checkouts. Defaults to false."
+        }
+      },
+      "required": [
+        "name"
+      ]
+    },
+    "responseBodySchema": {
+      "type": "object",
+      "properties": {
+        "success": {
+          "type": "boolean"
+        },
+        "data": {
+          "$ref": "#/components/schemas/SoftwareLicense"
+        }
+      },
+      "required": [
+        "success",
+        "data"
+      ]
+    }
+  },
+  {
+    "id": "get-_api_v1_licenses_id",
+    "method": "get",
+    "path": "/api/v1/licenses/{id}",
+    "displayName": "Get a software license",
+    "summary": "Get a software license",
+    "description": "Returns software license details, seat usage counts, and masked product key metadata. Plaintext product keys are never returned here; use GET /api/v1/licenses/{id}/product-key with license:update.",
+    "tags": [
+      "Licenses"
+    ],
+    "approvalRequired": false,
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "Software license UUID from software_licenses.license_id.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Software license UUID from software_licenses.license_id."
+        }
+      },
+      {
+        "name": "X-Alga-Act-As",
+        "in": "header",
+        "required": false,
+        "description": "Service-principal keys only. The user id of an active internal user to act as. The request then runs as that user (the effective user, recorded as author/actor) with the principal recorded as the delegating principal; permissions are the intersection of the principal and that user. Rejected with ACT_AS_NOT_ALLOWED when the principal is not allowed to act as, ACT_AS_INVALID_TARGET for a missing, inactive, client or service target, and ACT_AS_NOT_SUPPORTED when sent with a human-owned key.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Service-principal keys only. The user id of an active internal user to act as. The request then runs as that user (the effective user, recorded as author/actor) with the principal recorded as the delegating principal; permissions are the intersection of the principal and that user. Rejected with ACT_AS_NOT_ALLOWED when the principal is not allowed to act as, ACT_AS_INVALID_TARGET for a missing, inactive, client or service target, and ACT_AS_NOT_SUPPORTED when sent with a human-owned key."
+        }
+      }
+    ],
+    "responseBodySchema": {
+      "type": "object",
+      "properties": {
+        "success": {
+          "type": "boolean"
+        },
+        "data": {
+          "$ref": "#/components/schemas/SoftwareLicense"
+        }
+      },
+      "required": [
+        "success",
+        "data"
+      ]
+    }
+  },
+  {
+    "id": "put-_api_v1_licenses_id",
+    "method": "put",
+    "path": "/api/v1/licenses/{id}",
+    "displayName": "Replace or update a software license",
+    "summary": "Replace or update a software license",
+    "description": "Updates a software license using the same partial-update and product key semantics as PATCH /api/v1/licenses/{id}. Returns masked key metadata only.",
+    "tags": [
+      "Licenses"
+    ],
+    "approvalRequired": false,
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "Software license UUID from software_licenses.license_id.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Software license UUID from software_licenses.license_id."
+        }
+      },
+      {
+        "name": "X-Alga-Act-As",
+        "in": "header",
+        "required": false,
+        "description": "Service-principal keys only. The user id of an active internal user to act as. The request then runs as that user (the effective user, recorded as author/actor) with the principal recorded as the delegating principal; permissions are the intersection of the principal and that user. Rejected with ACT_AS_NOT_ALLOWED when the principal is not allowed to act as, ACT_AS_INVALID_TARGET for a missing, inactive, client or service target, and ACT_AS_NOT_SUPPORTED when sent with a human-owned key.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Service-principal keys only. The user id of an active internal user to act as. The request then runs as that user (the effective user, recorded as author/actor) with the principal recorded as the delegating principal; permissions are the intersection of the principal and that user. Rejected with ACT_AS_NOT_ALLOWED when the principal is not allowed to act as, ACT_AS_INVALID_TARGET for a missing, inactive, client or service target, and ACT_AS_NOT_SUPPORTED when sent with a human-owned key."
+        }
+      }
+    ],
+    "requestBodySchema": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255
+        },
+        "client_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid",
+          "description": "Owning client UUID (cannot be changed while seats are checked out)."
+        },
+        "software_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid"
+        },
+        "manufacturer": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 255
+        },
+        "vendor_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid"
+        },
+        "seats": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Total seat count (cannot be reduced below seats_used)."
+        },
+        "product_key": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 4096,
+          "description": "Omit to keep existing product key unchanged; pass null or empty string to delete it; pass a non-empty string to set or rotate it."
+        },
+        "licensed_to_name": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 255
+        },
+        "licensed_to_email": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 320
+        },
+        "purchase_date": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "purchase_cost": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "purchase_cost_currency": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 3
+        },
+        "order_number": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 255
+        },
+        "expiration_date": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "termination_date": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "notes": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 5000
+        },
+        "reassignable": {
+          "type": "boolean"
+        },
+        "requires_acceptance": {
+          "type": "boolean"
+        }
+      }
+    },
+    "responseBodySchema": {
+      "type": "object",
+      "properties": {
+        "success": {
+          "type": "boolean"
+        },
+        "data": {
+          "$ref": "#/components/schemas/SoftwareLicense"
+        }
+      },
+      "required": [
+        "success",
+        "data"
+      ]
+    }
+  },
+  {
+    "id": "patch-_api_v1_licenses_id",
+    "method": "patch",
+    "path": "/api/v1/licenses/{id}",
+    "displayName": "Update a software license",
+    "summary": "Update a software license",
+    "description": "Partially updates a software license. Omitting product_key preserves the stored secret; passing null or an empty string deletes it; passing a non-empty string sets or rotates it. Returns masked key metadata only.",
+    "tags": [
+      "Licenses"
+    ],
+    "approvalRequired": false,
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "Software license UUID from software_licenses.license_id.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Software license UUID from software_licenses.license_id."
+        }
+      },
+      {
+        "name": "X-Alga-Act-As",
+        "in": "header",
+        "required": false,
+        "description": "Service-principal keys only. The user id of an active internal user to act as. The request then runs as that user (the effective user, recorded as author/actor) with the principal recorded as the delegating principal; permissions are the intersection of the principal and that user. Rejected with ACT_AS_NOT_ALLOWED when the principal is not allowed to act as, ACT_AS_INVALID_TARGET for a missing, inactive, client or service target, and ACT_AS_NOT_SUPPORTED when sent with a human-owned key.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Service-principal keys only. The user id of an active internal user to act as. The request then runs as that user (the effective user, recorded as author/actor) with the principal recorded as the delegating principal; permissions are the intersection of the principal and that user. Rejected with ACT_AS_NOT_ALLOWED when the principal is not allowed to act as, ACT_AS_INVALID_TARGET for a missing, inactive, client or service target, and ACT_AS_NOT_SUPPORTED when sent with a human-owned key."
+        }
+      }
+    ],
+    "requestBodySchema": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255
+        },
+        "client_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid",
+          "description": "Owning client UUID (cannot be changed while seats are checked out)."
+        },
+        "software_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid"
+        },
+        "manufacturer": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 255
+        },
+        "vendor_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid"
+        },
+        "seats": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Total seat count (cannot be reduced below seats_used)."
+        },
+        "product_key": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 4096,
+          "description": "Omit to keep existing product key unchanged; pass null or empty string to delete it; pass a non-empty string to set or rotate it."
+        },
+        "licensed_to_name": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 255
+        },
+        "licensed_to_email": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 320
+        },
+        "purchase_date": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "purchase_cost": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "purchase_cost_currency": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 3
+        },
+        "order_number": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 255
+        },
+        "expiration_date": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "termination_date": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "notes": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 5000
+        },
+        "reassignable": {
+          "type": "boolean"
+        },
+        "requires_acceptance": {
+          "type": "boolean"
+        }
+      }
+    },
+    "responseBodySchema": {
+      "type": "object",
+      "properties": {
+        "success": {
+          "type": "boolean"
+        },
+        "data": {
+          "$ref": "#/components/schemas/SoftwareLicense"
+        }
+      },
+      "required": [
+        "success",
+        "data"
+      ]
+    }
+  },
+  {
+    "id": "delete-_api_v1_licenses_id",
+    "method": "delete",
+    "path": "/api/v1/licenses/{id}",
+    "displayName": "Delete a software license",
+    "summary": "Delete a software license",
+    "description": "Deletes a software license and removes any stored product key from the tenant secret provider. Refuses deletion with 409 CONFLICT while any seats remain checked out.",
+    "tags": [
+      "Licenses"
+    ],
+    "approvalRequired": false,
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "Software license UUID from software_licenses.license_id.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Software license UUID from software_licenses.license_id."
+        }
+      },
+      {
+        "name": "X-Alga-Act-As",
+        "in": "header",
+        "required": false,
+        "description": "Service-principal keys only. The user id of an active internal user to act as. The request then runs as that user (the effective user, recorded as author/actor) with the principal recorded as the delegating principal; permissions are the intersection of the principal and that user. Rejected with ACT_AS_NOT_ALLOWED when the principal is not allowed to act as, ACT_AS_INVALID_TARGET for a missing, inactive, client or service target, and ACT_AS_NOT_SUPPORTED when sent with a human-owned key.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Service-principal keys only. The user id of an active internal user to act as. The request then runs as that user (the effective user, recorded as author/actor) with the principal recorded as the delegating principal; permissions are the intersection of the principal and that user. Rejected with ACT_AS_NOT_ALLOWED when the principal is not allowed to act as, ACT_AS_INVALID_TARGET for a missing, inactive, client or service target, and ACT_AS_NOT_SUPPORTED when sent with a human-owned key."
+        }
+      }
+    ],
+    "responseBodySchema": {
+      "type": "object",
+      "properties": {
+        "success": {
+          "type": "boolean"
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "deleted": {
+              "type": "boolean"
+            },
+            "license_id": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "required": [
+            "deleted",
+            "license_id"
+          ]
+        }
+      },
+      "required": [
+        "success",
+        "data"
+      ]
+    }
+  },
+  {
+    "id": "get-_api_v1_licenses_id_productkey",
+    "method": "get",
+    "path": "/api/v1/licenses/{id}/product-key",
+    "displayName": "Reveal a software license product key",
+    "summary": "Reveal a software license product key",
+    "description": "Reveals the plaintext product key stored in the tenant secret provider. Requires license:update (license:read alone is refused with 403) and responds with Cache-Control: no-store.",
+    "tags": [
+      "Licenses"
+    ],
+    "approvalRequired": false,
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "Software license UUID from software_licenses.license_id.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Software license UUID from software_licenses.license_id."
+        }
+      },
+      {
+        "name": "X-Alga-Act-As",
+        "in": "header",
+        "required": false,
+        "description": "Service-principal keys only. The user id of an active internal user to act as. The request then runs as that user (the effective user, recorded as author/actor) with the principal recorded as the delegating principal; permissions are the intersection of the principal and that user. Rejected with ACT_AS_NOT_ALLOWED when the principal is not allowed to act as, ACT_AS_INVALID_TARGET for a missing, inactive, client or service target, and ACT_AS_NOT_SUPPORTED when sent with a human-owned key.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Service-principal keys only. The user id of an active internal user to act as. The request then runs as that user (the effective user, recorded as author/actor) with the principal recorded as the delegating principal; permissions are the intersection of the principal and that user. Rejected with ACT_AS_NOT_ALLOWED when the principal is not allowed to act as, ACT_AS_INVALID_TARGET for a missing, inactive, client or service target, and ACT_AS_NOT_SUPPORTED when sent with a human-owned key."
+        }
+      }
+    ],
+    "responseBodySchema": {
+      "type": "object",
+      "properties": {
+        "success": {
+          "type": "boolean"
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "license_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "product_key": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Plaintext product key from the tenant secret provider, or null if none is stored."
+            }
+          },
+          "required": [
+            "license_id",
+            "product_key"
+          ]
+        }
+      },
+      "required": [
+        "success",
+        "data"
+      ]
+    }
+  },
+  {
+    "id": "get-_api_v1_licenses_id_seats",
+    "method": "get",
+    "path": "/api/v1/licenses/{id}/seats",
+    "displayName": "List software license seat checkouts",
+    "summary": "List software license seat checkouts",
+    "description": "Lists seat checkouts for a software license, filtered by status (open by default, closed, or all).",
+    "tags": [
+      "Licenses"
+    ],
+    "approvalRequired": false,
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "Software license UUID from software_licenses.license_id.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Software license UUID from software_licenses.license_id."
+        }
+      },
+      {
+        "name": "status",
+        "in": "query",
+        "required": false,
+        "description": "Seat checkout status filter. Defaults to open.",
+        "schema": {
+          "type": "string",
+          "enum": [
+            "open",
+            "closed",
+            "all"
+          ],
+          "description": "Seat checkout status filter. Defaults to open."
+        }
+      },
+      {
+        "name": "X-Alga-Act-As",
+        "in": "header",
+        "required": false,
+        "description": "Service-principal keys only. The user id of an active internal user to act as. The request then runs as that user (the effective user, recorded as author/actor) with the principal recorded as the delegating principal; permissions are the intersection of the principal and that user. Rejected with ACT_AS_NOT_ALLOWED when the principal is not allowed to act as, ACT_AS_INVALID_TARGET for a missing, inactive, client or service target, and ACT_AS_NOT_SUPPORTED when sent with a human-owned key.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Service-principal keys only. The user id of an active internal user to act as. The request then runs as that user (the effective user, recorded as author/actor) with the principal recorded as the delegating principal; permissions are the intersection of the principal and that user. Rejected with ACT_AS_NOT_ALLOWED when the principal is not allowed to act as, ACT_AS_INVALID_TARGET for a missing, inactive, client or service target, and ACT_AS_NOT_SUPPORTED when sent with a human-owned key."
+        }
+      }
+    ],
+    "responseBodySchema": {
+      "type": "object",
+      "properties": {
+        "success": {
+          "type": "boolean"
+        },
+        "data": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/SoftwareLicenseSeat"
+          }
+        }
+      },
+      "required": [
+        "success",
+        "data"
+      ]
+    }
+  },
+  {
+    "id": "post-_api_v1_licenses_id_seats_checkout",
+    "method": "post",
+    "path": "/api/v1/licenses/{id}/seats/checkout",
+    "displayName": "Check out a software license seat",
+    "summary": "Check out a software license seat",
+    "description": "Checks out one seat of the license to a contact, MSP user, or asset holder through the transactional checkout engine. Requires license:update. Returns 409 CONFLICT when no seats are available.",
+    "tags": [
+      "Licenses"
+    ],
+    "approvalRequired": false,
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "Software license UUID from software_licenses.license_id.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Software license UUID from software_licenses.license_id."
+        }
+      },
+      {
+        "name": "X-Alga-Act-As",
+        "in": "header",
+        "required": false,
+        "description": "Service-principal keys only. The user id of an active internal user to act as. The request then runs as that user (the effective user, recorded as author/actor) with the principal recorded as the delegating principal; permissions are the intersection of the principal and that user. Rejected with ACT_AS_NOT_ALLOWED when the principal is not allowed to act as, ACT_AS_INVALID_TARGET for a missing, inactive, client or service target, and ACT_AS_NOT_SUPPORTED when sent with a human-owned key.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Service-principal keys only. The user id of an active internal user to act as. The request then runs as that user (the effective user, recorded as author/actor) with the principal recorded as the delegating principal; permissions are the intersection of the principal and that user. Rejected with ACT_AS_NOT_ALLOWED when the principal is not allowed to act as, ACT_AS_INVALID_TARGET for a missing, inactive, client or service target, and ACT_AS_NOT_SUPPORTED when sent with a human-owned key."
+        }
+      }
+    ],
+    "requestBodySchema": {
+      "type": "object",
+      "properties": {
+        "holder": {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": [
+                "contact",
+                "user",
+                "asset"
+              ],
+              "description": "Holder kind allowed for license seats."
+            },
+            "id": {
+              "type": "string",
+              "format": "uuid",
+              "description": "UUID of the contact, MSP user, or asset receiving the seat."
+            }
+          },
+          "required": [
+            "kind",
+            "id"
+          ]
+        },
+        "expected_checkin_at": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Optional ISO 8601 expected check-in timestamp."
+        },
+        "checkout_note": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 2000
+        },
+        "requires_acceptance": {
+          "type": "boolean"
+        },
+        "source": {
+          "type": "string",
+          "enum": [
+            "manual",
+            "api",
+            "rmm",
+            "bundle",
+            "import",
+            "merge",
+            "system",
+            "request",
+            "receiving",
+            "delivery",
+            "staging"
+          ],
+          "description": "Checkout source. Defaults to api for REST requests."
+        }
+      },
+      "required": [
+        "holder"
+      ]
+    },
+    "responseBodySchema": {
+      "type": "object",
+      "properties": {
+        "success": {
+          "type": "boolean"
+        },
+        "data": {
+          "$ref": "#/components/schemas/SoftwareLicenseSeat"
+        }
+      },
+      "required": [
+        "success",
+        "data"
+      ]
+    }
+  },
+  {
+    "id": "post-_api_v1_licenses_id_seats_checkoutid_checkin",
+    "method": "post",
+    "path": "/api/v1/licenses/{id}/seats/{checkoutId}/checkin",
+    "displayName": "Check in a software license seat",
+    "summary": "Check in a software license seat",
+    "description": "Checks in an open seat checkout belonging to this license through the transactional checkout engine. Requires license:update. Refuses with 409 CONFLICT if the license is not reassignable or the seat is already closed, and 404 NOT_FOUND if checkoutId does not belong to this license.",
+    "tags": [
+      "Licenses"
+    ],
+    "approvalRequired": false,
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "Software license UUID from software_licenses.license_id.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Software license UUID from software_licenses.license_id."
+        }
+      },
+      {
+        "name": "checkoutId",
+        "in": "path",
+        "required": true,
+        "description": "Seat checkout UUID from checkouts.checkout_id.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Seat checkout UUID from checkouts.checkout_id."
+        }
+      },
+      {
+        "name": "X-Alga-Act-As",
+        "in": "header",
+        "required": false,
+        "description": "Service-principal keys only. The user id of an active internal user to act as. The request then runs as that user (the effective user, recorded as author/actor) with the principal recorded as the delegating principal; permissions are the intersection of the principal and that user. Rejected with ACT_AS_NOT_ALLOWED when the principal is not allowed to act as, ACT_AS_INVALID_TARGET for a missing, inactive, client or service target, and ACT_AS_NOT_SUPPORTED when sent with a human-owned key.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Service-principal keys only. The user id of an active internal user to act as. The request then runs as that user (the effective user, recorded as author/actor) with the principal recorded as the delegating principal; permissions are the intersection of the principal and that user. Rejected with ACT_AS_NOT_ALLOWED when the principal is not allowed to act as, ACT_AS_INVALID_TARGET for a missing, inactive, client or service target, and ACT_AS_NOT_SUPPORTED when sent with a human-owned key."
+        }
+      }
+    ],
+    "requestBodySchema": {
+      "type": "object",
+      "properties": {
+        "checkin_note": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 2000
+        }
+      }
+    },
+    "responseBodySchema": {
+      "type": "object",
+      "properties": {
+        "success": {
+          "type": "boolean"
+        },
+        "data": {
+          "$ref": "#/components/schemas/SoftwareLicenseSeat"
+        }
+      },
+      "required": [
+        "success",
+        "data"
+      ]
+    }
+  },
+  {
+    "id": "get-_api_v1_checkouts",
+    "method": "get",
+    "path": "/api/v1/checkouts",
+    "displayName": "List the checkout ledger",
+    "summary": "List the checkout ledger",
+    "description": "Returns paginated ledger rows, newest first, each with a derived is_overdue. Rows are authorized one by one: asset rows pass the record-level asset read decision, license rows need license:read, product rows need inventory:read and client scope. Rows the caller cannot read are omitted and not counted.",
+    "tags": [
+      "Checkouts"
+    ],
+    "approvalRequired": false,
+    "parameters": [
+      {
+        "name": "page",
+        "in": "query",
+        "required": false,
+        "description": "Page number. Defaults to 1.",
+        "schema": {
+          "type": "string",
+          "description": "Page number. Defaults to 1."
+        }
+      },
+      {
+        "name": "limit",
+        "in": "query",
+        "required": false,
+        "description": "Page size, 1 through 100. Defaults to 25.",
+        "schema": {
+          "type": "string",
+          "description": "Page size, 1 through 100. Defaults to 25."
+        }
+      },
+      {
+        "name": "item_kind",
+        "in": "query",
+        "required": false,
+        "schema": {
+          "type": "string",
+          "enum": [
+            "asset",
+            "license",
+            "product"
+          ]
+        }
+      },
+      {
+        "name": "holder_kind",
+        "in": "query",
+        "required": false,
+        "schema": {
+          "type": "string",
+          "enum": [
+            "contact",
+            "user",
+            "location",
+            "asset",
+            "client"
+          ]
+        }
+      },
+      {
+        "name": "client_id",
+        "in": "query",
+        "required": false,
+        "description": "Owning client of the item (never the borrower).",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Owning client of the item (never the borrower)."
+        }
+      },
+      {
+        "name": "item_id",
+        "in": "query",
+        "required": false,
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      {
+        "name": "holder_id",
+        "in": "query",
+        "required": false,
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      {
+        "name": "status",
+        "in": "query",
+        "required": false,
+        "description": "open = open and not checked in (includes overdue); overdue = open and past its expected check-in under the tenant timezone; closed = checked in; requested = awaiting approval (holds nothing). Rejected requests only appear when status is omitted.",
+        "schema": {
+          "type": "string",
+          "enum": [
+            "open",
+            "overdue",
+            "closed",
+            "requested"
+          ],
+          "description": "open = open and not checked in (includes overdue); overdue = open and past its expected check-in under the tenant timezone; closed = checked in; requested = awaiting approval (holds nothing). Rejected requests only appear when status is omitted."
+        }
+      },
+      {
+        "name": "acceptance",
+        "in": "query",
+        "required": false,
+        "description": "Holder acceptance state.",
+        "schema": {
+          "type": "string",
+          "enum": [
+            "not_required",
+            "pending",
+            "accepted",
+            "declined"
+          ],
+          "description": "Holder acceptance state."
+        }
+      },
+      {
+        "name": "from",
+        "in": "query",
+        "required": false,
+        "description": "Lower bound (inclusive) on checked_out_at: YYYY-MM-DD or ISO 8601 timestamp.",
+        "schema": {
+          "type": "string",
+          "description": "Lower bound (inclusive) on checked_out_at: YYYY-MM-DD or ISO 8601 timestamp."
+        }
+      },
+      {
+        "name": "to",
+        "in": "query",
+        "required": false,
+        "description": "Upper bound on checked_out_at: a YYYY-MM-DD date includes that whole day (UTC); an ISO timestamp is inclusive.",
+        "schema": {
+          "type": "string",
+          "description": "Upper bound on checked_out_at: a YYYY-MM-DD date includes that whole day (UTC); an ISO timestamp is inclusive."
+        }
+      },
+      {
+        "name": "X-Alga-Act-As",
+        "in": "header",
+        "required": false,
+        "description": "Service-principal keys only. The user id of an active internal user to act as. The request then runs as that user (the effective user, recorded as author/actor) with the principal recorded as the delegating principal; permissions are the intersection of the principal and that user. Rejected with ACT_AS_NOT_ALLOWED when the principal is not allowed to act as, ACT_AS_INVALID_TARGET for a missing, inactive, client or service target, and ACT_AS_NOT_SUPPORTED when sent with a human-owned key.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Service-principal keys only. The user id of an active internal user to act as. The request then runs as that user (the effective user, recorded as author/actor) with the principal recorded as the delegating principal; permissions are the intersection of the principal and that user. Rejected with ACT_AS_NOT_ALLOWED when the principal is not allowed to act as, ACT_AS_INVALID_TARGET for a missing, inactive, client or service target, and ACT_AS_NOT_SUPPORTED when sent with a human-owned key."
+        }
+      }
+    ],
+    "responseBodySchema": {
+      "type": "object",
+      "properties": {
+        "success": {
+          "type": "boolean"
+        },
+        "data": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/Checkout"
+          }
+        },
+        "pagination": {
+          "type": "object",
+          "properties": {
+            "page": {
+              "type": "integer"
+            },
+            "limit": {
+              "type": "integer"
+            },
+            "total": {
+              "type": "integer"
+            },
+            "totalPages": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "page",
+            "limit",
+            "total",
+            "totalPages"
+          ]
+        }
+      },
+      "required": [
+        "success",
+        "data",
+        "pagination"
+      ]
+    }
+  },
+  {
+    "id": "post-_api_v1_checkouts",
+    "method": "post",
+    "path": "/api/v1/checkouts",
+    "displayName": "Check out an item",
+    "summary": "Check out an item",
+    "description": "Checks out an asset, license seat or product to a holder through the checkout engine with source api. A user checking an MSP-owned item out to themselves under strict custody is recorded as state requested (holds nothing until approved); this is returned as a normal 201, not an error. Requires asset:update + record-level update (assets), license:update (licenses) or inventory:update (products).",
+    "tags": [
+      "Checkouts"
+    ],
+    "approvalRequired": false,
+    "parameters": [
+      {
+        "name": "X-Alga-Act-As",
+        "in": "header",
+        "required": false,
+        "description": "Service-principal keys only. The user id of an active internal user to act as. The request then runs as that user (the effective user, recorded as author/actor) with the principal recorded as the delegating principal; permissions are the intersection of the principal and that user. Rejected with ACT_AS_NOT_ALLOWED when the principal is not allowed to act as, ACT_AS_INVALID_TARGET for a missing, inactive, client or service target, and ACT_AS_NOT_SUPPORTED when sent with a human-owned key.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Service-principal keys only. The user id of an active internal user to act as. The request then runs as that user (the effective user, recorded as author/actor) with the principal recorded as the delegating principal; permissions are the intersection of the principal and that user. Rejected with ACT_AS_NOT_ALLOWED when the principal is not allowed to act as, ACT_AS_INVALID_TARGET for a missing, inactive, client or service target, and ACT_AS_NOT_SUPPORTED when sent with a human-owned key."
+        }
+      }
+    ],
+    "requestBodySchema": {
+      "type": "object",
+      "properties": {
+        "item_kind": {
+          "type": "string",
+          "enum": [
+            "asset",
+            "license",
+            "product"
+          ]
+        },
+        "item_id": {
+          "type": "string",
+          "format": "uuid",
+          "description": "assets.asset_id, software_licenses.license_id or the product service_id."
+        },
+        "holder_kind": {
+          "type": "string",
+          "enum": [
+            "contact",
+            "user",
+            "location",
+            "asset",
+            "client"
+          ],
+          "description": "Licenses allow contact, user, asset. Components allow asset only."
+        },
+        "holder_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "quantity": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Products only (defaults to 1); assets and licenses are always 1."
+        },
+        "stock_location_id": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Required for products: the source stock location."
+        },
+        "expected_checkin_at": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "YYYY-MM-DD date (stored as UTC midnight, due for that whole tenant-local day) or ISO 8601 timestamp."
+        },
+        "note": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 4000
+        }
+      },
+      "required": [
+        "item_kind",
+        "item_id",
+        "holder_kind",
+        "holder_id"
+      ]
+    },
+    "responseBodySchema": {
+      "type": "object",
+      "properties": {
+        "success": {
+          "type": "boolean"
+        },
+        "data": {
+          "$ref": "#/components/schemas/Checkout"
+        }
+      },
+      "required": [
+        "success",
+        "data"
+      ]
+    }
+  },
+  {
+    "id": "post-_api_v1_checkouts_id_checkin",
+    "method": "post",
+    "path": "/api/v1/checkouts/{id}/checkin",
+    "displayName": "Check in a checkout",
+    "summary": "Check in a checkout",
+    "description": "Closes an open checkout. The request body is optional (it may carry a check-in note). A requested, rejected or already closed checkout is not open and answers 409 (reason checkout_not_open). The actor cannot check in a checkout they hold under strict custody (403, reason self_custody_forbidden).",
+    "tags": [
+      "Checkouts"
+    ],
+    "approvalRequired": false,
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "Checkout UUID from checkouts.checkout_id.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Checkout UUID from checkouts.checkout_id."
+        }
+      },
+      {
+        "name": "X-Alga-Act-As",
+        "in": "header",
+        "required": false,
+        "description": "Service-principal keys only. The user id of an active internal user to act as. The request then runs as that user (the effective user, recorded as author/actor) with the principal recorded as the delegating principal; permissions are the intersection of the principal and that user. Rejected with ACT_AS_NOT_ALLOWED when the principal is not allowed to act as, ACT_AS_INVALID_TARGET for a missing, inactive, client or service target, and ACT_AS_NOT_SUPPORTED when sent with a human-owned key.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Service-principal keys only. The user id of an active internal user to act as. The request then runs as that user (the effective user, recorded as author/actor) with the principal recorded as the delegating principal; permissions are the intersection of the principal and that user. Rejected with ACT_AS_NOT_ALLOWED when the principal is not allowed to act as, ACT_AS_INVALID_TARGET for a missing, inactive, client or service target, and ACT_AS_NOT_SUPPORTED when sent with a human-owned key."
+        }
+      }
+    ],
+    "requestBodySchema": {
+      "type": "object",
+      "properties": {
+        "note": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 4000
+        },
+        "stock_location_id": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Return location for accessory and component product check-ins."
+        },
+        "quantity": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Products only: units to return; fewer than checked out splits the row."
+        }
+      }
+    },
+    "responseBodySchema": {
+      "type": "object",
+      "properties": {
+        "success": {
+          "type": "boolean"
+        },
+        "data": {
+          "allOf": [
+            {
+              "$ref": "#/components/schemas/Checkout"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "remaining_checkout": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Checkout"
+                    },
+                    {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "description": "The still-open row after a partial product return; null otherwise."
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "remaining_checkout"
+              ]
+            }
+          ]
+        }
+      },
+      "required": [
+        "success",
+        "data"
+      ]
+    }
+  },
+  {
+    "id": "patch-_api_v1_checkouts_id",
+    "method": "patch",
+    "path": "/api/v1/checkouts/{id}",
+    "displayName": "Edit a checkout",
+    "summary": "Edit a checkout",
+    "description": "Edits the expected check-in date and/or the note of an open checkout; at least one is required (400 otherwise). Changing the date re-arms the asset.checkin_due trigger because its dedupe keys include the date.",
+    "tags": [
+      "Checkouts"
+    ],
+    "approvalRequired": false,
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "Checkout UUID from checkouts.checkout_id.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Checkout UUID from checkouts.checkout_id."
+        }
+      },
+      {
+        "name": "X-Alga-Act-As",
+        "in": "header",
+        "required": false,
+        "description": "Service-principal keys only. The user id of an active internal user to act as. The request then runs as that user (the effective user, recorded as author/actor) with the principal recorded as the delegating principal; permissions are the intersection of the principal and that user. Rejected with ACT_AS_NOT_ALLOWED when the principal is not allowed to act as, ACT_AS_INVALID_TARGET for a missing, inactive, client or service target, and ACT_AS_NOT_SUPPORTED when sent with a human-owned key.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Service-principal keys only. The user id of an active internal user to act as. The request then runs as that user (the effective user, recorded as author/actor) with the principal recorded as the delegating principal; permissions are the intersection of the principal and that user. Rejected with ACT_AS_NOT_ALLOWED when the principal is not allowed to act as, ACT_AS_INVALID_TARGET for a missing, inactive, client or service target, and ACT_AS_NOT_SUPPORTED when sent with a human-owned key."
+        }
+      }
+    ],
+    "requestBodySchema": {
+      "type": "object",
+      "properties": {
+        "expected_checkin_at": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "YYYY-MM-DD date or ISO 8601 timestamp; null clears it. Changing it re-arms the asset.checkin_due trigger."
+        },
+        "note": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 4000,
+          "description": "Replaces checkout_note; a blank value clears it."
+        }
+      }
+    },
+    "responseBodySchema": {
+      "type": "object",
+      "properties": {
+        "success": {
+          "type": "boolean"
+        },
+        "data": {
+          "$ref": "#/components/schemas/Checkout"
         }
       },
       "required": [
@@ -13143,7 +15004,11 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
           "additionalProperties": {}
         },
         "payment_terms": {
-          "type": "string"
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Built-in term key or active tenant payment term UUID. Null or empty inherits the tenant default."
         },
         "billing_cycle": {
           "type": "string",
@@ -13928,7 +15793,11 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
           "additionalProperties": {}
         },
         "payment_terms": {
-          "type": "string"
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Choose a built-in key or active tenant payment term UUID. Null or empty inherits the tenant default. Existing legacy text or archived terms may be returned unchanged."
         },
         "billing_cycle": {
           "type": "string",
@@ -17957,7 +19826,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/contract-lines",
     "displayName": "List contract lines",
     "summary": "List contract lines",
-    "description": "Lists contract lines with pagination/filtering and optional include flags. Authenticated and tenant-scoped via withApiKeyRouteAuth. Query parsing/validation uses contractLineListQuerySchema, then listWithOptions reads from contract_lines for the tenant context.",
+    "description": "Lists non-template contract lines with pagination/filtering and optional include flags (shadow rows belonging to contract_template_lines are excluded; use GET /api/v1/contract-templates instead). Authenticated and tenant-scoped via withApiKeyRouteAuth. Query parsing/validation uses contractLineListQuerySchema, then listWithOptions reads from contract_lines for the tenant context.",
     "tags": [
       "Contract Lines"
     ],
@@ -18447,7 +20316,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/contract-lines/{id}",
     "displayName": "Get contract line",
     "summary": "Get contract line",
-    "description": "Returns one contract line by contract_line_id, including optional related data through include query flags.",
+    "description": "Returns one non-template contract line by contract_line_id, including optional related data through include query flags. Template line IDs are rejected with 409 directing callers to /api/v1/contract-templates/{templateId}/lines/{templateLineId}.",
     "tags": [
       "Contract Lines"
     ],
@@ -18530,7 +20399,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/contract-lines/{id}",
     "displayName": "Update contract line",
     "summary": "Update contract line",
-    "description": "Updates a contract line by contract_line_id using updateContractLineSchema validation. A line that invoices on the client billing schedule (cadence_owner `client`) is billed once per client billing cycle and its billing_frequency is never read, so a request that SETS a billing_frequency other than the owning client billing cycle — or switches cadence_owner to `client` while a divergent frequency is stored — is refused with 400 `CLIENT_CADENCE_FREQUENCY_NOT_ALLOWED`. Previously such a value was accepted and silently ignored by the billing engine. A request that repeats the stored values of an existing divergent line, or that changes unrelated fields, still succeeds and leaves billing_frequency untouched.",
+    "description": "Updates a non-template contract line by contract_line_id using updateContractLineSchema validation (template line IDs are rejected with 409 directing callers to /api/v1/contract-templates/{templateId}/lines/{templateLineId}). A line that invoices on the client billing schedule (cadence_owner `client`) is billed once per client billing cycle and its billing_frequency is never read, so a request that SETS a billing_frequency other than the owning client billing cycle — or switches cadence_owner to `client` while a divergent frequency is stored — is refused with 400 `CLIENT_CADENCE_FREQUENCY_NOT_ALLOWED`. Previously such a value was accepted and silently ignored by the billing engine. A request that repeats the stored values of an existing divergent line, or that changes unrelated fields, still succeeds and leaves billing_frequency untouched.",
     "tags": [
       "Contract Lines"
     ],
@@ -20035,7 +21904,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/contract-lines/{id}/fixed-config",
     "displayName": "Get fixed contract line config",
     "summary": "Get fixed contract line config",
-    "description": "Returns fixed-plan configuration for a contract line; returns 404 when not found.",
+    "description": "Returns fixed-plan configuration for a non-template contract line; returns 404 when not found and 409 for contract template line IDs (use /api/v1/contract-templates/{templateId}/lines/{templateLineId}).",
     "tags": [
       "Contract Lines"
     ],
@@ -20118,7 +21987,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/contract-lines/{id}/fixed-config",
     "displayName": "Upsert fixed contract line config",
     "summary": "Upsert fixed contract line config",
-    "description": "Creates or updates fixed-plan configuration for a contract line.",
+    "description": "Creates or updates fixed-plan configuration for a non-template contract line. Rejects contract template line IDs with 409 pointing to /api/v1/contract-templates/{templateId}/lines/{templateLineId}.",
     "tags": [
       "Contract Lines"
     ],
@@ -21274,14 +23143,15 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
             "project_task",
             "client",
             "contact",
-            "asset"
+            "asset",
+            "product"
           ],
           "description": "Kind of record the file is attached to."
         },
         "entity_id": {
           "type": "string",
           "format": "uuid",
-          "description": "UUID of the ticket, project task, client, contact or asset."
+          "description": "UUID of the ticket, project task, client, contact, asset or product."
         },
         "source": {
           "oneOf": [
@@ -21336,7 +23206,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
         },
         "is_client_visible": {
           "type": "boolean",
-          "description": "Whether the client portal can show the document. Default false (internal only). Only ticket, project_task and client support true; contact and asset get 400. true also needs the document:update permission. The created document in the response carries the resulting is_client_visible."
+          "description": "Whether the client portal can show the document. Default false (internal only). Only ticket, project_task and client support true; contact, asset and product get 400. true also needs the document:update permission. The created document in the response carries the resulting is_client_visible."
         }
       },
       "required": [
@@ -21757,6 +23627,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
             "pl",
             "pt",
             "sv",
+            "af",
             "xx",
             "yy"
           ],
@@ -21921,6 +23792,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
             "pl",
             "pt",
             "sv",
+            "af",
             "xx",
             "yy"
           ],
@@ -22019,6 +23891,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
             "pl",
             "pt",
             "sv",
+            "af",
             "xx",
             "yy"
           ],
@@ -22117,6 +23990,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
             "pl",
             "pt",
             "sv",
+            "af",
             "xx",
             "yy"
           ],
@@ -26492,7 +28366,15 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
           "type": "string"
         },
         "due_date": {
-          "type": "string"
+          "type": "string",
+          "description": "Manual due date (YYYY-MM-DD). Omit to calculate from payment terms."
+        },
+        "payment_term_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Built-in payment term key or active tenant payment term UUID. Null inherits the billing profile or client terms."
         },
         "payment_method": {
           "type": [
@@ -26530,8 +28412,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
       },
       "required": [
         "client_id",
-        "invoice_date",
-        "due_date"
+        "invoice_date"
       ],
       "additionalProperties": {},
       "description": "New draft invoice. Totals are computed from the items. status (other than draft), credit_applied, is_manual, is_prepayment and billing_cycle_id are server-owned and rejected with 400."
@@ -27386,6 +29267,20 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
         "clientId": {
           "type": "string",
           "format": "uuid"
+        },
+        "paymentTermId": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Built-in payment term key or active tenant payment term UUID. Null inherits the billing profile or client terms."
+        },
+        "billingProfileId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "dueDate": {
+          "type": "string"
         },
         "items": {
           "type": "array",
@@ -28256,7 +30151,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/invoices/{id}",
     "displayName": "Update invoice",
     "summary": "Update invoice",
-    "description": "Updates editable billing terms only (payment_method, billing_profile_id, due_date, invoice_date, items, tax_source). Status, client, totals, credits and other lifecycle fields are rejected with 400; use the finalize, send and payment endpoints (or the bulk status operation for void) instead.",
+    "description": "Updates editable billing terms only (payment_term_id, due_date_overridden, payment_method, billing_profile_id, due_date, invoice_date, items, tax_source). Status, client, totals, credits and other lifecycle fields are rejected with 400; use the finalize, send and payment endpoints (or the bulk status operation for void) instead.",
     "tags": [
       "Invoices"
     ],
@@ -28288,6 +30183,20 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "requestBodySchema": {
       "type": "object",
       "properties": {
+        "payment_term_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Built-in payment term key or active tenant payment term UUID. Null inherits the billing profile or client terms."
+        },
+        "due_date_overridden": {
+          "type": "boolean",
+          "enum": [
+            false
+          ],
+          "description": "Send false without due_date to restore the calculated date."
+        },
         "payment_method": {
           "type": [
             "string",
@@ -28310,7 +30219,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
         "due_date": {
           "type": "string",
           "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
-          "description": "YYYY-MM-DD. Draft invoices only."
+          "description": "Manual due date (YYYY-MM-DD). Draft invoices only."
         },
         "invoice_date": {
           "type": "string",
@@ -28338,6 +30247,20 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
               "quantity": {
                 "type": "number",
                 "minimum": 0
+              },
+              "unit_code": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "UN/ECE Rec 20 unit code (e.g. C62, HUR). Derived from unit_label or linked service_catalog when omitted."
+              },
+              "unit_label": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Display unit label (e.g. License, Each, Hour). Takes precedence over linked service_catalog when supplied."
               },
               "unit_price": {
                 "type": "integer",
@@ -29220,7 +31143,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/invoices/{id}/history",
     "displayName": "Get invoice lifecycle history",
     "summary": "Get invoice lifecycle history",
-    "description": "Returns the audit trail (invoice_finalized, invoice_unfinalized, invoice_deleted) for one invoice id, oldest first. Each entry has the acting user, timestamp and before/after status and finalized_at.",
+    "description": "Returns the audit trail (invoice_finalized, invoice_unfinalized, invoice_deleted, invoice_tax_refreshed_external) for one invoice id, oldest first. Each entry has the acting user, timestamp and before/after status and finalized_at; an invoice_tax_refreshed_external entry also has tax_change (adapterType, fromTax, toTax in minor units, currencyCode, source).",
     "tags": [
       "Invoices"
     ],
@@ -29464,6 +31387,17 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
         }
       },
       {
+        "name": "client_id",
+        "in": "query",
+        "required": false,
+        "description": "Only articles restricted to this client.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Only articles restricted to this client."
+        }
+      },
+      {
         "name": "X-Alga-Act-As",
         "in": "header",
         "required": false,
@@ -29618,6 +31552,22 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
             "blocknote"
           ],
           "description": "Defaults to markdown."
+        },
+        "client_scope": {
+          "type": "string",
+          "enum": [
+            "all",
+            "restricted"
+          ],
+          "description": "all (the default: every client may see it, subject to status and audience) or restricted to client_ids. A restricted article with no client_ids is visible to no client, and restricted is not allowed with audience public."
+        },
+        "client_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "description": "Clients a restricted article is visible to; must belong to the tenant."
         }
       },
       "required": [
@@ -29976,6 +31926,22 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
             "published",
             "archived"
           ]
+        },
+        "client_scope": {
+          "type": "string",
+          "enum": [
+            "all",
+            "restricted"
+          ],
+          "description": "all (the default: every client may see it, subject to status and audience) or restricted to client_ids. A restricted article with no client_ids is visible to no client, and restricted is not allowed with audience public."
+        },
+        "client_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "description": "Replaces the restricted article's clients. Omitted leaves them as they are."
         }
       }
     },
@@ -43861,11 +45827,19 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
               },
               "effective_date": {},
               "price_id": {},
+              "is_retired": {
+                "type": "boolean",
+                "enum": [
+                  false
+                ]
+              },
               "service_id": {},
               "tenant": {},
               "created_at": {},
               "updated_at": {},
-              "display_order": {}
+              "display_order": {},
+              "price_book_id": {},
+              "created_by": {}
             },
             "required": [
               "currency_code",
@@ -43889,11 +45863,19 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
               },
               "effective_date": {},
               "price_id": {},
+              "is_retired": {
+                "type": "boolean",
+                "enum": [
+                  false
+                ]
+              },
               "service_id": {},
               "tenant": {},
               "created_at": {},
               "updated_at": {},
-              "display_order": {}
+              "display_order": {},
+              "price_book_id": {},
+              "created_by": {}
             },
             "required": [
               "currency_code",
@@ -44099,11 +46081,19 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
               },
               "effective_date": {},
               "price_id": {},
+              "is_retired": {
+                "type": "boolean",
+                "enum": [
+                  false
+                ]
+              },
               "service_id": {},
               "tenant": {},
               "created_at": {},
               "updated_at": {},
-              "display_order": {}
+              "display_order": {},
+              "price_book_id": {},
+              "created_by": {}
             },
             "required": [
               "currency_code",
@@ -44127,11 +46117,19 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
               },
               "effective_date": {},
               "price_id": {},
+              "is_retired": {
+                "type": "boolean",
+                "enum": [
+                  false
+                ]
+              },
               "service_id": {},
               "tenant": {},
               "created_at": {},
               "updated_at": {},
-              "display_order": {}
+              "display_order": {},
+              "price_book_id": {},
+              "created_by": {}
             },
             "required": [
               "currency_code",
@@ -44606,11 +46604,19 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
               },
               "effective_date": {},
               "price_id": {},
+              "is_retired": {
+                "type": "boolean",
+                "enum": [
+                  false
+                ]
+              },
               "service_id": {},
               "tenant": {},
               "created_at": {},
               "updated_at": {},
-              "display_order": {}
+              "display_order": {},
+              "price_book_id": {},
+              "created_by": {}
             },
             "required": [
               "currency_code",
@@ -44634,11 +46640,19 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
               },
               "effective_date": {},
               "price_id": {},
+              "is_retired": {
+                "type": "boolean",
+                "enum": [
+                  false
+                ]
+              },
               "service_id": {},
               "tenant": {},
               "created_at": {},
               "updated_at": {},
-              "display_order": {}
+              "display_order": {},
+              "price_book_id": {},
+              "created_by": {}
             },
             "required": [
               "currency_code",
@@ -44948,11 +46962,19 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
               },
               "effective_date": {},
               "price_id": {},
+              "is_retired": {
+                "type": "boolean",
+                "enum": [
+                  false
+                ]
+              },
               "service_id": {},
               "tenant": {},
               "created_at": {},
               "updated_at": {},
-              "display_order": {}
+              "display_order": {},
+              "price_book_id": {},
+              "created_by": {}
             },
             "required": [
               "currency_code",
@@ -44976,11 +46998,19 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
               },
               "effective_date": {},
               "price_id": {},
+              "is_retired": {
+                "type": "boolean",
+                "enum": [
+                  false
+                ]
+              },
               "service_id": {},
               "tenant": {},
               "created_at": {},
               "updated_at": {},
-              "display_order": {}
+              "display_order": {},
+              "price_book_id": {},
+              "created_by": {}
             },
             "required": [
               "currency_code",
@@ -45044,6 +47074,182 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
         }
       }
     ]
+  },
+  {
+    "id": "get-_api_v1_products_id_documents",
+    "method": "get",
+    "path": "/api/v1/products/{id}/documents",
+    "displayName": "List product documents",
+    "summary": "List product documents",
+    "description": "Lists the files attached to a product, newest first, and marks the image that shows the product. Requires service:read and document:read. Files the caller may not read are left out. Attach a file with POST /api/v1/documents and entity_type product.",
+    "tags": [
+      "Products",
+      "Service Catalog"
+    ],
+    "approvalRequired": false,
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "Product UUID.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Product UUID."
+        }
+      },
+      {
+        "name": "X-Alga-Act-As",
+        "in": "header",
+        "required": false,
+        "description": "Service-principal keys only. The user id of an active internal user to act as. The request then runs as that user (the effective user, recorded as author/actor) with the principal recorded as the delegating principal; permissions are the intersection of the principal and that user. Rejected with ACT_AS_NOT_ALLOWED when the principal is not allowed to act as, ACT_AS_INVALID_TARGET for a missing, inactive, client or service target, and ACT_AS_NOT_SUPPORTED when sent with a human-owned key.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Service-principal keys only. The user id of an active internal user to act as. The request then runs as that user (the effective user, recorded as author/actor) with the principal recorded as the delegating principal; permissions are the intersection of the principal and that user. Rejected with ACT_AS_NOT_ALLOWED when the principal is not allowed to act as, ACT_AS_INVALID_TARGET for a missing, inactive, client or service target, and ACT_AS_NOT_SUPPORTED when sent with a human-owned key."
+        }
+      }
+    ],
+    "responseBodySchema": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/ProductDocument"
+          }
+        },
+        "meta": {
+          "type": "object",
+          "additionalProperties": {}
+        }
+      },
+      "required": [
+        "data"
+      ]
+    }
+  },
+  {
+    "id": "delete-_api_v1_products_id_documents_documentid",
+    "method": "delete",
+    "path": "/api/v1/products/{id}/documents/{documentId}",
+    "displayName": "Detach product document",
+    "summary": "Detach product document",
+    "description": "Removes the link between a file and a product. The document stays in the document library. Requires service:update and document:update.",
+    "tags": [
+      "Products",
+      "Service Catalog"
+    ],
+    "approvalRequired": false,
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "Product UUID.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Product UUID."
+        }
+      },
+      {
+        "name": "documentId",
+        "in": "path",
+        "required": true,
+        "description": "Document UUID.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Document UUID."
+        }
+      },
+      {
+        "name": "X-Alga-Act-As",
+        "in": "header",
+        "required": false,
+        "description": "Service-principal keys only. The user id of an active internal user to act as. The request then runs as that user (the effective user, recorded as author/actor) with the principal recorded as the delegating principal; permissions are the intersection of the principal and that user. Rejected with ACT_AS_NOT_ALLOWED when the principal is not allowed to act as, ACT_AS_INVALID_TARGET for a missing, inactive, client or service target, and ACT_AS_NOT_SUPPORTED when sent with a human-owned key.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Service-principal keys only. The user id of an active internal user to act as. The request then runs as that user (the effective user, recorded as author/actor) with the principal recorded as the delegating principal; permissions are the intersection of the principal and that user. Rejected with ACT_AS_NOT_ALLOWED when the principal is not allowed to act as, ACT_AS_INVALID_TARGET for a missing, inactive, client or service target, and ACT_AS_NOT_SUPPORTED when sent with a human-owned key."
+        }
+      }
+    ]
+  },
+  {
+    "id": "put-_api_v1_products_id_primaryimage",
+    "method": "put",
+    "path": "/api/v1/products/{id}/primary-image",
+    "displayName": "Set product image",
+    "summary": "Set product image",
+    "description": "Chooses which attached image shows the product, replacing the previous choice. The document must already be attached to the product and be an image the server can read (HEIC is refused). Requires service:update and document:update.",
+    "tags": [
+      "Products",
+      "Service Catalog"
+    ],
+    "approvalRequired": false,
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "Product UUID.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Product UUID."
+        }
+      },
+      {
+        "name": "X-Alga-Act-As",
+        "in": "header",
+        "required": false,
+        "description": "Service-principal keys only. The user id of an active internal user to act as. The request then runs as that user (the effective user, recorded as author/actor) with the principal recorded as the delegating principal; permissions are the intersection of the principal and that user. Rejected with ACT_AS_NOT_ALLOWED when the principal is not allowed to act as, ACT_AS_INVALID_TARGET for a missing, inactive, client or service target, and ACT_AS_NOT_SUPPORTED when sent with a human-owned key.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Service-principal keys only. The user id of an active internal user to act as. The request then runs as that user (the effective user, recorded as author/actor) with the principal recorded as the delegating principal; permissions are the intersection of the principal and that user. Rejected with ACT_AS_NOT_ALLOWED when the principal is not allowed to act as, ACT_AS_INVALID_TARGET for a missing, inactive, client or service target, and ACT_AS_NOT_SUPPORTED when sent with a human-owned key."
+        }
+      }
+    ],
+    "requestBodySchema": {
+      "type": "object",
+      "properties": {
+        "document_id": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "required": [
+        "document_id"
+      ]
+    },
+    "responseBodySchema": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "type": "object",
+          "properties": {
+            "document_id": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "required": [
+            "document_id"
+          ]
+        },
+        "meta": {
+          "type": "object",
+          "additionalProperties": {}
+        }
+      },
+      "required": [
+        "data"
+      ]
+    }
   },
   {
     "id": "get-_api_v1_servicetypes",
@@ -45688,9 +47894,108 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
                   "next_version"
                 ]
               }
+            },
+            "asset": {
+              "type": [
+                "array",
+                "null"
+              ],
+              "items": {
+                "type": "string",
+                "enum": [
+                  "name",
+                  "asset_tag",
+                  "serial_number",
+                  "asset_type",
+                  "status",
+                  "previous_status",
+                  "location_id",
+                  "changed_fields",
+                  "created_at",
+                  "updated_at",
+                  "deleted_at",
+                  "client_id",
+                  "checkout_id",
+                  "item_kind",
+                  "item_id",
+                  "quantity",
+                  "holder_kind",
+                  "holder_id",
+                  "holder_name",
+                  "expected_checkin_at",
+                  "checked_out_at",
+                  "checked_in_at",
+                  "source",
+                  "acceptance_state",
+                  "note",
+                  "transfer",
+                  "previous_checkout_id",
+                  "purchase_cost",
+                  "purchase_cost_currency",
+                  "purchase_date",
+                  "order_number",
+                  "vendor_id"
+                ]
+              }
+            },
+            "checkout": {
+              "type": [
+                "array",
+                "null"
+              ],
+              "items": {
+                "type": "string",
+                "enum": [
+                  "asset_id",
+                  "name",
+                  "asset_tag",
+                  "serial_number",
+                  "asset_type",
+                  "status",
+                  "previous_status",
+                  "location_id",
+                  "changed_fields",
+                  "created_at",
+                  "updated_at",
+                  "deleted_at",
+                  "client_id",
+                  "item_kind",
+                  "item_id",
+                  "quantity",
+                  "holder_kind",
+                  "holder_id",
+                  "holder_name",
+                  "expected_checkin_at",
+                  "checked_out_at",
+                  "checked_in_at",
+                  "source",
+                  "acceptance_state",
+                  "note",
+                  "requested_by_user_id",
+                  "requested_at",
+                  "approved_by_user_id",
+                  "approved_at",
+                  "rejected_by_user_id",
+                  "rejected_at",
+                  "rejection_note",
+                  "checkin_requested_by_user_id",
+                  "checkin_requested_at",
+                  "method",
+                  "signer_name",
+                  "accepted_at",
+                  "declined_at",
+                  "transfer",
+                  "previous_checkout_id",
+                  "purchase_cost",
+                  "purchase_cost_currency",
+                  "purchase_date",
+                  "order_number",
+                  "vendor_id"
+                ]
+              }
             }
           },
-          "description": "Per-entity payload allowlist. null/{} = full payload everywhere. { ticket: null } = full ticket payload. { ticket: [] } = required-only. { ticket: [a,b] } = explicit allowlist plus required keys. Unknown entities and fields are rejected by WEBHOOK_PAYLOAD_FIELDS_BY_ENTITY in lib/webhooks/payloadFields. Supported fields: ticket: ticket_number, title, url, status_id, status_name, is_closed, response_state, previous_status_id, previous_status_name, previous_response_state, new_response_state, priority_id, priority_name, client_id, client_name, contact_name_id, contact_name, contact_email, assigned_to, assigned_to_name, assigned_team_id, board_id, board_name, category_id, subcategory_id, entered_at, updated_at, closed_at, due_date, ticket_origin, source, tags, comment, changes, comments; project: project_name, wbs_code, description, status_id, status_name, is_closed, previous_status_id, previous_status_name, client_id, client_name, contact_name_id, contact_name, contact_email, assigned_to, assigned_to_name, start_date, end_date, budgeted_hours, url, changes, phases, task_counts, task_id, phase_id, phase_name, task_name, estimated_hours, actual_hours, due_date, priority_id, priority_name, tags; client: changed_fields; contact: client_id, changed_fields; client_location: client_id, changed_fields; quote: client_id, quote_number, version, contact_id, opportunity_id, previous_status, new_status, currency_code, total_amount, performed_by_type, performed_by_id, sent_at, viewed_at, approved_at, accepted_at, rejected_at, expired_at, converted_at, conversion_reverted_at, superseded_at, cancelled_at, accepted_by_name, accepted_on_behalf, selected_optional_item_ids, rejection_reason, conversion_targets, contract_id, invoice_id, sales_order_id, released_invoice_id, superseded_by_quote_id, next_version."
+          "description": "Per-entity payload allowlist. null/{} = full payload everywhere. { ticket: null } = full ticket payload. { ticket: [] } = required-only. { ticket: [a,b] } = explicit allowlist plus required keys. Unknown entities and fields are rejected by WEBHOOK_PAYLOAD_FIELDS_BY_ENTITY in lib/webhooks/payloadFields. Supported fields: ticket: ticket_number, title, url, status_id, status_name, is_closed, response_state, previous_status_id, previous_status_name, previous_response_state, new_response_state, priority_id, priority_name, client_id, client_name, contact_name_id, contact_name, contact_email, assigned_to, assigned_to_name, assigned_team_id, board_id, board_name, category_id, subcategory_id, entered_at, updated_at, closed_at, due_date, ticket_origin, source, tags, comment, changes, comments; project: project_name, wbs_code, description, status_id, status_name, is_closed, previous_status_id, previous_status_name, client_id, client_name, contact_name_id, contact_name, contact_email, assigned_to, assigned_to_name, start_date, end_date, budgeted_hours, url, changes, phases, task_counts, task_id, phase_id, phase_name, task_name, estimated_hours, actual_hours, due_date, priority_id, priority_name, tags; client: changed_fields; contact: client_id, changed_fields; client_location: client_id, changed_fields; quote: client_id, quote_number, version, contact_id, opportunity_id, previous_status, new_status, currency_code, total_amount, performed_by_type, performed_by_id, sent_at, viewed_at, approved_at, accepted_at, rejected_at, expired_at, converted_at, conversion_reverted_at, superseded_at, cancelled_at, accepted_by_name, accepted_on_behalf, selected_optional_item_ids, rejection_reason, conversion_targets, contract_id, invoice_id, sales_order_id, released_invoice_id, superseded_by_quote_id, next_version; asset: name, asset_tag, serial_number, asset_type, status, previous_status, location_id, changed_fields, created_at, updated_at, deleted_at, client_id, checkout_id, item_kind, item_id, quantity, holder_kind, holder_id, holder_name, expected_checkin_at, checked_out_at, checked_in_at, source, acceptance_state, note, transfer, previous_checkout_id, purchase_cost, purchase_cost_currency, purchase_date, order_number, vendor_id; checkout: asset_id, name, asset_tag, serial_number, asset_type, status, previous_status, location_id, changed_fields, created_at, updated_at, deleted_at, client_id, item_kind, item_id, quantity, holder_kind, holder_id, holder_name, expected_checkin_at, checked_out_at, checked_in_at, source, acceptance_state, note, requested_by_user_id, requested_at, approved_by_user_id, approved_at, rejected_by_user_id, rejected_at, rejection_note, checkin_requested_by_user_id, checkin_requested_at, method, signer_name, accepted_at, declined_at, transfer, previous_checkout_id, purchase_cost, purchase_cost_currency, purchase_date, order_number, vendor_id."
         },
         "payload_transformation": {
           "type": "object",
@@ -45822,7 +48127,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/webhooks/events",
     "displayName": "List available webhook events",
     "summary": "List available webhook events",
-    "description": "Returns the supported webhook event types from webhookEventTypeSchema (ticket.*, project.*, client.*, contact.*, client_location.*, quote.*).",
+    "description": "Returns the supported webhook event types from webhookEventTypeSchema (ticket.*, project.*, client.*, contact.*, client_location.*, quote.*, asset.*).",
     "tags": [
       "Webhooks"
     ],
@@ -46681,9 +48986,108 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
                   "next_version"
                 ]
               }
+            },
+            "asset": {
+              "type": [
+                "array",
+                "null"
+              ],
+              "items": {
+                "type": "string",
+                "enum": [
+                  "name",
+                  "asset_tag",
+                  "serial_number",
+                  "asset_type",
+                  "status",
+                  "previous_status",
+                  "location_id",
+                  "changed_fields",
+                  "created_at",
+                  "updated_at",
+                  "deleted_at",
+                  "client_id",
+                  "checkout_id",
+                  "item_kind",
+                  "item_id",
+                  "quantity",
+                  "holder_kind",
+                  "holder_id",
+                  "holder_name",
+                  "expected_checkin_at",
+                  "checked_out_at",
+                  "checked_in_at",
+                  "source",
+                  "acceptance_state",
+                  "note",
+                  "transfer",
+                  "previous_checkout_id",
+                  "purchase_cost",
+                  "purchase_cost_currency",
+                  "purchase_date",
+                  "order_number",
+                  "vendor_id"
+                ]
+              }
+            },
+            "checkout": {
+              "type": [
+                "array",
+                "null"
+              ],
+              "items": {
+                "type": "string",
+                "enum": [
+                  "asset_id",
+                  "name",
+                  "asset_tag",
+                  "serial_number",
+                  "asset_type",
+                  "status",
+                  "previous_status",
+                  "location_id",
+                  "changed_fields",
+                  "created_at",
+                  "updated_at",
+                  "deleted_at",
+                  "client_id",
+                  "item_kind",
+                  "item_id",
+                  "quantity",
+                  "holder_kind",
+                  "holder_id",
+                  "holder_name",
+                  "expected_checkin_at",
+                  "checked_out_at",
+                  "checked_in_at",
+                  "source",
+                  "acceptance_state",
+                  "note",
+                  "requested_by_user_id",
+                  "requested_at",
+                  "approved_by_user_id",
+                  "approved_at",
+                  "rejected_by_user_id",
+                  "rejected_at",
+                  "rejection_note",
+                  "checkin_requested_by_user_id",
+                  "checkin_requested_at",
+                  "method",
+                  "signer_name",
+                  "accepted_at",
+                  "declined_at",
+                  "transfer",
+                  "previous_checkout_id",
+                  "purchase_cost",
+                  "purchase_cost_currency",
+                  "purchase_date",
+                  "order_number",
+                  "vendor_id"
+                ]
+              }
             }
           },
-          "description": "Per-entity payload allowlist. null/{} = full payload everywhere. { ticket: null } = full ticket payload. { ticket: [] } = required-only. { ticket: [a,b] } = explicit allowlist plus required keys. Unknown entities and fields are rejected by WEBHOOK_PAYLOAD_FIELDS_BY_ENTITY in lib/webhooks/payloadFields. Supported fields: ticket: ticket_number, title, url, status_id, status_name, is_closed, response_state, previous_status_id, previous_status_name, previous_response_state, new_response_state, priority_id, priority_name, client_id, client_name, contact_name_id, contact_name, contact_email, assigned_to, assigned_to_name, assigned_team_id, board_id, board_name, category_id, subcategory_id, entered_at, updated_at, closed_at, due_date, ticket_origin, source, tags, comment, changes, comments; project: project_name, wbs_code, description, status_id, status_name, is_closed, previous_status_id, previous_status_name, client_id, client_name, contact_name_id, contact_name, contact_email, assigned_to, assigned_to_name, start_date, end_date, budgeted_hours, url, changes, phases, task_counts, task_id, phase_id, phase_name, task_name, estimated_hours, actual_hours, due_date, priority_id, priority_name, tags; client: changed_fields; contact: client_id, changed_fields; client_location: client_id, changed_fields; quote: client_id, quote_number, version, contact_id, opportunity_id, previous_status, new_status, currency_code, total_amount, performed_by_type, performed_by_id, sent_at, viewed_at, approved_at, accepted_at, rejected_at, expired_at, converted_at, conversion_reverted_at, superseded_at, cancelled_at, accepted_by_name, accepted_on_behalf, selected_optional_item_ids, rejection_reason, conversion_targets, contract_id, invoice_id, sales_order_id, released_invoice_id, superseded_by_quote_id, next_version."
+          "description": "Per-entity payload allowlist. null/{} = full payload everywhere. { ticket: null } = full ticket payload. { ticket: [] } = required-only. { ticket: [a,b] } = explicit allowlist plus required keys. Unknown entities and fields are rejected by WEBHOOK_PAYLOAD_FIELDS_BY_ENTITY in lib/webhooks/payloadFields. Supported fields: ticket: ticket_number, title, url, status_id, status_name, is_closed, response_state, previous_status_id, previous_status_name, previous_response_state, new_response_state, priority_id, priority_name, client_id, client_name, contact_name_id, contact_name, contact_email, assigned_to, assigned_to_name, assigned_team_id, board_id, board_name, category_id, subcategory_id, entered_at, updated_at, closed_at, due_date, ticket_origin, source, tags, comment, changes, comments; project: project_name, wbs_code, description, status_id, status_name, is_closed, previous_status_id, previous_status_name, client_id, client_name, contact_name_id, contact_name, contact_email, assigned_to, assigned_to_name, start_date, end_date, budgeted_hours, url, changes, phases, task_counts, task_id, phase_id, phase_name, task_name, estimated_hours, actual_hours, due_date, priority_id, priority_name, tags; client: changed_fields; contact: client_id, changed_fields; client_location: client_id, changed_fields; quote: client_id, quote_number, version, contact_id, opportunity_id, previous_status, new_status, currency_code, total_amount, performed_by_type, performed_by_id, sent_at, viewed_at, approved_at, accepted_at, rejected_at, expired_at, converted_at, conversion_reverted_at, superseded_at, cancelled_at, accepted_by_name, accepted_on_behalf, selected_optional_item_ids, rejection_reason, conversion_targets, contract_id, invoice_id, sales_order_id, released_invoice_id, superseded_by_quote_id, next_version; asset: name, asset_tag, serial_number, asset_type, status, previous_status, location_id, changed_fields, created_at, updated_at, deleted_at, client_id, checkout_id, item_kind, item_id, quantity, holder_kind, holder_id, holder_name, expected_checkin_at, checked_out_at, checked_in_at, source, acceptance_state, note, transfer, previous_checkout_id, purchase_cost, purchase_cost_currency, purchase_date, order_number, vendor_id; checkout: asset_id, name, asset_tag, serial_number, asset_type, status, previous_status, location_id, changed_fields, created_at, updated_at, deleted_at, client_id, item_kind, item_id, quantity, holder_kind, holder_id, holder_name, expected_checkin_at, checked_out_at, checked_in_at, source, acceptance_state, note, requested_by_user_id, requested_at, approved_by_user_id, approved_at, rejected_by_user_id, rejected_at, rejection_note, checkin_requested_by_user_id, checkin_requested_at, method, signer_name, accepted_at, declined_at, transfer, previous_checkout_id, purchase_cost, purchase_cost_currency, purchase_date, order_number, vendor_id."
         },
         "payload_transformation": {
           "type": "object",
@@ -50329,6 +52733,244 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
         "data"
       ]
     }
+  },
+  {
+    "id": "get-_api_v1_projects_tasks_taskid_documents",
+    "method": "get",
+    "path": "/api/v1/projects/tasks/{taskId}/documents",
+    "displayName": "List project task documents",
+    "summary": "List project task documents",
+    "description": "Returns the files attached to a task, newest first, including images pasted into its description. Requires project:read and document:read.",
+    "tags": [
+      "Projects"
+    ],
+    "approvalRequired": false,
+    "parameters": [
+      {
+        "name": "taskId",
+        "in": "path",
+        "required": true,
+        "description": "Project task UUID.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Project task UUID."
+        }
+      },
+      {
+        "name": "X-Alga-Act-As",
+        "in": "header",
+        "required": false,
+        "description": "Service-principal keys only. The user id of an active internal user to act as. The request then runs as that user (the effective user, recorded as author/actor) with the principal recorded as the delegating principal; permissions are the intersection of the principal and that user. Rejected with ACT_AS_NOT_ALLOWED when the principal is not allowed to act as, ACT_AS_INVALID_TARGET for a missing, inactive, client or service target, and ACT_AS_NOT_SUPPORTED when sent with a human-owned key.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Service-principal keys only. The user id of an active internal user to act as. The request then runs as that user (the effective user, recorded as author/actor) with the principal recorded as the delegating principal; permissions are the intersection of the principal and that user. Rejected with ACT_AS_NOT_ALLOWED when the principal is not allowed to act as, ACT_AS_INVALID_TARGET for a missing, inactive, client or service target, and ACT_AS_NOT_SUPPORTED when sent with a human-owned key."
+        }
+      }
+    ],
+    "responseBodySchema": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/ProjectTaskDocumentResource"
+          }
+        }
+      },
+      "required": [
+        "data"
+      ]
+    }
+  },
+  {
+    "id": "post-_api_v1_projects_tasks_taskid_documents",
+    "method": "post",
+    "path": "/api/v1/projects/tasks/{taskId}/documents",
+    "displayName": "Upload a project task document",
+    "summary": "Upload a project task document",
+    "description": "Attaches a file to a task. Send multipart/form-data with a `file` field. The document is internal only. Requires project:update and document:create. Multipart only: MCP and JSON clients should use `POST /api/v1/documents` (or the `attach_file` MCP tool) instead.",
+    "tags": [
+      "Projects"
+    ],
+    "approvalRequired": false,
+    "parameters": [
+      {
+        "name": "taskId",
+        "in": "path",
+        "required": true,
+        "description": "Project task UUID.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Project task UUID."
+        }
+      },
+      {
+        "name": "X-Alga-Act-As",
+        "in": "header",
+        "required": false,
+        "description": "Service-principal keys only. The user id of an active internal user to act as. The request then runs as that user (the effective user, recorded as author/actor) with the principal recorded as the delegating principal; permissions are the intersection of the principal and that user. Rejected with ACT_AS_NOT_ALLOWED when the principal is not allowed to act as, ACT_AS_INVALID_TARGET for a missing, inactive, client or service target, and ACT_AS_NOT_SUPPORTED when sent with a human-owned key.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Service-principal keys only. The user id of an active internal user to act as. The request then runs as that user (the effective user, recorded as author/actor) with the principal recorded as the delegating principal; permissions are the intersection of the principal and that user. Rejected with ACT_AS_NOT_ALLOWED when the principal is not allowed to act as, ACT_AS_INVALID_TARGET for a missing, inactive, client or service target, and ACT_AS_NOT_SUPPORTED when sent with a human-owned key."
+        }
+      }
+    ],
+    "responseBodySchema": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "$ref": "#/components/schemas/ProjectTaskDocumentResource"
+        }
+      },
+      "required": [
+        "data"
+      ]
+    }
+  },
+  {
+    "id": "get-_api_v1_projects_tasks_taskid_documents_documentid",
+    "method": "get",
+    "path": "/api/v1/projects/tasks/{taskId}/documents/{documentId}",
+    "displayName": "Download a project task document",
+    "summary": "Download a project task document",
+    "description": "Downloads a file attached to a task as binary data. Requires project:read and document:read.",
+    "tags": [
+      "Projects"
+    ],
+    "approvalRequired": false,
+    "parameters": [
+      {
+        "name": "taskId",
+        "in": "path",
+        "required": true,
+        "description": "Project task UUID.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Project task UUID."
+        }
+      },
+      {
+        "name": "documentId",
+        "in": "path",
+        "required": true,
+        "description": "Document UUID.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Document UUID."
+        }
+      },
+      {
+        "name": "X-Alga-Act-As",
+        "in": "header",
+        "required": false,
+        "description": "Service-principal keys only. The user id of an active internal user to act as. The request then runs as that user (the effective user, recorded as author/actor) with the principal recorded as the delegating principal; permissions are the intersection of the principal and that user. Rejected with ACT_AS_NOT_ALLOWED when the principal is not allowed to act as, ACT_AS_INVALID_TARGET for a missing, inactive, client or service target, and ACT_AS_NOT_SUPPORTED when sent with a human-owned key.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Service-principal keys only. The user id of an active internal user to act as. The request then runs as that user (the effective user, recorded as author/actor) with the principal recorded as the delegating principal; permissions are the intersection of the principal and that user. Rejected with ACT_AS_NOT_ALLOWED when the principal is not allowed to act as, ACT_AS_INVALID_TARGET for a missing, inactive, client or service target, and ACT_AS_NOT_SUPPORTED when sent with a human-owned key."
+        }
+      }
+    ]
+  },
+  {
+    "id": "get-_api_v1_projects_tasks_taskid_documents_documentid_thumbnail",
+    "method": "get",
+    "path": "/api/v1/projects/tasks/{taskId}/documents/{documentId}/thumbnail",
+    "displayName": "Get a project task document thumbnail",
+    "summary": "Get a project task document thumbnail",
+    "description": "Serves the cached 200x200 thumbnail of an image, PDF or video document. Returns 404 for types that have none. Requires project:read and document:read.",
+    "tags": [
+      "Projects"
+    ],
+    "approvalRequired": false,
+    "parameters": [
+      {
+        "name": "taskId",
+        "in": "path",
+        "required": true,
+        "description": "Project task UUID.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Project task UUID."
+        }
+      },
+      {
+        "name": "documentId",
+        "in": "path",
+        "required": true,
+        "description": "Document UUID.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Document UUID."
+        }
+      },
+      {
+        "name": "X-Alga-Act-As",
+        "in": "header",
+        "required": false,
+        "description": "Service-principal keys only. The user id of an active internal user to act as. The request then runs as that user (the effective user, recorded as author/actor) with the principal recorded as the delegating principal; permissions are the intersection of the principal and that user. Rejected with ACT_AS_NOT_ALLOWED when the principal is not allowed to act as, ACT_AS_INVALID_TARGET for a missing, inactive, client or service target, and ACT_AS_NOT_SUPPORTED when sent with a human-owned key.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Service-principal keys only. The user id of an active internal user to act as. The request then runs as that user (the effective user, recorded as author/actor) with the principal recorded as the delegating principal; permissions are the intersection of the principal and that user. Rejected with ACT_AS_NOT_ALLOWED when the principal is not allowed to act as, ACT_AS_INVALID_TARGET for a missing, inactive, client or service target, and ACT_AS_NOT_SUPPORTED when sent with a human-owned key."
+        }
+      }
+    ]
+  },
+  {
+    "id": "get-_api_v1_projects_tasks_taskid_documents_documentid_preview",
+    "method": "get",
+    "path": "/api/v1/projects/tasks/{taskId}/documents/{documentId}/preview",
+    "displayName": "Get a project task document preview",
+    "summary": "Get a project task document preview",
+    "description": "Serves the cached 800x600 preview of an image, PDF or video document. Returns 404 for types that have none. Requires project:read and document:read.",
+    "tags": [
+      "Projects"
+    ],
+    "approvalRequired": false,
+    "parameters": [
+      {
+        "name": "taskId",
+        "in": "path",
+        "required": true,
+        "description": "Project task UUID.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Project task UUID."
+        }
+      },
+      {
+        "name": "documentId",
+        "in": "path",
+        "required": true,
+        "description": "Document UUID.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Document UUID."
+        }
+      },
+      {
+        "name": "X-Alga-Act-As",
+        "in": "header",
+        "required": false,
+        "description": "Service-principal keys only. The user id of an active internal user to act as. The request then runs as that user (the effective user, recorded as author/actor) with the principal recorded as the delegating principal; permissions are the intersection of the principal and that user. Rejected with ACT_AS_NOT_ALLOWED when the principal is not allowed to act as, ACT_AS_INVALID_TARGET for a missing, inactive, client or service target, and ACT_AS_NOT_SUPPORTED when sent with a human-owned key.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Service-principal keys only. The user id of an active internal user to act as. The request then runs as that user (the effective user, recorded as author/actor) with the principal recorded as the delegating principal; permissions are the intersection of the principal and that user. Rejected with ACT_AS_NOT_ALLOWED when the principal is not allowed to act as, ACT_AS_INVALID_TARGET for a missing, inactive, client or service target, and ACT_AS_NOT_SUPPORTED when sent with a human-owned key."
+        }
+      }
+    ]
   },
   {
     "id": "get-_api_v1_projects",
@@ -64441,6 +67083,84 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
           "type": "boolean",
           "default": false,
           "description": "Send the usual new-ticket notification to the client contact when a ticket is created. Default false."
+        },
+        "asset_rule": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "properties": {
+            "pending_patches_at_least": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100000,
+              "description": "Matches when the device reports at least this many pending patches. The count is the OS + software split when either is reported, otherwise the single pending_patches total — the same derivation the asset detail page shows. Devices with no RMM agent never match."
+            },
+            "has_failed_patches": {
+              "type": "boolean",
+              "description": "True matches devices reporting more than zero failed patches; false matches devices reporting exactly zero. Devices that report no failed-patch count at all match neither."
+            },
+            "agent_status": {
+              "type": "string",
+              "enum": [
+                "online",
+                "offline",
+                "overdue",
+                "unknown"
+              ],
+              "description": "Matches the agent status recorded by the RMM sync. 'unknown' matches only devices stored with that literal status, never devices with no status at all."
+            },
+            "not_seen_for_days": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 3650,
+              "description": "Matches devices last seen by the RMM longer ago than this many days. Devices never seen do not match."
+            },
+            "last_reboot_older_than_days": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 3650,
+              "description": "Matches devices whose last reported reboot is older than this many days. Devices with no reported reboot time do not match."
+            },
+            "warranty_ends_within_days": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 3650,
+              "description": "Matches devices whose warranty_end_date falls on or before this many days from now — already-expired warranties included. Devices with no warranty end date do not match."
+            },
+            "disk_utilization_at_least_percent": {
+              "type": "number",
+              "minimum": 1,
+              "maximum": 100,
+              "description": "Matches devices with at least one disk measured at or above this utilisation. Disks reported with capacity only (no used space) are ignored rather than read as 0%."
+            },
+            "antivirus_status": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 50,
+              "description": "Matches the antivirus status stored on the device's workstation or server record, ignoring case. AlgaPSA's own vocabulary is protected, at_risk, unknown, but a provider that reports its own word (Level.io sends values such as good) is stored verbatim, so this accepts any stored value. Devices reporting no antivirus status do not match."
+            },
+            "asset_types": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              },
+              "description": "Restrict to any of several asset type slugs"
+            },
+            "rmm_managed": {
+              "type": "boolean",
+              "description": "True restricts to RMM-managed devices, false to unmanaged ones"
+            }
+          },
+          "default": null,
+          "additionalProperties": false,
+          "description": "Picks the assets linked to each created ticket by condition instead of from a fixed list, evaluated per client when the ticket is generated: for example {\"pending_patches_at_least\": 1} for a monthly patch-review ticket listing the devices with updates waiting. Every condition given must hold, and a device that reports nothing for a condition's signal never matches it. The matched devices are linked on top of the client's fixed asset list (union, de-duplicated, capped at 500) and listed in an internal first comment. {} matches every in-service device of the client. Null for no rule. Default null."
+        },
+        "skip_when_no_matching_assets": {
+          "type": "boolean",
+          "default": false,
+          "description": "When the rule matches no device for a client, record the occurrence as skipped (reason no_matching_assets) instead of creating a ticket with nothing to work on. Requires asset_rule. Default false."
         }
       },
       "required": [
@@ -65860,6 +68580,84 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
           "type": "boolean",
           "default": false,
           "description": "Send the usual new-ticket notification to the client contact when a ticket is created. Default false."
+        },
+        "asset_rule": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "properties": {
+            "pending_patches_at_least": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100000,
+              "description": "Matches when the device reports at least this many pending patches. The count is the OS + software split when either is reported, otherwise the single pending_patches total — the same derivation the asset detail page shows. Devices with no RMM agent never match."
+            },
+            "has_failed_patches": {
+              "type": "boolean",
+              "description": "True matches devices reporting more than zero failed patches; false matches devices reporting exactly zero. Devices that report no failed-patch count at all match neither."
+            },
+            "agent_status": {
+              "type": "string",
+              "enum": [
+                "online",
+                "offline",
+                "overdue",
+                "unknown"
+              ],
+              "description": "Matches the agent status recorded by the RMM sync. 'unknown' matches only devices stored with that literal status, never devices with no status at all."
+            },
+            "not_seen_for_days": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 3650,
+              "description": "Matches devices last seen by the RMM longer ago than this many days. Devices never seen do not match."
+            },
+            "last_reboot_older_than_days": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 3650,
+              "description": "Matches devices whose last reported reboot is older than this many days. Devices with no reported reboot time do not match."
+            },
+            "warranty_ends_within_days": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 3650,
+              "description": "Matches devices whose warranty_end_date falls on or before this many days from now — already-expired warranties included. Devices with no warranty end date do not match."
+            },
+            "disk_utilization_at_least_percent": {
+              "type": "number",
+              "minimum": 1,
+              "maximum": 100,
+              "description": "Matches devices with at least one disk measured at or above this utilisation. Disks reported with capacity only (no used space) are ignored rather than read as 0%."
+            },
+            "antivirus_status": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 50,
+              "description": "Matches the antivirus status stored on the device's workstation or server record, ignoring case. AlgaPSA's own vocabulary is protected, at_risk, unknown, but a provider that reports its own word (Level.io sends values such as good) is stored verbatim, so this accepts any stored value. Devices reporting no antivirus status do not match."
+            },
+            "asset_types": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              },
+              "description": "Restrict to any of several asset type slugs"
+            },
+            "rmm_managed": {
+              "type": "boolean",
+              "description": "True restricts to RMM-managed devices, false to unmanaged ones"
+            }
+          },
+          "default": null,
+          "additionalProperties": false,
+          "description": "Picks the assets linked to each created ticket by condition instead of from a fixed list, evaluated per client when the ticket is generated: for example {\"pending_patches_at_least\": 1} for a monthly patch-review ticket listing the devices with updates waiting. Every condition given must hold, and a device that reports nothing for a condition's signal never matches it. The matched devices are linked on top of the client's fixed asset list (union, de-duplicated, capped at 500) and listed in an internal first comment. {} matches every in-service device of the client. Null for no rule. Default null."
+        },
+        "skip_when_no_matching_assets": {
+          "type": "boolean",
+          "default": false,
+          "description": "When the rule matches no device for a client, record the occurrence as skipped (reason no_matching_assets) instead of creating a ticket with nothing to work on. Requires asset_rule. Default false."
         }
       },
       "required": [
@@ -69638,6 +72436,704 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     }
   },
   {
+    "id": "post-_api_v1_quotes_importordered",
+    "method": "post",
+    "path": "/api/v1/quotes/import-ordered",
+    "displayName": "Import an ordered quote",
+    "summary": "Import an ordered quote",
+    "description": "Imports one quote the client already ordered in an outside quoting tool via importOrdered(): an accepted quote (nothing is emailed), then, as the options ask, a draft contract, a sales order or materials, and a won opportunity. Idempotent on source.system + source.external_quote_id: a repeat returns the first result with 200 and runs only steps that did not finish. Requires billing:create and billing:update, plus what the chosen options need.",
+    "tags": [
+      "Quotes & Contracts v1"
+    ],
+    "approvalRequired": false,
+    "parameters": [
+      {
+        "name": "X-Alga-Act-As",
+        "in": "header",
+        "required": false,
+        "description": "Service-principal keys only. The user id of an active internal user to act as. The request then runs as that user (the effective user, recorded as author/actor) with the principal recorded as the delegating principal; permissions are the intersection of the principal and that user. Rejected with ACT_AS_NOT_ALLOWED when the principal is not allowed to act as, ACT_AS_INVALID_TARGET for a missing, inactive, client or service target, and ACT_AS_NOT_SUPPORTED when sent with a human-owned key.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Service-principal keys only. The user id of an active internal user to act as. The request then runs as that user (the effective user, recorded as author/actor) with the principal recorded as the delegating principal; permissions are the intersection of the principal and that user. Rejected with ACT_AS_NOT_ALLOWED when the principal is not allowed to act as, ACT_AS_INVALID_TARGET for a missing, inactive, client or service target, and ACT_AS_NOT_SUPPORTED when sent with a human-owned key."
+        }
+      }
+    ],
+    "requestBodySchema": {
+      "type": "object",
+      "properties": {
+        "source": {
+          "type": "object",
+          "properties": {
+            "system": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9_-]{1,49}$",
+              "description": "Key of the outside tool, e.g. \"salesbuildr\". With external_quote_id it identifies the import: the same pair is imported once."
+            },
+            "external_quote_id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 255,
+              "description": "Quote id in the outside tool."
+            },
+            "external_number": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 255,
+              "description": "Quote number people see in the outside tool; shown on the quote."
+            },
+            "url": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 2000,
+              "format": "uri",
+              "description": "http(s) link back to the quote; shown on the quote."
+            }
+          },
+          "required": [
+            "system",
+            "external_quote_id"
+          ],
+          "additionalProperties": false
+        },
+        "client_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "contact_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid",
+          "description": "Must belong to the client."
+        },
+        "opportunity_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid",
+          "description": "Must belong to the client. The quote is linked to it, which records evidence and locks its values. Needs opportunities:update."
+        },
+        "currency_code": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 3,
+          "description": "ISO 4217 code of every amount in the body. May differ from the client currency."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "po_number": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 255
+        },
+        "accepted_at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "When the client accepted, with a UTC offset. Not in the future."
+        },
+        "accepted_by": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 255
+            },
+            "email": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 320,
+              "format": "email"
+            }
+          },
+          "additionalProperties": false,
+          "description": "Who accepted at the client. At least one of name and email."
+        },
+        "lines": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "service_id": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "uuid",
+                "description": "Catalog item. Send this or product, not both."
+              },
+              "product": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 255
+                  },
+                  "sku": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 255,
+                    "description": "Matched against product SKUs, then service SKUs."
+                  },
+                  "mpn": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 255,
+                    "description": "Matched against product SKUs after sku; becomes the SKU of a created product without one."
+                  },
+                  "cost": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "minimum": 0,
+                    "description": "Integer in minor units (e.g. cents) of the quote currency. Used when the line has no cost. Never stored on the catalog."
+                  },
+                  "vendor": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 255,
+                    "description": "Stored as text on a created product."
+                  },
+                  "manufacturer": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 255,
+                    "description": "Stored as text on a created product."
+                  },
+                  "serialized": {
+                    "type": "boolean",
+                    "description": "A created product is tracked by serial number. Needs inventory:create. Defaults to false."
+                  }
+                },
+                "required": [
+                  "name"
+                ],
+                "additionalProperties": false,
+                "description": "A product to find in the catalog, or to create when options.create_missing_products is true."
+              },
+              "description": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1000
+              },
+              "quantity": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "unit_price": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Integer in minor units (e.g. cents) of the quote currency. Before discount. Kept on the quote line only; catalog prices are never changed."
+              },
+              "cost": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0,
+                "description": "Integer in minor units (e.g. cents) of the quote currency. Cost per unit, kept on the quote line only."
+              },
+              "discount": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "type": "string",
+                        "enum": [
+                          "percentage"
+                        ]
+                      },
+                      "percentage": {
+                        "type": "number",
+                        "exclusiveMinimum": 0,
+                        "maximum": 100
+                      },
+                      "description": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "maxLength": 1000
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "percentage"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "type": "string",
+                        "enum": [
+                          "fixed"
+                        ]
+                      },
+                      "amount": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "description": "Integer in minor units (e.g. cents) of the quote currency. Off the whole line."
+                      },
+                      "description": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "maxLength": 1000
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "amount"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "is_recurring": {
+                "type": "boolean",
+                "description": "Defaults to false."
+              },
+              "billing_frequency": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "enum": [
+                  "weekly",
+                  "bi-weekly",
+                  "monthly",
+                  "quarterly",
+                  "semi-annually",
+                  "annually",
+                  null
+                ],
+                "description": "Required on a recurring line, and only there."
+              }
+            },
+            "required": [
+              "description",
+              "quantity",
+              "unit_price"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 1,
+          "maxItems": 500
+        },
+        "options": {
+          "type": "object",
+          "properties": {
+            "one_time_products": {
+              "type": "string",
+              "enum": [
+                "sales_order",
+                "ticket_materials",
+                "project_materials",
+                "none"
+              ],
+              "description": "What to do with one-time product lines. Defaults to none."
+            },
+            "ticket_id": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid",
+              "description": "Required with ticket_materials. Needs ticket:update and access to the ticket."
+            },
+            "project_id": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid",
+              "description": "Required with project_materials. Needs project:update and access to the project."
+            },
+            "recurring_lines": {
+              "type": "string",
+              "enum": [
+                "draft_contract",
+                "none"
+              ],
+              "description": "What to do with recurring lines. Defaults to none."
+            },
+            "create_missing_products": {
+              "type": "boolean",
+              "description": "Create a product that matches nothing in the catalog. Needs service:create. It gets no catalog price; products_created lists what still needs one. Defaults to false, which fails the import naming the line."
+            },
+            "product_service_type_id": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid",
+              "description": "Service type of created products. Required when create_missing_products is true."
+            },
+            "win_opportunity": {
+              "type": "boolean",
+              "description": "Mark the linked opportunity won. A close gate can refuse; the import still succeeds and says why. Defaults to false."
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "source",
+        "client_id",
+        "currency_code",
+        "title",
+        "accepted_at",
+        "accepted_by",
+        "lines"
+      ],
+      "additionalProperties": false,
+      "description": "Unknown keys are rejected with 400."
+    },
+    "responseBodySchema": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "type": "object",
+          "properties": {
+            "outcome": {
+              "type": "string",
+              "enum": [
+                "imported",
+                "already_imported"
+              ]
+            },
+            "complete": {
+              "type": "boolean",
+              "description": "False when a step failed unexpectedly. Send the same quote again to run what is missing."
+            },
+            "content_differs": {
+              "type": "boolean",
+              "description": "The quote was imported before with other content. Nothing was changed; the first result is returned."
+            },
+            "options_differ": {
+              "type": "boolean",
+              "description": "The quote was imported before with other options. The first options count."
+            },
+            "source": {
+              "type": "object",
+              "properties": {
+                "system": {
+                  "type": "string"
+                },
+                "external_quote_id": {
+                  "type": "string"
+                },
+                "external_number": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "url": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "system",
+                "external_quote_id",
+                "external_number",
+                "url"
+              ]
+            },
+            "quote": {
+              "type": [
+                "object",
+                "null"
+              ],
+              "additionalProperties": {},
+              "description": "quote_id, quote_number, status, currency_code, subtotal, discount_total, tax, total_amount. Null when the API key may not read the quote; the other detail is then left out too."
+            },
+            "products_created": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "line": {
+                    "type": "integer",
+                    "description": "Index into lines."
+                  },
+                  "service_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "sku": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "needs": {
+                    "type": "string",
+                    "enum": [
+                      "catalog_price"
+                    ]
+                  },
+                  "quoted_unit_price": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "description": "For reference only; not stored on the catalog."
+                  },
+                  "currency_code": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "line",
+                  "service_id",
+                  "name",
+                  "sku",
+                  "needs",
+                  "quoted_unit_price",
+                  "currency_code"
+                ]
+              }
+            },
+            "contract": {
+              "type": [
+                "object",
+                "null"
+              ],
+              "properties": {
+                "contract_id": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              },
+              "required": [
+                "contract_id"
+              ]
+            },
+            "sales_order": {
+              "type": [
+                "object",
+                "null"
+              ],
+              "properties": {
+                "so_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "so_number": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "so_id",
+                "so_number"
+              ]
+            },
+            "materials": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "material_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "quote_item_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "service_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "quantity": {
+                    "type": "integer"
+                  },
+                  "rate": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  },
+                  "parent_type": {
+                    "type": "string",
+                    "enum": [
+                      "ticket",
+                      "project"
+                    ]
+                  },
+                  "parent_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                },
+                "required": [
+                  "material_id",
+                  "quote_item_id",
+                  "service_id",
+                  "quantity",
+                  "rate",
+                  "parent_type",
+                  "parent_id"
+                ]
+              }
+            },
+            "opportunity": {
+              "type": [
+                "object",
+                "null"
+              ],
+              "properties": {
+                "opportunity_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "opportunity_number": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "status": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "opportunity_id",
+                "opportunity_number",
+                "status"
+              ]
+            },
+            "steps": {
+              "type": "object",
+              "properties": {
+                "contract": {
+                  "$ref": "#/components/schemas/ImportOrderedQuoteStepV1"
+                },
+                "products": {
+                  "$ref": "#/components/schemas/ImportOrderedQuoteStepV1"
+                },
+                "opportunity": {
+                  "$ref": "#/components/schemas/ImportOrderedQuoteStepV1"
+                }
+              },
+              "required": [
+                "contract",
+                "products",
+                "opportunity"
+              ]
+            },
+            "not_converted": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "line": {
+                    "type": "integer",
+                    "description": "Index into lines."
+                  },
+                  "quote_item_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "description": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "code": {
+                    "type": "string",
+                    "description": "e.g. one_time_service, not_requested, insufficient_stock, needs_serial_number."
+                  },
+                  "reason": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "line",
+                  "quote_item_id",
+                  "description",
+                  "code",
+                  "reason"
+                ]
+              },
+              "description": "Lines that are still only on the accepted quote; convert them in AlgaPSA."
+            },
+            "warnings": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "required": [
+            "outcome",
+            "complete",
+            "content_differs",
+            "options_differ",
+            "quote"
+          ]
+        },
+        "meta": {
+          "type": "object",
+          "additionalProperties": {}
+        }
+      },
+      "required": [
+        "data"
+      ]
+    }
+  },
+  {
     "id": "get-_api_v1_quotes_id",
     "method": "get",
     "path": "/api/v1/quotes/{id}",
@@ -70155,7 +73651,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/quotes/{id}/convert",
     "displayName": "Convert quote",
     "summary": "Convert quote",
-    "description": "Converts quote to downstream entities via convert().",
+    "description": "Converts an accepted quote via convert(): a draft contract, a draft invoice, both, or a draft sales order for the one-time product lines.",
     "tags": [
       "Quotes & Contracts v1"
     ],
@@ -70186,8 +73682,21 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     ],
     "requestBodySchema": {
       "type": "object",
-      "additionalProperties": {},
-      "description": "Controller/service-specific payload; see quote/contract controller schemas for exact required fields."
+      "properties": {
+        "conversion_type": {
+          "type": "string",
+          "enum": [
+            "contract",
+            "invoice",
+            "both",
+            "sales_order"
+          ],
+          "description": "contract: recurring lines to a draft contract. invoice: one-time lines to a draft invoice. both: the two together. sales_order: one-time product lines to a draft sales order (needs billing:create and billing:update); those lines are then left out of an invoice conversion."
+        }
+      },
+      "required": [
+        "conversion_type"
+      ]
     },
     "responseBodySchema": {
       "type": "object",
@@ -72920,6 +76429,646 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
         }
       }
     ],
+    "responseBodySchema": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": {}
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": {}
+              }
+            }
+          ]
+        },
+        "meta": {
+          "type": "object",
+          "additionalProperties": {}
+        }
+      },
+      "required": [
+        "data"
+      ]
+    }
+  },
+  {
+    "id": "get-_api_v1_contracttemplates",
+    "method": "get",
+    "path": "/api/v1/contract-templates",
+    "displayName": "List contract templates",
+    "summary": "List contract templates",
+    "description": "Lists canonical contract templates from contract_templates. Requires billing:read.",
+    "tags": [
+      "Quotes & Contracts v1"
+    ],
+    "approvalRequired": false,
+    "parameters": [
+      {
+        "name": "page",
+        "in": "query",
+        "required": false,
+        "schema": {
+          "type": "string"
+        }
+      },
+      {
+        "name": "limit",
+        "in": "query",
+        "required": false,
+        "schema": {
+          "type": "string"
+        }
+      },
+      {
+        "name": "sort",
+        "in": "query",
+        "required": false,
+        "schema": {
+          "type": "string"
+        }
+      },
+      {
+        "name": "order",
+        "in": "query",
+        "required": false,
+        "schema": {
+          "type": "string",
+          "enum": [
+            "asc",
+            "desc"
+          ]
+        }
+      },
+      {
+        "name": "search",
+        "in": "query",
+        "required": false,
+        "schema": {
+          "type": "string"
+        }
+      },
+      {
+        "name": "status",
+        "in": "query",
+        "required": false,
+        "schema": {
+          "type": "string"
+        }
+      },
+      {
+        "name": "include_items",
+        "in": "query",
+        "required": false,
+        "schema": {
+          "type": "string",
+          "enum": [
+            "true",
+            "false"
+          ]
+        }
+      },
+      {
+        "name": "include_client",
+        "in": "query",
+        "required": false,
+        "schema": {
+          "type": "string",
+          "enum": [
+            "true",
+            "false"
+          ]
+        }
+      },
+      {
+        "name": "X-Alga-Act-As",
+        "in": "header",
+        "required": false,
+        "description": "Service-principal keys only. The user id of an active internal user to act as. The request then runs as that user (the effective user, recorded as author/actor) with the principal recorded as the delegating principal; permissions are the intersection of the principal and that user. Rejected with ACT_AS_NOT_ALLOWED when the principal is not allowed to act as, ACT_AS_INVALID_TARGET for a missing, inactive, client or service target, and ACT_AS_NOT_SUPPORTED when sent with a human-owned key.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Service-principal keys only. The user id of an active internal user to act as. The request then runs as that user (the effective user, recorded as author/actor) with the principal recorded as the delegating principal; permissions are the intersection of the principal and that user. Rejected with ACT_AS_NOT_ALLOWED when the principal is not allowed to act as, ACT_AS_INVALID_TARGET for a missing, inactive, client or service target, and ACT_AS_NOT_SUPPORTED when sent with a human-owned key."
+        }
+      }
+    ],
+    "responseBodySchema": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": {}
+          }
+        },
+        "pagination": {
+          "type": "object",
+          "properties": {
+            "page": {
+              "type": "integer"
+            },
+            "limit": {
+              "type": "integer"
+            },
+            "total": {
+              "type": "integer"
+            },
+            "totalPages": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "page",
+            "limit",
+            "total",
+            "totalPages"
+          ]
+        },
+        "meta": {
+          "type": "object",
+          "additionalProperties": {}
+        },
+        "_links": {
+          "type": "object",
+          "additionalProperties": {}
+        }
+      },
+      "required": [
+        "data"
+      ]
+    }
+  },
+  {
+    "id": "get-_api_v1_contracttemplates_templateid",
+    "method": "get",
+    "path": "/api/v1/contract-templates/{templateId}",
+    "displayName": "Get contract template",
+    "summary": "Get contract template",
+    "description": "Gets a contract template together with its canonical lines from contract_template_lines and contract_template_line_fixed_config. Requires billing:read.",
+    "tags": [
+      "Quotes & Contracts v1"
+    ],
+    "approvalRequired": false,
+    "parameters": [
+      {
+        "name": "templateId",
+        "in": "path",
+        "required": true,
+        "description": "Contract template UUID from contract_templates.template_id.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Contract template UUID from contract_templates.template_id."
+        }
+      },
+      {
+        "name": "X-Alga-Act-As",
+        "in": "header",
+        "required": false,
+        "description": "Service-principal keys only. The user id of an active internal user to act as. The request then runs as that user (the effective user, recorded as author/actor) with the principal recorded as the delegating principal; permissions are the intersection of the principal and that user. Rejected with ACT_AS_NOT_ALLOWED when the principal is not allowed to act as, ACT_AS_INVALID_TARGET for a missing, inactive, client or service target, and ACT_AS_NOT_SUPPORTED when sent with a human-owned key.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Service-principal keys only. The user id of an active internal user to act as. The request then runs as that user (the effective user, recorded as author/actor) with the principal recorded as the delegating principal; permissions are the intersection of the principal and that user. Rejected with ACT_AS_NOT_ALLOWED when the principal is not allowed to act as, ACT_AS_INVALID_TARGET for a missing, inactive, client or service target, and ACT_AS_NOT_SUPPORTED when sent with a human-owned key."
+        }
+      }
+    ],
+    "responseBodySchema": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": {}
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": {}
+              }
+            }
+          ]
+        },
+        "meta": {
+          "type": "object",
+          "additionalProperties": {}
+        }
+      },
+      "required": [
+        "data"
+      ]
+    }
+  },
+  {
+    "id": "get-_api_v1_contracttemplates_templateid_lines_templatelineid",
+    "method": "get",
+    "path": "/api/v1/contract-templates/{templateId}/lines/{templateLineId}",
+    "displayName": "Get contract template line",
+    "summary": "Get contract template line",
+    "description": "Gets one canonical contract template line (including Fixed enable_proration, billing_cycle_alignment, and base_rate). Requires billing:read.",
+    "tags": [
+      "Quotes & Contracts v1"
+    ],
+    "approvalRequired": false,
+    "parameters": [
+      {
+        "name": "templateId",
+        "in": "path",
+        "required": true,
+        "description": "Contract template UUID from contract_templates.template_id.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Contract template UUID from contract_templates.template_id."
+        }
+      },
+      {
+        "name": "templateLineId",
+        "in": "path",
+        "required": true,
+        "description": "Contract template line UUID from contract_template_lines.template_line_id.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Contract template line UUID from contract_template_lines.template_line_id."
+        }
+      },
+      {
+        "name": "X-Alga-Act-As",
+        "in": "header",
+        "required": false,
+        "description": "Service-principal keys only. The user id of an active internal user to act as. The request then runs as that user (the effective user, recorded as author/actor) with the principal recorded as the delegating principal; permissions are the intersection of the principal and that user. Rejected with ACT_AS_NOT_ALLOWED when the principal is not allowed to act as, ACT_AS_INVALID_TARGET for a missing, inactive, client or service target, and ACT_AS_NOT_SUPPORTED when sent with a human-owned key.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Service-principal keys only. The user id of an active internal user to act as. The request then runs as that user (the effective user, recorded as author/actor) with the principal recorded as the delegating principal; permissions are the intersection of the principal and that user. Rejected with ACT_AS_NOT_ALLOWED when the principal is not allowed to act as, ACT_AS_INVALID_TARGET for a missing, inactive, client or service target, and ACT_AS_NOT_SUPPORTED when sent with a human-owned key."
+        }
+      }
+    ],
+    "responseBodySchema": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": {}
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": {}
+              }
+            }
+          ]
+        },
+        "meta": {
+          "type": "object",
+          "additionalProperties": {}
+        }
+      },
+      "required": [
+        "data"
+      ]
+    }
+  },
+  {
+    "id": "put-_api_v1_contracttemplates_templateid_lines_templatelineid",
+    "method": "put",
+    "path": "/api/v1/contract-templates/{templateId}/lines/{templateLineId}",
+    "displayName": "Update contract template line",
+    "summary": "Update contract template line",
+    "description": "Updates a canonical contract template line in contract_template_lines and contract_template_line_fixed_config (the sole supported REST endpoint for editing template lines; shared with the template editor). Requires billing:update.",
+    "tags": [
+      "Quotes & Contracts v1"
+    ],
+    "approvalRequired": false,
+    "parameters": [
+      {
+        "name": "templateId",
+        "in": "path",
+        "required": true,
+        "description": "Contract template UUID from contract_templates.template_id.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Contract template UUID from contract_templates.template_id."
+        }
+      },
+      {
+        "name": "templateLineId",
+        "in": "path",
+        "required": true,
+        "description": "Contract template line UUID from contract_template_lines.template_line_id.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Contract template line UUID from contract_template_lines.template_line_id."
+        }
+      },
+      {
+        "name": "X-Alga-Act-As",
+        "in": "header",
+        "required": false,
+        "description": "Service-principal keys only. The user id of an active internal user to act as. The request then runs as that user (the effective user, recorded as author/actor) with the principal recorded as the delegating principal; permissions are the intersection of the principal and that user. Rejected with ACT_AS_NOT_ALLOWED when the principal is not allowed to act as, ACT_AS_INVALID_TARGET for a missing, inactive, client or service target, and ACT_AS_NOT_SUPPORTED when sent with a human-owned key.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Service-principal keys only. The user id of an active internal user to act as. The request then runs as that user (the effective user, recorded as author/actor) with the principal recorded as the delegating principal; permissions are the intersection of the principal and that user. Rejected with ACT_AS_NOT_ALLOWED when the principal is not allowed to act as, ACT_AS_INVALID_TARGET for a missing, inactive, client or service target, and ACT_AS_NOT_SUPPORTED when sent with a human-owned key."
+        }
+      }
+    ],
+    "requestBodySchema": {
+      "type": "object",
+      "properties": {
+        "template_line_name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255,
+          "description": "Template line display name."
+        },
+        "contract_line_name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255,
+          "description": "Alias for template_line_name."
+        },
+        "billing_frequency": {
+          "type": "string",
+          "enum": [
+            "weekly",
+            "bi-weekly",
+            "monthly",
+            "quarterly",
+            "semi-annually",
+            "annually"
+          ]
+        },
+        "billing_timing": {
+          "type": "string",
+          "enum": [
+            "arrears",
+            "advance"
+          ],
+          "description": "Advance is allowed on Fixed template lines only; Hourly/Usage lines must use arrears."
+        },
+        "cadence_owner": {
+          "type": "string",
+          "enum": [
+            "client",
+            "contract"
+          ]
+        },
+        "custom_rate": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "description": "Template line rate in minor units; synchronized with base_rate on Fixed template lines."
+        },
+        "base_rate": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "description": "Fixed template line base_rate in minor units; synchronized with custom_rate."
+        },
+        "enable_proration": {
+          "type": "boolean",
+          "description": "Partial-period proration setting for Fixed template lines."
+        },
+        "billing_cycle_alignment": {
+          "type": "string",
+          "enum": [
+            "start",
+            "end",
+            "prorated"
+          ],
+          "description": "Billing cycle alignment for Fixed template lines."
+        },
+        "invoice_line_description": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 500
+        },
+        "invoice_line_subtitle": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 500
+        },
+        "minimum_billable_time": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "round_up_to_nearest": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "is_active": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false
+    },
+    "responseBodySchema": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": {}
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": {}
+              }
+            }
+          ]
+        },
+        "meta": {
+          "type": "object",
+          "additionalProperties": {}
+        }
+      },
+      "required": [
+        "data"
+      ]
+    }
+  },
+  {
+    "id": "patch-_api_v1_contracttemplates_templateid_lines_templatelineid",
+    "method": "patch",
+    "path": "/api/v1/contract-templates/{templateId}/lines/{templateLineId}",
+    "displayName": "Patch contract template line",
+    "summary": "Patch contract template line",
+    "description": "Partial update alias of PUT /api/v1/contract-templates/{templateId}/lines/{templateLineId}. Requires billing:update.",
+    "tags": [
+      "Quotes & Contracts v1"
+    ],
+    "approvalRequired": false,
+    "parameters": [
+      {
+        "name": "templateId",
+        "in": "path",
+        "required": true,
+        "description": "Contract template UUID from contract_templates.template_id.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Contract template UUID from contract_templates.template_id."
+        }
+      },
+      {
+        "name": "templateLineId",
+        "in": "path",
+        "required": true,
+        "description": "Contract template line UUID from contract_template_lines.template_line_id.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Contract template line UUID from contract_template_lines.template_line_id."
+        }
+      },
+      {
+        "name": "X-Alga-Act-As",
+        "in": "header",
+        "required": false,
+        "description": "Service-principal keys only. The user id of an active internal user to act as. The request then runs as that user (the effective user, recorded as author/actor) with the principal recorded as the delegating principal; permissions are the intersection of the principal and that user. Rejected with ACT_AS_NOT_ALLOWED when the principal is not allowed to act as, ACT_AS_INVALID_TARGET for a missing, inactive, client or service target, and ACT_AS_NOT_SUPPORTED when sent with a human-owned key.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Service-principal keys only. The user id of an active internal user to act as. The request then runs as that user (the effective user, recorded as author/actor) with the principal recorded as the delegating principal; permissions are the intersection of the principal and that user. Rejected with ACT_AS_NOT_ALLOWED when the principal is not allowed to act as, ACT_AS_INVALID_TARGET for a missing, inactive, client or service target, and ACT_AS_NOT_SUPPORTED when sent with a human-owned key."
+        }
+      }
+    ],
+    "requestBodySchema": {
+      "type": "object",
+      "properties": {
+        "template_line_name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255,
+          "description": "Template line display name."
+        },
+        "contract_line_name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255,
+          "description": "Alias for template_line_name."
+        },
+        "billing_frequency": {
+          "type": "string",
+          "enum": [
+            "weekly",
+            "bi-weekly",
+            "monthly",
+            "quarterly",
+            "semi-annually",
+            "annually"
+          ]
+        },
+        "billing_timing": {
+          "type": "string",
+          "enum": [
+            "arrears",
+            "advance"
+          ],
+          "description": "Advance is allowed on Fixed template lines only; Hourly/Usage lines must use arrears."
+        },
+        "cadence_owner": {
+          "type": "string",
+          "enum": [
+            "client",
+            "contract"
+          ]
+        },
+        "custom_rate": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "description": "Template line rate in minor units; synchronized with base_rate on Fixed template lines."
+        },
+        "base_rate": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "description": "Fixed template line base_rate in minor units; synchronized with custom_rate."
+        },
+        "enable_proration": {
+          "type": "boolean",
+          "description": "Partial-period proration setting for Fixed template lines."
+        },
+        "billing_cycle_alignment": {
+          "type": "string",
+          "enum": [
+            "start",
+            "end",
+            "prorated"
+          ],
+          "description": "Billing cycle alignment for Fixed template lines."
+        },
+        "invoice_line_description": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 500
+        },
+        "invoice_line_subtitle": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 500
+        },
+        "minimum_billable_time": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "round_up_to_nearest": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "is_active": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false
+    },
     "responseBodySchema": {
       "type": "object",
       "properties": {
@@ -80101,6 +84250,10 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
                   "type": "boolean",
                   "description": "Site audits on mobile (asset:read AND asset:update; PSA product only)."
                 },
+                "assetsUpdate": {
+                  "type": "boolean",
+                  "description": "Check an asset in by scan on mobile (asset:read AND asset:update; PSA product only; never for operational-only sessions)."
+                },
                 "clientsCreate": {
                   "type": "boolean"
                 },
@@ -80125,6 +84278,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
                 "projects",
                 "assets",
                 "assetAudit",
+                "assetsUpdate",
                 "clientsCreate",
                 "clientsUpdate",
                 "contactsCreate",

@@ -3,6 +3,10 @@ import { resolveInvoiceDiscounts } from './resolveInvoiceDiscounts';
 import { applyProjectCapAdjustments } from './domain/projectCapAdjustments';
 import { capAppliesToInvoiceCurrency, resolveInvoiceCurrency } from './compute/projectCapMath';
 import { resolveUsageMeasurementRevision } from './usageMeasurementTransitions';
+import {
+  DEFAULT_BILLING_CURRENCY,
+  getEffectiveTenantDefaultCurrency,
+} from '../catalog/tenantDefaultCurrency';
 import { Knex } from "knex";
 import {
   calculateContractBilling,
@@ -44,6 +48,7 @@ import {
   IRecurringServicePeriod,
   IRecurringServicePeriodRecord,
   IUsageServicePeriodStatus,
+  IMarketplaceBillingHold,
   FixedLineBlockerCode,
   BillingCycleType,
   DEFAULT_RECURRING_SERVICE_PERIOD_DUE_SELECTION_STATES,
@@ -109,7 +114,7 @@ import contractLine from "../../models/contractLine";
 import service from "../../models/service";
 import { TaxService } from "../../services/taxService";
 import {
-  resolveFixedPlanLevelBaseRate,
+  isFixedLineUnpriceable,
   hasUnitPricedFixedMembers,
   buildChargeComputeTaxContext,
   buildTimeEntryWorkItemSnapshot,
@@ -147,7 +152,11 @@ import {
   selectEffectiveRecurringUnitPricing,
   toRecurringUnitRevisionCandidate,
 } from "@alga-psa/shared/billingClients/recurringUnitPricing";
-import { resolveMemberRate } from "@alga-psa/shared/billingClients/resolveFixedLineRate";
+import {
+  isUnresolvedPriceBookUnitRate,
+  isScheduledUnitRateValid,
+  resolveMemberRate,
+} from "@alga-psa/shared/billingClients/resolveFixedLineRate";
 import { whereLiveRecurringContractLine } from "@alga-psa/shared/billingClients/liveClientCadenceRecurringLine";
 import {
   buildContractLineAttributionDecision,
@@ -166,7 +175,11 @@ import {
   normalizeProjectPhaseRateOverride,
 } from "../../models/projectBillingModelUtils";
 import { isProjectMaterialEligible } from "@alga-psa/inventory/lib";
-import { joinEffectiveServicePrice } from "./pricing/joinEffectiveServicePrice";
+import {
+  findServicesWithForeignPrimaryPrice,
+  joinEffectiveServicePrice,
+} from "./pricing/joinEffectiveServicePrice";
+import { joinPriceBookCreatedCatalogItems } from "../catalog/publishedPriceBookRows";
 import { resolveContractLineBillingWindow } from "./contractLineWindow";
 import { findWindow, loadCarriedForwardWindows } from "./lateHourlyTime";
 import {
@@ -178,9 +191,16 @@ import {
 } from "./reconcileContractChangeAdjustments";
 import { describeContractChange } from "./contractChangeDescription";
 import { reconcileAutomaticInvoiceAdjustments } from "./reconcileAutomaticInvoiceDiscounts";
+import { lockTenantBilling } from "./billingMutationLock";
+import {
+  findInvoiceAccountingMapping,
+  findInvoiceExportInProgress,
+} from "../../services/accountingSync/invoiceExportGuards";
+import {
+  captureDraftInvoiceMarketplaceEvidenceSnapshotBridge,
+  evaluateClientMarketplaceBillingHolds,
+} from "../../services/enterpriseMarketplaceBridge";
 // Workflow imports removed as event emission is moved back to the calling action
-
-
 
 type ResolvedRecurringChargeTiming = {
   servicePeriodRecordId: string | null;
@@ -344,17 +364,14 @@ type FixedChargeLineStaticInputs = {
   /** planServices is empty because every member is a product/license. */
   hasProductMembers: boolean;
   /**
-   * True when no base rate resolves from any source, which makes the line
-   * price to nothing in EVERY window (see computeFixedCharges' base-rate
-   * resolution). Such lines are skipped instead of recomputed per window.
+   * True when no base rate resolves from any source for this service period
+   * and currency (see computeFixedCharges' base-rate resolution).
    */
   unpriceable: boolean;
 };
 
 /**
- * Per-request cache of fixed-line static inputs, keyed by contract line id.
- * Callers pricing several invoice windows in one request share one session so
- * each line is loaded — and rejected as unpriceable — at most once.
+ * Per-request cache of fixed-line inputs for a line, price date, and currency.
  */
 export type FixedChargePreviewSession = Map<
   string,
@@ -424,37 +441,6 @@ const selectActivePricingSchedule = (
     })[0];
 };
 
-/** Pricing-schedule overrides cannot rescue a missing plan-level base rate. */
-const isFixedLineUnpriceable = (
-  clientContractLine: IClientContractLine,
-  contractLineDetails: any,
-  planServices: any[],
-): boolean => {
-  if (contractLineDetails?.contract_line_type !== "Fixed") {
-    return false;
-  }
-
-  // Pricing basis is per service: unit-priced (recurring-seat) members price
-  // quantity × unit rate, so the bundle plan-level base rate only matters for
-  // the remaining bundle members. A pure-seats line is never unpriceable for
-  // lack of a bundle rate; a mixed line is unpriceable only when its bundle
-  // members cannot resolve a fee.
-  const bundleMembers = planServices.filter(
-    (service: { pricing_basis?: string | null }) => service.pricing_basis !== "unit",
-  );
-  if (hasUnitPricedFixedMembers(planServices) && bundleMembers.length === 0) {
-    return false;
-  }
-
-  return (
-    resolveFixedPlanLevelBaseRate({
-      clientContractLine,
-      contractLineDetails,
-      planServices: bundleMembers.length > 0 ? bundleMembers : planServices,
-    }) === null
-  );
-};
-
 export class BillingEngine {
   private knex: Knex;
   private tenant: string | null;
@@ -477,6 +463,84 @@ export class BillingEngine {
       contractBillingProfileId: string | null;
     }
   >();
+  private tenantDefaultCurrencyPromise?: Promise<string>;
+  private readonly defaultTaxSettingsProvisionPromises = new Map<
+    string,
+    Promise<unknown>
+  >();
+
+  private getTenantDefaultCurrency(): Promise<string> {
+    if (!this.tenant) return Promise.resolve(DEFAULT_BILLING_CURRENCY);
+    // Avoid caching a rejected read if callers run outside an active DB seam.
+    if (!this.tenantDefaultCurrencyPromise) {
+      this.tenantDefaultCurrencyPromise = getEffectiveTenantDefaultCurrency(
+        this.knex,
+        this.tenant,
+      ).catch((error) => {
+        this.tenantDefaultCurrencyPromise = undefined;
+        throw error;
+      });
+    }
+    return this.tenantDefaultCurrencyPromise;
+  }
+
+  private async resolveFallbackCurrency(
+    client: Pick<IClient, "default_currency_code"> | undefined,
+  ): Promise<string> {
+    return client?.default_currency_code || (await this.getTenantDefaultCurrency());
+  }
+
+  private async suppressForeignOrNonDefaultFallbackRates(
+    db: ReturnType<typeof tenantDb>,
+    rows: Array<Record<string, any>>,
+    contractCurrency: string,
+    asOf: string,
+  ): Promise<void> {
+    const candidates = rows.filter(
+      (row) => row.default_rate != null && (row.currency_rate ?? row.price_rate) == null,
+    );
+    if (candidates.length === 0) return;
+
+    const tenantDefaultCurrency = await this.getTenantDefaultCurrency();
+    if (contractCurrency !== tenantDefaultCurrency) {
+      for (const row of candidates) {
+        row.default_rate = null;
+      }
+      return;
+    }
+
+    const foreignPrimaryIds = await findServicesWithForeignPrimaryPrice({
+      db,
+      serviceIds: candidates.map((row) => String(row.service_id)),
+      asOf,
+      currency: contractCurrency,
+    });
+    if (foreignPrimaryIds.size === 0) return;
+    for (const row of candidates) {
+      if (foreignPrimaryIds.has(String(row.service_id))) {
+        row.default_rate = null;
+      }
+    }
+  }
+
+  private ensureDefaultTaxSettingsForProfile(
+    clientId: string,
+    billingProfileId: string,
+  ): Promise<unknown> {
+    const key = `${this.tenant ?? ""}:${clientId}:${billingProfileId}`;
+    let pending = this.defaultTaxSettingsProvisionPromises.get(key);
+    if (!pending) {
+      const taxService = new TaxService();
+      pending = taxService
+        .createDefaultTaxSettings(clientId, billingProfileId)
+        .catch((error) => {
+          this.defaultTaxSettingsProvisionPromises.delete(key);
+          throw error;
+        });
+      this.defaultTaxSettingsProvisionPromises.set(key, pending);
+    }
+    return pending;
+  }
 
   constructor() {
     this.knex = null as any;
@@ -897,6 +961,11 @@ export class BillingEngine {
    * Determines the tax region and taxability based on a service's tax_rate_id.
    * @param service - The service object, expected to have service_id and tax_rate_id.
    * @returns An object containing the taxRegion (string | null) and isTaxable (boolean).
+   *
+   * `isTaxable: false` here means "no usable internal rate", which covers an
+   * unconfigured service as well as a stale rate id. It is NOT evidence of a
+   * deliberate exemption, so callers must never set `non_taxable_explicit` from
+   * it (see compute/explicitTaxExemption.ts for the signal that is).
    */
   private async getTaxInfoFromService(
     service: any,
@@ -1084,9 +1153,8 @@ export class BillingEngine {
       !input.client.is_tax_exempt &&
       hasTaxableService
     ) {
-      const taxService = new TaxService();
       for (const billingProfileId of missingProfileIds) {
-        await taxService.createDefaultTaxSettings(
+        await this.ensureDefaultTaxSettingsForProfile(
           input.client.client_id,
           billingProfileId,
         );
@@ -1155,7 +1223,6 @@ export class BillingEngine {
     if (!client) {
       throw new Error(`Client ${clientId} not found in tenant ${this.tenant}`);
     }
-
     const existingInvoice = await db
       .table("invoices")
       .where({
@@ -1202,7 +1269,6 @@ export class BillingEngine {
         .table<IClient>("clients")
         .where({ client_id: clientId })
         .first();
-
       const billingPeriod: IBillingPeriod = {
         startDate: toISODate(toPlainDate(startDate)),
         endDate: toISODate(toPlainDate(endDate)),
@@ -1520,7 +1586,7 @@ export class BillingEngine {
           discounts: [],
           adjustments: [],
           finalAmount: 0,
-          currency_code: client?.default_currency_code || "USD",
+          currency_code: await this.resolveFallbackCurrency(client),
           error: `Billing cycle ${billingCycleId} not found for client ${clientId}`,
         };
       }
@@ -1538,7 +1604,7 @@ export class BillingEngine {
           discounts: [],
           adjustments: [],
           finalAmount: 0,
-          currency_code: client?.default_currency_code || "USD",
+          currency_code: await this.resolveFallbackCurrency(client),
         };
       }
 
@@ -1583,7 +1649,7 @@ export class BillingEngine {
           discounts: [],
           adjustments: [],
           finalAmount: 0,
-          currency_code: client?.default_currency_code || "USD",
+          currency_code: await this.resolveFallbackCurrency(client),
           error: `Billing cycle ${billingCycleId} has invalid dates (no period dates or effective date)`,
         };
       }
@@ -1610,7 +1676,7 @@ export class BillingEngine {
         discounts: [],
         adjustments: [],
         finalAmount: 0,
-        currency_code: "USD", // Default on error
+        currency_code: DEFAULT_BILLING_CURRENCY,
         error:
           err instanceof Error
             ? err.message
@@ -1642,7 +1708,7 @@ export class BillingEngine {
           discounts: [],
           adjustments: [],
           finalAmount: 0,
-          currency_code: client?.default_currency_code || "USD",
+          currency_code: await this.resolveFallbackCurrency(client),
           error: validationResult.error,
         };
       }
@@ -1685,7 +1751,7 @@ export class BillingEngine {
           discounts: [],
           adjustments: [],
           finalAmount: 0,
-          currency_code: client?.default_currency_code || "USD",
+          currency_code: await this.resolveFallbackCurrency(client),
           error: plansError,
         };
       }
@@ -1736,14 +1802,18 @@ export class BillingEngine {
         discounts: [],
         adjustments: [],
         finalAmount: 0,
-        currency_code: client?.default_currency_code || "USD",
+        currency_code: await this.resolveFallbackCurrency(client),
         error: `Billing Error: Client ${clientId} has active contracts in multiple currencies (${[...conflicting].join(", ")}). Mixed currency billing is not supported.`,
       };
     }
 
+    const lineCurrencies = clientContractLines.map((line) => line.currency_code);
+    const hasLineOrClientCurrency =
+      lineCurrencies.some((code) => Boolean(code)) || Boolean(client?.default_currency_code);
     const billingCurrency = resolveInvoiceCurrency(
-      clientContractLines.map((line) => line.currency_code),
-      client?.default_currency_code,
+      lineCurrencies,
+      client?.default_currency_code ||
+        (hasLineOrClientCurrency ? undefined : await this.getTenantDefaultCurrency()),
     );
 
     console.log(
@@ -1781,6 +1851,7 @@ export class BillingEngine {
             cycle,
           )
         : {};
+
     const nonContractSelection = options.nonContractSelection;
 
     const materialCharges: IBillingCharge[] = projectBillingContext
@@ -1956,6 +2027,7 @@ export class BillingEngine {
         ? {
             timeEntryIds: nonContractSelection?.timeEntryIds,
             usageRecordIds: nonContractSelection?.usageRecordIds,
+            invoiceCurrency: billingCurrency,
             excludeTimeEntryIds: totalCharges
               .filter(
                 (charge): charge is ITimeBasedCharge => charge.type === "time",
@@ -1968,6 +2040,7 @@ export class BillingEngine {
         : {
             timeEntryIds: nonContractSelection?.timeEntryIds,
             usageRecordIds: nonContractSelection?.usageRecordIds,
+            invoiceCurrency: billingCurrency,
             requireCatalogPricingDecision: true,
           };
       const nonContractCharges =
@@ -2012,9 +2085,30 @@ export class BillingEngine {
       totalCharges = totalCharges.concat(contractChangeCharges);
     }
 
+    // Dependent-only marketplace billing holds (EE): withhold only explicitly
+    // bound items whose required quantity or derived-price evidence failed;
+    // `cost_only` bundles, unbound items, and unrelated lines pass through untouched.
+    const marketplaceHoldFilter =
+      !options.projectTarget && clientContractLines.length > 0
+        ? await this.filterHeldMarketplaceObligationsAndCharges(
+            clientId,
+            billingPeriod,
+            billingCurrency,
+            contractObligations,
+            totalCharges,
+          )
+        : {
+            obligations: contractObligations,
+            supplementalCharges: totalCharges,
+            activeDerivedHolds: [] as IMarketplaceBillingHold[],
+          };
+    const eligibleContractObligations = marketplaceHoldFilter.obligations;
+    const eligibleSupplementalCharges = marketplaceHoldFilter.supplementalCharges;
+    const activeMarketplaceDerivedHolds = marketplaceHoldFilter.activeDerivedHolds;
+
     // Resolve discount rows without pricing the obligations. Service-period
     // facts are enough for the existing effective-window query.
-    const obligationWindows: IBillingCharge[] = contractObligations.flatMap(
+    const obligationWindows: IBillingCharge[] = eligibleContractObligations.flatMap(
       (obligation) => {
         const timing = obligation.facts.timing;
         if (!timing) return [];
@@ -2038,7 +2132,7 @@ export class BillingEngine {
     const discountCandidates = await this.fetchDiscounts(
       clientId,
       billingPeriod,
-      [...totalCharges, ...obligationWindows],
+      [...eligibleSupplementalCharges, ...obligationWindows],
     );
 
     // Exactly one document calculation owns contract-family dispatch, pricing,
@@ -2060,9 +2154,9 @@ export class BillingEngine {
           endExclusive: billingPeriod.endDate,
         },
       },
-      obligations: contractObligations,
+      obligations: eligibleContractObligations,
       taxContexts: contractTaxContexts,
-      supplementalCharges: totalCharges,
+      supplementalCharges: eligibleSupplementalCharges,
       projectCaps: projectBillingContext
         ? { ...projectBillingContext, invoiceCurrency: billingCurrency }
         : undefined,
@@ -2115,6 +2209,9 @@ export class BillingEngine {
         ? { usageServicePeriodStatuses }
         : {}),
       ...(fixedLineBlockers.length > 0 ? { fixedLineBlockers } : {}),
+      ...(activeMarketplaceDerivedHolds.length > 0
+        ? { marketplaceBillingHolds: activeMarketplaceDerivedHolds }
+        : {}),
     };
 
     return projectBillingContext
@@ -2125,6 +2222,196 @@ export class BillingEngine {
           warnings: runWarnings,
         }
       : { ...canonicalFinalCharges, ...usageStatusField };
+  }
+
+  /**
+   * Dependent-only marketplace billing hold filter (EE). In CE or when a client
+   * has zero active derived holds, returns inputs untouched with zero overhead.
+   */
+  private async filterHeldMarketplaceObligationsAndCharges(
+    clientId: string,
+    billingPeriod: IBillingPeriod,
+    billingCurrency: string,
+    obligations: UnpricedContractBillingObligation[],
+    supplementalCharges: IBillingCharge[],
+  ): Promise<{
+    obligations: UnpricedContractBillingObligation[];
+    supplementalCharges: IBillingCharge[];
+    activeDerivedHolds: IMarketplaceBillingHold[];
+  }> {
+    const normalizeBillingBoundaryIso = (value: string): string => {
+      const trimmed = value.trim();
+      if (trimmed.includes("T")) {
+        const parsed = new Date(trimmed);
+        if (!Number.isNaN(parsed.getTime())) {
+          return parsed.toISOString();
+        }
+      }
+      return `${toISODate(toPlainDate(trimmed))}T00:00:00.000Z`;
+    };
+
+    const holdResult = await evaluateClientMarketplaceBillingHolds(
+      this.knex,
+      this.tenant,
+      {
+        clientId,
+        periodStart: normalizeBillingBoundaryIso(billingPeriod.startDate),
+        periodEnd: normalizeBillingBoundaryIso(billingPeriod.endDate),
+        targetCurrencyCode: billingCurrency,
+      },
+    );
+    const activeDerivedHolds = holdResult.holds.filter(
+      (hold) => hold.derivedChargeHeld,
+    );
+    if (activeDerivedHolds.length === 0) {
+      return {
+        obligations,
+        supplementalCharges,
+        activeDerivedHolds: [],
+      };
+    }
+
+    const isHeldItem = (
+      clientContractId: string | null | undefined,
+      contractLineId: string | null | undefined,
+      serviceId: string | null | undefined,
+      configId: string | null | undefined,
+    ): boolean => {
+      if (!contractLineId || !serviceId) return false;
+      return activeDerivedHolds.some(
+        (hold) =>
+          hold.contractLineId === contractLineId &&
+          hold.serviceId === serviceId &&
+          (!clientContractId || hold.clientContractId === clientContractId) &&
+          (hold.configId === null ||
+            (Boolean(configId) && hold.configId === configId)),
+      );
+    };
+
+    const filteredObligations: UnpricedContractBillingObligation[] = [];
+    for (const obligation of obligations) {
+      const facts = obligation.facts;
+      const lineClientContractId = facts.line.clientContractId ?? null;
+      const lineId =
+        facts.line.contractLineId ??
+        facts.line.clientContractLineId ??
+        obligation.contractLineId ??
+        null;
+
+      if (facts.kind === "product" || facts.kind === "license") {
+        const remainingServices = facts.services.filter(
+          (svc) =>
+            !isHeldItem(
+              lineClientContractId,
+              lineId,
+              svc.serviceId,
+              svc.configurationId ?? null,
+            ),
+        );
+        if (remainingServices.length === 0) continue;
+        filteredObligations.push(
+          remainingServices.length === facts.services.length
+            ? obligation
+            : {
+                ...obligation,
+                facts: {
+                  ...facts,
+                  services: remainingServices,
+                },
+              },
+        );
+      } else if (facts.kind === "fixed") {
+        if (facts.services.length > 0) {
+          const remainingServices = facts.services.filter(
+            (svc) =>
+              !isHeldItem(
+                lineClientContractId,
+                lineId,
+                svc.serviceId,
+                svc.configurationId ?? null,
+              ),
+          );
+          if (remainingServices.length === 0) continue;
+          filteredObligations.push(
+            remainingServices.length === facts.services.length
+              ? obligation
+              : {
+                  ...obligation,
+                  facts: {
+                    ...facts,
+                    services: remainingServices,
+                  },
+                },
+          );
+        } else if (
+          facts.fallbackService &&
+          isHeldItem(
+            lineClientContractId,
+            lineId,
+            facts.fallbackService.serviceId,
+            facts.fallbackService.configurationId ?? null,
+          )
+        ) {
+          continue;
+        } else {
+          filteredObligations.push(obligation);
+        }
+      } else if (facts.kind === "usage") {
+        const remainingActivity = facts.activity.filter(
+          (act) => !isHeldItem(lineClientContractId, lineId, act.serviceId, null),
+        );
+        const remainingConfigs = facts.serviceConfigurations.filter(
+          (cfg) =>
+            !isHeldItem(
+              lineClientContractId,
+              lineId,
+              cfg.serviceId,
+              cfg.configurationId ?? null,
+            ),
+        );
+        if (
+          remainingActivity.length === 0 &&
+          facts.activity.length > 0
+        ) {
+          continue;
+        }
+        filteredObligations.push(
+          remainingActivity.length === facts.activity.length &&
+            remainingConfigs.length === facts.serviceConfigurations.length
+            ? obligation
+            : {
+                ...obligation,
+                facts: {
+                  ...facts,
+                  activity: remainingActivity,
+                  serviceConfigurations: remainingConfigs,
+                },
+              },
+        );
+      } else {
+        filteredObligations.push(obligation);
+      }
+    }
+
+    const filteredSupplementalCharges = supplementalCharges.filter((charge) => {
+      const chargeRecord = charge as IBillingCharge & {
+        serviceId?: string;
+        config_id?: string;
+        client_contract_id?: string;
+      };
+      return !isHeldItem(
+        chargeRecord.client_contract_id ?? null,
+        chargeRecord.client_contract_line_id ?? null,
+        chargeRecord.serviceId ?? null,
+        chargeRecord.config_id ?? null,
+      );
+    });
+
+    return {
+      obligations: filteredObligations,
+      supplementalCharges: filteredSupplementalCharges,
+      activeDerivedHolds,
+    };
   }
 
   /**
@@ -2434,6 +2721,7 @@ export class BillingEngine {
           tax_rate: taxRate,
           tax_region: effectiveTaxRegion,
           is_taxable: config.is_taxable,
+          non_taxable_explicit: config.is_taxable === false,
           billing_profile_id: scheduleChargeProfile.billingProfileId,
           billing_profile_source: scheduleChargeProfile.source,
         } as ProjectScheduleCharge);
@@ -2465,20 +2753,21 @@ export class BillingEngine {
         endDate: toISODate(toPlainDate(input.windowEnd)),
       };
       const context = await this.loadProjectBillingContext(input.clientId);
-      const invoiceCurrency = context
-        ? resolveInvoiceCurrency(
-            (
-              await this.getClientContractLinesForBillingPeriod(
-                input.clientId,
-                billingPeriod,
-              )
-            ).map((line) => line.currency_code),
-            input.clientDefaultCurrency,
-          )
-        : null;
+      const contractLines = await this.getClientContractLinesForBillingPeriod(input.clientId, billingPeriod);
+      const lineCurrencies = contractLines.map((line) => line.currency_code);
+      const fallbackCurrency =
+        input.clientDefaultCurrency ??
+        (lineCurrencies.some((code) => Boolean(code))
+          ? undefined
+          : await this.getTenantDefaultCurrency());
+      const invoiceCurrency = resolveInvoiceCurrency(
+        lineCurrencies,
+        fallbackCurrency,
+      );
       const selection = {
         timeEntryIds: input.selectedTimeEntryIds,
         usageRecordIds: input.selectedUsageRecordIds,
+        invoiceCurrency,
       };
       const charges = context
         ? await this.calculateUnresolvedNonContractCharges(
@@ -2587,6 +2876,7 @@ export class BillingEngine {
     selection?: {
       timeEntryIds?: string[];
       usageRecordIds?: string[];
+      invoiceCurrency?: string | null;
       excludeTimeEntryIds?: string[];
       /**
        * Set by invoice generation (not by the listing). When true, an item that
@@ -2928,7 +3218,7 @@ export class BillingEngine {
             billingPeriod.endDate,
             effectiveTaxRegion,
             true,
-            client.default_currency_code || "USD",
+            selection?.invoiceCurrency || await this.getTenantDefaultCurrency(),
           );
           taxRate = taxResult.taxRate;
           taxAmount = taxResult.taxAmount;
@@ -3015,8 +3305,10 @@ export class BillingEngine {
         "usage_tracking.*",
         "service_catalog.service_name",
         "service_catalog.default_rate",
+        "service_catalog.item_kind",
         "service_catalog.tax_rate_id",
       );
+    const unpricedProductUsage: typeof blockedFromCatalogPricing = [];
 
     for (const record of usageRecords) {
       if (
@@ -3095,6 +3387,21 @@ export class BillingEngine {
             : undefined,
       });
 
+      if (
+        requireCatalogPricingDecision &&
+        record.item_kind === "product" &&
+        (record.custom_rate ?? record.default_rate) == null
+      ) {
+        // A product without a catalog price (an imported order created it). 0 would be a price,
+        // so generation refuses; the listing still shows the record.
+        unpricedProductUsage.push({
+          kind: "usage_record",
+          id: record.usage_id,
+          label: record.service_name ?? record.usage_id,
+        });
+        continue;
+      }
+
       const quantity = Math.max(0, Number(record.quantity ?? 0));
       const rate = Math.ceil(record.custom_rate ?? record.default_rate ?? 0);
       const total = Math.ceil(quantity * rate);
@@ -3117,7 +3424,7 @@ export class BillingEngine {
             billingPeriod.endDate,
             effectiveTaxRegion,
             true,
-            client.default_currency_code || "USD",
+            selection?.invoiceCurrency || await this.getTenantDefaultCurrency(),
           );
           taxRate = taxResult.taxRate;
           taxAmount = taxResult.taxAmount;
@@ -3149,6 +3456,14 @@ export class BillingEngine {
         unresolved_reason:
           unresolvedReasonByRecordId.get(record.usage_id) ?? null,
       } satisfies IUsageBasedCharge);
+    }
+
+    if (unpricedProductUsage.length > 0) {
+      const names = [...new Set(unpricedProductUsage.map((item) => item.label))].join(", ");
+      throw new UnresolvedCatalogPricingError(
+        `Usage was recorded for products that have no catalog price (${names}). Set their price, then bill again.`,
+        unpricedProductUsage,
+      );
     }
 
     if (blockedFromCatalogPricing.length > 0) {
@@ -3674,6 +3989,10 @@ export class BillingEngine {
       JSON.stringify(clientContractLines, null, 2),
     );
 
+    const tenantDefaultCurrency = clientContractLines.some((plan: any) => !plan.currency_code)
+      ? await this.getTenantDefaultCurrency()
+      : null;
+
     // Convert dates from the DB into plain ISO strings and normalize values.
     // `start_date`/`end_date` stay the contract assignment window (the cadence
     // anchor is the assignment start, matching the service-period materializer);
@@ -3681,6 +4000,9 @@ export class BillingEngine {
     // assignment end is an inclusive last day, the line end is half-open, so the
     // intersection is computed in exclusive space.
     clientContractLines.forEach((plan: any) => {
+      // Legacy contracts may have no currency. Resolve them through the same
+      // effective tenant default currency used by price preview.
+      plan.currency_code = plan.currency_code || tenantDefaultCurrency;
       const billingWindow = resolveContractLineBillingWindow(
         { start_date: plan.start_date, end_date: plan.end_date },
         { start_date: plan.line_start_date, end_date: plan.line_end_date },
@@ -3914,8 +4236,7 @@ export class BillingEngine {
    *
    * The load phase is batched across the whole window (line details, plan
    * services, pricing schedules, client, tax context) instead of running per
-   * line, and `session` carries the window-independent parts across windows in
-   * the same request.
+   * line. The session shares loads with matching price dates and currencies.
    */
   public async previewFixedChargeAmountsForInvoiceWindow(
     clientId: string,
@@ -3974,25 +4295,38 @@ export class BillingEngine {
       return result;
     }
 
-    const dueFixedLines = lines.filter(
-      (line) =>
-        String(line.contract_line_type ?? "").toLowerCase() === "fixed" &&
-        Boolean(persistedSelections![line.client_contract_line_id]?.line),
-    );
-    if (dueFixedLines.length === 0) {
-      return result;
-    }
-
     let priceableLines: IClientContractLine[];
-    let staticInputsByLineId: Map<string, FixedChargeLineStaticInputs>;
+    const staticInputsByLineId = new Map<string, FixedChargeLineStaticInputs>();
     try {
-      staticInputsByLineId = await this.loadFixedChargeLineStaticInputs(
-        dueFixedLines,
-        billingPeriod.startDate,
-        dueFixedLines[0]?.currency_code || "USD",
-        session,
+      // Arrears and advance can share an invoice window while covering different
+      // service periods. Price each group using the same date as invoice generation.
+      const dueFixedLines = lines.filter(
+        (line) =>
+          line.contract_line_type?.toLowerCase() === "fixed" &&
+          Boolean(persistedSelections[line.client_contract_line_id]?.line),
       );
-      priceableLines = dueFixedLines.filter(
+      if (dueFixedLines.length === 0) {
+        return result;
+      }
+      const tenantCurrency = dueFixedLines.some((line) => !line.currency_code)
+        ? await this.getTenantDefaultCurrency()
+        : undefined;
+      const groups = new Map<string, { asOf: string; currency: string; lines: IClientContractLine[] }>();
+      for (const line of dueFixedLines) {
+        const selection = persistedSelections[line.client_contract_line_id]?.line;
+        const currency = line.currency_code || tenantCurrency;
+        if (!selection || !currency) continue;
+        const asOf = selection.servicePeriodStart;
+        const key = `${asOf}:${currency}`;
+        const group = groups.get(key) ?? { asOf, currency, lines: [] };
+        group.lines.push(line);
+        groups.set(key, group);
+      }
+      for (const { asOf, currency, lines: groupLines } of groups.values()) {
+        const inputs = await this.loadFixedChargeLineStaticInputs(groupLines, asOf, currency, session);
+        for (const [lineId, input] of inputs) staticInputsByLineId.set(lineId, input);
+      }
+      priceableLines = lines.filter(
         (line) =>
           staticInputsByLineId.get(line.client_contract_line_id)
             ?.unpriceable === false,
@@ -4182,6 +4516,12 @@ export class BillingEngine {
       asOf,
       currency: currency,
     });
+    joinPriceBookCreatedCatalogItems(
+      db,
+      planServicesQuery,
+      "sc.tenant",
+      "sc.service_id",
+    );
 
     const planServiceRows = await planServicesQuery
       .whereIn("cls.contract_line_id", serviceLineIds)
@@ -4194,8 +4534,12 @@ export class BillingEngine {
         "cls.contract_line_id as batched_contract_line_id",
         "sc.service_id",
         "sc.service_name",
-        "sc.default_rate",
-        "esp.rate as currency_rate",
+        this.knex.raw(
+          "case when pb_created.target_entity_id is null and esp.rate is null and not coalesce(esp.is_retired, false) then sc.default_rate else null end as default_rate",
+        ),
+        this.knex.raw("case when esp.is_retired then null else esp.rate end as currency_rate"),
+        this.knex.raw("(pb_created.target_entity_id is not null) as price_book_created_catalog_item"),
+        "esp.is_retired as currency_price_retired",
         "sc.tax_rate_id",
         "cls.quantity as service_quantity",
         "cls.custom_rate as service_line_custom_rate",
@@ -4206,6 +4550,13 @@ export class BillingEngine {
         "clsfc.base_rate_basis as base_rate_basis",
         "clsfc.pricing_basis as pricing_basis",
       );
+
+    await this.suppressForeignOrNonDefaultFallbackRates(
+      db,
+      planServiceRows,
+      currency,
+      asOf,
+    );
 
     const planServicesByLineId = new Map<string, any[]>();
     for (const row of planServiceRows) {
@@ -4342,6 +4693,8 @@ export class BillingEngine {
   }> {
     const db = tenantDb(this.knex, this.tenant!);
     const tenant = this.tenant;
+    const contractCurrency =
+      clientContractLine.currency_code || (await this.getTenantDefaultCurrency());
 
     // Query services from contract_line_services (the contract definition)
     // Note: client_contract_line_id is actually a contract_line_id value (see getClientContractLinesAndCycle)
@@ -4376,8 +4729,14 @@ export class BillingEngine {
       catalogExpression: "service_catalog as sc",
       catalogServiceColumn: "sc.service_id",
       asOf,
-      currency: clientContractLine.currency_code || "USD",
+      currency: contractCurrency,
     });
+    joinPriceBookCreatedCatalogItems(
+      db,
+      planServicesQuery,
+      "sc.tenant",
+      "sc.service_id",
+    );
 
     const planServices = await planServicesQuery
       .where({
@@ -4389,8 +4748,12 @@ export class BillingEngine {
       .select(
         "sc.service_id",
         "sc.service_name",
-        "sc.default_rate",
-        "esp.rate as currency_rate",
+        this.knex.raw(
+          "case when pb_created.target_entity_id is null and esp.rate is null and not coalesce(esp.is_retired, false) then sc.default_rate else null end as default_rate",
+        ),
+        this.knex.raw("case when esp.is_retired then null else esp.rate end as currency_rate"),
+        this.knex.raw("(pb_created.target_entity_id is not null) as price_book_created_catalog_item"),
+        "esp.is_retired as currency_price_retired",
         "esp.price_id as currency_price_id",
         "esp.effective_date as currency_price_effective_date",
         "sc.tax_rate_id",
@@ -4404,6 +4767,13 @@ export class BillingEngine {
         "clsfc.pricing_basis as pricing_basis",
         // Note: enable_proration is on contract_lines, not service config
       );
+
+    await this.suppressForeignOrNonDefaultFallbackRates(
+      db,
+      planServices,
+      contractCurrency,
+      asOf,
+    );
 
     let fallbackService = null;
     if (planServices.length === 0) {
@@ -4733,7 +5103,7 @@ export class BillingEngine {
       sink,
       input.clientId,
       input.billingPeriod,
-      input.line.currency_code || "USD",
+      input.line.currency_code || DEFAULT_BILLING_CURRENCY,
     ) as T[];
   }
 
@@ -4856,7 +5226,7 @@ export class BillingEngine {
       sink,
       clientId,
       billingPeriod,
-      line.currency_code || "USD",
+      line.currency_code || DEFAULT_BILLING_CURRENCY,
     ) as IBucketCharge[];
   }
 
@@ -5052,29 +5422,19 @@ export class BillingEngine {
       planServices.length > 0 &&
       hasUnitPricedFixedMembers(planServices)
     ) {
-      const revisionRows = (await db
-        .table("contract_line_unit_pricing_revisions")
-        .where({
-          tenant: this.tenant,
-          contract_line_id: clientContractLine.contract_line_id,
-        })
-        .where("effective_period_start", "<=", servicePeriodStart)
-        .orderBy("effective_period_start", "desc")
-        .orderBy("created_at", "desc")) as Array<{
-        revision_id: string;
-        service_id: string;
-        config_id: string;
-        quantity: number | string;
-        unit_rate_cents: number | string | null;
-        price_policy: string | null;
-        version: number | string | null;
-        effective_period_start: string | Date;
-        created_at?: string | Date | null;
-      }>;
+      const revisionRows = await this.loadMergedUnitPricingRevisions(
+        db,
+        this.tenant,
+        clientContractLine.contract_line_id,
+        servicePeriodStart,
+        clientContractLine.client_contract_id ?? null,
+      );
       if (revisionRows.length > 0) {
-        const contractCurrency = clientContractLine.currency_code || "USD";
+        const tenantDefaultCurrency = await this.getTenantDefaultCurrency();
+        const contractCurrency = clientContractLine.currency_code || tenantDefaultCurrency;
         const revisionCandidates = revisionRows.map((revision) => ({
           revision_id: revision.revision_id,
+          client_contract_id: revision.client_contract_id ?? null,
           service_id: revision.service_id,
           config_id: revision.config_id,
           effective_period_start: revision.effective_period_start,
@@ -5105,13 +5465,24 @@ export class BillingEngine {
           // currency/period `service_prices` price. `Number(null)` must never
           // become a billed zero (the previous bug), so the legacy `default_rate`
           // is admitted only as the resolver's own last-resort fallback.
-          const catalogRate =
-            service.currency_rate ?? service.default_rate ?? null;
+          // `default_rate` is currency-untagged legacy data. Only expose it as
+          // a currency-scoped catalog candidate when the contract uses the
+          // configured tenant default; otherwise an inherited foreign-currency
+          // contract could bill the tenant's legacy amount as its own currency.
+          const legacyRateForCurrency =
+            !service.currency_price_retired &&
+            !service.price_book_created_catalog_item &&
+            tenantDefaultCurrency === contractCurrency
+              ? service.default_rate
+              : null;
+          const catalogRate = service.currency_rate ?? legacyRateForCurrency ?? null;
           const resolved = resolveMemberRate(
             {
               period: { start: servicePeriodStart, end: servicePeriodEnd },
               currency: contractCurrency,
               revisions: revisionCandidates,
+              tenantDefaultCurrency,
+              clientContractId: clientContractLine.client_contract_id ?? null,
               catalogPrices:
                 catalogRate === null
                   ? []
@@ -5132,17 +5503,13 @@ export class BillingEngine {
               base_rate_basis: service.base_rate_basis,
               service_line_custom_rate: service.service_line_custom_rate,
               default_rate: service.default_rate,
+              legacy_catalog_rate_eligible: !service.price_book_created_catalog_item,
               pricing_basis: service.pricing_basis,
             },
           );
           const quantity = Number(revision.quantity);
           const resolvedRateCents = resolved.rateCents;
-          if (
-            quantity > 0 &&
-            (resolvedRateCents === null ||
-              !Number.isFinite(resolvedRateCents) ||
-              resolvedRateCents < 0)
-          ) {
+          if (!isScheduledUnitRateValid(quantity, resolvedRateCents)) {
             throw new Error(
               `Scheduled revision for unit-priced service "${service.service_name}" (${service.service_id}) has no ${contractCurrency} unit price. ` +
                 `Add a ${contractCurrency} catalog price or set an explicit override on the scheduled change.`,
@@ -5184,6 +5551,35 @@ export class BillingEngine {
       }
     }
 
+    // Pricebook-created unit services have a provisional default_rate mirror,
+    // so a missing period-effective CAD price must be validated while pricing
+    // this selected fixed obligation. This is deliberately scoped to its
+    // service period and line; scanning every active line here can reject an
+    // invoice for an unrelated, unselected obligation.
+    for (const service of effectivePlanServices) {
+      if (
+        service.price_book_created_catalog_item !== true ||
+        service.pricing_basis !== "unit" ||
+        service.effective_pricing
+      ) continue;
+      const quantity = Number(
+        service.configuration_quantity ?? service.service_quantity ?? service.quantity ?? 0,
+      );
+      const rawUnitRate =
+        service.service_base_rate ??
+        (service.configuration_custom_rate != null
+          ? Number(service.configuration_custom_rate)
+          : undefined) ??
+        service.currency_rate;
+      const unitRate = rawUnitRate == null ? null : Number(rawUnitRate);
+      if (isUnresolvedPriceBookUnitRate(quantity, unitRate, false)) {
+        const contractCurrency = clientContractLine.currency_code || await this.getTenantDefaultCurrency();
+        throw new Error(
+          `Fixed fee line ${clientContractLine.contract_line_name || clientContractLine.contract_line_id} has no ${contractCurrency} unit price for ${service.service_name}. Add a catalog price or set an explicit override.`,
+        );
+      }
+    }
+
     const obligation = {
       kind: "fixed",
       executionMode: "live",
@@ -5219,12 +5615,19 @@ export class BillingEngine {
         })),
     } as const;
     if (clientContractLine.billing_timing === "advance") {
-      const existingAdvance = await this.hasExistingServicePeriodCharge(
-        clientContractLine.client_contract_line_id,
-        servicePeriodStart,
-        servicePeriodEnd,
-        "advance",
-      );
+      const previousClientContractId = this.activeFixedChargeClientContractId;
+      this.activeFixedChargeClientContractId = clientContractLine.client_contract_id ?? null;
+      let existingAdvance: boolean;
+      try {
+        existingAdvance = await this.hasExistingServicePeriodCharge(
+          clientContractLine.client_contract_line_id,
+          servicePeriodStart,
+          servicePeriodEnd,
+          "advance",
+        );
+      } finally {
+        this.activeFixedChargeClientContractId = previousClientContractId;
+      }
       if (existingAdvance) return;
     }
     this.addContractObligation(obligationSink, {
@@ -5811,7 +6214,7 @@ export class BillingEngine {
     }
 
     const tenant = this.tenant; // Capture tenant value for joins
-    const contractCurrency = clientContractLine.currency_code || "USD";
+    const contractCurrency = clientContractLine.currency_code || await this.getTenantDefaultCurrency();
     const clientConfigService = new ClientContractServiceConfigurationService(
       this.knex,
       tenant,
@@ -6104,7 +6507,7 @@ export class BillingEngine {
       "service_catalog.service_name",
       "service_catalog.default_rate",
       "service_catalog.tax_rate_id",
-      "sp.rate as currency_rate",
+      this.knex.raw("case when sp.is_retired then null else sp.rate end as currency_rate"),
       this.knex.raw(
         contributed
           ? `COALESCE(project_tasks.task_name, tickets.title, ${CONTRIBUTED_WORK_ALIAS}.work_item_name) as work_item_name`
@@ -6325,7 +6728,7 @@ export class BillingEngine {
     }
 
     const tenant = this.tenant; // Capture tenant value for joins
-    const contractCurrency = clientContractLine.currency_code || "USD";
+    const contractCurrency = clientContractLine.currency_code || await this.getTenantDefaultCurrency();
     const clientConfigService = new ClientContractServiceConfigurationService(
       this.knex,
       tenant,
@@ -6512,7 +6915,7 @@ export class BillingEngine {
           "service_catalog.service_name",
           "service_catalog.default_rate",
           "service_catalog.tax_rate_id",
-          "sp.rate as currency_rate",
+          this.knex.raw("case when sp.is_retired then null else sp.rate end as currency_rate"),
         );
       periodTotalRows.push(...fetchedTotals);
     }
@@ -6581,7 +6984,7 @@ export class BillingEngine {
         "service_catalog.service_name",
         "service_catalog.default_rate",
         "service_catalog.tax_rate_id",
-        "sp.rate as currency_rate",
+        this.knex.raw("case when sp.is_retired then null else sp.rate end as currency_rate"),
       ); // Fetch tax_rate_id
 
     const fetchedUsageRecords: any[] = [
@@ -7104,6 +7507,8 @@ export class BillingEngine {
     }
 
     const db = tenantDb(this.knex, this.tenant);
+    const contractCurrency =
+      clientContractLine.currency_code || (await this.getTenantDefaultCurrency());
     const client = (await db
       .table("clients")
       .where({
@@ -7141,9 +7546,15 @@ export class BillingEngine {
       catalogExpression: "service_catalog as sc",
       catalogServiceColumn: "sc.service_id",
       asOf: timingResolution.servicePeriodStart,
-      currency: clientContractLine.currency_code || "USD",
+      currency: contractCurrency,
       alias: "sp",
     });
+    joinPriceBookCreatedCatalogItems(
+      db,
+      planServicesQuery,
+      "sc.tenant",
+      "sc.service_id",
+    );
 
     planServicesQuery
       .where({
@@ -7163,14 +7574,17 @@ export class BillingEngine {
     const planServices = await planServicesQuery.select(
       "sc.service_id",
       "sc.service_name",
-      "sc.default_rate",
+      this.knex.raw(
+        "case when pb_created.target_entity_id is null and sp.rate is null and not coalesce(sp.is_retired, false) then sc.default_rate else null end as default_rate",
+      ),
       "sc.tax_rate_id",
       "clsc.config_id",
       "cls.quantity as service_quantity",
       "cls.custom_rate as service_line_custom_rate",
       "clsc.quantity as configuration_quantity",
       "clsc.custom_rate as configuration_custom_rate",
-      "sp.rate as price_rate",
+      this.knex.raw("case when sp.is_retired then null else sp.rate end as price_rate"),
+      "sp.is_retired as price_retired",
       "sp.price_id as price_id",
       "sp.effective_date as price_effective_date",
     );
@@ -7178,6 +7592,12 @@ export class BillingEngine {
     if (planServices.length === 0) {
       return;
     }
+    await this.suppressForeignOrNonDefaultFallbackRates(
+      db,
+      planServices,
+      contractCurrency,
+      timingResolution.servicePeriodStart,
+    );
 
     // Recurring product/license quantity & price scheduling shares the
     // unit-pricing revision store with unit-priced Fixed services. The covered
@@ -7186,26 +7606,13 @@ export class BillingEngine {
     // (including its historical zero/null quantity coercion). The configuration
     // columns are never rewritten here — the effective copy only feeds this
     // obligation's charge math, so earlier periods stay historical.
-    const recurringUnitRevisionRows = (await db
-      .table("contract_line_unit_pricing_revisions")
-      .where({
-        tenant,
-        contract_line_id: clientContractLine.client_contract_line_id,
-      })
-      .where("effective_period_start", "<=", timingResolution.servicePeriodStart)
-      .orderBy("effective_period_start", "desc")
-      .orderBy("created_at", "desc")) as Array<{
-      revision_id: string;
-      service_id: string;
-      config_id: string;
-      quantity: number | string;
-      unit_rate_cents: number | string | null;
-      price_policy?: string | null;
-      version?: number | string | null;
-      effective_period_start: string | Date;
-      created_at?: string | Date | null;
-      updated_at?: string | Date | null;
-    }>;
+    const recurringUnitRevisionRows = await this.loadMergedUnitPricingRevisions(
+      db,
+      tenant,
+      clientContractLine.client_contract_line_id,
+      timingResolution.servicePeriodStart,
+      clientContractLine.client_contract_id ?? null,
+    );
 
     const revisionsByConfig = new Map<
       string,
@@ -7243,6 +7650,7 @@ export class BillingEngine {
               boundary: timingResolution.servicePeriodStart,
               baseline,
               revisions: candidates,
+              clientContractId: clientContractLine.client_contract_id ?? null,
             });
             if (
               effective.source !== "revision" ||
@@ -7283,7 +7691,7 @@ export class BillingEngine {
         timing: timingResolution,
         chargeType,
         services: effectivePlanServices,
-        contractCurrency: clientContractLine.currency_code || "USD",
+        contractCurrency,
         billingProfile: await this.loadChargeProfileAssignments(
           clientId,
           clientContractLine,
@@ -7555,7 +7963,7 @@ export class BillingEngine {
               billingPeriod.endDate,
               effectiveTaxRegion,
               true,
-              currencyCode || "USD",
+              currencyCode || await this.getTenantDefaultCurrency(),
             );
             taxRate = taxResult.taxRate;
             taxAmount = taxResult.taxAmount;
@@ -7717,7 +8125,7 @@ export class BillingEngine {
             billingPeriod.endDate,
             effectiveTaxRegion,
             true,
-            billingCurrency || "USD",
+            billingCurrency || await this.getTenantDefaultCurrency(),
           );
           taxRate = taxResult.taxRate;
           taxAmount = taxResult.taxAmount;
@@ -7743,6 +8151,7 @@ export class BillingEngine {
           adjustment_period_start: row.adjustment_period_start,
           adjustment_period_end: row.adjustment_period_end,
           mid_period_effective_date: row.mid_period_effective_date,
+          segment_end_date: row.segment_end_date ?? null,
           quantity_delta: row.quantity_delta,
           unit_rate_cents: row.unit_rate_cents,
           covered_days: row.covered_days,
@@ -7756,7 +8165,7 @@ export class BillingEngine {
         tax_rate: taxRate,
         tax_region: effectiveTaxRegion,
         is_taxable: Boolean(isTaxable),
-        client_contract_id: line?.client_contract_id || undefined,
+        client_contract_id: row.client_contract_id ?? line?.client_contract_id ?? undefined,
         contract_name: line?.contract_name || undefined,
         servicePeriodStart: normalizeRecurringBoundary(row.adjustment_period_start),
         servicePeriodEnd: Temporal.PlainDate.from(normalizeRecurringBoundary(row.adjustment_period_end)).subtract({ days: 1 }).toString(),
@@ -7782,12 +8191,103 @@ export class BillingEngine {
     return charges;
   }
 
+  private activeFixedChargeClientContractId: string | null = null;
+
+  private async loadMergedUnitPricingRevisions(
+    db: ReturnType<typeof tenantDb>,
+    tenant: string,
+    contractLineId: string,
+    effectiveOnOrBefore: string,
+    clientContractId: string | null,
+  ): Promise<
+    Array<{
+      revision_id: string;
+      client_contract_id: string | null;
+      service_id: string;
+      config_id: string;
+      quantity: number | string;
+      unit_rate_cents: number | string | null;
+      price_policy: string | null;
+      version: number | string | null;
+      effective_period_start: string | Date;
+      created_at?: string | Date | null;
+      updated_at?: string | Date | null;
+    }>
+  > {
+    const baseRowsRaw = await db
+      .table("contract_line_unit_pricing_revisions")
+      .where({
+        tenant,
+        contract_line_id: contractLineId,
+      })
+      .where("effective_period_start", "<=", effectiveOnOrBefore)
+      .orderBy("effective_period_start", "desc")
+      .orderBy("created_at", "desc");
+    const baseRows = Array.isArray(baseRowsRaw)
+      ? baseRowsRaw.map((row: any) => ({
+          ...row,
+          client_contract_id: null as string | null,
+        }))
+      : [];
+
+    let assignmentRows: any[] = [];
+    if (
+      clientContractId &&
+      this.knex &&
+      typeof this.knex.schema?.hasTable === "function" &&
+      (await this.knex.schema.hasTable("contract_assignment_unit_pricing_revisions"))
+    ) {
+      const assignmentRowsRaw = await db
+        .table("contract_assignment_unit_pricing_revisions")
+        .where({
+          tenant,
+          client_contract_id: clientContractId,
+          contract_line_id: contractLineId,
+        })
+        .where("effective_period_start", "<=", effectiveOnOrBefore)
+        .orderBy("effective_period_start", "desc")
+        .orderBy("version", "desc")
+        .orderBy("created_at", "desc");
+      if (Array.isArray(assignmentRowsRaw)) {
+        assignmentRows = assignmentRowsRaw;
+      }
+    }
+
+    if (assignmentRows.length === 0) {
+      return baseRows;
+    }
+
+    const toTimestampMs = (value: unknown): number => {
+      if (value instanceof Date) return value.getTime();
+      if (typeof value === "string" && value.length > 0) {
+        const parsed = Date.parse(value);
+        return Number.isNaN(parsed) ? 0 : parsed;
+      }
+      return 0;
+    };
+
+    return [...baseRows, ...assignmentRows].sort((a, b) => {
+      const startA = normalizeRecurringBoundary(a.effective_period_start);
+      const startB = normalizeRecurringBoundary(b.effective_period_start);
+      if (startA !== startB) return startA > startB ? -1 : 1;
+      const scopeA = a.client_contract_id ? 0 : 1;
+      const scopeB = b.client_contract_id ? 0 : 1;
+      if (scopeA !== scopeB) return scopeA - scopeB;
+      const verA = Number(a.version ?? 1);
+      const verB = Number(b.version ?? 1);
+      if (verA !== verB) return verB - verA;
+      return toTimestampMs(b.created_at) - toTimestampMs(a.created_at);
+    });
+  }
+
   private async hasExistingServicePeriodCharge(
     clientContractLineId: string,
     servicePeriodStart: ISO8601String,
     servicePeriodEnd: ISO8601String,
     billingTiming: "arrears" | "advance",
+    clientContractId?: string | null,
   ): Promise<boolean> {
+    const effectiveClientContractId = clientContractId ?? this.activeFixedChargeClientContractId;
     await this.initKnex();
     if (!this.knex || !this.tenant) {
       throw new Error("Database connection not initialized");
@@ -7802,6 +8302,17 @@ export class BillingEngine {
       "iid.config_id",
       "clsc.config_id",
     );
+    if (effectiveClientContractId) {
+      db.tenantJoin(
+        existingChargeQuery,
+        "invoice_charges as ic",
+        "ic.item_id",
+        "iid.item_id",
+      );
+      existingChargeQuery.where((qb) => {
+        qb.where("ic.client_contract_id", effectiveClientContractId).orWhereNull("ic.client_contract_id");
+      });
+    }
 
     const existing = await existingChargeQuery
       .where("clsc.contract_line_id", clientContractLineId)
@@ -7817,21 +8328,31 @@ export class BillingEngine {
     const servicePeriodEndExclusive = toISODate(
       toPlainDate(servicePeriodEnd).add({ days: 1 }),
     );
-    const recurringLinkedCharge = await db
-      .table("recurring_service_periods")
+    const recurringQuery = db
+      .table("recurring_service_periods as rsp")
       // A cadence prepaid block fee is the other advance stream a line can bill.
-      .whereIn("charge_family", ["fixed", "prepaid_block"])
-      .where("due_position", billingTiming)
-      .whereNotNull("invoice_id")
-      .where("obligation_id", clientContractLineId)
-      .where("service_period_start", servicePeriodStart)
-      .where(function matchServicePeriodEnd() {
-        this.where("service_period_end", servicePeriodEnd).orWhere(
-          "service_period_end",
+      .whereIn("rsp.charge_family", ["fixed", "prepaid_block"])
+      .where("rsp.due_position", billingTiming)
+      .whereNotNull("rsp.invoice_id")
+      .where("rsp.obligation_id", clientContractLineId)
+      .where("rsp.service_period_start", servicePeriodStart)
+      .where((qb) => {
+        qb.where("rsp.service_period_end", servicePeriodEnd).orWhere(
+          "rsp.service_period_end",
           servicePeriodEndExclusive,
         );
-      })
-      .first("record_id");
+      });
+    if (effectiveClientContractId) {
+      const assignment = await db
+        .table("client_contracts")
+        .where({ client_contract_id: effectiveClientContractId })
+        .first<{ client_id: string } | undefined>("client_id");
+      if (assignment?.client_id) {
+        db.tenantJoin(recurringQuery, "invoices as inv", "inv.invoice_id", "rsp.invoice_id");
+        recurringQuery.where("inv.client_id", assignment.client_id);
+      }
+    }
+    const recurringLinkedCharge = await recurringQuery.first("rsp.record_id");
 
     return Boolean(recurringLinkedCharge);
   }
@@ -7914,6 +8435,13 @@ export class BillingEngine {
 
       console.log(`Recalculating invoice ${invoiceId}`);
 
+      // Consistent lock order across billing mutations: acquire tenant billing
+      // lock before taking row locks on `invoices` or adjustment ledgers.
+      const hasRealSqlTrx = typeof trx.raw === "function";
+      if (hasRealSqlTrx) {
+        await lockTenantBilling(trx, tenant);
+      }
+
       const invoice = await db
         .table("invoices")
         .where({
@@ -7925,6 +8453,25 @@ export class BillingEngine {
 
       if (!invoice) {
         throw new Error(`Invoice ${invoiceId} not found in tenant ${tenant}`);
+      }
+
+      // Protected-snapshot immutability: finalized, paid, cancelled, exporting,
+      // or exported invoices must never be recalculated or mutated under races.
+      const normalizedStatus =
+        typeof invoice.status === "string" ? invoice.status.trim().toLowerCase() : "";
+      if (
+        invoice.finalized_at != null ||
+        (normalizedStatus.length > 0 && normalizedStatus !== "draft")
+      ) {
+        return;
+      }
+      if (hasRealSqlTrx) {
+        if (
+          (await findInvoiceExportInProgress(trx as unknown as Knex, tenant, invoiceId)) ||
+          (await findInvoiceAccountingMapping(trx as unknown as Knex, tenant, invoiceId))
+        ) {
+          return;
+        }
       }
 
       const client = await db
@@ -7958,7 +8505,12 @@ export class BillingEngine {
       // true-up onto this editable draft, then re-derive automatic discounts
       // from the reconciled rows through the shared evaluator, before tax.
       await releaseOrphanedContractAdjustments({ trx, tenant });
-      await reconcileContractChangeAdjustmentsForInvoice({ trx, tenant, invoiceId });
+      await reconcileContractChangeAdjustmentsForInvoice({
+        trx,
+        tenant,
+        invoiceId,
+        billingLockHeld: hasRealSqlTrx,
+      });
       await reconcileAutomaticInvoiceAdjustments({ trx, tenant, invoiceId });
       // Step 1: Recalculate and distribute tax across all items using the service function
       console.log(
@@ -8000,6 +8552,19 @@ export class BillingEngine {
         });
 
       await reconcileInvoiceAdjustmentTransaction(trx, tenant, invoice, Math.round(subtotal + tax));
+
+      // Refresh draft marketplace licence evidence snapshot while this invoice
+      // remains an editable draft (zero queries/locks on CE or unbound invoices;
+      // finalized/protected snapshots are never mutated).
+      await captureDraftInvoiceMarketplaceEvidenceSnapshotBridge(trx, tenant, {
+        invoiceId,
+        invoice: {
+          ...invoice,
+          subtotal: Math.round(subtotal),
+          tax: Math.round(tax),
+          total_amount: Math.round(subtotal + tax),
+        },
+      });
     };
 
     if (existingTransaction) {

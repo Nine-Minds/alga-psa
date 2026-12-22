@@ -214,6 +214,12 @@ export interface TenantCreationWorkflowState {
   error?: string;
   progress: number; // 0-100
   customerTracking?: CustomerTrackingState;
+  /** Whether tenant_id was stamped on the bound Stripe customer. */
+  stripeCustomerStamp?: {
+    status: 'stamped' | 'already_stamped' | 'refused' | 'failed';
+    reason?: string;
+    error?: string;
+  };
 }
 
 // Signals for workflow control

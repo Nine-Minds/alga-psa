@@ -14,6 +14,14 @@ export interface OpportunityCloseGate {
   ): Promise<OpportunityCloseGateResult>;
 }
 
+/** A close gate refused the deal; `message` is the gate's reason. Distinguishes a refusal from a failure. */
+export class OpportunityCloseRefusedError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'OpportunityCloseRefusedError';
+  }
+}
+
 const closeGates = new Map<string, OpportunityCloseGate>();
 
 export function registerOpportunityCloseGate(gate: OpportunityCloseGate): void {
@@ -28,7 +36,7 @@ export async function runOpportunityCloseGates(
   for (const gate of closeGates.values()) {
     const result = await gate.canClose(trx, tenant, opportunityId);
     if (!result.ok) {
-      throw new Error(result.reason || 'Opportunity cannot be closed');
+      throw new OpportunityCloseRefusedError(result.reason || 'Opportunity cannot be closed');
     }
   }
 }

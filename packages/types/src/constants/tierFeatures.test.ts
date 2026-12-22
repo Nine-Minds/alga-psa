@@ -62,6 +62,7 @@ describe('tierFeatures', () => {
         TIER_FEATURES.CONTRACT_SIMULATOR,
         TIER_FEATURES.CREDENTIALS,
         TIER_FEATURES.SERVICE_PRINCIPALS,
+        TIER_FEATURES.CLIENT_SERVICE_SUMMARY,
       ]);
     });
   });

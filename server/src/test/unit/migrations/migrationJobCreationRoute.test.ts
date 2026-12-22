@@ -101,11 +101,11 @@ function post(body: unknown): Request {
 }
 
 async function connectWiseSet(): Promise<string[]> {
-  const { CONNECTWISE_EXPORT_FILES } = await import('@alga-psa/jobs/lib/migrations/connectWiseUpload');
-  CONNECTWISE_EXPORT_FILES.forEach((name, index) => {
+  const { CONNECTWISE_REQUIRED_FILES } = await import('@alga-psa/jobs/lib/migrations/connectWiseUpload');
+  CONNECTWISE_REQUIRED_FILES.forEach((name, index) => {
     hoisted.sessions.set(FILE_IDS[index], { file_id: FILE_IDS[index], file_name: name, declared_size: 2048 });
   });
-  return FILE_IDS.slice(0, CONNECTWISE_EXPORT_FILES.length);
+  return FILE_IDS.slice(0, CONNECTWISE_REQUIRED_FILES.length);
 }
 
 describe('migration job creation endpoint', () => {
@@ -144,6 +144,20 @@ describe('migration job creation endpoint', () => {
     expect(JSON.parse(hoisted.inserted[0].source_file_ids as string)).toEqual(fileIds);
     // Every read is tenant-scoped; the request never names a tenant.
     for (const call of hoisted.tenantDb.mock.calls) expect(call[1]).toBe('tenant-1');
+  });
+
+  it('stores upload exclusions and permits the corresponding files to be absent', async () => {
+    const fileIds = (await connectWiseSet()).slice(0, -1);
+    const { POST } = await import('@/app/api/migrations/jobs/route');
+    const create = (excludeRecordTypes: unknown) => POST(post({ fileIds, sourceType: 'connectwise-psa-csv', excludeRecordTypes }));
+    for (const invalid of ['assets', ['unknown'], [null]]) {
+      expect((await (await create(invalid)).json()).error).toBe('AMP_PULL_RECORD_TYPE_INVALID');
+    }
+    expect((await (await create(['tickets'])).json()).error).toBe('AMP_PULL_RECORD_TYPE_REQUIRED');
+    expect((await create(['contracts', 'assets'])).status).toBe(201);
+    expect(hoisted.inserted).toHaveLength(1);
+    expect(JSON.parse(String(hoisted.inserted[0].pull_options))).toEqual({ excludeRecordTypes: ['assets', 'contracts'] });
+    expect(hoisted.inserted[0].source_origin).not.toBe('pull');
   });
 
   it('schedules migration_prepare for the job it created', async () => {
@@ -204,8 +218,8 @@ describe('migration job creation endpoint', () => {
 
   it('rejects an incomplete ConnectWise set, naming what is missing', async () => {
     const fileIds = await connectWiseSet();
-    const { CONNECTWISE_EXPORT_FILES } = await import('@alga-psa/jobs/lib/migrations/connectWiseUpload');
-    const dropped = CONNECTWISE_EXPORT_FILES[4];
+    const { CONNECTWISE_REQUIRED_FILES } = await import('@alga-psa/jobs/lib/migrations/connectWiseUpload');
+    const dropped = CONNECTWISE_REQUIRED_FILES[4];
     hoisted.sessions.delete(fileIds[4]);
     const { POST } = await import('@/app/api/migrations/jobs/route');
     const response = await POST(post({ fileIds: fileIds.filter((_, index) => index !== 4), sourceType: 'connectwise-psa-csv' }));
@@ -318,31 +332,25 @@ describe('migration job creation endpoint', () => {
     expect(hoisted.scheduleJob).toHaveBeenCalledTimes(1);
   });
 
-  it('refuses a convertible selection larger than one conversion can hold', async () => {
+  it('accepts a streamed selection beyond the old conversion ceiling', async () => {
     const fileIds = await connectWiseSet();
-    const { MAX_CONVERTIBLE_SOURCE_BYTES } = await import('@alga-psa/jobs/lib/migrations/conversionThresholds');
-    // Each file is inside the storage upload limit, but together they are more
-    // than the conversion thread's measured ceiling can hold — which the
-    // operator has to be told before the bytes move, not a quarter of an hour
-    // later through `memory_limit`.
+    // Each file is within storage policy; their total exceeds the old 64 MiB cap.
     for (const id of fileIds) {
-      hoisted.sessions.set(id, { ...hoisted.sessions.get(id)!, declared_size: Math.ceil(MAX_CONVERTIBLE_SOURCE_BYTES / 4) });
+      hoisted.sessions.set(id, { ...hoisted.sessions.get(id)!, declared_size: Math.ceil((64 * 1024 * 1024) / 4) });
     }
     const { POST } = await import('@/app/api/migrations/jobs/route');
     const response = await POST(post({ fileIds, sourceType: 'connectwise-psa-csv' }));
 
-    expect(response.status).toBe(400);
-    expect(await response.json()).toEqual({ error: 'AMP_CONVERSION_SIZE_EXCEEDED' });
-    expect(hoisted.inserted).toHaveLength(0);
-    expect(hoisted.scheduleJob).not.toHaveBeenCalled();
+    expect(response.status).toBe(201);
+    expect(hoisted.inserted).toHaveLength(1);
+    expect(hoisted.scheduleJob).toHaveBeenCalledTimes(1);
   });
 
-  it('accepts a convertible selection at the conversion ceiling', async () => {
+  it('accepts a convertible selection at the former conversion ceiling', async () => {
     const fileIds = await connectWiseSet();
-    const { MAX_CONVERTIBLE_SOURCE_BYTES } = await import('@alga-psa/jobs/lib/migrations/conversionThresholds');
     // The incident's own 57 MB export is inside this, which is the point of the
     // number: the shape this whole change exists to import still imports.
-    const each = Math.floor(MAX_CONVERTIBLE_SOURCE_BYTES / fileIds.length);
+    const each = Math.floor((64 * 1024 * 1024) / fileIds.length);
     for (const id of fileIds) {
       hoisted.sessions.set(id, { ...hoisted.sessions.get(id)!, declared_size: each });
     }
@@ -351,5 +359,61 @@ describe('migration job creation endpoint', () => {
 
     expect(response.status).toBe(201);
     expect(hoisted.inserted).toHaveLength(1);
+  });
+
+  it('creates a HaloPSA job from the files of a pull, and names the missing ones', async () => {
+    const { HALOPSA_REQUIRED_UPLOAD_FILES } = await import('@alga-psa/jobs/lib/migrations/haloPsaUpload');
+    const fileIds = HALOPSA_REQUIRED_UPLOAD_FILES.map((name, index) => {
+      const id = `${index}aaaaaaa-1111-4111-8111-111111111111`;
+      hoisted.sessions.set(id, { file_id: id, file_name: name, declared_size: 2048 });
+      return id;
+    });
+    const { POST } = await import('@/app/api/migrations/jobs/route');
+    const response = await POST(post({ fileIds, sourceType: 'halopsa-rest', sourceAccountKey: 'Primary' }));
+    expect(response.status).toBe(201);
+    expect(hoisted.inserted.at(-1)).toMatchObject({
+      source_type: 'halopsa-rest', source_file_name: 'HaloPSA', source_account_key: 'Primary', entity_type: null, state: 'uploaded',
+    });
+
+    const incomplete = await POST(post({ fileIds: fileIds.slice(0, -1), sourceType: 'halopsa-rest' }));
+    expect(incomplete.status).toBe(400);
+    expect(await incomplete.json()).toEqual({ error: 'AMP_HALO_FEED_MISSING', files: ['Assets.csv'] });
+  });
+
+  it('creates a Snipe-IT job from uploaded JSON feeds and refuses missing hardware.json or unknown filenames', async () => {
+    hoisted.sessions.set(FILE_IDS[0], { file_id: FILE_IDS[0], file_name: 'hardware.json', declared_size: 2048 });
+    hoisted.sessions.set(FILE_IDS[1], { file_id: FILE_IDS[1], file_name: 'companies.json', declared_size: 512 });
+    hoisted.sessions.set(FILE_IDS[2], { file_id: FILE_IDS[2], file_name: 'activity.json', declared_size: 1024 });
+    const { POST } = await import('@/app/api/migrations/jobs/route');
+
+    const ok = await POST(post({
+      fileIds: [FILE_IDS[0], FILE_IDS[1], FILE_IDS[2]],
+      sourceType: 'snipeit',
+      sourceAccountKey: 'snipe-main',
+    }));
+    expect(ok.status).toBe(201);
+    expect(hoisted.inserted.at(-1)).toMatchObject({
+      source_type: 'snipeit',
+      source_file_name: 'Snipe-IT',
+      source_account_key: 'snipe-main',
+      entity_type: null,
+      state: 'uploaded',
+    });
+    expect(hoisted.scheduleJob).toHaveBeenCalledTimes(1);
+
+    const missingHardware = await POST(post({
+      fileIds: [FILE_IDS[1]],
+      sourceType: 'snipeit',
+    }));
+    expect(missingHardware.status).toBe(400);
+    expect(await missingHardware.json()).toEqual({ error: 'AMP_SNIPEIT_FEED_MISSING', files: ['hardware.json'] });
+
+    hoisted.sessions.set(FILE_IDS[3], { file_id: FILE_IDS[3], file_name: 'secrets.json', declared_size: 128 });
+    const unknownFile = await POST(post({
+      fileIds: [FILE_IDS[0], FILE_IDS[3]],
+      sourceType: 'snipeit',
+    }));
+    expect(unknownFile.status).toBe(400);
+    expect(await unknownFile.json()).toEqual({ error: 'AMP_SNIPEIT_FEED_UNKNOWN', files: ['secrets.json'] });
   });
 });

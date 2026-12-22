@@ -67,6 +67,7 @@ function makeWebhook(overrides: Partial<WebhookRecord> = {}): WebhookRecord {
 function buildKnexFactory(opts: {
   firstFailureAttemptedAt: Date | null;
   updateReturnsRow: boolean;
+  ownerKind?: string;
   user: { email: string | null; first_name: string | null; last_name: string | null } | null;
 }) {
   const updateCalls: Array<Record<string, unknown>> = [];
@@ -79,7 +80,7 @@ function buildKnexFactory(opts: {
           fn({ andWhere: () => chain });
           return chain;
         },
-        whereNot: () => chain,
+        whereNotIn: () => chain,
         orderBy: () => chain,
         select: () => chain,
         first: async () =>
@@ -106,6 +107,7 @@ function buildKnexFactory(opts: {
                   tenant: TENANT,
                   name: 'Always-failing webhook',
                   created_by_user_id: OWNER_USER_ID,
+                  owner_kind: opts.ownerKind ?? 'tenant',
                 },
               ]
             : [],
@@ -171,6 +173,21 @@ describe('maybeAutoDisable (T028)', () => {
       userId: OWNER_USER_ID,
     });
     expect(emailArgs[0].subject).toMatch(/Always-failing webhook/);
+  });
+
+  it('disables a failing MCP subscription without emailing anyone', async () => {
+    const factory = buildKnexFactory({
+      firstFailureAttemptedAt: new Date(Date.now() - 25 * 60 * 60 * 1000),
+      updateReturnsRow: true,
+      ownerKind: 'mcp_user',
+      user: { email: 'owner@example.com', first_name: 'Sam', last_name: 'Sender' },
+    });
+    dbState.knexFactory = factory.factory;
+
+    await maybeAutoDisable(makeWebhook({ ownerKind: 'mcp_user' }));
+
+    expect(factory.updateCalls).toHaveLength(1);
+    expect(emailState.sendEmailMock).not.toHaveBeenCalled();
   });
 
   it('does not auto-disable when the failure streak is younger than 24h', async () => {

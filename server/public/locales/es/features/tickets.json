@@ -207,7 +207,6 @@
       "internalHelper": "Omite también sus correos y notificaciones en la aplicación"
     }
   },
-  "backToTickets": "Volver a los tickets",
   "createNew": "Crear nuevo ticket",
   "createButton": "Crear ticket de soporte",
   "viewAll": "Ver todos los tickets",
@@ -365,6 +364,7 @@
     "updatedAtBy": "Actualizado {{time}} por {{name}}",
     "byName": "por {{name}}",
     "openInNewTab": "Abrir en nueva pestaña",
+    "openFullTicketInNewTab": "Abrir el ticket completo en una nueva pestaña",
     "actions": "Acciones",
     "linkedAssets": "Activos vinculados",
     "assetName": "Nombre",
@@ -618,8 +618,7 @@
         "audienceUnresolved": "Elige quién puede ver este comentario antes de publicarlo.",
         "unknownOutcome": "No pudimos confirmar que el comentario se publicó. Revisa la conversación antes de enviarlo de nuevo."
       },
-      "unavailable": "Este ticket no está disponible.",
-      "back": "Volver a Tickets de clientes"
+      "unavailable": "Este ticket no está disponible."
     },
     "opener": {
       "openedBy": "Abierto por correo electrónico de {{sender}}",
@@ -627,6 +626,14 @@
       "attachments_other": "{{count}} archivos adjuntos",
       "show": "Mostrar correo original",
       "hide": "Ocultar correo original"
+    },
+    "timeLog": {
+      "logTime": "Registrar tiempo",
+      "remove": "No registrar tiempo",
+      "fromStopwatch": "Del cronómetro. Al publicar se detiene.",
+      "fromTicketView": "Tiempo en este ticket. Ajústelo si es necesario.",
+      "chip": "Tiempo registrado con este comentario",
+      "unavailableScheduled": "No se puede registrar tiempo con un comentario programado"
     }
   },
   "responseState": {
@@ -651,6 +658,7 @@
     "clientPortal": "Creado a través del Portal de Cliente",
     "inboundEmail": "Creado a través de correo entrante",
     "api": "Creado a través de API",
+    "import": "Creado a través de importación",
     "other": "Creado a través de otro origen",
     "recurring": "Creado por programación recurrente"
   },
@@ -1755,8 +1763,7 @@
   "navigation": {
     "previousTicket": "Ticket anterior",
     "nextTicket": "Ticket siguiente",
-    "backTo": "Volver a",
-    "tickets": "Tickets"
+    "backTo": "Volver a"
   },
   "debug": {
     "commentMetadata": "Metadatos del comentario",
@@ -2120,7 +2127,8 @@
       "hr": "h",
       "hrs": "h",
       "min": "min"
-    }
+    },
+    "fromComment": "Desde el comentario"
   },
   "liveUpdates": {
     "editing": {
@@ -2433,7 +2441,9 @@
       "projectTasks": "Tareas del proyecto",
       "timeAndBilling": "Tiempo y facturación",
       "useContactLocation": "Usar la ubicación del contacto",
-      "remote": "Remota"
+      "remote": "Remota",
+      "contactPhone": "Teléfono del contacto",
+      "clientPhone": "Teléfono del cliente"
     },
     "timeline": {
       "subtitle": "Respuestas, tiempo y cambios del sistema en un solo lugar",
@@ -2694,6 +2704,7 @@
       "definitionNotFound": "No se encontró el ticket recurrente",
       "unknownTitleTokens": "Marcador(es) de título desconocido(s): {{tokens}}. Marcadores disponibles: {{available}}",
       "subcategoryNeedsCategory": "Una subcategoría requiere una categoría",
+      "skipNeedsAssetRule": "Omitir cuando ningún dispositivo coincide requiere una regla de activos; sin ella se omitiría cada ocurrencia.",
       "definitionArchived": "Los tickets recurrentes archivados son de solo lectura",
       "clientAlreadyAdded": "Ese cliente ya forma parte de este ticket recurrente",
       "invalidReferences": "{{problems}}"
@@ -2730,7 +2741,8 @@
       "schedule": "Programación",
       "behaviour": "Comportamiento",
       "overrides": "Anulaciones para esta programación",
-      "dispatch": "Despacho"
+      "dispatch": "Despacho",
+      "assets": "Activos"
     },
     "fields": {
       "board": "Tablero",
@@ -2764,7 +2776,9 @@
       "empty": "Aún no se ha generado nada.",
       "reasons": {
         "clientInactive": "El cliente estaba inactivo",
-        "previousOpen": "El ticket {{number}} de la ocurrencia anterior sigue abierto"
+        "previousOpen": "El ticket {{number}} de la ocurrencia anterior sigue abierto",
+        "noMatchingAssets": "Ningún dispositivo coincidió con la regla de activos de este cliente",
+        "invalidAssetRule": "No se pudo leer la regla de activos; edite los activos del calendario: {{detail}}"
       },
       "status": {
         "created": "Creado",
@@ -2776,7 +2790,6 @@
     "editor": {
       "created": "Ticket recurrente creado. Agregue los clientes para los que debe ejecutarse.",
       "saved": "Ticket recurrente guardado",
-      "back": "Tickets recurrentes",
       "newTitle": "Nuevo ticket recurrente",
       "archivedNotice": "Este ticket recurrente está archivado y ya no se puede modificar.",
       "clientsAfterSave": "Primero guarde el ticket recurrente y luego agregue los clientes para los que debe ejecutarse.",
@@ -2953,6 +2966,61 @@
     },
     "overridesSection": {
       "intro": "Deje un grupo desactivado para usar la plantilla. Cada cliente puede anularlos de nuevo."
+    },
+    "assetRule": {
+      "intro": "La lista de activos de cada cliente siempre se vincula. Una regla agrega los dispositivos que coinciden con ella, calculados para ese cliente cuando se crea el ticket; por ejemplo, los dispositivos con actualizaciones pendientes para un ticket mensual de revisión de parches. Los dispositivos inactivos o retirados nunca coinciden.",
+      "enable": "Vincular activos mediante una regla",
+      "enableHelp": "Sin ninguna condición activada se vincula cada dispositivo en servicio del cliente (hasta 500).",
+      "allMustHold": "Cada condición que active debe cumplirse para que un dispositivo se vincule. Un dispositivo que no informa nada sobre una condición nunca la cumple.",
+      "skipWhenNone": "Omitir la ocurrencia cuando ningún dispositivo coincide",
+      "skipWhenNoneHelp": "La ocurrencia se registra como omitida, con el motivo, en lugar de crear un ticket. Decide la regla: la ocurrencia se omite cuando la regla no encuentra nada, incluso para un cliente cuya propia lista de activos no está vacía.",
+      "antivirusHelp": "La coincidencia no distingue mayúsculas de minúsculas. AlgaPSA almacena {{known}}, pero si un proveedor informa su propia palabra se guarda tal como llegó.",
+      "conditions": {
+        "pendingPatches": "Parches pendientes, al menos",
+        "notSeenForDays": "Sin ser visto por el RMM durante más de (días)",
+        "lastRebootOlderThanDays": "Último reinicio anterior a (días)",
+        "warrantyEndsWithinDays": "La garantía termina dentro de (días)",
+        "diskUtilization": "Uso de disco, al menos (%)",
+        "failedPatches": "Parches fallidos",
+        "agentStatus": "Estado del agente RMM",
+        "antivirusStatus": "El estado del antivirus es",
+        "assetTypes": "Solo estos tipos de activo",
+        "rmmManaged": "Solo dispositivos con agente RMM"
+      },
+      "failedPatches": {
+        "some": "Informa parches fallidos",
+        "none": "Informa cero parches fallidos"
+      },
+      "rmmManaged": {
+        "managed": "Solo dispositivos administrados por RMM",
+        "unmanaged": "Solo dispositivos sin agente RMM"
+      },
+      "preview": {
+        "heading": "Dispositivos que coinciden ahora con la regla de activos",
+        "note": "Se vuelve a calcular para cada cliente cuando se crea su ticket, así que lo que se vincule entonces puede variar. Solo ve los dispositivos que puede leer.",
+        "loading": "Contando dispositivos coincidentes…",
+        "count": "Dispositivos que coinciden ahora: {{total}}",
+        "countTruncated": "Dispositivos que coinciden ahora: al menos {{total}}, y coinciden más de los que enumera esta vista previa",
+        "everyClientNote": "Se cuenta en todos los clientes, no solo en los clientes de este calendario. La sección Clientes indica la cantidad de cada cliente para el que se ejecuta el calendario.",
+        "none": "Ningún dispositivo coincide ahora"
+      },
+      "summary": {
+        "pendingPatches": "parches pendientes: {{value}}",
+        "failedPatches": "parches fallidos: {{value}}",
+        "agentStatus": "agente: {{status}}",
+        "lastSeen": "visto por última vez: {{date}}",
+        "lastReboot": "último reinicio: {{date}}",
+        "warrantyEnds": "la garantía termina: {{date}}",
+        "diskUse": "uso de disco: {{percent}} %",
+        "antivirusStatus": "estado del antivirus: {{status}}"
+      },
+      "comment": {
+        "heading": "Dispositivos que coinciden con la regla de activos de este calendario: {{total}}",
+        "moreLines": "y {{total}} más vinculados a este ticket",
+        "notLinked": "Coinciden pero no se vincularon, porque la propia lista de activos del cliente ya ocupa los {{cap}} vínculos de este ticket: {{total}}",
+        "moreNotLinked": "y {{total}} más sin vincular",
+        "truncated": "Coincidieron más dispositivos de los que un ticket puede vincular ({{cap}}); acote la regla si los demás también necesitan trabajo."
+      }
     }
   },
   "stopwatch": {
@@ -3047,7 +3115,6 @@
       "add": "Añadir campo"
     },
     "editor": {
-      "back": "Plantillas de tickets",
       "newTitle": "Nueva plantilla de ticket",
       "created": "Plantilla creada",
       "saved": "Plantilla guardada",
@@ -3198,7 +3265,6 @@
     },
     "loading": "Cargando…",
     "editor": {
-      "back": "Respuestas predefinidas",
       "newTitle": "Nueva respuesta predefinida",
       "save": "Guardar",
       "saving": "Guardando…",
@@ -3596,5 +3662,22 @@
     "loading": "Cargando categorías...",
     "loadError": "No se pudieron cargar las categorías. Inténtelo de nuevo.",
     "retry": "Reintentar"
+  },
+  "attachmentEmail": {
+    "attachedFiles": "Archivos adjuntos:",
+    "providerLimit": "Algunos archivos no se pudieron adjuntar por los límites del proveedor de correo electrónico. Descárguelos en el plazo de una hora verificando la dirección de correo electrónico que recibió este mensaje. No necesita una cuenta del portal del cliente.",
+    "downloadPreamble": "Descargue los archivos adjuntos en el plazo de una hora (verifique la dirección de correo electrónico del destinatario; no necesita una cuenta del portal del cliente):",
+    "download": {
+      "title": "Descargar archivo adjunto",
+      "verifyIntro": "Verifique su dirección de correo electrónico para descargar este archivo adjunto. No necesita una cuenta del portal del cliente.",
+      "codeIntro": "Ingrese el código de seis dígitos enviado a la dirección de correo electrónico que recibió el enlace del archivo adjunto. Si no llega ningún código en un minuto, abra el enlace desde su correo electrónico otra vez para solicitar uno nuevo.",
+      "emailLabel": "Dirección de correo electrónico",
+      "codeLabel": "Código del correo electrónico",
+      "sendCode": "Enviar código de verificación",
+      "submit": "Descargar",
+      "unavailable": "El enlace del archivo adjunto no es válido, venció o ya no está disponible.",
+      "codeEmailSubject": "Su código para descargar el archivo adjunto",
+      "codeEmailBody": "Su código para descargar el archivo adjunto es {{code}}. Vence en diez minutos. Si no lo solicitó, ignore este correo electrónico."
+    }
   }
 }

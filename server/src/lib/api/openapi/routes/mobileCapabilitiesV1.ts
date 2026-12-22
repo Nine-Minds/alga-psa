@@ -39,6 +39,7 @@ export function registerMobileCapabilitiesV1Routes(registry: ApiOpenApiRegistry)
           projects: zOpenApi.boolean().describe('Project tasks on mobile (project:read; PSA product only).'),
           assets: zOpenApi.boolean().describe('Asset browsing on mobile (asset:read; PSA product only).'),
           assetAudit: zOpenApi.boolean().describe('Site audits on mobile (asset:read AND asset:update; PSA product only).'),
+          assetsUpdate: zOpenApi.boolean().describe('Check an asset in by scan on mobile (asset:read AND asset:update; PSA product only; never for operational-only sessions).'),
           clientsCreate: zOpenApi.boolean(),
           clientsUpdate: zOpenApi.boolean(),
           contactsCreate: zOpenApi.boolean(),

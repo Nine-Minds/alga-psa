@@ -4,6 +4,7 @@ const state = vi.hoisted(() => ({
   updates: [] as Array<{ table: string; payload: Record<string, unknown> }>,
   inserts: [] as Array<{ table: string; merge: string[] }>,
   revalidated: [] as string[],
+  membershipRemoved: false,
 }));
 
 vi.mock('next/cache', () => ({
@@ -15,12 +16,18 @@ vi.mock('@alga-psa/db', () => ({
   createTenantKnex: async () => ({ knex: {}, tenant: 'tenant-a' }),
   withTransaction: async (_db: unknown, fn: (trx: unknown) => Promise<unknown>) =>
     fn({ fn: { now: () => 'now()' } }),
-  tenantDb: () => ({
+  tenantDb: (_trx: unknown, tenant: string) => ({
     table: (table: string) => {
+      let clientId: string | undefined;
+      let requireLiveMembership = false;
       const query: any = {
-        where: () => query,
-        whereNull: () => query,
+        where: (criteria: { client_id?: string }) => { clientId = criteria.client_id; return query; },
+        forShare: () => query,
+        first: async () => table === 'clients' && tenant === 'tenant-a' && clientId === 'client-a'
+          ? { client_id: clientId } : undefined,
+        whereNull: (column: string) => { requireLiveMembership = column === 'deleted_at'; return query; },
         update: (payload: Record<string, unknown>) => {
+          if (requireLiveMembership && state.membershipRemoved) return Promise.resolve(0);
           state.updates.push({ table, payload });
           return Promise.resolve(1);
         },
@@ -48,6 +55,7 @@ describe('tenant company identity mutations', () => {
     state.updates = [];
     state.inserts = [];
     state.revalidated = [];
+    state.membershipRemoved = false;
   });
 
   it.each([
@@ -61,6 +69,19 @@ describe('tenant company identity mutations', () => {
     // location, so assigning or reassigning it has to invalidate everything a
     // branding save invalidates — otherwise the portal keeps the old answer.
     expect(state.revalidated).toEqual(['tenant-branding', 'tenant-portal-config']);
+  });
+
+  it.each([addClientToTenant, setDefaultClient])('rejects a missing or foreign client before writing (%#)', async (action) => {
+    await expect(action('client-b')).rejects.toThrow('Client not found');
+    expect(state.inserts).toEqual([]);
+    expect(state.updates).toEqual([]);
+    expect(state.revalidated).toEqual([]);
+  });
+
+  it('aborts the transaction if the selected company has been removed', async () => {
+    state.membershipRemoved = true;
+    await expect(setDefaultClient('client-a')).rejects.toThrow('Tenant company not found');
+    expect(state.revalidated).toEqual([]);
   });
 
   it('soft-deletes the company without touching any other column', async () => {

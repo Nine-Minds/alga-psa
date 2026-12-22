@@ -42,6 +42,14 @@ describe('tenant suspension chokepoint gates', () => {
   it('T019: marketing tenant enumeration excludes suspended tenants', () => {
     const source = read('ee/temporal-workflows/src/activities/marketing-activities.ts');
     expect(source).toMatch(/listMarketingTenantIds[\s\S]*?\.whereNull\('suspended_at'\)/);
+
+    // Per-job discovery of tenants with due work.
+    const posts = read('packages/marketing/src/lib/posts.ts');
+    expect(posts).toMatch(/function selectUnsuspendedTargetTenants[\s\S]*?\.whereNull\('tn\.suspended_at'\)/);
+    expect(posts).toMatch(/function listTenantsWithDuePostFlips[\s\S]*?return selectUnsuspendedTargetTenants\(/);
+    expect(posts).toMatch(/function listTenantsWithStaleTargets[\s\S]*?return selectUnsuspendedTargetTenants\(/);
+    const sequences = read('packages/marketing/src/lib/sequences.ts');
+    expect(sequences).toMatch(/function listTenantsWithDueSequenceSteps[\s\S]*?\.whereNull\('tn\.suspended_at'\)/);
   });
 
   it('T020: CE scheduled-jobs enumeration excludes suspended tenants', () => {
@@ -56,7 +64,7 @@ describe('tenant suspension chokepoint gates', () => {
 
     const activities = read('ee/temporal-workflows/src/activities/entra-sync-activities.ts');
     expect(activities).toContain('isTenantSuspended(await getAdminConnection(), input.tenantId)');
-    expect(activities).toContain('return { mappings: [] }');
+    expect(activities).toContain('return { mappings: [], directories: [] }');
   });
 
   it('T022: time-period chain is owned by the maintenance fan-out, which skips suspended tenants', () => {

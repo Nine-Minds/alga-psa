@@ -20,7 +20,7 @@ import { EventEmailRetryQueue } from './notifications/EventEmailRetryQueue';
 import { registerAuthEmailProvider } from '@alga-psa/auth';
 import { broadcastNotification, runPostCreationHooks } from '@alga-psa/notifications';
 import { registerWorkflowInAppNotificationDispatcher } from '@alga-psa/shared/workflow/runtime';
-import { registerWorkflowEmailProvider } from '@alga-psa/workflows/runtime';
+import { registerWorkflowDocumentPreviewGenerator, registerWorkflowEmailProvider } from '@alga-psa/workflows/runtime';
 import { registerWorkflowScheduleJobRunner } from '@alga-psa/workflows/lib/jobRunnerProvider';
 import { getRedisClient } from '../config/redisConfig';
 import { registerEnterpriseStorageProviders } from './storage/registerEnterpriseStorageProviders';
@@ -87,6 +87,18 @@ export async function initializeApp() {
       logger.error('Failed to register the SLA integration:', error);
     }
 
+    // The comment composer's "log time": the time entry is written on the comment's transaction.
+    try {
+      const { registerCommentTimeEntryIntegration } = await import(
+        '@alga-psa/msp-composition/tickets/registerCommentTimeEntryIntegration'
+      );
+      registerCommentTimeEntryIntegration();
+      const { assertCommentTimeEntryWriterRegistered } = await import('@alga-psa/tickets/lib/commentTimeEntryHooks');
+      assertCommentTimeEntryWriterRegistered('server/initializeApp');
+    } catch (error) {
+      logger.error('Failed to register the comment time entry integration:', error);
+    }
+
     // The one board create, for the callers that cannot import the tickets package: the
     // reference-data board import creates a board through this registration rather than inserting
     // one of its own (F111).
@@ -100,6 +112,19 @@ export async function initializeApp() {
       logger.info('Board lifecycle registered');
     } catch (error) {
       logger.error('Failed to register the board lifecycle:', error);
+    }
+
+    // Accounting auto-export for vendor bills: inventory opens the bill, billing queues the export,
+    // and inventory cannot import billing (billing already depends on it).
+    try {
+      const { registerVendorBillAutoExporter } = await import('@alga-psa/inventory/lib/vendorBillAutoExport');
+      registerVendorBillAutoExporter(async (knex, tenant, billId) => {
+        const { enqueueVendorBillAutoExport } = await import('@alga-psa/billing/runtime');
+        await enqueueVendorBillAutoExport(knex, tenant, billId);
+      });
+      logger.info('Vendor bill auto-export registered');
+    } catch (error) {
+      logger.error('Failed to register vendor bill auto-export:', error);
     }
 
     // Admin notifications for quarantined inbound email. The quarantine row is
@@ -191,6 +216,10 @@ export async function initializeApp() {
       StaticTemplateProcessor: StaticTemplateProcessor as any,
       EmailProviderManager: EmailProviderManager as any,
       buildTenantPortalUrl,
+    });
+    registerWorkflowDocumentPreviewGenerator(async (documentId) => {
+      const { generatePreviewsForDocument } = await import('@alga-psa/documents/lib/documentPreviewGenerator');
+      return generatePreviewsForDocument(documentId);
     });
     registerWorkflowInAppNotificationDispatcher(async (notification) => {
       await broadcastNotification(notification).catch((err) => {

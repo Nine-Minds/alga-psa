@@ -143,6 +143,7 @@
     }
   },
   "runDetails": {
+    "invalidInteractionType": "⟦Ŧħḗ şḗŀḗƈŧḗḓ īƞŧḗřȧƈŧīȯƞ ŧẏƥḗ īş ŭƞȧṽȧīŀȧƀŀḗ. Ƈħȯȯşḗ ȧƞȯŧħḗř ŧẏƥḗ.⟧",
     "common": {
       "emptyValue": "⟦—⟧"
     },
@@ -535,7 +536,9 @@
         "renewal": "⟦ŧħḗ ƈȯƞŧřȧƈŧ'ş řḗƞḗẇȧŀ ḓḗƈīşīȯƞ ḓȧŧḗ⟧",
         "contractEnd": "⟦ŧħḗ ƈȯƞŧřȧƈŧ'ş ḗƞḓ ḓȧŧḗ⟧",
         "warrantyEnd": "⟦ŧħḗ ȧşşḗŧ'ş ẇȧřřȧƞŧẏ ḗƞḓ ḓȧŧḗ⟧",
+        "licenseExpiration": "⟦ŧħḗ ŀīƈḗƞşḗ'ş ḗẋƥīřȧŧīȯƞ ḓȧŧḗ (ȯř īŧş řḗḿīƞḓḗř ḓȧŧḗ)⟧",
         "maintenanceDue": "⟦ŧħḗ ȧşşḗŧ ḿȧīƞŧḗƞȧƞƈḗ ḓŭḗ ḓȧŧḗ⟧",
+        "checkinDue": "⟦ŧħḗ ȧşşḗŧ'ş ḗẋƥḗƈŧḗḓ ƈħḗƈķ-īƞ ḓȧŧḗ⟧",
         "ticketDueDate": "⟦ŧħḗ ŧīƈķḗŧ'ş ḓŭḗ ḓȧŧḗ⟧",
         "ticketStatusAge": "⟦ŧħḗ ḓȧẏ ŧħḗ ŧīƈķḗŧ řḗȧƈħḗş ŧħḗ ƞŭḿƀḗř ȯƒ ḓȧẏş īƞ şŧȧŧŭş⟧"
       }
@@ -567,8 +570,7 @@
       "exportCsv": "⟦Ḗẋƥȯřŧ ƇŞṼ⟧",
       "exportJson": "⟦Ḗẋƥȯřŧ ĴŞȮȠ⟧",
       "close": "⟦Ƈŀȯşḗ⟧",
-      "viewRunDetails": "⟦Ṽīḗẇ řŭƞ ḓḗŧȧīŀş⟧",
-      "backToEvents": "⟦Ɓȧƈķ ŧȯ ḗṽḗƞŧş⟧"
+      "viewRunDetails": "⟦Ṽīḗẇ řŭƞ ḓḗŧȧīŀş⟧"
     },
     "table": {
       "schemaConflict": "⟦ƈȧŧȧŀȯɠ ≠ şŭƀḿīşşīȯƞ⟧",
@@ -630,8 +632,7 @@
     },
     "actions": {
       "refresh": "⟦Řḗƒřḗşħ⟧",
-      "loadMore": "⟦Ŀȯȧḓ ḿȯřḗ⟧",
-      "backToList": "⟦Ɓȧƈķ ŧȯ ḓḗȧḓ ŀḗŧŧḗř⟧"
+      "loadMore": "⟦Ŀȯȧḓ ḿȯřḗ⟧"
     },
     "table": {
       "columns": {
@@ -721,7 +722,6 @@
       }
     },
     "toolbar": {
-      "backToList": "⟦Ɓȧƈķ ŧȯ ẇȯřķƒŀȯẇş⟧",
       "newWorkflow": "⟦Ƞḗẇ Ẇȯřķƒŀȯẇ⟧",
       "saveDraft": "⟦Şȧṽḗ Ḓřȧƒŧ⟧",
       "saving": "⟦Şȧṽīƞɠ...⟧",
@@ -799,7 +799,9 @@
       "dateSourceRenewal": "⟦Ƈȯƞŧřȧƈŧ řḗƞḗẇȧŀ ḓḗƈīşīȯƞ ḓȧŧḗ⟧",
       "dateSourceContractEnd": "⟦Ƈȯƞŧřȧƈŧ ḗƞḓ ḓȧŧḗ⟧",
       "dateSourceWarranty": "⟦Ȧşşḗŧ ẇȧřřȧƞŧẏ ḗƞḓ⟧",
+      "dateSourceLicenseExpiration": "⟦Ŀīƈḗƞşḗ ḗẋƥīřȧŧīȯƞ⟧",
       "dateSourceMaintenanceDue": "⟦Ȧşşḗŧ ḿȧīƞŧḗƞȧƞƈḗ ḓŭḗ⟧",
+      "dateSourceCheckinDue": "⟦Ȧşşḗŧ ƈħḗƈķ-īƞ ḓŭḗ⟧",
       "dateOffset": "⟦Ḓȧẏş⟧",
       "dateDirection": "⟦Ŧīḿīƞɠ⟧",
       "before": "⟦Ɓḗƒȯřḗ⟧",
@@ -1221,6 +1223,10 @@
         "maintenance": {
           "label": "⟦Ḿȧīƞŧḗƞȧƞƈḗ⟧",
           "description": "⟦Ƒīƞḓ ȧşşḗŧ ḿȧīƞŧḗƞȧƞƈḗ, ƈřḗȧŧḗ ŀīƞķḗḓ ŧīƈķḗŧş, ƈȯḿƥŀḗŧḗ ȯř şķīƥ ȯƈƈŭřřḗƞƈḗş, ȧƞḓ ƥȧŭşḗ ȯř řḗşŭḿḗ ƥŀȧƞş.⟧"
+        },
+        "tags": {
+          "label": "⟦Ŧȧɠş⟧",
+          "description": "⟦Ȧḓḓ ȯř řḗḿȯṽḗ ŧȧɠş ȯƞ ŧīƈķḗŧş, ƈŀīḗƞŧş, ƈȯƞŧȧƈŧş, ȧƞḓ ȯŧħḗř ŧȧɠɠȧƀŀḗ řḗƈȯřḓş.⟧"
         }
       },
       "noMatches": {
@@ -1711,7 +1717,6 @@
   },
   "taskInbox": {
     "title": "⟦Ŧȧşķ Īƞƀȯẋ⟧",
-    "backToList": "⟦← Ɓȧƈķ ŧȯ Ŧȧşķ Ŀīşŧ⟧",
     "tabs": {
       "pending": "⟦Ƥḗƞḓīƞɠ⟧",
       "claimed": "⟦Ƈŀȧīḿḗḓ⟧",
@@ -1806,8 +1811,7 @@
   },
   "embeddedTaskInbox": {
     "title": "⟦Ḿẏ Ŧȧşķş⟧",
-    "viewAll": "⟦Ṽīḗẇ Ȧŀŀ⟧",
-    "backToTasks": "⟦← Ɓȧƈķ ŧȯ Ŧȧşķş⟧"
+    "viewAll": "⟦Ṽīḗẇ Ȧŀŀ⟧"
   },
   "actionButton": {
     "processing": "⟦Ƥřȯƈḗşşīƞɠ...⟧",
@@ -2409,8 +2413,7 @@
       "workflows": "⟦Ẇȯřķƒŀȯẇş⟧",
       "runs": "⟦Řŭƞş⟧",
       "currentRunOf": "⟦{{workflow}} řŭƞ⟧",
-      "currentRun": "⟦Řŭƞ {{id}}⟧",
-      "backToWorkflow": "⟦Ɓȧƈķ ŧȯ ẇȯřķƒŀȯẇ⟧"
+      "currentRun": "⟦Řŭƞ {{id}}⟧"
     },
     "title": "⟦Ẇȯřķƒŀȯẇ Řŭƞ Şŧŭḓīȯ⟧",
     "communityEdition": {

@@ -467,7 +467,6 @@
       }
     },
     "workspace": {
-      "backToLibrary": "Zurück zur Bibliothek",
       "updatedWithAssignments": "Aktualisiert {{date}} · {{count}} aktive Zuweisung(en)",
       "eyebrow": "Paket-Arbeitsbereich",
       "fallbackBundleName": "Ausgewähltes Paket",

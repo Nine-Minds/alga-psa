@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Editor } from '@monaco-editor/react';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
+import BackNav from '@alga-psa/ui/components/BackNav';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Card, CardContent, CardHeader } from '@alga-psa/ui/components/Card';
 import { Input } from '@alga-psa/ui/components/Input';
@@ -558,9 +559,7 @@ const QuoteDocumentTemplateEditor: React.FC<QuoteDocumentTemplateEditorProps> = 
     >
       <CardHeader className="pb-3 shrink-0">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          <Button id="quote-template-editor-back" variant="soft" onClick={() => handleBack()}>
-            {t('templateEditor.actions.back', { defaultValue: 'Back to Quote Layouts' })}
-          </Button>
+          <BackNav id="quote-template-editor-back" onBack={() => handleBack()} backTo="quoteLayouts" />
           <h2 className="min-w-0 max-w-[20rem] truncate text-lg font-semibold">
             {isNewTemplate
               ? t('templateEditor.headings.newLayout', { defaultValue: 'New Quote Layout' })

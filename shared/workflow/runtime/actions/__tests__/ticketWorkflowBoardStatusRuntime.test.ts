@@ -89,6 +89,7 @@ class FakeQueryBuilder {
   private conditions: Record<string, any> = {};
   private comparisons: Array<{ column: string; operator: string; value: any }> = [];
   private inclusions: Array<{ column: string; values: any[] }> = [];
+  private nonNullColumns: string[] = [];
   private orderings: Array<{ column: string; direction: 'asc' | 'desc' }> = [];
   private joins: Array<{
     tableName: string;
@@ -158,6 +159,11 @@ class FakeQueryBuilder {
     return this;
   }
 
+  whereNotNull(column: string): this {
+    this.nonNullColumns.push(column);
+    return this;
+  }
+
   andWhereRaw(sql: string, bindings: any[]): this {
     if (sql.includes("attributes->>'external_ref'")) {
       this.rawExternalRef = String(bindings[0]);
@@ -213,6 +219,7 @@ class FakeQueryBuilder {
     cloned.conditions = { ...this.conditions };
     cloned.comparisons = [...this.comparisons];
     cloned.inclusions = [...this.inclusions];
+    cloned.nonNullColumns = [...this.nonNullColumns];
     cloned.orderings = [...this.orderings];
     cloned.joins = this.joins.map((join) => ({ ...join, clauses: [...join.clauses] }));
     cloned.selectedColumns = [...this.selectedColumns];
@@ -223,6 +230,11 @@ class FakeQueryBuilder {
   }
 
   whereExists(): this {
+    return this;
+  }
+
+  // Not evaluated here: the Zoom Phone database suite covers the call media restriction.
+  whereNotExists(): this {
     return this;
   }
 
@@ -276,6 +288,7 @@ class FakeQueryBuilder {
   private matches(row: TableRow): boolean {
     return Object.entries(this.conditions).every(([column, value]) => this.valueFor(row, column) === value)
       && this.inclusions.every(({ column, values }) => values.includes(this.valueFor(row, column)))
+      && this.nonNullColumns.every((column) => this.valueFor(row, column) != null)
       && this.comparisons.every(({ column, operator, value }) => {
         const rowValue = this.valueFor(row, column);
         if (operator === '>') {
@@ -748,12 +761,11 @@ describe('ticket workflow runtime board-scoped statuses', () => {
     expect(runtimeState.createCommentMock).toHaveBeenCalledWith(
       expect.objectContaining({
         is_resolution: true,
-        metadata: expect.objectContaining({
-          closes_ticket: true,
+        metadata: {
           source: 'workflow',
           run_id: 'run-1',
           step_path: 'step-1',
-        }),
+        },
       }),
       'tenant-1',
       expect.any(Function),
@@ -761,6 +773,12 @@ describe('ticket workflow runtime board-scoped statuses', () => {
       undefined,
       'user-1'
     );
+    // No `closes_ticket`: that flag suppresses a comment's own email because the Ticket Closed
+    // email carries the comment instead, named by the close event's `closingCommentIds`. This
+    // action publishes no TICKET_CLOSED and no comment event, so there is no message to pair
+    // with — flagging the note would only arm the suppression against whatever ships next.
+    const [commentInput] = runtimeState.createCommentMock.mock.calls[0];
+    expect(commentInput.metadata).not.toHaveProperty('closes_ticket');
   });
 
   it('T040: tickets.create hands tags to the creation service and preserves mirrored attributes.tags', async () => {

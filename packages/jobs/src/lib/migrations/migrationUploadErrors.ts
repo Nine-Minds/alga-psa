@@ -7,21 +7,35 @@
 export const MIGRATION_UPLOAD_ERROR_CODES = [
   'IMPORT_EXPORT_PERMISSION_DENIED',
   'AMP_SPREADSHEET_INVALID',
+  'PRICE_BOOK_INVALID',
+  'PRICE_BOOK_PERMISSION_DENIED',
   'AMP_MSP_FILES_INVALID',
   'AMP_CW_FILES_INVALID',
   'AMP_CW_FEED_MISSING',
   'AMP_CW_FEED_DUPLICATE',
   'AMP_CW_FEED_UNKNOWN',
+  'AMP_HALO_FILES_INVALID',
+  'AMP_HALO_FEED_MISSING',
+  'AMP_HALO_FEED_DUPLICATE',
+  'AMP_HALO_FEED_UNKNOWN',
   'AMP_MSP_ACCOUNT_INVALID',
   'AMP_MSP_FEED_MISSING',
   'AMP_MSP_FEED_DUPLICATE',
   'AMP_MSP_FEED_UNKNOWN',
+  'AMP_SNIPEIT_FILES_INVALID',
+  'AMP_SNIPEIT_FEED_MISSING',
+  'AMP_SNIPEIT_FEED_DUPLICATE',
+  'AMP_SNIPEIT_FEED_UNKNOWN',
+  'AMP_SNIPEIT_URL_INVALID',
+  'AMP_SNIPEIT_URL_UNSAFE',
+  'AMP_SNIPEIT_TOKEN_MISSING',
+  'AMP_SNIPEIT_AUTH_FAILED',
+  'AMP_SNIPEIT_RATE_LIMITED',
+  'AMP_SNIPEIT_PULL_FAILED',
   'AMP_SOURCE_FILES_UNKNOWN',
-
   'AMP_NOT_SQLITE',
   'AMP_UNSUPPORTED_FORMAT',
   'AMP_LIMIT_EXCEEDED',
-  'AMP_CONVERSION_SIZE_EXCEEDED',
   'AMP_UPLOAD_SIZE_MISMATCH',
   'AMP_SPREADSHEET_NO_RECOGNIZED_HEADERS',
   'AMP_PACKAGE_NO_IMPORTABLE_RECORDS',
@@ -33,6 +47,30 @@ export const MIGRATION_UPLOAD_ERROR_CODES = [
   // Chunked upload-session outcomes the dialog has to explain.
   'AMP_SOURCE_TYPE_NOT_ALLOWED',
   'AMP_UPLOAD_INTERRUPTED',
+
+  // Starting a job from a saved connection instead of files.
+  /** The chosen source has no puller, so there is nothing to connect with. */
+  'AMP_PULL_SOURCE_UNSUPPORTED',
+  /** A field is missing, the wrong type, or not one the source declares. */
+  'AMP_PULL_CONNECTION_INVALID',
+  /** Files and a connection in one request; a job starts from one or the other. */
+  'AMP_PULL_CONNECTION_WITH_FILES',
+  /** The named connection is not this tenant's. */
+  'AMP_PULL_CONNECTION_UNKNOWN',
+  /** A job is connecting, reviewing or pulling with it, so it cannot be removed. */
+  'AMP_PULL_CONNECTION_IN_USE',
+  /** This tenant already keeps as many saved connections as it may. */
+  'AMP_PULL_CONNECTION_LIMIT',
+  /** A since date or an excluded board the source cannot apply. */
+  'AMP_PULL_OPTION_UNSUPPORTED',
+  'AMP_PULL_RECORD_TYPE_INVALID',
+  'AMP_PULL_RECORD_TYPE_REQUIRED',
+  /** The job is not in a state this pull action applies to. */
+  'AMP_PULL_STATE_INVALID',
+  /** The selection is larger than conversion can currently take (FR26). */
+  'AMP_PULL_OVER_LIMIT',
+  /** This tenant is already pulling; one pull at a time (NFR5). */
+  'AMP_PULL_ALREADY_RUNNING',
 ] as const;
 
 export type MigrationUploadErrorCode = (typeof MIGRATION_UPLOAD_ERROR_CODES)[number];

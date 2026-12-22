@@ -22,7 +22,7 @@ const env = vi.hoisted(() => ({ tenant: 'internal' as string | null, pathname: '
 const flagChecker = vi.hoisted(() => vi.fn(async () => true));
 const resolvePublicQuoteRequest = vi.hoisted(() => vi.fn(async () => ({ reader: { locale: 'de' } })));
 
-vi.mock('next/font/local', () => ({ default: () => ({ className: 'font', variable: '--font' }) }));
+vi.mock('next/font/local', () => ({ default: () => ({ className: 'font', variable: '--font', style: { fontFamily: "'__Inter_test'" } }) }));
 vi.mock('next/headers.js', () => ({
   headers: async () => new Headers({ host: 'localhost:3000', 'x-pathname': env.pathname }),
   cookies: async () => ({ get: () => undefined, getAll: () => [] }),
@@ -105,10 +105,12 @@ describe('root layout -> PostHogProvider bootstrap wiring', () => {
     resetCapabilityRegistry();
   });
 
-  it('a signed-in tenant: the capability is resolved (closed today) and no release flag is evaluated', async () => {
+  it('a signed-in tenant: the capability is resolved (closed today) and no capability release flag is evaluated', async () => {
     const state = await renderLayoutProvider();
     expect(state.capability).toEqual({ enabled: false, admitted: false, resolved: true });
-    expect(flagChecker).not.toHaveBeenCalled();
+    // RootLayout bootstraps the asset-checkout rollout flag; the only capability flag read is ticket-conversations'
+    // own (through its gate), and its raw value is never bootstrapped.
+    expect(flagChecker.mock.calls.every(([flagKey]) => ['asset-checkout', 'alga-pay', 'release-v2-0-feature', 'marketplace-core', 'marketplace-subscriptions'].includes(flagKey))).toBe(true);
   });
 
   it('FORCE_CAPABILITIES=co-managed:on reaches the client hook through the layout', async () => {
@@ -130,6 +132,6 @@ describe('root layout -> PostHogProvider bootstrap wiring', () => {
     const state = await renderLayoutProvider('de');
     expect(resolvePublicQuoteRequest).toHaveBeenCalledWith(token);
     expect(state.capability).toEqual({ enabled: false, admitted: false, resolved: true });
-    expect(flagChecker).not.toHaveBeenCalled();
+    expect(flagChecker.mock.calls.every(([flagKey]) => ['asset-checkout', 'alga-pay', 'release-v2-0-feature', 'marketplace-core', 'marketplace-subscriptions'].includes(flagKey))).toBe(true);
   });
 });

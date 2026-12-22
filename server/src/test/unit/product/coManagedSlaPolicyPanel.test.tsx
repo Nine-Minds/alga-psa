@@ -5,6 +5,11 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import CoManagedSlaPolicyPanel from '../../../components/co-managed/CoManagedSlaPolicyPanel';
 
 const mocks = vi.hoisted(() => ({ list: vi.fn(), load: vi.fn(), save: vi.fn() }));
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), back: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(),
+}));
+
 vi.mock('../../../lib/actions/coManagedDelegatedActions', () => ({ listCoManagedAdministrationWorkspacesAction: mocks.list }));
 vi.mock('../../../lib/actions/coManagedSlaActions', () => ({ getCoManagedSlaPolicyAction: mocks.load, saveCoManagedSlaPriorityMappingsAction: mocks.save }));
 vi.mock('@alga-psa/ui/components/CustomSelect', () => ({ default: ({ id, label, value, disabled, options, onValueChange }: any) =>

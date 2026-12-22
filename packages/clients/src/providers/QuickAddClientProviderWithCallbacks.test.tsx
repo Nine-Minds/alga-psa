@@ -73,7 +73,7 @@ describe('QuickAddClientProvider interaction drawer seam', () => {
       onInteractionUpdated?: () => void;
     }>;
     render(drawerElement);
-    expect(screen.getByText('Drawer: Discussed the outage')).toBeTruthy();
+    expect(await screen.findByText('Drawer: Discussed the outage')).toBeTruthy();
 
     drawerElement.props.onInteractionUpdated?.();
     drawerElement.props.onInteractionDeleted?.();

@@ -33,6 +33,18 @@ describe('tenantDb facade', () => {
     );
   });
 
+  it.each(['project_task_description_upload_sessions', 'project_template_task_images'])('scopes image lifecycle table %s to the current tenant', table => {
+    const query = tenantDb(knex, 'tenant-1')
+      .table(table)
+      .where({ tenant: 'tenant-1' })
+      .forUpdate()
+      .first();
+
+    expect(query.toSQL().bindings).toEqual(['tenant-1', 'tenant-1', 1]);
+    expect(query.toSQL().sql).toContain(`"${table}"."tenant" = ?`);
+    expect(query.toSQL().sql).toContain('for update');
+  });
+
   it('registers tenant deletion helper tables in metadata', () => {
     for (const table of [
       'vectors',
@@ -118,7 +130,7 @@ describe('tenantDb facade', () => {
     const query = db.parentScopedTable('tax_holidays as th').where('th.name', 'Holiday');
 
     expect(query.toString()).toContain(
-      `from "tax_holidays" as "th" where exists (select 1 from "tax_rates" as "__th_tenant_parent" where "__th_tenant_parent"."tenant" = 'tenant-1' and "__th_tenant_parent"."tax_rate_id" = "th"."tax_rate_id")`
+      `from "tax_holidays" as "th" where "th"."tax_rate_id" in (select "__th_tenant_parent"."tax_rate_id" from "tax_rates" as "__th_tenant_parent" where "__th_tenant_parent"."tenant" = 'tenant-1')`
     );
     expect(query.toString()).toContain(`"th"."name" = 'Holiday'`);
   });

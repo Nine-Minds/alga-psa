@@ -30,6 +30,9 @@ const DEFAULT_BOOLEAN_FLAGS: Record<string, boolean> = {
   'enable_jira_sync': false,
   'enable_salesforce_sync': false,
   'quoting-enabled': false,
+  'alga-pay': false,
+  'marketplace-core': false,
+  'marketplace-subscriptions': false,
 };
 
 const DEFAULT_VARIANT_FLAGS: Record<string, string> = {

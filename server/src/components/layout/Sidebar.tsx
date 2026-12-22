@@ -3,7 +3,7 @@ import { usePathname, useSearchParams, useRouter } from 'next/navigation';
 import Image from 'next/image';
 import * as Tooltip from '@radix-ui/react-tooltip';
 import { ChevronLeft, ExternalLink } from 'lucide-react';
-import { getAppVersion } from '@alga-psa/core';
+import { getAppVersion } from '@alga-psa/core/version';
 import { CollapseToggleButton } from '@alga-psa/ui/components/CollapseToggleButton';
 import { DynamicNavigationSlot } from '@alga-psa/ui/components/extensions/DynamicNavigationSlot';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';

@@ -30,7 +30,6 @@
     "templateOption": "{{templateName}} ({{providerDisplayName}})"
   },
   "editor": {
-    "backNav": "Powrót do zgłoszeń serwisowych",
     "loading": "Ładowanie edytora definicji…",
     "notFound": "Nie znaleziono definicji zgłoszenia serwisowego.",
     "currentState": "Aktualny stan: {{state}}",
@@ -105,7 +104,9 @@
         "text": "Instrukcje",
         "callout": "Wyróżniona notatka",
         "divider": "Separator",
-        "rating": "Ocena"
+        "lookup": "Wyszukiwanie",
+        "rating": "Ocena",
+        "equipment": "Sprzęt"
       },
       "visibility": {
         "title": "Pokaż, gdy…",
@@ -136,7 +137,7 @@
           "at-most": "jest nie więcej niż",
           "at-least": "jest co najmniej"
         },
-        "advancedJson": "Zaawansowane (JSON)",
+        "advancedJson": "Edytuj jako JSON",
         "advancedJsonHelp": "Pełna zapisana konfiguracja, w tym wartości domyślne kontekstu. Reguły widoczności łatwiej zmieniać w edytorze „Pokaż, gdy…” przy każdym polu. Niezapisane zmiany w tym miejscu zostaną odrzucone, jeśli zmienisz tam regułę."
       },
       "openBuilder": "Otwórz kreator formularza",
@@ -193,14 +194,53 @@
         "save": "Zapisz ustawienia workflow"
       },
       "advanced": {
-        "title": "Zaawansowane zachowanie formularza",
+        "title": "Pokazywanie lub ukrywanie pól (zaawansowane)",
         "config": "Konfiguracja zachowania formularza (obiekt JSON)",
-        "save": "Zapisz konfigurację zachowania formularza"
+        "save": "Zapisz konfigurację zachowania formularza",
+        "help": {
+          "whatItIs": "Ten panel zapisuje widoczność pól i wstępnie wypełnione wartości w formacie JSON. „Pokaż, gdy…” przy każdym polu to standardowy sposób konfigurowania widoczności. Użyj tego panelu do zbiorczych zmian oraz do contextDefaults, które nie mają innego edytora.",
+          "ruleShapeTitle": "Reguły widoczności",
+          "ruleShape": "Każdy wpis w visibilityRules ma te właściwości. value jest potrzebne tylko dla operatorów equals i not-equals.",
+          "ruleAll": "Wszystkie warunki pola muszą być spełnione. Warunki łączy się wyłącznie operatorem AND.",
+          "ruleNone": "Pole bez warunku jest zawsze widoczne.",
+          "ruleSource": "source to klucz pola albo jedna z wartości context.requesterUserId, context.clientId i context.contactId.",
+          "ruleEarlier": "Pole użyte jako source powinno występować w formularzu wcześniej niż pole, którym steruje. Pole późniejsze jest akceptowane, ale nieobsługiwane i może nie działać zgodnie z oczekiwaniami, ponieważ pola są oceniane od góry do dołu.",
+          "ruleHidden": "Ukryte pole jest traktowane jak puste. Jeśli ukryjesz pole sterujące, pola od niego zależne są również oceniane względem pustej wartości, więc są ukrywane lub pokazywane zależnie od tego wyniku.",
+          "ruleHiddenAnswers": "Odpowiedzi w ukrytych polach, w tym wstępnie wypełnione wartości, nie są wysyłane razem ze zgłoszeniem.",
+          "operatorsTitle": "Operatory",
+          "operatorsIntro": "operator musi być jedną z wartości:",
+          "contextTitle": "Wstępnie wypełnione wartości (contextDefaults)",
+          "contextIntro": "contextDefaults przypisuje kluczowi pola wartość początkową tego pola. Poniższe symbole zastępcze są zamieniane na dane użytkownika klienta, który otwiera formularz:",
+          "placeholders": {
+            "clientId": "klient użytkownika zgłaszającego",
+            "contactId": "kontakt użytkownika zgłaszającego (puste, jeśli go nie ma)",
+            "requesterUserId": "użytkownik zgłaszający"
+          },
+          "timingTitle": "Kiedy to działa",
+          "timing": "Wstępnie wypełnione wartości są ustawiane, gdy klient otwiera formularz. Warunki są sprawdzane w przeglądarce w trakcie wypełniania formularza oraz ponownie przy wysyłaniu.",
+          "editionTitle": "Dostępność",
+          "edition": "Ten panel wymaga dostawcy zaawansowanego zachowania formularza w wersji Enterprise.",
+          "examplesTitle": "Przykłady",
+          "examples": {
+            "showWhen": {
+              "title": "Pokaż „Tell us more” tylko wtedy, gdy „Reason” jest równe „Other”"
+            },
+            "hideWhen": {
+              "title": "Ukryj „Company”, gdy zaznaczono „I am the end user”"
+            },
+            "clientScoped": {
+              "title": "Pokaż „Site code” tylko dla jednego klienta i wstępnie wypełnij „Client reference” identyfikatorem klienta",
+              "note": "Zastąp przykładowy identyfikator klienta identyfikatorem swojego klienta. Otwórz klienta w portalu MSP i skopiuj identyfikator z adresu, /msp/clients/<identyfikator klienta>. Wstępnie wypełniona wartość to identyfikator, który klient widzi i może edytować w formularzu."
+            }
+          },
+          "copy": "Kopiuj",
+          "copied": "Skopiowano przykład",
+          "copyFailed": "Nie udało się skopiować przykładu"
+        }
       },
       "visibility": {
-        "title": "Konfiguracja widoczności",
-        "config": "Konfiguracja widoczności (obiekt JSON)",
-        "save": "Zapisz konfigurację widoczności",
+        "title": "Kto może zobaczyć ten formularz",
+        "description": "Określa, którzy użytkownicy klienta mogą otworzyć to zgłoszenie. Nie pokazuje ani nie ukrywa odpowiedzi wewnątrz formularza.",
         "audience": {
           "removedReferences": "Niedostępne pozycje odbiorców zostały usunięte. Sprawdź i zapisz odbiorców.",
           "reference_client_id": "Klient",
@@ -378,7 +418,11 @@
           "failed": "Niepowodzenie",
           "no_op": "Brak zmian"
         }
-      }
+      },
+      "answersTitle": "Przesłane odpowiedzi",
+      "noResponse": "Brak odpowiedzi",
+      "unnamedAttachment": "Załącznik",
+      "lookupUnavailable": "(już niedostępne)"
     },
     "answerMapping": {
       "title": "Mapowanie odpowiedzi",
@@ -533,8 +577,6 @@
       "workflowConfigurationInvalid": "Nieprawidłowy kod JSON konfiguracji workflow",
       "formBehaviorNotObject": "Konfiguracja zachowania formularza musi być obiektem JSON",
       "formBehaviorInvalid": "Nieprawidłowy JSON zachowania formularza",
-      "visibilityNotObject": "Konfiguracja widoczności musi być obiektem JSON",
-      "visibilityInvalid": "Nieprawidłowy JSON widoczności",
       "saveAllPartial": "Nie udało się zapisać niektórych sekcji: {{sections}}",
       "audienceSaveFailed": "Nie udało się zaktualizować odbiorców",
       "deleteFailed": "Nie udało się usunąć formularza zgłoszenia usługi",
@@ -560,7 +602,8 @@
         "choices": "Wybory",
         "datesAndNumbers": "Daty i liczby",
         "files": "Pliki",
-        "layout": "Układ"
+        "layout": "Układ",
+        "data": "Dane"
       }
     },
     "saveStatus": {
@@ -601,7 +644,8 @@
       "validationChip": "Odpowiedź jest sprawdzana",
       "datePlaceholder": "Wybierz datę",
       "emptyHint": "Jeszcze nic tu nie ma. Dodaj pierwsze pytanie z karty Dodaj po lewej stronie.",
-      "showTemplates": "Pokaż szablony"
+      "showTemplates": "Pokaż szablony",
+      "unsupportedField": "To pytanie jest niedostępne."
     },
     "outline": {
       "empty": "Formularz jest jeszcze pusty.",
@@ -677,8 +721,14 @@
       "divider": {
         "description": "Linia między elementami"
       },
+      "lookup": {
+        "description": "Osoba wybrana z listy rekordów"
+      },
       "rating": {
         "description": "Wynik w skali, pokazany jako emoji, gwiazdki lub liczby"
+      },
+      "equipment": {
+        "description": "Jeden z zasobów lub produktów klienta, które można zamówić"
       }
     },
     "inspector": {
@@ -783,6 +833,21 @@
       "renameBreaksTemplates": "Temat lub opis zgłoszenia nadal odwołuje się do „{{key}}”. Popraw to na stronie wniosku.",
       "renameKeyEmpty": "Klucz odpowiedzi nie może być pusty. Poprzedni klucz pozostaje w użyciu.",
       "renameKeyTaken": "Inne pytanie używa już klucza odpowiedzi „{{key}}”. Poprzedni klucz pozostaje w użyciu.",
+      "lookup": {
+        "title": "Wyszukiwanie",
+        "help": "Opcje to osoby z ewidencji, ustalane dla każdego zgłaszającego przy otwarciu formularza.",
+        "entity": "Wyszukaj",
+        "entities": {
+          "contact": "Kontakt",
+          "user": "Użytkownik MSP"
+        },
+        "scope": "Opcje pochodzą z",
+        "scopes": {
+          "requester-client": "Klient zgłaszającego",
+          "tenant": "Cała przestrzeń robocza"
+        }
+      },
+      "unsupportedType": "Nieobsługiwany typ pola „{{type}}”. Usuń to pole i dodaj je ponownie przed publikacją.",
       "rating": {
         "title": "Ocena",
         "description": "Skala, w której odpowiada się na to pytanie. Jej symbole i opisy pojawiają się też w e-mailu z zaproszeniem.",
@@ -839,7 +904,8 @@
         "minDate": "Wybierz {{minDate}} lub później.",
         "maxDate": "Wybierz {{maxDate}} lub wcześniej.",
         "minSelected": "Wybierz co najmniej {{minSelected}}.",
-        "maxSelected": "Wybierz najwyżej {{maxSelected}}."
+        "maxSelected": "Wybierz najwyżej {{maxSelected}}.",
+        "equipment": "Ten element nie jest już dostępny do zamówienia."
       }
     },
     "templates": {

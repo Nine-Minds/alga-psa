@@ -1,3 +1,5 @@
+import { lockTenantBilling } from '../lib/billing/billingMutationLock';
+import { deleteTemplateLineDependents, deleteWizardBackingLines } from '../lib/billing/templateLineDeletion';
 import { Knex } from 'knex';
 import { withUnitCode } from '@alga-psa/core/unitOfMeasure';
 import { v4 as uuidv4 } from 'uuid';
@@ -42,6 +44,39 @@ import { hourlyMinutesOrNull } from '../lib/billing/compute/hourlyTerms';
 import { DEFAULT_HOURLY_MINUTES } from '../constants/billing';
 import { resolveUsageMeasurementRevision } from '../lib/billing/usageMeasurementTransitions';
 import { fixedMemberRateProvenance, resolveFixedMemberRatePair } from '@alga-psa/shared/billingClients/fixedMemberRate';
+import {
+  ContractTemplateLineNotFoundError,
+  ContractTemplateLineValidationError,
+  fetchContractTemplateById,
+  fetchContractTemplateLineById,
+  fetchContractTemplateLines,
+  fetchContractTemplates,
+  updateContractTemplateLineInTransaction,
+  type CanonicalContractTemplateLine,
+  type ContractTemplateRecord,
+  type ContractTemplateWithLines,
+  type ListContractTemplatesOptions,
+  type UpdateContractTemplateLineInput,
+  type UpdateContractTemplateLineResult,
+} from './contractTemplateLineRepository';
+
+export {
+  ContractTemplateLineNotFoundError,
+  ContractTemplateLineValidationError,
+  fetchContractTemplateById,
+  fetchContractTemplateLineById,
+  fetchContractTemplateLines,
+  fetchContractTemplates,
+  updateContractTemplateLineInTransaction,
+};
+export type {
+  CanonicalContractTemplateLine,
+  ContractTemplateRecord,
+  ContractTemplateWithLines,
+  ListContractTemplatesOptions,
+  UpdateContractTemplateLineInput,
+  UpdateContractTemplateLineResult,
+};
 
 export type DetailedContractLine = IContractLineMapping & {
   contract_line_name?: string;
@@ -66,13 +101,6 @@ export class ContractLineSourceNotFoundError extends Error {
   constructor(contractLineId: string) {
     super(`Base contract line ${contractLineId} not found for template snapshot`);
     this.name = 'ContractLineSourceNotFoundError';
-  }
-}
-
-export class ContractTemplateLineNotFoundError extends Error {
-  constructor(templateLineId: string) {
-    super(`Template contract line ${templateLineId} not found`);
-    this.name = 'ContractTemplateLineNotFoundError';
   }
 }
 
@@ -154,65 +182,30 @@ export async function fetchDetailedContractLines(
   const template = await isTemplateContract(knex, tenant, contractId);
 
   if (template) {
-    const db = tenantDb(knex, tenant);
-    const query = db.table('contract_template_lines as lines');
-    db.tenantJoin(query, 'contract_template_line_fixed_config as fixed', 'fixed.template_line_id', 'lines.template_line_id', {
-      type: 'left',
-    });
-
-    const rows = await query
-      .where('lines.template_id', contractId)
-      .select([
-        'lines.tenant',
-        'lines.template_id as contract_id',
-        'lines.template_line_id as contract_line_id',
-        'lines.display_order',
-        'lines.custom_rate',
-        'lines.billing_timing',
-        'lines.cadence_owner',
-        'lines.invoice_line_description',
-        'lines.created_at',
-        'lines.template_line_name as contract_line_name',
-        'lines.invoice_line_description',
-        'lines.invoice_line_subtitle',
-        'lines.line_type as contract_line_type',
-        'lines.billing_frequency',
-        'lines.minimum_billable_time',
-        'lines.round_up_to_nearest',
-        'fixed.base_rate as default_rate',
-        'fixed.enable_proration as template_enable_proration',
-        'fixed.billing_cycle_alignment as template_billing_cycle_alignment',
-      ])
-      .orderBy('lines.display_order', 'asc');
-
-    return rows.map((row: any) => ({
-      ...mapContractLineRow(
-        normalizeTemplateRecurringStorage({
-          ...row,
-          custom_rate:
-            row.custom_rate ?? (row.default_rate != null ? Number(row.default_rate) : null),
-        }),
-      ),
-      contract_line_name: row.contract_line_name,
-      contract_line_type: row.contract_line_type,
-      invoice_line_description: row.invoice_line_description ?? null,
-      invoice_line_subtitle: row.invoice_line_subtitle ?? null,
-      billing_frequency: row.billing_frequency,
+    const templateLines = await fetchContractTemplateLines(knex, tenant, contractId);
+    return templateLines.map((line) => ({
+      tenant: line.tenant,
+      contract_id: line.contract_id,
+      contract_line_id: line.contract_line_id,
+      display_order: line.display_order,
+      custom_rate: line.custom_rate,
+      rate_provenance: null,
+      billing_timing: line.billing_timing,
+      cadence_owner: line.cadence_owner,
+      location_id: null,
+      created_at: line.created_at instanceof Date ? line.created_at.toISOString() : line.created_at,
+      contract_line_name: line.contract_line_name,
+      contract_line_type: line.contract_line_type,
+      invoice_line_description: line.invoice_line_description,
+      invoice_line_subtitle: line.invoice_line_subtitle,
+      billing_frequency: line.billing_frequency,
       // The line's own hourly terms; null means the per-service copy applies.
       // Readers resolve line-first like the engine, so they have to be carried.
-      minimum_billable_time: hourlyMinutesOrNull(row.minimum_billable_time),
-      round_up_to_nearest: hourlyMinutesOrNull(row.round_up_to_nearest),
-      rate:
-        row.custom_rate !== undefined && row.custom_rate !== null
-          ? Number(row.custom_rate)
-          : row.default_rate != null
-            ? Number(row.default_rate)
-            : null,
-      enable_proration: row.template_enable_proration ?? false,
-      billing_cycle_alignment: resolveBillingCycleAlignmentForCompatibility({
-        billingCycleAlignment: row.template_billing_cycle_alignment,
-        enableProration: row.template_enable_proration,
-      }),
+      minimum_billable_time: line.minimum_billable_time,
+      round_up_to_nearest: line.round_up_to_nearest,
+      rate: line.rate,
+      enable_proration: line.enable_proration,
+      billing_cycle_alignment: line.billing_cycle_alignment,
     }));
   }
 
@@ -1460,12 +1453,48 @@ export async function cloneContractLineToContract(
 
   await cloneContractLinePools(trx, tenant, sourceContractLineId, newContractLineId);
 
+  const configIdMap = await cloneContractLineServiceRows(trx, tenant, {
+    sourceContractLineId,
+    targetContractLineId: newContractLineId,
+    lineType,
+    openingDate: options.unitPricingEffectiveDate ?? null,
+  });
+
+  // Prepaid Block overlay: after the services exist so the sold-as service resolves.
+  // Callers sync block issuances for the line once it is attached to a live assignment.
+  await cloneContractLinePrepaidBlock(trx, tenant, sourceContractLineId, newContractLineId);
+
+  await copyUnitPricingStateToClonedLine(trx, tenant, {
+    sourceContractLineId,
+    targetContractLineId: newContractLineId,
+    configIdMap,
+    effectiveDate: options.unitPricingEffectiveDate ?? null,
+  });
+
+  return { contract_line_id: newContractLineId, config_id_map: configIdMap };
+}
+
+/**
+ * The services, typed configurations and line service defaults of one live line, written
+ * onto another existing line. Returns source config id -> cloned config id.
+ */
+async function cloneContractLineServiceRows(
+  trx: TenantScopedKnex,
+  tenant: string,
+  params: {
+    sourceContractLineId: string;
+    targetContractLineId: string;
+    lineType: string;
+    openingDate: string | null;
+  },
+): Promise<Record<string, string>> {
+  const now = trx.fn.now();
   const services = await tenantScopedTable(trx, tenant, 'contract_line_services')
-    .where('contract_line_id', sourceContractLineId)
+    .where('contract_line_id', params.sourceContractLineId)
     .select('service_id', 'quantity', 'custom_rate');
   for (const service of services as any[]) {
     await writeClonedLineService(trx, tenant, {
-      contract_line_id: newContractLineId,
+      contract_line_id: params.targetContractLineId,
       service_id: service.service_id,
       quantity: service.quantity ?? null,
       custom_rate: service.custom_rate ?? null,
@@ -1473,13 +1502,13 @@ export async function cloneContractLineToContract(
   }
 
   const configurations = await tenantScopedTable(trx, tenant, 'contract_line_service_configuration')
-    .where('contract_line_id', sourceContractLineId)
+    .where('contract_line_id', params.sourceContractLineId)
     .orderBy('config_id', 'asc');
   const configIdMap: Record<string, string> = {};
   for (const configuration of configurations as any[]) {
     const newConfigId = uuidv4();
     configIdMap[configuration.config_id] = newConfigId;
-    const configurationType: string = configuration.configuration_type ?? lineType;
+    const configurationType: string = configuration.configuration_type ?? params.lineType;
 
     const [sourceFixed, sourceHourlyTerms, sourceHourlyRate, sourceUsage, sourceUserTypeRates] = await Promise.all([
       tenantScopedTable(trx, tenant, 'contract_line_service_fixed_config')
@@ -1504,13 +1533,13 @@ export async function cloneContractLineToContract(
           configId: configuration.config_id,
           usageConfig: sourceUsage,
           configCustomRate: numericOrNull(configuration.custom_rate),
-          openingDate: options.unitPricingEffectiveDate ?? null,
+          openingDate: params.openingDate,
         })
       : null;
 
     await writeClonedServiceConfiguration(trx, tenant, {
       config_id: newConfigId,
-      contract_line_id: newContractLineId,
+      contract_line_id: params.targetContractLineId,
       service_id: configuration.service_id,
       configuration_type: configurationType,
       custom_rate: usageState ? usageState.custom_rate : configuration.custom_rate ?? null,
@@ -1551,10 +1580,10 @@ export async function cloneContractLineToContract(
   }
 
   const defaults = await tenantScopedTable(trx, tenant, 'contract_line_service_defaults')
-    .where('contract_line_id', sourceContractLineId);
+    .where('contract_line_id', params.sourceContractLineId);
   for (const def of defaults as any[]) {
     await writeClonedLineServiceDefault(trx, tenant, {
-      contract_line_id: newContractLineId,
+      contract_line_id: params.targetContractLineId,
       service_id: def.service_id,
       line_type: def.line_type ?? null,
       default_tax_behavior: def.default_tax_behavior ?? null,
@@ -1563,18 +1592,150 @@ export async function cloneContractLineToContract(
     }, now);
   }
 
-  // Prepaid Block overlay: after the services exist so the sold-as service resolves.
-  // Callers sync block issuances for the line once it is attached to a live assignment.
-  await cloneContractLinePrepaidBlock(trx, tenant, sourceContractLineId, newContractLineId);
+  return configIdMap;
+}
 
-  await copyUnitPricingStateToClonedLine(trx, tenant, {
+/**
+ * Copy everything a line's services bill with onto another line of the SAME contract:
+ * bucket pools, services, typed configurations, defaults, and the dated prices
+ * (seat revisions, usage revisions and the line's own pricing schedules).
+ *
+ * The copy covers the same term as its source, so dated prices keep their own effective
+ * dates instead of collapsing into an opening state as {@link cloneContractLineToContract}
+ * does for a new term. A mid-period true-up is the source's own settlement and is dropped.
+ */
+export async function copyContractLineServices(
+  trx: TenantScopedKnex,
+  tenant: string,
+  sourceContractLineId: string,
+  targetContractLineId: string,
+): Promise<void> {
+  const sourceLine = await tenantScopedTable(trx, tenant, 'contract_lines')
+    .where('contract_line_id', sourceContractLineId)
+    .first('contract_line_type');
+  if (!sourceLine) {
+    throw new ContractLineSourceNotFoundError(sourceContractLineId);
+  }
+
+  await cloneContractLinePools(trx, tenant, sourceContractLineId, targetContractLineId);
+  const configIdMap = await cloneContractLineServiceRows(trx, tenant, {
     sourceContractLineId,
-    targetContractLineId: newContractLineId,
-    configIdMap,
-    effectiveDate: options.unitPricingEffectiveDate ?? null,
+    targetContractLineId,
+    lineType: sourceLine.contract_line_type ?? 'Fixed',
+    openingDate: null,
   });
+  const sourceConfigIds = Object.keys(configIdMap);
 
-  return { contract_line_id: newContractLineId, config_id_map: configIdMap };
+  // Configurations of the legacy Bucket type keep their terms in their own table.
+  for (const table of ['usage_measurement_revisions', 'contract_line_service_bucket_config']) {
+    const rows = await tenantScopedTable(trx, tenant, table).whereIn('config_id', sourceConfigIds);
+    for (const row of rows as any[]) {
+      await tenantScopedTable(trx, tenant, table).insert({ ...row, config_id: configIdMap[row.config_id] });
+    }
+  }
+
+  const unitRevisions = await tenantScopedTable(trx, tenant, 'contract_line_unit_pricing_revisions')
+    .where('contract_line_id', sourceContractLineId)
+    .whereIn('config_id', sourceConfigIds);
+  for (const revision of unitRevisions as any[]) {
+    await tenantScopedTable(trx, tenant, 'contract_line_unit_pricing_revisions').insert({
+      ...revision,
+      revision_id: uuidv4(),
+      contract_line_id: targetContractLineId,
+      config_id: configIdMap[revision.config_id],
+      version: 1,
+      mid_period_effective_date: null,
+      idempotency_key: null,
+      request_fingerprint: null,
+    });
+  }
+
+  const schedules = await tenantScopedTable(trx, tenant, 'contract_pricing_schedules')
+    .where('contract_line_id', sourceContractLineId);
+  for (const schedule of schedules as any[]) {
+    await tenantScopedTable(trx, tenant, 'contract_pricing_schedules').insert({
+      ...schedule,
+      schedule_id: uuidv4(),
+      contract_line_id: targetContractLineId,
+    });
+  }
+}
+
+/** Every stored price of a live line: the column and the row key it is updated by. */
+const CONTRACT_LINE_RATE_COLUMNS = [
+  ['contract_lines', 'custom_rate', 'contract_line_id'],
+  ['contract_lines', 'overtime_rate', 'contract_line_id'],
+  ['contract_line_prepaid_blocks', 'block_price', 'contract_line_id'],
+  ['contract_line_buckets', 'overage_rate', 'bucket_id'],
+  ['contract_pricing_schedules', 'custom_rate', 'schedule_id'],
+  ['contract_line_unit_pricing_revisions', 'unit_rate_cents', 'revision_id'],
+  ['contract_line_services', 'custom_rate', 'service_id'],
+  ['contract_line_service_configuration', 'custom_rate', 'config_id'],
+] as const;
+
+const SERVICE_CONFIG_RATE_COLUMNS = [
+  ['contract_line_service_fixed_config', 'base_rate', 'config_id'],
+  ['contract_line_service_hourly_configs', 'hourly_rate', 'config_id'],
+  ['contract_line_service_hourly_config', 'overtime_rate', 'config_id'],
+  ['contract_line_service_usage_config', 'base_rate', 'config_id'],
+  ['contract_line_service_bucket_config', 'overage_rate', 'config_id'],
+  ['contract_line_service_rate_tiers', 'rate', 'tier_id'],
+  ['user_type_rates', 'rate', 'rate_id'],
+] as const;
+
+/**
+ * Apply `adjust` to every stored price of one line, tiers and dated prices included. An
+ * unset price stays unset and keeps following the catalog.
+ */
+export async function adjustContractLineRates(
+  trx: TenantScopedKnex,
+  tenant: string,
+  contractLineId: string,
+  adjust: (rate: number) => number,
+): Promise<void> {
+  const configIds: string[] = await tenantScopedTable(trx, tenant, 'contract_line_service_configuration')
+    .where('contract_line_id', contractLineId)
+    .pluck('config_id');
+
+  const adjustColumn = async (table: string, column: string, key: string, scope: Record<string, unknown>) => {
+    const rows = await tenantScopedTable(trx, tenant, table).where(scope).whereNotNull(column).select(key, column);
+    for (const row of rows as any[]) {
+      await tenantScopedTable(trx, tenant, table)
+        .where({ ...scope, [key]: row[key] })
+        .update({ [column]: adjust(Number(row[column])) });
+    }
+  };
+
+  for (const [table, column, key] of CONTRACT_LINE_RATE_COLUMNS) {
+    await adjustColumn(table, column, key, { contract_line_id: contractLineId });
+  }
+  for (const configId of configIds) {
+    for (const [table, column, key] of SERVICE_CONFIG_RATE_COLUMNS) {
+      await adjustColumn(table, column, key, { config_id: configId });
+    }
+  }
+
+  // A usage revision stores its prices as one snapshot.
+  const adjusted = (value: unknown) => {
+    const rate = numericOrNull(value);
+    return rate === null ? value : adjust(rate);
+  };
+  const usageRevisions = await tenantScopedTable(trx, tenant, 'usage_measurement_revisions')
+    .whereIn('config_id', configIds)
+    .whereNotNull('pricing');
+  for (const { config_id, effective_period_start, pricing } of usageRevisions as any[]) {
+    const { baseConfig, typeConfig, rateTiers } = pricing;
+    await tenantScopedTable(trx, tenant, 'usage_measurement_revisions')
+      .where({ config_id, effective_period_start })
+      .update({
+        pricing: {
+          ...pricing,
+          ...(baseConfig ? { baseConfig: { ...baseConfig, custom_rate: adjusted(baseConfig.custom_rate) } } : {}),
+          ...(typeConfig ? { typeConfig: { ...typeConfig, base_rate: adjusted(typeConfig.base_rate) } } : {}),
+          ...(rateTiers ? { rateTiers: rateTiers.map((tier: any) => ({ ...tier, rate: adjusted(tier.rate) })) } : {}),
+        },
+      });
+  }
 }
 
 /**
@@ -1973,15 +2134,39 @@ export async function removeContractLine(
   const template = await isTemplateContract(knex, tenant, contractId);
 
   if (template) {
-    await tenantScopedTable(knex, tenant, 'contract_template_lines')
-      .where({ template_id: contractId, template_line_id: contractLineId })
-      .delete();
+    await knex.transaction(async (trx) => {
+      await lockTenantBilling(trx, tenant);
+      const key = { template_id: contractId, template_line_id: contractLineId };
+      const line = await tenantScopedTable(trx, tenant, 'contract_template_lines')
+        .where(key).forUpdate().first('template_line_id');
+      if (!line) return;
+
+      // Individual deletion must respect the NO ACTION keys. Whole-template
+      // deletion explicitly removes these configurations before the lines.
+      for (const table of [
+        'contract_template_line_defaults', 'contract_template_line_fixed_config',
+        'contract_template_line_services', 'contract_template_line_terms',
+      ]) {
+        if (await tenantScopedTable(trx, tenant, table).where({ template_line_id: contractLineId }).first('template_line_id')) {
+          throw Object.assign(new Error(`Template line is referenced by ${table}`), { code: '23503' });
+        }
+      }
+      const header = await tenantScopedTable(trx, tenant, 'contract_templates')
+        .where({ template_id: contractId }).first('created_at');
+      // Otherwise the row behind a wizard line would surface as a live line.
+      if (header) await deleteWizardBackingLines(trx, tenant, [contractLineId], header.created_at);
+      await deleteTemplateLineDependents(trx, tenant, [contractLineId]);
+      await tenantScopedTable(trx, tenant, 'contract_template_lines').where(key).delete();
+    });
     return;
   }
 
-  await tenantScopedTable(knex, tenant, 'contract_lines')
-    .where({ contract_id: contractId, contract_line_id: contractLineId })
-    .delete();
+  await knex.transaction(async (trx) => {
+    await lockTenantBilling(trx, tenant);
+    await tenantScopedTable(trx, tenant, 'contract_lines')
+      .where({ contract_id: contractId, contract_line_id: contractLineId })
+      .delete();
+  });
 }
 
 export async function updateContractLine(
@@ -2121,29 +2306,20 @@ export async function updateContractLineRate(
   const template = await isTemplateContract(knex, tenant, contractId);
 
   if (template) {
-    const existingTemplateLine = await tenantScopedTable(knex, tenant, 'contract_template_lines')
-      .where({ template_id: contractId, template_line_id: contractLineId })
-      .first(['billing_timing', 'cadence_owner', 'line_type']);
-    if (!existingTemplateLine) {
-      throw new Error('Template contract line not found for the selected contract.');
-    }
-    const recurringAuthoringPolicy = resolveRecurringAuthoringPolicy({
-      lineType: existingTemplateLine?.line_type ?? null,
-      fallbackCadenceOwner: existingTemplateLine?.cadence_owner ?? DEFAULT_RECURRING_AUTHORING_CADENCE_OWNER,
-      billingTiming,
-      fallbackBillingTiming: existingTemplateLine?.billing_timing,
-    });
-
-    await tenantScopedTable(knex, tenant, 'contract_template_lines')
-      .where({ template_id: contractId, template_line_id: contractLineId })
-      .update({
+    try {
+      await updateContractTemplateLineInTransaction(knex, tenant, contractId, contractLineId, {
         custom_rate: rate,
-        billing_timing: recurringAuthoringPolicy.billingTiming,
+        ...(billingTiming !== undefined ? { billing_timing: billingTiming } : {}),
         ...(invoiceLineDescription !== undefined
-          ? { invoice_line_description: invoiceLineDescription?.trim() || null }
+          ? { invoice_line_description: invoiceLineDescription }
           : {}),
-        updated_at: now,
       });
+    } catch (error) {
+      if (error instanceof ContractTemplateLineNotFoundError) {
+        throw new Error('Template contract line not found for the selected contract.');
+      }
+      throw error;
+    }
     return;
   }
 

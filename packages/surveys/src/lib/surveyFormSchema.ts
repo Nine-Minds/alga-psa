@@ -45,7 +45,8 @@ export type SurveyFormIssue =
  * needs a signed-in requester and storage of its own, and options drawn from
  * the tenant's data need a session to read them.
  */
-export const SURVEY_UNSUPPORTED_TYPES: readonly string[] = ['file-upload'];
+// An Equipment field offers the requester's client's assets; a survey has no such requester.
+export const SURVEY_UNSUPPORTED_TYPES: readonly string[] = ['file-upload', 'equipment'];
 
 /** Every rating element in form order. */
 export function getRatingElements(fields: ReadonlyArray<BasicFormField>): BasicFormField[] {

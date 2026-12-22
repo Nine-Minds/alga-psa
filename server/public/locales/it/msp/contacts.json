@@ -39,6 +39,9 @@
     "addContact": "+ Aggiungi contatto",
     "actions": "Azioni",
     "searchPlaceholder": "Cerca contatti, note e interazioni",
+    "clientFilter": {
+      "placeholder": "Tutti i clienti"
+    },
     "resetFilters": "Reimposta",
     "loadFailed": "Impossibile caricare i contatti.",
     "unknownClient": "Cliente sconosciuto",
@@ -97,7 +100,6 @@
   "contactDetails": {
     "title": "Dettagli contatto",
     "description": "Vista dettagli del contatto con schede, modifica inline, accesso al portale, tag e note",
-    "backToContacts": "Indietro ai contatti",
     "inactiveBadge": "inattivo",
     "actions": {
       "goToContact": "Vai al contatto",
@@ -198,8 +200,7 @@
       "nameRequired": "Il nome è obbligatorio",
       "emailRequired": "L'indirizzo email è obbligatorio",
       "invalidEmail": "Formato email non valido",
-      "processingCsv": "Errore durante l'elaborazione dei dati CSV",
-      "importFailed": "Importazione non riuscita"
+      "processingCsv": "Errore durante l'elaborazione dei dati CSV"
     },
     "importOptions": {
       "updateExisting": {
@@ -212,20 +213,16 @@
       }
     },
     "results": {
-      "title": "Risultati importazione",
       "downloadFailedRecords": "Scarica i record non riusciti"
     },
     "table": {
       "status": "Stato",
       "name": "Nome",
       "email": "E-mail",
-      "message": "Messaggio",
       "exists": "Esiste",
       "issues": "Problemi"
     },
     "tooltips": {
-      "importSuccessful": "Importazione riuscita",
-      "importFailed": "Importazione non riuscita",
       "validReady": "Valido - pronto per l'importazione",
       "invalidHasErrors": "Non valido - presenta errori"
     },
@@ -259,15 +256,6 @@
       "totalRecords": "Record totali:",
       "valid": "Validi:",
       "invalid": "Non validi:"
-    },
-    "importing": {
-      "title": "Importazione contatti",
-      "processing": "Elaborazione: {{current}} di {{total}}",
-      "currentItem": "In elaborazione: {{item}}"
-    },
-    "complete": {
-      "title": "Importazione completata",
-      "successMessage": "Importati con successo {{count}} contatti"
     },
     "confirmUpdate": {
       "title": "Aggiorna i contatti esistenti",
@@ -992,6 +980,7 @@
       "groupInUse": "Impossibile eliminare il gruppo di visibilità mentre è assegnato a contatti",
       "importEmailInvalid": "Formato email non valido per il contatto: {{name}}",
       "importClientMissing": "Cliente non trovato per il contatto: {{name}}",
+      "importClientAmbiguous": "Più clienti si chiamano {{name}} con maiuscole e minuscole diverse",
       "invalidEmailValue": "Formato email non valido: {{email}}",
       "invalidData": "Dati del contatto non validi",
       "phoneExtensionInvalid": "Telefono {{index}}: inserisci un interno valido",
@@ -1026,6 +1015,8 @@
       "locationClientMismatch": "Questa sede appartiene a un altro cliente.",
       "importLocationUnknown": "Impossibile importare {{name}}: la sede «{{location}}» non esiste per quel cliente",
       "importLocationNoClient": "Impossibile importare {{name}}: le sedi richiedono un cliente sulla stessa riga",
+      "importWorkArrangementInvalid": "La modalità di lavoro deve essere \"on_site\", \"hybrid\" o \"remote\"",
+      "importEmailLabelRepeated": "Il tipo di email \"{{label}}\" compare più volte in questa riga",
       "emailInUse": "Questo indirizzo email è già in uso."
     }
   },

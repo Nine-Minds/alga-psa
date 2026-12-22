@@ -206,3 +206,73 @@ Inline markers are the per-site ledger; `grep -rn "LEVERAGE:"` is the count.
 - **Gate:** The same persisted identity contract broke multiple independent suites. Identity acquisition and insertion must be atomic, and fixtures must retain IDs referenced by their scenario data.
 - **Execution:** Bounded CI repair. `server/test-utils/assetFixtures.ts` composes the production claim operation with single or batch inserts in the caller's transaction, opening a transaction when needed. Migrated the failing client and enterprise fixtures; tests that deliberately exercise invalid or legacy identities retain their direct writes.
 - **Status:** Extracted. Existing database scenarios exercise real constraints rather than bypassing them.
+
+---
+
+## page-back-nav — friction
+
+- **What:** Screens build their own back control from a button or link and an arrow: 64 controls in
+  51 files, against 14 files that use `BackNav`. The look, the label and the arrow (icon, typed
+  "←", none) differ from screen to screen.
+- **Root cause (wrong layer):** `BackNav` has no icon and no callback mode. Callers must supply the
+  arrow themselves, and `onBack` panels that go back without changing the route cannot use it.
+  `server/src/components/common/BackButton.tsx` is a second back component to fold in.
+- **Where:** the `ui-back-nav` entries in `eslint-plugin-custom-rules/ui-chrome-baseline.json` and the
+  `back` and `arrow` counts in `tools/i18n/chrome-labels-baseline.json`. These record the sites
+  instead of inline `// LEVERAGE:` markers.
+- **Gate:** friction. Frequency is saturated, the rule is settled
+  (`docs/ui/design_guidelines.md#page-chrome`), and a customer reported the drift.
+- **Axis-2 (how to land):** **staged-migration.** Revise `BackNav` (owns the arrow, takes `href` or
+  `onBack` plus a `backTo` key), then migrate package by package, billing first. The baselines stop
+  new sites meanwhile.
+- **Status:** landed in card 2. `BackNav` owns the arrow and the label. 13 controls in 11 files
+  remain, each listed with its reason in `docs/plans/2026-12-19-page-chrome-consolidation.md`
+  ("Back controls left, and why"). `BackButton.tsx` still serves the two legal pages.
+
+---
+
+## page-header-row — pattern
+
+- **What:** Pages write their own `<h1>`, often inside a hand-built "title left, actions right" row:
+  182 headings in 172 files, with dozens of class combinations.
+- **Missing layer:** a `PageHeader` with back slot, title, subtitle and actions. `ListPageHeading` in
+  `packages/ui/src/components/ListToolbar.tsx` already has the row shape but only 2 callers.
+- **Where:** the `ui-page-heading` entries in `eslint-plugin-custom-rules/ui-chrome-baseline.json`,
+  which record the sites instead of inline `// LEVERAGE:` markers.
+- **Gate:** pattern. Frequency is saturated and the shape is stable.
+- **Axis-2 (how to land):** **staged-migration.** Add `PageHeader`, make `ListPageHeading` a caller,
+  then migrate list pages followed by detail pages.
+- **Status:** extracting. Card 3 of `docs/plans/2026-12-19-page-chrome-consolidation.md`.
+
+---
+
+## form-save-actions — pattern
+
+- **What:** Forms lay out their own Save and Cancel buttons and define their own labels. Outside
+  `common.json`, the English locale holds 78 "Save", 41 "Save changes", 124 "Saving…" and 203
+  "Cancel" values, in mixed case and with two spellings of the ellipsis.
+- **Missing layer:** a `FormActions` control whose `mode="create" | "edit"` picks the label from
+  `common.json`, fixes the button order and shows the pending state.
+- **Where:** the `save`, `saveChanges`, `saving` and `cancel` counts in
+  `tools/i18n/chrome-labels-baseline.json`, which record the sites instead of inline
+  `// LEVERAGE:` markers.
+- **Gate:** pattern. Frequency is saturated, and every copy is translated again in each locale.
+- **Axis-2 (how to land):** **staged-migration.** Add `FormActions`, then move forms over and delete
+  their label keys across the 10 locales.
+- **Status:** extracting. Card 4 of `docs/plans/2026-12-19-page-chrome-consolidation.md`.
+
+---
+
+## header-breadcrumb-trail — friction
+
+- **What:** `server/src/components/layout/Header.tsx` renders the breadcrumb trail by hand, while the
+  shared `Breadcrumbs` component is unused there. Nav-group crumbs are plain text that looks like
+  the links beside it.
+- **Root cause (wrong layer):** a nav group with no page of its own reaches the header as `href: '#'`,
+  so the header special-cases it as text instead of linking to the group's first page.
+- **Where:** one site, the trail in `Header.tsx`. No baseline counts it, and this entry is the record
+  instead of an inline `// LEVERAGE:` marker.
+- **Gate:** friction. There is one site, but it frames every MSP screen and a customer reported it.
+- **Axis-2 (how to land):** **staged-migration**, as the last step of the page-chrome series: resolve
+  group links, then render the trail through `Breadcrumbs`.
+- **Status:** extracting. Card 5 of `docs/plans/2026-12-19-page-chrome-consolidation.md`.

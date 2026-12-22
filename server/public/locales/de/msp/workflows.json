@@ -143,6 +143,7 @@
     }
   },
   "runDetails": {
+    "invalidInteractionType": "Der ausgewählte Interaktionstyp ist nicht verfügbar. Wählen Sie einen anderen Typ.",
     "common": {
       "emptyValue": "—"
     },
@@ -535,7 +536,9 @@
         "renewal": "das Entscheidungsdatum für die Vertragsverlängerung",
         "contractEnd": "das Vertragsende",
         "warrantyEnd": "das Ende der Garantie des Assets",
+        "licenseExpiration": "das Ablaufdatum der Lizenz (oder ihr Erinnerungsdatum)",
         "maintenanceDue": "das Fälligkeitsdatum der Asset-Wartung",
+        "checkinDue": "das erwartete Rückgabedatum des Assets",
         "ticketDueDate": "das Fälligkeitsdatum des Tickets",
         "ticketStatusAge": "der Tag, an dem das Ticket die festgelegte Anzahl von Tagen im Status erreicht"
       }
@@ -567,8 +570,7 @@
       "exportCsv": "CSV exportieren",
       "exportJson": "JSON exportieren",
       "close": "Schließen",
-      "viewRunDetails": "Ausführungsdetails anzeigen",
-      "backToEvents": "Zurück zu Ereignissen"
+      "viewRunDetails": "Ausführungsdetails anzeigen"
     },
     "table": {
       "schemaConflict": "Katalog ≠ Einreichung",
@@ -630,8 +632,7 @@
     },
     "actions": {
       "refresh": "Aktualisieren",
-      "loadMore": "Mehr laden",
-      "backToList": "Zurück zur Dead-Letter-Liste"
+      "loadMore": "Mehr laden"
     },
     "table": {
       "columns": {
@@ -721,7 +722,6 @@
       }
     },
     "toolbar": {
-      "backToList": "Zurück zu Workflows",
       "newWorkflow": "Neuer Workflow",
       "saveDraft": "Entwurf speichern",
       "saving": "Wird gespeichert...",
@@ -799,7 +799,9 @@
       "dateSourceRenewal": "Entscheidungsdatum für die Vertragsverlängerung",
       "dateSourceContractEnd": "Vertragsenddatum",
       "dateSourceWarranty": "Garantieende des Assets",
+      "dateSourceLicenseExpiration": "Ablauf der Lizenz",
       "dateSourceMaintenanceDue": "Fällige Asset-Wartung",
+      "dateSourceCheckinDue": "Rückgabe des Assets fällig",
       "dateOffset": "Tage",
       "dateDirection": "Zeitpunkt",
       "before": "Vorher",
@@ -1343,6 +1345,10 @@
         "maintenance": {
           "label": "Wartung",
           "description": "Wartungen finden, Tickets verknüpfen, Vorgänge abschließen oder überspringen und Pläne pausieren oder fortsetzen."
+        },
+        "tags": {
+          "label": "Tags",
+          "description": "Tags zu Tickets, Kunden, Kontakten und anderen taggbaren Datensätzen hinzufügen oder entfernen."
         }
       },
       "noMatches": {
@@ -1592,7 +1598,6 @@
         "not_contains_ci": "enthält nicht, Groß-/Kleinschreibung ignorierend",
         "starts_with": "beginnt mit",
         "ends_with": "endet mit",
-        "not_contains": "enthält nicht",
         "not_starts_with": "beginnt nicht mit",
         "not_ends_with": "endet nicht mit",
         "is_empty": "ist leer",
@@ -1834,7 +1839,6 @@
   },
   "taskInbox": {
     "title": "Aufgaben-Posteingang",
-    "backToList": "← Zurück zur Aufgabenliste",
     "tabs": {
       "pending": "Ausstehend",
       "claimed": "Übernommen",
@@ -1929,8 +1933,7 @@
   },
   "embeddedTaskInbox": {
     "title": "Meine Aufgaben",
-    "viewAll": "Alle anzeigen",
-    "backToTasks": "← Zurück zu den Aufgaben"
+    "viewAll": "Alle anzeigen"
   },
   "actionButton": {
     "processing": "Wird verarbeitet...",
@@ -2532,8 +2535,7 @@
       "workflows": "Workflows",
       "runs": "Ausführungen",
       "currentRunOf": "Ausführung von {{workflow}}",
-      "currentRun": "Ausführung {{id}}",
-      "backToWorkflow": "Zurück zum Workflow"
+      "currentRun": "Ausführung {{id}}"
     },
     "title": "Workflow-Ausführungsstudio",
     "communityEdition": {

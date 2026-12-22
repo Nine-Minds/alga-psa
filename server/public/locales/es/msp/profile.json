@@ -7,7 +7,8 @@
       "apiKeys": "Claves API",
       "notifications": "Notificaciones",
       "calendar": "Calendario",
-      "keyboardShortcuts": "Atajos de teclado"
+      "keyboardShortcuts": "Atajos de teclado",
+      "equipment": "Equipamiento"
     },
     "basicInfo": {
       "title": "Información básica"
@@ -486,6 +487,93 @@
           "next_version": "Versión siguiente"
         }
       },
+      "assetPayload": {
+        "entity": "Activo",
+        "fields": {
+          "name": "Nombre",
+          "asset_tag": "Etiqueta del activo",
+          "serial_number": "Número de serie",
+          "asset_type": "Tipo de activo",
+          "status": "Estado",
+          "previous_status": "Estado anterior",
+          "location_id": "ID de ubicación",
+          "changed_fields": "Campos modificados",
+          "created_at": "Creado el",
+          "updated_at": "Actualizado el",
+          "deleted_at": "Eliminado el",
+          "client_id": "ID de cliente",
+          "checkout_id": "ID de asignación",
+          "item_kind": "Tipo de artículo",
+          "item_id": "ID de artículo",
+          "quantity": "Cantidad",
+          "holder_kind": "Tipo de titular",
+          "holder_id": "ID de titular",
+          "holder_name": "Nombre del titular",
+          "expected_checkin_at": "Devolución prevista el",
+          "checked_out_at": "Entregado el",
+          "checked_in_at": "Devuelto el",
+          "source": "Origen",
+          "acceptance_state": "Estado de aceptación",
+          "note": "Nota",
+          "transfer": "Transferencia",
+          "previous_checkout_id": "ID de asignación anterior",
+          "purchase_cost": "Costo de compra",
+          "purchase_cost_currency": "Moneda del costo de compra",
+          "purchase_date": "Fecha de compra",
+          "order_number": "Número de pedido",
+          "vendor_id": "ID de proveedor"
+        }
+      },
+      "checkoutPayload": {
+        "entity": "Asignación",
+        "fields": {
+          "asset_id": "ID de activo",
+          "name": "Nombre",
+          "asset_tag": "Etiqueta del activo",
+          "serial_number": "Número de serie",
+          "asset_type": "Tipo de activo",
+          "status": "Estado",
+          "previous_status": "Estado anterior",
+          "location_id": "ID de ubicación",
+          "changed_fields": "Campos modificados",
+          "created_at": "Creado el",
+          "updated_at": "Actualizado el",
+          "deleted_at": "Eliminado el",
+          "client_id": "ID de cliente",
+          "item_kind": "Tipo de artículo",
+          "item_id": "ID de artículo",
+          "quantity": "Cantidad",
+          "holder_kind": "Tipo de titular",
+          "holder_id": "ID de titular",
+          "holder_name": "Nombre del titular",
+          "expected_checkin_at": "Devolución prevista el",
+          "checked_out_at": "Entregado el",
+          "checked_in_at": "Devuelto el",
+          "source": "Origen",
+          "acceptance_state": "Estado de aceptación",
+          "note": "Nota",
+          "requested_by_user_id": "ID de usuario solicitante",
+          "requested_at": "Solicitado el",
+          "approved_by_user_id": "ID de usuario aprobador",
+          "approved_at": "Aprobado el",
+          "rejected_by_user_id": "ID de usuario que rechazó",
+          "rejected_at": "Rechazado el",
+          "rejection_note": "Nota de rechazo",
+          "checkin_requested_by_user_id": "ID de usuario solicitante de la devolución",
+          "checkin_requested_at": "Devolución solicitada el",
+          "method": "Método de decisión",
+          "signer_name": "Nombre del firmante",
+          "accepted_at": "Aceptado el",
+          "declined_at": "Rechazado el",
+          "transfer": "Transferencia",
+          "previous_checkout_id": "ID de asignación anterior",
+          "purchase_cost": "Costo de compra",
+          "purchase_cost_currency": "Moneda del costo de compra",
+          "purchase_date": "Fecha de compra",
+          "order_number": "Número de pedido",
+          "vendor_id": "ID de proveedor"
+        }
+      },
       "form": {
         "createTitle": "Crear webhook",
         "editTitle": "Editar webhook",
@@ -542,8 +630,7 @@
         "rotateSecret": "Rotar secreto",
         "rotating": "Rotando…",
         "retryFailed": "Reintentar entregas fallidas",
-        "retryingFailed": "Reintentando…",
-        "back": "Volver a webhooks"
+        "retryingFailed": "Reintentando…"
       },
       "deliveries": {
         "title": "Historial de entregas",
@@ -761,7 +848,6 @@
   },
   "platformUpdates": {
     "detail": {
-      "back": "Volver",
       "labels": {
         "info": "Información",
         "warning": "Advertencia",
@@ -845,6 +931,7 @@
       "signingSecretMissing": "Falta el secreto de firma del webhook. Rote el secreto de firma e inténtelo de nuevo.",
       "deliveryNotFound": "Entrega no encontrada.",
       "testNotRetryable": "Las entregas de prueba no se pueden reintentar.",
+      "managedByMcp": "Este webhook está gestionado por un cliente MCP. Solo puede pausarlo, reanudarlo o eliminarlo.",
       "payloadInvalid": "Esta entrega no se puede reintentar porque la carga útil almacenada no es válida.",
       "unsupportedEventType": "Tipo de evento no compatible: {{eventTypes}}",
       "validation": {

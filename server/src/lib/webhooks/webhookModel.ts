@@ -7,9 +7,25 @@ import { tenantDb } from '@alga-psa/db';
 
 import { getConnection } from '@/lib/db/db';
 
+import { assertWebhookOperationAllowed, type WebhookOwnerKind } from './ownerGuard';
+
 const WEBHOOKS_TABLE = 'webhooks';
 const WEBHOOK_DELIVERIES_TABLE = 'webhook_deliveries';
 const WEBHOOK_SIGNING_SECRET_PREFIX = 'webhook_signing_secret_';
+const PREVIOUS_SIGNING_SECRET_SUFFIX = '_previous';
+
+export type WebhookDeliveryProfileName = 'alga' | 'mcp_events';
+export type WebhookPayloadMode = 'full' | 'ids_only';
+
+/** MCP-only details of a subscription row; no secret value ever goes in here. */
+export interface WebhookSubscriptionMeta {
+  event_name?: string;
+  arguments?: Record<string, unknown>;
+  dialect?: 'spec' | 'chatgpt';
+  verified_at?: string | null;
+  /** While open, deliveries are also signed with the `_previous` tenant secret. */
+  secret_rotation?: { previous_expires_at: string } | null;
+}
 
 export interface WebhookRecord {
   tenant: string;
@@ -46,6 +62,14 @@ export interface WebhookRecord {
   createdByUserId: string;
   createdAt: Date;
   updatedAt: Date;
+  ownerKind?: WebhookOwnerKind;
+  ownerUserId?: string | null;
+  ownerConnectionId?: string | null;
+  expiresAt?: Date | null;
+  deliveryProfile?: WebhookDeliveryProfileName;
+  payloadMode?: WebhookPayloadMode;
+  subscriptionKey?: string | null;
+  subscriptionMeta?: WebhookSubscriptionMeta | null;
 }
 
 interface StoredWebhookRow extends WebhookRecord {
@@ -70,6 +94,14 @@ export interface InsertWebhookInput {
   rateLimitPerMin?: number;
   isActive?: boolean;
   createdByUserId: string;
+  ownerKind?: WebhookOwnerKind;
+  ownerUserId?: string | null;
+  ownerConnectionId?: string | null;
+  expiresAt?: Date | null;
+  deliveryProfile?: WebhookDeliveryProfileName;
+  payloadMode?: WebhookPayloadMode;
+  subscriptionKey?: string | null;
+  subscriptionMeta?: WebhookSubscriptionMeta | null;
 }
 
 export interface UpdateWebhookInput {
@@ -227,6 +259,14 @@ function mapWebhookRow(row: any): WebhookRecord {
     createdByUserId: row.created_by_user_id,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
+    ownerKind: row.owner_kind ?? 'tenant',
+    ownerUserId: row.owner_user_id ?? null,
+    ownerConnectionId: row.owner_connection_id ?? null,
+    expiresAt: row.expires_at ?? null,
+    deliveryProfile: row.delivery_profile ?? 'alga',
+    payloadMode: row.payload_mode ?? 'full',
+    subscriptionKey: row.subscription_key ?? null,
+    subscriptionMeta: row.subscription_meta ?? null,
   };
 }
 
@@ -266,7 +306,10 @@ function buildWebhookUpdatePayload(input: UpdateWebhookInput): Record<string, un
   if (input.name !== undefined) payload.name = input.name;
   if (input.url !== undefined) payload.url = input.url;
   if (input.method !== undefined) payload.method = input.method;
-  if (input.eventTypes !== undefined) payload.event_types = input.eventTypes;
+  if (input.eventTypes !== undefined) {
+    payload.event_types = input.eventTypes;
+    payload.legacy_inert_event_types = [];
+  }
   if (input.customHeaders !== undefined) payload.custom_headers = input.customHeaders;
   if (input.eventFilter !== undefined) payload.event_filter = input.eventFilter;
   if (input.payloadFields !== undefined) payload.payload_fields = input.payloadFields;
@@ -299,6 +342,11 @@ export function buildWebhookSigningSecretVaultPath(
 
 export function getSigningSecretNameFromVaultPath(vaultPath: string): string {
   return path.posix.basename(vaultPath);
+}
+
+/** Tenant secret holding the outgoing secret during a rotation grace window. */
+export function getPreviousSigningSecretName(vaultPath: string): string {
+  return `${getSigningSecretNameFromVaultPath(vaultPath)}${PREVIOUS_SIGNING_SECRET_SUFFIX}`;
 }
 
 async function getStoredWebhook(
@@ -356,6 +404,8 @@ async function listForEventType(
       is_active: true,
     })
     .whereRaw('? = ANY(event_types)', [eventType])
+    .whereRaw('NOT (? = ANY(legacy_inert_event_types))', [eventType])
+    .whereRaw('(expires_at IS NULL OR expires_at > ?)', [new Date()])
     .orderBy('created_at', 'asc');
 
   return rows.map(mapWebhookRow);
@@ -433,6 +483,13 @@ async function listPage(
 }
 
 async function insert(input: InsertWebhookInput): Promise<WebhookRecord> {
+  if (input.ownerKind && input.ownerKind !== 'tenant' && !input.ownerUserId) {
+    throw new Error('An MCP-owned webhook requires ownerUserId');
+  }
+  if (input.deliveryProfile === 'mcp_events' && !input.subscriptionKey) {
+    throw new Error('An mcp_events webhook requires subscriptionKey');
+  }
+
   const webhookId = input.webhookId ?? crypto.randomUUID();
   const signingSecretVaultPath =
     input.signingSecretVaultPath ??
@@ -464,6 +521,14 @@ async function insert(input: InsertWebhookInput): Promise<WebhookRecord> {
         rate_limit_per_min: input.rateLimitPerMin ?? 100,
         is_active: input.isActive ?? true,
         created_by_user_id: input.createdByUserId,
+        owner_kind: input.ownerKind ?? 'tenant',
+        owner_user_id: input.ownerUserId ?? null,
+        owner_connection_id: input.ownerConnectionId ?? null,
+        expires_at: input.expiresAt ?? null,
+        delivery_profile: input.deliveryProfile ?? 'alga',
+        payload_mode: input.payloadMode ?? 'full',
+        subscription_key: input.subscriptionKey ?? null,
+        subscription_meta: input.subscriptionMeta ?? null,
         created_at: knex.fn.now(),
         updated_at: knex.fn.now(),
       })
@@ -492,6 +557,12 @@ async function update(
   if (!existing) {
     return null;
   }
+
+  // Must run before the secret write below.
+  const changesOnlyActiveFlag = Object.entries(input).every(
+    ([key, value]) => value === undefined || key === 'isActive',
+  );
+  assertWebhookOperationAllowed(existing, changesOnlyActiveFlag ? 'set_active' : 'update');
 
   let nextVaultPath = existing.signingSecretVaultPath;
   const shouldWriteSecret = input.signingSecret !== undefined;
@@ -574,6 +645,19 @@ async function deleteWebhook(
       secretError,
     });
   });
+  // Only MCP subscriptions can hold a rotated-out secret.
+  if (existing.deliveryProfile === 'mcp_events') {
+    const secretProvider = await getSecretProviderInstance();
+    await secretProvider
+      .deleteTenantSecret(tenant, getPreviousSigningSecretName(existing.signingSecretVaultPath))
+      .catch((secretError) => {
+        logger.warn('[webhookModel] Failed to delete previous signing secret after webhook deletion', {
+          tenant,
+          webhookId,
+          secretError,
+        });
+      });
+  }
 
   const { signingSecretVaultPath: _signingSecretVaultPath, ...webhook } = existing;
   return webhook;
@@ -789,6 +873,38 @@ async function getSigningSecret(
   return secret ?? null;
 }
 
+/** Secrets to sign with, current first; the previous one only while its grace window is open. */
+async function getSigningSecrets(
+  webhookId: string,
+  tenant: string,
+  now: Date = new Date(),
+): Promise<string[]> {
+  const stored = await getStoredWebhook(webhookId, tenant);
+  if (!stored) {
+    return [];
+  }
+
+  const secretProvider = await getSecretProviderInstance();
+  const current = await secretProvider.getTenantSecret(
+    tenant,
+    getSigningSecretNameFromVaultPath(stored.signingSecretVaultPath),
+  );
+  if (!current) {
+    return [];
+  }
+
+  const graceEndsAt = stored.subscriptionMeta?.secret_rotation?.previous_expires_at;
+  if (!graceEndsAt || !(new Date(graceEndsAt) > now)) {
+    return [current];
+  }
+
+  const previous = await secretProvider.getTenantSecret(
+    tenant,
+    getPreviousSigningSecretName(stored.signingSecretVaultPath),
+  );
+  return previous ? [current, previous] : [current];
+}
+
 export const webhookModel = {
   getById,
   listForEventType,
@@ -805,4 +921,5 @@ export const webhookModel = {
   updateStats,
   markAbandoned,
   getSigningSecret,
+  getSigningSecrets,
 };

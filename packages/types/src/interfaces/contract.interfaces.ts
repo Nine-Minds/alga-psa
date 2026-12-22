@@ -25,6 +25,7 @@ export interface IContract extends TenantEntity {
   contract_description?: string | null;
   owner_client_id?: string | null;
   billing_frequency: string;
+  billing_timing?: 'arrears' | 'advance' | null;
   currency_code: string;
   is_active: boolean;
   status: ContractStatus;
@@ -251,14 +252,11 @@ export type ContractBillingTraceValueSource = 'profile' | 'client' | 'default' |
 export type ContractBillingTraceTermsSource = 'profile' | 'client' | 'tenant' | 'default';
 
 export interface ContractBillingTraceTerms {
-  /**
-   * Known terms key that applies (`net_30` when nothing is configured). Mirrors
-   * `PAYMENT_TERMS` in `shared/billingClients/paymentPreferences`; a compile-time
-   * check there keeps the two in step.
-   */
-  value: 'net_30' | 'net_15' | 'net_14' | 'net_7' | 'due_on_receipt';
+  value: string;
+  name?: string;
   source: ContractBillingTraceTermsSource;
-  days: number;
+  /** Calendar rules have no constant day count. */
+  days: number | null;
   /** Worked example: an invoice dated `asOf` is due on `dueDate`. */
   dueDateExample: { invoiceDate: ISO8601String; dueDate: ISO8601String };
 }

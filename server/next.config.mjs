@@ -307,6 +307,12 @@ const nextConfig = {
       '@alga-psa/ee-microsoft-teams/': isEE ? '../ee/packages/microsoft-teams/src/' : '../packages/ee/src/',
       '@alga-psa/ee-threecx': isEE ? '../ee/packages/threecx/src/index.ts' : '../packages/ee/src/index.ts',
       '@alga-psa/ee-threecx/': isEE ? '../ee/packages/threecx/src/' : '../packages/ee/src/',
+      '@alga-psa/ee-salesbuildr': isEE ? '../ee/packages/salesbuildr/src/index.ts' : '../packages/ee/src/index.ts',
+      '@alga-psa/ee-salesbuildr/': isEE ? '../ee/packages/salesbuildr/src/' : '../packages/ee/src/',
+      '@alga-psa/ee-yeastar': isEE ? '../ee/packages/yeastar/src/index.ts' : '../packages/ee/src/index.ts',
+      '@alga-psa/ee-yeastar/': isEE ? '../ee/packages/yeastar/src/' : '../packages/ee/src/',
+      '@alga-psa/ee-zoom-phone': isEE ? '../ee/packages/zoom-phone/src/index.ts' : '../packages/ee/src/index.ts',
+      '@alga-psa/ee-zoom-phone/': isEE ? '../ee/packages/zoom-phone/src/' : '../packages/ee/src/',
       '@alga-psa/ee-stubs': isEE ? '../ee/server/src' : '../packages/ee/src',
       '@alga-psa/ee-stubs/': isEE ? '../ee/server/src/' : '../packages/ee/src/',
       '@alga-psa/tags': '../packages/tags/src',
@@ -326,6 +332,8 @@ const nextConfig = {
       '@alga-psa/opportunities/': '../packages/opportunities/src/',
       '@alga-psa/tenancy': '../packages/tenancy/src',
       '@alga-psa/tenancy/': '../packages/tenancy/src/',
+      '@alga-psa/conversations': '../packages/conversations/src',
+      '@alga-psa/conversations/': '../packages/conversations/src/',
       '@alga-psa/co-managed': '../packages/co-managed/src',
       '@alga-psa/co-managed/': '../packages/co-managed/src/',
       '@alga-psa/event-schemas': '../packages/event-schemas/src',
@@ -552,6 +560,7 @@ const nextConfig = {
     '@alga-psa/teams',
     '@alga-psa/tenancy',
     '@alga-psa/co-managed',
+    '@alga-psa/conversations',
     '@alga-psa/integrations',
     '@alga-psa/client-portal',
     '@alga-psa/portal-shared',
@@ -730,6 +739,15 @@ const nextConfig = {
         : path.join(__dirname, '../packages/ee/src'),
       '@alga-psa/ee-threecx': isEE
         ? path.join(__dirname, '../ee/packages/threecx/src')
+        : path.join(__dirname, '../packages/ee/src'),
+      '@alga-psa/ee-salesbuildr': isEE
+        ? path.join(__dirname, '../ee/packages/salesbuildr/src')
+        : path.join(__dirname, '../packages/ee/src'),
+      '@alga-psa/ee-zoom-phone': isEE
+        ? path.join(__dirname, '../ee/packages/zoom-phone/src')
+        : path.join(__dirname, '../packages/ee/src'),
+      '@alga-psa/ee-yeastar': isEE
+        ? path.join(__dirname, '../ee/packages/yeastar/src')
         : path.join(__dirname, '../packages/ee/src'),
       '@alga-psa/users': path.join(__dirname, '../packages/users/src'),
       '@alga-psa/teams': path.join(__dirname, '../packages/teams/src'),
@@ -1362,6 +1380,9 @@ const nextConfig = {
     // three compilers stack in one process and a warm cache that a branch
     // partly invalidates pushed the EE build past CI's runner memory.
     webpackBuildWorker: true,
+    // Only trace the finished server bundle concurrently. Keep the webpack
+    // compilers sequential and the page-generation worker limit unchanged.
+    parallelServerBuildTraces: truthyEnv(process.env.NEXT_PARALLEL_SERVER_BUILD_TRACES),
     // Intern shared source strings and avoid keeping both strings and buffers.
     webpackMemoryOptimizations: true,
     // Disable server source maps (RSC + server actions). Build-only — does

@@ -39,6 +39,9 @@
     "addContact": "+ Kontakt hinzufügen",
     "actions": "Aktionen",
     "searchPlaceholder": "Kontakte, Notizen und Interaktionen suchen",
+    "clientFilter": {
+      "placeholder": "Alle Kunden"
+    },
     "resetFilters": "Zurücksetzen",
     "loadFailed": "Kontakte konnten nicht geladen werden.",
     "unknownClient": "Unbekannter Kunde",
@@ -95,7 +98,6 @@
   "contactDetails": {
     "title": "Kontaktdetails",
     "description": "Kontakt-Detailansicht mit Tabs, Inline-Bearbeitung, Portalzugriff, Tags und Notizen",
-    "backToContacts": "Zurück zu Kontakten",
     "inactiveBadge": "inaktiv",
     "actions": {
       "goToContact": "Zum Kontakt",
@@ -196,8 +198,7 @@
       "nameRequired": "Name ist erforderlich",
       "emailRequired": "E-Mail ist erforderlich",
       "invalidEmail": "Ungültiges E-Mail-Format",
-      "processingCsv": "Fehler bei der Verarbeitung der CSV-Daten",
-      "importFailed": "Import fehlgeschlagen"
+      "processingCsv": "Fehler bei der Verarbeitung der CSV-Daten"
     },
     "importOptions": {
       "updateExisting": {
@@ -210,20 +211,16 @@
       }
     },
     "results": {
-      "title": "Importergebnisse",
       "downloadFailedRecords": "Fehlerhafte Datensätze herunterladen"
     },
     "table": {
       "status": "Status",
       "name": "Name",
       "email": "E-Mail",
-      "message": "Meldung",
       "exists": "Vorhanden",
       "issues": "Probleme"
     },
     "tooltips": {
-      "importSuccessful": "Import erfolgreich",
-      "importFailed": "Import fehlgeschlagen",
       "validReady": "Gültig - Bereit zum Import",
       "invalidHasErrors": "Ungültig - Enthält Fehler"
     },
@@ -257,15 +254,6 @@
       "totalRecords": "Datensätze gesamt:",
       "valid": "Gültig:",
       "invalid": "Ungültig:"
-    },
-    "importing": {
-      "title": "Kontakte werden importiert",
-      "processing": "Verarbeitung: {{current}} von {{total}}",
-      "currentItem": "Aktuell wird verarbeitet: {{item}}"
-    },
-    "complete": {
-      "title": "Import abgeschlossen",
-      "successMessage": "{{count}} Kontakte erfolgreich importiert"
     },
     "confirmUpdate": {
       "title": "Vorhandene Kontakte aktualisieren",
@@ -988,6 +976,7 @@
       "groupInUse": "Die Sichtbarkeitsgruppe kann nicht gelöscht werden, solange sie Kontakten zugewiesen ist",
       "importEmailInvalid": "Ungültiges E-Mail-Format für Kontakt: {{name}}",
       "importClientMissing": "Kunde für Kontakt nicht gefunden: {{name}}",
+      "importClientAmbiguous": "Mehrere Kunden heißen {{name}}, nur mit anderer Groß- und Kleinschreibung",
       "invalidEmailValue": "Ungültiges E-Mail-Format: {{email}}",
       "invalidData": "Ungültige Kontaktdaten",
       "phoneExtensionInvalid": "Telefon {{index}}: Geben Sie eine gültige Durchwahl ein",
@@ -1022,6 +1011,8 @@
       "locationClientMismatch": "Dieser Standort gehört zu einem anderen Kunden.",
       "importLocationUnknown": "{{name}} kann nicht importiert werden: der Standort „{{location}}“ existiert für diesen Kunden nicht",
       "importLocationNoClient": "{{name}} kann nicht importiert werden: Standorte brauchen einen Kunden in derselben Zeile",
+      "importWorkArrangementInvalid": "Die Arbeitsform muss „on_site“, „hybrid“ oder „remote“ sein",
+      "importEmailLabelRepeated": "Der E-Mail-Typ „{{label}}“ kommt in dieser Zeile mehrmals vor",
       "emailInUse": "Diese E-Mail-Adresse wird bereits verwendet."
     }
   },

@@ -21,7 +21,7 @@ import { isAbsolute, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { setFlagsFromString } from 'node:v8';
 import type { Worker } from 'node:worker_threads';
-import type { AmpDiagnostic, AmpValidationResult } from '@alga-psa/migration-sdk';
+import type { AmpAttachmentInput, AmpDiagnostic, AmpStagedPackage, AmpValidationResult } from '@alga-psa/migration-sdk';
 import { CONVERSION_WORKER_MEMORY_LIMIT_MB } from './conversionThresholds';
 import type { MigrationFailureCode } from './migrationFailure';
 
@@ -50,7 +50,7 @@ const workerThreads = process.getBuiltinModule('node:worker_threads') as
  * Backstop for a thread that is making no progress. Deliberately far above any
  * real conversion: the benchmark's 2-CPU container converts 0.125 MB of source
  * per second, so the largest convertible selection the job path accepts
- * (`MAX_CONVERTIBLE_SOURCE_BYTES`, 64 MiB) needs about nine minutes, and a
+ * (the former 64 MiB source bound) needs about nine minutes, and a
  * 500 MiB `.amp` package — which is validated, not converted — a few minutes
  * more. Three hours is both with room to spare; a job that hits it reports
  * `conversion_timeout` rather than occupying a thread.
@@ -148,10 +148,12 @@ export type ConversionTask =
   | { kind: 'probe' }
   | {
       kind: 'connector';
-      connector: 'connectwise-psa-csv' | 'mspmanager-odata';
+      excludeRecordTypes?: readonly string[];
+      connector: 'connectwise-psa-csv' | 'mspmanager-odata' | 'snipeit' | 'halopsa-rest';
       inputDir: string;
       outputPath: string;
       namespace: string;
+      defaultCurrency?: string;
     }
   | {
       kind: 'spreadsheet';
@@ -163,6 +165,7 @@ export type ConversionTask =
       sourceSystem: string;
       defaultCurrency?: string;
     }
+  | { kind: 'seal'; staged: AmpStagedPackage; attachments: readonly AmpAttachmentInput[]; outputPath: string }
   | { kind: 'validate'; packagePath: string };
 
 /** The validation result as it crosses the thread boundary (findings bounded). */
@@ -273,6 +276,8 @@ export interface RunConversionTaskOptions {
    */
   hostHeapFlagMb?: number | null;
   timeoutMs?: number;
+  /** Ends the thread; the promise rejects with the signal's reason. */
+  signal?: AbortSignal;
 }
 
 /**
@@ -289,6 +294,7 @@ export async function runConversionTask(
   task: ConversionTask,
   options: RunConversionTaskOptions = {},
 ): Promise<ConversionSuccess> {
+  options.signal?.throwIfAborted();
   const WorkerThread = workerThreads?.Worker;
   if (!WorkerThread) {
     throw new ConversionWorkerError('conversion_worker_unavailable',
@@ -326,9 +332,12 @@ export async function runConversionTask(
       settled = true;
       releaseHeapFlag();
       clearTimeout(timer);
+      options.signal?.removeEventListener('abort', abort);
       void worker.terminate();
       outcome();
     };
+    const abort = () => finish(() => rejectPromise(options.signal?.reason));
+    options.signal?.addEventListener('abort', abort, { once: true });
     const timer = setTimeout(() => {
       finish(() => rejectPromise(new ConversionWorkerError('conversion_timeout',
         `Conversion did not finish within ${Math.round(timeoutMs / 60000)} minutes`)));

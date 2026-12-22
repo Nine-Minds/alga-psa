@@ -83,7 +83,11 @@ async function renderLayout() {
 async function layoutProps() {
   const shell = findElement(await renderLayout(), MspLayoutClient);
   if (!shell) throw new Error('MspLayoutClient was not rendered');
-  return shell.props as { needsOnboarding: boolean; canRunOnboarding: boolean; workspaceNotice: unknown };
+  return shell.props as {
+    onboardingState: Promise<{ needsOnboarding: boolean; canRunOnboarding: boolean; onboardingResolvedServerSide: boolean }>;
+    dontNotifyCustomerDefault: Promise<boolean>;
+    workspaceNotice: unknown;
+  };
 }
 
 async function timeEntryMode() {
@@ -127,22 +131,26 @@ describe('MSP layout sign-in redirects', () => {
 
 describe('MSP layout onboarding gate', () => {
   it('sends an administrator of an unfinished tenant to setup', async () => {
-    expect(await layoutProps()).toMatchObject({ needsOnboarding: true, canRunOnboarding: true });
+    const props = await layoutProps();
+    expect(await props.onboardingState).toMatchObject({ needsOnboarding: true, canRunOnboarding: true });
   });
 
   it('never forces setup on a user who cannot run it', async () => {
     mocks.canRun = false;
-    expect(await layoutProps()).toMatchObject({ needsOnboarding: false, canRunOnboarding: false });
+    const props = await layoutProps();
+    expect(await props.onboardingState).toMatchObject({ needsOnboarding: false, canRunOnboarding: false });
   });
 
   it('treats a failed access lookup as no access', async () => {
     mocks.canRun = 'throw';
-    expect(await layoutProps()).toMatchObject({ needsOnboarding: false, canRunOnboarding: false });
+    const props = await layoutProps();
+    expect(await props.onboardingState).toMatchObject({ needsOnboarding: false, canRunOnboarding: false });
   });
 
   it('does not force setup on a finished tenant, even for an administrator', async () => {
     mocks.onboardingCompleted = true;
-    expect(await layoutProps()).toMatchObject({ needsOnboarding: false, canRunOnboarding: true });
+    const props = await layoutProps();
+    expect(await props.onboardingState).toMatchObject({ needsOnboarding: false, canRunOnboarding: true });
   });
 });
 
@@ -171,12 +179,14 @@ describe('MSP layout co-managed workspace notice', () => {
 describe('MSP layout notification defaults', () => {
   it('hands the tenant dont-notify-customer policy to the shell', async () => {
     mocks.getDontNotifyCustomerDefault.mockResolvedValue(true);
-    expect(await layoutProps()).toMatchObject({ dontNotifyCustomerDefault: true });
+    const props = await layoutProps();
+    expect(await props.dontNotifyCustomerDefault).toBe(true);
   });
 
   it('falls back to unticked when the policy read fails', async () => {
     mocks.getDontNotifyCustomerDefault.mockRejectedValue(new Error('denied'));
-    expect(await layoutProps()).toMatchObject({ dontNotifyCustomerDefault: false });
+    const props = await layoutProps();
+    expect(await props.dontNotifyCustomerDefault).toBe(false);
     expect(mocks.redirect).not.toHaveBeenCalled();
   });
 });

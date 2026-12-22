@@ -101,11 +101,12 @@ describe('tickets.link_entities for an asset', () => {
     registerTicketActions();
   });
 
-  it('writes the association the product reads, alongside the generic link row', async () => {
+  it('writes the association the product reads, and no unread generic row', async () => {
     const result = await link({ ticket_id: TICKET, entity_type: 'asset', entity_id: ASSET, link_type: 'affected' });
 
     expect(result.linked_entity_summary).toMatchObject({ type: 'asset', id: ASSET, name: 'Wd-40' });
-    expect(entityLinkInsert()).toHaveLength(1);
+    // asset_associations is canonical; ticket_entity_links is not written for assets.
+    expect(entityLinkInsert()).toEqual([]);
 
     const [association] = associationInsert();
     expect(association, 'an asset link must reach asset_associations').toBeDefined();
@@ -129,8 +130,8 @@ describe('tickets.link_entities for an asset', () => {
     state.captured.length = 0;
     await link({ ticket_id: TICKET, entity_type: 'asset', entity_id: ASSET, link_type: 'patch_batch' });
     expect(associationInsert()[0].bindings).toContain('affected');
-    // The authored word is not lost: the generic row still carries it verbatim.
-    expect(entityLinkInsert()[0].bindings).toContain('patch_batch');
+    // The authored word is not lost: it is kept in the association's notes.
+    expect(associationInsert()[0].bindings.join(' ')).toContain('link_type: patch_batch');
   });
 
   it('leaves other entity types alone — asset_associations is for assets', async () => {

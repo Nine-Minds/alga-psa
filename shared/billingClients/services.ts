@@ -1,6 +1,7 @@
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import { v4 as uuidv4 } from 'uuid';
+import { detachProductDocuments } from '../lib/productDocuments';
 import type { IService, IServicePrice, IServiceCategory, ISO8601String } from '@alga-psa/types';
 
 export type ServiceListOptions = {
@@ -219,6 +220,7 @@ export async function deleteService(
   serviceId: string
 ): Promise<void> {
   await tenantDb(knexOrTrx, tenant).table('service_catalog').where({ service_id: serviceId }).del();
+  await detachProductDocuments(knexOrTrx, tenant, serviceId);
 }
 
 export async function getServiceTypesForSelection(

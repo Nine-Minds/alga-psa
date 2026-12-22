@@ -29,6 +29,19 @@
     "invoiceNumber": "Factuurnr.",
     "invoiceTitle": "FACTUUR",
     "issueDate": "Factuurdatum",
+    "licenceBreakdown": {
+      "title": "Licentiespecificatie",
+      "billingPeriod": "Factureringsperiode",
+      "product": "Product",
+      "serviceDates": "Servicedatums",
+      "quantity": "Aantal",
+      "unitPrice": "Stukprijs",
+      "amount": "Bedrag",
+      "adjustment": "Tussentijdse aanpassing",
+      "prorated": "Naar rato",
+      "proratedDays": "Naar rato · {{coveredDays}}/{{periodDays}} dagen",
+      "subtotal": "Subtotaal licentiespecificatie"
+    },
     "locationSubtotal": "Subtotaal locatie",
     "unassignedLocation": "Hele offerte",
     "monthly": "Maandelijks",
@@ -69,7 +82,8 @@
       "methods": {
         "emailLink": "Link per e-mail",
         "portal": "Klantenportaal",
-        "msp": "Vastgelegd door MSP"
+        "msp": "Vastgelegd door MSP",
+        "external": "Externe bestelling"
       }
     },
     "quoteNumber": "Offertenr.",
@@ -207,6 +221,9 @@
       "typeNotAllowed": "Dit bestandstype is niet toegestaan.",
       "contentMismatch": "De inhoud van dit bestand komt niet overeen met het bestandstype, dus het is niet geüpload. Controleer of u het juiste bestand hebt gekozen.",
       "sessionRequired": "Uw sessie is vereist om documenten te uploaden. Meld u opnieuw aan."
+    },
+    "productImage": {
+      "notAnImage": "Alleen een JPEG, PNG of een andere leesbare afbeelding kan de productafbeelding zijn."
     }
   },
   "time": {

@@ -10,6 +10,7 @@
  * Deliberately not part of the `'use server'` action module: these helpers must never become
  * client-callable server actions.
  */
+import { DESCRIPTION_SESSIONS, lockTaskDescriptionSession, type TaskDescriptionUploadScope } from '@shared/lib/taskDescriptionUploadSession';
 import type { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
 import { isDocumentAssociationCreateAllowed } from '@alga-psa/authorization/recordCreateAuthorization';
@@ -126,6 +127,7 @@ export async function ensureEntityFoldersInitializedInternal(
 export interface DocumentUploadOptions extends DocumentUploadTarget {
   folder_path?: string | null;
   commentAttachmentDraft?: boolean;
+  taskDescriptionUpload?: TaskDescriptionUploadScope;
   /** Forces client visibility — used for images embedded in client-facing content. */
   isClientVisible?: boolean;
 }
@@ -174,6 +176,10 @@ export async function createDocumentFromCommittedFile(
 
   // Use transaction for document creation and associations
   const result: { success: true; document: IDocument } | ActionPermissionError = await withTransaction(knex, async (trx: Knex.Transaction): Promise<{ success: true; document: IDocument } | ActionPermissionError> => {
+    const descriptionSession = options.taskDescriptionUpload
+      ? await lockTaskDescriptionSession(trx, tenant, user, options.taskDescriptionUpload)
+      : null;
+    if (descriptionSession && descriptionSession.state !== 'open') throw new Error('Description upload session is closed');
     if (!await areDocumentUploadTargetsAuthorized(trx, tenant, user, options)) {
       return permissionError('Permission denied: Cannot access association target');
     }
@@ -222,6 +228,7 @@ export async function createDocumentFromCommittedFile(
           : options.opportunityId ? { id: options.opportunityId, type: 'opportunity' }
           : options.clientId ? { id: options.clientId, type: 'client' }
           : options.assetId ? { id: options.assetId, type: 'asset' }
+          : options.productId ? { id: options.productId, type: 'product' }
           : null;
 
         if (primaryEntity) {
@@ -277,13 +284,14 @@ export async function createDocumentFromCommittedFile(
           .andWhere('folder_path', resolvedFolderPath);
 
         const entityId = options.ticketId || options.projectTaskId || options.contractId
-          || options.opportunityId || options.clientId || options.assetId;
+          || options.opportunityId || options.clientId || options.assetId || options.productId;
         const entityType = options.ticketId ? 'ticket'
           : options.projectTaskId ? 'project_task'
           : options.contractId ? 'contract'
           : options.opportunityId ? 'opportunity'
           : options.clientId ? 'client'
           : options.assetId ? 'asset'
+          : options.productId ? 'product'
           : null;
 
         if (entityId && entityType) {
@@ -298,6 +306,8 @@ export async function createDocumentFromCommittedFile(
         // Silent failure — best-effort, never fails the upload
       }
     }
+    // Product files are internal, whatever the caller or the target folder says.
+    if (options.productId) isClientVisible = false;
     const document: IDocument = {
       document_id: uuidv4(),
       document_name: name,
@@ -316,6 +326,11 @@ export async function createDocumentFromCommittedFile(
     };
 
     await tenantScopedTable(trx, 'documents', tenant).insert(document);
+    if (descriptionSession) {
+      await tenantDb(trx, tenant).table(DESCRIPTION_SESSIONS)
+        .where({ session_id: descriptionSession.session_id })
+        .update({ document_ids: JSON.stringify([...descriptionSession.document_ids, document.document_id]) });
+    }
     if (options.commentAttachmentDraft) {
       const draftEntity = options.ticketId
         ? { entity_type: 'ticket', entity_id: options.ticketId }
@@ -410,6 +425,15 @@ export async function createDocumentFromCommittedFile(
         document_id: documentWithId.document_id,
         entity_id: options.opportunityId,
         entity_type: 'opportunity',
+        tenant
+      });
+    }
+
+    if (options.productId) {
+      associations.push({
+        document_id: documentWithId.document_id,
+        entity_id: options.productId,
+        entity_type: 'product',
         tenant
       });
     }

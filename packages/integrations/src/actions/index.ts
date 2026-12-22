@@ -56,6 +56,7 @@ export type {
   IntegrationHealthSeverity
 } from './integrationHealthActions';
 export {
+  getMappingPaymentTerms,
   getExternalEntityMappings,
   createExternalEntityMapping,
   createExternalEntityMappings,
@@ -87,6 +88,10 @@ export {
   resumeEmailProvider,
   type EmailProviderPauseActionResult
 } from './email-actions/inboundPauseActions';
+export {
+  getInboundAuthTrust,
+  updateInboundAuthTrust,
+} from './email-actions/inboundAuthTrustActions';
 export {
   getEmailDomains,
   addEmailDomain,
@@ -268,6 +273,12 @@ export {
   type EntraReconciliationQueueResponse,
   type EntraQueueResolutionResponse,
   type EntraFieldSyncConfig,
+  type EntraMappingPartitionCriteria,
+  type EntraMappingPartitionCriteriaInput,
+  type EntraConfirmMappingInput,
+  type EntraConfirmedMappingSummary,
+  type EntraConfirmMappingsResponse,
+  type EntraConfirmedMappingFilter,
   type EntraConfirmedMapping,
   type EntraPreflightBucketId,
   type EntraPreflightIdentity,

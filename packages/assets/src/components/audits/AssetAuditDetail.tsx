@@ -12,6 +12,7 @@ import type {
   ITicket,
 } from '@alga-psa/types';
 import useSWR from 'swr';
+import { csvLine } from '@alga-psa/ui/lib/csv';
 import { useClientDrawer } from '@alga-psa/ui';
 import {
   BentoChip,
@@ -34,6 +35,7 @@ import {
   cancelAssetAudit,
   completeAssetAudit,
   markAssetAuditItem,
+  setAssetAuditPortalShared,
   unmarkAssetAuditItem,
 } from '../../actions/assetAuditActions';
 import { listAssets } from '../../actions/assetActions';
@@ -88,12 +90,6 @@ export function effectiveAuditSegment(choice: Segment | null, isOpenRun: boolean
   return choice && choice !== 'remaining' ? choice : 'all';
 }
 
-/** One CSV cell: quoted, with embedded quotes doubled. */
-function csvCell(value: string | number | null | undefined): string {
-  const text = value == null ? '' : String(value);
-  return `"${text.replace(/"/g, '""')}"`;
-}
-
 export interface AssetAuditDetailProps {
   auditId: string;
   id?: string;
@@ -129,6 +125,7 @@ export function AssetAuditDetail({ auditId, id = 'asset-audit' }: AssetAuditDeta
   const [confirmCancel, setConfirmCancel] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
   const [closing, setClosing] = useState(false);
+  const [sharing, setSharing] = useState(false);
   const [ticketFor, setTicketFor] = useState<AssetAuditItemRecord | null>(null);
 
   const { data: assetTypes } = useSWR<AssetTypeRegistryEntry[]>([id, 'asset-types'], async () => {
@@ -145,6 +142,10 @@ export function AssetAuditDetail({ auditId, id = 'asset-audit' }: AssetAuditDeta
   const items = audit?.items ?? [];
   const isOpenRun = audit?.status === 'in_progress';
   const mayAct = Boolean(isOpenRun && canUpdate);
+  // Sharing is the closed run's affordance: only a completed audit can be put
+  // in front of the client, and taking it back is the same switch.
+  const maySharePortal = Boolean(canUpdate && audit?.status === 'completed');
+  const sharedToPortal = Boolean(audit?.portal_shared_at);
   const segment = effectiveAuditSegment(segmentChoice, isOpenRun);
   // "Remaining" is a question only an open run can answer, so a closed one is
   // not offered it at all.
@@ -239,15 +240,16 @@ export function AssetAuditDetail({ auditId, id = 'asset-audit' }: AssetAuditDeta
       t('assetAudits.items.columns.markedAt', { defaultValue: 'Marked at' }),
     ];
     const rows = visibleItems.map((item) => [
-      csvCell(item.asset_name),
-      csvCell(assetTypeLabel(item.asset_type)),
-      csvCell([item.serial_number, item.asset_tag].filter(Boolean).join(' / ')),
-      csvCell(auditResultLabel(t, item.result)),
-      csvCell(item.method ? auditMethodLabel(t, item.method) : ''),
-      csvCell(item.marked_by_name),
-      csvCell(item.marked_at ? formatAuditDateTime(item.marked_at, i18n?.language) : ''),
+      item.asset_name,
+      assetTypeLabel(item.asset_type),
+      [item.serial_number, item.asset_tag].filter(Boolean).join(' / '),
+      auditResultLabel(t, item.result),
+      item.method ? auditMethodLabel(t, item.method) : '',
+      item.marked_by_name,
+      item.marked_at ? formatAuditDateTime(item.marked_at, i18n?.language) : '',
     ]);
-    const csv = [header.map(csvCell).join(','), ...rows.map((row) => row.join(','))].join('\r\n');
+    // csvLine guards against spreadsheet formula injection (asset names, serials and tags are free text).
+    const csv = [header, ...rows].map(csvLine).join('\r\n');
     const url = URL.createObjectURL(new Blob([`﻿${csv}`], { type: 'text/csv;charset=utf-8' }));
     const link = document.createElement('a');
     link.href = url;
@@ -433,14 +435,32 @@ export function AssetAuditDetail({ auditId, id = 'asset-audit' }: AssetAuditDeta
         {/* Back goes where the run was opened from: the audits list. The client
             is one click away in the header, in its own drawer, so leaving this
             page is never the price of looking the client up. */}
-        <BackNav id={`${id}-back-button`} href="/msp/assets/audits">
-          ← {t('assetAudits.title', { defaultValue: 'Site audits' })}
-        </BackNav>
+        <BackNav id={`${id}-back-button`} href="/msp/assets/audits" backTo="siteAudits" />
         <div className="flex flex-wrap items-center gap-2">
           <Button id={`${id}-export-button`} variant="outline" size="sm" onClick={exportCsv}>
             <Download className="mr-1 h-4 w-4" />
             {t('assetAudits.detail.exportCsv', { defaultValue: 'Export CSV' })}
           </Button>
+          {maySharePortal ? (
+            <Button
+              id={`${id}-portal-share-button`}
+              variant="outline"
+              size="sm"
+              disabled={sharing}
+              onClick={async () => {
+                setSharing(true);
+                try {
+                  await runAction(null, () => setAssetAuditPortalShared(auditId, !sharedToPortal));
+                } finally {
+                  setSharing(false);
+                }
+              }}
+            >
+              {sharedToPortal
+                ? t('assetAudits.portalShare.unshare', { defaultValue: 'Stop sharing with client' })
+                : t('assetAudits.portalShare.share', { defaultValue: 'Share with client portal' })}
+            </Button>
+          ) : null}
           {mayAct ? (
             <>
               <Button id={`${id}-add-unexpected-button`} variant="outline" size="sm" onClick={() => setAddOpen(true)}>
@@ -466,7 +486,16 @@ export function AssetAuditDetail({ auditId, id = 'asset-audit' }: AssetAuditDeta
         id={`${id}-header`}
         title={audit.client_name || t('assetAudits.detail.untitledClient', { defaultValue: 'Client' })}
         icon={<ClipboardCheck className="h-4 w-4" />}
-        action={<BentoChip tone={auditStatusTone(audit.status)}>{auditStatusLabel(t, audit.status)}</BentoChip>}
+        action={
+          <div className="flex flex-wrap items-center gap-1.5">
+            <BentoChip tone={auditStatusTone(audit.status)}>{auditStatusLabel(t, audit.status)}</BentoChip>
+            {sharedToPortal ? (
+              <BentoChip id={`${id}-portal-shared-chip`} tone="success">
+                {t('assetAudits.portalShare.shared', { defaultValue: 'Shared to portal' })}
+              </BentoChip>
+            ) : null}
+          </div>
+        }
       >
         <div className="mb-4 flex flex-wrap gap-6">
           <BentoStat
@@ -546,6 +575,18 @@ export function AssetAuditDetail({ auditId, id = 'asset-audit' }: AssetAuditDeta
             id={`${id}-completed-at`}
             label={t('assetAudits.detail.completed', { defaultValue: 'Completed' })}
             value={audit.completed_at ? formatAuditDateTime(audit.completed_at, i18n?.language) : '—'}
+          />
+          <BentoLabelValue
+            id={`${id}-portal-shared-at`}
+            label={t('assetAudits.portalShare.label', { defaultValue: 'Client portal' })}
+            value={
+              audit.portal_shared_at
+                ? t('assetAudits.portalShare.sharedOn', {
+                    defaultValue: 'Shared on {{date}}',
+                    date: formatAuditDateTime(audit.portal_shared_at, i18n?.language),
+                  })
+                : t('assetAudits.portalShare.notShared', { defaultValue: 'Not shared' })
+            }
           />
           <BentoLabelValue
             id={`${id}-scope-statuses`}

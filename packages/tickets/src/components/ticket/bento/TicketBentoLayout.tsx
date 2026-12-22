@@ -2,6 +2,7 @@
 
 import { assignableAgentsOf } from '../../../lib/assignableAgents';
 import type { ComposerAudience } from '../CommentAudienceControl';
+import type { FocusCommentRequest } from '../useFocusComment';
 import React, { Suspense, useRef } from 'react';
 import type { PartialBlock } from '@blocknote/core';
 import { User, Clock, Users, Pencil, ClipboardList } from 'lucide-react';
@@ -27,6 +28,7 @@ import type {
   IUser,
   IUserWithRoles,
   ITeam,
+  TicketCommentTimeEntryInput,
 } from '@alga-psa/types';
 import type { CommentUserAuthor, CommentContactAuthor } from '../../../lib/commentAuthorResolution';
 import type { PartyDisplayTags } from '../../../lib/partyDisplayTags';
@@ -55,7 +57,7 @@ import { SlaClocksTile } from './SlaClocksTile';
 import { ScheduledWorkTile, AppointmentRequestsTile, CallsEmailsTile, BillingSummary } from './dataTiles';
 import { TimeLoggedSummary } from './TimeLoggedSummary';
 import { useTeamAvatarUrl } from './useTeamAvatarUrl';
-import { resolveTicketCallPhone } from './ticketCallPhone';
+import { resolveTicketCallPhoneWithSource } from './ticketCallPhone';
 import { formatTicketLocationDisplay } from '../../../lib/formatTicketLocation';
 import type { TicketSlaFields } from './slaClocks';
 import type { TicketLiveConflictState } from '../ticketLiveFields';
@@ -160,9 +162,19 @@ export interface TicketBentoLayoutProps {
     schedule?: { publishAt: string; timeZone: string } | null,
     emailRecipients?: CommentEmailRecipientsPayload,
     audienceId?: ComposerAudience | null,
+    timeEntry?: TicketCommentTimeEntryInput,
   ) => Promise<boolean>;
   /** Every status of the ticket's board (open and closed), minus the current one. Backs the composer's "status after posting" picker. */
   statusAfterPostingOptions?: { value: string; label: string; is_closed?: boolean }[];
+  /** The viewer may log time with a comment. */
+  canLogTimeWithComment?: boolean;
+  /** Minutes this ticket has been on screen, suggested when the author logs time. */
+  getSuggestedMinutes?: () => number;
+  /** Opens a time entry logged with one of the viewer's own comments. */
+  onOpenTimeEntry?: (entryId: string) => void;
+  /** Brings a comment into view; set by the time list's "From comment" link. */
+  focusComment?: FocusCommentRequest | null;
+  onOpenSourceComment?: (commentId: string) => void;
   // Comment affordances on timeline nodes (reactions, edit, delete).
   currentUser?: { id: string; name: string; email?: string } | null;
   isEditing: boolean;
@@ -346,11 +358,12 @@ export function TicketBentoLayout(props: TicketBentoLayoutProps) {
     ];
   }, [props.locations, t]);
 
-  const contactPhone = resolveTicketCallPhone({
+  const resolvedCallPhone = resolveTicketCallPhoneWithSource({
     contact: props.contactInfo,
     locationPhone: selectedLocation?.phone,
     clientPhone: props.client?.phone_no,
   });
+  const contactPhone = resolvedCallPhone?.phone ?? null;
 
   // Inline contact editing: the tile picks from the same client-scoped contacts
   // the all-fields drawer uses, and quick-add attaches a brand-new one. Editing
@@ -473,6 +486,7 @@ export function TicketBentoLayout(props: TicketBentoLayoutProps) {
             refreshKey={props.timeEntriesRefreshKey}
             onEditEntry={props.onEditTimeEntry}
             onDeleteEntry={props.onDeleteTimeEntry}
+            onOpenSourceComment={props.onOpenSourceComment}
             initialSummary={props.bentoStreams?.timeEntries}
           />
         </Suspense>
@@ -723,6 +737,13 @@ export function TicketBentoLayout(props: TicketBentoLayoutProps) {
             ) : null}
             {contactPhone ? (
               <div className="text-[rgb(var(--color-text-600))] truncate">
+                {/* Whose number it is, because the contact's direct line and the
+                    client's switchboard are not interchangeable. */}
+                <span id={`${id}-contact-phone-label`} className="mr-1 text-xs text-[rgb(var(--color-text-400))]">
+                  {resolvedCallPhone?.source === 'contact'
+                    ? t('bento.tiles.contactPhone', 'Contact phone')
+                    : t('bento.tiles.clientPhone', 'Client phone')}
+                </span>
                 <CallLink
                   id={`${id}-contact-phone-call`}
                   phoneNumber={contactPhone}
@@ -1171,6 +1192,10 @@ export function TicketBentoLayout(props: TicketBentoLayoutProps) {
             onNewCommentContentChange={props.onNewCommentContentChange}
             onAddNewComment={props.onAddNewComment}
             statusAfterPostingOptions={props.statusAfterPostingOptions}
+            canLogTimeWithComment={props.canLogTimeWithComment}
+            getSuggestedMinutes={props.getSuggestedMinutes}
+            onOpenTimeEntry={props.onOpenTimeEntry}
+            focusComment={props.focusComment}
             onAddReplyComment={props.onAddReplyComment}
             currentUser={props.currentUser}
             isEditing={props.isEditing}

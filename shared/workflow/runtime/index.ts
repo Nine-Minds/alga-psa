@@ -16,6 +16,7 @@ export {
 } from './registries/moduleAvailabilityRegistry';
 export { registerWorkflowEmailProvider, getWorkflowEmailProvider, resetWorkflowEmailProvider } from './registries/workflowEmailRegistry';
 export type { WorkflowEmailProvider } from './registries/workflowEmailRegistry';
+export { registerWorkflowDocumentPreviewGenerator } from './registries/workflowDocumentPreviewRegistry';
 export {
   registerWorkflowInAppNotificationDispatcher,
   getWorkflowInAppNotificationDispatcher,

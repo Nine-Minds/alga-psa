@@ -109,9 +109,6 @@
       "inactive": "Nieaktywny",
       "composite": "Kompozyt"
     },
-    "actions": {
-      "back": "Wracając do stawek podatkowych"
-    },
     "subtitle": "{{regionCode}} – {{percentage}}%",
     "tabs": {
       "details": "Szczegóły",

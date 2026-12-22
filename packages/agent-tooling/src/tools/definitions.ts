@@ -26,7 +26,7 @@ export const CALL_API_ENDPOINT_TOOL = 'call_api_endpoint';
 export const ATTACH_FILE_TOOL = 'attach_file';
 
 /** Entities `POST /api/v1/documents` accepts (kept equal to the server's ATTACHABLE_ENTITY_TYPES by a server test). */
-export const ATTACH_FILE_ENTITY_TYPES = ['ticket', 'project_task', 'client', 'contact', 'asset'] as const;
+export const ATTACH_FILE_ENTITY_TYPES = ['ticket', 'project_task', 'client', 'contact', 'asset', 'product'] as const;
 
 /**
  * OpenAI's published file-parameter shape: all four properties declared,
@@ -48,7 +48,7 @@ export const OPENAI_FILE_SCHEMA = {
 /** `initialize.instructions` sent by both the hosted MCP server and the stdio connector. */
 export const MCP_SERVER_INSTRUCTIONS =
   'AlgaPSA tools: search_api_registry finds endpoints, call_api_endpoint runs them, search_business_data searches records. ' +
-  'To attach a file the user provided to a ticket, project task, client, contact or asset, use attach_file: ' +
+  'To attach a file the user provided to a ticket, project task, client, contact, asset or product, use attach_file: ' +
   'pass the user\'s attachment as `file` (ChatGPT) or give an https `url`. ' +
   'A `url` must be on the workspace\'s allowed download hosts; if it is refused (FETCH_HOST_NOT_ALLOWED), ' +
   'tell the user that a workspace admin can add that host under Settings > MCP Server, and do not retry with other URLs. ' +
@@ -197,7 +197,7 @@ export function buildMetaToolDefinitions(options: BuildMetaToolOptions): MetaToo
     {
       name: ATTACH_FILE_TOOL,
       description:
-        'Attach ONE file to a ticket, project task, client, contact or asset. Provide exactly one source: ' +
+        'Attach ONE file to a ticket, project task, client, contact, asset or product. Provide exactly one source: ' +
         '`file` (an attachment the user gave you in ChatGPT; it arrives as an object with a download_url), ' +
         '`url` (an https link the server downloads, preferred for any other file; it must be on the workspace\'s allowed download hosts), or ' +
         '`content_base64` (only small content you wrote yourself; never base64 a user-provided file). ' +
@@ -238,7 +238,7 @@ export function buildMetaToolDefinitions(options: BuildMetaToolOptions): MetaToo
             type: 'boolean',
             description:
               'Whether the client portal can show this file. Default false (internal only); leave it out unless the user asks for the client to see the file. ' +
-              'Only ticket, project_task and client support true (contact and asset are refused), and true needs the document:update permission. The result shows the saved is_client_visible value.',
+              'Only ticket, project_task and client support true (contact, asset and product are refused), and true needs the document:update permission. The result shows the saved is_client_visible value.',
           },
         },
         required: ['entity_type', 'entity_id'],

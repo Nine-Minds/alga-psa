@@ -1214,7 +1214,6 @@
         "title": "Set up Microsoft Entra"
       },
       "summary": {
-        "backToIntegrations": "Back to integrations",
         "description": "Discover the tenants you manage, map them to clients, and keep contacts in step.",
         "open": "Open",
         "title": "Microsoft Entra"
@@ -1491,6 +1490,7 @@
         "serial": "Serial",
         "archivedLabel": "Archived",
         "excludedHint": "Not imported (layout excluded)",
+        "contactsHint": "Synced as a contact, not an asset",
         "buttons": {
           "importAll": "Import all unmatched",
           "importingAll": "Importing...",
@@ -1586,7 +1586,8 @@
         "unmapped": "Unmapped",
         "previous": "Previous",
         "next": "Next",
-        "pageLabel": "Page"
+        "pageLabel": "Page",
+        "imported": "Imported"
       },
       "mapping": {
         "title": "Company Mappings",
@@ -1693,7 +1694,8 @@
             "create": "Failed to create an asset type from this layout.",
             "slugConflict": "An asset type with this name already exists. Choose it from the list instead."
           }
-        }
+        },
+        "contactsOption": "Import as contacts"
       },
       "settings": {
         "title": "Hudu",
@@ -1733,7 +1735,8 @@
           "connected": "Connected to Hudu.",
           "testPassedWithPasswords": "Hudu connection test succeeded. Password access is enabled for this key.",
           "testPassedNoPasswords": "Hudu connection test succeeded. Password access is not enabled for this key.",
-          "disconnected": "Hudu connection disconnected."
+          "disconnected": "Hudu connection disconnected.",
+          "connectedNewInstance": "Connected to Hudu. This is a different Hudu instance, so the asset layout map, the cached client list, the contact layout picks and the last run report were cleared — they named records in the previous instance. Sync directions, policies and the contact field map were kept."
         },
         "errors": {
           "loadStatus": "Failed to load the Hudu connection status.",
@@ -1751,8 +1754,8 @@
         },
         "sync": {
           "title": "Sync & automation",
-          "description": "Import assets for every mapped client at once, and keep them up to date automatically. Mapping a company or layout only configures the integration — assets appear only after an import.",
-          "summary": "{{created}} created · {{updated}} updated · {{skipped}} skipped · {{failed}} failed",
+          "description": "Run every sync you have switched on — assets, plus the contact and knowledge-base syncs set up below — for all mapped clients at once, and keep them up to date automatically. Mapping a company or layout only configures the integration; assets appear only after an import. A sync whose direction sends to Hudu writes records in Hudu.",
+          "summaryAssets": "Assets: {{created}} created · {{updated}} updated · {{skipped}} skipped · {{failed}} failed",
           "toastErrorTitle": "Hudu sync error",
           "importDoneTitle": "Hudu import finished",
           "syncDoneTitle": "Hudu sync finished",
@@ -1762,15 +1765,150 @@
           "syncing2": "Syncing…",
           "syncAll": "Sync all",
           "autoSyncLabel": "Daily auto-sync",
-          "autoSyncHint": "Automatically import new assets and refresh existing ones once a day for every mapped client.",
+          "autoSyncHint": "Once a day, for every mapped client: import new assets, refresh existing ones, and run each sync you have switched on below — including the ones that write to Hudu.",
           "neverRun": "No tenant-wide run yet.",
-          "lastRun": "Last run {{at}}: {{created}} created · {{updated}} updated · {{skipped}} skipped · {{failed}} failed",
+          "lastRunAssets": "Last run {{at}} — assets: {{created}} created · {{updated}} updated · {{skipped}} skipped · {{failed}} failed",
+          "lastRunContacts": "Contacts: {{created}} created · {{updated}} updated · {{pushed}} sent to Hudu · {{review}} to review · {{failed}} failed",
+          "lastRunKb": "Knowledge base: {{created}} imported · {{updated}} updated · {{pushed}} sent to Hudu · {{failed}} failed",
           "status": {
             "syncing": "Running…",
             "completed": "Completed",
             "error": "Error"
           }
         }
+      },
+      "contactSync": {
+        "title": "Contact sync",
+        "description": "Sync Hudu People assets with AlgaPSA contacts. Contacts owned by the Entra sync never take field changes from Hudu.",
+        "loading": "Loading contact sync settings...",
+        "directionLabel": "Direction",
+        "layoutLabel": "People layout",
+        "layoutDefault": "Use layouts marked \"Import as contacts\"",
+        "deactivationLabel": "Deactivations",
+        "fieldMapLabel": "Field map",
+        "fieldMapHint": "Enter the Hudu field label exactly as it appears on the layout.",
+        "fieldPlaceholder": "Hudu field label",
+        "issuesTitle": "Some records could not be synced:",
+        "conflictBadge": "Conflict",
+        "staleBadge": "Stale",
+        "reviewBadge": "Needs review",
+        "syncedBadge": "Synced",
+        "direction": {
+          "pull": "Hudu to AlgaPSA",
+          "push": "AlgaPSA to Hudu",
+          "twoWay": "Two-way"
+        },
+        "deactivation": {
+          "mirror": "Mirror deactivations",
+          "ignore": "Leave records active"
+        },
+        "fields": {
+          "email": "Email",
+          "phone": "Phone",
+          "role": "Role",
+          "notes": "Notes"
+        },
+        "buttons": {
+          "suggest": "Suggest from layout",
+          "suggesting": "Suggesting...",
+          "save": "Save contact sync",
+          "saving": "Saving...",
+          "run": "Sync contacts now",
+          "running": "Syncing...",
+          "clear": "Unlink",
+          "confirm": "Confirm link",
+          "keepAlga": "Keep AlgaPSA",
+          "keepHudu": "Keep Hudu",
+          "showMore": "Show more"
+        },
+        "table": {
+          "contact": "Contact",
+          "huduPerson": "Hudu person",
+          "status": "Status"
+        },
+        "success": {
+          "saved": "Contact sync settings saved.",
+          "suggested": "Field map suggested from the Hudu layout.",
+          "ran": "{{created}} contacts created · {{updated}} updated · {{pushed}} sent to Hudu · {{conflicts}} conflicts · {{review}} to review · {{failed}} failed",
+          "ranDisabled": "Nothing to sync: enable contact sync and designate a People layout first.",
+          "resolvedAlga": "Keeping the AlgaPSA values. They are written to Hudu on the next sync — use \"Sync contacts now\" to apply them immediately.",
+          "resolvedHudu": "Keeping the Hudu values. They are applied to the contact on the next sync — use \"Sync contacts now\" to apply them immediately."
+        },
+        "errors": {
+          "load": "Failed to load the Hudu contact sync settings.",
+          "save": "Failed to save the Hudu contact sync settings.",
+          "suggest": "Failed to read the Hudu layout fields.",
+          "run": "Failed to run the Hudu contact sync.",
+          "clear": "Failed to clear the Hudu contact link.",
+          "confirm": "Failed to confirm the Hudu contact link.",
+          "noLayout": "Choose a Hudu People layout first.",
+          "resolve": "Failed to resolve the Hudu contact conflict."
+        },
+        "conflictHint": "When both sides change the same contact, nothing is written. The link is flagged below and waits for you to choose which side to keep.",
+        "layoutWarning": "This layout is not marked \"Import as contacts\". While contact sync is on, its assets are read as people here and left out of the asset import.",
+        "mappingCount": "Showing {{shown}} of {{total}} links",
+        "mappingCapNote": "{{hidden}} more links are not shown here."
+      },
+      "kbSync": {
+        "title": "Knowledge base sync",
+        "description": "Sync Hudu articles with AlgaPSA knowledge base articles. Hudu-hosted images stay as links, and blocks Hudu cannot represent are flattened to text when pushing.",
+        "loading": "Loading knowledge base settings...",
+        "directionLabel": "Direction",
+        "includeCentralLabel": "Include the central KB",
+        "includeCentralHint": "Also sync Hudu articles that belong to no company. They arrive with no client restriction.",
+        "includeDraftsLabel": "Include drafts",
+        "includeDraftsHint": "Pull Hudu draft articles too (they always arrive as drafts), and allow AlgaPSA drafts to be pushed.",
+        "pushUnmappedLabel": "Push new articles",
+        "pushUnmappedHint": "Create Hudu articles for knowledge base articles restricted to exactly this client — or, for the central KB, unrestricted articles that belong to no client. An article shared by several clients is never pushed into one company's KB.",
+        "conflictBadge": "Conflict",
+        "staleBadge": "Stale",
+        "syncedBadge": "Synced",
+        "direction": {
+          "pull": "Hudu to AlgaPSA",
+          "push": "AlgaPSA to Hudu",
+          "twoWay": "Two-way"
+        },
+        "buttons": {
+          "save": "Save knowledge base sync",
+          "saving": "Saving...",
+          "run": "Sync knowledge base now",
+          "running": "Syncing...",
+          "clear": "Unlink",
+          "keepAlga": "Keep AlgaPSA",
+          "keepHudu": "Keep Hudu",
+          "showMore": "Show more"
+        },
+        "table": {
+          "document": "Article",
+          "article": "Hudu article",
+          "status": "Status"
+        },
+        "success": {
+          "saved": "Knowledge base settings saved.",
+          "ran": "{{created}} articles created · {{updated}} updated · {{converted}} earlier imports turned into articles · {{pushed}} sent to Hudu · {{conflicts}} conflicts · {{failed}} failed",
+          "ranDisabled": "Nothing to sync: enable the knowledge base sync first.",
+          "resolvedAlga": "Keeping the AlgaPSA article. It is written to Hudu on the next sync — use \"Sync knowledge base now\" to apply it immediately.",
+          "resolvedHudu": "Keeping the Hudu article. It is applied to the AlgaPSA article on the next sync — use \"Sync knowledge base now\" to apply it immediately."
+        },
+        "errors": {
+          "load": "Failed to load the Hudu knowledge base settings.",
+          "save": "Failed to save the Hudu knowledge base settings.",
+          "run": "Failed to run the Hudu knowledge base sync.",
+          "clear": "Failed to clear the Hudu article link.",
+          "resolve": "Failed to resolve the Hudu article conflict."
+        },
+        "conflictHint": "When both sides change the same article, nothing is written. The link is flagged below and waits for you to choose which side to keep.",
+        "issuesTitle": "Some articles could not be synced:",
+        "mappingCount": "Showing {{shown}} of {{total}} links",
+        "mappingCapNote": "{{hidden}} more links are not shown here.",
+        "newStatusLabel": "New articles arrive as",
+        "newStatusDraft": "Draft",
+        "newStatusPublished": "Published",
+        "newAudienceLabel": "New article audience",
+        "newAudienceInternal": "Internal",
+        "newAudienceClient": "Client",
+        "newArticleHint": "An imported article is restricted to the AlgaPSA client its Hudu company is mapped to, so switching it to the client audience later shows it to that client only. These settings apply to NEW imports; a later sync updates the title and body and never changes an article's status, audience, restriction, category or slug.",
+        "newArticlePublishedClientHint": "Imported articles go live in the client portal straight away, for the one client whose Hudu company they came from — nobody reviews them first. Central-KB articles carry no client restriction, so every portal user would see those."
       }
     },
     "microsoft": {
@@ -2694,6 +2832,32 @@
           },
           "noData": "No compliance data available",
           "summaryError": "Failed to load compliance summary",
+          "sync": {
+            "details": "Details",
+            "endedWithoutResult": "The sync ended without reporting a result.",
+            "failed": {
+              "patches": "Patch sync failed: {{reason}}",
+              "software": "Software sync failed: {{reason}}"
+            },
+            "failedCount": "Devices failed: {{value}}",
+            "partial": {
+              "patches": "Patch status synced with errors",
+              "software": "Software inventory synced with errors"
+            },
+            "progress": "{{done}} / {{total}} devices",
+            "retry": "Retry",
+            "running": {
+              "patches": "Syncing patch status…",
+              "software": "Syncing software inventory…"
+            },
+            "startFailed": "The sync could not be started.",
+            "succeeded": {
+              "patches": "Patch status synced",
+              "software": "Software inventory synced"
+            },
+            "truncated": "Showing the first {{shown}} of {{total}} errors",
+            "updated": "Devices updated: {{value}}"
+          },
           "title": "Fleet Compliance"
         }
       },
@@ -2703,7 +2867,6 @@
         "configure": "Configure Integration",
         "selected": "{{title}} selected",
         "title": "RMM Integrations",
-        "backToList": "All RMM integrations",
         "loadingProvider": "Loading {{title}} integration settings...",
         "status": {
           "connected": "Connected",
@@ -4718,6 +4881,28 @@
           "prerequisite": "Configure the Microsoft Teams integration first — Teams Phone reuses its Microsoft profile.",
           "label": "Teams Phone"
         },
+        "zoomPhone": {
+          "label": "Zoom Phone",
+          "description": "Log Zoom Phone calls, identify incoming callers and create tickets from voicemail.",
+          "accountId": "Account ID",
+          "clientId": "Client ID",
+          "clientSecret": "Client secret",
+          "webhookSecret": "Webhook secret token",
+          "eventUrl": "Event notification URL",
+          "copy": "Copy",
+          "copied": "URL copied",
+          "scopes": "Required scopes",
+          "test": "Test",
+          "connect": "Connect",
+          "disconnect": "Disconnect",
+          "passed": "Connected to Zoom Phone.",
+          "voicemail": "Create tickets for matched voicemails",
+          "badCredentials": "Check the account ID, client ID and secrets.",
+          "missingScopes": "Grant the required Zoom Phone scopes.",
+          "requestFailed": "The request failed. Try again.",
+          "permission": "You need permission to manage system settings.",
+          "heading": "Zoom Phone · Server-to-Server OAuth"
+        },
         "threecx": {
           "label": "3CX",
           "description": "Journal 3CX calls as interactions and recognise callers in the 3CX client through the CRM template.",
@@ -4800,6 +4985,53 @@
             "cancel": "Cancel",
             "save": "Create contact"
           }
+        },
+        "yeastar": {
+          "label": "Yeastar",
+          "description": "Journal Yeastar P-Series calls as interactions, show the caller to the technician whose extension rings, and dial from AlgaPSA.",
+          "permission": "You need the system settings permission to manage the Yeastar integration.",
+          "copy": "Copy",
+          "tierRequired": "Yeastar telephony requires the Pro plan.",
+          "pbx": {
+            "title": "PBX API",
+            "help": "Create an API application in the PBX under Integrations → API, then paste its Client ID and Client Secret here. Recordings, the extension map and click-to-call need AlgaPSA to reach the PBX address.",
+            "baseUrl": "PBX address",
+            "clientId": "Client ID",
+            "clientSecret": "Client Secret",
+            "replaceSecret": "Replace",
+            "save": "Save credentials",
+            "test": "Test connection",
+            "clear": "Remove",
+            "connected": "Connected",
+            "lastChecked": "Last checked",
+            "notConnectedHint": "Connect the PBX API above to use this feature.",
+            "unreachable": "AlgaPSA could not reach the PBX address. Calls still journal from the webhook, but recordings, the extension map and click-to-call need the PBX reachable from our servers.",
+            "refused": "The PBX refused these credentials. Check the Client ID and Client Secret of the API application."
+          },
+          "webhook": {
+            "title": "Webhook Event Push",
+            "help": "In the PBX, add a Webhook Event Push under Integrations → API with this URL and the POST method, select the Call Status Changed and Call End Details events, then paste the signing secret the PBX generated below and press Test in the PBX.",
+            "url": "Webhook URL",
+            "secret": "Signing secret from the PBX",
+            "save": "Save signing secret",
+            "verified": "Verified",
+            "notVerified": "Not verified yet",
+            "verifiedAt": "Verified",
+            "awaiting": "Waiting for the first signed event from the PBX.",
+            "callStatusMonitor": "Ring-time cards need \"Call Status Monitor\" enabled on the PBX trunks. Without it, calls still journal when they end, but nobody sees the incoming-call card."
+          },
+          "extensions": {
+            "title": "Extensions",
+            "sync": "Sync from PBX",
+            "lastSync": "Last sync",
+            "empty": "No extensions synced yet.",
+            "emptyAfterSync": "The PBX returned no extensions; check the API application's permissions.",
+            "extension": "Extension",
+            "pbxUser": "PBX user",
+            "algaUser": "AlgaPSA user",
+            "unmapped": "Not mapped",
+            "auto": "matched by email"
+          }
         }
       },
       "subscriptionExpires": "Subscription renews before",
@@ -4817,11 +5049,25 @@
         "resolved": "Resolved"
       },
       "callsPanel": {
-        "title": "Calls"
+        "title": "Calls",
+        "errors": {
+          "chooseClient": "This contact has no client. Choose a client instead.",
+          "assignToLink": "Assign the call to a client before linking a ticket.",
+          "ticketClient": "Choose a ticket that belongs to the same client as the call.",
+          "actionDenied": "You do not have permission to perform this action.",
+          "changed": "The record is no longer available. Refresh the list and try again.",
+          "partyMismatch": "The client or contact on this call’s interaction does not match the call. Correct the interaction, then try again.",
+          "alreadyLinked": "This call’s interaction is already linked to a ticket.",
+          "failed": "The request failed. Try again.",
+          "permission": "You do not have permission to create tickets.",
+          "assign": "Assign the call to a client before creating a ticket.",
+          "board": "Set a default board and an open status for tickets.",
+          "priority": "Set a default priority for the default board."
+        }
       },
       "recentCalls": {
         "title": "Recent calls",
-        "description": "Captured after each call ends — Microsoft Graph publishes call records post-call, so this is history rather than a live feed.",
+        "description": "Calls appear here after they end.",
         "empty": "No calls captured yet.",
         "createTicket": "Create ticket",
         "openTicket": "Open ticket",
@@ -4833,6 +5079,7 @@
         "title": "Calls needing attribution",
         "description": "Numbers we could not match, and numbers shared by more than one contact. Resolving a call files it on the right timeline.",
         "empty": "Every captured call is attributed.",
+        "restricted": "You do not have permission to view calls needing attribution.",
         "assignTo": "Assign to",
         "searchPlaceholder": "Search contacts and clients…",
         "noTargets": "No matching contacts or clients.",
@@ -4854,6 +5101,20 @@
           "queue": "A queue for unmatched and ambiguous numbers so no call is attributed by guesswork.",
           "providers": "Teams Phone today; the same call core is what future providers plug into."
         }
+      },
+      "softphoneLink": {
+        "title": "Softphone link",
+        "description": "Paste this into your phone system's \"open URL on answer\" setting. It opens a ready-made ticket screen with the caller already looked up. Works with any phone system, connected here or not.",
+        "copy": "Copy",
+        "copied": "Copied",
+        "hint": "Replace {number} with whatever your phone system calls the caller ID. You can also add &callId= and &direction=inbound."
+      },
+      "autoTicketKinds": {
+        "legend": "Which calls",
+        "answered_incoming": "Answered incoming calls",
+        "missed": "Missed calls",
+        "outgoing": "Outgoing calls",
+        "none": "No call creates a ticket automatically while every box is clear."
       }
     },
     "qbd": {
@@ -4907,6 +5168,173 @@
           "nonInventory": "Non-inventory Part",
           "inventory": "Inventory Part"
         }
+      }
+    },
+    "salesbuildr": {
+      "proFeature": {
+        "description": "The Salesbuildr integration is available in Enterprise Edition."
+      },
+      "title": "Salesbuildr",
+      "description": "AlgaPSA sends clients, contacts, products with prices, and stock levels to your Salesbuildr account. Nothing is read back beyond matching records.",
+      "loading": "Loading Salesbuildr settings...",
+      "connection": {
+        "active": "Connected",
+        "inactive": "Not connected",
+        "host": "Salesbuildr address",
+        "hostHelp": "Your Salesbuildr address, such as https://yourcompany.salesbuildr.com, or https://yourcompany.eu1-salesbuildr.com for EU accounts. You can also paste the API address ending in /public-api.",
+        "apiKey": "API key",
+        "apiKeyStored": "A key is saved. Enter a new one to replace it.",
+        "apiKeyHelp": "Create a public API key in Salesbuildr. It is saved as a secret and never shown again.",
+        "saved": "Connection saved. Test it to turn the integration on.",
+        "test": "Test connection",
+        "tested": "Connected. AlgaPSA is now looking for matching records.",
+        "disconnect": "Disconnect",
+        "disconnected": "Salesbuildr is disconnected.",
+        "disconnectTitle": "Disconnect Salesbuildr?",
+        "disconnectMessage": "The API key is deleted and syncing stops. Records in Salesbuildr stay as they are, and the links are kept in case you connect the same account again."
+      },
+      "phases": {
+        "client": "Companies",
+        "contact": "Contacts",
+        "service": "Products",
+        "stock": "Stock"
+      },
+      "status": {
+        "title": "Sync status",
+        "running": "A sync is running or about to start.",
+        "lastRun": "Last run {{time}}: {{result}}",
+        "never": "No sync has run yet.",
+        "syncNow": "Sync now",
+        "queued": "The sync will start in a moment.",
+        "partialHelp": "The last run stopped early, usually because of Salesbuildr's request limit. The next run continues where it stopped.",
+        "states": {
+          "idle": "not started",
+          "running": "running",
+          "completed": "completed",
+          "partial": "partly completed",
+          "failed": "failed"
+        },
+        "outcomes": {
+          "ok": "Completed",
+          "partial": "Partly completed",
+          "failed": "Failed",
+          "skipped": "Not run"
+        },
+        "columns": {
+          "type": "Type",
+          "result": "Result",
+          "checked": "Checked",
+          "sent": "Sent",
+          "attention": "Need attention",
+          "finished": "Finished"
+        }
+      },
+      "setup": {
+        "help": "Review the matches below first. Nothing is created or changed in Salesbuildr until you finish setup.",
+        "finish": "Finish setup",
+        "finished": "Setup is finished. The first full sync will start in a moment.",
+        "finishTitle": "Finish setup and start syncing?",
+        "finishMessage": "AlgaPSA will create new records in Salesbuildr ({{create}}) and update the ones you linked. Matches still waiting for review ({{review}}) are not sent until you decide."
+      },
+      "settings": {
+        "title": "Sync settings",
+        "description": "What is sent to Salesbuildr, and how often.",
+        "interval": "Sync every",
+        "intervalOption": "{{minutes}} minutes",
+        "defaultCategory": "Default Salesbuildr category",
+        "defaultCategoryHelp": "Salesbuildr needs a category for every new product. Load the list to choose one, and optionally a different one for each AlgaPSA category.",
+        "noCategory": "No default category",
+        "useDefault": "Use the default category",
+        "loadCategories": "Load categories",
+        "includeServices": "Send services too",
+        "includeServicesHelp": "Services are sent as products. Fixed-fee services are marked as monthly.",
+        "stock": "Send stock levels",
+        "stockHelp": "For products that track stock. Reserved and held stock is not counted, and neither is stock kept for a client.",
+        "mode": "How stock is sent",
+        "modeTotal": "One total for the selected locations",
+        "modePerLocation": "Separately for each location",
+        "locationIdsHelp": "Salesbuildr does not list its locations, so ask Salesbuildr for the ID of each one. Locations without an ID are not sent.",
+        "locationIdPlaceholder": "Salesbuildr location ID",
+        "save": "Save settings",
+        "saved": "Settings saved."
+      },
+      "records": {
+        "title": "Record mapping",
+        "description": "How AlgaPSA records are linked to Salesbuildr. Changes take effect on the next sync.",
+        "counts": "Linked: {{linked}} · Waiting to be sent: {{pending}} · To review: {{review}} · Problems: {{failed}} · Excluded: {{excluded}}",
+        "search": "Search by name",
+        "empty": "No records match.",
+        "companyNumberNote": "Salesbuildr requires a company number and does not show the current one. Linking a company replaces its number with one from AlgaPSA.",
+        "confirmAll": "Confirm all single matches",
+        "confirmedCount": "Matches confirmed: {{confirmed}}.",
+        "saved": "Saved. It takes effect on the next sync.",
+        "filters": {
+          "all": "All records",
+          "review": "To review",
+          "pending": "Waiting to be sent",
+          "linked": "Linked",
+          "attention": "Need attention",
+          "excluded": "Excluded"
+        },
+        "columns": {
+          "name": "AlgaPSA record",
+          "match": "Salesbuildr record",
+          "status": "Status",
+          "actions": "Actions"
+        },
+        "statuses": {
+          "proposed": "Review match",
+          "create": "Will be created",
+          "confirmed": "Will be linked",
+          "excluded": "Excluded",
+          "synced": "Synced",
+          "error": "Problem",
+          "inactive": "Inactive in Salesbuildr"
+        },
+        "actions": {
+          "confirm": "Confirm",
+          "create": "Create in Salesbuildr",
+          "exclude": "Exclude",
+          "include": "Include again",
+          "change": "Choose another",
+          "retry": "Retry"
+        },
+        "issues": {
+          "no_price": "No price applies today in your default currency, so the product is not offered.",
+          "no_category": "Choose a default Salesbuildr category before this product can be created."
+        },
+        "stockIssues": {
+          "no_cost": "Stock is not sent: the product has no cost in your default currency.",
+          "rejected": "Salesbuildr refused the stock update. It is tried again on the next sync."
+        },
+        "dialog": {
+          "title": "Link {{name}}",
+          "help": "Search Salesbuildr and pick the record this one should be linked to.",
+          "search": "Search Salesbuildr",
+          "noResults": "Nothing found.",
+          "select": "Link"
+        }
+      },
+      "errors": {
+        "not_configured": "Salesbuildr is not set up yet.",
+        "invalid_host": "Enter an address like https://yourcompany.salesbuildr.com or https://yourcompany.eu1-salesbuildr.com.",
+        "invalid_settings": "These settings are not valid. Check that at least one stock location is selected.",
+        "missing_api_key": "Enter the Salesbuildr API key. A different address needs its own key.",
+        "unauthorized": "Salesbuildr refused the API key.",
+        "forbidden": "You do not have permission to do this, or the API key lacks access.",
+        "not_found": "The record no longer exists in Salesbuildr.",
+        "rate_limited": "Salesbuildr is limiting requests. Try again in a few minutes.",
+        "rejected": "Salesbuildr refused the record.",
+        "unavailable": "Salesbuildr could not be reached.",
+        "address_refused": "The Salesbuildr address does not lead to a public internet address.",
+        "bad_response": "Salesbuildr sent an answer AlgaPSA could not read.",
+        "conflict": "This Salesbuildr record is already linked to another record.",
+        "already_running": "A sync is still running. Try again when it has finished.",
+        "configuration_changed": "The connection changed during the test. Test it again.",
+        "inactive": "Test the connection first.",
+        "tier": "Salesbuildr needs the Pro plan.",
+        "cancelled": "The request was cancelled.",
+        "internal": "Something went wrong. Try again."
       }
     }
   },

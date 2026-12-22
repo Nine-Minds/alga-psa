@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 let currentUser: any;
 
@@ -468,6 +468,70 @@ describe('status-after-posting: comment + status in one transaction', () => {
     );
   });
 
+  // "Resolve and close": the resolution and the close are one transaction, and the close event
+  // names the comment it was saved with. Nothing else can establish that pairing, and it is what
+  // lets the close email carry this resolution's files, images and one-off Cc/Bcc — only this
+  // one's. The comment email is the suppressed one here, so the close must reach the customer.
+  it('names the resolution on the close event and leaves the customer close email enabled', async () => {
+    const { addTicketCommentWithCache } = await import('./optimizedTicketActions');
+
+    await addTicketCommentWithCache(
+      'ticket-1',
+      '[{"type":"paragraph","content":"Replaced the fuser unit."}]',
+      false, // client-visible resolution
+      true, // isResolution
+      true, // closesTicket
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      { statusId: 'closed-done' },
+    );
+
+    const closedEvent = publishWorkflowEventMock.mock.calls
+      .map(([event]) => event).find((event) => event.eventType === 'TICKET_CLOSED');
+    expect(closedEvent.payload).toMatchObject({
+      ticketId: 'ticket-1',
+      closingCommentIds: ['comment-1'],
+      suppressContactNotifications: false,
+      suppressInternalNotifications: false,
+    });
+    // The comment email is the one that was suppressed, so nothing claims to carry the customer's
+    // copy of this close.
+    expect(closedEvent.payload).not.toHaveProperty('contactNotificationCarriedByComment');
+  });
+
+  // A composer comment that merely picks a closed status is not a close resolution: its own email
+  // went out with its files, so the close names no comment and carries none of them.
+  it('names no comment on the close event when the comment keeps its own email', async () => {
+    const { addTicketCommentWithCache } = await import('./optimizedTicketActions');
+
+    await addTicketCommentWithCache(
+      'ticket-1', '[{"type":"paragraph","content":"Reply"}]', false, false, false,
+      undefined, undefined, undefined, undefined,
+      { statusId: 'closed-done' },
+    );
+
+    const closedEvent = publishWorkflowEventMock.mock.calls
+      .map(([event]) => event).find((event) => event.eventType === 'TICKET_CLOSED');
+    expect(closedEvent.payload).not.toHaveProperty('closingCommentIds');
+    // The comment carried the customer's copy of this submit, as on any other status pick.
+    expect(closedEvent.payload).toMatchObject({ suppressContactNotifications: true });
+  });
+
+  // The pairing is server-written: a caller must not be able to claim a close wrote a comment it
+  // did not write and have its files mailed to the ticket's audience.
+  it('refuses a close pairing claimed through the public status surface', async () => {
+    const { updateTicketWithCache } = await import('./optimizedTicketActions');
+
+    await expect(updateTicketWithCache(
+      'ticket-1',
+      { status_id: 'closed-done' },
+      { closingCommentIds: ['comment-1'] } as never,
+    )).rejects.toThrow('Unsupported ticket update option: closingCommentIds');
+    expect(publishWorkflowEventMock).not.toHaveBeenCalled();
+  });
+
   it.each([false, true])('honors public reply suppression without claiming contact delivery (internal=%s)', async (suppressInternalNotifications) => {
     const { addTicketCommentWithCache } = await import('./optimizedTicketActions');
     const { propagateBundleMasterStatus } = await import('./ticketBundleUtils');
@@ -789,5 +853,114 @@ describe('status-after-posting: comment + status in one transaction', () => {
     expect(publishWorkflowEventMock).not.toHaveBeenCalledWith(
       expect.objectContaining({ eventType: 'TICKET_UPDATED' }),
     );
+  });
+});
+
+describe('comment + time entry in one transaction', () => {
+  const writer = vi.fn();
+  const publishEvents = vi.fn();
+  const time = { durationMinutes: 15, serviceId: 'service-1' };
+  const REPLY = '[{"type":"paragraph","content":[{"type":"text","text":"Replaced the fuser","styles":{}}]}]';
+
+  beforeEach(async () => {
+    vi.clearAllMocks();
+    ticketUpdates.length = 0;
+    afterCommitHooksQueue.length = 0;
+    currentUser = {
+      user_id: 'user-1', username: 'pat.agent', first_name: 'Pat', last_name: 'Agent',
+      tenant: 'tenant-1', user_type: 'internal', seat_reader: false,
+    };
+    hasPermissionMock.mockResolvedValue(true);
+    resolveBundleRulesMock.mockReset().mockResolvedValue([]);
+    createTenantKnexMock.mockResolvedValue({ knex: { any: true } });
+    withTransactionMock.mockImplementation(async (_db: any, callback: (trx: any) => Promise<any>) => callback(buildTrx({})));
+    publishEvents.mockReset().mockResolvedValue(undefined);
+    writer.mockReset().mockResolvedValue({ entryIds: ['entry-1'], publishEvents });
+    const { registerCommentTimeEntryWriter } = await import('../lib/commentTimeEntryHooks');
+    registerCommentTimeEntryWriter(writer);
+  });
+
+  afterEach(async () => {
+    const { clearCommentTimeEntryWriterForTest } = await import('../lib/commentTimeEntryHooks');
+    clearCommentTimeEntryWriterForTest();
+  });
+
+  async function post(options: {
+    content?: string; isInternal?: boolean; schedule?: any; statusId?: string; timeEntry?: any;
+  } = {}) {
+    const { addTicketCommentWithCache } = await import('./optimizedTicketActions');
+    return addTicketCommentWithCache(
+      'ticket-1', options.content ?? REPLY, options.isInternal ?? false, false, false,
+      undefined, options.schedule, undefined, undefined,
+      options.statusId ? { statusId: options.statusId } : null,
+      'timeEntry' in options ? options.timeEntry : time,
+    );
+  }
+
+  it('hands the writer the comment transaction, after the comment and before the status', async () => {
+    let statusWrittenFirst: boolean | null = null;
+    writer.mockImplementation(async () => {
+      statusWrittenFirst = ticketUpdates.some((update) => 'status_id' in update);
+      expect(publishEvents).not.toHaveBeenCalled();
+      return { entryIds: ['entry-1'], publishEvents };
+    });
+
+    await post({ statusId: 'closed-done' });
+
+    expect(writer).toHaveBeenCalledTimes(1);
+    expect(writer.mock.calls[0][0]).toBe(lastTrx);
+    expect(writer.mock.calls[0][1]).toMatchObject({
+      tenant: 'tenant-1', ticketId: 'ticket-1', commentId: 'comment-1', input: time, notes: 'Replaced the fuser',
+    });
+    expect(statusWrittenFirst).toBe(false);
+    expect(ticketUpdates.some((update) => update.status_id === 'closed-done')).toBe(true);
+    expect(publishEvents).toHaveBeenCalledTimes(1);
+  });
+
+  it('returns the refusal and publishes nothing when the time entry cannot be created', async () => {
+    const { CommentTimeEntryError } = await import('../lib/commentTimeEntryHooks');
+    writer.mockRejectedValue(new CommentTimeEntryError({ actionError: 'The time sheet is locked' } as never));
+
+    await expect(post({ statusId: 'status-open-2' })).resolves.toEqual({ actionError: 'The time sheet is locked' });
+    expect(publishEventMock).not.toHaveBeenCalled();
+    expect(publishWorkflowEventMock).not.toHaveBeenCalled();
+    expect(ticketUpdates.some((update) => 'status_id' in update)).toBe(false);
+  });
+
+  it('refuses time on a scheduled comment, from a portal user, and with no writer registered', async () => {
+    await expect(post({ schedule: { publishAt: '2099-01-01T00:00:00.000Z', timeZone: 'UTC' } })).rejects.toThrow('scheduled comment');
+
+    currentUser = { ...currentUser, user_type: 'client' };
+    expect(await post()).toHaveProperty('permissionError');
+    currentUser = { ...currentUser, user_type: 'internal' };
+
+    const { clearCommentTimeEntryWriterForTest } = await import('../lib/commentTimeEntryHooks');
+    clearCommentTimeEntryWriterForTest();
+    await expect(post()).rejects.toThrow('No comment time entry writer');
+
+    expect(writer).not.toHaveBeenCalled();
+    expect(publishEventMock).not.toHaveBeenCalled();
+  });
+
+  it('never copies internal text into the notes', async () => {
+    await post({ isInternal: true });
+    expect(writer.mock.calls[0][1].notes).toBeNull();
+
+    await post({ isInternal: true, timeEntry: { ...time, workDescription: 'Printer work' } });
+    expect(writer.mock.calls[1][1].notes).toBe('Printer work');
+  });
+
+  it('notifies exactly as the same comment without time', async () => {
+    const published = () => publishEventMock.mock.calls.map(([event]) => {
+      const { occurredAt: _at, timestamp: _ts, ...payload } = event.payload;
+      return { eventType: event.eventType, payload };
+    });
+    await post({ timeEntry: undefined });
+    const plain = published();
+    expect(writer).not.toHaveBeenCalled();
+    publishEventMock.mockClear();
+    await post();
+    expect(plain.length).toBeGreaterThan(0);
+    expect(published()).toEqual(plain);
   });
 });

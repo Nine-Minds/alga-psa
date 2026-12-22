@@ -10,20 +10,19 @@ import React, {
   useState,
 } from "react";
 import dynamic from "next/dynamic";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import {
   Card,
   CardContent,
   CardHeader,
   CardTitle,
 } from "@alga-psa/ui/components/Card";
-import { Heading } from "@radix-ui/themes";
 import { Badge } from "@alga-psa/ui/components/Badge";
+import BackNav from '@alga-psa/ui/components/BackNav';
 import { Button } from "@alga-psa/ui/components/Button";
 import { Alert, AlertDescription } from "@alga-psa/ui/components/Alert";
 import {
   Layers3,
-  ArrowLeft,
   Package,
   ListChecks,
   Pencil,
@@ -170,6 +169,8 @@ type TemplateContractLine = {
   /** The line's own hourly terms; null = the per-service copy applies. */
   minimum_billable_time?: number | null;
   round_up_to_nearest?: number | null;
+  enable_proration?: boolean;
+  billing_cycle_alignment?: "start" | "end" | "prorated";
   services: TemplateLineService[];
 };
 
@@ -181,6 +182,8 @@ type DetailedContractLineRow = {
   billing_timing?: "arrears" | "advance";
   invoice_line_description?: string | null;
   invoice_line_subtitle?: string | null;
+  enable_proration?: boolean;
+  billing_cycle_alignment?: "start" | "end" | "prorated";
 };
 
 type RawContractSummary = Awaited<ReturnType<typeof getContractSummary>>;
@@ -290,7 +293,6 @@ const ContractTemplateDetail: React.FC = () => {
   const translateRef = useRef(t);
   translateRef.current = t;
   const billingFrequencyOptions = useBillingFrequencyOptions();
-  const router = useRouter();
   const searchParams = useSearchParams();
   const contractId = searchParams?.get("contractId") ?? undefined;
 
@@ -449,7 +451,7 @@ const ContractTemplateDetail: React.FC = () => {
       try {
         const servicesWithConfig = isTemplateContext
           ? await getTemplateLineServicesWithConfigurations(contractLineId)
-          : await getContractLineServicesWithConfigurations(contractLineId);
+          : await getContractLineServicesWithConfigurations(contractLineId, 'live');
         if (isReturnedActionError(servicesWithConfig)) {
           throw new Error(getErrorMessage(servicesWithConfig));
         }
@@ -613,6 +615,8 @@ const ContractTemplateDetail: React.FC = () => {
               invoice_line_subtitle: (line as DetailedContractLineRow).invoice_line_subtitle ?? null,
               minimum_billable_time: line.minimum_billable_time ?? null,
               round_up_to_nearest: line.round_up_to_nearest ?? null,
+              enable_proration: Boolean((line as DetailedContractLineRow).enable_proration ?? false),
+              billing_cycle_alignment: (line as DetailedContractLineRow).billing_cycle_alignment,
               services,
             } as TemplateContractLine;
           }),
@@ -875,18 +879,11 @@ const ContractTemplateDetail: React.FC = () => {
   if (error || !contract) {
     return (
       <div className="p-6 space-y-4">
-        <Button
+        <BackNav
           id="back-to-contracts-error"
-          variant="soft"
-          size="sm"
-          onClick={() => router.push("/msp/billing?tab=contract-templates")}
-          className="gap-2"
-        >
-          <ArrowLeft className="h-4 w-4" />
-          {t("templateDetail.backToTemplatesArrow", {
-            defaultValue: "← Back to Templates",
-          })}
-        </Button>
+          href="/msp/billing?tab=contract-templates"
+          backTo="contractTemplates"
+        />
         <Alert variant="destructive">
           <AlertDescription>
             {error ||
@@ -904,18 +901,11 @@ const ContractTemplateDetail: React.FC = () => {
       <div className="space-y-4">
         <div className="space-y-3">
           <div className="flex items-center gap-2 flex-wrap">
-            <Button
+            <BackNav
               id="back-to-contracts"
-              variant="ghost"
-              size="sm"
-              onClick={() => router.push("/msp/billing?tab=contract-templates")}
-              className="gap-2"
-            >
-              <ArrowLeft className="h-4 w-4" />
-              {t("templateDetail.backToTemplates", {
-                defaultValue: "Back to Templates",
-              })}
-            </Button>
+              href="/msp/billing?tab=contract-templates"
+              backTo="contractTemplates"
+            />
             <Badge
               variant={(() => {
                 const normalized = contract.status?.toLowerCase() ?? "draft";
@@ -941,13 +931,9 @@ const ContractTemplateDetail: React.FC = () => {
             <Badge variant="outline">{templateCurrency}</Badge>
           </div>
           <div className="flex flex-wrap items-center gap-3">
-            <Heading
-              as="h2"
-              size="7"
-              className="text-[rgb(var(--color-text-900))]"
-            >
+            <h2 className="text-3xl font-bold text-[rgb(var(--color-text-900))]">
               {contract.contract_name}
-            </Heading>
+            </h2>
             <Button
               id="toggle-basics-editor"
               size="sm"
@@ -1791,15 +1777,11 @@ const ContractTemplateDetail: React.FC = () => {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Layers3 className="h-4 w-4 text-blue-600" />
-            <Heading
-              as="h3"
-              size="5"
-              className="text-[rgb(var(--color-text-900))]"
-            >
+            <h3 className="text-xl font-semibold text-[rgb(var(--color-text-900))]">
               {t("templateDetail.composition.title", {
                 defaultValue: "Template Composition",
               })}
-            </Heading>
+            </h3>
           </div>
           <Button
             id="toggle-services-editor"
@@ -1919,6 +1901,25 @@ const ContractTemplateDetail: React.FC = () => {
                                 line.billing_timing,
                               )}
                             </span>
+                            {line.contract_line_type === "Fixed" && (
+                              <>
+                                {" • "}
+                                <span
+                                  data-testid={`template-composition-line-proration-${line.contract_line_id}`}
+                                >
+                                  {t("templateReview.fixed.partialPeriodLabel", {
+                                    defaultValue: "Partial-period adjustment:",
+                                  })}{" "}
+                                  {line.enable_proration
+                                    ? t("templateReview.common.enabled", {
+                                        defaultValue: "Enabled",
+                                      })
+                                    : t("templateReview.common.disabled", {
+                                        defaultValue: "Disabled",
+                                      })}
+                                </span>
+                              </>
+                            )}
                           </p>
                         </div>
                         <Badge variant="outline" className="text-xs">
@@ -2180,6 +2181,7 @@ const TemplateServicesManager: React.FC<TemplateServicesManagerProps> = ({
     billingTiming: "arrears" | "advance",
     invoiceLineDescription: string | null,
     invoiceLineSubtitle?: string | null,
+    enableProration?: boolean,
   ) => {
     try {
       const result = await updateContractLineRate(
@@ -2192,11 +2194,19 @@ const TemplateServicesManager: React.FC<TemplateServicesManagerProps> = ({
       if (isReturnedActionError(result)) {
         throw new Error(getErrorMessage(result));
       }
-      if (invoiceLineSubtitle !== undefined) {
-        // Template-line branch of updateContractLine: text-only patch.
-        const textResult = await updateContractLine(contractLineId, { invoice_line_subtitle: invoiceLineSubtitle });
-        if (isReturnedActionError(textResult)) {
-          throw new Error(getErrorMessage(textResult));
+      if (invoiceLineSubtitle !== undefined || enableProration !== undefined) {
+        // Template-line branch of updateContractLine writes directly to
+        // contract_template_lines + contract_template_line_fixed_config.
+        const templatePatch: Record<string, unknown> = {};
+        if (invoiceLineSubtitle !== undefined) {
+          templatePatch.invoice_line_subtitle = invoiceLineSubtitle;
+        }
+        if (enableProration !== undefined) {
+          templatePatch.enable_proration = enableProration;
+        }
+        const templateLineResult = await updateContractLine(contractLineId, templatePatch);
+        if (isReturnedActionError(templateLineResult)) {
+          throw new Error(getErrorMessage(templateLineResult));
         }
       }
       setEditingLine(null);
@@ -2245,6 +2255,23 @@ const TemplateServicesManager: React.FC<TemplateServicesManagerProps> = ({
                         line.billing_timing,
                       )}
                     </span>
+                    {line.contract_line_type === "Fixed" && (
+                      <>
+                        {" • "}
+                        <span data-testid={`template-line-proration-${line.contract_line_id}`}>
+                          {t("templateReview.fixed.partialPeriodLabel", {
+                            defaultValue: "Partial-period adjustment:",
+                          })}{" "}
+                          {line.enable_proration
+                            ? t("templateReview.common.enabled", {
+                                defaultValue: "Enabled",
+                              })
+                            : t("templateReview.common.disabled", {
+                                defaultValue: "Disabled",
+                              })}
+                        </span>
+                      </>
+                    )}
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
@@ -2332,6 +2359,7 @@ const TemplateServicesManager: React.FC<TemplateServicesManagerProps> = ({
             contract_line_type: editingLine.contract_line_type,
             invoice_line_description: editingLine.invoice_line_description ?? null,
             invoice_line_subtitle: editingLine.invoice_line_subtitle ?? null,
+            enable_proration: editingLine.enable_proration ?? false,
           }}
           currencyCode={currencyCode}
           exactMinorUnits

@@ -61,7 +61,25 @@ import {
   getClientPortalFeatureSettings,
   updateClientPortalFeatureSettings,
 } from '@alga-psa/client-portal/actions/client-portal-actions/clientPortalFeatureSettingsActions';
+import {
+  DEFAULT_CLIENT_PORTAL_FEATURE_SETTINGS,
+  type ClientPortalFeatureSettings,
+} from '@alga-psa/client-portal/lib/clientPortalFeatureSettings';
 import { DEFAULT_PORTAL_INVITATION_VALIDITY_DAYS } from '@alga-psa/portal-shared/lib/portalInvitationValidity';
+import { FEATURE_MINIMUM_TIER, TIER_FEATURES, TIER_LABELS } from '@alga-psa/types';
+import { useTier } from '@/context/TierContext';
+
+type PortalReportSettings = Omit<ClientPortalFeatureSettings, 'appointmentsEnabled' | 'invitationValidityDays'>;
+
+/** The Reports section switch and the per-report switches under it. */
+const pickPortalReportSettings = (settings: ClientPortalFeatureSettings): PortalReportSettings => ({
+  reportsEnabled: settings.reportsEnabled,
+  warrantyReportEnabled: settings.warrantyReportEnabled,
+  auditReportEnabled: settings.auditReportEnabled,
+  serviceSummaryEnabled: settings.serviceSummaryEnabled,
+  serviceSummarySlaEnabled: settings.serviceSummarySlaEnabled,
+  serviceSummaryHoursEnabled: settings.serviceSummaryHoursEnabled,
+});
 
 const UNSET_LOCALE_VALUE = '__inherit__';
 const DEFAULT_PORTAL_HERO_GRADIENT: PortalHeroGradient = 'primary-shades';
@@ -127,6 +145,12 @@ const getSidebarShade = (hex: string, isDark: boolean): string | null => {
 
 const ClientPortalSettings = () => {
   const { t } = useTranslation('msp/settings');
+  const { hasFeature } = useTier();
+  // The service summary is a Pro feature. Below that tier the portal hides the
+  // report whatever its checkbox says, so the checkbox says so too
+  // instead of letting an MSP turn on something no client would ever see.
+  const serviceSummaryTierAllowed = hasFeature(TIER_FEATURES.CLIENT_SERVICE_SUMMARY);
+  const serviceSummaryTierLabel = TIER_LABELS[FEATURE_MINIMUM_TIER[TIER_FEATURES.CLIENT_SERVICE_SUMMARY]];
   // Only Enterprise puts the tenant mark on MSP surfaces, so only there does the
   // portal logo deserve the extra sentence.
   const isEEAvailable = process.env.NEXT_PUBLIC_EDITION === 'enterprise';
@@ -175,11 +199,17 @@ const ClientPortalSettings = () => {
   const [localeLoading, setLocaleLoading] = useState<boolean>(true);
   const [localeSaving, setLocaleSaving] = useState<boolean>(false);
   const [appointmentsEnabled, setAppointmentsEnabled] = useState(true);
+  const [portalReports, setPortalReports] = useState<PortalReportSettings>(
+    () => pickPortalReportSettings(DEFAULT_CLIENT_PORTAL_FEATURE_SETTINGS),
+  );
   const [invitationValidityDays, setInvitationValidityDays] = useState(
     DEFAULT_PORTAL_INVITATION_VALIDITY_DAYS,
   );
   const [portalFeaturesLoading, setPortalFeaturesLoading] = useState(true);
   const [portalFeaturesSaving, setPortalFeaturesSaving] = useState(false);
+  const reportChoicesDisabled = portalFeaturesLoading || portalFeaturesSaving || !portalReports.reportsEnabled;
+  const serviceSummarySectionsDisabled =
+    reportChoicesDisabled || !portalReports.serviceSummaryEnabled || !serviceSummaryTierAllowed;
   // File names and crop sources behind each slot; branding only holds the URLs.
   const [logoInfo, setLogoInfo] = useState<TenantLogoInfo | null>(null);
   const { refreshBranding } = useBranding();
@@ -313,6 +343,7 @@ const ClientPortalSettings = () => {
 
         setClientPortalLocale(clientPortalLocaleSettings?.defaultLocale ?? null);
         setAppointmentsEnabled(portalFeatureSettings.appointmentsEnabled);
+        setPortalReports(pickPortalReportSettings(portalFeatureSettings));
         setInvitationValidityDays(portalFeatureSettings.invitationValidityDays);
       } catch (error) {
         console.error('Failed to load tenant settings:', error);
@@ -413,6 +444,39 @@ const ClientPortalSettings = () => {
       );
     } catch (error) {
       setAppointmentsEnabled(previous);
+      handleError(
+        error,
+        t('clientPortal.features.updateFailed', {
+          defaultValue: 'Failed to update client portal features',
+        }),
+      );
+    } finally {
+      setPortalFeaturesSaving(false);
+    }
+  };
+
+  /** Each switch is its own key in tenant_settings.clientPortal, so flipping one never moves another. */
+  const handlePortalReportChange = async (key: keyof PortalReportSettings, enabled: boolean) => {
+    const previous = portalReports;
+    setPortalReports({ ...previous, [key]: enabled });
+    setPortalFeaturesSaving(true);
+
+    try {
+      const result = await updateClientPortalFeatureSettings({ [key]: enabled });
+      if (isActionPermissionError(result)) {
+        setPortalReports(previous);
+        handleError(result);
+        return;
+      }
+
+      setPortalReports(pickPortalReportSettings(result));
+      toast.success(
+        t('clientPortal.features.reportsUpdated', {
+          defaultValue: 'Client portal report settings updated',
+        }),
+      );
+    } catch (error) {
+      setPortalReports(previous);
       handleError(
         error,
         t('clientPortal.features.updateFailed', {
@@ -664,6 +728,89 @@ const ClientPortalSettings = () => {
                 defaultValue: 'Appointments',
               })}
             />
+          </div>
+          <div className="mt-6 border-t border-[rgb(var(--color-border-100))] pt-6">
+            <div className="flex items-start justify-between gap-6">
+              <div>
+                <div className="text-sm font-medium text-[rgb(var(--color-text-900))]">
+                  {t('clientPortal.features.reportsLabel', { defaultValue: 'Reports' })}
+                </div>
+                <p className="mt-1 text-sm text-[rgb(var(--color-text-600))]">
+                  {t('clientPortal.features.reportsHelp', {
+                    defaultValue: 'Show clients a Reports section with the reports you select.',
+                  })}
+                </p>
+              </div>
+              <Switch
+                id="client-portal-reports-enabled"
+                checked={portalReports.reportsEnabled}
+                onCheckedChange={(enabled) => handlePortalReportChange('reportsEnabled', enabled)}
+                disabled={portalFeaturesLoading || portalFeaturesSaving}
+                aria-label={t('clientPortal.features.reportsLabel', { defaultValue: 'Reports' })}
+              />
+            </div>
+            <div
+              role="group"
+              aria-label={t('clientPortal.features.reportsLabel', { defaultValue: 'Reports' })}
+              className="mt-3 space-y-2"
+            >
+              <Checkbox
+                id="client-portal-warranty-report-enabled"
+                label={t('clientPortal.features.warrantyReportLabel', { defaultValue: 'Warranty expiry' })}
+                checked={portalReports.warrantyReportEnabled}
+                onChange={(event) => handlePortalReportChange('warrantyReportEnabled', event.target.checked)}
+                disabled={reportChoicesDisabled}
+              />
+              <Checkbox
+                id="client-portal-audit-report-enabled"
+                label={t('clientPortal.features.auditReportLabel', { defaultValue: 'Site audits' })}
+                checked={portalReports.auditReportEnabled}
+                onChange={(event) => handlePortalReportChange('auditReportEnabled', event.target.checked)}
+                disabled={reportChoicesDisabled}
+              />
+              <Checkbox
+                id="client-portal-service-summary-enabled"
+                label={t('clientPortal.features.serviceSummaryLabel', { defaultValue: 'Service summary' })}
+                checked={portalReports.serviceSummaryEnabled}
+                onChange={(event) => handlePortalReportChange('serviceSummaryEnabled', event.target.checked)}
+                disabled={reportChoicesDisabled || !serviceSummaryTierAllowed}
+              />
+              {serviceSummaryTierAllowed ? null : (
+                <p className="pl-6 text-xs text-[rgb(var(--color-text-500))]">
+                  {t('clientPortal.features.serviceSummaryTierHint', {
+                    tierLabel: serviceSummaryTierLabel,
+                    defaultValue:
+                      'The service summary report is part of the {{tierLabel}} plan. Upgrade to offer it in the client portal.',
+                  })}
+                </p>
+              )}
+              <div className="space-y-2 pl-6">
+                <Checkbox
+                  id="client-portal-service-summary-sla-enabled"
+                  label={t('clientPortal.features.serviceSummarySlaLabel', {
+                    defaultValue: 'Include service levels',
+                  })}
+                  checked={portalReports.serviceSummarySlaEnabled}
+                  onChange={(event) => handlePortalReportChange('serviceSummarySlaEnabled', event.target.checked)}
+                  disabled={serviceSummarySectionsDisabled}
+                />
+                <Checkbox
+                  id="client-portal-service-summary-hours-enabled"
+                  label={t('clientPortal.features.serviceSummaryHoursLabel', {
+                    defaultValue: 'Include hours and prepaid balance',
+                  })}
+                  checked={portalReports.serviceSummaryHoursEnabled}
+                  onChange={(event) => handlePortalReportChange('serviceSummaryHoursEnabled', event.target.checked)}
+                  disabled={serviceSummarySectionsDisabled}
+                />
+              </div>
+            </div>
+            <p className="mt-3 text-xs text-[rgb(var(--color-text-500))]">
+              {t('clientPortal.features.reportsPermissionHint', {
+                defaultValue:
+                  'A portal role also needs the permission for each report (Security → Permissions, Client Portal view). Hours and prepaid balance also need billing access.',
+              })}
+            </p>
           </div>
           <div className="mt-6 flex items-start justify-between gap-6 border-t border-[rgb(var(--color-border-100))] pt-6">
             <div>

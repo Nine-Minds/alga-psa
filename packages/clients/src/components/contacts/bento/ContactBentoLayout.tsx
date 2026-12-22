@@ -3,7 +3,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
-  ArrowLeft,
   BriefcaseBusiness,
   ClipboardPlus,
   ExternalLink,
@@ -509,12 +508,7 @@ export function ContactBentoLayout({
         {!quickView ? (
           <div className="flex items-center" data-print-hide>
             <div className="-ml-2 shrink-0">
-              <BackNav href="/msp/contacts" variant="ghost" size="sm">
-                <span className="inline-flex items-center gap-1.5">
-                  <ArrowLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
-                  {t('contactDetails.backToContacts', { defaultValue: 'Back to Contacts' })}
-                </span>
-              </BackNav>
+              <BackNav href="/msp/contacts" backTo="contacts" />
             </div>
           </div>
         ) : null}
