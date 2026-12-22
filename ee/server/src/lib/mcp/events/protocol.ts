@@ -62,8 +62,10 @@ const DESCRIPTIONS: Record<string, string> = {
   [COMMENT_EVENT]:
     'A comment was added to a ticket on the board. Without a comment argument only public customer replies are sent.',
   'ticket.response_state_changed': 'A ticket on the board changed who it is waiting for.',
-  'ticket.priority_changed': 'A ticket on the board changed priority.',
-  [UNASSIGNED_EVENT]: 'The assigned user was removed from a ticket on the board and nobody replaced them.',
+  'ticket.priority_changed':
+    'A ticket on the board changed priority. Not sent for a change made from the User Activities list.',
+  [UNASSIGNED_EVENT]:
+    'The assigned user was removed from a ticket on the board and nobody replaced them. Not sent when the user was deactivated.',
   'ticket.reopened':
     'A closed ticket on the board was reopened. A reopen by an email reply may send only ticket.status_changed.',
   'ticket.sla_stage_breached':

@@ -899,13 +899,13 @@ export function registerWebhookRoutes(registry: ApiOpenApiRegistry) {
       event: 'ticket.priority_changed',
       envelope: TicketPriorityChangedEnvelope,
       description:
-        'Emitted when a ticket moves from one priority to another. `data.previous_priority_id` / `previous_priority_name` and `data.new_priority_id` / `new_priority_name` are populated. A change made in the app or through the API also sends `ticket.updated`.',
+        'Emitted when a ticket moves from one priority to another. `data.previous_priority_id` / `previous_priority_name` and `data.new_priority_id` / `new_priority_name` are populated. Not sent when the priority is changed from the User Activities list. A change through the REST API also sends `ticket.updated`; one made in the app may not.',
     },
     {
       event: 'ticket.unassigned',
       envelope: TicketUnassignedEnvelope,
       description:
-        'Emitted when the assigned user is removed and nobody replaces them; a reassignment is `ticket.assigned` only. `data.previous_assigned_to` / `previous_assigned_to_name` name the removed user.',
+        'Emitted when the assigned user is removed and nobody replaces them; a reassignment is `ticket.assigned` only. `data.previous_assigned_to` / `previous_assigned_to_name` name the removed user. Not sent when the assignee is cleared by deactivating the user, on the asset maintenance page, or by a co-managed handoff.',
     },
     {
       event: 'ticket.reopened',

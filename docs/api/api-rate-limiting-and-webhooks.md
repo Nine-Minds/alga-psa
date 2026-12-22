@@ -119,9 +119,9 @@ Ticket webhooks support these event types in v1:
 
 ### Transition Events
 
-The last four events each report one specific change, once per change, with the fields that describe it. The fields
-appear on that event only. All of them can be selected in `payload_fields.ticket` and used as `event_filter`
-condition fields.
+The last four events each report one specific change, with the fields that describe it. The fields appear on that event
+only, except `previous_status_id` and `previous_status_name`, which `ticket.status_changed` also carries. All of them
+can be selected in `payload_fields.ticket` and used as `event_filter` condition fields.
 
 | Event | Sent when | Added fields |
 | --- | --- | --- |
@@ -135,12 +135,25 @@ not tell you about a late ticket that is still open. It is not sent for a missed
 always `resolution`, and `sla_breached_at` is the time of the close. A ticket that is reopened and closed late again
 sends it again. The event follows `ticket.closed`; a close that sends no `ticket.closed` sends no breach either.
 
+**Some changes are not reported.** In these cases the ticket changes, but neither the event nor `ticket.updated` is
+sent. If you need every change, also read the tickets through the REST API from time to time.
+
+| Event | Not sent when |
+| --- | --- |
+| `ticket.priority_changed` | The priority is changed from the User Activities list. |
+| `ticket.unassigned` | A user is deactivated and their tickets are left unassigned. |
+| `ticket.unassigned` | The assignee is cleared on the asset maintenance page. |
+| `ticket.unassigned` | A co-managed handoff, or the end of a co-managed seat arrangement, clears the assignee. The same applies when a workflow moves the ticket to a client outside the arrangement. |
+| `ticket.reopened` | An email reply reopens the ticket, in some cases. `ticket.status_changed` is always sent, so subscribe to that event too. |
+
 **Other events may arrive for the same change.** They are separate deliveries with different `event_id` values.
 
-- A priority change, unassignment or reopen made by a user in the app or through the REST API also sends
-  `ticket.updated`. The same change made by a workflow, an inbound webhook, Microsoft Teams or a ticket bundle may not.
-- A reopen also sends `ticket.status_changed`. A reopen from the client portal sends no `ticket.updated`.
-- A reopen by an email reply may send only `ticket.status_changed`. Subscribe to that event too if you need every reopen.
+- A priority change, unassignment or reopen through the REST API also sends `ticket.updated`.
+- On the ticket screen and in bulk ticket actions it also sends `ticket.updated`, unless the same save closes the ticket
+  or assigns it. That save sends `ticket.closed` or `ticket.assigned` instead.
+- A reopen from the client portal or the User Activities list sends no `ticket.updated`. A change made by a workflow, an
+  inbound webhook, Microsoft Teams or a ticket bundle may not send it either.
+- A reopen also sends `ticket.status_changed`.
 
 The notification suppression flags below are always `false` on these four events, even when the operator suppressed
 notifications. Read them from the event that accompanies the change.

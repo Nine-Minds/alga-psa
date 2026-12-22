@@ -50,9 +50,11 @@ On `ticket.unassigned` the ticket no longer has an assignee, so there `assigned_
 ### Timing worth knowing
 
 `ticket.sla_stage_breached` is sent when a ticket is closed after its resolution deadline. It is not sent when the
-deadline passes, so it cannot be used to react while the ticket is open. A reopen by an email reply may send
-only `ticket.status_changed`, not `ticket.reopened`.
-[Ticket webhooks](api/api-rate-limiting-and-webhooks.md#transition-events) describes when each event is sent.
+deadline passes, so it cannot be used to react while the ticket is open.
+
+Some priority changes, unassignments and reopens do not send their event, for example a priority changed from the User
+Activities list. [Ticket webhooks](api/api-rate-limiting-and-webhooks.md#transition-events) lists them and describes
+when each event is sent.
 
 ### Payload
 
