@@ -20,6 +20,7 @@ import {
 } from './clientPortalProvisioning';
 import { publishWorkflowManagedPortalProvisioningEvent } from './workflowManagedProvisioning';
 import {
+  excludeSharedMailboxEntraIdentities,
   markDeletedEntraUsersInactive,
   markDisabledEntraUsersInactive,
   markExcludedEntraUsersInactive,
@@ -1282,6 +1283,49 @@ export async function executeEntraSync(
     });
   };
 
+  const appendUnlinkedDepartureLegacyCandidates = async (
+    refs: ReadonlyArray<EntraIdentityRef & { mailboxKind?: string | null }>,
+    linkedEntries: ReadonlyArray<{ identity: EntraIdentityRef }>,
+    options?: { excludeSharedMailboxes?: boolean }
+  ): Promise<void> => {
+    const linkedKeys = new Set(
+      linkedEntries.map(
+        (entry) =>
+          normalizeEntraId(entry.identity.entraObjectId) ??
+          entry.identity.entraObjectId.trim().toLowerCase()
+      )
+    );
+    const unlinkedRefs = refs.filter((ref) => {
+      const key = normalizeEntraId(ref.entraObjectId) ?? ref.entraObjectId.trim().toLowerCase();
+      if (linkedKeys.has(key)) {
+        return false;
+      }
+      if (options?.excludeSharedMailboxes && ref.mailboxKind === 'shared') {
+        return false;
+      }
+      return true;
+    });
+    if (unlinkedRefs.length === 0) {
+      return;
+    }
+    const eligibleUnlinked = await excludeSharedMailboxEntraIdentities(
+      input.tenantId,
+      input.clientId,
+      unlinkedRefs
+    );
+    for (const ref of eligibleUnlinked) {
+      legacyPreviewCandidates.push({
+        triggerKind: 'departure',
+        entraObjectId: ref.entraObjectId,
+        displayName: ref.displayName ?? null,
+        email: ref.email ?? null,
+        userPrincipalName: ref.userPrincipalName ?? null,
+        clientIds: [input.clientId],
+        contactNameIds: [],
+      });
+    }
+  };
+
   if (input.departureTransitions !== undefined) {
     if (inactivationEnabled && input.departureTransitions.length > 0) {
       if (dryRun) {
@@ -1300,6 +1344,7 @@ export async function executeEntraSync(
             displayName: t.user.displayName,
             email: t.user.email,
             userPrincipalName: t.user.userPrincipalName,
+            mailboxKind: t.user.mailboxKind,
           }));
         const deletedRefs = input.departureTransitions
           .filter((t) => t.departureReason === 'deleted')
@@ -1309,6 +1354,7 @@ export async function executeEntraSync(
             displayName: t.user.displayName,
             email: t.user.email,
             userPrincipalName: t.user.userPrincipalName,
+            mailboxKind: t.user.mailboxKind,
           }));
         for (const [refs, reason] of [
           [disabledRefs, 'disabled_upstream'] as const,
@@ -1372,6 +1418,9 @@ export async function executeEntraSync(
               contactNameIds: contactIdsByEntry[entryIndex],
             });
           }
+          await appendUnlinkedDepartureLegacyCandidates(refs, linked, {
+            excludeSharedMailboxes: reason === 'disabled_upstream',
+          });
         }
       } else {
         for (const departureTransition of input.departureTransitions) {
@@ -1473,6 +1522,9 @@ export async function executeEntraSync(
             contactNameIds: entry.contactNameIds ?? [],
           });
         }
+        await appendUnlinkedDepartureLegacyCandidates(disabledIdentities, linked, {
+          excludeSharedMailboxes: true,
+        });
       } else {
         try {
           const inactivated = await markDisabledEntraUsersInactive(
@@ -1550,6 +1602,7 @@ export async function executeEntraSync(
             contactNameIds: entry.contactNameIds ?? [],
           });
         }
+        await appendUnlinkedDepartureLegacyCandidates(deletedIdentities, linked);
       } else {
         try {
           const inactivated = await markDeletedEntraUsersInactive(

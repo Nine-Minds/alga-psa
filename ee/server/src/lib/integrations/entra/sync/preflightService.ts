@@ -16,10 +16,6 @@ import {
   type EntraCoManagedSeatConsequenceSummary,
 } from './coManagedSeatTransitionEffect';
 import {
-  createEmptyEntraLegacyCoManagedSeatReviewSummary,
-  type EntraLegacyCoManagedSeatReviewSummary,
-} from './legacyCoManagedSeatReview';
-import {
   loadManagedDirectorySyncContextWithDb,
   planDirectorySyncTransitions,
   selectClientSyncPlanSlice,
@@ -69,7 +65,6 @@ export interface EntraPreflightResult {
   };
   buckets: EntraPreflightBucket[];
   coManagedSeatConsequences: EntraCoManagedSeatConsequenceSummary;
-  legacyCoManagedSeatReviews?: EntraLegacyCoManagedSeatReviewSummary;
 }
 
 const DEFAULT_SAMPLE_LIMIT = 25;
@@ -300,7 +295,5 @@ export async function runEntraPreflight(params: {
     buckets: bucketize(preview, params.sampleLimit ?? DEFAULT_SAMPLE_LIMIT),
     coManagedSeatConsequences:
       result.coManagedSeatConsequences ?? createEmptyEntraCoManagedSeatConsequenceSummary(),
-    legacyCoManagedSeatReviews:
-      result.legacyCoManagedSeatReviews ?? createEmptyEntraLegacyCoManagedSeatReviewSummary(),
   };
 }

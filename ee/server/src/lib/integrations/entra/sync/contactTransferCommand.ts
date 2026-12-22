@@ -324,6 +324,7 @@ export interface PreflightDestContactRow {
   contact_name_id: string;
   client_id: string;
   email: string | null;
+  entra_user_principal_name?: string | null;
   is_inactive: boolean;
   entra_sync_status_reason: string | null;
   contact_kind: string | null;
@@ -415,6 +416,7 @@ export async function preflightEntraContactTransferDestinationInTrx(
       'contact_name_id',
       'client_id',
       'email',
+      'entra_user_principal_name',
       'is_inactive',
       'entra_sync_status_reason',
       'contact_kind',
@@ -850,6 +852,7 @@ export async function executeEntraContactTransferWithDb(
           'contact_name_id',
           'client_id',
           'email',
+          'entra_user_principal_name',
           'is_inactive',
           'entra_sync_status_reason',
           'contact_kind',
@@ -917,6 +920,10 @@ export async function executeEntraContactTransferWithDb(
       let releasedSourceEmail: string | null = null;
       const sourceContactEmailBeforeRelease =
         sourceContact?.email ? String(sourceContact.email) : null;
+      const sourceContactUpnBeforeUpdate =
+        sourceContact?.entra_user_principal_name
+          ? String(sourceContact.entra_user_principal_name)
+          : null;
       const sourceContactNormalizedEmail = normalizeEmail(sourceContactEmailBeforeRelease);
 
       const releaseSourceEmailIfSame = async () => {
@@ -978,6 +985,7 @@ export async function executeEntraContactTransferWithDb(
             'contact_name_id',
             'client_id',
             'email',
+            'entra_user_principal_name',
             'is_inactive',
             'entra_sync_status_reason',
             'contact_kind',
@@ -992,6 +1000,13 @@ export async function executeEntraContactTransferWithDb(
         }
         destContactRow = createdRow;
       }
+
+      const destContactEmailBeforeUpdate =
+        destContactRow?.email ? String(destContactRow.email) : null;
+      const destContactUpnBeforeUpdate =
+        destContactRow?.entra_user_principal_name
+          ? String(destContactRow.entra_user_principal_name)
+          : null;
 
       // 5. Plan cross-boundary effects and re-bind the sole canonical
       //    entra_contact_links row to client B & destinationContactId.
@@ -1268,7 +1283,9 @@ export async function executeEntraContactTransferWithDb(
           userPrincipalName: input.user.userPrincipalName,
           contactEmails: [
             sourceContactEmailBeforeRelease,
-            destContactRow?.email ? String(destContactRow.email) : null,
+            sourceContactUpnBeforeUpdate,
+            destContactEmailBeforeUpdate,
+            destContactUpnBeforeUpdate,
           ],
         }),
         transitionId,

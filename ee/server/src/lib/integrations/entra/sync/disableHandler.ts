@@ -380,10 +380,6 @@ async function markIdentityInactive(
         identity.entraObjectId
       );
 
-      if (!existingLink?.link_id) {
-        return 0;
-      }
-
       // Refuse legacy mutations while the identity is mid-recovery.
       await assertNotPendingReconciliation(trx, {
         tenantId,
@@ -391,6 +387,31 @@ async function markIdentityInactive(
         entraObjectId: identity.entraObjectId,
         existingLink,
       });
+
+      if (!existingLink?.link_id) {
+        const normalizedSyncRunId = normalizeLegacySyncRunId(options?.syncRunId);
+        await recordSuspectLegacyCoManagedSeatReviewsInTrx(trx, {
+          tenantId,
+          managedTenantId: resolvedManagedTenantId,
+          entraTenantId: identity.entraTenantId,
+          entraObjectId: identity.entraObjectId,
+          triggerKind: 'departure',
+          clientIds: [scopedClientId],
+          candidateEmails: collectNormalizedIdentityEmails({
+            email: identity.email,
+            userPrincipalName: identity.userPrincipalName,
+          }),
+          linkId: null,
+          sourceClientId: scopedClientId,
+          sourceContactNameId: null,
+          entraDisplayName: identity.displayName ?? null,
+          entraEmail: identity.email ?? null,
+          entraUserPrincipalName: identity.userPrincipalName ?? null,
+          syncRunId: normalizedSyncRunId,
+          reason,
+        });
+        return 0;
+      }
 
       if (String(existingLink.client_id ?? '') !== scopedClientId) {
         return 0;

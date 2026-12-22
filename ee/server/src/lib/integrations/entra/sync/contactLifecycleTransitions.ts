@@ -836,6 +836,30 @@ export async function applyEntraContactDepartureWithDb(
           }
         );
       }
+      if (!(protectSharedMailboxes && transition.user.mailboxKind === 'shared')) {
+        await recordSuspectLegacyCoManagedSeatReviewsInTrx(trx, {
+          tenantId: input.tenantId,
+          managedTenantId: resolvedManagedTenantId,
+          entraTenantId: transition.identity.entraTenantId,
+          entraObjectId: transition.identity.entraObjectId,
+          triggerKind: 'departure',
+          clientIds: [clientId],
+          candidateEmails: collectNormalizedIdentityEmails({
+            email: transition.user.email,
+            userPrincipalName: transition.user.userPrincipalName,
+          }),
+          linkId: null,
+          sourceClientId: clientId,
+          sourceContactNameId: null,
+          entraDisplayName: transition.user.displayName,
+          entraEmail: transition.user.email,
+          entraUserPrincipalName: transition.user.userPrincipalName,
+          snapshotId: input.snapshotId ?? null,
+          snapshotRevision: input.snapshotRevision ?? null,
+          syncRunId: input.syncRunId ?? null,
+          reason: statusReason,
+        });
+      }
       return { action: 'noop' as const, deactivated: false };
     }
 

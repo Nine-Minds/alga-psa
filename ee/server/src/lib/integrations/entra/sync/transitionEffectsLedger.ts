@@ -1596,7 +1596,7 @@ export async function listIncompleteEntraTransitionReconciliationsWithDb(
     }
   }
 
-  const summaries: IncompleteEntraTransitionReconciliationSummary[] = rows.map((row) => {
+  const effectSummaries: IncompleteEntraTransitionReconciliationSummary[] = rows.map((row) => {
     const entraTenantId = String(row.entra_tenant_id);
     const entraObjectId = String(row.entra_object_id);
     const identityKey = `${normalizeEntraId(entraTenantId) ?? entraTenantId}|${normalizeEntraId(entraObjectId) ?? entraObjectId}`;
@@ -1649,7 +1649,7 @@ export async function listIncompleteEntraTransitionReconciliationsWithDb(
   // Also surface canonical links still stuck in `pending_reconciliation` whose
   // effect rows already completed pre-crash (e.g., crash right before final
   // link promotion), deduplicated against identities already represented above.
-  const remainingLimit = limit - summaries.length;
+  const remainingLimit = limit - effectSummaries.length;
   if (remainingLimit > 0 && statuses.includes('pending')) {
     const stuckLinksQuery = db
       .table('entra_contact_links as l')
@@ -1744,7 +1744,7 @@ export async function listIncompleteEntraTransitionReconciliationsWithDb(
 
       const seenStuckLinkIds = new Set<string>();
       for (const linkRow of candidateStuckLinks) {
-        if (summaries.length >= limit) {
+        if (effectSummaries.length >= limit) {
           break;
         }
         const linkId = String(linkRow.link_id);
@@ -1771,7 +1771,7 @@ export async function listIncompleteEntraTransitionReconciliationsWithDb(
         }
 
         const watermark = extractSnapshotWatermarkFromMetadataObj(linkMeta);
-        summaries.push({
+        effectSummaries.push({
           effectId: `pending_link_promotion:${linkId}`,
           transitionId: pendingTransitionId,
           transitionKind: 'transfer',
@@ -1823,6 +1823,8 @@ export async function listIncompleteEntraTransitionReconciliationsWithDb(
   // S12 (F038): Surface unresolved legacy co-managed seat manual-review items
   // (`contact_id IS NULL`) with joined client display names so S15 can render
   // them without raw UUIDs and without involving the automated effect drainer.
+  // Query independently of effect backlog size so a full or newer pending-effect
+  // queue can never starve open manual reviews.
   const reviewStatuses: EntraLegacyCoManagedSeatReviewStatus[] = [];
   if (statuses.includes('pending')) {
     reviewStatuses.push('open');
@@ -1834,8 +1836,8 @@ export async function listIncompleteEntraTransitionReconciliationsWithDb(
     reviewStatuses.push('dismissed');
   }
 
-  const remainingReviewLimit = limit - summaries.length;
-  if (remainingReviewLimit > 0 && reviewStatuses.length > 0) {
+  const reviewSummaries: IncompleteEntraTransitionReconciliationSummary[] = [];
+  if (reviewStatuses.length > 0) {
     const reviewQuery = db
       .table('entra_legacy_co_managed_seat_reviews as r')
       .whereIn('r.status', reviewStatuses)
@@ -1924,14 +1926,14 @@ export async function listIncompleteEntraTransitionReconciliationsWithDb(
       reviewQuery.orderBy('r.updated_at', 'desc').orderBy('r.review_id', 'asc');
     }
     if (typeof reviewQuery.limit === 'function') {
-      reviewQuery.limit(remainingReviewLimit);
+      reviewQuery.limit(limit);
     }
 
     const rawReviews = (await reviewQuery) as Array<Record<string, unknown>>;
     const reviewRows = Array.isArray(rawReviews) ? rawReviews : [];
 
     for (const reviewRow of reviewRows) {
-      if (summaries.length >= limit) {
+      if (reviewSummaries.length >= limit) {
         break;
       }
       if (!reviewRow?.review_id) {
@@ -2005,7 +2007,7 @@ export async function listIncompleteEntraTransitionReconciliationsWithDb(
           : null,
       };
 
-      summaries.push({
+      reviewSummaries.push({
         effectId: `${ENTRA_LEGACY_CO_MANAGED_SEAT_REVIEW_EFFECT_TYPE}:${reviewId}`,
         transitionId: reviewRow.transition_id ? String(reviewRow.transition_id) : null,
         transitionKind: triggerKind,
@@ -2051,7 +2053,26 @@ export async function listIncompleteEntraTransitionReconciliationsWithDb(
     }
   }
 
-  return summaries;
+  if (effectSummaries.length + reviewSummaries.length <= limit) {
+    return [...effectSummaries, ...reviewSummaries];
+  }
+  if (reviewSummaries.length === 0) {
+    return effectSummaries.slice(0, limit);
+  }
+  if (effectSummaries.length === 0) {
+    return reviewSummaries.slice(0, limit);
+  }
+
+  // Reserve guaranteed slots for manual-review items so a large or newer
+  // automated effect backlog cannot starve unresolved legacy seat reviews.
+  const minReviewSlots = Math.min(reviewSummaries.length, Math.max(1, Math.ceil(limit / 2)));
+  const effectTake = Math.min(effectSummaries.length, limit - minReviewSlots);
+  const reviewTake = Math.min(reviewSummaries.length, limit - effectTake);
+
+  return [
+    ...effectSummaries.slice(0, effectTake),
+    ...reviewSummaries.slice(0, reviewTake),
+  ];
 }
 
 function extractSnapshotWatermarkFromMetadataObj(meta: Record<string, unknown>): {

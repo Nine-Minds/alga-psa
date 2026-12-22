@@ -1718,4 +1718,418 @@ describe('S7 lifecycle transition helpers and planner contracts (F025–F028)', 
       dir: 'asc',
     });
   });
+
+  it('S12 (F038): applyEntraContactDepartureWithDb records suspect legacy seat review when no canonical link exists (single-client unlinked departure) while returning noop', async () => {
+    const legacyUpsertCalls: Array<{ sql: string; bindings: unknown[] }> = [];
+    const clientSingleId = '33333333-3333-4333-8333-333333333333';
+    const managedSingleId = '22222222-2222-4222-8222-222222222222';
+    const matchingLegacySeatRow = {
+      assignment_id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+      arrangement_id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+      client_id: clientSingleId,
+      contact_id: null,
+      state: 'active',
+      user_id: 'dddddddd-dddd-4ddd-8ddd-dddddddddddd',
+      invitation_id: null,
+      user_email: 'unlinked.departed@single.test',
+      invitation_email: null,
+      invitation_email_normalized: null,
+    };
+
+    const trx = Object.assign(
+      vi.fn((table: string) => {
+        if (table === 'entra_managed_tenants') {
+          const chain: any = {
+            orderBy: vi.fn(() => chain),
+            forShare: vi.fn(() => chain),
+            first: vi.fn(async () => ({ managed_tenant_id: managedSingleId })),
+            select: vi.fn(async () => [{ managed_tenant_id: managedSingleId }]),
+          };
+          return withTenantScope({ where: vi.fn(() => chain) });
+        }
+        if (table === 'entra_client_tenant_mappings') {
+          const chain: any = {
+            whereNotNull: vi.fn(() => chain),
+            orderBy: vi.fn(() => chain),
+            forShare: vi.fn(() => chain),
+            select: vi.fn(async () => [
+              {
+                mapping_id: 'map-single',
+                managed_tenant_id: managedSingleId,
+                client_id: clientSingleId,
+                revision: 1,
+                deactivate_excluded_contacts: null,
+              },
+            ]),
+          };
+          return withTenantScope({ where: vi.fn(() => chain) });
+        }
+        if (table === 'entra_contact_links') {
+          const chain: any = {
+            forUpdate: vi.fn(() => chain),
+            first: vi.fn(async () => undefined),
+          };
+          return withTenantScope({ where: vi.fn(() => chain) });
+        }
+        if (table === 'entra_transition_pending_effects') {
+          const chain: any = {
+            whereIn: vi.fn(() => chain),
+            first: vi.fn(async () => undefined),
+          };
+          return withTenantScope({ where: vi.fn(() => chain) });
+        }
+        if (table === 'co_managed_seat_assignments as a') {
+          const chain: any = {
+            where: vi.fn(() => chain),
+            whereNot: vi.fn(() => chain),
+            whereNull: vi.fn(() => chain),
+            whereIn: vi.fn(() => chain),
+            andWhere: vi.fn(() => chain),
+            whereRaw: vi.fn(() => chain),
+            orWhereRaw: vi.fn(() => chain),
+            join: vi.fn(() => chain),
+            leftJoin: vi.fn(() => chain),
+            select: vi.fn(() => chain),
+            orderBy: vi.fn(() => chain),
+            then: (resolve: (v: unknown) => unknown) =>
+              Promise.resolve([matchingLegacySeatRow]).then(resolve),
+          };
+          return withTenantScope(chain);
+        }
+        throw new Error(`Unexpected table ${table}`);
+      }),
+      {
+        isTransaction: true,
+        commit: vi.fn(async () => undefined),
+        rollback: vi.fn(async () => undefined),
+        fn: { now: vi.fn(() => 'db-now') },
+        raw: vi.fn(async (sql: string, bindings: unknown[] = []) => {
+          if (sql.includes('INSERT INTO entra_legacy_co_managed_seat_reviews')) {
+            legacyUpsertCalls.push({ sql, bindings });
+            return { rows: [{ review_id: 'rev-unlinked-dep-1', inserted: true }] };
+          }
+          return { rows: [] };
+        }),
+      }
+    ) as any;
+
+    const knex = {
+      transaction: vi.fn(async (cb: (t: typeof trx) => Promise<unknown>) => cb(trx)),
+    } as any;
+
+    const outcome = await applyEntraContactDepartureWithDb(knex, {
+      tenantId: '11111111-1111-4111-8111-111111111111',
+      managedTenantId: managedSingleId,
+      clientId: clientSingleId,
+      expectedSiblingMappings: [{ mappingId: 'map-single', clientId: clientSingleId, revision: 1 }],
+      transition: {
+        kind: 'departure',
+        identity: { entraTenantId: 'entra-dir-single', entraObjectId: 'obj-unlinked-1' },
+        departureReason: 'disabled',
+        targetClientId: clientSingleId,
+        targetMappingId: 'map-single',
+        targetMappingRevision: 1,
+        priorOwner: null,
+        user: makeUser('obj-unlinked-1', {
+          email: 'unlinked.departed@single.test',
+          userPrincipalName: 'unlinked.departed@single.test',
+          accountEnabled: false,
+        }),
+      },
+      markInactiveWhenDisabled: true,
+    });
+
+    expect(outcome).toEqual({ action: 'noop', deactivated: false });
+    expect(legacyUpsertCalls).toHaveLength(1);
+    expect(legacyUpsertCalls[0].bindings[3]).toBe(clientSingleId);
+    expect(legacyUpsertCalls[0].bindings[5]).toBe('obj-unlinked-1');
+    expect(legacyUpsertCalls[0].bindings[11]).toBe('departure');
+    expect(legacyUpsertCalls[0].bindings[13]).toBeNull(); // link_id
+    expect(legacyUpsertCalls[0].bindings[14]).toBe(clientSingleId); // source_client_id
+    expect(legacyUpsertCalls[0].bindings[15]).toBeNull(); // source_contact_name_id
+    expect(legacyUpsertCalls[0].bindings[18]).toBe('unlinked.departed@single.test');
+  });
+
+  it('S12 (F038): executeEntraContactTransferWithDb includes prior stored source and destination contact entra_user_principal_name in legacy seat review detection', async () => {
+    const legacyUpsertCalls: Array<{ sql: string; bindings: unknown[] }> = [];
+    const selectedColumns: Array<string[]> = [];
+
+    const sourceContactRow = {
+      contact_name_id: 'contact-a',
+      client_id: 'client-a',
+      email: 'source.mail@corp.test',
+      entra_user_principal_name: 'legacy.only.upn@corp.test',
+      is_inactive: false,
+      entra_sync_status_reason: null,
+      contact_kind: 'person',
+    };
+    const destContactRow = {
+      contact_name_id: 'contact-b',
+      client_id: 'client-b',
+      email: 'renamed.mail@corp.test',
+      entra_user_principal_name: 'dest.prior.upn@corp.test',
+      is_inactive: false,
+      entra_sync_status_reason: null,
+      contact_kind: 'person',
+    };
+    const allContacts = [sourceContactRow, destContactRow];
+
+    const matchingSourceUpnSeat = {
+      assignment_id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+      arrangement_id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+      client_id: 'client-a',
+      contact_id: null,
+      state: 'active',
+      user_id: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc',
+      invitation_id: null,
+      user_email: 'legacy.only.upn@corp.test',
+      invitation_email: null,
+      invitation_email_normalized: null,
+    };
+    const matchingDestPriorUpnSeat = {
+      assignment_id: 'dddddddd-dddd-4ddd-8ddd-dddddddddddd',
+      arrangement_id: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee',
+      client_id: 'client-b',
+      contact_id: null,
+      state: 'invited',
+      user_id: null,
+      invitation_id: 'ffffffff-ffff-4fff-8fff-ffffffffffff',
+      user_email: null,
+      invitation_email: 'dest.prior.upn@corp.test',
+      invitation_email_normalized: 'dest.prior.upn@corp.test',
+    };
+
+    const trx = Object.assign(
+      vi.fn((table: string) => {
+        if (table === 'entra_managed_tenants') {
+          const chain: any = {
+            orderBy: vi.fn(() => chain),
+            forShare: vi.fn(() => chain),
+            first: vi.fn(async () => ({ managed_tenant_id: 'managed-1' })),
+            select: vi.fn(async () => [{ managed_tenant_id: 'managed-1' }]),
+          };
+          return withTenantScope({ where: vi.fn(() => chain) });
+        }
+        if (table === 'entra_client_tenant_mappings') {
+          const chain: any = {
+            whereNotNull: vi.fn(() => chain),
+            orderBy: vi.fn(() => chain),
+            forShare: vi.fn(() => chain),
+            select: vi.fn(async () => [
+              {
+                mapping_id: 'map-a',
+                managed_tenant_id: 'managed-1',
+                client_id: 'client-a',
+                revision: 1,
+                deactivate_excluded_contacts: true,
+              },
+              {
+                mapping_id: 'map-b',
+                managed_tenant_id: 'managed-1',
+                client_id: 'client-b',
+                revision: 1,
+                deactivate_excluded_contacts: true,
+              },
+            ]),
+          };
+          return withTenantScope({ where: vi.fn(() => chain) });
+        }
+        if (table === 'entra_contact_links') {
+          let whereFilter: Record<string, unknown> = {};
+          const chain: any = {
+            forUpdate: vi.fn(() => chain),
+            first: vi.fn(async () => {
+              if (whereFilter.contact_name_id === 'contact-b') {
+                return undefined;
+              }
+              return {
+                link_id: 'link-1',
+                client_id: 'client-a',
+                contact_name_id: 'contact-a',
+                is_active: true,
+                link_status: 'active',
+                metadata: {},
+              };
+            }),
+            update: vi.fn(async () => 1),
+          };
+          return withTenantScope({
+            where: vi.fn((f: Record<string, unknown>) => {
+              whereFilter = f;
+              return chain;
+            }),
+          });
+        }
+        if (table === 'entra_contact_link_transitions') {
+          const chain: any = {
+            where: vi.fn(() => chain),
+            andWhere: vi.fn(() => chain),
+            whereNotNull: vi.fn(() => chain),
+            orderBy: vi.fn(() => chain),
+            select: vi.fn(async () => []),
+            first: vi.fn(async () => undefined),
+            insert: vi.fn(async () => [1]),
+          };
+          return withTenantScope(chain);
+        }
+        if (table === 'contacts') {
+          let filter: Record<string, unknown> = {};
+          let whereInIds: string[] | null = null;
+          const chain: any = {
+            where: vi.fn(() => chain),
+            whereIn: vi.fn((_col: string, ids: string[]) => {
+              whereInIds = [...ids];
+              return chain;
+            }),
+            whereRaw: vi.fn(() => chain),
+            andWhere: vi.fn(() => chain),
+            andWhereRaw: vi.fn(() => chain),
+            forNoKeyUpdate: vi.fn(() => chain),
+            orderBy: vi.fn((col?: string, dir?: string) => {
+              if (col === 'contact_name_id' && String(dir).toLowerCase() === 'asc') {
+                return chain;
+              }
+              return Promise.resolve([destContactRow]);
+            }),
+            select: vi.fn((cols?: string[]) => {
+              if (Array.isArray(cols)) {
+                selectedColumns.push(cols);
+              }
+              if (whereInIds) {
+                return Promise.resolve(
+                  allContacts.filter((row) => whereInIds!.includes(row.contact_name_id))
+                );
+              }
+              return chain;
+            }),
+            first: vi.fn(async (cols?: string[]) => {
+              if (Array.isArray(cols)) {
+                selectedColumns.push(cols);
+              }
+              if (filter.client_id === 'client-b') {
+                return destContactRow;
+              }
+              return sourceContactRow;
+            }),
+            update: vi.fn(async () => 1),
+          };
+          return withTenantScope({
+            where: vi.fn((f: Record<string, unknown>) => {
+              filter = f;
+              whereInIds = null;
+              return chain;
+            }),
+            whereIn: vi.fn((_col: string, ids: string[]) => {
+              whereInIds = [...ids];
+              return chain;
+            }),
+          });
+        }
+        if (
+          table.startsWith('contact_phone_numbers') ||
+          table.startsWith('contact_additional_email_addresses')
+        ) {
+          const chain: any = {
+            join: vi.fn(() => chain),
+            leftJoin: vi.fn(() => chain),
+            where: vi.fn(() => chain),
+            whereIn: vi.fn(() => chain),
+            orderBy: vi.fn(() => chain),
+            select: vi.fn(() => chain),
+            then: (resolve: (v: unknown[]) => unknown) => Promise.resolve([]).then(resolve),
+          };
+          return withTenantScope(chain);
+        }
+        if (table === 'entra_transition_pending_effects') {
+          const chain: any = {
+            whereIn: vi.fn(() => chain),
+            first: vi.fn(async () => undefined),
+            select: vi.fn(async () => []),
+          };
+          return withTenantScope({ where: vi.fn(() => chain) });
+        }
+        if (table === 'co_managed_seat_assignments as a') {
+          let isLegacyQuery = false;
+          const chain: any = {
+            where: vi.fn(() => chain),
+            whereNot: vi.fn(() => chain),
+            whereNull: vi.fn((col?: string) => {
+              if (col === 'a.contact_id') isLegacyQuery = true;
+              return chain;
+            }),
+            whereNotNull: vi.fn(() => chain),
+            whereIn: vi.fn(() => chain),
+            andWhere: vi.fn(() => chain),
+            whereRaw: vi.fn(() => chain),
+            orWhereRaw: vi.fn(() => chain),
+            join: vi.fn(() => chain),
+            leftJoin: vi.fn(() => chain),
+            select: vi.fn(() => chain),
+            orderBy: vi.fn(() => chain),
+            then: (resolve: (v: unknown) => unknown) =>
+              Promise.resolve(
+                isLegacyQuery ? [matchingSourceUpnSeat, matchingDestPriorUpnSeat] : []
+              ).then(resolve),
+          };
+          return withTenantScope(chain);
+        }
+        if (table === 'entra_contact_reconciliation_queue') {
+          const chain: any = {
+            whereIn: vi.fn(() => chain),
+            whereRaw: vi.fn(() => chain),
+            orderBy: vi.fn(() => chain),
+            forUpdate: vi.fn(() => chain),
+            select: vi.fn(async () => []),
+            update: vi.fn(async () => 1),
+          };
+          return withTenantScope({ where: vi.fn(() => chain) });
+        }
+        throw new Error(`Unexpected table ${table}`);
+      }),
+      {
+        isTransaction: true,
+        commit: vi.fn(async () => undefined),
+        rollback: vi.fn(async () => undefined),
+        fn: { now: vi.fn(() => 'db-now') },
+        raw: vi.fn(async (sql: string, bindings: unknown[] = []) => {
+          if (sql.includes('INSERT INTO entra_legacy_co_managed_seat_reviews')) {
+            legacyUpsertCalls.push({ sql, bindings });
+            return { rows: [{ review_id: `rev-${legacyUpsertCalls.length}`, inserted: true }] };
+          }
+          return { rows: [] };
+        }),
+      }
+    ) as any;
+
+    const knex = {
+      transaction: vi.fn(async (cb: (t: typeof trx) => Promise<unknown>) => cb(trx)),
+    } as any;
+
+    const result = await executeEntraContactTransferWithDb(knex, {
+      tenantId: '11111111-1111-4111-8111-111111111111',
+      managedTenantId: 'managed-1',
+      fromClientId: 'client-a',
+      fromContactNameId: 'contact-a',
+      fromLinkId: 'link-1',
+      fromMappingId: 'map-a',
+      expectedFromMappingRevision: 1,
+      toClientId: 'client-b',
+      toMappingId: 'map-b',
+      expectedToMappingRevision: 1,
+      user: makeUser('u-upn-only', {
+        email: 'renamed.mail@corp.test',
+        userPrincipalName: 'renamed.upn@corp.test',
+      }),
+    });
+
+    expect(result.action).toBe('transferred');
+    expect(
+      selectedColumns.some((cols) => cols.includes('entra_user_principal_name'))
+    ).toBe(true);
+    expect(legacyUpsertCalls).toHaveLength(2);
+    expect(legacyUpsertCalls.map((call) => call.bindings[18]).sort()).toEqual([
+      'dest.prior.upn@corp.test',
+      'legacy.only.upn@corp.test',
+    ]);
+  });
 });

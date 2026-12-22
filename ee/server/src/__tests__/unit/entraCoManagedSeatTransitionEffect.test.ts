@@ -36,6 +36,9 @@ const dryRunMocks = vi.hoisted(() => ({
   markExcludedEntraUsersInactiveMock: vi.fn().mockResolvedValue(1),
   selectLinkedEntraIdentitiesMock: vi.fn().mockResolvedValue([]),
   selectDeactivatableExcludedEntraIdentitiesMock: vi.fn().mockResolvedValue([]),
+  excludeSharedMailboxEntraIdentitiesMock: vi.fn(
+    async (_tenantId: string, _clientId: string, refs: unknown[]) => refs
+  ),
   previewEntraContactTransferDestinationMock: vi.fn().mockResolvedValue({ bucket: 'create', willReactivate: false }),
   previewEntraContactReturnMock: vi.fn().mockResolvedValue({ willReactivate: true, fieldsWouldChange: false }),
   previewLiveCoManagedSeatAssignmentsForContactsMock: vi.fn(
@@ -62,6 +65,7 @@ vi.mock('@ee/lib/integrations/entra/sync/contactReconciler', () => ({
 }));
 
 vi.mock('@ee/lib/integrations/entra/sync/disableHandler', () => ({
+  excludeSharedMailboxEntraIdentities: dryRunMocks.excludeSharedMailboxEntraIdentitiesMock,
   markDisabledEntraUsersInactive: dryRunMocks.markDisabledEntraUsersInactiveMock,
   markDeletedEntraUsersInactive: dryRunMocks.markDeletedEntraUsersInactiveMock,
   markExcludedEntraUsersInactive: dryRunMocks.markExcludedEntraUsersInactiveMock,
@@ -1371,6 +1375,177 @@ describe('S11 dry-run co-managed seat consequence reporting in executeEntraSync 
       [deletedIdentity],
       expect.any(Object)
     );
+  });
+
+  it('S12 (F038): dry-run surfaces unlinked departing identities for legacy seat review across planned and legacy paths while excluding linked shared mailboxes and keeping inactivated count at 0', async () => {
+    dryRunMocks.selectLinkedEntraIdentitiesMock.mockReset();
+    dryRunMocks.excludeSharedMailboxEntraIdentitiesMock.mockReset();
+    dryRunMocks.previewSuspectLegacyCoManagedSeatReviewsForCandidatesMock.mockReset();
+
+    const unlinkedDisabledUser: EntraSyncUser = {
+      entraTenantId: 'dir-single',
+      entraObjectId: 'obj-unlinked-dis',
+      displayName: 'Unlinked Departed',
+      email: 'unlinked.dis@single.test',
+      userPrincipalName: 'unlinked.dis@single.test',
+      givenName: 'Unlinked',
+      surname: 'Departed',
+      accountEnabled: false,
+      jobTitle: null,
+      mobilePhone: null,
+      businessPhones: [],
+      raw: {},
+    };
+    const sharedMailboxUser: EntraSyncUser = {
+      entraTenantId: 'dir-single',
+      entraObjectId: 'obj-shared-mbx',
+      displayName: 'Shared Mailbox',
+      email: 'shared@single.test',
+      userPrincipalName: 'shared@single.test',
+      givenName: 'Shared',
+      surname: 'Mailbox',
+      accountEnabled: false,
+      jobTitle: null,
+      mobilePhone: null,
+      businessPhones: [],
+      raw: {},
+    };
+
+    // Planned departureTransitions dry-run: neither identity returned by selectLinkedEntraIdentities,
+    // and obj-shared-mbx is filtered out by excludeSharedMailboxEntraIdentities.
+    dryRunMocks.selectLinkedEntraIdentitiesMock.mockResolvedValueOnce([]);
+    dryRunMocks.excludeSharedMailboxEntraIdentitiesMock.mockImplementationOnce(
+      async (_tenantId: string, _clientId: string, refs: Array<{ entraObjectId: string }>) =>
+        refs.filter((ref) => ref.entraObjectId !== 'obj-shared-mbx')
+    );
+    dryRunMocks.previewSuspectLegacyCoManagedSeatReviewsForCandidatesMock.mockResolvedValueOnce({
+      count: 1,
+      items: [
+        {
+          action: 'manual_review_legacy_seat',
+          assignmentId: 'asgn-unlinked-1',
+          arrangementId: 'arr-single',
+          clientId: 'client-single',
+          currentState: 'active',
+          triggerKind: 'departure',
+          matchedEmail: 'unlinked.dis@single.test',
+          matchedSignal: 'user_email',
+          entraObjectId: 'obj-unlinked-dis',
+          displayName: 'Unlinked Departed',
+          email: 'unlinked.dis@single.test',
+          userPrincipalName: 'unlinked.dis@single.test',
+        },
+      ],
+    });
+
+    const { executeEntraSync } = await import('@ee/lib/integrations/entra/sync/syncEngine');
+    const plannedDry = await executeEntraSync({
+      tenantId: 'tenant-single',
+      clientId: 'client-single',
+      managedTenantId: 'mt-single',
+      dryRun: true,
+      users: [],
+      departureTransitions: [
+        {
+          kind: 'departure',
+          identity: { entraTenantId: 'dir-single', entraObjectId: 'obj-unlinked-dis' },
+          departureReason: 'disabled',
+          targetClientId: 'client-single',
+          targetMappingId: 'map-single',
+          targetMappingRevision: 1,
+          priorOwner: null,
+          user: unlinkedDisabledUser,
+        },
+        {
+          kind: 'departure',
+          identity: { entraTenantId: 'dir-single', entraObjectId: 'obj-shared-mbx' },
+          departureReason: 'disabled',
+          targetClientId: 'client-single',
+          targetMappingId: 'map-single',
+          targetMappingRevision: 1,
+          priorOwner: null,
+          user: sharedMailboxUser,
+        },
+      ],
+    });
+
+    expect(plannedDry.counters.inactivated).toBe(0);
+    expect(plannedDry.preview).toEqual([]);
+    expect(plannedDry.legacyCoManagedSeatReviews?.count).toBe(1);
+    expect(
+      dryRunMocks.previewSuspectLegacyCoManagedSeatReviewsForCandidatesMock
+    ).toHaveBeenCalledWith('tenant-single', [
+      {
+        triggerKind: 'departure',
+        entraObjectId: 'obj-unlinked-dis',
+        displayName: 'Unlinked Departed',
+        email: 'unlinked.dis@single.test',
+        userPrincipalName: 'unlinked.dis@single.test',
+        clientIds: ['client-single'],
+        contactNameIds: [],
+      },
+    ]);
+
+    // Legacy disabledIdentities + deletedIdentities dry-run with zero linked contacts
+    dryRunMocks.selectLinkedEntraIdentitiesMock.mockResolvedValueOnce([]).mockResolvedValueOnce([]);
+    dryRunMocks.excludeSharedMailboxEntraIdentitiesMock.mockImplementation(
+      async (_tenantId: string, _clientId: string, refs: unknown[]) => refs
+    );
+    dryRunMocks.previewSuspectLegacyCoManagedSeatReviewsForCandidatesMock.mockResolvedValueOnce({
+      count: 2,
+      items: [],
+    });
+
+    const legacyDry = await executeEntraSync({
+      tenantId: 'tenant-single',
+      clientId: 'client-single',
+      managedTenantId: 'mt-single',
+      dryRun: true,
+      users: [],
+      disabledIdentities: [
+        {
+          entraTenantId: 'dir-single',
+          entraObjectId: 'obj-leg-dis-unlinked',
+          displayName: 'Legacy Unlinked Dis',
+          email: 'leg.dis@single.test',
+          userPrincipalName: 'leg.dis@single.test',
+        },
+      ],
+      deletedIdentities: [
+        {
+          entraTenantId: 'dir-single',
+          entraObjectId: 'obj-leg-del-unlinked',
+          displayName: 'Legacy Unlinked Del',
+          email: 'leg.del@single.test',
+          userPrincipalName: 'leg.del@single.test',
+        },
+      ],
+    });
+
+    expect(legacyDry.counters.inactivated).toBe(0);
+    expect(legacyDry.preview).toEqual([]);
+    expect(
+      dryRunMocks.previewSuspectLegacyCoManagedSeatReviewsForCandidatesMock
+    ).toHaveBeenLastCalledWith('tenant-single', [
+      {
+        triggerKind: 'departure',
+        entraObjectId: 'obj-leg-dis-unlinked',
+        displayName: 'Legacy Unlinked Dis',
+        email: 'leg.dis@single.test',
+        userPrincipalName: 'leg.dis@single.test',
+        clientIds: ['client-single'],
+        contactNameIds: [],
+      },
+      {
+        triggerKind: 'departure',
+        entraObjectId: 'obj-leg-del-unlinked',
+        displayName: 'Legacy Unlinked Del',
+        email: 'leg.del@single.test',
+        userPrincipalName: 'leg.del@single.test',
+        clientIds: ['client-single'],
+        contactNameIds: [],
+      },
+    ]);
   });
 
   it('deduplicates repeated transfersOut entries (both deactivateSourceContact true and false) without duplicate preview rows or double-counted coManagedSeatConsequences', async () => {

@@ -649,4 +649,205 @@ describe('S12 legacy co-managed seat review unit tests (F038 / T016)', () => {
     });
     expect(reviewQueryCount).toBe(beforeFailedCount);
   });
+
+  it('prevents a full or strictly newer pending-effect backlog from starving open legacy manual reviews at limit=1 and limit=2', async () => {
+    const newerPendingEffects = [
+      {
+        effect_id: 'eff-newer-1',
+        transition_id: 'tr-1',
+        transition_kind: 'transfer',
+        link_id: 'link-1',
+        link_status: 'pending_reconciliation',
+        link_is_active: false,
+        managed_tenant_id: 'mt-1',
+        entra_tenant_id: 'dir-1',
+        entra_object_id: 'obj-eff-1',
+        phase: 'block',
+        effect_type: 'co_managed_seat_reconciliation',
+        status: 'pending',
+        attempt_count: 1,
+        max_attempts: 5,
+        last_error: null,
+        last_error_code: null,
+        source_client_id: 'client-a',
+        source_client_name: 'Alpha Corp',
+        destination_client_id: 'client-b',
+        destination_client_name: 'Beta Corp',
+        source_contact_name_id: 'c-a',
+        destination_contact_name_id: 'c-b',
+        snapshot_id: 'snap-2',
+        snapshot_revision: 'rev-2',
+        sync_run_id: null,
+        payload: {},
+        next_attempt_at: null,
+        last_attempted_at: null,
+        created_at: '2026-12-22T15:00:00.000Z',
+        updated_at: '2026-12-22T15:05:00.000Z',
+      },
+      {
+        effect_id: 'eff-newer-2',
+        transition_id: 'tr-2',
+        transition_kind: 'departure',
+        link_id: 'link-2',
+        link_status: 'inactive',
+        link_is_active: false,
+        managed_tenant_id: 'mt-1',
+        entra_tenant_id: 'dir-1',
+        entra_object_id: 'obj-eff-2',
+        phase: 'block',
+        effect_type: 'portal_access_block',
+        status: 'failed',
+        attempt_count: 2,
+        max_attempts: 5,
+        last_error: 'transient failure',
+        last_error_code: 'TRANSIENT',
+        source_client_id: 'client-a',
+        source_client_name: 'Alpha Corp',
+        destination_client_id: null,
+        destination_client_name: null,
+        source_contact_name_id: 'c-a2',
+        destination_contact_name_id: null,
+        snapshot_id: 'snap-2',
+        snapshot_revision: 'rev-2',
+        sync_run_id: null,
+        payload: {},
+        next_attempt_at: null,
+        last_attempted_at: null,
+        created_at: '2026-12-22T15:01:00.000Z',
+        updated_at: '2026-12-22T15:06:00.000Z',
+      },
+    ];
+
+    const olderOpenReview = {
+      review_id: 'rev-older-1',
+      managed_tenant_id: 'mt-1',
+      client_id: 'client-a',
+      legacy_client_name: 'Alpha Corp',
+      entra_tenant_id: 'dir-1',
+      entra_object_id: 'obj-legacy-starved',
+      assignment_id: 'asgn-legacy-starved',
+      arrangement_id: 'arr-a',
+      assignment_state: 'active',
+      user_id: 'usr-legacy-starved',
+      invitation_id: null,
+      trigger_kind: 'departure',
+      transition_id: null,
+      link_id: null,
+      source_client_id: 'client-a',
+      source_client_name: 'Alpha Corp',
+      source_contact_name_id: null,
+      destination_client_id: null,
+      destination_client_name: null,
+      destination_contact_name_id: null,
+      matched_email: 'starved@shared.test',
+      matched_signal: 'user_email',
+      entra_display_name: 'Starved Legacy Tech',
+      entra_email: 'starved@shared.test',
+      entra_user_principal_name: 'starved@shared.test',
+      snapshot_id: 'snap-1',
+      snapshot_revision: 'rev-1',
+      sync_run_id: null,
+      status: 'open',
+      payload: { manualReviewRequired: true },
+      created_at: '2026-12-22T10:00:00.000Z',
+      updated_at: '2026-12-22T10:00:00.000Z',
+      link_status: null,
+      link_is_active: null,
+    };
+
+    const makeKnex = () =>
+      Object.assign(
+        vi.fn((table: string) => {
+          if (table === 'entra_managed_tenants') {
+            return withTenantScope({
+              where: vi.fn(() => ({
+                first: vi.fn(async () => ({ entra_tenant_id: 'dir-1' })),
+              })),
+            });
+          }
+          if (table.startsWith('entra_transition_pending_effects')) {
+            let appliedLimit = newerPendingEffects.length;
+            const chain: any = {
+              where: vi.fn(() => chain),
+              whereIn: vi.fn(() => chain),
+              andWhere: vi.fn(() => chain),
+              whereRaw: vi.fn(() => chain),
+              leftJoin: vi.fn(() => chain),
+              join: vi.fn(() => chain),
+              select: vi.fn(() => chain),
+              orderBy: vi.fn(() => chain),
+              limit: vi.fn((n: number) => {
+                appliedLimit = n;
+                return chain;
+              }),
+              then: (resolve: (v: unknown) => unknown) =>
+                Promise.resolve(newerPendingEffects.slice(0, appliedLimit)).then(resolve),
+            };
+            return withTenantScope(chain);
+          }
+          if (table.startsWith('entra_contact_links')) {
+            const chain: any = {
+              where: vi.fn(() => chain),
+              andWhere: vi.fn(() => chain),
+              whereRaw: vi.fn(() => chain),
+              leftJoin: vi.fn(() => chain),
+              join: vi.fn(() => chain),
+              select: vi.fn(() => chain),
+              orderBy: vi.fn(() => chain),
+              limit: vi.fn(() => chain),
+              then: (resolve: (v: unknown) => unknown) => Promise.resolve([]).then(resolve),
+            };
+            return withTenantScope(chain);
+          }
+          if (table.startsWith('entra_legacy_co_managed_seat_reviews')) {
+            let appliedLimit = 1;
+            const chain: any = {
+              where: vi.fn(() => chain),
+              whereIn: vi.fn(() => chain),
+              andWhere: vi.fn(() => chain),
+              leftJoin: vi.fn(() => chain),
+              join: vi.fn(() => chain),
+              select: vi.fn(() => chain),
+              orderBy: vi.fn(() => chain),
+              limit: vi.fn((n: number) => {
+                appliedLimit = n;
+                return chain;
+              }),
+              then: (resolve: (v: unknown) => unknown) =>
+                Promise.resolve([olderOpenReview].slice(0, appliedLimit)).then(resolve),
+            };
+            return withTenantScope(chain);
+          }
+          throw new Error(`Unexpected table ${table}`);
+        }),
+        { raw: vi.fn() }
+      ) as any;
+
+    const atLimit1 = await listIncompleteEntraTransitionReconciliationsWithDb(makeKnex(), {
+      tenantId: 'tenant-1',
+      managedTenantId: 'mt-1',
+      limit: 1,
+    });
+    expect(atLimit1).toHaveLength(1);
+    expect(atLimit1[0]).toMatchObject({
+      effectId: `${ENTRA_LEGACY_CO_MANAGED_SEAT_REVIEW_EFFECT_TYPE}:rev-older-1`,
+      manualReviewRequired: true,
+      entraObjectId: 'obj-legacy-starved',
+    });
+
+    const atLimit2 = await listIncompleteEntraTransitionReconciliationsWithDb(makeKnex(), {
+      tenantId: 'tenant-1',
+      managedTenantId: 'mt-1',
+      limit: 2,
+    });
+    expect(atLimit2).toHaveLength(2);
+    expect(
+      atLimit2.some(
+        (item) =>
+          item.effectId === `${ENTRA_LEGACY_CO_MANAGED_SEAT_REVIEW_EFFECT_TYPE}:rev-older-1` &&
+          item.manualReviewRequired === true
+      )
+    ).toBe(true);
+    expect(atLimit2.some((item) => item.effectId === 'eff-newer-1')).toBe(true);
+  });
 });
