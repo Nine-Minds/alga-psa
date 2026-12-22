@@ -89,6 +89,8 @@ export function ClientBillingProfileSettings({
   const [cardOnFile, setCardOnFile] = useState<ClientBillingProfileCardOnFile | null>(null);
   const [legacyPaymentTerms, setLegacyPaymentTerms] = useState<string | null>(null);
   const [copyRecipients, setCopyRecipients] = useState<InvoiceCopyRecipientsState | null>(null);
+  const [copyRecipientsChanged, setCopyRecipientsChanged] = useState(false);
+  const [storedNoCopies, setStoredNoCopies] = useState(false);
 
   const load = useCallback(async () => {
     setIsLoading(true);
@@ -121,8 +123,11 @@ export function ClientBillingProfileSettings({
       setEffective(result.effective as unknown as Record<string, unknown>);
       setClientValues(result.clientValues);
       setCardOnFile(isReturnedActionError(card) ? null : card);
+      setStoredNoCopies(Boolean(result.stored.no_invoice_copies));
+      setCopyRecipientsChanged(false);
       if (isReturnedActionError(copies)) {
-        toast.error(getErrorMessage(copies));
+        // Without billing:read the list is left out, like the client's other billing fields.
+        if (!isActionPermissionError(copies)) toast.error(getErrorMessage(copies));
         setCopyRecipients(null);
       } else {
         setCopyRecipients(copies);
@@ -144,8 +149,10 @@ export function ClientBillingProfileSettings({
   const save = async () => {
     setIsSaving(true);
     try {
-      // First, because the server can refuse it: nothing else is saved when it does.
-      if (copyRecipients) {
+      // First, because the server can refuse it: nothing else is saved when it does. Only when it was
+      // edited: the server checks the list against today's contacts, and one that has gone stale must
+      // not block a change to another setting.
+      if (copyRecipients && (copyRecipientsChanged || noCopies !== storedNoCopies)) {
         const saved = await saveInvoiceCopyRecipients({
           clientId,
           billingProfileId,
@@ -373,7 +380,10 @@ export function ClientBillingProfileSettings({
               clientId={clientId}
               recipients={copyRecipients.recipients}
               candidates={copyRecipients.candidates}
-              onChange={(recipients) => setCopyRecipients({ ...copyRecipients, recipients })}
+              onChange={(recipients) => {
+                setCopyRecipients({ ...copyRecipients, recipients });
+                setCopyRecipientsChanged(true);
+              }}
               emptyHint={t('clientBillingProfileSettings.usingClientCopyList', {
                 defaultValue: "Using the client's list. Add someone here to use a separate list for this profile.",
               })}

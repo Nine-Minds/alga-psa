@@ -115,6 +115,37 @@ describe('a billing profile\'s own list', () => {
     expect(await screen.findByText(/Using the client's list/)).toBeTruthy();
   });
 
+  it('saves other settings without sending a list nobody edited, so a stale one cannot block them', async () => {
+    actions.saveInvoiceCopyRecipients.mockResolvedValue({ actionError: '"a@example.com" is already in the list.' });
+    open();
+    await userEvent.type(await screen.findByLabelText('PO number'), 'PO-7');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(actions.updateClientBillingProfileSettings).toHaveBeenCalledWith(
+      expect.objectContaining({ settings: expect.objectContaining({ po_number: 'PO-7' }) }),
+    ));
+    expect(actions.saveInvoiceCopyRecipients).not.toHaveBeenCalled();
+  });
+
+  it('saves an edited list first, and nothing else when it is refused', async () => {
+    actions.saveInvoiceCopyRecipients.mockResolvedValue({ actionError: 'Refused by the server' });
+    open();
+    await userEvent.click(await screen.findByRole('button', { name: /^Remove/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(actions.saveInvoiceCopyRecipients).toHaveBeenCalledWith({
+      clientId: 'client-1', billingProfileId: 'p1', recipients: [], noCopies: false,
+    }));
+    expect(actions.updateClientBillingProfileSettings).not.toHaveBeenCalled();
+  });
+
+  it('leaves the list out, without an error, for somebody who may not read billing', async () => {
+    const { toast } = await import('react-hot-toast');
+    actions.getInvoiceCopyRecipients.mockResolvedValue({ permissionError: 'Permission denied' });
+    open();
+    expect(await screen.findByLabelText('PO number')).toBeTruthy();
+    expect(screen.queryByText('Also send invoices to')).toBeNull();
+    expect(toast.error).not.toHaveBeenCalled();
+  });
+
   it('stores "no copies" with an empty list, apart from inheriting', async () => {
     open();
     await userEvent.click(await screen.findByLabelText('Do not send copies for this profile'));
