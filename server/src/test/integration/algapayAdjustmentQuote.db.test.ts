@@ -315,24 +315,28 @@ describeDb('AlgaPay adjustment quote (T006)', () => {
   });
 
   it.each((['refund.succeeded', 'dispute.resolved'] as const).flatMap(eventType =>
-    (['invoice', 'delegation', 'unrelated invoice'] as const).map(reference => ({ eventType, reference })),
+    (['invoice', 'invoice with uppercase input', 'delegation', 'unrelated invoice'] as const)
+      .map(reference => ({ eventType, reference })),
   ))('scopes quarantined $eventType evidence by external reference ($reference)', async ({ eventType, reference }) => {
     const f = await fixture();
     const { otherInvoice } = await addInvoiceOnConnection(f);
     const req = request('credit', 1000, 0, f.itemId);
     const before = success(await f.quote(req));
+    const uppercaseIds = { ...f.ids, invoiceId: f.ids.invoiceId.toUpperCase() };
+    const source = reference === 'invoice with uppercase input' ? uppercaseIds : f.ids;
     const eventId = 'external-reference-only';
-    const externalReference = reference === 'invoice' ? f.ids.invoiceId
-      : reference === 'delegation' ? f.delegation : otherInvoice;
+    const externalReference = reference === 'delegation' ? f.delegation
+      : reference === 'unrelated invoice' ? otherInvoice : f.ids.invoiceId;
     await f.db.table('algapay_event_inbox').insert({
       tenant: f.tenant, connection_id: f.ids.connectionId, event_id: eventId, event_type: eventType,
       status: 'quarantined', sequence: 1, schema_version: 1, occurred_at: date,
       external_reference: externalReference, payload: {},
     });
 
-    const result = await f.quote(req);
+    const result = await f.quote(req, source);
     if (reference === 'unrelated invoice') {
       expect(success(result)).toEqual(before);
+      expect(success(await f.quote(req, uppercaseIds))).toEqual(before);
       return;
     }
     expect(result).toMatchObject({ kind: 'unavailable', code: 'unresolved_evidence' });
@@ -343,7 +347,7 @@ describeDb('AlgaPay adjustment quote (T006)', () => {
       event_id: eventId, dedupe_key: eventId, conflict_kind: 'identity', detail: 'Resolved fixture event',
       status: 'resolved', resolved_at: date,
     });
-    expect(success(await f.quote(req))).toEqual(before);
+    expect(success(await f.quote(req, source))).toEqual(before);
   });
 
   it('blocks an opened dispute until a verified win, then preserves full capacity', async () => {

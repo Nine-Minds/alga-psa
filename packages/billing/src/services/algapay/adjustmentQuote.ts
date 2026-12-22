@@ -148,6 +148,7 @@ async function loadQuoteState(trx: Knex.Transaction, tenant: string, ids: Adjust
       || invoice.invoice_type !== 'standard' || invoice.is_prepayment || Number(invoice.total_amount) <= 0) {
     throw new AdjustmentQuoteError('ineligible_invoice', 'Choose a finalized positive standard invoice.');
   }
+  const invoiceId: string = invoice.invoice_id;
   const currency = invoice.currency_code;
   requireEvidence(typeof currency === 'string' && isSupportedCurrency(currency), 'Resolve the original invoice currency.');
   const invoiceGross = minor(invoice.total_amount, 'invoice gross', 1);
@@ -161,9 +162,9 @@ async function loadQuoteState(trx: Knex.Transaction, tenant: string, ids: Adjust
   const clientId: string = invoice.client_id;
   const profileId: string = profile.billing_profile_id;
   const [payments, invoiceAllocations, delegations] = await Promise.all([
-    db.table('invoice_payments').where({ invoice_id: ids.invoiceId }),
-    pay.allocationIdentities().where({ invoice_id: ids.invoiceId }),
-    pay.invoiceDelegations().where({ invoice_id: ids.invoiceId }),
+    db.table('invoice_payments').where({ invoice_id: invoiceId }),
+    pay.allocationIdentities().where({ invoice_id: invoiceId }),
+    pay.invoiceDelegations().where({ invoice_id: invoiceId }),
   ]);
   const selected = invoiceAllocations.find(row => row.connection_id === ids.connectionId
     && row.allocation_id === ids.allocationId && row.alga_payment_id === ids.paymentId);
@@ -219,7 +220,7 @@ async function loadQuoteState(trx: Knex.Transaction, tenant: string, ids: Adjust
         || (row.connectionId === txn.connection_id && row.remotePaymentId === remotePaymentId)),
     'Resolve multiple allocations or conflicting identities for an original settlement.');
     sources.push({
-      ...ids, connectionId: txn.connection_id, paymentId: payment.payment_id, transactionId: txn.transaction_id,
+      invoiceId, connectionId: txn.connection_id, paymentId: payment.payment_id, transactionId: txn.transaction_id,
       allocationId: allocation.allocation_id, delegationId: delegation.delegation_id, remotePaymentId, settled, allocated,
     });
   }
@@ -280,27 +281,27 @@ async function loadQuoteState(trx: Knex.Transaction, tenant: string, ids: Adjust
   'Reconcile an AlgaPay invoice payment with no verifiable settlement or reversal.');
 
   const [disputes, discrepancies, commands, unresolvedEvents, ledger, lines, policy] = await Promise.all([
-    pay.disputes().andWhere(query => query.where({ invoice_id: ids.invoiceId }).orWhereIn('delegation_id', delegationIds)
+    pay.disputes().andWhere(query => query.where({ invoice_id: invoiceId }).orWhereIn('delegation_id', delegationIds)
       .orWhere(q => q.whereIn('connection_id', connectionIds).whereIn('original_transaction_id', transactionIds))),
     pay.reconciliationDiscrepancies()
-      .andWhere(query => query.where({ invoice_id: ids.invoiceId }).orWhereIn('delegation_id', delegationIds)
+      .andWhere(query => query.where({ invoice_id: invoiceId }).orWhereIn('delegation_id', delegationIds)
         .orWhere(q => q.whereIn('connection_id', connectionIds).andWhere(q2 => q2.whereIn('transaction_id', transactionIds)
           .orWhereIn('original_transaction_id', transactionIds).orWhereIn('allocation_id', invoiceAllocations.map(row => row.allocation_id))))),
     pay.commandOutbox().where({ operation: ALGAPAY_OPERATION_REFUND_CREATE }).whereIn('status', ['pending', 'in_flight', 'succeeded'])
       .andWhere(query => query.whereIn('delegation_id', delegationIds)
-        .orWhereRaw("payload->>'invoice_id' = ?", [ids.invoiceId])
+        .orWhereRaw("payload->>'invoice_id' = ?", [invoiceId])
         .orWhere(q => q.whereIn('connection_id', connectionIds).where(inner => inner
           .whereRaw("payload->>'original_transaction_id' = ANY(?::text[])", [sources.map(row => row.transactionId)])
           .orWhereRaw("payload->>'payment_id' = ANY(?::text[])", [sources.map(row => row.remotePaymentId)])))),
     pay.eventInbox().whereIn('connection_id', connectionIds).whereIn('status', ['received', 'quarantined'])
       .whereIn('event_type', FINANCIAL_EVENTS)
       .andWhere(query => query.whereIn('request_id', delegations.flatMap(row => row.remote_request_id ?? []))
-        .orWhere('external_reference', ids.invoiceId)
+        .orWhere('external_reference', invoiceId)
         .orWhereIn(['connection_id', 'external_reference'], delegations.map(row => [row.connection_id, row.delegation_id]))
         .orWhereRaw("payload->>'original_transaction_id' = ANY(?::text[])", [sources.map(row => row.transactionId)])
         .orWhereRaw("payload->>'payment_id' = ANY(?::text[])", [sources.map(row => row.remotePaymentId)]))
       .select('connection_id', 'event_id'),
-    readAdjustmentCommitments(trx, tenant, ids.invoiceId, clientId, profileId, currency, sources, reversals),
+    readAdjustmentCommitments(trx, tenant, invoiceId, clientId, profileId, currency, sources, reversals),
     readFinalizedAdjustmentLines(trx, tenant, { ...invoice, gross: invoiceGross, tax: minor(invoice.tax, 'invoice tax') }),
     resolveCreditDrawdownPolicy(trx, tenant, clientId),
   ]);
@@ -322,7 +323,7 @@ async function loadQuoteState(trx: Knex.Transaction, tenant: string, ids: Adjust
     requireEvidence(txn.applied_at && dispute && original
       && dispute.original_transaction_id === original.transactionId
       && dispute.payment_id === original.remotePaymentId && txn.metadata?.payment_id === original.remotePaymentId
-      && (!dispute.invoice_id || dispute.invoice_id === ids.invoiceId)
+      && (!dispute.invoice_id || dispute.invoice_id === invoiceId)
       && (!dispute.delegation_id || dispute.delegation_id === original.delegationId)
       && (txn.delegation_id == null || txn.delegation_id === original.delegationId)
       && txn.currency_code === currency && dispute.currency_code === currency
@@ -357,7 +358,7 @@ async function loadQuoteState(trx: Knex.Transaction, tenant: string, ids: Adjust
       // rows can also omit fields supplied by the verified dispute and loss.
       return loss
         && (row.transaction_id == null || row.transaction_id === loss.transaction.transaction_id || matchesOpening)
-        && (row.invoice_id == null || row.invoice_id === ids.invoiceId)
+        && (row.invoice_id == null || row.invoice_id === invoiceId)
         && (row.delegation_id == null || row.delegation_id === loss.original.delegationId)
         && (row.original_transaction_id == null || row.original_transaction_id === loss.original.transactionId)
         && (row.actual_currency == null || row.actual_currency === loss.transaction.currency_code)
@@ -370,7 +371,7 @@ async function loadQuoteState(trx: Knex.Transaction, tenant: string, ids: Adjust
     if (dispute?.status !== 'won' || dispute.opened_at) return false;
     const win = verifiedResolutions.get(dispute);
     return win && opening && matchesOpening
-      && (row.invoice_id == null || row.invoice_id === ids.invoiceId)
+      && (row.invoice_id == null || row.invoice_id === invoiceId)
       && (row.delegation_id == null || row.delegation_id === win.original.delegationId)
       && opening.original_transaction_id === row.original_transaction_id
       && row.actual_currency === opening.currency_code
@@ -386,7 +387,7 @@ async function loadQuoteState(trx: Knex.Transaction, tenant: string, ids: Adjust
   requireEvidence(unresolvedEvents.every(event => discrepancies.some(row => row.status === 'resolved'
     && row.connection_id === event.connection_id && row.event_id === event.event_id)),
   'Reconcile an unprocessed or quarantined AlgaPay financial event on this settlement.');
-  const legacy = readPendingRefunds(commands, transactions, postedRefundIds, sources, ledger.commands, ids.invoiceId, currency);
+  const legacy = readPendingRefunds(commands, transactions, postedRefundIds, sources, ledger.commands, invoiceId, currency);
   for (const reversal of reversals.values()) {
     const { source, transactionId } = reversal;
     requireEvidence(reversal.kind !== 'refund'
