@@ -230,6 +230,7 @@ async function loadQuoteState(trx: Knex.Transaction, tenant: string, ids: Adjust
     const allocation = invoiceAllocations.find(row => row.connection_id === txn.connection_id && row.transaction_id === txn.transaction_id);
     const reversalPayment = paymentRows.get(allocation?.alga_payment_id);
     const amount = minor(txn.amount_minor, 'reversal', 1);
+    const originalLocalPaymentId = txn.metadata?.original_alga_payment_id;
     const remoteRef = txn.transaction_kind === 'refund' ? refundReferences(txn)[0]
       : txn.transaction_kind === 'dispute_lost' ? txn.metadata?.algapay_dispute_id : txn.metadata?.reversal_id;
     if (remoteRef) {
@@ -243,6 +244,7 @@ async function loadQuoteState(trx: Knex.Transaction, tenant: string, ids: Adjust
       && reversalPayment?.payment_method === ALGAPAY_PROVIDER && reversalPayment.status === 'reversed'
       && minor(reversalPayment.amount, 'negative payment', -amount) === -amount
       && txn.metadata?.alga_payment_id === reversalPayment.payment_id
+      && (originalLocalPaymentId == null || originalLocalPaymentId === original.paymentId)
       && reversalPayment.metadata?.algapay_original_transaction_id === original.transactionId
       && (!reversalPayment.metadata.algapay_original_payment_id
         || reversalPayment.metadata.algapay_original_payment_id === original.paymentId)
@@ -305,6 +307,7 @@ async function loadQuoteState(trx: Knex.Transaction, tenant: string, ids: Adjust
       && dispute.payment_id === original.remotePaymentId && txn.metadata?.payment_id === original.remotePaymentId
       && (!dispute.invoice_id || dispute.invoice_id === ids.invoiceId)
       && (!dispute.delegation_id || dispute.delegation_id === original.delegationId)
+      && (!opened || txn.delegation_id == null || txn.delegation_id === original.delegationId)
       && txn.currency_code === currency && dispute.currency_code === currency
       && minor(txn.amount_minor, 'dispute transaction', 1) === minor(dispute.amount_minor, 'recorded dispute', 1)
       && eventStatus === (opened ? 'opened' : outcome),
@@ -346,8 +349,12 @@ async function loadQuoteState(trx: Knex.Transaction, tenant: string, ids: Adjust
     }
 
     // A resolution-first win can acquire a discrepancy when its opening
-    // arrives later. Require it to match the opening validated above.
-    return dispute?.status === 'won' && !dispute.opened_at && opening && matchesOpening
+    // arrives later. Match the verified settlement and the opening validated above.
+    if (dispute?.status !== 'won' || dispute.opened_at) return false;
+    const win = verifiedResolutions.get(dispute);
+    return win && opening && matchesOpening
+      && (row.invoice_id == null || row.invoice_id === ids.invoiceId)
+      && (row.delegation_id == null || row.delegation_id === win.original.delegationId)
       && opening.original_transaction_id === row.original_transaction_id
       && row.actual_currency === opening.currency_code
       && Number(row.actual_amount_minor) === Number(opening.amount_minor);

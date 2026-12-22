@@ -498,16 +498,18 @@ describeDb('AlgaPay adjustment quote (T006)', () => {
     expect(await f.quote(exact)).toMatchObject({ code: 'unresolved_evidence' });
   });
 
-  it.each(['matched', 'cross-settlement', 'conflicting identities', 'missing identity'] as const)(
+  it.each(['matched', 'cross-settlement', 'conflicting identities', 'missing identity', 'wrong local owner'] as const)(
     'checks posted ACH return ownership (%s)', async history => {
       const f = await fixture(40000);
       const returned = await f.settle(4000, 'payment_return', f.ids);
       const other = await f.payment(10000);
-      const remoteId = history === 'matched' ? f.ids.remotePaymentId : other.remotePaymentId;
+      const remoteId = history === 'cross-settlement' || history === 'conflicting identities'
+        ? other.remotePaymentId : f.ids.remotePaymentId;
       await f.db.table('algapay_transaction_identities').where({ transaction_id: returned.transactionId }).update({
         metadata: {
           payment_id: history === 'missing identity' ? undefined : remoteId,
-          alga_payment_id: returned.paymentId, original_alga_payment_id: f.ids.paymentId, algapay_method: 'ach',
+          alga_payment_id: returned.paymentId, algapay_method: 'ach',
+          original_alga_payment_id: history === 'wrong local owner' ? other.paymentId : f.ids.paymentId,
         },
       });
       await f.db.table('invoice_payments').where({ payment_id: returned.paymentId }).update({
@@ -527,9 +529,38 @@ describeDb('AlgaPay adjustment quote (T006)', () => {
         expect(success(result).capacity.payment).toMatchObject({ original: 40000, reversed: 4000, pending: 0, remaining: 36000 });
       } else {
         expect(result).toMatchObject({ kind: 'unavailable', code: 'unresolved_evidence' });
+        expect(result).not.toHaveProperty('quote');
       }
     },
   );
+
+  it.each([
+    ['refund', 3000, 47000], ['dispute_lost', 5000, 45000],
+  ] as const)('checks the original local payment on a posted %s transaction', async (kind, amount, remaining) => {
+    const f = await fixture();
+    const other = await f.payment(5000);
+    let transactionId: string;
+    if (kind === 'refund') {
+      const refund = await f.settle(amount, kind, f.ids);
+      await f.command(amount, 'succeeded', { remote_transaction_id: refund.transactionId, remote_refund_id: refund.refundId });
+      transactionId = refund.transactionId;
+    } else {
+      ({ transactionId } = await recordResolution(f, 'lost'));
+    }
+    const transaction = f.db.table('algapay_transaction_identities')
+      .where({ connection_id: f.ids.connectionId, transaction_id: transactionId });
+    const { metadata } = await transaction.clone().first();
+    const req = request('credit', 1000, 0, f.itemId);
+    const capacity = { reversed: amount, pending: 0, remaining };
+
+    expect(success(await f.quote(req)).capacity.payment).toMatchObject(capacity);
+    await transaction.clone().update({ metadata: { ...metadata, original_alga_payment_id: f.ids.paymentId } });
+    expect(success(await f.quote(req)).capacity.payment).toMatchObject(capacity);
+    await transaction.update({ metadata: { ...metadata, original_alga_payment_id: other.paymentId } });
+    const result = await f.quote(req);
+    expect(result).toMatchObject({ kind: 'unavailable', code: 'unresolved_evidence' });
+    expect(result).not.toHaveProperty('quote');
+  });
 
   it('rejects a posted dispute loss whose negative payment names another settlement', async () => {
     const f = await fixture();
@@ -593,6 +624,51 @@ describeDb('AlgaPay adjustment quote (T006)', () => {
       expect(result).toMatchObject({ kind: 'unavailable', code: 'unresolved_evidence' });
     }
   });
+
+  it.each(['discrepancy invoice', 'discrepancy delegation', 'opening delegation'] as const)(
+    'checks late-opening ownership after a win (%s)', async evidence => {
+      const f = await fixture();
+      const otherInvoice = randomUUID();
+      const otherDelegation = randomUUID();
+      await f.db.table('invoices').insert({
+        tenant: f.tenant, invoice_id: otherInvoice, client_id: f.clientId, billing_profile_id: f.profile,
+        invoice_number: otherInvoice, invoice_date: date, due_date: date, finalized_at: date,
+        total_amount: 5000, subtotal: 5000, tax: 0, status: 'sent', currency_code: currency,
+        invoice_type: 'standard', credit_applied: 0, tax_source: 'internal',
+      });
+      const { mapping_id } = await f.db.table('algapay_invoice_delegations').where({ delegation_id: f.delegation }).first();
+      await f.db.table('algapay_invoice_delegations').insert({
+        tenant: f.tenant, delegation_id: otherDelegation, connection_id: f.ids.connectionId, invoice_id: otherInvoice,
+        mapping_id, merchant_ref: 'merchant', provider: 'algapay',
+      });
+
+      const { disputeId, amount } = await recordResolution(f, 'won');
+      const openingTxn = 'late-opening';
+      await recordDisputeIdentity(f, disputeId, 'opened', openingTxn, amount);
+      const dedupeKey = `dispute:${disputeId}`;
+      const discrepancies = f.db.table('algapay_reconciliation_discrepancies');
+      await discrepancies.clone().insert({
+        tenant: f.tenant, connection_id: f.ids.connectionId, invoice_id: f.ids.invoiceId, delegation_id: f.delegation,
+        original_transaction_id: f.ids.transactionId, transaction_id: openingTxn, allocation_id: 'late-opening-allocation',
+        dedupe_key: dedupeKey, conflict_kind: 'dispute_opened', detail: 'Late opening', status: 'open',
+        actual_amount_minor: amount, actual_currency: currency,
+      });
+      const req = request('credit', 50000, 0, f.itemId);
+      expect(success(await f.quote(req)).capacity.payment).toMatchObject({ reversed: 0, pending: 0, remaining: 50000 });
+
+      // The matching original transaction keeps both rows in scope if their ownership fields change.
+      if (evidence === 'opening delegation') {
+        await f.db.table('algapay_transaction_identities').where({ connection_id: f.ids.connectionId, transaction_id: openingTxn })
+          .update({ delegation_id: otherDelegation });
+      } else {
+        await discrepancies.where({ connection_id: f.ids.connectionId, dedupe_key: dedupeKey })
+          .update(evidence === 'discrepancy invoice' ? { invoice_id: otherInvoice } : { delegation_id: otherDelegation });
+      }
+      const result = await f.quote(req);
+      expect(result).toMatchObject({ kind: 'unavailable', code: 'unresolved_evidence' });
+      expect(result).not.toHaveProperty('quote');
+    },
+  );
 
   const discrepancyFields = ['actual_amount_minor', 'actual_currency', 'original_transaction_id'] as const;
   it.each((['separate opening', 'reused loss ID'] as const).flatMap(history =>
