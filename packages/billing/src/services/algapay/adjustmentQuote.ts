@@ -63,6 +63,7 @@ function readPendingRefunds(
     aliases: string[];
     entitlements: RefundCommandEntitlement[];
     outcome?: AlgapayTransactionIdentityRow;
+    commandRefundId?: string;
   };
   const aliasPrefix = (connectionId: string, kind: string) => `${JSON.stringify([connectionId, kind]).slice(0, -1)},`;
   const referencesFor = (txn: AlgapayTransactionIdentityRow) => {
@@ -124,12 +125,15 @@ function readPendingRefunds(
       aliases.push(...outcomeRefundIds.map(reference => alias('refund', reference)));
     }
     const commitment: SettlementCommitment = { id: commandAlias, source, kind: 'legacy_command', amount, repayment: false };
-    const entry: RefundGroup = { commitment, aliases, outcome, entitlements: entitlement ? [entitlement] : [] };
+    const entry: RefundGroup = {
+      commitment, aliases, outcome, commandRefundId: remoteRefund, entitlements: entitlement ? [entitlement] : [],
+    };
     const matched = new Set(aliases.map(key => byAlias.get(key)).filter(group => group !== undefined));
     for (const group of matched) {
       requireEvidence(group.commitment.amount === amount && group.commitment.source === source,
         'Reconcile duplicate refund commands with conflicting financial evidence.');
       entry.outcome ??= group.outcome;
+      entry.commandRefundId ??= group.commandRefundId;
       entry.entitlements.push(...group.entitlements);
       entry.aliases.push(...group.aliases);
       groups.delete(group);
@@ -148,7 +152,8 @@ function readPendingRefunds(
   }
   const commitments: SettlementCommitment[] = [];
   const reconciledTransactions = new Set<string>();
-  for (const { commitment, outcome, entitlements, aliases } of groups) {
+  const verifiedRefundIds = new Map(postedRefundIds);
+  for (const { commitment, outcome, entitlements, aliases, commandRefundId } of groups) {
     const { source, amount } = commitment;
     if (outcome) {
       requireEvidence(outcome.original_transaction_id === source.transactionId
@@ -157,10 +162,15 @@ function readPendingRefunds(
         && outcome.currency_code === currency && outcome.applied_at
         && minor(outcome.amount_minor, 'ingested refund', 1) === amount
         && (outcome.transaction_kind === 'refund_failed' || outcome.transaction_kind === 'refund')
+        && (outcome.transaction_kind !== 'refund_failed'
+          || outcome.metadata?.status === undefined || outcome.metadata.status === 'failed')
         && entitlements.every(item => outcome.transaction_kind === 'refund_failed'
           ? !item.postedReversal : item.postedReversal?.transactionId === outcome.transaction_id),
       'Reconcile conflicting refund command and posting evidence.');
       reconciledTransactions.add(JSON.stringify([outcome.connection_id, outcome.transaction_id]));
+      if (outcome.transaction_kind === 'refund' && commandRefundId) {
+        verifiedRefundIds.set(outcome, commandRefundId);
+      }
     } else if (entitlements.some(item => item.postedReversal)) {
       requireEvidence(aliases.every(key => key.startsWith(aliasPrefix(source.connectionId, 'command'))),
         'Reconcile refund command references with its posted reversal.');
@@ -172,7 +182,7 @@ function readPendingRefunds(
       if (!entitlements.length) commitments.push(commitment);
     }
   }
-  return { commitments, reconciledTransactions, commandReferences };
+  return { commitments, reconciledTransactions, commandReferences, verifiedRefundIds };
 }
 
 async function loadQuoteState(trx: Knex.Transaction, tenant: string, ids: AdjustmentQuoteSourceIds) {
@@ -348,6 +358,7 @@ async function loadQuoteState(trx: Knex.Transaction, tenant: string, ids: Adjust
     original: SettlementSource;
     transaction: AlgapayTransactionIdentityRow;
   }>();
+  const verifiedDisputeTransactions: AlgapayTransactionIdentityRow[] = [];
   for (const txn of transactions.filter(row => DISPUTE_LIFECYCLE.has(row.transaction_kind)
     || row.transaction_kind === 'dispute_lost')) {
     const opened = txn.transaction_kind === 'dispute_opened';
@@ -367,7 +378,10 @@ async function loadQuoteState(trx: Knex.Transaction, tenant: string, ids: Adjust
       && minor(txn.amount_minor, 'dispute transaction', 1) === minor(dispute.amount_minor, 'recorded dispute', 1)
       && eventStatus === (opened ? 'opened' : outcome),
     'Reconcile a dispute transaction with its original settlement and recorded outcome.');
-    if (opened) continue;
+    if (opened) {
+      verifiedDisputeTransactions.push(txn);
+      continue;
+    }
 
     const paymentId = txn.metadata?.alga_payment_id;
     const reversal = typeof paymentId === 'string' ? reversals.get(paymentId) : undefined;
@@ -375,6 +389,7 @@ async function loadQuoteState(trx: Knex.Transaction, tenant: string, ids: Adjust
       && (!lost || reversal && dispute.resolution_allocation_id === reversal.allocationId),
     'Reconcile the recorded dispute resolution transaction and allocation.');
     verifiedResolutions.set(dispute, { original, transaction: txn });
+    if (!lost) verifiedDisputeTransactions.push(txn);
   }
   if (disputes.some(row => row.status === 'opened') || delegations.some(row => row.coordination_state?.active_dispute)) {
     throw new AdjustmentQuoteError('open_dispute', 'Resolve the open AlgaPay dispute before making an adjustment.');
@@ -421,8 +436,10 @@ async function loadQuoteState(trx: Knex.Transaction, tenant: string, ids: Adjust
           && matchingTxn(reversal.source.connectionId, reversal.transactionId)?.delegation_id === row.delegation_id))),
   'Reconcile conflicting settlement or reversal evidence on the invoice.');
 
+  // A refund acknowledgment can supply remote IDs before a reversal posts.
+  const legacy = readPendingRefunds(commands, transactions, postedRefundIds, sources, ledger.commands, invoiceId, currency);
   const refundIdsByConnection = new Map<string, string[]>();
-  for (const [txn, refundId] of postedRefundIds) {
+  for (const [txn, refundId] of legacy.verifiedRefundIds) {
     const ids = refundIdsByConnection.get(txn.connection_id) ?? [];
     ids.push(refundId);
     refundIdsByConnection.set(txn.connection_id, ids);
@@ -445,8 +462,6 @@ async function loadQuoteState(trx: Knex.Transaction, tenant: string, ids: Adjust
     }).first('transaction_id');
   requireEvidence(!conflictingFailure, 'Reconcile a posted refund with a conflicting failure.');
 
-  // A refund acknowledgment can supply remote IDs before a reversal posts.
-  const legacy = readPendingRefunds(commands, transactions, postedRefundIds, sources, ledger.commands, invoiceId, currency);
   const opaqueInvoiceRef = currentInvoiceReference(tenant, invoiceId);
   const publishedReferences = pay.commandOutbox()
     .where({ operation: ALGAPAY_OPERATION_PAYMENT_REQUEST_PUBLISH, status: 'succeeded' })
@@ -477,14 +492,17 @@ async function loadQuoteState(trx: Knex.Transaction, tenant: string, ids: Adjust
           const disputeIds = disputes.filter(row => row.connection_id === connection_id).map(row => row.dispute_id);
           const reversalIds = [...reversals.values()].filter(row => row.source.connectionId === connection_id)
             .map(row => row.transactionId);
+          const settlementIds = settlements.map(row => row.transactionId);
           const inboxTransactionIds = [
+            ...settlementIds,
+            ...verifiedDisputeTransactions.filter(row => row.connection_id === connection_id).map(row => row.transaction_id),
             ...reversalIds,
             ...commandReferences.flatMap(row => row.transactionId ?? []),
             ...refundFailures.filter(row => row.transaction_id.trim()).map(row => row.transaction_id),
           ];
           query.orWhere(onConnection => onConnection.where({ connection_id }).andWhere(match => match
             .whereIn('request_id', requestIds)
-            .orWhereRaw("payload->>'original_transaction_id' = ANY(?::text[])", [settlements.map(row => row.transactionId)])
+            .orWhereRaw("payload->>'original_transaction_id' = ANY(?::text[])", [settlementIds])
             .orWhereRaw("payload->>'payment_id' = ANY(?::text[])", [settlements.map(row => row.remotePaymentId)])
             .orWhereRaw("btrim(payload->>'refund_id', ?) = ANY(?::text[])", [REFUND_REFERENCE_WHITESPACE, refundIds])
             .orWhereRaw("payload->>'dispute_id' = ANY(?::text[])", [disputeIds])
