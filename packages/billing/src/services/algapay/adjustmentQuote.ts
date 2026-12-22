@@ -25,13 +25,14 @@ const FINANCIAL_EVENTS = [
   'payment.succeeded', 'payment.returned', 'refund.succeeded', 'refund.failed', 'dispute.opened', 'dispute.resolved',
 ];
 
-function refundReferences(txn: AlgapayTransactionIdentityRow) {
-  return [txn.metadata?.algapay_refund_id, txn.metadata?.refund_id].filter(Boolean);
+function refundReferences(metadata: AlgapayTransactionIdentityRow['metadata']) {
+  return [metadata?.algapay_refund_id, metadata?.refund_id].filter(reference => reference != null);
 }
 
 function readPendingRefunds(
   commands: readonly AlgapayCommandOutboxRow[],
   transactions: readonly AlgapayTransactionIdentityRow[],
+  postedRefundIds: ReadonlyMap<AlgapayTransactionIdentityRow, string>,
   sources: readonly SettlementSource[],
   entitlements: ReadonlyMap<string, RefundCommandEntitlement>,
   invoiceId: string,
@@ -44,6 +45,10 @@ function readPendingRefunds(
     outcome?: AlgapayTransactionIdentityRow;
   };
   const aliasPrefix = (connectionId: string, kind: string) => `${JSON.stringify([connectionId, kind]).slice(0, -1)},`;
+  const referencesFor = (txn: AlgapayTransactionIdentityRow) => {
+    const postedId = postedRefundIds.get(txn);
+    return postedId === undefined ? refundReferences(txn.metadata).filter(Boolean) : [postedId];
+  };
   const groups = new Set<RefundGroup>();
   const byAlias = new Map<string, RefundGroup>();
   for (const command of commands) {
@@ -69,7 +74,7 @@ function readPendingRefunds(
     'Resolve malformed remote references on an outstanding refund command.');
 
     const outcomes = transactions.filter(txn => txn.connection_id === source.connectionId
-      && (remoteTxn && txn.transaction_id === remoteTxn || remoteRefund && refundReferences(txn).includes(remoteRefund)));
+      && (remoteTxn && txn.transaction_id === remoteTxn || remoteRefund && referencesFor(txn).includes(remoteRefund)));
     requireEvidence(outcomes.length <= 1, 'Reconcile conflicting refund command and posting evidence.');
     const [outcome] = outcomes;
 
@@ -82,7 +87,7 @@ function readPendingRefunds(
     if (remoteTxn) aliases.push(alias('transaction', remoteTxn));
     if (outcome) {
       aliases.push(alias('transaction', outcome.transaction_id));
-      aliases.push(...refundReferences(outcome).map(reference => alias('refund', reference)));
+      aliases.push(...referencesFor(outcome).map(reference => alias('refund', reference)));
     }
     const commitment: SettlementCommitment = { id: commandAlias, source, kind: 'legacy_command', amount, repayment: false };
     const entry: RefundGroup = { commitment, aliases, outcome, entitlements: entitlement ? [entitlement] : [] };
@@ -223,6 +228,7 @@ async function loadQuoteState(trx: Knex.Transaction, tenant: string, ids: Adjust
 
   const reversals = new Map<string, PostedReversal & { allocationId: string }>();
   const reversalReferences = new Set<string>();
+  const postedRefundIds = new Map<AlgapayTransactionIdentityRow, string>();
   for (const txn of transactions.filter(row => REVERSALS.has(row.transaction_kind)
       || row.original_transaction_id && row.transaction_kind !== 'refund_failed'
         && !DISPUTE_LIFECYCLE.has(row.transaction_kind))) {
@@ -231,13 +237,6 @@ async function loadQuoteState(trx: Knex.Transaction, tenant: string, ids: Adjust
     const reversalPayment = paymentRows.get(allocation?.alga_payment_id);
     const amount = minor(txn.amount_minor, 'reversal', 1);
     const originalLocalPaymentId = txn.metadata?.original_alga_payment_id;
-    const remoteRef = txn.transaction_kind === 'refund' ? refundReferences(txn)[0]
-      : txn.transaction_kind === 'dispute_lost' ? txn.metadata?.algapay_dispute_id : txn.metadata?.reversal_id;
-    if (remoteRef) {
-      const key = JSON.stringify([txn.connection_id, txn.transaction_kind, remoteRef]);
-      requireEvidence(!reversalReferences.has(key), 'Reconcile multiple postings of the same AlgaPay reversal.');
-      reversalReferences.add(key);
-    }
     requireEvidence(original && REVERSALS.has(txn.transaction_kind) && txn.applied_at && allocation?.applied_at
       && txn.currency_code === currency && allocation.currency_code === currency
       && minor(allocation.amount_minor, 'reversal allocation', 1) === amount
@@ -255,6 +254,22 @@ async function loadQuoteState(trx: Knex.Transaction, tenant: string, ids: Adjust
       && reversalPayment.metadata?.algapay_payment_id === original.remotePaymentId
       && !reversals.has(reversalPayment.payment_id),
     'Reconcile a reversal that lacks a matching original settlement and applied negative payment.');
+    if (txn.transaction_kind === 'refund') {
+      const references = [...refundReferences(txn.metadata), ...refundReferences(reversalPayment.metadata)];
+      const [refundId] = references;
+      if (references.length) {
+        requireEvidence(typeof refundId === 'string' && refundId.trim() && references.every(reference => reference === refundId),
+          'Reconcile conflicting refund identities on the transaction and negative payment.');
+        postedRefundIds.set(txn, refundId);
+      }
+    }
+    const remoteRef = txn.transaction_kind === 'refund' ? postedRefundIds.get(txn)
+      : txn.transaction_kind === 'dispute_lost' ? txn.metadata?.algapay_dispute_id : txn.metadata?.reversal_id;
+    if (remoteRef) {
+      const key = JSON.stringify([txn.connection_id, txn.transaction_kind, remoteRef]);
+      requireEvidence(!reversalReferences.has(key), 'Reconcile multiple postings of the same AlgaPay reversal.');
+      reversalReferences.add(key);
+    }
     reversals.set(reversalPayment.payment_id, {
       source: original, paymentId: reversalPayment.payment_id, transactionId: txn.transaction_id,
       allocationId: allocation.allocation_id, kind: txn.transaction_kind, amount,
@@ -280,6 +295,8 @@ async function loadQuoteState(trx: Knex.Transaction, tenant: string, ids: Adjust
     pay.eventInbox().whereIn('connection_id', connectionIds).whereIn('status', ['received', 'quarantined'])
       .whereIn('event_type', FINANCIAL_EVENTS)
       .andWhere(query => query.whereIn('request_id', delegations.flatMap(row => row.remote_request_id ?? []))
+        .orWhere('external_reference', ids.invoiceId)
+        .orWhereIn(['connection_id', 'external_reference'], delegations.map(row => [row.connection_id, row.delegation_id]))
         .orWhereRaw("payload->>'original_transaction_id' = ANY(?::text[])", [sources.map(row => row.transactionId)])
         .orWhereRaw("payload->>'payment_id' = ANY(?::text[])", [sources.map(row => row.remotePaymentId)]))
       .select('connection_id', 'event_id'),
@@ -307,7 +324,7 @@ async function loadQuoteState(trx: Knex.Transaction, tenant: string, ids: Adjust
       && dispute.payment_id === original.remotePaymentId && txn.metadata?.payment_id === original.remotePaymentId
       && (!dispute.invoice_id || dispute.invoice_id === ids.invoiceId)
       && (!dispute.delegation_id || dispute.delegation_id === original.delegationId)
-      && (!opened || txn.delegation_id == null || txn.delegation_id === original.delegationId)
+      && (txn.delegation_id == null || txn.delegation_id === original.delegationId)
       && txn.currency_code === currency && dispute.currency_code === currency
       && minor(txn.amount_minor, 'dispute transaction', 1) === minor(dispute.amount_minor, 'recorded dispute', 1)
       && eventStatus === (opened ? 'opened' : outcome),
@@ -369,7 +386,7 @@ async function loadQuoteState(trx: Knex.Transaction, tenant: string, ids: Adjust
   requireEvidence(unresolvedEvents.every(event => discrepancies.some(row => row.status === 'resolved'
     && row.connection_id === event.connection_id && row.event_id === event.event_id)),
   'Reconcile an unprocessed or quarantined AlgaPay financial event on this settlement.');
-  const legacy = readPendingRefunds(commands, transactions, sources, ledger.commands, ids.invoiceId, currency);
+  const legacy = readPendingRefunds(commands, transactions, postedRefundIds, sources, ledger.commands, ids.invoiceId, currency);
   for (const reversal of reversals.values()) {
     const { source, transactionId } = reversal;
     requireEvidence(reversal.kind !== 'refund'

@@ -117,6 +117,23 @@ describeDb('AlgaPay adjustment quote (T006)', () => {
     return { tenant, db, ids, quote, command, settle, payment, itemId, secondItemId, clientId, profile, delegation };
   }
 
+  async function addInvoiceOnConnection(f: Awaited<ReturnType<typeof fixture>>) {
+    const otherInvoice = randomUUID();
+    const otherDelegation = randomUUID();
+    await f.db.table('invoices').insert({
+      tenant: f.tenant, invoice_id: otherInvoice, client_id: f.clientId, billing_profile_id: f.profile,
+      invoice_number: otherInvoice, invoice_date: date, due_date: date, finalized_at: date,
+      total_amount: 5000, subtotal: 5000, tax: 0, status: 'sent', currency_code: currency,
+      invoice_type: 'standard', credit_applied: 0, tax_source: 'internal',
+    });
+    const { mapping_id } = await f.db.table('algapay_invoice_delegations').where({ delegation_id: f.delegation }).first();
+    await f.db.table('algapay_invoice_delegations').insert({
+      tenant: f.tenant, delegation_id: otherDelegation, connection_id: f.ids.connectionId, invoice_id: otherInvoice,
+      mapping_id, merchant_ref: 'merchant', provider: 'algapay',
+    });
+    return { otherInvoice, otherDelegation };
+  }
+
   async function linkRepayment(
     f: Awaited<ReturnType<typeof fixture>>, repayment: FixtureSettlement, amount: number, command?: string,
   ) {
@@ -297,6 +314,38 @@ describeDb('AlgaPay adjustment quote (T006)', () => {
     expect(await f.quote(req)).toMatchObject({ code: 'unresolved_evidence' });
   });
 
+  it.each((['refund.succeeded', 'dispute.resolved'] as const).flatMap(eventType =>
+    (['invoice', 'delegation', 'unrelated invoice'] as const).map(reference => ({ eventType, reference })),
+  ))('scopes quarantined $eventType evidence by external reference ($reference)', async ({ eventType, reference }) => {
+    const f = await fixture();
+    const { otherInvoice } = await addInvoiceOnConnection(f);
+    const req = request('credit', 1000, 0, f.itemId);
+    const before = success(await f.quote(req));
+    const eventId = 'external-reference-only';
+    const externalReference = reference === 'invoice' ? f.ids.invoiceId
+      : reference === 'delegation' ? f.delegation : otherInvoice;
+    await f.db.table('algapay_event_inbox').insert({
+      tenant: f.tenant, connection_id: f.ids.connectionId, event_id: eventId, event_type: eventType,
+      status: 'quarantined', sequence: 1, schema_version: 1, occurred_at: date,
+      external_reference: externalReference, payload: {},
+    });
+
+    const result = await f.quote(req);
+    if (reference === 'unrelated invoice') {
+      expect(success(result)).toEqual(before);
+      return;
+    }
+    expect(result).toMatchObject({ kind: 'unavailable', code: 'unresolved_evidence' });
+    expect(result).not.toHaveProperty('quote');
+
+    await f.db.table('algapay_reconciliation_discrepancies').insert({
+      tenant: f.tenant, connection_id: f.ids.connectionId, invoice_id: f.ids.invoiceId, delegation_id: f.delegation,
+      event_id: eventId, dedupe_key: eventId, conflict_kind: 'identity', detail: 'Resolved fixture event',
+      status: 'resolved', resolved_at: date,
+    });
+    expect(success(await f.quote(req))).toEqual(before);
+  });
+
   it('blocks an opened dispute until a verified win, then preserves full capacity', async () => {
     const f = await fixture();
     const req = request('refund', 50000, 50000, f.itemId);
@@ -350,6 +399,45 @@ describeDb('AlgaPay adjustment quote (T006)', () => {
     }
     const result = success(await f.quote(request('credit', 47000, 0, f.itemId)));
     expect(result.capacity.payment).toMatchObject({ original: 50000, reversed: 3000, pending: 0, legacyPending: 0, remaining: 47000 });
+  });
+
+  it.each(['transaction-only first', 'refund-only first'] as const)(
+    'reconciles a refund ID stored only on the negative payment (%s)', async order => {
+      const f = await fixture();
+      const refund = await f.settle(3000, 'refund', f.ids);
+      await f.db.table('algapay_transaction_identities').where({ transaction_id: refund.transactionId })
+        .update({ metadata: { payment_id: f.ids.remotePaymentId, alga_payment_id: refund.paymentId } });
+      await f.db.table('invoice_payments').where({ payment_id: refund.paymentId }).update({
+        metadata: trx.raw("metadata || jsonb_build_object('algapay_refund_id', ?::text)", [refund.refundId]),
+      });
+      const transactionOnly = { remote_transaction_id: refund.transactionId };
+      const refundOnly = { remote_refund_id: refund.refundId };
+      for (const remote of order === 'transaction-only first' ? [transactionOnly, refundOnly] : [refundOnly, transactionOnly]) {
+        await f.command(3000, 'succeeded', remote);
+      }
+
+      const quote = success(await f.quote(request('credit', 1000, 0, f.itemId)));
+      expect(quote.capacity.payment).toMatchObject({ reversed: 3000, pending: 0, legacyPending: 0, remaining: 47000 });
+    },
+  );
+
+  it('rejects different refund IDs on the transaction and negative payment', async () => {
+    const f = await fixture();
+    const refund = await f.settle(3000, 'refund', f.ids);
+    await f.command(3000, 'succeeded', { remote_refund_id: refund.refundId });
+    const req = request('credit', 1000, 0, f.itemId);
+    const payment = f.db.table('invoice_payments').where({ payment_id: refund.paymentId });
+    await payment.clone().update({
+      metadata: trx.raw("metadata || jsonb_build_object('refund_id', ?::text)", [refund.refundId]),
+    });
+    expect(success(await f.quote(req)).capacity.payment).toMatchObject({ reversed: 3000, pending: 0, remaining: 47000 });
+
+    await payment.update({
+      metadata: trx.raw("metadata || jsonb_build_object('refund_id', ?::text)", [randomUUID()]),
+    });
+    const result = await f.quote(req);
+    expect(result).toMatchObject({ kind: 'unavailable', code: 'unresolved_evidence' });
+    expect(result).not.toHaveProperty('quote');
   });
 
   it('rejects a command-correlated refund whose negative payment names another settlement', async () => {
@@ -625,22 +713,30 @@ describeDb('AlgaPay adjustment quote (T006)', () => {
     }
   });
 
+  it.each(['won', 'lost'] as const)('checks the delegation of a %s resolution transaction', async outcome => {
+    const f = await fixture();
+    const { otherDelegation } = await addInvoiceOnConnection(f);
+    const { transactionId, amount } = await recordResolution(f, outcome);
+    const req = request('credit', 1000, 0, f.itemId);
+    const reversed = outcome === 'lost' ? amount : 0;
+    const capacity = { reversed, pending: 0, remaining: 50000 - reversed };
+    expect(success(await f.quote(req)).capacity.payment).toMatchObject(capacity);
+
+    const resolution = f.db.table('algapay_transaction_identities')
+      .where({ connection_id: f.ids.connectionId, transaction_id: transactionId });
+    await resolution.clone().update({ delegation_id: null });
+    expect(success(await f.quote(req)).capacity.payment).toMatchObject(capacity);
+
+    await resolution.update({ delegation_id: otherDelegation });
+    const result = await f.quote(req);
+    expect(result).toMatchObject({ kind: 'unavailable', code: 'unresolved_evidence' });
+    expect(result).not.toHaveProperty('quote');
+  });
+
   it.each(['discrepancy invoice', 'discrepancy delegation', 'opening delegation'] as const)(
     'checks late-opening ownership after a win (%s)', async evidence => {
       const f = await fixture();
-      const otherInvoice = randomUUID();
-      const otherDelegation = randomUUID();
-      await f.db.table('invoices').insert({
-        tenant: f.tenant, invoice_id: otherInvoice, client_id: f.clientId, billing_profile_id: f.profile,
-        invoice_number: otherInvoice, invoice_date: date, due_date: date, finalized_at: date,
-        total_amount: 5000, subtotal: 5000, tax: 0, status: 'sent', currency_code: currency,
-        invoice_type: 'standard', credit_applied: 0, tax_source: 'internal',
-      });
-      const { mapping_id } = await f.db.table('algapay_invoice_delegations').where({ delegation_id: f.delegation }).first();
-      await f.db.table('algapay_invoice_delegations').insert({
-        tenant: f.tenant, delegation_id: otherDelegation, connection_id: f.ids.connectionId, invoice_id: otherInvoice,
-        mapping_id, merchant_ref: 'merchant', provider: 'algapay',
-      });
+      const { otherInvoice, otherDelegation } = await addInvoiceOnConnection(f);
 
       const { disputeId, amount } = await recordResolution(f, 'won');
       const openingTxn = 'late-opening';
