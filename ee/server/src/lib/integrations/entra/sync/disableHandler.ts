@@ -25,6 +25,12 @@ export interface EntraLegacyInactivationPendingIssue {
   details?: Record<string, unknown>;
 }
 
+export interface EntraLegacyInactivationIdentityError {
+  identity: EntraIdentityRef;
+  operation: 'disabled' | 'deleted' | 'excluded';
+  error: unknown;
+}
+
 export interface EntraLegacyInactivationOptions {
   managedTenantId?: string | null;
   mappingId?: string | null;
@@ -32,6 +38,7 @@ export interface EntraLegacyInactivationOptions {
   expectedSiblingMappings?: readonly EntraExpectedSiblingMapping[];
   issues?: EntraLegacyInactivationPendingIssue[];
   onPendingReconciliation?: (issue: EntraLegacyInactivationPendingIssue) => void;
+  onIdentityError?: (failure: EntraLegacyInactivationIdentityError) => void;
 }
 
 function requireClientId(clientId: string): string {
@@ -140,6 +147,10 @@ async function runLegacyInactivationIdentity(
       });
       options?.issues?.push(issue);
       options?.onPendingReconciliation?.(issue);
+      return 0;
+    }
+    if (options?.onIdentityError) {
+      options.onIdentityError({ identity, operation, error });
       return 0;
     }
     throw error;

@@ -22,6 +22,7 @@ interface MockLinkSpec {
   isActive: boolean;
   linkStatus: string;
   hasUnfinishedEffect?: boolean;
+  throwOnLinkUpdate?: Error;
 }
 
 interface MockMappingSpec {
@@ -165,6 +166,14 @@ function buildDbMocks(
             }),
             whereIn: vi.fn(() => query),
             update: vi.fn(async (patch: Record<string, unknown>) => {
+              const spec = resolveLinkSpec(
+                typeof currentFilter.entra_object_id === 'string'
+                  ? currentFilter.entra_object_id
+                  : undefined
+              );
+              if (spec.throwOnLinkUpdate) {
+                throw spec.throwOnLinkUpdate;
+              }
               linkUpdateWhereFilters.push(currentFilter);
               return linkUpdateMock(patch);
             }),
@@ -667,5 +676,116 @@ describe('disableHandler', () => {
       expect.objectContaining({ client_id: 'client-ex', is_active: true }),
     ]);
     expect(contactWhereFilters.every((filter) => filter.client_id === 'client-ex')).toBe(true);
+  });
+
+  it('isolates mid-batch non-pending errors via onIdentityError across disabled, deleted, and excluded without dropping committed counts, and preserves abort/reject semantics', async () => {
+    const {
+      markDisabledEntraUsersInactive,
+      markDeletedEntraUsersInactive,
+      markExcludedEntraUsersInactive,
+    } = await import('@ee/lib/integrations/entra/sync/disableHandler');
+
+    const identity1 = { entraTenantId: 'entra-tenant-1', entraObjectId: 'obj-first' };
+    const identity2 = { entraTenantId: 'entra-tenant-1', entraObjectId: 'obj-boom' };
+    const identity3 = { entraTenantId: 'entra-tenant-1', entraObjectId: 'obj-third' };
+
+    const entryPoints = [
+      { name: 'disabled', fn: markDisabledEntraUsersInactive },
+      { name: 'deleted', fn: markDeletedEntraUsersInactive },
+      { name: 'excluded', fn: markExcludedEntraUsersInactive },
+    ] as const;
+
+    for (const { name, fn } of entryPoints) {
+      const boomError = new Error(`generic db write error during ${name}`);
+      const makeBatchMocks = () =>
+        buildDbMocks('client-a', {
+          linksByObjectId: {
+            'obj-first': {
+              linkId: 'link-first',
+              clientId: 'client-a',
+              contactNameId: 'contact-first',
+              isActive: true,
+              linkStatus: 'active',
+            },
+            'obj-boom': {
+              linkId: 'link-boom',
+              clientId: 'client-a',
+              contactNameId: 'contact-boom',
+              isActive: true,
+              linkStatus: 'active',
+              throwOnLinkUpdate: boomError,
+            },
+            'obj-third': {
+              linkId: 'link-third',
+              clientId: 'client-a',
+              contactNameId: 'contact-third',
+              isActive: true,
+              linkStatus: 'active',
+            },
+          },
+        });
+
+      // 1. With onIdentityError returning normally: identity #1's commit is preserved,
+      //    identity #2 is reported with exact identity + error, and healthy identity #3 continues.
+      const isolatedMocks = makeBatchMocks();
+      createTenantKnexMock.mockResolvedValue(isolatedMocks.createTenantKnexValue);
+      const failures: Array<{
+        identity: { entraTenantId: string; entraObjectId: string };
+        operation: string;
+        error: unknown;
+      }> = [];
+
+      const updated = await fn('tenant-1', 'client-a', [identity1, identity2, identity3], {
+        onIdentityError: (failure) => {
+          failures.push(failure);
+        },
+      });
+
+      expect(updated).toBe(2);
+      expect(failures).toEqual([
+        {
+          identity: identity2,
+          operation: name,
+          error: boomError,
+        },
+      ]);
+      expect(isolatedMocks.linkUpdateWhereFilters).toEqual([
+        expect.objectContaining({ link_id: 'link-first', entra_object_id: 'obj-first' }),
+        expect.objectContaining({ link_id: 'link-third', entra_object_id: 'obj-third' }),
+      ]);
+      expect(isolatedMocks.contactUpdateWhereFilters).toEqual([
+        expect.objectContaining({ client_id: 'client-a', contact_name_id: 'contact-first' }),
+        expect.objectContaining({ client_id: 'client-a', contact_name_id: 'contact-third' }),
+      ]);
+
+      // 2. Rethrowing from onIdentityError aborts the batch immediately before identity #3.
+      const abortMocks = makeBatchMocks();
+      createTenantKnexMock.mockResolvedValue(abortMocks.createTenantKnexValue);
+      const seenBeforeAbort: string[] = [];
+
+      await expect(
+        fn('tenant-1', 'client-a', [identity1, identity2, identity3], {
+          onIdentityError: ({ identity, error }) => {
+            seenBeforeAbort.push(identity.entraObjectId);
+            throw error;
+          },
+        })
+      ).rejects.toBe(boomError);
+      expect(seenBeforeAbort).toEqual(['obj-boom']);
+      expect(abortMocks.contactUpdateWhereFilters).toEqual([
+        expect.objectContaining({ client_id: 'client-a', contact_name_id: 'contact-first' }),
+      ]);
+
+      // 3. Omitting onIdentityError preserves direct-caller rejection semantics.
+      const directMocks = makeBatchMocks();
+      createTenantKnexMock.mockResolvedValue(directMocks.createTenantKnexValue);
+
+      await expect(
+        fn('tenant-1', 'client-a', [identity1, identity2, identity3])
+      ).rejects.toBe(boomError);
+      expect(directMocks.contactUpdateWhereFilters).toEqual([
+        expect.objectContaining({ client_id: 'client-a', contact_name_id: 'contact-first' }),
+      ]);
+    }
   });
 });

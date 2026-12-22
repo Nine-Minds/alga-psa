@@ -3414,4 +3414,183 @@ describe('Entra stale-worker re-evaluation and failed-transition recovery (S8 â€
       expect(healthyContact.entra_sync_status_reason).toBe(expectedReason);
     }
   }, HOOK_TIMEOUT);
+
+  it('S8 turn-4 repair (PG): mid-batch non-pending DB failure on identity #2 preserves committed #1 and #3 counts and attributes failure to identity #2 across legacy disabled, deleted, and excluded phases', async () => {
+    const env = await seedSharedDirectory();
+    const expectedSiblingMappings = buildExpectedSiblingMappings([
+      { mappingId: env.mappingA, clientId: env.clientA, revision: 1 },
+      { mappingId: env.mappingB, clientId: env.clientB, revision: 1 },
+    ]);
+
+    const seedTriple = async (prefix: string) => {
+      const ids = [`${prefix}-1-ok`, `${prefix}-2-boom`, `${prefix}-3-ok`] as const;
+      const seeded = [];
+      for (const objId of ids) {
+        const contactId = randomUUID();
+        const linkId = randomUUID();
+        await db('contacts').insert({
+          tenant: env.tenantId,
+          contact_name_id: contactId,
+          client_id: env.clientA,
+          full_name: `User ${objId}`,
+          email: `${objId}@shared.test`,
+          is_inactive: false,
+        });
+        await db('entra_contact_links').insert({
+          tenant: env.tenantId,
+          link_id: linkId,
+          contact_name_id: contactId,
+          client_id: env.clientA,
+          entra_tenant_id: env.entraTenantId,
+          entra_object_id: objId,
+          link_status: 'active',
+          is_active: true,
+        });
+        seeded.push({
+          objId,
+          contactId,
+          linkId,
+          upn: `${objId}@shared.test`,
+          displayName: `User ${objId}`,
+        });
+      }
+      return seeded as [
+        (typeof seeded)[number],
+        (typeof seeded)[number],
+        (typeof seeded)[number],
+      ];
+    };
+
+    const disTriple = await seedTriple('mid-dis');
+    const delTriple = await seedTriple('mid-del');
+    const exclTriple = await seedTriple('mid-excl');
+
+    const failTriggerFn = 's8_fail_legacy_midbatch_update';
+    const failTriggerName = 'trg_s8_fail_legacy_midbatch_update';
+
+    await db.raw(`
+      CREATE OR REPLACE FUNCTION public.${failTriggerFn}()
+      RETURNS trigger AS $$
+      BEGIN
+        IF NEW.entra_object_id IN (
+          '${disTriple[1].objId}',
+          '${delTriple[1].objId}',
+          '${exclTriple[1].objId}'
+        ) THEN
+          RAISE EXCEPTION 'Simulated mid-batch DB failure';
+        END IF;
+        RETURN NEW;
+      END;
+      $$ LANGUAGE plpgsql;
+    `);
+    await db.raw(`
+      CREATE TRIGGER ${failTriggerName}
+      BEFORE UPDATE ON entra_contact_links
+      FOR EACH ROW EXECUTE FUNCTION public.${failTriggerFn}();
+    `);
+
+    try {
+      const syncResult = await executeEntraSync({
+        tenantId: env.tenantId,
+        clientId: env.clientA,
+        managedTenantId: env.managedTenantId,
+        mappingId: env.mappingA,
+        expectedMappingRevision: 1,
+        expectedSiblingMappings,
+        users: [],
+        dryRun: false,
+        throwOnStaleTransitionError: true,
+        deactivateExcludedContacts: true,
+        disabledIdentities: disTriple.map((entry) => ({
+          entraTenantId: env.entraTenantId,
+          entraObjectId: entry.objId,
+          userPrincipalName: entry.upn,
+          displayName: entry.displayName,
+        })),
+        deletedIdentities: delTriple.map((entry) => ({
+          entraTenantId: env.entraTenantId,
+          entraObjectId: entry.objId,
+          userPrincipalName: entry.upn,
+          displayName: entry.displayName,
+        })),
+        excludedIdentities: exclTriple.map((entry) => ({
+          entraTenantId: env.entraTenantId,
+          entraObjectId: entry.objId,
+          userPrincipalName: entry.upn,
+          displayName: entry.displayName,
+          reason: 'no_matching_rule',
+        })),
+      });
+
+      // Committed #1 and #3 in all three phases must be counted (6 total; 2 excluded out-of-scope).
+      expect(syncResult.counters.inactivated).toBe(6);
+      expect(syncResult.excludedContactsOutOfScope).toBe(2);
+      expect(syncResult.counters.failed).toBe(3);
+
+      // Each mid-batch failure must be attributed to identity #2 (never identity #1) with its metadata.
+      expect(syncResult.userIssues).toEqual([
+        expect.objectContaining({
+          severity: 'failure',
+          stage: 'link',
+          entraObjectId: disTriple[1].objId,
+          userPrincipalName: disTriple[1].upn,
+          displayName: disTriple[1].displayName,
+          contactNameId: null,
+        }),
+        expect.objectContaining({
+          severity: 'failure',
+          stage: 'link',
+          entraObjectId: delTriple[1].objId,
+          userPrincipalName: delTriple[1].upn,
+          displayName: delTriple[1].displayName,
+          contactNameId: null,
+        }),
+        expect.objectContaining({
+          severity: 'failure',
+          stage: 'link',
+          entraObjectId: exclTriple[1].objId,
+          userPrincipalName: exclTriple[1].upn,
+          displayName: exclTriple[1].displayName,
+          contactNameId: null,
+        }),
+      ]);
+      for (const issue of syncResult.userIssues) {
+        expect(issue.message).toContain('Simulated mid-batch DB failure');
+      }
+
+      // Database state: #1 and #3 inactivated with phase reason; #2 rolled back and still active.
+      for (const [triple, expectedReason] of [
+        [disTriple, 'disabled_upstream'],
+        [delTriple, 'deleted_upstream'],
+        [exclTriple, 'excluded_by_filter'],
+      ] as const) {
+        for (const healthy of [triple[0], triple[2]]) {
+          const link = await db('entra_contact_links')
+            .where({ tenant: env.tenantId, link_id: healthy.linkId })
+            .first();
+          const contact = await db('contacts')
+            .where({ tenant: env.tenantId, contact_name_id: healthy.contactId })
+            .first();
+          expect(link.is_active).toBe(false);
+          expect(link.link_status).toBe('inactive');
+          expect(contact.is_inactive).toBe(true);
+          expect(contact.entra_sync_status_reason).toBe(expectedReason);
+        }
+
+        const failedLink = await db('entra_contact_links')
+          .where({ tenant: env.tenantId, link_id: triple[1].linkId })
+          .first();
+        const failedContact = await db('contacts')
+          .where({ tenant: env.tenantId, contact_name_id: triple[1].contactId })
+          .first();
+        expect(failedLink.is_active).toBe(true);
+        expect(failedLink.link_status).toBe('active');
+        expect(failedContact.is_inactive).toBe(false);
+        expect(failedContact.entra_sync_status_reason).toBeNull();
+      }
+    } finally {
+      await db.raw(`DROP TRIGGER IF EXISTS ${failTriggerName} ON entra_contact_links;`);
+      await db.raw(`DROP FUNCTION IF EXISTS public.${failTriggerFn}();`);
+    }
+  }, HOOK_TIMEOUT);
 });

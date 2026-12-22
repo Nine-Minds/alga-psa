@@ -757,6 +757,14 @@ export async function executeEntraSync(
       const normKey = `${normalizeEntraId(item.entraTenantId) ?? item.entraTenantId.trim().toLowerCase()}:${normalizeEntraId(item.entraObjectId) ?? item.entraObjectId.trim().toLowerCase()}`;
       byIdentity.set(normKey, item);
     }
+    const resolveIdentitySource = (identity: {
+      entraTenantId: string;
+      entraObjectId: string;
+    }): EntraDisabledIdentityInput | undefined => {
+      const exactKey = `${identity.entraTenantId}:${identity.entraObjectId}`;
+      const normKey = `${normalizeEntraId(identity.entraTenantId) ?? identity.entraTenantId.trim().toLowerCase()}:${normalizeEntraId(identity.entraObjectId) ?? identity.entraObjectId.trim().toLowerCase()}`;
+      return byIdentity.get(exactKey) ?? byIdentity.get(normKey);
+    };
     return {
       managedTenantId: input.managedTenantId,
       ...(input.mappingId !== undefined ? { mappingId: input.mappingId } : {}),
@@ -767,9 +775,7 @@ export async function executeEntraSync(
         ? { expectedSiblingMappings: input.expectedSiblingMappings }
         : {}),
       onPendingReconciliation: (issue) => {
-        const exactKey = `${issue.identity.entraTenantId}:${issue.identity.entraObjectId}`;
-        const normKey = `${normalizeEntraId(issue.identity.entraTenantId) ?? issue.identity.entraTenantId.trim().toLowerCase()}:${normalizeEntraId(issue.identity.entraObjectId) ?? issue.identity.entraObjectId.trim().toLowerCase()}`;
-        const source = byIdentity.get(exactKey) ?? byIdentity.get(normKey);
+        const source = resolveIdentitySource(issue.identity);
         counters.increment('failed');
         userIssues.push({
           severity: 'failure',
@@ -792,6 +798,30 @@ export async function executeEntraSync(
           }
         );
       },
+      onIdentityError: ({ identity, error }) => {
+        if (input.throwOnStaleTransitionError && isEntraStaleTransitionError(error)) {
+          throw error;
+        }
+        const source = resolveIdentitySource(identity);
+        const message = error instanceof Error ? error.message : String(error);
+        counters.increment('failed');
+        userIssues.push({
+          severity: 'failure',
+          stage: 'link',
+          entraObjectId: identity.entraObjectId,
+          userPrincipalName: source?.userPrincipalName ?? null,
+          displayName: source?.displayName ?? null,
+          contactNameId: null,
+          message,
+        });
+        logger.warn(`Entra sync: legacy ${phase} inactivation failed, continuing`, {
+          tenantId: input.tenantId,
+          clientId: input.clientId,
+          phase,
+          entraObjectId: identity.entraObjectId,
+          error: message,
+        });
+      },
     };
   };
 
@@ -802,18 +832,28 @@ export async function executeEntraSync(
   ): void => {
     counters.increment('failed');
     const message = error instanceof Error ? error.message : String(error);
-    const errorObjectId =
+    const rawErrorObjectId =
       error &&
       typeof error === 'object' &&
       'details' in error &&
       error.details &&
       typeof (error.details as Record<string, unknown>).entraObjectId === 'string'
-        ? String((error.details as Record<string, unknown>).entraObjectId)
-        : null;
-    const matchedSource =
-      (errorObjectId
-        ? identities.find((item) => item.entraObjectId === errorObjectId)
-        : undefined) ?? identities[0];
+        ? String((error.details as Record<string, unknown>).entraObjectId).trim()
+        : '';
+    const errorObjectId = rawErrorObjectId.length > 0 ? rawErrorObjectId : null;
+    const normalizedErrorObjectId = errorObjectId
+      ? (normalizeEntraId(errorObjectId) ?? errorObjectId.toLowerCase())
+      : null;
+    const matchedSource = errorObjectId
+      ? identities.find(
+          (item) =>
+            item.entraObjectId === errorObjectId ||
+            (normalizeEntraId(item.entraObjectId) ?? item.entraObjectId.trim().toLowerCase()) ===
+              normalizedErrorObjectId
+        )
+      : identities.length === 1
+        ? identities[0]
+        : undefined;
     userIssues.push({
       severity: 'failure',
       stage: 'link',

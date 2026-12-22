@@ -525,4 +525,362 @@ describe('executeEntraSync per-item error isolation for departure and exclusion 
       },
     ]);
   });
+
+  it('preserves committed counts and attributes mid-batch non-pending errors to identity #2 via onIdentityError across disabled, deleted, and excluded legacy paths', async () => {
+    markDisabledEntraUsersInactiveMock.mockImplementationOnce(
+      async (_tenantId, _clientId, identities, options) => {
+        // Identity #1 commits, identity #2 throws a generic error with no entraObjectId, identity #3 commits.
+        options?.onIdentityError?.({
+          identity: identities[1],
+          operation: 'disabled',
+          error: new Error('db connection reset on disabled #2'),
+        });
+        return 2;
+      }
+    );
+    markDeletedEntraUsersInactiveMock.mockImplementationOnce(
+      async (_tenantId, _clientId, identities, options) => {
+        options?.onIdentityError?.({
+          identity: {
+            entraTenantId: identities[1].entraTenantId.toUpperCase(),
+            entraObjectId: identities[1].entraObjectId.toUpperCase(),
+          },
+          operation: 'deleted',
+          error: new Error('unexpected write error on deleted #2'),
+        });
+        return 2;
+      }
+    );
+    markExcludedEntraUsersInactiveMock.mockImplementationOnce(
+      async (_tenantId, _clientId, identities, options) => {
+        options?.onIdentityError?.({
+          identity: identities[1],
+          operation: 'excluded',
+          error: new Error('statement timeout on excluded #2'),
+        });
+        return 2;
+      }
+    );
+
+    const result = await executeEntraSync({
+      tenantId: 'tenant-1',
+      clientId: 'client-a',
+      managedTenantId: 'mt-1',
+      mappingId: 'map-a',
+      expectedMappingRevision: 2,
+      users: [],
+      dryRun: false,
+      throwOnStaleTransitionError: true,
+      deactivateExcludedContacts: true,
+      disabledIdentities: [
+        {
+          entraTenantId: 'dir-1',
+          entraObjectId: 'dis-1',
+          userPrincipalName: 'dis-1@example.test',
+          displayName: 'Disabled One',
+        },
+        {
+          entraTenantId: 'dir-1',
+          entraObjectId: 'dis-2',
+          userPrincipalName: 'dis-2@example.test',
+          displayName: 'Disabled Two',
+        },
+        {
+          entraTenantId: 'dir-1',
+          entraObjectId: 'dis-3',
+          userPrincipalName: 'dis-3@example.test',
+          displayName: 'Disabled Three',
+        },
+      ],
+      deletedIdentities: [
+        {
+          entraTenantId: 'dir-1',
+          entraObjectId: 'del-1',
+          userPrincipalName: 'del-1@example.test',
+          displayName: 'Deleted One',
+        },
+        {
+          entraTenantId: 'dir-1',
+          entraObjectId: 'del-2',
+          userPrincipalName: 'del-2@example.test',
+          displayName: 'Deleted Two',
+        },
+        {
+          entraTenantId: 'dir-1',
+          entraObjectId: 'del-3',
+          userPrincipalName: 'del-3@example.test',
+          displayName: 'Deleted Three',
+        },
+      ],
+      excludedIdentities: [
+        {
+          entraTenantId: 'dir-1',
+          entraObjectId: 'excl-1',
+          userPrincipalName: 'excl-1@example.test',
+          displayName: 'Excluded One',
+          reason: 'no_matching_rule',
+        },
+        {
+          entraTenantId: 'dir-1',
+          entraObjectId: 'excl-2',
+          userPrincipalName: 'excl-2@example.test',
+          displayName: 'Excluded Two',
+          reason: 'no_matching_rule',
+        },
+        {
+          entraTenantId: 'dir-1',
+          entraObjectId: 'excl-3',
+          userPrincipalName: 'excl-3@example.test',
+          displayName: 'Excluded Three',
+          reason: 'no_matching_rule',
+        },
+      ],
+    });
+
+    const expectedOptions = expect.objectContaining({
+      managedTenantId: 'mt-1',
+      mappingId: 'map-a',
+      expectedMappingRevision: 2,
+      onPendingReconciliation: expect.any(Function),
+      onIdentityError: expect.any(Function),
+    });
+    expect(markDisabledEntraUsersInactiveMock).toHaveBeenCalledWith(
+      'tenant-1',
+      'client-a',
+      expect.any(Array),
+      expectedOptions
+    );
+    expect(markDeletedEntraUsersInactiveMock).toHaveBeenCalledWith(
+      'tenant-1',
+      'client-a',
+      expect.any(Array),
+      expectedOptions
+    );
+    expect(markExcludedEntraUsersInactiveMock).toHaveBeenCalledWith(
+      'tenant-1',
+      'client-a',
+      expect.any(Array),
+      expectedOptions
+    );
+
+    expect(result.counters.inactivated).toBe(6); // 2 disabled + 2 deleted + 2 excluded
+    expect(result.excludedContactsOutOfScope).toBe(2);
+    expect(result.counters.failed).toBe(3);
+    expect(result.userIssues).toEqual([
+      {
+        severity: 'failure',
+        stage: 'link',
+        entraObjectId: 'dis-2',
+        userPrincipalName: 'dis-2@example.test',
+        displayName: 'Disabled Two',
+        contactNameId: null,
+        message: 'db connection reset on disabled #2',
+      },
+      {
+        severity: 'failure',
+        stage: 'link',
+        entraObjectId: 'DEL-2',
+        userPrincipalName: 'del-2@example.test',
+        displayName: 'Deleted Two',
+        contactNameId: null,
+        message: 'unexpected write error on deleted #2',
+      },
+      {
+        severity: 'failure',
+        stage: 'link',
+        entraObjectId: 'excl-2',
+        userPrincipalName: 'excl-2@example.test',
+        displayName: 'Excluded Two',
+        contactNameId: null,
+        message: 'statement timeout on excluded #2',
+      },
+    ]);
+  });
+
+  it('rethrows mid-batch stale transition errors through onIdentityError when throwOnStaleTransitionError is true, and records them with exact attribution when false', async () => {
+    const staleErr = new EntraContactLinkGuardError('STALE_SIBLING_MAPPINGS', 'mid-batch stale siblings');
+
+    markDisabledEntraUsersInactiveMock.mockImplementationOnce(
+      async (_tenantId, _clientId, identities, options) => {
+        options?.onIdentityError?.({
+          identity: identities[1],
+          operation: 'disabled',
+          error: staleErr,
+        });
+        return 1;
+      }
+    );
+
+    await expect(
+      executeEntraSync({
+        tenantId: 'tenant-1',
+        clientId: 'client-a',
+        managedTenantId: 'mt-1',
+        users: [],
+        dryRun: false,
+        throwOnStaleTransitionError: true,
+        disabledIdentities: [
+          {
+            entraTenantId: 'dir-1',
+            entraObjectId: 'dis-ok',
+            userPrincipalName: 'dis-ok@example.test',
+            displayName: 'Disabled OK',
+          },
+          {
+            entraTenantId: 'dir-1',
+            entraObjectId: 'dis-stale-2',
+            userPrincipalName: 'dis-stale-2@example.test',
+            displayName: 'Disabled Stale Two',
+          },
+        ],
+        deletedIdentities: [{ entraTenantId: 'dir-1', entraObjectId: 'del-never-reached' }],
+      })
+    ).rejects.toBe(staleErr);
+    expect(markDeletedEntraUsersInactiveMock).not.toHaveBeenCalled();
+
+    markDisabledEntraUsersInactiveMock.mockImplementationOnce(
+      async (_tenantId, _clientId, identities, options) => {
+        options?.onIdentityError?.({
+          identity: identities[1],
+          operation: 'disabled',
+          error: staleErr,
+        });
+        return 1;
+      }
+    );
+
+    const recorded = await executeEntraSync({
+      tenantId: 'tenant-1',
+      clientId: 'client-a',
+      managedTenantId: 'mt-1',
+      users: [],
+      dryRun: false,
+      throwOnStaleTransitionError: false,
+      disabledIdentities: [
+        {
+          entraTenantId: 'dir-1',
+          entraObjectId: 'dis-ok',
+          userPrincipalName: 'dis-ok@example.test',
+          displayName: 'Disabled OK',
+        },
+        {
+          entraTenantId: 'dir-1',
+          entraObjectId: 'dis-stale-2',
+          userPrincipalName: 'dis-stale-2@example.test',
+          displayName: 'Disabled Stale Two',
+        },
+      ],
+    });
+
+    expect(recorded.counters.inactivated).toBe(1);
+    expect(recorded.counters.failed).toBe(1);
+    expect(recorded.userIssues).toEqual([
+      {
+        severity: 'failure',
+        stage: 'link',
+        entraObjectId: 'dis-stale-2',
+        userPrincipalName: 'dis-stale-2@example.test',
+        displayName: 'Disabled Stale Two',
+        contactNameId: null,
+        message: 'mid-batch stale siblings',
+      },
+    ]);
+  });
+
+  it('never misattributes a multi-identity batch-level rejection without an entraObjectId to identities[0]', async () => {
+    markDisabledEntraUsersInactiveMock.mockRejectedValueOnce(new Error('pre-loop disabled outage'));
+    markDeletedEntraUsersInactiveMock.mockRejectedValueOnce(
+      new EntraContactLinkGuardError('INACTIVE_MAPPING', 'deleted specific failure', {
+        entraObjectId: 'del-2',
+      })
+    );
+    markExcludedEntraUsersInactiveMock.mockRejectedValueOnce(new Error('pre-loop excluded outage'));
+
+    const result = await executeEntraSync({
+      tenantId: 'tenant-1',
+      clientId: 'client-a',
+      managedTenantId: 'mt-1',
+      users: [],
+      dryRun: false,
+      throwOnStaleTransitionError: false,
+      deactivateExcludedContacts: true,
+      disabledIdentities: [
+        {
+          entraTenantId: 'dir-1',
+          entraObjectId: 'dis-1',
+          userPrincipalName: 'dis-1@example.test',
+          displayName: 'Disabled One',
+        },
+        {
+          entraTenantId: 'dir-1',
+          entraObjectId: 'dis-2',
+          userPrincipalName: 'dis-2@example.test',
+          displayName: 'Disabled Two',
+        },
+      ],
+      deletedIdentities: [
+        {
+          entraTenantId: 'dir-1',
+          entraObjectId: 'del-1',
+          userPrincipalName: 'del-1@example.test',
+          displayName: 'Deleted One',
+        },
+        {
+          entraTenantId: 'dir-1',
+          entraObjectId: 'del-2',
+          userPrincipalName: 'del-2@example.test',
+          displayName: 'Deleted Two',
+        },
+      ],
+      excludedIdentities: [
+        {
+          entraTenantId: 'dir-1',
+          entraObjectId: 'excl-1',
+          userPrincipalName: 'excl-1@example.test',
+          displayName: 'Excluded One',
+          reason: 'no_matching_rule',
+        },
+        {
+          entraTenantId: 'dir-1',
+          entraObjectId: 'excl-2',
+          userPrincipalName: 'excl-2@example.test',
+          displayName: 'Excluded Two',
+          reason: 'no_matching_rule',
+        },
+      ],
+    });
+
+    expect(result.counters.failed).toBe(3);
+    expect(result.counters.inactivated).toBe(0);
+    expect(result.excludedContactsOutOfScope).toBe(0);
+    expect(result.userIssues).toEqual([
+      {
+        severity: 'failure',
+        stage: 'link',
+        entraObjectId: 'unknown',
+        userPrincipalName: null,
+        displayName: null,
+        contactNameId: null,
+        message: 'pre-loop disabled outage',
+      },
+      {
+        severity: 'failure',
+        stage: 'link',
+        entraObjectId: 'del-2',
+        userPrincipalName: 'del-2@example.test',
+        displayName: 'Deleted Two',
+        contactNameId: null,
+        message: 'deleted specific failure',
+      },
+      {
+        severity: 'failure',
+        stage: 'link',
+        entraObjectId: 'unknown',
+        userPrincipalName: null,
+        displayName: null,
+        contactNameId: null,
+        message: 'pre-loop excluded outage',
+      },
+    ]);
+  });
 });
