@@ -853,7 +853,7 @@
           "resolveFailed": "Warteschlangenelement konnte nicht aufgelöst werden."
         },
         "linkAnyway": {
-          "message": "{{identity}} wird mit {{name}} bei {{client}} verknüpft, obwohl dieser Kontakt zu einem anderen Kunden gehört als dem, der synchronisiert wird. Dies wird als Ihre Entscheidung protokolliert.",
+          "message": "{{identity}} wird mit {{name}} bei {{client}} verknüpft, obwohl dieser Kontakt zu einem anderen Kunden gehört als dem, der synchronisiert wird. Dies wird als Ihre Entscheidung protokolliert. Spätere Synchronisierungen dieses Kunden behalten die Verknüpfung bei, ändern diesen Kontakt aber nie: keine Feldaktualisierungen, kein Kundenportalzugang über das Verzeichnis dieses Kunden, und er wird nicht als inaktiv markiert, wenn das Microsoft-Konto deaktiviert wird.",
           "noClient": "kein Kunde",
           "title": "Kundenübergreifend verknüpfen?"
         },

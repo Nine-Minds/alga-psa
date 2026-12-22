@@ -853,7 +853,7 @@
           "resolveFailed": "No se pudo resolver el elemento de la cola."
         },
         "linkAnyway": {
-          "message": "{{identity}} se vinculará a {{name}} en {{client}}, aunque ese contacto pertenece a un cliente distinto del que se está sincronizando. Se registra como decisión suya.",
+          "message": "{{identity}} se vinculará a {{name}} en {{client}}, aunque ese contacto pertenece a un cliente distinto del que se está sincronizando. Se registra como decisión suya. Las sincronizaciones posteriores de este cliente mantienen el vínculo, pero nunca modifican ese contacto: no se actualizan campos, no se concede acceso al portal de clientes desde el directorio de este cliente y no se marca como inactivo cuando se deshabilita la cuenta de Microsoft.",
           "noClient": "sin cliente",
           "title": "¿Vincular entre clientes?"
         },

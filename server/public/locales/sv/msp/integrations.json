@@ -853,7 +853,7 @@
           "resolveFailed": "Det gick inte att hantera köposten."
         },
         "linkAnyway": {
-          "message": "{{identity}} länkas till {{name}} hos {{client}}, trots att kontakten tillhör en annan kund än den som synkroniseras. Detta registreras som ditt beslut.",
+          "message": "{{identity}} länkas till {{name}} hos {{client}}, trots att kontakten tillhör en annan kund än den som synkroniseras. Detta registreras som ditt beslut. Senare synkroniseringar av denna kund behåller länken men ändrar aldrig den kontakten: inga fältuppdateringar, ingen åtkomst till kundportalen via denna kunds katalog, och den markeras inte som inaktiv när Microsoft-kontot inaktiveras.",
           "noClient": "ingen kund",
           "title": "Länka mellan kunder?"
         },

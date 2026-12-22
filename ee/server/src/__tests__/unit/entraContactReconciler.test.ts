@@ -479,6 +479,8 @@ describe('reconcileEntraUserToContact', () => {
                 first: vi.fn(async () => null),
               })),
             })),
+            // The linked contact's client: the retry is at the same client, so the link is in scope.
+            first: vi.fn(async () => ({ client_id: 'client-114' })),
             update: contactsUpdateMock,
           })),
         });

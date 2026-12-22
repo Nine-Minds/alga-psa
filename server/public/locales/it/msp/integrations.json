@@ -853,7 +853,7 @@
           "resolveFailed": "Impossibile risolvere l'elemento della coda."
         },
         "linkAnyway": {
-          "message": "{{identity}} verrà collegato a {{name}} presso {{client}}, anche se quel contatto appartiene a un cliente diverso da quello sincronizzato. Viene registrato come tua decisione.",
+          "message": "{{identity}} verrà collegato a {{name}} presso {{client}}, anche se quel contatto appartiene a un cliente diverso da quello sincronizzato. Viene registrato come tua decisione. Le sincronizzazioni successive di questo cliente mantengono il collegamento ma non modificano mai quel contatto: nessun aggiornamento dei campi, nessun accesso al portale clienti dalla directory di questo cliente e nessuna disattivazione quando l'account Microsoft viene disabilitato.",
           "noClient": "nessun cliente",
           "title": "Collegare tra clienti?"
         },

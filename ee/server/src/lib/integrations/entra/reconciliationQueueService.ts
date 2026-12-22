@@ -489,6 +489,11 @@ export interface LinkEntraQueueItemAnywayInput {
  * queued as `email_owned_by_other_client` to the owning contact even though it sits at
  * another client. It is the only path that links across clients, it never runs from a
  * sync, and it leaves an audit trail on both the link and the queue item.
+ *
+ * The link only says who the identity is. The contact stays at its own client, and later
+ * syncs of the synced client never write to it: no field sync, no portal provisioning or
+ * lifecycle, no deactivation (see decideUnmatchedEntraUser and the disable handler's
+ * client scope).
  */
 export async function resolveEntraQueueLinkAnyway(
   input: LinkEntraQueueItemAnywayInput

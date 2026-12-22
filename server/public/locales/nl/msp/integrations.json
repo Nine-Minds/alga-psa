@@ -853,7 +853,7 @@
           "resolveFailed": "Kan wachtrij-item niet oplossen."
         },
         "linkAnyway": {
-          "message": "{{identity}} wordt gekoppeld aan {{name}} bij {{client}}, ook al hoort die contactpersoon bij een andere klant dan degene die wordt gesynchroniseerd. Dit wordt vastgelegd als uw beslissing.",
+          "message": "{{identity}} wordt gekoppeld aan {{name}} bij {{client}}, ook al hoort die contactpersoon bij een andere klant dan degene die wordt gesynchroniseerd. Dit wordt vastgelegd als uw beslissing. Latere synchronisaties van deze klant behouden de koppeling, maar wijzigen dat contact nooit: geen veldupdates, geen toegang tot het klantportaal via de directory van deze klant, en het wordt niet als inactief gemarkeerd wanneer het Microsoft-account wordt uitgeschakeld.",
           "noClient": "geen klant",
           "title": "Over klanten heen koppelen?"
         },

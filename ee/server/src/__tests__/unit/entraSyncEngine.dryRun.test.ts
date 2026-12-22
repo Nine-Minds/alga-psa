@@ -10,7 +10,12 @@ const handleEligibleClientPortalProvisioningMock = vi.fn();
 const handleIneligibleClientPortalLifecycleMock = vi.fn();
 const publishWorkflowManagedPortalProvisioningEventMock = vi.fn();
 const previewLinkedContactChangeMock = vi.fn();
-const previewEmailOwnerPolicyMock = vi.fn(async (..._args: unknown[]) => ({ policy: 'free' as 'free' | 'link' | 'conflict' }));
+type DecisionMockValue =
+  | { kind: 'free' }
+  | { kind: 'conflict'; owner: unknown }
+  | { kind: 'same_client_owner'; owner: unknown }
+  | { kind: 'linked_identity'; contactNameId: string; outsideSyncedClient: boolean };
+const previewUnmatchedEntraUserMock = vi.fn(async (..._args: unknown[]): Promise<DecisionMockValue> => ({ kind: 'free' }));
 const markDisabledEntraUsersInactiveMock = vi.fn();
 const markExcludedEntraUsersInactiveMock = vi.fn();
 const selectLinkedEntraIdentitiesMock = vi.fn();
@@ -44,7 +49,7 @@ vi.mock('@ee/lib/integrations/entra/sync/contactReconciler', () => ({
   linkExistingMatchedContact: linkExistingMatchedContactMock,
   createContactForEntraUser: createContactForEntraUserMock,
   previewLinkedContactChange: previewLinkedContactChangeMock,
-  previewEmailOwnerPolicy: previewEmailOwnerPolicyMock,
+  previewUnmatchedEntraUser: previewUnmatchedEntraUserMock,
   reactivateExcludedEntraContact: reactivateExcludedEntraContactMock,
   reactivateDisabledSharedMailboxContact: reactivateDisabledSharedMailboxContactMock,
 }));
@@ -291,10 +296,10 @@ describe('executeEntraSync dry-run behavior', () => {
     createContactForEntraUserMock.mockReset();
     resetPortalProvisioningMocks();
     findContactMatchesByEmailMock.mockResolvedValue([]);
-    previewEmailOwnerPolicyMock
-      .mockResolvedValueOnce({ policy: 'conflict' })
-      .mockResolvedValueOnce({ policy: 'link' })
-      .mockResolvedValueOnce({ policy: 'free' });
+    previewUnmatchedEntraUserMock
+      .mockResolvedValueOnce({ kind: 'conflict', owner: {} })
+      .mockResolvedValueOnce({ kind: 'same_client_owner', owner: {} })
+      .mockResolvedValueOnce({ kind: 'free' });
 
     const { executeEntraSync } = await import('@ee/lib/integrations/entra/sync/syncEngine');
     const result = await executeEntraSync({
@@ -308,6 +313,60 @@ describe('executeEntraSync dry-run behavior', () => {
     expect(createContactForEntraUserMock).not.toHaveBeenCalled();
     expect(result.counters).toMatchObject({ conflict: 1, linked: 1, created: 1 });
     expect(result.preview?.map((identity) => identity.bucket)).toEqual(['conflict', 'link', 'create']);
+  });
+
+  it('dry run reports an identity linked to a contact at another client as linked with no change', async () => {
+    findContactMatchesByEmailMock.mockReset();
+    createContactForEntraUserMock.mockReset();
+    resetPortalProvisioningMocks();
+    findContactMatchesByEmailMock.mockResolvedValue([]);
+    previewUnmatchedEntraUserMock
+      .mockResolvedValueOnce({ kind: 'linked_identity', contactNameId: 'elsewhere', outsideSyncedClient: true })
+      .mockResolvedValueOnce({ kind: 'linked_identity', contactNameId: 'here', outsideSyncedClient: false });
+
+    const { executeEntraSync } = await import('@ee/lib/integrations/entra/sync/syncEngine');
+    const result = await executeEntraSync({
+      tenantId: 'tenant-c',
+      clientId: 'client-c',
+      managedTenantId: 'managed-c',
+      dryRun: true,
+      users: [buildUser('linked-elsewhere'), buildUser('linked-here')],
+    });
+
+    expect(createContactForEntraUserMock).not.toHaveBeenCalled();
+    expect(result.counters).toMatchObject({ linked: 2, conflict: 0, created: 0 });
+    expect(result.preview?.map((identity) => identity.bucket)).toEqual(['no_change', 'link']);
+  });
+
+  it('a real run never provisions, deactivates or reactivates a contact linked at another client', async () => {
+    findContactMatchesByEmailMock.mockReset();
+    createContactForEntraUserMock.mockReset();
+    reactivateExcludedEntraContactMock.mockReset();
+    resetPortalProvisioningMocks();
+    findContactMatchesByEmailMock.mockResolvedValue([]);
+    createContactForEntraUserMock.mockResolvedValueOnce({
+      action: 'linked',
+      contactNameId: 'contact-at-other-client',
+      recovered: false,
+      outsideSyncedClient: true,
+      linkIdentity: { entraTenantId: 'entra-tenant-111', entraObjectId: 'entra-object-elsewhere' },
+    });
+
+    const { executeEntraSync } = await import('@ee/lib/integrations/entra/sync/syncEngine');
+    const result = await executeEntraSync({
+      tenantId: 'tenant-c',
+      clientId: 'client-c',
+      managedTenantId: 'managed-c',
+      dryRun: false,
+      users: [buildUser('elsewhere')],
+      portalEntitlement: { provisioningMode: 'built_in', groupId: 'g', membershipMode: 'transitive' },
+    });
+
+    expect(result.counters).toMatchObject({ linked: 1, updated: 0, inactivated: 0 });
+    expect(reactivateExcludedEntraContactMock).not.toHaveBeenCalled();
+    expect(evaluateClientPortalProvisioningEligibilityMock).not.toHaveBeenCalled();
+    expect(handleEligibleClientPortalProvisioningMock).not.toHaveBeenCalled();
+    expect(handleIneligibleClientPortalLifecycleMock).not.toHaveBeenCalled();
   });
 
   it('T116: skips provisioning when mode is disabled after successful reconciliation', async () => {
@@ -904,9 +963,10 @@ describe('executeEntraSync inactivation is inside the dry-run guard', () => {
       disabledIdentities: disabled,
     });
 
+    // Scoped to the synced client: a contact linked elsewhere is never deactivated by this sync.
     expect(markDisabledEntraUsersInactiveMock).toHaveBeenCalledWith('tenant-333', [
       { entraTenantId: 'entra-tenant-111', entraObjectId: 'entra-object-disabled' },
-    ]);
+    ], expect.any(String));
     expect(selectLinkedEntraIdentitiesMock).not.toHaveBeenCalled();
     expect(result.counters.inactivated).toBe(1);
     expect(result.preview).toBeUndefined();

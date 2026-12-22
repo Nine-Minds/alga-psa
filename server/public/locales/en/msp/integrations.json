@@ -853,7 +853,7 @@
           "resolveFailed": "Failed to resolve queue item."
         },
         "linkAnyway": {
-          "message": "{{identity}} will be linked to {{name}} at {{client}}, even though that contact belongs to a different client than the one being synced. This is recorded as your decision.",
+          "message": "{{identity}} will be linked to {{name}} at {{client}}, even though that contact belongs to a different client than the one being synced. This is recorded as your decision. Later syncs of this client keep the link but never change that contact: no field updates, no client portal access from this client's directory, and it is not marked inactive when the Microsoft account is disabled.",
           "noClient": "no client",
           "title": "Link across clients?"
         },

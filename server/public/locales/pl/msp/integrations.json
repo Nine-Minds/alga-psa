@@ -859,7 +859,7 @@
           "resolveFailed": "Nie udało się rozwiązać elementu kolejki."
         },
         "linkAnyway": {
-          "message": "{{identity}} zostanie połączony z kontaktem {{name}} w firmie {{client}}, mimo że ten kontakt należy do innego klienta niż synchronizowany. Zostanie to zapisane jako Twoja decyzja.",
+          "message": "{{identity}} zostanie połączony z kontaktem {{name}} w firmie {{client}}, mimo że ten kontakt należy do innego klienta niż synchronizowany. Zostanie to zapisane jako Twoja decyzja. Kolejne synchronizacje tego klienta zachowują powiązanie, ale nigdy nie zmieniają tego kontaktu: brak aktualizacji pól, brak dostępu do portalu klienta z katalogu tego klienta i brak oznaczenia jako nieaktywny po wyłączeniu konta Microsoft.",
           "noClient": "brak klienta",
           "title": "Połączyć między klientami?"
         },

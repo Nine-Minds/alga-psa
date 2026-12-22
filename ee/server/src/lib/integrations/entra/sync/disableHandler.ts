@@ -1,18 +1,28 @@
 import { createTenantKnex, runWithTenant } from '@/lib/db';
 import { tenantDb, withTransaction } from '@alga-psa/db';
 import { trackContactUpdates } from '@alga-psa/shared/lib/contacts/contactEvents';
+import type { Knex } from 'knex';
 
 export interface EntraIdentityRef {
   entraTenantId: string;
   entraObjectId: string;
 }
 
+/**
+ * A client's sync changes contacts at that client only. When `clientId` is given, a link
+ * to a contact elsewhere (an operator's cross-client "link anyway", or a contact since
+ * moved to another client) is left alone. Omitted means every linked contact, which is
+ * what tenant-wide lifecycle events (a deleted Microsoft account) want.
+ */
+type SyncedClientScope = string | undefined;
+
 async function markIdentityInactive(
   tenantId: string,
   identity: EntraIdentityRef,
   reason: string,
   accountEnabled = false,
-  protectSharedMailboxes = false
+  protectSharedMailboxes = false,
+  clientId: SyncedClientScope = undefined
 ): Promise<number> {
   return runWithTenant(tenantId, async () => {
     const { knex } = await createTenantKnex();
@@ -33,9 +43,11 @@ async function markIdentityInactive(
 
       const linkedContactIds = links.map((row: any) => String(row.contact_name_id));
       let contactIds = linkedContactIds;
-      if (protectSharedMailboxes) {
-        const contacts = await db.table('contacts').whereIn('contact_name_id', linkedContactIds)
-          .whereRaw('contact_kind IS DISTINCT FROM ?', ['shared_mailbox']).select(['contact_name_id']);
+      if (protectSharedMailboxes || clientId !== undefined) {
+        const contactQuery = db.table('contacts').whereIn('contact_name_id', linkedContactIds);
+        if (protectSharedMailboxes) contactQuery.whereRaw('contact_kind IS DISTINCT FROM ?', ['shared_mailbox']);
+        if (clientId !== undefined) contactQuery.where({ client_id: clientId });
+        const contacts = await contactQuery.select(['contact_name_id']);
         contactIds = contacts.map((row: any) => String(row.contact_name_id));
       }
       if (contactIds.length === 0) return 0;
@@ -56,7 +68,7 @@ async function markIdentityInactive(
           entra_tenant_id: identity.entraTenantId,
           entra_object_id: identity.entraObjectId,
         });
-      if (protectSharedMailboxes) linkUpdateQuery.whereIn('contact_name_id', contactIds);
+      if (protectSharedMailboxes || clientId !== undefined) linkUpdateQuery.whereIn('contact_name_id', contactIds);
       await linkUpdateQuery.update({
           is_active: false,
           link_status: 'inactive',
@@ -100,7 +112,8 @@ export interface LinkedEntraIdentity<T extends EntraIdentityRef = EntraIdentityR
  */
 export async function selectLinkedEntraIdentities<T extends EntraIdentityRef>(
   tenantId: string,
-  identities: T[]
+  identities: T[],
+  clientId: SyncedClientScope = undefined
 ): Promise<Array<LinkedEntraIdentity<T>>> {
   if (identities.length === 0) {
     return [];
@@ -120,6 +133,9 @@ export async function selectLinkedEntraIdentities<T extends EntraIdentityRef>(
           'link.entra_object_id': identity.entraObjectId,
         })
         .whereRaw('contact.contact_kind IS DISTINCT FROM ?', ['shared_mailbox'])
+        .modify((builder: Knex.QueryBuilder) => {
+          if (clientId !== undefined) builder.where('contact.client_id', clientId);
+        })
         .select('link.contact_name_id');
 
       if (links.length > 0) {
@@ -157,7 +173,8 @@ export async function excludeSharedMailboxEntraIdentities<T extends EntraIdentit
 /** Contacts an exclusion can actually deactivate; keep preview aligned with the write guard. */
 export async function selectDeactivatableExcludedEntraIdentities<T extends EntraIdentityRef>(
   tenantId: string,
-  identities: T[]
+  identities: T[],
+  clientId: SyncedClientScope = undefined
 ): Promise<Array<LinkedEntraIdentity<T>>> {
   if (identities.length === 0) return [];
 
@@ -176,6 +193,9 @@ export async function selectDeactivatableExcludedEntraIdentities<T extends Entra
           'contact.is_inactive': false,
         })
         .whereNull('contact.entra_sync_status_reason')
+        .modify((builder: Knex.QueryBuilder) => {
+          if (clientId !== undefined) builder.where('contact.client_id', clientId);
+        })
         .select('link.contact_name_id');
       if (links.length > 0) eligible.push({ identity, linkedContactCount: links.length });
     }
@@ -185,16 +205,21 @@ export async function selectDeactivatableExcludedEntraIdentities<T extends Entra
 
 export async function markDisabledEntraUsersInactive(
   tenantId: string,
-  identities: EntraIdentityRef[]
+  identities: EntraIdentityRef[],
+  clientId: SyncedClientScope = undefined
 ): Promise<number> {
   let updated = 0;
   for (const identity of identities) {
-    updated += await markIdentityInactive(tenantId, identity, 'disabled_upstream', false, true);
+    updated += await markIdentityInactive(tenantId, identity, 'disabled_upstream', false, true, clientId);
   }
   return updated;
 }
 
-export async function markExcludedEntraUsersInactive(tenantId: string, identities: EntraIdentityRef[]): Promise<number> {
+export async function markExcludedEntraUsersInactive(
+  tenantId: string,
+  identities: EntraIdentityRef[],
+  clientId: SyncedClientScope = undefined
+): Promise<number> {
   let updated = 0;
   for (const identity of identities) {
     updated += await runWithTenant(tenantId, async () => {
@@ -211,6 +236,9 @@ export async function markExcludedEntraUsersInactive(tenantId: string, identitie
           .whereIn('contact_name_id', contactIds)
           .where({ is_inactive: false })
           .whereNull('entra_sync_status_reason')
+          .modify((builder: Knex.QueryBuilder) => {
+            if (clientId !== undefined) builder.where({ client_id: clientId });
+          })
           .select(['contact_name_id']);
         const eligibleIds = eligibleContacts.map((row: any) => String(row.contact_name_id));
         if (eligibleIds.length === 0) return 0;

@@ -30,6 +30,12 @@ export interface EntraCreatedContactResult {
   /** Present so the result unions narrow cleanly on `action`; creation never counts as an update. */
   fieldsUpdated?: boolean;
   recovered?: boolean;
+  /**
+   * The identity is linked (by an operator's "link anyway", or because the contact was
+   * moved) to a contact at another client, or at none. The link was refreshed; the
+   * contact was not touched, and nothing else in this client's sync may touch it.
+   */
+  outsideSyncedClient?: boolean;
   contactNameId: string;
   linkIdentity: {
     entraTenantId: string;
@@ -195,20 +201,100 @@ async function upsertContactLink(
   return fieldsUpdated;
 }
 
-async function findExistingLinkedContactId(
-  trx: Knex.Transaction,
+interface LinkedIdentityContact {
+  contactNameId: string;
+  clientId: string | null;
+}
+
+async function findExistingLinkedContact(
+  conn: Knex | Knex.Transaction,
   tenantId: string,
   user: EntraSyncUser
-): Promise<string | null> {
-  const existing = await tenantDb(trx, tenantId).table('entra_contact_links')
+): Promise<LinkedIdentityContact | null> {
+  const link = await tenantDb(conn, tenantId).table('entra_contact_links')
     .where({
       entra_tenant_id: user.entraTenantId,
       entra_object_id: user.entraObjectId,
     })
     .orderBy('updated_at', 'desc')
     .first(['contact_name_id']);
+  if (!link?.contact_name_id) return null;
 
-  return existing?.contact_name_id ? String(existing.contact_name_id) : null;
+  const contactNameId = String(link.contact_name_id);
+  const contact = await tenantDb(conn, tenantId).table('contacts')
+    .where({ contact_name_id: contactNameId })
+    .first(['client_id']);
+  return { contactNameId, clientId: contact?.client_id ? String(contact.client_id) : null };
+}
+
+async function findExistingLinkedContactId(
+  trx: Knex | Knex.Transaction,
+  tenantId: string,
+  user: EntraSyncUser
+): Promise<string | null> {
+  return (await findExistingLinkedContact(trx, tenantId, user))?.contactNameId ?? null;
+}
+
+/**
+ * What the sync does with an identity that has no email match at the synced client.
+ * One read-only decision, applied by the real run and reported by the preview, so the
+ * two cannot disagree. The order matters: an identity already linked to a contact is
+ * that contact, whatever its address says now.
+ *
+ * The sync of a client only ever writes to contacts at that client. An identity linked
+ * to a contact elsewhere (an operator's "link anyway", or a contact moved to another
+ * client) stays linked and accounted for, and nothing more.
+ */
+export type UnmatchedEntraUserDecision =
+  | { kind: 'linked_identity'; contactNameId: string; outsideSyncedClient: boolean }
+  | { kind: 'same_client_owner'; owner: ContactEmailOwner }
+  | { kind: 'conflict'; owner: ContactEmailOwner }
+  | { kind: 'free' };
+
+export async function decideUnmatchedEntraUser(
+  conn: Knex | Knex.Transaction,
+  tenantId: string,
+  clientId: string,
+  user: EntraSyncUser
+): Promise<UnmatchedEntraUserDecision> {
+  const linked = await findExistingLinkedContact(conn, tenantId, user);
+  if (linked) {
+    return { kind: 'linked_identity', contactNameId: linked.contactNameId, outsideSyncedClient: linked.clientId !== clientId };
+  }
+  const email = (user.email || user.userPrincipalName || '').trim().toLowerCase();
+  if (!email) return { kind: 'free' };
+  const owner = await resolveContactEmailOwnership(tenantId, email, conn as Knex.Transaction);
+  if (!owner) return { kind: 'free' };
+  return owner.clientId === clientId ? { kind: 'same_client_owner', owner } : { kind: 'conflict', owner };
+}
+
+/** The decision above, read-only, for the preflight. */
+export async function previewUnmatchedEntraUser(
+  tenantId: string,
+  clientId: string,
+  user: EntraSyncUser
+): Promise<UnmatchedEntraUserDecision> {
+  return runWithTenant(tenantId, async () => {
+    const { knex } = await createTenantKnex();
+    return decideUnmatchedEntraUser(knex, tenantId, clientId, user);
+  });
+}
+
+/** Record that the identity was seen, without writing to its contact or moving the link's client. */
+async function touchEntraContactLink(
+  trx: Knex.Transaction,
+  tenantId: string,
+  contactNameId: string,
+  user: EntraSyncUser
+): Promise<void> {
+  const now = trx.fn.now();
+  await tenantDb(trx, tenantId).table('entra_contact_links')
+    .where({
+      entra_tenant_id: user.entraTenantId,
+      entra_object_id: user.entraObjectId,
+      contact_name_id: contactNameId,
+    })
+    .update({ last_seen_at: now, last_synced_at: now, updated_at: now });
 }
 
 /**
@@ -377,25 +463,6 @@ async function reactivateDisabledSharedMailboxContactInTransaction(
   return Number(changed) > 0;
 }
 
-/**
- * Where the sync stands on an email address, decided from who owns it:
- * the same client's contact (primary or additional address) is linked; anyone else's is a conflict.
- * Read-only, so the preflight can answer with exactly the rule the real run applies.
- */
-export async function previewEmailOwnerPolicy(
-  tenantId: string,
-  clientId: string,
-  email: string
-): Promise<{ policy: 'free' } | { policy: 'link'; owner: ContactEmailOwner } | { policy: 'conflict'; owner: ContactEmailOwner }> {
-  return runWithTenant(tenantId, async () => {
-    const owner = await resolveContactEmailOwnership(tenantId, email);
-    if (!owner) return { policy: 'free' as const };
-    return owner.clientId === clientId
-      ? { policy: 'link' as const, owner }
-      : { policy: 'conflict' as const, owner };
-  });
-}
-
 async function reactivateInactiveContactInTransaction(
   trx: Knex.Transaction,
   tenantId: string,
@@ -423,18 +490,6 @@ export async function createContactForEntraUser(
     const normalizedEmail = email.trim().toLowerCase();
 
     return withTransaction(knex, async (trx) => {
-      const linkedContactId = await findExistingLinkedContactId(trx, tenantId, user);
-      if (linkedContactId) {
-        const recovered = await trackContactUpdates(trx, tenantId, [linkedContactId], entraContactEventKeys(user), async () => {
-          const reactivated = user.mailboxKind === 'shared'
-            ? await reactivateDisabledSharedMailboxContactInTransaction(trx, tenantId, linkedContactId)
-            : false;
-          await upsertContactLink(trx, tenantId, clientId, linkedContactId, user, {});
-          return reactivated;
-        });
-        return { contactNameId: linkedContactId, action: 'linked' as const, recovered };
-      }
-
       // Same client: a primary or an additional address both mean "this is that person".
       const linkToSameClientOwner = async (owner: ContactEmailOwner) => {
         const ownerContactId = owner.contactNameId;
@@ -448,18 +503,34 @@ export async function createContactForEntraUser(
           await upsertContactLink(trx, tenantId, clientId, ownerContactId, user, {});
           return reactivatedShared || reactivatedInactive;
         });
-        return { contactNameId: ownerContactId, action: 'linked' as const, recovered };
+        return { contactNameId: ownerContactId, action: 'linked' as const, recovered, outsideSyncedClient: false };
       };
 
-      // One question decides everything below: who owns this address in the tenant?
-      const owner = await resolveContactEmailOwnership(tenantId, normalizedEmail, trx);
-      if (owner && owner.clientId !== clientId) {
+      // One question decides everything below: is this identity already somebody, and if
+      // not, who owns its address in the tenant?
+      const decision = await decideUnmatchedEntraUser(trx, tenantId, clientId, user);
+      if (decision.kind === 'linked_identity') {
+        const linkedContactId = decision.contactNameId;
+        if (decision.outsideSyncedClient) {
+          await touchEntraContactLink(trx, tenantId, linkedContactId, user);
+          return { contactNameId: linkedContactId, action: 'linked' as const, recovered: false, outsideSyncedClient: true };
+        }
+        const recovered = await trackContactUpdates(trx, tenantId, [linkedContactId], entraContactEventKeys(user), async () => {
+          const reactivated = user.mailboxKind === 'shared'
+            ? await reactivateDisabledSharedMailboxContactInTransaction(trx, tenantId, linkedContactId)
+            : false;
+          await upsertContactLink(trx, tenantId, clientId, linkedContactId, user, {});
+          return reactivated;
+        });
+        return { contactNameId: linkedContactId, action: 'linked' as const, recovered, outsideSyncedClient: false };
+      }
+      if (decision.kind === 'conflict') {
         // Another client's contact, or one with no client. Never link across that boundary
         // automatically: the operator decides. The caller queues it and carries on.
-        return { action: 'conflict' as const, owner };
+        return { action: 'conflict' as const, owner: decision.owner };
       }
-      if (owner) {
-        return linkToSameClientOwner(owner);
+      if (decision.kind === 'same_client_owner') {
+        return linkToSameClientOwner(decision.owner);
       }
 
       let createdContactNameId: string | null = null;
@@ -510,7 +581,9 @@ export async function createContactForEntraUser(
 
   return {
     action: createdContact.action,
-    ...(createdContact.action === 'linked' ? { recovered: createdContact.recovered } : {}),
+    ...(createdContact.action === 'linked'
+      ? { recovered: createdContact.recovered, outsideSyncedClient: createdContact.outsideSyncedClient }
+      : {}),
     contactNameId: createdContact.contactNameId,
     linkIdentity: {
       entraTenantId: user.entraTenantId,

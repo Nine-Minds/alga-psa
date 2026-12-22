@@ -853,7 +853,7 @@
           "resolveFailed": "Échec de la résolution de l'élément de file."
         },
         "linkAnyway": {
-          "message": "{{identity}} sera lié à {{name}} chez {{client}}, même si ce contact appartient à un autre client que celui synchronisé. Cette décision est enregistrée à votre nom.",
+          "message": "{{identity}} sera lié à {{name}} chez {{client}}, même si ce contact appartient à un autre client que celui synchronisé. Cette décision est enregistrée à votre nom. Les synchronisations ultérieures de ce client conservent le lien mais ne modifient jamais ce contact : aucune mise à jour de champ, aucun accès au portail client depuis l'annuaire de ce client, et il n'est pas marqué inactif lorsque le compte Microsoft est désactivé.",
           "noClient": "sans client",
           "title": "Lier entre clients ?"
         },
