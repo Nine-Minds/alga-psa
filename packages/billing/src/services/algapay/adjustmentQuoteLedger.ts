@@ -12,6 +12,7 @@ export interface PostedReversal {
   source: SettlementSource;
   paymentId: string;
   transactionId: string;
+  allocationId: string;
   amount: number;
   kind: string;
 }
@@ -114,6 +115,10 @@ export async function readAdjustmentCommitments(
         const reversalTxn = await db.table('transactions').where({ transaction_id: cash.transaction_id }).first();
         requireEvidence(reversalTxn?.invoice_id === invoiceId && reversalTxn.client_id === clientId
           && reversalTxn.currency_code === currency && reversalTxn.type === 'payment_reversal'
+          && reversalTxn.status === 'completed'
+          && reversalTxn.metadata?.algapay_connection_id === reversal.source.connectionId
+          && reversalTxn.metadata?.algapay_transaction_id === reversal.transactionId
+          && reversalTxn.metadata?.algapay_allocation_id === reversal.allocationId
           && minor(reversalTxn.amount, 'cash posting', -amount) === -amount,
         'Reconcile the cash effect with its posted billing transaction.');
         linkedReversals.add(reversal.paymentId);

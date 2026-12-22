@@ -25,6 +25,10 @@ export { calculateSettlementCapacity } from './adjustmentQuoteCalculation';
 
 const REVERSALS = new Set(['refund', 'payment_return', 'dispute_lost']);
 const DISPUTE_LIFECYCLE = new Set(['dispute_opened', 'dispute_won']);
+const REFUND_REFERENCE_FIELDS = ['algapay_refund_id', 'refund_id'] as const;
+// Match String.trim() when selecting refund evidence in PostgreSQL.
+const REFUND_REFERENCE_WHITESPACE = '\t\n\v\f\r \u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005'
+  + '\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000\ufeff';
 const FINANCIAL_EVENTS = [
   'payment.succeeded', 'payment.returned', 'refund.succeeded', 'refund.failed', 'dispute.opened', 'dispute.resolved',
 ];
@@ -40,7 +44,7 @@ function currentInvoiceReference(tenant: string, invoiceId: string): string | un
 }
 
 function refundReferences(metadata: AlgapayTransactionIdentityRow['metadata']) {
-  return [metadata?.algapay_refund_id, metadata?.refund_id]
+  return REFUND_REFERENCE_FIELDS.map(field => metadata?.[field])
     .filter(reference => reference != null)
     .map(reference => typeof reference === 'string' ? reference.trim() : reference);
 }
@@ -65,14 +69,6 @@ function readPendingRefunds(
     const postedId = postedRefundIds.get(txn);
     return postedId === undefined ? refundReferences(txn.metadata).filter(Boolean) : [postedId];
   };
-  // A verified posting can be linked directly to the ledger without a command.
-  const failedRefundKeys = new Set(transactions
-    .filter(txn => txn.transaction_kind === 'refund_failed' && txn.applied_at)
-    .flatMap(txn => referencesFor(txn).map(reference => JSON.stringify([txn.connection_id, reference]))));
-  requireEvidence([...postedRefundIds].every(([txn, reference]) => !failedRefundKeys.has(
-    JSON.stringify([txn.connection_id, reference]),
-  )), 'Reconcile a posted refund with a conflicting failure.');
-
   const groups = new Set<RefundGroup>();
   const byAlias = new Map<string, RefundGroup>();
   for (const command of commands) {
@@ -262,7 +258,7 @@ async function loadQuoteState(trx: Knex.Transaction, tenant: string, ids: Adjust
   const source = sources.find(row => row.connectionId === selected.connection_id && row.allocationId === selected.allocation_id);
   if (!source) throw new AdjustmentQuoteError('ineligible_settlement', 'Choose a settled AlgaPay payment allocation on this invoice.');
 
-  const reversals = new Map<string, PostedReversal & { allocationId: string }>();
+  const reversals = new Map<string, PostedReversal>();
   const reversalReferences = new Set<string>();
   const postedRefundIds = new Map<AlgapayTransactionIdentityRow, string>();
   for (const txn of transactions.filter(row => REVERSALS.has(row.transaction_kind)
@@ -274,12 +270,14 @@ async function loadQuoteState(trx: Knex.Transaction, tenant: string, ids: Adjust
     const amount = minor(txn.amount_minor, 'reversal', 1);
     const originalLocalPaymentId = txn.metadata?.original_alga_payment_id;
     const paymentDelegationId = reversalPayment?.metadata?.algapay_delegation_id;
+    const correctionKind = reversalPayment?.metadata?.correction_kind;
     requireEvidence(original && REVERSALS.has(txn.transaction_kind) && txn.applied_at && allocation?.applied_at
       && (txn.delegation_id == null || txn.delegation_id === original.delegationId)
       && (paymentDelegationId == null || paymentDelegationId === original.delegationId)
       && txn.currency_code === currency && allocation.currency_code === currency
       && minor(allocation.amount_minor, 'reversal allocation', 1) === amount
       && reversalPayment?.payment_method === ALGAPAY_PROVIDER && reversalPayment.status === 'reversed'
+      && (correctionKind === undefined || correctionKind === txn.transaction_kind)
       && minor(reversalPayment.amount, 'negative payment', -amount) === -amount
       && txn.metadata?.alga_payment_id === reversalPayment.payment_id
       && (originalLocalPaymentId == null || originalLocalPaymentId === original.paymentId)
@@ -323,15 +321,7 @@ async function loadQuoteState(trx: Knex.Transaction, tenant: string, ids: Adjust
     || sources.some(row => row.paymentId === payment.payment_id) || reversals.has(payment.payment_id)),
   'Reconcile an AlgaPay invoice payment with no verifiable settlement or reversal.');
 
-  const opaqueInvoiceRef = currentInvoiceReference(tenant, invoiceId);
-  const publishedReferences = pay.commandOutbox()
-    .where({ operation: ALGAPAY_OPERATION_PAYMENT_REQUEST_PUBLISH, status: 'succeeded' })
-    .whereIn('connection_id', connectionIds)
-    .whereRaw("payload->>'external_reference' IS NOT NULL")
-    .select('connection_id', trx.raw("payload->>'external_reference'"));
-  const inboxReferenceKey = ['connection_id', 'external_reference'];
-  const inboxUuid = "lower(regexp_replace(external_reference, '^[[:space:]]+|[[:space:]]+$', '', 'g'))";
-  const [disputes, discrepancies, commands, unresolvedEvents, ledger, lines, policy] = await Promise.all([
+  const [disputes, discrepancies, commands, ledger, lines, policy] = await Promise.all([
     pay.disputes().andWhere(query => query.where({ invoice_id: invoiceId }).orWhereIn('delegation_id', delegationIds)
       .orWhere(q => q.whereIn('connection_id', connectionIds).whereIn('original_transaction_id', transactionIds))),
     pay.reconciliationDiscrepancies()
@@ -344,29 +334,6 @@ async function loadQuoteState(trx: Knex.Transaction, tenant: string, ids: Adjust
         .orWhere(q => q.whereIn('connection_id', connectionIds).where(inner => inner
           .whereRaw("payload->>'original_transaction_id' = ANY(?::text[])", [sources.map(row => row.transactionId)])
           .orWhereRaw("payload->>'payment_id' = ANY(?::text[])", [sources.map(row => row.remotePaymentId)])))),
-    pay.eventInbox().whereIn('connection_id', connectionIds).whereIn('status', ['received', 'quarantined'])
-      .whereIn('event_type', FINANCIAL_EVENTS)
-      .andWhere(query => {
-        query.whereIn('request_id', delegations.flatMap(row => row.remote_request_id ?? []))
-          .orWhereRaw(`${inboxUuid} = ?`, [invoiceId])
-          .orWhereIn(inboxReferenceKey, publishedReferences.clone().whereRaw("payload->>'invoice_id' = ?", [invoiceId]))
-          .orWhereRaw("payload->>'original_transaction_id' = ANY(?::text[])", [sources.map(row => row.transactionId)])
-          .orWhereRaw("payload->>'payment_id' = ANY(?::text[])", [sources.map(row => row.remotePaymentId)]);
-        for (const { connection_id, delegation_id } of delegations) {
-          query.orWhere(match => match.where({ connection_id }).whereRaw(`${inboxUuid} = ?`, [delegation_id]));
-        }
-        if (opaqueInvoiceRef) {
-          query.orWhere('external_reference', opaqueInvoiceRef);
-        } else {
-          // With no current reference, hold opaque invoice evidence whose owner
-          // cannot be established from a successful publish on this connection.
-          query.orWhere(match => match
-            .whereRaw('external_reference ~ ?', ['^inv_[0-9a-f]{40}$'])
-            .whereNotIn(inboxReferenceKey, publishedReferences.clone()
-              .whereRaw("payload->>'invoice_id' ~ ?", ['^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$'])));
-        }
-      })
-      .select('connection_id', 'event_id'),
     readAdjustmentCommitments(trx, tenant, invoiceId, clientId, profileId, currency, sources, reversals),
     readFinalizedAdjustmentLines(trx, tenant, { ...invoice, gross: invoiceGross, tax: minor(invoice.tax, 'invoice tax') }),
     resolveCreditDrawdownPolicy(trx, tenant, clientId),
@@ -450,6 +417,74 @@ async function loadQuoteState(trx: Knex.Transaction, tenant: string, ids: Adjust
           && matchingTxn(reversal.source.connectionId, reversal.transactionId)?.delegation_id === row.delegation_id))),
   'Reconcile conflicting settlement or reversal evidence on the invoice.');
 
+  const refundIdsByConnection = new Map<string, string[]>();
+  for (const [txn, refundId] of postedRefundIds) {
+    const ids = refundIdsByConnection.get(txn.connection_id) ?? [];
+    ids.push(refundId);
+    refundIdsByConnection.set(txn.connection_id, ids);
+  }
+  // Applied failures can name another settlement and still contradict a
+  // verified refund. Select only matching identities on the refund's connection.
+  const conflictingFailure = refundIdsByConnection.size && await pay.transactionIdentities()
+    .where({ transaction_kind: 'refund_failed' }).whereNotNull('applied_at')
+    .andWhere(query => {
+      for (const [connection_id, refundIds] of refundIdsByConnection) {
+        query.orWhere(match => match.where({ connection_id }).andWhere(reference => {
+          for (const field of REFUND_REFERENCE_FIELDS) {
+            reference.orWhereRaw(
+              "jsonb_typeof(metadata->?) = 'string' AND btrim(metadata->>?, ?) = ANY(?::text[])",
+              [field, field, REFUND_REFERENCE_WHITESPACE, refundIds],
+            );
+          }
+        }));
+      }
+    }).first('transaction_id');
+  requireEvidence(!conflictingFailure, 'Reconcile a posted refund with a conflicting failure.');
+
+  const opaqueInvoiceRef = currentInvoiceReference(tenant, invoiceId);
+  const publishedReferences = pay.commandOutbox()
+    .where({ operation: ALGAPAY_OPERATION_PAYMENT_REQUEST_PUBLISH, status: 'succeeded' })
+    .whereIn('connection_id', connectionIds)
+    .whereRaw("payload->>'external_reference' IS NOT NULL")
+    .select('connection_id', trx.raw("payload->>'external_reference'"));
+  const inboxReferenceKey = ['connection_id', 'external_reference'];
+  const inboxUuid = "lower(regexp_replace(external_reference, '^[[:space:]]+|[[:space:]]+$', '', 'g'))";
+  const unresolvedEvents = await pay.eventInbox().whereIn('connection_id', connectionIds).whereIn('status', ['received', 'quarantined'])
+      .whereIn('event_type', FINANCIAL_EVENTS)
+      .andWhere(query => {
+        query.whereRaw(`${inboxUuid} = ?`, [invoiceId])
+          .orWhereIn(inboxReferenceKey, publishedReferences.clone().whereRaw("payload->>'invoice_id' = ?", [invoiceId]));
+        for (const connection_id of connectionIds) {
+          const settlements = sources.filter(row => row.connectionId === connection_id);
+          const requestIds = delegations.filter(row => row.connection_id === connection_id)
+            .flatMap(row => row.remote_request_id ?? []);
+          const refundIds = refundIdsByConnection.get(connection_id) ?? [];
+          const disputeIds = disputes.filter(row => row.connection_id === connection_id).map(row => row.dispute_id);
+          const reversalIds = [...reversals.values()].filter(row => row.source.connectionId === connection_id)
+            .map(row => row.transactionId);
+          query.orWhere(onConnection => onConnection.where({ connection_id }).andWhere(match => match
+            .whereIn('request_id', requestIds)
+            .orWhereRaw("payload->>'original_transaction_id' = ANY(?::text[])", [settlements.map(row => row.transactionId)])
+            .orWhereRaw("payload->>'payment_id' = ANY(?::text[])", [settlements.map(row => row.remotePaymentId)])
+            .orWhereRaw("btrim(payload->>'refund_id', ?) = ANY(?::text[])", [REFUND_REFERENCE_WHITESPACE, refundIds])
+            .orWhereRaw("payload->>'dispute_id' = ANY(?::text[])", [disputeIds])
+            .orWhereRaw("payload->>'transaction_id' = ANY(?::text[])", [reversalIds])));
+        }
+        for (const { connection_id, delegation_id } of delegations) {
+          query.orWhere(match => match.where({ connection_id }).whereRaw(`${inboxUuid} = ?`, [delegation_id]));
+        }
+        if (opaqueInvoiceRef) {
+          query.orWhere('external_reference', opaqueInvoiceRef);
+        } else {
+          // With no current reference, hold opaque invoice evidence whose owner
+          // cannot be established from a successful publish on this connection.
+          query.orWhere(match => match
+            .whereRaw('external_reference ~ ?', ['^inv_[0-9a-f]{40}$'])
+            .whereNotIn(inboxReferenceKey, publishedReferences.clone()
+              .whereRaw("payload->>'invoice_id' ~ ?", ['^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$'])));
+        }
+      })
+      .select('connection_id', 'event_id');
   requireEvidence(unresolvedEvents.every(event => discrepancies.some(row => row.status === 'resolved'
     && row.connection_id === event.connection_id && row.event_id === event.event_id)),
   'Reconcile an unprocessed or quarantined AlgaPay financial event on this settlement.');
