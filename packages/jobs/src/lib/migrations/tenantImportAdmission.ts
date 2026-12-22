@@ -4,7 +4,7 @@ import { hasPermission } from '@alga-psa/auth/rbac';
 import { ApplierContext } from './apply/context';
 import { MigrationLedger } from './apply/MigrationLedger';
 import { reconcileTransfer, type ComparedRecord } from './apply/reconcileTransfer';
-import { findOwnWork, readBaselineRows } from './tenantImportFreshness';
+import { findOwnWork, readBaselineRows, sourceAlreadyReceived } from './tenantImportFreshness';
 import { loadReview, saveReport } from './tenantImportReview';
 import { seatSubjects } from './technicianUserMapping';
 import { configureTicketReferences } from './transferTicketReferences';
@@ -80,17 +80,18 @@ async function lockedJob(trx: Knex.Transaction, tenant: string, jobId: string): 
 }
 
 /** Stores why this tenant cannot take the package now, as a new check would find it, and withdraws the start. */
-async function refuseUnusableTenant(knex: Knex, tenant: string, jobId: string, review: TenantImportReview): Promise<'ON_HOLD' | 'NOT_FRESH' | null> {
+async function refuseUnusableTenant(knex: Knex, tenant: string, jobId: string, review: TenantImportReview): Promise<'ON_HOLD' | 'NOT_FRESH' | 'CHANGED' | null> {
   const own = tenantDb(knex, tenant);
   const target = await own.table('tenants').first('suspended_at');
-  const found = await findOwnWork(knex, tenant);
   const held = Boolean(target?.suspended_at);
-  if (!held && !found.length) return null;
-  await saveReport(knex, tenant, jobId, REVIEW_REPORT, held
-    ? { ...review, state: 'blocked', blockers: [{ code: 'TENANT_SUSPENDED' }], found: [] } : { ...review, state: 'not_fresh', found });
+  const blocker = held ? 'TENANT_SUSPENDED' : await sourceAlreadyReceived(knex, tenant, jobId) ? 'SOURCE_ALREADY_IMPORTED' : null;
+  const found = blocker ? [] : await findOwnWork(knex, tenant);
+  if (!blocker && !found.length) return null;
+  await saveReport(knex, tenant, jobId, REVIEW_REPORT, blocker
+    ? { ...review, state: 'blocked', blockers: [{ code: blocker }], found: [] } : { ...review, state: 'not_fresh', found });
   await own.table('migration_jobs').where({ migration_job_id: jobId })
-    .update({ state: held ? 'blocked' : 'transfer_review', target_policies: '{}', error: null, updated_at: knex.fn.now() });
-  return held ? 'ON_HOLD' : 'NOT_FRESH';
+    .update({ state: blocker ? 'blocked' : 'transfer_review', target_policies: '{}', error: null, updated_at: knex.fn.now() });
+  return held ? 'ON_HOLD' : blocker ? 'CHANGED' : 'NOT_FRESH';
 }
 
 /** Check the package against this tenant again; the caller schedules it. */
@@ -108,7 +109,7 @@ export async function reopenTenantImportReview(knex: Knex, tenant: string, migra
   });
 }
 
-/** Preparations still waiting are skipped while the tenant is held, so each says so instead of appearing to run. */
+/** Work still waiting is skipped while the tenant is held, so each job says so instead of appearing to run. */
 async function withdrawWaiting(trx: Knex.Transaction, tenant: string, heldFor: string): Promise<void> {
   const own = tenantDb(trx, tenant);
   const waiting = await own.table('migration_jobs').where({ state: 'uploaded' }).whereNull('records_import')
@@ -122,6 +123,10 @@ async function withdrawWaiting(trx: Knex.Transaction, tenant: string, heldFor: s
       updated_at: trx.fn.now(),
     });
   }
+  // A reviewed import whose turn never came can be run again after the hold. Imports of records recover by themselves.
+  const queued = () => own.table('migration_jobs').where({ state: 'queued' }).whereNull('records_import').whereNot({ migration_job_id: heldFor });
+  await queued().whereNotNull('cancel_requested_at').update({ state: 'cancelled', completed_at: trx.fn.now(), updated_at: trx.fn.now() });
+  await queued().update({ state: 'ready', job_id: null, queued_at: null, updated_at: trx.fn.now() });
 }
 
 /**
@@ -165,7 +170,7 @@ export async function admitTenantImport(knex: Knex, input: {
  * The last check before the first write, under the tenant's lock. From here until the admin
  * confirms, the tenant is held: no email, scheduled job, API key or webhook runs for it.
  * All the apply needs is stored with the hold, so a held tenant can always be resumed.
- * Returns false when the tenant was put to use or on hold since the admin started the import.
+ * Returns false when the tenant was put to use, on hold or already given this source since the admin started the import.
  */
 export async function beginTenantImport(knex: Knex, tenant: string, migrationJobId: string): Promise<boolean> {
   return knex.transaction(async trx => {

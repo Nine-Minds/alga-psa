@@ -1,10 +1,12 @@
 /** @vitest-environment jsdom */
 import React from 'react';
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import { afterEach, expect, it, vi } from 'vitest';
 import de from '../../../public/locales/de/msp/billing-settings.json';
+import deSettings from '../../../public/locales/de/msp/settings.json';
 import en from '../../../public/locales/en/msp/billing-settings.json';
+import enSettings from '../../../public/locales/en/msp/settings.json';
 import es from '../../../public/locales/es/msp/billing-settings.json';
 import fr from '../../../public/locales/fr/msp/billing-settings.json';
 import itLocale from '../../../public/locales/it/msp/billing-settings.json';
@@ -53,8 +55,9 @@ vi.mock('@alga-psa/ui/components/CustomSelect', () => ({ __esModule: true, defau
 vi.mock('@alga-psa/ui/components/CurrencyPicker', () => ({ __esModule: true, default: ({ id, value, onValueChange }: any) => <select id={id} value={value} onChange={(event) => onValueChange(event.target.value)}><option value="CAD">CAD</option></select> }));
 vi.mock('@alga-psa/ui/components/DatePicker', () => ({ DatePicker: () => null }));
 vi.mock('@alga-psa/ui/components/SpreadsheetColumnMappingStep', () => ({ SpreadsheetColumnMappingStep: () => null }));
-vi.mock('@alga-psa/ui/lib/i18n/client', () => ({ useTranslation: () => ({ t: (key: string, options?: any) => {
-  const value = key.split('.').reduce((current: any, part) => current?.[part], mocks.translations[mocks.locale]);
+vi.mock('@alga-psa/ui/lib/i18n/client', () => ({ useTranslation: (namespace: string) => ({ t: (key: string, options?: any) => {
+  const texts = namespace === 'msp/settings' ? settings : mocks.translations;
+  const value = key.split('.').reduce((current: any, part) => current?.[part], texts[mocks.locale]);
   return typeof value === 'string' ? value.replace(/\{\{(\w+)\}\}/g, (_match, name) => String(options?.[name] ?? '')) : options?.defaultValue ?? key;
 } }) }));
 vi.mock('@alga-psa/ui/lib/currency/useCurrencyFormat', () => ({ useCurrencyFormat: () => ({ money: (amount: number) => String(amount), moneySigned: (amount: number) => String(amount) }) }));
@@ -80,6 +83,7 @@ afterEach(() => {
 });
 
 mocks.translations = { de, en, es, fr, it: itLocale, nl, pl, pt, sv, xx, yy };
+const settings: Record<string, any> = { de: deSettings, en: enSettings };
 
 it('keeps the reopened job report when an earlier report arrives late', async () => {
   let finishEarlier!: (report: unknown) => void;
@@ -95,6 +99,27 @@ it('keeps the reopened job report when an earlier report arrives late', async ()
   expect(screen.queryByText('Old job report')).toBeNull();
   expect(screen.getByText('New job report')).toBeInTheDocument();
   expect(mocks.onApplied).toHaveBeenCalledTimes(1);
+});
+
+it.each([
+  ['TENANT_IMPORT_ACTIVE', 'tenantImportActive'],
+  ['AMP_LIMIT_EXCEEDED', 'tooLarge'],
+])('says in the reader\'s language why an upload was refused with %s', async (code, key) => {
+  for (const locale of ['en', 'de']) {
+    mocks.locale = locale;
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => String(input).endsWith('/inspect')
+      ? { ok: true, json: async () => ({ headers: ['SKU', 'Name', 'Price'], sampleRows: [], mapping: { SKU: 'sku', Name: 'name', Price: 'price' } }) }
+      : { ok: false, json: async () => ({ error: code }) }));
+    render(<PriceBookImportDialog isOpen onClose={vi.fn()} onApplied={mocks.onApplied} />);
+    fireEvent.change(document.getElementById('price-book-import-file')!, { target: { files: [new File(['SKU,Name,Price\nR-1,Router,12.50\n'], 'prices.csv', { type: 'text/csv' })] } });
+    fireEvent.change(document.getElementById('price-book-import-name')!, { target: { value: 'June rates' } });
+    fireEvent.click(document.getElementById('price-book-import-inspect')!);
+    await waitFor(() => expect(document.getElementById('price-book-import-upload')).not.toBeNull());
+    fireEvent.click(document.getElementById('price-book-import-upload')!);
+    const sentence = settings[locale].importExport.migration.errors[key].replace('{{megabytes}}', '64');
+    await waitFor(() => expect(document.getElementById('price-book-import-error')).toHaveTextContent(sentence));
+    cleanup();
+  }
 });
 
 it('recovers the returned queued job id through completion when an upload resolves to an in-flight job', async () => {

@@ -2995,7 +2995,7 @@
         "snipeItPullFailed": "Kunde inte hämta data från Snipe-IT. Kontrollera bas-URL, anslutning och API-token.",
         "recordTypeInvalid": "Välj posttyper som är tillgängliga för den här källan.",
         "recordTypeRequired": "Det går inte att utesluta en obligatorisk posttyp.",
-        "tenantImportActive": "En fullständig import till den här arbetsytan är inte klar. Öppna den i listan för att återuppta eller bekräfta den och starta sedan en annan import."
+        "tenantImportActive": "En fullständig import till den här arbetsytan är inte klar. Öppna den under Inställningar > Import/export > Importer för att återuppta eller bekräfta den och starta sedan en annan import."
       },
       "carried": {
         "title": "Bevarad historik",
@@ -4087,6 +4087,7 @@
       "blockers": {
         "unknown": "Paketet passar inte den här arbetsytan ({{code}}). Exportera arbetsytan igen och kontakta supporten om felet kvarstår.",
         "TENANT_SUSPENDED": "Den här arbetsytan är spärrad, eller så är en annan fullständig import inte klar. Öppna den importen i listan för att återuppta eller bekräfta den.",
+        "SOURCE_ALREADY_IMPORTED": "Den här arbetsytan har redan tagit emot poster från samma källa vid en tidigare import. En andra import från den källan kan inte slutföras här, även om posterna har tagits bort. Skapa en annan ny arbetsyta och importera paketet där.",
         "TENANT_PRODUCT_UNSUPPORTED": "Den här arbetsytan använder AlgaDesk. En fullständig import kräver en arbetsyta med AlgaPSA.",
         "TRANSFER_SOURCE_UNSUPPORTED": "Paketet kommer inte från exporten av en Alga-arbetsyta. Exportera arbetsytan igen under Inställningar > Import/export > Exporter.",
         "TRANSFER_SOURCE_EQUALS_TARGET": "Paketet exporterades från samma arbetsyta. Logga in i den nya arbetsytan och ladda upp det där.",

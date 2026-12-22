@@ -135,6 +135,35 @@ export async function findOwnWork(knex: Knex, tenant: string): Promise<NamedReco
   return findings;
 }
 
+/**
+ * The sources this tenant already received records from, or is receiving them from now.
+ *
+ * The ledger knows a record by its source, not by the import that brought it: a second import
+ * from one source would leave out every record it knows, even one deleted here since, and could
+ * never match its package. It is decided before the tenant is held, which nothing would end.
+ */
+export async function receivedSources(knex: Knex, tenant: string, exceptJobId?: string): Promise<Set<string>> {
+  const own = tenantDb(knex, tenant);
+  const others = (query: Knex.QueryBuilder) => { if (exceptJobId) query.whereNot({ migration_job_id: exceptJobId }); };
+  // Running jobs first: one that ends in between has its records in the ledger.
+  const running: string[] = await own.table('migration_jobs').whereIn('state', ['queued', 'applying']).modify(others).pluck('migration_job_id');
+  const arriving: string[] = running.length
+    ? await own.table('migration_staged_records').whereIn('migration_job_id', running).distinct('namespace').pluck('namespace') : [];
+  const received: string[] = await own.table('migration_identity_mappings')
+    .where(query => { if (exceptJobId) query.whereNull('migration_job_id').orWhereNot({ migration_job_id: exceptJobId }); })
+    .distinct('namespace').pluck('namespace');
+  return new Set([...arriving, ...received]);
+}
+
+/** Whether the staged records of a job come from a source this tenant already received records from. */
+export async function sourceAlreadyReceived(knex: Knex, tenant: string, jobId: string): Promise<boolean> {
+  const received = await receivedSources(knex, tenant, jobId);
+  if (!received.size) return false;
+  const staged: string[] = await tenantDb(knex, tenant).table('migration_staged_records')
+    .where({ migration_job_id: jobId }).distinct('namespace').pluck('namespace');
+  return staged.some(namespace => received.has(namespace));
+}
+
 /** What the tenant held when its import started, by table. */
 export type TenantBaseline = Readonly<Record<string, readonly string[]>>;
 

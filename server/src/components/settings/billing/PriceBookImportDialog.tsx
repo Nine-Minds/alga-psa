@@ -32,6 +32,8 @@ import {
   type PriceBookImportReport,
   type PriceBookPreviewRow,
 } from '@/lib/migrations/priceBookImportActions';
+import { MAX_PRICE_BOOK_UPLOAD_BYTES } from '@/lib/migrations/priceBookUploadLimits';
+import { migrationUploadErrorCopy } from '@/components/settings/migrations/migrationUi';
 import type { CatalogPriceOutcome } from '@/lib/migrations/types';
 import type { MarketplaceCostSourceKind } from '@enterprise/lib/integrations/marketplace/catalogMappingContracts';
 import type {
@@ -94,6 +96,7 @@ const nextMonthBoundary = (): Date => {
 
 export default function PriceBookImportDialog({ isOpen, onClose, onApplied, savedJobId = null, marketplaceSubscriptionsEnabled: marketplaceSubscriptionsEnabledProp = false }: Props): React.JSX.Element {
   const { t } = useTranslation('msp/billing-settings');
+  const { t: tImport } = useTranslation('msp/settings');
   const format = useCurrencyFormat();
   const [serverMarketplaceEnabled, setServerMarketplaceEnabled] = React.useState(false);
   const marketplaceSubscriptionsEnabled = marketplaceSubscriptionsEnabledProp || serverMarketplaceEnabled;
@@ -208,7 +211,10 @@ export default function PriceBookImportDialog({ isOpen, onClose, onApplied, save
         body: file,
       });
       const body = await response.json();
-      if (!response.ok) throw new Error(body.message ?? body.error ?? 'AMP_SPREADSHEET_FAILED');
+      if (!response.ok) {
+        const { key, defaultValue } = migrationUploadErrorCopy(body.error ?? 'AMP_SPREADSHEET_FAILED');
+        throw new Error(body.message ?? tImport(key, { defaultValue, megabytes: MAX_PRICE_BOOK_UPLOAD_BYTES / 1024 / 1024 }));
+      }
       if (generation !== responseGeneration.current) return;
       setJobId(body.migrationJobId);
       await loadPreview(body.migrationJobId, false, generation);

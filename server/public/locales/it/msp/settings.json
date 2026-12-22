@@ -2995,7 +2995,7 @@
         "snipeItPullFailed": "Impossibile estrarre i dati da Snipe-IT. Verifica URL di base, connettività e token API.",
         "recordTypeInvalid": "Scegli i tipi di record disponibili per questa origine.",
         "recordTypeRequired": "Non puoi escludere un tipo di record obbligatorio.",
-        "tenantImportActive": "Un’importazione completa in questo spazio di lavoro non è terminata. La apra nell’elenco per riprenderla o confermarla, poi avvii un’altra importazione."
+        "tenantImportActive": "Un’importazione completa in questo spazio di lavoro non è terminata. La apra in Impostazioni > Importa/Esporta > Importazioni per riprenderla o confermarla, poi avvii un’altra importazione."
       },
       "carried": {
         "title": "Cronologia conservata",
@@ -4087,6 +4087,7 @@
       "blockers": {
         "unknown": "Il pacchetto non è adatto a questo spazio di lavoro ({{code}}). Esporti di nuovo lo spazio di lavoro e contatti l’assistenza se il problema persiste.",
         "TENANT_SUSPENDED": "Questo spazio di lavoro è in attesa, oppure un’altra importazione completa non è terminata. Apra quell’importazione nell’elenco per riprenderla o confermarla.",
+        "SOURCE_ALREADY_IMPORTED": "Questo spazio di lavoro ha già ricevuto record dalla stessa origine in un’importazione precedente. Una seconda importazione da quell’origine non può essere completata qui, anche se quei record sono stati eliminati. Crei un altro spazio di lavoro nuovo e importi lì il pacchetto.",
         "TENANT_PRODUCT_UNSUPPORTED": "Questo spazio di lavoro usa AlgaDesk. Un’importazione completa richiede uno spazio di lavoro con AlgaPSA.",
         "TRANSFER_SOURCE_UNSUPPORTED": "Il pacchetto non proviene dall’esportazione di uno spazio di lavoro Alga. Esporti di nuovo lo spazio di lavoro in Impostazioni > Importa/Esporta > Esportazioni.",
         "TRANSFER_SOURCE_EQUALS_TARGET": "Il pacchetto è stato esportato da questo stesso spazio di lavoro. Acceda al nuovo spazio di lavoro e lo carichi lì.",

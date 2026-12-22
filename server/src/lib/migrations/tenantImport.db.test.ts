@@ -679,12 +679,88 @@ describe('what a tenant admin cannot import, and who cannot', () => {
       expect(await rows('migration_identity_mappings', target.tenant, { migration_job_id: id })).toHaveLength(0);
     }
 
-    // Checking again finds the restored work once the first import is confirmed.
+    // Once the first import is confirmed, the tenant holds this source already.
     expect(await recheckTenantImport(second)).toEqual({ ok: false, code: 'ON_HOLD' });
     expect(await confirmTenantImport(first)).toEqual({ ok: true });
     expect(await recheckTenantImport(second)).toEqual({ ok: true });
     await work();
-    expect(await stageOf(second)).toBe('not_fresh');
+    expect(await stageOf(second)).toBe('blocked');
+    expect((await getTenantImport(second))!.review).toMatchObject({ blockers: [{ code: 'SOURCE_ALREADY_IMPORTED' }], found: [] });
+  });
+
+  it('refuses a second export of a source before the tenant is held, even when nothing of the first is left', async () => {
+    const small = await createWorkspace('community', 'Small source'), target = await freshTarget();
+    await finishTicketing(small, 'Support');
+    await insert('clients', small.tenant, { client_id: randomUUID(), client_name: 'First client', default_currency_code: 'USD' });
+    const first = await uploadPackage(target, (await exportPackage(small)).bytes);
+    expect(await start(first)).toEqual({ ok: true });
+    await work();
+    expect(await confirmTenantImport(first)).toEqual({ ok: true });
+
+    await insert('clients', small.tenant, { client_id: randomUUID(), client_name: 'Added later', default_currency_code: 'USD' });
+    const again = (await exportPackage(small)).bytes;
+    const second = await uploadPackage(target, again);
+    const refused = { started: null, held: false, review: { state: 'blocked', blockers: [{ code: 'SOURCE_ALREADY_IMPORTED' }], found: [] } };
+    const expectRefused = async (id: string) => {
+      expect((await getTenantImport(id))!).toMatchObject(refused);
+      expect(await jobOf(target, id)).toMatchObject({ state: 'blocked', target_policies: {} });
+      expect(await only('tenants', target.tenant)).toMatchObject({ suspended_at: null, suspended_reason: null });
+    };
+    await expectRefused(second);
+    expect(await start(second)).toEqual({ ok: false, code: 'CHANGED' });
+    // Deleting what arrived does not make the ledger forget it.
+    await rows('clients', target.tenant, { client_name: 'First client' }).delete();
+    expect(await recheckTenantImport(second)).toEqual({ ok: true });
+    await work();
+    await expectRefused(second);
+    // Another new tenant takes the same package.
+    const other = await uploadPackage(await freshTarget(), again);
+    expect((await getTenantImport(other))!.review!.state).toBe('ready');
+  });
+
+  it('finds records of the same source that arrive between the start and the hold, and frees another import that was queued', async () => {
+    const target = await freshTarget();
+    const migrationJobId = await uploadPackage(target, bytes);
+    const namespace = `alga:${source.tenant}`;
+    const partial = { migration_job_id: randomUUID(), owner_user_id: target.admin, source_file_name: 'partial.amp', state: 'applying' };
+    const expectRefused = async (during: () => Promise<unknown>) => {
+      expect(await start(migrationJobId)).toEqual({ ok: true });
+      const planned = vi.spyOn(MigrationPlanner.prototype, 'preflight').mockImplementationOnce(async () => {
+        await during();
+        return { state: 'ready', plan: [], preflightedAt: '', issues: [] };
+      });
+      try { await work(); } finally { planned.mockRestore(); }
+      expect((await getTenantImport(migrationJobId))!).toMatchObject({ started: null, held: false, review: { state: 'blocked', blockers: [{ code: 'SOURCE_ALREADY_IMPORTED' }] } });
+      expect(await only('tenants', target.tenant)).toMatchObject({ suspended_at: null });
+    };
+    const recheck = async () => {
+      expect(await recheckTenantImport(migrationJobId)).toEqual({ ok: true });
+      await work();
+      expect((await getTenantImport(migrationJobId))!.review!.state).toBe('ready');
+    };
+    // A partial import of the source is writing, and has nothing in the ledger yet.
+    await expectRefused(async () => {
+      await insert('migration_jobs', target.tenant, partial);
+      await insert('migration_staged_records', target.tenant, { migration_job_id: partial.migration_job_id, entity_type: 'organizations', namespace, package_record_id: 'one', source_record_id: 'one', payload: '{}' });
+    });
+    await rows('migration_staged_records', target.tenant, { migration_job_id: partial.migration_job_id }).delete();
+    await recheck();
+    await expectRefused(() => insert('migration_identity_mappings', target.tenant, { namespace, entity_type: 'organizations', source_record_id: 'one', target_entity_type: 'clients', target_entity_id: randomUUID(), migration_job_id: partial.migration_job_id }));
+    await rows('migration_identity_mappings', target.tenant).delete();
+    await recheck();
+
+    // Another source does not stand in the way. Its turn would be skipped during the hold, so it waits to be run again.
+    const cancelled = { ...partial, migration_job_id: randomUUID() };
+    for (const [job, more] of [[partial, { cancel_requested_at: null }], [cancelled, { cancel_requested_at: new Date() }]] as const) {
+      if (job === cancelled) await insert('migration_jobs', target.tenant, cancelled);
+      await rows('migration_jobs', target.tenant, { migration_job_id: job.migration_job_id }).update({ state: 'queued', job_id: randomUUID(), queued_at: new Date(), ...more });
+    }
+    expect(await start(migrationJobId)).toEqual({ ok: true });
+    await work();
+    expect((await jobOf(target, migrationJobId)).state).toBe('completed');
+    expect(await jobOf(target, partial.migration_job_id)).toMatchObject({ state: 'ready', job_id: null, queued_at: null });
+    expect(await jobOf(target, cancelled.migration_job_id)).toMatchObject({ state: 'cancelled' });
+    expect(await confirmTenantImport(migrationJobId)).toEqual({ ok: true });
   });
 
   it('gives a restored ticket a free number when its own is taken, and keeps the folders of a record opened meanwhile', async () => {

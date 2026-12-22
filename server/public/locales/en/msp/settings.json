@@ -2995,7 +2995,7 @@
         "snipeItPullFailed": "Could not pull data from Snipe-IT. Check the base URL, connectivity, and API token.",
         "recordTypeInvalid": "Choose record types available for this source.",
         "recordTypeRequired": "A required record type cannot be excluded.",
-        "tenantImportActive": "A full import into this workspace is not finished. Open it in the list to resume or confirm it, then start another import."
+        "tenantImportActive": "A full import into this workspace is not finished. Open it under Settings > Import/Export > Imports to resume or confirm it, then start another import."
       },
       "carried": {
         "title": "History retained",
@@ -4087,6 +4087,7 @@
       "blockers": {
         "unknown": "The package does not fit this workspace ({{code}}). Export the workspace again, and contact support if this stays.",
         "TENANT_SUSPENDED": "This workspace is on hold, or another full import into it is not finished. Open that import in the list to resume or confirm it.",
+        "SOURCE_ALREADY_IMPORTED": "This workspace already received records from the same source in an earlier import. A second import from it cannot be completed here, even if those records were deleted. Create another new workspace and import the package there.",
         "TENANT_PRODUCT_UNSUPPORTED": "This workspace uses AlgaDesk. A full import needs a workspace with AlgaPSA.",
         "TRANSFER_SOURCE_UNSUPPORTED": "The package was not made by the export of an Alga workspace. Export the workspace again under Settings > Import/Export > Exports.",
         "TRANSFER_SOURCE_EQUALS_TARGET": "The package was exported from this same workspace. Sign in to the new workspace and upload it there.",

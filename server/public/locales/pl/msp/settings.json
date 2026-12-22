@@ -3005,7 +3005,7 @@
         "snipeItPullFailed": "Nie udało się pobrać danych ze Snipe-IT. Sprawdź bazowy adres URL, połączenie i token API.",
         "recordTypeInvalid": "Wybierz typy rekordów dostępne dla tego źródła.",
         "recordTypeRequired": "Nie można wykluczyć wymaganego typu rekordu.",
-        "tenantImportActive": "Pełny import do tego obszaru roboczego nie został zakończony. Otwórz go na liście, aby go wznowić lub potwierdzić, a potem rozpocznij inny import."
+        "tenantImportActive": "Pełny import do tego obszaru roboczego nie został zakończony. Otwórz go w sekcji Ustawienia > Import/Eksport > Importy, aby go wznowić lub potwierdzić, a potem rozpocznij inny import."
       },
       "carried": {
         "title": "Zachowana historia",
@@ -4105,6 +4105,7 @@
       "blockers": {
         "unknown": "Pakiet nie pasuje do tego obszaru roboczego ({{code}}). Wyeksportuj obszar roboczy ponownie, a jeśli problem nie zniknie, skontaktuj się z pomocą techniczną.",
         "TENANT_SUSPENDED": "Ten obszar roboczy jest wstrzymany lub inny pełny import nie został zakończony. Otwórz ten import na liście, aby go wznowić lub potwierdzić.",
+        "SOURCE_ALREADY_IMPORTED": "Ten obszar roboczy otrzymał już rekordy z tego samego źródła podczas wcześniejszego importu. Drugiego importu z tego źródła nie da się tu ukończyć, nawet jeśli te rekordy usunięto. Utwórz inny nowy obszar roboczy i zaimportuj tam pakiet.",
         "TENANT_PRODUCT_UNSUPPORTED": "Ten obszar roboczy używa AlgaDesk. Pełny import wymaga obszaru roboczego z AlgaPSA.",
         "TRANSFER_SOURCE_UNSUPPORTED": "Pakiet nie pochodzi z eksportu obszaru roboczego Alga. Wyeksportuj obszar roboczy ponownie w sekcji Ustawienia > Import/Eksport > Eksporty.",
         "TRANSFER_SOURCE_EQUALS_TARGET": "Pakiet wyeksportowano z tego samego obszaru roboczego. Zaloguj się do nowego obszaru roboczego i prześlij go tam.",

@@ -2995,7 +2995,7 @@
         "snipeItPullFailed": "Kon nie data uit Snipe-IT haal nie. Gaan die basis-URL, verbinding en API-token na.",
         "recordTypeInvalid": "Kies rekordtipes wat vir hierdie bron beskikbaar is.",
         "recordTypeRequired": "’n Vereiste rekordtipe kan nie uitgesluit word nie.",
-        "tenantImportActive": "’n Volledige invoer in hierdie werkruimte is nie klaar nie. Maak dit in die lys oop om dit te hervat of te bevestig, en begin dan ’n ander invoer."
+        "tenantImportActive": "’n Volledige invoer in hierdie werkruimte is nie klaar nie. Maak dit onder Instellings > Invoer/uitvoer > Invoere oop om dit te hervat of te bevestig, en begin dan ’n ander invoer."
       },
       "carried": {
         "title": "Geskiedenis behou",
@@ -4087,6 +4087,7 @@
       "blockers": {
         "unknown": "Die pakket pas nie by hierdie werkruimte nie ({{code}}). Voer die werkruimte weer uit en kontak ondersteuning as dit so bly.",
         "TENANT_SUSPENDED": "Hierdie werkruimte is opgeskort, of ’n ander volledige invoer is nie klaar nie. Maak daardie invoer in die lys oop om dit te hervat of te bevestig.",
+        "SOURCE_ALREADY_IMPORTED": "Hierdie werkruimte het reeds in ’n vorige invoer rekords van dieselfde bron ontvang. ’n Tweede invoer uit daardie bron kan nie hier voltooi word nie, selfs al is daardie rekords uitgevee. Skep ’n ander nuwe werkruimte en voer die pakket daar in.",
         "TENANT_PRODUCT_UNSUPPORTED": "Hierdie werkruimte gebruik AlgaDesk. ’n Volledige invoer het ’n werkruimte met AlgaPSA nodig.",
         "TRANSFER_SOURCE_UNSUPPORTED": "Die pakket is nie deur die uitvoer van ’n Alga-werkruimte gemaak nie. Voer die werkruimte weer uit onder Instellings > Invoer/uitvoer > Uitvoere.",
         "TRANSFER_SOURCE_EQUALS_TARGET": "Die pakket is uit hierdie selfde werkruimte uitgevoer. Meld by die nuwe werkruimte aan en laai dit daar op.",

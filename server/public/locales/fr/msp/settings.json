@@ -2995,7 +2995,7 @@
         "snipeItPullFailed": "Impossible de récupérer les données depuis Snipe-IT. Vérifiez l'URL de base, la connectivité et le jeton API.",
         "recordTypeInvalid": "Sélectionnez les types d’enregistrements disponibles pour cette source.",
         "recordTypeRequired": "Un type d’enregistrement obligatoire ne peut pas être exclu.",
-        "tenantImportActive": "Une importation complète dans cet espace de travail n’est pas terminée. Ouvrez-la dans la liste pour la reprendre ou la confirmer, puis lancez une autre importation."
+        "tenantImportActive": "Une importation complète dans cet espace de travail n’est pas terminée. Ouvrez-la sous Paramètres > Importation/Exportation > Importations pour la reprendre ou la confirmer, puis lancez une autre importation."
       },
       "carried": {
         "title": "Historique conservé",
@@ -4087,6 +4087,7 @@
       "blockers": {
         "unknown": "Le paquet ne convient pas à cet espace de travail ({{code}}). Exportez à nouveau l’espace de travail et contactez le support si le problème persiste.",
         "TENANT_SUSPENDED": "Cet espace de travail est en attente, ou une autre importation complète n’y est pas terminée. Ouvrez cette importation dans la liste pour la reprendre ou la confirmer.",
+        "SOURCE_ALREADY_IMPORTED": "Cet espace de travail a déjà reçu des enregistrements de la même source lors d’une importation précédente. Une deuxième importation depuis cette source ne peut pas aboutir ici, même si ces enregistrements ont été supprimés. Créez un autre nouvel espace de travail et importez-y le paquet.",
         "TENANT_PRODUCT_UNSUPPORTED": "Cet espace de travail utilise AlgaDesk. Une importation complète nécessite un espace de travail avec AlgaPSA.",
         "TRANSFER_SOURCE_UNSUPPORTED": "Le paquet ne provient pas de l’export d’un espace de travail Alga. Exportez à nouveau l’espace de travail sous Paramètres > Importation/Exportation > Exports.",
         "TRANSFER_SOURCE_EQUALS_TARGET": "Le paquet a été exporté depuis ce même espace de travail. Connectez-vous au nouvel espace de travail et importez-le là-bas.",

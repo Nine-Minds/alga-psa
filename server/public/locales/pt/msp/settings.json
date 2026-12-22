@@ -2995,7 +2995,7 @@
         "snipeItPullFailed": "Não foi possível buscar dados do Snipe-IT. Verifique a URL base, a conectividade e o token de API.",
         "recordTypeInvalid": "Escolha os tipos de registro disponíveis para esta origem.",
         "recordTypeRequired": "Não é possível excluir um tipo de registro obrigatório.",
-        "tenantImportActive": "Uma importação completa neste espaço de trabalho não foi concluída. Abra-a na lista para retomá-la ou confirmá-la e, depois, inicie outra importação."
+        "tenantImportActive": "Uma importação completa neste espaço de trabalho não foi concluída. Abra-a em Configurações > Importar/Exportar > Importações para retomá-la ou confirmá-la e, depois, inicie outra importação."
       },
       "carried": {
         "title": "Histórico mantido",
@@ -4087,6 +4087,7 @@
       "blockers": {
         "unknown": "O pacote não se ajusta a este espaço de trabalho ({{code}}). Exporte o espaço de trabalho novamente e entre em contato com o suporte se isso continuar.",
         "TENANT_SUSPENDED": "Este espaço de trabalho está em espera, ou outra importação completa não foi concluída. Abra essa importação na lista para retomá-la ou confirmá-la.",
+        "SOURCE_ALREADY_IMPORTED": "Este espaço de trabalho já recebeu registros da mesma origem em uma importação anterior. Uma segunda importação dessa origem não pode ser concluída aqui, mesmo que esses registros tenham sido excluídos. Crie outro espaço de trabalho novo e importe o pacote nele.",
         "TENANT_PRODUCT_UNSUPPORTED": "Este espaço de trabalho usa o AlgaDesk. Uma importação completa precisa de um espaço de trabalho com o AlgaPSA.",
         "TRANSFER_SOURCE_UNSUPPORTED": "O pacote não foi criado pela exportação de um espaço de trabalho do Alga. Exporte o espaço de trabalho novamente em Configurações > Importar/Exportar > Exportações.",
         "TRANSFER_SOURCE_EQUALS_TARGET": "O pacote foi exportado deste mesmo espaço de trabalho. Entre no novo espaço de trabalho e envie-o lá.",

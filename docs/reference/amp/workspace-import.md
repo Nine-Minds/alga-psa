@@ -409,7 +409,7 @@ confirmed, and again by the worker before it writes. The target is always the se
 | Checking | `uploaded` to `inspecting` | `migration_prepare` validates the package and compares it with the tenant. |
 | Ready to review | `transfer_review` | Nothing is staged. The review waits for the admin. |
 | Workspace in use | `transfer_review` | The tenant holds work of its own; the review names it. **Check again** repeats the check. |
-| Cannot be imported | `blocked` | The package is damaged or does not add up, or the tenant is on hold; the review says which. **Check again** repeats the check once the hold is over. |
+| Cannot be imported | `blocked` | The package is damaged or does not add up, the tenant is on hold, or it already received records from the same source; the review says which. **Check again** repeats the check once the hold is over. |
 | Importing | `uploaded` to `applying` | Started. The tenant is held from the first write on. |
 | Stopped | `failed`, `cancelled`, `blocked`, or no progress for two minutes between staging and applying | **Resume** continues with the same package; nothing is imported twice. The tenant is held only once everything the apply needs is stored, so a held import can always be resumed. The screen says why it stopped, how many records of each type are not imported yet, and names the first five of each type with the reason; the worker's own error text is folded away for support (`tenantImportStop.ts`). |
 | Waiting for you to confirm | `completed` | Everything is restored and reconciled; the tenant is still held. |
@@ -472,12 +472,19 @@ comments keep the date they were created.
 A record is matched only to a row that was there when the import started (`transfer_baseline` report),
 never to another record of the package.
 
+**One source, one import.** The ledger identifies a record by its source (`alga:<source tenant>`), not by the
+job that brought it. A tenant that already received records from the source of a package, in a full or a
+partial import, cannot take a full import from it, even after those records were deleted: the ledger would
+skip them and the result could never match the package. The review says so (`SOURCE_ALREADY_IMPORTED`), and it
+is checked again under the lock before the tenant is held. Use another new tenant.
+
 **While it runs** the tenant is suspended with reason `amp_tenant_import`: no email, scheduled job, API key
 or webhook runs for it, and only the admitted `migration_apply` passes the dispatch gates. Everyone signed
 in sees a banner. Records somebody makes meanwhile are kept and listed in the result; they do not prevent
 the confirmation. No other import can be started until this one is confirmed,
 including price books and CSV imports of clients or contacts. Imports that were waiting to be prepared when
 the hold began are withdrawn: a reviewed package reads as on hold, and any other upload has to be made again.
+A partial import that was queued goes back to ready and can be run after the hold.
 
 **Confirming** compares every record the package carried once more (counts, amounts, links, file hashes).
 A difference refuses the confirmation and names the first record that differs. Then the suspension is lifted, contract assignments that were active

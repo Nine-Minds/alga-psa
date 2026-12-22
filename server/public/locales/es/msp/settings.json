@@ -2995,7 +2995,7 @@
         "snipeItPullFailed": "No se pudieron extraer los datos de Snipe-IT. Compruebe la URL base, la conectividad y el token de API.",
         "recordTypeInvalid": "Seleccione los tipos de registros disponibles para este origen.",
         "recordTypeRequired": "No se puede excluir un tipo de registro obligatorio.",
-        "tenantImportActive": "Una importación completa en este espacio de trabajo no ha terminado. Ábrala en la lista para reanudarla o confirmarla y, después, inicie otra importación."
+        "tenantImportActive": "Una importación completa en este espacio de trabajo no ha terminado. Ábrala en Configuración > Importar/Exportar > Importaciones para reanudarla o confirmarla y, después, inicie otra importación."
       },
       "carried": {
         "title": "Historial conservado",
@@ -4087,6 +4087,7 @@
       "blockers": {
         "unknown": "El paquete no encaja con este espacio de trabajo ({{code}}). Exporte de nuevo el espacio de trabajo y contacte con el soporte si el problema continúa.",
         "TENANT_SUSPENDED": "Este espacio de trabajo está retenido o hay otra importación completa sin terminar. Abra esa importación en la lista para reanudarla o confirmarla.",
+        "SOURCE_ALREADY_IMPORTED": "Este espacio de trabajo ya recibió registros del mismo origen en una importación anterior. Aquí no se puede completar una segunda importación de ese origen, aunque esos registros se hayan eliminado. Cree otro espacio de trabajo nuevo e importe el paquete allí.",
         "TENANT_PRODUCT_UNSUPPORTED": "Este espacio de trabajo usa AlgaDesk. Una importación completa necesita un espacio de trabajo con AlgaPSA.",
         "TRANSFER_SOURCE_UNSUPPORTED": "El paquete no procede de la exportación de un espacio de trabajo de Alga. Exporte de nuevo el espacio de trabajo en Configuración > Importar/Exportar > Exportaciones.",
         "TRANSFER_SOURCE_EQUALS_TARGET": "El paquete se exportó de este mismo espacio de trabajo. Inicie sesión en el espacio de trabajo nuevo y cárguelo allí.",

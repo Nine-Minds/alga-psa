@@ -2995,7 +2995,7 @@
         "snipeItPullFailed": "Daten konnten nicht von Snipe-IT abgerufen werden. Prüfen Sie Basis-URL, Verbindung und API-Token.",
         "recordTypeInvalid": "Wählen Sie Datensatztypen aus, die für diese Quelle verfügbar sind.",
         "recordTypeRequired": "Ein erforderlicher Datensatztyp kann nicht ausgeschlossen werden.",
-        "tenantImportActive": "Ein vollständiger Import in diesen Arbeitsbereich ist nicht abgeschlossen. Öffnen Sie ihn in der Liste, um ihn fortzusetzen oder zu bestätigen, und starten Sie dann einen anderen Import."
+        "tenantImportActive": "Ein vollständiger Import in diesen Arbeitsbereich ist nicht abgeschlossen. Öffnen Sie ihn unter Einstellungen > Import/Export > Importe, um ihn fortzusetzen oder zu bestätigen, und starten Sie dann einen anderen Import."
       },
       "carried": {
         "title": "Übernommene Historie",
@@ -4087,6 +4087,7 @@
       "blockers": {
         "unknown": "Das Paket passt nicht zu diesem Arbeitsbereich ({{code}}). Exportieren Sie den Arbeitsbereich erneut und wenden Sie sich an den Support, wenn dies bestehen bleibt.",
         "TENANT_SUSPENDED": "Dieser Arbeitsbereich ist gesperrt, oder ein anderer vollständiger Import ist noch nicht abgeschlossen. Öffnen Sie diesen Import in der Liste, um ihn fortzusetzen oder zu bestätigen.",
+        "SOURCE_ALREADY_IMPORTED": "Dieser Arbeitsbereich hat bei einem früheren Import bereits Datensätze aus derselben Quelle erhalten. Ein zweiter Import daraus kann hier nicht abgeschlossen werden, auch wenn diese Datensätze gelöscht wurden. Erstellen Sie einen weiteren neuen Arbeitsbereich und importieren Sie das Paket dort.",
         "TENANT_PRODUCT_UNSUPPORTED": "Dieser Arbeitsbereich verwendet AlgaDesk. Ein vollständiger Import benötigt einen Arbeitsbereich mit AlgaPSA.",
         "TRANSFER_SOURCE_UNSUPPORTED": "Das Paket stammt nicht aus dem Export eines Alga-Arbeitsbereichs. Exportieren Sie den Arbeitsbereich erneut unter Einstellungen > Import/Export > Exporte.",
         "TRANSFER_SOURCE_EQUALS_TARGET": "Das Paket wurde aus genau diesem Arbeitsbereich exportiert. Melden Sie sich beim neuen Arbeitsbereich an und laden Sie es dort hoch.",

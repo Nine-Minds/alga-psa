@@ -862,7 +862,7 @@ const MIGRATION_UPLOAD_ERROR_COPY: Record<MigrationUploadErrorCode, MigrationUpl
   },
   TENANT_IMPORT_ACTIVE: {
     key: 'importExport.migration.errors.tenantImportActive',
-    defaultValue: 'A full import into this workspace is not finished. Open it in the list to resume or confirm it, then start another import.',
+    defaultValue: 'A full import into this workspace is not finished. Open it under Settings > Import/Export > Imports to resume or confirm it, then start another import.',
   },
   AMP_NOT_SQLITE: {
     key: 'importExport.migration.errors.notAmpPackage',
@@ -1717,6 +1717,7 @@ export const tenantImportAreaLabel = exclusionSubject;
 /** Why a whole workspace cannot be imported, and what to do about it. */
 export const TENANT_IMPORT_BLOCKER_COPY = {
   TENANT_SUSPENDED: 'This workspace is on hold, or another full import into it is not finished. Open that import in the list to resume or confirm it.',
+  SOURCE_ALREADY_IMPORTED: 'This workspace already received records from the same source in an earlier import. A second import from it cannot be completed here, even if those records were deleted. Create another new workspace and import the package there.',
   TENANT_PRODUCT_UNSUPPORTED: 'This workspace uses AlgaDesk. A full import needs a workspace with AlgaPSA.',
   TRANSFER_SOURCE_UNSUPPORTED: 'The package was not made by the export of an Alga workspace. Export the workspace again under Settings > Import/Export > Exports.',
   TRANSFER_SOURCE_EQUALS_TARGET: 'The package was exported from this same workspace. Sign in to the new workspace and upload it there.',

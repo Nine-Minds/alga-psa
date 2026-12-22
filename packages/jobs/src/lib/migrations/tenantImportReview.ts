@@ -2,8 +2,8 @@ import { createHash } from 'node:crypto';
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import { AmpSqliteReader } from '@alga-psa/migration-sdk';
-import type { AmpEntityType } from '@alga-psa/migration-spec';
-import { findOwnWork } from './tenantImportFreshness';
+import { AMP_ENTITY_TABLES, type AmpEntityType } from '@alga-psa/migration-spec';
+import { findOwnWork, receivedSources } from './tenantImportFreshness';
 import { changedOnArrival, sortedGaps } from './transferBlockers';
 import { preflightWorkspaceTransfer } from './workspaceTransferPreflight';
 import { REVIEW_REPORT, type NamedRecords, type ReviewedRole, type TenantImportReview } from './types';
@@ -33,6 +33,8 @@ export async function reviewTenantImport(knex: Knex, tenant: string, input: {
   if ((target?.product_code ?? 'psa') !== 'psa') blockers.push({ code: 'TENANT_PRODUCT_UNSUPPORTED' });
   // Cancelled, or held for another import: open that one to resume or confirm it.
   if (target?.suspended_at) blockers.push({ code: 'TENANT_SUSPENDED' });
+  // Not for a package that could not be read at all.
+  if (report.package.manifest && await comesFromReceivedSource(knex, tenant, input.packagePath)) blockers.push({ code: 'SOURCE_ALREADY_IMPORTED' });
   const found = blockers.length ? [] : await findOwnWork(knex, tenant);
 
   const review: Omit<TenantImportReview, 'fingerprint'> = {
@@ -50,6 +52,22 @@ export async function reviewTenantImport(knex: Knex, tenant: string, input: {
   };
   if (review.state === 'ready') Object.assign(review, await comparePeopleAndNames(knex, tenant, input.packagePath));
   return { ...review, fingerprint: createHash('sha256').update(JSON.stringify(review)).digest('hex') };
+}
+
+/** An earlier import brought records of the same source; see `receivedSources`. */
+async function comesFromReceivedSource(knex: Knex, tenant: string, packagePath: string): Promise<boolean> {
+  const received = await receivedSources(knex, tenant);
+  if (!received.size) return false;
+  const reader = new AmpSqliteReader(packagePath);
+  try {
+    const tables = new Set<string>(reader.tableNames());
+    // `entity` is always a constant of the format.
+    return AMP_ENTITY_TABLES.some(entity => tables.has(entity) && (reader.validationDatabase
+      .prepare(`SELECT DISTINCT external_identifier_namespace AS namespace FROM ${entity}`).all() as Array<{ namespace: unknown }>)
+      .some(row => received.has(String(row.namespace))));
+  } finally {
+    reader.close();
+  }
 }
 
 async function comparePeopleAndNames(knex: Knex, tenant: string, packagePath: string):

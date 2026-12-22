@@ -2995,7 +2995,7 @@
         "snipeItPullFailed": "Kon geen gegevens ophalen uit Snipe-IT. Controleer de basis-URL, verbinding en het API-token.",
         "recordTypeInvalid": "Kies recordtypen die voor deze bron beschikbaar zijn.",
         "recordTypeRequired": "Een vereist recordtype kan niet worden uitgesloten.",
-        "tenantImportActive": "Een volledige import in deze werkruimte is nog niet klaar. Open deze in de lijst om hem te hervatten of te bevestigen, en start daarna een andere import."
+        "tenantImportActive": "Een volledige import in deze werkruimte is nog niet klaar. Open deze onder Instellingen > Importeren/Exporteren > Imports om hem te hervatten of te bevestigen, en start daarna een andere import."
       },
       "carried": {
         "title": "Behouden geschiedenis",
@@ -4087,6 +4087,7 @@
       "blockers": {
         "unknown": "Het pakket past niet bij deze werkruimte ({{code}}). Exporteer de werkruimte opnieuw en neem contact op met support als dit blijft gebeuren.",
         "TENANT_SUSPENDED": "Deze werkruimte staat in de wacht, of een andere volledige import is nog niet klaar. Open die import in de lijst om hem te hervatten of te bevestigen.",
+        "SOURCE_ALREADY_IMPORTED": "Deze werkruimte heeft bij een eerdere import al records uit dezelfde bron ontvangen. Een tweede import uit die bron kan hier niet worden voltooid, ook niet als die records zijn verwijderd. Maak een andere nieuwe werkruimte en importeer het pakket daar.",
         "TENANT_PRODUCT_UNSUPPORTED": "Deze werkruimte gebruikt AlgaDesk. Voor een volledige import is een werkruimte met AlgaPSA nodig.",
         "TRANSFER_SOURCE_UNSUPPORTED": "Het pakket komt niet uit de export van een Alga-werkruimte. Exporteer de werkruimte opnieuw onder Instellingen > Importeren/Exporteren > Exports.",
         "TRANSFER_SOURCE_EQUALS_TARGET": "Het pakket is uit deze zelfde werkruimte geëxporteerd. Meld u aan bij de nieuwe werkruimte en upload het daar.",
