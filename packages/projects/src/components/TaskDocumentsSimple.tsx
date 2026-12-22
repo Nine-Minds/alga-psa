@@ -7,6 +7,7 @@ import type { IDocument } from '@alga-psa/types';
 import { useDocumentsCrossFeature } from '@alga-psa/core/context/DocumentsCrossFeatureContext';
 import { getCurrentUser } from '@alga-psa/user-composition/actions';
 import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import Drawer from '@alga-psa/ui/components/Drawer';
 import { Input } from '@alga-psa/ui/components/Input';
 import { RichTextViewer, TextEditor } from '@alga-psa/ui/editor';
@@ -231,6 +232,10 @@ export default function TaskDocumentsSimple({
     setIsLoadingContent(true);
     try {
       const content = await getBlockContent(document.document_id);
+      if (isDocumentActionError(content)) {
+        handleError(content, getErrorMessage(content));
+        return;
+      }
       if (content?.block_data) {
         try {
           const parsedContent = typeof content.block_data === 'string'
@@ -333,8 +338,8 @@ export default function TaskDocumentsSimple({
         await handleDocumentMutation();
       }
 
-      handleCloseDrawer();
-      setIsCreatingNew(false);
+      // Persistence succeeded; close without treating the saved draft as unsaved.
+      executeDrawerClose();
       setSelectedFolderPath(null); // Reset folder selection
     } catch (error) {
       handleError(error, docT('createFailed', 'Failed to create document'));
@@ -363,10 +368,14 @@ export default function TaskDocumentsSimple({
 
       // Update content if changed
       if (hasContentChanged) {
-        await updateBlockContent(selectedDocument.document_id, {
+        const contentResult = await updateBlockContent(selectedDocument.document_id, {
           block_data: JSON.stringify(currentContent),
           user_id: user.user_id
         });
+        if (isDocumentActionError(contentResult)) {
+          handleError(contentResult, getErrorMessage(contentResult));
+          return;
+        }
       }
 
       toast.success(docT('updatedSuccess', 'Document updated successfully'));
@@ -822,33 +831,26 @@ export default function TaskDocumentsSimple({
 
           {/* Actions */}
           {(isCreatingNew || isEditMode) && (
-            <div className="flex justify-end gap-2 pt-4 border-t border-[rgb(var(--color-border-200))]">
-              <Button
-                id="task-document-cancel-btn"
-                onClick={() => {
-                  if (isCreatingNew) {
-                    handleCloseDrawer();
-                    setIsCreatingNew(false);
-                  } else {
-                    setIsEditMode(false);
-                    setHasContentChanged(false);
-                    // Reload original content
-                    handleDocumentClick(selectedDocument!);
-                  }
-                }}
-                variant="outline"
-              >
-                {t('common:actions.cancel', 'Cancel')}
-              </Button>
-              <Button
-                id="task-document-save-btn"
-                onClick={isCreatingNew ? handleSaveNewDocument : handleSaveChanges}
-                disabled={isSaving || (isCreatingNew && !newDocumentName.trim())}
-                variant="default"
-              >
-                {isSaving ? docT('saving', 'Saving...') : docT('save', 'Save')}
-              </Button>
-            </div>
+            <FormActions
+              id="task-document"
+              cancelId="task-document-cancel-btn"
+              saveId="task-document-save-btn"
+              mode={isCreatingNew ? 'create' : 'edit'}
+              isSaving={isSaving}
+              saveDisabled={isCreatingNew && !newDocumentName.trim()}
+              onCancel={() => {
+                if (isCreatingNew) {
+                  handleCloseDrawer();
+                } else {
+                  setIsEditMode(false);
+                  setHasContentChanged(false);
+                  // Reload original content
+                  handleDocumentClick(selectedDocument!);
+                }
+              }}
+              onSave={isCreatingNew ? handleSaveNewDocument : handleSaveChanges}
+              className="pt-4 border-t border-[rgb(var(--color-border-200))]"
+            />
           )}
         </div>
       </Drawer>

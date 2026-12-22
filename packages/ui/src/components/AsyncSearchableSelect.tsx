@@ -15,7 +15,7 @@ export interface SelectOption {
   value: string;
   label: string;
   /** Muted second line under the label; omit to keep the row single-line. */
-  secondaryLabel?: string;
+  secondaryLabel?: React.ReactNode;
   disabled?: boolean;
   /** Native tooltip for the row (e.g. why it is disabled). */
   title?: string;
@@ -45,9 +45,7 @@ const FOOTER_ROW_HEIGHT = 49;
 const MIN_LIST_HEIGHT = 150;
 const MAX_LIST_HEIGHT = 320;
 
-interface AsyncSearchableSelectProps {
-  value: string;
-  onChange: (value: string, option?: SelectOption) => void;
+interface AsyncSearchableSelectBaseProps {
   loadOptions: (args: { search: string; page: number; limit: number }) => Promise<LoadOptionsResult>;
   limit?: number;
   placeholder?: string;
@@ -92,9 +90,35 @@ interface AsyncSearchableSelectProps {
   triggerDataAutomationType?: string;
 }
 
+/** One value: picking a row commits it and closes the list. */
+interface AsyncSearchableSingleProps {
+  value: string;
+  onChange: (value: string, option?: SelectOption) => void;
+  values?: undefined;
+  onValuesChange?: undefined;
+}
+
+/**
+ * Many values: picking a row toggles it and the list stays open. The trigger shows `selectedLabel`
+ * (the caller owns the wording: a name, a count) once anything is selected, and the footer gains a
+ * Clear action. Rows are never fetched for selected values that are off the loaded page; the caller
+ * hydrates labels for those.
+ */
+interface AsyncSearchableMultiProps {
+  values: string[];
+  onValuesChange: (values: string[]) => void;
+  value?: undefined;
+  onChange?: undefined;
+}
+
+export type AsyncSearchableSelectProps = AsyncSearchableSelectBaseProps &
+  (AsyncSearchableSingleProps | AsyncSearchableMultiProps);
+
 export function AsyncSearchableSelect({
-  value,
+  value: singleValue,
   onChange,
+  values,
+  onValuesChange,
   loadOptions,
   limit = 10,
   placeholder,
@@ -126,6 +150,14 @@ export function AsyncSearchableSelect({
   triggerDataAutomationType,
 }: AsyncSearchableSelectProps & AutomationProps): React.JSX.Element {
   const { t } = useTranslation();
+  const isMulti = values !== undefined;
+  const selectedValues = useMemo(
+    () => (values !== undefined ? values : singleValue ? [singleValue] : []),
+    [values, singleValue],
+  );
+  // Single mode keeps its string; multi mode has no one value, so the trigger keys off the list.
+  const value = isMulti ? (selectedValues.length > 0 ? selectedValues.join(',') : '') : (singleValue ?? '');
+  const isSelected = (optionValue: string) => selectedValues.includes(optionValue);
   const resolvedPlaceholder = placeholder ?? t('form.selectPlaceholder', { defaultValue: 'Select...' });
   const resolvedEmptyMessage = emptyMessage ?? t('form.noResults', { defaultValue: 'No results found' });
   const [open, setOpen] = useState(false);
@@ -134,10 +166,16 @@ export function AsyncSearchableSelect({
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const [hasLoadError, setHasLoadError] = useState(false);
 
   const pageRef = useRef(1);
   const requestGenerationRef = useRef(0);
+  // Term the rendered options were loaded for; null until a load lands.
+  const loadedTermRef = useRef<string | null>(null);
+  const inFlightTermRef = useRef<string | null>(null);
+  // Term an Enter is waiting on: the top result is selected once that term's options arrive.
+  const pendingEnterTermRef = useRef<string | null>(null);
+  const selectOptionRef = useRef<(option: SelectOption) => void>(() => {});
   const listRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
@@ -150,9 +188,9 @@ export function AsyncSearchableSelect({
   } | null>(null);
 
   const selectedOption = useMemo(() => {
-    if (!value) return undefined;
+    if (isMulti || !value) return undefined;
     return options.find((o) => o.value === value);
-  }, [options, value]);
+  }, [options, value, isMulti]);
 
   const resolvedSearchPlaceholder =
     searchPlaceholder ?? t('form.searchPlaceholder', { defaultValue: 'Search...' });
@@ -190,7 +228,8 @@ export function AsyncSearchableSelect({
   // Booleans, not the nodes: a new header/footer element on every render would make
   // updateOverlayPosition unstable and the reposition effect would loop.
   const hasHeaderContent = !!headerContent;
-  const hasFooterContent = !!footerContent;
+  // The multi-select Clear row also lives in the footer area.
+  const hasFooterContent = !!footerContent || (isMulti && selectedValues.length > 0);
 
   const updateOverlayPosition = useCallback(() => {
     if (!triggerRef.current) return;
@@ -328,18 +367,24 @@ export function AsyncSearchableSelect({
   useEffect(() => {
     if (open) return;
     setSearch('');
-    setLoadError(null);
+    setHasLoadError(false);
+    pendingEnterTermRef.current = null;
   }, [open]);
+
+  useEffect(() => {
+    loadedTermRef.current = null;
+  }, [loadOptions]);
 
   const fetchOptions = useCallback(
     async (term: string, page: number) => {
       const generation = ++requestGenerationRef.current;
       if (page === 1) {
+        inFlightTermRef.current = term;
         setLoading(true);
       } else {
         setLoadingMore(true);
       }
-      setLoadError(null);
+      setHasLoadError(false);
       try {
         const result = await loadOptions({ search: term, page, limit });
         if (generation !== requestGenerationRef.current) return;
@@ -350,16 +395,27 @@ export function AsyncSearchableSelect({
         }
         setTotal(result.total);
         pageRef.current = page;
+        if (page === 1) {
+          loadedTermRef.current = term;
+          if (pendingEnterTermRef.current === term) {
+            pendingEnterTermRef.current = null;
+            const first = result.options.find((o) => !o.disabled);
+            if (first) selectOptionRef.current(first);
+          }
+        }
       } catch (e) {
         if (generation !== requestGenerationRef.current) return;
         console.error('[AsyncSearchableSelect] Failed to load options:', e);
         if (page === 1) {
           setOptions([]);
           setTotal(0);
+          loadedTermRef.current = term;
+          pendingEnterTermRef.current = null;
         }
-        setLoadError('Failed to load results');
+        setHasLoadError(true);
       } finally {
         if (generation === requestGenerationRef.current) {
+          inFlightTermRef.current = null;
           setLoading(false);
           setLoadingMore(false);
         }
@@ -406,6 +462,35 @@ export function AsyncSearchableSelect({
     return () => scrollEl.removeEventListener('scroll', handleScroll);
   }, [open, fetchNextPage]);
 
+  const selectOption = (option: SelectOption) => {
+    if (option.disabled) return;
+    if (isMulti) {
+      onValuesChange!(
+        isSelected(option.value)
+          ? selectedValues.filter((v) => v !== option.value)
+          : [...selectedValues, option.value],
+      );
+      return;
+    }
+    onChange!(option.value, option);
+    closeAndRestoreFocus();
+  };
+  useEffect(() => {
+    selectOptionRef.current = selectOption;
+  });
+
+  // A barcode scanner (or a fast typist) sends Enter inside the debounce window, while the
+  // list still shows an earlier term's options. Never select from that list: load the typed
+  // term now and select its top result.
+  const handleCommandKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key !== 'Enter' || e.nativeEvent.isComposing) return;
+    const term = search.trim();
+    if (loadedTermRef.current === term) return;
+    e.preventDefault();
+    pendingEnterTermRef.current = term;
+    if (inFlightTermRef.current !== term) void fetchOptions(term, 1);
+  };
+
   const dropdown = (
     <div
       ref={contentRef}
@@ -416,13 +501,16 @@ export function AsyncSearchableSelect({
       )}
       onMouseDown={(e) => e.stopPropagation()}
     >
-      <Command className="w-full h-full" shouldFilter={false}>
+      <Command className="w-full h-full" shouldFilter={false} onKeyDown={handleCommandKeyDown}>
         <div className="flex items-center border-b px-3 py-2">
           <Search className="mr-2 h-4 w-4 shrink-0 opacity-50" />
           <Command.Input
             autoFocus={autoFocusSearch}
             value={search}
-            onValueChange={setSearch}
+            onValueChange={(next) => {
+              pendingEnterTermRef.current = null;
+              setSearch(next);
+            }}
             className="flex h-9 w-full rounded-md bg-transparent py-3 text-sm outline-none placeholder:text-[rgb(var(--color-text-400))]"
             placeholder={resolvedSearchPlaceholder}
           />
@@ -432,8 +520,8 @@ export function AsyncSearchableSelect({
         {headerContent}
 
         <Command.List ref={listRef} className="overflow-y-auto overscroll-contain p-1" style={{ maxHeight: resolvedMaxListHeight }}>
-          {loadError ? (
-            <div className="py-6 text-center text-sm text-red-600">{loadError}</div>
+          {hasLoadError ? (
+            <div className="py-6 text-center text-sm text-red-600">{t('messages.loadError', { defaultValue: 'Failed to load data' })}</div>
           ) : options.length > 0 ? (
             <>
               {options.map((option) => (
@@ -442,18 +530,14 @@ export function AsyncSearchableSelect({
                   value={option.value}
                   title={option.title}
                   disabled={option.disabled}
-                  onSelect={() => {
-                    if (option.disabled) return;
-                    onChange(option.value, option);
-                    closeAndRestoreFocus();
-                  }}
+                  onSelect={() => selectOption(option)}
                   aria-disabled={option.disabled || undefined}
                   className={cn(
                     'flex items-center px-2 py-1.5 text-sm rounded-sm',
                     option.disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer',
                     'hover:bg-[rgb(var(--color-border-100))]',
                     'aria-selected:bg-[rgb(var(--color-border-100))]',
-                    value === option.value && 'bg-[rgb(var(--color-border-100))]'
+                    isSelected(option.value) && 'bg-[rgb(var(--color-border-100))]'
                   )}
                 >
                   {/* cmdk overwrites `id` on Command.Item, so the stable option id lives on this child; clicks bubble to the item. */}
@@ -485,7 +569,7 @@ export function AsyncSearchableSelect({
                     </span>
                     {option.trailing}
                   </span>
-                  {value === option.value && <Check className="w-4 h-4 text-primary-600" />}
+                  {isSelected(option.value) && <Check className="w-4 h-4 text-primary-600" aria-label={t('form.selected', { defaultValue: 'Selected' })} />}
                 </Command.Item>
               ))}
 
@@ -509,9 +593,21 @@ export function AsyncSearchableSelect({
           )}
         </Command.List>
 
-        {footerContent && (
+        {(footerContent || (isMulti && selectedValues.length > 0)) && (
           <div className="border-t border-gray-200 dark:border-[rgb(var(--color-border-200))]">
-            {footerContent({ search, close: () => setOpen(false) })}
+            {isMulti && selectedValues.length > 0 && (
+              <Button
+                id={`${id ?? "async-searchable-select"}-clear`}
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="w-full justify-start rounded-none"
+                onClick={() => onValuesChange!([])}
+              >
+                {t('actions.clear', { defaultValue: 'Clear' })}
+              </Button>
+            )}
+            {footerContent?.({ search, close: () => setOpen(false) })}
           </div>
         )}
       </Command>
@@ -562,7 +658,7 @@ export function AsyncSearchableSelect({
           <span className="flex items-center gap-2 min-w-0">
             {value ? selectedIcon : null}
             <span className={cn('truncate', !value && 'text-[rgb(var(--color-text-300))]')}>
-              {selectedOption?.label ?? selectedLabel ?? (value ? value : resolvedPlaceholder)}
+              {selectedOption?.label ?? selectedLabel ?? (value && !isMulti ? value : resolvedPlaceholder)}
             </span>
             {value ? selectedTrailing : null}
           </span>

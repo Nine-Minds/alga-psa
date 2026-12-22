@@ -5,7 +5,7 @@ import { useState, useEffect } from "react";
 import { Card } from "@alga-psa/ui/components/Card";
 import { Switch } from "@alga-psa/ui/components/Switch";
 import { Label } from "@alga-psa/ui/components/Label";
-import { Button } from "@alga-psa/ui/components/Button";
+import { FormActions } from "@alga-psa/ui/components/FormActions";
 import { useSession } from "next-auth/react";
 import { useTranslation } from "@alga-psa/ui/lib/i18n/client";
 import { handleError } from "@alga-psa/ui/lib/errorHandling";
@@ -127,13 +127,13 @@ function NotificationSettingsForm({
 
         </div>
 
-        <div className="mt-6 flex justify-end">
-          <Button id="save-notification-settings-btn" type="submit" disabled={isSaving}>
-            {isSaving
-              ? t('notifications.settingsForm.saving', 'Saving...')
-              : t('notifications.settingsForm.save', 'Save Changes')}
-          </Button>
-        </div>
+        <FormActions
+          id="notification-settings"
+          saveId="save-notification-settings-btn"
+          mode="edit"
+          isSaving={isSaving}
+          className="mt-6"
+        />
       </Card>
     </form>
   );

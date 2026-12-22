@@ -1,6 +1,6 @@
 import { badRequest, dynamic, ok, runtime } from '../../_responses';
 import { requireEntraAccess } from '../../_guards';
-import { buildEntraMappingPreview } from '@enterprise/lib/integrations/entra/mapping/mappingPreviewService';
+import { buildEntraMappingPreview } from '@ee/lib/integrations/entra/mapping/mappingPreviewService';
 import { entraRouteErrorMessage } from '../../_errors';
 
 export { dynamic, runtime };

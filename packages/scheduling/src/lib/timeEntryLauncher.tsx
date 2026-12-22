@@ -3,16 +3,15 @@
 import React from 'react';
 import { toast } from 'react-hot-toast';
 import { getErrorMessage, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
-import { getCurrentUser } from '@alga-psa/user-composition/actions';
 import { useFormatters, useTranslation, translate } from '@alga-psa/ui/lib/i18n/client';
-import { getTimeEntryUserTimeZone } from '../actions/timePeriodsActions';
-import { fetchTimePeriods, getTimeEntryById } from '../actions/timeEntryActions';
-import { fetchTimeSheet } from '../actions/timeSheetActions';
+import {
+  bootstrapWorkItemTimeEntry,
+  type TimeEntryBootstrapCommercialData,
+} from '../actions/timeEntryActions';
 import {
   isEditableSheetStatus,
   dateOnlyToLocalDate,
   periodLastInclusiveDay,
-  resolveEntryDefaults,
 } from './timeEntryPeriodSelection';
 import { createTimeEntrySaveHandler } from './timeEntrySaveAdapter';
 import type {
@@ -77,6 +76,7 @@ interface AnchoredTimeEntryDialogProps {
   onClose: () => void;
   onComplete?: () => void;
   workTimeZone?: string;
+  initialBootstrap?: TimeEntryBootstrapCommercialData | null;
 }
 
 /**
@@ -91,6 +91,7 @@ function AnchoredTimeEntryDialog({
   onClose,
   onComplete,
   workTimeZone,
+  initialBootstrap,
 }: AnchoredTimeEntryDialogProps): React.JSX.Element {
   const { t } = useTranslation('msp/time-entry');
   const { formatDate } = useFormatters();
@@ -118,94 +119,76 @@ function AnchoredTimeEntryDialog({
       inDrawer={true}
       periodContextLabel={periodContextLabel}
       workTimeZone={workTimeZone}
+      initialBootstrap={initialBootstrap}
     />
-  );
-}
-
-async function launchExistingEntry(params: {
-  existingEntryId: string;
-  openDrawer: OpenDrawerFn;
-  closeDrawer: () => void;
-  context: TimeEntryWorkItemContext;
-  onComplete?: () => void;
-}): Promise<void> {
-  const { existingEntryId, openDrawer, closeDrawer, context, onComplete } = params;
-
-  const existingEntry = await getTimeEntryById(existingEntryId);
-  if (isActionMessageError(existingEntry) || isActionPermissionError(existingEntry)) {
-    launchBlockedToast(getErrorMessage(existingEntry));
-    return;
-  }
-  if (!existingEntry) {
-    launchBlockedToast(launchMessage('entryNotFound', 'Time entry not found.'));
-    return;
-  }
-  if (!existingEntry.time_sheet_id) {
-    launchBlockedToast(
-      launchMessage(
-        'entryMissingSheet',
-        'This time entry is not attached to a time sheet, so it can’t be edited here.',
-      ),
-    );
-    return;
-  }
-
-  const savedSheet = await fetchTimeSheet(existingEntry.time_sheet_id);
-  if (isActionMessageError(savedSheet) || isActionPermissionError(savedSheet)) {
-    launchBlockedToast(getErrorMessage(savedSheet));
-    return;
-  }
-  if (!savedSheet.time_period) {
-    launchBlockedToast(
-      launchMessage(
-        'entryMissingPeriod',
-        'The time sheet for this entry is missing its period and can’t be opened.',
-      ),
-    );
-    return;
-  }
-
-  openDrawer(
-    <AnchoredTimeEntryDialog
-      existingEntry={existingEntry as ITimeEntryWithWorkItem}
-      savedSheet={savedSheet}
-      workItem={buildWorkItem(context)}
-      onClose={closeDrawer}
-      onComplete={onComplete}
-      workTimeZone={existingEntry.work_timezone ?? undefined}
-    />,
-    undefined,
-    undefined,
-    '900px',
   );
 }
 
 export async function launchTimeEntryForWorkItem({ openDrawer, closeDrawer, context, onComplete, existingEntryId }: LaunchTimeEntryParams): Promise<void> {
   try {
-    const user = await getCurrentUser();
-    if (!user?.user_id) {
+    const bootstrap = await bootstrapWorkItemTimeEntry({
+      workItemId: context.workItemId,
+      workItemType: context.workItemType,
+      workItemServiceId: context.serviceId ?? null,
+      existingEntryId,
+      startTime: context.startTime,
+      endTime: context.endTime,
+      stopwatchSessionId: context.stopwatchSegments?.length ? context.stopwatchSessionId : undefined,
+    });
+
+    if (isActionMessageError(bootstrap) || isActionPermissionError(bootstrap)) {
+      launchBlockedToast(getErrorMessage(bootstrap));
+      return;
+    }
+
+    if (!bootstrap?.userId) {
       launchBlockedToast(launchMessage('noUser', 'Unable to load current user for time entry.'));
       return;
     }
 
-    if (existingEntryId) {
-      await launchExistingEntry({ existingEntryId, openDrawer, closeDrawer, context, onComplete });
+    if (bootstrap.kind === 'existing') {
+      const { existingEntry, savedSheet, commercial } = bootstrap;
+      if (!existingEntry) {
+        launchBlockedToast(launchMessage('entryNotFound', 'Time entry not found.'));
+        return;
+      }
+      if (!existingEntry.time_sheet_id) {
+        launchBlockedToast(
+          launchMessage(
+            'entryMissingSheet',
+            'This time entry is not attached to a time sheet, so it can’t be edited here.',
+          ),
+        );
+        return;
+      }
+      if (!savedSheet?.time_period) {
+        launchBlockedToast(
+          launchMessage(
+            'entryMissingPeriod',
+            'The time sheet for this entry is missing its period and can’t be opened.',
+          ),
+        );
+        return;
+      }
+
+      openDrawer(
+        <AnchoredTimeEntryDialog
+          existingEntry={existingEntry}
+          savedSheet={savedSheet}
+          workItem={buildWorkItem(context)}
+          onClose={closeDrawer}
+          onComplete={onComplete}
+          workTimeZone={existingEntry.work_timezone ?? undefined}
+          initialBootstrap={commercial}
+        />,
+        undefined,
+        undefined,
+        '900px',
+      );
       return;
     }
 
-    const [periods, userTimeZone] = await Promise.all([
-      fetchTimePeriods(user.user_id),
-      getTimeEntryUserTimeZone(),
-    ]);
-
-    if (isActionMessageError(periods) || isActionPermissionError(periods)) {
-      launchBlockedToast(getErrorMessage(periods));
-      return;
-    }
-    if (isActionMessageError(userTimeZone) || isActionPermissionError(userTimeZone)) {
-      launchBlockedToast(getErrorMessage(userTimeZone));
-      return;
-    }
+    const { periods, userTimeZone, userId, commercial, defaults, entryPlan } = bootstrap;
 
     if (!periods.length) {
       launchBlockedToast(
@@ -217,8 +200,6 @@ export async function launchTimeEntryForWorkItem({ openDrawer, closeDrawer, cont
       return;
     }
 
-    const timeZone = typeof userTimeZone === 'string' ? userTimeZone : 'UTC';
-    const defaults = resolveEntryDefaults({ context, periods, timeZone });
     if (!defaults) {
       launchBlockedToast(
         launchMessage(
@@ -234,12 +215,14 @@ export async function launchTimeEntryForWorkItem({ openDrawer, closeDrawer, cont
         closeDrawer={closeDrawer}
         onComplete={onComplete}
         workItem={buildWorkItem(context)}
-        userId={user.user_id}
-        userTimeZone={timeZone}
+        userId={userId}
+        userTimeZone={userTimeZone}
         periods={periods}
         defaults={defaults}
         contextNotice={context.notice}
         stopwatchSessionId={context.stopwatchSessionId}
+        entryPlan={entryPlan}
+        initialBootstrap={commercial}
       />,
       undefined,
       undefined,

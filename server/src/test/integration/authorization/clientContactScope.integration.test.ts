@@ -47,7 +47,7 @@ import { getContactByContactNameId, getContactByEmail, getContactsEligibleForInv
 
 import * as ticketLookups from '../../../../../packages/tickets/src/actions/clientLookupActions';
 import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
-import { getAllClients as getAllClientsModel, getClientById as getClientByIdModel } from '@alga-psa/shared/ticketClients/clients';
+import { getClientById as getClientByIdModel } from '@alga-psa/shared/ticketClients/clients';
 import {
   getAllActiveContacts as getAllActiveContactsModel,
   getContactsByClient as getContactsByClientModel,
@@ -151,6 +151,26 @@ describe('client and contact reads narrowed by a client-scoped bundle (real kern
       expect([...ids].sort()).toEqual([clients.a, clients.b].sort());
     }, HOOK_TIMEOUT);
 
+    it('reports the same total for a short, a full and a past-the-end page', async () => {
+      asUser(restrictedId);
+      // Short first page (2 in scope, room for 10): the total comes from the rows, not a count query.
+      const short = await getAllClientsPaginated({ page: 1, pageSize: 10, sortBy: 'client_name', sortDirection: 'asc' } as any);
+      expect(short.clients.map((c: any) => c.client_name)).toEqual([`Alpha ${mark}`, `Bravo ${mark}`]);
+      expect(short.totalCount).toBe(2);
+      expect(short.totalPages).toBe(1);
+      // Exactly full first page: counted.
+      const full = await getAllClientsPaginated({ page: 1, pageSize: 2, sortBy: 'client_name', sortDirection: 'asc' } as any);
+      expect(full.totalCount).toBe(2);
+      // Past the end: counted, no rows.
+      const past = await getAllClientsPaginated({ page: 5, pageSize: 2 } as any);
+      expect(past.clients).toEqual([]);
+      expect(past.totalCount).toBe(2);
+      // A filter that matches nothing yields an empty first page and a zero total.
+      const none = await getAllClientsPaginated({ page: 1, pageSize: 10, searchTerm: `no-such-${mark}` } as any);
+      expect(none.clients).toEqual([]);
+      expect(none.totalCount).toBe(0);
+    }, HOOK_TIMEOUT);
+
     it('denies detail for the third client and returns the in-scope ones', async () => {
       asUser(restrictedId);
       expect(await getClientById(clients.c)).toBeNull();
@@ -206,7 +226,8 @@ describe('client and contact reads narrowed by a client-scoped bundle (real kern
 
     it('lists and reads clients in scope only', async () => {
       asUser(restrictedId);
-      expect(names(await ticketLookups.getAllClients(), 'client_name')).toEqual([`Alpha ${mark}`, `Bravo ${mark}`]);
+      // Tickets lists clients only through the server-searched picker (it no longer loads every client).
+      expect(names((await ticketLookups.searchClientsForPicker({ search: mark, status: 'all' })).clients, 'client_name')).toEqual([`Alpha ${mark}`, `Bravo ${mark}`]);
       expect(await ticketLookups.getClientById(clients.c)).toBeNull();
       expect((await ticketLookups.getClientById(clients.a))?.client_id).toBe(clients.a);
     }, HOOK_TIMEOUT);
@@ -297,7 +318,6 @@ describe('client and contact reads narrowed by a client-scoped bundle (real kern
         expect([...without, ...probe].sort()).toEqual(withScope);
       };
 
-      await expectProbeOnly('getAllClients', () => ticketLookups.getAllClients(), () => getAllClientsModel(db, plainTenant, true));
       await expectProbeOnly('getClientById', () => ticketLookups.getClientById(plainClient), async () => {
         await getClientByIdModel(db, plainTenant, plainClient);
         await getClientLogoUrl(plainClient, plainTenant);

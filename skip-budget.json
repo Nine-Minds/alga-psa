@@ -1,4 +1,4 @@
 {
-  "$comment": "Maximum allowed skipped-test markers (it.skip/test.skip/describe.skip/xit/xdescribe) across the repo. Checked by scripts/check-skip-budget.mjs in the unit-tests workflow. Lower freely; raising requires justification in the PR. Lowered 29->12 (2026-10-10) to lock in the burn-down; each remaining skip site carries its rationale inline.",
-  "maxSkips": 12
+  "$comment": "Maximum allowed skipped-test markers (it.skip/test.skip/describe.skip/xit/xdescribe) across the repo. Checked by scripts/check-skip-budget.mjs in the unit-tests workflow. Lower freely; raising requires justification in the PR. Lowered 29->12 (2026-10-10) to lock in the burn-down. Raised 12->13 (2026-12-15) for taskDescriptionUploads.db.test.ts: its schema-creating transaction tests require TASK_DESCRIPTION_TEST_DATABASE_URL naming an explicitly isolated mc15 database and must not fall back to a shared database. Raised 13->14 (2026-12-18) for zoomPhone.playwright.test.ts: it drives a live EE server, job worker and the Zoom Phone emulator suite, so it runs only when BASE_URL, ZOOM_PHONE_EMULATOR_URL and ALGASIM_CONTROL_URL name that dedicated stack (see packages/emulators/README.md). Each remaining skip site carries its rationale inline.",
+  "maxSkips": 14
 }

@@ -11,7 +11,8 @@
       "oneTime": "Einmalig",
       "other": "Sonstige",
       "quarterly": "Vierteljährlich",
-      "semiAnnually": "Halbjährlich"
+      "semiAnnually": "Halbjährlich",
+      "weekly": "Wöchentlich"
     },
     "cadenceTotal": "{{cadence}} gesamt",
     "currency": "Währung",
@@ -28,6 +29,19 @@
     "invoiceNumber": "Rechnung Nr.",
     "invoiceTitle": "RECHNUNG",
     "issueDate": "Rechnungsdatum",
+    "licenceBreakdown": {
+      "title": "Lizenzaufschlüsselung",
+      "billingPeriod": "Abrechnungszeitraum",
+      "product": "Produkt",
+      "serviceDates": "Leistungszeitraum",
+      "quantity": "Menge",
+      "unitPrice": "Einzelpreis",
+      "amount": "Betrag",
+      "adjustment": "Anpassung innerhalb des Zeitraums",
+      "prorated": "Anteilig",
+      "proratedDays": "Anteilig · {{coveredDays}}/{{periodDays}} Tage",
+      "subtotal": "Zwischensumme Lizenzaufschlüsselung"
+    },
     "locationSubtotal": "Zwischensumme Standort",
     "unassignedLocation": "Gesamtes Angebot",
     "monthly": "Monatlich",
@@ -68,7 +82,8 @@
       "methods": {
         "emailLink": "E-Mail-Link",
         "portal": "Kundenportal",
-        "msp": "Vom MSP erfasst"
+        "msp": "Vom MSP erfasst",
+        "external": "Externe Bestellung"
       }
     },
     "quoteNumber": "Angebot Nr.",
@@ -141,7 +156,31 @@
     "replacementSerial": "Ersatzseriennummer",
     "shipping": "Versand",
     "returnBy": "Rückgabe bis",
-    "returnShipTo": "Rücksendung an"
+    "returnShipTo": "Rücksendung an",
+    "yes": "Ja",
+    "no": "Nein",
+    "worksheet": {
+      "ticketNumber": "Ticket-Nr.",
+      "customer": "Kunde",
+      "assetTag": "Asset-Tag",
+      "serial": "Seriennummer",
+      "custodyLocation": "Aufbewahrungsort",
+      "nextAction": "Nächste Aktion",
+      "assetSpecifications": "Asset-Spezifikationen",
+      "ticketDetails": "Ticketdetails",
+      "imageNotIncluded": "[Bild nicht eingefügt]",
+      "imageNotIncludedNamed": "[Bild nicht eingefügt: {{name}}]",
+      "assetName": "Name",
+      "make": "Hersteller",
+      "model": "Modell",
+      "os": "Betriebssystem",
+      "cpu": "Prozessor",
+      "ram": "Arbeitsspeicher",
+      "storage": "Datenspeicher",
+      "cpuCoreCount_one": "{{count}} Kern",
+      "cpuCoreCount_other": "{{count}} Kerne",
+      "cpuCoreCount_many": "{{count}} Kerne"
+    }
   },
   "errors": {
     "permissions": {
@@ -182,6 +221,9 @@
       "typeNotAllowed": "Dieser Dateityp ist nicht zulässig.",
       "contentMismatch": "Der Inhalt dieser Datei passt nicht zu ihrem Dateityp, daher wurde sie nicht hochgeladen. Prüfen Sie, ob Sie die richtige Datei ausgewählt haben.",
       "sessionRequired": "Zum Hochladen von Dokumenten ist Ihre Sitzung erforderlich. Bitte melden Sie sich erneut an."
+    },
+    "productImage": {
+      "notAnImage": "Als Produktbild eignet sich nur ein JPEG, PNG oder ein anderes lesbares Bild."
     }
   },
   "time": {

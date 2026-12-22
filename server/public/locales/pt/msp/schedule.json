@@ -75,6 +75,7 @@
       "loadPermissions": "Falha ao carregar permissões.",
       "loadCurrentUser": "Falha ao carregar o usuário atual.",
       "unknown": "Ocorreu um erro desconhecido",
+      "deepLinkEntryUnavailable": "Não foi possível abrir essa entrada da agenda. Ela pode ter sido excluída ou você pode não ter acesso a ela.",
       "deleteFailed": "Falha ao excluir entrada de agendamento",
       "deleteUnexpected": "Ocorreu um erro ao excluir a entrada de agendamento",
       "updateFailed": "Falha ao atualizar a entrada da programação: {{error}}",
@@ -196,7 +197,6 @@
       }
     },
     "detail": {
-      "back": "← Voltar à lista",
       "title": "Detalhes da solicitação",
       "section": {
         "requestInformation": "Solicitar informações"
@@ -411,8 +411,7 @@
       },
       "actions": {
         "save": "Economize horas do usuário",
-        "retry": "Tentar novamente",
-        "saving": "Salvando..."
+        "retry": "Tentar novamente"
       },
       "feedback": {
         "selectUserError": "Selecione um usuário",
@@ -572,8 +571,6 @@
         "placeholder": "00000000-0000-0000-0000-000000000000"
       },
       "actions": {
-        "save": "Salvar",
-        "saving": "Salvando...",
         "verify": "Verificar",
         "verifying": "Verificando...",
         "openRunbook": "Abra o runbook de configuração"
@@ -639,7 +636,6 @@
     "actions": {
       "cancel": "Cancelar",
       "close": "Fechar",
-      "save": "Salvar",
       "delete": "Excluir entrada"
     },
     "workItem": {
@@ -840,9 +836,7 @@
       "description": "Livre/ocupado mostra apenas quando você está ocupado. Ver detalhes mostra suas entradas, exceto as privadas. Editar também permite adicionar e alterar entradas por você."
     },
     "actions": {
-      "cancel": "Cancelar",
-      "saving": "Salvando...",
-      "save": "Salvar"
+      "cancel": "Cancelar"
     },
     "settings": {
       "title": "Compartilhamento da agenda",

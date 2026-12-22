@@ -62,11 +62,9 @@
     "endDate": "Enddatum",
     "endDatePlaceholder": "Enddatum",
     "cancelEditing": "Bearbeitung abbrechen",
-    "saveChanges": "Änderungen speichern",
     "editPhase": "Phase bearbeiten",
     "deletePhase": "Phase löschen",
     "cancel": "Abbrechen",
-    "save": "Speichern",
     "taskCount_other": "{{count}} Aufgaben",
     "startLabel": "Start",
     "dueLabel": "Fällig",
@@ -187,18 +185,17 @@
     "updateError": "Projekt konnte nicht aktualisiert werden",
     "unsavedTitle": "Ungespeicherte Änderungen",
     "unsavedMessage": "Sie haben ungespeicherte Änderungen. Möchten Sie wirklich abbrechen?",
-    "saveTitle": "Änderungen speichern",
     "saveMessage": "Möchten Sie Ihre Änderungen speichern und das Panel schließen?",
     "continueEditing": "Weiter bearbeiten",
     "discardChanges": "Änderungen verwerfen",
     "saveAndClose": "Speichern und schließen",
-    "saving": "Wird gespeichert...",
     "serviceLabel": "Standard-Service (für Zeiterfassung)",
     "noService": "Kein Service",
     "servicePlaceholder": "Standard-Service auswählen",
     "serviceHelp": "Wird für Zeiteinträge in diesem Projekt verwendet, wenn weder die Aufgabe noch ihre Phase einen Service festlegt."
   },
   "projectDetail": {
+    "permissionDenied": "Sie haben keine Berechtigung, dieses Projekt anzuzeigen.",
     "allAgents": "Alle Agenten",
     "primaryAssigneeOnly": "Nur Aufgaben anzeigen, bei denen der ausgewählte Agent der Hauptverantwortliche ist",
     "taskType": "Aufgabentyp",
@@ -405,6 +402,7 @@
     "editChecklistItem": "Checklistenpunkt bearbeiten",
     "removeChecklistItem": "Checklistenpunkt entfernen",
     "tagsTitle": "Tags",
+    "noTagsAvailable": "Keine Projektaufgaben-Tags verfügbar",
     "checklistTitle": "Checkliste",
     "createFromTicket": "Aus Ticket erstellen",
     "deletingTitle": "Aufgabe löschen",
@@ -424,10 +422,6 @@
     "deleteTicketsLabel": "Tickets löschen",
     "keepTicketsLabel": "Tickets behalten",
     "deleting": "Wird gelöscht…",
-    "save": "Speichern",
-    "update": "Aktualisieren",
-    "adding": "Wird hinzugefügt...",
-    "updating": "Wird aktualisiert...",
     "deletedSuccess": "Aufgabe erfolgreich gelöscht",
     "movedSuccess": "Aufgabe erfolgreich verschoben",
     "duplicatedSuccess": "Aufgabe \"{{taskName}}\" erfolgreich dupliziert!",
@@ -503,8 +497,6 @@
     "editDocumentTitle": "Dokument bearbeiten",
     "viewDocumentTitle": "Dokument anzeigen",
     "pdfLabel": "PDF",
-    "save": "Speichern",
-    "saving": "Wird gespeichert...",
     "downloadFile": "Datei herunterladen",
     "selectFolderTitle": "Ordner für neues Dokument auswählen",
     "selectFolderDescription": "Wählen Sie aus, wo dieses neue Dokument gespeichert werden soll"
@@ -1255,7 +1247,6 @@
       "editTitle": "Aufgabe bearbeiten",
       "addAction": "Aufgabe hinzufügen",
       "updateAction": "Aufgabe aktualisieren",
-      "saving": "Wird gespeichert…",
       "saveFailed": "Aufgabe konnte nicht gespeichert werden",
       "taskNameRequired": "Aufgabenname ist erforderlich",
       "taskNamePlaceholder": "Aufgabenname eingeben",
@@ -1472,7 +1463,6 @@
     "errorWithMessage": "Fehler: {{message}}",
     "notFoundOrNoAccess": "Projekt nicht gefunden oder Sie haben keinen Zugriff auf dieses Projekt."
   },
-  "backToProjects": "Zurück zu Projekten",
   "invalidProjectData": "Ungültige Projektdaten",
   "viewDetails": "Details anzeigen →",
   "details": "Einzelheiten",
@@ -1671,8 +1661,7 @@
     "cancel": "Abbrechen",
     "delete": "Löschen",
     "done": "Fertig",
-    "edit": "Bearbeiten",
-    "save": "Speichern"
+    "edit": "Bearbeiten"
   },
   "loadError": "Projekte konnten nicht geladen werden",
   "billingView": "Abrechnung",
@@ -1829,7 +1818,6 @@
       "date": "Auslösedatum",
       "datePlaceholder": "Datum auswählen",
       "add": "Eintrag hinzufügen",
-      "saving": "Wird gespeichert...",
       "created": "Planeintrag hinzugefügt",
       "updated": "Planeintrag aktualisiert",
       "errorDescription": "Eine Beschreibung ist erforderlich",
@@ -1853,7 +1841,6 @@
       "thresholdsHint": "Kommagetrennte Prozentsätze der Obergrenze.",
       "noCap": "Keine Obergrenze",
       "saved": "Budgetobergrenze aktualisiert",
-      "saving": "Wird gespeichert...",
       "errorAmount": "Geben Sie eine Obergrenze größer als null ein"
     },
     "generateProjectInvoice": "Projektrechnung erstellen",
@@ -1876,7 +1863,6 @@
       "noRemap": "Keine Neuzuordnung",
       "saved": "Satzabweichung gespeichert",
       "deleted": "Satzabweichung entfernt",
-      "saving": "Wird gespeichert...",
       "errorPhase": "Wählen Sie eine Phase aus",
       "errorRate": "Geben Sie einen gültigen Satz ein",
       "errorRequirement": "Legen Sie einen Satz oder eine Ersatzleistung fest"
@@ -2111,7 +2097,6 @@
     "actionFailed": "Das hat nicht funktioniert. Bitte versuchen Sie es erneut.",
     "installed": "{{count}} Artikel installiert. Sie sind jetzt Projektmaterial.",
     "installFailed": "Installation fehlgeschlagen.",
-    "backToProject": "← Zurück zum Projekt",
     "title": "Bereitstellung",
     "heading": "Bereitstellung",
     "intro": "Reservieren und stellen Sie Ausrüstung vor der Installation bereit, verpacken Sie sie in beschriftete Boxen und installieren Sie sie anschließend. Der Bestand wird erst verwendet und abrechenbar, wenn ein Artikel installiert wird.",
@@ -2274,6 +2259,5 @@
         "inventoryStock": "Sie benötigen Inventarzugriff, um Lagerbestände einzusehen."
       }
     }
-  },
-  "backToSharedTasks": "← Zurück zu gemeinsamen Aufgaben"
+  }
 }

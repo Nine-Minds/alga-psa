@@ -1,5 +1,6 @@
 'use client';
 
+import { searchClientsForPicker } from '../../actions/clientLookupActions';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -7,12 +8,13 @@ import type { PartialBlock } from '@blocknote/core';
 import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react';
 import dynamic from 'next/dynamic';
 import { toast } from 'react-hot-toast';
-import type { IClient, ITicketTemplate, PendingTag, TicketTemplateReferenceProblem, TicketTemplateUsage } from '@alga-psa/types';
+import type { ITicketTemplate, PendingTag, TicketTemplateReferenceProblem, TicketTemplateUsage } from '@alga-psa/types';
 import { QuickAddTagPicker } from '@alga-psa/tags/components/QuickAddTagPicker';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import BackNav from '@alga-psa/ui/components/BackNav';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { ClientPicker } from '@alga-psa/ui/components/ClientPicker';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
@@ -22,6 +24,7 @@ import { Label } from '@alga-psa/ui/components/Label';
 import { SectionCard } from '@alga-psa/ui/components/SectionCard';
 import FormCardsSkeleton from '@alga-psa/ui/components/skeletons/FormCardsSkeleton';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
+import { PageHeader } from '@alga-psa/ui/components/PageHeader';
 import {
   TranslatedUnsavedChangesProvider,
   useRegisterUnsavedChanges,
@@ -37,7 +40,6 @@ import {
 import { listExternalSystems, type ExternalSystemOption } from '../../actions/externalLinks/externalLinkActions';
 import { getAllPriorities } from '@alga-psa/reference-data/actions/priorityActions';
 import { getTicketTemplateDraftFromTicket } from '../../actions/ticketActions';
-import { getAllClients } from '../../actions/clientLookupActions';
 import { TICKET_TITLE_TOKENS } from '../../lib/ticketTitleTokens';
 import { ticketTemplateInputSchema } from '../../lib/ticketTemplateSchema';
 import { parseTicketRichTextContent, serializeTicketRichTextContent } from '../../lib/ticketRichText';
@@ -262,7 +264,6 @@ function TicketTemplateEditorBody({ templateId, fromTicketId }: TicketTemplateEd
   const [form, setForm] = useState<FormState>(emptyForm);
   const [baseline, setBaseline] = useState<string>(() => snapshot(emptyForm()));
   const [fromTicket, setFromTicket] = useState<{ number: string; hasInlineImages: boolean } | null>(null);
-  const [clients, setClients] = useState<IClient[]>([]);
   const [clientFilterState, setClientFilterState] = useState<'active' | 'inactive' | 'all'>('active');
   const [clientTypeFilter, setClientTypeFilter] = useState<'all' | 'company' | 'individual'>('all');
   const [loading, setLoading] = useState(!isNew || Boolean(fromTicketId));
@@ -344,15 +345,6 @@ function TicketTemplateEditorBody({ templateId, fromTicketId }: TicketTemplateEd
     })();
     return () => { cancelled = true; };
   }, [templateId, fromTicketId, isNew, seed]);
-
-  // The scope picker's options. A failure only costs the names, so the editor still loads.
-  useEffect(() => {
-    let cancelled = false;
-    getAllClients(true)
-      .then((all) => { if (!cancelled) setClients(all); })
-      .catch(() => { if (!cancelled) setClients([]); });
-    return () => { cancelled = true; };
-  }, []);
 
   const dirty = useMemo(() => !loading && snapshot(form) !== baseline, [form, baseline, loading]);
 
@@ -483,29 +475,25 @@ function TicketTemplateEditorBody({ templateId, fromTicketId }: TicketTemplateEd
 
   return (
     <div id={`${ID}-editor`} className="space-y-6 p-6">
-      <div className="space-y-3">
-        {/* BackNav routes through UnsavedChangesContext, so an in-app back click respects a dirty form. */}
-        <BackNav id={`${ID}-back`} href="/msp/tickets/templates">
-          ← {t('templates.editor.back', 'Ticket templates')}
-        </BackNav>
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex min-w-0 flex-wrap items-center gap-3">
-            <h1 className="text-2xl font-bold">
-              {isNew ? t('templates.editor.newTitle', 'New ticket template') : form.name}
-            </h1>
-            {template && (
-              <Badge variant={template.is_active ? 'success' : 'default-muted'}>
-                {template.is_active ? t('templates.status.active', 'Active') : t('templates.status.inactive', 'Inactive')}
-              </Badge>
-            )}
-          </div>
-          {!readOnly && (
-            <Button id={`${ID}-save`} type="button" disabled={saving || reference.loading} onClick={() => void save()}>
-              {saving ? t('templates.editor.saving', 'Saving…') : t('templates.editor.save', 'Save')}
-            </Button>
-          )}
-        </div>
-      </div>
+      {/* BackNav routes through UnsavedChangesContext, so an in-app back click respects a dirty form. */}
+      <PageHeader
+        back={<BackNav id={`${ID}-back`} href="/msp/tickets/templates" backTo="ticketTemplates" />}
+        title={isNew ? t('templates.editor.newTitle', 'New ticket template') : form.name}
+        badges={template && (
+          <Badge variant={template.is_active ? 'success' : 'default-muted'}>
+            {template.is_active ? t('templates.status.active', 'Active') : t('templates.status.inactive', 'Inactive')}
+          </Badge>
+        )}
+        actions={!readOnly && (
+          <FormActions
+            id={ID}
+            mode={isNew ? 'create' : 'edit'}
+            isSaving={saving}
+            saveDisabled={reference.loading}
+            onSave={() => void save()}
+          />
+        )}
+      />
 
       {template && !template.is_active && (
         <Alert id={`${ID}-inactive-warning`} variant="warning">
@@ -587,7 +575,7 @@ function TicketTemplateEditorBody({ templateId, fromTicketId }: TicketTemplateEd
           <div className="flex items-center gap-2">
             <ClientPicker
               id={`${ID}-client`}
-              clients={clients}
+              searchClients={searchClientsForPicker}
               selectedClientId={form.client_id}
               onSelect={(clientId) => patch({ client_id: clientId })}
               filterState={clientFilterState}

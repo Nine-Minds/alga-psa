@@ -36,6 +36,7 @@ import {
   validateTicketImportData,
   processTicketRows,
 } from '../lib/ticketImportUtils';
+import { filterPrioritiesForBoard } from '../lib/boardDefaultPriority';
 import {
   MappableTicketField,
   TICKET_IMPORT_FIELDS,
@@ -128,6 +129,7 @@ const TicketImportDialog: React.FC<TicketImportDialogProps> = ({
   const [file, setFile] = useState<File | null>(null);
   const [previewData, setPreviewData] = useState<ICSVTicketPreviewData | null>(null);
   const [fullCSVData, setFullCSVData] = useState<string[][] | null>(null);
+  // LEVERAGE: pattern spreadsheet-column-mapping — hand-rolled header-to-field mapping step; see SpreadsheetColumnMappingStep (packages/ui), used first by the price book import.
   const [columnMappings, setColumnMappings] = useState<ICSVTicketColumnMapping[]>([]);
   const [validationResults, setValidationResults] = useState<ITicketImportValidationResult[]>([]);
   const [importResult, setImportResult] = useState<ITicketImportResult | null>(null);
@@ -462,16 +464,21 @@ const TicketImportDialog: React.FC<TicketImportDialogProps> = ({
       });
       setCategoryResolutions(prev => {
         const existing = new Map(prev.map(r => [r.originalCategoryName.toLowerCase(), r]));
-        const validCategoryIds = new Set((refData.categoriesByBoard[defaultBoardId] || refData.categoriesByBoard['_global'] || []).map(category => category.category_id));
+        const validCategoryIds = new Set((refData.categoriesByBoard[defaultBoardId] || []).map(category => category.category_id));
+        // R2: nothing is created on a board that uses the standard ITIL categories.
+        const categoryBoardInfo = refData.boards.find(b => b.board_id === defaultBoardId);
+        const defaultCategoryAction: CategoryResolutionAction =
+          (categoryBoardInfo as { category_type?: string } | undefined)?.category_type === 'itil' ? 'skip' : 'create';
         return validation.unmatchedCategories.map(name => {
           const prev = existing.get(name.toLowerCase());
           if (prev) {
             const mappedCategoryId = prev.mappedCategoryId && validCategoryIds.has(prev.mappedCategoryId)
               ? prev.mappedCategoryId
               : undefined;
-            return { ...prev, boardId: defaultBoardId, mappedCategoryId };
+            const action = defaultCategoryAction === 'skip' && prev.action === 'create' ? 'skip' : prev.action;
+            return { ...prev, action, boardId: defaultBoardId, mappedCategoryId };
           }
-          return { originalCategoryName: name, boardId: defaultBoardId, action: 'create' as CategoryResolutionAction };
+          return { originalCategoryName: name, boardId: defaultBoardId, action: defaultCategoryAction };
         });
       });
       setContactResolutions(prev => {
@@ -656,10 +663,31 @@ const TicketImportDialog: React.FC<TicketImportDialogProps> = ({
     return (board as { priority_type?: string } | undefined)?.priority_type === 'itil';
   }, [initialBoards, defaultBoardId]);
 
-  // Board categories for category resolution
+  /**
+   * R3/F099: every row of one import goes to the board chosen in step 2 — the dialog drops a
+   * `board` column on purpose — so the priority mapping is offered for that board's family, and
+   * "Create new" is refused on a board with ITIL priorities (only ITIL seeding may add one).
+   * A row that does name its own board is honoured by `validateTicketImportData` and
+   * `processTicketRows`, which the API and data-migration paths use; the per-row rule is covered
+   * there.
+   */
+  const importBoardPriorityKind: 'custom' | 'itil' = isItilBoard ? 'itil' : 'custom';
+  const mappablePriorities = useMemo(
+    () => filterPrioritiesForBoard(referenceData?.priorities ?? [], importBoardPriorityKind),
+    [referenceData?.priorities, importBoardPriorityKind]
+  );
+
+  // R2: a board with the standard ITIL categories owns exactly its copy of the standard set, so
+  // an unmatched category there is mapped or skipped, never created.
+  const isItilCategoryBoard = useMemo(() => {
+    const board = initialBoards.find(b => b.board_id === defaultBoardId);
+    return (board as { category_type?: string } | undefined)?.category_type === 'itil';
+  }, [initialBoards, defaultBoardId]);
+
+  // Board categories for category resolution. A category with no board belongs to no board (R2).
   const boardCategories = useMemo(() => {
     if (!referenceData || !defaultBoardId) return [];
-    return referenceData.categoriesByBoard[defaultBoardId] || referenceData.categoriesByBoard['_global'] || [];
+    return referenceData.categoriesByBoard[defaultBoardId] || [];
   }, [referenceData, defaultBoardId]);
 
   // Board options for dropdown
@@ -1310,6 +1338,7 @@ const TicketImportDialog: React.FC<TicketImportDialogProps> = ({
                       {unmatchedPriorityInfo.map(info => {
                         const res = priorityResolutions.find(r => r.originalPriorityName.toLowerCase() === info.name.toLowerCase());
                         if (!res) return null;
+                        const createRefused = importBoardPriorityKind === 'itil';
                         return (
                           <div key={info.name} className="pt-3 space-y-2">
                             <div><span className="font-medium text-sm">&quot;{info.name}&quot;</span> <span className="text-xs text-gray-500">{t('importDialog.ticketCount', { defaultValue: '({{count}} tickets)', count: info.ticketCount })}</span></div>
@@ -1320,13 +1349,13 @@ const TicketImportDialog: React.FC<TicketImportDialogProps> = ({
                               orientation="horizontal"
                               size="sm"
                               options={[
-                                ...(!isItilBoard ? [{ value: 'create', label: t('importDialog.resolve.createNew', { defaultValue: 'Create new' }) }] : []),
+                                ...(!createRefused ? [{ value: 'create', label: t('importDialog.resolve.createNew', { defaultValue: 'Create new' }) }] : []),
                                 { value: 'map_to_existing', label: t('importDialog.resolve.mapToExisting', { defaultValue: 'Map to existing' }) },
                                 { value: 'use_default', label: t('importDialog.resolve.useDefault', { defaultValue: 'Use default' }) },
                               ]}
                             />
                             {res.action === 'map_to_existing' && referenceData && (
-                              <div className="ml-1 w-fit"><CustomSelect options={referenceData.priorities.filter(p => !isItilBoard || p.is_from_itil_standard).map(p => ({ value: p.priority_id, label: p.priority_name }))} value={res.mappedPriorityId || ''} onValueChange={(v) => handlePriorityResolutionChange(info.name, 'map_to_existing', v)} placeholder={t('importDialog.resolve.selectPriority', { defaultValue: 'Select priority...' })} /></div>
+                              <div className="ml-1 w-fit"><CustomSelect id={`import-priority-map-${info.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`} options={mappablePriorities.map(p => ({ value: p.priority_id, label: p.priority_name }))} value={res.mappedPriorityId || ''} onValueChange={(v) => handlePriorityResolutionChange(info.name, 'map_to_existing', v)} placeholder={t('importDialog.resolve.selectPriority', { defaultValue: 'Select priority...' })} /></div>
                             )}
                           </div>
                         );
@@ -1378,7 +1407,10 @@ const TicketImportDialog: React.FC<TicketImportDialogProps> = ({
               {unmatchedCategories.length > 0 && (
                 <div className="border rounded-lg dark:border-[rgb(var(--color-border-200))]">
                   <button type="button" onClick={() => toggleSection('categories')} className="w-full flex items-center justify-between px-4 py-3 hover:bg-gray-50 dark:hover:bg-[rgb(var(--color-border-100))]">
-                    <span className="font-medium text-gray-900 dark:text-[rgb(var(--color-text-100))]">{t('importDialog.resolve.sections.categories', { defaultValue: 'Categories ({{count}} unmatched)', count: unmatchedCategories.length })}</span>
+                    <span className="font-medium text-gray-900 dark:text-[rgb(var(--color-text-100))]">
+                      {t('importDialog.resolve.sections.categories', { defaultValue: 'Categories ({{count}} unmatched)', count: unmatchedCategories.length })}
+                      {isItilCategoryBoard && <Badge variant="warning" size="sm" className="ml-2">{t('importDialog.resolve.itilCategoryCreateDisabled', { defaultValue: 'ITIL board — create disabled' })}</Badge>}
+                    </span>
                     <ChevronDown className={`h-4 w-4 text-[rgb(var(--color-text-400))] transition-transform ${expandedSections.has('categories') ? '' : '-rotate-90'}`} />
                   </button>
                   {expandedSections.has('categories') && (
@@ -1396,7 +1428,7 @@ const TicketImportDialog: React.FC<TicketImportDialogProps> = ({
                               orientation="horizontal"
                               size="sm"
                               options={[
-                                { value: 'create', label: t('importDialog.resolve.createNew', { defaultValue: 'Create new' }) },
+                                ...(!isItilCategoryBoard ? [{ value: 'create', label: t('importDialog.resolve.createNew', { defaultValue: 'Create new' }) }] : []),
                                 { value: 'map_to_existing', label: t('importDialog.resolve.mapToExisting', { defaultValue: 'Map to existing' }) },
                                 { value: 'skip', label: t('importDialog.resolve.skipUncategorized', { defaultValue: 'Skip (leave uncategorized)' }) },
                               ]}

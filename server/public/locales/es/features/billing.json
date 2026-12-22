@@ -1,4 +1,46 @@
 {
+  "namedTerms": {
+    "title": "Condiciones de pago personalizadas",
+    "help": "Los cambios se aplican a futuras facturas. Las condiciones archivadas se mantienen donde ya se asignaron. Puede reutilizar un nombre archivado.",
+    "add": "Añadir condición",
+    "name": "Nombre",
+    "rule": "Regla de vencimiento",
+    "days": "Días después de la factura",
+    "month_day": "Día de este mes o del siguiente si ya pasó",
+    "next_month_day": "Día del mes siguiente",
+    "month_end": "Fin de este mes",
+    "next_month_end": "Fin del mes siguiente",
+    "after_month_end": "Días después de fin de mes",
+    "day": "Día del mes (1–31)",
+    "count": "Número de días (0–3650)",
+    "issue": "Fecha de factura",
+    "calculated": "Vencimiento calculado",
+    "edit": "Editar",
+    "archive": "Archivar",
+    "archived": "Archivada",
+    "invalid": "Elige un nombre único y una regla válida.",
+    "loadFailed": "No se pudieron cargar las condiciones de pago. Compruebe el cliente y el perfil de facturación e inténtelo de nuevo.",
+    "failed": "No se pudo guardar la condición de pago.",
+    "system": "Valor del sistema (30 días netos)",
+    "inherit": "Heredar condiciones de pago",
+    "restore": "Restaurar fecha calculada",
+    "term": "Condiciones de pago",
+    "partialMatch": "El plazo de pago se exporta cuando ambas reglas dan la misma fecha de vencimiento. En caso contrario, solo se exporta la fecha de vencimiento.",
+    "incompatible": "La regla asignada es distinta o desconocida. Solo se exportará la fecha de vencimiento. Compruebe que las reglas coincidan y vuelva a guardar la asignación.",
+    "moveUp": "Subir",
+    "moveDown": "Bajar",
+    "reorderInvalid": "Elige una lista válida de plazos de pago personalizados para reordenar.",
+    "legacyTitle": "Plazos de pago heredados no reconocidos",
+    "legacyHelp": "Estos valores usan actualmente el plazo de pago predeterminado. Asígnalos a un plazo activo o límpialos para heredar el predeterminado. Las facturas emitidas no se modifican.",
+    "legacyCounts": "{{clients}} clientes, {{profiles}} perfiles de facturación",
+    "legacyTargetLabel": "Asignar a",
+    "legacyTargetPlaceholder": "Elige un plazo de pago...",
+    "legacyClearOption": "Limpiar (heredar predeterminado)",
+    "legacyMapButton": "Asignar",
+    "legacyMapSuccess": "Plazo de pago heredado asignado para futuras facturas.",
+    "legacyMapFailed": "No se pudo asignar el plazo de pago heredado.",
+    "legacyMapInvalid": "Elige un plazo de pago válido para asignar este valor heredado."
+  },
   "title": "Facturación",
   "overview": "Resumen",
   "tabs": {
@@ -47,6 +89,8 @@
     "partial": "Parcial",
     "draft": "Borrador",
     "finalized": "Finalizada",
+    "voided": "Anulada",
+    "voidedNotPayable": "Anulada – no se puede pagar",
     "sendEmail": "Enviar por correo",
     "sendEmailFailed": "No se pudo enviar la factura por correo. Inténtelo de nuevo.",
     "loadFailed": "No se pudieron cargar los detalles de la factura. Inténtelo de nuevo.",
@@ -80,7 +124,19 @@
     "arrearsTiming": "A plazo vencido",
     "paymentSummaryServicePeriods": "El pago liquida el saldo de la factura para estos períodos de servicio recurrentes. Abra los detalles de la factura a continuación para ver el desglose completo línea por línea.",
     "creditNote": "Nota de crédito",
-    "prepayment": "Pago anticipado"
+    "prepayment": "Pago anticipado",
+    "licenceBreakdown": {
+      "title": "Desglose de licencias",
+      "billingPeriod": "Período de facturación",
+      "product": "Producto",
+      "serviceDates": "Fechas de servicio",
+      "quantity": "Cantidad",
+      "unitPrice": "Precio unitario",
+      "total": "Total",
+      "adjustment": "Ajuste",
+      "prorated": "Prorrateado",
+      "proratedDays": "Prorrateado · {{coveredDays}}/{{periodDays}} días"
+    }
   },
   "frequency": {
     "monthly": "Mensual",
@@ -119,6 +175,8 @@
     "status": "Estado"
   },
   "bucket": {
+    "allServices": "Todos los servicios",
+    "pool": "Bolsa de horas",
     "title": "Horas de servicio",
     "remaining": "Horas restantes",
     "used": "Horas utilizadas",
@@ -153,7 +211,8 @@
     "backToBilling": "Volver a facturación",
     "retryFailed": "Aún no pudimos iniciar el pago. Inténtelo de nuevo en un momento.",
     "loading": "Cargando...",
-    "offlinePaymentMethod": "Esta factura se paga con cheque o transferencia bancaria, por lo que no se puede pagar en línea. Siga las instrucciones de pago de la factura."
+    "offlinePaymentMethod": "Esta factura se paga con cheque o transferencia bancaria, por lo que no se puede pagar en línea. Siga las instrucciones de pago de la factura.",
+    "provisioningPending": "Su enlace de pago aún se está preparando. Inténtelo de nuevo en un momento."
   },
   "quotes": {
     "pendingQuotes": "Cotizaciones pendientes",
@@ -163,7 +222,6 @@
     "locations": {
       "primaryLocationHeading": "Ubicación de la cotización",
       "changeButton": "Cambiar",
-      "cancelChange": "Cancelar",
       "notSet": "Ninguna ubicación seleccionada",
       "groupHeading": "Ubicación",
       "pickerPlaceholder": "Seleccione una ubicación",
@@ -184,7 +242,6 @@
       "acceptQuote": "Aceptar cotización",
       "acceptedBanner": "Cotización aceptada.",
       "acceptedBannerOptional": "Cotización aceptada. Sus artículos opcionales seleccionados se compartieron con su proveedor de servicios.",
-      "backToQuotes": "Volver a cotizaciones",
       "cancel": "Cancelar",
       "columns": {
         "amount": "Importe",
@@ -309,8 +366,10 @@
   "enums": {
     "billingFrequency": {
       "weekly": "Semanal",
+      "bi-weekly": "Quincenal",
       "monthly": "Mensual",
       "quarterly": "Trimestral",
+      "semi-annually": "Semestral",
       "annually": "Anual"
     },
     "contractLineType": {
@@ -367,6 +426,7 @@
     },
     "billingPeriod": {
       "weekly": "por semana",
+      "bi-weekly": "por dos semanas",
       "monthly": "por mes",
       "quarterly": "por trimestre",
       "semi-annually": "por semestre",
@@ -399,10 +459,8 @@
       "pdf": "PDF",
       "duplicate": "Duplicar",
       "back": "Atrás",
-      "cancel": "Cancelar",
       "previewPdf": "Vista previa del PDF",
       "moreActions": "Más acciones",
-      "saving": "Guardando…",
       "saveQuote": "Guardar cotización",
       "saveTemplate": "Guardar plantilla",
       "sendToClient": "Enviar al cliente",
@@ -472,7 +530,6 @@
     },
     "footer": {
       "savedAgo": "Cambios guardados · {{ago}}",
-      "saving": "Guardando…",
       "unsaved": "Cambios sin guardar"
     },
     "sidebar": {

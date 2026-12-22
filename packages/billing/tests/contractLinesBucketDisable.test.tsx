@@ -132,10 +132,6 @@ vi.mock('@alga-psa/core', async (importOriginal) => ({
   getCurrencySymbol: () => '$',
 }));
 
-vi.mock('@radix-ui/themes', () => ({
-  Card: ({ children }: { children: React.ReactNode }) => <section>{children}</section>,
-  Box: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
-}));
 
 vi.mock('@alga-psa/ui/components/Button', () => ({
   Button: ({ children, variant: _variant, size: _size, ...props }: any) => <button {...props}>{children}</button>,
@@ -336,7 +332,7 @@ describe('disabling a bucket on a contract line service', () => {
     fireEvent.click(switches[0]);
     await waitFor(() => expect((screen.getAllByLabelText('Enable bucket usage tracking')[0] as HTMLInputElement).checked).toBe(false));
 
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    fireEvent.click(screen.getByRole('button', { name: 'common:actions.save' }));
 
     await waitFor(() => expect(actionMocks.saveContractLineEdit).toHaveBeenCalledTimes(1));
     // One deletion, for the service whose overlay was switched off; none for the
@@ -374,7 +370,7 @@ describe('disabling a bucket on a contract line service', () => {
     expect(switches[1].checked).toBe(false);
 
     fireEvent.click(switches[0]);
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    fireEvent.click(screen.getByRole('button', { name: 'common:actions.save' }));
 
     await waitFor(() => expect(actionMocks.saveContractLineEdit).toHaveBeenCalledTimes(1));
     expect(actionMocks.saveContractLineEdit.mock.calls[0][1].bucket_overlays).toEqual([
@@ -406,7 +402,7 @@ describe('disabling a bucket on a contract line service', () => {
       expect(toggle.checked).toBe(false);
     }
 
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    fireEvent.click(screen.getByRole('button', { name: 'common:actions.save' }));
 
     await waitFor(() => expect(actionMocks.saveContractLineEdit).toHaveBeenCalled());
     expect(actionMocks.saveContractLineEdit.mock.calls[0][1].bucket_overlays).toEqual([]);
@@ -421,7 +417,7 @@ describe('disabling a bucket on a contract line service', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Edit' }));
     await waitFor(() => expect(screen.getAllByLabelText('Enable bucket usage tracking')).toHaveLength(2));
 
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    fireEvent.click(screen.getByRole('button', { name: 'common:actions.save' }));
 
     await waitFor(() => expect(actionMocks.saveContractLineEdit).toHaveBeenCalled());
     // The untouched overlay is re-sent as its current value, never deleted.

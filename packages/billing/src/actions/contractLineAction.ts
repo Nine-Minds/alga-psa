@@ -1,5 +1,6 @@
 // server/src/lib/actions/contractLineActions.ts
 'use server'
+import { lockTenantBilling } from '../lib/billing/billingMutationLock';
 import ContractLine from '../models/contractLine';
 import { DeletionValidationResult, IContractLine, IContractLineFixedConfig } from '@alga-psa/types'; // Added IContractLineFixedConfig
 import { createTenantKnex, tenantDb } from '@alga-psa/db';
@@ -25,6 +26,8 @@ import {
     ContractLineTimingNotAllowedError,
     isAdvanceTimingAllowedForLineType,
 } from '@shared/billingClients/contractLineTimingRule';
+import { getOwnerClientBillingCycleForContract } from '@shared/billingClients/clientCadenceLineFrequency';
+import { assertContractClientScope, assertContractLineClientScope } from '../lib/billing/contractLineClientScope';
 import { syncRecurringServicePeriodsForContractLine } from './recurringServicePeriodSync';
 import { normalizeContractLineDate } from '../lib/billing/contractLineWindow';
 import {
@@ -168,15 +171,31 @@ export const createContractLine = withAuth(async (
 
             // Remove tenant field if present in planData to prevent override
             const { tenant: _, ...safePlanData } = planData;
+            if (safePlanData.contract_id) {
+                await lockTenantBilling(trx, tenant);
+                await assertContractClientScope(trx, tenant, user, safePlanData.contract_id);
+            }
             assertNonNegativeContractLineRate(safePlanData.custom_rate);
             const recurringAuthoringPolicy = resolveRecurringAuthoringPolicy({
                 lineType: safePlanData.contract_line_type ?? null,
                 cadenceOwner: safePlanData.cadence_owner,
                 defaultCadenceOwner: DEFAULT_RECURRING_AUTHORING_CADENCE_OWNER,
                 billingTiming: safePlanData.billing_timing,
+                billingFrequency: safePlanData.billing_frequency,
+                // A client-cadence line bills once per CLIENT period whatever its
+                // frequency says, so the policy normalizes it (or refuses an
+                // explicitly divergent one) against the owning client's cycle.
+                clientBillingCycle: await getOwnerClientBillingCycleForContract(
+                    trx,
+                    tenant,
+                    safePlanData.contract_id,
+                ),
             });
             safePlanData.cadence_owner = recurringAuthoringPolicy.cadenceOwner;
             safePlanData.billing_timing = recurringAuthoringPolicy.billingTiming;
+            if (recurringAuthoringPolicy.billingFrequency !== null) {
+                safePlanData.billing_frequency = recurringAuthoringPolicy.billingFrequency;
+            }
             const plan = await ContractLine.create(trx, safePlanData);
             const enrichedPlan: IContractLine = normalizeLiveRecurringStorage(plan);
 
@@ -227,6 +246,8 @@ export const updateContractLine = withAuth(async (
                 throw new Error('Permission denied: Cannot update contract lines');
             }
 
+            await lockTenantBilling(trx, tenant);
+            await assertContractLineClientScope(trx, tenant, user, planId);
             const { line: enrichedPlan, updatedFields, isTemplate, presentationOnly } = await updateContractLineInTransaction(
                 trx,
                 tenant,
@@ -284,6 +305,8 @@ export const upsertContractLineTerms = withAuth(async (
                 throw new Error('Permission denied: Cannot update contract line terms');
             }
 
+            await lockTenantBilling(trx, tenant);
+
             const contractLine = await ContractLine.findById(trx, contractLineId);
             if (!contractLine) {
                 throw new Error(`Contract line ${contractLineId} not found.`);
@@ -338,10 +361,13 @@ export const deleteContractLine = withAuth(async (
             };
         }
 
-        const contractsWithClients = await withTransaction(knex, async (trx: Knex.Transaction) => {
+        const result = await withTransaction(knex, async (trx: Knex.Transaction): Promise<DeletionValidationResult & { deleted?: boolean }> => {
             if (!await hasPermission(user, 'billing', 'delete', trx)) {
                 throw new Error('Permission denied: Cannot delete contract lines');
             }
+
+            // Another edit can attach the line until the lock is held.
+            await lockTenantBilling(trx, tenant);
 
             const db = tenantDb(trx, tenant);
             const query = db.table('contract_lines as cl');
@@ -354,25 +380,23 @@ export const deleteContractLine = withAuth(async (
             });
             db.tenantJoin(query, 'clients as cli', 'cc.client_id', 'cli.client_id', { type: 'left' });
 
-            return await query
+            const contractsWithClients = await query
                 .where('cl.contract_line_id', planId)
                 .whereNotNull('cl.contract_id')
                 .select('c.contract_id');
-        });
+            if (contractsWithClients.length > 0) {
+                return {
+                    canDelete: false,
+                    code: 'DEPENDENCIES_EXIST',
+                    message: 'Cannot delete contract line: It is currently assigned to one or more clients.',
+                    dependencies: [{ type: 'contract', count: contractsWithClients.length, label: 'contract' }],
+                    alternatives: []
+                };
+            }
 
-        if (contractsWithClients.length > 0) {
-            return {
-                success: false,
-                canDelete: false,
-                code: 'DEPENDENCIES_EXIST',
-                message: 'Cannot delete contract line: It is currently assigned to one or more clients.',
-                dependencies: [{ type: 'contract', count: contractsWithClients.length, label: 'contract' }],
-                alternatives: []
-            };
-        }
-
-        const result = await deleteEntityWithValidation('contract_line', planId, knex, tenant, async (trx) => {
-            await ContractLine.delete(trx, planId);
+            return deleteEntityWithValidation('contract_line', planId, trx, tenant, async (deleteTrx) => {
+                await ContractLine.delete(deleteTrx, planId);
+            });
         });
 
         return {
@@ -437,7 +461,7 @@ export const getCombinedFixedPlanConfiguration = withAuth(async (
             // We no longer need service-level config to get the base rate for the combined view.
             // We might still need the config_id if the caller uses it.
             const configService = new ContractLineServiceConfigurationService(trx, tenant);
-            const serviceBaseConfig = await configService.getConfigurationForService(planId, serviceId);
+            const serviceBaseConfig = await configService.getConfigurationForService(planId, serviceId, 'live');
             const config_id: string | undefined = serviceBaseConfig?.config_id;
 
             // Base rate now comes from planConfig fetched above
@@ -524,6 +548,8 @@ export const updateContractLineFixedConfig = withAuth(async (
             if (!await hasPermission(user, 'billing', 'update', trx)) {
                 throw new Error('Permission denied: Cannot update contract line configurations');
             }
+
+            await lockTenantBilling(trx, tenant);
 
             // Fetch the existing plan to check its type
             const existingPlan = await ContractLine.findById(trx, planId); // Use ContractLine model directly

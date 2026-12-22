@@ -14,8 +14,6 @@
       "import": "Import",
       "remove": "Remove",
       "retry": "Retry",
-      "save": "Save",
-      "saving": "Saving...",
       "search": "Search",
       "select": "Select",
       "update": "Update",
@@ -203,7 +201,6 @@
     "clientSinceHelper": "When the relationship started. Leave it empty to use the date this client was added here.",
     "clientSincePlaceholder": "Date this client was added",
     "title": "Client Details",
-    "backToClients": "Back to Clients",
     "openInNewTab": "Open in new tab",
     "addTicket": "Add ticket",
     "details": "Details",
@@ -275,7 +272,6 @@
     "taxSettings": "Tax Settings",
     "additionalInfo": "Additional Info",
     "tickets": "Tickets",
-    "saveChanges": "Save",
     "requiredFields": "Please fill in all required fields",
     "syncEntraNow": "Sync Entra Now",
     "deactivateClient": "Deactivate Client",
@@ -330,7 +326,11 @@
       "loadFailed": "Failed to load checklist templates",
       "retry": "Retry"
     },
-    "audits": "Audits"
+    "audits": "Audits",
+    "submitServiceRequest": "Submit service request",
+    "editDetails": "Edit details",
+    "serviceSummary": "Service summary",
+    "marketplaceAllocations": "Subscriptions & Allocations"
   },
   "clientCommandCenter": {
     "cards": {
@@ -448,6 +448,7 @@
     "record": {
       "accountManager": "Account manager",
       "additionalInfo": "Additional info",
+      "clientName": "Client name",
       "clientSince": "Client since",
       "defaultContact": "Default contact",
       "edit": "Edit",
@@ -460,7 +461,8 @@
       "open": "open tickets",
       "overdue": "overdue",
       "overdueTag": "overdue",
-      "unassigned": "Unassigned"
+      "unassigned": "Unassigned",
+      "summaryLink": "Service summary"
     },
     "sla": {
       "atRisk": "SLA at risk",
@@ -751,7 +753,9 @@
       "periods": "{{count}} upcoming charge period(s) across {{lines}} contract line(s) will be rebuilt to match the new schedule.",
       "from": "Rebuilt from {{date}} onward.",
       "billedPreserved": "Charges that were already invoiced are preserved and will not change.",
-      "confirmHint": "Choose \"Confirm & save\" to apply."
+      "confirmHint": "Choose \"Confirm & save\" to apply.",
+      "perPeriodRates": "{{count}} contract line(s) bill per client billing period. Their rate does not scale: each will now bill its full amount every {{cycle}} period.",
+      "perPeriodExample": "For example, a {{amount}} line will bill {{amount}} every {{cycle}} period."
     }
   },
   "clientContractAssignment": {
@@ -959,7 +963,6 @@
     "clientSpecificEnabled": "Client-specific credit expiration settings enabled.",
     "notificationsUpdatedSuccess": "Notification days have been updated.",
     "periodUpdatedSuccess": "Credit expiration period has been updated.",
-    "save": "Save",
     "updatedSuccess": "Credit expiration settings have been updated.",
     "updateError": "Failed to update settings",
     "useDefaultSuccess": "Client will now use default credit expiration settings."
@@ -1004,7 +1007,6 @@
     "enableHelp": "For customers whose credit balance lives in QuickBooks (e.g. paid ahead by check). Shows a notice on their portal billing page so open invoices are not mistaken for delinquency.",
     "note": "Note shown to the customer",
     "notePlaceholder": "e.g., Paid through December 2026",
-    "save": "Save",
     "loadError": "Failed to load settings",
     "saveError": "Failed to save settings",
     "updatedSuccess": "External credit setting updated.",
@@ -1040,6 +1042,7 @@
   "clientQuickView": {
     "notFound": "Client not found",
     "loadError": "Failed to load client details",
+    "contactsLoadError": "Failed to load client contacts",
     "unknownError": "Something went wrong"
   },
   "clientServiceOverlapMatrix": {
@@ -1099,7 +1102,6 @@
     "na": "N/A",
     "noDefaultAssigned": "No default tax rate assigned.",
     "noDescription": "No Description",
-    "saving": "Saving...",
     "selectNewDefaultRate": "Select New Default Rate",
     "selectRateToAssign": "Select Tax Rate to Assign",
     "taxRateCreatedSuccess": "Tax rate created successfully.",
@@ -1146,7 +1148,6 @@
     "mapFieldsTitle": "Map Client Fields to CSV Columns",
     "mapFieldsDescription": "Select which CSV column contains the data for each client field. Fields marked with * are required.",
     "previewTitle": "Preview Import",
-    "importComplete": "Import Complete",
     "downloadTemplate": "Download CSV Template",
     "replaceExisting": "Replace data for existing clients",
     "skipInvalidRecords": "Skip invalid records",
@@ -1177,16 +1178,27 @@
     "exists": "Exists",
     "email": "Email",
     "clientName": "Client Name",
-    "importCompleteMessage": "Successfully imported {{count}} clients",
-    "importCompleteWithErrors": "Import Completed with Errors",
-    "importResultSummary": "{{created}} created, {{updated}} updated, {{skipped}} skipped, {{failed}} failed",
-    "skippedExistingMessage": "{{count}} clients were skipped because they already exist. Enable \"Update existing clients\" to overwrite them.",
-    "error": "Error",
     "updateExistingTitle": "Update Existing Clients",
     "updateExistingMessage": "{{count}} clients already exist. Do you want to update them with the new data?",
     "invalidRowsBlocked": "Fix {{count}} invalid rows or enable \"Skip invalid records\" before importing.",
     "noValidRows": "There are no valid client rows to import.",
-    "serverFailures": "{{failed}} of {{total}} clients failed to import. Review the row issues below."
+    "rows": {
+      "nameRequired": "Client name is required",
+      "nameAmbiguous": "Several clients are named {{name}} with different capitals",
+      "alreadyExists": "Client with name {{name}} already exists",
+      "created": "Client created",
+      "updated": "Client updated",
+      "phoneInvalid": "Please enter a valid phone number",
+      "extensionInvalid": "Please enter a valid phone extension",
+      "unknownCountry": "Unknown country: {{value}}",
+      "clientSinceInvalid": "Client since must be a date in YYYY-MM-DD form",
+      "clientTypeInvalid": "Client type must be 'company' or 'individual'",
+      "nameTaken": "This client name is already in use",
+      "nameTooLong": "Client name must be {{max}} characters or less",
+      "emailTooLong": "Email address must be {{max}} characters or less",
+      "websiteTooLong": "Website URL must be {{max}} characters or less",
+      "invalidData": "This row contains a value that cannot be saved"
+    }
   },
   "clientsList": {
     "name": "Name",
@@ -1220,7 +1232,6 @@
     "startDate": "Start Date",
     "endDate": "End Date",
     "ongoing": "Ongoing",
-    "cancel": "Cancel",
     "title": "Select a Contract Line"
   },
   "contractLines": {
@@ -1308,7 +1319,6 @@
     "reverseChargeApplicable": "Apply reverse charge",
     "reverseChargeHelp": "Reverse charge shifts tax liability to the buyer (common in B2B cross-border transactions).",
     "noSettings": "No tax settings found for this client.",
-    "save": "Save",
     "saveSuccess": "Tax settings updated successfully",
     "defaultCreatedSuccess": "Default tax settings created successfully",
     "taxExemptSuccess": "Tax exempt status updated successfully",
@@ -1323,8 +1333,6 @@
     "fetchError": "Error fetching tax settings",
     "reverseCharge": "Apply reverse charge",
     "reverseChargeTooltip": "Reverse charge shifts tax liability to the buyer (common in B2B cross-border transactions).",
-    "saveTaxSettings": "Save",
-    "saving": "Saving...",
     "taxCalculationDescription": "Configure how taxes are calculated for this client.",
     "taxCalculationSettings": "Tax calculation",
     "taxExemptDescription": "Mark this client as tax exempt and optionally store a certificate number.",
@@ -1339,7 +1347,6 @@
     "title": "Notes",
     "initialNote": "Initial Note",
     "lastUpdated": "Last updated: {{value}}",
-    "save": "Save",
     "retry": "Retry",
     "loadError": "Notes failed to load",
     "unknownError": "Unknown error",
@@ -1394,7 +1401,8 @@
         "unnamed": "Unnamed Location",
         "contactCount_one": "1 contact",
         "contactCount_other": "{{count}} contacts",
-        "contactPrimary": "Primary"
+        "contactPrimary": "Primary",
+        "equipment": "Equipment"
       },
       "dialog": {
         "addTitle": "Add New Location",
@@ -1481,7 +1489,6 @@
   },
   "status": {
     "error": "Error",
-    "saving": "Saving...",
     "success": "Success"
   },
   "notes": {
@@ -1677,6 +1684,7 @@
         "status": "Status"
       },
       "empty": "No interactions match these filters.",
+      "incompleteEmpty": "More interactions remain to search.",
       "loading": "Loading interactions…",
       "openClient": "Open client {{name}}",
       "openContact": "Open contact {{name}}",
@@ -1696,13 +1704,26 @@
       "title": "Recent Interactions",
       "statusesLoadFailed": "Interaction statuses could not be loaded. Please try again."
     },
+    "callJournal": {
+      "unknownNumber": "Unknown number",
+      "inbound": "Inbound call from {{number}}",
+      "outbound": "Outbound call to {{number}}",
+      "missed": "Missed call from {{number}}",
+      "voicemailTitle": "Voicemail from {{number}}",
+      "from": "From",
+      "to": "To",
+      "duration": "Duration"
+    },
     "callArtifacts": {
-      "sectionTitle": "Call recording and transcript",
+      "sectionTitle": "Call audio and transcripts",
       "viewTranscript": "View transcript",
       "downloadRecording": "Download recording",
       "transcriptTitle": "Call transcript",
       "loading": "Loading transcript…",
-      "loadFailed": "The transcript could not be loaded."
+      "loadFailed": "The transcript could not be loaded.",
+      "voicemail": "Voicemail",
+      "downloadVoicemail": "Download voicemail",
+      "withheld": "This call has recordings or transcripts, but the call was with a different client than this interaction. Set the interaction back to the original client to see them."
     },
     "details": {
       "title": "Interaction Details",
@@ -1735,10 +1756,6 @@
           "label": "Delete Interaction",
           "helper": "Delete this interaction permanently"
         },
-        "back": {
-          "label": "Back",
-          "helper": "Go back to previous view"
-        },
         "addTicket": {
           "label": "Add Ticket",
           "helper": "Create a new ticket related to this interaction"
@@ -1770,7 +1787,8 @@
         "agent": "Agent",
         "patching": "Patching",
         "coverage": "Coverage",
-        "assignedTo": "Assigned to"
+        "assignedTo": "Assigned to",
+        "heldBy": "Held by"
       },
       "details": {
         "local": "Local",
@@ -1987,7 +2005,6 @@
     "replenishmentMinutesError": "Enter a positive whole number of minutes",
     "replenishmentHorizon": "Skip top-ups within this many days of contract end",
     "replenishmentHorizonError": "Enter a number of days from 0 to 3650",
-    "save": "Save",
     "saveSuccess": "Prepaid balance alert settings saved",
     "saveError": "Failed to save prepaid balance alert settings",
     "loadError": "Failed to load prepaid balance alert settings",
@@ -2111,6 +2128,7 @@
       "otherClient": "That billing profile belongs to a different client.",
       "archived": "That billing profile is archived.",
       "selectionNotThisClient": "One of the selected billing profiles does not belong to this client.",
+      "ignoredPaymentTerm": "Ignored unknown payment term “{{value}}”.",
       "invalidPaymentTerms": "Choose one of the listed payment terms.",
       "invalidPaymentMethod": "Choose one of the listed payment methods."
     },
@@ -2161,6 +2179,7 @@
     "pinGrantsHelp": "A portal user with no billing-segment restriction currently sees every profile of their client. After the merge that would be every profile of the destination client. Leaving this on records the segments they have today.",
     "pinGrantsCount": "{{count}} portal user(s) affected",
     "groupRenames": "Visibility groups renamed to avoid a clash",
+    "callRecords": "Call records",
     "previewHeading": "What will move",
     "profilesHeading": "Billing profiles after the merge",
     "confirmLabel": "Type \"{{name}}\" to confirm",
@@ -2224,5 +2243,76 @@
     "loadError": "Could not load software inventory.",
     "moreAssets": "and {{count}} more (showing the first {{limit}} by name)",
     "searchPlaceholder": "Search software..."
+  },
+  "clientAlgaPayAutopay": {
+    "invalidNoticeDays": "Advance notice must be between 0 and 30 days.",
+    "linkCopied": "AlgaPay hosted setup link copied",
+    "policySaved": "AlgaPay auto-pay policy saved",
+    "revoked": "AlgaPay auto-pay consent revoked",
+    "title": "AlgaPay saved methods & auto-pay · {{profile}}",
+    "actions": {
+      "copyHostedLink": "Copy hosted setup link",
+      "revokeConsent": "Revoke consent",
+      "savePolicy": "Save policy"
+    },
+    "controls": {
+      "cap": "Approval cap (optional)",
+      "noticeDays": "Advance notice (days)",
+      "timing": "Charge timing"
+    },
+    "fields": {
+      "cap": "Approval cap",
+      "method": "Saved method",
+      "nextAttempt": "Next attempt",
+      "noAttempt": "None scheduled",
+      "noCap": "No cap",
+      "noMethod": "None saved",
+      "schedule": "Schedule & notice"
+    },
+    "revokeDialog": {
+      "body": "Revoking auto-pay consent for {{profile}} stops future automatic debits immediately.",
+      "title": "Revoke AlgaPay auto-pay consent"
+    },
+    "setupDialog": {
+      "body": "Share this revocable AlgaPay hosted link so your client can manage saved methods and authorize auto-pay.",
+      "open": "Open link",
+      "title": "AlgaPay hosted setup link"
+    },
+    "status": {
+      "active": "Active",
+      "none": "Not enrolled",
+      "pending": "Pending authorization",
+      "revoked": "Revoked"
+    },
+    "timing": {
+      "dueDate": "On due date",
+      "dueDateSummary": "On due date ({{days}}d notice)",
+      "finalization": "Upon finalization",
+      "finalizationSummary": "On finalization ({{days}}d notice)"
+    }
+  },
+  "marketplaceAllocations": {
+    "title": "Subscriptions & Shared-Pool Allocations",
+    "description": "Client-scoped licence attributions and direct subscriptions. Unallocated pool residuals remain at pool level and are never attributed to a client.",
+    "loading": "Loading client subscriptions and allocations...",
+    "sharedPoolsHeading": "Shared-Pool Allocations",
+    "subscriptionsHeading": "Attributed Subscriptions",
+    "noPoolAllocations": "No shared-pool allocations are attributed to this client.",
+    "noSubscriptions": "No direct supplier subscriptions are mapped to this client.",
+    "attributed": "Attributed",
+    "ongoing": "Ongoing",
+    "columns": {
+      "product": "Product",
+      "pool": "Shared pool",
+      "quantity": "Attributed quantity",
+      "window": "Effective window",
+      "source": "Attribution source",
+      "status": "Status",
+      "subscription": "Subscription",
+      "provider": "Provider",
+      "term": "Term"
+    },
+    "heldConflictsBadge": "{{count}} held conflict(s) ({{qty}} {{unit}})",
+    "heldConflictsNotice": "{{count}} assignment conflict(s) involving this client are currently held pending identity resolution and are excluded from automatic attribution."
   }
 }

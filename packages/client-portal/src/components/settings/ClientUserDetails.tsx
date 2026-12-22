@@ -19,6 +19,7 @@ import {
 import { useDrawer } from "@alga-psa/ui";
 import { Input } from '@alga-psa/ui/components/Input';
 import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Switch } from '@alga-psa/ui/components/Switch';
 import { Card, CardContent } from '@alga-psa/ui/components/Card';
 import { Tooltip } from '@alga-psa/ui/components/Tooltip';
@@ -554,20 +555,14 @@ const ClientUserDetails: React.FC<ClientUserDetailsProps> = ({ userId, onUpdate 
       </div>
 
       <DrawerFooter>
-        <Button
-          id="close-button"
-          onClick={closeDrawer}
-          variant="outline"
-        >
-          {tCommon('common.cancel')}
-        </Button>
-        <Button
-          id='save-changes-btn'
-          onClick={handleSave}
-          variant="default"
-        >
-          {tProfile('clientSettings.messages.saveChanges')}
-        </Button>
+        <FormActions
+          id="client-user"
+          cancelId="close-button"
+          saveId="save-changes-btn"
+          mode="edit"
+          onCancel={closeDrawer}
+          onSave={handleSave}
+        />
       </DrawerFooter>
     </Card>
   );

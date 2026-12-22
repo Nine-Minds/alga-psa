@@ -5,7 +5,8 @@
 
 import { z } from 'zod';
 import { verifyWebhookSignature as verifyAlgaWebhookSignature } from '../../webhooks/sign';
-import { payloadFieldsByEntitySchema } from '../../webhooks/payloadFields';
+import { payloadFieldsByEntitySchema, WEBHOOK_PAYLOAD_ENTITIES } from '../../webhooks/payloadFields';
+import { EVENT_FILTER_DESCRIPTIONS, EVENT_FILTER_OPERATORS } from '../../webhooks/eventFilter';
 import { WEBHOOK_EVENT_NAMES } from '../../webhooks/eventRegistry';
 import { 
   uuidSchema, 
@@ -70,7 +71,9 @@ export const deliveryStatusSchema = z.enum([
   'delivered',
   'failed',
   'retrying',
-  'abandoned'
+  'abandoned',
+  'rejected',
+  'skipped_access'
 ]);
 
 // Webhook retry strategies
@@ -111,17 +114,76 @@ export const retryConfigSchema = z.object({
   timeout: z.number().min(1000).max(30000).default(10000) // 10 seconds default
 }).optional();
 
-// Event filter configuration
+// Event filter configuration. Semantics live in lib/webhooks/eventFilter.ts,
+// which also evaluates them at delivery time. This schema enforces the shape and
+// the operator/value coherence; WebhookService additionally rejects a `field`
+// whose first segment is not a payload field of a subscribed entity.
+const eventFilterConditionSchema = z.object({
+  field: z.string().min(1, 'event_filter condition field is required')
+    .describe(EVENT_FILTER_DESCRIPTIONS.conditionField),
+  operator: z.enum(EVENT_FILTER_OPERATORS).describe(EVENT_FILTER_DESCRIPTIONS.conditionOperator),
+  value: z.any().optional().describe(EVENT_FILTER_DESCRIPTIONS.conditionValue),
+}).superRefine((condition, ctx) => {
+  const { operator, value } = condition;
+  const reject = (message: string) =>
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['value'], message });
+
+  if (value === undefined) {
+    reject(`event_filter condition operator "${operator}" requires a value`);
+    return;
+  }
+
+  const isScalar = (candidate: unknown) =>
+    candidate === null
+    || typeof candidate === 'string'
+    || typeof candidate === 'number'
+    || typeof candidate === 'boolean';
+
+  switch (operator) {
+    case 'in':
+    case 'not_in':
+      if (!Array.isArray(value) || value.length === 0 || !value.every(isScalar)) {
+        reject(`event_filter condition operator "${operator}" requires a non-empty array of scalar values`);
+      }
+      break;
+    case 'greater_than':
+    case 'less_than':
+      if (typeof value !== 'number' && typeof value !== 'string') {
+        reject(`event_filter condition operator "${operator}" requires a number or string value`);
+      }
+      break;
+    case 'contains':
+    case 'not_contains':
+      if (typeof value !== 'string' && typeof value !== 'number') {
+        reject(`event_filter condition operator "${operator}" requires a string or number value`);
+      }
+      break;
+    case 'equals':
+    case 'not_equals':
+      if (!isScalar(value)) {
+        reject(`event_filter condition operator "${operator}" requires a string, number, boolean or null value`);
+      }
+      break;
+  }
+});
+
+/**
+ * A payload entity an `event_filter.entity_types` entry may name. Delivery
+ * compares these against the event's entity, so an unknown name would mute the
+ * webhook; WebhookService additionally rejects a name that none of the
+ * subscribed event types produces.
+ */
+export const webhookPayloadEntitySchema = z.enum(WEBHOOK_PAYLOAD_ENTITIES);
+
 export const eventFilterSchema = z.object({
-  entity_types: z.array(z.string()).optional(),
-  entity_ids: z.array(uuidSchema).optional(),
-  conditions: z.array(z.object({
-    field: z.string(),
-    operator: z.enum(['equals', 'not_equals', 'contains', 'not_contains', 'greater_than', 'less_than', 'in', 'not_in']),
-    value: z.any().optional()
-  })).optional(),
-  tags: z.array(z.string()).optional()
-}).optional();
+  entity_types: z.array(webhookPayloadEntitySchema).optional()
+    .describe(EVENT_FILTER_DESCRIPTIONS.entityTypes),
+  entity_ids: z.array(uuidSchema).optional().describe(EVENT_FILTER_DESCRIPTIONS.entityIds),
+  conditions: z.array(eventFilterConditionSchema).optional()
+    .describe(EVENT_FILTER_DESCRIPTIONS.conditions),
+  tags: z.array(z.string().min(1, 'event_filter tags cannot be empty')).optional()
+    .describe(EVENT_FILTER_DESCRIPTIONS.tags),
+}).describe(EVENT_FILTER_DESCRIPTIONS.filter).optional();
 
 // Payload transformation configuration
 export const payloadTransformationSchema = z.object({
@@ -185,6 +247,8 @@ export const updateWebhookSchema = createUpdateSchema(createWebhookSchema).exten
   event_types: z.array(storedWebhookEventTypeSchema).min(1, 'At least one event type is required').optional(),
 });
 
+export const webhookOwnerKindSchema = z.enum(['tenant', 'mcp_user', 'mcp_agent', 'mcp_api_key']);
+
 // Webhook response schema
 export const webhookResponseSchema = z.object({
   webhook_id: uuidSchema,
@@ -221,13 +285,27 @@ export const webhookResponseSchema = z.object({
   last_delivery_at: dateSchema,
   last_success_at: dateSchema,
   last_failure_at: dateSchema,
-  
+
+  // Read-only; anything but `tenant` is an MCP event subscription
+  owner_kind: webhookOwnerKindSchema,
+  owner_user_id: uuidSchema.nullable(),
+  expires_at: dateSchema.nullable(),
+  delivery_profile: z.enum(['alga', 'mcp_events']),
+
   created_at: dateSchema,
   updated_at: dateSchema,
   tenant: uuidSchema,
   metadata: metadataSchema,
   tags: z.array(z.string()).optional()
 });
+
+// `mcp` stands for the three MCP owner kinds together
+export const webhookOwnerFilterSchema = z.object({
+  owner_kind: z.enum([...webhookOwnerKindSchema.options, 'mcp', 'all']).optional(),
+  owner_user_id: uuidSchema.optional()
+});
+
+export const webhookOwnerScopeSchema = z.enum(['tenant', 'mcp', 'all']);
 
 // Webhook filter schema
 export const webhookFilterSchema = baseFilterSchema.extend({
@@ -241,7 +319,8 @@ export const webhookFilterSchema = baseFilterSchema.extend({
   last_delivery_to: dateSchema,
   has_failures: booleanTransform.optional(),
   delivery_rate_min: numberTransform.optional(), // Success rate percentage
-  delivery_rate_max: numberTransform.optional()
+  delivery_rate_max: numberTransform.optional(),
+  ...webhookOwnerFilterSchema.shape
 });
 
 // Webhook list query schema

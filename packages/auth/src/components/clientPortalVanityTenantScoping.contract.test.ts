@@ -28,8 +28,10 @@ describe('Client portal vanity-domain tenant scoping contract', () => {
 
     expect(source).toContain('export async function getTenantSlugByDomain');
     expect(source).toContain('buildTenantPortalSlug(tenantId)');
-    // Branding tolerates non-active rows; sign-in scoping must not.
-    expect(source).toContain(".andWhere('status', 'active')");
+    // Sign-in scoping hangs off the shared active-only host -> tenant helper; no private lookup.
+    expect(source).toContain("from '@alga-psa/auth/lib/portalDomainTenant'");
+    expect(source).toContain('resolveTenantFromPortalDomain(normalizedDomain)');
+    expect(source).not.toContain('portal_domains');
     expect(source).toContain("tags: ['tenant-portal-config']");
   });
 
@@ -84,7 +86,7 @@ describe('Client portal vanity-domain tenant scoping contract', () => {
 
   it('unscoped client discovery reads every match instead of an arbitrary first row', () => {
     const modelSource = read('packages/db/src/models/user.ts');
-    const authSource = read('packages/auth/src/actions/auth.tsx');
+    const authSource = read('packages/auth/src/lib/authenticateUserForAuth.ts');
     const resolutionSource = read('packages/auth/src/lib/signInUserResolution.ts');
 
     expect(modelSource).toContain('findUsersByEmailAndType');

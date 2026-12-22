@@ -19,7 +19,6 @@
       "requestChanges": "Solicitar cambios",
       "resend": "Reenviar",
       "revise": "Revisar",
-      "save": "Guardar",
       "saveQuote": "Guardar cotización",
       "saveTemplate": "Guardar plantilla",
       "send": "Enviar",
@@ -71,7 +70,6 @@
     "states": {
       "generating": "Generando...",
       "loading": "Cargando...",
-      "saving": "Guardando...",
       "sending": "Envío..."
     }
   },
@@ -140,7 +138,6 @@
       "convertToInvoice": "Convertir a factura",
       "createNewRevision": "Crear nueva revisión",
       "sendQuote": "Enviar cotización",
-      "saving": "Guardando…",
       "saveTemplate": "Guardar plantilla",
       "saveQuote": "Guardar cotización",
       "requestApproval": "Solicitar aprobación",
@@ -156,8 +153,6 @@
       "moreActions": "Más acciones",
       "cancel": "Cancelar",
       "previewPdf": "Vista previa del PDF",
-      "backToQuotes": "Volver a cotizaciones",
-      "backToTemplates": "Volver a plantillas de cotización",
       "convertToSalesOrder": "Convertir a orden de venta",
       "convert": "Convertir en…",
       "markAccepted": "Marcar como aceptada"
@@ -262,12 +257,14 @@
       "resent": "Cita resentida.",
       "sent": "Cotización enviada al cliente.",
       "submittedForApproval": "Cotización enviada para aprobación interna.",
-      "markedAccepted": "Cotización marcada como aceptada."
+      "markedAccepted": "Cotización marcada como aceptada.",
+      "imagesLeftOut": "La cotización se envió sin imagen para: {{lines}}"
     },
     "readOnlyNotice": "Esta cita es de sólo lectura. Para realizar cambios, cree una nueva revisión.",
     "validation": {
       "clientRequired": "Se requiere cliente",
-      "titleRequired": "El título es obligatorio a menos que se cree a partir de una plantilla."
+      "titleRequired": "El título es obligatorio a menos que se cree a partir de una plantilla.",
+      "priceRequired": "Introduzca un precio explícito para {{item}} en la moneda de la cotización antes de guardar. Introduzca 0 si el cero es intencional."
     },
     "header": {
       "editTemplate": "Editar plantilla de cotización",
@@ -363,7 +360,6 @@
     },
     "footer": {
       "savedAgo": "Cambios guardados · {{ago}}",
-      "saving": "Guardando…",
       "unsaved": "Cambios sin guardar"
     },
     "sidebar": {
@@ -408,7 +404,6 @@
       "openConvertedInvoice": "Abrir factura convertida",
       "preview": "Avance",
       "saveAsTemplate": "Guardar como plantilla",
-      "back": "Atrás",
       "openConvertedSalesOrder": "Convertido a {{number}}"
     },
     "sections": {
@@ -612,6 +607,11 @@
     "taxUnresolved": {
       "badge": "Sin tipo impositivo para {{region}}",
       "totalsNote": "No se pudo calcular el impuesto de algunas líneas. Esas líneas muestran 0 de impuesto."
+    },
+    "image": {
+      "afterSave": "La imagen actual del producto se usará después de guardar.",
+      "none": "Sin imagen",
+      "useProduct": "Usar la imagen actual del producto"
     }
   },
   "quoteRecipients": {
@@ -719,9 +719,6 @@
   "quoteApproval": {
     "title": "Aprobaciones de cotizaciones",
     "description": "Revise las cotizaciones en espera de la aprobación del gerente antes de poder enviarlas a los clientes.",
-    "actions": {
-      "backToQuotes": "Volver a cotizaciones"
-    },
     "settings": {
       "label": "Se requiere aprobación antes de enviar",
       "enabled": "Los borradores de cotizaciones deben ser aprobados antes de enviarlos.",
@@ -802,7 +799,6 @@
   },
   "templateEditor": {
     "actions": {
-      "backToLayouts": "Volver a diseños",
       "rerun": "Repetición",
       "saveLayout": "Guardar diseño"
     },
@@ -811,8 +807,6 @@
       "copyOf": "Copia de {{name}}",
       "standardTemplate": "Plantilla estándar"
     },
-    "title": "Editor de diseño de cotización",
-    "description": "Diseñe el diseño de la cotización utilizando el editor visual y luego obtenga una vista previa con datos de muestra.",
     "errors": {
       "exportAst": "No se pudo exportar la plantilla AST desde el espacio de trabajo visual: {{message}}",
       "load": "No se pudo cargar el editor de plantillas de cotización",
@@ -825,16 +819,13 @@
       "quoteDetailLoad": "Error al cargar los detalles de la cotización."
     },
     "fields": {
-      "layoutDetails": "Detalles de diseño",
+      "created": "Creado {{time}}",
+      "notSaved": "Aún no guardado",
+      "savedAt": "Guardado {{time}}",
       "templateName": "Nombre de la plantilla",
       "version": "Versión"
     },
-    "footer": {
-      "created": "Creado:",
-      "lastUpdated": "Última actualización:"
-    },
     "headings": {
-      "editLayout": "Editar diseño de cotización",
       "newLayout": "Nuevo diseño de cotización"
     },
     "placeholders": {
@@ -856,7 +847,14 @@
       "noQuotesFound": "Sin cotizaciones.",
       "selectQuote": "Seleccionar cotización",
       "selectQuoteHint": "Seleccione una cotización para ver la vista previa con datos.",
-      "loadingQuoteDetails": "Cargando detalles de la cotización…"
+      "loadingQuoteDetails": "Cargando detalles de la cotización…",
+      "frameTitle": "Vista previa de la cotización",
+      "zoom": {
+        "fit": "Ajustar",
+        "actual": "100 %",
+        "label": "Zoom de la vista previa",
+        "fitWithScale": "Ajustar ({{percent}} %)"
+      }
     },
     "pipeline": {
       "render": "Renderizado",
@@ -871,6 +869,9 @@
       "preview": "Avance",
       "transforms": "Transforma",
       "visual": "Visual"
+    },
+    "titles": {
+      "edit": "Editar diseño: {{name}}"
     }
   },
   "templatesPage": {
@@ -922,7 +923,8 @@
       "missingField": "Falta un campo obligatorio de la cotización.",
       "missingFieldNamed": "Falta un campo obligatorio de la cotización: {{field}}.",
       "templateCannotBeAccepted": "Las plantillas de cotización no se pueden marcar como aceptadas",
-      "onlySentCanBeAccepted": "Solo las cotizaciones enviadas se pueden marcar como aceptadas"
+      "onlySentCanBeAccepted": "Solo las cotizaciones enviadas se pueden marcar como aceptadas",
+      "priceRequired": "Introduzca un precio explícito para el artículo en la moneda de la cotización antes de guardar. Escriba 0 si el cero es intencional."
     },
     "emailLinkReview": {
       "invalidLifetime": "La duración del enlace debe ser un número entero de horas entre 24 y 2160"
@@ -932,12 +934,18 @@
     "accepted": {
       "emailLink": "Aceptado por {{signer}} mediante enlace de correo electrónico, {{date}}",
       "portal": "Aceptado por {{signer}} a través del portal del cliente, {{date}}",
-      "mspMarked": "Marcado como aceptado por el MSP en nombre del cliente, {{date}}"
+      "mspMarked": "Marcado como aceptado por el MSP en nombre del cliente, {{date}}",
+      "external": "Pedido por {{signer}} en una herramienta de cotizaciones externa, {{date}}"
     },
     "rejected": {
       "emailLink": "Rechazado por {{signer}} mediante enlace de correo electrónico, {{date}}",
       "portal": "Rechazado por {{signer}} a través del portal del cliente, {{date}}"
     },
     "title": "({{title}})"
+  },
+  "quoteExternalSource": {
+    "orderedWithNumber": "Pedido en {{source}}, n.º {{number}}",
+    "ordered": "Pedido en {{source}}",
+    "open": "Abrir en {{source}}"
   }
 }

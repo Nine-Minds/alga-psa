@@ -11,7 +11,8 @@
       "oneTime": "Unique",
       "other": "Autre",
       "quarterly": "Trimestriel",
-      "semiAnnually": "Semestriel"
+      "semiAnnually": "Semestriel",
+      "weekly": "Hebdomadaire"
     },
     "cadenceTotal": "Total {{cadence}}",
     "currency": "Devise",
@@ -28,6 +29,19 @@
     "invoiceNumber": "Facture n°",
     "invoiceTitle": "FACTURE",
     "issueDate": "Date d'émission",
+    "licenceBreakdown": {
+      "title": "Détail des licences",
+      "billingPeriod": "Période de facturation",
+      "product": "Produit",
+      "serviceDates": "Dates de service",
+      "quantity": "Quantité",
+      "unitPrice": "Prix unitaire",
+      "amount": "Montant",
+      "adjustment": "Ajustement en cours de période",
+      "prorated": "Au prorata",
+      "proratedDays": "Au prorata · {{coveredDays}}/{{periodDays}} jours",
+      "subtotal": "Sous-total du détail des licences"
+    },
     "locationSubtotal": "Sous-total du site",
     "unassignedLocation": "Ensemble du devis",
     "monthly": "Mensuel",
@@ -68,7 +82,8 @@
       "methods": {
         "emailLink": "Lien par e-mail",
         "portal": "Portail client",
-        "msp": "Enregistré par le MSP"
+        "msp": "Enregistré par le MSP",
+        "external": "Commande externe"
       }
     },
     "quoteNumber": "Devis n°",
@@ -141,7 +156,31 @@
     "replacementSerial": "Numéro de série du remplacement",
     "shipping": "Expédition",
     "returnBy": "Retour avant le",
-    "returnShipTo": "Adresse de retour"
+    "returnShipTo": "Adresse de retour",
+    "yes": "Oui",
+    "no": "Non",
+    "worksheet": {
+      "ticketNumber": "Ticket n°",
+      "customer": "Client",
+      "assetTag": "Étiquette de l'actif",
+      "serial": "N° de série",
+      "custodyLocation": "Lieu de garde",
+      "nextAction": "Prochaine action",
+      "assetSpecifications": "Caractéristiques de l'actif",
+      "ticketDetails": "Détails du ticket",
+      "imageNotIncluded": "[Image non incluse]",
+      "imageNotIncludedNamed": "[Image non incluse : {{name}}]",
+      "assetName": "Nom",
+      "make": "Fabricant",
+      "model": "Modèle",
+      "os": "Système d'exploitation",
+      "cpu": "Processeur",
+      "ram": "Mémoire vive",
+      "storage": "Stockage",
+      "cpuCoreCount_one": "{{count}} cœur",
+      "cpuCoreCount_other": "{{count}} cœurs",
+      "cpuCoreCount_many": "{{count}} cœurs"
+    }
   },
   "errors": {
     "permissions": {
@@ -182,6 +221,9 @@
       "typeNotAllowed": "Ce type de fichier n’est pas autorisé.",
       "contentMismatch": "Le contenu de ce fichier ne correspond pas à son type de fichier ; il n’a donc pas été téléversé. Vérifiez que vous avez choisi le bon fichier.",
       "sessionRequired": "Votre session est requise pour téléverser des documents. Veuillez vous reconnecter."
+    },
+    "productImage": {
+      "notAnImage": "Seule une image JPEG, PNG ou une autre image lisible peut servir d’image du produit."
     }
   },
   "time": {

@@ -31,6 +31,10 @@ export type WorkflowDefinitionRecord = {
   auto_pause_on_failure?: boolean;
   failure_rate_threshold?: number | string | null;
   failure_rate_min_runs?: number | null;
+  auto_paused_at?: string | null;
+  auto_pause_details?: Record<string, unknown> | null;
+  /** Runs started before this instant are ignored by auto-pause (set on resume). */
+  auto_pause_eval_from?: string | null;
   retention_policy_override?: Record<string, unknown> | null;
   created_by?: string | null;
   updated_by?: string | null;

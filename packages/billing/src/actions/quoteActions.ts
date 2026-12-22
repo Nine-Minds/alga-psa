@@ -1,6 +1,8 @@
 'use server';
 /* eslint-disable custom-rules/no-feature-to-feature-imports -- Quote lifecycle spans opportunities/documents in server action context */
 
+import { isClientCadenceFrequencyNotAllowedError } from '@shared/billingClients/clientCadenceFrequencyRule';
+import { clientCadenceFrequencyActionError } from '../lib/billing/clientCadenceFrequencyActionError';
 import { isMspPrincipalUserType } from '@alga-psa/types';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import type { Knex } from 'knex';
@@ -20,6 +22,8 @@ import { decideQuote, listQuoteDecisions } from '../services/quoteDecisionServic
 import { renderResolvedQuoteEmail, resolveQuoteEmail, type QuoteTemplateName } from '../lib/quoteEmailRendering';
 import { loadQuoteAcceptance } from '../lib/quoteAcceptance';
 import { fetchTenantParty } from '../lib/adapters/tenantPartyAdapter';
+import { quoteLineImageOf, templateLineImageOf, type QuoteLineImageChoice } from '@alga-psa/shared/lib/quotes/quoteLineImages';
+import { attachQuoteLineImages, generatePendingQuoteImagePreviews, loadQuoteLineThumbnails } from '../services/quoteLineImageService';
 import { mapLoadedQuoteToViewModel, resolveQuoteAcceptedByName } from '../lib/adapters/quoteAdapters';
 import { buildTenantPortalUrl } from '@alga-psa/tenancy/server';
 import { resolveEmailLocale } from '@alga-psa/notifications/notifications/emailLocaleResolver';
@@ -28,6 +32,7 @@ import { buildQuoteReviewLink, canBuildQuoteReviewLink } from '../lib/quoteRevie
 import { mint as mintQuoteAccessLink, revoke as revokeQuoteAccessLinks } from '../services/quoteAccessLinks';
 import { createQuoteItemSchema, createQuoteSchema, updateQuoteItemSchema, updateQuoteSchema } from '../schemas/quoteSchemas';
 import { buildQuoteConversionPreview, convertQuoteToDraftContract, convertQuoteToDraftContractAndInvoice, convertQuoteToDraftInvoice, convertQuoteToDraftSalesOrder, createPDFGenerationService } from '../services';
+import { loadQuoteExternalSource } from '../services/orderedQuoteImport/mappingRepository';
 import {
   BuiltinAuthorizationKernelProvider,
   BundleAuthorizationKernelProvider,
@@ -75,8 +80,11 @@ export type CreateQuoteFromTemplateItemInput = Partial<
     | 'total_price'
     | 'net_amount'
     | 'tax_amount'
-    // Server-captured snapshot: never accepted from a caller.
+    // Server-captured snapshots: never accepted from a caller.
     | 'catalog_description'
+    | 'image_document_id'
+    | 'image_file_id'
+    | 'image_hidden'
     | 'created_at'
     | 'updated_at'
   >
@@ -84,6 +92,9 @@ export type CreateQuoteFromTemplateItemInput = Partial<
   local_id: string;
   description: string;
   quantity: number;
+  /** Distinguishes a missing applicable catalog rate from an explicit zero. */
+  needs_price?: boolean;
+  image_choice?: QuoteLineImageChoice;
 };
 
 type CreateQuoteFromTemplateInput = Pick<CreateQuoteInput, 'client_id' | 'quote_date' | 'valid_until'>
@@ -107,9 +118,9 @@ type CreateQuoteItemInput = Omit<
   | 'display_order'
   | 'created_at'
   | 'updated_at'
-> & Partial<Pick<IQuoteItem, 'display_order'>>;
+> & Partial<Pick<IQuoteItem, 'display_order'>> & { image_choice?: QuoteLineImageChoice };
 
-type UpdateQuoteItemInput = Partial<IQuoteItem>;
+type UpdateQuoteItemInput = Partial<IQuoteItem> & { image_choice?: QuoteLineImageChoice };
 
 interface SendQuoteInput {
   email_addresses?: string[];
@@ -237,6 +248,9 @@ function quoteActionErrorFrom(error: unknown): QuoteActionError | null {
   }
   if (dbError?.code === '23514') {
     return actionError('One of the quote values is not allowed. Please review the form and try again.', 'msp/quotes:errors.quote.notAllowed');
+  }
+  if (error instanceof Error && error.message.startsWith('Set an explicit ')) {
+    return actionError(error.message, 'msp/quotes:errors.quote.priceRequired');
   }
 
   return null;
@@ -946,6 +960,7 @@ export const updateQuote = withAuth(async (
   }));
 
   if (parsedInput.status === 'sent' || parsedInput.status === 'accepted') {
+    if (parsedInput.status === 'sent') await generatePendingQuoteImagePreviews(knex, tenant, quoteId);
     const updatedQuote = await withTransaction(knex, async (trx: Knex.Transaction) => {
       if (parsedInput.status === 'accepted') {
         // Acceptance always goes through the decision service (sent -> accepted only; see
@@ -1020,6 +1035,8 @@ export const getQuote = withAuth(async (
     // Non-blocking
   }
 
+  quote.external_source = await loadQuoteExternalSource(knex, tenant, quote.quote_id);
+
   return quote;
 });
 
@@ -1086,7 +1103,10 @@ export const getQuoteForRendering = withAuth(async (
   const quote = await getAuthorizedQuoteForRead(knex, tenant, user as BillingAuthUser, quoteId);
   if (!quote) return null;
 
-  return mapLoadedQuoteToViewModel(knex, tenant, quote);
+  const viewModel = await mapLoadedQuoteToViewModel(knex, tenant, quote);
+  // The layout can change while the preview is open, so the pictures do not depend on it.
+  if (viewModel) await attachQuoteLineImages(knex, tenant, viewModel);
+  return viewModel;
 });
 
 export const listQuotes = withAuth(async (
@@ -1334,7 +1354,12 @@ export async function copyQuoteItemsToQuote(
   tenant: string,
   targetQuoteId: string,
   sourceItems: IQuoteItem[],
-  options: { forceSelected?: boolean; createdBy?: string | null } = {}
+  options: {
+    forceSelected?: boolean;
+    createdBy?: string | null;
+    /** A line without a picture takes its product's current one, unless "No image" was chosen. */
+    fromTemplate?: boolean;
+  } = {}
 ): Promise<void> {
   const baseItems = sourceItems.filter((item) => !item.is_discount);
   const discountItems = sourceItems.filter((item) => item.is_discount);
@@ -1370,7 +1395,10 @@ export async function copyQuoteItemsToQuote(
       cost_currency: sourceItem.cost_currency ?? null,
       location_id: sourceItem.location_id ?? null,
       created_by: options.createdBy,
-    }, { catalogDescriptionSnapshot: sourceItem.catalog_description ?? null });
+    }, {
+      catalogDescriptionSnapshot: sourceItem.catalog_description ?? null,
+      imageSnapshot: options.fromTemplate ? templateLineImageOf(sourceItem) : quoteLineImageOf(sourceItem),
+    });
   };
 
   for (const item of baseItems) {
@@ -1413,6 +1441,10 @@ async function createDraftItemsOnQuote(
     resolveLocationId: (locationId?: string | null) => string | null;
   }
 ): Promise<void> {
+  const unresolved = draftItems.find((item) => item.needs_price === true);
+  if (unresolved) {
+    throw new Error(`Set an explicit ${unresolved.service_name ?? 'item'} price in the quote currency before saving. Enter 0 if zero is intentional.`);
+  }
   const localToNew = new Map<string, string>();
   const displayOrderByLocalId = new Map<string, number>();
   draftItems.forEach((item, index) => displayOrderByLocalId.set(item.local_id, index));
@@ -1447,6 +1479,7 @@ async function createDraftItemsOnQuote(
       cost: draft.cost ?? null,
       cost_currency: draft.cost_currency ?? null,
       location_id: options.resolveLocationId(draft.location_id),
+      image_choice: draft.image_choice,
       created_by: options.createdBy,
     } as any);
   };
@@ -1480,6 +1513,11 @@ export const createQuoteFromTemplate = withAuth(async (
   }
 
   const { knex } = await createTenantKnex();
+
+  const unresolvedPrice = input.items?.find((item) => item.needs_price === true);
+  if (unresolvedPrice) {
+    throw new Error(`Set an explicit ${unresolvedPrice.service_name ?? 'item'} price in the quote currency before saving. Enter 0 if zero is intentional.`);
+  }
 
   return await withTransaction(knex, async (trx) => {
     const template = await assertQuoteReadAllowedForMutation(
@@ -1588,7 +1626,7 @@ export const createQuoteFromTemplate = withAuth(async (
           ...item,
           location_id: resolveLocationId(item.location_id),
         })),
-        { createdBy: actorUserId },
+        { createdBy: actorUserId, fromTemplate: true },
       );
     }
 
@@ -2136,6 +2174,8 @@ export const sendQuote = withAuth(async (
     throw new Error('Only draft or approved quotes can be sent');
   }
 
+  await generatePendingQuoteImagePreviews(knex, tenant, quoteId);
+
   // Transition to "sent" first — this publishes the quote in the client portal
   const actorUserId = getActorUserId(user);
   await withTransaction(knex, async (trx: Knex.Transaction) => {
@@ -2315,6 +2355,9 @@ export const sendQuoteReminder = withAuth(async (
 export type QuoteConversionActionError = ActionPermissionError | ActionMessageError;
 
 function quoteConversionActionErrorFrom(error: unknown): QuoteConversionActionError | null {
+  if (isClientCadenceFrequencyNotAllowedError(error)) {
+    return clientCadenceFrequencyActionError(error);
+  }
   if (!(error instanceof Error)) return null;
 
   if (error.message.startsWith('Permission denied') || error.message === 'user is not logged in') {
@@ -2638,6 +2681,22 @@ export const regenerateQuotePdf = withAuth(async (
   });
 });
 
+/** Small copies of the line pictures as embedded data, keyed by quote_item_id. Lines without one are absent. */
+export const getQuoteLineImages = withAuth(async (
+  user,
+  { tenant },
+  quoteId: string,
+): Promise<Record<string, string> | ActionPermissionError> => {
+  const denied = await requireBillingReadPermission(user);
+  if (denied) {
+    return denied;
+  }
+
+  const { knex } = await createTenantKnex();
+  const quote = await getAuthorizedQuoteForRead(knex, tenant, user as BillingAuthUser, quoteId);
+  return quote ? loadQuoteLineThumbnails(knex, tenant, quote.quote_items ?? []) : {};
+});
+
 export const downloadQuotePdf = withAuth(async (
   user,
   { tenant },
@@ -2670,7 +2729,12 @@ export const renderQuotePreview = withAuth(async (
   { tenant },
   quoteId: string,
   templateId?: string,
-): Promise<{ html: string; css: string } | QuoteActionError> => {
+  /**
+   * `paginate` also returns the render as the pages it prints as (`documentHtml`), so a
+   * layout with page breaks is read as separate sheets rather than one endless roll.
+   */
+  options?: { paginate?: boolean },
+): Promise<{ html: string; css: string; documentHtml?: string } | QuoteActionError> => {
   return withQuoteActionErrors(async () => {
   const denied = await requireBillingReadPermission(user);
   if (denied) {
@@ -2695,6 +2759,21 @@ export const renderQuotePreview = withAuth(async (
 
   const service = createPDFGenerationService(tenant);
   const preview = await service.renderQuotePreview({ quoteId: quote.quote_id, templateAst });
-  return { html: preview.html, css: preview.css };
+  if (!options?.paginate || !preview.templateAst) {
+    return { html: preview.html, css: preview.css };
+  }
+
+  // The reader sees the pages this quote prints as, chunked by the engine that prints them.
+  // Images are inlined first, or the chunker measures a header the reader's frame draws taller.
+  const locale = (await service.resolveRenderLocale({ quoteId: quote.quote_id })) ?? undefined;
+  const { buildTemplateHtmlDocument, inlinePreviewDocumentImages } = await import('../lib/invoice-template-ast/server-render');
+  const { paginateDocumentPreviewHtml } = await import('../lib/invoice-template-ast/previewPagination.server');
+  const paginated = await paginateDocumentPreviewHtml(
+    await inlinePreviewDocumentImages(
+      buildTemplateHtmlDocument(preview.templateAst, { html: preview.html, css: preview.css, locale }, { title: 'Quote preview' }),
+    ),
+    preview.templateAst,
+  );
+  return { html: preview.html, css: preview.css, documentHtml: paginated.html };
   });
 });

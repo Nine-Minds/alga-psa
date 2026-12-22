@@ -2,12 +2,6 @@
   "page": {
     "title": "Rapporten"
   },
-  "actions": {
-    "refresh": "Vernieuwen"
-  },
-  "placeholders": {
-    "selectContract": "Contract selecteren..."
-  },
   "units": {
     "hoursShort": "u",
     "days": "dagen",
@@ -33,22 +27,26 @@
         "placeholder": "[Teamprestaties grafiekplaceholder]"
       }
     },
-    "description": "Vooraf ingestelde operationele rapporten voor de huidige werkruimte. Meer aanpassing wordt later aan deze catalogus toegevoegd.",
+    "description": "Alle rapporten van de werkruimte op één plek. Elk rapport heeft zijn eigen link om te bewaren of te delen.",
     "categories": {
       "helpdesk": "Helpdesk",
       "operations": "Operaties",
       "billing": "Facturatie",
-      "inventory": "Inventaris"
-    },
-    "badges": {
-      "planned": "Gepland"
+      "inventory": "Inventaris",
+      "service": "Serviceniveaus",
+      "sales": "Verkoop",
+      "assets": "Assets"
     },
     "actions": {
       "viewReport": "Rapport bekijken",
       "openInBilling": "Openen in facturatie",
       "openReport": "Rapport openen",
+      "popOut": "In een nieuw venster openen",
+      "refresh": "Vernieuwen",
+      "openOwningScreen": "Openen op eigen scherm",
       "requiresTier": "Vereist {{tier}}",
-      "comingSoon": "Binnenkort"
+      "comingSoon": "Binnenkort",
+      "scheduleReport": "Plannen"
     },
     "errors": {
       "loadReport": "Rapport kon niet worden geladen."
@@ -61,7 +59,8 @@
       "noEmailChannels": "Er zijn geen e-mailkanalen geconfigureerd.",
       "noCapacity": "n.v.t. — geen capaciteit ingesteld",
       "noEstimate": "n.v.t. — geen schatting ingesteld",
-      "noOverruns": "Geen enkele taak heeft de schatting overschreden."
+      "noOverruns": "Geen enkele taak heeft de schatting overschreden.",
+      "noReportsForRole": "Uw rol geeft geen toegang tot rapporten. Vraag een beheerder om toegang als u die nodig hebt."
     },
     "fallbackTitle": "Rapport",
     "dateRange": {
@@ -70,10 +69,20 @@
       "customRange": "{{start}} tot {{end}}",
       "customFrom": "Van",
       "customTo": "Tot",
-      "agingSnapshotNote": "Aantallen en leeftijdsgroepen tonen de tickets die nu open staan. Het datumbereik filtert alleen de lijst met oudste open tickets."
+      "agingSnapshotNote": "Aantallen en leeftijdsgroepen tonen de tickets die nu open staan. Het datumbereik filtert alleen de lijst met oudste open tickets.",
+      "selectRange": "Selecteer een datumbereik",
+      "month": "Maand",
+      "contractBook": "Huidige contractportefeuille, omzet dit jaar tot nu toe",
+      "pipelineSnapshot": "Open salesfunnel nu, gewonnen dit kwartaal, sluiting in de komende 30 dagen",
+      "asOfDate": "Saldi per de hieronder gekozen datum",
+      "stockOnHandNow": "Huidige voorraad, gewaardeerd tegen kostprijs",
+      "warrantyAsOfToday": "Elk beheerd apparaat met een garantiedatum, gemeten vanaf vandaag"
     },
     "units": {
-      "daysWithCount": "{{count}} dagen"
+      "daysWithCount": "{{count}} dagen",
+      "durationMinutes": "{{minutes}} min",
+      "durationHoursMinutes": "{{hours}} u {{minutes}} min",
+      "durationHours": "{{hours}} u"
     },
     "metrics": {
       "created": "Aangemaakt",
@@ -81,6 +90,7 @@
       "openNow": "Nu open",
       "awaitingCustomer": "Wacht op klant",
       "awaitingInternal": "Wacht intern",
+      "noResponseState": "Geen antwoordstatus",
       "under2Days": "Minder dan 2 dagen",
       "days2To7": "2 tot 7 dagen",
       "days8To30": "8 tot 30 dagen",
@@ -116,7 +126,11 @@
       "estimatedHours": "Geschatte uren",
       "actualHours": "Werkelijke uren",
       "projectsOverEstimate": "Boven schatting",
-      "projectsOverBudget": "Boven begroting"
+      "projectsOverBudget": "Boven begroting",
+      "slaOverallRate": "Totale naleving %",
+      "slaResponseRate": "Naleving reactietijd %",
+      "slaResolutionRate": "Naleving oplostijd %",
+      "slaTrackedTickets": "Gevolgde tickets"
     },
     "sections": {
       "openByStatus": "Open per status",
@@ -138,7 +152,15 @@
       "utilizationByUser": "Benutting per gebruiker",
       "hoursByProject": "Uren per project",
       "hoursByPhase": "Uren per fase",
-      "largestTaskOverruns": "Grootste taakoverschrijdingen"
+      "largestTaskOverruns": "Grootste taakoverschrijdingen",
+      "projects": "Projecten",
+      "hourBlockUsage": "Gebruik van urenblokken",
+      "profitabilityByClient": "Winstgevendheid per klant",
+      "profitabilityByAgreement": "Winstgevendheid per contract",
+      "slaBreachByPriority": "Overschrijdingspercentage per prioriteit",
+      "slaTrend": "Nalevingstrend",
+      "slaTicketsAtRisk": "Tickets met risico",
+      "slaRecentBreaches": "Recente overschrijdingen"
     },
     "reportCatalog": {
       "ticketWorkload": {
@@ -167,7 +189,11 @@
       },
       "contractReports": {
         "title": "Contractrapporten",
-        "description": "Contractomzet, verlengingen, bundelgebruik en winstgevendheid."
+        "description": "Contractomzet, aanstaande verlengingen, bundelgebruik en verbruik van urenblokken."
+      },
+      "deferredRevenue": {
+        "title": "Uitgestelde omzet",
+        "description": "Vooruitbetaalde verplichting over klanten: kredietsaldi en niet-verbruikte urenbundeluren per maand."
       },
       "inventoryMargin": {
         "title": "Margerapport",
@@ -181,13 +207,53 @@
         "title": "Ghost-verbruik",
         "description": "Gesloten hardware-tickets zonder geregistreerde onderdelen — kosten die de werkplaats mogelijk heeft opgeslokt."
       },
-      "deferredRevenue": {
-        "title": "Uitgestelde omzet",
-        "description": "Vooruitbetaalde verplichting over klanten: kredietsaldi en niet-verbruikte urenbundeluren per maand."
-      },
       "projectHours": {
         "title": "Projecturen versus schattingen",
         "description": "Geregistreerde uren ten opzichte van taakschattingen en projectbegrotingen, met de fasen die uitlopen."
+      },
+      "sla": {
+        "title": "SLA-naleving",
+        "description": "Nalevingspercentage, overschrijdingen per prioriteit, technicus en klant, en de tickets die nu risico lopen."
+      },
+      "csatDashboard": {
+        "title": "CSAT-dashboard",
+        "description": "Responspercentage van enquêtes, tevredenheidsverdeling en de problemen die klanten het vaakst noemen."
+      },
+      "csatAnalytics": {
+        "title": "CSAT-analyse",
+        "description": "Reactietrend, verdeling van beoordelingen en het volledige overzicht van reacties met filters."
+      },
+      "profitability": {
+        "title": "Winstgevendheid",
+        "description": "Omzet, kosten en marge per klant, contract en ticket."
+      },
+      "spendByBillingProfile": {
+        "title": "Uitgaven per facturatieprofiel",
+        "description": "Wat er aan elk facturatieprofiel in rekening is gebracht, en de posten achter het totaal."
+      },
+      "opportunityPipeline": {
+        "title": "Salesfunnel",
+        "description": "Gewogen salesfunnel en prognose per fase en valuta, met de deals achter elk totaal."
+      },
+      "arAging": {
+        "title": "Ouderdomsanalyse debiteuren",
+        "description": "Openstaande factuursaldi per klant, verdeeld over actueel, 1–30, 31–60, 61–90 en 90+ dagen."
+      },
+      "slaBreach": {
+        "title": "SLA-overtredingspercentage",
+        "description": "Overtredingspercentages voor reactie en oplossing per technicus en per klant, met de overtreden tickets achter elk percentage."
+      },
+      "inventoryValue": {
+        "title": "Voorraadwaarde",
+        "description": "Voorraad gewaardeerd tegen kostprijs, per product en locatie, per valuta getotaliseerd."
+      },
+      "warrantyAging": {
+        "title": "Garantieveroudering",
+        "description": "Beheerde apparaten gegroepeerd naar de garantie die ze nog hebben, van al verlopen tot 18 maanden."
+      },
+      "clientServiceSummary": {
+        "title": "Serviceoverzicht klant",
+        "description": "Één klant, één periode: tickets, serviceniveaus, uren, vooruitbetaald saldo, projecten en tevredenheid — afdrukbaar voor een evaluatiegesprek."
       }
     },
     "table": {
@@ -221,7 +287,42 @@
       "actualHours": "Werkelijk",
       "variance": "Afwijking",
       "estimateUsed": "Schatting gebruikt",
-      "tasksClosedOfTotal": "{{closed}}/{{total}} taken gereed"
+      "tasksClosedOfTotal": "{{closed}}/{{total}} taken gereed",
+      "label": "Label",
+      "count": "Aantal",
+      "metric": "Statistiek",
+      "value": "Waarde",
+      "hours": "Uren",
+      "title": "Titel",
+      "scope": "Bereik",
+      "total": "Totaal",
+      "date": "Datum",
+      "provider": "Aanbieder",
+      "failed": "Mislukt",
+      "lastSync": "Laatste synchronisatie",
+      "ticketsCreated": "Aangemaakte tickets",
+      "openTasks": "Open taken",
+      "closedTasks": "Gesloten taken",
+      "contract": "Contract",
+      "currency": "Valuta",
+      "monthlyRecurring": "Maandelijks terugkerend",
+      "billedYtd": "Gefactureerd dit jaar",
+      "endDate": "Einddatum",
+      "daysUntil": "Dagen tot",
+      "monthlyValue": "Maandwaarde",
+      "usedHours": "Gebruikte uren",
+      "remainingHours": "Resterende uren",
+      "overageHours": "Overschrijdingsuren",
+      "revenue": "Omzet",
+      "laborCost": "Arbeidskosten",
+      "materialCost": "Materiaalkosten",
+      "margin": "Marge",
+      "marginPercent": "Marge %",
+      "breached": "Overschreden",
+      "breachRate": "Overschrijding %",
+      "complianceRate": "Naleving %",
+      "dueAt": "Vervalt op",
+      "breachedAt": "Overschreden op"
     },
     "statusValues": {
       "connected": "Verbonden",
@@ -232,7 +333,142 @@
       "success": "Geslaagd",
       "failed": "Mislukt",
       "partial": "Gedeeltelijk",
-      "processing": "Wordt verwerkt"
+      "processing": "Wordt verwerkt",
+      "skipped": "Overgeslagen"
+    },
+    "search": {
+      "placeholder": "Rapporten zoeken",
+      "noMatches": "Geen rapporten komen overeen met die zoekopdracht."
+    },
+    "loading": {
+      "slaDashboard": "SLA-dashboard laden…"
+    },
+    "rosterScope": {
+      "self": "Alleen uw eigen werk wordt weergegeven. Voor de uren van andere personen hebt u de rechten voor goedkeuring van urenstaten nodig.",
+      "managed": "Uw eigen werk en dat van de personen die u beheert wordt weergegeven, niet dat van iedereen."
+    },
+    "spendByBillingProfile": {
+      "client": "Klant",
+      "pickClient": "Kies een klant",
+      "chooseClientHint": "Kies een klant om de besteding over zijn facturatieprofielen te vergelijken. Alleen klanten die via meer dan één profiel worden gefactureerd hebben iets te vergelijken."
+    },
+    "badges": {
+      "planned": "Gepland"
+    },
+    "warrantyAging": {
+      "asOf": "Resterende garantie op {{date}}",
+      "truncated": "De {{count}} eerstvolgende einddata worden getoond; de aantallen hierboven dekken alle apparaten.",
+      "buckets": {
+        "expired": "Verlopen",
+        "d30": "Binnen 30 dagen",
+        "d60": "Binnen 60 dagen",
+        "d90": "Binnen 90 dagen",
+        "y1": "Binnen 1 jaar",
+        "m18": "Binnen 18 maanden",
+        "later": "Over meer dan 18 maanden"
+      },
+      "metrics": {
+        "withWarranty": "Apparaten met garantie",
+        "expired": "Verlopen",
+        "within90Days": "Verlopen of binnen 90 dagen",
+        "clients": "Opgenomen klanten"
+      },
+      "sections": {
+        "buckets": "Apparaten per resterende tijd",
+        "devices": "Apparaten per einde van de garantie"
+      },
+      "table": {
+        "device": "Apparaat",
+        "type": "Type",
+        "serial": "Serienummer / tag",
+        "location": "Locatie",
+        "expiry": "Garantie eindigt",
+        "daysRemaining": "Resterende dagen",
+        "bucket": "Resterende tijd",
+        "devices": "Apparaten"
+      },
+      "assetTypes": {
+        "workstation": "Werkstation",
+        "server": "Server",
+        "network_device": "Netwerkapparaat",
+        "mobile_device": "Mobiel apparaat",
+        "printer": "Printer"
+      }
+    },
+    "serviceSummary": {
+      "printTitle": "Serviceoverzicht — {{client}}",
+      "pickClient": "Selecteer een klant",
+      "pickClientHint": "Kies een klant om het serviceoverzicht op te bouwen.",
+      "bucketLine": "{{used}} van {{purchased}} gebruikt, {{remaining}} over",
+      "rating": "{{value}} / 5",
+      "sections": {
+        "tickets": "Tickets",
+        "sla": "Serviceniveaus",
+        "hours": "Geleverd werk",
+        "buckets": "Vooruitbetaalde uren",
+        "projects": "Projecten",
+        "csat": "Tevredenheid"
+      },
+      "metrics": {
+        "ticketsOpened": "Geopende tickets",
+        "ticketsClosed": "Gesloten tickets",
+        "ticketsOpenAtEnd": "Open aan het eind van de periode",
+        "responseMet": "Reactietijd gehaald",
+        "resolutionMet": "Oplostijd gehaald",
+        "avgResponse": "Gem. reactietijd",
+        "avgResolution": "Gem. oplostijd",
+        "projectsOpen": "Open projecten",
+        "projectsCompleted": "Projecten voltooid in de periode",
+        "csatPeriod": "Tevredenheid",
+        "csatResponses": "Reacties",
+        "csatAllTime": "Gemiddelde aller tijden",
+        "responseRate": "Reactiedoel gehaald (%)",
+        "resolutionRate": "Oplossingsdoel gehaald (%)",
+        "avgResponseMinutes": "Gemiddelde reactietijd (minuten)",
+        "avgResolutionMinutes": "Gemiddelde oplostijd (minuten)",
+        "responseMissed": "Reactiedoel gemist",
+        "resolutionMissed": "Oplossingsdoel gemist",
+        "targetResponseMinutes": "Reactiedoel (minuten)",
+        "targetResolutionMinutes": "Oplossingsdoel (minuten)",
+        "csatResponseRate": "Responspercentage (%)"
+      },
+      "table": {
+        "ticketNumber": "Ticket",
+        "title": "Titel",
+        "priority": "Prioriteit",
+        "status": "Status",
+        "opened": "Geopend",
+        "closed": "Gesloten",
+        "project": "Project",
+        "start": "Start",
+        "end": "Deadline",
+        "hoursVsBudget": "Uren / budget",
+        "pool": "Vooruitbetaalde pool",
+        "purchased": "Gekocht",
+        "used": "Gebruikt",
+        "rollover": "Overgedragen",
+        "remaining": "Resterend",
+        "service": "Dienst",
+        "noService": "Overig werk",
+        "noStatus": "Geen status",
+        "projectNumber": "Projectnummer",
+        "completedInPeriod": "Voltooid in de periode",
+        "actualHours": "Geregistreerde uren",
+        "budgetedHours": "Begrote uren",
+        "yes": "Ja",
+        "no": "Nee"
+      },
+      "empty": {
+        "noBuckets": "Deze klant heeft geen vooruitbetaalde urenpools."
+      },
+      "omitted": {
+        "permission": "{{section}} wordt niet weergegeven: uw rol omvat deze gegevens niet.",
+        "setting": "{{section}} wordt niet weergegeven: het is uitgeschakeld voor dit rapport.",
+        "scope": "{{section}} wordt niet weergegeven: u ziet slechts een deel van de gegevens van deze klant."
+      },
+      "incompleteUsage": "Een streepje betekent dat er te weinig gebruiksgegevens zijn om deze waarde te berekenen.",
+      "periodUsageNote": "Het verbruik betreft de geselecteerde periode. Tegoeden zijn gebaseerd op de huidige contractconfiguratie; resterende uren worden berekend aan het einde van de periode.",
+      "completionHistoryNote": "Voltooiingen zijn gebaseerd op vastgelegde statuswijzigingen. Oudere projecten zonder historie worden niet meegeteld als voltooid."
     }
   },
   "contractReports": {
@@ -316,7 +552,10 @@
       "neverExpires": "Nooit",
       "adhocBlock": "Ad-hoc",
       "remainingValue": "Resterende waarde",
-      "validFrom": "Geldig vanaf"
+      "validFrom": "Geldig vanaf",
+      "billingBasis": "Facturatiegrondslag",
+      "fixedOnly": "Vast",
+      "fixedPlusVariableUsage": "Vast + variabel verbruik"
     },
     "statusValues": {
       "active": "Actief",
@@ -389,15 +628,23 @@
         "tickets": "Geen winstgevendheidsgegevens per ticket beschikbaar voor deze selectie.",
         "agreements": "Geen winstgevendheidsgegevens per contract beschikbaar voor deze selectie."
       },
+      "print": {
+        "dateRange": "{{start}} tot {{end}}",
+        "client": "Klant",
+        "allClients": "Alle klanten",
+        "agreement": "Contract",
+        "allAgreements": "Alle contracten",
+        "currency": "Valuta"
+      },
       "warnings": {
         "title": "Rapportwaarschuwingen",
         "uncostedMinutes": "{{hours}} uur zonder kostentarief",
         "unattributedMinutes": "{{hours}} niet-toegewezen uren",
         "unapprovedMinutes": "{{hours}} niet-goedgekeurde uren meegerekend",
-        "zeroDuration": "{{count}} registraties zonder duur",
-        "uncostedMaterials": "{{count}} materialen zonder kostprijs",
-        "unconvertedRevenue": "{{count}} niet-omgerekende omzetregels",
-        "materialCurrencyMismatch": "{{count}} valuta-afwijkingen bij materialen"
+        "zeroDuration": "{{formattedCount}} registraties zonder duur",
+        "uncostedMaterials": "{{formattedCount}} materialen zonder kostprijs",
+        "unconvertedRevenue": "{{formattedCount}} niet-omgerekende omzetregels",
+        "materialCurrencyMismatch": "{{formattedCount}} valuta-afwijkingen bij materialen"
       },
       "summary": {
         "revenue": "Omzet",
@@ -418,15 +665,12 @@
         "ticketsDescription": "Arbeid, materiaalkosten, toegerekende omzet en marge op ticketniveau."
       },
       "fallbacks": {
-        "untitledTicket": "Ticket zonder titel"
-      },
-      "print": {
-        "dateRange": "{{start}} tot {{end}}",
-        "client": "Klant",
-        "allClients": "Alle klanten",
-        "agreement": "Contract",
-        "allAgreements": "Alle contracten",
-        "currency": "Valuta"
+        "untitledTicket": "Ticket zonder titel",
+        "noClient": "Geen klant",
+        "unknownClient": "Onbekende klant",
+        "adHocAgreement": "Ad hoc / handmatig",
+        "unattributedAgreement": "Niet toegewezen",
+        "unknownAgreement": "Onbekende overeenkomst"
       }
     },
     "columnsMenu": {
@@ -435,67 +679,9 @@
       "reset": "Standaardkolommen herstellen"
     }
   },
-  "contractPerformance": {
-    "title": "Prestatiestatistieken van contracten",
-    "errors": {
-      "loadData": "Contractgegevens konden niet worden geladen"
-    },
-    "metrics": {
-      "totalClients": "Totale klanten",
-      "activeClients": "Actieve klanten",
-      "totalPlans": "Totale plannen",
-      "averagePlansPerClient": "Gem. plannen per klant",
-      "totalRevenue": "Totale omzet",
-      "averageRevenuePerClient": "Gem. omzet per klant"
-    },
-    "empty": {
-      "selectContract": "Selecteer een contract om prestatiestatistieken te bekijken",
-      "noContracts": "Geen contracten beschikbaar"
-    },
-    "comparison": {
-      "title": "Contractvergelijking",
-      "table": {
-        "contract": "Contract",
-        "clients": "Klanten",
-        "plans": "Plannen",
-        "revenue": "Omzet"
-      }
-    }
-  },
-  "contractUsage": {
-    "title": "Contractgebruikrapport",
-    "errors": {
-      "loadInitialData": "Initiële gegevens konden niet worden geladen",
-      "loadUsageData": "Contractgebruiksgegevens konden niet worden geladen"
-    },
-    "empty": {
-      "noClientsUsingContract": "Geen klanten gebruiken dit contract",
-      "selectContract": "Selecteer een contract om gebruiksgegevens te bekijken"
-    },
-    "table": {
-      "client": "Klant",
-      "startDate": "Startdatum",
-      "endDate": "Einddatum",
-      "contractLines": "Contractregels",
-      "totalBilled": "Totaal gefactureerd",
-      "status": "Status"
-    },
-    "statusValues": {
-      "active": "Actief",
-      "inactive": "Inactief",
-      "ongoing": "Doorlopend",
-      "unknownClient": "Onbekende klant"
-    },
-    "summary": {
-      "title": "Samenvatting",
-      "totalClients": "Totale klanten",
-      "activeAssignments": "Actieve toewijzingen",
-      "totalBilled": "Totaal gefactureerd"
-    }
-  },
   "deferredRevenue": {
     "title": "Uitgestelde omzet / vooruitbetaalde verplichting",
-    "description": "Rollforward per klant en per maand van kredietsaldi van klanten en niet-verbruikte vooruitbetaalde urenbundeluren.",
+    "description": "Rollforward per klant en per maand van kredietsaldi van klanten en niet-verbruikte vooruitbetaalde uren (urenbundelperioden en urenblokken).",
     "printSubtitle": "Maand {{month}}",
     "printTable": "Rollforward per klant",
     "empty": "Geen vooruitbetaalde verplichting voor deze maand.",
@@ -547,12 +733,24 @@
       "feeSource": "Tarief",
       "rollover": "overdracht",
       "notBilled": "Nog niet gefactureerd",
-      "billed": "Gefactureerd"
+      "billed": "Gefactureerd",
+      "blocks": "Vooruitbetaalde urenblokken",
+      "noBlocks": "Geen vooruitbetaalde urenblokken.",
+      "service": "Dienst",
+      "purchased": "Gekocht",
+      "expiration": "Vervaldatum",
+      "never": "Nooit",
+      "status": "Status",
+      "statusActive": "Actief",
+      "statusExpired": "Verlopen",
+      "statusVoided": "Ongeldig gemaakt",
+      "statusPending": "In afwachting"
     },
     "csv": {
       "client": "Klant",
       "currency": "Valuta"
-    }
+    },
+    "month": "Maand"
   },
   "errors": {
     "report": {
@@ -574,7 +772,289 @@
         "backwards": "De einddatum ligt vóór de begindatum.",
         "tooLong": "Een aangepast datumbereik kan maximaal {{maxDays}} dagen beslaan.",
         "startsInFuture": "Het aangepaste datumbereik begint na vandaag, dus er is nog niets te rapporteren."
-      }
+      },
+      "access": {
+        "internalOnly": "Dit rapport is alleen beschikbaar voor interne gebruikers.",
+        "productUnavailable": "Dit rapport is niet beschikbaar in deze werkruimte.",
+        "planRequired": "Dit rapport valt niet onder uw huidige abonnement.",
+        "notPermitted": "U hebt geen rechten om dit rapport te bekijken."
+      },
+      "tierRequired": "Dit rapport vereist het abonnement {{tierLabel}} of hoger."
+    }
+  },
+  "scheduledReports": {
+    "title": "Geplande rapporten",
+    "description": "Rapporten die volgens een ritme per e-mail worden verzonden. Elk rapport loopt met de rechten van wie het heeft ingesteld.",
+    "timezoneNote": "De tijden van de cadans staan in de tijdzone van de werkruimte; uitvoertijden staan in de uwe.",
+    "loading": "Geplande rapporten worden geladen…",
+    "empty": "Er is nog niets gepland. Gebruik „Plannen” bij een rapport hierboven.",
+    "never": "—",
+    "nextRun": "Volgende uitvoering",
+    "lastRun": "Laatste uitvoering",
+    "lastError": "Laatste fout",
+    "owner": "Eigenaar",
+    "recipientSkipped": "Een ontvanger is overgeslagen: {{reason}}",
+    "recipientFailed": "Bezorging aan {{email}} mislukt: {{reason}}",
+    "sendNowQueued": "Het rapport wordt nu verzonden.",
+    "deleteTitle": "Dit geplande rapport verwijderen?",
+    "deleteMessage": "Het wordt niet meer verzonden. De uitvoeringsgeschiedenis verdwijnt mee.",
+    "defaultName": "{{report}}-overzicht",
+    "status": {
+      "active": "Actief",
+      "paused": "Gepauzeerd"
+    },
+    "cadence": {
+      "weekly": "Wekelijks",
+      "monthly": "Maandelijks"
+    },
+    "cadenceSummary": {
+      "weekly": "Wekelijks op {{day}} om {{time}}",
+      "monthly": "Maandelijks op dag {{day}} om {{time}}"
+    },
+    "monthDay": {
+      "last": "Laatste dag van de maand"
+    },
+    "weekday": {
+      "monday": "Maandag",
+      "tuesday": "Dinsdag",
+      "wednesday": "Woensdag",
+      "thursday": "Donderdag",
+      "friday": "Vrijdag",
+      "saturday": "Zaterdag",
+      "sunday": "Zondag"
+    },
+    "range": {
+      "last7Days": "Afgelopen 7 dagen",
+      "last30Days": "Afgelopen 30 dagen",
+      "last90Days": "Afgelopen 90 dagen",
+      "previousWeek": "Vorige week",
+      "previousMonth": "Vorige maand",
+      "monthToDate": "Deze maand tot nu"
+    },
+    "window": {
+      "month": "Maand {{month}}"
+    },
+    "formats": {
+      "pdf": "PDF",
+      "csv": "CSV"
+    },
+    "deferredRevenue": {
+      "currencySection": "Verloop ({{currency}})",
+      "closingBalance": "Eindstand ({{currency}})",
+      "spanningPeriods": "Bij urenbundelperioden die meerdere kalendermaanden omvatten, wordt het verbruik toegerekend aan de maand waarin de periode eindigt.",
+      "missingLinkage": "Tegoeden met boekingen die niet aan een specifiek tegoed kunnen worden gekoppeld, worden weergegeven met hun huidige resterende saldo."
+    },
+    "dialog": {
+      "createTitle": "Plan dit rapport",
+      "editTitle": "Gepland rapport bewerken",
+      "description": "Het rapport wordt als bijlage verzonden en met uw eigen rechten gemaakt. Tijden gelden in de tijdzone van de werkruimte."
+    },
+    "fields": {
+      "name": "Naam van de planning",
+      "cadence": "Ritme",
+      "weekday": "Dag van de week",
+      "monthDay": "Dag van de maand",
+      "sendTime": "Verzendtijd",
+      "range": "Bestreken periode",
+      "noRange": "Dit rapport bestrijkt al het actieve werk en kent geen periode.",
+      "client": "Klant",
+      "internalRecipients": "Interne ontvangers",
+      "internalRecipientsHint": "Alleen gebruikers die dit rapport zelf mogen zien, kunnen worden toegevoegd.",
+      "noEligibleUsers": "Geen gebruiker in deze werkruimte mag dit rapport ontvangen.",
+      "contactRecipients": "Klantcontacten",
+      "noContacts": "Kies een klant om contacten te selecteren.",
+      "contactsNotAllowed": "Dit rapport kan niet met klantcontacten worden gedeeld.",
+      "formats": "Bijlagen",
+      "includeLink": "Voeg een link naar het live rapport toe (alleen interne ontvangers)",
+      "unavailableRecipient": "Niet-beschikbare ontvanger ({{id}}) — vink uit om te verwijderen"
+    },
+    "actions": {
+      "save": "Planning opslaan",
+      "sendNow": "Nu verzenden",
+      "pause": "Pauzeren",
+      "resume": "Hervatten",
+      "edit": "Bewerken",
+      "delete": "Verwijderen"
+    },
+    "pausedReason": {
+      "manual": "Handmatig gepauzeerd",
+      "reportMissing": "Dit rapport kan niet meer per e-mail worden verzonden.",
+      "ownerMissing": "De eigenaar van deze planning bestaat niet meer.",
+      "ownerInactive": "De eigenaar van deze planning is gedeactiveerd.",
+      "ownerLostPermission": "De eigenaar mag dit rapport niet meer lezen.",
+      "ownerLostClientAccess": "De eigenaar heeft geen toegang meer tot de klanten in dit rapport.",
+      "tierNotIncluded": "Dit rapport zit niet meer in het abonnement van de werkruimte.",
+      "productNotIncluded": "Dit rapport hoort niet meer bij het product van de werkruimte.",
+      "ownerRefusedMidRun": "Het rapport kon niet voor de eigenaar lopen, dus er is niets verzonden.",
+      "tooManyFailures": "De bezorging is te vaak op rij mislukt."
+    },
+    "errors": {
+      "loadFailed": "Geplande rapporten konden niet worden geladen.",
+      "saveFailed": "De planning kon niet worden opgeslagen.",
+      "recipientRefused": "Een ontvanger kan dit rapport niet ontvangen: {{reason}}",
+      "notOwner": "Alleen de eigenaar van de planning of een beheerder kan deze wijzigen.",
+      "cannotRead": "U hebt geen rechten om rapporten te bekijken.",
+      "cannotCreate": "U hebt geen rechten om rapporten te plannen.",
+      "cannotUpdate": "U hebt geen rechten om geplande rapporten te wijzigen.",
+      "cannotDelete": "U hebt geen rechten om geplande rapporten te verwijderen.",
+      "notFound": "Deze planning bestaat niet meer.",
+      "notAvailable": "Deze planning is niet voor u beschikbaar.",
+      "invalidPayload": "Deze planning is onvolledig: {{detail}}",
+      "unknownReport": "Dit rapport kan niet worden gepland.",
+      "rangeNotOffered": "Dit rapport gebruikt geen datumbereik.",
+      "rangeNotAccepted": "Dit rapport biedt die periode niet.",
+      "clientRequired": "Dit rapport gaat over één klant, dus er moet een klant worden gekozen.",
+      "clientNotAllowed": "Dit rapport dekt de hele werkruimte en gebruikt geen klant.",
+      "invalidFields": "Controleer de planningsvelden en probeer het opnieuw.",
+      "actionFailed": "De actie voor de planning is mislukt. Probeer het opnieuw."
+    },
+    "accessRefusal": {
+      "notInternal": "Geplande rapporten zijn alleen voor interne gebruikers.",
+      "inactive": "Die gebruiker is gedeactiveerd.",
+      "missingPermission": "Die gebruiker mag dit rapport niet lezen.",
+      "productNotIncluded": "Dit rapport hoort niet bij het product van de werkruimte.",
+      "tierNotIncluded": "Dit rapport zit niet in het abonnement van de werkruimte.",
+      "clientNotInScope": "Die klant valt buiten het klantbereik van die gebruiker.",
+      "clientNarrowedUser": "Dit rapport dekt de hele werkruimte, het klantbereik van die gebruiker niet.",
+      "profilesRequired": "Dit rapport vereist twee actieve factureringsprofielen."
+    },
+    "recipientRefusal": {
+      "userMissing": "Die gebruiker bestaat niet meer.",
+      "userNoEmail": "Die gebruiker heeft geen e-mailadres.",
+      "contactMissing": "Dat contact bestaat niet meer.",
+      "contactInactive": "Dat contact is inactief.",
+      "contactEmailChanged": "Het e-mailadres van de contactpersoon is gewijzigd. Selecteer de contactpersoon opnieuw.",
+      "contactNoEmail": "Dat contact heeft geen e-mailadres.",
+      "contactOtherClient": "Dat contact hoort bij een andere klant dan het rapport.",
+      "notShareable": "Dit rapport kan niet met klantcontacten worden gedeeld.",
+      "financialReport": "Een financieel rapport wordt nooit naar klantcontacten gemaild.",
+      "notificationDisabled": "E-mails voor geplande rapporten zijn uitgeschakeld voor deze werkruimte.",
+      "notificationOptedOut": "Deze ontvanger heeft e-mails voor geplande rapporten in het profiel uitgeschakeld.",
+      "sendFailed": "Het bericht kon niet worden bezorgd."
+    },
+    "runError": {
+      "unknownReport": "Deze planning noemt een rapport dat niet meer bestaat ({{reportId}}).",
+      "ownerMissing": "De eigenaar van deze planning bestaat niet meer.",
+      "ownerAccess": "De eigenaar van de planning mag dit rapport niet meer uitvoeren: {{reason}}",
+      "noRunner": "Dit rapport kan nog niet voor e-mail worden opgemaakt ({{reportId}}).",
+      "reportRefused": "Het rapport kon niet voor de eigenaar lopen: {{reason}}",
+      "noRecipients": "Geen enkele ontvanger van deze planning mag die nog ontvangen.",
+      "deliveryFailed": "Bezorging mislukt: {{reason}}",
+      "unknownCause": "geen reden gegeven",
+      "executionFailed": "Het geplande rapport kon niet worden bezorgd. Probeer het opnieuw of neem contact op met uw beheerder.",
+      "manualEnqueueFailed": "Het rapport kon niet in de wachtrij worden geplaatst. Probeer het opnieuw.",
+      "enqueueFailed": "Het rapport kon niet in de wachtrij worden geplaatst. De bezorging wordt opnieuw geprobeerd.",
+      "runMissing": "De geplande uitvoering is niet voltooid. Mogelijk hebben sommige of alle ontvangers het rapport niet ontvangen."
+    },
+    "rosterScope": {
+      "self": "Dit rapport omvat alleen het werk van de eigenaar van de planning.",
+      "managed": "Dit rapport omvat de eigenaar van de planning en de mensen aan wie deze leidinggeeft."
+    },
+    "filters": {
+      "technicianId": "Technicus",
+      "templateId": "Enquêtesjabloon",
+      "compare": "Vergelijken met de vorige periode",
+      "boardIds": "Borden",
+      "categoryIds": "Categorieën",
+      "unavailable": "Niet-beschikbare optie ({{id}})"
+    },
+    "amountUnits": "Bedragen zijn uitgedrukt in kleine valuta-eenheden (bijvoorbeeld centen).",
+    "labels": {
+      "unknown": "Onbekend",
+      "noPriority": "Geen prioriteit",
+      "unassigned": "Niet toegewezen",
+      "noService": "Geen dienst",
+      "noWorkType": "Geen werktype",
+      "unknownUser": "Onbekende gebruiker"
+    },
+    "workTypes": {
+      "ticket": "Ticket",
+      "project_task": "Projecttaak",
+      "non_billable_category": "Niet-factureerbare categorie",
+      "ad_hoc": "Ad hoc",
+      "interaction": "Interactie",
+      "appointment_request": "Afspraakverzoek",
+      "opportunity_step": "Stap in verkoopkans",
+      "co_managed": "Gezamenlijk beheer"
+    }
+  },
+  "arAging": {
+    "title": "Ouderdomsanalyse debiteuren",
+    "description": "Openstaande factuursaldi per klant, geteld vanaf de vervaldatum, na aftrek van toegepast krediet en ontvangen betalingen. Terugbetalingen en terugboekingen tellen weer mee in het saldo.",
+    "asOf": "Peildatum",
+    "asOfNote": "Saldi per {{date}}.",
+    "empty": "Geen openstaande saldi op deze datum.",
+    "printTable": "Openstaande saldi per klant",
+    "errors": {
+      "load": "Het laden van de ouderdomsanalyse is mislukt."
+    },
+    "table": {
+      "client": "Klant",
+      "currencyHeading": "Valuta",
+      "total": "Totaal openstaand",
+      "totalsRow": "Totaal ({{currency}})",
+      "invoices": "Open facturen"
+    },
+    "buckets": {
+      "current": "Actueel",
+      "d1To30": "1–30 dagen",
+      "d31To60": "31–60 dagen",
+      "d61To90": "61–90 dagen",
+      "d90Plus": "90+ dagen"
+    },
+    "detail": {
+      "invoice": "Factuur",
+      "dueDate": "Vervaldatum",
+      "bucket": "Ouderdom",
+      "balance": "Saldo",
+      "noDueDate": "Geen vervaldatum"
+    },
+    "csv": {
+      "totalsRow": "Totaal",
+      "sectionTitle": "Ouderdomsanalyse debiteuren ({{currency}})"
+    }
+  },
+  "slaBreach": {
+    "title": "SLA-overtredingspercentage",
+    "description": "Overtredingspercentages voor reactie en oplossing per technicus en per klant, elk ten opzichte van de tickets waarvan de klok echt liep.",
+    "notMeasured": "Niet gemeten",
+    "ratePercent": "{{rate}} %",
+    "ofTickets": "({{breached}} van {{total}})",
+    "unassigned": "Niet toegewezen",
+    "noClient": "Geen klant",
+    "printTable": "Overtredingspercentage per {{dimension}}",
+    "columns": {
+      "technician": "Technicus",
+      "client": "Klant",
+      "tickets": "Tickets",
+      "response": "Reactie",
+      "resolution": "Oplossing",
+      "responseBreachRate": "Overtredingspercentage reactie",
+      "resolutionBreachRate": "Overtredingspercentage oplossing"
+    },
+    "detail": {
+      "ticket": "Ticket",
+      "client": "Klant",
+      "priority": "Prioriteit",
+      "breached": "Overtreden",
+      "truncatedNotice": "De {{count}} meest recente overtredingen worden weergegeven — het aantal tickets naast het percentage dekt nog steeds het hele venster. Beperk het datumbereik om ze allemaal te zien."
+    },
+    "empty": {
+      "noRows": "Geen SLA-uitkomsten vastgelegd in deze periode.",
+      "noBreachedTickets": "Geen overtreden tickets in deze periode."
+    },
+    "errors": {
+      "load": "Het laden van het SLA-overtredingsrapport is mislukt.",
+      "drill": "Het laden van de overtreden tickets is mislukt."
+    },
+    "csv": {
+      "responseMeasured": "Reactie gemeten",
+      "responseBreached": "Reactie overtreden",
+      "responseRate": "% reactie overtreden",
+      "resolutionMeasured": "Oplossing gemeten",
+      "resolutionBreached": "Oplossing overtreden",
+      "resolutionRate": "% oplossing overtreden",
+      "totalsRow": "Totaal"
     }
   }
 }

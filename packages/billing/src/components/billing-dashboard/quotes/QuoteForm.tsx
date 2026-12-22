@@ -3,8 +3,9 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'react-hot-toast';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
-import { Card, Box } from '@radix-ui/themes';
+import { Card } from '@alga-psa/ui/components/Card';
 import { Alert, AlertDescription, AlertTitle } from '@alga-psa/ui/components/Alert';
+import BackNav, { type BackToKey } from '@alga-psa/ui/components/BackNav';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Input } from '@alga-psa/ui/components/Input';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
@@ -23,7 +24,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@alga-psa/ui/components/DropdownMenu';
-import { ArrowLeft, ChevronDown, ChevronRight, MoreVertical } from 'lucide-react';
+import { ChevronDown, ChevronRight, MoreVertical } from 'lucide-react';
 import type { IClient, IContact, IQuote, IQuoteDocumentTemplate, IQuoteListItem, QuoteConversionPreview, QuoteStatus } from '@alga-psa/types';
 import { isActionMessageError, isActionPermissionError, getErrorMessage } from '@alga-psa/ui/lib/errorHandling';
 import { getDefaultBillingSettings } from '@alga-psa/billing/actions/billingSettingsActions';
@@ -33,7 +34,9 @@ import { getClientByIdForBilling } from '../../../actions/billingClientsActions'
 import { useBillingClient } from '../../../hooks/useBillingClient';
 import { getActiveClientLocationsForBilling, type BillingLocationSummary } from '../../../actions/billingClientLocationActions';
 import { QuoteDecisionLine } from './QuoteDecisionLine';
-import { addQuoteItem, approveQuote, convertQuoteToContract, convertQuoteToInvoice, convertQuoteToSalesOrder, createQuote, createQuoteFromTemplate, createQuoteRevision, downloadQuotePdf, duplicateQuote, getQuote, getQuoteApprovalSettings, getQuoteConversionPreview, listQuotes, markQuoteAccepted, removeQuoteItem, reorderQuoteItems, requestQuoteApprovalChanges, resendQuote, sendQuote, sendQuoteReminder, submitQuoteForApproval, updateQuote, updateQuoteItem } from '../../../actions/quoteActions';
+import { QuoteExternalSourceLine } from './QuoteExternalSourceLine';
+import { getSalesOrderForQuote, type SalesOrderQuoteLink } from '@alga-psa/inventory/actions/salesOrderLinkActions';
+import { addQuoteItem, approveQuote, convertQuoteToContract, convertQuoteToInvoice, convertQuoteToSalesOrder, createQuote, createQuoteFromTemplate, createQuoteRevision, downloadQuotePdf, duplicateQuote, getQuote, getQuoteApprovalSettings, getQuoteConversionPreview, getQuoteLineImages, listQuotes, markQuoteAccepted, removeQuoteItem, reorderQuoteItems, requestQuoteApprovalChanges, resendQuote, sendQuote, sendQuoteReminder, submitQuoteForApproval, updateQuote, updateQuoteItem } from '../../../actions/quoteActions';
 import { getQuoteDocumentTemplates } from '../../../actions/quoteDocumentTemplates';
 import { getContactsForPicker } from '@alga-psa/user-composition/actions/contactQueryActions';
 import QuoteLineItemsEditor from './QuoteLineItemsEditor';
@@ -50,6 +53,7 @@ import { QuoteSendRecipientsField, type QuoteRecipient } from './QuoteSendRecipi
 import QuoteMarkAcceptedDialog from './QuoteMarkAcceptedDialog';
 import QuoteSoleApproverNotice from './QuoteSoleApproverNotice';
 import QuoteStatusBadge from './QuoteStatusBadge';
+import { warnAboutImagesLeftOut } from './quoteImagesLeftOut';
 import { buildDraftLocalId, calculateDraftCadenceSummary, calculateDraftMonthlyRecurringNet, createDraftQuoteItemFromQuoteItem, formatDraftQuoteMoney, type DraftQuoteItem } from './quoteLineItemDraft';
 import { QuoteTermsContent, TextEditor } from '@alga-psa/ui/editor';
 import type { PartialBlock } from '@blocknote/core';
@@ -84,6 +88,8 @@ interface QuoteFormProps {
     sourceTemplateId?: string;
   };
   onCancel: () => void;
+  /** Where `onCancel` leads; defaults to the quote or quote template list. */
+  backTo?: BackToKey;
   onSaved: (quoteId: string) => void;
   /**
    * Notifies the owning list that a successful in-form workflow action changed
@@ -186,6 +192,7 @@ const buildQuoteItemWritePayload = (item: DraftQuoteItem, appliesToItemId: strin
   description: item.description,
   quantity: item.quantity,
   unit_price: item.unit_price,
+  needs_price: item.needs_price,
   unit_of_measure: item.unit_of_measure ?? null,
   unit_code: item.unit_code ?? null,
   phase: item.phase ?? null,
@@ -207,6 +214,7 @@ const buildQuoteItemWritePayload = (item: DraftQuoteItem, appliesToItemId: strin
   location_id: item.location_id ?? null,
   cost: item.cost ?? null,
   cost_currency: item.cost_currency ?? null,
+  image_choice: item.image_choice,
 });
 
 /**
@@ -222,6 +230,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
   initialIsTemplate = false,
   initialContext,
   onCancel,
+  backTo,
   onSaved,
   onQuoteStatusChanged,
 }) => {
@@ -287,6 +296,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
   // and never re-clobbers edits on subsequent renders.
   const hasSeededSourceTemplateRef = useRef(false);
   const [lineItems, setLineItems] = useState<DraftQuoteItem[]>([]);
+  const [lineImages, setLineImages] = useState<Record<string, string>>({});
   const [persistedQuoteItemIds, setPersistedQuoteItemIds] = useState<string[]>([]);
   const [clientFilterState, setClientFilterState] = useState<'all' | 'active' | 'inactive'>('active');
   const [clientTypeFilter, setClientTypeFilter] = useState<'all' | 'company' | 'individual'>('all');
@@ -318,6 +328,25 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
   const [conversionPreview, setConversionPreview] = useState<QuoteConversionPreview | null>(null);
   const [isConversionDialogOpen, setIsConversionDialogOpen] = useState(false);
   const [isPreviewLoading, setIsPreviewLoading] = useState(false);
+  const [convertedSo, setConvertedSo] = useState<SalesOrderQuoteLink | null>(null);
+
+  // Sales order this quote produced, if any. Advisory: a failure hides the link.
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      if (!quote?.quote_id || quote.is_template) {
+        setConvertedSo(null);
+        return;
+      }
+      try {
+        const so = await getSalesOrderForQuote(quote.quote_id);
+        if (!cancelled) setConvertedSo(so);
+      } catch {
+        if (!cancelled) setConvertedSo(null);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [quote?.quote_id, quote?.is_template]);
 
   useEffect(() => {
     void loadFormData();
@@ -764,6 +793,8 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
           ...createDraftQuoteItemFromQuoteItem(item),
           local_id: localIdByTemplateItemId.get(item.quote_item_id) ?? buildDraftLocalId(),
           quote_item_id: undefined,
+          // A new line follows its product, so only the choice to show no picture is passed on.
+          image_choice: item.image_hidden ? 'none' as const : undefined,
           // An unmatched target keeps its original id so the discount stays
           // item-scoped (resolving to zero) rather than widening to the quote.
           applies_to_item_id: item.applies_to_item_id
@@ -783,6 +814,15 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
 
   const handleSubmit = async () => {
     setError(null);
+
+    const unresolvedPrice = lineItems.find((item) => !item.is_discount && item.needs_price === true);
+    if (unresolvedPrice) {
+      setError(t('quoteForm.validation.priceRequired', {
+        defaultValue: 'Set an explicit price for {{item}} in the quote currency before saving. Enter 0 if zero is intentional.',
+        item: unresolvedPrice.service_name ?? 'this item',
+      }));
+      return;
+    }
 
     if (!isTemplate && !form.client_id) {
       setError(t('quoteForm.validation.clientRequired', { defaultValue: 'Client is required' }));
@@ -964,11 +1004,35 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
     }
   };
 
+  // Pictures of the saved lines, again after each save. The editor works without them.
+  useEffect(() => {
+    if (!isEditMode || !quoteId || !lastSavedAt) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const images = await getQuoteLineImages(quoteId);
+        if (!cancelled && !isReturnedActionError(images)) setLineImages(images as Record<string, string>);
+      } catch (imageError) {
+        console.error('Error loading quote line images:', imageError);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [isEditMode, quoteId, lastSavedAt]);
+
   // ---------------------------------------------------------------------------
   // Workflow action helpers (ported from QuoteDetail)
   // ---------------------------------------------------------------------------
 
   const quoteStatus = (quote?.status ?? 'draft') as QuoteStatus;
+  // Who accepted and when; shown on accepted and converted quotes alike.
+  const latestDecision = quote?.decisions?.[0];
+  const acceptanceDetails = quote && (latestDecision?.decision === 'accepted' || quote.accepted_by_name || quote.accepted_at) ? (
+    <>
+      {latestDecision?.decision === 'accepted' && <><QuoteDecisionLine decision={latestDecision} /><br /></>}
+      {latestDecision?.decision !== 'accepted' && quote.accepted_by_name && <>{t('quoteForm.banners.acceptedBy', { defaultValue: 'Accepted by: {{name}}', name: quote.accepted_by_name })}<br /></>}
+      {quote.accepted_at && <>{t('quoteForm.banners.acceptedOn', { defaultValue: 'Accepted on: {{date}}', date: formatDate(quote.accepted_at) })}</>}
+    </>
+  ) : null;
 
   const runWorkflowAction = async (
     label: string,
@@ -1039,6 +1103,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
       setNotice(
         t('quoteForm.notices.sent', { defaultValue: 'Quote sent to the client.' }),
       );
+      warnAboutImagesLeftOut(result as IQuote, t);
     }
   };
 
@@ -1301,6 +1366,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
         const result = await convertQuoteToSalesOrder(quote.quote_id);
         if (isActionMessageError(result) || isActionPermissionError(result)) throw new Error(getErrorMessage(result));
         setQuote(result.quote);
+        setConvertedSo({ so_id: result.so_id, so_number: result.so_number, status: 'draft' });
         setNotice(
           t('quoteDetail.notices.createdSalesOrder', {
             defaultValue: 'Created draft sales order {{number}}. Product lines will bill on fulfillment.',
@@ -1486,7 +1552,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
       return {
         id: 'quote-form-save',
         label: isSaving
-          ? t('quoteForm.actions.saving', { defaultValue: 'Saving…' })
+          ? t('common:actions.saving')
           : t('quoteForm.actions.saveTemplate', { defaultValue: 'Save template' }),
         onClick: () => void handleSubmit(),
         disabled: isSaving,
@@ -1497,7 +1563,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
       return {
         id: 'quote-form-save',
         label: isSaving
-          ? t('quoteForm.actions.saving', { defaultValue: 'Saving…' })
+          ? t('common:actions.saving')
           : t('quoteForm.actions.saveQuote', { defaultValue: 'Save quote' }),
         onClick: () => void handleSubmit(),
         disabled: isSaving,
@@ -1568,7 +1634,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
       return {
         id: 'quote-form-save',
         label: isSaving
-          ? t('quoteForm.actions.saving', { defaultValue: 'Saving…' })
+          ? t('common:actions.saving')
           : t('quoteForm.actions.saveQuote', { defaultValue: 'Save quote' }),
         onClick: () => void handleSubmit(),
         disabled: isSaving,
@@ -1612,8 +1678,8 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
 
   if (isLoading) {
     return (
-      <Card size="2">
-        <Box p="4">
+      <Card>
+        <div className="p-4">
           <LoadingIndicator
             className="py-12 text-muted-foreground"
             layout="stacked"
@@ -1621,7 +1687,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
             text={t('quoteForm.loading', { defaultValue: 'Loading quote form...' })}
             textClassName="text-muted-foreground"
           />
-        </Box>
+        </div>
       </Card>
     );
   }
@@ -1690,20 +1756,13 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
       })();
 
   return (
-    <Card size="2">
-      <Box p="4" className="space-y-6">
-        <Button
+    <Card>
+      <div className="p-4 space-y-6">
+        <BackNav
           id="quote-form-back-to-list"
-          variant="soft"
-          size="sm"
-          onClick={onCancel}
-          className="gap-2"
-        >
-          <ArrowLeft className="h-4 w-4" />
-          {isTemplate
-            ? t('quoteForm.actions.backToTemplates', { defaultValue: 'Back to Quote Templates' })
-            : t('quoteForm.actions.backToQuotes', { defaultValue: 'Back to Quotes' })}
-        </Button>
+          onBack={onCancel}
+          backTo={backTo ?? (isTemplate ? 'quoteTemplates' : 'quotes')}
+        />
 
         {/* ============ TOP HEADER BAR ============ */}
         <header className="flex flex-col gap-3 border-b border-border pb-4 md:flex-row md:items-start md:justify-between">
@@ -1816,11 +1875,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
         {isEditMode && quote && !isTemplate && quoteStatus === 'accepted' && (
           <Alert>
             <AlertTitle>{t('quoteForm.banners.acceptedTitle', { defaultValue: 'Quote Accepted' })}</AlertTitle>
-            <AlertDescription>
-              {quote.decisions?.[0]?.decision === 'accepted' && <><QuoteDecisionLine decision={quote.decisions[0]} /><br /></>}
-              {quote.decisions?.[0]?.decision !== 'accepted' && quote.accepted_by_name && <>{t('quoteForm.banners.acceptedBy', { defaultValue: 'Accepted by: {{name}}', name: quote.accepted_by_name })}<br /></>}
-              {quote.accepted_at && <>{t('quoteForm.banners.acceptedOn', { defaultValue: 'Accepted on: {{date}}', date: formatDate(quote.accepted_at) })}</>}
-            </AlertDescription>
+            <AlertDescription>{acceptanceDetails}</AlertDescription>
           </Alert>
         )}
         {isEditMode && quote && !isTemplate && quoteStatus === 'rejected' && (
@@ -1835,21 +1890,48 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
         {isEditMode && quote && !isTemplate && quoteStatus === 'converted' && (
           <Alert>
             <AlertTitle>{t('quoteForm.banners.convertedTitle', { defaultValue: 'Quote Converted' })}</AlertTitle>
-            <AlertDescription>{t('quoteForm.banners.convertedDescription', { defaultValue: 'This quote has been converted to a contract and/or invoice.' })}</AlertDescription>
+            <AlertDescription>
+              {t('quoteForm.banners.convertedDescription', { defaultValue: 'This quote has been converted to a contract and/or invoice.' })}
+              {acceptanceDetails ? <><br />{acceptanceDetails}</> : null}
+            </AlertDescription>
           </Alert>
         )}
 
-        {quote?.converted_invoice_id && (
+        {isEditMode && quote && !isTemplate && quote.external_source ? (
+          <QuoteExternalSourceLine source={quote.external_source} />
+        ) : null}
+
+        {quote && !isTemplate && (quote.converted_contract_id || quote.converted_invoice_id || convertedSo) && (
           <Alert>
             <AlertTitle>{t('quoteForm.noticeTitle', { defaultValue: 'Quote' })}</AlertTitle>
-            <AlertDescription>
-              <a
-                id="quote-form-open-converted-invoice"
-                className="text-primary-600 underline"
-                href={`/msp/billing?tab=invoicing&subtab=drafts&invoiceId=${quote.converted_invoice_id}`}
-              >
-                {t('quoteDetail.actions.openConvertedInvoice', { defaultValue: 'Open Converted Invoice' })}
-              </a>
+            <AlertDescription className="flex flex-wrap gap-x-4 gap-y-1">
+              {quote.converted_contract_id && (
+                <a
+                  id="quote-form-open-converted-contract"
+                  className="text-primary-600 underline"
+                  href={`/msp/billing?tab=client-contracts&contractId=${quote.converted_contract_id}`}
+                >
+                  {t('quoteDetail.actions.openConvertedContract', { defaultValue: 'Open Converted Contract' })}
+                </a>
+              )}
+              {quote.converted_invoice_id && (
+                <a
+                  id="quote-form-open-converted-invoice"
+                  className="text-primary-600 underline"
+                  href={`/msp/billing?tab=invoicing&subtab=drafts&invoiceId=${quote.converted_invoice_id}`}
+                >
+                  {t('quoteDetail.actions.openConvertedInvoice', { defaultValue: 'Open Converted Invoice' })}
+                </a>
+              )}
+              {convertedSo && (
+                <a
+                  id="quote-form-open-converted-sales-order"
+                  className="text-primary-600 underline"
+                  href="/msp/inventory/sales-orders"
+                >
+                  {t('quoteDetail.actions.openConvertedSalesOrder', { defaultValue: 'Converted to {{number}}', number: convertedSo.so_number })}
+                </a>
+              )}
             </AlertDescription>
           </Alert>
         )}
@@ -2069,6 +2151,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
                 taxRegionNames={taxRegionNames}
                 rowTaxById={draftTax.result?.rows}
                 onChange={setLineItems}
+                lineImages={lineImages}
                 disabled={isSaving || isReadOnly}
                 locations={clientLocations}
                 showLocationGroups={showLocationGroups}
@@ -2201,7 +2284,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
                 {lastSavedAt
                   ? t('quoteForm.footer.savedAgo', { defaultValue: 'Changes saved · {{ago}}', ago: formatRelativeMinutes(lastSavedAt) ?? '' })
                   : isSaving
-                    ? t('quoteForm.footer.saving', { defaultValue: 'Saving…' })
+                    ? t('common:actions.saving')
                     : t('quoteForm.footer.unsaved', { defaultValue: 'Unsaved changes' })}
               </div>
               <div className="flex flex-wrap items-center justify-end gap-2">
@@ -2369,7 +2452,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
             </aside>
           )}
         </div>
-      </Box>
+      </div>
 
       {/* Send dialog */}
       <Dialog

@@ -1,6 +1,8 @@
 /* eslint-env node */
 'use server';
 
+import { quickBooksTermRule, type QuickBooksTermFields } from '@alga-psa/shared/billingClients/paymentTermMapping';
+import type { PaymentTermRule } from '@alga-psa/shared/billingClients/paymentTermRules';
 import logger from '@alga-psa/core/logger';
 import { withAuth } from '@alga-psa/auth';
 import { revalidatePath } from 'next/cache';
@@ -326,7 +328,7 @@ type QboTaxRateRow = {
   RateValue?: number | string;
 };
 
-type QboTermRow = {
+type QboTermRow = QuickBooksTermFields & {
   Id?: string;
   id?: string;
   Name?: string;
@@ -474,6 +476,7 @@ function normalizeCustomerRow(row: QboCustomerRow): QboCustomer {
 
 function normalizeTermRow(row: QboTermRow): QboTerm {
   return {
+    rule: quickBooksTermRule(row),
     id: row.Id ?? row.id ?? '',
     name: row.Name ?? row.name ?? ''
   };
@@ -741,6 +744,7 @@ export interface QboTaxCode { // Exporting for use in components
 }
 
 export interface QboTerm { // Exporting for use in components
+  rule: PaymentTermRule | null;
   id: string; // QBO SalesTermRef.value
   name: string; // Qbo Term Name
 }
@@ -1470,8 +1474,8 @@ export const getQboTerms = withAuth(async (
   }
 
   const result = await fetchQboCatalog(tenant, 'paymentTerms', targetRealm, async (qboClient) => {
-    const qboTerms = await qboClient.query<QboTermRow>('SELECT Id, Name FROM Term');
-    return qboTerms.map(normalizeTermRow);
+    const qboTerms = await qboClient.query<QboTermRow>('SELECT * FROM Term');
+    return qboTerms.filter(row => row.Active !== false).map(normalizeTermRow);
   });
   if (!('rows' in result)) return result;
 

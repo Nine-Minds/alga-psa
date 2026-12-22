@@ -14,8 +14,6 @@
       "import": "Importar",
       "remove": "Remover",
       "retry": "Tentar novamente",
-      "save": "Salvar",
-      "saving": "Salvando...",
       "search": "Procurar",
       "select": "Selecione",
       "update": "Atualizar",
@@ -203,7 +201,6 @@
     "clientSinceHelper": "Data de início do relacionamento. Se o campo ficar vazio, é usada a data em que este cliente foi adicionado aqui.",
     "clientSincePlaceholder": "Data em que este cliente foi adicionado",
     "title": "Detalhes do cliente",
-    "backToClients": "Voltar para Clientes",
     "openInNewTab": "Abrir em nova aba",
     "addTicket": "Adicionar ticket",
     "details": "Detalhes",
@@ -275,7 +272,6 @@
     "taxSettings": "Configurações fiscais",
     "additionalInfo": "Informações Adicionais",
     "tickets": "Tickets",
-    "saveChanges": "Salvar alterações",
     "requiredFields": "Por favor preencha todos os campos obrigatórios",
     "syncEntraNow": "Sincronize o Entra agora",
     "deactivateClient": "Desativar cliente",
@@ -330,7 +326,11 @@
       "loadFailed": "Falha ao carregar os modelos de checklist",
       "retry": "Tentar novamente"
     },
-    "audits": "Auditorias"
+    "audits": "Auditorias",
+    "submitServiceRequest": "Enviar solicitação de serviço",
+    "editDetails": "Editar detalhes",
+    "serviceSummary": "Resumo de serviço",
+    "marketplaceAllocations": "Subscrições e alocações"
   },
   "clientCommandCenter": {
     "cards": {
@@ -448,6 +448,7 @@
     "record": {
       "accountManager": "Gestor de conta",
       "additionalInfo": "Informação adicional",
+      "clientName": "Nome do cliente",
       "clientSince": "Cliente desde",
       "defaultContact": "Contato padrão",
       "edit": "Editar",
@@ -460,7 +461,8 @@
       "open": "tickets abertos",
       "overdue": "em atraso",
       "overdueTag": "em atraso",
-      "unassigned": "Sem atribuição"
+      "unassigned": "Sem atribuição",
+      "summaryLink": "Resumo de serviço"
     },
     "sla": {
       "atRisk": "SLA em risco",
@@ -751,7 +753,9 @@
       "periods": "Os próximos períodos de cobrança de {{count}} nas linhas de contrato {{lines}} serão reconstruídos para corresponder ao novo cronograma.",
       "from": "Reconstruído de {{date}} em diante.",
       "billedPreserved": "Os encargos que já foram faturados serão preservados e não serão alterados.",
-      "confirmHint": "Escolha \"Confirmar e salvar\" para aplicar."
+      "confirmHint": "Escolha \"Confirmar e salvar\" para aplicar.",
+      "perPeriodRates": "{{count}} linha(s) de contrato são faturadas por período de faturamento do cliente. A taxa não é proporcional: cada uma passará a cobrar o valor integral a cada período {{cycle}}.",
+      "perPeriodExample": "Por exemplo, uma linha de {{amount}} cobrará {{amount}} a cada período {{cycle}}."
     }
   },
   "clientContractAssignment": {
@@ -959,7 +963,6 @@
     "clientSpecificEnabled": "Configurações de expiração de crédito específicas do cliente habilitadas.",
     "notificationsUpdatedSuccess": "Os dias de notificação foram atualizados.",
     "periodUpdatedSuccess": "O período de expiração do crédito foi atualizado.",
-    "save": "Salvar",
     "updatedSuccess": "As configurações de expiração de crédito foram atualizadas.",
     "updateError": "Falha ao atualizar as configurações",
     "useDefaultSuccess": "O cliente agora usará as configurações padrão de expiração de crédito."
@@ -1004,7 +1007,6 @@
     "enableHelp": "Para clientes cujo saldo de crédito está no QuickBooks (por exemplo, pago antecipadamente em cheque). Exibe um aviso na página de faturamento do portal para que faturas em aberto não sejam confundidas com inadimplência.",
     "note": "Nota exibida ao cliente",
     "notePlaceholder": "por exemplo, pago até dezembro de 2026",
-    "save": "Salvar",
     "loadError": "Falha ao carregar as configurações",
     "saveError": "Falha ao salvar as configurações",
     "updatedSuccess": "A configuração de crédito externo foi atualizada.",
@@ -1040,6 +1042,7 @@
   "clientQuickView": {
     "notFound": "Cliente não encontrado",
     "loadError": "Falha ao carregar detalhes do cliente",
+    "contactsLoadError": "Falha ao carregar os contatos do cliente",
     "unknownError": "Algo deu errado"
   },
   "clientServiceOverlapMatrix": {
@@ -1099,7 +1102,6 @@
     "na": "N / D",
     "noDefaultAssigned": "Nenhuma taxa de imposto padrão atribuída.",
     "noDescription": "Sem descrição",
-    "saving": "Salvando...",
     "selectNewDefaultRate": "Selecione nova taxa padrão",
     "selectRateToAssign": "Selecione a taxa de imposto a ser atribuída",
     "taxRateCreatedSuccess": "Taxa de imposto criada com sucesso.",
@@ -1137,7 +1139,6 @@
     "mapFieldsTitle": "Mapear campos do cliente para colunas CSV",
     "mapFieldsDescription": "Selecione qual coluna CSV contém os dados de cada campo do cliente. Os campos marcados com * são obrigatórios.",
     "previewTitle": "Pré-visualizar importação",
-    "importComplete": "Importação concluída",
     "downloadTemplate": "Baixar modelo CSV",
     "replaceExisting": "Substitua dados de clientes existentes",
     "skipInvalidRecords": "Ignorar registros inválidos",
@@ -1168,16 +1169,27 @@
     "exists": "Existe",
     "email": "E-mail",
     "clientName": "Nome do cliente",
-    "importCompleteMessage": "Clientes {{count}} importados com sucesso",
-    "importCompleteWithErrors": "Importação concluída com erros",
-    "importResultSummary": "{{created}} criados, {{updated}} atualizados, {{skipped}} ignorados, {{failed}} com falha",
-    "skippedExistingMessage": "{{count}} clientes foram ignorados porque já existem. Ative \"Atualizar clientes existentes\" para sobrescrevê-los.",
-    "error": "Erro",
     "updateExistingTitle": "Atualizar clientes existentes",
     "updateExistingMessage": "Os clientes {{count}} já existem. Deseja atualizá-los com os novos dados?",
     "invalidRowsBlocked": "Corrija {{count}} linhas inválidas ou ative \"Ignorar registros inválidos\" antes de importar.",
     "noValidRows": "Não há linhas de clientes válidas para importar.",
-    "serverFailures": "Falha ao importar {{failed}} de {{total}} clientes. Revise abaixo os problemas de cada linha."
+    "rows": {
+      "nameRequired": "O nome do cliente é obrigatório",
+      "nameAmbiguous": "Vários clientes se chamam {{name}} com maiúsculas e minúsculas diferentes",
+      "alreadyExists": "Já existe um cliente com o nome {{name}}",
+      "created": "Cliente criado",
+      "updated": "Cliente atualizado",
+      "phoneInvalid": "Insira um número de telefone válido",
+      "extensionInvalid": "Insira um ramal de telefone válido",
+      "unknownCountry": "País desconhecido: {{value}}",
+      "clientSinceInvalid": "\"Cliente desde\" deve ser uma data no formato AAAA-MM-DD",
+      "clientTypeInvalid": "O tipo de cliente deve ser \"company\" ou \"individual\"",
+      "nameTaken": "Este nome de cliente já está em uso",
+      "nameTooLong": "O nome do cliente não pode ter mais de {{max}} caracteres",
+      "emailTooLong": "O endereço de e-mail não pode ter mais de {{max}} caracteres",
+      "websiteTooLong": "A URL do site não pode ter mais de {{max}} caracteres",
+      "invalidData": "Esta linha contém um valor que não pode ser salvo"
+    }
   },
   "clientsList": {
     "name": "Nome",
@@ -1211,7 +1223,6 @@
     "startDate": "Data de início",
     "endDate": "Data de término",
     "ongoing": "Em andamento",
-    "cancel": "Cancelar",
     "title": "Selecione uma linha de contrato"
   },
   "contractLines": {
@@ -1299,7 +1310,6 @@
     "reverseChargeApplicable": "Cobrança reversa aplicável",
     "reverseChargeHelp": "A autoliquidação transfere a responsabilidade fiscal para o comprador (comum em transações transfronteiriças B2B).",
     "noSettings": "Nenhuma configuração fiscal encontrada para este cliente.",
-    "save": "Salvar configurações fiscais",
     "saveSuccess": "Configurações fiscais atualizadas com sucesso",
     "defaultCreatedSuccess": "Configurações fiscais padrão criadas com sucesso",
     "taxExemptSuccess": "Status de isenção fiscal atualizado com sucesso",
@@ -1314,8 +1324,6 @@
     "fetchError": "Erro ao buscar configurações fiscais",
     "reverseCharge": "Cobrança reversa aplicável",
     "reverseChargeTooltip": "A autoliquidação transfere a responsabilidade fiscal para o comprador (comum em transações transfronteiriças B2B).",
-    "saveTaxSettings": "Salvar configurações fiscais",
-    "saving": "Salvando...",
     "taxCalculationDescription": "Configure como os impostos são calculados para este cliente.",
     "taxCalculationSettings": "Configurações de cálculo de impostos",
     "taxExemptDescription": "Marque este cliente como isento de impostos e, opcionalmente, armazene um número de certificado.",
@@ -1330,7 +1338,6 @@
     "title": "Notas e informações rápidas",
     "initialNote": "Nota Inicial",
     "lastUpdated": "Última atualização: {{value}}",
-    "save": "Salvar",
     "retry": "Tentar novamente",
     "loadError": "As notas não foram carregadas",
     "unknownError": "Erro desconhecido",
@@ -1367,7 +1374,8 @@
         "unnamed": "Localização sem nome",
         "contactCount_one": "1 contato",
         "contactCount_other": "{{count}} contatos",
-        "contactPrimary": "Principal"
+        "contactPrimary": "Principal",
+        "equipment": "Equipamento"
       },
       "dialog": {
         "addTitle": "Adicionar novo local",
@@ -1454,7 +1462,6 @@
   },
   "status": {
     "error": "Erro",
-    "saving": "Salvando...",
     "success": "Sucesso"
   },
   "notes": {
@@ -1650,6 +1657,7 @@
         "status": "Status"
       },
       "empty": "Nenhuma interação corresponde a estes filtros.",
+      "incompleteEmpty": "Ainda há mais interações para pesquisar.",
       "loading": "Carregando interações…",
       "openClient": "Abrir cliente {{name}}",
       "openContact": "Abrir contato {{name}}",
@@ -1669,13 +1677,26 @@
       "title": "Interações recentes",
       "statusesLoadFailed": "Não foi possível carregar os status de interação. Tente novamente."
     },
+    "callJournal": {
+      "unknownNumber": "Número desconhecido",
+      "inbound": "Chamada recebida de {{number}}",
+      "outbound": "Chamada efetuada para {{number}}",
+      "missed": "Chamada perdida de {{number}}",
+      "voicemailTitle": "Mensagem de voz de {{number}}",
+      "from": "De",
+      "to": "Para",
+      "duration": "Duração"
+    },
     "callArtifacts": {
-      "sectionTitle": "Gravação e transcrição da chamada",
+      "sectionTitle": "Áudio e transcrições das chamadas",
       "viewTranscript": "Ver transcrição",
       "downloadRecording": "Baixar gravação",
       "transcriptTitle": "Transcrição da chamada",
       "loading": "Carregando a transcrição…",
-      "loadFailed": "Não foi possível carregar a transcrição."
+      "loadFailed": "Não foi possível carregar a transcrição.",
+      "voicemail": "Mensagem de voz",
+      "downloadVoicemail": "Baixar mensagem de voz",
+      "withheld": "Esta chamada tem gravações ou transcrições, mas foi feita com um cliente diferente do desta interação. Defina novamente o cliente original para as ver."
     },
     "details": {
       "title": "Detalhes da interação",
@@ -1708,10 +1729,6 @@
           "label": "Excluir interação",
           "helper": "Excluir esta interação permanentemente"
         },
-        "back": {
-          "label": "Voltar",
-          "helper": "Voltar à visualização anterior"
-        },
         "addTicket": {
           "label": "Adicionar ticket",
           "helper": "Criar um novo ticket relacionado a esta interação"
@@ -1743,7 +1760,8 @@
         "agent": "Agente",
         "patching": "Patches",
         "coverage": "Cobertura",
-        "assignedTo": "Atribuído a"
+        "assignedTo": "Atribuído a",
+        "heldBy": "Em posse de"
       },
       "details": {
         "local": "Local",
@@ -1960,7 +1978,6 @@
     "replenishmentMinutesError": "Informe um número inteiro positivo de minutos",
     "replenishmentHorizon": "Ignorar o reabastecimento dentro deste número de dias do fim do contrato",
     "replenishmentHorizonError": "Informe um número de dias de 0 a 3650",
-    "save": "Salvar",
     "saveSuccess": "Configurações de alerta de saldo pré-pago salvas",
     "saveError": "Não foi possível salvar as configurações de alerta de saldo pré-pago",
     "loadError": "Não foi possível carregar as configurações de alerta de saldo pré-pago",
@@ -2084,6 +2101,7 @@
       "otherClient": "Esse perfil de faturamento pertence a outro cliente.",
       "archived": "Esse perfil de faturamento está arquivado.",
       "selectionNotThisClient": "Um dos perfis de faturamento selecionados não pertence a este cliente.",
+      "ignoredPaymentTerm": "O prazo de pagamento desconhecido «{{value}}» foi ignorado.",
       "invalidPaymentTerms": "Escolha um dos prazos de pagamento listados.",
       "invalidPaymentMethod": "Escolha um dos métodos de pagamento listados."
     },
@@ -2161,6 +2179,7 @@
     "pinGrantsHelp": "Um usuário do portal sem restrição de segmento vê hoje todos os perfis do cliente dele. Depois da mesclagem, seriam todos os perfis do cliente de destino. Deixar esta opção ativa registra os segmentos que ele tem hoje.",
     "pinGrantsCount": "{{count}} usuário(s) do portal afetados",
     "groupRenames": "Grupos de visibilidade renomeados para evitar conflito",
+    "callRecords": "Registros de chamadas",
     "previewHeading": "O que será transferido",
     "profilesHeading": "Perfis de faturamento após a mesclagem",
     "confirmLabel": "Digite “{{name}}” para confirmar",
@@ -2224,5 +2243,76 @@
     "loadError": "Não foi possível carregar o inventário de software.",
     "moreAssets": "e mais {{count}} (mostrando os primeiros {{limit}} por nome)",
     "searchPlaceholder": "Pesquisar software..."
+  },
+  "clientAlgaPayAutopay": {
+    "invalidNoticeDays": "O aviso prévio deve ser entre 0 e 30 dias.",
+    "linkCopied": "Link hospedado de configuração do AlgaPay copiado",
+    "policySaved": "Política de pagamento automático do AlgaPay salva",
+    "revoked": "Consentimento de pagamento automático do AlgaPay revogado",
+    "title": "Métodos salvos e pagamento automático do AlgaPay · {{profile}}",
+    "actions": {
+      "copyHostedLink": "Copiar link hospedado de configuração",
+      "revokeConsent": "Revogar consentimento",
+      "savePolicy": "Salvar política"
+    },
+    "controls": {
+      "cap": "Limite de aprovação (opcional)",
+      "noticeDays": "Aviso prévio (dias)",
+      "timing": "Momento da cobrança"
+    },
+    "fields": {
+      "cap": "Limite de aprovação",
+      "method": "Método salvo",
+      "nextAttempt": "Próxima tentativa",
+      "noAttempt": "Nenhuma agendada",
+      "noCap": "Sem limite",
+      "noMethod": "Nenhum salvo",
+      "schedule": "Agendamento e aviso"
+    },
+    "revokeDialog": {
+      "body": "Revogar o consentimento de pagamento automático para {{profile}} interrompe imediatamente os débitos automáticos futuros.",
+      "title": "Revogar consentimento de pagamento automático do AlgaPay"
+    },
+    "setupDialog": {
+      "body": "Compartilhe este link hospedado revogável do AlgaPay para que seu cliente possa gerenciar métodos salvos e autorizar o pagamento automático.",
+      "open": "Abrir link",
+      "title": "Link hospedado de configuração do AlgaPay"
+    },
+    "status": {
+      "active": "Ativo",
+      "none": "Não inscrito",
+      "pending": "Aguardando autorização",
+      "revoked": "Revogado"
+    },
+    "timing": {
+      "dueDate": "No vencimento",
+      "dueDateSummary": "No vencimento (aviso de {{days}} d)",
+      "finalization": "Na finalização",
+      "finalizationSummary": "Na finalização (aviso de {{days}} d)"
+    }
+  },
+  "marketplaceAllocations": {
+    "title": "Subscrições e alocações de pools partilhados",
+    "description": "Atribuições de licenças por cliente e subscrições diretas. Os remanescentes de pool não alocados permanecem ao nível do pool e nunca são atribuídos a um cliente.",
+    "loading": "A carregar subscrições e alocações do cliente...",
+    "sharedPoolsHeading": "Alocações de pools partilhados",
+    "subscriptionsHeading": "Subscrições atribuídas",
+    "noPoolAllocations": "Não existem alocações de pools partilhados atribuídas a este cliente.",
+    "noSubscriptions": "Não existem subscrições diretas de fornecedores associadas a este cliente.",
+    "attributed": "Atribuída",
+    "ongoing": "Contínuo",
+    "columns": {
+      "product": "Produto",
+      "pool": "Pool partilhado",
+      "quantity": "Quantidade atribuída",
+      "window": "Janela de vigência",
+      "source": "Fonte de atribuição",
+      "status": "Estado",
+      "subscription": "Subscrição",
+      "provider": "Fornecedor",
+      "term": "Prazo"
+    },
+    "heldConflictsBadge": "{{count}} conflito(s) retido(s) ({{qty}} {{unit}})",
+    "heldConflictsNotice": "{{count}} conflito(s) de atribuição envolvendo este cliente encontram-se retidos a aguardar resolução de identidade e excluídos da atribuição automática."
   }
 }

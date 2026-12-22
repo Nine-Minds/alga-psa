@@ -19,7 +19,6 @@
       "requestChanges": "Richiedi modifiche",
       "resend": "Invia nuovamente",
       "revise": "Rivedere",
-      "save": "Salva",
       "saveQuote": "Salva preventivo",
       "saveTemplate": "Salva modello",
       "send": "Inviare",
@@ -71,7 +70,6 @@
     "states": {
       "generating": "Generazione...",
       "loading": "Caricamento...",
-      "saving": "Salvataggio...",
       "sending": "Invio..."
     }
   },
@@ -140,7 +138,6 @@
       "convertToInvoice": "Converti in fattura",
       "createNewRevision": "Crea nuova revisione",
       "sendQuote": "Invia preventivo",
-      "saving": "Salvataggio…",
       "saveTemplate": "Salva modello",
       "saveQuote": "Salva preventivo",
       "requestApproval": "Richiedi approvazione",
@@ -156,8 +153,6 @@
       "moreActions": "Altre azioni",
       "cancel": "Annulla",
       "previewPdf": "Anteprima PDF",
-      "backToQuotes": "Torna ai preventivi",
-      "backToTemplates": "Torna ai modelli di preventivo",
       "convertToSalesOrder": "Converti in ordine di vendita",
       "convert": "Converti in…",
       "markAccepted": "Segna come accettato"
@@ -262,12 +257,14 @@
       "resent": "Preventivo inviato di nuovo.",
       "sent": "Preventivo inviato al cliente.",
       "submittedForApproval": "Preventivo inviato per l'approvazione interna.",
-      "markedAccepted": "Preventivo segnato come accettato."
+      "markedAccepted": "Preventivo segnato come accettato.",
+      "imagesLeftOut": "Il preventivo è stato inviato senza immagine per: {{lines}}"
     },
     "readOnlyNotice": "Questo preventivo è di sola lettura. Per apportare modifiche, crea una nuova revisione.",
     "validation": {
       "clientRequired": "Il cliente è obbligatorio",
-      "titleRequired": "Il titolo è obbligatorio a meno che non si crei da un modello"
+      "titleRequired": "Il titolo è obbligatorio a meno che non si crei da un modello",
+      "priceRequired": "Inserisci un prezzo esplicito per {{item}} nella valuta del preventivo prima di salvare. Inserisci 0 se lo zero è intenzionale."
     },
     "header": {
       "editTemplate": "Modifica modello preventivo",
@@ -363,7 +360,6 @@
     },
     "footer": {
       "savedAgo": "Modifiche salvate · {{ago}}",
-      "saving": "Salvataggio…",
       "unsaved": "Modifiche non salvate"
     },
     "sidebar": {
@@ -408,7 +404,6 @@
       "openConvertedInvoice": "Apri fattura convertita",
       "preview": "Anteprima",
       "saveAsTemplate": "Salva come modello",
-      "back": "Indietro",
       "openConvertedSalesOrder": "Convertito in {{number}}"
     },
     "sections": {
@@ -612,6 +607,11 @@
     "taxUnresolved": {
       "badge": "Nessuna aliquota fiscale per {{region}}",
       "totalsNote": "Non è stato possibile calcolare l'imposta per alcune righe. Tali righe mostrano 0 di imposta."
+    },
+    "image": {
+      "afterSave": "L'immagine attuale del prodotto verrà usata dopo il salvataggio.",
+      "none": "Nessuna immagine",
+      "useProduct": "Usa l'immagine attuale del prodotto"
     }
   },
   "quoteRecipients": {
@@ -719,9 +719,6 @@
   "quoteApproval": {
     "title": "Approvazioni preventivi",
     "description": "Esamina i preventivi in ​​attesa dell'approvazione del manager prima che possano essere inviati ai clienti.",
-    "actions": {
-      "backToQuotes": "Torna ai preventivi"
-    },
     "settings": {
       "label": "Approvazione richiesta prima dell'invio",
       "enabled": "Le bozze dei preventivi devono essere approvate prima dell'invio.",
@@ -802,7 +799,6 @@
   },
   "templateEditor": {
     "actions": {
-      "backToLayouts": "Torna ai layout",
       "rerun": "Rieseguire",
       "saveLayout": "Salva layout"
     },
@@ -811,8 +807,6 @@
       "copyOf": "Copia di {{name}}",
       "standardTemplate": "Modello standard"
     },
-    "title": "Editor del layout del preventivo",
-    "description": "Progetta il layout del preventivo utilizzando l'editor visivo, quindi visualizza l'anteprima con dati di esempio.",
     "errors": {
       "exportAst": "Impossibile esportare il modello AST dall'area di lavoro visiva: {{message}}",
       "load": "Impossibile caricare l'editor del modello di preventivo",
@@ -825,16 +819,13 @@
       "quoteDetailLoad": "Caricamento dei dettagli del preventivo non riuscito."
     },
     "fields": {
-      "layoutDetails": "Dettagli della disposizione",
+      "created": "Creato {{time}}",
+      "notSaved": "Non ancora salvato",
+      "savedAt": "Salvato {{time}}",
       "templateName": "Nome del modello",
       "version": "Versione"
     },
-    "footer": {
-      "created": "Creato:",
-      "lastUpdated": "Ultimo aggiornamento:"
-    },
     "headings": {
-      "editLayout": "Modifica layout preventivo",
       "newLayout": "Nuovo layout del preventivo"
     },
     "placeholders": {
@@ -856,7 +847,14 @@
       "noQuotesFound": "Nessun preventivo trovato.",
       "selectQuote": "Seleziona preventivo",
       "selectQuoteHint": "Seleziona un preventivo per l'anteprima con dati.",
-      "loadingQuoteDetails": "Caricamento dettagli preventivo…"
+      "loadingQuoteDetails": "Caricamento dettagli preventivo…",
+      "frameTitle": "Anteprima del preventivo",
+      "zoom": {
+        "fit": "Adatta",
+        "actual": "100 %",
+        "label": "Zoom dell’anteprima",
+        "fitWithScale": "Adatta ({{percent}} %)"
+      }
     },
     "pipeline": {
       "render": "Rendering",
@@ -871,6 +869,9 @@
       "preview": "Anteprima",
       "transforms": "Si trasforma",
       "visual": "Visivo"
+    },
+    "titles": {
+      "edit": "Modifica layout: {{name}}"
     }
   },
   "templatesPage": {
@@ -922,7 +923,8 @@
       "missingField": "Manca un campo obbligatorio del preventivo.",
       "missingFieldNamed": "Manca un campo obbligatorio del preventivo: {{field}}.",
       "templateCannotBeAccepted": "I modelli di preventivo non possono essere segnati come accettati",
-      "onlySentCanBeAccepted": "Solo i preventivi inviati possono essere segnati come accettati"
+      "onlySentCanBeAccepted": "Solo i preventivi inviati possono essere segnati come accettati",
+      "priceRequired": "Inserisci un prezzo esplicito per l’articolo nella valuta del preventivo prima di salvare. Inserisci 0 se lo zero è intenzionale."
     },
     "emailLinkReview": {
       "invalidLifetime": "La durata del link deve essere un numero intero di ore tra 24 e 2160"
@@ -932,12 +934,18 @@
     "accepted": {
       "emailLink": "Accettato da {{signer}} tramite link e-mail, {{date}}",
       "portal": "Accettato da {{signer}} tramite il portale clienti, {{date}}",
-      "mspMarked": "Contrassegnato come accettato dall'MSP per conto del cliente, {{date}}"
+      "mspMarked": "Contrassegnato come accettato dall'MSP per conto del cliente, {{date}}",
+      "external": "Ordinato da {{signer}} in uno strumento di preventivazione esterno, {{date}}"
     },
     "rejected": {
       "emailLink": "Rifiutato da {{signer}} tramite link e-mail, {{date}}",
       "portal": "Rifiutato da {{signer}} tramite il portale clienti, {{date}}"
     },
     "title": "({{title}})"
+  },
+  "quoteExternalSource": {
+    "orderedWithNumber": "Ordinato in {{source}}, n. {{number}}",
+    "ordered": "Ordinato in {{source}}",
+    "open": "Apri in {{source}}"
   }
 }

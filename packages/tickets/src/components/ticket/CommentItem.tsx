@@ -5,7 +5,7 @@ import { PartialBlock } from '@blocknote/core';
 import { ServiceAuthorBadge } from '@enterprise/components/service-principals/ServiceAuthorBadge';
 import { ViaPrincipalLabel } from '@enterprise/components/service-principals/ViaPrincipalLabel';
 import { RichTextViewer, TextEditor } from '@alga-psa/ui/editor';
-import { Pencil, Trash, Lock, CheckCircle, Check, Cog, Copy, CornerUpLeft, MessageCircle, SmilePlus } from 'lucide-react';
+import { Pencil, Trash, ChevronUp, Lock, CheckCircle, Check, Cog, Copy, Clock, CornerUpLeft, MessageCircle, SmilePlus } from 'lucide-react';
 import UserAvatar from '@alga-psa/ui/components/UserAvatar';
 import ContactAvatar from '@alga-psa/ui/components/ContactAvatar';
 import SystemAvatar from '@alga-psa/ui/components/SystemAvatar';
@@ -38,9 +38,11 @@ import { readCommentEmailRecipients } from '@shared/lib/tickets/commentEmailReci
 import { parseTicketRichTextContent } from '../../lib/ticketRichText';
 import { extractTicketRichTextPlainText } from '../../lib/ticketRichText';
 import { extractTicketRichTextHtml } from '../../lib/ticketRichTextHtml';
+import { isTicketOpenerComment, getTicketOpenerAttachmentCount } from '../../lib/ticketOpenerComment';
+import { OpenerCommentRow } from './OpenerCommentRow';
 import { CommentMetadataDebugModal } from './CommentMetadataDebugModal';
 import { isNonEmptyCommentMetadata } from './commentMetadataDebug';
-import { dateToWallTimeString, getUserTimeZone, zonedWallTimeToUtc } from '@alga-psa/core';
+import { dateToWallTimeString, formatMinutesAsHoursAndMinutes, getUserTimeZone, zonedWallTimeToUtc } from '@alga-psa/core';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { DateTimePicker } from '@alga-psa/ui/components/DateTimePicker';
 
@@ -85,6 +87,8 @@ interface CommentItemProps {
    * ticket-level links, so these come from the API/integration path.
    */
   externalLinks?: ITicketExternalLinkView[];
+  /** Opens a time entry logged with this comment. Offered on the viewer's own comments only. */
+  onOpenTimeEntry?: (entryId: string) => void;
 }
 
 function getInboundSenderIdentity(
@@ -189,8 +193,11 @@ const CommentItem: React.FC<CommentItemProps> = ({
   variant = 'default',
   accentBorderClassName,
   externalLinks = [],
+  onOpenTimeEntry,
 }) => {
   const isCompact = variant === 'compact';
+  // The client portal's read never carries these; hideInternalTab is the second lock.
+  const timeEntries = hideInternalTab ? [] : conversation.time_entries ?? [];
   const { t } = useTranslation('features/tickets');
   const { t: tCommon } = useTranslation('common');
   const { enabled: coManagedWorkspaceEnabled } = useCapability('co-managed');
@@ -203,12 +210,15 @@ const CommentItem: React.FC<CommentItemProps> = ({
   // toLocaleString() follows the browser; comment timestamps belong to the app locale.
   const { formatDate } = useFormatters();
   const [metadataDebugOpen, setMetadataDebugOpen] = useState(false);
+  // The comment that opened the ticket by email starts collapsed on every mount; never persisted.
+  const [openerExpanded, setOpenerExpanded] = useState(false);
   const [copyState, setCopyState] = useState<'idle' | 'copied' | 'error'>('idle');
   const copyResetTimeoutRef = useRef<number | null>(null);
   const [isInternalToggle, setIsInternalToggle] = useState(conversation.is_internal ?? false);
   const [isResolutionToggle, setIsResolutionToggle] = useState(conversation.is_resolution ?? false);
   const [isSearchHighlighted, setIsSearchHighlighted] = useState(false);
   const [isScheduleMutating, setIsScheduleMutating] = useState(false);
+  const [scheduleError, setScheduleError] = useState<string | null>(null);
   const [isRescheduleOpen, setIsRescheduleOpen] = useState(false);
   const [reschedulePublishAt, setReschedulePublishAt] = useState<Date | undefined>(undefined);
   const [rescheduleError, setRescheduleError] = useState<string | null>(null);
@@ -320,9 +330,18 @@ const CommentItem: React.FC<CommentItemProps> = ({
     // A co-managed collaborator's comment is owned by the sender's workspace; no local user may edit it.
     if (resolvedAuthor.source === 'collaborator') return false;
     // No handler means the host is showing the thread read-only.
-    if (!onEdit || !onDelete) return false;
+    if (!onEdit) return false;
+    // Portal projections deliberately remove user UUIDs. Their server-derived
+    // capability preserves ownership controls without exposing that identity.
+    if (conversation.portal_can_edit !== undefined) return conversation.portal_can_edit;
     return Boolean(currentUserId) && currentUserId === conversation.user_id;
-  }, [conversation.user_id, resolvedAuthor.source, currentUserId, isDeleted, onEdit, onDelete]);
+  }, [conversation.user_id, conversation.portal_can_edit, resolvedAuthor.source, currentUserId, isDeleted, onEdit, onDelete]);
+
+  const canDelete = useMemo(() => {
+    if (isDeleted || conversation.is_system_generated || resolvedAuthor.source === 'collaborator' || !onDelete) return false;
+    if (conversation.portal_can_delete !== undefined) return conversation.portal_can_delete;
+    return Boolean(currentUserId) && currentUserId === conversation.user_id;
+  }, [conversation.user_id, conversation.portal_can_delete, resolvedAuthor.source, currentUserId, isDeleted, onDelete]);
 
   const plainTextForCopy = useMemo(
     () => extractTicketRichTextPlainText(conversation.note),
@@ -363,11 +382,14 @@ const CommentItem: React.FC<CommentItemProps> = ({
 
   const handleSave = () => {
     if (!canEdit) return;
-    const updates: Partial<IComment> = {
-      note: JSON.stringify(editedContent),
-      is_internal: isInternalToggle,
-      is_resolution: isResolutionToggle
-    };
+    // Client Portal: note only. Internal and resolution flags are MSP-only.
+    const updates: Partial<IComment> = hideInternalTab
+      ? { note: JSON.stringify(editedContent) }
+      : {
+          note: JSON.stringify(editedContent),
+          is_internal: isInternalToggle,
+          is_resolution: isResolutionToggle
+        };
 
     onSave(updates);
   };
@@ -389,13 +411,28 @@ const CommentItem: React.FC<CommentItemProps> = ({
       return;
     }
     setIsScheduleMutating(true);
-    try { await rescheduleScheduledComment(commentId, date.toISOString(), timeZone); runTicketRefresh(dataSource, 'reload'); } finally { setIsScheduleMutating(false); }
+    try {
+      await rescheduleScheduledComment(commentId, date.toISOString(), timeZone);
+      runTicketRefresh(dataSource, 'reload');
+    } catch {
+      setRescheduleError(t('conversation.scheduledCommentChangeFailed', 'Unable to change this scheduled comment. Refresh and try again.'));
+    } finally {
+      setIsScheduleMutating(false);
+    }
   };
   const handleCancelSchedule = async () => {
     if (!canEdit) return;
     if (!window.confirm(t('conversation.cancelScheduledCommentConfirm', 'Cancel this scheduled comment?'))) return;
+    setScheduleError(null);
     setIsScheduleMutating(true);
-    try { await cancelScheduledComment(commentId); runTicketRefresh(dataSource, 'reload'); } finally { setIsScheduleMutating(false); }
+    try {
+      await cancelScheduledComment(commentId);
+      runTicketRefresh(dataSource, 'reload');
+    } catch {
+      setScheduleError(t('conversation.scheduledCommentChangeFailed', 'Unable to change this scheduled comment. Refresh and try again.'));
+    } finally {
+      setIsScheduleMutating(false);
+    }
   };
 
   const editorContent = useMemo(() => {
@@ -417,16 +454,18 @@ const CommentItem: React.FC<CommentItemProps> = ({
               </Label>
             </div>
           )}
-          <div className="flex items-center space-x-2">
-            <Switch
-              id={`${commentId}-edit-resolution-toggle`}
-              checked={isResolutionToggle}
-              onCheckedChange={setIsResolutionToggle}
-            />
-            <Label htmlFor={`${commentId}-edit-resolution-toggle`}>
-              {isResolutionToggle ? t('conversation.markedAsResolution', 'Marked as Resolution') : t('conversation.markAsResolution', 'Mark as Resolution')}
-            </Label>
-          </div>
+          {!hideInternalTab && (
+            <div className="flex items-center space-x-2">
+              <Switch
+                id={`${commentId}-edit-resolution-toggle`}
+                checked={isResolutionToggle}
+                onCheckedChange={setIsResolutionToggle}
+              />
+              <Label htmlFor={`${commentId}-edit-resolution-toggle`}>
+                {isResolutionToggle ? t('conversation.markedAsResolution', 'Marked as Resolution') : t('conversation.markAsResolution', 'Mark as Resolution')}
+              </Label>
+            </div>
+          )}
         </div>
         <TextEditor
             allowFileAttachments
@@ -440,18 +479,18 @@ const CommentItem: React.FC<CommentItemProps> = ({
 
         <div className="flex justify-end space-x-2 mt-1 min-w-0 max-w-full">
           <Button
-            id={`${commentId}-save-btn`}
-            onClick={handleSave}
-            disabled={false}
-          >
-            {t('conversation.save', 'Save')}
-          </Button>
-          <Button
             id={`${commentId}-cancel-btn`}
             variant="outline"
             onClick={onClose}
           >
             {t('conversation.cancel', 'Cancel')}
+          </Button>
+          <Button
+            id={`${commentId}-save-btn`}
+            onClick={handleSave}
+            disabled={false}
+          >
+            {t('common:actions.save')}
           </Button>
         </div>
       </div>
@@ -487,6 +526,19 @@ const CommentItem: React.FC<CommentItemProps> = ({
     }
   }, [canEdit, isEditing, currentComment?.comment_id, conversation.comment_id, conversation.note, conversation.is_internal, conversation.is_resolution]);
 
+  // A #comment-<id> deep link (search, notification) to a collapsed opener opens it, so the
+  // linked comment is readable rather than a one-line stand-in.
+  useEffect(() => {
+    if (
+      conversation.comment_id &&
+      typeof window !== 'undefined' &&
+      window.location.hash === `#comment-${conversation.comment_id}` &&
+      isTicketOpenerComment(conversation)
+    ) {
+      setOpenerExpanded(true);
+    }
+  }, [conversation]);
+
   useEffect(() => {
     if (!conversation.comment_id || typeof window === 'undefined') {
       return;
@@ -520,6 +572,25 @@ const CommentItem: React.FC<CommentItemProps> = ({
       window.removeEventListener('keydown', dismiss);
     };
   }, [commentId, conversation.comment_id]);
+
+  const isOpenerComment = useMemo(() => isTicketOpenerComment(conversation), [conversation]);
+  if (isOpenerComment && !openerExpanded && !isEditingThisComment) {
+    // metadata.email is stripped for client principals, so its presence is what makes the
+    // sender address (and the original-email switcher) an MSP-only detail.
+    const hasEmailProvenance = Boolean(conversation.metadata?.email);
+    return (
+      <OpenerCommentRow
+        id={commentId}
+        senderName={getAuthorName()}
+        senderAddress={hasEmailProvenance ? authorEmail : null}
+        createdAt={conversation.created_at}
+        attachmentCount={getTicketOpenerAttachmentCount(conversation)}
+        variant={variant}
+        accentBorderClassName={accentBorderClassName}
+        onExpand={() => setOpenerExpanded(true)}
+      />
+    );
+  }
 
   return (
     <div
@@ -658,6 +729,52 @@ const CommentItem: React.FC<CommentItemProps> = ({
                     }}
                   />
                 )}
+                {timeEntries.map((entry, index) => {
+                  const chipId = `${commentId}-time-chip${index > 0 ? `-${index + 1}` : ''}`;
+                  const chipProps = {
+                    ...withDataAutomationId({ id: chipId }),
+                    className: 'inline-flex shrink-0 items-center gap-1 rounded-full border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-2 py-0.5 text-xs font-medium text-[rgb(var(--color-text-600))]',
+                    title: t('conversation.timeLog.chip', 'Time logged with this comment'),
+                  };
+                  const label = (
+                    <>
+                      <Clock className="h-3 w-3" aria-hidden="true" />
+                      {formatMinutesAsHoursAndMinutes(entry.minutes, {
+                        hr: t('timeEntries.duration.hr', 'hr'),
+                        hrs: t('timeEntries.duration.hrs', 'hrs'),
+                        min: t('timeEntries.duration.min', 'min'),
+                      })}
+                    </>
+                  );
+                  return onOpenTimeEntry && currentUserId && conversation.user_id === currentUserId ? (
+                    <Button
+                      key={entry.entry_id}
+                      id={chipId}
+                      variant="link"
+                      title={chipProps.title}
+                      className={`${chipProps.className} h-auto`}
+                      onClick={() => onOpenTimeEntry(entry.entry_id)}
+                    >
+                      {label}
+                    </Button>
+                  ) : (
+                    <span key={entry.entry_id} {...chipProps}>{label}</span>
+                  );
+                })}
+                {isOpenerComment && (
+                  <Button
+                    id={`${commentId}-opener-toggle`}
+                    type="button"
+                    variant="link"
+                    size="sm"
+                    className="h-auto gap-1 p-0 text-sm font-medium"
+                    aria-expanded={true}
+                    onClick={() => setOpenerExpanded(false)}
+                  >
+                    <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
+                    {t('conversation.opener.hide', 'Hide original email')}
+                  </Button>
+                )}
                 {/* Compact: the Text/Email view switch appears on hover/focus only. */}
                 {emailView.switcher && isCompact ? (
                   <span className="opacity-0 transition-opacity group-hover/comment:opacity-100 focus-within:opacity-100">{emailView.switcher}</span>
@@ -763,7 +880,7 @@ const CommentItem: React.FC<CommentItemProps> = ({
                 </div>
               )}
             </div>
-            {(canCopy || (onReply && !isDeleted) || canEdit || (isCompact && onToggleReaction)) && (
+            {(canCopy || (onReply && !isDeleted) || canEdit || canDelete || (isCompact && onToggleReaction)) && (
               <div className="c-actions space-x-2">
                 {/* Compact: with no reactions yet, React lives in the hover toolbar. */}
                 {isCompact && onToggleReaction && conversation.comment_id && (reactions?.length ?? 0) === 0 ? (
@@ -809,19 +926,20 @@ const CommentItem: React.FC<CommentItemProps> = ({
                     <CornerUpLeft className="w-4 h-4" />
                   </Button>
                 )}
-                {canEdit && (
+                {(canEdit || canDelete) && (
                   <>
                     {conversation.publish_state === 'scheduled' && (
                       <>
-                        <Button id={`reschedule-comment-${conversation.comment_id}-button`} variant="ghost" size="sm" disabled={isScheduleMutating} onClick={() => { setReschedulePublishAt(undefined); setRescheduleError(null); setIsRescheduleOpen(true); }} aria-label={t('conversation.rescheduleComment', 'Reschedule comment')}>
+                        <Button id={`reschedule-comment-${conversation.comment_id}-button`} variant="ghost" size="sm" disabled={isScheduleMutating} onClick={() => { setScheduleError(null); setReschedulePublishAt(undefined); setRescheduleError(null); setIsRescheduleOpen(true); }} aria-label={t('conversation.rescheduleComment', 'Reschedule comment')}>
                           {t('conversation.reschedule', 'Reschedule')}
                         </Button>
                         <Button id={`cancel-scheduled-comment-${conversation.comment_id}-button`} variant="ghost" size="sm" disabled={isScheduleMutating} onClick={() => void handleCancelSchedule()} aria-label={t('conversation.cancelScheduledComment', 'Cancel scheduled comment')}>
                           {t('conversation.cancel', 'Cancel')}
                         </Button>
+                        {scheduleError && <p role="alert" className="text-sm text-[rgb(var(--color-accent-500))]">{scheduleError}</p>}
                       </>
                     )}
-                    <Button
+                    {canEdit && <Button
                       id={`edit-comment-${conversation.comment_id}-button`}
                       variant="ghost"
                       size="sm"
@@ -829,8 +947,8 @@ const CommentItem: React.FC<CommentItemProps> = ({
                       aria-label={t('conversation.editCommentAriaLabel')}
                     >
                       <Pencil className="w-4 h-4" />
-                    </Button>
-                    <Button
+                    </Button>}
+                    {canDelete && <Button
                       id={`delete-comment-${conversation.comment_id}-button`}
                       variant="ghost"
                       size="sm"
@@ -838,7 +956,7 @@ const CommentItem: React.FC<CommentItemProps> = ({
                       aria-label={t('conversation.deleteCommentAriaLabel')}
                     >
                       <Trash className="w-4 h-4" />
-                    </Button>
+                    </Button>}
                   </>
                 )}
               </div>
@@ -910,7 +1028,7 @@ const CommentItem: React.FC<CommentItemProps> = ({
               minDate={new Date()}
               clearable
             />
-            {rescheduleError && <p className="text-sm text-[rgb(var(--color-accent-500))]">{rescheduleError}</p>}
+            {rescheduleError && <p role="alert" className="text-sm text-[rgb(var(--color-accent-500))]">{rescheduleError}</p>}
           </div>
         </DialogContent>
       </Dialog>

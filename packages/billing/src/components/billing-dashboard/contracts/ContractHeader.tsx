@@ -8,12 +8,29 @@ import type { IContractSummary } from '@alga-psa/billing/actions/contractActions
 import { Calendar, CalendarClock, FileCheck, Layers3, Coins } from 'lucide-react';
 import { useTranslation, useFormatters } from '@alga-psa/ui/lib/i18n/client';
 import { useFormatBillingFrequency } from '@alga-psa/billing/hooks/useBillingEnumOptions';
+import { useFormatClientBillingCycleLabel } from './ClientCadenceFrequencyNotice';
 import { toCalendarDisplayDate } from '@alga-psa/core';
 
 interface ContractHeaderProps {
   contract: IContract;
   summary?: IContractSummary | null;
   liveStatus?: ClientContractDerivedStatus;
+  /**
+   * `clients.billing_cycle` when every line of this contract bills on the
+   * client's schedule. The engine bills those lines once per client period and
+   * never reads `contracts.billing_frequency`, so the stat states the cycle
+   * being billed rather than a stored value nothing acts on.
+   */
+  billedClientBillingCycle?: string | null;
+  /**
+   * The single `billing_frequency` the lines bill on when they follow the
+   * contract's OWN schedule. Quick add stores the client's cycle on the header
+   * even when the preset it copied resolved to contract cadence, so the stat
+   * reads the lines instead of that row.
+   */
+  billedLineFrequency?: string | null;
+  /** Lines bill on more than one cadence; no single frequency describes them. */
+  billedCadenceMixed?: boolean;
 }
 
 type SummaryStat = {
@@ -30,7 +47,14 @@ const formatNumber = (locale: string, value?: number, emptyLabel: string = '—'
   return value.toLocaleString(locale);
 };
 
-const ContractHeader: React.FC<ContractHeaderProps> = ({ contract, summary, liveStatus }) => {
+const ContractHeader: React.FC<ContractHeaderProps> = ({
+  contract,
+  summary,
+  liveStatus,
+  billedClientBillingCycle,
+  billedLineFrequency,
+  billedCadenceMixed,
+}) => {
   const { t } = useTranslation('msp/contracts');
   const { locale, formatDate } = useFormatters();
   // Calendar days (start/end) are pinned with toCalendarDisplayDate; updated_at is a
@@ -40,14 +64,24 @@ const ContractHeader: React.FC<ContractHeaderProps> = ({ contract, summary, live
     return displayDate ? formatDate(displayDate, { dateStyle: 'medium' }) : emptyLabel;
   };
   const formatBillingFrequency = useFormatBillingFrequency();
+  // A client cycle is read from the cycle namespace: it has spellings
+  // (bi-weekly, semi-annually) the line-frequency enum does not carry.
+  const formatClientBillingCycleLabel = useFormatClientBillingCycleLabel();
   const emptyLabel = t('common.notAvailable', { defaultValue: '—' });
   const status = liveStatus ?? contract.status;
+  const billedFrequencyLabel = billedCadenceMixed
+    ? t('contractHeader.values.mixedFrequency', { defaultValue: 'Mixed' })
+    : billedClientBillingCycle
+      ? formatClientBillingCycleLabel(billedClientBillingCycle)
+      : billedLineFrequency
+        ? formatBillingFrequency(billedLineFrequency)
+        : contract.billing_frequency
+          ? formatBillingFrequency(contract.billing_frequency)
+          : emptyLabel;
   const stats: SummaryStat[] = [
     {
       label: t('contractHeader.labels.billingFrequency', { defaultValue: 'Billing Frequency' }),
-      value: contract.billing_frequency
-        ? formatBillingFrequency(contract.billing_frequency)
-        : emptyLabel,
+      value: billedFrequencyLabel,
       icon: Calendar,
     },
     {

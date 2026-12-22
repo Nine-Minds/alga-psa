@@ -75,6 +75,7 @@
       "loadPermissions": "Nie udało się załadować uprawnień.",
       "loadCurrentUser": "Nie udało się załadować bieżącego użytkownika.",
       "unknown": "Wystąpił nieznany błąd",
+      "deepLinkEntryUnavailable": "Nie można otworzyć tego wpisu w harmonogramie. Mógł zostać usunięty lub możesz nie mieć do niego dostępu.",
       "deleteFailed": "Nie udało się usunąć wpisu harmonogramu",
       "deleteUnexpected": "Wystąpił błąd podczas usuwania wpisu harmonogramu",
       "updateFailed": "Nie udało się zaktualizować wpisu harmonogramu: {{error}}",
@@ -196,7 +197,6 @@
       }
     },
     "detail": {
-      "back": "← Powrót do listy",
       "title": "Szczegóły żądania",
       "section": {
         "requestInformation": "Informacje o żądaniu"
@@ -411,8 +411,7 @@
       },
       "actions": {
         "save": "Zapisz godziny użytkownika",
-        "retry": "Spróbuj ponownie",
-        "saving": "Zapisywanie..."
+        "retry": "Spróbuj ponownie"
       },
       "feedback": {
         "selectUserError": "Wybierz użytkownika",
@@ -572,8 +571,6 @@
         "placeholder": "00000000-0000-0000-0000-000000000000"
       },
       "actions": {
-        "save": "Zapisz",
-        "saving": "Zapisywanie...",
         "verify": "Weryfikuj",
         "verifying": "Weryfikacja...",
         "openRunbook": "Otwórz runbook konfiguracji"
@@ -639,7 +636,6 @@
     "actions": {
       "cancel": "Anuluj",
       "close": "Zamknij",
-      "save": "Zapisz",
       "delete": "Usuń wpis"
     },
     "workItem": {
@@ -840,9 +836,7 @@
       "description": "Wolny/zajęty pokazuje tylko, kiedy jesteś zajęty. Wyświetlanie szczegółów pokazuje Twoje wpisy oprócz prywatnych. Edycja pozwala też dodawać i zmieniać wpisy w Twoim imieniu."
     },
     "actions": {
-      "cancel": "Anuluj",
-      "saving": "Zapisywanie...",
-      "save": "Zapisz"
+      "cancel": "Anuluj"
     },
     "settings": {
       "title": "Udostępnianie kalendarza",

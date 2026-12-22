@@ -47,6 +47,7 @@
     "daysRemaining": "{{count}} {{unit}} remaining"
   },
   "features": {
+    "clientServiceSummary": "Client service summary",
     "integrations": "Integrations — connect calendar, Teams, Entra, and other external services",
     "extensions": "Extensions — install and manage marketplace extensions for your workspace",
     "sso": "Single Sign-On — configure SSO and OAuth identity providers for your team",
@@ -411,8 +412,7 @@
       "pack": "Pack to purchase",
       "selectPack": "Select a pack",
       "save": "Save auto top-up",
-      "saved": "Auto top-up settings saved",
-      "saving": "Saving…"
+      "saved": "Auto top-up settings saved"
     },
     "history": {
       "title": "Usage history",

@@ -1,5 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+vi.mock('./clientBillingProfileAccess', () => ({ getPermittedBillingProfileIds: async () => permittedProfiles }));
+
+let permittedProfiles: Set<string> | null;
 let currentUser: any;
 let billingPermissionGranted: boolean;
 
@@ -14,6 +17,7 @@ vi.mock('@alga-psa/auth', () => ({
 
 vi.mock('@alga-psa/db', () => ({
   createTenantKnex: (...args: any[]) => createTenantKnexMock(...args),
+  resolveTenantToday: async () => ({ toString: () => '2026-12-31' }),
   withTransaction: (...args: any[]) => withTransactionMock(...args),
   tenantDb: (conn: any, _tenant: string) => ({
     table: (table: string) => conn(table),
@@ -65,7 +69,7 @@ function buildTrx(grantedQuery?: any) {
       if (table === 'contacts') {
         return contactQuery;
       }
-      if (table === 'client_contracts as cc' && grantedQuery) {
+      if ((table === 'client_contracts' || table === 'bucket_usage as bu') && grantedQuery) {
         return grantedQuery;
       }
       throw new Error(`Unexpected table: ${table}`);
@@ -87,6 +91,7 @@ describe('client billing metrics permission hardening', () => {
       contact_id: 'contact-1',
       tenant: 'tenant-1',
     };
+    permittedProfiles = null;
     billingPermissionGranted = false;
 
     createTenantKnexMock.mockResolvedValue({ knex: vi.fn() });
@@ -139,6 +144,17 @@ describe('client billing metrics permission hardening', () => {
     expect(result).toEqual({ permissionError: 'Unauthorized to access billing data', messageKey: 'client-portal:errors.access.billingData' });
   });
 
+  it('refuses client-wide totals when only one billing profile is visible', async () => {
+    billingPermissionGranted = true;
+    permittedProfiles = new Set(['north']);
+    const metrics = await import('./client-billing-metrics');
+    const range = { startDate: '2026-03-01', endDate: '2026-03-31' };
+    for (const result of [
+      await metrics.getClientHoursByService(range), await metrics.getClientUsageMetrics(range),
+      await metrics.getClientBucketUsage(), await metrics.getClientBucketUsageHistory(),
+    ]) expect(result).toMatchObject({ permissionError: expect.any(String) });
+  });
+
   it('T153: each metrics action runs its query when billing read is granted', async () => {
     billingPermissionGranted = true;
     withTransactionMock.mockImplementation(async (_db: any, callback: (trx: any) => Promise<any>) =>
@@ -150,5 +166,36 @@ describe('client billing metrics permission hardening', () => {
 
     expect(hasBillingReadPermissionMock).toHaveBeenCalled();
     expect(Array.isArray(result)).toBe(true);
+  });
+
+  it('leaves an unnamed pool for the screen to name instead of returning English', async () => {
+    billingPermissionGranted = true;
+    const row = {
+      bucket_id: 'pool-1', bucket_name: null, covers_all_services: true, service_id: null, service_name: null,
+      contract_line_name: 'Managed Support', total_minutes: 600, minutes_used: 60, rolled_over_minutes: 0,
+      period_start: new Date('2026-03-01T00:00:00Z'), period_end: new Date('2026-03-31T00:00:00Z'),
+    };
+    withTransactionMock.mockImplementation(async (_db: any, callback: (trx: any) => Promise<any>) =>
+      callback(buildTrx(buildThenableQuery([row, { ...row, bucket_id: 'pool-2', bucket_name: 'Shared hours' }])))
+    );
+    const { getClientBucketUsageHistory } = await import('./client-billing-metrics');
+
+    expect(await getClientBucketUsageHistory()).toEqual([
+      expect.objectContaining({ service_id: 'pool-1', service_name: '', contract_line_name: 'Managed Support', covers_all_services: true }),
+      expect.objectContaining({ service_id: 'pool-2', service_name: 'Shared hours' }),
+    ]);
+  });
+
+  it.each(['startDate', 'endDate'])('returns action errors when %s is cleared', async (field) => {
+    billingPermissionGranted = true;
+    const { getClientHoursByService, getClientUsageMetrics } = await import('./client-billing-metrics');
+    const range = { startDate: '2026-03-01', endDate: '2026-03-31', [field]: '' };
+
+    for (const action of [getClientHoursByService, getClientUsageMetrics]) {
+      expect(await action(range)).toEqual(expect.objectContaining({
+        actionError: expect.stringContaining(`Validation Error: ${field}: Invalid`),
+      }));
+    }
+    expect(createTenantKnexMock).not.toHaveBeenCalled();
   });
 });

@@ -403,7 +403,7 @@ describe('RightSidebarContent history search', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Rename' }));
     fireEvent.change(screen.getByLabelText('Chat title'), { target: { value: 'Renamed search hit' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
 
     await waitFor(() => {
       expect(renameCurrentUserChatAction).toHaveBeenCalledWith('search-hit', 'Renamed search hit');

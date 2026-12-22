@@ -56,7 +56,7 @@ interface PresetServiceWithBucket extends IContractLinePresetService {
   service_name?: string;
   service_type_name?: string;
   billing_method?: 'fixed' | 'hourly' | 'usage' | null;
-  default_rate?: number;
+  default_rate?: number | null;
   bucket_overlay?: BucketOverlayInput | null;
 }
 
@@ -224,7 +224,7 @@ const UsageContractLinePresetServicesList: React.FC<UsageContractLinePresetServi
       return {
         preset_id: presetId,
         service_id: serviceId,
-        custom_rate: service?.default_rate || 0,
+        custom_rate: service?.default_rate ?? undefined,
         quantity: undefined,
         unit_of_measure: service?.unit_of_measure ?? '',
         unit_code: service?.unit_code ?? null,
@@ -330,7 +330,7 @@ const UsageContractLinePresetServicesList: React.FC<UsageContractLinePresetServi
         <Alert variant="warning" className="mb-4">
           <AlertDescription>
             {t('services.usagePreset.unsavedChanges.banner', {
-              defaultValue: 'You have unsaved changes. Click "Save Changes" to apply them.',
+              defaultValue: 'You have unsaved changes. Click "Save changes" to apply them.',
             })}
           </AlertDescription>
         </Alert>
@@ -510,7 +510,7 @@ const UsageContractLinePresetServicesList: React.FC<UsageContractLinePresetServi
                                 defaultValue: 'Service Type: {{type}} | Method: {{method}} | Default Rate: {{rate}} | Unit: {{unit}}',
                                 type: serviceTypeName,
                                 method: billingMethod,
-                                rate: money(Number(service.default_rate)),
+                                rate: service.default_rate == null ? '—' : money(Number(service.default_rate)),
                                 unit: service.unit_of_measure || t('services.usagePreset.defaultUnit', { defaultValue: 'unit' }),
                               })}
                             </span>
@@ -553,10 +553,10 @@ const UsageContractLinePresetServicesList: React.FC<UsageContractLinePresetServi
             >
               <span className={hasUnsavedChanges ? 'font-bold' : ''}>
                 {isSaving
-                  ? t('common.actions.saving', { defaultValue: 'Saving...' })
+                  ? t('common:actions.saving')
                   : hasUnsavedChanges
-                    ? t('common.actions.saveChangesDirty', { defaultValue: 'Save Changes *' })
-                    : t('common.actions.saveChanges', { defaultValue: 'Save Changes' })}
+                    ? `${t('common:actions.saveChanges')} *`
+                    : t('common:actions.saveChanges')}
               </span>
               {!isSaving && <Save className="ml-2 h-4 w-4" />}
             </Button>

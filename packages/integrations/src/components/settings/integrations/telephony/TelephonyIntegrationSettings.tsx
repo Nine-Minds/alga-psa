@@ -8,6 +8,7 @@ import { Phone } from 'lucide-react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
   getTelephonyOverview,
+  setTelephonyAutoTicketDirections,
   setTelephonyAutoTicketPolicy,
   setTelephonyProviderEnabled,
 } from '../../../../actions/integrations/telephonyActions';
@@ -16,11 +17,16 @@ import { getTelephonyProviderRegistryEntry } from '../../../../lib/telephony/pro
 import { TelephonyStatusBadge } from './TelephonyStatusBadge';
 import { TelephonyUnavailableCard } from './TelephonyUnavailableCard';
 import { TeamsPhoneIntegrationSettings } from './TeamsPhoneIntegrationSettings';
+import { ZoomPhoneIntegrationSettings } from './ZoomPhoneIntegrationSettings';
 import { ThreecxIntegrationSettings } from './ThreecxIntegrationSettings';
+import { YeastarIntegrationSettings } from './YeastarIntegrationSettings';
+import { SoftphoneLinkCard } from './SoftphoneLinkCard';
 
 const PROVIDER_LABEL_DEFAULTS: Record<string, string> = {
   'teams-phone': 'Teams Phone',
   '3cx': '3CX',
+  yeastar: 'Yeastar',
+  'zoom-phone': 'Zoom Phone',
 };
 
 const PROVIDER_DESCRIPTION_DEFAULTS: Record<string, string> = {
@@ -28,6 +34,8 @@ const PROVIDER_DESCRIPTION_DEFAULTS: Record<string, string> = {
     'Journal Teams Phone calls as interactions once each call ends. Call history, not live screen pop.',
   '3cx':
     'Journal 3CX calls as interactions and recognise callers in the 3CX client through the CRM template.',
+  yeastar:
+    'Journal Yeastar P-Series calls as interactions, show the caller to the technician whose extension rings, and dial from AlgaPSA.',
 };
 
 function ProviderMark() {
@@ -49,9 +57,9 @@ export function TelephonyIntegrationSettings() {
     try {
       const next = await getTelephonyOverview();
       setOverview(next);
-      setError(next.available ? null : next.error ?? null);
-    } catch (loadError) {
-      setError(loadError instanceof Error ? loadError.message : String(loadError));
+      setError(null);
+    } catch {
+      setError('requestFailed');
     }
   }, []);
 
@@ -89,13 +97,14 @@ export function TelephonyIntegrationSettings() {
   const providers = overview?.providers ?? [];
   const canManage = Boolean(overview?.canManage);
 
-  // The 3CX surface is self-gating on the server (edition + Pro tier); the
-  // chooser honours that so an unentitled tenant is never offered a card that
-  // leads to an empty page.
+  // The tier-gated surfaces are self-gating on the server (edition + Pro
+  // tier); the chooser honours that so an unentitled tenant is never offered a
+  // card that leads to an empty page.
   const visibleProviders = useMemo(
     () =>
       providers.filter((provider) => {
-        if (provider.provider !== '3cx') return true;
+        const entry = getTelephonyProviderRegistryEntry(provider.provider);
+        if (!entry?.requiresTierFeature) return true;
         return provider.providerAvailability?.enabled !== false;
       }),
     [providers],
@@ -119,9 +128,12 @@ export function TelephonyIntegrationSettings() {
     try {
       const result = await setTelephonyProviderEnabled({ provider, enabled });
       if (!result.success) {
-        setError(result.error ?? null);
+        setError(result.error || 'requestFailed');
+        return;
       }
       await load();
+    } catch {
+      setError('requestFailed');
     } finally {
       setBusy(false);
     }
@@ -129,8 +141,25 @@ export function TelephonyIntegrationSettings() {
 
   const toggleAutoTicket = async (provider: string, autoCreateTickets: boolean) => {
     setBusy(true);
+    setError(null);
     try {
-      await setTelephonyAutoTicketPolicy({ provider, autoCreateTickets });
+      const result = await setTelephonyAutoTicketPolicy({ provider, autoCreateTickets });
+      if (!result.success) {
+        setError(result.error || 'requestFailed');
+        return;
+      }
+      await load();
+    } catch {
+      setError('requestFailed');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const setAutoTicketKinds = async (provider: string, directions: string[]) => {
+    setBusy(true);
+    try {
+      await setTelephonyAutoTicketDirections({ provider, directions });
       await load();
     } finally {
       setBusy(false);
@@ -255,6 +284,10 @@ export function TelephonyIntegrationSettings() {
           <div id="telephony-integrations-active-config">
             {selected === '3cx' ? (
               <ThreecxIntegrationSettings />
+            ) : selected === 'yeastar' ? (
+              <YeastarIntegrationSettings />
+            ) : selectedProvider?.provider === 'zoom-phone' && selectedProvider.providerAvailability?.enabled ? (
+              <ZoomPhoneIntegrationSettings canManage={canManage} onChange={load} />
             ) : selectedProvider?.provider === 'teams-phone' ? (
               <TeamsPhoneIntegrationSettings
                 provider={selectedProvider}
@@ -264,15 +297,25 @@ export function TelephonyIntegrationSettings() {
                 onToggleAutoTicket={(autoCreateTickets) =>
                   void toggleAutoTicket(selectedProvider.provider, autoCreateTickets)
                 }
+                onSetAutoTicketKinds={(directions) =>
+                  void setAutoTicketKinds(selectedProvider.provider, directions)
+                }
               />
             ) : null}
           </div>
         </>
       )}
 
+      {/* Needs no provider: any softphone that can open a URL can use it. */}
+      <SoftphoneLinkCard />
+
       {error && (
         <p className="text-sm text-[rgb(var(--color-accent-600))]" id="telephony-error-message">
-          {error}
+          {error === 'requestFailed'
+            ? t('integrations.telephony.callsPanel.errors.failed', { defaultValue: 'The request failed. Try again.' })
+            : error === 'Forbidden' || error.startsWith('Permission denied')
+              ? t('integrations.telephony.callsPanel.errors.actionDenied', { defaultValue: 'You do not have permission to perform this action.' })
+              : error}
         </p>
       )}
     </div>

@@ -19,6 +19,7 @@ export async function publishAssetChanged(
     before: Record<string, unknown>;
     after: Record<string, unknown>;
     updatedPaths: string[];
+    clientId?: string | null;
     actorUserId?: string | null;
   }
 ): Promise<void> {
@@ -27,6 +28,7 @@ export async function publishAssetChanged(
   for (const assetId of new Set(assetIds.filter(Boolean))) {
     const payload = buildAssetUpdatedPayload({
       assetId,
+      ...(change.clientId ? { clientId: change.clientId } : {}),
       before: change.before,
       after: change.after,
       updatedPaths: change.updatedPaths,

@@ -1,0 +1,1537 @@
+{
+  "tabs": {
+    "paymentMethods": "Betaalmetodes en outomatiese betaling"
+  },
+  "invoice": {
+    "autopayWillCharge": "Ons sal die bedrag op {{date}} van {{brand}} •••• {{last4}} aftrek.",
+    "algapayApproved": "Outomatiese betaling vir hierdie faktuur is goedgekeur.",
+    "algapayApproveFailed": "Kon nie outomatiese betaling goedkeur nie. Probeer weer.",
+    "algapayCapApprovalNeeded": "Oorskry perk vir outomatiese betaling ({{cap}}) — betaler se goedkeuring vereis",
+    "algapayScheduledNotice": "Outomatiese betaling geskeduleer vir {{date}} via {{method}}",
+    "approvalRequiredBadge": "Goedkeuring vereis",
+    "approvedBadge": "Outomatiese betaling goedgekeur",
+    "approveAutopayAction": "Keur outomatiese betaling goed",
+    "algapayAboveCapDetail": "Hierdie faktuur oorskry u perk vir outomatiese betaling van {{cap}} ({{method}}). Keur outomatiese betaling vir hierdie faktuur goed of betaal nou via die gehuisveste skakel.",
+    "algapayScheduledDetail": "Geskeduleer vir outomatiese betaling op {{date}} met {{method}}."
+  },
+  "nav": {
+    "dashboard": "Kontrolepaneel",
+    "tickets": "Ondersteuningskaartjies",
+    "projects": "Projekte",
+    "appointments": "Afsprake",
+    "billing": "Rekeningadministrasie",
+    "assets": "Bates",
+    "clientSettings": "Kliëntinstellings",
+    "profile": "Profiel",
+    "account": "Rekening",
+    "signOut": "Meld af",
+    "clientPortal": "Kliënteportaal",
+    "clientPortalLabel": "Kliënteportaal",
+    "portal": "Portaal",
+    "notifications": "Kennisgewings",
+    "documents": "Dokumente",
+    "knowledgeBase": "Kennisbasis",
+    "requestServices": "Diensversoeke",
+    "home": "Tuis",
+    "myTickets": "My ondersteuningskaartjies",
+    "newRequest": "Nuwe versoek",
+    "schedule": "Skedule",
+    "myDevices": "My toestelle",
+    "checkouts": "Uitleenings",
+    "myEquipment": "My toerusting",
+    "helpCenter": "Hulpsentrum",
+    "organization": "Organisasie",
+    "supportCard": {
+      "title": "Het u dringend hulp nodig?",
+      "description": "Kontak ons enige tyd vir hulp."
+    },
+    "sections": {
+      "workspace": "Werkruimte",
+      "resources": "Hulpbronne",
+      "more": "Meer",
+      "apps": "Toepassings"
+    },
+    "licenses": "Lisensies",
+    "reports": "Verslae"
+  },
+  "sidebar": {
+    "goToDashboard": "Gaan na die kontrolepaneel",
+    "logoAlt": "Kliënteportaal se logo",
+    "expandSidebar": "Vou sybalk uit",
+    "collapseSidebar": "Vou sybalk in",
+    "needHelp": {
+      "title": "Het u hulp nodig?",
+      "trigger": "Wys die ondersteuningspan se kontakbesonderhede"
+    }
+  },
+  "devices": {
+    "pageTitle": "My toestelle",
+    "loading": "Toestelle word gelaai…",
+    "statusOkTitle": "Alle toestelle is aktief",
+    "statusOkBody": "Toestelle wat aanmeld: {{count}}",
+    "empty": {
+      "title": "Nog geen toestelle nie",
+      "body": "Toestelle wat u verskaffer bestuur, sal hier verskyn."
+    },
+    "types": {
+      "workstation": "Werkstasies",
+      "server": "Bedieners",
+      "mobile": "Mobiele toestelle",
+      "printer": "Drukkers",
+      "network": "Netwerk",
+      "unknown": "Ander"
+    },
+    "statusAttentionTitle": "Sommige toestelle verg aandag",
+    "statusAttentionBody": "Aktiewe toestelle: {{active}} van {{total}}",
+    "statusCount": "{{count}} {{status}}",
+    "searchPlaceholder": "Soek volgens naam, etiket of reeksnommer",
+    "filters": {
+      "allTypes": "Alle tipes",
+      "allStatuses": "Alle statusse"
+    },
+    "clearFilters": "Vee filters uit",
+    "columns": {
+      "name": "Naam",
+      "type": "Tipe",
+      "status": "Status",
+      "location": "Ligging",
+      "updated": "Bygewerk",
+      "actions": "Aksies"
+    },
+    "notAvailable": "N.v.t.",
+    "detailsTitle": "Batebesonderhede",
+    "createTicket": "Skep ondersteuningskaartjie",
+    "createTicketForDevice": "Skep ’n ondersteuningskaartjie vir hierdie toestel",
+    "rowActionsLabel": "Aksies vir hierdie ry"
+  },
+  "checkouts": {
+    "pageTitle": "Uitleenings",
+    "loadError": "Kon nie uitleenings laai nie",
+    "unknownItem": "Onbekende item",
+    "notAvailable": "n.v.t.",
+    "holderProviderStaff": "Diensverskaffer se personeel",
+    "columns": {
+      "item": "Item",
+      "kind": "Tipe",
+      "quantity": "Aantal",
+      "heldBy": "Uitgeleen aan",
+      "checkedOut": "Uitgeleen op",
+      "expectedBack": "Terugverwag",
+      "checkedIn": "Terugbesorg",
+      "status": "Status"
+    },
+    "filters": {
+      "allStatuses": "Alle statusse",
+      "allKinds": "Alle tipes"
+    },
+    "itemKinds": {
+      "asset": "Toestel",
+      "license": "Lisensiesetel",
+      "product": "Produk"
+    },
+    "status": {
+      "open": "Oop",
+      "overdue": "Agterstallig",
+      "closed": "Gesluit"
+    },
+    "acceptance": {
+      "pending": "Aanvaarding hangend",
+      "accepted": "Aanvaar",
+      "declined": "Afgewys"
+    },
+    "empty": {
+      "title": "Nog geen uitleenings nie",
+      "filteredTitle": "Geen uitleenings pas by hierdie filters nie",
+      "body": "Toestelle, lisensies en produkte wat aan u organisasie uitgeleen is, verskyn hier."
+    }
+  },
+  "equipment": {
+    "pageTitle": "My toerusting",
+    "loading": "Toerusting word gelaai…",
+    "loadFailed": "Ons kon nie u toerusting laai nie. Probeer weer oor 'n oomblik.",
+    "retry": "Probeer weer",
+    "empty": {
+      "title": "Nog geen toerusting nie",
+      "body": "Toerusting, lisensieplekke en bykomstighede wat aan u uitgereik is, verskyn hier."
+    },
+    "pending": {
+      "title": "Wag op u antwoord",
+      "subtitle": "Gaan die toerusting na wat aan u uitgereik is en aanvaar dit.",
+      "accept": "Aanvaar",
+      "decline": "Weier",
+      "dueBy": "Terug teen {{date}}"
+    },
+    "sections": {
+      "assets": "Bates",
+      "licenseSeats": "Lisensieplekke",
+      "accessories": "Bykomstighede"
+    },
+    "columns": {
+      "name": "Naam",
+      "heldBy": "Gehou deur",
+      "dueDate": "Terug teen",
+      "acceptance": "Aanvaarding",
+      "quantity": "Hoeveelheid"
+    },
+    "heldBy": {
+      "you": "U",
+      "via": "Deur {{name}}"
+    },
+    "noDueDate": "Geen terugbesorgdatum nie",
+    "overdue": "Agterstallig",
+    "loaner": "Leentoestel",
+    "acceptanceStates": {
+      "not_required": "Nie nodig nie",
+      "pending": "Wag op u",
+      "pendingOther": "Wag op aanvaarding",
+      "accepted": "Aanvaar",
+      "declined": "Geweier"
+    },
+    "dialog": {
+      "acceptTitle": "Aanvaar {{item}}",
+      "declineTitle": "Weier {{item}}",
+      "agreementLabel": "Ooreenkoms",
+      "signerLabel": "Tik u volle naam om te teken",
+      "signerPlaceholder": "U volle naam",
+      "commentLabel": "Opmerking",
+      "commentPlaceholder": "Sê vir u verskaffer waarom u weier (opsioneel)",
+      "confirmAccept": "Aanvaar toerusting",
+      "confirmDecline": "Weier toerusting",
+      "cancel": "Kanselleer"
+    },
+    "toast": {
+      "accepted": "Dankie, u het hierdie toerusting aanvaar.",
+      "declined": "U het hierdie toerusting geweier. U verskaffer is in kennis gestel."
+    },
+    "errors": {
+      "portalOnly": "Slegs kliëntportaalgebruikers kan hul toerusting sien.",
+      "permissionDenied": "U het nie toestemming om toerusting te sien of daarop te reageer nie.",
+      "notFound": "Hierdie versoek kon nie gevind word nie.",
+      "agreementChanged": "Die ooreenkoms het verander. Herlaai die bladsy en gaan dit weer na.",
+      "noLongerPending": "Hierdie versoek wag nie meer op 'n besluit nie.",
+      "invalidInput": "Gaan na wat u ingevoer het en probeer weer.",
+      "decisionFailed": "Ons kon nie u antwoord stoor nie. Probeer weer."
+    }
+  },
+  "dashboard": {
+    "title": "Kontrolepaneel",
+    "welcome": "Welkom terug! Hier is ’n oorsig van u rekening.",
+    "loading": "Kontrolepaneel word gelaai...",
+    "error": "Die kontrolepaneel kon nie gelaai word nie. Probeer later weer.",
+    "metrics": {
+      "openTickets": "Oop ondersteuningskaartjies",
+      "activeProjects": "Oop projekte",
+      "pendingInvoices": "Hangende fakture",
+      "activeAssets": "Aktiewe bates",
+      "upcomingVisits": "Komende besoeke",
+      "activeDevices": "Aktiewe toestelle",
+      "openTicketsHint": "Aktiewe ondersteuning",
+      "activeProjectsHint": "Aan die gang",
+      "nextLabel": "Volgende: {{when}}",
+      "noneScheduled": "Niks geskeduleer nie",
+      "deviceStatusHint": "Bestuurde eindpunte",
+      "serviceRequests": "Diensversoeke",
+      "serviceRequestsHint": "Totale aantal indienings",
+      "openTicketsDescription": "Ondersteuningskaartjies waaraan ons nog werk.",
+      "activeProjectsDescription": "Projekte wat ons vir u span uitvoer.",
+      "serviceRequestsDescription": "Gestruktureerde versoeke wat u via die katalogus ingedien het.",
+      "upcomingVisitsDescription": "Geskeduleerde afsprake met ons tegnici.",
+      "activeDevicesDescription": "Eindpunte wat ons tans bestuur en monitor."
+    },
+    "welcomeBack": "Welkom terug",
+    "heroSubtitle": "Hier is ’n oorsig van u IT-ondersteuning. Ons span staan gereed om u te help om produktief te bly.",
+    "greeting": {
+      "morning": "Goeiemôre",
+      "afternoon": "Goeiemiddag",
+      "evening": "Goeienaand"
+    },
+    "nextToday": "Vandag",
+    "nextTomorrow": "Môre",
+    "recentTickets": {
+      "title": "Onlangse ondersteuningskaartjies",
+      "viewAll": "Bekyk alles",
+      "id": "ID",
+      "subject": "Onderwerp",
+      "status": "Status",
+      "priority": "Prioriteit",
+      "updated": "Bygewerk",
+      "empty": "Goeie nuus! Geen aktiewe ondersteuningskaartjies nie.",
+      "countLabel": "{{count}} word gewys"
+    },
+    "activity": {
+      "title": "Onlangse aktiwiteit",
+      "subtitle": "Jongste bywerkings op u rekening",
+      "empty": "Nog geen onlangse aktiwiteit nie",
+      "emptyHint": "U sal bygewerkte ondersteuningskaartjies en nuwe fakture hier sien.",
+      "viewTickets": "Bekyk alle ondersteuningskaartjies",
+      "titles": {
+        "ticket": "Nuwe ondersteuningskaartjie: {{name}}",
+        "invoice": "Faktuur {{name}} gegenereer",
+        "asset": "Bateonderhoud: {{name}}",
+        "project": "Projek bygewerk: {{name}}",
+        "quote": {
+          "_default": "Kwotasie {{name}}",
+          "sent": "Kwotasie {{name}} vir oorweging gestuur",
+          "accepted": "Kwotasie {{name}} aanvaar",
+          "rejected": "Kwotasie {{name}} verwerp",
+          "expired": "Kwotasie {{name}} het verval"
+        },
+        "service_request": {
+          "_default": "Diensversoek: {{name}}",
+          "pending": "Diensversoek ingedien: {{name}}",
+          "succeeded": "Diensversoek afgehandel: {{name}}",
+          "failed": "Diensversoek het misluk: {{name}}",
+          "cancelled": "Diensversoek gekanselleer: {{name}}"
+        },
+        "appointment": {
+          "_default": "Afspraak: {{name}}",
+          "pending": "Afspraak aangevra: {{name}}",
+          "approved": "Afspraak bevestig: {{name}}",
+          "declined": "Afspraak afgewys: {{name}}",
+          "cancelled": "Afspraak gekanselleer: {{name}}"
+        }
+      },
+      "descriptions": {
+        "service_request": {
+          "failed": "Hierdie versoek kon nie verwerk word nie. Kontak u diensverskaffer vir hulp."
+        }
+      },
+      "algadeskEmptyHint": "U sal bygewerkte ondersteuningskaartjies hier sien."
+    },
+    "devices": {
+      "title": "U toestelle",
+      "viewAll": "Bekyk alles",
+      "countLabel": "{{count}} word bestuur",
+      "emptyShort": "Nog geen toestelle nie",
+      "emptyBody": "Toestelle wat u verskaffer bestuur, sal hier verskyn."
+    },
+    "quickActions": {
+      "title": "Vinnige aksies",
+      "createTicket": "Skep ondersteuningskaartjie",
+      "requestAppointment": "Vra ’n afspraak aan",
+      "viewLatestInvoice": "Bekyk jongste faktuur",
+      "newServiceRequest": "Nuwe diensversoek",
+      "createSupportTicket": "Skep ondersteuningskaartjie"
+    },
+    "appointments": {
+      "title": "Komende afsprake",
+      "noUpcoming": "Geen komende afsprake nie. Vra nou een aan!",
+      "noUpcomingShort": "Niks op die kalender nie",
+      "countLabel": "Komende afsprake: {{count}}",
+      "requestButton": "Vra ’n afspraak aan",
+      "viewAll": "Bekyk alle afsprake →",
+      "technician": "Tegnikus"
+    },
+    "recentActivity": {
+      "title": "Onlangse aktiwiteit"
+    },
+    "viewAll": "Bekyk alle {{item}} →",
+    "timeAgo": {
+      "justNow": "Nou net",
+      "minutes": "{{count}} min gelede",
+      "hours": "{{count}} h gelede",
+      "days": "{{count}} d gelede"
+    }
+  },
+  "auth": {
+    "signIn": "Meld aan",
+    "signOut": "Meld af",
+    "email": "E-pos",
+    "password": "Wagwoord",
+    "emailPlaceholder": "Voer u e-posadres in",
+    "passwordPlaceholder": "Voer u wagwoord in",
+    "signingIn": "U word aangemeld...",
+    "rememberMe": "Onthou my",
+    "forgotPasswordLink": "Wagwoord vergeet?",
+    "forgotPasswordPage": {
+      "title": "Wagwoord vergeet?",
+      "subtitle": "Moenie bekommerd wees nie. Ons sal vir u instruksies stuur om u wagwoord terug te stel.",
+      "logoAlt": "Kliënteportaal se logo",
+      "emailLabel": "E-pos",
+      "emailPlaceholder": "Voer u e-posadres in",
+      "sendResetButton": "Stuur terugstelskakel",
+      "backToLogin": "← Terug na aanmelding",
+      "resetLinkSent": "As daar ’n rekening met hierdie e-posadres bestaan, is ’n skakel gestuur om die wagwoord terug te stel.",
+      "rateLimited_one": "Te veel versoeke om die wagwoord vir hierdie adres terug te stel. Niks is dié keer gestuur nie. Wag {{count}} minuut en probeer weer.",
+      "rateLimited_other": "Te veel versoeke om die wagwoord vir hierdie adres terug te stel. Niks is dié keer gestuur nie. Wag {{count}} minute en probeer weer."
+    },
+    "resetPassword": "Stel wagwoord terug",
+    "backToSignIn": "Terug na aanmelding",
+    "sendResetLink": "Stuur terugstelskakel",
+    "resetLinkSent": "’n Skakel om u wagwoord terug te stel, is na u e-posadres gestuur.",
+    "invalidCredentials": "Ongeldige e-posadres of wagwoord",
+    "loginError": "’n Fout het tydens aanmelding voorgekom.",
+    "sessionExpired": "U sessie het verval. Meld asseblief weer aan.",
+    "welcomeTitle": "Welkom by u kliënteportaal",
+    "welcomeSubtitle": "Bestuur u ondersteuningskaartjies en bly in kontak",
+    "signInDescription": "Voer u aanmeldbesonderhede in om toegang tot u rekening te kry.",
+    "clientLogin": "Kliëntaanmelding",
+    "mspStaffLogin": "MSP-personeellid? Meld hier aan →",
+    "accessDeniedTitle": "Toegang geweier",
+    "accessDeniedMessage": "U het nie toestemming om die kliënteportaal te gebruik nie.",
+    "registrationSuccessTitle": "Registrasie suksesvol",
+    "registrationSuccessMessage": "U rekening is geskep. Meld asseblief aan.",
+    "portalSetup": {
+      "title": "Stel portaaltoegang op",
+      "subtitle": "Voltooi die opstelling van u rekening op die kliënteportaal",
+      "loading": "Word gelaai...",
+      "invalidInvitation": "Ongeldige uitnodiging",
+      "invalidInvitationDescription": "Daar was ’n probleem met u portaaluitnodiging.",
+      "invalidTokenMessage": "Die uitnodigingstoken is ongeldig of het verval. Kontak u diensverskaffer vir ’n nuwe uitnodiging.",
+      "noTokenProvided": "Geen uitnodigingstoken verskaf nie",
+      "invalidOrExpiredToken": "Ongeldige of vervalde uitnodigingstoken",
+      "verificationFailed": "Die uitnodigingstoken kon nie geverifieer word nie.",
+      "goToPortalSignIn": "Gaan na die portaal se aanmeldbladsy",
+      "accountInformation": "Rekeningbesonderhede",
+      "name": "Naam:",
+      "email": "E-pos:",
+      "client": "Kliënt:",
+      "password": "Wagwoord",
+      "passwordPlaceholder": "Voer u wagwoord in",
+      "confirmPassword": "Bevestig wagwoord",
+      "confirmPasswordPlaceholder": "Bevestig u wagwoord",
+      "passwordRequirements": "Wagwoordvereistes",
+      "requirements": {
+        "minLength": "Minstens 8 karakters",
+        "hasUppercase": "Een hoofletter",
+        "hasLowercase": "Een kleinletter",
+        "hasNumber": "Een syfer",
+        "hasSpecialChar": "Een spesiale karakter",
+        "passwordsMatch": "Wagwoorde stem ooreen"
+      },
+      "createAccount": "Skep portaalrekening",
+      "creatingAccount": "Rekening word geskep...",
+      "alreadyHaveAccount": "Het u reeds ’n rekening?",
+      "signInToPortal": "Meld by die portaal aan",
+      "requirementsNotMet": "Maak seker dat u wagwoord aan al die vereistes voldoen.",
+      "accountReady": "U rekening is gereed. Meld asseblief aan.",
+      "accountCreatedSuccess": "U rekening is suksesvol geskep. Meld asseblief aan.",
+      "welcome": "Welkom by die kliënteportaal!",
+      "createFailed": "Die rekening kon nie geskep word nie.",
+      "errors": {
+        "tokenRequired": "’n Geldige uitnodigingstoken word vereis.",
+        "tokenAndPasswordRequired": "’n Token en wagwoord word vereis om die opstelling te voltooi.",
+        "passwordTooShort": "Die wagwoord moet minstens 8 karakters lank wees.",
+        "invalidOrExpiredToken": "Hierdie uitnodigingskakel is ongeldig of het verval.",
+        "tenantContextRequired": "Die organisasiebesonderhede ontbreek. Maak die uitnodigingskakel weer oop.",
+        "resetPasswordFailed": "Ons kon nie die wagwoord vir die bestaande rekening terugstel nie. Probeer weer.",
+        "createUserFailed": "Ons kon nie u gebruikersrekening skep nie. Probeer weer.",
+        "setupFailed": "Ons kon nie die portaal se opstelling voltooi nie. Probeer weer.",
+        "verificationFailed": "Ons kon nie u uitnodigingstoken verifieer nie. Probeer weer.",
+        "invitationFailed": "Ons kon nie die uitnodiging stuur nie. Probeer weer.",
+        "permissionDeniedInvite": "U het nie toestemming om portaaluitnodigings te stuur nie.",
+        "permissionDeniedCreate": "U het nie toestemming om gebruikersrekeninge vir die portaal te skep nie.",
+        "emailNotConfigured": "Die e-posdiens is nie opgestel nie. Kontak u administrateur.",
+        "contactNotFound": "Die kontakpersoon is nie gevind nie.",
+        "contactMissingEmail": "Die kontakpersoon het nie ’n e-posadres nie.",
+        "contactInvalidEmail": "Die kontakpersoon se e-posadres is ongeldig.",
+        "contactInactive": "Hierdie kontakpersoon is nie meer aktief nie. Kontak u diensverskaffer.",
+        "userExistsForContact": "Daar bestaan reeds ’n gebruikersrekening vir hierdie kontakpersoon.",
+        "portalUserAlreadyExists": "Daar bestaan reeds ’n rekening vir hierdie e-posadres. Meld aan of stel u wagwoord op die aanmeldbladsy terug.",
+        "noDefaultClient": "Geen verstekkliënt is vir hierdie huurder opgestel nie.",
+        "noDefaultLocation": "Geen verstekligging is vir die verstekkliënt opgestel nie.",
+        "noLocationEmail": "Geen e-posadres is vir navrae by die kliënt se ligging opgestel nie.",
+        "baseUrlNotConfigured": "Die toepassing se basis-URL is nie opgestel nie.",
+        "invitationNotFound": "Die uitnodiging is nie gevind nie.",
+        "revokeFailed": "Die uitnodiging kon nie herroep word nie. Probeer weer.",
+        "batchLimitExceeded": "Te veel kontakpersone in een versoek. Nooi minder kontakpersone op ’n slag.",
+        "noTargetsSelected": "Kies minstens een kontakpersoon om uit te nooi.",
+        "invitationStateMismatch": "Hierdie uitnodiging is nie meer geldig nie. Vra u diensverskaffer vir ’n nuwe uitnodiging.",
+        "rateLimited": "Te veel pogings. Wag ’n paar minute en probeer weer."
+      }
+    },
+    "features": {
+      "submitTickets": {
+        "title": "Dien ondersteuningskaartjies in",
+        "description": "Skep en bestuur u ondersteuningsversoeke"
+      },
+      "trackStatus": {
+        "title": "Volg die status van ondersteuningskaartjies",
+        "description": "Monitor vordering intyds"
+      },
+      "ticketHistory": {
+        "title": "Geskiedenis van ondersteuningskaartjies",
+        "description": "Bekyk u volledige ondersteuningsgeskiedenis"
+      },
+      "documentation": {
+        "title": "Toegang tot dokumentasie",
+        "description": "Bekyk gedeelde dokumente en hulpbronne"
+      }
+    },
+    "forgotPassword": "Wagwoord vergeet?",
+    "sessionEndedTitle": "Sessie beëindig",
+    "sessionEndedMessage": "U is afgemeld. Meld asseblief weer aan.",
+    "clientRegistration": {
+      "errors": {
+        "contactNotFound": "Die kontakpersoon is nie gevind nie.",
+        "contactInactive": "Hierdie kontakpersoon is onaktief.",
+        "emailAlreadyExists": "Daar bestaan reeds ’n gebruiker met hierdie e-posadres.",
+        "registrationFailed": "Ons kon nie die registrasie voltooi nie. Probeer weer."
+      }
+    },
+    "captchaRequired": "Voltooi die verifikasie hieronder en meld dan weer aan.",
+    "tooManyAttempts": "Te veel mislukte aanmeldpogings. Wag ’n paar minute voordat u weer probeer.",
+    "tenantRequiredMessage": "U e-posadres is aan meer as een organisasie gekoppel. Kies u organisasie om voort te gaan.",
+    "tenantRequiredLink": "Kies u organisasie",
+    "tenantDiscovery": {
+      "title": "Vind u organisasie",
+      "description": "Voer u e-posadres in. Ons stuur dan die aanmeldskakels vir al die organisasies waartoe u toegang het.",
+      "emailLabel": "E-posadres",
+      "emailPlaceholder": "your.email@company.com",
+      "submit": "Stuur aanmeldskakels",
+      "submitting": "Word gestuur...",
+      "invalidEmail": "Voer ’n geldige e-posadres in.",
+      "linksSent": "Gaan u e-pos na vir die aanmeldskakels.",
+      "rateLimited_one": "Te veel versoeke vir hierdie adres. Niks is dié keer gestuur nie. Wag {{count}} minuut en probeer weer.",
+      "rateLimited_other": "Te veel versoeke vir hierdie adres. Niks is dié keer gestuur nie. Wag {{count}} minute en probeer weer.",
+      "sent": {
+        "title": "Gaan u e-pos na",
+        "description": "As daar ’n rekening met dié e-posadres bestaan, het ons die aanmeldskakels vir elke organisasie waartoe u toegang het, aan u gestuur.",
+        "noEmailReceived": "Het u geen e-posboodskap ontvang nie?",
+        "checkSpam": "Kyk in u gemorsposvouer",
+        "verifyAddress": "Maak seker dat die e-posadres korrek is",
+        "contactSupport": "Kontak u organisasie se ondersteuningspan",
+        "tryAnother": "Probeer ’n ander e-posadres"
+      }
+    },
+    "register": {
+      "emailLabel": "E-posadres",
+      "checkingEmail": "E-posadres word nagegaan...",
+      "existingContactsOnly": "Slegs bestaande kontakpersone kan registreer. Kontak u administrateur.",
+      "contactVerified": "Kontakpersoon geverifieer. Skep nou u wagwoord.",
+      "passwordPlaceholder": "Skep ’n wagwoord",
+      "passwordMustContain": "Die wagwoord moet die volgende bevat:",
+      "completeRequiredFields": "Vul die volgende verpligte velde in:",
+      "creatingAccount": "Rekening word geskep...",
+      "createAccount": "Skep rekening",
+      "failed": "Registrasie het misluk",
+      "unexpectedError": "’n Onverwagte fout het tydens registrasie voorgekom.",
+      "missing": {
+        "email": "E-pos",
+        "validEmail": "Geldige e-posadres",
+        "verifiedContact": "Kontakpersoon se geverifieerde e-posadres",
+        "validPassword": "Geldige wagwoord"
+      }
+    },
+    "ssoNoMatchTitle": "SSO-aanmelding het misluk",
+    "ssoNoMatch": {
+      "no_matching_user": "Geen rekening op die kliënteportaal stem met {{providerEmail}} ooreen nie. Meld met u wagwoord aan of kontak u diensverskaffer.",
+      "missing_email": "U identiteitsverskaffer het geen e-posadres verskaf nie. Ons kon dus nie ’n ooreenstemmende rekening op die kliënteportaal vind nie. Meld met u wagwoord aan of kontak u diensverskaffer.",
+      "inactive_user": "Die rekening vir {{providerEmail}} op die kliënteportaal is onaktief. Kontak u diensverskaffer om dit weer te aktiveer.",
+      "user_type_mismatch": "{{providerEmail}} is nie ’n rekening op die kliënteportaal nie. Kontak u diensverskaffer.",
+      "tenant_mismatch": "{{providerEmail}} behoort aan ’n ander organisasie se portaal. Meld met u wagwoord aan of kontak u diensverskaffer.",
+      "tenant_required": "{{providerEmail}} word in meer as een organisasie gebruik. Kontak u diensverskaffer vir hulp met aanmelding."
+    },
+    "configurationTitle": "Aanmelding het misluk",
+    "configurationMessage": "Aanmelding het misluk. Probeer weer of kontak u diensverskaffer.",
+    "registration": {
+      "messages": {
+        "verified": "Die gebruiker is suksesvol geverifieer en geregistreer."
+      },
+      "errors": {
+        "verifyFailed": "Die gebruiker kon nie geverifieer en geregistreer word nie.",
+        "invalidToken": "Ongeldige token",
+        "tokenExpired": "Token het verval",
+        "tokenNotActive": "Token is nog nie aktief nie",
+        "unknown": "Onbekende fout"
+      },
+      "user": "Gebruiker",
+      "clientPortalUser": "Gebruiker van die kliënteportaal",
+      "mspUser": "MSP-gebruiker",
+      "resetExpiration": "1 uur",
+      "verificationExpiration": "24 uur",
+      "superadminRole": "Rol van superadministrateur"
+    }
+  },
+  "account": {
+    "title": "Rekening",
+    "notAvailable": "N.v.t.",
+    "licenseManagement": {
+      "title": "Rekening",
+      "subtitle": "U kan lisensies op die MSP-portaal bestuur.",
+      "howToPurchaseTitle": "Hoe om bykomende lisensies te koop:",
+      "step1": "Meld by die MSP-portaal aan (as u administrateurtoegang het).",
+      "step2": "Gaan na Instellings → Rekeningbestuur.",
+      "step3": "Klik op “Voeg lisensies by” om meer lisensies te koop.",
+      "step4": "Voltooi die betaalproses.",
+      "needHelpTitle": "Het u hulp nodig?",
+      "needHelpDescription": "Slegs gebruikers met toestemming vir rekeningbestuur kan lisensies koop. Kontak u AlgaPSA-administrateur as u nie toegang het nie.",
+      "backToDashboard": "Terug na die kontrolepaneel",
+      "goToMSPPortal": "Gaan na die MSP-portaal",
+      "signingOut": "U word afgemeld..."
+    },
+    "services": {
+      "loadError": "Die dienste kon nie gelaai word nie.",
+      "loadContractLinesError": "Die dienskontrakreëls kon nie gelaai word nie.",
+      "updateError": "Die diens kon nie bygewerk word nie.",
+      "loading": "Dienste word gelaai...",
+      "activeTitle": "Aktiewe dienste",
+      "empty": "Geen aktiewe dienste gevind nie",
+      "columns": {
+        "service": "Diens",
+        "description": "Beskrywing",
+        "status": "Status",
+        "currentContractLine": "Huidige kontrakreël",
+        "nextBilling": "Volgende fakturering"
+      },
+      "actions": {
+        "manage": "Bestuur",
+        "upgrade": "Gradeer op",
+        "downgrade": "Gradeer af"
+      },
+      "manageTitle": "Bestuur {{service}}",
+      "genericServiceLabel": "Diens",
+      "currentContractLine": "Huidige kontrakreël",
+      "availableContractLines": "Beskikbare kontrakreëls",
+      "catalog": {
+        "title": "Beskikbare dienste",
+        "learnMore": "Vind meer uit",
+        "managedIt": {
+          "title": "Bestuurde IT-ondersteuning",
+          "description": "IT-ondersteuning en monitering vir u onderneming, 24/7. Sluit proaktiewe onderhoud, sekuriteitsbywerkings en toegewyde tegniese ondersteuning in.",
+          "price": "Vanaf $299 per maand"
+        },
+        "cloudBackup": {
+          "title": "Rugsteun in die wolk",
+          "description": "Veilige oplossings vir rugsteun in die wolk en herstel ná ’n ramp. Sluit outomatiese rugsteun, vinnige herstelopsies en data-enkripsie in.",
+          "price": "Vanaf $99 per maand"
+        },
+        "cybersecurity": {
+          "title": "Kubersekuriteit",
+          "description": "Gevorderde sekuriteitsmonitering en voorkoming van bedreigings. Sluit brandmuurbestuur, eindpuntbeskerming en gereelde sekuriteitsevaluerings in.",
+          "price": "Vanaf $199 per maand"
+        }
+      }
+    },
+    "billing": {
+      "loadError": "Die data vir rekeningadministrasie kon nie gelaai word nie.",
+      "addPaymentError": "Die betaalmetode kon nie bygevoeg word nie.",
+      "removePaymentError": "Die betaalmetode kon nie verwyder word nie.",
+      "setDefaultError": "Die verstekbetaalmetode kon nie ingestel word nie.",
+      "methodUpdateError": "Hierdie betaalmetode kon nie bygewerk word nie. Probeer weer.",
+      "loadingBillingInfo": "Inligting oor rekeningadministrasie word gelaai...",
+      "overviewTitle": "Oorsig van rekeningadministrasie",
+      "paymentMethodsTitle": "Betaalmetodes",
+      "noPaymentMethods": "Geen betaalmetodes op rekord nie",
+      "billingCycleTitle": "Faktureringsiklus",
+      "noBillingCycle": "Geen faktureringsiklus gevind nie",
+      "recentInvoicesTitle": "Onlangse fakture",
+      "billingHistoryTitle": "Faktureringsgeskiedenis",
+      "labels": {
+        "defaultTag": "(Verstek)",
+        "paysFor": "Betaal vir {{profile}}"
+      },
+      "actions": {
+        "setDefault": "Gebruik as verstek",
+        "remove": "Verwyder",
+        "addPaymentMethod": "Voeg betaalmetode by",
+        "adding": "Word bygevoeg...",
+        "view": "Bekyk"
+      },
+      "cardSetup": {
+        "success": "Die kaart is veilig gestoor.",
+        "error": "Ons kon nie die kaart stoor nie. Probeer weer."
+      },
+      "autopay": {
+        "title": "Betaalmetodes en outomatiese betaling",
+        "loading": "Betaalmetodes word gelaai…",
+        "profileUnavailable": "Die instellings vir betaalmetodes en outomatiese betaling is nie vir hierdie faktureringsprofiel beskikbaar nie.",
+        "cardFallback": "Kaart",
+        "enrolled": "Outomatiese betaling is geaktiveer.",
+        "disable": "Deaktiveer outomatiese betaling",
+        "consent": "Ek magtig herhalende betalings met hierdie kaart vir gefinaliseerde fakture.",
+        "enable": "Aktiveer outomatiese betaling",
+        "noCards": "Voeg ’n kaart by om outomatiese betaling te aktiveer.",
+        "changeCard": "Gebruik hierdie kaart vir outomatiese betaling",
+        "updateError": "Outomatiese betaling kon nie bygewerk word nie. Probeer weer."
+      },
+      "publicCardSetup": {
+        "saved": "Kaart gestoor",
+        "failed": "Ons kon nie u kaart stoor nie",
+        "savedDescription": "U kaart is gereed vir toekomstige betalings.",
+        "failedDescription": "Die opstelling kon nie geverifieer word nie. Vra die verskaffer wat u fakture uitreik vir ’n nuwe skakel."
+      },
+      "payLink": {
+        "heading": "Hierdie betaalskakel kan nie gebruik word nie",
+        "expired": "Hierdie betaalskakel het verval.",
+        "invalid": "Hierdie betaalskakel is ongeldig.",
+        "notPayable": "U kan nie meer hierdie faktuur met dié skakel betaal nie. Die faktuur is dalk reeds betaal of aanlynbetaling is dalk nie meer beskikbaar nie.",
+        "unavailable": "Ons kan die betaalbladsy nie op die oomblik oopmaak nie. Probeer oor ’n paar minute weer.",
+        "viewInPortal": "Bekyk faktuur op die kliënteportaal",
+        "contactProvider": "Kontak die verskaffer wat u fakture uitreik om ’n nuwe skakel te kry."
+      },
+      "fields": {
+        "cardNumber": "Kaartnommer",
+        "expiryMonth": "Maand",
+        "expiryYear": "Jaar",
+        "cvv": "CVV",
+        "setAsDefault": "Gebruik as verstekbetaalmetode",
+        "billingProfile": "Betaal vir"
+      },
+      "history": {
+        "period": "Tydperk",
+        "startDate": "Begindatum",
+        "endDate": "Einddatum",
+        "status": "Status",
+        "empty": "Geen faktureringsgeskiedenis beskikbaar nie"
+      },
+      "validation": {
+        "cardNumber": "Voer ’n geldige kaartnommer van 16 syfers in.",
+        "expMonth": "Voer ’n geldige maand (01-12) in.",
+        "expYear": "Voer ’n geldige jaar (2024-2099) in.",
+        "cvv": "Voer ’n geldige CVV in."
+      },
+      "algapay": {
+        "cardTitle": "Gestoorde metodes en outomatiese betaling · {{profile}}",
+        "hostedNotice": "Betalingsbesonderhede word uitsluitlik op AlgaPay se veilige gehuisveste bladsy ingevoer en gestoor.",
+        "invalidNoticeDays": "Voorafkennisgewing moet tussen 0 en 30 dae wees.",
+        "loading": "AlgaPay-betalingsinstellings word gelaai…",
+        "policyError": "Kon nie voorkeure vir outomatiese betaling bywerk nie.",
+        "policySaved": "Voorkeure vir outomatiese betaling is vir {{profile}} bygewerk.",
+        "revokedSuccess": "Toestemming vir outomatiese betaling vir {{profile}} is herroep.",
+        "revokeError": "Kon nie toestemming vir outomatiese betaling herroep nie.",
+        "sessionError": "Kon nie gehuisveste betaalmetodebestuur oopmaak nie. Probeer weer.",
+        "actions": {
+          "manageHosted": "Bestuur gestoorde metode op AlgaPay",
+          "revokeConsent": "Herroep toestemming",
+          "savePolicy": "Stoor instellings vir outomatiese betaling",
+          "setupHosted": "Stel gestoorde metode en outomatiese betaling op"
+        },
+        "controls": {
+          "advanceNotice": "Voorafkennisgewing (dae)",
+          "approvalCap": "Goedkeuringsperk (opsioneel)",
+          "approvalCapHelp": "Fakture bo hierdie bedrag vereis uitdruklike goedkeuring deur die betaler.",
+          "scheduleTiming": "Heffingstydsberekening"
+        },
+        "fields": {
+          "approvalCap": "Goedkeuringsperk",
+          "nextAttempt": "Volgende geskeduleerde poging",
+          "noCap": "Geen perk",
+          "noMethod": "Geen gestoor nie",
+          "noScheduledAttempt": "Geen geskeduleer nie",
+          "savedMethod": "Gestoorde metode",
+          "schedule": "Skedule en kennisgewing"
+        },
+        "hostedDialog": {
+          "body": "Gaan voort op AlgaPay se gehuisveste bladsy om gestoorde betaalmetodes en magtiging vir outomatiese betaling vir {{profile}} te bestuur.",
+          "open": "Maak gehuisveste bladsy oop",
+          "title": "AlgaPay-gehuisveste opstellingskakel"
+        },
+        "method": {
+          "achDebit": "ACH-bankdebiet",
+          "card": "Kaart"
+        },
+        "revokeDialog": {
+          "body": "Die herroeping van toestemming vir outomatiese betaling vir {{profile}} stop toekomstige outomatiese debiete onmiddellik. U kan steeds fakture handmatig betaal via die gehuisveste betaalskakel.",
+          "title": "Herroep toestemming vir outomatiese betaling"
+        },
+        "status": {
+          "active": "Aktief",
+          "none": "Nie ingeskryf nie",
+          "pending": "Wag op magtiging",
+          "revoked": "Herroep"
+        },
+        "timing": {
+          "dueDate": "Op faktuurvervaldatum",
+          "dueDateSummary": "Op vervaldatum ({{days}} d. kennisgewing)",
+          "finalization": "Met finalisering",
+          "finalizationSummary": "Met finalisering ({{days}} d. kennisgewing)"
+        }
+      }
+    }
+  },
+  "licenses": {
+    "pageTitle": "Toestellisensies",
+    "pageDescription": "U regte ingevolge die Pro-lisensie vir u Alga-toestel. Dokumente met lisensiesleutels is ook onder “Dokumente” beskikbaar.",
+    "loading": "Lisensies word gelaai…",
+    "empty": {
+      "message": "Geen toestellisensies gevind nie.",
+      "purchaseLink": "Koop ’n lisensie",
+      "suffix": "om te begin."
+    },
+    "downloadKey": "Laai sleutel af",
+    "validFrom": "Geldig vanaf",
+    "expires": "Verval op",
+    "expiringSoon": "Verval binnekort",
+    "renewal": "Hernuwing",
+    "renewalModes": {
+      "auto": "Word outomaties hernu",
+      "manual": "Handmatige hernuwing"
+    },
+    "tiers": {
+      "pro": "Pro",
+      "premium": "Pro"
+    },
+    "transports": {
+      "connectedMonthly": "Gekoppel (maandeliks)",
+      "connectedAnnual": "Gekoppel (jaarliks)",
+      "airgapAnnual": "Fisies geïsoleer (jaarliks)"
+    },
+    "statuses": {
+      "active": "Aktief",
+      "inactive": "Onaktief",
+      "expired": "Verval",
+      "terminated": "Beëindig"
+    }
+  },
+  "profile": {
+    "title": "My profiel",
+    "personalInfo": "Persoonlike besonderhede",
+    "contactInfo": "Kontakbesonderhede",
+    "clientInfo": "Kliëntbesonderhede",
+    "preferences": "Voorkeure",
+    "security": "Sekuriteit",
+    "activity": "Aktiwiteit",
+    "notificationSettings": "Kennisgewinginstellings",
+    "fields": {
+      "firstName": "Voornaam",
+      "lastName": "Van",
+      "email": "E-posadres",
+      "phone": "Telefoonnommer",
+      "mobile": "Selfoon",
+      "title": "Postitel",
+      "department": "Afdeling",
+      "client": "Kliënt",
+      "address": "Adres",
+      "city": "Stad",
+      "state": "Staat/provinsie",
+      "postalCode": "Poskode",
+      "country": "Land",
+      "timezone": "Tydsone",
+      "language": "Taalvoorkeur",
+      "dateFormat": "Datumformaat",
+      "avatar": "Profielprent",
+      "notes": "Notas"
+    },
+    "changePassword": {
+      "title": "Verander wagwoord",
+      "current": "Huidige wagwoord",
+      "new": "Nuwe wagwoord",
+      "confirm": "Bevestig nuwe wagwoord",
+      "requirements": "Die wagwoord moet minstens 8 karakters lank wees.",
+      "submit": "Werk wagwoord by",
+      "success": "Die wagwoord is suksesvol bygewerk.",
+      "error": "Die wagwoord kon nie bygewerk word nie.",
+      "passwordMismatch": "Die nuwe wagwoorde stem nie ooreen nie.",
+      "unknownError": "’n Fout het voorgekom toe die wagwoord verander is."
+    },
+    "twoFactorAuth": {
+      "title": "Tweefaktorverifikasie",
+      "enable": "Aktiveer 2FA",
+      "disable": "Deaktiveer 2FA",
+      "status": "Status",
+      "enabled": "Geaktiveer",
+      "disabled": "Gedeaktiveer"
+    },
+    "notifications": {
+      "unreadCount_one": "{{count}} ongelese kennisgewing",
+      "unreadCount_other": "{{count}} ongelese kennisgewings",
+      "title": "Kennisgewinginstellings",
+      "email": "E-poskennisgewings",
+      "ticketUpdates": "Bywerkings aan ondersteuningskaartjies",
+      "projectUpdates": "Projekbywerkings",
+      "invoices": "Faktuurkennisgewings",
+      "announcements": "Stelselaankondigings",
+      "emailPreferences": "E-pos",
+      "internalPreferences": "Intern",
+      "unreadCount_few": "{{count}} ongelese kennisgewings",
+      "unreadCount_many": "{{count}} ongelese kennisgewings"
+    },
+    "actions": {
+      "edit": "Wysig profiel",
+      "uploadPhoto": "Laai foto op",
+      "removePhoto": "Verwyder foto"
+    },
+    "messages": {
+      "updateSuccess": "Die profiel is suksesvol bygewerk.",
+      "updateError": "Die profiel kon nie bygewerk word nie.",
+      "emailAlreadyExists": "Daar bestaan reeds ’n gebruiker met hierdie e-posadres.",
+      "reportsToSelf": "Die gebruiker en die bestuurder kan nie dieselfde persoon wees nie.",
+      "reportsToCycle": "Dit sal ’n kringloop in die bestuurshiërargie skep.",
+      "invalidTimezone": "Kies ’n tydsone wat op ’n stad gebaseer is, soos America/New_York.",
+      "photoUploaded": "Die foto is suksesvol opgelaai.",
+      "photoRemoved": "Die foto is suksesvol verwyder.",
+      "userNotFound": "Die gebruiker is nie gevind nie.",
+      "loadError": "Die profiel kon nie gelaai word nie.",
+      "loading": "Profiel word gelaai...",
+      "avatarDescription": "MSP-personeel sien hierdie profielprent wanneer hulle u kontakbesonderhede bekyk."
+    },
+    "imageUpload": {
+      "uploadAvatar": "Laai profielprent op",
+      "uploadLogo": "Laai logo op",
+      "uploadingAvatar": "Profielprent word opgelaai...",
+      "uploadingLogo": "Logo word opgelaai...",
+      "deleteAvatar": "Skrap profielprent",
+      "deleteLogo": "Skrap kliëntlogo",
+      "deleteProfilePicture": "Skrap profielprent",
+      "delete": "Skrap",
+      "deleting": "Word geskrap...",
+      "deleteLogoConfirm": "Is u seker dat u die logo wil skrap? Hierdie aksie kan nie ongedaan gemaak word nie.",
+      "deleteAvatarConfirm": "Is u seker dat u die profielprent wil skrap? Hierdie aksie kan nie ongedaan gemaak word nie.",
+      "edit": "Wysig",
+      "invalidType": "Kies ’n beeldlêer.",
+      "sizeLimit": "Die beeldlêer moet kleiner as 2 MB wees.",
+      "maxSize": "Maks. 2 MB (PNG, JPG, GIF)",
+      "uploadSuccess": "Suksesvol opgelaai.",
+      "uploadError": "Die oplaai het misluk. Probeer weer.",
+      "deleteSuccess": "Suksesvol geskrap.",
+      "deleteError": "Die skrapping het misluk.",
+      "deleteConfirm": "Is u seker dat u dit wil skrap? Hierdie aksie kan nie ongedaan gemaak word nie.",
+      "linking": "Word gekoppel...",
+      "linkDocument": "Koppel dokument",
+      "cropTitle": "Kies ’n vierkantige uitsnit",
+      "cropHelp": "Sleep die logo en pas die grootte aan om te kies watter deel in klein vierkantige ruimtes verskyn. Verklein die logo vir meer spasie rondom dit. Die volledige logo word ook behou.",
+      "zoom": "Vergroting",
+      "zoomOut": "Verklein",
+      "zoomIn": "Vergroot",
+      "cropPreview": "Voorskou",
+      "applyCrop": "Gebruik hierdie uitsnit",
+      "adjustMark": "Pas vierkantige logo aan",
+      "cropFromWide": "Maak ’n uitsnit van die breë logo",
+      "recropSuccess": "Die vierkantige logo is bygewerk.",
+      "recropError": "Die vierkantige logo kon nie bygewerk word nie.",
+      "fileNameLabel": "Gestoorde lêer",
+      "changeLogo": "Verander logo",
+      "changeAvatar": "Verander profielprent"
+    },
+    "validation": {
+      "clientNameRequired": "Die kliëntnaam word vereis.",
+      "emailRequired": "’n E-posadres word vereis.",
+      "emailInvalid": "Voer ’n geldige e-posadres in.",
+      "phoneInvalid": "Voer ’n geldige telefoonnommer in.",
+      "addressInvalid": "As u ’n adres verskaf, mag die adresveld nie leeg wees nie."
+    }
+  },
+  "clientSettings": {
+    "title": "Kliëntinstellings",
+    "details": "Kliëntbesonderhede",
+    "billing": "Inligting oor rekeningadministrasie",
+    "description": "Bestuur die instellings en konfigurasies vir u kliëntrekening.",
+    "tabs": {
+      "account": "Rekening",
+      "clientDetails": "Kliëntbesonderhede",
+      "userManagement": "Gebruikersbestuur",
+      "visibilityGroups": "Sigbaarheidsgroepe"
+    },
+    "fields": {
+      "clientLogo": "Kliëntlogo",
+      "clientName": "Kliëntnaam",
+      "clientLocations": "Kliëntliggings",
+      "manageLocations": "Bestuur liggings",
+      "mainOffice": "Hoofkantoor",
+      "warehouse": "Pakhuis",
+      "website": "Webwerf",
+      "industry": "Bedryfsektor",
+      "companySize": "Ondernemingsgrootte",
+      "company_size": "Ondernemingsgrootte",
+      "annualRevenue": "Jaarlikse inkomste",
+      "size": "Ondernemingsgrootte",
+      "taxId": "Belasting-ID",
+      "billingAddress": "Faktuuradres",
+      "primaryContact": "Primêre kontakpersoon",
+      "uploadLogo": "Laai logo op",
+      "deleteLogo": "Skrap kliëntlogo"
+    },
+    "users": {
+      "title": "Gebruikersbestuur",
+      "searchUsers": "Soek gebruikers",
+      "addNewUser": "Voeg nuwe gebruiker by",
+      "addUser": "Voeg gebruiker by",
+      "editUser": "Wysig gebruiker",
+      "removeUser": "Verwyder gebruiker",
+      "firstName": "Voornaam",
+      "lastName": "Van",
+      "email": "E-pos",
+      "phone": "Telefoon",
+      "roles": "Rolle",
+      "status": "Status",
+      "actions": "Aksies",
+      "active": "Aktief",
+      "inactive": "Onaktief",
+      "selectRole": "Kies ’n rol (opsioneel)",
+      "createUser": "Skep gebruiker",
+      "invite": "Stuur uitnodiging",
+      "resendInvite": "Stuur uitnodiging weer",
+      "lastLogin": "Laaste aanmelding",
+      "never": "Nooit",
+      "via": "via",
+      "userNotFound": "Die gebruiker is nie gevind nie.",
+      "failedToLoad": "Die gebruiker se besonderhede kon nie gelaai word nie.",
+      "failedToUpdate": "Die gebruiker kon nie bygewerk word nie.",
+      "failedToAssignRole": "Die rol kon nie toegewys word nie.",
+      "failedToRemoveRole": "Die rol kon nie verwyder word nie.",
+      "statusDescription": "Stel die gebruikersrekening se status in",
+      "noRolesAssigned": "Geen rolle toegewys nie",
+      "assignRole": "Wys rol toe",
+      "resetPassword": "Stel gebruiker se wagwoord terug",
+      "clientNotFound": "Die kliënt is nie gevind nie.",
+      "permissionError": "U het nie toestemming om gebruikers te bestuur nie.",
+      "loadError": "Die gebruikers kon nie gelaai word nie.",
+      "emailExists": "Daar bestaan reeds ’n kontakpersoon met hierdie e-posadres.",
+      "emailAlreadyExists": "Daar bestaan reeds ’n gebruiker met hierdie e-posadres.",
+      "reportsToSelf": "Die gebruiker en die bestuurder kan nie dieselfde persoon wees nie.",
+      "reportsToCycle": "Dit sal ’n kringloop in die bestuurshiërargie skep.",
+      "createError": "Die gebruiker kon nie geskep word nie.",
+      "deleteError": "Die gebruiker kon nie geskrap word nie.",
+      "reportsTo": "Rapporteer aan",
+      "noManager": "Geen bestuurder nie",
+      "reportsToHelp": "Bestuurders kan die ondersteuningskaartjies, toestelle en projekte van mense wat aan hulle rapporteer, sien. Dit geld ook wanneer hul sigbaarheidsgroep toegang tot eie rekords beperk.",
+      "locations": "Liggings",
+      "primaryLocation": "Primêr",
+      "remote": "Op afstand",
+      "thisUser": "hierdie gebruiker",
+      "deactivate": {
+        "title": "Deaktiveer gebruiker en hanteer uitstaande werk",
+        "confirm": "Deaktiveer gebruiker",
+        "deactivating": "Word gedeaktiveer…",
+        "thisUserCapitalized": "Hierdie gebruiker",
+        "openWorkPrompt": "het uitstaande werk. Kies wat met die werk moet gebeur voordat die gebruiker gedeaktiveer word.",
+        "reassignTo": "Wys uitstaande werk opnuut toe aan",
+        "selectAssignee": "Kies ’n aktiewe interne gebruiker",
+        "noAssignee": "Geen aktiewe interne gebruiker is vir hertoewysing beskikbaar nie.",
+        "selectedUser": "die gekose gebruiker",
+        "buckets": {
+          "tickets": "Ondersteuningskaartjies",
+          "tasks": "Projektake"
+        },
+        "openCount": "Oop {{label}}: {{count}}",
+        "actions": {
+          "reassign": "Wys opnuut toe",
+          "unassign": "Maak toewysing ongedaan",
+          "archive": "Argiveer"
+        },
+        "labels": {
+          "ticket": "ondersteuningskaartjie",
+          "tickets": "ondersteuningskaartjies",
+          "projectTask": "projektaak",
+          "projectTasks": "projektake"
+        },
+        "summary": {
+          "archived": "{{count}} {{label}} sal geargiveer word",
+          "unassigned": "Die toewysing van {{count}} {{label}} sal ongedaan gemaak word",
+          "reassigned": "{{count}} {{label}} sal opnuut aan {{name}} toegewys word"
+        }
+      }
+    },
+    "messages": {
+      "failedToLoad": "Die rekeningbesonderhede kon nie gelaai word nie.",
+      "updateSuccess": "Die kliëntinstellings is suksesvol bygewerk.",
+      "userAdded": "Die gebruiker is suksesvol bygevoeg.",
+      "userRemoved": "Die gebruiker is suksesvol verwyder.",
+      "inviteSent": "Die uitnodiging is suksesvol gestuur.",
+      "noPermission": "U het nie toegang tot die kliëntinstellings nie.",
+      "clientNotFound": "Die kliënt is nie gevind nie.",
+      "detailsLoadError": "Die kliëntbesonderhede kon nie gelaai word nie.",
+      "updateError": "Die kliëntbesonderhede kon nie bygewerk word nie."
+    },
+    "visibilityGroups": {
+      "title": "Sigbaarheidsgroepe",
+      "description": "Bepaal watter borde vir ondersteuningskaartjies elke kontakpersoon op die kliënteportaal kan gebruik.",
+      "nameLabel": "Naam",
+      "descriptionLabel": "Beskrywing",
+      "boardLabel": "Borde",
+      "noBoards": "Geen borde beskikbaar nie",
+      "loadError": "Die sigbaarheidsgroepe kon nie gelaai word nie.",
+      "empty": "Nog geen sigbaarheidsgroepe nie.",
+      "loading": "Groepe word gelaai...",
+      "boardCount": "borde",
+      "assignmentCount": "toegewysde kontakpersone",
+      "edit": "Wysig",
+      "delete": "Skrap",
+      "deleteDialogTitle": "Skrap sigbaarheidsgroep",
+      "deleteConfirm": "Wil u hierdie sigbaarheidsgroep skrap?",
+      "deleteAssignedError": "Hierdie sigbaarheidsgroep is steeds aan een of meer kontakpersone toegewys.",
+      "deleteMissingError": "Hierdie sigbaarheidsgroep bestaan nie meer nie.",
+      "deleteSuccess": "Die sigbaarheidsgroep is geskrap.",
+      "deleteError": "Die sigbaarheidsgroep kon nie geskrap word nie.",
+      "save": "Stoor groep",
+      "create": "Skep groep",
+      "nameRequired": "Die sigbaarheidsgroep se naam word vereis.",
+      "saveError": "Die sigbaarheidsgroep kon nie gestoor word nie.",
+      "updateSuccess": "Die sigbaarheidsgroep is bygewerk.",
+      "createSuccess": "Die sigbaarheidsgroep is geskep.",
+      "assignmentsTitle": "Groeptoewysings vir kontakpersone",
+      "assignmentsDescription": "Kies vir elke kontakpersoon ’n sigbaarheidsgroep of laat dié persoon volle toegang behou.",
+      "noContacts": "Geen kontakpersone beskikbaar nie.",
+      "assignmentLabel": "Toegewysde groep",
+      "fullAccess": "Volle toegang",
+      "cancel": "Kanselleer",
+      "assignSuccess": "Die kontakpersoon se sigbaarheidsgroep is bygewerk.",
+      "assignError": "Die sigbaarheidsgroep kon nie toegewys word nie.",
+      "scopeLabel": "Sigbaarheid van ondersteuningskaartjies",
+      "scopeClient": "Alle ondersteuningskaartjies vir hierdie kliënt",
+      "scopeContact": "Slegs eie ondersteuningskaartjies",
+      "scopeClientDescription": "Lede sien elke ondersteuningskaartjie vir hierdie kliënt op die gekose borde.",
+      "scopeContactDescription": "Lede sien ondersteuningskaartjies waarvoor hulle die kontakpersoon is, dié van mense wat aan hulle rapporteer en dié wat hulle volg. Kliëntadministrateurs sien altyd alles op die gekose borde, ook ondersteuningskaartjies sonder ’n kontakpersoon.",
+      "assignmentHelp": "Wys ’n groep toe om te beperk watter borde, ondersteuningskaartjies, toestelle en projekte hierdie persoon kan sien. U kan die persoon ook volle toegang tot die kliënt se rekords laat behou.",
+      "boardHiddenFromPortal": "Versteek op die kliënteportaal",
+      "assetScopeLabel": "Sigbaarheid van toestelle",
+      "assetScopeClient": "Alle toestelle van hierdie kliënt",
+      "assetScopeContact": "Slegs eie toestelle",
+      "assetScopeClientDescription": "Lede sien elke toestel van hierdie kliënt, ook dié wat nie toegewys is nie.",
+      "assetScopeContactDescription": "Lede sien slegs toestelle wat aan hulle of aan mense wat aan hulle rapporteer, toegewys is. Toestelle wat nie toegewys is nie, word versteek. Kliëntadministrateurs sien altyd alles.",
+      "projectScopeLabel": "Sigbaarheid van projekte",
+      "projectScopeClient": "Alle projekte vir hierdie kliënt",
+      "projectScopeContact": "Slegs eie projekte",
+      "projectScopeClientDescription": "Lede sien elke projek vir hierdie kliënt.",
+      "projectScopeContactDescription": "Lede sien slegs projekte waarvoor hulle self of iemand wat aan hulle rapporteer, die kontakpersoon is. Projekte sonder ’n kontakpersoon word versteek. Kliëntadministrateurs sien altyd alles.",
+      "scopeSummary": "Ondersteuningskaartjies: {{tickets}} · Toestelle: {{devices}} · Projekte: {{projects}}",
+      "scopeSummaryAll": "Alles",
+      "scopeSummaryOwn": "Eie"
+    },
+    "domain": {
+      "title": "Pasgemaakte domein",
+      "description": "Pro-huurders kan die portaal op ’n pasgemaakte domein huisves. U verstekadres vir die gehuisveste portaal verskyn hieronder.",
+      "defaultAddressLabel": "Verstekadres vir die portaal",
+      "upgradeHint": "Gradeer op na Pro om ’n eie domein met u handelsnaam vir die kliënteportaal op te stel en sertifikate outomaties te laat uitreik."
+    }
+  },
+  "notifications": {
+    "title": "Kennisgewings",
+    "bellUnreadAria": "Kennisgewings ({{unread}} ongelees)",
+    "unreadDot": "Ongelese kennisgewings",
+    "reconnecting": "Verbinding word herstel...",
+    "toastOpen": "Maak oop",
+    "markAsRead": "Merk as gelees",
+    "markAllAsRead": "Merk alles as gelees",
+    "noNotifications": "Geen nuwe kennisgewings nie",
+    "unreadCount_one": "{{count}} ongelese kennisgewing",
+    "unreadCount_other": "{{count}} ongelese kennisgewings",
+    "settings": "Kennisgewinginstellings",
+    "viewAll": "Bekyk alle kennisgewings",
+    "tabs": {
+      "unread": "Ongelees",
+      "all": "Alles",
+      "read": "Gelees"
+    },
+    "preferences": {
+      "title": "Kennisgewingvoorkeure",
+      "description": "Kies watter interne kennisgewings u wil ontvang.",
+      "loading": "Voorkeure word gelaai...",
+      "loadError": "Die voorkeure kon nie gelaai word nie.",
+      "saveError": "Die voorkeur kon nie gestoor word nie.",
+      "noCategories": "Geen kennisgewingkategorieë beskikbaar nie",
+      "emailPreferences": "E-posvoorkeure",
+      "internalPreferences": "Interne voorkeure",
+      "priority": {
+        "high": "Hoog",
+        "normal": "Normaal",
+        "low": "Laag"
+      },
+      "resetPriority": "Stel terug"
+    },
+    "categories": {
+      "tickets": "Ondersteuningskaartjies",
+      "invoices": "Fakture",
+      "messages": "Boodskappe",
+      "projects": "Projekte",
+      "system": "Stelsel"
+    },
+    "needsAttention": "Verg aandag ({{count}})",
+    "lowPriority": "Lae prioriteit ({{count}})",
+    "filters": {
+      "title": "Filtreer kennisgewings",
+      "description": "Kies die kriteria waarvolgens u kennisgewings wil filtreer.",
+      "statusLabel": "Status",
+      "unreadOnly": "Slegs ongelese kennisgewings",
+      "showRead": "Wys gelese kennisgewings",
+      "categoryLabel": "Kategorie",
+      "allCategories": "Alle kategorieë",
+      "categoryPlaceholder": "Kies kategorie...",
+      "dateRangeLabel": "Datumreeks",
+      "priorityLabel": "Prioriteit",
+      "allPriorities": "Alle prioriteite",
+      "priorityPlaceholder": "Kies prioriteit...",
+      "reset": "Stel terug",
+      "cancel": "Kanselleer",
+      "apply": "Pas filters toe"
+    },
+    "card": {
+      "unread": "Ongelees",
+      "noMessage": "Geen boodskap nie"
+    },
+    "unreadCount_few": "{{count}} ongelese kennisgewings",
+    "unreadCount_many": "{{count}} ongelese kennisgewings",
+    "reconnectingToServer": "Verbinding met die bediener word herstel...",
+    "refresh": "Verfris",
+    "markAllRead": "Merk alles as gelees",
+    "emptyTitle": "Geen kennisgewings nie",
+    "emptyDescription": "U is op hoogte van alles!"
+  },
+  "billing": {
+    "columns": {
+      "service": "Diens",
+      "notAvailable": "N.v.t."
+    },
+    "filters": {
+      "dateRange": "Datumreeks",
+      "startDate": "Begindatum",
+      "endDate": "Einddatum",
+      "apply": "Pas filter toe"
+    },
+    "export": {
+      "csv": "Voer CSV uit",
+      "client": "Kliënt",
+      "dateRange": "Datumreeks",
+      "period": "Tydperk",
+      "rangeValue": "{{start}} tot {{end}}"
+    },
+    "usageMetrics": {
+      "title": "Verbruiksyfers",
+      "bucketHistoryTitle": "Verbruiksgeskiedenis van die urepoel",
+      "columns": {
+        "unitOfMeasure": "Maateenheid",
+        "quantity": "Hoeveelheid"
+      },
+      "empty": {
+        "title": "Geen verbruiksyfers beskikbaar nie",
+        "description": "Geen verbruiksyfers is vir die gekose datumreeks aangeteken nie."
+      },
+      "history": {
+        "columns": {
+          "periodStart": "Begin van tydperk",
+          "periodEnd": "Einde van tydperk",
+          "hoursUsed": "Ure gebruik",
+          "hoursTotal": "Totale ure",
+          "percentUsed": "% gebruik"
+        }
+      }
+    },
+    "hoursByService": {
+      "title": "Ure per diens",
+      "columns": {
+        "serviceType": "Dienstipe",
+        "hours": "Ure"
+      },
+      "empty": {
+        "title": "Geen data oor ure beskikbaar nie",
+        "description": "Geen faktureerbare ure is vir die gekose datumreeks aangeteken nie."
+      }
+    },
+    "quotes": {
+      "columns": {
+        "quoteNumber": "Kwotasienr.",
+        "title": "Titel",
+        "amount": "Bedrag",
+        "status": "Status",
+        "date": "Datum"
+      },
+      "draftQuote": "Konsep {{count}}",
+      "empty": "Geen kwotasies gevind nie",
+      "errors": {
+        "loadFailed": "Die kwotasies kon nie gelaai word nie."
+      }
+    },
+    "bucketUsage": {
+      "contractLineLabel": "Kontrakreël vir die urepoel",
+      "usage": "Verbruik",
+      "hoursUsed": "{{hours}} uur gebruik",
+      "hoursTotal": "{{hours}} uur in totaal",
+      "rolloverHours": "Hiervan is {{hours}} uur oorgedra"
+    },
+    "bucketHistory": {
+      "title": "Verbruiksgeskiedenis",
+      "trendStable": "Stabiel",
+      "current": "Huidig",
+      "avgUsage": "Gem. verbruik",
+      "peak": "Piek",
+      "periods": "Tydperke"
+    },
+    "invoicePreview": {
+      "loadFailed": "Die faktuur kon nie gelaai word nie.",
+      "unavailable": "Die faktuurvoorskou kan nie vertoon word nie."
+    },
+    "payment": {
+      "redirecting": "U word na die betaalbladsy herlei..."
+    },
+    "paymentSuccess": {
+      "unknownStart": "Begindatum onbekend",
+      "unknownEnd": "Einddatum onbekend",
+      "verifying": {
+        "title": "Betaling word geverifieer",
+        "description": "Wag asseblief terwyl ons u betaling bevestig..."
+      },
+      "success": {
+        "title": "Betaling suksesvol!",
+        "thankYou": "Dankie vir u betaling.",
+        "amountPaid": "Bedrag betaal: {{amount}}.",
+        "confirmationEmail": "Ons sal ’n bevestiging na u geregistreerde e-posadres stuur.",
+        "thankYouForInvoice": "Dankie vir u betaling op faktuur #{{invoiceNumber}}."
+      },
+      "servicePeriod": {
+        "title": "Opsomming van die dienstydperk",
+        "description": "Hierdie opsomming neem die tydperke van die herhalende reëlitems op die faktuur in ag, nie net die faktureringsdatums boaan die faktuur nie."
+      },
+      "pending": {
+        "title": "Betaling word verwerk",
+        "description": "U betaling word verwerk. Dit kan ’n paar oomblikke duur. U sal ’n bevestiging per e-pos ontvang sodra die betaling voltooi is."
+      },
+      "failed": {
+        "title": "Betalingsverifikasie het misluk",
+        "description": "Ons kon nie u betaling bevestig nie. Kontak die ondersteuningspan."
+      },
+      "errors": {
+        "verificationFailed": "Betalingsverifikasie het misluk.",
+        "verifyFailed": "Die betaling kon nie geverifieer word nie.",
+        "unexpected": "’n Fout het tydens die verifikasie van u betaling voorgekom."
+      },
+      "actions": {
+        "backToBilling": "Terug na rekeningadministrasie",
+        "viewInvoice": "Bekyk faktuur"
+      }
+    },
+    "segments": {
+      "title": "Gefaktureerde bedrae per segment",
+      "allSegments": "Hele organisasie",
+      "organizationTotalLabel": "Totaal vir u hele organisasie",
+      "periodLabel": "{{start}} tot {{end}}",
+      "selectorLabel": "Wys",
+      "empty": "Geen koste is in hierdie tydperk gefaktureer nie.",
+      "chargesTitle": "Koste in hierdie segment",
+      "noCharges": "Geen koste in hierdie tydperk nie.",
+      "columns": {
+        "segment": "Segment",
+        "total": "Totaal",
+        "share": "Aandeel (%)",
+        "currency": "Geldeenheid",
+        "description": "Beskrywing",
+        "invoiceNumber": "Faktuurnommer",
+        "invoiceDate": "Faktuurdatum",
+        "amount": "Bedrag"
+      }
+    }
+  },
+  "assets": {
+    "columns": {
+      "assignedTo": "Toegewys aan"
+    },
+    "statuses": {
+      "active": "Aktief",
+      "in_stock": "In voorraad",
+      "maintenance": "Ondergaan onderhoud",
+      "inactive": "Onaktief",
+      "retired": "Uit diens gestel"
+    },
+    "unassigned": "Nie toegewys nie",
+    "sharedWorkspace": "Gedeelde werkruimte: {{name}}",
+    "sharedWorkspaceLabel": "Gedeelde werkruimte",
+    "details": {
+      "notProvided": "Nie verskaf nie",
+      "notAvailable": "N.v.t.",
+      "cpuWithModel": "{{model}} (kerne: {{count}})",
+      "cpuCores": "Kerne: {{count}}",
+      "workstationTitle": "Werkstasiebesonderhede",
+      "networkDeviceTitle": "Besonderhede van die netwerktoestel",
+      "serverTitle": "Bedienerbesonderhede",
+      "basicInformation": "Basiese inligting",
+      "os": "OS",
+      "cpu": "CPU",
+      "ram": "RAM",
+      "storage": "Berging",
+      "deviceType": "Toesteltipe",
+      "ipAddress": "IP-adres",
+      "ports": "Poorte",
+      "firmware": "Vasteware",
+      "type": "Tipe",
+      "virtual": "Virtueel",
+      "physical": "Fisies",
+      "assetTag": "Bate-etiket",
+      "serialNumber": "Reeksnommer",
+      "status": "Status",
+      "location": "Ligging",
+      "purchaseDate": "Aankoopdatum",
+      "warrantyEndDate": "Einddatum van waarborg"
+    }
+  },
+  "errors": {
+    "account": {
+      "userNotLinkedToContact": "U gebruikersrekening op die portaal is nie aan ’n kontakpersoon gekoppel nie. Kontak die ondersteuningspan as die probleem voortduur.",
+      "userNotLinkedToClient": "U gebruikersrekening op die portaal is nie aan ’n kliëntrekening gekoppel nie. Kontak die ondersteuningspan as die probleem voortduur.",
+      "contactNotLinkedToClient": "U rekord as kontakpersoon is nie aan ’n kliëntrekening gekoppel nie. Kontak die ondersteuningspan as die probleem voortduur.",
+      "clientNotFound": "Die kliëntrekening is nie gevind nie. Dit is dalk geskrap of u het dalk nie meer toegang nie.",
+      "serviceNotFound": "Die diens is nie gevind nie of is nie meer aktief nie. Verfris die bladsy en probeer weer.",
+      "serviceUpgradeUnavailable": "Diensopgraderings is tydelik nie beskikbaar nie. Kontak die ondersteuningspan om u plan te verander."
+    },
+    "records": {
+      "invalid": "Een van die gekose rekords is ongeldig. Verfris die bladsy en probeer weer.",
+      "missing": "Een van die gekose rekords bestaan nie meer nie. Verfris die bladsy en probeer weer."
+    },
+    "access": {
+      "unauthorized": "Ongemagtig",
+      "projectBillingData": "U het nie toegang tot die data vir die projek se rekeningadministrasie nie.",
+      "quoteData": "U het nie toegang tot die kwotasiedata nie.",
+      "invoiceData": "U het nie toegang tot die faktuurdata nie.",
+      "billingData": "U het nie toegang tot die data vir rekeningadministrasie nie.",
+      "settingsUpdate": "U het nie toestemming om hierdie instellings by te werk nie.",
+      "billingSegment": "U het nie toegang tot daardie segment van die rekeningadministrasie nie.",
+      "warrantyReport": "Toegang geweier: Die waarborgverslag is nie vir u rekening geaktiveer nie.",
+      "auditReport": "Toegang geweier: Die vestigingsouditverslag is nie vir u rekening geaktiveer nie.",
+      "reports": "Nie gemagtig om verslae op die kliënteportaal te sien nie",
+      "reportDisabled": "Hierdie verslag is nie in u portaal beskikbaar nie"
+    },
+    "billing": {
+      "quoteNotFound": "Die kwotasie is nie gevind nie of toegang is geweier.",
+      "quoteStale": "Die kwotasie is nie meer beskikbaar nie. Verfris die kwotasie en probeer weer.",
+      "quoteStaleAccept": "Die kwotasie is nie meer beskikbaar nie. Verfris die kwotasie voordat u dit aanvaar.",
+      "quoteStaleReject": "Die kwotasie is nie meer beskikbaar nie. Verfris die kwotasie voordat u dit verwerp.",
+      "invoiceNotFound": "Die faktuur is nie gevind nie of toegang is geweier.",
+      "jobNotFound": "Die agtergrondtaak is nie gevind nie.",
+      "quoteInvalidState": "Die kwotasie se huidige toestand laat nie hierdie aksie toe nie.",
+      "rejectionCommentRequired": "’n Opmerking oor die verwerping word vereis.",
+      "emailSendFailed": "Ons kon nie begin om e-pos te stuur nie."
+    },
+    "tickets": {
+      "notFoundOrDenied": "Die ondersteuningskaartjie is nie gevind nie of toegang is geweier.",
+      "invalidData": "Ongeldige data vir die ondersteuningskaartjie",
+      "statusNotPortalSelectable": "Hierdie status kan nie op die kliënteportaal gekies word nie."
+    },
+    "visibilityGroups": {
+      "checkDetails": "Gaan die sigbaarheidsgroep se besonderhede na en probeer weer.",
+      "boardsUnavailable": "Een of meer van die gekose borde is nie meer beskikbaar nie. Verfris die bladsy en probeer weer.",
+      "contactNotFound": "Die kontakpersoon is nie gevind nie. Die rekord is dalk geskrap. Verfris die bladsy en probeer weer.",
+      "otherClient": "U het nie toestemming om sigbaarheidsgroepe vir ’n ander kliënt te bestuur nie.",
+      "selectClientOrContact": "Kies ’n kliënt of kontakpersoon voordat u sigbaarheidsgroepe bestuur.",
+      "groupNotFound": "Die sigbaarheidsgroep is nie gevind nie. Dit is dalk geskrap. Verfris die bladsy en probeer weer.",
+      "groupNotValidForContact": "Die gekose sigbaarheidsgroep is nie geldig vir hierdie kontakpersoon nie. Verfris die bladsy en probeer weer.",
+      "missingField": "’n Verpligte veld vir die sigbaarheidsgroep ontbreek.",
+      "missingFieldNamed": "Die volgende verpligte veld vir die sigbaarheidsgroep ontbreek: {{field}}.",
+      "recordInvalid": "Een van die gekose rekords vir sigbaarheidsgroepe is nie meer geldig nie. Verfris die bladsy en probeer weer.",
+      "duplicate": "Daar bestaan reeds ’n sigbaarheidsgroep met hierdie besonderhede vir hierdie kliënt.",
+      "invalidData": "Ongeldige data is vir die sigbaarheidsgroep verskaf. Gaan die groepbesonderhede en die gekose borde na."
+    },
+    "roles": {
+      "lastMspAdmin": "’n Huurder moet minstens een aktiewe gebruiker met die rol van MSP-administrateur behou.",
+      "lastRole": "’n Gebruiker moet minstens een rol behou. Wys eers ’n ander rol toe en verwyder dan hierdie een."
+    }
+  },
+  "reports": {
+    "actions": {
+      "exportCsv": "Voer CSV uit"
+    },
+    "errors": {
+      "load": "Hierdie verslag kon nie gelaai word nie. Probeer asseblief weer."
+    },
+    "warranty": {
+      "title": "Waarborgverval",
+      "description": "U toestelle gegroepeer volgens hul oorblywende waarborgdekking.",
+      "asOf": "Oorblywende waarborgdekking op {{date}}",
+      "empty": "Daar is nog geen waarborgdatum vir enige van u toestelle aangeteken nie.",
+      "truncated": "Die {{count}} toestelle waarvan die waarborge eerste verval, word gewys; die getalle hierbo sluit elke toestel in.",
+      "buckets": {
+        "expired": "Verval",
+        "d30": "Binne 30 dae",
+        "d60": "Binne 60 dae",
+        "d90": "Binne 90 dae",
+        "y1": "Binne 1 jaar",
+        "m18": "Binne 18 maande",
+        "later": "Later"
+      },
+      "columns": {
+        "device": "Toestel",
+        "serial": "Reeksnommer / bate-etiket",
+        "expiry": "Waarborg eindig",
+        "timeRemaining": "Oorblywende tyd",
+        "devices": "Toestelle"
+      },
+      "metrics": {
+        "total": "Toestelle met ’n waarborg",
+        "within90": "Binne 90 dae",
+        "withoutWarranty": "Geen waarborgdatum aangeteken nie"
+      },
+      "sections": {
+        "buckets": "Toestelle volgens oorblywende tyd",
+        "devices": "Toestelle volgens waarborgeinddatum"
+      }
+    },
+    "audits": {
+      "title": "Vestigingsoudits",
+      "description": "Wat tydens ’n rondgang by u vestiging gevind is, wat nie gevind is nie en wat nie daar verwag is nie.",
+      "detailTitle": "Vestigingsoudit",
+      "detailSubtitle": "{{location}} — {{date}}",
+      "intro": "Elke oudit lys die toestelle wat by ’n vestiging gevind is en dié wat nie gevind is nie.",
+      "empty": "U verskaffer het nog nie ’n vestigingsoudit met u gedeel nie.",
+      "emptyRestricted": "’n Vestigingsoudit dek elke toestel by ’n ligging en word dus slegs gewys aan mense wat al u toestelle kan sien. U toegang is tot sommige van hulle beperk.",
+      "truncated": "{{count}} toestelle word gewys, met enige ontbrekende of onverwagte toestelle eerste; die getalle hierbo dek die hele oudit.",
+      "noLocation": "Alle liggings",
+      "auditedOn": "Geoudit op {{date}}",
+      "unavailable": "Hierdie vestigingsoudit is nie meer beskikbaar nie.",
+      "sectionEmpty": "Niks in hierdie lys nie.",
+      "redactedDevice": "’n Toestel wat nie in u batelys is nie",
+      "sections": {
+        "present": "Toestelle gevind",
+        "missing": "Toestelle nie gevind nie",
+        "unexpected": "Toestelle wat nie hier verwag is nie"
+      },
+      "metrics": {
+        "expected": "Verwagte toestelle"
+      },
+      "columns": {
+        "result": "Resultaat",
+        "audited": "Geoudit"
+      }
+    },
+    "units": {
+      "hours": "{{value}} h",
+      "dash": "—",
+      "durationMinutes": "{{minutes}} min",
+      "durationHoursMinutes": "{{hours}} h {{minutes}} min",
+      "durationHours": "{{hours}} h"
+    },
+    "range": {
+      "lastDays": "Afgelope {{count}} dae",
+      "from": "Vanaf datum",
+      "to": "Tot datum",
+      "errors": {
+        "malformed": "Die pasgemaakte datumreeks kon nie gelees word nie. Kies albei datums weer.",
+        "backwards": "Die einddatum is voor die begindatum.",
+        "tooLong": "’n Pasgemaakte datumreeks kan hoogstens {{maxDays}} dae dek.",
+        "startsInFuture": "Die pasgemaakte datumreeks begin ná vandag, dus is daar nog niks om te rapporteer nie."
+      }
+    },
+    "serviceSummary": {
+      "title": "Diensopsomming",
+      "period": "{{start}} tot {{end}}",
+      "sections": {
+        "tickets": "Ondersteuningsversoeke",
+        "sla": "Diensvlakke",
+        "hours": "Ure per diens",
+        "buckets": "Vooruitbetaalde ure",
+        "projects": "Projekte",
+        "csat": "U terugvoer"
+      },
+      "metrics": {
+        "opened": "Geopen",
+        "closed": "Gesluit",
+        "openAtEnd": "Steeds oop",
+        "responseRate": "Betyds gereageer",
+        "resolutionRate": "Betyds opgelos",
+        "avgResponse": "Gemiddelde reaksietyd",
+        "avgResolution": "Gemiddelde oplossingstyd",
+        "totalHours": "Totale ure",
+        "billableHours": "Faktureerbare ure",
+        "projectsOpen": "Oop projekte",
+        "projectsCompleted": "Projekte wat in die tydperk voltooi is",
+        "csatPeriod": "Gemiddelde gradering",
+        "csatResponses": "Antwoorde",
+        "csatAllTime": "Algehele gemiddelde"
+      },
+      "bucketLine": "{{used}} van {{purchased}} gebruik — {{remaining}} oorblywend",
+      "rating": "{{value}} / 5",
+      "empty": {
+        "noHours": "Geen ure is in hierdie tydperk aangeteken nie.",
+        "noBuckets": "U het geen vooruitbetaalde urepoele nie.",
+        "noProjects": "Geen projekte in hierdie tydperk nie."
+      },
+      "omitted": "{{section}} is nie by hierdie verslag ingesluit nie.",
+      "hours": {
+        "noService": "Ander werk"
+      },
+      "description": "Ondersteuning, diensvlakke, ure en projekte vir u rekening.",
+      "noStatus": "Geen status",
+      "rollover": "Oorgedra: {{hours}}",
+      "completedInPeriod": "Voltooi in die tydperk",
+      "periodUsageNote": "Verbruik is vir die gekose tydperk. Toekennings gebruik die huidige kontrakopstelling; oorblywende ure word aan die einde van die tydperk bereken.",
+      "completionHistoryNote": "Voltooiings is op aangetekende statusveranderings gebaseer. Ouer projekte sonder geskiedenis word van die voltooiingstelling uitgesluit."
+    }
+  }
+}

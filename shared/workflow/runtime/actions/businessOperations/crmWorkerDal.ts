@@ -1,4 +1,7 @@
+import { invoiceTermSnapshot } from '../../../../billingClients/invoiceTermSnapshot';
+import { resolveInvoiceBillingTerms } from '../../../../billingClients/invoiceBillingTerms';
 import { assertQuoteLifecycleTransition, recordQuoteLifecycleTransition, transitionQuoteStatus, type QuoteLifecycleOptions } from '../../../../lib/quotes/quoteLifecycleEvents';
+import { withQuoteLineImage, type QuoteLineImage, type QuoteLineImageSource } from '../../../../lib/quotes/quoteLineImages';
 import type { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
 import { z } from 'zod';
@@ -16,7 +19,6 @@ import type {
 } from '@alga-psa/types';
 import { tenantDb } from '@alga-psa/db';
 import { withTransaction } from '@alga-psa/db';
-import { resolveUnitOfMeasure, withUnitCode } from '@alga-psa/core/unitOfMeasure';
 import {
   allocatedOneTimeAmountFor,
   getSelectedOneTimeItems,
@@ -26,13 +28,25 @@ import {
   resolveQuoteDiscountConversionShares,
   summarizeContractSide,
 } from '../../../../billingClients/quoteConversionDiscounts';
-import { resolveFixedMemberRatePair } from '../../../../billingClients/fixedMemberRate';
+import {
+  assertRecurringItemsConvertible,
+  insertQuoteContractLines,
+  insertRowsUsingExistingColumns,
+  resolveQuoteContractStartDate,
+} from '../../../../billingClients/quoteToContractLines';
+import {
+  MATERIAL_CLAIM_REASON,
+  quoteItemIdsAddedAsMaterials,
+  selectedOneTimeItemsNotMaterials,
+} from '../../../../billingClients/quoteMaterialClaims';
 import { allocateIncludedQuoteDiscounts } from '../../../../billingClients/quoteDiscountAllocation';
 import { deriveServiceTaxTreatment } from '../../../../billingClients/serviceTaxTreatment';
 import { getEffectiveTaxSourceForClient } from '../../../../billingClients/taxSettings';
 import { calculateTaxForAmount } from '../../../../billingClients/taxEngine';
 import { toQuoteTaxDate } from '../../../../billingClients/quoteTaxResolution';
 import { resolveQuoteConversionTax, type QuoteConversionTax } from '../../../../billingClients/quoteRowTax';
+import { resolveConvertedRecurringLineCadence } from '../../../../billingClients/convertedRecurringLineCadence';
+import { getClientBillingCycle } from '../../../../billingClients/clientCadenceLineFrequency';
 import { prepareQuoteTermsForDb } from '../../../../lib/quoteTerms';
 import { SharedNumberingService } from '../../../../services/numberingService';
 
@@ -525,6 +539,8 @@ export const QuoteActivity = {
  */
 export type QuoteItemCreateOptions = {
   catalogDescriptionSnapshot?: string | null;
+  /** The picture of the source line. Without it a product line takes the product's current picture. */
+  imageSnapshot?: QuoteLineImage;
 };
 
 // LEVERAGE: friction quote-item-dal-dup — this QuoteItem DAL duplicates
@@ -571,6 +587,10 @@ export const QuoteItem = {
     // crm.create_quote_from_template).
     let resolvedItem = { ...item } as Record<string, unknown> & { service_id?: string | null; quote_id: string; display_order?: number; unit_price?: number | null; quantity?: number | null; description?: string | null; service_item_kind?: string | null; cost?: number | null; cost_currency?: string | null; is_taxable?: boolean; tax_region?: string | null };
     delete (resolvedItem as { catalog_description?: string | null }).catalog_description;
+    delete resolvedItem.image_document_id;
+    delete resolvedItem.image_file_id;
+    delete resolvedItem.image_hidden;
+    let imageSource: QuoteLineImageSource | null = options.imageSnapshot ? { copyOf: options.imageSnapshot } : null;
 
     const snapshotFromOptions =
       options.catalogDescriptionSnapshot !== undefined
@@ -611,10 +631,15 @@ export const QuoteItem = {
           .select('rate')
           .first();
 
-        resolvedUnitPrice = priceRow ? Number(priceRow.rate) : Number(service.default_rate ?? 0);
+        if (!priceRow && service.default_rate == null) {
+          // No catalog price at all (never a price of 0): same refusal as the billing QuoteItem model.
+          throw new Error('Set an explicit price in the quote currency when no applicable catalog rate exists. Enter 0 if zero is intentional.');
+        }
+        resolvedUnitPrice = Number(priceRow ? priceRow.rate : service.default_rate);
       }
 
       const resolvedItemKind = resolvedItem.service_item_kind ?? service.item_kind ?? 'service';
+      if (!imageSource && service.item_kind === 'product') imageSource = { productId: item.service_id };
 
       // Catalog-description snapshot policy: a trusted server-internal copy flow
       // that supplies `options.catalogDescriptionSnapshot` keeps that value
@@ -674,18 +699,20 @@ export const QuoteItem = {
     const totalPrice = quantity * unitPrice;
     const displayOrder = resolvedItem.display_order ?? await getNextQuoteItemDisplayOrder(knexOrTrx, tenant, item.quote_id);
 
-    const [createdItem] = await tenantScopedTable(knexOrTrx, tenant, 'quote_items')
-      .insert({
-        tenant,
-        ...resolvedItem,
-        quantity,
-        unit_price: unitPrice,
-        total_price: totalPrice,
-        net_amount: totalPrice,
-        tax_amount: 0,
-        display_order: displayOrder,
-      })
-      .returning('*');
+    const [createdItem] = await withQuoteLineImage(knexOrTrx, tenant, imageSource, async (conn, image) =>
+      tenantScopedTable(conn, tenant, 'quote_items')
+        .insert({
+          tenant,
+          ...resolvedItem,
+          ...image,
+          quantity,
+          unit_price: unitPrice,
+          total_price: totalPrice,
+          net_amount: totalPrice,
+          tax_amount: 0,
+          display_order: displayOrder,
+        })
+        .returning('*'));
 
     await recalculateQuoteFinancials(knexOrTrx, tenant, item.quote_id);
 
@@ -816,41 +843,6 @@ export async function getQuoteApprovalWorkflowSettings(
   };
 }
 
-const tableColumnCache = new Map<string, Set<string>>();
-
-async function getTableColumns(
-  knexOrTrx: Knex | Knex.Transaction,
-  tableName: string
-): Promise<Set<string>> {
-  const cached = tableColumnCache.get(tableName);
-  if (cached) {
-    return cached;
-  }
-
-  const columnInfo = await knexOrTrx(tableName).columnInfo();
-  const columns = new Set(Object.keys(columnInfo));
-  tableColumnCache.set(tableName, columns);
-  return columns;
-}
-
-async function insertRowsUsingExistingColumns(
-  knexOrTrx: Knex | Knex.Transaction,
-  tenant: string,
-  tableName: string,
-  rows: Record<string, unknown>[]
-): Promise<void> {
-  if (rows.length === 0) {
-    return;
-  }
-
-  const columns = await getTableColumns(knexOrTrx, tableName);
-  const filteredRows = rows.map((row) => Object.fromEntries(
-    Object.entries(row).filter(([key, value]) => columns.has(key) && value !== undefined)
-  ));
-
-  await tenantScopedTable(knexOrTrx, tenant, tableName).insert(filteredRows);
-}
-
 export interface QuoteToContractConversionResult {
   quote: IQuote;
   contract: IContract;
@@ -924,61 +916,6 @@ async function resolveLocationNames(
   return map;
 }
 
-interface ContractLineMapping {
-  item: IQuoteItem;
-  contractLineId: string;
-  contractLineType: 'Fixed' | 'Hourly' | 'Usage';
-}
-
-function mapQuoteItemToContractLineType(item: IQuoteItem): 'Fixed' | 'Hourly' | 'Usage' {
-  if (item.billing_method === 'hourly') {
-    return 'Hourly';
-  }
-
-  if (item.billing_method === 'usage') {
-    return 'Usage';
-  }
-
-  return 'Fixed';
-}
-
-function getContractLineBillingTiming(item: IQuoteItem): 'arrears' | 'advance' {
-  return item.billing_method === 'hourly' || item.billing_method === 'usage'
-    ? 'arrears'
-    : 'advance';
-}
-
-/**
- * Service category per quoted service. Converted contract lines must carry the
- * catalog category so category-based billing splits see them like any other line.
- */
-async function resolveServiceCategoryIds(
-  knexOrTrx: Knex | Knex.Transaction,
-  tenant: string,
-  items: IQuoteItem[]
-): Promise<Map<string, string | null>> {
-  const serviceIds = Array.from(
-    new Set(
-      items
-        .map((item) => item.service_id)
-        .filter((id): id is string => typeof id === 'string' && id.length > 0)
-    )
-  );
-
-  if (serviceIds.length === 0) {
-    return new Map();
-  }
-
-  const rows = await tenantScopedTable(knexOrTrx, tenant, 'service_catalog')
-    .whereIn('service_id', serviceIds)
-    .select('service_id', 'category_id');
-
-  return new Map(rows.map((row: { service_id: string; category_id: string | null }) => [
-    row.service_id,
-    row.category_id ?? null,
-  ]));
-}
-
 export async function buildQuoteConversionPreview(
   quote: IQuote,
   knexOrTrx?: Knex | Knex.Transaction,
@@ -986,7 +923,10 @@ export async function buildQuoteConversionPreview(
 ): Promise<QuoteConversionPreview> {
   const quoteItems = quote.quote_items ?? [];
   const recurringItems = getSelectedRecurringItems(quoteItems);
-  const oneTimeItems = getSelectedOneTimeItems(quoteItems);
+  const materialItemIds = knexOrTrx && (tenant ?? quote.tenant)
+    ? await quoteItemIdsAddedAsMaterials(knexOrTrx, (tenant ?? quote.tenant) as string, quoteItems.map((item) => item.quote_item_id))
+    : new Set<string>();
+  const oneTimeItems = selectedOneTimeItemsNotMaterials(quoteItems, materialItemIds);
   const recurringIds = new Set(recurringItems.map((item) => item.quote_item_id));
   const oneTimeIds = new Set(oneTimeItems.map((item) => item.quote_item_id));
   const shares = resolveQuoteDiscountConversionShares(quoteItems);
@@ -1042,7 +982,9 @@ export async function buildQuoteConversionPreview(
     }
 
     let reason = 'Item is not eligible for conversion';
-    if (item.is_optional && item.is_selected !== true) {
+    if (materialItemIds.has(item.quote_item_id)) {
+      reason = MATERIAL_CLAIM_REASON;
+    } else if (item.is_optional && item.is_selected !== true) {
       reason = 'Optional item was not selected by the client';
     } else if (item.is_discount && item.is_recurring) {
       reason = 'Recurring discount rows are not converted as their own line; the discount is applied through the items it targets';
@@ -1159,16 +1101,31 @@ async function convertQuoteToDraftContractRecords(
     throw new Error('Quote does not contain any recurring items selected for contract conversion');
   }
 
+  // Same refusal as the UI path: a recurring item with no catalog service
+  // becomes a Fixed line the engine cannot bill (FIXED_LINE_NO_SERVICES).
+  assertRecurringItemsConvertible(recurringItems);
+
   const billingFrequency = recurringItems[0]?.billing_frequency || 'monthly';
 
   if (!quote.client_id) {
     throw new Error('Quotes must be linked to a client before they can be converted to a contract');
   }
 
+  // Resolve every item before the first write, including hourly and usage items.
+  // A divergent item must not move matching siblings off the client's schedule.
+  const clientBillingCycle = await getClientBillingCycle(knexOrTrx, tenant, quote.client_id);
+  const convertedCadences = recurringItems.map((item) => resolveConvertedRecurringLineCadence({
+    clientBillingCycle,
+    quotedBillingFrequency: item.billing_frequency || billingFrequency,
+    quoteItemName: item.description || item.quote_item_id,
+  }));
+
   const contract = await Contract.create(knexOrTrx, tenant, {
     contract_name: quote.title,
     contract_description: quote.description ?? null,
-    billing_frequency: billingFrequency,
+    // The header records the cadence that actually bills, which under the
+    // client's schedule is that client's cycle, not the quoted frequency.
+    billing_frequency: convertedCadences[0].billing_frequency,
     currency_code: quote.currency_code,
     is_active: false,
     status: 'draft',
@@ -1182,151 +1139,24 @@ async function convertQuoteToDraftContractRecords(
   } as Omit<IContract, 'contract_id'>);
 
   const nowIso = new Date().toISOString();
-  // LEVERAGE: pattern quote-to-contract-conversion — contract line/config construction below is still duplicated with packages/billing quoteConversionService (discount carry-over and item selection are now shared)
-  const contractLineMappings: ContractLineMapping[] = recurringItems.map((item) => ({
-    item,
-    contractLineId: uuidv4(),
-    contractLineType: mapQuoteItemToContractLineType(item),
-  }));
-  const categoryByServiceId = await resolveServiceCategoryIds(knexOrTrx, tenant, recurringItems);
-
-  await tenantScopedTable(knexOrTrx, tenant, 'contract_lines').insert(
-    contractLineMappings.map(({ item, contractLineId, contractLineType }, index) => ({
-      tenant,
-      contract_line_id: contractLineId,
-      contract_id: contract.contract_id,
-      contract_line_name: item.service_name || item.description,
-      description: item.description,
-      billing_frequency: item.billing_frequency || billingFrequency,
-      is_custom: true,
-      contract_line_type: contractLineType,
-      billing_timing: getContractLineBillingTiming(item),
-      display_order: index,
-      service_category: item.service_id ? (categoryByServiceId.get(item.service_id) ?? null) : null,
-      custom_rate: contractLineType === 'Fixed' ? item.unit_price : null,
-      enable_proration: false,
-      billing_cycle_alignment: 'start',
-      minimum_billable_time: contractLineType === 'Hourly' ? 15 : null,
-      round_up_to_nearest: contractLineType === 'Hourly' ? 15 : null,
-      is_active: true,
-      location_id: item.location_id ?? null,
-      created_at: nowIso,
-      updated_at: nowIso,
-    }))
-  );
-
-  const configRows = contractLineMappings
-    .filter(({ item }) => Boolean(item.service_id))
-    .map(({ item, contractLineId, contractLineType }) => ({
-      item,
-      contractLineId,
-      contractLineType,
-      configId: uuidv4(),
-      serviceId: item.service_id as string,
-    }));
-
-  await insertRowsUsingExistingColumns(
-    knexOrTrx,
-    tenant,
-    'contract_line_services',
-    configRows.map(({ contractLineId, serviceId, item }) => ({
-      tenant,
-      contract_line_id: contractLineId,
-      service_id: serviceId,
-      quantity: item.quantity,
-      custom_rate: item.unit_price,
-      created_at: nowIso,
-      updated_at: nowIso,
-    }))
-  );
-
-  if (configRows.length > 0) {
-    await tenantScopedTable(knexOrTrx, tenant, 'contract_line_service_configuration').insert(
-      configRows.map(({ configId, contractLineId, contractLineType, serviceId, item }) => ({
-        tenant,
-        config_id: configId,
-        contract_line_id: contractLineId,
-        service_id: serviceId,
-        configuration_type: contractLineType,
-        custom_rate: item.unit_price,
-        quantity: item.quantity,
-        created_at: nowIso,
-        updated_at: nowIso,
-      }))
-    );
-  }
-
-  const fixedConfigRows = configRows.filter((row) => row.contractLineType === 'Fixed');
-  if (fixedConfigRows.length > 0) {
-    await tenantScopedTable(knexOrTrx, tenant, 'contract_line_service_fixed_config').insert(
-      fixedConfigRows.map(({ configId, item }) => ({
-        tenant,
-        config_id: configId,
-        // Stamp per_unit only; the quote-quantity defect on this path is out of scope.
-        ...resolveFixedMemberRatePair({ base_rate: item.unit_price, base_rate_basis: 'per_unit' }),
-        created_at: nowIso,
-        updated_at: nowIso,
-      }))
-    );
-  }
-
-  const hourlyConfigRows = configRows.filter((row) => row.contractLineType === 'Hourly');
-  if (hourlyConfigRows.length > 0) {
-    await tenantScopedTable(knexOrTrx, tenant, 'contract_line_service_hourly_config').insert(
-      hourlyConfigRows.map(({ configId }) => ({
-        tenant,
-        config_id: configId,
-        minimum_billable_time: 15,
-        round_up_to_nearest: 15,
-        enable_overtime: false,
-        overtime_rate: null,
-        overtime_threshold: null,
-        enable_after_hours_rate: false,
-        after_hours_multiplier: null,
-        created_at: nowIso,
-        updated_at: nowIso,
-      }))
-    );
-
-    await tenantScopedTable(knexOrTrx, tenant, 'contract_line_service_hourly_configs').insert(
-      hourlyConfigRows.map(({ configId, item }) => ({
-        tenant,
-        config_id: configId,
-        hourly_rate: item.unit_price,
-        minimum_billable_time: 15,
-        round_up_to_nearest: 15,
-        created_at: nowIso,
-        updated_at: nowIso,
-      }))
-    );
-  }
-
-  const usageConfigRows = configRows.filter((row) => row.contractLineType === 'Usage');
-  if (usageConfigRows.length > 0) {
-    await tenantScopedTable(knexOrTrx, tenant, 'contract_line_service_usage_config').insert(
-      usageConfigRows.map(({ configId, item }) => ({
-        tenant,
-        config_id: configId,
-        ...withUnitCode({
-          unit_of_measure: item.unit_of_measure || resolveUnitOfMeasure({ fallback: 'C62' }).label,
-          unit_code: item.unit_code ?? null,
-        }),
-        enable_tiered_pricing: false,
-        minimum_usage: 0,
-        base_rate: item.unit_price,
-        created_at: nowIso,
-        updated_at: nowIso,
-      }))
-    );
-  }
+  // Lines, services, configuration and the typed fixed/hourly/usage rows come
+  // from the one shared builder the UI conversion service also calls.
+  const { contractLineIdByBaseQuoteItemId } = await insertQuoteContractLines(knexOrTrx, tenant, {
+    recurringItems,
+    contractId: contract.contract_id,
+    billingFrequency,
+    clientBillingCycle,
+    nowIso,
+  });
 
   const clientContractId = uuidv4();
+  const clientContractStartDate = await resolveQuoteContractStartDate(knexOrTrx, tenant, quote, nowIso);
   await tenantScopedTable(knexOrTrx, tenant, 'client_contracts').insert({
     tenant,
     client_contract_id: clientContractId,
     client_id: quote.client_id,
     contract_id: contract.contract_id,
-    start_date: quote.accepted_at || quote.quote_date || nowIso,
+    start_date: clientContractStartDate,
     end_date: null,
     // Draft contracts keep an inactive assignment until Set to Active; lines are always enabled.
     is_active: false,
@@ -1338,10 +1168,8 @@ async function convertQuoteToDraftContractRecords(
   // (same shared implementation as packages/billing quoteConversionService).
   await insertContractLineDiscounts(knexOrTrx, tenant, {
     clientContractId,
-    startDate: new Date(quote.accepted_at || quote.quote_date || nowIso).toISOString().slice(0, 10),
-    contractLineIdByBaseQuoteItemId: new Map(
-      contractLineMappings.map(({ item, contractLineId }) => [item.quote_item_id, contractLineId] as const),
-    ),
+    startDate: clientContractStartDate,
+    contractLineIdByBaseQuoteItemId,
     planned: planContractLineDiscounts(quote.quote_items ?? [], billingFrequency),
     nowIso,
   });
@@ -1420,7 +1248,11 @@ async function convertQuoteToDraftInvoiceRecords(
   // `tax_unresolved` flag.
   const { rowTaxes: freshRowTaxes } = await resolveQuoteConversionTaxOrRefuse(knexOrTrx, tenant, quote);
 
-  const oneTimeItems = getSelectedOneTimeItems(quote.quote_items ?? []);
+  // Lines added to a ticket or project as materials bill there, never here as well.
+  const materialItemIds = await quoteItemIdsAddedAsMaterials(
+    knexOrTrx, tenant, (quote.quote_items ?? []).map((item) => item.quote_item_id),
+  );
+  const oneTimeItems = selectedOneTimeItemsNotMaterials(quote.quote_items ?? [], materialItemIds);
   if (oneTimeItems.length === 0) {
     throw new Error('Quote does not contain any one-time items selected for invoice conversion');
   }
@@ -1452,13 +1284,18 @@ async function convertQuoteToDraftInvoiceRecords(
     quote.client_id,
   );
   const delegatesTax = clientTaxSource === 'external';
+  const issueDate: unknown = quote.accepted_at || quote.quote_date || nowIso;
+  const terms = await resolveInvoiceBillingTerms(knexOrTrx, tenant, quote.client_id,
+    issueDate instanceof Date ? issueDate.toISOString() : String(issueDate));
   await tenantScopedTable(knexOrTrx, tenant, 'invoices').insert({
     tenant,
     invoice_id: invoiceId,
     client_id: quote.client_id,
     po_number: quote.po_number ?? null,
-    invoice_date: quote.accepted_at || quote.quote_date || nowIso,
-    due_date: quote.accepted_at || quote.quote_date || nowIso,
+    invoice_date: issueDate,
+    ...invoiceTermSnapshot(terms),
+    billing_profile_id: terms.billingProfileId,
+    payment_method: terms.paymentMethod,
     subtotal: 0,
     tax: 0,
     total_amount: 0,

@@ -2,6 +2,7 @@
 
 import { withAuth } from '@alga-psa/auth';
 import { createTenantKnex, tenantDb } from '@alga-psa/db';
+import { normalizeClientContract } from '@alga-psa/shared/billingClients/clientContracts';
 import type { IUserWithRoles } from '@alga-psa/types';
 
 export interface ClientLicenseContractSummary {
@@ -50,7 +51,9 @@ export const getClientLicenses = withAuth(
         'cc.start_date as startDate',
         'cc.end_date as endDate',
         'cc.is_active as isActive',
-        'cc.renewal_mode as renewalMode',
+        'cc.renewal_mode',
+        'cc.use_tenant_renewal_defaults',
+        'dbs.default_renewal_mode as tenant_default_renewal_mode',
         'da.document_id as licenseDocumentId'
       )
       .orderBy('cc.start_date', 'desc');
@@ -61,6 +64,7 @@ export const getClientLicenses = withAuth(
         join.andOnVal('da.entity_type', 'contract');
       },
     });
+    scopedDb.tenantJoin(rowsQuery, 'default_billing_settings as dbs', 'cc.tenant', 'dbs.tenant', { type: 'left' });
     const rows = await rowsQuery;
 
     return rows.map((row: any) => {
@@ -76,7 +80,7 @@ export const getClientLicenses = withAuth(
         startDate: row.startDate instanceof Date ? row.startDate.toISOString() : String(row.startDate),
         endDate: row.endDate ? (row.endDate instanceof Date ? row.endDate.toISOString() : String(row.endDate)) : null,
         status: row.isActive ? 'active' : 'inactive',
-        renewalMode: row.renewalMode ?? 'none',
+        renewalMode: normalizeClientContract(row).effective_renewal_mode ?? 'manual',
         licenseDocumentId: row.licenseDocumentId ?? null,
       };
     });

@@ -50,8 +50,6 @@ import {
   updateRmmAlertPollingSettings,
   type RmmAlertRuleFormOptions,
 } from "../../../actions/integrations/rmmAlertRuleActions";
-import type { IClient } from "@alga-psa/types";
-import { getIntegrationClients } from "../../../actions/clientLookupActions";
 import {
   ChevronUp,
   ChevronDown,
@@ -422,9 +420,10 @@ interface RuleEditorDialogProps {
   saving: boolean;
   formOptions: RmmAlertRuleFormOptions | null;
   /**
-   * Providers with no outbound alert-reset surface (UniFi: offline alerts are
-   * derived, there is nothing to reset on the provider side) hide the
-   * "reset alert when ticket closes" switch rather than offer a dead control.
+   * Providers with no outbound alert-reset surface (UniFi and Action1: their
+   * alerts are derived from observed conditions, so there is nothing to reset
+   * on the provider side) hide the "reset alert when ticket closes" switch
+   * rather than offer a dead control. See PROVIDERS_WITHOUT_ALERT_RESET.
    */
   hideResetOnClose?: boolean;
 }
@@ -474,7 +473,7 @@ function RuleEditorDialog({
         {saving ? (
           <>
             <RefreshCw className="mr-2 h-4 w-4 animate-spin" />
-            {t("integrations.rmm.alertAutomation.actions.saving")}
+            {t("common:actions.saving")}
           </>
         ) : (
           <>
@@ -803,8 +802,6 @@ interface WindowEditorDialogProps {
   setFormState: React.Dispatch<React.SetStateAction<WindowFormState>>;
   onSave: () => Promise<void>;
   saving: boolean;
-  clients: IClient[];
-  clientsLoading: boolean;
   clientFilterState: "all" | "active" | "inactive";
   setClientFilterState: React.Dispatch<
     React.SetStateAction<"all" | "active" | "inactive">
@@ -823,8 +820,6 @@ function WindowEditorDialog({
   setFormState: setF,
   onSave,
   saving,
-  clients,
-  clientsLoading,
   clientFilterState,
   setClientFilterState,
   clientTypeFilter,
@@ -873,7 +868,7 @@ function WindowEditorDialog({
         {saving ? (
           <>
             <RefreshCw className="mr-2 h-4 w-4 animate-spin" />
-            {t("integrations.rmm.alertAutomation.actions.saving")}
+            {t("common:actions.saving")}
           </>
         ) : (
           <>
@@ -945,18 +940,13 @@ function WindowEditorDialog({
             </Label>
             <ClientPicker
               id="win-client-picker"
-              clients={clients}
               selectedClientId={f.clientId}
               onSelect={(id) => setF((p) => ({ ...p, clientId: id }))}
               filterState={clientFilterState}
               onFilterStateChange={setClientFilterState}
               clientTypeFilter={clientTypeFilter}
               onClientTypeFilterChange={setClientTypeFilter}
-              placeholder={
-                clientsLoading
-                  ? t("integrations.rmm.alertAutomation.scope.loadingClients")
-                  : t("integrations.rmm.alertAutomation.scope.allClients")
-              }
+              placeholder={t("integrations.rmm.alertAutomation.scope.allClients")}
               fitContent
               triggerVariant="outline"
               triggerSize="sm"
@@ -1111,7 +1101,17 @@ function WindowEditorDialog({
 // ---------------------------------------------------------------------------
 
 // LEVERAGE: pattern rmm-provider-registration — provider lists are hand-maintained per capability
-const POLLING_PROVIDERS = new Set(["ninjaone", "tacticalrmm", "unifi", "datto"]);
+const POLLING_PROVIDERS = new Set(["ninjaone", "tacticalrmm", "unifi", "datto", "xcitium"]);
+
+/**
+ * Providers whose alerts are derived from an observed condition rather than
+ * fetched from a provider-side alert record (UniFi device state, Xcitium
+ * monitor state, Action1 condition evaluation): there is no outbound adapter
+ * to reset (see resolveAdapter in rmmAlertTicketClosedSubscriber), the
+ * condition clears itself, and the switch is hidden instead of stored dead.
+ */
+// LEVERAGE: pattern rmm-provider-registration — provider lists are hand-maintained per capability
+const PROVIDERS_WITHOUT_ALERT_RESET = new Set(["unifi", "xcitium", "action1"]);
 
 export function RmmAlertAutomationSettings({
   integrationId,
@@ -1156,8 +1156,6 @@ export function RmmAlertAutomationSettings({
   >(null);
   const [deletingWindow, setDeletingWindow] = React.useState(false);
 
-  const [clients, setClients] = React.useState<IClient[]>([]);
-  const [clientsLoading, setClientsLoading] = React.useState(false);
   const [clientFilterState, setClientFilterState] = React.useState<
     "all" | "active" | "inactive"
   >("active");
@@ -1231,22 +1229,6 @@ export function RmmAlertAutomationSettings({
     void load();
   }, [load]);
 
-  // Load clients for window scope picker
-  React.useEffect(() => {
-    const run = async () => {
-      setClientsLoading(true);
-      try {
-        const data = await getIntegrationClients(true);
-        setClients(data as IClient[]);
-      } catch {
-        setClients([]);
-      } finally {
-        setClientsLoading(false);
-      }
-    };
-    void run();
-  }, []);
-
   // ── rule CRUD ─────────────────────────────────────────────────────────────
   const openAddRule = () => {
     setEditingRule(null);
@@ -1264,8 +1246,11 @@ export function RmmAlertAutomationSettings({
     setSavingRule(true);
     try {
       const { conditions, actions } = formToRuleInput(ruleForm);
-      // The reset-on-close switch is hidden for UniFi (alerts are derived, nothing to reset provider-side).
-      if (provider === "unifi") actions.resetAlertOnTicketClose = false;
+      // The reset-on-close switch is hidden for derived-condition providers
+      // (alerts are observed, so there is nothing to reset provider-side).
+      if (PROVIDERS_WITHOUT_ALERT_RESET.has(provider)) {
+        actions.resetAlertOnTicketClose = false;
+      }
       let res;
       if (editingRule) {
         res = await updateRmmAlertRule({
@@ -1904,7 +1889,7 @@ export function RmmAlertAutomationSettings({
               {savingPolling ? (
                 <>
                   <RefreshCw className="mr-2 h-4 w-4 animate-spin" />
-                  {t("integrations.rmm.alertAutomation.actions.saving")}
+                  {t("common:actions.saving")}
                 </>
               ) : (
                 <>
@@ -1933,7 +1918,7 @@ export function RmmAlertAutomationSettings({
         onSave={handleSaveRule}
         saving={savingRule}
         formOptions={formOptions}
-        hideResetOnClose={provider === "unifi"}
+        hideResetOnClose={PROVIDERS_WITHOUT_ALERT_RESET.has(provider)}
       />
 
       {/* ── Window editor dialog ──────────────────────────────────────────── */}
@@ -1951,8 +1936,6 @@ export function RmmAlertAutomationSettings({
         setFormState={setWindowForm}
         onSave={handleSaveWindow}
         saving={savingWindow}
-        clients={clients}
-        clientsLoading={clientsLoading}
         clientFilterState={clientFilterState}
         setClientFilterState={setClientFilterState}
         clientTypeFilter={clientTypeFilter}

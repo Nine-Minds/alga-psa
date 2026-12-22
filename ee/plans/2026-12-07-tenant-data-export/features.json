@@ -1,0 +1,1034 @@
+[
+  {
+    "id": "F001",
+    "description": "Migration creates tenant_export_jobs with PK (tenant, export_job_id), distributed on tenant, no RLS",
+    "implemented": true,
+    "commitGroup": "export-jobs-schema",
+    "prdRefs": [
+      "Data"
+    ]
+  },
+  {
+    "id": "F002",
+    "description": "Partial unique index allows at most one queued or running export per tenant",
+    "implemented": true,
+    "commitGroup": "export-jobs-schema",
+    "prdRefs": [
+      "Data"
+    ]
+  },
+  {
+    "id": "F003",
+    "description": "Migration creates tenant_export_downloads with PK (tenant, download_id), distributed on tenant",
+    "implemented": true,
+    "commitGroup": "export-jobs-schema",
+    "prdRefs": [
+      "Data"
+    ]
+  },
+  {
+    "id": "F004",
+    "description": "Typed repository for export jobs: create, claim, update progress, complete, fail, cancel, expire; every query tenant-scoped via tenantDb",
+    "implemented": true,
+    "commitGroup": "export-jobs-schema",
+    "prdRefs": [
+      "FR1"
+    ]
+  },
+  {
+    "id": "F005",
+    "description": "AmpExportService exposes a tenant-owner export that produces the full workspace catalog without the co-managed admission boundary",
+    "implemented": true,
+    "commitGroup": "export-profile",
+    "prdRefs": [
+      "FR6"
+    ]
+  },
+  {
+    "id": "F006",
+    "description": "Workspace exclusions are driven by an export profile; the co-managed profile keeps today's behaviour exactly",
+    "implemented": true,
+    "commitGroup": "export-profile",
+    "prdRefs": [
+      "FR6"
+    ]
+  },
+  {
+    "id": "F007",
+    "description": "Tenant-owner profile includes private and draft documents and their files",
+    "implemented": true,
+    "commitGroup": "export-profile",
+    "prdRefs": [
+      "FR6"
+    ]
+  },
+  {
+    "id": "F008",
+    "description": "Tenant-owner profile in Phase 1 excludes commercial time records and declares a commercial exclusion",
+    "implemented": true,
+    "commitGroup": "export-profile",
+    "prdRefs": [
+      "FR7"
+    ]
+  },
+  {
+    "id": "F009",
+    "description": "Every profile emits an explicit secret exclusion for the credential vault",
+    "implemented": true,
+    "commitGroup": "export-profile",
+    "prdRefs": [
+      "Security"
+    ]
+  },
+  {
+    "id": "F010",
+    "description": "Export without files produces records only and declares that files were not requested",
+    "implemented": true,
+    "commitGroup": "export-profile",
+    "prdRefs": [
+      "FR11"
+    ]
+  },
+  {
+    "id": "F011",
+    "description": "exportWith reports cumulative progress through core keyset pages and workspace entities, including current entity, rows read and files staged",
+    "implemented": true,
+    "commitGroup": "export-profile",
+    "prdRefs": [
+      "FR12"
+    ]
+  },
+  {
+    "id": "F012",
+    "description": "exportWith checks cancellation before and after bounded core reads, between workspace entities and between files, and aborts cleanly",
+    "implemented": true,
+    "commitGroup": "export-profile",
+    "prdRefs": [
+      "FR13"
+    ]
+  },
+  {
+    "id": "F013",
+    "description": "Row and byte limits raise typed errors naming the limit and entity; core and workspace entities enforce the same 500,000-row writer ceiling, with core native keyset pages limited to 1,000 rows",
+    "implemented": true,
+    "commitGroup": "export-profile",
+    "prdRefs": [
+      "FR18"
+    ]
+  },
+  {
+    "id": "F014",
+    "description": "CSV bundle writer produces a ZIP with one <entity>.csv per non-empty entity from AmpPackageRows",
+    "implemented": true,
+    "commitGroup": "csv-bundle",
+    "prdRefs": [
+      "FR9"
+    ]
+  },
+  {
+    "id": "F015",
+    "description": "Bundle contains manifest.json with package id, snapshot window, producer version and per-entity counts",
+    "implemented": true,
+    "commitGroup": "csv-bundle",
+    "prdRefs": [
+      "FR9"
+    ]
+  },
+  {
+    "id": "F016",
+    "description": "Bundle contains exclusions.csv and a README.txt describing the layout",
+    "implemented": true,
+    "commitGroup": "csv-bundle",
+    "prdRefs": [
+      "FR9"
+    ]
+  },
+  {
+    "id": "F017",
+    "description": "With files included, bytes are written under files/ and files.csv maps each file record to its path; native path columns on other entities are preserved",
+    "implemented": true,
+    "commitGroup": "csv-bundle",
+    "prdRefs": [
+      "FR9"
+    ]
+  },
+  {
+    "id": "F018",
+    "description": "CSV output is UTF-8 with BOM, RFC 4180 quoting and ISO-8601 timestamps",
+    "implemented": true,
+    "commitGroup": "csv-bundle",
+    "prdRefs": [
+      "FR10"
+    ]
+  },
+  {
+    "id": "F019",
+    "description": "Reference columns carry the referenced record id and a display-name column where the snapshot has a name",
+    "implemented": true,
+    "commitGroup": "csv-bundle",
+    "prdRefs": [
+      "FR10"
+    ]
+  },
+  {
+    "id": "F020",
+    "description": "Cells starting with = + - @ tab or CR are neutralised against formula injection",
+    "implemented": true,
+    "commitGroup": "csv-bundle",
+    "prdRefs": [
+      "Security"
+    ]
+  },
+  {
+    "id": "F021",
+    "description": "File bytes are streamed to disk and never buffered whole; row memory is bounded by the per-entity export budget. Whole-snapshot heap growth is not yet proven (T023)",
+    "implemented": true,
+    "commitGroup": "csv-bundle",
+    "prdRefs": [
+      "NFR"
+    ]
+  },
+  {
+    "id": "F022",
+    "description": "File names inside the bundle are sanitised and de-duplicated so no entry escapes files/",
+    "implemented": true,
+    "commitGroup": "csv-bundle",
+    "prdRefs": [
+      "Security"
+    ]
+  },
+  {
+    "id": "F023",
+    "description": "tenant_export job handler registered for the pg-boss runner and the Temporal runner",
+    "implemented": true,
+    "commitGroup": "export-runner",
+    "prdRefs": [
+      "FR4"
+    ]
+  },
+  {
+    "id": "F024",
+    "description": "Handler takes one snapshot and generates every requested format from it",
+    "implemented": true,
+    "commitGroup": "export-runner",
+    "prdRefs": [
+      "FR5"
+    ]
+  },
+  {
+    "id": "F025",
+    "description": "Handler validates the AMP artifact with the SDK validator before completing",
+    "implemented": true,
+    "commitGroup": "export-runner",
+    "prdRefs": [
+      "FR8"
+    ]
+  },
+  {
+    "id": "F026",
+    "description": "Handler persists progress to the job row while running",
+    "implemented": true,
+    "commitGroup": "export-runner",
+    "prdRefs": [
+      "FR12"
+    ]
+  },
+  {
+    "id": "F027",
+    "description": "Handler stores each artifact outside user-visible documents, records file id/size/sha256, and releases durable pre-write upload ownership atomically with the export inventory commit",
+    "implemented": true,
+    "commitGroup": "export-runner",
+    "prdRefs": [
+      "FR14"
+    ]
+  },
+  {
+    "id": "F028",
+    "description": "Handler honours cancel_requested_at, deletes partial artifacts and ends as cancelled",
+    "implemented": true,
+    "commitGroup": "export-runner",
+    "prdRefs": [
+      "FR13"
+    ]
+  },
+  {
+    "id": "F029",
+    "description": "Handler logs technical failures, records safe localized failure codes and parameters, redacts legacy unknown diagnostics on reads, and frees the tenant slot",
+    "implemented": true,
+    "commitGroup": "export-runner",
+    "prdRefs": [
+      "FR18"
+    ]
+  },
+  {
+    "id": "F030",
+    "description": "History reads and retention recover dead export workers without requiring a user to reopen the screen",
+    "implemented": true,
+    "commitGroup": "export-runner",
+    "prdRefs": [
+      "FR19"
+    ]
+  },
+  {
+    "id": "F031",
+    "description": "Completed job stores row counts, exclusion summary, package id and expires_at",
+    "implemented": true,
+    "commitGroup": "export-runner",
+    "prdRefs": [
+      "FR1"
+    ]
+  },
+  {
+    "id": "F032",
+    "description": "Temporary directories are removed on success, failure and cancel",
+    "implemented": true,
+    "commitGroup": "export-runner",
+    "prdRefs": [
+      "NFR"
+    ]
+  },
+  {
+    "id": "F033",
+    "description": "Scheduled cleanup includes suspended tenants, deletes expired artifacts and discovers older files absent from job inventories using server-owned metadata",
+    "implemented": true,
+    "commitGroup": "retention",
+    "prdRefs": [
+      "FR15"
+    ]
+  },
+  {
+    "id": "F034",
+    "description": "Cleanup is idempotent, retries failed deletions, covers expired history with omitted files and tolerates already-missing artifacts",
+    "implemented": true,
+    "commitGroup": "retention",
+    "prdRefs": [
+      "FR15"
+    ]
+  },
+  {
+    "id": "F035",
+    "description": "Estimate action returns per-entity record counts, total file bytes and whether AMP limits are exceeded",
+    "implemented": true,
+    "commitGroup": "export-api",
+    "prdRefs": [
+      "FR17"
+    ]
+  },
+  {
+    "id": "F036",
+    "description": "Start action requires import_export:manage, claims the tenant slot atomically and schedules the job; runner initialization and resolution failures release the unscheduled slot",
+    "implemented": true,
+    "commitGroup": "export-api",
+    "prdRefs": [
+      "FR3"
+    ]
+  },
+  {
+    "id": "F037",
+    "description": "Start action refuses a second export while one is queued or running",
+    "implemented": true,
+    "commitGroup": "export-api",
+    "prdRefs": [
+      "FR3"
+    ]
+  },
+  {
+    "id": "F038",
+    "description": "List and detail actions require import_export:read and return only the caller's tenant",
+    "implemented": true,
+    "commitGroup": "export-api",
+    "prdRefs": [
+      "FR20"
+    ]
+  },
+  {
+    "id": "F039",
+    "description": "Cancel action requires import_export:manage and only affects queued or running exports",
+    "implemented": true,
+    "commitGroup": "export-api",
+    "prdRefs": [
+      "FR13"
+    ]
+  },
+  {
+    "id": "F040",
+    "description": "Download route streams an artifact for a completed, unexpired export",
+    "implemented": true,
+    "commitGroup": "export-api",
+    "prdRefs": [
+      "FR14"
+    ]
+  },
+  {
+    "id": "F041",
+    "description": "Download route re-checks permission, tenant and same-origin, refuses client-portal users and binds file/job/format; generic storage readers, metadata replacement and deletion reject tenant-export artifacts",
+    "implemented": true,
+    "commitGroup": "export-api",
+    "prdRefs": [
+      "Security"
+    ]
+  },
+  {
+    "id": "F042",
+    "description": "Download route sets no-store, nosniff, sandbox CSP and attachment disposition",
+    "implemented": true,
+    "commitGroup": "export-api",
+    "prdRefs": [
+      "Security"
+    ]
+  },
+  {
+    "id": "F043",
+    "description": "Each download writes a tenant_export_downloads row",
+    "implemented": true,
+    "commitGroup": "export-api",
+    "prdRefs": [
+      "FR16"
+    ]
+  },
+  {
+    "id": "F044",
+    "description": "Download failures (expiry, cancellation, failure, missing artifacts and changed permission) show localized errors in Settings without navigation; attachment bytes continue streaming",
+    "implemented": true,
+    "commitGroup": "export-api",
+    "prdRefs": [
+      "FR14"
+    ]
+  },
+  {
+    "id": "F045",
+    "description": "Workspace has Imports and Exports views; the selected view is kept in the URL",
+    "implemented": true,
+    "commitGroup": "export-ui",
+    "prdRefs": [
+      "UX"
+    ]
+  },
+  {
+    "id": "F046",
+    "description": "Exports view shows description, New export button and the history table",
+    "implemented": true,
+    "commitGroup": "export-ui",
+    "prdRefs": [
+      "UX"
+    ]
+  },
+  {
+    "id": "F047",
+    "description": "New-export dialog shows the estimate, format choice and include-files switch; Start requires a successful current estimate and a fitting selection, with stale responses ignored on reopen",
+    "implemented": true,
+    "commitGroup": "export-ui",
+    "prdRefs": [
+      "UX"
+    ]
+  },
+  {
+    "id": "F048",
+    "description": "Dialog warns before start when files exceed the package limit and offers records only",
+    "implemented": true,
+    "commitGroup": "export-ui",
+    "prdRefs": [
+      "FR17"
+    ]
+  },
+  {
+    "id": "F049",
+    "description": "New export is disabled with an explanation while an export is active",
+    "implemented": true,
+    "commitGroup": "export-ui",
+    "prdRefs": [
+      "UX"
+    ]
+  },
+  {
+    "id": "F050",
+    "description": "Active rows refresh automatically and show current entity and counts; derive download availability and displayed expiry from expires_at while the view stays open, independently of the retention sweep",
+    "implemented": true,
+    "commitGroup": "export-ui",
+    "prdRefs": [
+      "FR12"
+    ]
+  },
+  {
+    "id": "F051",
+    "description": "Completed row shows downloads per artifact, size, sha256, counts, exclusions by reason and expiry",
+    "implemented": true,
+    "commitGroup": "export-ui",
+    "prdRefs": [
+      "UX"
+    ]
+  },
+  {
+    "id": "F052",
+    "description": "Failed row shows the reason and a Run again action; running row offers Cancel",
+    "implemented": true,
+    "commitGroup": "export-ui",
+    "prdRefs": [
+      "UX"
+    ]
+  },
+  {
+    "id": "F053",
+    "description": "Expired row keeps who, when and what, with no download",
+    "implemented": true,
+    "commitGroup": "export-ui",
+    "prdRefs": [
+      "UX"
+    ]
+  },
+  {
+    "id": "F054",
+    "description": "Row detail lists the download history",
+    "implemented": true,
+    "commitGroup": "export-ui",
+    "prdRefs": [
+      "FR16"
+    ]
+  },
+  {
+    "id": "F055",
+    "description": "Read-only users see history but no start, cancel or download controls",
+    "implemented": true,
+    "commitGroup": "export-ui",
+    "prdRefs": [
+      "FR20"
+    ]
+  },
+  {
+    "id": "F056",
+    "description": "Empty state explains both formats and the current full-restoration limitation and links the AMP reference",
+    "implemented": true,
+    "commitGroup": "export-ui",
+    "prdRefs": [
+      "UX"
+    ]
+  },
+  {
+    "id": "F057",
+    "description": "All export strings use t() under importExport.export.* in every locale; unknown list/detail/estimate/start/cancel exceptions use translated action fallbacks; known failures retain localized recovery; interactive elements have kebab-case ids and sizes use localized numbers and units",
+    "implemented": true,
+    "commitGroup": "i18n-docs",
+    "prdRefs": [
+      "UX"
+    ]
+  },
+  {
+    "id": "F058",
+    "description": "Dead asset-export coming-soon string removed and workspace description corrected in every locale",
+    "implemented": true,
+    "commitGroup": "i18n-docs",
+    "prdRefs": [
+      "UX"
+    ]
+  },
+  {
+    "id": "F059",
+    "description": "AMP reference documents the tenant export, its profile, artifacts and retention",
+    "implemented": true,
+    "commitGroup": "i18n-docs",
+    "prdRefs": [
+      "FR21"
+    ]
+  },
+  {
+    "id": "F060",
+    "description": "User guide 'Export your data' written; OpenAPI inventory regenerated for the download route",
+    "implemented": false,
+    "commitGroup": "i18n-docs",
+    "prdRefs": [
+      "FR21"
+    ]
+  },
+  {
+    "id": "F061",
+    "description": "AMP spec defines contract entities: contracts, contract lines, line service configuration",
+    "implemented": true,
+    "commitGroup": "billing-spec",
+    "prdRefs": [
+      "FR22"
+    ]
+  },
+  {
+    "id": "F062",
+    "description": "AMP spec defines invoice entities: invoices, charges, tax lines",
+    "implemented": true,
+    "commitGroup": "billing-spec",
+    "prdRefs": [
+      "FR22"
+    ]
+  },
+  {
+    "id": "F063",
+    "description": "AMP spec defines quote entities: quotes and quote items",
+    "implemented": true,
+    "commitGroup": "billing-spec",
+    "prdRefs": [
+      "FR22"
+    ]
+  },
+  {
+    "id": "F064",
+    "description": "AMP spec defines billing fields on time records and the supporting tax and price catalogs",
+    "implemented": true,
+    "commitGroup": "billing-spec",
+    "prdRefs": [
+      "FR22"
+    ]
+  },
+  {
+    "id": "F065",
+    "description": "Extended writer uses AMP 2.3.0, distinct from both legacy 2.2 schemas; the reader preserves supported 2.0.x through 2.3.x packages",
+    "implemented": true,
+    "commitGroup": "billing-spec",
+    "prdRefs": [
+      "FR22"
+    ]
+  },
+  {
+    "id": "F066",
+    "description": "Conformance fixture and sample package cover every billing entity",
+    "implemented": true,
+    "commitGroup": "billing-spec",
+    "prdRefs": [
+      "FR22"
+    ]
+  },
+  {
+    "id": "F067",
+    "description": "Money fields are typed as integer minor units with a currency code",
+    "implemented": true,
+    "commitGroup": "billing-spec",
+    "prdRefs": [
+      "FR25"
+    ]
+  },
+  {
+    "id": "F068",
+    "description": "Extractors for contract entities, tenant-scoped, in the export snapshot",
+    "implemented": true,
+    "commitGroup": "billing-export",
+    "prdRefs": [
+      "FR23"
+    ]
+  },
+  {
+    "id": "F069",
+    "description": "Extractors for invoice entities, tenant-scoped, in the export snapshot",
+    "implemented": true,
+    "commitGroup": "billing-export",
+    "prdRefs": [
+      "FR23"
+    ]
+  },
+  {
+    "id": "F070",
+    "description": "Extractors for quote entities, tenant-scoped, in the export snapshot",
+    "implemented": true,
+    "commitGroup": "billing-export",
+    "prdRefs": [
+      "FR23"
+    ]
+  },
+  {
+    "id": "F071",
+    "description": "Tenant-owner profile includes commercial time records with billing fields and no commercial exclusion",
+    "implemented": true,
+    "commitGroup": "billing-export",
+    "prdRefs": [
+      "FR24"
+    ]
+  },
+  {
+    "id": "F072",
+    "description": "Co-managed profile still excludes every billing entity and commercial time",
+    "implemented": true,
+    "commitGroup": "billing-export",
+    "prdRefs": [
+      "FR28"
+    ]
+  },
+  {
+    "id": "F073",
+    "description": "References between billing entities and clients, services, tickets and projects are reconciled like other workspace references",
+    "implemented": true,
+    "commitGroup": "billing-export",
+    "prdRefs": [
+      "FR23"
+    ]
+  },
+  {
+    "id": "F074",
+    "description": "CSV bundle includes billing entities through the catalog with no entity-specific code",
+    "implemented": true,
+    "commitGroup": "billing-surface",
+    "prdRefs": [
+      "FR26"
+    ]
+  },
+  {
+    "id": "F075",
+    "description": "CSV bundle adds a decimal-formatted column beside each minor-unit money column",
+    "implemented": true,
+    "commitGroup": "billing-surface",
+    "prdRefs": [
+      "FR25"
+    ]
+  },
+  {
+    "id": "F076",
+    "description": "Ordinary partial imports retain carried billing outcomes. Full transfers require native billing restoration and reconciliation.",
+    "implemented": true,
+    "commitGroup": "billing-surface",
+    "prdRefs": [
+      "FR27"
+    ]
+  },
+  {
+    "id": "F077",
+    "description": "Dialog, estimate and row detail list billing entities; exclusion text no longer mentions commercial data",
+    "implemented": true,
+    "commitGroup": "billing-surface",
+    "prdRefs": [
+      "UX"
+    ]
+  },
+  {
+    "id": "F078",
+    "description": "Data dictionary, spec and user guide updated for billing entities",
+    "implemented": true,
+    "commitGroup": "billing-surface",
+    "prdRefs": [
+      "FR21"
+    ]
+  },
+  {
+    "id": "F079",
+    "description": "Authorize a fresh isolated destination with server-owned package/target provenance and an operator handoff; ordinary tenants with co-management off",
+    "implemented": true,
+    "commitGroup": "transfer-admission",
+    "prdRefs": [
+      "FR29–FR35"
+    ]
+  },
+  {
+    "id": "F080",
+    "description": "Distinguish AMP 2.7 transfer coverage, 2.6 billing links, 2.5 configuration, 2.4 financial history, 2.3 extended exports and both legacy 2.2 variants; preflight versions, capabilities, limits, exclusions and unsupported entities before writes",
+    "implemented": true,
+    "commitGroup": "transfer-compatibility",
+    "prdRefs": [
+      "FR29–FR35"
+    ]
+  },
+  {
+    "id": "F081",
+    "description": "Carry payments and refunds, project deposits, credits, allocations, transactions, client taxes and billing policy, usage, recurring periods, billing-profile ownership, invoice/time links and complete billing references/configuration needed for balances without rounding amounts. Pricing and aggregate-usage variants AMP cannot represent are declared as exclusions by the writer and block transfer readiness at preflight, before any destination is provisioned, never carried",
+    "implemented": true,
+    "commitGroup": "transfer-billing-spec",
+    "prdRefs": [
+      "FR29–FR35"
+    ]
+  },
+  {
+    "id": "F082",
+    "description": "Restore every billing entity in full transfers using the existing worker, ledger and deferred references; retain partial-import behavior",
+    "implemented": true,
+    "commitGroup": "transfer-billing-apply",
+    "prdRefs": [
+      "FR29–FR35"
+    ]
+  },
+  {
+    "id": "F083",
+    "description": "Block completion and activation on skipped billing, broken references or financial/count/hash discrepancies including signed refunds",
+    "implemented": true,
+    "commitGroup": "transfer-reconciliation",
+    "prdRefs": [
+      "FR29–FR35"
+    ]
+  },
+  {
+    "id": "F084",
+    "description": "Retain client and contact activity, preserve portal principals and contact links, keep imported logins disabled and suppress billing generation, delivery, workflows, payments and accounting dispatch until authorized activation",
+    "implemented": true,
+    "commitGroup": "transfer-safety",
+    "prdRefs": [
+      "FR29–FR35"
+    ]
+  },
+  {
+    "id": "F085",
+    "description": "Prove self-hosted to hosted with the downloaded AMP: the source installation's own export worker, storage root and audited download, the receiving account upload stopping at the operator handoff, preflight, fresh provisioning, apply, reconciliation against the source and activation, with unauthorized upload and idempotent retry exercised",
+    "implemented": false,
+    "commitGroup": "transfer-proof",
+    "prdRefs": [
+      "FR29–FR35"
+    ],
+    "note": "Proven between two isolated databases and storage roots, in one process and through live Temporal workers on one host. Not proven between two separately deployed installations, nor through a live pg-boss runner."
+  },
+  {
+    "id": "F086",
+    "description": "Prove hosted to self-hosted independently, across the same two installations in the opposite direction, with co-management off, the secure file handoff and an older-format reader refused with recovery instructions",
+    "implemented": false,
+    "commitGroup": "transfer-proof",
+    "prdRefs": [
+      "FR29–FR35"
+    ],
+    "note": "Proven between two isolated databases and storage roots, in one process and through live Temporal workers on one host. Not proven between two separately deployed installations, nor through a live pg-boss runner."
+  },
+  {
+    "id": "F087",
+    "description": "Restore each transferred ticket's own opening (and closure) instant and carry the number the source showed a human as its origin external link, with reconciliation accepting only declared date or number fallbacks",
+    "implemented": true,
+    "commitGroup": "transfer-reconciliation",
+    "prdRefs": [
+      "FR29–FR35"
+    ]
+  },
+  {
+    "id": "F088",
+    "description": "Keep the co-managed customer-admin export delivering the package that fits with the remainder declared when a tenant's attachments outgrow one package; only an estimated surface that can offer a records-only run refuses the whole run",
+    "implemented": true,
+    "commitGroup": "export-profile",
+    "prdRefs": [
+      "FR12",
+      "FR35"
+    ]
+  },
+  {
+    "id": "F089",
+    "description": "Bound authored tenant content (document bodies, editor block JSON, workflow definition graphs) by AMP's content limit rather than the extension-metadata ceiling, so an ordinary tenant's export conforms; a field still over the limit is dropped from its record and declared as a localized exclusion instead of failing the export",
+    "implemented": true,
+    "commitGroup": "export-content-limits",
+    "prdRefs": [
+      "FR12",
+      "FR35"
+    ]
+  },
+  {
+    "id": "F090",
+    "description": "Refuse export artifacts and migration files on every byte-serving path that bypasses StorageService, refuse documents and file replacements built on them, and keep file-store ids out of the Exports screen",
+    "implemented": true,
+    "commitGroup": "export-exposure",
+    "prdRefs": [
+      "FR36"
+    ]
+  },
+  {
+    "id": "F091",
+    "description": "Cut authored content at the content limit and other text at the text limit, declaring every shortened value as a TEXT_SHORTENED exclusion",
+    "implemented": true,
+    "commitGroup": "export-content-limits",
+    "prdRefs": [
+      "FR37"
+    ]
+  },
+  {
+    "id": "F092",
+    "description": "Export SQL DATE columns by calendar day and timestamps by UTC instant, chosen by the column type",
+    "implemented": true,
+    "commitGroup": "export-content-limits",
+    "prdRefs": [
+      "FR38"
+    ]
+  },
+  {
+    "id": "F093",
+    "description": "Make the tenant export migration safe to re-run after a stop at any statement",
+    "implemented": true,
+    "commitGroup": "export-jobs-schema",
+    "prdRefs": [
+      "FR39"
+    ]
+  },
+  {
+    "id": "F094",
+    "description": "Run tenant_export natively in the Temporal worker with heartbeats, attempt fencing, restart from a new snapshot and cancellation; one handler for pg-boss and Temporal",
+    "implemented": true,
+    "commitGroup": "export-runner",
+    "prdRefs": [
+      "FR4",
+      "FR40"
+    ]
+  },
+  {
+    "id": "F095",
+    "description": "Refuse an export too large for the process memory budget before reading rows, and seal and validate packages off the host's main thread",
+    "implemented": true,
+    "commitGroup": "export-runner",
+    "prdRefs": [
+      "FR41"
+    ]
+  },
+  {
+    "id": "F096",
+    "description": "Remove the unwritten invoice_charges charge-level fields from AMP 2.7 and derive the transfer version shown in Settings from FULL_TRANSFER_MINIMUM_MINOR",
+    "implemented": true,
+    "commitGroup": "billing-spec",
+    "prdRefs": [
+      "FR27"
+    ]
+  },
+  {
+    "id": "F097",
+    "description": "Map workflow history authors to workflow_task_history.user_id, export the display name, and name no column in the missing-details notice",
+    "implemented": true,
+    "commitGroup": "transfer-restore",
+    "prdRefs": [
+      "FR42"
+    ]
+  },
+  {
+    "id": "F098",
+    "description": "Transfer contacts that belong to no client through preflight, planner, applier and reconciliation",
+    "implemented": true,
+    "commitGroup": "transfer-restore",
+    "prdRefs": [
+      "FR43"
+    ]
+  },
+  {
+    "id": "F099",
+    "description": "Withhold and declare capability-owned roles in tenant-owner exports and refuse reserved role names at preflight",
+    "implemented": true,
+    "commitGroup": "transfer-restore",
+    "prdRefs": [
+      "FR44"
+    ]
+  },
+  {
+    "id": "F100",
+    "description": "Restore the billing records an ordinary tenant uses and the export left out without saying so: prepaid hour blocks with their use, scope and history, contract price schedules, project billing (configuration, schedule, caps, phase rates), fixed-fee ticket services, fixed-fee invoice detail, payment terms, units of measure, per-mode service prices, per-user-type and labor cost rates, invoice notes, quote decisions and activity",
+    "implemented": true,
+    "commitGroup": "transfer-billing-apply",
+    "prdRefs": [
+      "FR45"
+    ]
+  },
+  {
+    "id": "F101",
+    "description": "Restore every billing column of a restored record that AMP can express, including the billing profile of tickets, assets, locations and projects, client tax identity and tenant billing defaults; resolve identities inside JSON documents through the ledger",
+    "implemented": true,
+    "commitGroup": "transfer-billing-apply",
+    "prdRefs": [
+      "FR46"
+    ]
+  },
+  {
+    "id": "F102",
+    "description": "Declare every non-empty billing table and every set billing column AMP cannot express, so preflight blocks; derive the table list check from the tenant table manifest",
+    "implemented": true,
+    "commitGroup": "transfer-billing-spec",
+    "prdRefs": [
+      "FR47"
+    ]
+  },
+  {
+    "id": "F103",
+    "description": "Know every identity key the product writes into billing documents; carry identifiers issued by other systems as text",
+    "implemented": true,
+    "commitGroup": "transfer-billing-apply",
+    "prdRefs": [
+      "FR48"
+    ]
+  },
+  {
+    "id": "F104",
+    "description": "Declare business records and fields outside billing that the export leaves behind, named in the admin's language; block on purchasing and stock",
+    "implemented": true,
+    "commitGroup": "transfer-billing-spec",
+    "prdRefs": [
+      "FR49"
+    ]
+  },
+  {
+    "id": "F105",
+    "description": "List acceptable omissions in the preflight and refuse the transfer until the operator passes --accept-not-carried; keep the list in the transfer report",
+    "implemented": true,
+    "commitGroup": "transfer-billing-apply",
+    "prdRefs": [
+      "FR50"
+    ]
+  },
+  {
+    "id": "F106",
+    "description": "Carry stored invoice and quote PDFs, signed quote copies and contract files with their links in a full transfer; keep them out of the co-managed export",
+    "implemented": true,
+    "commitGroup": "transfer-billing-apply",
+    "prdRefs": [
+      "FR51"
+    ]
+  },
+  {
+    "id": "F107",
+    "description": "Number package exclusions from a counter, so withdrawing one cannot repeat an id and fail the export",
+    "implemented": true,
+    "commitGroup": "transfer-billing-spec",
+    "prdRefs": [
+      "FR52"
+    ]
+  },
+  {
+    "id": "F108",
+    "description": "Carry the order of custom payment terms, so a tenant with its own terms is not refused",
+    "implemented": true,
+    "commitGroup": "transfer-billing-spec",
+    "prdRefs": [
+      "FR53"
+    ]
+  },
+  {
+    "id": "F109",
+    "description": "Decide each tenant table main added: marketplace pricing and contract quantity records and per-assignment unit pricing block a transfer by name, the marketplace workflow ledger is reviewed as bookkeeping",
+    "implemented": true,
+    "commitGroup": "transfer-billing-spec",
+    "prdRefs": [
+      "FR54"
+    ]
+  },
+  {
+    "id": "F110",
+    "description": "Leave products and their prices out of the tenant-owner export, its estimate and its memory check; clear or declare the records that name them",
+    "implemented": true,
+    "commitGroup": "transfer-billing-spec",
+    "prdRefs": [
+      "FR55"
+    ]
+  },
+  {
+    "id": "F111",
+    "description": "Declare a quote's opportunity link as an acceptable detail instead of a blocking billing column",
+    "implemented": true,
+    "commitGroup": "transfer-billing-spec",
+    "prdRefs": [
+      "FR56"
+    ]
+  },
+  {
+    "id": "F112",
+    "description": "Name a cleared link by the record type it pointed at and report shortened text once per record type, so no column name reaches the Exports screen in any locale",
+    "implemented": true,
+    "commitGroup": "transfer-billing-spec",
+    "prdRefs": [
+      "FR57"
+    ]
+  },
+  {
+    "id": "F113",
+    "description": "Declare marketplace renewal window rules, and scheduled reports with their runs, as areas a transfer may go ahead without",
+    "implemented": true,
+    "commitGroup": "transfer-billing-spec",
+    "prdRefs": [
+      "FR58",
+      "FR59"
+    ]
+  },
+  {
+    "id": "F114",
+    "description": "Declare the links between ticket comments and the time entries logged with them as an area a transfer may go ahead without",
+    "implemented": true,
+    "commitGroup": "transfer-billing-spec",
+    "prdRefs": [
+      "FR60"
+    ]
+  }
+]

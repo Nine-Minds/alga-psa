@@ -1696,22 +1696,22 @@
   },
   {
     "edition": "CE",
-    "route_path": "/api/migrations/spreadsheet",
+    "route_path": "/api/migrations/exports/{exportJobId}/download",
     "methods": [
-      "POST"
+      "GET"
     ],
-    "route_file": "server/src/app/api/migrations/spreadsheet/route.ts",
+    "route_file": "server/src/app/api/migrations/exports/[exportJobId]/download/route.ts",
     "controller": "",
     "controller_import": "",
     "controller_file": ""
   },
   {
     "edition": "CE",
-    "route_path": "/api/migrations/upload",
+    "route_path": "/api/migrations/jobs",
     "methods": [
       "POST"
     ],
-    "route_file": "server/src/app/api/migrations/upload/route.ts",
+    "route_file": "server/src/app/api/migrations/jobs/route.ts",
     "controller": "",
     "controller_import": "",
     "controller_file": ""
@@ -2685,6 +2685,17 @@
       "POST"
     ],
     "route_file": "server/src/app/api/v1/assets/[id]/custody/events/route.ts",
+    "controller": "ApiAssetCustodyController",
+    "controller_import": "@/lib/api/controllers/ApiAssetCustodyController",
+    "controller_file": "server/src/lib/api/controllers/ApiAssetCustodyController.ts"
+  },
+  {
+    "edition": "CE",
+    "route_path": "/api/v1/assets/{id}/custody-history",
+    "methods": [
+      "GET"
+    ],
+    "route_file": "server/src/app/api/v1/assets/[id]/custody-history/route.ts",
     "controller": "ApiAssetCustodyController",
     "controller_import": "@/lib/api/controllers/ApiAssetCustodyController",
     "controller_file": "server/src/lib/api/controllers/ApiAssetCustodyController.ts"
@@ -5303,6 +5314,18 @@
   },
   {
     "edition": "CE",
+    "route_path": "/api/v1/mcp/events/settings",
+    "methods": [
+      "GET",
+      "PUT"
+    ],
+    "route_file": "server/src/app/api/v1/mcp/events/settings/route.ts",
+    "controller": "",
+    "controller_import": "",
+    "controller_file": ""
+  },
+  {
+    "edition": "CE",
     "route_path": "/api/v1/mcp/idp-providers",
     "methods": [
       "GET",
@@ -7016,6 +7039,17 @@
       "POST"
     ],
     "route_file": "server/src/app/api/v1/quotes/[id]/submit-for-approval/route.ts",
+    "controller": "ApiQuoteController",
+    "controller_import": "server/src/lib/api/controllers/ApiQuoteController",
+    "controller_file": "server/src/lib/api/controllers/ApiQuoteController.ts"
+  },
+  {
+    "edition": "CE",
+    "route_path": "/api/v1/quotes/import-ordered",
+    "methods": [
+      "POST"
+    ],
+    "route_file": "server/src/app/api/v1/quotes/import-ordered/route.ts",
     "controller": "ApiQuoteController",
     "controller_import": "server/src/lib/api/controllers/ApiQuoteController",
     "controller_file": "server/src/lib/api/controllers/ApiQuoteController.ts"

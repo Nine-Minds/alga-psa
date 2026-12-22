@@ -2,17 +2,12 @@
   "common": {
     "actions": {
       "add": "Add",
-      "cancel": "Cancel",
       "configure": "Configure",
       "delete": "Delete",
       "edit": "Edit",
       "openMenu": "Open menu",
       "remove": "Remove",
-      "reset": "Reset",
-      "save": "Save",
-      "saveChanges": "Save Changes",
-      "saveChangesDirty": "Save Changes *",
-      "saving": "Saving..."
+      "reset": "Reset"
     },
     "errors": {
       "errorWithMessage": "Error: {{message}}"
@@ -217,7 +212,6 @@
     "actions": {
       "cancel": "Cancel",
       "createPreset": "Create Contract Line Preset",
-      "saving": "Saving...",
       "updatePreset": "Update Contract Line Preset"
     },
     "basics": {
@@ -761,7 +755,7 @@
       },
       "unknownService": "Unknown Service",
       "unsavedChanges": {
-        "banner": "You have unsaved changes. Click \"Save Changes\" to apply them.",
+        "banner": "You have unsaved changes. Click \"Save changes\" to apply them.",
         "cancelLabel": "Stay on Page",
         "confirmLabel": "Leave Page",
         "dialogMessage": "You have unsaved changes. Are you sure you want to leave this page? All changes will be lost.",
@@ -796,7 +790,7 @@
       "unitPlaceholder": "e.g., GB, user, device",
       "unknownService": "Unknown Service",
       "unsavedChanges": {
-        "banner": "You have unsaved changes. Click \"Save Changes\" to apply them.",
+        "banner": "You have unsaved changes. Click \"Save changes\" to apply them.",
         "cancelLabel": "Stay on Page",
         "confirmLabel": "Leave Page",
         "dialogMessage": "You have unsaved changes. Are you sure you want to leave this page? All changes will be lost.",
@@ -823,6 +817,9 @@
       "missingField": "Missing required contract line field.",
       "missingFieldNamed": "Missing required contract line field: {{field}}.",
       "advanceTimingNotAllowed": "Advance billing is only available for fixed contract lines. Hourly and usage lines always bill in arrears, after the work happens.",
+      "clientCadenceFrequencyNotAllowed": "This line invoices on the client billing schedule ({{cycle}}), so its rate is charged once per {{cycle}} period and the {{frequency}} frequency would be ignored. Either price the line per {{cycle}} period, or switch it to the contract's own schedule to bill {{frequency}}.",
+      "quoteCadenceFrequencyUnsupported": "{{item}}: The {{frequency}} frequency cannot be billed here: the client's billing schedule is {{cycle}}, and the contract's own schedule supports monthly, quarterly, semi-annually and annual billing frequencies only. Price the line per {{cycle}} period, or change the client's billing schedule.",
+      "clientCadenceFrequencyUnsupported": "The {{frequency}} frequency cannot be billed here: the client's billing schedule is {{cycle}}, and the contract's own schedule supports monthly, quarterly, semi-annually and annual billing frequencies only. Price the line per {{cycle}} period, or change the client's billing schedule.",
       "versionConflict": "This contract line was changed by someone else since you started editing. Reload it and re-apply your edit."
     },
     "templateLine": {

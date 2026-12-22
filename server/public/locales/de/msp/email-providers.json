@@ -222,13 +222,32 @@
       "missingDescription": "Für {{mailbox}} ist kein Gmail-Watch registriert, daher gehen keine E-Mails ein. Aktualisieren Sie Pub/Sub-Watch, um einen zu registrieren.",
       "expiringTitle": "Gmail-Push-Zustellung läuft innerhalb eines Tages ab",
       "expiringDescription": "Ein Gmail-Watch gilt sieben Tage. Aktualisieren Sie Pub/Sub-Watch, bevor dieser abläuft, sonst bleiben eingehende E-Mails ohne weitere Meldung aus."
+    },
+    "trustedGateway": {
+      "title": "Vertrauenswürdiges Eingangs-Gateway",
+      "description": "Wenn ein E-Mail-Sicherheits-Gateway Nachrichten umschreibt, bevor dieses Postfach sie empfängt, kann der empfangende Server die Authentifizierung des Absenders als fehlgeschlagen werten, obwohl das Gateway sie bestätigt hat. Legen Sie fest, wie dem Ergebnis des Gateways vertraut wird. Dies betrifft nur die Zuordnung des Absenders zu einem Kundenkontakt – niemals interne Benutzer.",
+      "modeLabel": "Vertrauensmodus des Gateways",
+      "modes": {
+        "off": "Aus (nur empfangender Mailserver)",
+        "arcSealed": "ARC-Siegel des Gateways prüfen",
+        "mtaArcPass": "ARC-Ergebnis des Mailservers übernehmen"
+      },
+      "idsLabel": "Vertrauenswürdige authserv-ids",
+      "idsPlaceholder": "mx.example.net",
+      "idsHelp": "Kommagetrennt. Verwenden Sie den Namen, den das Gateway an den Anfang seines Authentication-Results-Headers setzt (zum Beispiel mx.avanan.net). Nur hier aufgeführten Gateways wird vertraut.",
+      "contactOnly": "Nur für die Kontaktzuordnung. Nachrichten von Adressen interner Benutzer werden weiterhin allein vom empfangenden Server geprüft.",
+      "verifies": {
+        "arcSealed": "Alga prüft die ARC-Siegel der Nachricht selbst. Einem aufgeführten Gateway wird nur vertraut, wenn das Siegel gültig ist, die Signaturdomain des Siegels die authserv-id des Gateways oder eine übergeordnete Domain davon ist und das Gateway ein ausgerichtetes SPF- oder DKIM-Pass meldet.",
+        "mtaArcPass": "Alga prüft das ARC-Siegel nicht selbst, sondern verlässt sich darauf, dass Ihr empfangender Mailserver arc=pass meldet. Einem aufgeführten Gateway wird nur vertraut, wenn die Signaturdomain des Siegels seine authserv-id oder eine übergeordnete Domain davon ist und es ein ausgerichtetes SPF- oder DKIM-Pass meldet."
+      },
+      "saved": "Einstellungen für das vertrauenswürdige Gateway gespeichert",
+      "saveFailed": "Einstellungen für das vertrauenswürdige Gateway konnten nicht gespeichert werden"
     }
   },
   "forms": {
     "common": {
       "actions": {
         "cancel": "Abbrechen",
-        "saving": "Speichern...",
         "updateProvider": "Anbieter aktualisieren",
         "addProvider": "Anbieter hinzufügen",
         "createProvider": "Anbieter erstellen",
@@ -389,7 +408,9 @@
         "hostRequired": "IMAP-Host ist erforderlich",
         "usernameRequired": "IMAP-Benutzername ist erforderlich",
         "oauthInitiateFailed": "IMAP-OAuth konnte nicht gestartet werden",
-        "senderDisplayNameInvalid": "Der Anzeigename darf keine Anführungszeichen, spitzen Klammern oder Zeilenumbrüche enthalten"
+        "senderDisplayNameInvalid": "Der Anzeigename darf keine Anführungszeichen, spitzen Klammern oder Zeilenumbrüche enthalten",
+        "trustedAuthservIdsInvalid": "Jede authserv-id muss ein einzelnes Token ohne Leerzeichen, \";\" oder \"=\" sein",
+        "trustedAuthservIdsTooMany": "Zu viele authserv-ids"
       },
       "basic": {
         "title": "Grundeinstellungen",
@@ -418,6 +439,7 @@
         "oauthStatus": "OAuth-Status",
         "connected": "Verbunden",
         "notConnected": "Nicht verbunden",
+        "reauthorizationRequired": "Erneute Autorisierung erforderlich",
         "reconnectOauth": "OAuth erneut verbinden",
         "authorizeUrl": "URL autorisieren",
         "tokenUrl": "Token-URL",
@@ -432,10 +454,13 @@
         "description": "Wählen Sie Ordner und Verarbeitungsverhalten.",
         "folderFilters": "Ordnerfilter",
         "folderFiltersPlaceholder": "Posteingang, Support, Tickets",
-        "active": "Aktiv"
+        "active": "Aktiv",
+        "trustedAuthservIds": "Vertrauenswürdige Authentication-Results-Server",
+        "trustedAuthservIdsPlaceholder": "mx.example.net",
+        "trustedAuthservIdsHelp": "Kommagetrennte authserv-ids, z. B. mx.example.net. Bleibt das Feld leer, werden Authentication-Results-Header dieses Postfachs nicht als vertrauenswürdig behandelt: Nur per DKIM verifizierte Kontaktantworten werden berücksichtigt, und die Zuordnung zu internen Benutzern bleibt deaktiviert. Tragen Sie nur die authserv-id Ihres eigenen empfangenden MTA ein, und nur wenn dieser MTA eingehende Authentication-Results-Header mit derselben ID entfernt oder überschreibt."
       },
       "messages": {
-        "reconnectRequired": "OAuth-Einstellungen wurden geändert. Verbinden Sie das Postfach erneut, um es mit den neuen Einstellungen zu autorisieren."
+        "reconnectRequired": "Verbindungs- oder Authentifizierungseinstellungen wurden geändert. Geben Sie Ersatzanmeldedaten ein oder verbinden Sie OAuth erneut, bevor Sie die Verbindung testen."
       }
     }
   },
@@ -449,7 +474,9 @@
       "boardRequired": "Board ist erforderlich",
       "statusRequired": "Status ist erforderlich",
       "priorityRequired": "Priorität ist erforderlich",
-      "clientRequired": "Firma ist erforderlich"
+      "clientRequired": "Firma ist erforderlich",
+      "priorityBoardMismatch": "Die gespeicherte Priorität wird von diesem Board nicht angeboten, daher verwenden E-Mails die Standardpriorität des Boards. Wählen Sie eine Priorität für dieses Board.",
+      "priorityMissing": "Die gespeicherte Priorität existiert nicht mehr, daher verwenden E-Mails die Standardpriorität des Boards. Wählen Sie eine Priorität für dieses Board."
     },
     "fields": {
       "shortName": {
@@ -561,7 +588,10 @@
       "senderDisplayName": "Anzeigename des Absenders",
       "senderDisplayNamePlaceholder": "z. B. Acme Support",
       "senderDisplayNameHelp": "Anzeigename, der im Absenderfeld ausgehender Ticket-E-Mails (Antworten, Abschlüsse) erscheint. Wird nur angewendet, wenn dieses Postfach der ausgehenden Ticketing-Adresse des Mandanten entspricht. Leer lassen, um den Boardnamen des Tickets zu verwenden.",
-      "oauthClientSecretHelp": "Das Client-Secret wird sicher gespeichert und nicht angezeigt. Lassen Sie das Feld leer, um das vorhandene Secret beizubehalten."
+      "oauthClientSecretHelp": "Das Client-Secret wird sicher gespeichert und nicht angezeigt. Lassen Sie das Feld leer, um das vorhandene Secret beizubehalten.",
+      "trustedAuthservIds": "Vertrauenswürdige Authentication-Results-Server",
+      "trustedAuthservIdsPlaceholder": "mx.example.net",
+      "trustedAuthservIdsHelp": "Kommagetrennte authserv-ids, z. B. mx.example.net. Bleibt das Feld leer, werden Authentication-Results-Header dieses Postfachs nicht als vertrauenswürdig behandelt: Nur per DKIM verifizierte Kontaktantworten werden berücksichtigt, und die Zuordnung zu internen Benutzern bleibt deaktiviert. Tragen Sie nur die authserv-id Ihres eigenen empfangenden MTA ein, und nur wenn dieser MTA eingehende Authentication-Results-Header mit derselben ID entfernt oder überschreibt."
     },
     "authOptions": {
       "password": "Passwort",
@@ -574,6 +604,7 @@
       "statusLabel": "OAuth-Status",
       "connected": "Verbunden",
       "notConnected": "Nicht verbunden",
+      "reauthorizationRequired": "Erneute Autorisierung erforderlich",
       "authorizing": "Wird autorisiert...",
       "reconnect": "OAuth erneut verbinden"
     },
@@ -582,12 +613,11 @@
     },
     "actions": {
       "cancel": "Abbrechen",
-      "saving": "Speichern...",
       "updateProvider": "Anbieter aktualisieren",
       "createProvider": "Anbieter erstellen"
     },
     "messages": {
-      "reconnectRequired": "OAuth-Einstellungen wurden geändert. Verbinden Sie das Postfach erneut, um es mit den neuen Einstellungen zu autorisieren."
+      "reconnectRequired": "Verbindungs- oder Authentifizierungseinstellungen wurden geändert. Geben Sie Ersatzanmeldedaten ein oder verbinden Sie OAuth erneut, bevor Sie die Verbindung testen."
     }
   },
   "microsoftForm": {
@@ -662,7 +692,6 @@
       "addProvider": "Anbieter hinzufügen",
       "manageDefaults": "Standardeinstellungen verwalten",
       "refreshList": "Liste aktualisieren",
-      "cancel": "Abbrechen",
       "completeSetupSuffix": "& Einrichtung abschließen",
       "settingUp": "Microsoft 365-Integration wird eingerichtet..."
     },
@@ -807,7 +836,6 @@
           "verifyCert": "Serverzertifikat überprüfen",
           "verifyCertHint": "Deaktivieren Sie dies nur für ein vertrauenswürdiges Relay in Ihrem eigenen Netzwerk, das ein selbstsigniertes Zertifikat verwendet."
         },
-        "savingButton": "Speichern…",
         "saveButton": "SMTP-Einstellungen speichern",
         "test": {
           "title": "Ausgehende E-Mail testen",
@@ -842,7 +870,6 @@
         "warningTitle": "Zur Info",
         "errorTitle": "Absenderadresse korrigieren",
         "clearButton": "Absenderadresse löschen",
-        "savingButton": "Speichern…",
         "saveButton": "Absenderadresse speichern"
       },
       "microsoft": {
@@ -1027,7 +1054,6 @@
       "onNoMatch": "Wenn kein Kunde zugeordnet wird",
       "pattern": "Muster (Erfassungsgruppe 1 ist der Kundenname)",
       "regexPlaceholder": "Regulärer Ausdruck",
-      "saving": "Wird gespeichert…",
       "startDelimiter": "Start-Trennzeichen",
       "update": "Regel aktualisieren",
       "valuePlaceholder": "Wert",
@@ -1084,6 +1110,7 @@
       "noClient": "Kein Kunde zugeordnet",
       "outcome": {
         "assignClient": "Ticket dem Kunden \"{{client}}\" zugewiesen",
+        "matchedClient": "der zugeordnete Kunde",
         "fallback": "Kein Kunde zugeordnet — Ticket wurde an das Fallback-Ziel weitergeleitet",
         "none": "Regel hat keine Zuordnung ergeben — die normale Verarbeitung wird fortgesetzt",
         "setDestination": "Ticket an das ausgewählte Ziel weitergeleitet",
@@ -1129,7 +1156,8 @@
       "ticketingFromDomainMismatch": "Die Absenderadresse für Tickets muss die konfigurierte Versanddomain verwenden",
       "refreshFailed": "Die aktualisierten Einstellungen konnten nicht abgerufen werden",
       "updateFailed": "Die E-Mail-Einstellungen konnten nicht aktualisiert werden",
-      "mailboxesLoadFailed": "Die Microsoft-365-Postfächer konnten nicht geladen werden"
+      "mailboxesLoadFailed": "Die Microsoft-365-Postfächer konnten nicht geladen werden",
+      "secretRequiredAfterConnectionChange": "Geben Sie das Passwort für {{provider}} erneut ein: Die Serveradresse oder Anmeldedaten wurden geändert."
     },
     "inboundRules": {
       "notFound": "Regel für eingehende E-Mails nicht gefunden",
@@ -1153,7 +1181,8 @@
       "updateFailed": "Die Standardwerte für eingehende Tickets konnten nicht aktualisiert werden. Bitte versuchen Sie es erneut.",
       "locationRequiresClient": "Wählen Sie zuerst eine Firma aus, bevor Sie einen Standort auswählen",
       "locationClientMismatch": "Der ausgewählte Standort gehört nicht zur ausgewählten Firma",
-      "referencedByProviders": "Diese Konfiguration wird noch von folgenden E-Mail-Anbietern verwendet: {{providers}}. Wählen Sie bei diesen Anbietern andere Standardwerte für eingehende Tickets aus, bevor Sie sie löschen."
+      "referencedByProviders": "Diese Konfiguration wird noch von folgenden E-Mail-Anbietern verwendet: {{providers}}. Wählen Sie bei diesen Anbietern andere Standardwerte für eingehende Tickets aus, bevor Sie sie löschen.",
+      "priorityNotValidForBoard": "Die ausgewählte Priorität ist für das ausgewählte Board nicht gültig"
     },
     "ticketFieldOptions": {
       "permissionDenied": "Berechtigung verweigert: Ticketfeldoptionen können nicht gelesen werden",

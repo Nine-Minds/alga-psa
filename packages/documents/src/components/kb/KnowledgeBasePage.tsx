@@ -5,6 +5,7 @@ import { useSearchParams, useRouter, usePathname } from 'next/navigation';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Tabs, TabsList, TabsTrigger } from '@alga-psa/ui/components/Tabs';
+import { PageHeader } from '@alga-psa/ui/components/PageHeader';
 import { getCurrentUser } from '@alga-psa/user-composition/actions';
 import {
   BookOpen,
@@ -59,6 +60,8 @@ export default function KnowledgeBasePage({ activeTab = 'articles', aiAssistantE
   // Article list data state
   const [articles, setArticles] = useState<IKBArticleWithDocument[]>([]);
   const [articleTags, setArticleTags] = useState<Record<string, ITag[]>>({});
+  const [articleClients, setArticleClients] = useState<Record<string, Array<{ client_id: string; client_name: string }>>>({});
+  const [articleSources, setArticleSources] = useState<Record<string, { integration: string; url: string | null; stale: boolean }>>({});
   const [availableTags, setAvailableTags] = useState<ITag[]>([]);
   const [categories, setCategories] = useState<IKBArticleCategory[]>([]);
   const [total, setTotal] = useState(0);
@@ -95,12 +98,16 @@ export default function KnowledgeBasePage({ activeTab = 'articles', aiAssistantE
         totalPages: number;
         articleTags: Record<string, ITag[]>;
         availableTags: ITag[];
+        articleClients: Record<string, Array<{ client_id: string; client_name: string }>>;
+        articleSources: Record<string, { integration: string; url: string | null; stale: boolean }>;
       };
       setArticles(data.articles);
       setTotal(data.total);
       setTotalPages(data.totalPages);
       setArticleTags(data.articleTags);
       setAvailableTags(data.availableTags);
+      setArticleClients(data.articleClients ?? {});
+      setArticleSources(data.articleSources ?? {});
     } catch (error) {
       handleError(error, tRef.current('page.feedback.loadError', { defaultValue: 'Failed to load articles' }));
     } finally {
@@ -233,20 +240,12 @@ export default function KnowledgeBasePage({ activeTab = 'articles', aiAssistantE
   return (
     <div className="p-6">
       {/* Header */}
-      <div className="flex items-center justify-between mb-6">
-        <div className="flex items-center gap-3">
-          <BookOpen className="w-8 h-8 text-primary" />
-          <div>
-            <h1 className="text-2xl font-bold">
-              {t('page.title', { defaultValue: 'Knowledge Base' })}
-            </h1>
-            <p className="text-sm text-muted-foreground">
-              {t('page.subtitle', { defaultValue: 'Create and manage knowledge base articles' })}
-            </p>
-          </div>
-        </div>
-        {activeTab === 'articles' && (
-          <div className="flex items-center gap-2">
+      <PageHeader
+        className="mb-6"
+        title={t('page.title', { defaultValue: 'Knowledge Base' })}
+        subtitle={t('page.subtitle', { defaultValue: 'Create and manage knowledge base articles' })}
+        actions={activeTab === 'articles' && (
+          <>
             <Button
               id="kb-import-articles"
               variant="outline"
@@ -260,9 +259,9 @@ export default function KnowledgeBasePage({ activeTab = 'articles', aiAssistantE
               <Plus className="w-4 h-4 mr-2" />
               {t('page.actions.newArticle', { defaultValue: 'New Article' })}
             </Button>
-          </div>
+          </>
         )}
-      </div>
+      />
 
       {userLoadError && (
         <div className="mb-4 p-3 rounded-md bg-destructive/10 text-destructive text-sm">
@@ -305,6 +304,8 @@ export default function KnowledgeBasePage({ activeTab = 'articles', aiAssistantE
               total={total}
               totalPages={totalPages}
               articleTags={articleTags}
+              articleClients={articleClients}
+              articleSources={articleSources}
               currentPage={currentPage}
               pageSize={pageSize}
               isLoading={isLoadingArticles}

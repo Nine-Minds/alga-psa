@@ -350,7 +350,7 @@ export const TagEditForm: React.FC<TagEditFormProps> = ({
                   disabled={isSaving}
                   className="flex-1"
                 >
-                  {isSaving ? t('actions.saving', 'Saving...') : t('actions.save', 'Save')}
+                  {isSaving ? t('actions.saving') : t('actions.save', 'Save')}
                 </Button>
               )}
             </div>

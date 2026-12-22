@@ -1,5 +1,4 @@
 import React, { useEffect, useState } from 'react';
-import { Text } from '@radix-ui/themes';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Switch } from '@alga-psa/ui/components/Switch';
 import { Label } from '@alga-psa/ui/components/Label';
@@ -7,10 +6,8 @@ import { Button } from '@alga-psa/ui/components/Button';
 import toast from 'react-hot-toast';
 import { handleError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
-import {
-  getClientContractLineSettingsAsync,
-  updateClientContractLineSettingsAsync
-} from "../../lib/billingHelpers";
+import { consumeInitial } from '../../lib/consumeInitial';
+import { getClientContractLineSettingsAsync, updateClientContractLineSettingsAsync } from "../../lib/clientContractLineSettingsClient";
 
 // Local type definition to avoid circular dependency
 interface BillingSettings {
@@ -23,10 +20,13 @@ interface BillingSettings {
 
 interface ClientCreditExpirationSettingsProps {
   clientId: string;
+  /** Preloaded by the billing-setup bundle (null = no client row); absent = fetch. */
+  initialSettings?: any | null;
 }
 
-const ClientCreditExpirationSettings: React.FC<ClientCreditExpirationSettingsProps> = ({ clientId }) => {
+const ClientCreditExpirationSettings: React.FC<ClientCreditExpirationSettingsProps> = ({ clientId, initialSettings }) => {
   const { t } = useTranslation('msp/clients');
+  const initialSettingsRef = React.useRef(initialSettings);
   const [settings, setSettings] = useState<BillingSettings | null>(null);
   const [useDefault, setUseDefault] = useState(true);
   const [notificationDays, setNotificationDays] = useState<string>('');
@@ -34,7 +34,7 @@ const ClientCreditExpirationSettings: React.FC<ClientCreditExpirationSettingsPro
   useEffect(() => {
     const loadSettings = async () => {
       try {
-        const clientSettings = await getClientContractLineSettingsAsync(clientId);
+        const clientSettings = await consumeInitial(initialSettingsRef, () => getClientContractLineSettingsAsync(clientId));
         if (clientSettings) {
           setSettings(clientSettings);
           setNotificationDays(clientSettings.creditExpirationNotificationDays?.join(', ') || '');
@@ -177,9 +177,9 @@ const ClientCreditExpirationSettings: React.FC<ClientCreditExpirationSettingsPro
   return (
     <div className="mt-6">
       <div>
-        <Text as="div" size="3" mb="4" weight="medium" className="text-gray-900">
+        <div className="text-base mb-4 font-medium text-[rgb(var(--color-text-900))]">
           {t('clientCreditExpirationSettings.title', { defaultValue: 'Credit Expiration Settings' })}
-        </Text>
+        </div>
         <div className="space-y-4">
           <div className="flex items-center space-x-2">
             <Switch
@@ -230,7 +230,7 @@ const ClientCreditExpirationSettings: React.FC<ClientCreditExpirationSettingsPro
                       id="save-expiration-days"
                       disabled={useDefault}
                     >
-                      {t('clientCreditExpirationSettings.save', { defaultValue: 'Save' })}
+                      {t('common:actions.save')}
                     </Button>
                   </div>
                   <p className="text-sm text-muted-foreground">
@@ -254,7 +254,7 @@ const ClientCreditExpirationSettings: React.FC<ClientCreditExpirationSettingsPro
                       id="save-notification-days"
                       disabled={useDefault}
                     >
-                      {t('clientCreditExpirationSettings.save', { defaultValue: 'Save' })}
+                      {t('common:actions.save')}
                     </Button>
                   </div>
                   <p className="text-sm text-muted-foreground">

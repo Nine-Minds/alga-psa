@@ -9,9 +9,12 @@ import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { AlertCircle } from 'lucide-react';
 import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import Spinner from '@alga-psa/ui/components/Spinner';
 import * as Tooltip from '@radix-ui/react-tooltip'; // Correct Radix UI import
 import { getContractLinePresetById, updateContractLinePreset } from '@alga-psa/billing/actions/contractLinePresetActions';
+import { DEFAULT_HOURLY_MINUTES } from '../../../constants/billing';
+import { wholeMinutes } from '../../../lib/billing/compute/hourlyTerms';
 import { useBillingFrequencyOptions } from '@alga-psa/billing/hooks/useBillingEnumOptions';
 import { useTenant } from '@alga-psa/ui/components/providers/TenantProvider';
 import HourlyContractLinePresetServicesList from './HourlyContractLinePresetServicesList';
@@ -57,9 +60,10 @@ export function HourlyPresetConfiguration({
 
   const markBasicsDirty = () => setIsBasicsDirty(true);
 
-  // Hourly preset-specific fields
-  const [minimumBillableTime, setMinimumBillableTime] = useState<number | undefined>(undefined);
-  const [roundUpToNearest, setRoundUpToNearest] = useState<number | undefined>(undefined);
+  // Hourly preset-specific fields. A preset with no stored terms shows the default
+  // a line is created with, so the form never hides the value it will bill under.
+  const [minimumBillableTime, setMinimumBillableTime] = useState<number>(DEFAULT_HOURLY_MINUTES);
+  const [roundUpToNearest, setRoundUpToNearest] = useState<number>(DEFAULT_HOURLY_MINUTES);
 
   // UI State
   const [loading, setLoading] = useState(true);
@@ -92,8 +96,8 @@ export function HourlyPresetConfiguration({
       setIsBasicsDirty(false);
 
       // Set preset-specific fields
-      setMinimumBillableTime(fetchedPlan.minimum_billable_time ?? undefined);
-      setRoundUpToNearest(fetchedPlan.round_up_to_nearest ?? undefined);
+      setMinimumBillableTime(fetchedPlan.minimum_billable_time ?? DEFAULT_HOURLY_MINUTES);
+      setRoundUpToNearest(fetchedPlan.round_up_to_nearest ?? DEFAULT_HOURLY_MINUTES);
     } catch (err) {
       console.error('Error fetching plan data:', err);
       setError(t('preset.hourly.errors.failedToLoadPlanConfiguration', {
@@ -143,8 +147,8 @@ export function HourlyPresetConfiguration({
       const planData: Partial<HourlyPlanData> = {
         preset_name: planName,
         billing_frequency: billingFrequency,
-        minimum_billable_time: minimumBillableTime ?? null,
-        round_up_to_nearest: roundUpToNearest ?? null,
+        minimum_billable_time: minimumBillableTime,
+        round_up_to_nearest: roundUpToNearest,
         tenant,
       };
 
@@ -177,8 +181,8 @@ export function HourlyPresetConfiguration({
       setBillingFrequency(plan.billing_frequency);
       // Time settings are part of the basics form, so Reset owes them the same
       // restore as the name and frequency.
-      setMinimumBillableTime(plan.minimum_billable_time ?? undefined);
-      setRoundUpToNearest(plan.round_up_to_nearest ?? undefined);
+      setMinimumBillableTime(plan.minimum_billable_time ?? DEFAULT_HOURLY_MINUTES);
+      setRoundUpToNearest(plan.round_up_to_nearest ?? DEFAULT_HOURLY_MINUTES);
       setIsBasicsDirty(false);
       setPlanBasicsErrors([]);
     }
@@ -312,9 +316,9 @@ export function HourlyPresetConfiguration({
                                     id="minimum-billable-time"
                                     type="number"
                                     min="0"
-                                    value={minimumBillableTime ?? ''}
+                                    value={minimumBillableTime}
                                     onChange={(e) => {
-                                        setMinimumBillableTime(e.target.value ? parseInt(e.target.value) : undefined);
+                                        setMinimumBillableTime(wholeMinutes(e.target.value));
                                         markBasicsDirty();
                                     }}
                                     placeholder={t('preset.hourly.basics.minutesPlaceholder', {
@@ -338,9 +342,9 @@ export function HourlyPresetConfiguration({
                                     id="round-up-to-nearest"
                                     type="number"
                                     min="0"
-                                    value={roundUpToNearest ?? ''}
+                                    value={roundUpToNearest}
                                     onChange={(e) => {
-                                        setRoundUpToNearest(e.target.value ? parseInt(e.target.value) : undefined);
+                                        setRoundUpToNearest(wholeMinutes(e.target.value));
                                         markBasicsDirty();
                                     }}
                                     placeholder={t('preset.hourly.basics.minutesPlaceholder', {
@@ -357,25 +361,24 @@ export function HourlyPresetConfiguration({
                         </div>
                     </section>
 
-                    <div className="flex justify-end gap-2 pt-4 border-t">
-                        <Button
-                            id="reset-hourly-plan-basics"
-                            variant="outline"
-                            onClick={handleResetPlanBasics}
-                            disabled={isSavingBasics || !isBasicsDirty}
-                        >
-                            {t('common.actions.reset', { defaultValue: 'Reset' })}
-                        </Button>
-                        <Button
-                            id="save-hourly-plan-basics"
-                            onClick={handleSavePlanBasics}
-                            disabled={isSavingBasics || !isBasicsDirty}
-                        >
-                            {isSavingBasics
-                              ? t('common.actions.saving', { defaultValue: 'Saving...' })
-                              : t('common.actions.saveChanges', { defaultValue: 'Save Changes' })}
-                        </Button>
-                    </div>
+                    <FormActions
+                      id="hourly-plan-basics"
+                      saveId="save-hourly-plan-basics"
+                      mode="edit"
+                      isSaving={isSavingBasics}
+                      saveDisabled={!isBasicsDirty}
+                      onSave={handleSavePlanBasics}
+                      className="pt-4 border-t"
+                    >
+                      <Button
+                          id="reset-hourly-plan-basics"
+                          variant="outline"
+                          onClick={handleResetPlanBasics}
+                          disabled={isSavingBasics || !isBasicsDirty}
+                      >
+                          {t('common.actions.reset', { defaultValue: 'Reset' })}
+                      </Button>
+                    </FormActions>
                 </CardContent>
             </Card>
 

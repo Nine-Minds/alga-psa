@@ -1,9 +1,10 @@
 'use client';
 
-import React, { useState, useCallback, useEffect } from 'react';
+import React, { useState, useCallback, useEffect, useRef } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Input } from '@alga-psa/ui/components/Input';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 import { Label } from '@alga-psa/ui/components/Label';
@@ -13,7 +14,7 @@ import { Dialog } from '@alga-psa/ui/components/Dialog';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import SearchableSelect from '@alga-psa/ui/components/SearchableSelect';
 import { ClientPicker } from '@alga-psa/ui/components/ClientPicker';
-import { useQuickAddClient } from '@alga-psa/ui/context';
+import { useClientPickerSearch, useQuickAddClient } from '@alga-psa/ui/context';
 import { Badge, type BadgeVariant } from '@alga-psa/ui/components/Badge';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import {
@@ -23,6 +24,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@alga-psa/ui/components/DropdownMenu';
+import { PageHeader } from '@alga-psa/ui/components/PageHeader';
 import { ChevronDown, MoreHorizontal, RotateCcw, Trash2 } from 'lucide-react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { usePageCreateShortcut, useDialogSubmitShortcut } from '@alga-psa/ui/keyboard-shortcuts';
@@ -199,8 +201,6 @@ export interface SalesOrdersManagerProps {
   loadErrorMessage?: string;
   /** Active stock locations for the fulfill dialog's source selector. */
   locations?: IStockLocation[];
-  /** Clients for the create-SO client picker. */
-  clients?: IClient[];
   /** Sellable services/products for the line-item picker (fetched by the page from billing). */
   services?: SalesOrderServiceOption[];
   /** Billing-owned actions passed from the page (billing → inventory dependency). */
@@ -219,7 +219,6 @@ export function SalesOrdersManager({
   initialSos,
   loadErrorMessage,
   locations = [],
-  clients = [],
   services = [],
   fulfillAndInvoice,
   generateInvoice,
@@ -288,7 +287,6 @@ export function SalesOrdersManager({
   const [sos, setSos] = useState<ISalesOrder[]>(initialSos || []);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [form, setForm] = useState<FormState>(emptyForm());
-  const [clientOptions, setClientOptions] = useState<IClient[]>(clients);
   const [clientFilterState, setClientFilterState] = useState<'all' | 'active' | 'inactive'>('active');
   const [clientTypeFilter, setClientTypeFilter] = useState<'all' | 'company' | 'individual'>('all');
   const [isQuickAddClientOpen, setIsQuickAddClientOpen] = useState(false);
@@ -329,12 +327,29 @@ export function SalesOrdersManager({
 
   // Currency is a property of who you bill, not a per-order choice: derive it from the picked
   // client and render it read-only (falling back to the tenant default when the client has none).
+  // The picker searches on the server and never holds the client list, so the picked client's currency
+  // is read by id through the shell's searcher; a created client already carries it.
+  const { searchClients } = useClientPickerSearch();
+  const latestPickedClientRef = useRef<string | null>(null);
   const onClientSelect = (clientId: string | null, createdClient?: IClient) => {
-    const picked = createdClient ?? (clientId
-      ? clientOptions.find((client) => client.client_id === clientId)
-      : undefined);
-    const nextCurrency = picked?.default_currency_code || (clientId ? defaultCurrencyCode : '');
-    setForm((f) => ({
+    latestPickedClientRef.current = clientId;
+    if (!clientId || createdClient) {
+      applyClientCurrency(clientId, createdClient?.default_currency_code || (clientId ? defaultCurrencyCode : ''));
+      return;
+    }
+    // Until the lookup answers the order sits on the tenant currency, the same fallback as a client with none.
+    applyClientCurrency(clientId, defaultCurrencyCode);
+    searchClients?.({ ids: [clientId], status: 'all' })
+      .then(({ clients }) => {
+        if (latestPickedClientRef.current !== clientId) return;
+        const currency = clients.find((client) => client.client_id === clientId)?.default_currency_code;
+        applyClientCurrency(clientId, currency || defaultCurrencyCode);
+      })
+      .catch(() => undefined);
+  };
+
+  const applyClientCurrency = (clientId: string | null, nextCurrency: string) => {
+    setForm((f) => (f.client_id === (clientId ?? '') && f.currency_code === nextCurrency) ? f : ({
       ...f,
       client_id: clientId ?? '',
       currency_code: nextCurrency,
@@ -732,12 +747,14 @@ export function SalesOrdersManager({
 
   return (
     <div className="p-6 space-y-4" id="sales-orders-page">
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-semibold">{t('salesOrders.title', 'Sales Orders')}</h1>
-        <Button id="sales-orders-add-button" onClick={openCreate}>
-          {t('salesOrders.addSalesOrder', 'Add Sales Order')}
-        </Button>
-      </div>
+      <PageHeader
+        title={t('salesOrders.title', 'Sales Orders')}
+        actions={
+          <Button id="sales-orders-add-button" onClick={openCreate}>
+            {t('salesOrders.addSalesOrder', 'Add Sales Order')}
+          </Button>
+        }
+      />
 
       {showInvoiceableOnly && (
         <div className="flex items-center gap-3 rounded-md border border-amber-200 bg-amber-50 px-3 py-2">
@@ -778,7 +795,6 @@ export function SalesOrdersManager({
               <label className="block text-sm font-medium">{t('salesOrders.columns.client', 'Client')}</label>
               <ClientPicker
                 id="sales-order-client"
-                clients={clientOptions}
                 selectedClientId={form.client_id || null}
                 onSelect={onClientSelect}
                 filterState={clientFilterState}
@@ -1019,14 +1035,15 @@ export function SalesOrdersManager({
             </span>
           </div>
 
-          <div className="flex justify-end gap-2 pt-1">
-            <Button id="sales-order-cancel" variant="outline" onClick={() => setDialogOpen(false)}>
-              {t('common.cancel', 'Cancel')}
-            </Button>
-            <Button id="sales-order-save" onClick={save} disabled={!canSave}>
-              {saving ? t('common.saving', 'Saving…') : t('common.save', 'Save')}
-            </Button>
-          </div>
+          <FormActions
+            id="sales-order"
+            mode="create"
+            isSaving={saving}
+            saveDisabled={!canSave}
+            onCancel={() => setDialogOpen(false)}
+            onSave={save}
+            className="pt-1"
+          />
         </div>
       </Dialog>
 
@@ -1034,15 +1051,6 @@ export function SalesOrdersManager({
         open: isQuickAddClientOpen,
         onOpenChange: setIsQuickAddClientOpen,
         onClientAdded: (newClient) => {
-          setClientOptions((currentClients) => {
-            const existingIndex = currentClients.findIndex(
-              (client) => client.client_id === newClient.client_id,
-            );
-            if (existingIndex === -1) return [...currentClients, newClient];
-            const nextClients = [...currentClients];
-            nextClients[existingIndex] = newClient;
-            return nextClients;
-          });
           onClientSelect(newClient.client_id, newClient);
         },
         skipSuccessDialog: true,

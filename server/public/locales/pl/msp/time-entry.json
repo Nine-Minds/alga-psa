@@ -7,10 +7,6 @@
   "common": {
     "actions": {
       "view": "Zobacz",
-      "back": "Wstecz",
-      "save": "Zapisz wpis",
-      "saveGeneric": "Zapisz",
-      "saving": "Zapisywanie...",
       "cancel": "Anuluj",
       "reset": "Resetuj",
       "delete": "Usuń",
@@ -153,7 +149,9 @@
       "endAfterStartPicker": "Godzina zakończenia musi być późniejsza niż godzina rozpoczęcia",
       "durationSameDay": "Czas trwania musi kończyć się tego samego dnia",
       "endSameDay": "Godzina zakończenia musi przypadać tego samego dnia co godzina rozpoczęcia",
-      "invalidTimeRange": "Wprowadź prawidłowy zakres czasu"
+      "invalidTimeRange": "Wprowadź prawidłowy zakres czasu",
+      "billableExceedsDuration": "Czas rozliczalny nie może przekraczać całkowitego czasu trwania",
+      "servicesLoadFailed": "Nie udało się wczytać usług. Zamknij to i spróbuj ponownie."
     },
     "serviceSource": {
       "task": "Domyślnie z zadania",
@@ -472,6 +470,7 @@
     "timeEntry": {
       "notFoundRefresh": "Nie znaleziono wpisu czasu. Mógł zostać usunięty. Odśwież stronę i spróbuj ponownie.",
       "serviceRequired": "Wybierz usługę przed zapisaniem tego wpisu czasu.",
+      "operationalNoBilling": "Twój czas jest rejestrowany bez usługi i danych rozliczeniowych. Odśwież stronę i spróbuj ponownie.",
       "alreadyInvoiced": "Ten wpis czasu został już rozliczony i nie można go zmienić.",
       "workItemTypeUnsupported": "Wybrany typ elementu pracy nie jest obsługiwany we wpisach czasu.",
       "bucketUpdateFailed": "Nie można zaktualizować zużycia pakietu godzin dla tego wpisu czasu. Odśwież stronę i spróbuj ponownie.",
@@ -531,6 +530,12 @@
     "save": {
       "noPeriod": "Żaden okres nie obejmuje dnia {{date}}. Wybierz dzień w obrębie okresu.",
       "sheetLocked": "Arkusz czasu dla dnia {{date}} ma status „{{status}}”. Wybierz dzień z arkusza roboczego lub arkusza z poproszonymi zmianami."
+    },
+    "multiDay": {
+      "notice": "Ten stoper działał przez {{count}} dni, więc zostanie zapisany jako jeden wpis czasu na dzień. Usuń dzień, aby pominąć jego czas.",
+      "dayHeading": "Dzień {{index}} z {{count}} · {{date}}",
+      "remove": "Usuń",
+      "total": "Łącznie: {{duration}}"
     }
   },
   "launch": {

@@ -225,8 +225,11 @@ describe('Billing Invoice Subtotal Calculations', () => {
     const expectedSubtotal = expectedItem1 + expectedItem2;
 
     expect(items).toHaveLength(2);
-    expect(Number(items[0].net_amount)).toBe(expectedItem1);
-    expect(Number(items[1].net_amount)).toBe(expectedItem2);
+    expect(items.map(({ description, net_amount }) => ({ description, netAmount: Number(net_amount) })))
+      .toEqual(expect.arrayContaining([
+        { description: 'Fractional Service A', netAmount: expectedItem1 },
+        { description: 'Fractional Service B', netAmount: expectedItem2 },
+      ]));
     expect(invoice.subtotal).toBe(expectedSubtotal);
   });
 

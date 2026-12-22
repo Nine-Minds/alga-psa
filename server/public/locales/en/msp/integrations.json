@@ -95,7 +95,6 @@
         "noKindOptions": "No usable records of this type were found in the connected organisation.",
         "realmIdLabel": "Realm ID",
         "saveMapping": "Save Mapping",
-        "saving": "Saving…",
         "selectPlaceholder": "Select {{field}}..."
       },
       "manager": {
@@ -748,7 +747,6 @@
           "saveFailed": "Could not save the schedule.",
           "saved": "Schedule saved.",
           "savedPending": "Setting saved. The schedule itself will update when the worker next reconciles.",
-          "saving": "Saving…",
           "title": "Automatic sync"
         },
         "sideRail": {
@@ -873,7 +871,6 @@
           "runInitialSync": "Run Initial Sync",
           "runInitialSyncRunning": "Starting Initial Sync…",
           "saveFieldSync": "Save Field Sync Controls",
-          "savingFieldSync": "Saving…",
           "syncAll": "Sync All Tenants Now",
           "syncAllStarting": "Starting…"
         },
@@ -1001,7 +998,6 @@
           "save": "Save rules",
           "saveFailed": "Could not save the field rules.",
           "saved": "Field rules saved.",
-          "saving": "Saving…",
           "title": "Field rules"
         },
         "guidedStep": {
@@ -1130,12 +1126,13 @@
             "description": "Alga talks to Microsoft Graph through your partner relationship.",
             "label": "Direct Microsoft partner",
             "prerequisites": {
-              "appRegistration": "A Microsoft app registration chosen below — Direct always connects with your organization's own app.",
+              "appRegistration": "A Microsoft app registration chosen above — Direct always connects with your organization's own app.",
               "globalAdmin": "A Global Administrator who can approve the permissions.",
               "partnerRelationship": "A partner relationship (GDAP) with the tenants you manage.",
               "lighthouse": "Microsoft 365 Lighthouse onboarded in your partner tenant."
             }
           },
+          "directNeedsAppRegistration": "Add or select a Microsoft app registration above to continue.",
           "directReassurance": "You will review the permission prompt before anything is granted.",
           "prerequisitesTitle": "You will need",
           "recommendation": "Most MSPs should choose Direct. Choose CIPP only if you already run an instance.",
@@ -1213,7 +1210,6 @@
         "title": "Set up Microsoft Entra"
       },
       "summary": {
-        "backToIntegrations": "Back to integrations",
         "description": "Discover the tenants you manage, map them to clients, and keep contacts in step.",
         "open": "Open",
         "title": "Microsoft Entra"
@@ -1225,11 +1221,23 @@
           "viewDetails": "View details"
         },
         "details": {
+          "contactsFailed_one": "{{count}} contact failed",
+          "contactsFailed_other": "{{count}} contacts failed",
+          "failureEntry": "{{user}} ({{stage}}): {{message}}",
+          "moreFailures": "and {{count}} more",
           "noResults": "No tenant results recorded.",
+          "noticeHeading": "Notes",
+          "stages": {
+            "create": "creating",
+            "link": "linking",
+            "match": "matching"
+          },
           "stats": "created {{created}}, linked {{linked}}, updated {{updated}}, ambiguous {{ambiguous}}, inactivated {{inactivated}}",
+          "summaryFailed": "Contacts that failed: {{count}}",
           "summarySkipped": "Skipped provisioning outcomes: {{count}}",
           "tenantHeader": "Tenant {{tenant}} · {{status}}",
-          "unknownTenant": "unknown"
+          "unknownTenant": "unknown",
+          "userUnknown": "unknown user"
         },
         "empty": "No sync runs found yet.",
         "errors": {
@@ -1248,11 +1256,11 @@
       },
       "tenantMapping": {
         "actions": {
-          "cancel": "Cancel",
           "confirmSelected": "Confirm Selected Mappings",
           "confirming": "Confirming…",
           "import": "Import as new client",
           "importing": "Importing…",
+          "selectedClient": "the selected client",
           "preselectExact": "Preselect Exact Matches",
           "refresh": "Refresh Preview",
           "skip": "Skip",
@@ -1338,7 +1346,6 @@
         "invalidPattern": "Invalid regular expression.",
         "addPattern": "Add pattern",
         "remove": "Remove",
-        "saving": "Saving…",
         "saveFailed": "Could not save the import filter.",
         "broadGroupWarning": "This filter includes or excludes a broad group such as All Users. Check the impact before saving.",
         "deactivateExcludedContacts": "Deactivate linked contacts excluded by this filter",
@@ -1369,9 +1376,7 @@
           "disconnectProviders": "Disconnect Google providers",
           "refresh": "Refresh",
           "resetProviders": "Disconnect Google providers",
-          "resetting": "Resetting…",
-          "save": "Save",
-          "saving": "Saving…"
+          "resetting": "Resetting…"
         },
         "afterSaveNotice": "After saving, re-authorize Gmail and Calendar from their integration screens. Existing Google email and calendar connections are not migrated. Staff sign-in uses the saved Google OAuth client and secret.",
         "consoleLink": "Google Cloud Console",
@@ -1477,6 +1482,7 @@
         "serial": "Serial",
         "archivedLabel": "Archived",
         "excludedHint": "Not imported (layout excluded)",
+        "contactsHint": "Synced as a contact, not an asset",
         "buttons": {
           "importAll": "Import all unmatched",
           "importingAll": "Importing...",
@@ -1485,7 +1491,6 @@
           "import": "Import",
           "importing": "Importing...",
           "save": "Save mappings",
-          "saving": "Saving...",
           "discard": "Discard"
         },
         "counters": {
@@ -1572,7 +1577,8 @@
         "unmapped": "Unmapped",
         "previous": "Previous",
         "next": "Next",
-        "pageLabel": "Page"
+        "pageLabel": "Page",
+        "imported": "Imported"
       },
       "mapping": {
         "title": "Company Mappings",
@@ -1585,7 +1591,6 @@
           "refresh": "Refresh Companies",
           "refreshing": "Refreshing...",
           "save": "Save mappings",
-          "saving": "Saving...",
           "discard": "Discard"
         },
         "counters": {
@@ -1661,8 +1666,7 @@
         },
         "excludeOption": "Don't import",
         "buttons": {
-          "save": "Save layout map",
-          "saving": "Saving..."
+          "save": "Save layout map"
         },
         "success": {
           "saved": "Asset layout map saved."
@@ -1679,7 +1683,8 @@
             "create": "Failed to create an asset type from this layout.",
             "slugConflict": "An asset type with this name already exists. Choose it from the list instead."
           }
-        }
+        },
+        "contactsOption": "Import as contacts"
       },
       "settings": {
         "title": "Hudu",
@@ -1719,7 +1724,8 @@
           "connected": "Connected to Hudu.",
           "testPassedWithPasswords": "Hudu connection test succeeded. Password access is enabled for this key.",
           "testPassedNoPasswords": "Hudu connection test succeeded. Password access is not enabled for this key.",
-          "disconnected": "Hudu connection disconnected."
+          "disconnected": "Hudu connection disconnected.",
+          "connectedNewInstance": "Connected to Hudu. This is a different Hudu instance, so the asset layout map, the cached client list, the contact layout picks and the last run report were cleared — they named records in the previous instance. Sync directions, policies and the contact field map were kept."
         },
         "errors": {
           "loadStatus": "Failed to load the Hudu connection status.",
@@ -1737,25 +1743,159 @@
         },
         "sync": {
           "title": "Sync & automation",
-          "description": "Import assets for every mapped client at once, and keep them up to date automatically. Mapping a company or layout only configures the integration — assets appear only after an import.",
-          "summary": "{{created}} created · {{updated}} updated · {{skipped}} skipped · {{failed}} failed",
+          "description": "Run every sync you have switched on — assets, plus the contact and knowledge-base syncs set up below — for all mapped clients at once, and keep them up to date automatically. Mapping a company or layout only configures the integration; assets appear only after an import. A sync whose direction sends to Hudu writes records in Hudu.",
+          "summaryAssets": "Assets: {{created}} created · {{updated}} updated · {{skipped}} skipped · {{failed}} failed",
           "toastErrorTitle": "Hudu sync error",
           "importDoneTitle": "Hudu import finished",
           "syncDoneTitle": "Hudu sync finished",
           "importing": "Importing…",
+          "selectedClient": "the selected client",
           "importAll": "Import all mapped clients",
           "syncing2": "Syncing…",
           "syncAll": "Sync all",
           "autoSyncLabel": "Daily auto-sync",
-          "autoSyncHint": "Automatically import new assets and refresh existing ones once a day for every mapped client.",
+          "autoSyncHint": "Once a day, for every mapped client: import new assets, refresh existing ones, and run each sync you have switched on below — including the ones that write to Hudu.",
           "neverRun": "No tenant-wide run yet.",
-          "lastRun": "Last run {{at}}: {{created}} created · {{updated}} updated · {{skipped}} skipped · {{failed}} failed",
+          "lastRunAssets": "Last run {{at}} — assets: {{created}} created · {{updated}} updated · {{skipped}} skipped · {{failed}} failed",
+          "lastRunContacts": "Contacts: {{created}} created · {{updated}} updated · {{pushed}} sent to Hudu · {{review}} to review · {{failed}} failed",
+          "lastRunKb": "Knowledge base: {{created}} imported · {{updated}} updated · {{pushed}} sent to Hudu · {{failed}} failed",
           "status": {
             "syncing": "Running…",
             "completed": "Completed",
             "error": "Error"
           }
         }
+      },
+      "contactSync": {
+        "title": "Contact sync",
+        "description": "Sync Hudu People assets with AlgaPSA contacts. Contacts owned by the Entra sync never take field changes from Hudu.",
+        "loading": "Loading contact sync settings...",
+        "directionLabel": "Direction",
+        "layoutLabel": "People layout",
+        "layoutDefault": "Use layouts marked \"Import as contacts\"",
+        "deactivationLabel": "Deactivations",
+        "fieldMapLabel": "Field map",
+        "fieldMapHint": "Enter the Hudu field label exactly as it appears on the layout.",
+        "fieldPlaceholder": "Hudu field label",
+        "issuesTitle": "Some records could not be synced:",
+        "conflictBadge": "Conflict",
+        "staleBadge": "Stale",
+        "reviewBadge": "Needs review",
+        "syncedBadge": "Synced",
+        "direction": {
+          "pull": "Hudu to AlgaPSA",
+          "push": "AlgaPSA to Hudu",
+          "twoWay": "Two-way"
+        },
+        "deactivation": {
+          "mirror": "Mirror deactivations",
+          "ignore": "Leave records active"
+        },
+        "fields": {
+          "email": "Email",
+          "phone": "Phone",
+          "role": "Role",
+          "notes": "Notes"
+        },
+        "buttons": {
+          "suggest": "Suggest from layout",
+          "suggesting": "Suggesting...",
+          "save": "Save contact sync",
+          "run": "Sync contacts now",
+          "running": "Syncing...",
+          "clear": "Unlink",
+          "confirm": "Confirm link",
+          "keepAlga": "Keep AlgaPSA",
+          "keepHudu": "Keep Hudu",
+          "showMore": "Show more"
+        },
+        "table": {
+          "contact": "Contact",
+          "huduPerson": "Hudu person",
+          "status": "Status"
+        },
+        "success": {
+          "saved": "Contact sync settings saved.",
+          "suggested": "Field map suggested from the Hudu layout.",
+          "ran": "{{created}} contacts created · {{updated}} updated · {{pushed}} sent to Hudu · {{conflicts}} conflicts · {{review}} to review · {{failed}} failed",
+          "ranDisabled": "Nothing to sync: enable contact sync and designate a People layout first.",
+          "resolvedAlga": "Keeping the AlgaPSA values. They are written to Hudu on the next sync — use \"Sync contacts now\" to apply them immediately.",
+          "resolvedHudu": "Keeping the Hudu values. They are applied to the contact on the next sync — use \"Sync contacts now\" to apply them immediately."
+        },
+        "errors": {
+          "load": "Failed to load the Hudu contact sync settings.",
+          "save": "Failed to save the Hudu contact sync settings.",
+          "suggest": "Failed to read the Hudu layout fields.",
+          "run": "Failed to run the Hudu contact sync.",
+          "clear": "Failed to clear the Hudu contact link.",
+          "confirm": "Failed to confirm the Hudu contact link.",
+          "noLayout": "Choose a Hudu People layout first.",
+          "resolve": "Failed to resolve the Hudu contact conflict."
+        },
+        "conflictHint": "When both sides change the same contact, nothing is written. The link is flagged below and waits for you to choose which side to keep.",
+        "layoutWarning": "This layout is not marked \"Import as contacts\". While contact sync is on, its assets are read as people here and left out of the asset import.",
+        "mappingCount": "Showing {{shown}} of {{total}} links",
+        "mappingCapNote": "{{hidden}} more links are not shown here."
+      },
+      "kbSync": {
+        "title": "Knowledge base sync",
+        "description": "Sync Hudu articles with AlgaPSA knowledge base articles. Hudu-hosted images stay as links, and blocks Hudu cannot represent are flattened to text when pushing.",
+        "loading": "Loading knowledge base settings...",
+        "directionLabel": "Direction",
+        "includeCentralLabel": "Include the central KB",
+        "includeCentralHint": "Also sync Hudu articles that belong to no company. They arrive with no client restriction.",
+        "includeDraftsLabel": "Include drafts",
+        "includeDraftsHint": "Pull Hudu draft articles too (they always arrive as drafts), and allow AlgaPSA drafts to be pushed.",
+        "pushUnmappedLabel": "Push new articles",
+        "pushUnmappedHint": "Create Hudu articles for knowledge base articles restricted to exactly this client — or, for the central KB, unrestricted articles that belong to no client. An article shared by several clients is never pushed into one company's KB.",
+        "conflictBadge": "Conflict",
+        "staleBadge": "Stale",
+        "syncedBadge": "Synced",
+        "direction": {
+          "pull": "Hudu to AlgaPSA",
+          "push": "AlgaPSA to Hudu",
+          "twoWay": "Two-way"
+        },
+        "buttons": {
+          "save": "Save knowledge base sync",
+          "run": "Sync knowledge base now",
+          "running": "Syncing...",
+          "clear": "Unlink",
+          "keepAlga": "Keep AlgaPSA",
+          "keepHudu": "Keep Hudu",
+          "showMore": "Show more"
+        },
+        "table": {
+          "document": "Article",
+          "article": "Hudu article",
+          "status": "Status"
+        },
+        "success": {
+          "saved": "Knowledge base settings saved.",
+          "ran": "{{created}} articles created · {{updated}} updated · {{converted}} earlier imports turned into articles · {{pushed}} sent to Hudu · {{conflicts}} conflicts · {{failed}} failed",
+          "ranDisabled": "Nothing to sync: enable the knowledge base sync first.",
+          "resolvedAlga": "Keeping the AlgaPSA article. It is written to Hudu on the next sync — use \"Sync knowledge base now\" to apply it immediately.",
+          "resolvedHudu": "Keeping the Hudu article. It is applied to the AlgaPSA article on the next sync — use \"Sync knowledge base now\" to apply it immediately."
+        },
+        "errors": {
+          "load": "Failed to load the Hudu knowledge base settings.",
+          "save": "Failed to save the Hudu knowledge base settings.",
+          "run": "Failed to run the Hudu knowledge base sync.",
+          "clear": "Failed to clear the Hudu article link.",
+          "resolve": "Failed to resolve the Hudu article conflict."
+        },
+        "conflictHint": "When both sides change the same article, nothing is written. The link is flagged below and waits for you to choose which side to keep.",
+        "issuesTitle": "Some articles could not be synced:",
+        "mappingCount": "Showing {{shown}} of {{total}} links",
+        "mappingCapNote": "{{hidden}} more links are not shown here.",
+        "newStatusLabel": "New articles arrive as",
+        "newStatusDraft": "Draft",
+        "newStatusPublished": "Published",
+        "newAudienceLabel": "New article audience",
+        "newAudienceInternal": "Internal",
+        "newAudienceClient": "Client",
+        "newArticleHint": "An imported article is restricted to the AlgaPSA client its Hudu company is mapped to, so switching it to the client audience later shows it to that client only. These settings apply to NEW imports; a later sync updates the title and body and never changes an article's status, audience, restriction, category or slug.",
+        "newArticlePublishedClientHint": "Imported articles go live in the client portal straight away, for the one client whose Hudu company they came from — nobody reviews them first. Central-KB articles carry no client restriction, so every portal user would see those."
       }
     },
     "microsoft": {
@@ -1826,7 +1966,9 @@
           "displayName": "Profile display name",
           "microsoftTenant": "Microsoft tenant ID or verified domain",
           "tenantId": "Microsoft tenant ID",
-          "redirectUri": "Redirect URI to add in Entra"
+          "redirectUri": "Mailbox redirect URI",
+          "setupRedirectUri": "Admin consent / setup redirect URI",
+          "redirectUrisHelp": "Register both Web redirect URIs in your Microsoft Entra app before continuing."
         },
         "manual": {
           "description": "Use an existing Entra app maintained by your organization.",
@@ -1876,7 +2018,6 @@
           "boundProfileLabel": "Microsoft app",
           "createFirst": "Create an app first",
           "needsAttention": "Needs setup",
-          "saving": "Saving…",
           "selectProfile": "Select an app",
           "unbound": "Unbound",
           "noCapablePlaceholder": "No enabled app"
@@ -1944,8 +2085,6 @@
           "displayName": "Display name",
           "displayNamePlaceholder": "Acme production app",
           "editTitle": "Edit Microsoft app registration",
-          "saveChanges": "Save Changes",
-          "saving": "Saving…",
           "setDefault": "Set this as the default Microsoft app",
           "setDefaultHelp": "Some setup flows still need a default app. Service choices above decide which app each service uses.",
           "storedSecretHint": "Stored secret: {{secret}}. Leave this field empty to keep it unchanged.",
@@ -2100,7 +2239,6 @@
           "reconnect": "Reconnect QuickBooks",
           "refresh": "Refresh",
           "saveCredentials": "Save QuickBooks Credentials",
-          "saving": "Saving…",
           "retryDisconnect": "Retry Disconnect",
           "forceFinalizeDisconnect": "Force Finalize"
         },
@@ -2265,7 +2403,6 @@
         "depositAccount": "Deposit Account",
         "makeDefault": "Make default",
         "noDefault": "No default",
-        "saving": "Saving…",
         "undepositedFunds": "Undeposited Funds (default)",
         "catalogLoadError": "Failed to load QuickBooks sync configuration options.",
         "healthCardTitleProvider": "{{provider}} sync activity",
@@ -2393,8 +2530,7 @@
           "moveUp": "Move up",
           "savePolling": "Save polling settings",
           "saveRule": "Save Rule",
-          "saveWindow": "Save Window",
-          "saving": "Saving…"
+          "saveWindow": "Save Window"
         },
         "days": {
           "sun": "Sun",
@@ -2617,7 +2753,6 @@
           "clientSecretPlaceholder": "Enter your NinjaOne Client Secret",
           "clientSecretUpdatePlaceholder": "Enter new secret to update",
           "secretMaskedLabel": "Secret",
-          "saving": "Saving...",
           "save": "Save Credentials"
         },
         "region": {
@@ -2677,6 +2812,32 @@
           },
           "noData": "No compliance data available",
           "summaryError": "Failed to load compliance summary",
+          "sync": {
+            "details": "Details",
+            "endedWithoutResult": "The sync ended without reporting a result.",
+            "failed": {
+              "patches": "Patch sync failed: {{reason}}",
+              "software": "Software sync failed: {{reason}}"
+            },
+            "failedCount": "Devices failed: {{value}}",
+            "partial": {
+              "patches": "Patch status synced with errors",
+              "software": "Software inventory synced with errors"
+            },
+            "progress": "{{done}} / {{total}} devices",
+            "retry": "Retry",
+            "running": {
+              "patches": "Syncing patch status…",
+              "software": "Syncing software inventory…"
+            },
+            "startFailed": "The sync could not be started.",
+            "succeeded": {
+              "patches": "Patch status synced",
+              "software": "Software inventory synced"
+            },
+            "truncated": "Showing the first {{shown}} of {{total}} errors",
+            "updated": "Devices updated: {{value}}"
+          },
           "title": "Fleet Compliance"
         }
       },
@@ -2686,7 +2847,6 @@
         "configure": "Configure Integration",
         "selected": "{{title}} selected",
         "title": "RMM Integrations",
-        "backToList": "All RMM integrations",
         "loadingProvider": "Loading {{title}} integration settings...",
         "status": {
           "connected": "Connected",
@@ -2703,8 +2863,6 @@
           "ingestSoftware": "Ingest Software",
           "ingesting": "Ingesting...",
           "refresh": "Refresh",
-          "save": "Save",
-          "saving": "Saving...",
           "syncAlerts": "Sync Alerts",
           "syncClients": "Sync Clients",
           "syncDevices": "Sync Devices",
@@ -2949,8 +3107,6 @@
         "actions": {
           "disconnect": "Disconnect",
           "refresh": "Refresh",
-          "saving": "Saving...",
-          "save": "Save",
           "testing": "Testing...",
           "testConnection": "Test Connection",
           "disconnecting": "Disconnecting...",
@@ -3417,8 +3573,7 @@
           "ingestEscalationsHelp": "Escalations use the same board, category, priority mapping and auto-close settings as incidents. An escalation that covers several organizations creates one ticket per organization.",
           "closedStatus": "Closed status",
           "selectStatus": "Select status",
-          "save": "Save routing configuration",
-          "saving": "Saving…"
+          "save": "Save routing configuration"
         },
         "messages": {
           "connected": "Connected to Huntress account \"{{account}}\". Complete the routing configuration below to start ticket creation.",
@@ -3484,8 +3639,7 @@
         "lastAnySyncNever": "No device sync of any kind has run yet.",
         "lastSyncError": "The last sync failed: {{error}}",
         "actions": {
-          "save": "Save sync schedule",
-          "saving": "Saving..."
+          "save": "Save sync schedule"
         },
         "success": {
           "saved": "Device sync schedule saved. The scheduler applies it within a few minutes."
@@ -3543,6 +3697,192 @@
         "forbidden": "You do not have permission to change this.",
         "clientNotFound": "That client no longer exists. Refresh and try again.",
         "contactNotForClient": "That contact does not belong to the client this site is mapped to."
+      },
+      "xcitium": {
+        "loadError": "Unable to load Xcitium settings.",
+        "operationError": "The operation failed. Please try again.",
+        "mappingSaved": "Company mapping saved.",
+        "title": "Xcitium",
+        "host": "Endpoint Manager host",
+        "token": "API token",
+        "showToken": "Show token",
+        "hideToken": "Hide token",
+        "keepToken": "A token is saved. Leave blank to keep it.",
+        "saved": "Configuration saved. No connection was made.",
+        "save": "Save configuration",
+        "tested": "Company API readable: {{count}} companies.",
+        "tested_one": "Company API readable: {{count}} company.",
+        "tested_other": "Company API readable: {{count}} companies.",
+        "test": "Test connection",
+        "disconnected": "Saved token removed. Imported assets are retained.",
+        "disconnect": "Remove saved token",
+        "companies": "Company Mapping",
+        "discovered": "{{count}} companies discovered. Map a client before importing devices.",
+        "discovered_one": "{{count}} company discovered. Map a client before importing devices.",
+        "discovered_other": "{{count}} companies discovered. Map a client before importing devices.",
+        "discover": "Sync Companies",
+        "ownerHelp": "Match the Xcitium enrollment owner’s email to an existing Alga contact. This is not the Windows logged-in user. Leave off if owners are admin accounts; manual assignments are preserved.",
+        "synced": "{{devices}}; {{contacts}}.",
+        "devicesImported_one": "{{count}} device imported",
+        "devicesImported_other": "{{count}} devices imported",
+        "contactsAssigned_one": "{{count}} contact assigned",
+        "contactsAssigned_other": "{{count}} contacts assigned",
+        "companyColumn": "Xcitium Company",
+        "companyId": "Xcitium ID: {{id}}",
+        "clientColumn": "Alga Client",
+        "selectClient": "Select client",
+        "ownerColumn": "Match Owner to Contact",
+        "ownerForCompany": "Match owners to contacts for {{company}}",
+        "lastImport": "Last Import",
+        "never": "Never",
+        "actionsColumn": "Actions",
+        "description": "Connect Xcitium and map its companies to Alga clients to import devices.",
+        "configured": "Credentials saved",
+        "notConfigured": "Not configured",
+        "hostNotSet": "Endpoint Manager host not set",
+        "mappingCount": "{{mapped}} of {{total}} companies mapped",
+        "mappingDescription": "Map each Xcitium company to an existing or new Alga client, then select devices to import.",
+        "searchCompanies": "Search companies",
+        "mappingStatus": "Mapping status",
+        "allCompanies": "All companies",
+        "mapped": "Mapped",
+        "unmapped": "Unmapped",
+        "loading": "Loading companies…",
+        "emptyCompanies": "No companies found. Click Sync Companies to load them from Xcitium.",
+        "noMatches": "No companies match your search or filter.",
+        "capabilitiesHelp": "Browse each company’s devices and import your selection. The integration’s device-sync schedule refreshes only imported devices for all mapped companies. Remote Desktop opens the installed Xcitium client.",
+        "monitorAlertsHelp": "Monitor alerts: turn on Alert Polling below to check the Xcitium monitors of imported devices. A triggered monitor becomes an alert, your alert rules decide whether it opens a ticket, and the alert resolves when Xcitium reports the monitor has recovered. Each check makes one request to Xcitium per imported device. Antivirus and EDR detections are not included.",
+        "selectedClient": "the selected client",
+        "viewDevices": "View devices",
+        "devices": {
+          "select": "Select {{name}}",
+          "name": "Device",
+          "identityMissing": "Device identity unavailable",
+          "os": "Operating system",
+          "status": "Status",
+          "deleted": "Deleted",
+          "unknown": "Unknown",
+          "online": "Online",
+          "offline": "Offline",
+          "owner": "Enrollment owner",
+          "asset": "Alga asset",
+          "viewAsset": "View asset",
+          "differentClient": "Mapped to another client",
+          "notImported": "Not imported",
+          "title": "Devices — {{company}}",
+          "destination": "Selected devices will be imported into {{client}}.",
+          "mappedClient": "the mapped Alga client",
+          "mapFirst": "Map this company to an Alga client before importing devices.",
+          "mappingChanged": "The company mapping changed. Close this list and reopen it before importing.",
+          "search": "Search devices",
+          "filter": "Import status",
+          "all": "All devices",
+          "imported": "Imported",
+          "refresh": "Refresh list",
+          "selectFiltered": "Select filtered devices (up to {{limit}})",
+          "clear": "Clear selection",
+          "selectedCount": "{{selected}} selected · {{devices}}",
+          "loading": "Loading devices…",
+          "empty": "No devices match this view.",
+          "help": "Importing an existing device refreshes its asset. Contact assignments follow the company’s owner-matching setting; you can manage assignments from View asset.",
+          "close": "Close",
+          "importFailed": "Could not complete the import or refresh the result. Refresh the list before retrying.",
+          "softwareFailed_one": "Software inventory could not be refreshed for {{count}} device; existing software was kept.",
+          "softwareFailed_other": "Software inventory could not be refreshed for {{count}} devices; existing software was kept.",
+          "importing": "Importing…",
+          "importSelected": "Import selected ({{count}})",
+          "loadFailed": "Unable to load devices. Try refreshing the list.",
+          "total_one": "{{count}} device",
+          "total_other": "{{count}} devices"
+        }
+      },
+      "action1": {
+        "loadError": "Unable to load Action1 settings.",
+        "operationError": "The operation failed. Please try again.",
+        "mappingSaved": "Organization mapping saved.",
+        "title": "Action1",
+        "description": "Connect Action1 and map its organizations to Alga clients to sync their endpoints.",
+        "configured": "Credentials saved",
+        "notConfigured": "Not configured",
+        "regionSaved": "Region: {{region}}",
+        "regionNotSet": "Region not set",
+        "mappingCount": "{{mapped}} of {{total}} organizations mapped",
+        "region": "Region",
+        "regions": {
+          "na": "North America",
+          "na-2": "North America 2",
+          "eu": "Europe",
+          "uk": "United Kingdom",
+          "au": "Australia"
+        },
+        "regionLocked": "The region cannot change once organizations are mapped.",
+        "clientId": "Client ID",
+        "keepClientId": "A client ID is saved. Leave blank to keep it.",
+        "clientSecret": "Client secret",
+        "keepSecret": "A client secret is saved. Leave blank to keep it.",
+        "showSecret": "Show client secret",
+        "hideSecret": "Hide client secret",
+        "save": "Save configuration",
+        "saved": "Configuration saved. No connection was made.",
+        "test": "Test connection",
+        "tested": "Action1 is reachable. The integration is active.",
+        "disconnect": "Remove saved credentials",
+        "disconnected": "Saved credentials removed. Synced assets are retained.",
+        "organizations": "Organization Mapping",
+        "mappingDescription": "Map each Action1 organization to an existing or new Alga client. Every endpoint of a mapped organization is synced.",
+        "discover": "Sync Organizations",
+        "discovered": "{{count}} organizations discovered. Map a client before syncing endpoints.",
+        "discovered_one": "{{count}} organization discovered. Map a client before syncing endpoints.",
+        "discovered_other": "{{count}} organizations discovered. Map a client before syncing endpoints.",
+        "syncDevices": "Sync endpoints now",
+        "synced": "{{created}} created, {{updated}} updated, {{failed}} failed.",
+        "softwareRotation": "Installed software is refreshed for a few endpoints per run; the rest follows on the endpoint sync schedule.",
+        "searchOrganizations": "Search organizations",
+        "mappingStatus": "Mapping status",
+        "allOrganizations": "All organizations",
+        "mapped": "Mapped",
+        "unmapped": "Unmapped",
+        "loading": "Loading organizations…",
+        "emptyOrganizations": "No organizations found. Click Sync Organizations to load them from Action1.",
+        "noMatches": "No organizations match your search or filter.",
+        "organizationColumn": "Action1 Organization",
+        "organizationId": "Action1 ID: {{id}}",
+        "clientColumn": "Alga Client",
+        "selectClient": "Select client",
+        "userColumn": "Match User to Contact",
+        "userForOrganization": "Match logged-on users to contacts for {{organization}}",
+        "lastSync": "Last Sync",
+        "never": "Never",
+        "userHelp": "Match the endpoint’s logged-on user to an existing Alga contact. Manual assignments are preserved.",
+        "alerts": "Condition Alerts",
+        "alertsDescription": "Action1 has no alerts API, so Alga derives these conditions from the endpoint listing on the alert polling schedule. Each one is off by default; a ticket opens through the alert rules once the condition has held for its grace period, and closes again when the endpoint recovers.",
+        "signals": {
+          "ENDPOINT_OFFLINE": {
+            "label": "Endpoint offline",
+            "help": "The endpoint has been disconnected from Action1 for longer than the grace period."
+          },
+          "REBOOT_REQUIRED": {
+            "label": "Reboot required",
+            "help": "Action1 has reported a pending reboot for longer than the grace period."
+          },
+          "MISSING_CRITICAL_UPDATES": {
+            "label": "Missing critical updates",
+            "help": "The endpoint is missing at least one critical update. Needs update counts to be collected."
+          },
+          "CRITICAL_VULNERABILITIES": {
+            "label": "Critical vulnerabilities",
+            "help": "Action1 has reported at least one critical vulnerability. Needs vulnerability counts to be collected."
+          }
+        },
+        "graceMinutes": "Grace (minutes)",
+        "saveAlerts": "Save alert signals",
+        "checkAlerts": "Check conditions now",
+        "alertsChecked": "Condition check complete: {{opened}} ticket(s) opened, {{resolved}} resolved.",
+        "alertsCheckedRecorded": "{{recorded}} condition(s) were recorded without a ticket because no alert rule matched them. Add an alert rule below, then run this check again.",
+        "alertsSaved": "Alert signals saved.",
+        "alertsHelp": "Update and vulnerability signals need Action1 to report their counts, which the endpoint listing only collects when patch counts are enabled.",
+        "capabilitiesHelp": "Endpoints of mapped organizations are synced with their installed software, a batch of endpoints per run. Remote Desktop opens an Action1 browser session for Windows endpoints.",
+        "selectedClient": "the selected client"
       }
     },
     "sso": {
@@ -3600,7 +3940,6 @@
           "resetChallenge": "Reset Challenge",
           "revoke": "Revoke",
           "saveDomains": "Save Domains",
-          "saving": "Saving…",
           "verify": "Verify"
         },
         "addDomainLabel": "Add login domain",
@@ -3688,10 +4027,12 @@
             "description": "Allow customer-visible reply quick actions.",
             "label": "Reply to contact"
           },
-          "saveChanges": "Save changes",
           "saveDraft": "Save draft",
-          "saving": "Saving...",
-          "teamsActive": "Teams active"
+          "teamsActive": "Teams active",
+          "changeStatus": {
+            "label": "Change status",
+            "description": "Allow ticket status change quick actions."
+          }
         },
         "capabilities": {
           "activityNotifications": {
@@ -3699,7 +4040,7 @@
             "label": "Activity notifications"
           },
           "channelBot": {
-            "description": "Allow the bot to respond when @mentioned in team channels. Bot replies (including ticket details) are visible to every channel member.",
+            "description": "Allow the bot to respond when @mentioned and post proactive interactive ticket cards in team channels. Channel messages and ticket details are visible to every channel member.",
             "label": "Channel bot"
           },
           "groupChatBot": {
@@ -3794,6 +4135,10 @@
           "slaRisk": {
             "description": "Notify technicians when SLA risk thresholds are reached.",
             "label": "SLA risk"
+          },
+          "newTicket": {
+            "label": "New tickets",
+            "description": "Notify technicians when new tickets are created."
           }
         },
         "package": {
@@ -3894,9 +4239,53 @@
             "package": "Generate the Teams app package before running end-to-end validation.",
             "baseUrl": "Regenerate the Teams package with a reachable base URL.",
             "botEnv": "Configure TEAMS_BOT_APP_ID, TEAMS_BOT_APP_TENANT_ID, and TEAMS_BOT_APP_PASSWORD.",
+            "botProfile": "Select a Microsoft profile with a client ID, directory (tenant) ID and client secret for Teams under Settings -> Integrations -> Microsoft.",
+            "botProfileManifest": "Regenerate the Teams app package so its bot id matches the Microsoft profile selected for Teams.",
             "userLinkage": "Link your Microsoft account in your profile settings.",
             "conversationReference": "Open the AlgaPSA bot in Teams and send it any message first, then retry.",
             "deliveryFailure": "Review the most recent Teams delivery failure and retry after correcting the cause."
+          },
+          "channelReadiness": {
+            "title": "Channel readiness & test ticket card",
+            "description": "Verify channel-bot configuration and Graph channel-discovery permissions, then send a test interactive ticket card to a Teams channel.",
+            "check": "Check channel readiness",
+            "checking": "Checking...",
+            "error": "Failed to check Teams channel readiness",
+            "channelBotEnabled": "Channel bot enabled",
+            "channelBotDisabled": "Channel bot disabled",
+            "installedChannels": "{{count}} installed channels",
+            "noInstalledChannels": "No installed channels yet",
+            "permissionsTitle": "Graph channel-discovery permissions",
+            "remediationTitle": "Next steps"
+          },
+          "channelTest": {
+            "loadChannels": "Load channels",
+            "refreshChannels": "Refresh channels",
+            "loadingChannels": "Loading channels...",
+            "channelLabel": "Target Teams channel",
+            "channelPlaceholder": "Select a Teams channel",
+            "unnamedChannel": "Teams channel",
+            "sendButton": "Send test ticket card",
+            "sending": "Sending...",
+            "botInstalledBadge": "Bot installed",
+            "notInstalledBadge": "App not installed",
+            "notInstalledHint": "Install the AlgaPSA Teams app in this team before posting proactive ticket cards to this channel.",
+            "empty": "No Teams channels found yet. Install the AlgaPSA app in a team or grant Team.ReadBasic.All and Channel.ReadBasic.All permissions, then refresh channels.",
+            "errors": {
+              "loadChannels": "Failed to load Microsoft Teams channels",
+              "sendCard": "Failed to send Teams test ticket card"
+            },
+            "result": {
+              "sent": "Teams test ticket card sent.",
+              "sentToChannel": "Teams test ticket card sent to {{channel}}.",
+              "failed": "Teams test ticket card failed.",
+              "integrationInactive": "Activate the Teams integration before sending a test ticket card.",
+              "capabilityDisabled": "Enable the Channel bot capability before sending a test ticket card.",
+              "missingChannelId": "Select a Teams channel before sending a test ticket card.",
+              "duplicateDelivery": "The test ticket card was skipped as a duplicate delivery.",
+              "eeUnavailable": "Microsoft Teams integration is only available in Enterprise Edition.",
+              "skipped": "Teams test ticket card was skipped."
+            }
           }
         },
         "meetings": {
@@ -3923,7 +4312,8 @@
         },
         "botCredentialsBanner": {
           "hint": "Run diagnostics below for details.",
-          "message": "The Teams bot cannot reply: bot connector credentials (TEAMS_BOT_APP_ID / TEAMS_BOT_APP_TENANT_ID / TEAMS_BOT_APP_PASSWORD) are not configured on the server."
+          "message": "The Teams bot cannot reply: bot connector credentials (TEAMS_BOT_APP_ID / TEAMS_BOT_APP_TENANT_ID / TEAMS_BOT_APP_PASSWORD) are not configured on the server.",
+          "profileMessage": "The Teams bot cannot reply: the Microsoft profile selected for Teams does not supply bot credentials. Select a profile with a client ID, directory (tenant) ID and client secret."
         },
         "wizard": {
           "title": "Guided Teams setup",
@@ -3943,7 +4333,8 @@
             "permissionGranted": "Granted",
             "permissionMissing": "Missing",
             "bot": "Validate Bot Framework connector",
-            "botOk": "Bot Framework credentials are valid ({{appId}})."
+            "botOk": "Bot Framework credentials are valid ({{appId}}).",
+            "channelDiscoveryTitle": "Channel discovery permissions (for Teams channel notifications)"
           },
           "activationBlocked": "Validate the Microsoft profile above before activating Teams.",
           "step": {
@@ -4017,7 +4408,8 @@
             "customer_reply": "Customer reply",
             "approval_request": "Approval request",
             "escalation": "Escalation",
-            "sla_risk": "SLA risk"
+            "sla_risk": "SLA risk",
+            "new_ticket": "New ticket"
           }
         },
         "auditLog": {
@@ -4276,7 +4668,6 @@
           "reconnect": "Reconnect Xero",
           "refresh": "Refresh",
           "saveCredentials": "Save Xero Credentials",
-          "saving": "Saving…",
           "retryDisconnect": "Retry Disconnect",
           "forceFinalizeDisconnect": "Force Finalize",
           "replaceCredentials": "Replace credentials"
@@ -4460,6 +4851,28 @@
           "prerequisite": "Configure the Microsoft Teams integration first — Teams Phone reuses its Microsoft profile.",
           "label": "Teams Phone"
         },
+        "zoomPhone": {
+          "label": "Zoom Phone",
+          "description": "Log Zoom Phone calls, identify incoming callers and create tickets from voicemail.",
+          "accountId": "Account ID",
+          "clientId": "Client ID",
+          "clientSecret": "Client secret",
+          "webhookSecret": "Webhook secret token",
+          "eventUrl": "Event notification URL",
+          "copy": "Copy",
+          "copied": "URL copied",
+          "scopes": "Required scopes",
+          "test": "Test",
+          "connect": "Connect",
+          "disconnect": "Disconnect",
+          "passed": "Connected to Zoom Phone.",
+          "voicemail": "Create tickets for matched voicemails",
+          "badCredentials": "Check the account ID, client ID and secrets.",
+          "missingScopes": "Grant the required Zoom Phone scopes.",
+          "requestFailed": "The request failed. Try again.",
+          "permission": "You need permission to manage system settings.",
+          "heading": "Zoom Phone · Server-to-Server OAuth"
+        },
         "threecx": {
           "label": "3CX",
           "description": "Journal 3CX calls as interactions and recognise callers in the 3CX client through the CRM template.",
@@ -4542,6 +4955,53 @@
             "cancel": "Cancel",
             "save": "Create contact"
           }
+        },
+        "yeastar": {
+          "label": "Yeastar",
+          "description": "Journal Yeastar P-Series calls as interactions, show the caller to the technician whose extension rings, and dial from AlgaPSA.",
+          "permission": "You need the system settings permission to manage the Yeastar integration.",
+          "copy": "Copy",
+          "tierRequired": "Yeastar telephony requires the Pro plan.",
+          "pbx": {
+            "title": "PBX API",
+            "help": "Create an API application in the PBX under Integrations → API, then paste its Client ID and Client Secret here. Recordings, the extension map and click-to-call need AlgaPSA to reach the PBX address.",
+            "baseUrl": "PBX address",
+            "clientId": "Client ID",
+            "clientSecret": "Client Secret",
+            "replaceSecret": "Replace",
+            "save": "Save credentials",
+            "test": "Test connection",
+            "clear": "Remove",
+            "connected": "Connected",
+            "lastChecked": "Last checked",
+            "notConnectedHint": "Connect the PBX API above to use this feature.",
+            "unreachable": "AlgaPSA could not reach the PBX address. Calls still journal from the webhook, but recordings, the extension map and click-to-call need the PBX reachable from our servers.",
+            "refused": "The PBX refused these credentials. Check the Client ID and Client Secret of the API application."
+          },
+          "webhook": {
+            "title": "Webhook Event Push",
+            "help": "In the PBX, add a Webhook Event Push under Integrations → API with this URL and the POST method, select the Call Status Changed and Call End Details events, then paste the signing secret the PBX generated below and press Test in the PBX.",
+            "url": "Webhook URL",
+            "secret": "Signing secret from the PBX",
+            "save": "Save signing secret",
+            "verified": "Verified",
+            "notVerified": "Not verified yet",
+            "verifiedAt": "Verified",
+            "awaiting": "Waiting for the first signed event from the PBX.",
+            "callStatusMonitor": "Ring-time cards need \"Call Status Monitor\" enabled on the PBX trunks. Without it, calls still journal when they end, but nobody sees the incoming-call card."
+          },
+          "extensions": {
+            "title": "Extensions",
+            "sync": "Sync from PBX",
+            "lastSync": "Last sync",
+            "empty": "No extensions synced yet.",
+            "emptyAfterSync": "The PBX returned no extensions; check the API application's permissions.",
+            "extension": "Extension",
+            "pbxUser": "PBX user",
+            "algaUser": "AlgaPSA user",
+            "unmapped": "Not mapped",
+            "auto": "matched by email"
+          }
         }
       },
       "subscriptionExpires": "Subscription renews before",
@@ -4559,11 +5019,25 @@
         "resolved": "Resolved"
       },
       "callsPanel": {
-        "title": "Calls"
+        "title": "Calls",
+        "errors": {
+          "chooseClient": "This contact has no client. Choose a client instead.",
+          "assignToLink": "Assign the call to a client before linking a ticket.",
+          "ticketClient": "Choose a ticket that belongs to the same client as the call.",
+          "actionDenied": "You do not have permission to perform this action.",
+          "changed": "The record is no longer available. Refresh the list and try again.",
+          "partyMismatch": "The client or contact on this call’s interaction does not match the call. Correct the interaction, then try again.",
+          "alreadyLinked": "This call’s interaction is already linked to a ticket.",
+          "failed": "The request failed. Try again.",
+          "permission": "You do not have permission to create tickets.",
+          "assign": "Assign the call to a client before creating a ticket.",
+          "board": "Set a default board and an open status for tickets.",
+          "priority": "Set a default priority for the default board."
+        }
       },
       "recentCalls": {
         "title": "Recent calls",
-        "description": "Captured after each call ends — Microsoft Graph publishes call records post-call, so this is history rather than a live feed.",
+        "description": "Calls appear here after they end.",
         "empty": "No calls captured yet.",
         "createTicket": "Create ticket",
         "openTicket": "Open ticket",
@@ -4575,6 +5049,7 @@
         "title": "Calls needing attribution",
         "description": "Numbers we could not match, and numbers shared by more than one contact. Resolving a call files it on the right timeline.",
         "empty": "Every captured call is attributed.",
+        "restricted": "You do not have permission to view calls needing attribution.",
         "assignTo": "Assign to",
         "searchPlaceholder": "Search contacts and clients…",
         "noTargets": "No matching contacts or clients.",
@@ -4596,6 +5071,20 @@
           "queue": "A queue for unmatched and ambiguous numbers so no call is attributed by guesswork.",
           "providers": "Teams Phone today; the same call core is what future providers plug into."
         }
+      },
+      "softphoneLink": {
+        "title": "Softphone link",
+        "description": "Paste this into your phone system's \"open URL on answer\" setting. It opens a ready-made ticket screen with the caller already looked up. Works with any phone system, connected here or not.",
+        "copy": "Copy",
+        "copied": "Copied",
+        "hint": "Replace {number} with whatever your phone system calls the caller ID. You can also add &callId= and &direction=inbound."
+      },
+      "autoTicketKinds": {
+        "legend": "Which calls",
+        "answered_incoming": "Answered incoming calls",
+        "missed": "Missed calls",
+        "outgoing": "Outgoing calls",
+        "none": "No call creates a ticket automatically while every box is clear."
       }
     },
     "qbd": {
@@ -4649,6 +5138,173 @@
           "nonInventory": "Non-inventory Part",
           "inventory": "Inventory Part"
         }
+      }
+    },
+    "salesbuildr": {
+      "proFeature": {
+        "description": "The Salesbuildr integration is available in Enterprise Edition."
+      },
+      "title": "Salesbuildr",
+      "description": "AlgaPSA sends clients, contacts, products with prices, and stock levels to your Salesbuildr account. Nothing is read back beyond matching records.",
+      "loading": "Loading Salesbuildr settings...",
+      "connection": {
+        "active": "Connected",
+        "inactive": "Not connected",
+        "host": "Salesbuildr address",
+        "hostHelp": "Your Salesbuildr address, such as https://yourcompany.salesbuildr.com, or https://yourcompany.eu1-salesbuildr.com for EU accounts. You can also paste the API address ending in /public-api.",
+        "apiKey": "API key",
+        "apiKeyStored": "A key is saved. Enter a new one to replace it.",
+        "apiKeyHelp": "Create a public API key in Salesbuildr. It is saved as a secret and never shown again.",
+        "saved": "Connection saved. Test it to turn the integration on.",
+        "test": "Test connection",
+        "tested": "Connected. AlgaPSA is now looking for matching records.",
+        "disconnect": "Disconnect",
+        "disconnected": "Salesbuildr is disconnected.",
+        "disconnectTitle": "Disconnect Salesbuildr?",
+        "disconnectMessage": "The API key is deleted and syncing stops. Records in Salesbuildr stay as they are, and the links are kept in case you connect the same account again."
+      },
+      "phases": {
+        "client": "Companies",
+        "contact": "Contacts",
+        "service": "Products",
+        "stock": "Stock"
+      },
+      "status": {
+        "title": "Sync status",
+        "running": "A sync is running or about to start.",
+        "lastRun": "Last run {{time}}: {{result}}",
+        "never": "No sync has run yet.",
+        "syncNow": "Sync now",
+        "queued": "The sync will start in a moment.",
+        "partialHelp": "The last run stopped early, usually because of Salesbuildr's request limit. The next run continues where it stopped.",
+        "states": {
+          "idle": "not started",
+          "running": "running",
+          "completed": "completed",
+          "partial": "partly completed",
+          "failed": "failed"
+        },
+        "outcomes": {
+          "ok": "Completed",
+          "partial": "Partly completed",
+          "failed": "Failed",
+          "skipped": "Not run"
+        },
+        "columns": {
+          "type": "Type",
+          "result": "Result",
+          "checked": "Checked",
+          "sent": "Sent",
+          "attention": "Need attention",
+          "finished": "Finished"
+        }
+      },
+      "setup": {
+        "help": "Review the matches below first. Nothing is created or changed in Salesbuildr until you finish setup.",
+        "finish": "Finish setup",
+        "finished": "Setup is finished. The first full sync will start in a moment.",
+        "finishTitle": "Finish setup and start syncing?",
+        "finishMessage": "AlgaPSA will create new records in Salesbuildr ({{create}}) and update the ones you linked. Matches still waiting for review ({{review}}) are not sent until you decide."
+      },
+      "settings": {
+        "title": "Sync settings",
+        "description": "What is sent to Salesbuildr, and how often.",
+        "interval": "Sync every",
+        "intervalOption": "{{minutes}} minutes",
+        "defaultCategory": "Default Salesbuildr category",
+        "defaultCategoryHelp": "Salesbuildr needs a category for every new product. Load the list to choose one, and optionally a different one for each AlgaPSA category.",
+        "noCategory": "No default category",
+        "useDefault": "Use the default category",
+        "loadCategories": "Load categories",
+        "includeServices": "Send services too",
+        "includeServicesHelp": "Services are sent as products. Fixed-fee services are marked as monthly.",
+        "stock": "Send stock levels",
+        "stockHelp": "For products that track stock. Reserved and held stock is not counted, and neither is stock kept for a client.",
+        "mode": "How stock is sent",
+        "modeTotal": "One total for the selected locations",
+        "modePerLocation": "Separately for each location",
+        "locationIdsHelp": "Salesbuildr does not list its locations, so ask Salesbuildr for the ID of each one. Locations without an ID are not sent.",
+        "locationIdPlaceholder": "Salesbuildr location ID",
+        "save": "Save settings",
+        "saved": "Settings saved."
+      },
+      "records": {
+        "title": "Record mapping",
+        "description": "How AlgaPSA records are linked to Salesbuildr. Changes take effect on the next sync.",
+        "counts": "Linked: {{linked}} · Waiting to be sent: {{pending}} · To review: {{review}} · Problems: {{failed}} · Excluded: {{excluded}}",
+        "search": "Search by name",
+        "empty": "No records match.",
+        "companyNumberNote": "Salesbuildr requires a company number and does not show the current one. Linking a company replaces its number with one from AlgaPSA.",
+        "confirmAll": "Confirm all single matches",
+        "confirmedCount": "Matches confirmed: {{confirmed}}.",
+        "saved": "Saved. It takes effect on the next sync.",
+        "filters": {
+          "all": "All records",
+          "review": "To review",
+          "pending": "Waiting to be sent",
+          "linked": "Linked",
+          "attention": "Need attention",
+          "excluded": "Excluded"
+        },
+        "columns": {
+          "name": "AlgaPSA record",
+          "match": "Salesbuildr record",
+          "status": "Status",
+          "actions": "Actions"
+        },
+        "statuses": {
+          "proposed": "Review match",
+          "create": "Will be created",
+          "confirmed": "Will be linked",
+          "excluded": "Excluded",
+          "synced": "Synced",
+          "error": "Problem",
+          "inactive": "Inactive in Salesbuildr"
+        },
+        "actions": {
+          "confirm": "Confirm",
+          "create": "Create in Salesbuildr",
+          "exclude": "Exclude",
+          "include": "Include again",
+          "change": "Choose another",
+          "retry": "Retry"
+        },
+        "issues": {
+          "no_price": "No price applies today in your default currency, so the product is not offered.",
+          "no_category": "Choose a default Salesbuildr category before this product can be created."
+        },
+        "stockIssues": {
+          "no_cost": "Stock is not sent: the product has no cost in your default currency.",
+          "rejected": "Salesbuildr refused the stock update. It is tried again on the next sync."
+        },
+        "dialog": {
+          "title": "Link {{name}}",
+          "help": "Search Salesbuildr and pick the record this one should be linked to.",
+          "search": "Search Salesbuildr",
+          "noResults": "Nothing found.",
+          "select": "Link"
+        }
+      },
+      "errors": {
+        "not_configured": "Salesbuildr is not set up yet.",
+        "invalid_host": "Enter an address like https://yourcompany.salesbuildr.com or https://yourcompany.eu1-salesbuildr.com.",
+        "invalid_settings": "These settings are not valid. Check that at least one stock location is selected.",
+        "missing_api_key": "Enter the Salesbuildr API key. A different address needs its own key.",
+        "unauthorized": "Salesbuildr refused the API key.",
+        "forbidden": "You do not have permission to do this, or the API key lacks access.",
+        "not_found": "The record no longer exists in Salesbuildr.",
+        "rate_limited": "Salesbuildr is limiting requests. Try again in a few minutes.",
+        "rejected": "Salesbuildr refused the record.",
+        "unavailable": "Salesbuildr could not be reached.",
+        "address_refused": "The Salesbuildr address does not lead to a public internet address.",
+        "bad_response": "Salesbuildr sent an answer AlgaPSA could not read.",
+        "conflict": "This Salesbuildr record is already linked to another record.",
+        "already_running": "A sync is still running. Try again when it has finished.",
+        "configuration_changed": "The connection changed during the test. Test it again.",
+        "inactive": "Test the connection first.",
+        "tier": "Salesbuildr needs the Pro plan.",
+        "cancelled": "The request was cancelled.",
+        "internal": "Something went wrong. Try again."
       }
     }
   },
@@ -4766,6 +5422,7 @@
       "contentRequired": "CSV content is required"
     },
     "clientLookup": {
+      "permissionDenied": "You do not have permission to create contacts for this client",
       "contactWithoutClient": "A contact with this email address already exists in the system without a client assignment",
       "emailOnAnotherClient": "This email is already associated with another client",
       "emailOnAnotherClientNamed": "This email is already associated with {{clientName}}"
@@ -4773,23 +5430,6 @@
     "quickbooksDesktop": {
       "viewSettingsPermission": "User does not have permission to view integration settings",
       "manageIntegrationsPermission": "User does not have permission to manage integration settings"
-    }
-  },
-  "telephony": {
-    "incomingCall": {
-      "title": "Incoming call",
-      "unknownCaller": "Unknown caller",
-      "noNumber": "No caller ID",
-      "extension": "Ringing extension {{dn}}",
-      "openTickets": "Open tickets",
-      "recentInteractions": "Recent interactions",
-      "openContact": "Open contact",
-      "openClient": "Open client",
-      "newTicket": "New ticket",
-      "createContact": "Create contact",
-      "dismiss": "Dismiss",
-      "answer": "Answer",
-      "answerFailed": "The PBX could not answer the call"
     }
   }
 }

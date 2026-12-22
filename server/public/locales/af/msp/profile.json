@@ -1,0 +1,1010 @@
+{
+  "profile": {
+    "pageTitle": "U profiel",
+    "tabs": {
+      "profile": "Profiel",
+      "security": "Sekuriteit",
+      "sso": "Enkelaanmelding",
+      "apiKeys": "API-sleutels",
+      "notifications": "Kennisgewings",
+      "calendar": "Kalender",
+      "keyboardShortcuts": "Sleutelbordkortpaaie",
+      "equipment": "Toerusting"
+    },
+    "basicInfo": {
+      "title": "Basiese inligting"
+    },
+    "fields": {
+      "firstName": {
+        "label": "Voornaam *"
+      },
+      "lastName": {
+        "label": "Van *"
+      },
+      "email": {
+        "label": "E-pos *"
+      },
+      "phoneNumber": {
+        "label": "Telefoon"
+      },
+      "phoneExtension": {
+        "label": "Bynommer"
+      },
+      "timeZone": {
+        "label": "Tydsone"
+      }
+    },
+    "notifications": {
+      "title": "Kennisgewingvoorkeure",
+      "viewSwitcher": {
+        "email": "E-pos",
+        "internal": "Intern"
+      }
+    },
+    "loading": "Profiel word gelaai...",
+    "messages": {
+      "success": {
+        "profileUpdated": "U profiel is suksesvol bygewerk."
+      },
+      "error": {
+        "userNotFound": "Die gebruiker is nie gevind nie.",
+        "fillRequiredFields": "Vul al die verpligte velde in.",
+        "loadFailed": "Die profiel kon nie gelaai word nie.",
+        "saveFailed": "Die profiel kon nie gestoor word nie.",
+        "invalidTimezone": "Kies ’n tydsone met ’n stadsnaam, soos America/New_York.",
+        "errorPrefix": "Fout: {{error}}"
+      }
+    },
+    "validation": {
+      "firstNameRequired": "’n Voornaam word vereis.",
+      "lastNameRequired": "’n Van word vereis."
+    },
+    "changePassword": {
+      "title": "Verander wagwoord",
+      "current": "Huidige wagwoord",
+      "new": "Nuwe wagwoord",
+      "confirm": "Bevestig nuwe wagwoord",
+      "validationFailed": "Die wagwoord voldoen nie aan al die vereistes nie.",
+      "requirements": "Die wagwoord moet minstens 8 karakters lank wees.",
+      "submit": "Verander wagwoord",
+      "success": "U wagwoord is suksesvol verander.",
+      "error": "Die wagwoord kon nie verander word nie.",
+      "passwordMismatch": "Die nuwe wagwoorde stem nie ooreen nie.",
+      "unknownError": "’n Fout het voorgekom toe u die wagwoord probeer verander het."
+    },
+    "loadingStates": {
+      "sso": {
+        "title": "Enkelaanmelding",
+        "description": "SSO-instellings word gelaai..."
+      },
+      "calendar": {
+        "title": "Kalender",
+        "description": "Kalenderinstellings word gelaai..."
+      }
+    }
+  },
+  "security": {
+    "title": "Sekuriteitsinstellings",
+    "tabs": {
+      "roles": "Rolle",
+      "sessions": "Sessies",
+      "sso": "Enkelaanmelding",
+      "permissions": "Toestemmings",
+      "userRoles": "Gebruikersrolle",
+      "policies": "Beleide",
+      "apiKeys": "API-sleutels",
+      "webhooks": "Webhooks",
+      "userProvisioning": "Gebruikersvoorsiening",
+      "servicePrincipals": "Diensidentiteite"
+    },
+    "loading": {
+      "roles": "Rolinstellings word gelaai...",
+      "permissions": "Instellings vir toestemmings word gelaai...",
+      "userRoles": "Instellings vir gebruikersrolle word gelaai...",
+      "policies": "Beleidsinstellings word gelaai...",
+      "apiKeys": "Instellings vir API-sleutels word gelaai...",
+      "webhooks": "Webhookinstellings word gelaai...",
+      "sso": "Nutsgoed vir SSO-bestuur word gelaai...",
+      "sessions": "Aktiewe sessies word gelaai...",
+      "userProvisioning": "SCIM-voorsiening word gelaai...",
+      "servicePrincipals": "Diensidentiteite word gelaai..."
+    },
+    "scim": {
+      "title": "Gebruikersvoorsiening",
+      "description": "Laat Microsoft Entra toe om bestaande interne gebruikers te deaktiveer en weer te aktiveer. Alga bly die gesaghebbende bron vir profiele, rolle, spanne en lisensies.",
+      "loading": "Gebruikersvoorsiening word gelaai",
+      "status": {
+        "enabled": "Versoeke word aanvaar",
+        "disabled": "Voorsiening onderbreek"
+      },
+      "errors": {
+        "load": "SCIM-voorsiening kon nie gelaai word nie.",
+        "update": "SCIM-voorsiening kon nie bygewerk word nie."
+      },
+      "upgrade": {
+        "title": "Voorsiening volgens die lewensiklus van gidsrekeninge",
+        "description": "SCIM-gebruikersvoorsiening is op Pro en hoër planne beskikbaar."
+      },
+      "setup": {
+        "title": "Koppel Microsoft Entra",
+        "description": "Genereer ’n eindpunt vir hierdie huurder en ’n Bearer-toegangsteken wat net een keer gewys word. SCIM skep geen Alga-gebruikers nie.",
+        "create": "Skep verbinding"
+      },
+      "connection": {
+        "title": "Entra-verbinding",
+        "description": "Gebruik hierdie waardes in die afdeling “Provisioning” van u Entra-ondernemingstoepassing.",
+        "url": "Huurder-URL",
+        "copyUrl": "Kopieer huurder-URL",
+        "oneTimeToken": "Kopieer hierdie toegangsteken nou",
+        "oneTimeWarning": "Om sekuriteitsredes kan Alga hierdie waarde nie weer wys nie.",
+        "rotate": "Vervang toegangsteken",
+        "revokePrevious": "Herroep vorige toegangsteken",
+        "enabled": "Aanvaar voorsieningsversoeke",
+        "disableWarning": "As u voorsiening onderbreek, bly alle koppelings en elke gebruiker se huidige toestand behoue."
+      },
+      "health": {
+        "title": "Verbindingstatus",
+        "lastRequest": "Laaste gestaafde versoek",
+        "lastSuccess": "Laaste sukses",
+        "tokenAge": "Huidige toegangsteken geskep",
+        "lastError": "Laaste fout"
+      },
+      "mapping": {
+        "title": "Kartering van Entra-kenmerke",
+        "description": "Behou die verstekinstellings van Entra vir userName, externalId, active, names, title en emails. Slegs active beheer toegang tot Alga.",
+        "match": "Aanvanklike passing",
+        "matchValue": "Slegs as die primêre e-posadresse presies ooreenstem",
+        "scope": "Omvang van voorsiening",
+        "scopeValue": "Toegewysde gebruikers en groepe",
+        "unsupported": "Nie ondersteun nie",
+        "unsupportedValue": "Groepe, wagwoorde, rolle, spanne"
+      },
+      "links": {
+        "title": "Bestuurde gebruikers",
+        "user": "Alga-gebruiker",
+        "directory": "Gidsidentiteit",
+        "state": "Toestand",
+        "action": "Aksie",
+        "drift": "E-posadresse verskil",
+        "active": "Aktief in die brongids",
+        "inactive": "Onaktief in die brongids",
+        "accessOn": "Toegang geaktiveer",
+        "accessOff": "Toegang gedeaktiveer",
+        "unlink": "Ontkoppel",
+        "empty": "Geen gidsidentiteite is nog gekoppel nie."
+      },
+      "unresolved": {
+        "title": "Moet nagegaan word",
+        "description": "Hierdie identiteite is afgekeur sonder dat enige Alga-gebruiker se besonderhede verander is."
+      },
+      "state": {
+        "active": "Aktief in die brongids",
+        "inactive": "Onaktief in die brongids"
+      }
+    },
+    "sso": {
+      "advanced": {
+        "title": "Gevorderd: pasgemaakte roetering na identiteitsverskaffers",
+        "description": "Gebruik geverifieerde aanmelddomeine om SSO vir MSP-aanmeldings na u eie identiteitsverskaffer te stuur. Dit is nodig wanneer personeel via u eie Keycloak-realm of u eie Google- of Microsoft-toepassing aanmeld.",
+        "inertNotice": "Geen identiteitsverskaffer is vir die huurder opgestel nie. Domeinaansprake het dus tans geen uitwerking nie. Stel Keycloak hierbo op. As u Enterprise Edition gebruik, kan u eerder die aanmeldbesonderhede vir u Google- of Microsoft-toepassing opstel. Eis dan hier u personeel se aanmelddomein op."
+      }
+    },
+    "userRoles": {
+      "title": "Wys rolle aan gebruikers toe",
+      "description": {
+        "msp": "Bestuur roltoewysings vir MSP-gebruikers.",
+        "client": "Bestuur roltoewysings vir gebruikers van die kliënteportaal."
+      },
+      "viewSwitcher": {
+        "msp": "MSP",
+        "clientPortal": "Kliënteportaal"
+      },
+      "showInactive": "Wys onaktiewe gebruikers",
+      "fields": {
+        "selectUser": "Kies gebruiker",
+        "selectRole": "Kies rol"
+      },
+      "actions": {
+        "assignRole": "Wys rol toe"
+      },
+      "table": {
+        "user": "Gebruiker",
+        "email": "E-pos",
+        "roles": "Rolle",
+        "actions": "Aksies"
+      },
+      "unnamedUser": "Gebruiker sonder naam",
+      "noRolesAssigned": "Geen rolle toegewys nie",
+      "removeRole": "Verwyder {{role}}",
+      "emptyState": {
+        "noUsers": "Geen gebruikers van die tipe {{type}} is gevind nie.",
+        "inactiveHidden": "(onaktiewe gebruikers versteek)"
+      },
+      "inactiveTag": "(Onaktief)",
+      "messages": {
+        "success": {
+          "roleAssigned": "Die rol is suksesvol toegewys.",
+          "roleRemoved": "Die rol is suksesvol verwyder."
+        },
+        "error": {
+          "assignFailed": "Die rol kon nie toegewys word nie. Probeer weer.",
+          "removeFailed": "Die rol kon nie verwyder word nie. Probeer weer.",
+          "permissionDenied": "U het nie toestemming om gebruikersrolle te verander nie."
+        }
+      }
+    },
+    "sessions": {
+      "title": "Alle gebruikersessies",
+      "filters": {
+        "search": "Soek",
+        "searchPlaceholder": "Soek volgens naam, e-posadres, toestel of IP-adres...",
+        "user": "Gebruiker",
+        "allUsers": "Alle gebruikers",
+        "loginMethod": "Aanmeldmetode",
+        "allMethods": "Alle metodes",
+        "userType": "Gebruikerstipe",
+        "allTypes": "Alle tipes",
+        "from": "Vanaf",
+        "to": "Tot",
+        "selectDate": "Kies datum",
+        "reset": "Stel terug"
+      },
+      "loginMethods": {
+        "password": "Wagwoord",
+        "google": "Google OAuth",
+        "microsoft": "Microsoft OAuth",
+        "keycloak": "Keycloak"
+      },
+      "userTypes": {
+        "internal": "Intern",
+        "client": "Kliënt"
+      },
+      "session": {
+        "yourSession": "U sessie",
+        "unknownDevice": "Onbekende toestel",
+        "lastActive": "Laas aktief {{time}}",
+        "logout": "Meld af",
+        "revoke": "Herroep",
+        "revoking": "Sessie word herroep..."
+      },
+      "oauthWarning": "As u hierdie sessie herroep, bly OAuth-toegang via {{provider}} van krag. Herroep die toegang in die instellings van u {{provider}}-rekening.",
+      "confirmLogout": "Is u seker u wil op hierdie toestel afmeld?",
+      "messages": {
+        "loadFailed": "Die sessies kon nie gelaai word nie.",
+        "loggingOut": "U word afgemeld...",
+        "revoked": "Die sessie is suksesvol herroep.",
+        "revokeFailed": "Die sessie kon nie herroep word nie."
+      },
+      "emptyState": {
+        "loading": "Sessies word gelaai...",
+        "noMatch": "Geen sessies stem met u soektog ooreen nie.",
+        "noSessions": "Geen aktiewe sessies is gevind nie."
+      },
+      "subtitle_one": "{{sessionCount}} aktiewe sessie · Aantal gebruikers: {{userCount}}",
+      "subtitle_other": "{{sessionCount}} aktiewe sessies · Aantal gebruikers: {{userCount}}"
+    },
+    "webhooks": {
+      "title": "Uitgaande webhooks",
+      "description": "Skep ondertekende intekeninge vir gebeurtenisse wat met ondersteuningskaartjies, projekte, kliënte, kontakpersone en liggings verband hou. Filtreer volgens spesifieke ID’s, gaan die afleweringsgeskiedenis na en vervang geheime sonder om die instellings te verlaat.",
+      "newWebhook": "Nuwe webhook",
+      "tabs": {
+        "configuration": "Opstelling",
+        "deliveries": "Aflewerings",
+        "inbound": "Inkomend",
+        "outbound": "Uitgaand"
+      },
+      "inbound": {
+        "title": "Inkomende webhooks",
+        "description": "Aanvaar gestaafde versoeke van eksterne stelsels en stuur dit na direkte aksies of werkvloeie.",
+        "placeholder": "Stel eindpunte vir inkomende webhooks op om versoeke te verifieer, duplikaataflewerings uit te skakel en versoeke na aksies of werkvloeie te stuur.",
+        "newWebhook": "Nuwe webhook",
+        "list": {
+          "title": "Inkomende webhooks wat opgestel is",
+          "loading": "Laai tans…",
+          "configuredCount": "{{count}} opgestel",
+          "empty": "Geen inkomende webhooks is nog opgestel nie.",
+          "columns": {
+            "name": "Naam",
+            "handler": "Hanteerder",
+            "lastDelivery": "Laaste aflewering",
+            "active": "Aktief",
+            "actions": "Aksies"
+          }
+        },
+        "handlers": {
+          "directAction": "Direkte aksie",
+          "workflow": "Werkvloei"
+        },
+        "status": {
+          "active": "Aktief",
+          "inactive": "Onaktief"
+        },
+        "messages": {
+          "loadFailed": "Die inkomende webhooks kon nie gelaai word nie.",
+          "nameRequired": "’n Naam word vereis.",
+          "slugRequired": "’n URL-segment word vereis.",
+          "actionRequired": "Kies ’n aksie voordat u stoor.",
+          "workflowRequired": "Kies ’n werkvloei voordat u stoor.",
+          "missingRequiredFields": "Karteer ’n waarde vir elke verpligte veld: {{fields}}"
+        },
+        "dialog": {
+          "createTitle": "Skep inkomende webhook",
+          "editTitle": "Wysig inkomende webhook",
+          "cancel": "Kanselleer",
+          "create": "Skep webhook",
+          "saveUnavailable": "Gaan voort"
+        },
+        "identity": {
+          "title": "Identiteit",
+          "help": "Gee die webhook ’n naam en kies ’n geldige URL-segment vir die ontvangseindpunt.",
+          "name": "Naam",
+          "namePlaceholder": "Kritieke RMM-waarskuwings",
+          "slug": "URL-segment",
+          "slugPlaceholder": "rmm-critical-alerts",
+          "description": "Beskrywing",
+          "descriptionPlaceholder": "Opsionele notas oor die bronstelsel en datalading."
+        },
+        "auth": {
+          "title": "Stawing",
+          "help": "Kies hoe om te bevestig dat inkomende versoeke hierdie eindpunt mag gebruik.",
+          "method": "Stawingsmetode",
+          "types": {
+            "hmacSha256": "HMAC-SHA256",
+            "bearer": "Bearer-toegangsteken",
+            "ipAllowlist": "Lys van toegelate IP-adresse",
+            "pathToken": "Gedeelde geheim in die pad"
+          },
+          "signatureHeader": "Kopveld vir die handtekening",
+          "signatureHeaderPlaceholder": "X-Alga-Signature",
+          "bearerToken": "Bearer-toegangsteken",
+          "bearerTokenPlaceholder": "Plak ’n toegangsteken of laat die veld leeg om een te genereer",
+          "secretUnchangedPlaceholder": "Laat die veld leeg om die huidige geheim te behou",
+          "ipCidrs": "Toegelate IP-adresse / CIDR-reekse",
+          "ipCidrsPlaceholder": "203.0.113.10\n198.51.100.0/24",
+          "queryParam": "Navraagparameter",
+          "queryParamPlaceholder": "token",
+          "pathToken": "Toegangsteken in die pad",
+          "pathTokenPlaceholder": "Plak ’n toegangsteken of laat die veld leeg om een te genereer"
+        },
+        "secret": {
+          "label": "Webhookgeheim",
+          "warning": "Hierdie waarde word net een keer gewys. Stoor dit in die bronstelsel voordat u hierdie dialoogvenster sluit.",
+          "copy": "Kopieer",
+          "download": "Laai as .txt af",
+          "close": "Sluit"
+        },
+        "idempotency": {
+          "title": "Idempotensie",
+          "help": "Gebruik ’n stabiele sleutel om duplikaataflewerings binne die ingestelde tydvenster op te spoor.",
+          "source": "Sleutelbron",
+          "types": {
+            "header": "HTTP-kopveld",
+            "jsonata": "JSONata-uitdrukking"
+          },
+          "headerName": "Kopveldnaam",
+          "headerNamePlaceholder": "X-Idempotency-Key",
+          "jsonataExpression": "JSONata-uitdrukking",
+          "jsonataExpressionPlaceholder": "alert.id",
+          "windowSeconds": "Tydvenster vir duplikaatopsporing (sekondes)"
+        },
+        "active": {
+          "title": "Aktiveringstatus",
+          "help": "Onderbreek die eindpunt sonder om die URL, karterings of afleweringsgeskiedenis te skrap.",
+          "toggle": "Webhook is aktief",
+          "autoDisabled": "Outomaties gedeaktiveer op {{date}} ná herhaalde mislukkings.",
+          "updateFailed": "Die toestand van die inkomende webhook kon nie bygewerk word nie."
+        },
+        "handler": {
+          "title": "Hanteerder",
+          "help": "Kies wat Alga moet doen nadat die versoek geverifieer is en duplikate uitgeskakel is.",
+          "type": "Hanteerdertipe",
+          "types": {
+            "directAction": "Direkte aksie",
+            "workflow": "Werkvloei"
+          },
+          "directActionTitle": "Direkte aksie",
+          "directActionHelp": "Kies ’n inkomende aksie en karteer die velde van die datalading na die aksie se teikenvelde.",
+          "action": "Aksie",
+          "actionPlaceholder": "Kies ’n aksie",
+          "actionEmpty": "Geen inkomende aksies is geregistreer nie. Maak seker dat die bediener die aksieregister geïnisialiseer het voordat u stoor.",
+          "targetFields": "Teikenvelde",
+          "required": "Vereis",
+          "optional": "Opsioneel",
+          "mappingPlaceholder": "Tik ’n JSONata-uitdrukking, bv. payload.field",
+          "workflowTitle": "Werkvloei",
+          "workflowHelp": "Kies die werkvloei wat Alga met die genormaliseerde webhookdata moet begin.",
+          "workflow": "Werkvloei",
+          "workflowPlaceholder": "Kies ’n werkvloei",
+          "workflowEmpty": "Geen werkvloeie is vir hierdie huurder sigbaar nie. Publiseer ’n werkvloei of maak dit weer sigbaar om die werkvloeihanteerder te gebruik.",
+          "envelopeTitle": "Invoerstruktuur vir die werkvloei",
+          "fieldTypes": {
+            "string": "tekenreeks",
+            "int": "heelgetal",
+            "number": "getal",
+            "boolean": "waarheidswaarde",
+            "enum": "enumerasietipe",
+            "json": "JSON",
+            "ref": "verwysing"
+          }
+        },
+        "sample": {
+          "title": "Voorbeeld van ’n datalading",
+          "help": "Lê die volgende geverifieerde versoek vas om karterings outomaties te voltooi.",
+          "createFirst": "Stoor die webhook voordat u ’n voorbeeldversoek vaslê.",
+          "captureButton": "Lê voorbeeldversoek vas",
+          "captureActive": "Die vasleggingsvenster is tot {{expiresAt}} aktief.",
+          "sampleAvailable": "’n Voorbeeld van die datalading is vasgelê.",
+          "noSample": "Geen voorbeeld is nog vasgelê nie.",
+          "captureFailed": "Vaslegging van voorbeelde kon nie geaktiveer word nie."
+        },
+        "sampleTree": {
+          "title": "Voorbeeldpaaie",
+          "help": "Klik op ’n pad om dit in {{field}} in te voeg.",
+          "focusHelp": "Plaas die wyser in ’n karteringsveld en klik dan op ’n pad om dit in te voeg.",
+          "empty": "Lê ’n voorbeeld van die datalading vas om deur die velde te blaai."
+        },
+        "mapping": {
+          "modeStatic": "Statiese waarde",
+          "modeExpression": "Karteer vanaf datalading",
+          "unknownReference": "onbekende verwysing",
+          "loading": "Laai tans…",
+          "errors": {
+            "INVALID_INT": "Die waarde “{{value}}” moet ’n heelgetal wees.",
+            "INVALID_NUMBER": "Die waarde “{{value}}” moet ’n getal wees.",
+            "INVALID_BOOLEAN": "Die waarde moet “true” of “false” wees.",
+            "INVALID_JSON": "Die waarde moet geldige JSON wees."
+          }
+        },
+        "deliveryLog": {
+          "title": "Afleweringslogboek",
+          "help": "Onlangse geverifieerde aflewerings vir hierdie inkomende webhook.",
+          "empty": "Geen aflewerings is nog aangeteken nie.",
+          "loadFailed": "Die aflewerings vir die inkomende webhook kon nie gelaai word nie.",
+          "pageSummary": "Bladsy {{page}} van {{total}}",
+          "durationMs": "{{duration}} ms",
+          "allStatuses": "Alle statusse",
+          "columns": {
+            "received": "Ontvang",
+            "status": "Status",
+            "response": "Antwoord",
+            "duration": "Tydsduur",
+            "actions": "Aksies"
+          },
+          "view": "Bekyk",
+          "status": {
+            "pending": "hangende",
+            "dispatched": "deurgestuur",
+            "duplicate": "duplikaat",
+            "failed": "misluk"
+          }
+        },
+        "deliveryDetail": {
+          "title": "Afleweringsbesonderhede",
+          "close": "Sluit",
+          "replay": "Verwerk weer",
+          "replayConfirm": "Wil u hierdie aflewering weer met die huidige webhookinstellings verwerk? Alle gepaardgaande aksies, soos die skep van ondersteuningskaartjies en die verandering van statusse, sal weer uitgevoer word.",
+          "replayFailed": "Die aflewering kon nie weer verwerk word nie.",
+          "received": "Ontvang",
+          "status": "Status",
+          "responseStatus": "Antwoordstatus",
+          "duration": "Tydsduur",
+          "sections": {
+            "headers": "Versoekkopvelde",
+            "requestBody": "Versoekinhoud",
+            "responseBody": "Antwoordinhoud",
+            "handlerOutcome": "Uitkoms van die hanteerder"
+          }
+        },
+        "test": {
+          "openButton": "Stuur toets",
+          "title": "Stuur toetsversoek",
+          "body": "Versoekinhoud in JSON",
+          "headers": "Kopvelde",
+          "cancel": "Kanselleer",
+          "send": "Stuur toets",
+          "sendFailed": "Die toets vir die inkomende webhook kon nie gestuur word nie."
+        }
+      },
+      "stats": {
+        "total": "Totale aantal webhooks",
+        "active": "Aktief",
+        "autoDisabled": "Outomaties gedeaktiveer"
+      },
+      "secret": {
+        "label": "Geheime ondertekeningsleutel",
+        "warning": "Hierdie waarde word net een keer gewys. Stoor dit in die ontvangende stelsel voordat u die bladsy verlaat.",
+        "copy": "Kopieer",
+        "copied": "Die geheime ondertekeningsleutel is na die knipbord gekopieer.",
+        "copyFailed": "Die geheime ondertekeningsleutel kon nie na die knipbord gekopieer word nie.",
+        "close": "Sluit",
+        "download": "Laai as .txt af"
+      },
+      "quotePayload": {
+        "entity": "Kwotasie",
+        "fields": {
+          "client_id": "Kliënt-ID",
+          "quote_number": "Kwotasienommer",
+          "version": "Weergawe",
+          "contact_id": "Kontakpersoon-ID",
+          "opportunity_id": "Verkoopsgeleentheid-ID",
+          "previous_status": "Vorige status",
+          "new_status": "Nuwe status",
+          "currency_code": "Geldeenheidkode",
+          "total_amount": "Totale bedrag",
+          "performed_by_type": "Tipe uitvoerder",
+          "performed_by_id": "ID van uitvoerder",
+          "sent_at": "Gestuur op",
+          "viewed_at": "Bekyk op",
+          "approved_at": "Goedgekeur op",
+          "accepted_at": "Aanvaar op",
+          "rejected_at": "Afgekeur op",
+          "expired_at": "Verval op",
+          "converted_at": "Omgeskakel op",
+          "conversion_reverted_at": "Omskakeling ongedaan gemaak op",
+          "superseded_at": "Vervang op",
+          "cancelled_at": "Gekanselleer op",
+          "accepted_by_name": "Naam van persoon wat aanvaar het",
+          "accepted_on_behalf": "Namens die kliënt aanvaar",
+          "selected_optional_item_ids": "ID’s van geselekteerde opsionele items",
+          "rejection_reason": "Rede vir afkeuring",
+          "conversion_targets": "Teikens vir omskakeling",
+          "contract_id": "Kontrak-ID",
+          "invoice_id": "Faktuur-ID",
+          "sales_order_id": "Verkoopsbestelling-ID",
+          "released_invoice_id": "ID van vrygestelde faktuur",
+          "superseded_by_quote_id": "ID van vervangende kwotasie",
+          "next_version": "Volgende weergawe"
+        }
+      },
+      "assetPayload": {
+        "entity": "Bate",
+        "fields": {
+          "name": "Naam",
+          "asset_tag": "Bate-etiket",
+          "serial_number": "Reeksnommer",
+          "asset_type": "Batetipe",
+          "status": "Status",
+          "previous_status": "Vorige status",
+          "location_id": "Ligging-ID",
+          "changed_fields": "Gewysigde velde",
+          "created_at": "Geskep op",
+          "updated_at": "Bygewerk op",
+          "deleted_at": "Geskrap op",
+          "client_id": "Kliënt-ID",
+          "checkout_id": "Uitlening-ID",
+          "item_kind": "Soort item",
+          "item_id": "Item-ID",
+          "quantity": "Hoeveelheid",
+          "holder_kind": "Soort houer",
+          "holder_id": "Houer-ID",
+          "holder_name": "Naam van houer",
+          "expected_checkin_at": "Verwagte terugbesorging op",
+          "checked_out_at": "Uitgeleen op",
+          "checked_in_at": "Terugbesorg op",
+          "source": "Bron",
+          "acceptance_state": "Aanvaardingstatus",
+          "note": "Nota",
+          "transfer": "Oordrag",
+          "previous_checkout_id": "ID van vorige uitlening",
+          "purchase_cost": "Aankoopkoste",
+          "purchase_cost_currency": "Geldeenheid van aankoopkoste",
+          "purchase_date": "Aankoopdatum",
+          "order_number": "Bestelnommer",
+          "vendor_id": "Verskaffer-ID"
+        }
+      },
+      "checkoutPayload": {
+        "entity": "Uitlening",
+        "fields": {
+          "asset_id": "Bate-ID",
+          "name": "Naam",
+          "asset_tag": "Bate-etiket",
+          "serial_number": "Reeksnommer",
+          "asset_type": "Batetipe",
+          "status": "Status",
+          "previous_status": "Vorige status",
+          "location_id": "Ligging-ID",
+          "changed_fields": "Gewysigde velde",
+          "created_at": "Geskep op",
+          "updated_at": "Bygewerk op",
+          "deleted_at": "Geskrap op",
+          "client_id": "Kliënt-ID",
+          "item_kind": "Soort item",
+          "item_id": "Item-ID",
+          "quantity": "Hoeveelheid",
+          "holder_kind": "Soort houer",
+          "holder_id": "Houer-ID",
+          "holder_name": "Naam van houer",
+          "expected_checkin_at": "Verwagte terugbesorging op",
+          "checked_out_at": "Uitgeleen op",
+          "checked_in_at": "Terugbesorg op",
+          "source": "Bron",
+          "acceptance_state": "Aanvaardingstatus",
+          "note": "Nota",
+          "requested_by_user_id": "ID van gebruiker wat die versoek ingedien het",
+          "requested_at": "Aangevra op",
+          "approved_by_user_id": "ID van gebruiker wat die versoek goedgekeur het",
+          "approved_at": "Goedgekeur op",
+          "rejected_by_user_id": "ID van gebruiker wat die versoek afgekeur het",
+          "rejected_at": "Afgekeur op",
+          "rejection_note": "Nota oor afkeuring",
+          "checkin_requested_by_user_id": "ID van gebruiker wat terugbesorging aangevra het",
+          "checkin_requested_at": "Terugbesorging aangevra op",
+          "method": "Besluitmetode",
+          "signer_name": "Naam van ondertekenaar",
+          "accepted_at": "Aanvaar op",
+          "declined_at": "Afgekeur op",
+          "transfer": "Oordrag",
+          "previous_checkout_id": "ID van vorige uitlening",
+          "purchase_cost": "Aankoopkoste",
+          "purchase_cost_currency": "Geldeenheid van aankoopkoste",
+          "purchase_date": "Aankoopdatum",
+          "order_number": "Bestelnommer",
+          "vendor_id": "Verskaffer-ID"
+        }
+      },
+      "form": {
+        "createTitle": "Skep webhook",
+        "editTitle": "Wysig webhook",
+        "helper": "Die instellings vir herhaalde pogings word as JSON gestoor. In v1 bepaal die platform se standaardskedule steeds hoe lank die stelsel tussen afleweringspogings wag.",
+        "name": "Naam",
+        "namePlaceholder": "Datastroom vir die toewysing van ondersteuningskaartjies",
+        "url": "URL",
+        "urlPlaceholder": "https://example.com/hooks/alga",
+        "events": "Gebeurtenisse",
+        "customHeaders": "Pasgemaakte kopvelde",
+        "customHeadersPlaceholder": "Authorization: Bearer abc123\nX-Source: alga-psa",
+        "ticketFilter": "Filtreer volgens entiteit-ID",
+        "ticketFilterPlaceholder": "Een UUID per reël (ondersteuningskaartjie, projek, kliënt, kontakpersoon of ligging). Vir kontakpersone en liggings kan die rekord-ID of die ooreenstemmende kliënt-ID gebruik word. Laat die veld leeg om alle ooreenstemmende gebeurtenisse te ontvang.",
+        "legacyEventsHelp": "Hierdie gebeurtenistipes word nie meer ondersteun nie. Hulle bly aan die webhook gekoppel, maar gebeurtenisse van dié tipes word nooit afgelewer nie. Om ’n tipe te ontkoppel, verwyder die regmerkie langs die tipe.",
+        "legacyEventLabel": "nie ondersteun nie",
+        "retryConfig": "Instellings vir herhaalde pogings in JSON",
+        "verifySsl": "Verifieer SSL-sertifikate",
+        "webhookActive": "Webhook is aktief",
+        "create": "Skep webhook",
+        "clear": "Vee uit",
+        "delete": "Skrap",
+        "payloadFields": "Velde wat afgelewer word",
+        "payloadFieldsHelp": "Alle velde word by verstek gestuur. Verwyder die regmerkie by ’n veld om dit van aflewering uit te sluit. Die entiteit se korrelasiesleutel (bv. ticket_id) word altyd ingesluit.",
+        "payloadFieldsSelectAll": "Kies alles",
+        "payloadFieldsClear": "Maak seleksie skoon"
+      },
+      "list": {
+        "title": "Webhooks wat opgestel is",
+        "loading": "Laai tans…",
+        "configuredCount": "{{count}} opgestel",
+        "empty": "Geen webhooks is nog opgestel nie.",
+        "columns": {
+          "name": "Naam",
+          "status": "Status",
+          "lastDelivery": "Laaste aflewering",
+          "success": "Sukses",
+          "actions": "Aksies"
+        },
+        "actions": {
+          "selected": "Geselekteer",
+          "manage": "Bestuur",
+          "pause": "Onderbreek",
+          "resume": "Hervat",
+          "view": "Bekyk",
+          "edit": "Wysig"
+        }
+      },
+      "detail": {
+        "summary": "Aflewerings: {{total}} · Suksesvol: {{successful}} · Misluk: {{failed}}",
+        "sendTest": "Stuur toets",
+        "sending": "Stuur tans…",
+        "rotateSecret": "Vervang geheim",
+        "rotating": "Geheim word vervang…",
+        "retryFailed": "Herhaal mislukte aflewerings",
+        "retryingFailed": "Probeer tans weer…"
+      },
+      "deliveries": {
+        "title": "Afleweringsgeskiedenis",
+        "page": "Bladsy {{page}} van {{total}}",
+        "empty": "Geen aflewerings is nog aangeteken nie.",
+        "columns": {
+          "event": "Gebeurtenis",
+          "status": "Status",
+          "attempted": "Tyd van poging",
+          "response": "Antwoord",
+          "action": "Aksie"
+        },
+        "testBadge": "Toetsaflewering",
+        "attempt": "Poging {{number}}",
+        "noResponseCode": "n.v.t.",
+        "noResponseBody": "Geen antwoordinhoud is vasgelê nie.",
+        "retry": "Probeer weer",
+        "previous": "Vorige",
+        "next": "Volgende",
+        "skipReasons": {
+          "connection_inactive": "Die kliënt is ontkoppel of die sleutel is nie meer geldig nie.",
+          "user_inactive": "Die eienaar se rekening is onaktief.",
+          "user_type_refused": "Hierdie tipe gebruiker kan nie gebeurtenisse ontvang nie.",
+          "principal_tier": "Die huidige plan dek nie hierdie diensidentiteit nie.",
+          "principal_archived": "Die diensidentiteit is geargiveer.",
+          "credentials_refused": "Die eienaar kan nie meer API-geloofsbriewe gebruik nie.",
+          "ticket_read_refused": "Die eienaar kan nie meer ondersteuningskaartjies lees nie.",
+          "edition_unavailable": "MCP is nie in hierdie uitgawe beskikbaar nie.",
+          "events_disabled": "MCP-gebeurteniskennisgewings is afgeskakel.",
+          "tenant_suspended": "Die werkruimte is opgeskort.",
+          "tenant_awaiting_acceptance": "Die medebestuurde werkruimte is nog nie aanvaar nie.",
+          "product_unavailable": "Ondersteuningskaartjies is nie in hierdie produk beskikbaar nie.",
+          "unsupported_event": "MCP-intekeninge ondersteun nie hierdie tipe gebeurtenis nie.",
+          "ticket_missing": "Die ondersteuningskaartjie bestaan nie meer nie.",
+          "board_refused": "Die eienaar kan nie die bord van hierdie ondersteuningskaartjie lees nie.",
+          "ticket_refused": "Die eienaar kan nie hierdie ondersteuningskaartjie lees nie.",
+          "comment_refused": "Die eienaar kan nie hierdie opmerking lees nie.",
+          "subscription_expired": "Die intekening het reeds verval."
+        }
+      },
+      "messages": {
+        "loadFailed": "Die webhookinstellings kon nie gelaai word nie.",
+        "loadDeliveriesFailed": "Die webhookaflewerings kon nie gelaai word nie.",
+        "saveFailed": "Die webhook kon nie gestoor word nie.",
+        "createSuccess": "Die webhook is geskep.",
+        "updateSuccess": "Die webhook is bygewerk.",
+        "deleteConfirm": "Wil u die webhook “{{name}}” skrap?",
+        "deleteSuccess": "Die webhook is geskrap.",
+        "deleteFailed": "Die webhook kon nie geskrap word nie.",
+        "testSuccess": "Die toets is suksesvol gestuur ({{statusCode}}).",
+        "testFailed": "Die toets het misluk: {{message}}",
+        "testRunFailed": "Die webhooktoets kon nie gestuur word nie.",
+        "unknownError": "Onbekende fout",
+        "secretRotated": "Die geheime ondertekeningsleutel is vervang.",
+        "rotateFailed": "Die webhookgeheim kon nie vervang word nie.",
+        "resumed": "Die webhook is hervat.",
+        "paused": "Die webhook is onderbreek.",
+        "stateChangeFailed": "Die toestand van die webhook kon nie bygewerk word nie.",
+        "retryQueued": "’n Nuwe poging vir gebeurtenis {{eventId}} is in die tou geplaas.",
+        "retryFailed": "Die stelsel kon nie ’n nuwe afleweringspoging skeduleer nie.",
+        "retryFailedQueued": "Aflewerings in die tou vir ’n nuwe poging: {{queued}} · Oorgeslaan: {{skipped}}",
+        "retryFailedFailed": "Die stelsel kon nie nuwe pogings vir die mislukte aflewerings skeduleer nie.",
+        "invalidHeaderLine": "Ongeldige kopveldreël: “{{line}}”",
+        "invalidRetryConfig": "Die instellings vir herhaalde pogings moet ’n JSON-objek wees."
+      },
+      "common": {
+        "never": "Nooit"
+      },
+      "health": {
+        "healthy": "werk normaal",
+        "failing": "misluk",
+        "disabled": "gedeaktiveer"
+      },
+      "deliveryStatus": {
+        "delivered": "afgelewer",
+        "retrying": "nuwe poging geskeduleer",
+        "abandoned": "gestaak",
+        "pending": "hangende",
+        "failed": "misluk",
+        "rejected": "geweier",
+        "skipped_access": "oorgeslaan, geen toegang"
+      },
+      "mcp": {
+        "title": "MCP-intekeninge",
+        "description": "Kennisgewings oor kaartjiegebeurtenisse wat MCP-kliënte aangevra het. AlgaPSA stuur dit na die adres wat by elke intekening gewys word, buite u werkruimte.",
+        "total": "Totale aantal intekeninge",
+        "empty": "Geen MCP-intekeninge nie.",
+        "ownerFilter": "Eienaar",
+        "allOwners": "Alle eienaars",
+        "unknownOwner": "Onbekende eienaar",
+        "expired": "Het op {{date}} verval",
+        "readOnly": "’n MCP-kliënt bestuur hierdie intekening. U kan dit onderbreek, hervat of skrap, maar nie verander nie.",
+        "accessPaused": "Op {{date}} onderbreek omdat die eienaar toegang verloor het. Herstel die toegang voordat u dit hervat.",
+        "scope": {
+          "label": "Tipe webhook",
+          "webhooks": "Webhooks",
+          "subscriptions": "MCP-intekeninge"
+        },
+        "columns": {
+          "owner": "Eienaar",
+          "connection": "Kliëntverbinding",
+          "expires": "Verval"
+        },
+        "ownerKind": {
+          "mcp_user": "Gebruiker",
+          "mcp_agent": "Agent",
+          "mcp_api_key": "API-sleutel"
+        }
+      }
+    },
+    "apiKeys": {
+      "rateLimit": {
+        "columnTitle": "Versoeklimiet",
+        "loading": "Laai tans…",
+        "summary": "{{maxTokens}} op een slag / {{refillPerMin}} per min",
+        "source": "Bron: {{label}}",
+        "sourceLabels": {
+          "key": "Pasgemaakte limiet",
+          "tenant": "Huurderverstek",
+          "default": "Stelselverstek"
+        },
+        "remaining": " • Oorblywend: {{remaining}}/{{maxTokens}}",
+        "remainingUnavailable": " • Oorblywend: nie beskikbaar nie",
+        "actions": {
+          "edit": "Wysig",
+          "override": "Stel eie limiet in",
+          "cancel": "Kanselleer",
+          "reset": "Stel terug"
+        },
+        "errors": {
+          "saveFailed": "Die pasgemaakte API-versoeklimiet kon nie gestoor word nie.",
+          "clearFailed": "Die pasgemaakte API-versoeklimiet kon nie verwyder word nie."
+        }
+      },
+      "generate": {
+        "title": "Genereer API-sleutel",
+        "description": "Beskrywing",
+        "descriptionPlaceholder": "bv. API-sleutel vir ontwikkeling",
+        "expiration": "Vervaldatum (opsioneel)",
+        "submit": "Genereer nuwe API-sleutel",
+        "createFailed": "Die API-sleutel kon nie geskep word nie."
+      },
+      "list": {
+        "title": "U API-sleutels",
+        "searchPlaceholder": "Soek volgens beskrywing",
+        "filters": {
+          "allStatuses": "Alle statusse",
+          "active": "Aktief",
+          "inactive": "Onaktief",
+          "lastUsedAfter": "Laas gebruik ná",
+          "expiresBefore": "Verval voor",
+          "reset": "Stel terug"
+        },
+        "columns": {
+          "description": "Beskrywing",
+          "created": "Geskep",
+          "lastUsed": "Laas gebruik",
+          "expires": "Verval",
+          "status": "Status",
+          "actions": "Aksies"
+        },
+        "never": "Nooit",
+        "status": {
+          "active": "Aktief",
+          "inactive": "Onaktief"
+        },
+        "deactivate": "Deaktiveer",
+        "deactivateFailed": "Die API-sleutel kon nie gedeaktiveer word nie."
+      },
+      "newKeyDialog": {
+        "title": "API-sleutel gegenereer",
+        "warning": "Kopieer u API-sleutel nou. Om sekuriteitsredes sal dit nie weer gewys word nie.",
+        "copy": "Kopieer na knipbord",
+        "download": "Laai as .txt af",
+        "copySuccess": "Die API-sleutel is na die knipbord gekopieer!",
+        "copyFailed": "Die API-sleutel kon nie na die knipbord gekopieer word nie.",
+        "downloadFailed": "Die API-sleutel kon nie afgelaai word nie."
+      },
+      "admin": {
+        "title": "Bestuur van API-sleutels",
+        "searchPlaceholder": "Soek volgens gebruiker of beskrywing",
+        "columns": {
+          "user": "Gebruiker"
+        },
+        "errors": {
+          "loadFailed": "Die API-sleutels kon nie gelaai word nie. Maak seker dat u administrateurregte het.",
+          "deactivateFailed": "Die API-sleutel kon nie gedeaktiveer word nie. Maak seker dat u administrateurregte het."
+        }
+      }
+    }
+  },
+  "platformUpdates": {
+    "detail": {
+      "labels": {
+        "info": "Inligting",
+        "warning": "Waarskuwing",
+        "destructive": "Kritiek",
+        "success": "Sukses",
+        "default": "Kennisgewing"
+      }
+    }
+  },
+  "connectSso": {
+    "proFeature": {
+      "description": "SSO-rekeningkoppeling is in Pro beskikbaar. Gradeer op om u rekening by Google Workspace of Microsoft 365 te koppel vir naatlose stawing."
+    },
+    "linkError": {
+      "title": "Die SSO-koppeling het misluk.",
+      "no_matching_user": "U het met {{providerEmail}} aangemeld, maar u AlgaPSA-aanmeldadres is {{accountEmail}}. Koppel ’n rekening wat {{accountEmail}} gebruik of vra die administrateur van u identiteitsverskaffer om {{accountEmail}} as daardie rekening se primêre e-posadres in te stel.",
+      "missing_email": "U identiteitsverskaffer het geen e-posadres vir daardie rekening teruggestuur nie. Ons kan dus nie bepaal of die rekening met u AlgaPSA-aanmeldadres {{accountEmail}} ooreenstem nie. Vra die administrateur van u identiteitsverskaffer om ’n e-posadres vir die rekening beskikbaar te stel en probeer dan weer.",
+      "inactive_user": "Die AlgaPSA-gebruiker wat met {{providerEmail}} ooreenstem, is onaktief en kan dus nie gekoppel word nie. Vra u administrateur om die gebruiker weer te aktiveer en probeer dan weer.",
+      "user_type_mismatch": "U het met {{providerEmail}} aangemeld. Dié rekening behoort aan ’n gebruiker van die kliënteportaal en nie aan ’n interne AlgaPSA-gebruiker nie. Koppel eerder ’n rekening wat {{accountEmail}} gebruik.",
+      "tenant_mismatch": "U het met {{providerEmail}} aangemeld. Dié rekening behoort aan ’n ander organisasie as {{accountEmail}}. Koppel ’n rekening van u eie organisasie.",
+      "generic": "Ons kon daardie rekening nie aan {{accountEmail}} koppel nie. Probeer weer of kontak u administrateur.",
+      "unknownProviderEmail": "’n rekening sonder ’n e-posadres"
+    },
+    "verify": {
+      "title": "Beveilig u rekening met SSO",
+      "description": "Koppel Azure AD of Google Workspace om u organisasie se bestaande beleide te gebruik en plaaslike versoeke vir tweefaktorstawing oor te slaan.",
+      "signedInAs": "Aangemeld as",
+      "currentPassword": "Huidige wagwoord",
+      "twoFactorCode": "Tweefaktorkode",
+      "twoFactorPlaceholder": "123456",
+      "verifyCredentials": "Verifieer aanmeldbesonderhede",
+      "verifying": "Verifieer tans...",
+      "reset": "Stel terug",
+      "linkedSuccess": "Die verskaffer is suksesvol gekoppel.",
+      "credentialsVerified": "U aanmeldbesonderhede is geverifieer. Kies ’n verskaffer hieronder om u rekening te koppel.",
+      "verifyFailed": "Die aanmeldbesonderhede kon nie geverifieer word nie.",
+      "verifyBeforeProvider": "Verifieer u wagwoord (en tweefaktorkode indien nodig) voordat u ’n verskaffer koppel."
+    },
+    "providers": {
+      "title": "Koppel ’n verskaffer",
+      "description": "Kies ’n verskaffer om die SSO-koppeling te voltooi. U sal herlei word om by die verskaffer aan te meld.",
+      "noneConfigured": "Geen SSO-verskaffers is vir u organisasie opgestel nie. Vra u administrateur om een op te stel.",
+      "noneConfiguredAdmin": "Geen SSO-verskaffers is nog opgestel nie. Gebruik die skakel by een van die verskaffers hieronder om met die opstelling te begin.",
+      "notConfigured": "Nie opgestel nie",
+      "setUpProvider": "Stel {{provider}} op",
+      "askAdministrator": "Vra u administrateur om dit op te stel.",
+      "branding": {
+        "google": "Gaan voort met Google",
+        "microsoft": "Gaan voort met Microsoft",
+        "keycloak": "Gaan voort met Keycloak",
+        "default": "Gaan voort"
+      }
+    },
+    "linked": {
+      "title": "Gekoppelde rekeninge",
+      "description": "Ons sal die koppeling verfris wanneer u weer via ’n gekoppelde verskaffer aanmeld.",
+      "empty": "Geen SSO-verskaffers is nog gekoppel nie. Voltooi die stappe hierbo om een te koppel.",
+      "linkedAt": "Gekoppel op {{date}}",
+      "lastUsed": "Laas gebruik op {{date}}",
+      "notUsedYet": "Nog nie gebruik nie"
+    }
+  },
+  "errors": {
+    "sessions": {
+      "viewAllPermission": "Toegang geweier. U het nie toestemming om alle sessies te bekyk nie."
+    },
+    "permissions": {
+      "adminRequired": "Toegang geweier. Administrateurtoegang word vereis."
+    },
+    "apiKeys": {
+      "internalOnly": "Toegang geweier. Slegs interne gebruikers mag API-sleutels bestuur.",
+      "notAvailableForAccount": "API-sleutels is nie vir hierdie rekening beskikbaar nie.",
+      "configInternalOnly": "Toegang geweier. Slegs interne gebruikers mag API-sleutels opstel.",
+      "invalidExpiration": "Kies ’n geldige vervaldatum vir hierdie API-sleutel.",
+      "notFound": "Die API-sleutel is nie gevind nie.",
+      "rateLimitsPositive": "API-versoeklimiete moet positiewe heelgetalle wees."
+    },
+    "webhooks": {
+      "invalidInput": "Gaan die webhookinstellings na en probeer weer.",
+      "notFound": "Die webhook is nie gevind nie.",
+      "signingSecretMissing": "Die webhook se geheime ondertekeningsleutel ontbreek. Vervang die sleutel en probeer weer.",
+      "deliveryNotFound": "Die aflewering is nie gevind nie.",
+      "testNotRetryable": "Toetsaflewerings kan nie herhaal word nie.",
+      "managedByMcp": "Hierdie webhook word deur 'n MCP-kliënt bestuur. U kan dit net onderbreek, hervat of uitvee.",
+      "tenantImportActive": "Geen webhook word gestuur voordat die volledige invoer in hierdie werkruimte bevestig is nie.",
+      "payloadInvalid": "Hierdie aflewering kan nie herhaal word nie omdat die gestoorde datalading ongeldig is.",
+      "unsupportedEventType": "Gebeurtenistipes wat nie ondersteun word nie: {{eventTypes}}",
+      "validation": {
+        "unknownEntity": "Onbekende webhookentiteit “{{entity}}”.",
+        "unknownField": "Onbekende veld “{{field}}” vir webhookentiteit “{{entity}}”."
+      }
+    },
+    "inboundWebhooks": {
+      "permissions": {
+        "create": "Toegang geweier. Die toegangsreg inbound_webhook:create word vereis.",
+        "read": "Toegang geweier. Die toegangsreg inbound_webhook:read word vereis.",
+        "update": "Toegang geweier. Die toegangsreg inbound_webhook:update word vereis.",
+        "delete": "Toegang geweier. Die toegangsreg inbound_webhook:delete word vereis.",
+        "replay": "Toegang geweier. Die toegangsreg inbound_webhook:replay word vereis."
+      },
+      "invalidInput": "Gaan die instellings vir die inkomende webhook na en probeer weer.",
+      "workflowRequiresEe": "Werkvloeihanteerders vir inkomende webhooks vereis Enterprise Edition.",
+      "notFound": "Die inkomende webhook is nie gevind nie.",
+      "duplicateSlug": "Die URL-segment “{{slug}}” vir ’n inkomende webhook bestaan reeds.",
+      "noSecretToRotate": "Inkomende webhooks met ’n lys van toegelate IP-adresse het geen geheim om te vervang nie.",
+      "unsupportedAuthType": "Die stawingstipe “{{authType}}” word nie vir inkomende webhooks ondersteun nie.",
+      "deliveryNotFound": "Die inkomende aflewering is nie gevind nie.",
+      "replayMissingConfig": "’n Inkomende aflewering kan nie weer verwerk word sonder ’n webhookopstelling nie.",
+      "notFoundOrInactive": "Die inkomende webhook is nie gevind nie of is onaktief.",
+      "validation": {
+        "slugReserved": "Hierdie URL-segment is vir ’n ingeslote integrasie gereserveer.",
+        "authTypeMismatch": "Die tipe stawingsopstelling moet met die gekose stawingstipe ooreenstem.",
+        "handlerTypeMismatch": "Die tipe hanteerderopstelling moet met die gekose hanteerdertipe ooreenstem."
+      }
+    }
+  }
+}

@@ -34,6 +34,7 @@ import { Alert, AlertDescription } from './Alert';
 import { Tooltip } from './Tooltip';
 import { useTranslation } from '../lib/i18n/client';
 import { useDataTablePageSizePreference } from './DataTablePreferences';
+import { usePersistedTableState } from './usePersistedTableState';
 
 const DEFAULT_ITEMS_PER_PAGE_VALUES = ['10', '25', '50', '100'];
 
@@ -114,15 +115,43 @@ const getDisplayText = (columnDef: ColumnDefinition<any> | undefined, cellValue:
   return String(cellValue);
 };
 
+// The date shapes that actually reach this table: ISO dates/timestamps,
+// plain M/D/YYYY, and month-name dates ('Jan 30, 2026', 'January 30 2026',
+// 'Mon, Jan 30, 2026'), which is how most date columns here are formatted.
+const MONTH_NAME =
+  '(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?' +
+  '|aug(?:ust)?|sep(?:t|tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)';
+const WEEKDAY_NAME =
+  '(?:mon(?:day)?|tue(?:s|sday)?|wed(?:nesday)?|thu(?:r|rs|rsday)?' +
+  '|fri(?:day)?|sat(?:urday)?|sun(?:day)?)';
+const DATE_LIKE_VALUE = new RegExp(
+  [
+    `^\\d{4}-\\d{2}-\\d{2}([T ]|$)`,
+    `^\\d{1,2}\\/\\d{1,2}\\/\\d{4}\\b`,
+    `^(?:${WEEKDAY_NAME},?\\s+)?${MONTH_NAME}\\.?\\s+\\d{1,2},?\\s+\\d{4}\\b`,
+    `^\\d{1,2}\\s+${MONTH_NAME}\\.?,?\\s+\\d{4}\\b`,
+  ].join('|'),
+  'i',
+);
+
 // Custom case-insensitive sorting function for all columns
 const caseInsensitiveSort: SortingFn<any> = (rowA, rowB, columnId) => {
   const a = rowA.getValue(columnId);
   const b = rowB.getValue(columnId);
 
-  // Try to parse as dates - if both are valid dates, compare as timestamps
+  // Try to parse as dates - if both are valid dates, compare as timestamps.
+  // Strings only qualify when they actually look like a date: V8 half-parses
+  // plenty of ordinary text ('FTS-00049' becomes the year 2049, 'FTS-00050'
+  // the year 1950), which gave text columns an order nobody asked for. The
+  // gate has to stay wide enough for real formatted dates, or date columns
+  // silently fall back to alphabetical ('Apr' before 'Jan').
   const parseDate = (val: unknown): Date | null => {
-    if (val instanceof Date) return val;
-    if (typeof val === 'string' || typeof val === 'number') {
+    if (val instanceof Date) return isNaN(val.getTime()) ? null : val;
+    if (typeof val === 'number') {
+      const d = new Date(val);
+      return isNaN(d.getTime()) ? null : d;
+    }
+    if (typeof val === 'string' && DATE_LIKE_VALUE.test(val.trim())) {
       const d = new Date(val);
       return isNaN(d.getTime()) ? null : d;
     }
@@ -285,6 +314,10 @@ const ReflectedTableCell = ({
 export interface ExtendedDataTableProps<T extends object> extends DataTableProps<T> {
   /** Unique identifier for UI reflection system */
   id?: string;
+  /** False when totalItems is only a bounded lower bound. */
+  totalItemsExact?: boolean;
+  /** Whether the server has a continuation for the current page. */
+  hasMorePages?: boolean;
   /** Set false for tables whose id is not a stable table identity. */
   persistPageSize?: boolean;
 }
@@ -300,6 +333,8 @@ export const DataTable = <T extends object>(props: ExtendedDataTableProps<T>): R
     onPageChange,
     pageSize = 10,
     totalItems,
+    totalItemsExact = true,
+    hasMorePages,
     editableConfig,
     manualSorting = false,
     sortBy,
@@ -315,6 +350,8 @@ export const DataTable = <T extends object>(props: ExtendedDataTableProps<T>): R
     persistPageSize = true,
     columnSizing: controlledColumnSizing,
     onColumnSizingChange,
+    showAllColumns: controlledShowAllColumns,
+    onShowAllColumnsChange,
     columnVisibility,
     columnOrder,
   } = props;
@@ -377,7 +414,15 @@ export const DataTable = <T extends object>(props: ExtendedDataTableProps<T>): R
   );
   // When true, every column renders and the table scrolls horizontally; otherwise only the
   // columns that fully fit the container are shown (no horizontal overflow).
-  const [showAllColumns, setShowAllColumns] = useState(false);
+  // Saved per table id (datatable-show-all-columns:<id>); may be controlled via props.
+  // LEVERAGE: pattern datatable-persisted-view-state — column sizing below does the same
+  // localStorage + controlled-mirror dance by hand (with column-id filtering); could share usePersistedTableState.
+  const [showAllColumns, setShowAllColumns] = usePersistedTableState<boolean>(
+    id ? `datatable-show-all-columns:${id}` : null,
+    false,
+    (raw) => raw === true,
+    { controlled: controlledShowAllColumns, onChange: onShowAllColumnsChange }
+  );
   // Per-column size overrides from the fit calculation: the last admitted column may be
   // shrunk into the remaining space instead of being hidden.
   const [fittedSizeOverrides, setFittedSizeOverrides] = useState<Record<string, number>>({});
@@ -430,12 +475,13 @@ export const DataTable = <T extends object>(props: ExtendedDataTableProps<T>): R
       );
     }
   }, [declaredColumnIdsKey, id]);
+  // LEVERAGE: pattern datatable-persisted-view-state — see showAllColumns above
   const columnSizingStorageKey = id ? `datatable-column-sizing:${id}` : null;
   const [columnSizing, setColumnSizing] = useState<ColumnSizingState>({});
   const [hasLoadedColumnSizing, setHasLoadedColumnSizing] = useState(false);
 
   useEffect(() => {
-    if (!columnSizingStorageKey || typeof window === 'undefined') {
+    if (!columnSizingStorageKey || typeof window === 'undefined' || !window.localStorage?.getItem) {
       setColumnSizing({});
       setHasLoadedColumnSizing(true);
       return;
@@ -457,7 +503,7 @@ export const DataTable = <T extends object>(props: ExtendedDataTableProps<T>): R
   }, [columnIds, columnSizingStorageKey]);
 
   useEffect(() => {
-    if (!hasLoadedColumnSizing || !columnSizingStorageKey || typeof window === 'undefined') return;
+    if (!hasLoadedColumnSizing || !columnSizingStorageKey || typeof window === 'undefined' || !window.localStorage?.setItem) return;
 
     window.localStorage.setItem(columnSizingStorageKey, JSON.stringify(columnSizing));
   }, [columnSizing, columnSizingStorageKey, hasLoadedColumnSizing]);
@@ -528,7 +574,8 @@ export const DataTable = <T extends object>(props: ExtendedDataTableProps<T>): R
       currentPage,
       pageSize,
       totalItems: totalItems ?? safeData.length,
-      totalPages: Math.ceil((totalItems ?? safeData.length) / pageSize)
+      totalItemsExact,
+      totalPages: totalItemsExact ? Math.ceil((totalItems ?? safeData.length) / pageSize) : -1
     },
     rowCount: safeData.length,
     visibleRows: safeData.slice(0, pageSize).map((row): { id: string; values: Record<string, unknown> } => ({
@@ -660,7 +707,7 @@ export const DataTable = <T extends object>(props: ExtendedDataTableProps<T>): R
     getFilteredRowModel: getFilteredRowModel(),
     getSortedRowModel: manualSorting ? undefined : getSortedRowModel(),
     getPaginationRowModel: getPaginationRowModel(),
-    pageCount: totalPages,
+    pageCount: totalItemsExact ? totalPages : -1,
     enableSortingRemoval: false,
     manualSorting,
     state: {
@@ -773,7 +820,8 @@ export const DataTable = <T extends object>(props: ExtendedDataTableProps<T>): R
           currentPage: pageIndex + 1,
           pageSize: currentPageSize,
           totalItems: totalItems ?? safeData.length,
-          totalPages: Math.ceil((totalItems ?? safeData.length) / currentPageSize)
+          totalItemsExact,
+          totalPages: totalItemsExact ? Math.ceil((totalItems ?? safeData.length) / currentPageSize) : -1
         },
         rowCount: safeData.length,
         visibleRows: paginationRowModel.rows.slice(0, 10).map((row): { id: string; values: Record<string, unknown> } => ({
@@ -789,7 +837,7 @@ export const DataTable = <T extends object>(props: ExtendedDataTableProps<T>): R
     }, 100); // Debounce updates by 100ms
 
     return () => clearTimeout(timeoutId);
-  }, [pageIndex, currentPageSize, safeData.length, totalItems, pagination, updateMetadata, columnConfig]);
+  }, [pageIndex, currentPageSize, safeData.length, totalItems, totalItemsExact, pagination, updateMetadata, columnConfig]);
 
   return (
     <div
@@ -1026,12 +1074,14 @@ export const DataTable = <T extends object>(props: ExtendedDataTableProps<T>): R
             </tbody>
           </table>
         </div>
-        {pagination && safeData.length > 0 && (totalPages > 1 || onItemsPerPageChange || pageSizePreference.enabled) && (
+        {pagination && (safeData.length > 0 || pageIndex > 0 || hasMorePages) && (pageIndex > 0 || hasMorePages || totalPages > 1 || onItemsPerPageChange || pageSizePreference.enabled) && (
           <div className="border-t border-[rgb(var(--color-border-200)/0.7)]">
             <Pagination
               id={`${id || generatedTableId}-pagination`}
               currentPage={pageIndex + 1}
               totalItems={total}
+              totalItemsExact={totalItemsExact}
+              hasMorePages={hasMorePages}
               itemsPerPage={currentPageSize}
               onPageChange={(page) => {
                 // Update internal state immediately for responsive UI

@@ -47,6 +47,7 @@
     "daysRemaining": "{{count}} {{unit}} rimanenti"
   },
   "features": {
+    "clientServiceSummary": "Riepilogo dei servizi del cliente",
     "integrations": "Integrazioni — collega calendario, Teams, Entra e altri servizi esterni",
     "extensions": "Estensioni — installa e gestisci le estensioni del marketplace per il tuo spazio di lavoro",
     "sso": "Single Sign-On — configura SSO e provider di identità OAuth per il tuo team",
@@ -411,8 +412,7 @@
       "pack": "Pacchetto da acquistare",
       "selectPack": "Seleziona un pacchetto",
       "save": "Salva ricarica automatica",
-      "saved": "Impostazioni di ricarica automatica salvate",
-      "saving": "Salvataggio…"
+      "saved": "Impostazioni di ricarica automatica salvate"
     },
     "history": {
       "title": "Cronologia di utilizzo",

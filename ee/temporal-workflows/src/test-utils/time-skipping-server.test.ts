@@ -63,3 +63,47 @@ describe('provisionTimeSkippingServer', () => {
     expect(project.provide).not.toHaveBeenCalled();
   });
 });
+
+describe('time-skipping server start retry', () => {
+  const slowStart = new Error(
+    'Failed to start ephemeral server: Failed connecting to test server after 5 seconds, last error: Some(TonicTransportError(...))',
+  );
+
+  // Re-evaluate the setup file against this file's mocked SDK, from the bare
+  // mock each time so wrappers do not stack.
+  async function patchedEnvironment() {
+    const { TestWorkflowEnvironment } = await import('@temporalio/testing');
+    TestWorkflowEnvironment.createTimeSkipping = createTimeSkipping;
+    vi.resetModules();
+    await import('./time-skipping-server.setup');
+    return TestWorkflowEnvironment;
+  }
+
+  beforeEach(() => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    createTimeSkipping.mockReset();
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('starts another server when the first never accepts connections', async () => {
+    const environment = { teardown: vi.fn() };
+    createTimeSkipping.mockRejectedValueOnce(slowStart).mockResolvedValueOnce(environment);
+
+    await expect((await patchedEnvironment()).createTimeSkipping()).resolves.toBe(environment);
+    expect(createTimeSkipping).toHaveBeenCalledTimes(2);
+  });
+
+  it('gives up after three slow starts and does not retry other failures', async () => {
+    createTimeSkipping.mockRejectedValue(slowStart);
+    await expect((await patchedEnvironment()).createTimeSkipping()).rejects.toThrow('Failed connecting to test server');
+    expect(createTimeSkipping).toHaveBeenCalledTimes(3);
+
+    createTimeSkipping.mockReset();
+    createTimeSkipping.mockRejectedValue(new Error('Failed to start ephemeral server: permission denied'));
+    await expect((await patchedEnvironment()).createTimeSkipping()).rejects.toThrow('permission denied');
+    expect(createTimeSkipping).toHaveBeenCalledTimes(1);
+  });
+});

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { assertN1, narrowing } from '../lib/n1-schema.mjs';
+import './upgrade-release-deps.test.mjs';
 
 const col = (table, column, udt, extra = {}) => ({ table, column, dataType: udt, udt, charLength: null, precision: null, scale: null, datetimePrecision: null, ...extra });
 const base = () => ({

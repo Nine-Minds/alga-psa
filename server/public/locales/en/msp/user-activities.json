@@ -109,14 +109,10 @@
     "saveDocumentError": "Failed to save document",
     "timeEntryUpdatedSuccess": "Time entry updated successfully",
     "timeEntryUpdatedError": "Failed to update time entry",
-    "backToNotification": "Back to Notification",
     "documentTitleEdit": "Edit Document",
     "documentTitleViewer": "Document Viewer",
     "actions": {
-      "edit": "Edit",
-      "cancel": "Cancel",
-      "save": "Save",
-      "saving": "Saving..."
+      "edit": "Edit"
     },
     "menu": {
       "openMenu": "Open menu",
@@ -124,6 +120,7 @@
       "dismissError": "Failed to dismiss task: {{message}}"
     },
     "retryLater": "Please try again later.",
+    "tryAgain": "Try again",
     "adHoc": {
       "endBeforeStart": "End time must be after the start time.",
       "fields": {

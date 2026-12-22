@@ -19,7 +19,6 @@
       "requestChanges": "Request Changes",
       "resend": "Resend",
       "revise": "Revise",
-      "save": "Save",
       "saveQuote": "Save Quote",
       "saveTemplate": "Save Template",
       "send": "Send",
@@ -71,7 +70,6 @@
     "states": {
       "generating": "Generating...",
       "loading": "Loading...",
-      "saving": "Saving...",
       "sending": "Sending..."
     }
   },
@@ -140,7 +138,6 @@
       "convertToInvoice": "Convert to Invoice",
       "createNewRevision": "Create New Revision",
       "sendQuote": "Send Quote",
-      "saving": "Saving…",
       "saveTemplate": "Save template",
       "saveQuote": "Save quote",
       "requestApproval": "Request approval",
@@ -156,8 +153,6 @@
       "moreActions": "More actions",
       "cancel": "Cancel",
       "previewPdf": "Preview PDF",
-      "backToQuotes": "Back to Quotes",
-      "backToTemplates": "Back to Quote Templates",
       "convertToSalesOrder": "Convert to Sales Order",
       "convert": "Convert to…",
       "markAccepted": "Mark as accepted"
@@ -262,12 +257,14 @@
       "resent": "Quote resent.",
       "sent": "Quote sent to the client.",
       "submittedForApproval": "Quote submitted for internal approval.",
-      "markedAccepted": "Quote marked as accepted."
+      "markedAccepted": "Quote marked as accepted.",
+      "imagesLeftOut": "The quote was sent without a picture for: {{lines}}"
     },
     "readOnlyNotice": "This quote is read-only. To make changes, create a new revision.",
     "validation": {
       "clientRequired": "Client is required",
-      "titleRequired": "Title is required unless creating from template"
+      "titleRequired": "Title is required unless creating from template",
+      "priceRequired": "Set an explicit price for {{item}} in the quote currency before saving. Enter 0 if zero is intentional."
     },
     "header": {
       "editTemplate": "Edit Quote Template",
@@ -363,7 +360,6 @@
     },
     "footer": {
       "savedAgo": "Changes saved · {{ago}}",
-      "saving": "Saving…",
       "unsaved": "Unsaved changes"
     },
     "sidebar": {
@@ -408,7 +404,6 @@
       "openConvertedInvoice": "Open Converted Invoice",
       "preview": "Preview",
       "saveAsTemplate": "Save as Template",
-      "back": "Back",
       "openConvertedSalesOrder": "Converted to {{number}}"
     },
     "sections": {
@@ -612,6 +607,11 @@
     "taxUnresolved": {
       "badge": "No tax rate for {{region}}",
       "totalsNote": "Tax could not be calculated for some lines. Those lines show 0 tax."
+    },
+    "image": {
+      "afterSave": "The current product image is used after saving.",
+      "none": "No image",
+      "useProduct": "Use current product image"
     }
   },
   "quoteRecipients": {
@@ -719,9 +719,6 @@
   "quoteApproval": {
     "title": "Quote Approvals",
     "description": "Review quotes waiting for manager approval before they can be sent to clients.",
-    "actions": {
-      "backToQuotes": "Back to Quotes"
-    },
     "settings": {
       "label": "Approval required before sending",
       "enabled": "Draft quotes must be approved before sending.",
@@ -802,7 +799,6 @@
   },
   "templateEditor": {
     "actions": {
-      "backToLayouts": "Back to Layouts",
       "rerun": "Re-run",
       "saveLayout": "Save Layout"
     },
@@ -811,8 +807,6 @@
       "copyOf": "Copy of {{name}}",
       "standardTemplate": "Standard Template"
     },
-    "title": "Quote Layout Editor",
-    "description": "Design the quote layout using the visual editor, then preview with sample data.",
     "errors": {
       "exportAst": "Failed to export template AST from visual workspace: {{message}}",
       "load": "Failed to load quote template editor",
@@ -825,16 +819,13 @@
       "quoteDetailLoad": "Failed to load quote details."
     },
     "fields": {
-      "layoutDetails": "Layout Details",
+      "created": "Created {{time}}",
+      "notSaved": "Not saved yet",
+      "savedAt": "Saved {{time}}",
       "templateName": "Template Name",
       "version": "Version"
     },
-    "footer": {
-      "created": "Created:",
-      "lastUpdated": "Last Updated:"
-    },
     "headings": {
-      "editLayout": "Edit Quote Layout",
       "newLayout": "New Quote Layout"
     },
     "placeholders": {
@@ -856,7 +847,14 @@
       "noQuotesFound": "No quotes found.",
       "selectQuote": "Select Quote",
       "selectQuoteHint": "Select a quote to preview data-bound output.",
-      "loadingQuoteDetails": "Loading quote details..."
+      "loadingQuoteDetails": "Loading quote details...",
+      "frameTitle": "Quote preview",
+      "zoom": {
+        "fit": "Fit",
+        "actual": "100%",
+        "label": "Preview zoom",
+        "fitWithScale": "Fit ({{percent}}%)"
+      }
     },
     "pipeline": {
       "render": "Render",
@@ -871,6 +869,9 @@
       "preview": "Preview",
       "transforms": "Transforms",
       "visual": "Visual"
+    },
+    "titles": {
+      "edit": "Edit Layout: {{name}}"
     }
   },
   "templatesPage": {
@@ -922,7 +923,8 @@
       "missingField": "Missing required quote field.",
       "missingFieldNamed": "Missing required quote field: {{field}}.",
       "templateCannotBeAccepted": "Quote templates cannot be marked as accepted",
-      "onlySentCanBeAccepted": "Only sent quotes can be marked as accepted"
+      "onlySentCanBeAccepted": "Only sent quotes can be marked as accepted",
+      "priceRequired": "Set an explicit item price in the quote currency before saving. Enter 0 if zero is intentional."
     },
     "emailLinkReview": {
       "invalidLifetime": "Link lifetime must be a whole number of hours between 24 and 2160"
@@ -932,12 +934,18 @@
     "accepted": {
       "emailLink": "Accepted by {{signer}} via email link, {{date}}",
       "portal": "Accepted by {{signer}} via the client portal, {{date}}",
-      "mspMarked": "Marked as accepted by MSP on behalf of the client, {{date}}"
+      "mspMarked": "Marked as accepted by MSP on behalf of the client, {{date}}",
+      "external": "Ordered by {{signer}} in an external quoting tool, {{date}}"
     },
     "rejected": {
       "emailLink": "Rejected by {{signer}} via email link, {{date}}",
       "portal": "Rejected by {{signer}} via the client portal, {{date}}"
     },
     "title": "({{title}})"
+  },
+  "quoteExternalSource": {
+    "orderedWithNumber": "Ordered in {{source}}, #{{number}}",
+    "ordered": "Ordered in {{source}}",
+    "open": "Open in {{source}}"
   }
 }

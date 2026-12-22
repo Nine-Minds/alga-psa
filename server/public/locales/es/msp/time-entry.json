@@ -7,10 +7,6 @@
   "common": {
     "actions": {
       "view": "Ver",
-      "back": "Atrás",
-      "save": "Guardar entrada",
-      "saveGeneric": "Guardar",
-      "saving": "Guardando...",
       "cancel": "Cancelar",
       "reset": "Restablecer",
       "delete": "Eliminar",
@@ -153,7 +149,9 @@
       "endAfterStartPicker": "La hora de finalización debe ser posterior a la hora de inicio.",
       "durationSameDay": "La duración debe terminar el mismo día",
       "endSameDay": "La hora de finalización debe ser el mismo día que la hora de inicio",
-      "invalidTimeRange": "Introduzca un rango de tiempo válido"
+      "invalidTimeRange": "Introduzca un rango de tiempo válido",
+      "billableExceedsDuration": "La duración facturable no puede superar la duración total",
+      "servicesLoadFailed": "No se pudieron cargar los servicios. Cierre esto e inténtelo de nuevo."
     },
     "serviceSource": {
       "task": "Predeterminado de la tarea",
@@ -472,6 +470,7 @@
     "timeEntry": {
       "notFoundRefresh": "No se encontró la entrada de tiempo. Es posible que se haya eliminado. Actualice la página e inténtelo de nuevo.",
       "serviceRequired": "Seleccione un servicio antes de guardar esta entrada de tiempo.",
+      "operationalNoBilling": "Su tiempo se registra sin servicio ni datos de facturación. Actualice la página e inténtelo de nuevo.",
       "alreadyInvoiced": "Esta entrada de tiempo ya se ha facturado y no se puede modificar.",
       "workItemTypeUnsupported": "El tipo de elemento de trabajo seleccionado no se admite en las entradas de tiempo.",
       "bucketUpdateFailed": "No se puede actualizar el consumo de la bolsa de horas para esta entrada de tiempo. Actualice la página e inténtelo de nuevo.",
@@ -531,6 +530,12 @@
     "save": {
       "noPeriod": "Ningún período cubre el {{date}}. Elige un día dentro de un período.",
       "sheetLocked": "La hoja de tiempo del {{date}} tiene el estado «{{status}}». Elige un día de una hoja borrador o de una hoja con cambios solicitados."
+    },
+    "multiDay": {
+      "notice": "Este temporizador abarcó {{count}} días, por lo que se guardará como una entrada de tiempo por día. Elimina un día para dejar fuera su tiempo.",
+      "dayHeading": "Día {{index}} de {{count}} · {{date}}",
+      "remove": "Eliminar",
+      "total": "Total: {{duration}}"
     }
   },
   "launch": {

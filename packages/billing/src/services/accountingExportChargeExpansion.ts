@@ -1,6 +1,6 @@
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
-import type { AccountingExportLine } from '@alga-psa/types';
+import type { AccountingExportLine, InvoiceBundlePresentation } from '@alga-psa/types';
 import { applyContractChangeDescriptionSources } from '../lib/billing/contractChangeInvoiceProjection';
 
 type Charge = {
@@ -36,30 +36,57 @@ export async function expandAccountingExportCharges<T extends Charge>(
   // validation can report the more useful per-line missing-net-amount error.
   const db = tenantDb(knex, tenant);
   let expanded = new Map(charges);
-  if (await knex.schema.hasTable('contract_recurring_unit_adjustments')) {
+  const hasLegacyAdjustments = typeof knex.schema?.hasTable === 'function'
+    && await knex.schema.hasTable('contract_recurring_unit_adjustments');
+  const hasSegmentAdjustments = typeof knex.schema?.hasTable === 'function'
+    && await knex.schema.hasTable('contract_recurring_unit_adjustment_segments');
+  if (hasLegacyAdjustments || hasSegmentAdjustments) {
     const sourceIds = [...charges.values()]
       .filter((charge) => charge.adjustment_source_kind === 'contract_change')
       .map((charge) => charge.item_id);
     if (sourceIds.length) {
-      const sourceQuery = db.table('invoice_charges as c');
-      db.tenantJoin(sourceQuery, 'contract_recurring_unit_adjustments as a', 'a.settled_charge_id', 'c.item_id');
-      db.tenantJoin(sourceQuery, 'service_catalog as s', 's.service_id', 'a.service_id', { type: 'left' });
-      const sources = await sourceQuery.whereIn('c.item_id', sourceIds)
-        .where('c.adjustment_source_kind', 'contract_change')
-        .select('c.item_id', 's.service_name', 'a.service_id', 'a.currency_code',
-          'a.adjustment_period_start', 'a.adjustment_period_end', 'a.mid_period_effective_date', 'a.quantity_delta',
-          'a.unit_rate_cents', 'a.covered_days', 'a.full_period_days', 'a.amount_cents');
-      const projected = applyContractChangeDescriptionSources([...expanded.values()], sources);
+      const legacySources = hasLegacyAdjustments
+        ? await (() => {
+            const sourceQuery = db.table('invoice_charges as c');
+            db.tenantJoin(sourceQuery, 'contract_recurring_unit_adjustments as a', 'a.settled_charge_id', 'c.item_id');
+            db.tenantJoin(sourceQuery, 'service_catalog as s', 's.service_id', 'a.service_id', { type: 'left' });
+            return sourceQuery.whereIn('c.item_id', sourceIds)
+              .where('c.adjustment_source_kind', 'contract_change')
+              .select('c.item_id', 's.service_name', 'a.service_id', 'a.currency_code',
+                'a.adjustment_period_start', 'a.adjustment_period_end', 'a.mid_period_effective_date', 'a.quantity_delta',
+                'a.unit_rate_cents', 'a.covered_days', 'a.full_period_days', 'a.amount_cents');
+          })()
+        : [];
+      const segmentSources = hasSegmentAdjustments
+        ? await (() => {
+            const sourceQuery = db.table('invoice_charges as c');
+            db.tenantJoin(sourceQuery, 'contract_recurring_unit_adjustment_segments as a', 'a.settled_charge_id', 'c.item_id');
+            db.tenantJoin(sourceQuery, 'service_catalog as s', 's.service_id', 'a.service_id', { type: 'left' });
+            return sourceQuery.whereIn('c.item_id', sourceIds)
+              .where('c.adjustment_source_kind', 'contract_change')
+              .select('c.item_id', 's.service_name', 'a.service_id', 'a.currency_code',
+                'a.adjustment_period_start', 'a.adjustment_period_end', 'a.mid_period_effective_date', 'a.segment_end_date', 'a.quantity_delta',
+                'a.unit_rate_cents', 'a.covered_days', 'a.full_period_days', 'a.amount_cents');
+          })()
+        : [];
+      const projected = applyContractChangeDescriptionSources([...expanded.values()], [...legacySources, ...segmentSources]);
       expanded = new Map(projected.map((charge) => [charge.item_id, charge]));
     }
   }
   const parents = [...charges.values()].filter(row => row.is_manual === false && !row.service_id && !row.is_discount
     && row.net_amount !== null && row.net_amount !== undefined);
   if (!parents.length) return { charges: expanded, lines };
+  const snapshots = await db.table('invoice_charges')
+    .whereIn('item_id', parents.map(row => row.item_id))
+    .select('item_id', 'bundle_presentation');
+  const presentations = new Map<string, InvoiceBundlePresentation | null>(snapshots.map(row => [
+    row.item_id,
+    typeof row.bundle_presentation === 'string' ? JSON.parse(row.bundle_presentation) : row.bundle_presentation,
+  ]));
   const query = db.table('invoice_charge_details as d');
   db.tenantJoin(query, 'invoice_charge_fixed_details as f', 'd.item_detail_id', 'f.item_detail_id');
   const details = await query.whereIn('d.item_id', parents.map(row => row.item_id))
-    .select('d.item_id', 'd.item_detail_id', 'd.service_id', 'f.allocated_amount', 'f.tax_amount');
+    .select('d.item_id', 'd.item_detail_id', 'd.service_id', 'd.quantity', 'd.rate', 'f.allocated_amount', 'f.tax_amount');
   const result: AccountingExportLine[] = [];
   for (const line of lines) {
     const parent = charges.get(line.document_line_id ?? '');
@@ -78,8 +105,21 @@ export async function expandAccountingExportCharges<T extends Charge>(
     for (const child of children) {
       const amount = Number(child.allocated_amount);
       const taxAmount = Number(child.tax_amount ?? 0);
+      const quantity = Number(child.quantity);
+      const rate = child.rate == null ? null : Number(child.rate);
+      const validQuantity = Number.isFinite(quantity) && quantity > 0;
+      const authoritativeQuantity = validQuantity && presentations.get(parent.item_id)?.components?.some(
+        component => component.pricingBasis === 'unit' && component.detailItemIds.includes(child.item_detail_id),
+      ) === true;
+      // Unknown/legacy and bundle-priced members preserve the stored pair only
+      // when exact. Only snapshot-confirmed seat pricing may derive a new rate.
+      const keepStoredPair = validQuantity && rate !== null && Number.isFinite(rate) && quantity * rate === amount;
       expanded.set(child.item_detail_id, { ...parent, item_id: child.item_detail_id,
-        service_id: child.service_id, quantity: 1, unit_price: amount, net_amount: amount,
+        service_id: child.service_id,
+        quantity: authoritativeQuantity || keepStoredPair ? quantity : 1,
+        unit_price: authoritativeQuantity || keepStoredPair ? rate : amount,
+        ...(authoritativeQuantity ? { seat_quantity_authoritative: true } : {}),
+        net_amount: amount,
         tax_amount: taxAmount, total_price: amount + taxAmount,
       });
       result.push({

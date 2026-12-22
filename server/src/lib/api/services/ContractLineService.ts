@@ -1,8 +1,10 @@
+import { lockTenantBilling } from '@alga-psa/shared/billingClients/billingMutationLock';
 /**
  * Contract Line Service
  * Comprehensive service layer for contract line operations with validation, business logic, and API integration
  */
 
+import { assertContractLineClientScope, assertContractClientScope } from '@alga-psa/billing/lib/billing/contractLineClientScope';
 import { Knex } from 'knex';
 import { BaseService, ServiceContext, ListResult, tenantDb } from '@alga-psa/db';
 import { withTransaction } from '@alga-psa/db';
@@ -21,24 +23,52 @@ import {
   removeContractLinePrepaidBlockInTransaction,
 } from '@alga-psa/billing/services/prepaidBlockConfigService';
 import { getFixedServiceBasisIssue, isUnitFixedService } from '@alga-psa/billing/lib/fixedServiceBasis';
+import { assertProtectedContractLineCadenceUnchanged } from '@alga-psa/billing/lib/billing/contractLineUpdate';
 
 // Import existing models and actions for integration
 import ContractLine from '@alga-psa/billing/models/contractLine';
 import ContractLineFixedConfig from '@alga-psa/billing/models/contractLineFixedConfig';
-import { ContractLineServiceConfigurationService } from '@alga-psa/billing/services';
+import {
+  BillingEngine,
+  ContractLineServiceConfigurationService,
+  ContractTemplateLineNotFoundError,
+  ContractTemplateLineValidationError,
+  MidPeriodTrueUpError,
+  fetchContractTemplateById,
+  fetchContractTemplateLineById,
+  fetchContractTemplates,
+  updateContractTemplateLineInTransaction,
+  type CanonicalContractTemplateLine,
+  type ContractTemplateRecord,
+  type ContractTemplateWithLines,
+} from '@alga-psa/billing/services';
 import { publishUnregisteredEventType } from 'server/src/lib/eventBus/publishers';
 import {
   addContractLine as repositoryAddContractLine,
   removeContractLine as repositoryRemoveContractLine,
 } from 'server/src/lib/repositories/contractLineRepository';
 import {
+  adjustContractLineRates,
+  ContractLineSourceNotFoundError,
+  copyContractLineServices,
+} from '@alga-psa/billing/repositories/contractLineRepository';
+import {
   DEFAULT_RECURRING_AUTHORING_CADENCE_OWNER,
   resolveRecurringAuthoringPolicy,
 } from '@shared/billingClients/recurringAuthoringPolicy';
 import { normalizeRecurringStorageForLineType } from '@shared/billingClients/recurrenceStorageModel';
-import { resolveEffectiveBillingTiming } from '@shared/billingClients/contractLineTimingRule';
+import {
+  isContractLineTimingNotAllowedError,
+  resolveEffectiveBillingTiming,
+} from '@shared/billingClients/contractLineTimingRule';
 import { resolveCadenceOwner } from '@shared/billingClients/recurringTiming';
 import { resolveBillingCycleAlignmentForCompatibility } from '@shared/billingClients/billingCycleAlignmentCompatibility';
+import { getOwnerClientBillingCycleForContract } from '@shared/billingClients/clientCadenceLineFrequency';
+import {
+  resolveCopiedClientCadenceFrequency,
+  type DivergentFrequencyResolution,
+} from '@shared/billingClients/clientCadenceFrequencyRule';
+import type { RecurringAuthoringPolicy } from '@shared/billingClients/recurringAuthoringPolicy';
 
 // Import schema types for validation
 import {
@@ -73,12 +103,15 @@ import {
   PlanAnalyticsResponse,
   ContractAnalyticsResponse,
   BillingOverviewAnalytics,
-  UsageMetricsResponse
+  UsageMetricsResponse,
+  ContractTemplateListQuery,
+  UpdateContractTemplateLineData,
 } from '../schemas/contractLineSchemas';
 
 import { ListOptions } from '../controllers/types';
 import { generateResourceLinks, addHateoasLinks } from '../utils/responseHelpers';
-import { ConflictError, NotFoundError, UnprocessableEntityError, ValidationError } from '../middleware/apiMiddleware';
+import { CodedApiError } from '../middleware/apiErrors';
+import { ConflictError, ForbiddenError, NotFoundError, UnprocessableEntityError, ValidationError } from '../middleware/apiMiddleware';
 import {
   activateClientContractAssignment,
   checkAndReactivateExpiredContract,
@@ -89,9 +122,14 @@ import {
   resolveClientContractCurrency,
   updateClientContractAssignment,
 } from '@alga-psa/shared/billingClients';
-import { syncRecurringServicePeriodsForContract } from '@alga-psa/billing/actions/recurringServicePeriodSync';
+import { syncRecurringServicePeriodsForContract, syncRecurringServicePeriodsForContractLine } from '@alga-psa/billing/actions/recurringServicePeriodSync';
+import { syncPrepaidBlockIssuancesForContract, syncPrepaidBlockIssuancesForContractLine } from '@alga-psa/billing/services/prepaidBlockIssuanceSync';
+import { normalizeContractLineDate } from '@alga-psa/billing/lib/billing/contractLineWindow';
 import { ContractDeletionError, deleteContractWithEvents } from '@alga-psa/billing/lib/contractDeletion';
 import { ContractUpdateError, updateContractHeaderWithEvents } from '@alga-psa/billing/lib/contractUpdate';
+import { completeRenewalActivation, RenewalActivationError } from '@alga-psa/billing/services/renewalActivationService';
+import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
+import { subjectFromServiceContext } from './serviceContextSubject';
 import ContractModel from '@alga-psa/billing/models/contract';
 import { publishWorkflowEvent, publishNonCatalogWorkflowEvent } from '@alga-psa/event-bus/publishers';
 import { buildContractCreatedPayload } from '@alga-psa/workflow-streams';
@@ -190,6 +228,10 @@ function throwPlanServiceConfigurationApiError(error: unknown): never {
 
   if (/^Contract line .+ not found$/.test(error.message)) {
     throw new NotFoundError('Contract line not found');
+  }
+
+  if (error instanceof MidPeriodTrueUpError) {
+    throw new CodedApiError(error.status, error.code, error.message, error.details);
   }
 
   if (
@@ -328,12 +370,14 @@ export class ContractLineService extends BaseService<IContractLine> {
   
       // Build enhanced query with analytics if requested
       let dataQuery = this.buildContractLineQuery(knex, context, serviceOptions);
+      dataQuery = this.applyExcludeTemplateShadowLines(dataQuery, knex, context, 'cl');
       dataQuery = this.applyContractLineFilters(dataQuery, filters, knex, context);
       dataQuery = this.applySorting(dataQuery, sort, order);
       dataQuery = this.applyPagination(dataQuery, page, limit);
   
       // Build count query
       let countQuery = this.buildBaseQuery(knex, context);
+      countQuery = this.applyExcludeTemplateShadowLines(countQuery, knex, context);
       countQuery = this.applyContractLineFilters(countQuery, filters, knex, context);
   
       // Execute queries
@@ -369,12 +413,14 @@ export class ContractLineService extends BaseService<IContractLine> {
   
       // Build enhanced query with analytics if requested
       let dataQuery = this.buildContractLineQuery(knex, context, serviceOptions);
+      dataQuery = this.applyExcludeTemplateShadowLines(dataQuery, knex, context, 'cl');
       dataQuery = this.applyContractLineFilters(dataQuery, filters, knex, context);
       dataQuery = this.applySorting(dataQuery, sort, order);
       dataQuery = this.applyPagination(dataQuery, page, limit);
   
       // Build count query
       let countQuery = this.buildBaseQuery(knex, context);
+      countQuery = this.applyExcludeTemplateShadowLines(countQuery, knex, context);
       countQuery = this.applyContractLineFilters(countQuery, filters, knex, context);
   
       // Execute queries
@@ -408,6 +454,7 @@ export class ContractLineService extends BaseService<IContractLine> {
    */
   async getById(id: string, context: ServiceContext): Promise<IContractLine | null> {
       const { knex } = await this.getKnex();
+      await this.assertNotContractTemplateLine(id, context, knex);
       
       const query = this.buildBaseQuery(knex, context)
         .where('contract_line_id', id)
@@ -432,6 +479,7 @@ export class ContractLineService extends BaseService<IContractLine> {
         options: ContractLineServiceOptions = {}
       ): Promise<ContractLineResponse | null> {
         const { knex } = await this.getKnex();
+        await this.assertNotContractTemplateLine(id, context, knex);
         
         const query = this.buildContractLineQuery(knex, context, options)
           .where('cl.contract_line_id', id)
@@ -480,6 +528,10 @@ export class ContractLineService extends BaseService<IContractLine> {
           billingCycleAlignment: alignment,
         });
 
+        // No client-cadence frequency rule here: this route authors a line that
+        // belongs to no contract, so there is no owning client whose billing
+        // cycle a requested billing_frequency could diverge from. The rule runs
+        // where the line reaches a client-owned contract instead.
         planData.custom_rate = data.contract_line_type === 'Fixed' ? baseRate : planData.custom_rate ?? null;
         planData.enable_proration = recurringAuthoringPolicy.enableProration;
         planData.billing_cycle_alignment = recurringAuthoringPolicy.billingCycleAlignment;
@@ -534,29 +586,36 @@ export class ContractLineService extends BaseService<IContractLine> {
       const { knex } = await this.getKnex();
       
       return withTransaction(knex, async (trx) => {
+        await lockTenantBilling(trx, context.tenant);
         // Check if plan exists and get current state
         const existingPlan = await this.getExistingPlan(id, context, trx);
         
         // Prepare update data
         const updateData = await this.addUpdateAuditFields(trx, data, context);
+        await assertProtectedContractLineCadenceUnchanged(trx, context.tenant, id, existingPlan, data);
         const recurringAuthoringPolicy = resolveRecurringAuthoringPolicy({
           lineType: (data as any).contract_line_type ?? existingPlan.contract_line_type ?? null,
           cadenceOwner: data.cadence_owner,
           fallbackCadenceOwner: existingPlan.cadence_owner ?? DEFAULT_RECURRING_AUTHORING_CADENCE_OWNER,
           billingTiming: (data as { billing_timing?: 'arrears' | 'advance' }).billing_timing,
           fallbackBillingTiming: existingPlan.billing_timing,
+          billingFrequency: (data as any).billing_frequency,
+          fallbackBillingFrequency: existingPlan.billing_frequency,
+          clientBillingCycle: await this.resolveOwnerClientBillingCycle(trx, context, data, existingPlan),
         });
         updateData.cadence_owner = recurringAuthoringPolicy.cadenceOwner;
         updateData.billing_timing = recurringAuthoringPolicy.billingTiming;
-        
+        this.applyResolvedBillingFrequency(updateData, recurringAuthoringPolicy, existingPlan);
+
         // Handle plan type specific logic
         if (existingPlan.contract_line_type === 'Hourly') {
-          // Remove per-service fields for hourly plans
+          // hourly_rate stays per-service on Hourly lines, so it is not a contract_lines
+          // column to write here. minimum_billable_time and round_up_to_nearest moved onto
+          // the line (migration 20251104112815) and are read first by the charge
+          // computation, so the update must carry them through.
           delete updateData.hourly_rate;
-          delete updateData.minimum_billable_time;
-          delete updateData.round_up_to_nearest;
         }
-        
+
         // prepaid_block is an overlay table, never a contract_lines column.
         const prepaidBlockInput = (data as any).prepaid_block as Record<string, unknown> | null | undefined;
         delete (updateData as any).prepaid_block;
@@ -569,7 +628,7 @@ export class ContractLineService extends BaseService<IContractLine> {
           .where('contract_line_id', id)
           .update(await this.filterAuditFields(trx, updateData))
           .returning('*');
-        
+
         if (!updatedPlan) {
           throw new NotFoundError('Plan not found');
         }
@@ -582,6 +641,8 @@ export class ContractLineService extends BaseService<IContractLine> {
           );
         }
         
+        await this.syncUpdatedLinePeriods(trx, context, id, existingPlan, updatedPlan);
+
         // Transform null to undefined for compatibility
         const [withBlock] = await attachPrepaidBlocks(trx, context.tenant, [normalizeContractLineCompatibility(updatedPlan)]);
         return withBlock as unknown as IContractLine;
@@ -599,6 +660,7 @@ export class ContractLineService extends BaseService<IContractLine> {
       const { knex } = await this.getKnex();
       
       return withTransaction(knex, async (trx) => {
+        await lockTenantBilling(trx, context.tenant);
         // Check if plan exists and get current state
         const existingPlan = await this.getExistingPlan(id, context, trx);
         
@@ -607,22 +669,28 @@ export class ContractLineService extends BaseService<IContractLine> {
         
         // Prepare update data
         const updateData = await this.addUpdateAuditFields(trx, data, context);
+        await assertProtectedContractLineCadenceUnchanged(trx, context.tenant, id, existingPlan, data);
         const recurringAuthoringPolicy = resolveRecurringAuthoringPolicy({
           lineType: (data as any).contract_line_type ?? existingPlan.contract_line_type ?? null,
           cadenceOwner: data.cadence_owner,
           fallbackCadenceOwner: existingPlan.cadence_owner ?? DEFAULT_RECURRING_AUTHORING_CADENCE_OWNER,
           billingTiming: data.billing_timing,
           fallbackBillingTiming: existingPlan.billing_timing,
+          billingFrequency: (data as any).billing_frequency,
+          fallbackBillingFrequency: existingPlan.billing_frequency,
+          clientBillingCycle: await this.resolveOwnerClientBillingCycle(trx, context, data, existingPlan),
         });
         updateData.cadence_owner = recurringAuthoringPolicy.cadenceOwner;
         updateData.billing_timing = recurringAuthoringPolicy.billingTiming;
+        this.applyResolvedBillingFrequency(updateData, recurringAuthoringPolicy, existingPlan);
         
         // Handle plan type specific logic
         if (existingPlan.contract_line_type === 'Hourly') {
-          // Remove per-service fields for hourly plans
+          // hourly_rate stays per-service on Hourly lines, so it is not a contract_lines
+          // column to write here. minimum_billable_time and round_up_to_nearest moved onto
+          // the line (migration 20251104112815) and are read first by the charge
+          // computation, so the update must carry them through.
           delete updateData.hourly_rate;
-          delete updateData.minimum_billable_time;
-          delete updateData.round_up_to_nearest;
         }
         
         // prepaid_block is an overlay table, never a contract_lines column.
@@ -650,6 +718,8 @@ export class ContractLineService extends BaseService<IContractLine> {
           );
         }
         
+        await this.syncUpdatedLinePeriods(trx, context, id, existingPlan, updatedPlan);
+
         // Transform null to undefined for compatibility
         const [transformedPlan] = await attachPrepaidBlocks(trx, context.tenant, [normalizeContractLineCompatibility(updatedPlan)]);
         
@@ -658,6 +728,31 @@ export class ContractLineService extends BaseService<IContractLine> {
     }
 
 
+  private async syncUpdatedLinePeriods(
+    trx: Knex.Transaction,
+    context: ServiceContext,
+    contractLineId: string,
+    before: IContractLine & { start_date?: unknown; end_date?: unknown },
+    after: IContractLine & { start_date?: unknown; end_date?: unknown },
+  ): Promise<void> {
+    // Match the line editor: pricing edits and confirmation of the ignored
+    // client-cadence frequency label leave the persisted ledger untouched.
+    const periodShapeChanged =
+      before.billing_timing !== after.billing_timing ||
+      resolveCadenceOwner(before.cadence_owner) !== resolveCadenceOwner(after.cadence_owner) ||
+      (before.billing_frequency !== after.billing_frequency && after.cadence_owner === 'contract') ||
+      normalizeContractLineDate(before.start_date) !== normalizeContractLineDate(after.start_date) ||
+      normalizeContractLineDate(before.end_date) !== normalizeContractLineDate(after.end_date);
+    if (periodShapeChanged) {
+      await syncRecurringServicePeriodsForContractLine(trx, {
+        tenant: context.tenant,
+        contractLineId,
+        sourceRunPrefix: 'api_contract_line_update',
+      });
+      await syncPrepaidBlockIssuancesForContractLine(trx, context.tenant, contractLineId);
+    }
+  }
+
   /**
    * Delete contract line with cascade checks.
    * Pass `trx` to enlist in a caller's transaction (bulk delete) instead of
@@ -665,6 +760,9 @@ export class ContractLineService extends BaseService<IContractLine> {
    */
   async delete(id: string, context: ServiceContext, trx?: Knex.Transaction): Promise<void> {
     const deleteInTransaction = async (conn: Knex.Transaction) => {
+      await lockTenantBilling(conn, context.tenant);
+      await this.assertNotContractTemplateLine(id, context, conn);
+
       // Check if plan is in use
       const isInUse = await this.isPlanInUse(id, context, conn);
       if (isInUse.inUse) {
@@ -707,6 +805,7 @@ export class ContractLineService extends BaseService<IContractLine> {
     context: ServiceContext
   ): Promise<IContractLineFixedConfig | null> {
     const { knex } = await this.getKnex();
+    await this.assertNotContractTemplateLine(planId, context, knex);
     const model = new ContractLineFixedConfig(knex, context.tenant);
     return model.getByPlanId(planId);
   }
@@ -722,6 +821,7 @@ export class ContractLineService extends BaseService<IContractLine> {
     const { knex } = await this.getKnex();
     
     return withTransaction(knex, async (trx) => {
+      await lockTenantBilling(trx, context.tenant);
       // Verify plan exists and is Fixed type
       const plan = await this.getExistingPlan(planId, context, trx);
       if (plan.contract_line_type !== 'Fixed') {
@@ -779,16 +879,18 @@ export class ContractLineService extends BaseService<IContractLine> {
   // ============================================================================
 
   /**
-   * Add service to contract line
+   * Add service to contract line. Pass `outerTrx` when the caller already holds
+   * the billing lock: a second connection would wait on it until it times out.
    */
   async addServiceToPlan(
       planId: string,
       data: AddServiceToPlanData,
-      context: ServiceContext
+      context: ServiceContext,
+      outerTrx?: Knex.Transaction
     ): Promise<any> {
-      const { knex } = await this.getKnex();
-      
-      return withTransaction(knex, async (trx) => {
+      return withTransaction(outerTrx ?? (await this.getKnex()).knex, async (trx) => {
+        await lockTenantBilling(trx, context.tenant);
+        await assertContractLineClientScope(trx, context.tenant, subjectFromServiceContext(context), planId);
         // Validate plan exists
         const plan = await this.getExistingPlan(planId, context, trx);
         
@@ -809,7 +911,7 @@ export class ContractLineService extends BaseService<IContractLine> {
         }
         
         // Create service configuration
-        this.planServiceConfigService = new ContractLineServiceConfigurationService(trx, context.tenant);
+        const configurationService = new ContractLineServiceConfigurationService(trx, context.tenant);
 
         const configurationType = data.configuration_type || plan.contract_line_type;
         const requestedTypeConfig = (data.type_config || {}) as Record<string, any>;
@@ -878,13 +980,13 @@ export class ContractLineService extends BaseService<IContractLine> {
           tenant: context.tenant
         };
 
-        const configId = await this.planServiceConfigService.createConfiguration(
+        const configId = await configurationService.createConfiguration(
           baseConfigData,
           typeConfig
         ).catch(throwPlanServiceConfigurationApiError);
         
         // Return the created configuration
-        return await this.planServiceConfigService.getConfigurationWithDetails(configId);
+        return await configurationService.getConfigurationWithDetails(configId);
       });
     }
 
@@ -931,6 +1033,8 @@ export class ContractLineService extends BaseService<IContractLine> {
       const { knex } = await this.getKnex();
       
       return withTransaction(knex, async (trx) => {
+        await lockTenantBilling(trx, context.tenant);
+        await assertContractLineClientScope(trx, context.tenant, subjectFromServiceContext(context), planId);
         // Get existing configuration
         const config = await tenantDb(trx, context.tenant).table('contract_line_service_configuration')
           .where('contract_line_id', planId)
@@ -981,16 +1085,47 @@ export class ContractLineService extends BaseService<IContractLine> {
         // periods have been billed).
         // type_config / rate_tiers / user_type_rates are not columns of the base
         // configuration; passing them through as base fields fails the write.
-        const { type_config: _typeConfig, rate_tiers: rateTiers, user_type_rates: _userTypeRates, ...baseConfigUpdate } = data;
-        await this.planServiceConfigService.updateConfiguration(
+        const {
+          type_config: _typeConfig,
+          rate_tiers: rateTiers,
+          user_type_rates: _userTypeRates,
+          allow_mid_period: allowMidPeriod,
+          mid_period_effective_date: midPeriodEffectiveDate,
+          effective_period_start: effectivePeriodStart,
+          expected_version: expectedVersion,
+          idempotency_key: idempotencyKey,
+          ...baseConfigUpdate
+        } = data;
+        const result = await this.planServiceConfigService.updateConfigurationWithResult(
           config.config_id,
           baseConfigUpdate,
           typeConfig,
-          rateTiers as any
+          rateTiers as any,
+          null,
+          allowMidPeriod
+            ? {
+                allowMidPeriod: true,
+                midPeriodEffectiveDate,
+                effectivePeriodStart,
+                expectedVersion,
+                idempotencyKey,
+                userId: context.userId ?? null,
+              }
+            : undefined,
         ).catch(throwPlanServiceConfigurationApiError);
-        
+
+        // A changed true-up is materialized on an editable draft invoice; reprice it
+        // (tax, discounts, totals) in this same transaction so a failure rolls back
+        // the revision, the ledger and the draft together.
+        if (result.settledInvoiceId) {
+          await new BillingEngine().recalculateInvoice(result.settledInvoiceId, trx, context.tenant);
+        }
+
         // Return updated configuration
-        return await this.planServiceConfigService.getConfigurationWithDetails(config.config_id);
+        const updatedConfig = await this.planServiceConfigService.getConfigurationWithDetails(config.config_id);
+        return allowMidPeriod
+          ? { ...updatedConfig, replayed: result.replayed, unchanged: result.unchanged, revision: result.revision ?? null }
+          : updatedConfig;
       });
     }
 
@@ -1245,14 +1380,24 @@ export class ContractLineService extends BaseService<IContractLine> {
       );
 
       const lines: IContractLineMapping[] = [];
-      for (const line of (lineInputs ?? []) as Array<{ contract_line_id: string; custom_rate?: number }>) {
+      // `addContractLineSchema` accepts the caller's choice for a line whose
+      // frequency diverges from this client's cycle, so it has to reach the
+      // clone: without it a quarterly client-cadence template line on a monthly
+      // client was refused as "choice required" even when the request answered
+      // the question.
+      for (const line of (lineInputs ?? []) as Array<{
+        contract_line_id: string;
+        custom_rate?: number;
+        divergent_frequency_resolution?: DivergentFrequencyResolution;
+      }>) {
         lines.push(
           await this.addContractLineInTransaction(
             contract.contract_id,
             line.contract_line_id,
             line.custom_rate,
             context,
-            trx
+            trx,
+            line.divergent_frequency_resolution
           )
         );
       }
@@ -1347,9 +1492,26 @@ export class ContractLineService extends BaseService<IContractLine> {
       throw new NotFoundError('Contract not found');
     }
 
+    // Client-scope gate, as on the UI action: this update can take a renewal draft live, which
+    // re-owns the expiring term's prepaid blocks and re-materializes its service periods for the
+    // owning client. The subject comes from the verified `userId` (and API key) rather than from
+    // an attached user object, so a context that carries only ids is gated too instead of
+    // skipping the check.
+    if (current.owner_client_id) {
+      const clientScope = await createClientScopeContext(knex, context.tenant, subjectFromServiceContext(context));
+      if (!await clientScope.permits('client', current.owner_client_id)) {
+        throw new ForbiddenError('Cannot update contracts for this client');
+      }
+    }
+
     try {
       await updateContractHeaderWithEvents(knex, context.tenant, current, data as any, context.userId);
     } catch (error) {
+      // Taking a renewal draft live here completes the renewal; a refusal is about the
+      // draft's dates and the operator can fix it, so 422 rather than 500.
+      if (error instanceof RenewalActivationError) {
+        throw new UnprocessableEntityError(error.message);
+      }
       if (error instanceof ContractUpdateError) {
         // System-managed contracts are not editable at all (422); the remaining rules are
         // conflicts with the contract's current state (409).
@@ -1505,9 +1667,31 @@ export class ContractLineService extends BaseService<IContractLine> {
         );
       }
       if (is_active === true) {
+        // Client-scope gate, as on the UI "Set to Active": the completion below re-owns the
+        // expiring term's prepaid blocks and truncates its term for the owning client.
+        if (existing.client_id) {
+          const clientScope = await createClientScopeContext(trx, context.tenant, subjectFromServiceContext(context));
+          if (!await clientScope.permits('client', existing.client_id)) {
+            throw new ForbiddenError('Cannot change contract assignments for this client');
+          }
+        }
         result = await this.runAssignmentOperation(() =>
           activateClientContractAssignment(trx, context.tenant, clientContractId)
         );
+        // Same shared completion as the UI "Set to Active": a renewal draft going live
+        // re-owns its blocks, truncates the expiring term and closes the work item. A
+        // refusal is about the draft's dates, so it answers 422, not 500.
+        try {
+          await completeRenewalActivation(trx, context.tenant, {
+            activatedContractId: contractId,
+            actorUserId: context.userId ?? null,
+          });
+        } catch (error) {
+          if (error instanceof RenewalActivationError) {
+            throw new UnprocessableEntityError(error.message);
+          }
+          throw error;
+        }
       }
 
       await syncRecurringServicePeriodsForContract(trx, {
@@ -1515,6 +1699,9 @@ export class ContractLineService extends BaseService<IContractLine> {
         contractId,
         sourceRunPrefix: 'api_client_contract_assignment_update',
       });
+      // Completion cancels the source's superseded renewal. Schedule the successor's
+      // opening block in this transaction, just as UI assignment activation does.
+      await syncPrepaidBlockIssuancesForContract(trx, context.tenant, contractId);
       return result;
     });
 
@@ -1690,13 +1877,25 @@ export class ContractLineService extends BaseService<IContractLine> {
     contractId: string,
     contractLineId: string,
     customRate: number | undefined,
-    context: ServiceContext
+    context: ServiceContext,
+    divergentFrequencyResolution?: DivergentFrequencyResolution
   ): Promise<IContractLineMapping> {
     const { knex } = await this.getKnex();
 
-    return withTransaction(knex, async (trx) =>
-      this.addContractLineInTransaction(contractId, contractLineId, customRate, context, trx)
-    );
+    return withTransaction(knex, async (trx) => {
+      const line = await this.addContractLineInTransaction(
+        contractId, contractLineId, customRate, context, trx, divergentFrequencyResolution,
+      );
+      // Use the cloned live identity, not the source template line. The
+      // create-with-lines caller syncs its whole contract after all copies.
+      await syncRecurringServicePeriodsForContractLine(trx, {
+        tenant: context.tenant,
+        contractLineId: line.contract_line_id,
+        sourceRunPrefix: 'api_contract_line_attach',
+      });
+      await syncPrepaidBlockIssuancesForContractLine(trx, context.tenant, line.contract_line_id);
+      return line;
+    });
   }
 
   /**
@@ -1708,12 +1907,36 @@ export class ContractLineService extends BaseService<IContractLine> {
     contractLineId: string,
     customRate: number | undefined,
     context: ServiceContext,
-    trx: Knex.Transaction
+    trx: Knex.Transaction,
+    divergentFrequencyResolution?: DivergentFrequencyResolution
   ): Promise<IContractLineMapping> {
+    await lockTenantBilling(trx, context.tenant);
     await this.validateContractExists(contractId, context, trx);
-    await this.getExistingPlan(contractLineId, context, trx);
+    await assertContractClientScope(trx, context.tenant, subjectFromServiceContext(context), contractId);
 
-    return repositoryAddContractLine(trx, context.tenant, contractId, contractLineId, customRate);
+    try {
+      return await repositoryAddContractLine(
+        trx,
+        context.tenant,
+        contractId,
+        contractLineId,
+        customRate,
+        divergentFrequencyResolution,
+      );
+    } catch (error) {
+      if (error instanceof ContractLineSourceNotFoundError) {
+        throw new NotFoundError('Contract Line not found');
+      }
+      if (error instanceof ContractTemplateLineNotFoundError) {
+        // A template line can exist independently of any live line. Check the
+        // live table only when cloning found no template source.
+        await this.getExistingPlan(contractLineId, context, trx);
+        throw new ValidationError(
+          `Only contract-template lines can be cloned onto a contract through this endpoint. Contract line ${contractLineId} is not a contract-template line.`
+        );
+      }
+      throw error;
+    }
   }
 
   /**
@@ -1727,6 +1950,7 @@ export class ContractLineService extends BaseService<IContractLine> {
     const { knex } = await this.getKnex();
     
     return withTransaction(knex, async (trx) => {
+      await lockTenantBilling(trx, context.tenant);
       // Check if this contract is assigned to any clients via client_contracts
       // If so, we shouldn't allow removing contract lines
       const clientAssignments = await tenantDb(trx, context.tenant).table('client_contracts as cc')
@@ -1811,8 +2035,13 @@ export class ContractLineService extends BaseService<IContractLine> {
     const { knex } = await this.getKnex();
 
     return withTransaction(knex, async (trx) => {
-      // Validate template line exists
-      const templateLine = await this.getExistingPlan(data.contract_line_id, context, trx);
+      await lockTenantBilling(trx, context.tenant);
+      // Validate template line exists (assignment clones a template line onto a client contract,
+      // so a matching contract_template_lines row is expected and must not trigger the
+      // /api/v1/contract-lines template-line guard).
+      const templateLine = await this.getExistingPlan(data.contract_line_id, context, trx, {
+        allowTemplateLine: true,
+      });
 
       // Validate client exists
       await this.validateClientExists(data.client_id, context, trx);
@@ -1835,11 +2064,47 @@ export class ContractLineService extends BaseService<IContractLine> {
       if (!targetContractId) {
         throw new NotFoundError('Client contract not found or missing contract_id');
       }
+      // The frequency refusal below names the owning client's billing cycle.
+      await assertContractClientScope(trx, context.tenant, subjectFromServiceContext(context), targetContractId);
       if (!templateContractId) {
         throw new ConflictError(
           `Client contract ${data.client_contract_id} is missing template provenance (template_contract_id) required for template clone operations`
         );
       }
+
+      // Renewed or replacement assignments must create a fresh line identity so
+      // historical recurring detail periods stay attached to the superseded line.
+      // The template link stays as provenance on the assignment/response, but
+      // recurring cadence fields are copied onto the live line and do not keep
+      // following future template edits.
+      // A template line authored "quarterly, 900.00" on the client schedule
+      // would bill 900.00 every CLIENT period here, because the engine derives a
+      // client-cadence line's service periods from `clients.billing_cycle` and
+      // never reads `billing_frequency`. The template line's own cadence owner
+      // decides: a contract-cadence line copies through at its authored
+      // frequency, a client-cadence one takes the client's cycle — and a
+      // divergent client-cadence copy needs the caller's explicit
+      // `divergent_frequency_resolution` (otherwise a 400 naming both options,
+      // raised before anything is written).
+      // Resolved BEFORE the duplicate-clone guard below, because the guard has
+      // to look for the cadence columns this clone will actually write: a
+      // divergent copy stores the client's cycle, so comparing the template's
+      // own frequency would match nothing and let a second identical clone in.
+      const copiedCadence = resolveCopiedClientCadenceFrequency({
+        sourceCadenceOwner: templateLine.cadence_owner,
+        sourceBillingFrequency: templateLine.billing_frequency,
+        clientBillingCycle: await getOwnerClientBillingCycleForContract(
+          trx,
+          context.tenant,
+          targetContractId,
+        ),
+        resolution: data.divergent_frequency_resolution,
+      });
+      // LEVERAGE: pattern recurring-storage-copy — copy sites each re-derive (billing_timing, cadence_owner) from the source row; a shared copy helper would remove the repeated per-site normalization
+      const templateRecurringStorage = normalizeRecurringStorageForLineType({
+        billing_timing: templateLine.billing_timing,
+        cadence_owner: copiedCadence.cadence_owner,
+      }, templateLine.contract_line_type);
 
       // The client contract owns the live cloned line. Reject only true duplicate
       // clones inside that target contract rather than colliding on the removed
@@ -1848,20 +2113,15 @@ export class ContractLineService extends BaseService<IContractLine> {
         data,
         templateLine,
         targetContractId,
+        {
+          billing_frequency: copiedCadence.billing_frequency ?? templateLine.billing_frequency,
+          billing_timing: templateRecurringStorage.billing_timing,
+          cadence_owner: templateRecurringStorage.cadence_owner,
+        },
         context,
         trx,
       );
 
-      // Renewed or replacement assignments must create a fresh line identity so
-      // historical recurring detail periods stay attached to the superseded line.
-      // The template link stays as provenance on the assignment/response, but
-      // recurring cadence fields are copied onto the live line and do not keep
-      // following future template edits.
-      // LEVERAGE: pattern recurring-storage-copy — copy sites each re-derive (billing_timing, cadence_owner) from the source row; a shared copy helper would remove the repeated per-site normalization
-      const templateRecurringStorage = normalizeRecurringStorageForLineType({
-        billing_timing: templateLine.billing_timing,
-        cadence_owner: templateLine.cadence_owner,
-      }, templateLine.contract_line_type);
       const newContractLineId = uuidv4();
       // The template's amounts in the TARGET contract's currency. The template
       // line's own custom_rate / overtime_rate columns are in the template's
@@ -1878,7 +2138,7 @@ export class ContractLineService extends BaseService<IContractLine> {
         contract_id: targetContractId,
         contract_line_name: templateLine.contract_line_name,
         description: templateLine.description,
-        billing_frequency: templateLine.billing_frequency,
+        billing_frequency: copiedCadence.billing_frequency ?? templateLine.billing_frequency,
         contract_line_type: templateLine.contract_line_type,
         service_category: templateLine.service_category ?? data.service_category,
         billing_timing: templateRecurringStorage.billing_timing,
@@ -1893,6 +2153,10 @@ export class ContractLineService extends BaseService<IContractLine> {
         overtime_threshold: templateLine.overtime_threshold,
         enable_after_hours_rate: templateLine.enable_after_hours_rate,
         after_hours_multiplier: templateLine.after_hours_multiplier,
+        // Carried explicitly: the column defaults to 15, so omitting these
+        // would override a source line that says "no minimum" / "no rounding".
+        minimum_billable_time: templateLine.minimum_billable_time ?? null,
+        round_up_to_nearest: templateLine.round_up_to_nearest ?? null,
       }, context);
 
       const [newContractLine] = await tenantDb(trx, context.tenant).table('contract_lines')
@@ -1910,6 +2174,13 @@ export class ContractLineService extends BaseService<IContractLine> {
         effectiveDate: data.start_date,
         amounts: templateAmounts,
       });
+
+      await syncRecurringServicePeriodsForContractLine(trx, {
+        tenant: context.tenant,
+        contractLineId: newContractLineId,
+        sourceRunPrefix: 'api_contract_line_assign',
+      });
+      await syncPrepaidBlockIssuancesForContractLine(trx, context.tenant, newContractLineId);
 
       // Return response in legacy format for backwards compatibility
       const response = {
@@ -1938,6 +2209,7 @@ export class ContractLineService extends BaseService<IContractLine> {
     const { knex } = await this.getKnex();
 
     return withTransaction(knex, async (trx) => {
+      await lockTenantBilling(trx, context.tenant);
       const assignment = await tenantDb(trx, context.tenant).table('contract_lines as cl')
         .modify((q) => tenantDb(trx, context.tenant).tenantJoin(q, 'contracts as c', 'cl.contract_id', 'c.contract_id'))
         .where('cl.contract_line_id', clientContractLineId)
@@ -1976,6 +2248,7 @@ export class ContractLineService extends BaseService<IContractLine> {
     const { knex } = await this.getKnex();
     
     return withTransaction(knex, async (trx) => {
+      await lockTenantBilling(trx, context.tenant);
       const plan = await this.getExistingPlan(planId, context, trx);
       
       // Validate deactivation is safe
@@ -2018,14 +2291,33 @@ export class ContractLineService extends BaseService<IContractLine> {
     const { knex } = await this.getKnex();
     
     return withTransaction(knex, async (trx) => {
+      await lockTenantBilling(trx, context.tenant);
+      await assertContractLineClientScope(trx, context.tenant, subjectFromServiceContext(context), data.source_contract_line_id);
       // Get source plan
       const sourcePlan = await this.getExistingPlan(data.source_contract_line_id, context, trx);
       
+      // A copy authors its frequency again, so the copy rule applies: the source
+      // line's own cadence owner decides, and a client-cadence source whose
+      // frequency is not the client's cycle needs an explicit resolution
+      // (otherwise a 400 naming both options, raised before anything is written).
+      const copiedCadence = resolveCopiedClientCadenceFrequency({
+        sourceCadenceOwner: sourcePlan.cadence_owner,
+        sourceBillingFrequency: sourcePlan.billing_frequency,
+        clientBillingCycle: await getOwnerClientBillingCycleForContract(
+          trx,
+          context.tenant,
+          (sourcePlan as { contract_id?: string }).contract_id,
+        ),
+        resolution: data.divergent_frequency_resolution,
+      });
+
       // Create new plan
 // LEVERAGE: pattern recurring-storage-copy — copy sites each re-derive (billing_timing, cadence_owner) from the source row; a shared copy helper would remove the repeated per-site normalization
       const newPlanData = {
         ...sourcePlan,
         billing_timing: resolveEffectiveBillingTiming(sourcePlan.contract_line_type, sourcePlan.billing_timing),
+        cadence_owner: copiedCadence.cadence_owner,
+        billing_frequency: copiedCadence.billing_frequency ?? sourcePlan.billing_frequency,
         contract_line_id: uuidv4(),
         contract_line_name: data.new_contract_line_name,
         is_custom: true,
@@ -2040,15 +2332,27 @@ export class ContractLineService extends BaseService<IContractLine> {
       
       const [newPlan] = await tenantDb(trx, context.tenant).table('contract_lines').insert(await this.filterAuditFields(trx, auditedData)).returning('*');
       
-      // Copy services if requested
-      if (data.copy_services) {
-        await this.copyPlanServices(data.source_contract_line_id, newPlan.contract_line_id, data.modify_rates, context, trx);
-      }
-      
       // Copy configurations if requested
       if (data.copy_configurations) {
         await this.copyPlanConfigurations(data.source_contract_line_id, newPlan.contract_line_id, context, trx);
       }
+
+      // Copy services if requested. This runs last: a rate change also covers
+      // the line rate and block price the configuration copy writes.
+      if (data.copy_services) {
+        await this.copyPlanServices(data.source_contract_line_id, newPlan.contract_line_id, data.modify_rates, context, trx);
+        // A rate change may have rewritten the line's own rates.
+        Object.assign(newPlan, await this.getExistingPlan(newPlan.contract_line_id, context, trx));
+      }
+
+      // The copy retains the source contract and active state. Persist its own
+      // invoice schedule before committing that live identity.
+      await syncRecurringServicePeriodsForContractLine(trx, {
+        tenant: context.tenant,
+        contractLineId: newPlan.contract_line_id,
+        sourceRunPrefix: 'api_contract_line_copy',
+      });
+      await syncPrepaidBlockIssuancesForContractLine(trx, context.tenant, newPlan.contract_line_id);
       
       return addHateoasLinks(newPlan, this.generatePlanLinks(newPlan.contract_line_id, context)) as ContractLineResponse;
     });
@@ -2150,7 +2454,7 @@ export class ContractLineService extends BaseService<IContractLine> {
           configuration_type: templateService.configuration_type,
           custom_rate: rate,
           quantity: override?.quantity || templateService.quantity
-        }, context);
+        }, context, trx);
       }
       
       return addHateoasLinks(newPlan, this.generatePlanLinks(newPlan.contract_line_id, context)) as ContractLineResponse;
@@ -2253,13 +2557,14 @@ export class ContractLineService extends BaseService<IContractLine> {
         for (const planData of data.plans) {
           // Validate each plan
           await this.validatePlanCreation(planData, context, trx);
-          
-          // Create plan
+
+          // Create plan. Like the single create, these lines belong to no
+          // contract, so no owning client's billing cycle applies yet.
           const auditedData = await this.addCreateAuditFields(trx, {
             contract_line_id: uuidv4(),
             ...planData
           }, context);
-          
+
           const [plan] = await tenantDb(trx, context.tenant).table('contract_lines').insert(await this.filterAuditFields(trx, auditedData)).returning('*');
           results.push(addHateoasLinks(plan, this.generatePlanLinks(plan.contract_line_id, context)) as ContractLineResponse);
         }
@@ -2445,8 +2750,131 @@ export class ContractLineService extends BaseService<IContractLine> {
   }
 
   // ============================================================================
+  // CONTRACT TEMPLATE AND TEMPLATE LINE OPERATIONS (CANONICAL)
+  // ============================================================================
+
+  async listContractTemplates(
+    query: Partial<ContractTemplateListQuery>,
+    context: ServiceContext,
+  ): Promise<ListResult<ContractTemplateRecord>> {
+    const { knex } = await this.getKnex();
+    return fetchContractTemplates(knex, context.tenant, {
+      page: query.page,
+      limit: query.limit,
+      status: query.status,
+      search: query.search,
+    });
+  }
+
+  async getContractTemplate(
+    templateId: string,
+    context: ServiceContext,
+  ): Promise<ContractTemplateWithLines> {
+    const { knex } = await this.getKnex();
+    const template = await fetchContractTemplateById(knex, context.tenant, templateId);
+    if (!template) {
+      throw new NotFoundError('Contract template not found');
+    }
+    return template;
+  }
+
+  async getContractTemplateLine(
+    templateId: string,
+    templateLineId: string,
+    context: ServiceContext,
+  ): Promise<CanonicalContractTemplateLine> {
+    const { knex } = await this.getKnex();
+    const template = await tenantDb(knex, context.tenant)
+      .table('contract_templates')
+      .where('template_id', templateId)
+      .first('template_id');
+    if (!template) {
+      throw new NotFoundError('Contract template not found');
+    }
+    const line = await fetchContractTemplateLineById(knex, context.tenant, templateId, templateLineId);
+    if (!line) {
+      throw new NotFoundError('Contract template line not found');
+    }
+    return line;
+  }
+
+  async updateContractTemplateLine(
+    templateId: string,
+    templateLineId: string,
+    data: UpdateContractTemplateLineData,
+    context: ServiceContext,
+  ): Promise<CanonicalContractTemplateLine> {
+    const { knex } = await this.getKnex();
+    return withTransaction(knex, async (trx) => {
+      const template = await tenantDb(trx, context.tenant)
+        .table('contract_templates')
+        .where('template_id', templateId)
+        .first('template_id');
+      if (!template) {
+        throw new NotFoundError('Contract template not found');
+      }
+
+      try {
+        const result = await updateContractTemplateLineInTransaction(
+          trx,
+          context.tenant,
+          templateId,
+          templateLineId,
+          data,
+        );
+        return result.line;
+      } catch (error) {
+        if (error instanceof ContractTemplateLineNotFoundError) {
+          throw new NotFoundError('Contract template line not found');
+        }
+        if (error instanceof ContractTemplateLineValidationError || isContractLineTimingNotAllowedError(error)) {
+          throw new ValidationError(error instanceof Error ? error.message : 'Invalid contract template line update');
+        }
+        throw error;
+      }
+    });
+  }
+
+  // ============================================================================
   // PRIVATE HELPER METHODS
   // ============================================================================
+
+  private applyExcludeTemplateShadowLines(
+    query: Knex.QueryBuilder,
+    knex: Knex,
+    context: ServiceContext,
+    tableAlias?: string,
+  ): Knex.QueryBuilder {
+    const scopedDb = tenantDb(knex, context.tenant);
+    const idColumn = tableAlias ? `${tableAlias}.contract_line_id` : 'contract_lines.contract_line_id';
+    const templateLineProbe = scopedDb
+      .table('contract_template_lines as ctl_shadow')
+      .whereRaw('?? = ??', ['ctl_shadow.template_line_id', idColumn])
+      .select(1);
+    return query.whereNotExists(templateLineProbe);
+  }
+
+  private async assertNotContractTemplateLine(
+    planId: string,
+    context: ServiceContext,
+    knexOrTrx?: Knex | Knex.Transaction,
+  ): Promise<void> {
+    const knex = knexOrTrx ?? (await this.getKnex()).knex;
+    const templateLine = await tenantDb(knex, context.tenant)
+      .table('contract_template_lines')
+      .where('template_line_id', planId)
+      .first('template_id', 'template_line_id');
+    if (templateLine) {
+      throw new ConflictError(
+        `Contract line ${planId} is a contract template line and cannot be accessed or updated through /api/v1/contract-lines. Use /api/v1/contract-templates/${templateLine.template_id}/lines/${templateLine.template_line_id} instead.`,
+        {
+          code: 'CONTRACT_TEMPLATE_LINE_USE_TEMPLATE_ENDPOINT',
+          template_id: templateLine.template_id,
+          template_line_id: templateLine.template_line_id,
+        },
+      );
+    }
+  }
 
   private buildContractLineQuery(
     knex: Knex,
@@ -2565,12 +2993,56 @@ export class ContractLineService extends BaseService<IContractLine> {
     }
   }
 
+  /**
+   * `clients.billing_cycle` of the client owning the line's contract, read only
+   * when the request actually touches cadence or frequency (otherwise there is
+   * no rule to apply and no reason to pay for the join).
+   */
+  private async resolveOwnerClientBillingCycle(
+    trx: Knex.Transaction,
+    context: ServiceContext,
+    data: Record<string, unknown>,
+    existingPlan: IContractLine,
+  ): Promise<string | null> {
+    if (!('cadence_owner' in data) && !('billing_frequency' in data)) return null;
+    const contractId = (data.contract_id as string | undefined) ?? (existingPlan as { contract_id?: string }).contract_id;
+    if (contractId) {
+      await assertContractClientScope(trx, context.tenant, subjectFromServiceContext(context), contractId);
+    }
+    return getOwnerClientBillingCycleForContract(
+      trx,
+      context.tenant,
+      contractId,
+    );
+  }
+
+  /**
+   * Writes the resolved frequency only when it actually differs from what is
+   * stored: a PATCH that repeats the stored frequency of a legacy mismatched
+   * line must leave that column byte-identical.
+   */
+  private applyResolvedBillingFrequency(
+    updateData: Record<string, unknown>,
+    policy: RecurringAuthoringPolicy,
+    existingPlan: IContractLine,
+  ): void {
+    if (policy.billingFrequency !== null && policy.billingFrequency !== existingPlan.billing_frequency) {
+      updateData.billing_frequency = policy.billingFrequency;
+    } else {
+      delete updateData.billing_frequency;
+    }
+  }
+
   private async getExistingPlan(
     planId: string,
     context: ServiceContext,
-    trx?: Knex.Transaction
+    trx?: Knex.Transaction,
+    options: { allowTemplateLine?: boolean } = {},
   ): Promise<IContractLine> {
     const { knex } = trx ? { knex: trx } : await this.getKnex();
+    if (!options.allowTemplateLine) {
+      await this.assertNotContractTemplateLine(planId, context, knex);
+    }
     
     const plan = await tenantDb(knex, context.tenant).table('contract_lines')
       .where('contract_line_id', planId)
@@ -2720,31 +3192,40 @@ export class ContractLineService extends BaseService<IContractLine> {
     }
   }
 
+  /**
+   * A duplicate clone is one whose stored row would be indistinguishable from a
+   * live line already in the target contract, so the comparison has to use the
+   * cadence columns the clone WILL write (`clonedCadence`) rather than the
+   * template's own: a divergent client-cadence copy stores the client's cycle,
+   * and comparing the template's authored frequency would match nothing and let
+   * the same clone in twice.
+   */
   private async validateNoOverlappingAssignments(
     data: CreateClientContractLineData,
     templateLine: IContractLine,
     targetContractId: string,
+    clonedCadence: {
+      billing_frequency: string | null;
+      billing_timing: 'arrears' | 'advance' | null;
+      cadence_owner: 'client' | 'contract' | null;
+    },
     context: ServiceContext,
     trx: Knex.Transaction
   ): Promise<void> {
-    const templateRecurringStorage = normalizeRecurringStorageForLineType({
-      billing_timing: templateLine.billing_timing,
-      cadence_owner: templateLine.cadence_owner,
-    }, templateLine.contract_line_type);
     const clonedCustomRate = data.custom_rate ?? templateLine.custom_rate ?? null;
     const overlapping = await tenantDb(trx, context.tenant).table('contract_lines')
       .where('contract_id', targetContractId)
       .where('is_active', true)
       .where('contract_line_name', templateLine.contract_line_name)
       .where('description', templateLine.description ?? null)
-      .where('billing_frequency', templateLine.billing_frequency)
+      .where('billing_frequency', clonedCadence.billing_frequency)
       .where('contract_line_type', templateLine.contract_line_type)
       .where('service_category', templateLine.service_category ?? data.service_category ?? null)
-      .where('billing_timing', templateRecurringStorage.billing_timing)
-      .where('cadence_owner', templateRecurringStorage.cadence_owner)
+      .where('billing_timing', clonedCadence.billing_timing)
+      .where('cadence_owner', clonedCadence.cadence_owner)
       .where('custom_rate', clonedCustomRate)
       .first();
-    
+
     if (overlapping) {
       throw new ConflictError('Client contract already has an active cloned line matching this template assignment');
     }
@@ -2792,6 +3273,11 @@ export class ContractLineService extends BaseService<IContractLine> {
     return service || null;
   }
 
+  /**
+   * Copy the source line's services with everything they bill by. `modify_rates` then
+   * applies to every stored price on the copy, rate tiers included; a price that follows
+   * the catalog keeps following it.
+   */
   private async copyPlanServices(
     sourcePlanId: string,
     targetPlanId: string,
@@ -2799,58 +3285,24 @@ export class ContractLineService extends BaseService<IContractLine> {
     context: ServiceContext,
     trx: Knex.Transaction
   ): Promise<void> {
-    // Get source plan services
-    const sourceServices = await tenantDb(trx, context.tenant).table('contract_line_service_configuration')
-      .where('contract_line_id', sourcePlanId);
-    
-    // Copy each service with modifications
-    for (const sourceService of sourceServices) {
-      let customRate = sourceService.custom_rate;
+    await copyContractLineServices(trx, context.tenant, sourcePlanId, targetPlanId);
 
-      const adjust = (rate: number) => {
-        let adjusted = rate;
-        if (modifyRates?.percentage_change) {
-          adjusted = adjusted * (1 + modifyRates.percentage_change / 100);
-        }
-        if (modifyRates?.fixed_adjustment) {
-          adjusted = adjusted + modifyRates.fixed_adjustment;
-        }
-        return adjusted;
-      };
+    const percentageChange = modifyRates?.percentage_change ?? 0;
+    const fixedAdjustment = modifyRates?.fixed_adjustment ?? 0;
+    if (percentageChange === 0 && fixedAdjustment === 0) return;
 
-      // Apply rate modifications
-      if (modifyRates && customRate) {
-        customRate = adjust(customRate);
+    await adjustContractLineRates(trx, context.tenant, targetPlanId, (rate) => {
+      // Zero means free (a tier or a seat) or unset (hourly and usage rates).
+      if (rate === 0) return 0;
+      const changed = rate * (1 + percentageChange / 100) + fixedAdjustment;
+      // Rates are whole cents unless the source already prices below one cent.
+      const adjusted = Number.isInteger(rate) ? Math.round(changed) : Math.round(changed * 100) / 100;
+      // Hourly and usage billing read a zero rate as "use the catalog price".
+      if (adjusted <= 0) {
+        throw new ValidationError('modify_rates would reduce a rate on the copied line to zero or less');
       }
-
-      // A per-unit service must stay per-unit in the copy: without its fixed
-      // config it would be re-created as a bundle allocation and the seats
-      // would silently stop billing.
-      let typeConfig: { pricing_basis: 'unit'; base_rate: number | null; base_rate_basis: 'per_unit' } | undefined;
-      if (sourceService.configuration_type === 'Fixed') {
-        const sourceFixed = await tenantDb(trx, context.tenant).table('contract_line_service_fixed_config')
-          .where('config_id', sourceService.config_id)
-          .first();
-        if (isUnitFixedService({ pricing_basis: sourceFixed?.pricing_basis })) {
-          const sourceRate = sourceFixed.base_rate == null ? null : Number(sourceFixed.base_rate);
-          typeConfig = {
-            pricing_basis: 'unit',
-            base_rate_basis: 'per_unit',
-            base_rate: sourceRate === null ? null : Math.round(modifyRates ? adjust(sourceRate) : sourceRate),
-          };
-        }
-      }
-
-      // Create new service configuration
-      await this.addServiceToPlan(targetPlanId, {
-        service_id: sourceService.service_id,
-        configuration_type: sourceService.configuration_type,
-        custom_rate: typeConfig ? undefined : customRate,
-        // A bundle quantity of 0 was always normalised to 1 on copy.
-        quantity: typeConfig ? sourceService.quantity : (sourceService.quantity || 1),
-        ...(typeConfig ? { type_config: typeConfig } : {})
-      }, context);
-    }
+      return adjusted;
+    });
   }
 
   private async copyPlanConfigurations(
@@ -2859,6 +3311,17 @@ export class ContractLineService extends BaseService<IContractLine> {
     context: ServiceContext,
     trx: Knex.Transaction
   ): Promise<void> {
+    const prepaid = await tenantDb(trx, context.tenant).table('contract_line_prepaid_blocks')
+      .where({ contract_line_id: sourcePlanId }).first();
+    if (prepaid) {
+      // Copy configuration, never the source's issued or consumed blocks.
+      const { created_at, updated_at, ...configuration } = prepaid;
+      await tenantDb(trx, context.tenant).table('contract_line_prepaid_blocks').insert({
+        ...configuration,
+        contract_line_id: targetPlanId,
+      });
+    }
+
     // Copy fixed plan configuration if exists
     const fixedConfigModel = new ContractLineFixedConfig(trx, context.tenant);
     const fixedConfig = await fixedConfigModel.getByPlanId(sourcePlanId);

@@ -160,7 +160,6 @@
         },
         "actions": {
           "cancel": "Anuluj",
-          "saving": "Zapisywanie...",
           "updateProvider": "Aktualizuj dostawcę",
           "createProvider": "Utwórz dostawcę"
         },

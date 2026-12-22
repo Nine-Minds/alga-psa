@@ -62,11 +62,9 @@
     "endDate": "Data di fine",
     "endDatePlaceholder": "Data di fine",
     "cancelEditing": "Annulla modifica",
-    "saveChanges": "Salva modifiche",
     "editPhase": "Modifica fase",
     "deletePhase": "Elimina fase",
     "cancel": "Annulla",
-    "save": "Salva",
     "taskCount_other": "{{count}} attività",
     "startLabel": "Inizio",
     "dueLabel": "Scadenza",
@@ -187,18 +185,17 @@
     "updateError": "Impossibile aggiornare il progetto",
     "unsavedTitle": "Modifiche non salvate",
     "unsavedMessage": "Hai modifiche non salvate. Vuoi davvero annullare?",
-    "saveTitle": "Salva modifiche",
     "saveMessage": "Vuoi salvare le modifiche e chiudere il pannello?",
     "continueEditing": "Continua a modificare",
     "discardChanges": "Scarta modifiche",
     "saveAndClose": "Salva e chiudi",
-    "saving": "Salvataggio...",
     "serviceLabel": "Servizio predefinito (per registrazioni ore)",
     "noService": "Nessun servizio",
     "servicePlaceholder": "Seleziona servizio predefinito",
     "serviceHelp": "Usato per le registrazioni ore su questo progetto quando né l’attività né la sua fase impostano un servizio."
   },
   "projectDetail": {
+    "permissionDenied": "Non hai il permesso di visualizzare questo progetto.",
     "allAgents": "Tutti gli agenti",
     "primaryAssigneeOnly": "Mostra solo le attività in cui l’agente selezionato è l’assegnatario principale",
     "taskType": "Tipo attività",
@@ -405,6 +402,7 @@
     "editChecklistItem": "Modifica elemento",
     "removeChecklistItem": "Rimuovi elemento",
     "tagsTitle": "Tag",
+    "noTagsAvailable": "Nessun tag per le attività di progetto disponibile",
     "checklistTitle": "Lista di controllo",
     "createFromTicket": "Crea da ticket",
     "deletingTitle": "Elimina attività",
@@ -424,10 +422,6 @@
     "deleteTicketsLabel": "Elimina ticket",
     "keepTicketsLabel": "Mantieni ticket",
     "deleting": "Eliminazione…",
-    "save": "Salva",
-    "update": "Aggiorna",
-    "adding": "Aggiunta...",
-    "updating": "Aggiornamento...",
     "deletedSuccess": "Attività eliminata con successo",
     "movedSuccess": "Attività spostata con successo",
     "duplicatedSuccess": "Attività \"{{taskName}}\" duplicata con successo!",
@@ -503,8 +497,6 @@
     "editDocumentTitle": "Modifica documento",
     "viewDocumentTitle": "Visualizza documento",
     "pdfLabel": "PDF",
-    "save": "Salva",
-    "saving": "Salvataggio...",
     "downloadFile": "Scarica file",
     "selectFolderTitle": "Seleziona cartella per il nuovo documento",
     "selectFolderDescription": "Scegli dove salvare questo nuovo documento"
@@ -1255,7 +1247,6 @@
       "editTitle": "Modifica attività",
       "addAction": "Aggiungi attività",
       "updateAction": "Aggiorna attività",
-      "saving": "Salvataggio…",
       "saveFailed": "Impossibile salvare l'attività",
       "taskNameRequired": "Il nome dell'attività è obbligatorio",
       "taskNamePlaceholder": "Inserisci nome attività",
@@ -1472,7 +1463,6 @@
     "errorWithMessage": "Errore: {{message}}",
     "notFoundOrNoAccess": "Progetto non trovato oppure non hai accesso a questo progetto."
   },
-  "backToProjects": "Torna ai Progetti",
   "invalidProjectData": "Dati del progetto non validi",
   "viewDetails": "Visualizza dettagli →",
   "details": "Dettagli",
@@ -1671,8 +1661,7 @@
     "cancel": "Annulla",
     "delete": "Elimina",
     "done": "Fatto",
-    "edit": "Modifica",
-    "save": "Salva"
+    "edit": "Modifica"
   },
   "loadError": "Impossibile caricare i progetti",
   "billingView": "Fatturazione",
@@ -1829,7 +1818,6 @@
       "date": "Data di attivazione",
       "datePlaceholder": "Seleziona una data",
       "add": "Aggiungi voce",
-      "saving": "Salvataggio...",
       "created": "Voce del piano aggiunta",
       "updated": "Voce del piano aggiornata",
       "errorDescription": "È richiesta una descrizione",
@@ -1853,7 +1841,6 @@
       "thresholdsHint": "Percentuali del limite separate da virgole.",
       "noCap": "Nessun limite",
       "saved": "Limite di budget aggiornato",
-      "saving": "Salvataggio...",
       "errorAmount": "Inserisci un limite maggiore di zero"
     },
     "generateProjectInvoice": "Genera fattura progetto",
@@ -1876,7 +1863,6 @@
       "noRemap": "Nessuna rimappatura",
       "saved": "Tariffa sostitutiva salvata",
       "deleted": "Tariffa sostitutiva rimossa",
-      "saving": "Salvataggio...",
       "errorPhase": "Seleziona una fase",
       "errorRate": "Inserisci una tariffa valida",
       "errorRequirement": "Imposta una tariffa o un servizio sostitutivo"
@@ -2111,7 +2097,6 @@
     "actionFailed": "Non ha funzionato. Riprova.",
     "installed": "{{count}} articolo/i installato/i. Ora sono materiali di progetto.",
     "installFailed": "Installazione non riuscita.",
-    "backToProject": "← Torna al progetto",
     "title": "Allestimento",
     "heading": "Allestimento",
     "intro": "Riserva e allestisci l'attrezzatura prima dell'installazione, imballala in scatole etichettate, quindi installala. Lo stock viene utilizzato, e diventa fatturabile, solo quando un articolo viene installato.",
@@ -2274,6 +2259,5 @@
         "inventoryStock": "Hai bisogno dell'accesso all'inventario per vedere i livelli di stock."
       }
     }
-  },
-  "backToSharedTasks": "← Torna alle attività condivise"
+  }
 }

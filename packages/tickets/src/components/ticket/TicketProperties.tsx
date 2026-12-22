@@ -1,5 +1,6 @@
 'use client';
 
+import { assignableAgentsOf } from '../../lib/assignableAgents';
 import { ticketCreatorName } from './ticketCreatorName';
 import React, { useState, useEffect, useRef } from 'react';
 import { fromZonedTime } from 'date-fns-tz';
@@ -11,6 +12,7 @@ import { ITag } from '@alga-psa/types';
 import { TagManager } from '@alga-psa/tags/components';
 import { Button } from '@alga-psa/ui/components/Button';
 import Spinner from '@alga-psa/ui/components/Spinner';
+import { resolveTicketCallPhoneWithSource } from './bento/ticketCallPhone';
 import { CallLink } from '@alga-psa/ui/components/CallLink';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { BillingProfilePicker } from '@alga-psa/ui/components/BillingProfilePicker';
@@ -34,6 +36,7 @@ import { formatTicketLocationDisplay } from '../../lib/formatTicketLocation';
 import { contactLocationSuggestion, requesterLocationLine } from '../../lib/requesterLocation';
 import type { AddTicketWatcherInput } from '@shared/services/tickets/ticketWatcherService';
 import TicketMaterialsCard from './TicketMaterialsCard';
+import TicketFixedFeeServicesCard from './TicketFixedFeeServicesCard';
 import TicketWatchListCard from './TicketWatchListCard';
 import TicketTimeEntries from './TicketTimeEntries';
 import { TicketStopwatchControls } from './TicketStopwatchControls';
@@ -44,6 +47,7 @@ import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { useQuickAddClient } from '@alga-psa/ui/context';
 import { isBoardLiveTicketTimerEnabled } from '../../lib/boardLiveTicketTimer';
 import { useTranslation, useFormatters } from '@alga-psa/ui/lib/i18n/client';
+import { useContactCreatePermission } from '../../hooks/useContactCreatePermission';
 import { FieldConflictBanner } from '@alga-psa/ui/presence/FieldConflictBanner';
 import type { TicketLiveConflictState } from './ticketLiveFields';
 import { getErrorMessage, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
@@ -52,6 +56,8 @@ const isReturnedActionError = (value: unknown): value is { readonly actionError:
   isActionMessageError(value) || isActionPermissionError(value);
 
 interface TicketPropertiesProps {
+  /** Server-resolved `contact:create`; absent/null falls back to a client check. */
+  canCreateContact?: boolean | null;
   id?: string;
   ticket: ITicket;
   client: any;
@@ -113,6 +119,7 @@ interface TicketPropertiesProps {
   timeEntriesRefreshKey?: number;
   onEditTimeEntry?: (entry: { entry_id: string }) => void;
   onDeleteTimeEntry?: (entry: { entry_id: string; user_name: string | null }) => void;
+  onOpenSourceComment?: (commentId: string) => void;
   hideTimeEntry?: boolean;
   /** Rendered next to the time summary: inside the Time Entry card, or in its own Time card when the native time panel is hidden (for example an effort split). */
   timeSummarySlot?: React.ReactNode;
@@ -136,6 +143,7 @@ interface TicketPropertiesProps {
 const formatLocationDisplay = formatTicketLocationDisplay;
 
 const TicketProperties: React.FC<TicketPropertiesProps> = ({
+  canCreateContact: canCreateContactProp,
   id = 'ticket-properties',
   ticket,
   client,
@@ -190,6 +198,7 @@ const TicketProperties: React.FC<TicketPropertiesProps> = ({
   timeEntriesRefreshKey = 0,
   onEditTimeEntry,
   onDeleteTimeEntry,
+  onOpenSourceComment,
   hideTimeEntry = false,
   timeSummarySlot = null,
   hideMaterials = false,
@@ -206,6 +215,7 @@ const TicketProperties: React.FC<TicketPropertiesProps> = ({
   const { openDrawer } = useDrawer();
   const { renderQuickAddContact } = useQuickAddClient();
   const { t } = useTranslation('features/tickets');
+  const canCreateContact = useContactCreatePermission(canCreateContactProp);
   const dataSource = useTicketDataSource();
   const { getScheduledHoursForTicket, getTicketAppointmentRequests } = dataSource.ticket;
   const { getClientBillingProfiles, searchClientsForPicker } = dataSource.people;
@@ -297,7 +307,7 @@ const TicketProperties: React.FC<TicketPropertiesProps> = ({
     const classes = ['rounded-lg transition-colors duration-[600ms]'];
 
     if (isFieldHighlighted(field)) {
-      classes.push('bg-sky-50 ring-1 ring-sky-200 px-3 py-2');
+      classes.push('chip-primary px-3 py-2');
     }
 
     if (isFieldFrozen(field)) {
@@ -604,6 +614,7 @@ const TicketProperties: React.FC<TicketPropertiesProps> = ({
               refreshKey={timeEntriesRefreshKey}
               onEditEntry={onEditTimeEntry}
               onDeleteEntry={onDeleteTimeEntry}
+              onOpenSourceComment={onOpenSourceComment}
             />
           )}
 
@@ -689,7 +700,7 @@ const TicketProperties: React.FC<TicketPropertiesProps> = ({
                       onValueChange={setSelectedContactId}
                       clientId={client?.client_id}
                       placeholder={t('properties.selectOrChangeContact', 'Select or change contact')}
-                      onAddNew={() => setIsQuickAddContactOpen(true)}
+                      onAddNew={canCreateContact ? () => setIsQuickAddContactOpen(true) : undefined}
                     />
                   </div>
                   <div className="flex justify-end space-x-2">
@@ -715,7 +726,7 @@ const TicketProperties: React.FC<TicketPropertiesProps> = ({
                       }}
                       disabled={isFieldFrozen('contact_name_id')}
                     >
-                      {t('actions.save', 'Save')}
+                      {t('common:actions.save')}
                     </Button>
                   </div>
                 </div>
@@ -863,7 +874,7 @@ const TicketProperties: React.FC<TicketPropertiesProps> = ({
                       }}
                       disabled={isFieldFrozen('client_id')}
                     >
-                      {t('actions.save', 'Save')}
+                      {t('common:actions.save')}
                     </Button>
                   </div>
                 </div>
@@ -967,7 +978,7 @@ const TicketProperties: React.FC<TicketPropertiesProps> = ({
                         }}
                         disabled={isFieldFrozen('location_id')}
                       >
-                        {t('actions.save', 'Save')}
+                        {t('common:actions.save')}
                       </Button>
                     </div>
                   </div>
@@ -1010,30 +1021,35 @@ const TicketProperties: React.FC<TicketPropertiesProps> = ({
               className="mt-2"
             />
           )}
-          <div>
-            <h5 className="font-bold">
-              {contactInfo
-                ? t('properties.contactPhone', 'Contact Phone')
-                : t('properties.clientPhone', 'Client Phone')}
-            </h5>
-            <p className="text-sm">
-              {(() => {
-                const ticketPhone = contactInfo?.default_phone_number
-                  || contactInfo?.phone_numbers?.find((phoneNumber: { is_default?: boolean; phone_number?: string }) => phoneNumber.is_default)?.phone_number
-                  || client?.phone_no
-                  || null;
-                return ticketPhone
-                  ? (
-                      <CallLink
-                        id="ticket-contact-phone-call"
-                        phoneNumber={ticketPhone}
-                        callIntent={ticket.ticket_id ? { ticketId: ticket.ticket_id } : undefined}
-                      />
-                    )
-                  : t('properties.notAvailable', 'N/A');
-              })()}
-            </p>
-          </div>
+          {(() => {
+            // Labelled by whose number it actually is: the contact's direct
+            // line and the client's switchboard are not interchangeable, and an
+            // unlabelled number does not say which one the technician is dialling.
+            const resolved = resolveTicketCallPhoneWithSource({
+              contact: contactInfo,
+              locationPhone: null,
+              clientPhone: client?.phone_no,
+            });
+            const heading = resolved?.source === 'contact'
+              ? t('properties.contactPhone', 'Contact Phone')
+              : t('properties.clientPhone', 'Client Phone');
+            return (
+              <div>
+                <h5 className="font-bold" id="ticket-contact-phone-label">{heading}</h5>
+                <p className="text-sm">
+                  {resolved
+                    ? (
+                        <CallLink
+                          id="ticket-contact-phone-call"
+                          phoneNumber={resolved.phone}
+                          callIntent={ticket.ticket_id ? { ticketId: ticket.ticket_id } : undefined}
+                        />
+                      )
+                    : t('properties.notAvailable', 'N/A')}
+                </p>
+              </div>
+            );
+          })()}
           <div>
             <h5 className="font-bold">
               {contactInfo
@@ -1338,7 +1354,7 @@ const TicketProperties: React.FC<TicketPropertiesProps> = ({
                   isProcessingAgentsRef.current = false;
                 }
               }}
-              users={availableAgents.filter(agent => agent.user_id !== ticket.assigned_to)}
+              users={assignableAgentsOf(availableAgents).filter(agent => agent.user_id !== ticket.assigned_to)}
               size="sm"
               placeholder={t('properties.selectAdditionalAgents', 'Select additional agents...')}
               onUserClick={disableAgentSchedule ? undefined : onAgentClick}
@@ -1366,6 +1382,9 @@ const TicketProperties: React.FC<TicketPropertiesProps> = ({
       />}
 
 
+      {dataSource.capabilities.fixedFeeServices && !hideMaterials && ticket.ticket_id && ticket.client_id && (
+        <TicketFixedFeeServicesCard ticketId={ticket.ticket_id} />
+      )}
       {!hideMaterials && ticket.ticket_id && ticket.client_id && (
         <TicketMaterialsCard
           ticketId={ticket.ticket_id}

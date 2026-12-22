@@ -7,14 +7,16 @@
 
 import React from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Input } from '@alga-psa/ui/components/Input';
+import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import {
   getInboundTicketDefaults,
   pauseEmailProvider,
   resumeEmailProvider,
   updateEmailProvider,
+  updateInboundAuthTrust,
 } from '@alga-psa/integrations/actions';
+import type { InboundAuthTrustPolicy } from '@alga-psa/shared/lib/email/authResultsChain';
 import type { PublicEmailProvider } from './types';
 import { EmailProviderCard, EmptyProviderPlaceholder } from './EmailProviderCard';
 import { RefreshCw } from 'lucide-react';
@@ -103,6 +105,12 @@ export function EmailProviderList({
     }
   };
 
+  const handleSaveInboundAuthTrust = async (provider: PublicEmailProvider, policy: InboundAuthTrustPolicy) => {
+    const result = await updateInboundAuthTrust(provider.id, policy);
+    if (result.success) onRefresh();
+    return result;
+  };
+
   const handleTestConnectionInternal = async (provider: PublicEmailProvider) => {
     try {
       setBusyProviderId(provider.id);
@@ -175,13 +183,15 @@ export function EmailProviderList({
           count: filteredProviders.length,
         })}</h3>
         <div className="flex flex-col gap-2 md:flex-row md:items-center">
-          <Input
+          <SearchInput
             id="provider-search"
             placeholder={t('list.filters.searchPlaceholder', {
               defaultValue: 'Search providers...',
             })}
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
+            onClear={() => setSearchTerm('')}
+            className="w-full h-9 text-sm"
           />
           <CustomSelect
             id="provider-filter"
@@ -226,6 +236,7 @@ export function EmailProviderList({
             onRunDiagnostics={onRunDiagnostics}
             onChangeDefaults={handleChangeDefaults}
             onTogglePause={handleTogglePause}
+            onSaveInboundAuthTrust={handleSaveInboundAuthTrust}
             onReconnect={onReconnect}
           />
         ))}

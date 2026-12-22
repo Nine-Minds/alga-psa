@@ -143,6 +143,7 @@
     }
   },
   "runDetails": {
+    "invalidInteractionType": "Wybrany typ interakcji jest niedostępny. Wybierz inny typ.",
     "common": {
       "emptyValue": "—"
     },
@@ -535,7 +536,9 @@
         "renewal": "data decyzji o odnowieniu umowy",
         "contractEnd": "data zakończenia umowy",
         "warrantyEnd": "data zakończenia gwarancji zasobu",
+        "licenseExpiration": "data wygaśnięcia licencji (lub data przypomnienia)",
         "maintenanceDue": "data terminu przeglądu zasobu",
+        "checkinDue": "oczekiwana data zwrotu zasobu",
         "ticketDueDate": "termin zgłoszenia",
         "ticketStatusAge": "dzień, w którym zgłoszenie osiąga liczbę dni w statusie"
       }
@@ -567,8 +570,7 @@
       "exportCsv": "Eksportuj CSV",
       "exportJson": "Eksportuj JSON",
       "close": "Zamknij",
-      "viewRunDetails": "Zobacz szczegóły uruchomienia",
-      "backToEvents": "Wróć do zdarzeń"
+      "viewRunDetails": "Zobacz szczegóły uruchomienia"
     },
     "table": {
       "schemaConflict": "katalog ≠ zgłoszenie",
@@ -630,8 +632,7 @@
     },
     "actions": {
       "refresh": "Odśwież",
-      "loadMore": "Załaduj więcej",
-      "backToList": "Wróć do kolejki martwych komunikatów"
+      "loadMore": "Załaduj więcej"
     },
     "table": {
       "columns": {
@@ -721,10 +722,8 @@
       }
     },
     "toolbar": {
-      "backToList": "Wróć do workflow",
       "newWorkflow": "Nowy workflow",
       "saveDraft": "Zapisz wersję roboczą",
-      "saving": "Zapisywanie...",
       "publish": "Opublikuj",
       "publishing": "Publikowanie...",
       "run": "Uruchom",
@@ -741,6 +740,7 @@
       "pauseTitle": "Aktywny: nowe zdarzenia rozpoczynają uruchomienia. Kliknij, aby wstrzymać.",
       "pausedBadge": "Wstrzymany",
       "activeBadge": "Aktywny",
+      "autoPausedTitle": "Automatycznie wstrzymano po {{rate}}% błędów ({{failed}} z {{finished}} uruchomień). Kliknij, aby aktywować.",
       "runPausedReason": "Wstrzymany: wznów workflow, aby go uruchomić.",
       "pauseTitleDate": "Aktywny: uruchomienia rozpoczynają się w datach śledzonych przez ten workflow. Kliknij, aby wstrzymać.",
       "resumeTitleDate": "Wstrzymany: śledzone daty nie rozpoczynają uruchomień. Kliknij, aby aktywować.",
@@ -798,7 +798,9 @@
       "dateSourceRenewal": "Data decyzji o odnowieniu umowy",
       "dateSourceContractEnd": "Data zakończenia umowy",
       "dateSourceWarranty": "Koniec gwarancji zasobu",
+      "dateSourceLicenseExpiration": "Wygaśnięcie licencji",
       "dateSourceMaintenanceDue": "Przegląd zasobu do wykonania",
+      "dateSourceCheckinDue": "Termin zwrotu zasobu",
       "dateOffset": "Dni",
       "dateDirection": "Moment",
       "before": "Przed",
@@ -835,7 +837,6 @@
       "statusAgeRepeatEvery": "Powtarzaj co (dni)",
       "statusAgeNoActivity": "Tylko jeśli w tym czasie nie było aktywności (komentarzy ani zmian wprowadzonych przez osoby)",
       "statusAgeSummary": "Uruchamiany codziennie o {{time}} ({{timezone}}) dla każdego zgłoszenia, które jest w wybranym statusie przez ustaloną liczbę dni",
-      "saving": "Zapisywanie...",
       "saveSettings": "Zapisz ustawienia"
     },
     "stepPanel": {
@@ -1046,6 +1047,10 @@
       "assets.set_maintenance_paused": {
         "label": "Wstrzymaj lub wznów konserwację",
         "description": "Wstrzymaj lub wznów plan konserwacji."
+      },
+      "assets.find": {
+        "label": "Wyszukaj zasoby",
+        "description": "Wybierz urządzenia spełniające warunek: oczekujące aktualizacje, nieudane aktualizacje, status agenta, przestarzałe ostatnie połączenie, czas od ostatniego ponownego uruchomienia, gwarancja, wykorzystanie dysku lub status antywirusa."
       },
       "ai": {
         "infer": {
@@ -1287,6 +1292,10 @@
           "label": "Zgłoszenie",
           "description": "Akcje zgłoszenia"
         },
+        "asset": {
+          "label": "Zasób",
+          "description": "Wybierz urządzenia spełniające warunek, na przykład oczekujące aktualizacje lub przestarzałe ostatnie połączenie."
+        },
         "contact": {
           "label": "Kontakt",
           "description": "Akcje kontaktu"
@@ -1315,6 +1324,10 @@
           "label": "CRM",
           "description": "Akcje CRM"
         },
+        "activities": {
+          "label": "Aktywności",
+          "description": "Rozpoznawaj grupy aktywności użytkowników i przypisuj do nich aktywności, takie jak zgłoszenia."
+        },
         "transform": {
           "label": "Przekształć",
           "description": "Akcje transformacji"
@@ -1330,6 +1343,10 @@
         "maintenance": {
           "label": "Konserwacja",
           "description": "Znajduj konserwacje, łącz zgłoszenia, kończ lub pomijaj wystąpienia oraz wstrzymuj lub wznawiaj plany."
+        },
+        "tags": {
+          "label": "Tagi",
+          "description": "Dodawaj lub usuwaj tagi w zgłoszeniach, u klientów, w kontaktach i innych rekordach obsługujących tagi."
         }
       },
       "noMatches": {
@@ -1395,6 +1412,7 @@
       "autoPauseFailureRate": "Automatyczna pauza przy wskaźniku błędów",
       "failureRateThreshold": "Próg wskaźnika błędów",
       "minRunsBeforeAutoPause": "Minimalna liczba uruchomień przed automatyczną pauzą",
+      "autoPausedNotice": "Automatycznie wstrzymano po {{rate}}% błędów ({{failed}} z {{finished}} uruchomień).",
       "resizeHint": "Przeciągnij, aby zmienić rozmiar. Kliknij dwukrotnie, aby poszerzyć lub zwęzić."
     },
     "trigger": {
@@ -1578,7 +1596,6 @@
         "not_contains_ci": "nie zawiera bez rozróżniania wielkości liter",
         "starts_with": "zaczyna się od",
         "ends_with": "kończy się na",
-        "not_contains": "nie zawiera",
         "not_starts_with": "nie zaczyna się od",
         "not_ends_with": "nie kończy się na",
         "is_empty": "jest puste",
@@ -1820,7 +1837,6 @@
   },
   "taskInbox": {
     "title": "Skrzynka zadań",
-    "backToList": "← Wróć do listy zadań",
     "tabs": {
       "pending": "Oczekujący",
       "claimed": "Przypisane",
@@ -1915,8 +1931,7 @@
   },
   "embeddedTaskInbox": {
     "title": "Moje zadania",
-    "viewAll": "Zobacz wszystko",
-    "backToTasks": "← Wróć do zadań"
+    "viewAll": "Zobacz wszystko"
   },
   "actionButton": {
     "processing": "Przetwarzanie...",
@@ -2347,7 +2362,6 @@
     },
     "actions": {
       "replay": "Powtórz",
-      "cancel": "Anuluj",
       "refresh": "Odśwież"
     },
     "status": {
@@ -2518,8 +2532,7 @@
       "workflows": "Workflow",
       "runs": "Uruchomienia",
       "currentRunOf": "Uruchomienie: {{workflow}}",
-      "currentRun": "Uruchomienie {{id}}",
-      "backToWorkflow": "Wróć do workflow"
+      "currentRun": "Uruchomienie {{id}}"
     },
     "title": "Studio uruchamiania workflow",
     "communityEdition": {
@@ -2545,8 +2558,6 @@
       "resume": "Wznów",
       "delete": "Usuń",
       "cancel": "Anuluj",
-      "saving": "Zapisywanie…",
-      "saveChanges": "Zapisz zmiany",
       "create": "Utwórz harmonogram",
       "rowMenu": "Akcje harmonogramu dla {{name}}"
     },

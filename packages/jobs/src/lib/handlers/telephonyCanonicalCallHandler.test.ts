@@ -11,6 +11,8 @@ const mocks = vi.hoisted(() => ({
   ingest: vi.fn(),
   attachTranscript: vi.fn(async () => ({ status: 'attached' })),
   autoTicket: vi.fn(async () => ({ status: 'created', ticketId: 'ticket-1' })),
+  activeZoom: vi.fn(),
+  voicemail: vi.fn(),
   threecxState: vi.fn(async () => ({ autoCreateTickets: false })),
   ticketDefaults: vi.fn(async () => ({ boardId: 'board-1', statusId: 'status-open' })),
   priorityForBoard: vi.fn(async () => 'priority-normal'),
@@ -32,6 +34,8 @@ vi.mock('@alga-psa/telephony', () => ({
   attachProvidedTranscript: mocks.attachTranscript,
   autoCreateTicketForCall: mocks.autoTicket,
 }));
+
+vi.mock('./zoomPhoneArtifacts', () => ({ activeZoomProvider: mocks.activeZoom, applyZoomVoicemailPolicy: mocks.voicemail }));
 
 vi.mock('@alga-psa/ee-threecx/lib', () => ({
   getThreecxProviderState: mocks.threecxState,
@@ -75,6 +79,48 @@ describe('processTelephonyCanonicalCall', () => {
     mocks.threecxState.mockResolvedValue({ autoCreateTickets: false });
     mocks.ticketDefaults.mockResolvedValue({ boardId: 'board-1', statusId: 'status-open' });
     mocks.priorityForBoard.mockResolvedValue('priority-normal');
+  });
+
+  it('runs the normal ticket policy when a completed element finalizes an earlier media row', async () => {
+    mocks.activeZoom.mockResolvedValue({ row: { auto_create_tickets: true } });
+    mocks.ingest.mockResolvedValueOnce({ status: 'ingested', callRecordId: 'early', matchStatus: 'matched',
+      created: false, finalized: true });
+    await processTelephonyCanonicalCall({ tenantId: 'tenant-1', record: { ...inboundRecord, provider: 'zoom-phone' } });
+    expect(mocks.autoTicket).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(['call', 'voicemail'])('retries a failed Zoom %s ticket after ingestion committed', async kind => {
+    const data = { tenantId: 'tenant-1', record: { ...inboundRecord, provider: 'zoom-phone' } };
+    mocks.activeZoom.mockResolvedValue({ row: { auto_create_tickets: kind === 'call', voicemail_create_tickets: kind === 'voicemail' } });
+    const outcome = { status: 'ingested', callRecordId: 'early', matchStatus: 'matched', created: false };
+    mocks.ingest.mockResolvedValueOnce({ ...outcome, finalized: true }).mockResolvedValueOnce(outcome);
+    const attempt = kind === 'call' ? mocks.autoTicket : mocks.voicemail;
+    attempt.mockRejectedValueOnce(new Error('temporary failure'));
+    await expect(processTelephonyCanonicalCall(data)).rejects.toThrow('temporary failure');
+    await processTelephonyCanonicalCall(data);
+    expect(attempt).toHaveBeenCalledTimes(2);
+  });
+
+  it('retries voicemail for a resolved Zoom call without starting ordinary auto-ticketing', async () => {
+    mocks.activeZoom.mockResolvedValueOnce({ row: { auto_create_tickets: true, voicemail_create_tickets: true } });
+    mocks.ingest.mockResolvedValueOnce({ status: 'ingested', callRecordId: 'assigned', matchStatus: 'resolved', created: false });
+    await processTelephonyCanonicalCall({ tenantId: 'tenant-1', record: { ...inboundRecord, provider: 'zoom-phone' } });
+    expect(mocks.voicemail).toHaveBeenCalledWith('tenant-1', 'assigned');
+    expect(mocks.autoTicket).not.toHaveBeenCalled();
+  });
+
+  it('rechecks Zoom availability and uses the Zoom call policy with the tenant defaults', async () => {
+    const data = { tenantId: 'tenant-1', record: { ...inboundRecord, provider: 'zoom-phone' } };
+    mocks.activeZoom.mockResolvedValueOnce(null);
+    await processTelephonyCanonicalCall(data);
+    expect(mocks.ingest).not.toHaveBeenCalled();
+    mocks.activeZoom.mockResolvedValue({ row: { auto_create_tickets: true } });
+    await processTelephonyCanonicalCall(data);
+    expect(mocks.threecxState).not.toHaveBeenCalled();
+    expect(mocks.autoTicket).toHaveBeenCalledWith({
+      tenantId: 'tenant-1', callRecordId: 'call-record-1',
+      defaults: { boardId: 'board-1', statusId: 'status-open', priorityId: 'priority-normal' },
+    });
   });
 
   it('T085: ingests the record inside the tenant scope', async () => {

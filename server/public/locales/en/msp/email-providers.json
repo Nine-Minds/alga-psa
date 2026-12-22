@@ -222,13 +222,32 @@
       "missingDescription": "No Gmail watch is registered for {{mailbox}}, so no inbound mail will arrive. Refresh Pub/Sub & Watch to register one.",
       "expiringTitle": "Gmail push delivery expires within a day",
       "expiringDescription": "Gmail watches last seven days. Refresh Pub/Sub & Watch before this one lapses, or inbound mail will stop without further notice."
+    },
+    "trustedGateway": {
+      "title": "Trusted inbound gateway",
+      "description": "If a mail-security gateway rewrites messages before this mailbox receives them, the receiving server may fail the sender's authentication even though the gateway verified it. Choose how to trust the gateway's verdict. This only affects matching the sender to a client contact — it never applies to internal users.",
+      "modeLabel": "Gateway trust mode",
+      "modes": {
+        "off": "Off (receiving mail server only)",
+        "arcSealed": "Verify the gateway's ARC seal",
+        "mtaArcPass": "Rely on the mail server's ARC result"
+      },
+      "idsLabel": "Trusted authserv-ids",
+      "idsPlaceholder": "mx.example.net",
+      "idsHelp": "Comma-separated. Use the name the gateway puts at the start of its Authentication-Results header (for example mx.avanan.net). Only gateways you list here are trusted.",
+      "contactOnly": "Contact attribution only. Messages from addresses that belong to internal users are still verified by the receiving server alone.",
+      "verifies": {
+        "arcSealed": "Alga checks the message's ARC seals itself. A listed gateway is trusted only when the seal verifies, the seal's signing domain is the gateway's authserv-id or a parent domain of it, and the gateway reports an aligned SPF or DKIM pass.",
+        "mtaArcPass": "Alga does not check the ARC seal itself. It relies on your receiving mail server reporting arc=pass. A listed gateway is trusted only when the seal's signing domain is its authserv-id or a parent domain of it, and it reports an aligned SPF or DKIM pass."
+      },
+      "saved": "Trusted gateway settings saved",
+      "saveFailed": "Failed to save trusted gateway settings"
     }
   },
   "forms": {
     "common": {
       "actions": {
         "cancel": "Cancel",
-        "saving": "Saving...",
         "updateProvider": "Update Provider",
         "addProvider": "Add Provider",
         "createProvider": "Create Provider",
@@ -389,7 +408,9 @@
         "hostRequired": "IMAP host is required",
         "usernameRequired": "IMAP username is required",
         "oauthInitiateFailed": "Failed to initiate IMAP OAuth",
-        "senderDisplayNameInvalid": "Display name cannot contain quotes, angle brackets, or line breaks"
+        "senderDisplayNameInvalid": "Display name cannot contain quotes, angle brackets, or line breaks",
+        "trustedAuthservIdsInvalid": "Each authserv-id must be a single token with no spaces, \";\" or \"=\"",
+        "trustedAuthservIdsTooMany": "Too many authserv-ids"
       },
       "basic": {
         "title": "Basic Settings",
@@ -418,6 +439,7 @@
         "oauthStatus": "OAuth Status",
         "connected": "Connected",
         "notConnected": "Not connected",
+        "reauthorizationRequired": "Reauthorization required",
         "reconnectOauth": "Reconnect OAuth",
         "authorizeUrl": "Authorize URL",
         "tokenUrl": "Token URL",
@@ -432,10 +454,13 @@
         "description": "Choose folders and processing behavior.",
         "folderFilters": "Folder Filters",
         "folderFiltersPlaceholder": "Inbox, Support, Tickets",
-        "active": "Active"
+        "active": "Active",
+        "trustedAuthservIds": "Trusted Authentication-Results Servers",
+        "trustedAuthservIdsPlaceholder": "mx.example.net",
+        "trustedAuthservIdsHelp": "Comma-separated authserv-ids, for example mx.example.net. Leave empty and Authentication-Results headers on this mailbox are not trusted: only DKIM-verified contact replies are credited, and internal-user attribution stays off. Only list your own receiving MTA's authserv-id, and only if that MTA strips or overrides inbound Authentication-Results headers that claim the same id."
       },
       "messages": {
-        "reconnectRequired": "OAuth settings changed. Reconnect the mailbox to authorize it with the new settings."
+        "reconnectRequired": "Connection or authentication settings changed. Enter replacement credentials or reconnect OAuth before testing the connection."
       }
     }
   },
@@ -449,7 +474,9 @@
       "boardRequired": "Board is required",
       "statusRequired": "Status is required",
       "priorityRequired": "Priority is required",
-      "clientRequired": "Company is required"
+      "clientRequired": "Company is required",
+      "priorityBoardMismatch": "The saved priority is not one this board offers, so emails use the board’s default priority. Choose a priority for this board.",
+      "priorityMissing": "The saved priority no longer exists, so emails use the board’s default priority. Choose a priority for this board."
     },
     "fields": {
       "shortName": {
@@ -561,7 +588,10 @@
       "senderDisplayName": "Sender Display Name",
       "senderDisplayNamePlaceholder": "e.g., Acme Support",
       "senderDisplayNameHelp": "Display name shown in the From header on outbound ticket emails (replies, closures). Applied only when this mailbox matches the tenant's outbound ticketing-from address. Leave blank to fall back to the ticket's board name.",
-      "oauthClientSecretHelp": "The client secret is stored securely and will not be displayed. Leave blank to keep the existing secret."
+      "oauthClientSecretHelp": "The client secret is stored securely and will not be displayed. Leave blank to keep the existing secret.",
+      "trustedAuthservIds": "Trusted Authentication-Results Servers",
+      "trustedAuthservIdsPlaceholder": "mx.example.net",
+      "trustedAuthservIdsHelp": "Comma-separated authserv-ids, for example mx.example.net. Leave empty and Authentication-Results headers on this mailbox are not trusted: only DKIM-verified contact replies are credited, and internal-user attribution stays off. Only list your own receiving MTA's authserv-id, and only if that MTA strips or overrides inbound Authentication-Results headers that claim the same id."
     },
     "authOptions": {
       "password": "Password",
@@ -574,6 +604,7 @@
       "statusLabel": "OAuth Status",
       "connected": "Connected",
       "notConnected": "Not connected",
+      "reauthorizationRequired": "Reauthorization required",
       "authorizing": "Authorizing...",
       "reconnect": "Reconnect OAuth"
     },
@@ -582,12 +613,11 @@
     },
     "actions": {
       "cancel": "Cancel",
-      "saving": "Saving...",
       "updateProvider": "Update Provider",
       "createProvider": "Create Provider"
     },
     "messages": {
-      "reconnectRequired": "OAuth settings changed. Reconnect the mailbox to authorize it with the new settings."
+      "reconnectRequired": "Connection or authentication settings changed. Enter replacement credentials or reconnect OAuth before testing the connection."
     }
   },
   "microsoftForm": {
@@ -662,7 +692,6 @@
       "addProvider": "Add Provider",
       "manageDefaults": "Manage defaults",
       "refreshList": "Refresh list",
-      "cancel": "Cancel",
       "completeSetupSuffix": "& Complete Setup",
       "settingUp": "Setting up Microsoft 365 integration..."
     },
@@ -808,7 +837,6 @@
           "verifyCert": "Verify server certificate",
           "verifyCertHint": "Turn this off only for a trusted relay on your own network that uses a self-signed certificate."
         },
-        "savingButton": "Saving...",
         "saveButton": "Save SMTP Settings",
         "test": {
           "title": "Test Outbound Email",
@@ -842,7 +870,6 @@
         "warningTitle": "Heads up",
         "errorTitle": "Fix the from address",
         "clearButton": "Clear From Address",
-        "savingButton": "Saving...",
         "saveButton": "Save From Address"
       },
       "microsoft": {
@@ -1027,7 +1054,6 @@
       "onNoMatch": "If no client matches",
       "pattern": "Pattern (capture group 1 is the client name)",
       "regexPlaceholder": "Regular expression",
-      "saving": "Saving…",
       "startDelimiter": "Start delimiter",
       "update": "Update rule",
       "valuePlaceholder": "Value",
@@ -1084,6 +1110,7 @@
       "noClient": "No client matched",
       "outcome": {
         "assignClient": "Ticket assigned to client \"{{client}}\"",
+        "matchedClient": "the matched client",
         "fallback": "No client matched — ticket routed to the fallback destination",
         "none": "Rule did not resolve — normal processing continues",
         "setDestination": "Ticket routed to the selected destination",
@@ -1123,6 +1150,7 @@
       "mailboxReconnect": "Reconnect the selected Microsoft 365 mailbox before using it for outbound email",
       "ticketIdentityMustMatchMailbox": "Ticket email identity must use the selected Microsoft 365 mailbox ({{mailbox}}). Update the Ticket emails address before saving.",
       "providerFromAddressInvalid": "The {{provider}} From address must be a valid email address",
+      "secretRequiredAfterConnectionChange": "Re-enter the password for {{provider}}: the server address or sign-in details changed.",
       "ticketingFromInvalid": "Ticketing From address must be a valid email address",
       "outboundDomainInvalid": "Outbound sending domain must be a valid domain (e.g. example.com)",
       "outboundDomainRequired": "Configure an outbound domain before choosing a ticketing From address",
@@ -1153,7 +1181,8 @@
       "updateFailed": "Failed to update inbound ticket defaults. Please try again.",
       "locationRequiresClient": "Select a client before selecting a location",
       "locationClientMismatch": "The selected location does not belong to the selected client",
-      "referencedByProviders": "This configuration is still used by the following email providers: {{providers}}. Select different inbound ticket defaults on those providers before deleting it."
+      "referencedByProviders": "This configuration is still used by the following email providers: {{providers}}. Select different inbound ticket defaults on those providers before deleting it.",
+      "priorityNotValidForBoard": "The selected priority is not valid for the selected board"
     },
     "ticketFieldOptions": {
       "permissionDenied": "Permission denied: Cannot read ticket field options",

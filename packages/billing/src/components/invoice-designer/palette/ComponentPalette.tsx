@@ -11,6 +11,7 @@ import { useInvoiceDesignerStore } from '../state/designerStore';
 import { resolveDesignerDocumentKind } from '../utils/documentKind';
 import { type InvoiceFieldCategory } from '../fields/fieldCatalog';
 import { buildDocumentExpressionPathOptions, describeBindingOption } from '../fields/documentBindingCatalog';
+import { designerFieldTranslationKey } from '../fields/fieldTranslationKey';
 import { getNodeName } from '../utils/nodeProps';
 
 interface PaletteProps {
@@ -32,6 +33,10 @@ const groupByCategory = (components: ComponentDefinition[]) => {
 };
 
 const paletteGroups = groupByCategory(COMPONENT_CATALOG);
+
+// Work tags are fixed-size labels composed onto sheets by the label batch
+// pipeline, so a page break has nothing to break.
+const LABEL_HIDDEN_COMPONENT_TYPES = new Set<ComponentDefinition['type']>(['page-break']);
 
 type TemplateVariableOption = {
   path: string;
@@ -146,11 +151,11 @@ const TemplateVariableRow: React.FC<TemplateVariableRowProps> = ({ option, onIns
   const { t } = useTranslation('msp/invoicing');
   const token = `{{${option.path}}}`;
   const automationKey = option.path.toLowerCase().replace(/[^a-z0-9]+/g, '-');
-  const keySlug = option.path.replace(/\./g, '_');
-  const translatedLabel = t(`designer.fields.${keySlug}.label`, { defaultValue: option.label });
-  const translatedDescription = t(`designer.fields.${keySlug}.description`, { defaultValue: option.description });
+  const translatedLabel = t(designerFieldTranslationKey(option.path, 'label'), { defaultValue: option.label });
+  const translatedDescription = t(designerFieldTranslationKey(option.path, 'description'), { defaultValue: option.description, path: option.path });
   return (
     <button
+      id={`designer-template-variable-${automationKey}`}
       type="button"
       className={clsx(
         'w-full rounded border px-2 py-1.5 text-left transition-colors',
@@ -203,11 +208,18 @@ export const ComponentPalette: React.FC<PaletteProps> = ({
 
   const normalizedQuery = searchQuery.trim().toLowerCase();
 
-  const filteredPaletteGroups = useMemo<Record<string, ComponentDefinition[]>>(() => {
-    if (!normalizedQuery) {
+  const kindPaletteGroups = useMemo<Record<string, ComponentDefinition[]>>(() => {
+    if (documentKind !== 'work-tag') {
       return paletteGroups;
     }
-    return Object.entries(paletteGroups).reduce<Record<string, ComponentDefinition[]>>((acc, [category, components]) => {
+    return groupByCategory(COMPONENT_CATALOG.filter((component) => !LABEL_HIDDEN_COMPONENT_TYPES.has(component.type)));
+  }, [documentKind]);
+
+  const filteredPaletteGroups = useMemo<Record<string, ComponentDefinition[]>>(() => {
+    if (!normalizedQuery) {
+      return kindPaletteGroups;
+    }
+    return Object.entries(kindPaletteGroups).reduce<Record<string, ComponentDefinition[]>>((acc, [category, components]) => {
       const filtered = components.filter((component) => {
         const haystack = `${component.label} ${component.description}`.toLowerCase();
         return haystack.includes(normalizedQuery);
@@ -217,7 +229,7 @@ export const ComponentPalette: React.FC<PaletteProps> = ({
       }
       return acc;
     }, {});
-  }, [normalizedQuery]);
+  }, [normalizedQuery, kindPaletteGroups]);
 
   const filteredPresets = useMemo(() => {
     return LAYOUT_PRESETS.filter((preset) =>
@@ -247,7 +259,9 @@ export const ComponentPalette: React.FC<PaletteProps> = ({
     return Object.entries(templateVariableGroups).reduce<Record<string, TemplateVariableOption[]>>(
       (acc, [category, variables]) => {
         const filtered = variables.filter((option) => {
-          const haystack = `${option.label} ${option.path} ${option.description}`.toLowerCase();
+          const label = t(designerFieldTranslationKey(option.path, 'label'), { defaultValue: option.label });
+          const description = t(designerFieldTranslationKey(option.path, 'description'), { defaultValue: option.description, path: option.path });
+          const haystack = `${label} ${option.path} ${description}`.toLowerCase();
           return haystack.includes(normalizedQuery);
         });
         if (filtered.length > 0) {
@@ -257,7 +271,7 @@ export const ComponentPalette: React.FC<PaletteProps> = ({
       },
       {}
     );
-  }, [normalizedQuery, templateVariableGroups]);
+  }, [normalizedQuery, templateVariableGroups, t]);
 
   return (
     <div className="flex flex-col h-full min-h-0 border-r border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-slate-50 dark:bg-[rgb(var(--color-card))]">
@@ -307,7 +321,10 @@ export const ComponentPalette: React.FC<PaletteProps> = ({
         />
       </div>
       
-      <div className="flex-1 min-h-0 overflow-y-auto">
+      {/* The list keeps a floor of its own: in a short palette (a layout editor fitted to a
+          small window) the outline below yields its space rather than squeezing the list,
+          and the + buttons stay on screen. */}
+      <div className="flex-1 min-h-[7rem] overflow-y-auto" data-automation-id="designer-palette-list-pane">
         {activeTab === 'blocks' ? (
           <div className="px-2 py-2 space-y-2">
             <div
@@ -430,11 +447,13 @@ export const ComponentPalette: React.FC<PaletteProps> = ({
           </div>
         ) : null}
       </div>
-      {/* The outline stays visible while adding blocks: select a target here, then press +. */}
+      {/* The outline stays visible while adding blocks: select a target here, then press +.
+          It asks for 42% of the palette but can give all of it back (min-h-0): a short
+          palette splits in favour of the block list, which keeps the floor above. */}
       <div
         className={clsx(
           'flex flex-col border-t border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-white dark:bg-[rgb(var(--color-card))]',
-          outlineOpen ? 'h-[42%] min-h-[180px]' : ''
+          outlineOpen ? 'h-[42%] min-h-0' : ''
         )}
         data-automation-id="designer-palette-outline-pane"
       >
@@ -442,7 +461,7 @@ export const ComponentPalette: React.FC<PaletteProps> = ({
           type="button"
           id="designer-outline-toggle"
           aria-expanded={outlineOpen}
-          className="flex items-center justify-between px-3 py-1.5 text-[11px] font-semibold tracking-wide text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"
+          className="flex shrink-0 items-center justify-between px-3 py-1.5 text-[11px] font-semibold tracking-wide text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"
           onClick={() => setOutlineOpen((open) => !open)}
         >
           <span>{t('designer.palette.tabs.outline', { defaultValue: 'OUTLINE' })}</span>

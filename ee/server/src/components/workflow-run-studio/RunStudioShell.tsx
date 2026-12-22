@@ -2,10 +2,12 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { ArrowLeft, ChevronRight, RefreshCw } from 'lucide-react';
+import { ChevronRight, RefreshCw } from 'lucide-react';
+import BackNav from '@alga-psa/ui/components/BackNav';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Card } from '@alga-psa/ui/components/Card';
 import { Badge } from '@alga-psa/ui/components/Badge';
+import { PageHeader } from '@alga-psa/ui/components/PageHeader';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { getCurrentUserPermissions } from '@alga-psa/user-composition/actions';
 import {
@@ -190,75 +192,75 @@ const RunStudioShell: React.FC<RunStudioShellProps> = ({ runId }) => {
 
   return (
     <div className="flex h-screen min-h-0 flex-col overflow-hidden bg-[rgb(var(--color-background))] p-6">
-      <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
-          <nav
-            id="workflow-run-studio-breadcrumb"
-            aria-label={t('runStudio.navigation.breadcrumbLabel', { defaultValue: 'Run location' })}
-          >
-            <ol className="flex flex-wrap items-center gap-1 text-sm text-[rgb(var(--color-text-500))]">
-              <li>
-                <Link id="workflow-run-studio-breadcrumb-workflows" className="text-primary-600 hover:text-primary-700" href="/msp/workflow-editor">
-                  {t('runStudio.navigation.workflows', { defaultValue: 'Workflows' })}
-                </Link>
-              </li>
-              <li aria-hidden="true"><ChevronRight className="h-3.5 w-3.5" /></li>
-              <li>
-                <Link id="workflow-run-studio-breadcrumb-runs" className="text-primary-600 hover:text-primary-700" href="/msp/workflow-control?section=runs">
-                  {t('runStudio.navigation.runs', { defaultValue: 'Runs' })}
-                </Link>
-              </li>
-              <li aria-hidden="true"><ChevronRight className="h-3.5 w-3.5" /></li>
-              <li aria-current="page" className="min-w-0 truncate text-[rgb(var(--color-text-700))]">
-                {workflowName
-                  ? t('runStudio.navigation.currentRunOf', { defaultValue: '{{workflow}} run', workflow: workflowName })
-                  : t('runStudio.navigation.currentRun', { defaultValue: 'Run {{id}}', id: runId.slice(0, 8) })}
-              </li>
-            </ol>
-          </nav>
-          <div className="mt-2 flex flex-wrap items-center gap-2">
-            <h1 className="text-2xl font-semibold text-[rgb(var(--color-text-900))]">
-              {t('runStudio.title', { defaultValue: 'Workflow Run Studio' })}
-            </h1>
+      <div className="mb-4">
+        <nav
+          id="workflow-run-studio-breadcrumb"
+          aria-label={t('runStudio.navigation.breadcrumbLabel', { defaultValue: 'Run location' })}
+        >
+          <ol className="flex flex-wrap items-center gap-1 text-sm text-[rgb(var(--color-text-500))]">
+            <li>
+              <Link id="workflow-run-studio-breadcrumb-workflows" className="text-primary-600 hover:text-primary-700" href="/msp/workflow-editor">
+                {t('runStudio.navigation.workflows', { defaultValue: 'Workflows' })}
+              </Link>
+            </li>
+            <li aria-hidden="true"><ChevronRight className="h-3.5 w-3.5" /></li>
+            <li>
+              <Link id="workflow-run-studio-breadcrumb-runs" className="text-primary-600 hover:text-primary-700" href="/msp/workflow-control?section=runs">
+                {t('runStudio.navigation.runs', { defaultValue: 'Runs' })}
+              </Link>
+            </li>
+            <li aria-hidden="true"><ChevronRight className="h-3.5 w-3.5" /></li>
+            <li aria-current="page" className="min-w-0 truncate text-[rgb(var(--color-text-700))]">
+              {workflowName
+                ? t('runStudio.navigation.currentRunOf', { defaultValue: '{{workflow}} run', workflow: workflowName })
+                : t('runStudio.navigation.currentRun', { defaultValue: 'Run {{id}}', id: runId.slice(0, 8) })}
+            </li>
+          </ol>
+        </nav>
+        <PageHeader
+          className="mt-2"
+          back={run?.workflow_id ? (
+            <BackNav
+              id="workflow-run-studio-back-to-workflow"
+              href={`/msp/workflow-editor/${encodeURIComponent(run.workflow_id)}`}
+              backTo="workflow"
+            />
+          ) : null}
+          title={t('runStudio.title', { defaultValue: 'Workflow Run Studio' })}
+          badges={
             <Badge className={statusBadgeClasses[runStatus] ?? 'bg-gray-100 text-gray-600'}>
               {run?.status ? formatWorkflowRunStatus(run.status) : t('runStudio.status.loading', { defaultValue: 'Loading' })}
             </Badge>
-          </div>
-          <div className="mt-1 text-sm text-[rgb(var(--color-text-500))]">
-            <span className="font-mono break-all">{runId}</span>
-            {workflowName ? <span> · {workflowName}</span> : null}
-          </div>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {run?.workflow_id ? (
-            <Link
-              id="workflow-run-studio-back-to-workflow"
-              className="inline-flex items-center gap-1 rounded-md border border-[rgb(var(--color-border-200))] px-3 py-1.5 text-sm font-medium text-[rgb(var(--color-text-700))] hover:bg-[rgb(var(--color-background))]"
-              href={`/msp/workflow-editor/${encodeURIComponent(run.workflow_id)}`}
-            >
-              <ArrowLeft className="h-4 w-4" />
-              {t('runStudio.navigation.backToWorkflow', { defaultValue: 'Back to workflow' })}
-            </Link>
-          ) : null}
-          {lastRefreshedAt ? (
-            <span className="text-xs text-[rgb(var(--color-text-500))]">
-              {t('runStudio.lastRefreshed', {
-                defaultValue: 'Last refreshed {{time}}',
-                time: lastRefreshedAt.toLocaleTimeString(),
-              })}
-            </span>
-          ) : null}
-          <Button
-            id="workflow-run-studio-refresh"
-            variant="outline"
-            size="sm"
-            onClick={() => fetchStudioContext()}
-            disabled={isLoading}
-          >
-            <RefreshCw className="mr-2 h-4 w-4" />
-            {t('runStudio.actions.refresh', { defaultValue: 'Refresh' })}
-          </Button>
-        </div>
+          }
+          subtitle={
+            <>
+              <span className="font-mono break-all">{runId}</span>
+              {workflowName ? <span> · {workflowName}</span> : null}
+            </>
+          }
+          actions={
+            <>
+              {lastRefreshedAt ? (
+                <span className="text-xs text-[rgb(var(--color-text-500))]">
+                  {t('runStudio.lastRefreshed', {
+                    defaultValue: 'Last refreshed {{time}}',
+                    time: lastRefreshedAt.toLocaleTimeString(),
+                  })}
+                </span>
+              ) : null}
+              <Button
+                id="workflow-run-studio-refresh"
+                variant="outline"
+                size="sm"
+                onClick={() => fetchStudioContext()}
+                disabled={isLoading}
+              >
+                <RefreshCw className="mr-2 h-4 w-4" />
+                {t('runStudio.actions.refresh', { defaultValue: 'Refresh' })}
+              </Button>
+            </>
+          }
+        />
       </div>
 
       <div className="grid min-h-0 flex-1 grid-cols-1 gap-4 overflow-hidden xl:grid-cols-[minmax(28rem,42rem)_minmax(0,1fr)]">

@@ -142,6 +142,12 @@ type TicketingDisplaySettings = {
 
 interface CreateTicketColumnsOptions {
   categories: ITicketCategory[];
+  /**
+   * R9 alias map (another board's copy of a standard category → the kept
+   * representative in `categories`). Lets the category subtitle resolve a
+   * ticket's own board-specific category id instead of reporting it unknown.
+   */
+  categoryAliases?: Readonly<Record<string, string>>;
   boards: IBoard[];
   displaySettings?: TicketingDisplaySettings;
   onTicketClick: (ticketId: string) => void;
@@ -184,6 +190,7 @@ interface CreateTicketColumnsOptions {
 export function createTicketColumns(options: CreateTicketColumnsOptions): ColumnDefinition<ITicketListItem>[] {
   const {
     categories,
+    categoryAliases,
     boards: _boards,
     displaySettings,
     onTicketClick,
@@ -243,7 +250,7 @@ export function createTicketColumns(options: CreateTicketColumnsOptions): Column
       render: (value: string, record: ITicketListItem) => {
         const isBundleMaster = !record.master_ticket_id && (record.bundle_child_count ?? 0) > 0;
         const showBundleToggle = showTicketNumberSubtitle && isBundleMaster && !!onToggleBundleExpanded;
-        const categoryLabel = formatCategoryLabel(record, categories);
+        const categoryLabel = formatCategoryLabel(record, categories, categoryAliases);
         return (
           <div className="flex items-start gap-2 overflow-hidden">
             {showBundleToggle && (
@@ -279,7 +286,7 @@ export function createTicketColumns(options: CreateTicketColumnsOptions): Column
               >
                 {value}
               </Link>
-              {record.ticket_id && isTicketChanged?.(record.ticket_id) && <span className="shrink-0 rounded-full bg-sky-100 px-1.5 py-0.5 text-[10px] font-medium text-sky-800 dark:bg-sky-900 dark:text-sky-100">{t('live.updatedBadge', 'Updated')}</span>}
+              {record.ticket_id && isTicketChanged?.(record.ticket_id) && <span className="chip-primary shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-medium">{t('live.updatedBadge', 'Updated')}</span>}
               </div>
               {(showTicketNumberSubtitle || showCategorySubtitle) && (
                 <div className="flex items-center gap-1.5 overflow-hidden text-[11px] leading-tight text-[rgb(var(--color-text-500))]">

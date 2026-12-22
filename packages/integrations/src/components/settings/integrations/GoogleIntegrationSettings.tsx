@@ -9,6 +9,7 @@ import React from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
@@ -140,7 +141,7 @@ export function GoogleIntegrationSettings({ onStatusChange }: GoogleIntegrationS
                 id="google-cloud-docs-link"
                 type="button"
                 variant="outline"
-                onClick={() => window.open('https://nineminds.com/documentation?doc=1014-google-cloud-connector-settings', '_blank')}
+                onClick={() => window.open('https://www.nineminds.com/documentation/google-cloud-connector-settings', '_blank')}
               >
                 <ExternalLink className="mr-2 h-4 w-4" />
                 {t('integrations.google.settings.setupGuide', { defaultValue: 'Setup guide' })}
@@ -304,18 +305,19 @@ export function GoogleIntegrationSettings({ onStatusChange }: GoogleIntegrationS
                   <RefreshCw className="h-4 w-4 mr-2" />
                   {t('integrations.google.settings.actions.refresh', { defaultValue: 'Refresh' })}
                 </Button>
-                <div className="flex items-center gap-2">
+                <FormActions
+                  id="google-settings"
+                  mode="edit"
+                  isSaving={saving}
+                  saveDisabled={!canSave}
+                  onSave={handleSave}
+                >
                   <Button id="google-settings-reset-providers" type="button" variant="destructive" onClick={() => setResetDialogOpen(true)} disabled={resetting}>
                     {resetting
                       ? t('integrations.google.settings.actions.resetting', { defaultValue: 'Resetting…' })
                       : t('integrations.google.settings.actions.disconnectProviders', { defaultValue: 'Disconnect Google providers' })}
                   </Button>
-                  <Button id="google-settings-save" type="button" onClick={handleSave} disabled={!canSave || saving}>
-                    {saving
-                      ? t('integrations.google.settings.actions.saving', { defaultValue: 'Saving…' })
-                      : t('integrations.google.settings.actions.save', { defaultValue: 'Save' })}
-                  </Button>
-                </div>
+                </FormActions>
               </div>
 
               <Alert variant="info">

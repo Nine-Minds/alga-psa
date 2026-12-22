@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
+import BackNav from '@alga-psa/ui/components/BackNav';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
@@ -338,6 +339,7 @@ interface StepGoLiveProps {
 }
 
 function StepGoLive({ onDone }: StepGoLiveProps) {
+  const { t: tCommon } = useTranslation('common');
   const [autoSyncStartDate, setAutoSyncStartDate] = React.useState(todayISO);
   // Default OFF (plan F004): going live with automatic sync must be an explicit
   // opt-in, here or on the settings health panel — never a wizard side effect.
@@ -415,7 +417,7 @@ function StepGoLive({ onDone }: StepGoLiveProps) {
           disabled={saving || !autoSyncStartDate}
           onClick={() => void handleFinish()}
         >
-          {saving ? 'Saving…' : 'Complete setup'}
+          {saving ? tCommon('actions.saving') : 'Complete setup'}
         </Button>
       </div>
     </div>
@@ -551,15 +553,11 @@ export function QboOnboardingWizardEntry() {
   if (showWizard) {
     return (
       <div className="space-y-3">
-        <Button
+        <BackNav
           id="qbo-wizard-entry-back"
-          type="button"
-          variant="ghost"
-          size="sm"
-          onClick={() => { setShowWizard(false); void load(); }}
-        >
-          ← Back to settings
-        </Button>
+          onBack={() => { setShowWizard(false); void load(); }}
+          backTo="quickBooksSettings"
+        />
         <QboOnboardingWizard />
       </div>
     );

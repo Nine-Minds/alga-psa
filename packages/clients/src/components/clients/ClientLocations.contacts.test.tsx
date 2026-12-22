@@ -12,8 +12,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const hoisted = vi.hoisted(() => ({
   getClientLocations: vi.fn(),
-  getClientLocationContacts: vi.fn(),
+  getClientLocationsWithContacts: vi.fn(),
   deleteClientLocation: vi.fn(),
+  getAllCountries: vi.fn().mockResolvedValue([]),
+  getTenantDefaultCountry: vi.fn().mockResolvedValue(null),
+  getActiveTaxRegions: vi.fn().mockResolvedValue([]),
   toast: vi.fn(),
 }));
 
@@ -36,15 +39,15 @@ vi.mock('@alga-psa/ui/lib/i18n/client', () => {
 
 vi.mock('@alga-psa/clients/actions', () => ({
   getClientLocations: hoisted.getClientLocations,
-  getClientLocationContacts: hoisted.getClientLocationContacts,
+  getClientLocationsWithContacts: hoisted.getClientLocationsWithContacts,
   createClientLocation: vi.fn(),
   updateClientLocation: vi.fn(),
   deleteClientLocation: hoisted.deleteClientLocation,
   setDefaultClientLocation: vi.fn(),
-  getAllCountries: vi.fn().mockResolvedValue([]),
-  getTenantDefaultCountry: vi.fn().mockResolvedValue(null),
+  getAllCountries: hoisted.getAllCountries,
+  getTenantDefaultCountry: hoisted.getTenantDefaultCountry,
 }));
-vi.mock('../../lib/billingHelpers', () => ({ getActiveTaxRegionsAsync: vi.fn().mockResolvedValue([]) }));
+vi.mock('../../lib/billingHelpers', () => ({ getActiveTaxRegionsAsync: hoisted.getActiveTaxRegions }));
 vi.mock('../../actions/clientBillingProfileActions', () => ({ getClientBillingProfiles: vi.fn().mockResolvedValue([]) }));
 vi.mock('@alga-psa/ui', () => ({ useToast: () => ({ toast: hoisted.toast }) }));
 vi.mock('next/link', () => ({
@@ -52,6 +55,7 @@ vi.mock('next/link', () => ({
 }));
 
 import ClientLocations from './ClientLocations';
+import { ClientCrossFeatureProvider } from '../../context/ClientCrossFeatureContext';
 
 const warehouse: any = {
   location_id: 'loc-warehouse',
@@ -68,11 +72,14 @@ const warehouse: any = {
 beforeEach(() => {
   vi.clearAllMocks();
   hoisted.getClientLocations.mockResolvedValue([warehouse]);
-  hoisted.getClientLocationContacts.mockResolvedValue({
-    'loc-warehouse': [
-      { contact_name_id: 'contact-1', full_name: 'Dorothy Gale', is_primary: true },
-      { contact_name_id: 'contact-2', full_name: 'Toto', is_primary: false },
-    ],
+  hoisted.getClientLocationsWithContacts.mockResolvedValue({
+    locations: [warehouse],
+    contactsByLocation: {
+      'loc-warehouse': [
+        { contact_name_id: 'contact-1', full_name: 'Dorothy Gale', is_primary: true },
+        { contact_name_id: 'contact-2', full_name: 'Toto', is_primary: false },
+      ],
+    },
   });
 });
 
@@ -86,7 +93,8 @@ describe('ClientLocations contact chip', () => {
       return found!;
     });
     expect(chip).toHaveTextContent('2 contacts');
-    expect(hoisted.getClientLocationContacts).toHaveBeenCalledWith('acme');
+    expect(hoisted.getClientLocationsWithContacts).toHaveBeenCalledExactlyOnceWith('acme');
+    expect(hoisted.getClientLocations).not.toHaveBeenCalled();
 
     // Collapsed by default: the names appear only once the operator asks for them.
     expect(screen.queryByText('Dorothy Gale')).toBeNull();
@@ -95,6 +103,29 @@ describe('ClientLocations contact chip', () => {
     expect(await screen.findByText('Dorothy Gale')).toHaveAttribute('href', '/msp/contacts/contact-1');
     expect(screen.getByText('Toto')).toHaveAttribute('href', '/msp/contacts/contact-2');
     expect(screen.getByText(/• Primary/)).toBeInTheDocument();
+  });
+
+  it('keeps the location card editable without contacts and loads form options on demand', async () => {
+    hoisted.getClientLocationsWithContacts.mockResolvedValueOnce({
+      locations: [warehouse],
+      contactsByLocation: {},
+    });
+    render(<ClientLocations clientId="acme" isEditing />);
+
+    expect(await screen.findByText('Warehouse')).toBeInTheDocument();
+    expect(document.getElementById('edit-location-loc-warehouse-button')).toBeInTheDocument();
+    expect(document.getElementById('client-location-contact-count-loc-warehouse')).toBeNull();
+    expect(hoisted.getActiveTaxRegions).not.toHaveBeenCalled();
+    expect(hoisted.getAllCountries).not.toHaveBeenCalled();
+    expect(hoisted.getTenantDefaultCountry).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add Location' }));
+    await waitFor(() => {
+      expect(hoisted.getActiveTaxRegions).toHaveBeenCalledTimes(1);
+      expect(hoisted.getAllCountries).toHaveBeenCalledTimes(1);
+      expect(hoisted.getTenantDefaultCountry).toHaveBeenCalledTimes(1);
+    });
+    expect(hoisted.getClientLocationsWithContacts).toHaveBeenCalledExactlyOnceWith('acme');
   });
 
   it('T037: a refused delete reports the dependency and leaves the card in place', async () => {
@@ -120,5 +151,39 @@ describe('ClientLocations contact chip', () => {
       variant: 'destructive',
     })));
     expect(screen.getByText('Warehouse')).toBeInTheDocument();
+  });
+
+  it('expands location equipment via the cross-feature seam when enabled and hides it when showEquipment is false', async () => {
+    const renderLocationEquipment = vi.fn(({ locationId }: { locationId: string }) => (
+      <div data-testid={`location-eq-${locationId}`}>Held Display</div>
+    ));
+
+    const { rerender } = render(
+      <ClientCrossFeatureProvider value={{ renderLocationEquipment } as any}>
+        <ClientLocations clientId="acme" isEditing={false} />
+      </ClientCrossFeatureProvider>,
+    );
+
+    const toggle = await waitFor(() => {
+      const btn = document.getElementById('client-location-equipment-toggle-loc-warehouse');
+      expect(btn).toBeInTheDocument();
+      return btn!;
+    });
+    expect(screen.queryByTestId('location-eq-loc-warehouse')).toBeNull();
+
+    fireEvent.click(toggle);
+    expect(screen.getByTestId('location-eq-loc-warehouse')).toHaveTextContent('Held Display');
+    expect(renderLocationEquipment).toHaveBeenCalledWith({
+      locationId: 'loc-warehouse',
+      locationName: 'Warehouse',
+      clientId: 'acme',
+    });
+
+    rerender(
+      <ClientCrossFeatureProvider value={{ renderLocationEquipment } as any}>
+        <ClientLocations clientId="acme" isEditing={false} showEquipment={false} />
+      </ClientCrossFeatureProvider>,
+    );
+    expect(document.getElementById('client-location-equipment-toggle-loc-warehouse')).toBeNull();
   });
 });

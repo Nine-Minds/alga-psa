@@ -1,0 +1,951 @@
+{
+  "common": {
+    "actions": {
+      "approve": "Keur goed",
+      "back": "Terug",
+      "cancel": "Kanselleer",
+      "close": "Sluit",
+      "clone": "Kloon",
+      "convert": "Skakel om",
+      "delete": "Skrap",
+      "downloadPdf": "Laai PDF af",
+      "duplicate": "Dupliseer",
+      "edit": "Wysig",
+      "editAsCopy": "Wysig as kopie",
+      "newLayout": "Nuwe uitleg",
+      "newQuote": "Nuwe kwotasie",
+      "newTemplate": "Nuwe sjabloon",
+      "open": "Maak oop",
+      "requestChanges": "Versoek wysigings",
+      "resend": "Stuur weer",
+      "revise": "Hersien",
+      "saveQuote": "Stoor kwotasie",
+      "saveTemplate": "Stoor sjabloon",
+      "send": "Stuur",
+      "sendReminder": "Stuur herinnering",
+      "sendToClient": "Stuur aan kliënt",
+      "setAsDefault": "Stel as verstek in",
+      "submitForApproval": "Dien in vir goedkeuring",
+      "done": "Klaar",
+      "markAccepted": "Merk as aanvaar"
+    },
+    "badges": {
+      "standard": "Standaard"
+    },
+    "columns": {
+      "actions": "Aksies",
+      "amount": "Bedrag",
+      "client": "Kliënt",
+      "created": "Geskep",
+      "currency": "Geldeenheid",
+      "date": "Datum",
+      "default": "Verstek",
+      "items": "Items",
+      "name": "Naam",
+      "quoteDate": "Kwotasiedatum",
+      "quoteNumber": "Kwotasienr.",
+      "source": "Bron",
+      "status": "Status",
+      "title": "Titel",
+      "total": "Totaal",
+      "validUntil": "Geldig tot"
+    },
+    "labels": {
+      "client": "Kliënt",
+      "contact": "Kontakpersoon",
+      "currency": "Geldeenheid",
+      "description": "Beskrywing / omvang",
+      "discounts": "Afslag",
+      "lineItems": "Reëlitems",
+      "poNumber": "Aankoopbestelnommer",
+      "quoteDate": "Kwotasiedatum",
+      "quoteLayout": "Kwotasie-uitleg",
+      "subtotal": "Subtotaal",
+      "tax": "Belasting",
+      "termsAndConditions": "Bepalings en voorwaardes",
+      "title": "Titel",
+      "total": "Totaal",
+      "validUntil": "Geldig tot"
+    },
+    "states": {
+      "generating": "Word gegenereer...",
+      "loading": "Word gelaai...",
+      "sending": "Word gestuur..."
+    }
+  },
+  "quotesTab": {
+    "title": "Kwotasies",
+    "actions": {
+      "quoteActions": "Aksies vir kwotasie"
+    },
+    "tabs": {
+      "active": "Aktief ({{count}})",
+      "approval": "Waglys vir goedkeuring",
+      "closed": "Gesluit ({{count}})",
+      "sent": "Gestuur ({{count}})"
+    },
+    "filters": {
+      "allClients": "Alle kliënte",
+      "client": "Kliënt"
+    },
+    "empty": {
+      "byCategory": "Geen kwotasies in hierdie kategorie nie.",
+      "title": "Geen kwotasies gevind nie",
+      "description": "Skep ’n kwotasie om te begin."
+    },
+    "dialogs": {
+      "delete": {
+        "title": "Skrap kwotasie",
+        "description": "Hierdie aksie kan nie ongedaan gemaak word nie."
+      },
+      "send": {
+        "additionalEmails": "Bykomende ontvangers",
+        "additionalEmailsPlaceholder": "email@example.com, another@example.com",
+        "additionalRecipients": "Bykomende ontvangers (deur kommas geskei)",
+        "description": "Die kwotasie word as ’n PDF per e-pos aan die kliënt se kontakpersone vir rekeningadministrasie gestuur. Die kwotasie se status verander na “Gestuur”.",
+        "message": "Boodskap",
+        "messageOptional": "Boodskap (opsioneel)",
+        "messagePlaceholder": "Voeg ’n persoonlike nota vir die ontvanger by...",
+        "title": "Stuur kwotasie",
+        "from": "Van",
+        "useDefault": "Gebruik verstekafsender"
+      }
+    },
+    "errors": {
+      "delete": "Die kwotasie kon nie geskrap word nie.",
+      "duplicate": "Die kwotasie kon nie gedupliseer word nie.",
+      "load": "Die kwotasies kon nie gelaai word nie.",
+      "send": "Die kwotasie kon nie gestuur word nie.",
+      "resend": "Die kwotasie kon nie weer gestuur word nie.",
+      "sendReminder": "Die kwotasieherinnering kon nie gestuur word nie."
+    },
+    "loading": "Kwotasies word gelaai...",
+    "rowActions": {
+      "delete": "Skrap",
+      "downloadPdf": "Laai PDF af",
+      "duplicate": "Dupliseer",
+      "open": "Maak oop",
+      "resend": "Stuur weer",
+      "sendReminder": "Stuur herinnering",
+      "sendToClient": "Stuur aan kliënt"
+    }
+  },
+  "quoteForm": {
+    "actions": {
+      "cancelQuote": "Kanselleer kwotasie",
+      "convertToBoth": "Skakel om na albei",
+      "convertToContract": "Skakel om na kontrak",
+      "convertToInvoice": "Skakel om na faktuur",
+      "createNewRevision": "Skep nuwe weergawe",
+      "sendQuote": "Stuur kwotasie",
+      "saveTemplate": "Stoor sjabloon",
+      "saveQuote": "Stoor kwotasie",
+      "requestApproval": "Versoek goedkeuring",
+      "sendToClient": "Stuur aan kliënt",
+      "approve": "Keur goed",
+      "revise": "Hersien",
+      "requestChanges": "Versoek wysigings",
+      "resend": "Stuur weer",
+      "sendReminder": "Stuur herinnering",
+      "pdf": "PDF",
+      "duplicate": "Dupliseer",
+      "back": "Terug",
+      "moreActions": "Meer aksies",
+      "cancel": "Kanselleer",
+      "previewPdf": "Bekyk PDF-voorskou",
+      "convertToSalesOrder": "Skakel om na verkoopsbestelling",
+      "convert": "Skakel om na…",
+      "markAccepted": "Merk as aanvaar"
+    },
+    "headings": {
+      "editQuote": "Wysig kwotasie",
+      "editTemplate": "Wysig kwotasiesjabloon",
+      "newQuote": "Nuwe kwotasie",
+      "newTemplate": "Nuwe kwotasiesjabloon",
+      "quote": "Kwotasie",
+      "quoteWithNumber": "Kwotasie {{quoteNumber}}",
+      "quoteWithNumberAndVersion": "Kwotasie {{quoteNumber}} v{{version}}",
+      "templateQuoteFallback": "Kwotasiesjabloon"
+    },
+    "fields": {
+      "additionalEmails": "Bykomende e-posadresse (deur kommas geskei)",
+      "clientNotes": "Notas aan kliënt",
+      "createFromTemplate": "Skep uit sjabloon",
+      "messageOptional": "Boodskap (opsioneel)",
+      "quoteLayoutHelp": "Kies die uitleg vir hierdie kwotasie se PDF. Laat die veld leeg om die verstekuitleg te gebruik.",
+      "recipients": "Ontvangers"
+    },
+    "placeholders": {
+      "additionalEmails": "email@example.com, another@example.com",
+      "message": "Voeg ’n persoonlike nota vir die kliënt by...",
+      "selectClient": "Kies kliënt",
+      "selectContact": "Kies kontakpersoon",
+      "selectCurrency": "Kies geldeenheid",
+      "startFromScratch": "Begin van voor af",
+      "useDefaultLayout": "Gebruik verstekuitleg"
+    },
+    "alerts": {
+      "accepted": "Kwotasie aanvaar",
+      "converted": "Kwotasie omgeskakel",
+      "convertedDescription": "Hierdie kwotasie is na ’n kontrak en/of faktuur omgeskakel.",
+      "quote": "Kwotasie",
+      "rejected": "Kwotasie verwerp"
+    },
+    "dialogs": {
+      "approval": {
+        "approveDescription": "Keur hierdie kwotasie goed sodat dit aan die kliënt gestuur kan word.",
+        "approveTitle": "Keur kwotasie goed",
+        "approveComment": "Opmerking (opsioneel)",
+        "approveCommentPlaceholder": "Voeg ’n opsionele nota by...",
+        "changesDescription": "Stel die kwotasie se status terug na “Konsep” en versoek wysigings.",
+        "changesTitle": "Versoek wysigings",
+        "changesComment": "Versoekte wysigings",
+        "changesCommentPlaceholder": "Beskryf die nodige wysigings...",
+        "processing": "Word verwerk..."
+      },
+      "conversion": {
+        "title": "Voorskou van omskakeling",
+        "description": "Kyk watter rekords geskep sal word voordat u die omskakeling bevestig."
+      },
+      "send": {
+        "description": "Die kwotasie word per e-pos aan die kliënt se kontakpersone vir rekeningadministrasie gestuur. Die kwotasie se status verander na “Gestuur”.",
+        "title": "Stuur kwotasie aan kliënt",
+        "additionalEmails": "Bykomende ontvangers",
+        "message": "Boodskap",
+        "from": "Van",
+        "useDefault": "Gebruik verstekafsender"
+      },
+      "markAccepted": {
+        "title": "Merk kwotasie as aanvaar",
+        "description": "Teken aan dat die kliënt hierdie kwotasie buite die kliënteportaal aanvaar het (byvoorbeeld telefonies of per e-pos). Die kwotasie se status verander na “Aanvaar” en u kan dit soos enige ander aanvaarde kwotasie omskakel. U naam en die tyd word aangeteken.",
+        "note": "Nota (opsioneel)",
+        "notePlaceholder": "Bv. op die derde per e-pos aanvaar"
+      }
+    },
+    "errorActions": {
+      "approveQuote": "die kwotasie goedkeur",
+      "cancelQuote": "die kwotasie kanselleer",
+      "requestChanges": "wysigings versoek",
+      "resendQuote": "die kwotasie weer stuur",
+      "sendQuote": "die kwotasie stuur",
+      "sendReminder": "die herinnering stuur",
+      "submitForApproval": "die kwotasie vir goedkeuring indien",
+      "markAccepted": "die kwotasie as aanvaar merk"
+    },
+    "errors": {
+      "convert": "Die kwotasie kon nie omgeskakel word nie.",
+      "createRevision": "’n Nuwe weergawe kon nie geskep word nie.",
+      "downloadPdf": "Die PDF kon nie afgelaai word nie.",
+      "duplicate": "Die kwotasie kon nie gedupliseer word nie.",
+      "load": "Die kwotasievorm kon nie gelaai word nie.",
+      "loadConversionPreview": "Die voorskou van die omskakeling kon nie gelaai word nie.",
+      "notFound": "Kwotasie nie gevind nie",
+      "save": "Die kwotasie kon nie gestoor word nie.",
+      "saveFailed": "Die kwotasie kon nie gestoor word nie.",
+      "workflowAction": "Kon nie {{action}} nie.",
+      "removeItem": "Die kwotasie-item kon nie verwyder word nie."
+    },
+    "loading": "Kwotasievorm word gelaai...",
+    "notices": {
+      "approved": "Die kwotasie is goedgekeur en gereed om gestuur te word.",
+      "cancelled": "Die kwotasie is gekanselleer.",
+      "createdDraftContract": "Konsepkontrak {{name}} is geskep.",
+      "createdDraftContractAndInvoice": "Konsepkontrak {{contractName}} en konsepfaktuur {{invoiceName}} is geskep.",
+      "createdDraftInvoice": "Konsepfaktuur {{name}} is geskep.",
+      "reminderSent": "Die kwotasieherinnering is gestuur.",
+      "requestedChanges": "Die kwotasie se status is teruggestel na “Konsep” en wysigings is versoek.",
+      "resent": "Die kwotasie is weer gestuur.",
+      "sent": "Die kwotasie is aan die kliënt gestuur.",
+      "submittedForApproval": "Die kwotasie is vir interne goedkeuring ingedien.",
+      "markedAccepted": "Die kwotasie is as aanvaar gemerk.",
+      "imagesLeftOut": "Die kwotasie is sonder beeld gestuur vir: {{lines}}"
+    },
+    "readOnlyNotice": "U kan hierdie kwotasie slegs lees. Skep ’n nuwe weergawe om wysigings aan te bring.",
+    "validation": {
+      "clientRequired": "’n Kliënt word vereis.",
+      "titleRequired": "’n Titel word vereis tensy u die kwotasie uit ’n sjabloon skep.",
+      "priceRequired": "Voer die prys vir {{item}} in voordat u stoor. Gebruik die kwotasie se geldeenheid. Voer 0 in as die prys nul moet wees."
+    },
+    "header": {
+      "editTemplate": "Wysig kwotasiesjabloon",
+      "newTemplate": "Nuwe kwotasiesjabloon",
+      "editQuote": "Wysig kwotasie",
+      "newQuote": "Nuwe kwotasie",
+      "version": "v{{version}}",
+      "quoteTotalLabel": "Kwotasietotaal",
+      "totalsError": "Belasting en totaal is nie op datum nie: wysig die reëls weer of herlaai die bladsy."
+    },
+    "breadcrumb": {
+      "billing": "Rekeningadministrasie",
+      "quoteTemplates": "Kwotasiesjablone",
+      "quotes": "Kwotasies",
+      "newQuote": "Nuwe kwotasie"
+    },
+    "subtitle": {
+      "template": "Sjabloon · {{description}}",
+      "forClient": "Vir {{clientName}}",
+      "expires": "Verval op {{date}}"
+    },
+    "banners": {
+      "acceptedTitle": "Kwotasie aanvaar",
+      "acceptedBy": "Aanvaar deur: {{name}}",
+      "acceptedOn": "Aanvaar op: {{date}}",
+      "rejectedTitle": "Kwotasie verwerp",
+      "rejectedOn": "Verwerp op: {{date}}",
+      "rejectedReason": "Rede: {{reason}}",
+      "convertedTitle": "Kwotasie omgeskakel",
+      "convertedDescription": "Hierdie kwotasie is na ’n kontrak en/of faktuur omgeskakel."
+    },
+    "noticeTitle": "Kwotasie",
+    "essentials": {
+      "title": "Kernbesonderhede",
+      "subtitle": "Die kliënt sien hierdie besonderhede op die kwotasie.",
+      "titleField": "Titel",
+      "descriptionField": "Beskrywing / omvang",
+      "descriptionHelp": "’n Kort paragraaf wat net onder die titel op die PDF verskyn.",
+      "client": "Kliënt",
+      "clientPlaceholder": "Kies kliënt",
+      "contact": "Kontakpersoon",
+      "contactPlaceholder": "Kies kontakpersoon",
+      "currency": "Geldeenheid",
+      "currencyPlaceholder": "Kies geldeenheid",
+      "quoteDate": "Kwotasiedatum",
+      "validUntil": "Geldig tot",
+      "validUntilHelp": "Die kwotasie verval outomaties op hierdie datum.",
+      "currencySource": {
+        "tenant": "Huurderverstek",
+        "client": "Verstekgeldeenheid vir {{clientName}}",
+        "template": "Uit kwotasiesjabloon {{templateTitle}}",
+        "saved": "Op hierdie kwotasie gestoor",
+        "savedTemplate": "Op hierdie sjabloon gestoor",
+        "manual": "Handmatig gekies"
+      }
+    },
+    "lineItems": {
+      "title": "Reëlitems",
+      "subtitleEmpty": "Nog geen items nie.",
+      "subtitleCount": "Aantal items: {{count}} · {{mix}}",
+      "mixBoth": "herhalend en eenmalig",
+      "mixRecurring": "herhalend",
+      "mixOneTime": "eenmalig",
+      "addLocation": "+ Voeg ligging by",
+      "fromTemplate": "+ Uit sjabloon"
+    },
+    "locations": {
+      "removeGroup": {
+        "title": "Verwyder hierdie ligging?",
+        "message": "Oorblywende reëlitems by hierdie ligging: {{count}}. Kies wat daarmee moet gebeur.",
+        "moveOption": "Skuif na {{location}}",
+        "ungroupOption": "Behou die inhoud en skakel groepering volgens ligging af",
+        "deleteOption": "Skrap die inhoud van hierdie groep",
+        "confirm": "Verwyder ligging"
+      }
+    },
+    "clientFacing": {
+      "title": "Teks vir die kliënt",
+      "subtitle": "Verskyn onder die totale op die PDF.",
+      "notes": "Notas aan kliënt (opsioneel)",
+      "terms": "Bepalings en voorwaardes (opsioneel)",
+      "termsPlaceholder": "Voeg bepalings, skakels en paragrawe by…"
+    },
+    "moreDetails": {
+      "title": "Meer besonderhede",
+      "subtitle": "Aankoopbestelnommer, verkoopsgeleentheid, PDF-uitleg",
+      "poNumber": "Aankoopbestelnommer",
+      "opportunity": "Verkoopsgeleentheid",
+      "opportunityPlaceholder": "Verkoopsgeleentheid-ID (opsioneel)",
+      "pdfLayout": "PDF-uitleg",
+      "pdfLayoutPlaceholder": "Gebruik verstekuitleg",
+      "pdfLayoutHelp": "Kies die uitleg wat die kliënt sal sien. Laat die veld leeg om die huurderverstek te gebruik."
+    },
+    "footer": {
+      "savedAgo": "Wysigings gestoor · {{ago}}",
+      "unsaved": "Wysigings wat nog nie gestoor is nie"
+    },
+    "sidebar": {
+      "quoteTotal": "Kwotasietotaal",
+      "recurringPerMonth": "{{amount}} per maand (herhalend)",
+      "subtotal": "Subtotaal",
+      "discounts": "Afslag",
+      "tax": "Belasting",
+      "optionalIfSelected": "Opsionele items (indien gekies)",
+      "cadence": {
+        "monthly": "Maandeliks",
+        "quarterly": "Kwartaalliks",
+        "semiAnnually": "Halfjaarliks",
+        "annually": "Jaarliks",
+        "oneTime": "Eenmalig"
+      },
+      "statusLabel": "Status",
+      "approvalLabel": "Goedkeuring",
+      "approvalMessage": "Die leier van die verkoopspan moet kwotasies goedkeur voordat dit gestuur kan word.",
+      "documentLayoutLabel": "Dokumentuitleg",
+      "defaultLayout": "Huurderverstek",
+      "standardLayout": "Standaard",
+      "customLayout": "Pasgemaak",
+      "tenantDefault": "Huurderverstek",
+      "changeLayout": "Verander",
+      "totalsError": "Belasting en totaal kon nie opgedateer word nie. Die syfers wat gewys word, kan verouderd wees."
+    },
+    "sectionTitles": {
+      "title": "Afdelingstitels vir gegroepeerde kwotasies",
+      "description": "Opsionele opskrifte vir die uitleg “Standard Quote Grouped”.",
+      "monthlyLabel": "Afdelingstitel vir maandelikse items",
+      "oneTimeLabel": "Afdelingstitel vir eenmalige items",
+      "monthlyPlaceholder": "Maandeliks",
+      "oneTimePlaceholder": "Eenmalig"
+    }
+  },
+  "quoteDetail": {
+    "title": "Kwotasiebesonderhede",
+    "actions": {
+      "backToQuotes": "Terug na kwotasies",
+      "openConvertedContract": "Maak omgeskakelde kontrak oop",
+      "openConvertedInvoice": "Maak omgeskakelde faktuur oop",
+      "preview": "Bekyk voorskou",
+      "saveAsTemplate": "Stoor as sjabloon",
+      "openConvertedSalesOrder": "Omgeskakel na {{number}}"
+    },
+    "sections": {
+      "activityLog": "Aktiwiteitslogboek",
+      "clientNotes": "Notas aan kliënt",
+      "internalNotes": "Interne notas",
+      "lineItems": "Reëlitems",
+      "quoteLayout": "Kwotasie-uitleg",
+      "scopeOfWork": "Omvang van die werk",
+      "termsAndConditions": "Bepalings en voorwaardes",
+      "versionHistory": "Weergawegeskiedenis"
+    },
+    "alerts": {
+      "clientConfigurationSubmitted": "Kliënt se keuses ingedien",
+      "clientConfigurationSubmittedDescription": "Gaan die opsionele reëlitems hieronder na voordat u hierdie kwotasie omskakel. Gekose items is as ingesluit gemerk. Items wat die kliënt afgewys het, is uitgelig vir opvolg.",
+      "update": "Kennisgewing oor kwotasie"
+    },
+    "dialogs": {
+      "approval": {
+        "approveDescription": "Keur hierdie kwotasie goed sodat dit aan die kliënt gestuur kan word. U kan ook ’n opmerking byvoeg.",
+        "changesDescription": "Stel die kwotasie se status terug na “Konsep” en versoek wysigings. Beskryf wat moet verander."
+      },
+      "send": {
+        "message": "Opsionele teks vir die e-posboodskap"
+      }
+    },
+    "status": {
+      "accepted": "Kwotasie aanvaar",
+      "acceptedBy": "Aanvaar deur:",
+      "acceptedOn": "Aanvaar op:",
+      "reason": "Rede:",
+      "rejected": "Kwotasie verwerp",
+      "rejectedOn": "Verwerp op:"
+    },
+    "empty": {
+      "activity": "Nog geen aktiwiteit vir hierdie kwotasie aangeteken nie.",
+      "lineItems": "Nog geen reëlitems op hierdie kwotasie nie.",
+      "revisions": "Daar is nog geen vorige weergawes van hierdie kwotasie nie."
+    },
+    "clientSelections": {
+      "declinedOptionalItem": "Die kliënt het hierdie opsionele item afgewys.",
+      "selectedOptionalItem": "Die kliënt het hierdie opsionele item gekies."
+    },
+    "errors": {
+      "approve": "Die kwotasie kon nie goedgekeur word nie.",
+      "assignTemplate": "Die sjabloon kon nie toegewys word nie.",
+      "cancel": "Die kwotasie kon nie gekanselleer word nie.",
+      "convert": "Die kwotasie kon nie omgeskakel word nie.",
+      "delete": "Die kwotasie kon nie geskrap word nie.",
+      "deleteUnavailable": "Die kwotasie kon nie geskrap word nie.",
+      "downloadPdf": "Die PDF van die kwotasie kon nie gegenereer word nie.",
+      "duplicate": "Die kwotasie kon nie gedupliseer word nie.",
+      "load": "Die kwotasiebesonderhede kon nie gelaai word nie.",
+      "loadConversionPreview": "Die voorskou van die omskakeling kon nie gelaai word nie.",
+      "notFound": "Kwotasie nie gevind nie",
+      "preview": "Die kwotasievoorskou kon nie gegenereer word nie.",
+      "requestChanges": "Wysigings aan die kwotasie kon nie versoek word nie.",
+      "resend": "Die kwotasie kon nie weer gestuur word nie.",
+      "revise": "’n Nuwe weergawe van die kwotasie kon nie geskep word nie.",
+      "saveAsTemplate": "Die kwotasie kon nie as ’n sjabloon gestoor word nie.",
+      "send": "Die kwotasie kon nie gestuur word nie.",
+      "sendReminder": "Die kwotasieherinnering kon nie gestuur word nie.",
+      "submitForApproval": "Die kwotasie kon nie vir goedkeuring ingedien word nie.",
+      "markAccepted": "Die kwotasie kon nie as aanvaar gemerk word nie."
+    },
+    "labels": {
+      "phase": "Fase: {{phase}}",
+      "templateQuote": "Kwotasiesjabloon",
+      "customItem": "Pasgemaakte item",
+      "optional": "Opsioneel",
+      "recurring": "Herhalend"
+    },
+    "loading": "Kwotasiebesonderhede word gelaai...",
+    "notices": {
+      "approved": "Die kwotasie is goedgekeur en gereed om gestuur te word.",
+      "reminderSent": "Die kwotasieherinnering is aan die aangewese ontvangers vir rekeningadministrasie gestuur.",
+      "requestedChanges": "Die kwotasie se status is teruggestel na “Konsep” en wysigings is versoek.",
+      "resent": "Die kwotasie is weer aan die aangewese ontvangers vir rekeningadministrasie gestuur.",
+      "sent": "Die kwotasie is aan die kliënt gestuur.",
+      "submittedForApproval": "Die kwotasie is vir interne goedkeuring ingedien.",
+      "templateAssigned": "Die dokumentsjabloon is toegewys.",
+      "templateCleared": "Die dokumentsjabloon is van die kwotasie ontkoppel. Die versteksjabloon word nou gebruik.",
+      "createdSalesOrder": "Konsepverkoopsbestelling {{number}} is geskep. Produkreëls word by bestellingsuitvoering gefaktureer.",
+      "markedAccepted": "Die kwotasie is as aanvaar gemerk."
+    },
+    "preview": {
+      "loading": "Voorskou word gelaai..."
+    },
+    "table": {
+      "description": "Beskrywing",
+      "billing": "Faktureringsmetode",
+      "quantity": "Hoev.",
+      "total": "Totaal",
+      "unitPrice": "Eenheidsprys"
+    },
+    "locations": {
+      "groupHeading": "Ligging",
+      "unassigned": "Items sonder ’n ligging",
+      "subtotal": "Subtotaal vir ligging"
+    },
+    "availability": {
+      "onHand": "In voorraad: {{count}}"
+    },
+    "activity": {
+      "viewedViaEmailLink": {
+        "description": "Kwotasie via e-posskakel bekyk",
+        "descriptionWithRecipient": "Kwotasie deur {{email}} via e-posskakel bekyk",
+        "type": "Via e-posskakel bekyk"
+      }
+    }
+  },
+  "quoteLineItems": {
+    "title": "Reëlitems",
+    "actions": {
+      "addDiscount": "Voeg afslag by",
+      "collapse": "Vou in",
+      "expand": "Vou uit",
+      "hideDiscount": "Versteek afslag",
+      "remove": "Verwyder"
+    },
+    "billingMethods": {
+      "fixed": "Vas",
+      "hourly": "Per uur",
+      "perUnit": "Per eenheid",
+      "usage": "Verbruiksgebaseer"
+    },
+    "columns": {
+      "actions": "Aksies",
+      "billing": "Faktureringsmetode",
+      "flags": "Opsies",
+      "item": "Item",
+      "move": "Skuif",
+      "quantity": "Hoev.",
+      "total": "Totaal",
+      "unitPrice": "Eenheidsprys"
+    },
+    "labels": {
+      "customItem": "Pasgemaakte item",
+      "itemCountOne": "1 item",
+      "itemCountOther": "{{count}} items",
+      "noPriceInCurrency": "Geen prys in {{currencyCode}} nie",
+      "optional": "Opsioneel",
+      "phaseSection": "Fase / afdeling",
+      "preselected": "Vooraf gekies",
+      "recurring": "Herhalend",
+      "service": "diens",
+      "setPrice": "Voer prys in",
+      "taxable": "Belasbaar",
+      "ungroupedItems": "Ongegroepeerde items"
+    },
+    "placeholders": {
+      "phaseSection": "bv. Verkenning, Uitrol, Deurlopend",
+      "selectItem": "Kies item",
+      "selectService": "Kies diens",
+      "servicePicker": "Soek of tik die naam van ’n pasgemaakte item..."
+    },
+    "discounts": {
+      "badge": "Afslag",
+      "description": {
+        "fixed": "Afslag",
+        "percentage": "Afslag ({{value}}%)"
+      },
+      "fixed": "Vaste afslag",
+      "fullQuoteSubtotal": "Geld vir die volle subtotaal van die kwotasie",
+      "fullQuote": "Hele kwotasie",
+      "item": "Spesifieke item",
+      "percentage": "Persentasieafslag",
+      "service": "Spesifieke diens",
+      "targets": {
+        "fullQuote": "op die hele kwotasie",
+        "namedItem": "op “{{name}}”",
+        "namedService": "op {{name}}",
+        "specificItem": "op ’n spesifieke item",
+        "specificService": "op ’n spesifieke diens"
+      },
+      "types": {
+        "fixed": "Vas",
+        "percentage": "Persentasie"
+      }
+    },
+    "markup": {
+      "badge": "{{sign}}{{value}}% winsopslag",
+      "unavailable": "Winsopslag nie beskikbaar nie",
+      "unavailableTooltip": "Die winsopslag kan nie bereken word nie omdat die koste in {{costCurrency}} aangeteken word en die kwotasie in {{quoteCurrency}} is."
+    },
+    "empty": "Nog geen reëlitems nie. Deursoek die katalogus hierbo om u eerste item by te voeg.",
+    "searchPlaceholder": "Soek of tik die naam van ’n pasgemaakte item...",
+    "locations": {
+      "groupHeading": "Ligging {{index}}",
+      "pickerPlaceholder": "Kies ’n ligging",
+      "unassigned": "Items sonder ’n ligging verskyn hier totdat u ’n ligging kies.",
+      "quoteWide": "Hele kwotasie",
+      "quoteWideHint": "Afslag geld vir die hele kwotasie en is dus nie aan ’n ligging gekoppel nie.",
+      "removeGroup": "Verwyder ligging",
+      "subtotal": "Subtotaal vir ligging",
+      "addLocationButton": "+ Voeg ligging by",
+      "needMoreLocations": "Hierdie kliënt het net een aktiewe ligging. Voeg ’n tweede ligging in die kliëntinstellings by om kwotasies vir meer as een ligging te kan opstel.",
+      "allLocationsInUse": "Elke aktiewe ligging van hierdie kliënt het reeds ’n groep op hierdie kwotasie.",
+      "emptyGroup": "Nog geen items vir hierdie ligging nie."
+    },
+    "taxUnresolved": {
+      "badge": "Geen belastingkoers vir {{region}}",
+      "totalsNote": "Belasting kon nie vir sommige reëls bereken word nie. Daardie reëls wys 0 belasting."
+    },
+    "image": {
+      "afterSave": "Die huidige produkbeeld word ná stoor gebruik.",
+      "none": "Geen beeld",
+      "useProduct": "Gebruik huidige produkbeeld"
+    }
+  },
+  "quoteRecipients": {
+    "trigger": {
+      "add": "Voeg ’n interne gebruiker of ’n kliënt se kontakpersoon by...",
+      "noClient": "Kies eers ’n kliënt",
+      "noneAvailable": "Geen gebruikers of kontakpersone beskikbaar nie"
+    },
+    "searchPlaceholder": "Soek volgens naam of e-posadres...",
+    "empty": {
+      "noMatches": "Geen passings nie",
+      "noneAvailable": "Geen ontvangers beskikbaar nie"
+    },
+    "kind": {
+      "contact": "Kontakpersoon",
+      "internal": "Intern"
+    },
+    "removeAriaLabel": "Verwyder {{email}}",
+    "errors": {
+      "contactsLoadFailed": "Die kliënt se kontakpersone kon nie gelaai word nie."
+    }
+  },
+  "quoteConversion": {
+    "title": "Skakel kwotasie om",
+    "description": "Skakel die aanvaarde kwotasie “{{title}}” om na kontrakte en/of fakture.",
+    "loading": "Voorskou van omskakeling word gelaai...",
+    "mode": {
+      "contract": {
+        "label": "Slegs kontrak",
+        "description": "Skep ’n konsepkontrak met herhalende diensreëls. Eenmalige items word nie ingesluit nie."
+      },
+      "invoice": {
+        "label": "Slegs faktuur",
+        "description": "Skep ’n konsepfaktuur met eenmalige heffings. Herhalende items word nie ingesluit nie."
+      },
+      "both": {
+        "label": "Kontrak + faktuur",
+        "description": "Skep ’n konsepkontrak vir herhalende items en ’n konsepfaktuur vir eenmalige items."
+      },
+      "salesOrder": {
+        "label": "Verkoopsbestelling (produkreëls)",
+        "description": "Skuif eenmalige produkreëls na ’n konsepverkoopsbestelling. Dié reëls word by bestellingsuitvoering gefaktureer en daarom uit die konsepfaktuur weggelaat om dubbele fakturering te voorkom."
+      }
+    },
+    "sections": {
+      "carriedDiscounts": "Afslag wat na kontrakreëls oorgedra word",
+      "contractItems": "Kontrakitems",
+      "conversionMode": "Omskakelingsmetode",
+      "excludedFromConversion": "Van omskakeling uitgesluit",
+      "excludedItems": "Uitgeslote items",
+      "invoiceItems": "Faktuuritems",
+      "itemMappingPreview": "Voorskou van itemkartering",
+      "onSalesOrder": "Op verkoopsbestelling {{soNumber}}",
+      "quoteTotal": "Kwotasietotaal",
+      "salesOrderItems": "Verkoopsbestelreëls",
+      "statusAfterConversion": "Status ná omskakeling",
+      "willBecomeContractLines": "Word kontrakreëls",
+      "willBecomeInvoiceCharges": "Word heffings op die faktuur",
+      "willBecomeSalesOrderLines": "Word verkoopsbestelreëls"
+    },
+    "empty": {
+      "contractItems": "Geen herhalende items sal na ’n kontrak omgeskakel word nie.",
+      "invoiceItems": "Geen eenmalige items sal na ’n faktuur omgeskakel word nie.",
+      "invoiceItemsOnSalesOrder": "Alle eenmalige reëls is op verkoopsbestelling {{soNumber}}. Dié reëls word by bestellingsuitvoering via die bestelling gefaktureer.",
+      "salesOrderItems": "Geen produkreëls sal na ’n verkoopsbestelling geskuif word nie."
+    },
+    "summary": {
+      "billedViaSalesOrder": "Word via verkoopsbestelling {{soNumber}} by bestellingsuitvoering gefaktureer",
+      "converted": "Omgeskakel",
+      "discount": "Afslag",
+      "fixed": "vas",
+      "monthlyTotal": "Maandelikse totaal ná afslag",
+      "notConverted": "Nie omgeskakel nie"
+    },
+    "partial": {
+      "alreadyConverted": "Hierdie kwotasie is reeds gedeeltelik omgeskakel.",
+      "contractCreated": "’n Kontrak is geskep.",
+      "invoiceCreated": "’n Faktuur is geskep.",
+      "remainingItems": "U kan die oorblywende items omskakel.",
+      "title": "Gedeeltelike omskakeling",
+      "description": "Sommige rekords vir hierdie kwotasie bestaan reeds."
+    },
+    "actions": {
+      "contract": "Skep konsepkontrak",
+      "convertQuote": "Skakel kwotasie om",
+      "invoice": "Skep konsepfaktuur",
+      "both": "Skep albei rekords",
+      "converting": "Word omgeskakel...",
+      "salesOrder": "Skep verkoopsbestelling"
+    },
+    "errors": {
+      "convert": "Die kwotasie kon nie omgeskakel word nie.",
+      "load": "Die voorskou van die omskakeling kon nie gelaai word nie.",
+      "title": "Fout"
+    },
+    "salesOrder": {
+      "existingNote": "Hierdie kwotasie is reeds na verkoopsbestelling {{soNumber}} omgeskakel.",
+      "note": "U kan produkreëls direk faktureer of ’n verkoopsbestelling skep om dit by bestellingsuitvoering te faktureer. As u die bestelling skep, word dié reëls weggelaat wanneer u die kwotasie na ’n faktuur omskakel. Dit voorkom dubbele fakturering.",
+      "openSalesOrders": "Maak verkoopsbestellings oop",
+      "successBody": "Produkreëls word by bestellingsuitvoering gefaktureer.",
+      "successTitle": "Verkoopsbestelling {{number}} geskep"
+    },
+    "contractBlockedServiceless": "Koppel die herhalende item “{{description}}” aan ’n diens in die dienskatalogus voordat u die kwotasie na ’n kontrak omskakel."
+  },
+  "quoteApproval": {
+    "title": "Kwotasiegoedkeurings",
+    "description": "Gaan kwotasies na wat op ’n bestuurder se goedkeuring wag voordat dit aan kliënte gestuur kan word.",
+    "settings": {
+      "label": "Goedkeuring vereis voor versending",
+      "enabled": "Konsepkwotasies moet goedgekeur word voordat dit gestuur word.",
+      "disabled": "Konsepkwotasies kan sonder goedkeuring gestuur word."
+    },
+    "filters": {
+      "status": "Status",
+      "approved": "Goedgekeur",
+      "pendingApproval": "Wag op goedkeuring"
+    },
+    "empty": {
+      "approved": "Die lys goedgekeurde kwotasies is tans leeg.",
+      "pendingApproval": "Geen kwotasies wag tans op goedkeuring nie.",
+      "title": "Geen kwotasies gevind nie"
+    },
+    "errors": {
+      "load": "Die kwotasiegoedkeurings kon nie gelaai word nie.",
+      "settings": "Die instellings vir kwotasiegoedkeuring kon nie bygewerk word nie."
+    },
+    "loading": "Waglys vir goedkeuring word gelaai...",
+    "soleApprover": {
+      "title": "Net u kan kwotasies goedkeur",
+      "description": "Geen ander aktiewe gebruiker kan kwotasies goedkeur nie. U kan dus u eie kwotasies goedkeur. Sulke goedkeurings word as selfgoedkeurings in die kwotasie se aktiwiteitslogboek aangeteken.",
+      "draftDescription": "U is die enigste gebruiker wat kwotasies kan goedkeur. Nadat u hierdie kwotasie vir goedkeuring ingedien het, kan u dit self goedkeur en dan stuur.",
+      "pendingDescription": "U is die enigste gebruiker wat kwotasies kan goedkeur. U kan dus hierdie kwotasie self goedkeur. Kies “Keur goed” om die kwotasie gereed te maak vir versending.",
+      "dialogNote": "U is die enigste goedkeurder en mag dus u eie kwotasie goedkeur. Dit word as ’n selfgoedkeuring aangeteken."
+    },
+    "emailLinkReview": {
+      "label": "Laat kliënte toe om kwotasies via die e-posskakel na te gaan en goed te keur sonder om aan te meld",
+      "lifetimeLabel": "Geldigheidsduur van skakel (ure)",
+      "lifetimePlaceholder": "Verstek: totdat die kwotasie verval",
+      "lifetimeHelp": "Tussen 24 en 2 160 uur. Laat die veld leeg om die kwotasie se vervaldatum te gebruik (30 dae as daar geen vervaldatum is nie)."
+    }
+  },
+  "quoteTemplates": {
+    "title": "Sjablone",
+    "description": "Met kwotasiesjablone kan u stelle reëlitems, bepalings en notas vir hergebruik stoor. Kies ’n sjabloon wanneer u ’n nuwe kwotasie skep om met vooraf ingevulde data te begin.",
+    "empty": {
+      "inline": "Nog geen kwotasiesjablone nie. Maak enige kwotasie se besonderhede oop en klik op “Stoor as sjabloon” om ’n sjabloon te skep.",
+      "title": "Nog geen kwotasiesjablone nie",
+      "description": "Kies “Stoor as sjabloon” op ’n kwotasie om u eerste herbruikbare sjabloon te skep."
+    },
+    "actions": {
+      "createQuoteFromTemplate": "Skep kwotasie uit sjabloon",
+      "delete": "Skrap",
+      "editTemplate": "Wysig sjabloon",
+      "templateActions": "Sjabloonaksies"
+    },
+    "dialogs": {
+      "delete": {
+        "message": "Is u seker u wil hierdie kwotasiesjabloon skrap? Hierdie aksie kan nie ongedaan gemaak word nie.",
+        "title": "Skrap sjabloon"
+      }
+    },
+    "errors": {
+      "delete": "Die sjabloon kon nie geskrap word nie.",
+      "load": "Die sjablone kon nie gelaai word nie."
+    },
+    "loading": "Sjablone word gelaai..."
+  },
+  "quotePreview": {
+    "title": "Kwotasievoorskou",
+    "empty": {
+      "selectQuote": "Kies ’n kwotasie vir ’n voorskou",
+      "unavailable": "Die voorskou kon nie vertoon word nie. Daar ontbreek dalk data."
+    },
+    "placeholders": {
+      "selectLayout": "Kies kwotasie-uitleg..."
+    },
+    "actions": {
+      "openQuote": "Maak kwotasie oop"
+    },
+    "errors": {
+      "downloadPdf": "Die PDF kon nie afgelaai word nie. Probeer asseblief weer.",
+      "load": "Die voorskou kon nie gelaai word nie."
+    },
+    "loading": "Voorskou word gelaai..."
+  },
+  "templateEditor": {
+    "actions": {
+      "rerun": "Voer weer uit",
+      "saveLayout": "Stoor uitleg"
+    },
+    "codeReadonly": "Die kodeaansig word uit die visuele werkruimte gegenereer. U kan die kode slegs lees.",
+    "defaults": {
+      "copyOf": "Kopie van {{name}}",
+      "standardTemplate": "Standaardsjabloon"
+    },
+    "errors": {
+      "exportAst": "Die sjabloon se AST kon nie uit die visuele werkruimte uitgevoer word nie: {{message}}",
+      "load": "Die redigeerder vir kwotasiesjablone kon nie gelaai word nie.",
+      "nameRequired": "’n Sjabloonnaam word vereis.",
+      "notFound": "Die dokumentsjabloon vir die kwotasie is nie gevind nie.",
+      "previewPipeline": "Die voorskouproses het misluk.",
+      "saveFailed": "Die kwotasiesjabloon kon nie gestoor word nie.",
+      "unknownAstExport": "Onbekende fout met AST-uitvoer",
+      "quoteNotFound": "Die kwotasiebesonderhede vir die voorskou kon nie gelaai word nie.",
+      "quoteDetailLoad": "Die kwotasiebesonderhede kon nie gelaai word nie."
+    },
+    "fields": {
+      "created": "Geskep op {{time}}",
+      "notSaved": "Nog nie gestoor nie",
+      "savedAt": "Gestoor op {{time}}",
+      "templateName": "Sjabloonnaam",
+      "version": "Weergawe"
+    },
+    "headings": {
+      "newLayout": "Nuwe kwotasie-uitleg"
+    },
+    "placeholders": {
+      "templateName": "Kwotasiesjabloon"
+    },
+    "preview": {
+      "renderFailed": "Die voorskou kon nie weergegee word nie.",
+      "rendering": "Data word voorberei en die voorskou word weergegee...",
+      "sampleScenario": "Voorbeeldscenario",
+      "selectScenario": "Kies scenario...",
+      "selectScenarioPrompt": "Kies ’n voorbeeldscenario om ’n akkurate voorskou te genereer.",
+      "templateGenerationFailed": "Die voorskousjabloon kon nie uit die huidige werkruimte gegenereer word nie.",
+      "source": {
+        "sample": "Voorbeeld",
+        "existing": "Bestaande"
+      },
+      "searchQuotes": "Soek kwotasies...",
+      "searchQuotesHint": "Soek volgens nommer of kliënt...",
+      "noQuotesFound": "Geen kwotasies gevind nie.",
+      "selectQuote": "Kies kwotasie",
+      "selectQuoteHint": "Kies ’n kwotasie om ’n voorskou met die kwotasie se data te sien.",
+      "loadingQuoteDetails": "Kwotasiebesonderhede word gelaai...",
+      "frameTitle": "Kwotasievoorskou",
+      "zoom": {
+        "fit": "Pas in",
+        "actual": "100%",
+        "label": "Vergroting van voorskou",
+        "fitWithScale": "Pas in ({{percent}}%)"
+      }
+    },
+    "pipeline": {
+      "render": "Genereer voorskou",
+      "shape": "Berei data voor",
+      "renderFailed": "Die inhoud kon nie weergegee word nie.",
+      "shapeFailed": "Datavoorbereiding het misluk.",
+      "shapingFailed": "Datavoorbereiding het misluk."
+    },
+    "tabs": {
+      "code": "Kode",
+      "design": "Ontwerp",
+      "preview": "Voorskou",
+      "transforms": "Transformasies",
+      "visual": "Visueel"
+    },
+    "titles": {
+      "edit": "Wysig uitleg: {{name}}"
+    }
+  },
+  "templatesPage": {
+    "title": "Kwotasie-uitlegte",
+    "description": "Ontwerp die uitlegte vir PDF-weergawes en voorskoue van kwotasies.",
+    "actions": {
+      "openMenu": "Maak kieslys oop"
+    },
+    "cards": {
+      "availableLayouts": "Beskikbare uitlegte"
+    },
+    "dialogs": {
+      "deleteConfirm": "Is u seker u wil “{{name}}” skrap?"
+    },
+    "errors": {
+      "clone": "Die sjabloon kon nie gekloon word nie.",
+      "delete": "Die sjabloon kon nie geskrap word nie.",
+      "editCopy": "’n Redigeerbare kopie kon nie geskep word nie.",
+      "load": "Die dokumentsjablone vir kwotasies kon nie gelaai word nie.",
+      "setDefault": "Die versteksjabloon kon nie ingestel word nie."
+    },
+    "labels": {
+      "custom": "Pasgemaak"
+    }
+  },
+  "errors": {
+    "permissions": {
+      "create": "U het nie toestemming om kwotasies te skep nie.",
+      "update": "U het nie toestemming om kwotasies by te werk nie.",
+      "read": "U het nie toestemming om kwotasies te lees nie.",
+      "delete": "U het nie toestemming om kwotasies te skrap nie.",
+      "readOne": "U het nie toestemming om die kwotasie te lees nie.",
+      "approve": "U het nie toestemming om kwotasies goed te keur nie.",
+      "updateApprovalSettings": "U het nie toestemming om die instellings vir kwotasiegoedkeuring by te werk nie.",
+      "readDocumentTemplates": "U het nie toestemming om dokumentsjablone vir kwotasies te lees nie.",
+      "modifyDocumentTemplates": "U het nie toestemming om dokumentsjablone vir kwotasies te wysig nie.",
+      "setDefaultDocumentTemplate": "U het nie toestemming om die verstekdokumentsjabloon vir kwotasies in te stel nie.",
+      "deleteDocumentTemplates": "U het nie toestemming om dokumentsjablone vir kwotasies te skrap nie."
+    },
+    "quote": {
+      "formInvalid": "Die kwotasievorm bevat ongeldige waardes. Gaan die vorm na en probeer weer.",
+      "notFoundRefresh": "Die kwotasie is nie gevind nie. Dit is dalk bygewerk of geskrap. Verfris die bladsy en probeer weer.",
+      "itemNotFoundRefresh": "Die kwotasie-item is nie gevind nie. Dit is dalk bygewerk of geskrap. Verfris die bladsy en probeer weer.",
+      "templateNotFoundRefresh": "Die kwotasiesjabloon is nie gevind nie. Dit is dalk bygewerk of geskrap. Verfris die bladsy en probeer weer.",
+      "invalidValue": "Een van die gekose kwotasiewaardes is ongeldig. Verfris die bladsy en probeer weer.",
+      "referenceMissing": "Die gekose kwotasie, kliënt, kontakpersoon of diens bestaan nie meer nie. Verfris die bladsy en probeer weer.",
+      "conflict": "Hierdie wysiging aan die kwotasie bots met ’n bestaande rekord. Verfris die bladsy en probeer weer.",
+      "notAllowed": "Een van die kwotasiewaardes word nie toegelaat nie. Gaan die vorm na en probeer weer.",
+      "missingField": "’n Verpligte kwotasieveld ontbreek.",
+      "missingFieldNamed": "Die volgende verpligte kwotasieveld ontbreek: {{field}}.",
+      "templateCannotBeAccepted": "Kwotasiesjablone kan nie as aanvaar gemerk word nie.",
+      "onlySentCanBeAccepted": "Slegs kwotasies wat reeds gestuur is, kan as aanvaar gemerk word.",
+      "priceRequired": "Voer die itemprys in voordat u stoor. Gebruik die kwotasie se geldeenheid. Voer 0 in as die prys nul moet wees."
+    },
+    "emailLinkReview": {
+      "invalidLifetime": "Voer die skakel se geldigheidsduur in volle ure in. Die waarde moet tussen 24 en 2 160 wees."
+    }
+  },
+  "quoteDecision": {
+    "accepted": {
+      "emailLink": "Aanvaar deur {{signer}} via die e-posskakel, {{date}}",
+      "portal": "Aanvaar deur {{signer}} via die kliënteportaal, {{date}}",
+      "mspMarked": "Deur die MSP namens die kliënt as aanvaar gemerk, {{date}}",
+      "external": "Bestel deur {{signer}} in ’n eksterne kwotasie-instrument, {{date}}"
+    },
+    "rejected": {
+      "emailLink": "Verwerp deur {{signer}} via die e-posskakel, {{date}}",
+      "portal": "Verwerp deur {{signer}} via die kliënteportaal, {{date}}"
+    },
+    "title": "({{title}})"
+  },
+  "quoteExternalSource": {
+    "orderedWithNumber": "Bestel in {{source}}, #{{number}}",
+    "ordered": "Bestel in {{source}}",
+    "open": "Maak oop in {{source}}"
+  }
+}

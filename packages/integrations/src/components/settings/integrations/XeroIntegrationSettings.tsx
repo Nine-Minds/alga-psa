@@ -249,12 +249,16 @@ export default function XeroIntegrationSettings({ syncHealthSlot }: { syncHealth
       setClientId('');
       setClientSecret('');
       setEditingCredentials(false);
-      setSuccessMessage(
-        t('integrations.xero.settings.credentialsSaved', {
-          defaultValue: 'Xero credentials saved. You can now start the live Xero OAuth flow.'
-        })
-      );
-      await load();
+      // Reload connection status before announcing readiness so the Connect Xero
+      // action is already enabled when the saved confirmation becomes visible.
+      const reloaded = await load();
+      if (reloaded) {
+        setSuccessMessage(
+          t('integrations.xero.settings.credentialsSaved', {
+            defaultValue: 'Xero credentials saved. You can now start the live Xero OAuth flow.'
+          })
+        );
+      }
     } finally {
       setSaving(false);
     }
@@ -760,9 +764,7 @@ export default function XeroIntegrationSettings({ syncHealthSlot }: { syncHealth
                     ) : null}
                     <Button id="xero-settings-save" type="button" onClick={() => void handleSave()} disabled={!readyToSave || saving || !canManageConnections}>
                       {saving
-                        ? t('integrations.xero.settings.actions.saving', {
-                            defaultValue: 'Saving…'
-                          })
+                        ? t('common:actions.saving')
                         : t('integrations.xero.settings.actions.saveCredentials', { defaultValue: 'Save credentials' })}
                     </Button>
                   </div>

@@ -143,6 +143,7 @@
     }
   },
   "runDetails": {
+    "invalidInteractionType": "The selected interaction type is unavailable. Choose another type.",
     "common": {
       "emptyValue": "—"
     },
@@ -535,7 +536,9 @@
         "renewal": "the contract's renewal decision date",
         "contractEnd": "the contract's end date",
         "warrantyEnd": "the asset's warranty end date",
+        "licenseExpiration": "the license's expiration date (or its reminder date)",
         "maintenanceDue": "the asset maintenance due date",
+        "checkinDue": "the asset's expected check-in date",
         "ticketDueDate": "the ticket's due date",
         "ticketStatusAge": "the day the ticket reaches the number of days in status"
       }
@@ -567,8 +570,7 @@
       "exportCsv": "Export CSV",
       "exportJson": "Export JSON",
       "close": "Close",
-      "viewRunDetails": "View run details",
-      "backToEvents": "Back to events"
+      "viewRunDetails": "View run details"
     },
     "table": {
       "schemaConflict": "catalog ≠ submission",
@@ -630,8 +632,7 @@
     },
     "actions": {
       "refresh": "Refresh",
-      "loadMore": "Load more",
-      "backToList": "Back to dead letter"
+      "loadMore": "Load more"
     },
     "table": {
       "columns": {
@@ -721,10 +722,8 @@
       }
     },
     "toolbar": {
-      "backToList": "Back to workflows",
       "newWorkflow": "New Workflow",
       "saveDraft": "Save Draft",
-      "saving": "Saving...",
       "publish": "Publish",
       "publishing": "Publishing...",
       "run": "Run",
@@ -741,6 +740,7 @@
       "pauseTitle": "Active: new events start runs. Click to pause.",
       "pausedBadge": "Paused",
       "activeBadge": "Active",
+      "autoPausedTitle": "Paused automatically after {{rate}}% failures ({{failed}} of {{finished}} runs). Click to make it active.",
       "runPausedReason": "Paused: resume the workflow to run it.",
       "pauseTitleDate": "Active: runs start on the dates this workflow watches. Click to pause.",
       "resumeTitleDate": "Paused: watched dates don’t start runs. Click to make it active.",
@@ -798,7 +798,9 @@
       "dateSourceRenewal": "Contract renewal decision date",
       "dateSourceContractEnd": "Contract end date",
       "dateSourceWarranty": "Asset warranty end",
+      "dateSourceLicenseExpiration": "License expiration",
       "dateSourceMaintenanceDue": "Asset maintenance due",
+      "dateSourceCheckinDue": "Asset check-in due",
       "dateOffset": "Days",
       "dateDirection": "Timing",
       "before": "Before",
@@ -835,7 +837,6 @@
       "statusAgeRepeatEvery": "Repeat every (days)",
       "statusAgeNoActivity": "Only if there has been no activity (comments or changes by people) for that long",
       "statusAgeSummary": "Runs daily at {{time}} ({{timezone}}) for each ticket that has been in the chosen status for the set number of days",
-      "saving": "Saving...",
       "saveSettings": "Save Settings"
     },
     "stepPanel": {
@@ -1046,6 +1047,10 @@
       "assets.set_maintenance_paused": {
         "label": "Pause or Resume Asset Maintenance",
         "description": "Pause or resume a maintenance plan."
+      },
+      "assets.find": {
+        "label": "Find Assets",
+        "description": "Select the devices matching a condition — pending patches, failed patches, agent status, stale check-in, reboot age, warranty, disk utilisation or antivirus status."
       }
     },
     "validation": {
@@ -1165,6 +1170,10 @@
           "label": "Ticket",
           "description": "Ticket actions"
         },
+        "asset": {
+          "label": "Asset",
+          "description": "Select the devices matching a condition, such as pending patches or a stale check-in."
+        },
         "contact": {
           "label": "Contact",
           "description": "Contact actions"
@@ -1193,6 +1202,10 @@
           "label": "CRM",
           "description": "CRM actions"
         },
+        "activities": {
+          "label": "Activities",
+          "description": "Resolve user activity groups and file activities like tickets into them."
+        },
         "transform": {
           "label": "Transform",
           "description": "Transform actions"
@@ -1208,6 +1221,10 @@
         "maintenance": {
           "label": "Maintenance",
           "description": "Find asset maintenance, create linked tickets, complete or skip occurrences, and pause or resume plans."
+        },
+        "tags": {
+          "label": "Tags",
+          "description": "Add or remove tags on tickets, clients, contacts, and other taggable records."
         }
       },
       "noMatches": {
@@ -1273,6 +1290,7 @@
       "autoPauseFailureRate": "Auto-pause on failure rate",
       "failureRateThreshold": "Failure rate threshold",
       "minRunsBeforeAutoPause": "Min runs before auto-pause",
+      "autoPausedNotice": "Paused automatically after {{rate}}% failures ({{failed}} of {{finished}} runs).",
       "resizeHint": "Drag to resize. Double-click to widen or narrow."
     },
     "trigger": {
@@ -1456,7 +1474,6 @@
         "not_contains_ci": "does not contain, ignoring case",
         "starts_with": "starts with",
         "ends_with": "ends with",
-        "not_contains": "does not contain",
         "not_starts_with": "does not start with",
         "not_ends_with": "does not end with",
         "is_empty": "is empty",
@@ -1698,7 +1715,6 @@
   },
   "taskInbox": {
     "title": "Task Inbox",
-    "backToList": "← Back to Task List",
     "tabs": {
       "pending": "Pending",
       "claimed": "Claimed",
@@ -1793,8 +1809,7 @@
   },
   "embeddedTaskInbox": {
     "title": "My Tasks",
-    "viewAll": "View All",
-    "backToTasks": "← Back to Tasks"
+    "viewAll": "View All"
   },
   "actionButton": {
     "processing": "Processing...",
@@ -2225,7 +2240,6 @@
     },
     "actions": {
       "replay": "Replay",
-      "cancel": "Cancel",
       "refresh": "Refresh"
     },
     "status": {
@@ -2396,8 +2410,7 @@
       "workflows": "Workflows",
       "runs": "Runs",
       "currentRunOf": "{{workflow}} run",
-      "currentRun": "Run {{id}}",
-      "backToWorkflow": "Back to workflow"
+      "currentRun": "Run {{id}}"
     },
     "title": "Workflow Run Studio",
     "communityEdition": {
@@ -2423,8 +2436,6 @@
       "resume": "Resume",
       "delete": "Delete",
       "cancel": "Cancel",
-      "saving": "Saving…",
-      "saveChanges": "Save Changes",
       "create": "Create Schedule",
       "rowMenu": "Schedule actions for {{name}}"
     },

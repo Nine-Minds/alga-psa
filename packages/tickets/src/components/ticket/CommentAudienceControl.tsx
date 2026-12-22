@@ -21,10 +21,30 @@ export function useComposerAudiences(): readonly ComposerAudience[] | null {
   return audiences && audiences.length > 0 ? audiences : null;
 }
 
-/** The audience a fresh composer starts on, if the data source names one that it offers. */
+/** Narrowest first: the default never reaches further than the author has to choose to. */
+const NARROWEST_FIRST: readonly CommentAudience[] = ['organization_private', 'shared_it', 'requester'];
+
+/**
+ * The audience a composer starts on among those it offers: the data source's own default when it is offered,
+ * otherwise the narrowest offered (Private, then Shared IT, then Requester). Null only when nothing is offered.
+ */
+export function defaultAudienceAmong<A extends CommentAudience>(
+  offered: readonly A[],
+  preferred?: CommentAudience | null,
+): A | null {
+  if (preferred && (offered as readonly CommentAudience[]).includes(preferred)) return preferred as A;
+  return (NARROWEST_FIRST.find((audience) => (offered as readonly CommentAudience[]).includes(audience)) as A | undefined) ?? null;
+}
+
+/** The audience a fresh composer starts on: the data source's default, or the narrowest audience it offers. */
 export function useDefaultComposerAudience(): ComposerAudience | null {
   const { audiences, defaultAudience } = useTicketDataSource().conversation;
-  return defaultAudience && audiences?.includes(defaultAudience) ? defaultAudience : null;
+  return defaultAudienceAmong(audiences ?? [], defaultAudience);
+}
+
+/** The data source's named default, unresolved; for a composer that offers a narrowed list (a resolution). */
+export function usePreferredComposerAudience(): ComposerAudience | null {
+  return useTicketDataSource().conversation.defaultAudience ?? null;
 }
 
 export const nativeComposerAudiences = (audiences: readonly ComposerAudience[]): NativeComposerAudience[] =>
@@ -72,7 +92,7 @@ interface CommentAudienceSelectProps {
   disabled?: boolean;
 }
 
-/** Audience picker for the composer. Without a data-source default the author must choose (fail-closed). */
+/** Audience picker for the composer. Its value starts on `defaultAudienceAmong`; with no value the author must choose (fail-closed). */
 export function CommentAudienceSelect({ id, audiences, value, onChange, disabled }: CommentAudienceSelectProps) {
   const { t } = useTranslation('features/tickets');
   const labelOf = useAudienceLabels();

@@ -71,6 +71,7 @@ vi.mock('@alga-psa/ui', () => ({
 }));
 
 vi.mock('@alga-psa/ui/context', () => ({
+  useStopwatch: () => ({ session: null, refresh: async () => undefined }),
   useSchedulingCallbacks: () => ({
     launchTimeEntry: launchTimeEntryMock,
     launchScheduleEntry: vi.fn(),
@@ -457,12 +458,21 @@ describe('TicketDetails bundle propagation confirmation', () => {
 
     fireEvent.click(confirmButton);
 
+    // The resolution and the close are one write, so the propagation choice rides on it.
     await waitFor(() => {
-      expect(updateTicketWithCacheMock).toHaveBeenCalledWith(
+      expect(addTicketCommentWithCacheMock).toHaveBeenCalledWith(
         'ticket-1',
-        { status_id: 'status-closed' },
-        expect.objectContaining({ propagateToChildren: true }),
+        expect.any(String),
+        false,
+        true,
+        true,
+        expect.anything(),
+        null,
+        undefined,
+        undefined,
+        expect.objectContaining({ statusId: 'status-closed', propagateToChildren: true }),
       );
     });
+    expect(updateTicketWithCacheMock).not.toHaveBeenCalled();
   });
 });

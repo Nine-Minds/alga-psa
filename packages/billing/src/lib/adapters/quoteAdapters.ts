@@ -136,6 +136,9 @@ const mapQuoteItemToViewModel = (
     tax_rate: item.tax_rate ?? null,
     location_id: locationId,
     location: resolvedLocation,
+    // Filled by attachQuoteLineImages when the layout shows pictures.
+    image_url: null,
+    image_alt: item.description,
   };
 };
 

@@ -1,8 +1,6 @@
 {
   "common": {
     "actions": {
-      "save": "Save Settings",
-      "saving": "Saving...",
       "reset": "Reset",
       "refresh": "Refresh",
       "close": "Close",
@@ -330,7 +328,8 @@
     },
     "badges": {
       "active": "Active",
-      "inactive": "Inactive"
+      "inactive": "Inactive",
+      "priorityNotOnBoard": "Priority not on this board"
     },
     "fields": {
       "board": "Board:",
@@ -466,7 +465,6 @@
       }
     },
     "workspace": {
-      "backToLibrary": "Back to library",
       "updatedWithAssignments": "Updated {{date}} · {{count}} active assignment(s)",
       "eyebrow": "Bundle workspace",
       "fallbackBundleName": "Selected bundle",
@@ -561,8 +559,7 @@
       "groupEmpty": "No {{target}} assignments.",
       "statusActions": {
         "disable": "Disable",
-        "enable": "Enable",
-        "saving": "Saving..."
+        "enable": "Enable"
       },
       "statusLabels": {
         "active": "active",
@@ -676,7 +673,6 @@
       "empty": "No clients. A user with an empty portfolio is denied everything a client portfolio rule covers.",
       "removeClient": "Remove {{client}}",
       "save": "Save portfolio",
-      "saving": "Saving...",
       "saved": "Client portfolio saved.",
       "errors": {
         "load": "Failed to load the client portfolio.",

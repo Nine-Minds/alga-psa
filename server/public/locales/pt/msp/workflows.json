@@ -143,6 +143,7 @@
     }
   },
   "runDetails": {
+    "invalidInteractionType": "O tipo de interação selecionado não está disponível. Escolha outro tipo.",
     "common": {
       "emptyValue": "-"
     },
@@ -535,7 +536,9 @@
         "renewal": "a data de decisão de renovação do contrato",
         "contractEnd": "a data de término do contrato",
         "warrantyEnd": "a data de término da garantia do ativo",
+        "licenseExpiration": "a data de expiração da licença (ou a data do lembrete)",
         "maintenanceDue": "a data de vencimento da manutenção do ativo",
+        "checkinDue": "a data prevista de devolução do ativo",
         "ticketDueDate": "a data de vencimento do ticket",
         "ticketStatusAge": "o dia em que o ticket atinge o número de dias no status"
       }
@@ -567,8 +570,7 @@
       "exportCsv": "Exportar CSV",
       "exportJson": "Exportar JSON",
       "close": "Fechar",
-      "viewRunDetails": "Ver detalhes da execução",
-      "backToEvents": "Voltar aos eventos"
+      "viewRunDetails": "Ver detalhes da execução"
     },
     "table": {
       "schemaConflict": "catálogo ≠ submissão",
@@ -630,8 +632,7 @@
     },
     "actions": {
       "refresh": "Atualizar",
-      "loadMore": "Carregar mais",
-      "backToList": "Voltar às mensagens com falha"
+      "loadMore": "Carregar mais"
     },
     "table": {
       "columns": {
@@ -721,10 +722,8 @@
       }
     },
     "toolbar": {
-      "backToList": "Voltar aos fluxos de trabalho",
       "newWorkflow": "Novo fluxo de trabalho",
       "saveDraft": "Salvar rascunho",
-      "saving": "Salvando...",
       "publish": "Publicar",
       "publishing": "Publicando...",
       "run": "Correr",
@@ -741,6 +740,7 @@
       "pauseTitle": "Ativo: novos eventos iniciam execuções. Clique para pausar.",
       "pausedBadge": "Pausado",
       "activeBadge": "Ativo",
+      "autoPausedTitle": "Pausado automaticamente após {{rate}}% de falhas ({{failed}} de {{finished}} execuções). Clique para ativá-lo.",
       "runPausedReason": "Pausado: retome o fluxo de trabalho para executá-lo.",
       "pauseTitleDate": "Ativo: as execuções começam nas datas que este fluxo de trabalho monitora. Clique para pausar.",
       "resumeTitleDate": "Pausado: as datas monitoradas não iniciam execuções. Clique para ativá-lo.",
@@ -798,7 +798,9 @@
       "dateSourceRenewal": "Data de decisão de renovação do contrato",
       "dateSourceContractEnd": "Data de término do contrato",
       "dateSourceWarranty": "Fim da garantia do ativo",
+      "dateSourceLicenseExpiration": "Expiração da licença",
       "dateSourceMaintenanceDue": "Manutenção do ativo vencida",
+      "dateSourceCheckinDue": "Devolução do ativo vencida",
       "dateOffset": "Dias",
       "dateDirection": "Momento",
       "before": "Antes",
@@ -835,7 +837,6 @@
       "statusAgeRepeatEvery": "Repetir a cada (dias)",
       "statusAgeNoActivity": "Somente se não houve atividade (comentários ou alterações feitas por pessoas) nesse período",
       "statusAgeSummary": "Executa diariamente às {{time}} ({{timezone}}) para cada ticket que esteja no status escolhido pelo número de dias definido",
-      "saving": "Salvando...",
       "saveSettings": "Salvar configurações"
     },
     "stepPanel": {
@@ -1046,6 +1047,10 @@
       "assets.set_maintenance_paused": {
         "label": "Pausar ou retomar manutenção",
         "description": "Pause ou retome um plano de manutenção."
+      },
+      "assets.find": {
+        "label": "Pesquisar ativos",
+        "description": "Selecione os dispositivos que atendem a uma condição: patches pendentes, patches com falha, status do agente, última conexão desatualizada, tempo desde a última reinicialização, garantia, uso do disco ou status do antivírus."
       }
     },
     "validation": {
@@ -1165,6 +1170,10 @@
           "label": "Ticket",
           "description": "Ações de tickets"
         },
+        "asset": {
+          "label": "Ativo",
+          "description": "Selecione os dispositivos que atendem a uma condição, como patches pendentes ou uma última conexão desatualizada."
+        },
         "contact": {
           "label": "Contato",
           "description": "Ações de contato"
@@ -1193,6 +1202,10 @@
           "label": "CRM",
           "description": "Ações de CRM"
         },
+        "activities": {
+          "label": "Atividades",
+          "description": "Resolva os grupos de atividades dos usuários e arquive nelas atividades como tickets."
+        },
         "transform": {
           "label": "Transformar",
           "description": "Transformar ações"
@@ -1208,6 +1221,10 @@
         "maintenance": {
           "label": "Manutenção",
           "description": "Encontre manutenções, associe tickets, conclua ou ignore ocorrências e pause ou retome planos."
+        },
+        "tags": {
+          "label": "Etiquetas",
+          "description": "Adicione ou remova etiquetas em tickets, clientes, contatos e outros registros com etiquetas."
         }
       },
       "noMatches": {
@@ -1273,6 +1290,7 @@
       "autoPauseFailureRate": "Pausa automática na taxa de falha",
       "failureRateThreshold": "Limite de taxa de falha",
       "minRunsBeforeAutoPause": "Mínimo de execuções antes da pausa automática",
+      "autoPausedNotice": "Pausado automaticamente após {{rate}}% de falhas ({{failed}} de {{finished}} execuções).",
       "resizeHint": "Arraste para redimensionar. Clique duas vezes para alargar ou estreitar."
     },
     "trigger": {
@@ -1456,7 +1474,6 @@
         "not_contains_ci": "não contém sem distinção entre maiúsculas e minúsculas",
         "starts_with": "começa com",
         "ends_with": "termina com",
-        "not_contains": "não contém",
         "not_starts_with": "não começa com",
         "not_ends_with": "não termina com",
         "is_empty": "está vazio",
@@ -1698,7 +1715,6 @@
   },
   "taskInbox": {
     "title": "Caixa de entrada de tarefas",
-    "backToList": "← Voltar para Lista de Tarefas",
     "tabs": {
       "pending": "Pendente",
       "claimed": "Reivindicado",
@@ -1793,8 +1809,7 @@
   },
   "embeddedTaskInbox": {
     "title": "Minhas tarefas",
-    "viewAll": "Ver tudo",
-    "backToTasks": "← Voltar para Tarefas"
+    "viewAll": "Ver tudo"
   },
   "actionButton": {
     "processing": "Processamento...",
@@ -2225,7 +2240,6 @@
     },
     "actions": {
       "replay": "Repetir",
-      "cancel": "Cancelar",
       "refresh": "Atualizar"
     },
     "status": {
@@ -2396,8 +2410,7 @@
       "workflows": "Fluxos de trabalho",
       "runs": "Execuções",
       "currentRunOf": "Execução de {{workflow}}",
-      "currentRun": "Execução {{id}}",
-      "backToWorkflow": "Voltar ao fluxo de trabalho"
+      "currentRun": "Execução {{id}}"
     },
     "title": "Estúdio de execução de fluxo de trabalho",
     "communityEdition": {
@@ -2423,8 +2436,6 @@
       "resume": "Retomar",
       "delete": "Excluir",
       "cancel": "Cancelar",
-      "saving": "Salvando…",
-      "saveChanges": "Salvar alterações",
       "create": "Criar cronograma",
       "rowMenu": "Agendar ações para {{name}}"
     },

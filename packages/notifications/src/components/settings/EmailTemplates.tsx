@@ -5,6 +5,7 @@ import { useState, useEffect, useCallback, useLayoutEffect, useMemo, useRef } fr
 import { createPortal } from "react-dom";
 import { useSession } from "next-auth/react";
 import { Button } from "@alga-psa/ui/components/Button";
+import { FormActions } from "@alga-psa/ui/components/FormActions";
 import { Dialog, DialogContent } from "@alga-psa/ui/components/Dialog";
 import { Input } from "@alga-psa/ui/components/Input";
 import { Label } from "@alga-psa/ui/components/Label";
@@ -71,7 +72,8 @@ const LANGUAGE_NAMES: Record<string, string> = {
   'it': 'Italian',
   'pl': 'Polish',
   'pt': 'Portuguese',
-  'sv': 'Swedish'
+  'sv': 'Swedish',
+  'af': 'Afrikaans'
 };
 
 // Row types for flat list
@@ -280,14 +282,6 @@ export function EmailTemplates() {
     );
   }
 
-  // Helper to format template names for display
-  function formatTemplateName(name: string): string {
-    return name
-      .split('-')
-      .map((word): string => word.charAt(0).toUpperCase() + word.slice(1))
-      .join(' ');
-  }
-
   // Group templates by category (filtered by selected languages)
   const templatesByCategory = templates.systemTemplates.reduce((acc, systemTemplate) => {
     const tenantTemplate = templates.tenantTemplates.find(
@@ -341,7 +335,7 @@ export function EmailTemplates() {
             id: `tpl_${systemTemplate.id}`,
             type: 'template',
             name: systemTemplate.name,
-            displayName: formatTemplateName(systemTemplate.name),
+            displayName: formatTemplateName(systemTemplate.name, t),
             category,
             systemTemplate,
             tenantTemplate,
@@ -379,7 +373,7 @@ export function EmailTemplates() {
                 )}
               </div>
               <span className="font-semibold text-gray-700">
-                {value}
+                {value === 'Reports' ? t('notifications.templateVariables.enums.categories.reports') : value}
               </span>
               <span className="ml-2 text-sm text-gray-500">
                 {t('notifications.emailTemplatesUi.list.templateCount', { defaultValue: '({{templateCount}} templates)', templateCount: (record as CategoryRow).templateCount })}
@@ -685,7 +679,7 @@ function ViewTemplateDialog({
       className="max-w-6xl"
       // The `title` prop, not a child DialogTitle: only the prop fills the drag
       // handle, which otherwise shows an empty grab bar above the heading.
-      title={t('notifications.emailTemplatesUi.view.title', { defaultValue: 'Standard Template: {{name}}', name: formatTemplateName(template.name) })}
+      title={t('notifications.emailTemplatesUi.view.title', { defaultValue: 'Standard Template: {{name}}', name: formatTemplateName(template.name, t) })}
       footer={footer}
     >
       <DialogContent className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_22rem]">
@@ -1003,7 +997,15 @@ function EditTemplateDialog({
   };
 
   const footer = (
-    <div className="flex justify-end space-x-2">
+    <FormActions
+      id="email-template"
+      cancelId="cancel-edit-dialog-btn"
+      saveId="save-template-btn"
+      mode="edit"
+      isSaving={isSaving}
+      onCancel={onClose}
+      onSave={() => (document.getElementById('edit-template-form') as HTMLFormElement | null)?.requestSubmit()}
+    >
       <Button
         id="send-test-email-edit-btn"
         type="button"
@@ -1015,18 +1017,7 @@ function EditTemplateDialog({
         <Send className="h-4 w-4" />
         {sendingTest ? t('notifications.emailTemplatesUi.actions.sending', 'Sending...') : t('notifications.emailTemplatesUi.actions.sendTest', 'Send Test Email')}
       </Button>
-      <Button id="cancel-edit-dialog-btn" type="button" onClick={onClose} variant="outline">
-        {t('notifications.emailTemplatesUi.actions.cancel', 'Cancel')}
-      </Button>
-      <Button
-        id="save-template-btn"
-        type="button"
-        disabled={isSaving}
-        onClick={() => (document.getElementById('edit-template-form') as HTMLFormElement | null)?.requestSubmit()}
-      >
-        {isSaving ? t('notifications.emailTemplatesUi.actions.saving', 'Saving...') : t('notifications.emailTemplatesUi.actions.save', 'Save')}
-      </Button>
-    </div>
+    </FormActions>
   );
 
   return (
@@ -1036,7 +1027,7 @@ function EditTemplateDialog({
       className="max-w-[92rem]"
       // The `title` prop, not a child DialogTitle: only the prop fills the drag
       // handle, which otherwise shows an empty grab bar above the heading.
-      title={t('notifications.emailTemplatesUi.edit.title', { defaultValue: 'Edit Custom Template: {{name}}', name: formatTemplateName(template?.name ?? '') })}
+      title={t('notifications.emailTemplatesUi.edit.title', { defaultValue: 'Edit Custom Template: {{name}}', name: formatTemplateName(template?.name ?? '', t) })}
       footer={footer}
     >
       <form id="edit-template-form" onSubmit={handleSubmit}>
@@ -1186,7 +1177,8 @@ function EditTemplateDialog({
   );
 }
 
-function formatTemplateName(name: string): string {
+function formatTemplateName(name: string, t: (key: string) => string): string {
+  if (name === 'scheduled-report') return t('notifications.templateVariables.scheduledReport.title');
   return name
     .split('-')
     .map((word): string => word.charAt(0).toUpperCase() + word.slice(1))

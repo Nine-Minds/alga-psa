@@ -63,7 +63,7 @@ export const ContactNotesPanel: React.FC<ContactNotesPanelProps> = ({
             ) : (
               <Save size={14} />
             )}
-            {t('common.actions.save', { defaultValue: 'Save' })}
+            {t('common:actions.save')}
           </Button>
         </div>
       </CardHeader>

@@ -17,6 +17,11 @@ vi.mock("@alga-psa/billing/actions/billingAndTax", () => ({
   ),
 }));
 
+const withRawKnex = (impl: (tableName: string) => any) =>
+  Object.assign(vi.fn().mockImplementation(impl), {
+    raw: vi.fn((sql: string) => sql),
+  });
+
 const buildQuery = (firstResult: any, selectResult: any = []) => {
   const builder: any = {};
   builder.where = vi.fn().mockImplementation((condition: any) => {
@@ -108,7 +113,7 @@ const installFixedChargeMocks = (
     calculateTax: () => ({ taxRate: 0, taxAmount: 0 }),
   });
 
-  (engine as any).knex = vi.fn().mockImplementation((tableName: string) => {
+  (engine as any).knex = withRawKnex((tableName: string) => {
     if (tableName === "contract_pricing_schedules") {
       if (options.scheduleRate === undefined || options.scheduleRate === null) {
         return buildQuery(null);
@@ -174,6 +179,7 @@ const installRecurringRolloutGuardHarness = (
     billingCycle: "monthly",
   });
   vi.spyOn(engine as any, "calculateMaterialCharges").mockResolvedValue([]);
+  vi.spyOn(engine as any, "calculateTicketFixedFeeCharges").mockResolvedValue([]);
   vi.spyOn(engine as any, "calculateFixedPriceCharges").mockResolvedValue([]);
   vi.spyOn(engine as any, "calculateTimeBasedCharges").mockResolvedValue([]);
   vi.spyOn(engine as any, "calculateUsageBasedCharges").mockResolvedValue([]);
@@ -204,7 +210,7 @@ const installRecurringRolloutGuardHarness = (
     }),
   );
 
-  (engine as any).knex = vi.fn().mockImplementation((tableName: string) => {
+  (engine as any).knex = withRawKnex((tableName: string) => {
     if (tableName === "clients") {
       return buildQuery({
         client_id: "client-1",
@@ -243,6 +249,7 @@ const installPersistedRecurringExecutionHarness = (
     clientContractLines,
   );
   vi.spyOn(engine as any, "calculateMaterialCharges").mockResolvedValue([]);
+  vi.spyOn(engine as any, "calculateTicketFixedFeeCharges").mockResolvedValue([]);
   vi.spyOn(engine as any, "calculateFixedPriceCharges").mockResolvedValue([]);
   vi.spyOn(engine as any, "calculateTimeBasedCharges").mockResolvedValue([]);
   vi.spyOn(engine as any, "calculateUsageBasedCharges").mockResolvedValue([]);
@@ -273,7 +280,7 @@ const installPersistedRecurringExecutionHarness = (
     }),
   );
 
-  (engine as any).knex = vi.fn().mockImplementation((tableName: string) => {
+  const knex: any = vi.fn().mockImplementation((tableName: string) => {
     if (tableName === "clients") {
       return buildQuery({
         client_id: "client-1",
@@ -286,6 +293,11 @@ const installPersistedRecurringExecutionHarness = (
 
     return buildQuery(null);
   });
+  // The hour-block draw/coverage lookups resolve the block's owner on the
+  // work date through blockOwnerAtDate, which wraps its COALESCE in
+  // knex.raw — unneeded before the owner could change mid-term.
+  knex.raw = vi.fn().mockImplementation((sql: string, bindings?: any[]) => ({ sql, bindings }));
+  (engine as any).knex = knex;
 };
 
 describe("BillingEngine billing timing", () => {
@@ -891,7 +903,7 @@ describe("BillingEngine billing timing", () => {
     vi.spyOn(engine as any, "getBillingCycle").mockResolvedValue("monthly");
     expect((engine as any).resolveServicePeriod).toBeUndefined();
 
-    (engine as any).knex = vi.fn().mockImplementation((tableName: string) => {
+    (engine as any).knex = withRawKnex((tableName: string) => {
       if (tableName === "contract_pricing_schedules") {
         return buildQuery(null);
       }
@@ -1162,7 +1174,7 @@ describe("BillingEngine billing timing", () => {
       isTaxable: false,
     });
 
-    (engine as any).knex = vi.fn().mockImplementation((tableName: string) => {
+    (engine as any).knex = withRawKnex((tableName: string) => {
       if (tableName === "contract_pricing_schedules") {
         return buildQuery(null);
       }
@@ -1257,7 +1269,7 @@ describe("BillingEngine billing timing", () => {
       isTaxable: false,
     });
 
-    (engine as any).knex = vi.fn().mockImplementation((tableName: string) => {
+    (engine as any).knex = withRawKnex((tableName: string) => {
       if (tableName === "contract_pricing_schedules") {
         return buildQuery(null);
       }
