@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
-import { Button } from '@alga-psa/ui/components/Button';
+import BackNav from '@alga-psa/ui/components/BackNav';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import Spinner from '@alga-psa/ui/components/Spinner';
@@ -14,6 +14,7 @@ import MigrationPreflightPanel from './MigrationPreflightPanel';
 import MigrationRunPanel from './MigrationRunPanel';
 import MigrationResultsPanel from './MigrationResultsPanel';
 import MigrationPullPanel from './MigrationPullPanel';
+import TenantImportPanel from './TenantImportPanel';
 import { translateConversionDiagnostic } from './migrationConversionMessages';
 import { translateMigrationMessage } from './migrationMessages';
 import {
@@ -26,7 +27,7 @@ import {
   migrationDisplayErrorMessage,
   type MigrationDisplayError,
   migrationFailureMessage,
-  migrationOutcomeBadge,
+  migrationJobBadge,
   migrationStepForState,
   migrationStepsAvailable,
   type MigrationStep,
@@ -86,7 +87,10 @@ const MigrationJobDetail = ({ migrationJobId, onBack }: MigrationJobDetailProps)
   // Poll while the job is in a state that changes on its own (inspecting,
   // preflighting, queued, applying).
   useEffect(() => {
-    if (!details || !isMigrationStateTransient(details.state)) {
+    const moving = details?.tenantImport
+      ? ['checking', 'running'].includes(details.tenantImport)
+      : Boolean(details && isMigrationStateTransient(details.state));
+    if (!moving) {
       return;
     }
     const interval = setInterval(() => {
@@ -137,30 +141,29 @@ const MigrationJobDetail = ({ migrationJobId, onBack }: MigrationJobDetailProps)
     return (
       <Card>
         <CardContent className="space-y-4 pt-6">
+          <BackNav id="amp-job-error-back-button" onBack={onBack} backTo="migrations" />
           <Alert variant="destructive">
             <AlertDescription>{loadError ? migrationDisplayErrorMessage(loadError, t) : t('importExport.migration.errors.jobNotFound', { defaultValue: 'Migration job not found.' })}</AlertDescription>
           </Alert>
-          <Button id="amp-job-error-back-button" variant="outline" onClick={onBack}>
-            {t('importExport.migration.actions.back', { defaultValue: 'Back to migrations' })}
-          </Button>
         </CardContent>
       </Card>
     );
   }
 
-  const badge = migrationOutcomeBadge(details.state, details.entityCounts, t);
+  const badge = migrationJobBadge(details, t);
   const isPullStage = isMigrationPullStage(details);
   const showPullRecord = details.sourceOrigin === 'pull' && !isPullStage && Boolean(details.pullProgress);
 
   return (
     <div className="space-y-6">
+      <BackNav id="amp-back-to-jobs-button" onBack={onBack} backTo="migrations" />
       {loadError && (
         <Alert variant="destructive">
           <AlertDescription>{migrationDisplayErrorMessage(loadError, t)}</AlertDescription>
         </Alert>
       )}
       <Card>
-        <CardHeader className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
+        <CardHeader>
           <div className="space-y-1">
             <div className="flex flex-wrap items-center gap-2">
               <CardTitle>{details.sourceFileName}</CardTitle>
@@ -178,9 +181,6 @@ const MigrationJobDetail = ({ migrationJobId, onBack }: MigrationJobDetailProps)
                 : t('importExport.migration.detail.uploaded', { defaultValue: 'Uploaded {{timestamp}}', timestamp: formatMigrationTimestamp(details.createdAt, i18n.language) })}`}
             </CardDescription>
           </div>
-          <Button id="amp-back-to-jobs-button" variant="outline" onClick={onBack} className="w-full md:w-auto">
-            {t('importExport.migration.actions.back', { defaultValue: 'Back to migrations' })}
-          </Button>
         </CardHeader>
         <CardContent className="space-y-6">
           {/*
@@ -194,6 +194,8 @@ const MigrationJobDetail = ({ migrationJobId, onBack }: MigrationJobDetailProps)
           {isPullStage && <MigrationPullPanel details={details} onStateChanged={handleStateChanged} />}
           {isPullStage ? null : details.state === 'rejected' ? (
             <RejectionPanel details={details} />
+          ) : details.tenantImport ? (
+            <TenantImportPanel details={details} onStateChanged={handleStateChanged} />
           ) : details.state === 'failed' && details.failureCode ? (
             // A preparation failure is not a run that went wrong: there is no
             // staged data to configure or report on, only a reason.

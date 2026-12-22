@@ -624,7 +624,8 @@
       "viewPayments": "Betalingen"
     },
     "status": {
-      "finalized": "Afgerond"
+      "finalized": "Afgerond",
+      "voided": "Geannuleerd"
     },
     "empty": {
       "title": "Geen definitieve facturen",
@@ -1022,7 +1023,6 @@
   },
   "templateEditor": {
     "actions": {
-      "back": "Terug naar Factuurlay-outs",
       "cancel": "Annuleren",
       "save": "Sjabloon opslaan",
       "saving": "Opslaan...",
@@ -3066,7 +3066,6 @@
         "templateName": "Sjabloon voor {{type}}"
       },
       "actions": {
-        "back": "Terug naar {{type}}-indelingen",
         "labelSettings": "Labelinstellingen",
         "save": "Indeling opslaan"
       },

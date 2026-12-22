@@ -1102,6 +1102,7 @@
       "summary": "Stel die volgende foute reg:",
       "serviceNameRequired": "’n Diensnaam word vereis.",
       "serviceTypeRequired": "’n Dienstipe word vereis.",
+      "currencyRequired": "Kies ’n geldeenheid of wag totdat die verstekgeldeenheid gelaai is.",
       "priceRequired": "Minstens een prys word vereis.",
       "billingMethodRequired": "’n Faktureringsmetode word vereis.",
       "skuRequiredForHardware": "’n SKU word vir hardeware vereis.",

@@ -203,7 +203,6 @@
     "clientSinceHelper": "Beginn der Geschäftsbeziehung. Bleibt das Feld leer, wird das Datum verwendet, an dem dieser Kunde hier angelegt wurde.",
     "clientSincePlaceholder": "Anlagedatum dieses Kunden",
     "title": "Kundendaten",
-    "backToClients": "Zurück zu Kunden",
     "openInNewTab": "In neuem Tab öffnen",
     "addTicket": "Ticket hinzufügen",
     "details": "Details",
@@ -1155,7 +1154,6 @@
     "mapFieldsTitle": "Ordnen Sie Clientfelder CSV-Spalten zu",
     "mapFieldsDescription": "Wählen Sie aus, welche CSV-Spalte die Daten für jedes Kundenfeld enthält. Mit * gekennzeichnete Felder sind Pflichtfelder.",
     "previewTitle": "Vorschau des Imports",
-    "importComplete": "Import abgeschlossen",
     "downloadTemplate": "CSV-Vorlage herunterladen",
     "replaceExisting": "Daten für bestehende Kunden ersetzen",
     "skipInvalidRecords": "Ungültige Datensätze überspringen",
@@ -1186,16 +1184,27 @@
     "exists": "Existiert",
     "email": "E-Mail",
     "clientName": "Kundenname",
-    "importCompleteMessage": "{{count}}-Clients wurden erfolgreich importiert",
-    "importCompleteWithErrors": "Import mit Fehlern abgeschlossen",
-    "importResultSummary": "{{created}} erstellt, {{updated}} aktualisiert, {{skipped}} übersprungen, {{failed}} fehlgeschlagen",
-    "skippedExistingMessage": "{{count}} Clients wurden übersprungen, da sie bereits existieren. Aktivieren Sie „Bestehende Clients aktualisieren“, um sie zu überschreiben.",
-    "error": "Fehler",
     "updateExistingTitle": "Bestehende Clients aktualisieren",
     "updateExistingMessage": "{{count}} Clients sind bereits vorhanden. Möchten Sie sie mit den neuen Daten aktualisieren?",
     "invalidRowsBlocked": "Korrigieren Sie {{count}} ungültige Zeilen oder aktivieren Sie „Ungültige Datensätze überspringen“, bevor Sie importieren.",
     "noValidRows": "Es sind keine gültigen Kundenzeilen zum Importieren vorhanden.",
-    "serverFailures": "{{failed}} von {{total}} Kunden konnten nicht importiert werden. Prüfen Sie die nachstehenden Zeilenprobleme."
+    "rows": {
+      "nameRequired": "Der Kundenname ist erforderlich",
+      "nameAmbiguous": "Mehrere Kunden heißen {{name}}, nur mit anderer Groß- und Kleinschreibung",
+      "alreadyExists": "Ein Kunde mit dem Namen {{name}} ist bereits vorhanden",
+      "created": "Kunde erstellt",
+      "updated": "Kunde aktualisiert",
+      "phoneInvalid": "Bitte geben Sie eine gültige Telefonnummer ein",
+      "extensionInvalid": "Bitte geben Sie eine gültige Durchwahl ein",
+      "unknownCountry": "Unbekanntes Land: {{value}}",
+      "clientSinceInvalid": "„Kunde seit“ muss ein Datum im Format JJJJ-MM-TT sein",
+      "clientTypeInvalid": "Der Kundentyp muss „company“ oder „individual“ sein",
+      "nameTaken": "Dieser Kundenname wird bereits verwendet",
+      "nameTooLong": "Der Kundenname darf höchstens {{max}} Zeichen lang sein",
+      "emailTooLong": "Die E-Mail-Adresse darf höchstens {{max}} Zeichen lang sein",
+      "websiteTooLong": "Die Website-URL darf höchstens {{max}} Zeichen lang sein",
+      "invalidData": "Diese Zeile enthält einen Wert, der nicht gespeichert werden kann"
+    }
   },
   "clientsList": {
     "name": "Name",
@@ -1758,10 +1767,6 @@
         "delete": {
           "label": "Interaktion löschen",
           "helper": "Diese Interaktion dauerhaft löschen"
-        },
-        "back": {
-          "label": "Zurück",
-          "helper": "Zur vorherigen Ansicht zurückkehren"
         },
         "addTicket": {
           "label": "Ticket hinzufügen",

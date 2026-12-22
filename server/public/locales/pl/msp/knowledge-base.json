@@ -135,8 +135,7 @@
   },
   "editor": {
     "header": {
-      "untitled": "Artykuł bez tytułu",
-      "back": "Wstecz"
+      "untitled": "Artykuł bez tytułu"
     },
     "actions": {
       "submitForReview": "Prześlij do recenzji",

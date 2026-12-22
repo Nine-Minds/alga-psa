@@ -624,7 +624,8 @@
       "viewPayments": "Pagamenti"
     },
     "status": {
-      "finalized": "Finalizzata"
+      "finalized": "Finalizzata",
+      "voided": "Annullata"
     },
     "empty": {
       "title": "Nessuna fattura definitiva",
@@ -1022,7 +1023,6 @@
   },
   "templateEditor": {
     "actions": {
-      "back": "Torna ai layout di fattura",
       "cancel": "Annulla",
       "save": "Salva modello",
       "saving": "Salvataggio...",
@@ -3066,7 +3066,6 @@
         "templateName": "Modello per {{type}}"
       },
       "actions": {
-        "back": "Torna ai layout di {{type}}",
         "labelSettings": "Impostazioni etichetta",
         "save": "Salva layout"
       },

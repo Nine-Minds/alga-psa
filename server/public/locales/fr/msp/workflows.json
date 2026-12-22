@@ -570,8 +570,7 @@
       "exportCsv": "Exporter en CSV",
       "exportJson": "Exporter en JSON",
       "close": "Fermer",
-      "viewRunDetails": "Voir les détails de l’exécution",
-      "backToEvents": "Retour aux événements"
+      "viewRunDetails": "Voir les détails de l’exécution"
     },
     "table": {
       "schemaConflict": "catalogue ≠ soumission",
@@ -633,8 +632,7 @@
     },
     "actions": {
       "refresh": "Actualiser",
-      "loadMore": "Charger plus",
-      "backToList": "Retour aux messages en échec"
+      "loadMore": "Charger plus"
     },
     "table": {
       "columns": {
@@ -724,7 +722,6 @@
       }
     },
     "toolbar": {
-      "backToList": "Retour aux workflows",
       "newWorkflow": "Nouveau workflow",
       "saveDraft": "Enregistrer le brouillon",
       "saving": "Enregistrement...",
@@ -1842,7 +1839,6 @@
   },
   "taskInbox": {
     "title": "Boîte de tâches",
-    "backToList": "← Retour à la liste",
     "tabs": {
       "pending": "En attente",
       "claimed": "Pris en charge",
@@ -1937,8 +1933,7 @@
   },
   "embeddedTaskInbox": {
     "title": "Mes tâches",
-    "viewAll": "Voir tout",
-    "backToTasks": "← Retour aux tâches"
+    "viewAll": "Voir tout"
   },
   "actionButton": {
     "processing": "Traitement...",
@@ -2540,8 +2535,7 @@
       "workflows": "Workflows",
       "runs": "Exécutions",
       "currentRunOf": "Exécution de {{workflow}}",
-      "currentRun": "Exécution {{id}}",
-      "backToWorkflow": "Retour au workflow"
+      "currentRun": "Exécution {{id}}"
     },
     "title": "Studio d'exécution de workflow",
     "communityEdition": {

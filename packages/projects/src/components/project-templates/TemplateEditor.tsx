@@ -6,6 +6,7 @@ import { extractTaskDescriptionText } from '../../lib/taskRichText';
 import { useRouter } from 'next/navigation';
 import { useTheme } from 'next-themes';
 import { darkenColor } from '@alga-psa/ui/lib/colorUtils';
+import BackNav from '@alga-psa/ui/components/BackNav';
 import { Button } from '@alga-psa/ui/components/Button';
 import { CollapseToggleButton } from '@alga-psa/ui/components/CollapseToggleButton';
 import { Dialog } from '@alga-psa/ui/components/Dialog';
@@ -14,7 +15,6 @@ import { Badge } from '@alga-psa/ui/components/Badge';
 import { Input } from '@alga-psa/ui/components/Input';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import {
-  ArrowLeft,
   Clipboard,
   Trash,
   FileText,
@@ -1183,14 +1183,7 @@ export default function TemplateEditor({ template: initialTemplate, onTemplateUp
         <div className="border-b px-6 py-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-4">
-              <Button
-                id="back-to-templates"
-                variant="soft"
-                onClick={() => router.push('/msp/projects/templates')}
-              >
-                <ArrowLeft className="h-4 w-4 mr-2" />
-                {t('common:actions.back', 'Back')}
-              </Button>
+              <BackNav id="back-to-templates" href="/msp/projects/templates" backTo="projectTemplates" />
               <div className="flex items-center gap-3">
                 <Badge variant="secondary" className="flex items-center gap-1">
                   <FileText className="h-3 w-3" />

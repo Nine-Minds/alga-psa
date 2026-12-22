@@ -1458,7 +1458,6 @@
       "truncated": "Visar {{count}} enheter, saknade och oväntade först; antalen ovan omfattar hela inventeringen.",
       "noLocation": "Alla platser",
       "auditedOn": "Inventerad {{date}}",
-      "backToList": "Tillbaka till inventeringar på plats",
       "unavailable": "Den här inventeringen på plats är inte längre tillgänglig.",
       "sectionEmpty": "Inget i den här listan.",
       "redactedDevice": "En enhet som inte finns i ditt register",

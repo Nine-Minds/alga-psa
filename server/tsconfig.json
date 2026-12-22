@@ -12,6 +12,9 @@
     ],
     "baseUrl": ".",
     "paths": {
+      "@alga-psa/migration-spec": ["../packages/migration-spec/src/index.ts"],
+      "@alga-psa/migration-sdk": ["../packages/migration-sdk/src/index.ts"],
+      "@alga-psa/migration-sources": ["../packages/migration-sources/src/index.ts"],
       "@/empty": [
         "../packages/ee/src"
       ],
@@ -221,6 +224,12 @@
       ],
       "@alga-psa/ee-threecx/*": [
         "../ee/packages/threecx/src/*"
+      ],
+      "@alga-psa/ee-salesbuildr": [
+        "../ee/packages/salesbuildr/src/index.ts"
+      ],
+      "@alga-psa/ee-salesbuildr/*": [
+        "../ee/packages/salesbuildr/src/*"
       ],
       "@alga-psa/ee-yeastar": [
         "../ee/packages/yeastar/src/index.ts"

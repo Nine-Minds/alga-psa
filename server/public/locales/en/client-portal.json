@@ -1458,7 +1458,6 @@
       "truncated": "Showing {{count}} devices, with any missing or unexpected ones first; the counts above cover the whole audit.",
       "noLocation": "All locations",
       "auditedOn": "Audited {{date}}",
-      "backToList": "Back to site audits",
       "unavailable": "This site audit is no longer available.",
       "sectionEmpty": "Nothing in this list.",
       "redactedDevice": "A device that is not in your inventory",

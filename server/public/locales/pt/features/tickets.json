@@ -207,7 +207,6 @@
       "internalHelper": "Ignora também os e-mails e as notificações no aplicativo deles"
     }
   },
-  "backToTickets": "Voltar para Tickets",
   "createNew": "Criar novo ticket",
   "createButton": "Criar ticket de suporte",
   "viewAll": "Ver todos os tickets",
@@ -619,8 +618,7 @@
         "audienceUnresolved": "Escolha quem pode ver este comentário antes de publicá-lo.",
         "unknownOutcome": "Não foi possível confirmar que o comentário foi publicado. Verifique a conversa antes de enviá-lo novamente."
       },
-      "unavailable": "Este ticket não está disponível.",
-      "back": "Voltar aos tickets dos clientes"
+      "unavailable": "Este ticket não está disponível."
     },
     "opener": {
       "openedBy": "Aberto por e-mail de {{sender}}",
@@ -1765,8 +1763,7 @@
   "navigation": {
     "previousTicket": "Ticket anterior",
     "nextTicket": "Próximo ticket",
-    "backTo": "Voltar para",
-    "tickets": "Tickets"
+    "backTo": "Voltar para"
   },
   "debug": {
     "commentMetadata": "Metadados de comentários",
@@ -2793,7 +2790,6 @@
     "editor": {
       "created": "Ticket recorrente criado. Adicione os clientes para os quais ele deve ser executado.",
       "saved": "Ticket recorrente salvo",
-      "back": "Tickets recorrentes",
       "newTitle": "Novo ticket recorrente",
       "archivedNotice": "Este ticket recorrente está arquivado e não pode mais ser alterado.",
       "clientsAfterSave": "Salve primeiro o ticket recorrente e depois adicione os clientes para os quais ele deve ser executado.",
@@ -3119,7 +3115,6 @@
       "add": "Adicionar campo"
     },
     "editor": {
-      "back": "Modelos de tickets",
       "newTitle": "Novo modelo de ticket",
       "created": "Modelo criado",
       "saved": "Modelo guardado",
@@ -3270,7 +3265,6 @@
     },
     "loading": "A carregar…",
     "editor": {
-      "back": "Respostas prontas",
       "newTitle": "Nova resposta pronta",
       "save": "Guardar",
       "saving": "A guardar…",

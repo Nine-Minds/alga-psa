@@ -207,7 +207,6 @@
       "internalHelper": "Ignore aussi leurs e-mails et notifications dans l'application"
     }
   },
-  "backToTickets": "Retour aux tickets",
   "createNew": "Créer un nouveau ticket",
   "createButton": "Créer un ticket d'assistance",
   "viewAll": "Voir tous les tickets",
@@ -619,8 +618,7 @@
         "audienceUnresolved": "Choisissez qui peut voir ce commentaire avant de le publier.",
         "unknownOutcome": "Nous n'avons pas pu confirmer la publication du commentaire. Vérifiez la conversation avant de le renvoyer."
       },
-      "unavailable": "Ce ticket n’est pas disponible.",
-      "back": "Retour aux tickets clients"
+      "unavailable": "Ce ticket n’est pas disponible."
     },
     "opener": {
       "openedBy": "Ouvert par e-mail de {{sender}}",
@@ -1765,8 +1763,7 @@
   "navigation": {
     "previousTicket": "Ticket précédent",
     "nextTicket": "Ticket suivant",
-    "backTo": "Retour à",
-    "tickets": "Tickets"
+    "backTo": "Retour à"
   },
   "debug": {
     "commentMetadata": "Métadonnées des commentaires",
@@ -2793,7 +2790,6 @@
     "editor": {
       "created": "Ticket récurrent créé. Ajoutez les clients pour lesquels il doit s'exécuter.",
       "saved": "Ticket récurrent enregistré",
-      "back": "Tickets récurrents",
       "newTitle": "Nouveau ticket récurrent",
       "archivedNotice": "Ce ticket récurrent est archivé et ne peut plus être modifié.",
       "clientsAfterSave": "Enregistrez d'abord le ticket récurrent, puis ajoutez les clients pour lesquels il doit s'exécuter.",
@@ -3119,7 +3115,6 @@
       "add": "Ajouter un champ"
     },
     "editor": {
-      "back": "Modèles de tickets",
       "newTitle": "Nouveau modèle de ticket",
       "created": "Modèle créé",
       "saved": "Modèle enregistré",
@@ -3270,7 +3265,6 @@
     },
     "loading": "Chargement…",
     "editor": {
-      "back": "Réponses prédéfinies",
       "newTitle": "Nouvelle réponse prédéfinie",
       "save": "Enregistrer",
       "saving": "Enregistrement…",

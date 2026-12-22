@@ -2,7 +2,8 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { ArrowLeft, ChevronRight, RefreshCw } from 'lucide-react';
+import { ChevronRight, RefreshCw } from 'lucide-react';
+import BackNav from '@alga-psa/ui/components/BackNav';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Card } from '@alga-psa/ui/components/Card';
 import { Badge } from '@alga-psa/ui/components/Badge';
@@ -216,6 +217,14 @@ const RunStudioShell: React.FC<RunStudioShellProps> = ({ runId }) => {
               </li>
             </ol>
           </nav>
+          {run?.workflow_id ? (
+            <BackNav
+              id="workflow-run-studio-back-to-workflow"
+              href={`/msp/workflow-editor/${encodeURIComponent(run.workflow_id)}`}
+              backTo="workflow"
+              className="mt-2"
+            />
+          ) : null}
           <div className="mt-2 flex flex-wrap items-center gap-2">
             <h1 className="text-2xl font-semibold text-[rgb(var(--color-text-900))]">
               {t('runStudio.title', { defaultValue: 'Workflow Run Studio' })}
@@ -230,16 +239,6 @@ const RunStudioShell: React.FC<RunStudioShellProps> = ({ runId }) => {
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {run?.workflow_id ? (
-            <Link
-              id="workflow-run-studio-back-to-workflow"
-              className="inline-flex items-center gap-1 rounded-md border border-[rgb(var(--color-border-200))] px-3 py-1.5 text-sm font-medium text-[rgb(var(--color-text-700))] hover:bg-[rgb(var(--color-background))]"
-              href={`/msp/workflow-editor/${encodeURIComponent(run.workflow_id)}`}
-            >
-              <ArrowLeft className="h-4 w-4" />
-              {t('runStudio.navigation.backToWorkflow', { defaultValue: 'Back to workflow' })}
-            </Link>
-          ) : null}
           {lastRefreshedAt ? (
             <span className="text-xs text-[rgb(var(--color-text-500))]">
               {t('runStudio.lastRefreshed', {

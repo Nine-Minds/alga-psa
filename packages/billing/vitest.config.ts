@@ -95,6 +95,7 @@ export default defineConfig({
       // result with its eight cards; listed here for the same reason as its
       // sibling card suites above.
       'src/components/settings/billing/DefaultBillingSettingsProvider.test.tsx',
+      'src/components/settings/billing/QuickAddService.taxSelection.test.tsx',
       'src/components/settings/billing/PriceChangeRolloutDialog.contract.test.tsx',
       // Multi-select bulk actions on the catalog and product lists — listed for
       // the same reason as the suites above.

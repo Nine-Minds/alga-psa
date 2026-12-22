@@ -653,7 +653,6 @@
         "down": "Giù",
         "remove": "Rimuovi",
         "addStatus": "Aggiungi stato",
-        "back": "Torna alle Bacheche",
         "changeBoardType": "Cambia tipo di bacheca"
       },
       "fields": {
@@ -2576,7 +2575,7 @@
   },
   "importExport": {
     "title": "Importa ed esporta area di lavoro",
-    "description": "Configura importazioni, esportazioni e flussi di dati automatizzati da un unico centro di controllo.",
+    "description": "Configura importazioni ed esportazioni dei dati di questo tenant da un unico centro di controllo.",
     "history": {
       "title": "Cronologia importazioni ed esportazioni",
       "description": "Esamini ogni operazione di importazione o esportazione in un unico posto.",
@@ -2594,7 +2593,9 @@
     "tabs": {
       "assetImport": "Importazione asset",
       "assetExport": "Esportazione asset",
-      "templatesAutomation": "Modelli e automazione"
+      "templatesAutomation": "Modelli e automazione",
+      "imports": "Importazioni",
+      "exports": "Esportazioni"
     },
     "import": {
       "fields": {
@@ -2645,7 +2646,253 @@
       }
     },
     "export": {
-      "comingSoon": "Gli strumenti di esportazione degli asset saranno disponibili a breve. Le funzionalità previste includono l'esportazione di elenchi di asset filtrati, dati di audit e modelli di mappatura direttamente in CSV/XLSX."
+      "home": {
+        "title": "Esportazioni",
+        "description": "Esporti i record e i file di questo spazio di lavoro come pacchetto AMP, ZIP CSV o entrambi. I download scadono dopo sette giorni. I segreti sono esclusi. Per passare a un nuovo spazio di lavoro, includa i file e carichi lì il pacchetto AMP {{version}} in Impostazioni > Importa/Esporta.",
+        "activeExplanation": "Viene eseguita una sola esportazione alla volta. Attenda il termine di quella in corso oppure la annulli.",
+        "progress": "{{entity}} · {{rows}} record · {{files}} file",
+        "empty": {
+          "title": "Nessuna esportazione finora",
+          "amp": "AMP è un archivio convalidato di record e file. Un amministratore può importare un pacchetto AMP {{version}} con file in un nuovo spazio di lavoro. L’esportazione indica che cosa resterebbe indietro.",
+          "csv": "Un pacchetto CSV è uno ZIP con un foglio di calcolo per tipo di record, per leggere gli stessi dati fuori da Alga.",
+          "docsLink": "Leggi il riferimento del pacchetto AMP"
+        }
+      },
+      "columns": {
+        "started": "Avviato",
+        "startedBy": "Avviato da",
+        "formats": "Formati",
+        "state": "Stato",
+        "size": "Dimensione",
+        "expires": "Scade",
+        "actions": "Azioni",
+        "sha256": "SHA-256",
+        "downloadedAt": "Scaricato",
+        "downloadedBy": "Da"
+      },
+      "states": {
+        "queued": "In coda",
+        "running": "In esecuzione",
+        "completed": "Completato",
+        "failed": "Non riuscito",
+        "cancelled": "Annullato",
+        "expired": "Scaduto"
+      },
+      "formats": {
+        "amp": "Pacchetto AMP",
+        "csv": "Pacchetto CSV"
+      },
+      "actions": {
+        "new": "Nuova esportazione",
+        "download": "Scarica {{format}}",
+        "runAgain": "Esegui di nuovo"
+      },
+      "dialog": {
+        "title": "Nuova esportazione",
+        "scope": "Questa esportazione comprende l’intero portafoglio di questo tenant: clienti, contatti, ticket con i relativi commenti, asset, progetti, documenti, articoli della knowledge base, contratti, fatture, preventivi e tempo fatturabile. Credenziali, sessioni, connessioni ad altri sistemi, registri e preferenze personali di visualizzazione non vengono mai inclusi. Qualsiasi altro record o dato aziendale escluso è elencato nell’esportazione completata.",
+        "estimateTotals": "{{records}} record · {{files}} file · {{bytes}}",
+        "estimateMore": "e altri {{types}} tipi di record",
+        "recordsOnlyOffer": "Esporti solo i record e l’esportazione rientrerà nei limiti. I file vengono elencati come esclusione, così nulla va perso in silenzio.",
+        "formatLabel": "Formato",
+        "formatBoth": "Pacchetto AMP e pacchetto CSV",
+        "formatHelp": "Scelga AMP {{version}} con i file per importare i dati in un nuovo spazio di lavoro. CSV fornisce un foglio di calcolo per tipo di record e non può essere reimportato.",
+        "includeFilesLabel": "Includi i file",
+        "includeFilesHelp": "Il contenuto di documenti e allegati viaggia con i record. Disattivi questa opzione per esportare solo i record.",
+        "start": "Avvia esportazione",
+        "starting": "Avvio…"
+      },
+      "detail": {
+        "title": "Esportazione del {{started}}",
+        "startedBy": "Avviata da {{name}}",
+        "formats": "Formati: {{formats}}",
+        "withFiles": "con i file",
+        "recordsOnly": "solo record",
+        "expires": "I download scadono il {{expires}}",
+        "expired": "Gli artefatti di questa esportazione sono stati eliminati; resta la traccia di ciò che è stato esportato.",
+        "artifacts": "Artefatti",
+        "counts": "Record esportati",
+        "exclusions": "Escluso da questa esportazione",
+        "downloads": "Cronologia dei download",
+        "noDownloads": "Nessuno ha ancora scaricato questa esportazione."
+      },
+      "exclusionReasons": {
+        "secret": "Segreti, mai esportati",
+        "commercial": "Contenuti commerciali e generati dalla fatturazione",
+        "msp_private": "Privato dell’MSP che gestisce",
+        "deferred": "Non fa parte di questa esportazione",
+        "attachment_unreadable": "Non è stato possibile leggere il file"
+      },
+      "exclusionDetails": {
+        "CREDENTIALS": "Il contenuto della cassaforte delle credenziali e i segreti di connessione non vengono mai esportati.",
+        "PRODUCT_CATALOG": "Il catalogo prodotti e i listini dei fornitori non fanno parte di questa esportazione.",
+        "PROVIDER_STATE": "Credenziali del provider, associazioni e registrazioni presenti solo presso il provider non vengono mai esportate; le connessioni devono essere autorizzate di nuovo.",
+        "MSP_PRIVATE_STORES": "Gli archivi di conversazione privati e le autorizzazioni dell’MSP che gestisce il tenant non fanno parte di questa esportazione.",
+        "CROSS_TENANT_STORES": "Gli archivi di conversazione, le autorizzazioni e lo stato del provider che appartengono a un altro tenant non fanno parte di questa esportazione; i contenuti dei thread privati di questo tenant viaggiano con essa.",
+        "FILES_NOT_REQUESTED": "Questa esportazione comprendeva solo i record, quindi non viaggia alcun contenuto dei file.",
+        "FILE_UNREADABLE": "Un file non era leggibile, era cambiato o superava un limite di dimensione.",
+        "CONVERSATION_FILE_PRIVATE": "Un allegato di conversazione privato dell’MSP che gestisce il tenant è stato escluso.",
+        "CONVERSATION_FILE_UNLINKED": "Un allegato di conversazione il cui messaggio non è in questa esportazione è stato escluso.",
+        "CONVERSATION_FILE_UNREADABLE": "Un allegato di conversazione non era leggibile o superava un limite di dimensione.",
+        "DOMAIN_NOT_PROVISIONED": "{{entity}}: questa installazione non dispone di questo tipo di record.",
+        "FINANCIAL_HISTORY_UNSUPPORTED": "{{entity}}: il formato non trasporta questi record di fatturazione. Restano nello spazio di lavoro esportato.",
+        "FIELDS_NOT_PROVISIONED": "{{entity}}: questa installazione non memorizza alcuni dettagli di questo tipo di record, che sono stati esclusi.",
+        "COMMERCIAL_TIME": "{{count}} inserimenti ore commerciali sono stati esclusi.",
+        "ASSET_ATTRIBUTE_UNDECLARED": "Un attributo di inventario senza un campo dichiarato è stato escluso.",
+        "DOCUMENTS_COMMERCIAL": "{{count}} documenti generati dalla fatturazione o collegati ad essa, insieme ai contenuti che dipendono da loro, sono stati esclusi.",
+        "DOCUMENTS_RESTRICTED": "{{count}} documenti privati, in bozza, commerciali o non classificati, insieme ai contenuti che dipendono da loro, sono stati esclusi.",
+        "CREDIT_HISTORY_MISSING": "Manca lo storico delle assegnazioni dei crediti. Correggi i dati alla fonte e ripeti l’esportazione.",
+        "USAGE_HISTORY_UNSUPPORTED": "{{entity}}: il formato non trasporta questa cronologia di consumo o fatturazione ricorrente. Resta nello spazio di lavoro esportato.",
+        "PRODUCT_ARTIFACTS": "Esclusi {{count}} file di esportazione o migrazione.",
+        "MANAGED_ROLES": "{{count}} ruoli gestiti dal sistema sono stati esclusi. La destinazione li crea quando viene configurata la funzione che li utilizza.",
+        "FOLDER_RULE_UNCLASSIFIED": "Una regola di archiviazione per contenuti commerciali o non classificati è stata esclusa.",
+        "THREAD_WITHOUT_ROOT": "I dati delle conversazioni senza un primo messaggio esportato sono stati esclusi; i messaggi stessi viaggiano.",
+        "CONTENT_TOO_LARGE": "{{entity}}: {{count}} campo/i di contenuto oltre la dimensione trasferibile sono stati esclusi. I record stessi viaggiano.",
+        "TEXT_SHORTENED": "{{entity}}: {{count}} valore/i superavano la lunghezza consentita dal formato e sono stati accorciati. I record stessi viaggiano.",
+        "PARENT_UNAVAILABLE": "{{entity}}: i record il cui record superiore obbligatorio non è in questa esportazione sono stati esclusi.",
+        "REFERENCE_CLEARED": "{{entity}}: il collegamento a “{{target}}” è stato rimosso perché la sua destinazione non è in questa esportazione. I record stessi viaggiano.",
+        "RECORDS_NOT_CARRIED": "{{entity}}: non fa parte di questa esportazione. Questi record restano nello spazio di lavoro esportato.",
+        "DETAILS_NOT_CARRIED": "{{entity}}: i record viaggiano senza questi dati: {{fields}}.",
+        "ARRIVES_UNSCHEDULED": "{{entity}} ({{count}}): arrivano con lo stato «annullato» e non si ripetono più.",
+        "ARRIVES_CANCELLED": "{{entity}} ({{count}}): arrivano con lo stato «annullato».",
+        "ARRIVES_ENDED": "{{entity}} ({{count}}): arrivano con lo stato «terminato» e non è più possibile partecipare.",
+        "ARRIVES_OFF": "{{entity}} ({{count}}): arrivano disattivate.",
+        "ARRIVES_AS_HISTORY": "{{entity}} ({{count}}): restano solo nel registro di audit e non compaiono tra le attività.",
+        "unknown": "Questo pacchetto segnala un'esclusione che questa versione non descrive: {{detail}}",
+        "BILLING_DETAILS_NOT_CARRIED": "{{entity}}: i record viaggiano, ma alcuni dei loro dati di fatturazione no. Questi dati restano nello spazio di lavoro esportato.",
+        "FOLDER_OWNER_UNAVAILABLE": "{{count}} cartelle di documenti di record eliminati o non presenti in questa esportazione sono state escluse."
+      },
+      "uncarriedAreas": {
+        "contract_pricing": "Pacchetti di contratto, pianificazioni dei blocchi e prezzi unitari",
+        "marketplace_pricing": "Regole di prezzo del marketplace e collegamenti alle quantità dei contratti",
+        "discounts": "Sconti",
+        "contract_templates": "Modelli e preimpostazioni di contratto",
+        "materials": "Materiali di ticket e progetti",
+        "sales_orders": "Ordini di vendita",
+        "billing_layouts": "Layout di fatture e preventivi",
+        "billing_access": "Accesso del portale ai profili di fatturazione",
+        "external_tax": "Record fiscali esterni importati",
+        "special_tax_rules": "Esenzioni temporanee, soglie e aliquote composte",
+        "usage_totals": "Totali dei consumi e utilizzo dei pacchetti",
+        "purchasing": "Ordini di acquisto e fatture dei fornitori",
+        "stock": "Giacenze, movimenti di magazzino e resi",
+        "tags": "Tag",
+        "opportunities": "Opportunità",
+        "project_templates": "Modelli di progetto e tipi di attività",
+        "ticket_templates": "Modelli di ticket",
+        "recurring_tickets": "Ticket ricorrenti",
+        "ticket_followers": "Osservatori, collegamenti e raggruppamenti dei ticket",
+        "comment_time": "Collegamenti tra commenti dei ticket e inserimenti ore",
+        "board_rules": "Regole di chiusura, notifica ed escalation dei ticket",
+        "canned_responses": "Risposte predefinite",
+        "surveys": "Sondaggi e risposte",
+        "service_requests": "Moduli e invii delle richieste di servizio",
+        "client_relationships": "Sedi dei contatti, portafogli di account e alias dei clienti",
+        "portal_content": "Gruppi di visibilità e avvisi del portale clienti",
+        "asset_tracking": "Assegnazioni, prestiti, gruppi e verifiche degli asset",
+        "software_licenses": "Licenze software",
+        "custom_fields": "Definizioni dei campi personalizzati",
+        "suppliers": "Fornitori e ubicazioni di magazzino",
+        "marketing": "Campagne di marketing e post sui social",
+        "call_records": "Registro di chiamate e chat",
+        "assistant_chats": "Conversazioni con l’assistente IA",
+        "saved_views": "Report personalizzati e viste salvate",
+        "report_schedules": "Report pianificati",
+        "email_setup": "Modelli di e-mail e regole per le e-mail in entrata",
+        "notification_settings": "Impostazioni di notifica",
+        "document_templates": "Modelli di documento",
+        "access_policies": "Criteri di accesso e livelli di approvazione",
+        "time_sheet_notes": "Note dei fogli ore",
+        "shared_calendars": "Calendari e condivisione dei calendari",
+        "technician_capacity": "Competenze e capacità dei tecnici",
+        "workflow_data": "Pianificazioni dei flussi di lavoro e dati archiviati",
+        "extensions": "Estensioni installate e relativi dati",
+        "monitoring_alerts": "Avvisi di monitoraggio e regole di avviso",
+        "marketplace_renewals": "Regole sui termini di rinnovo del marketplace",
+        "webhooks": "Webhook"
+      },
+      "uncarriedDetails": {
+        "notes": "note",
+        "account_manager": "responsabile dell’account",
+        "profile": "dati del profilo",
+        "automatic_invoicing": "fatturazione automatica",
+        "routing": "criterio di servizio e valori predefiniti dei ticket in entrata",
+        "due_date": "data di scadenza",
+        "start_date": "data di inizio",
+        "team": "team assegnato",
+        "classification": "sottocategoria, gravità, urgenza e impatto",
+        "escalation": "escalation",
+        "service_timers": "tempi del livello di servizio",
+        "bundle": "ticket raggruppati e duplicati",
+        "response_state": "stato della risposta",
+        "opened_closed_by": "chi lo ha aperto e chiuso",
+        "resolution": "indicazione di risoluzione",
+        "scheduled_publication": "pubblicazione programmata (i commenti non ancora pubblicati arrivano annullati)",
+        "purchase": "costo e ordine di acquisto",
+        "holder": "proprietà, assegnatario e date di verifica",
+        "number": "numero del progetto",
+        "portal": "impostazioni del portale clienti",
+        "settings": "impostazioni di visualizzazione e valori predefiniti",
+        "conditions": "condizioni",
+        "opportunity": "opportunità collegata",
+        "additional_fields": "campi aggiuntivi",
+        "billing_layout": "layout scelto",
+        "contract_template": "modello di contratto di origine",
+        "refund_origin": "collegamento al rimborso online",
+        "prepaid_origin": "collegamento all’acquisto di ore prepagate",
+        "pricing_snapshot": "calcolo del prezzo salvato",
+        "adjustment_source": "collegamento alla riga rettificata",
+        "sales_order_line": "collegamento all’ordine di vendita",
+        "custom_field_values": "valori dei campi personalizzati",
+        "line_images": "immagini",
+        "catalog_information": "informazioni su produttore, fornitore, codice a barre e licenza",
+        "record_links": "alcuni collegamenti ad altri record",
+        "work_link": "collegamento all’interazione, alla richiesta di appuntamento o al passaggio dell’opportunità a cui appartengono"
+      },
+      "limits": {
+        "packageBytes": "I file di questo tenant ammontano a {{actual}} byte, più dei {{value}} byte che un pacchetto può contenere.",
+        "attachmentBytes": "{{actual}} file superano il limite di {{value}} byte per file e saranno elencati come esclusioni.",
+        "zipEntries": "Questo tenant ha {{actual}} file, più dei {{value}} che un singolo pacchetto può contenere.",
+        "rowsPerEntity": "{{entity}} ha {{actual}} record, più dei {{value}} che un’entità può contenere in un pacchetto.",
+        "rowsPerPackage": "Questo tenant ha {{actual}} record, più dei {{value}} che un singolo pacchetto può contenere."
+      },
+      "failures": {
+        "limitRecords": "{{entity}} ha più record dei {{value}} che un singolo pacchetto può contenere, quindi questa esportazione è stata interrotta.",
+        "limitBytes": "I file di questa esportazione hanno superato i {{value}} che un singolo pacchetto può contenere. Esporta solo i record e riprova.",
+        "limitFiles": "Questa esportazione ha più file dei {{value}} che un singolo pacchetto può contenere.",
+        "artifactTooLarge": "Il {{format}} di questa esportazione è arrivato a {{size}}, più dei {{limit}} che questa installazione conserva in un unico file. Esporta solo i record oppure chiedi all’amministratore di aumentare il limite di dimensione dei file dello storage.",
+        "tooLarge": "Questa esportazione richiede circa {{required}} di memoria, più dei {{available}} che questa installazione assegna alle esportazioni. {{entity}} è la parte più grande. Chiedi all’amministratore di aumentare il limite di memoria per le esportazioni.",
+        "runnerLost": "Il worker che eseguiva questa esportazione ha segnalato un errore. Non è stato salvato nulla; esegui di nuovo l’esportazione.",
+        "noProgress": "Questa esportazione non ha segnalato progressi per più di {{minutes}} minuti ed è stata contrassegnata come non riuscita. Eseguila di nuovo.",
+        "tenantImportActive": "Un’importazione completa in questo spazio di lavoro non è terminata, quindi non è possibile eseguire esportazioni. Riprenda o confermi l’importazione in Impostazioni > Importa/Esporta > Importazioni, poi avvii di nuovo l’esportazione.",
+        "unknown": "L’esportazione non è riuscita prima di poter essere scritta. Riprova; se continua a non riuscire, contatta l’assistenza."
+      },
+      "errors": {
+        "load": "Non è stato possibile caricare le esportazioni.",
+        "cancel": "Non è stato possibile annullare l’esportazione.",
+        "estimate": "Non è stato possibile caricare la stima dell’esportazione.",
+        "start": "Non è stato possibile avviare l’esportazione.",
+        "notFound": "Esportazione non trovata.",
+        "slotTaken": "Per questo tenant è già in esecuzione un’esportazione. Attenda il termine oppure la annulli prima.",
+        "noFormat": "Scelga almeno un formato di esportazione.",
+        "schedulingFailed": "La pianificazione dell’esportazione è terminata senza restituire un identificativo.",
+        "cancelState": "Un’esportazione nello stato {{state}} non può essere annullata.",
+        "downloadExpired": "Questa esportazione è scaduta. Avvii una nuova esportazione per scaricare i dati.",
+        "downloadPermission": "Non dispone più dell’autorizzazione per scaricare questa esportazione. Acceda con un account autorizzato.",
+        "downloadSameOrigin": "Scarichi questa esportazione dalle impostazioni di questa installazione.",
+        "downloadNotReady": "Questa esportazione non è ancora pronta. Attenda il completamento, quindi riprovi.",
+        "downloadUnavailable": "Questo download non è più disponibile. Avvii una nuova esportazione.",
+        "downloadFailed": "Impossibile avviare il download. Riprovi. Se il problema persiste, contatti l’amministratore."
+      },
+      "restore": {
+        "title": "Importazione in un altro spazio di lavoro",
+        "noneText": "Questa esportazione non ha un pacchetto AMP, quindi non può essere reimportata. A tale scopo esegua un’esportazione con un pacchetto AMP.",
+        "fullText": "Un amministratore può importare il pacchetto AMP in un nuovo spazio di lavoro e riavere tutto, tranne credenziali e connessioni.",
+        "partialText": "Un amministratore può importare il pacchetto AMP in un nuovo spazio di lavoro, ma non tutto torna com’era. Conservi questo spazio di lavoro finché ne ha bisogno.",
+        "switchedOff": "Dopo un’importazione le persone sono inattive, i flussi di lavoro in pausa e la fatturazione automatica disattivata finché un amministratore non li riattiva.",
+        "full": "Può essere ripristinata",
+        "partial": "Può essere ripristinata in parte",
+        "none": "Non può essere ripristinata"
+      }
     },
     "templates": {
       "comingSoon": "I modelli di mappatura e le importazioni pianificate saranno disponibili qui. Salva le mappature delle colonne, condividile con il team e configura operazioni ricorrenti."
@@ -2674,7 +2921,6 @@
         }
       },
       "actions": {
-        "back": "Torna alle migrazioni",
         "upload": "Carica pacchetto",
         "close": "Chiudi",
         "cancel": "Annulla"
@@ -2747,7 +2993,8 @@
         "snipeItRateLimited": "Snipe-IT ha limitato la frequenza delle richieste. Attendi un momento e riprova.",
         "snipeItPullFailed": "Impossibile estrarre i dati da Snipe-IT. Verifica URL di base, connettività e token API.",
         "recordTypeInvalid": "Scegli i tipi di record disponibili per questa origine.",
-        "recordTypeRequired": "Non puoi escludere un tipo di record obbligatorio."
+        "recordTypeRequired": "Non puoi escludere un tipo di record obbligatorio.",
+        "tenantImportActive": "Un’importazione completa in questo spazio di lavoro non è terminata. La apra in Impostazioni > Importa/Esporta > Importazioni per riprenderla o confermarla, poi avvii un’altra importazione."
       },
       "carried": {
         "title": "Cronologia conservata",
@@ -2790,7 +3037,8 @@
           "matched": "Abbinati",
           "toSkip": "Da saltare",
           "conflicts": "Conflitti",
-          "blocked": "Bloccati"
+          "blocked": "Bloccati",
+          "carried": "Inclusi, non creati"
         },
         "noStagedRecords": "Nessun record preparato dal pacchetto.",
         "blockingIssues": "Problemi bloccanti ({{count}})",
@@ -3162,7 +3410,8 @@
         "CATALOG_PRICES_DEFERRED": "I prezzi sono in attesa di una verifica separata nei listini prezzi.",
         "MIGRATION_DIRECT_DATABASE_REQUIRED": "L’applicazione della migrazione richiede una connessione diretta a PostgreSQL. Chiedi all’amministratore di configurare DB_HOST_ADMIN e DB_PORT_ADMIN su PostgreSQL e non su PgBouncer.",
         "COMMENT_AUTHOR_CONTACT_UNRESOLVED": "Il contatto di origine non è stato importato. Il commento conserva il nome dell’autore di origine come testo.",
-        "COMMENT_AUTHOR_UNAVAILABLE": "Il contatto di origine non è stato importato e l’origine non fornisce un nome dell’autore. Il commento non ha alcuna attribuzione dell’autore."
+        "COMMENT_AUTHOR_UNAVAILABLE": "Il contatto di origine non è stato importato e l’origine non fornisce un nome dell’autore. Il commento non ha alcuna attribuzione dell’autore.",
+        "RECORD_CARRIED_NOT_APPLIED": "I record di fatturazione sono inclusi come riferimento e non vengono creati. Si tratta di un’importazione parziale, non di un trasferimento completo del tenant. Mantenga disponibile l’installazione di origine; utilizzi una destinazione che supporti il ripristino della fatturazione prima di trasferire il tenant."
       },
       "sourceHistory": {
         "title": "Cronologia nel pacchetto di origine",
@@ -3316,7 +3565,58 @@
         "checkouts": "Assegnazioni",
         "licenses": "Licenze",
         "stock_locations": "Ubicazioni di magazzino",
-        "product_stock": "Scorte di prodotti"
+        "product_stock": "Scorte di prodotti",
+        "billing_contracts": "Contratti di fatturazione",
+        "client_contracts": "Contratti cliente",
+        "contract_lines": "Righe di contratto",
+        "contract_line_services": "Servizi della riga di contratto",
+        "contract_line_service_configs": "Configurazione dei servizi della riga di contratto",
+        "tax_regions": "Regioni fiscali",
+        "tax_rates": "Aliquote fiscali",
+        "tax_rate_components": "Componenti dell’aliquota fiscale",
+        "price_books": "Listini prezzi",
+        "service_prices": "Prezzi dei servizi",
+        "client_billing_cycles": "Cicli di fatturazione dei clienti",
+        "client_billing_settings": "Impostazioni di fatturazione dei clienti",
+        "invoices": "Fatture",
+        "invoice_charges": "Righe di fattura",
+        "invoice_charge_details": "Dettagli degli addebiti in fattura",
+        "quotes": "Preventivi",
+        "quote_items": "Righe di preventivo",
+        "external_identifiers": "Identificatori di origine",
+        "custom_field_values": "Valori dei campi personalizzati",
+        "package_diagnostics": "Note del pacchetto",
+        "attachments": "Allegati",
+        "exclusions": "Esclusioni",
+        "billing_profiles": "Profili di fatturazione",
+        "invoice_payments": "Pagamenti delle fatture",
+        "financial_transactions": "Transazioni finanziarie",
+        "credits": "Crediti",
+        "credit_allocations": "Assegnazioni dei crediti",
+        "client_tax_settings": "Impostazioni fiscali dei clienti",
+        "client_tax_rates": "Aliquote fiscali dei clienti",
+        "recurring_periods": "Periodi di servizio ricorrenti",
+        "usage_records": "Registri dei consumi",
+        "invoice_usage_links": "Collegamenti tra fatture e consumi",
+        "invoice_time_links": "Collegamenti tra fatture e registrazioni ore",
+        "payment_terms": "Termini di pagamento",
+        "units_of_measure": "Unità di misura",
+        "service_mode_prices": "Prezzi dei servizi per modalità di fatturazione",
+        "labor_cost_rates": "Tariffe del costo del lavoro",
+        "contract_price_schedules": "Piani dei prezzi dei contratti",
+        "invoice_charge_fixed_details": "Dettagli a tariffa fissa in fattura",
+        "invoice_notes": "Note delle fatture",
+        "quote_activities": "Attività dei preventivi",
+        "quote_decisions": "Decisioni sui preventivi",
+        "hour_blocks": "Blocchi di ore prepagate",
+        "hour_block_allocations": "Ore prepagate utilizzate",
+        "hour_block_services": "Servizi coperti dalle ore prepagate",
+        "hour_block_history": "Cronologia dei blocchi di ore prepagate",
+        "project_billing_configs": "Impostazioni di fatturazione dei progetti",
+        "project_billing_entries": "Traguardi di fatturazione dei progetti",
+        "project_billing_caps": "Limiti di fatturazione dei progetti",
+        "project_phase_rates": "Tariffe per fase del progetto",
+        "ticket_fixed_fees": "Servizi a tariffa fissa sui ticket"
       },
       "states": {
         "uploaded": "Caricato",
@@ -3336,7 +3636,8 @@
         "pending": "In attesa",
         "connecting": "Connessione in corso",
         "pull_review": "Pronto per il prelievo",
-        "pulling": "Prelievo in corso"
+        "pulling": "Prelievo in corso",
+        "transfer_review": "Pronto per la revisione"
       },
       "steps": {
         "inspect": "Ispeziona",
@@ -3375,6 +3676,7 @@
         "CATALOG_PRICES_DEFERRED": "Scarica i prezzi e importali nei listini per verificare la data di decorrenza. Questa migrazione ignora le variazioni di prezzo.",
         "ATTACHMENT_FILES_EXCLUDED": "Gli allegati dei ticket non sono disponibili. Scarica l’elenco delle esclusioni per consultare nomi, dimensioni e ticket.",
         "AMP_23_REQUIRED": "Questa tabella richiede AMP 2.3.0 o una versione successiva.",
+        "AMP_27_REQUIRED": "Questa tabella richiede AMP 2.7.0 o una versione successiva.",
         "CONTRACT_DATE_INVALID": "Usa date valide per il contratto nel formato YYYY-MM-DD.",
         "CONTRACT_DATE_ORDER": "Il contratto termina prima della data di inizio.",
         "TIME_ENTRY_DURATION_INVALID": "La durata dell’inserimento ore deve essere un numero intero di minuti compreso tra 0 e 2147483647.",
@@ -3385,7 +3687,8 @@
         "CONTRACTS_IMPORTED_AS_DRAFTS": "I contratti vengono importati come bozze inattive e richiedono l’attivazione manuale.",
         "AMP_UNKNOWN_TABLE": "AMP non riconosce la tabella «{{table}}».",
         "RECONCILIATION_CONFLICT": "Record con conflitti di riconciliazione ({{entity}}): {{count}}. Risolvili qui sotto prima di applicare.",
-        "ASSET_TAG_CONFLICT": "Record con tag asset in conflitto ({{entity}}): {{count}}. Risolvili qui sotto prima di applicare."
+        "ASSET_TAG_CONFLICT": "Record con tag asset in conflitto ({{entity}}): {{count}}. Risolvili qui sotto prima di applicare.",
+        "BILLING_CARRIED_NOT_APPLIED": "Record di fatturazione inclusi come riferimento e non creati: {{count}}. Si tratta di un’importazione parziale, non di un trasferimento completo del tenant. Mantenga disponibile l’installazione di origine; utilizzi una destinazione che supporti il ripristino della fatturazione prima di trasferire il tenant."
       },
       "failures": {
         "memoryLimit": "Questa importazione ha richiesto più memoria di quella consentita a una conversione. Suddividere l’esportazione in file più piccoli e riprovare.",
@@ -3402,6 +3705,7 @@
         "unsupportedFormat": "Questo pacchetto usa un formato AMP precedente (un semplice file SQLite, AMP 1.x) che non è più supportato. Esportarlo di nuovo come pacchetto AMP 2.",
         "noImportableRecords": "Questa importazione non conteneva record che potessero essere preparati.",
         "checksumMismatch": "Il pacchetto archiviato è cambiato dopo la validazione, quindi non è stato preparato nulla. Caricarlo di nuovo.",
+        "transferHandoff": "Questo pacchetto contiene un intero spazio di lavoro ed è stato caricato prima che pacchetti simili potessero essere importati qui. Lo carichi di nuovo per esaminarlo e importarlo. Questo spazio di lavoro è rimasto invariato.",
         "stagingFailed": "Non è stato possibile preparare il pacchetto validato. Riprovare.",
         "unknown": "Non è stato possibile preparare questa importazione.",
         "sourceAuthFailed": "Il sistema di origine ha rifiutato queste credenziali. Verificarle nell’origine e salvare di nuovo la connessione.",
@@ -3654,7 +3958,179 @@
         "refreshHistory": "Impossibile aggiornare la cronologia di importazione"
       }
     },
-    "selectJobHint": "Seleziona un lavoro di importazione per esaminarne i risultati."
+    "selectJobHint": "Seleziona un lavoro di importazione per esaminarne i risultati.",
+    "tenantImport": {
+      "actions": {
+        "recheck": "Verifica di nuovo",
+        "start": "Avvia l’importazione",
+        "pause": "Sospendi",
+        "resume": "Riprendi l’importazione",
+        "confirm": "Conferma l’importazione"
+      },
+      "checking": "Il pacchetto viene confrontato con questo spazio di lavoro. Non è ancora stato importato nulla.",
+      "blocked": {
+        "title": "Questo pacchetto non può essere importato",
+        "description": "Non è stato importato nulla e questo spazio di lavoro è invariato."
+      },
+      "notFresh": {
+        "title": "Questo spazio di lavoro contiene già lavoro proprio",
+        "description": "Un’importazione completa va fatta in un nuovo spazio di lavoro. Utenti, team, clienti, contatti e servizi creati durante la configurazione possono restare. Rimuova quanto elencato qui e verifichi di nuovo, oppure usi un altro spazio di lavoro nuovo."
+      },
+      "review": {
+        "intro": "Questo pacchetto contiene un intero spazio di lavoro, esportato il {{date}}. Legga che cosa contiene e che cosa resta indietro, poi avvii l’importazione.",
+        "gaps": "Che cosa non verrà trasferito com’era",
+        "counts": "Che cosa verrà importato",
+        "people": "Persone e accesso",
+        "arriving": "Persone che arrivano inattive, finché non le attiva: {{number}}.",
+        "matched": "Hanno già un account qui, che resta com’è e riceve il loro lavoro importato: {{names}}.",
+        "activeElsewhere": "Ancora attive in un altro spazio di lavoro. Le disattivi lì prima di attivarle qui: {{names}}.",
+        "roles": "Questi ruoli assumono i permessi che avevano nello spazio di lavoro esportato, quindi l’accesso di chi li ha qui può cambiare: {{names}}. Il ruolo Admin e i Suoi ruoli possono solo acquisire permessi.",
+        "portalRole": "{{name}} (portale clienti)",
+        "duplicates": "Possibili duplicati",
+        "duplicatesText": "Questi nomi esistono già qui. Entrambi i record vengono conservati; nulla viene unito in base al nome.",
+        "before": "Prima di iniziare",
+        "noUndo": "Un’importazione non può essere annullata. Se si ferma, può riprenderla e nulla viene importato due volte.",
+        "hold": "Dall’avvio fino alla Sua conferma del risultato, questo spazio di lavoro non invia e-mail e non esegue processi pianificati, chiavi API o webhook. Tutti gli utenti connessi vedono un avviso.",
+        "ownCompany": "L’azienda proprietaria dello spazio di lavoro esportato arriva come un cliente ordinario. Il record della Sua azienda resta.",
+        "accept": "Ho letto che cosa non verrà trasferito com’era e lo accetto. L’importazione resterà contrassegnata come parziale."
+      },
+      "running": "I record sono in fase di importazione. Può lasciare questa pagina; l’importazione prosegue. Non crei né modifichi record finché non è confermata.",
+      "stopped": "L’importazione si è fermata prima della fine. Quanto importato finora viene conservato. La riprenda: continua da dove si è fermata e nulla viene importato due volte.",
+      "stop": {
+        "RECORDS_FAILED": "Alcuni record non sono stati importati. Sono elencati di seguito con il motivo.",
+        "NOT_RECONCILED": "Quanto importato non corrisponde al pacchetto.",
+        "BLOCKED": "L’ultimo controllo prima dell’importazione ha rilevato che il pacchetto non può essere importato qui:",
+        "INTERRUPTED": "Il processo in background dell’importazione è stato interrotto, ad esempio per un riavvio del server.",
+        "OTHER": "Un errore imprevisto ha interrotto l’importazione. Se si interrompe di nuovo dopo la ripresa, invii all’assistenza i dettagli tecnici riportati sotto.",
+        "technical": "Dettagli tecnici per l’assistenza"
+      },
+      "failures": {
+        "DEPENDENCY": "un record a cui appartiene non è stato importato",
+        "DUPLICATE": "qui esiste già un record con lo stesso numero, nome o altro valore univoco",
+        "MISSING_VALUE": "manca un valore che qui è obbligatorio",
+        "INVALID_VALUE": "contiene un valore che qui non è accettato",
+        "FILE": "non è stato possibile leggere o salvare il file",
+        "OTHER": "si è verificato un errore imprevisto; veda i dettagli tecnici",
+        "title": "Record non ancora importati",
+        "more": "Non indicati qui: {{number}}"
+      },
+      "confirm": {
+        "intro": "I record del pacchetto sono stati confrontati con questo spazio di lavoro: numeri, importi e collegamenti corrispondono. Esamini il risultato, poi lo confermi per aprire lo spazio di lavoro all’uso normale.",
+        "made": "Creato qui durante l’importazione",
+        "madeText": "Questi record non provengono dal pacchetto. Vengono conservati.",
+        "gaps": "Che cosa non è stato trasferito com’era",
+        "acceptedBy": "Accettato da {{name}} il {{date}}.",
+        "counts": "Che cosa è stato importato",
+        "kept": "Conservato da prima dell’importazione"
+      },
+      "finished": {
+        "partial": "Questo spazio di lavoro è stato importato in parte. Quanto è rimasto indietro o è arrivato modificato è elencato di seguito.",
+        "complete": "Tutto il contenuto dello spazio di lavoro esportato è stato importato. Quanto è ancora disattivato è elencato in «Che cosa fare ora».",
+        "confirmedBy": "Confermato da {{name}} il {{date}}."
+      },
+      "startDialog": {
+        "title": "Importare questo spazio di lavoro?",
+        "message": "I record vengono aggiunti allo spazio di lavoro a cui ha effettuato l’accesso. L’operazione non può essere annullata."
+      },
+      "pauseDialog": {
+        "title": "Sospendere l’importazione?",
+        "message": "Si ferma dopo i record in corso. Lo spazio di lavoro resta in attesa finché non riprende e conferma l’importazione."
+      },
+      "gaps": {
+        "money": "Fatturazione e denaro: verifichi questi punti prima di inviare la prossima fattura",
+        "changed": "Arriva annullato o disattivato: lo configuri di nuovo prima che qualcuno ci faccia affidamento",
+        "files": "File",
+        "records": "Altri record e dettagli",
+        "unknown": "Dichiarato inoltre dal pacchetto, con parole proprie"
+      },
+      "progress": {
+        "records": "Record",
+        "done": "Completati",
+        "total": "Nel pacchetto"
+      },
+      "money": {
+        "total": "Fatturato",
+        "tax": "Di cui imposte",
+        "paid": "Pagato",
+        "credit": "Credito applicato",
+        "outstanding": "Da saldare",
+        "title": "Totali delle fatture, uguali al pacchetto",
+        "currency": "Valuta"
+      },
+      "adjustments": {
+        "title": "Modificato per adattarsi a questo spazio di lavoro",
+        "clients": "I clienti il cui nome è già in uso qui sono stati importati con «(imported)» dopo il nome: {{names}}.",
+        "emails": "Gli indirizzi e-mail già usati qui da un altro contatto sono stati omessi dal contatto importato: {{names}}.",
+        "access": "I permessi e le assegnazioni di ruoli che non si applicano qui, o che avrebbero modificato un account esistente, non sono stati ripresi: {{number}}.",
+        "tickets": "I ticket il cui numero è già in uso qui hanno ricevuto un numero libero: {{names}}.",
+        "folders": "Le cartelle di documenti il cui record non è nel pacchetto sono state escluse ({{number}}): {{names}}.",
+        "workflowVersions": "Le versioni di workflow già presenti qui sono state escluse, perché i workflow di qui mantengono le proprie: {{number}}.",
+        "costRates": "Le tariffe del costo del lavoro delle persone che qui ne hanno già di proprie sono state escluse: {{number}}.",
+        "timeSheets": "I fogli ore già presenti qui mantengono il proprio stato, diverso da quello nel pacchetto: {{names}}."
+      },
+      "next": {
+        "title": "Che cosa fare ora",
+        "users": "Attivi le persone di cui ha bisogno",
+        "usersText": "({{number}} sono arrivate inattive; un utente attivo occupa una licenza)",
+        "usersElsewhere": "Disattivi prima queste persone nell’altro spazio di lavoro: {{names}}.",
+        "integrations": "Colleghi di nuovo e-mail, calendario e altre integrazioni",
+        "workflows": "Esamini i flussi di lavoro importati e riprenda quelli di cui ha bisogno",
+        "billing": "Verifichi la fatturazione, poi riattivi la fatturazione automatica per ogni cliente",
+        "schedule": "Pianifichi di nuovo le prossime voci del calendario, gli appuntamenti e le riunioni",
+        "rules": "Attivi le regole delle liste di controllo, di manutenzione degli asset e dei periodi di tempo di cui ha bisogno"
+      },
+      "banner": {
+        "message": "Qui si stanno importando dati da un altro spazio di lavoro. Finché un amministratore non conferma, non crei né modifichi record. E-mail, processi pianificati, chiavi API e webhook sono disattivati.",
+        "open": "Apri l’importazione"
+      },
+      "blockers": {
+        "unknown": "Il pacchetto non è adatto a questo spazio di lavoro ({{code}}). Esporti di nuovo lo spazio di lavoro e contatti l’assistenza se il problema persiste.",
+        "TENANT_SUSPENDED": "Questo spazio di lavoro è in attesa, oppure un’altra importazione completa non è terminata. Apra quell’importazione nell’elenco per riprenderla o confermarla.",
+        "SOURCE_ALREADY_IMPORTED": "Questo spazio di lavoro ha già ricevuto record dalla stessa origine in un’importazione precedente. Una seconda importazione da quell’origine non può essere completata qui, anche se quei record sono stati eliminati. Crei un altro spazio di lavoro nuovo e importi lì il pacchetto.",
+        "TENANT_PRODUCT_UNSUPPORTED": "Questo spazio di lavoro usa AlgaDesk. Un’importazione completa richiede uno spazio di lavoro con AlgaPSA.",
+        "TRANSFER_SOURCE_UNSUPPORTED": "Il pacchetto non proviene dall’esportazione di uno spazio di lavoro Alga. Esporti di nuovo lo spazio di lavoro in Impostazioni > Importa/Esporta > Esportazioni.",
+        "TRANSFER_SOURCE_EQUALS_TARGET": "Il pacchetto è stato esportato da questo stesso spazio di lavoro. Acceda al nuovo spazio di lavoro e lo carichi lì.",
+        "TRANSFER_CAPABILITY_MISSING": "Il pacchetto è stato creato con una versione precedente e manca di ciò che serve a un’importazione completa. Aggiorni l’installazione esportata, poi esporti di nuovo.",
+        "TRANSFER_DEFAULTS_MISSING": "Nel pacchetto mancano o sono danneggiate impostazioni di fatturazione di clienti, sedi o contatti. Esporti di nuovo lo spazio di lavoro.",
+        "TRANSFER_PRINCIPAL_UNSUPPORTED": "Una persona nel pacchetto non ha un tipo di utente supportato, uno stato di attività o un contatto per il proprio account del portale. Corregga l’utente nello spazio di lavoro esportato, poi esporti di nuovo.",
+        "TRANSFER_TAX_OWNER": "Un’impostazione fiscale appartiene al profilo di fatturazione o alla sede di un altro cliente. Corregga le impostazioni fiscali nello spazio di lavoro esportato, poi esporti di nuovo.",
+        "TRANSFER_PERIOD_INVOICE": "I periodi di fatturazione ricorrente e le relative fatture non concordano. Li corregga nello spazio di lavoro esportato, poi esporti di nuovo.",
+        "TRANSFER_PERIOD_UNSUPPORTED": "Un periodo di fatturazione ricorrente ha una forma che questa versione non può leggere. Aggiorni entrambe le installazioni alla stessa versione, poi esporti di nuovo.",
+        "TRANSFER_USAGE_QUANTITY": "Un record di consumo non ha una quantità valida. Lo corregga nello spazio di lavoro esportato, poi esporti di nuovo.",
+        "TRANSFER_CREDIT_HISTORY": "I crediti e le fatture a cui sono stati applicati non quadrano. Corregga la cronologia dei crediti nello spazio di lavoro esportato, poi esporti di nuovo.",
+        "TRANSFER_PRICING_MISSING": "Nel pacchetto mancano o sono danneggiati prezzi di servizi di un contratto. Esporti di nuovo lo spazio di lavoro.",
+        "TRANSFER_OWNER_MISSING": "{{entity}}: alcuni record non hanno un cliente e qui ognuno ne richiede uno. Li assegni a un cliente nello spazio di lavoro esportato, poi esporti di nuovo.",
+        "TRANSFER_ROLE_RESERVED": "Un ruolo nel pacchetto usa un nome riservato al sistema. Lo rinomini nello spazio di lavoro esportato, poi esporti di nuovo.",
+        "TRANSFER_ENTITY_UNSUPPORTED": "{{entity}}: un’importazione completa non può accogliere questi record. Esporti di nuovo lo spazio di lavoro con questa versione.",
+        "TRANSFER_DOMAIN_MISSING": "{{entity}}: questa installazione non ha questo tipo di record. Importi in un’installazione della stessa edizione e versione.",
+        "TRANSFER_FIELDS_MISSING": "Questa installazione è meno recente del pacchetto. La aggiorni, poi verifichi di nuovo.",
+        "TRANSFER_STATEMENTS_UNREADABLE": "Il pacchetto è stato modificato dopo l’esportazione. Lo carichi esattamente come è stato scaricato."
+      },
+      "errors": {
+        "PERMISSION_DENIED": "Per importare un intero spazio di lavoro servono i permessi per gestire importazioni, utenti, ruoli e impostazioni di sicurezza.",
+        "NOT_FOUND": "Questa importazione non è stata trovata.",
+        "CHANGED": "La verifica è cambiata da quando l’ha aperta. La rilegga, poi avvii l’importazione.",
+        "NOT_ACCEPTED": "Accetti ciò che non verrà trasferito prima di avviare l’importazione.",
+        "NOT_FRESH": "Dopo la verifica sono stati creati record in questo spazio di lavoro. Sono elencati di seguito.",
+        "ON_HOLD": "Non è stato avviato nulla, perché questo spazio di lavoro è in attesa oppure un’altra importazione completa non è terminata. Completi prima quell’importazione, poi verifichi di nuovo questo pacchetto.",
+        "NOT_READY": "Nel frattempo l’importazione è andata avanti. Il suo stato attuale è mostrato di seguito.",
+        "NOT_RECONCILED": "I record importati non corrispondono più al pacchetto, quindi l’importazione non può essere confermata. Annulli le modifiche apportate ai record importati, poi confermi di nuovo.",
+        "firstDifference": "La prima differenza: {{record}}.",
+        "FAILED": "Si è verificato un errore. Verifichi lo stato indicato di seguito, poi riprovi."
+      },
+      "stages": {
+        "checking": "Verifica in corso",
+        "review": "Pronto per la revisione",
+        "not_fresh": "Spazio di lavoro in uso",
+        "blocked": "Non importabile",
+        "failed": "Non riuscito",
+        "running": "Importazione in corso",
+        "stopped": "Fermato",
+        "confirm": "In attesa della Sua conferma",
+        "partial": "Importato in parte",
+        "complete": "Importato"
+      }
+    }
   },
   "email": {
     "title": "Configurazione email",
@@ -4065,6 +4541,7 @@
     "loading": {
       "payments": "Caricamento impostazioni di pagamento...",
       "hudu": "Caricamento delle impostazioni di integrazione Hudu...",
+      "salesbuildr": "Caricamento delle impostazioni di Salesbuildr...",
       "marketplace": "Caricamento stato sincronizzazione Marketplace..."
     },
     "categories": {
@@ -4102,6 +4579,10 @@
       "payments": {
         "label": "Pagamenti",
         "description": "Accetta pagamenti online per le fatture"
+      },
+      "salesQuoting": {
+        "label": "Vendite e preventivi",
+        "description": "Collega gli strumenti per preventivi e negozio online a clienti, prodotti e giacenze."
       },
       "marketplace": {
         "label": "Mercato",
@@ -4160,6 +4641,10 @@
       "telephony": {
         "name": "Telefonia",
         "description": "Registra le chiamate come interazioni, riconosci il chiamante e trasforma una chiamata in un ticket"
+      },
+      "salesbuildr": {
+        "name": "Salesbuildr",
+        "description": "Mantieni aggiornati in Salesbuildr aziende, contatti, prodotti e giacenze da AlgaPSA."
       },
       "marketplace": {
         "name": "Integrazioni Marketplace",
@@ -5091,6 +5576,7 @@
       "missingFieldNamed": "Manca un campo obbligatorio del ruolo utente: {{field}}.",
       "nameRequired": "Il nome del ruolo è obbligatorio.",
       "builtInRename": "I ruoli predefiniti non possono essere rinominati.",
+      "builtInReserved": "I nomi dei ruoli predefiniti sono riservati.",
       "duplicateName": "Esiste già un ruolo denominato \"{{name}}\" per questo portale.",
       "lastMspAdmin": "Un tenant deve mantenere almeno un utente MSP Admin attivo.",
       "lastRole": "Un utente deve mantenere almeno un ruolo. Assegnare prima un altro ruolo, quindi rimuovere questo.",
@@ -5550,7 +6036,6 @@
   },
   "coManaged": {
     "providers": {
-      "backToEmail": "Torna alle impostazioni email",
       "title": "Provider di email e identità",
       "description": "Registra la tua applicazione Google o Microsoft per le email in arrivo e l'accesso del personale. Queste credenziali appartengono al tuo spazio di lavoro."
     }

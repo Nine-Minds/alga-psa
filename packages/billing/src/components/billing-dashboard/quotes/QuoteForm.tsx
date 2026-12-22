@@ -5,6 +5,7 @@ import { toast } from 'react-hot-toast';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { Card } from '@alga-psa/ui/components/Card';
 import { Alert, AlertDescription, AlertTitle } from '@alga-psa/ui/components/Alert';
+import BackNav, { type BackToKey } from '@alga-psa/ui/components/BackNav';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Input } from '@alga-psa/ui/components/Input';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
@@ -23,7 +24,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@alga-psa/ui/components/DropdownMenu';
-import { ArrowLeft, ChevronDown, ChevronRight, MoreVertical } from 'lucide-react';
+import { ChevronDown, ChevronRight, MoreVertical } from 'lucide-react';
 import type { IClient, IContact, IQuote, IQuoteDocumentTemplate, IQuoteListItem, QuoteConversionPreview, QuoteStatus } from '@alga-psa/types';
 import { isActionMessageError, isActionPermissionError, getErrorMessage } from '@alga-psa/ui/lib/errorHandling';
 import { getDefaultBillingSettings } from '@alga-psa/billing/actions/billingSettingsActions';
@@ -84,6 +85,8 @@ interface QuoteFormProps {
     sourceTemplateId?: string;
   };
   onCancel: () => void;
+  /** Where `onCancel` leads; defaults to the quote or quote template list. */
+  backTo?: BackToKey;
   onSaved: (quoteId: string) => void;
   /**
    * Notifies the owning list that a successful in-form workflow action changed
@@ -224,6 +227,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
   initialIsTemplate = false,
   initialContext,
   onCancel,
+  backTo,
   onSaved,
   onQuoteStatusChanged,
 }) => {
@@ -1711,18 +1715,11 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
   return (
     <Card>
       <div className="p-4 space-y-6">
-        <Button
+        <BackNav
           id="quote-form-back-to-list"
-          variant="soft"
-          size="sm"
-          onClick={onCancel}
-          className="gap-2"
-        >
-          <ArrowLeft className="h-4 w-4" />
-          {isTemplate
-            ? t('quoteForm.actions.backToTemplates', { defaultValue: 'Back to Quote Templates' })
-            : t('quoteForm.actions.backToQuotes', { defaultValue: 'Back to Quotes' })}
-        </Button>
+          onBack={onCancel}
+          backTo={backTo ?? (isTemplate ? 'quoteTemplates' : 'quotes')}
+        />
 
         {/* ============ TOP HEADER BAR ============ */}
         <header className="flex flex-col gap-3 border-b border-border pb-4 md:flex-row md:items-start md:justify-between">

@@ -653,7 +653,6 @@
         "down": "Down",
         "remove": "Remove",
         "addStatus": "Add Status",
-        "back": "Back to Boards",
         "changeBoardType": "Change board type"
       },
       "fields": {
@@ -2576,7 +2575,7 @@
   },
   "importExport": {
     "title": "Import & Export Workspace",
-    "description": "Configure imports, exports, and automated data flows from a single control centre.",
+    "description": "Configure imports and exports of this tenant’s data from a single control centre.",
     "history": {
       "title": "Import & Export History",
       "description": "Review every import or export job in one place.",
@@ -2594,7 +2593,9 @@
     "tabs": {
       "assetImport": "Asset Import",
       "assetExport": "Asset Export",
-      "templatesAutomation": "Templates & Automation"
+      "templatesAutomation": "Templates & Automation",
+      "imports": "Imports",
+      "exports": "Exports"
     },
     "import": {
       "fields": {
@@ -2645,7 +2646,253 @@
       }
     },
     "export": {
-      "comingSoon": "Asset export tooling is coming soon. Planned capabilities include exporting filtered asset lists, audit data, and mapping templates directly to CSV/XLSX."
+      "home": {
+        "title": "Exports",
+        "description": "Export this workspace’s records and files as an AMP package, a CSV ZIP, or both. Downloads expire after seven days. Secrets are excluded. To move to a new workspace, include files, then upload the AMP {{version}} package there under Settings > Import/Export.",
+        "activeExplanation": "One export runs at a time. Wait for the current one to finish, or cancel it.",
+        "progress": "{{entity}} · {{rows}} records · {{files}} files",
+        "empty": {
+          "title": "No exports yet",
+          "amp": "AMP is a validated archive of records and files. An administrator can import an AMP {{version}} package with files into a new workspace. The export says what would stay behind.",
+          "csv": "A CSV bundle is a ZIP with one spreadsheet per record type, for reading the same data outside Alga.",
+          "docsLink": "Read the AMP package reference"
+        }
+      },
+      "columns": {
+        "started": "Started",
+        "startedBy": "Started by",
+        "formats": "Formats",
+        "state": "State",
+        "size": "Size",
+        "expires": "Expires",
+        "actions": "Actions",
+        "sha256": "SHA-256",
+        "downloadedAt": "Downloaded",
+        "downloadedBy": "By"
+      },
+      "states": {
+        "queued": "Queued",
+        "running": "Running",
+        "completed": "Completed",
+        "failed": "Failed",
+        "cancelled": "Cancelled",
+        "expired": "Expired"
+      },
+      "formats": {
+        "amp": "AMP package",
+        "csv": "CSV bundle"
+      },
+      "actions": {
+        "new": "New export",
+        "download": "Download {{format}}",
+        "runAgain": "Run again"
+      },
+      "dialog": {
+        "title": "New export",
+        "scope": "This exports the whole book of business for this tenant: clients, contacts, tickets and their comments, assets, projects, documents, knowledge articles, contracts, invoices, quotes and billable time. Credentials, sessions, connections to other systems, logs and personal display preferences are never included. Any other business records or details left out are listed on the finished export.",
+        "estimateTotals": "{{records}} records · {{files}} files · {{bytes}}",
+        "estimateMore": "and {{types}} more record types",
+        "recordsOnlyOffer": "Export records only and the export will fit. The files are listed as an exclusion so nothing is lost silently.",
+        "formatLabel": "Format",
+        "formatBoth": "AMP package and CSV bundle",
+        "formatHelp": "Choose AMP {{version}} with files to import the data into a new workspace. CSV provides one spreadsheet per record type and cannot be imported back.",
+        "includeFilesLabel": "Include files",
+        "includeFilesHelp": "Document and attachment bytes travel with the records. Turn this off for a records-only export.",
+        "start": "Start export",
+        "starting": "Starting…"
+      },
+      "detail": {
+        "title": "Export of {{started}}",
+        "startedBy": "Started by {{name}}",
+        "formats": "Formats: {{formats}}",
+        "withFiles": "with files",
+        "recordsOnly": "records only",
+        "expires": "Downloads expire {{expires}}",
+        "expired": "The artifacts of this export have been deleted; its record of what was exported is kept.",
+        "artifacts": "Artifacts",
+        "counts": "Records exported",
+        "exclusions": "Left out of this export",
+        "downloads": "Download history",
+        "noDownloads": "No one has downloaded this export yet."
+      },
+      "exclusionReasons": {
+        "secret": "Secrets, never exported",
+        "commercial": "Commercial and billing-generated content",
+        "msp_private": "Private to the managing MSP",
+        "deferred": "Not part of this export",
+        "attachment_unreadable": "File could not be read"
+      },
+      "exclusionDetails": {
+        "CREDENTIALS": "Credential vault material and connection secrets are never exported.",
+        "PRODUCT_CATALOG": "The product catalog and vendor price lists are not part of this export.",
+        "PROVIDER_STATE": "Provider credentials, bindings and provider-only recordings are never exported; connections have to be authorized again.",
+        "MSP_PRIVATE_STORES": "Private conversation stores and authorizations that belong to the managing MSP are not part of this export.",
+        "CROSS_TENANT_STORES": "Conversation stores, authorizations and provider state that belong to another tenant are not part of this export; this tenant’s own private thread content travels with it.",
+        "FILES_NOT_REQUESTED": "This export was records only, so no file content travels with it.",
+        "FILE_UNREADABLE": "A file could not be read, had changed, or was over a size limit.",
+        "CONVERSATION_FILE_PRIVATE": "A conversation attachment private to the managing MSP was left out.",
+        "CONVERSATION_FILE_UNLINKED": "A conversation attachment whose message is not in this export was left out.",
+        "CONVERSATION_FILE_UNREADABLE": "A conversation attachment could not be read or was over a size limit.",
+        "DOMAIN_NOT_PROVISIONED": "{{entity}}: this installation does not have this record type.",
+        "FINANCIAL_HISTORY_UNSUPPORTED": "{{entity}}: the format does not carry these billing records. They stay in the exported workspace.",
+        "FIELDS_NOT_PROVISIONED": "{{entity}}: this installation does not store some details of this record type, so they were left out.",
+        "COMMERCIAL_TIME": "{{count}} commercial time record(s) were left out.",
+        "ASSET_ATTRIBUTE_UNDECLARED": "An inventory attribute with no declared field was left out.",
+        "DOCUMENTS_COMMERCIAL": "{{count}} billing-generated or commercially linked document(s), and the content that depends on them, were left out.",
+        "DOCUMENTS_RESTRICTED": "{{count}} private, draft, commercial or unclassified document(s), and the content that depends on them, were left out.",
+        "CREDIT_HISTORY_MISSING": "Credit allocation history is missing. Repair it at the source and export again.",
+        "USAGE_HISTORY_UNSUPPORTED": "{{entity}}: the format does not carry this usage or recurring billing history. It stays in the exported workspace.",
+        "PRODUCT_ARTIFACTS": "Excluded {{count}} export or migration files.",
+        "MANAGED_ROLES": "{{count}} role(s) managed by the system were left out. The destination creates them when the feature that uses them is set up.",
+        "FOLDER_RULE_UNCLASSIFIED": "A filing rule for commercial or unclassified content was left out.",
+        "THREAD_WITHOUT_ROOT": "Conversation details with no exported first message were left out; the messages themselves travel.",
+        "CONTENT_TOO_LARGE": "{{entity}}: {{count}} content field(s) over the transferable size were left out. The records themselves travel.",
+        "TEXT_SHORTENED": "{{entity}}: {{count}} value(s) were longer than the format allows and were shortened. The records themselves travel.",
+        "PARENT_UNAVAILABLE": "{{entity}}: records whose required parent is not in this export were left out.",
+        "REFERENCE_CLEARED": "{{entity}}: the link to “{{target}}” was cleared because its target is not in this export. The records themselves travel.",
+        "RECORDS_NOT_CARRIED": "{{entity}}: not part of this export. These records stay in the exported workspace.",
+        "DETAILS_NOT_CARRIED": "{{entity}}: the records travel without these details: {{fields}}.",
+        "ARRIVES_UNSCHEDULED": "{{entity}} ({{count}}): they arrive cancelled, and repeating ones no longer repeat.",
+        "ARRIVES_CANCELLED": "{{entity}} ({{count}}): they arrive cancelled.",
+        "ARRIVES_ENDED": "{{entity}} ({{count}}): they arrive as ended and cannot be joined.",
+        "ARRIVES_OFF": "{{entity}} ({{count}}): they arrive switched off.",
+        "ARRIVES_AS_HISTORY": "{{entity}} ({{count}}): they are kept in the audit log only and do not appear as tasks.",
+        "unknown": "This package reports an exclusion this version does not describe: {{detail}}",
+        "BILLING_DETAILS_NOT_CARRIED": "{{entity}}: the records travel, but some of their billing details do not. Those details stay in the exported workspace.",
+        "FOLDER_OWNER_UNAVAILABLE": "{{count}} document folder(s) of records that are deleted or not in this export were left out."
+      },
+      "uncarriedAreas": {
+        "contract_pricing": "Contract buckets, block schedules and unit pricing",
+        "marketplace_pricing": "Marketplace pricing rules and contract quantity links",
+        "discounts": "Discounts",
+        "contract_templates": "Contract templates and presets",
+        "materials": "Ticket and project materials",
+        "sales_orders": "Sales orders",
+        "billing_layouts": "Invoice and quote layouts",
+        "billing_access": "Portal access to billing profiles",
+        "external_tax": "Imported external tax records",
+        "special_tax_rules": "Tax holidays, thresholds and composite rates",
+        "usage_totals": "Usage totals and bucket usage",
+        "purchasing": "Purchase orders and vendor bills",
+        "stock": "Stock, stock movements and returns",
+        "tags": "Tags",
+        "opportunities": "Opportunities",
+        "project_templates": "Project templates and task types",
+        "ticket_templates": "Ticket templates",
+        "recurring_tickets": "Recurring tickets",
+        "ticket_followers": "Ticket watchers, links and bundles",
+        "comment_time": "Links between ticket comments and time entries",
+        "board_rules": "Ticket closing, notification and escalation rules",
+        "canned_responses": "Canned responses",
+        "surveys": "Surveys and responses",
+        "service_requests": "Service request forms and submissions",
+        "client_relationships": "Contact locations, account portfolios and client aliases",
+        "portal_content": "Client portal visibility groups and notices",
+        "asset_tracking": "Asset assignments, check-outs, groups and audits",
+        "software_licenses": "Software licenses",
+        "custom_fields": "Custom field definitions",
+        "suppliers": "Vendors and stock locations",
+        "marketing": "Marketing campaigns and social posts",
+        "call_records": "Phone call and chat records",
+        "assistant_chats": "AI assistant conversations",
+        "saved_views": "Custom reports and saved views",
+        "report_schedules": "Scheduled reports",
+        "email_setup": "Email templates and inbound email rules",
+        "notification_settings": "Notification settings",
+        "document_templates": "Document templates",
+        "access_policies": "Access policies and approval levels",
+        "time_sheet_notes": "Time sheet notes",
+        "shared_calendars": "Calendars and calendar sharing",
+        "technician_capacity": "Technician skills and capacity",
+        "workflow_data": "Workflow schedules and stored data",
+        "extensions": "Installed extensions and their data",
+        "monitoring_alerts": "Monitoring alerts and alert rules",
+        "marketplace_renewals": "Marketplace renewal window rules",
+        "webhooks": "Webhooks"
+      },
+      "uncarriedDetails": {
+        "notes": "notes",
+        "account_manager": "account manager",
+        "profile": "profile details",
+        "automatic_invoicing": "automatic invoicing",
+        "routing": "service policy and inbound ticket defaults",
+        "due_date": "due date",
+        "start_date": "start date",
+        "team": "assigned team",
+        "classification": "subcategory, severity, urgency and impact",
+        "escalation": "escalation",
+        "service_timers": "service level timers",
+        "bundle": "bundled and duplicated tickets",
+        "response_state": "response state",
+        "opened_closed_by": "who opened and closed it",
+        "resolution": "resolution mark",
+        "scheduled_publication": "scheduled publication (comments not published yet arrive cancelled)",
+        "purchase": "purchase cost and order",
+        "holder": "ownership, holder and audit dates",
+        "number": "project number",
+        "portal": "client portal settings",
+        "settings": "display settings and defaults",
+        "conditions": "conditions",
+        "opportunity": "linked opportunity",
+        "additional_fields": "additional fields",
+        "billing_layout": "chosen layout",
+        "contract_template": "source contract template",
+        "refund_origin": "link to the online refund",
+        "prepaid_origin": "link to the prepaid hours purchase",
+        "pricing_snapshot": "stored price calculation",
+        "adjustment_source": "link to the adjusted charge",
+        "sales_order_line": "link to the sales order",
+        "custom_field_values": "custom field values",
+        "line_images": "pictures",
+        "catalog_information": "manufacturer, vendor, barcode and license information",
+        "record_links": "some links to other records",
+        "work_link": "link to the interaction, appointment request or opportunity step they belong to"
+      },
+      "limits": {
+        "packageBytes": "The files in this tenant total {{actual}} bytes, more than the {{value}} bytes one package may hold.",
+        "attachmentBytes": "{{actual}} file(s) are larger than the {{value}}-byte per-file limit and will be listed as exclusions.",
+        "zipEntries": "This tenant has {{actual}} files, more than the {{value}} a single package may hold.",
+        "rowsPerEntity": "{{entity}} has {{actual}} records, more than the {{value}} one entity may hold in a package.",
+        "rowsPerPackage": "This tenant has {{actual}} records, more than the {{value}} a single package may hold."
+      },
+      "failures": {
+        "limitRecords": "{{entity}} has more records than the {{value}} a single package may hold, so this export was stopped.",
+        "limitBytes": "The files of this export passed the {{value}} a single package may hold. Export records only and try again.",
+        "limitFiles": "This export has more files than the {{value}} a single package may hold.",
+        "artifactTooLarge": "The {{format}} of this export came to {{size}}, more than the {{limit}} this installation stores in one file. Export records only, or ask your administrator to raise the storage file-size limit.",
+        "tooLarge": "This export needs about {{required}} of memory, more than the {{available}} this installation gives to exports. {{entity}} is the largest part. Ask your administrator to raise the export memory limit.",
+        "runnerLost": "The worker running this export reported a failure. Nothing was stored; run the export again.",
+        "noProgress": "This export stopped reporting progress for more than {{minutes}} minutes and was marked failed. Run it again.",
+        "tenantImportActive": "A full import into this workspace is not finished, so no export can run. Resume or confirm that import under Settings > Import/Export > Imports, then start the export again.",
+        "unknown": "The export failed before it could be written. Try again; if it keeps failing, contact support."
+      },
+      "errors": {
+        "load": "Failed to load exports.",
+        "cancel": "The export could not be cancelled.",
+        "estimate": "The export estimate could not be loaded.",
+        "start": "The export could not be started.",
+        "notFound": "Export not found.",
+        "slotTaken": "An export is already running for this tenant. Wait for it to finish, or cancel it first.",
+        "noFormat": "Choose at least one export format.",
+        "schedulingFailed": "Export scheduling completed without returning a job id.",
+        "cancelState": "An export that is {{state}} cannot be cancelled.",
+        "downloadExpired": "This export has expired. Run a new export to download your data.",
+        "downloadPermission": "You no longer have permission to download this export. Sign in with an authorized account.",
+        "downloadSameOrigin": "Download this export from Settings on this installation.",
+        "downloadNotReady": "This export is not ready. Wait for it to finish, then try again.",
+        "downloadUnavailable": "This download is no longer available. Run a new export.",
+        "downloadFailed": "The download could not start. Try again. If it keeps failing, contact your administrator."
+      },
+      "restore": {
+        "title": "Import into another workspace",
+        "noneText": "This export has no AMP package, so it cannot be imported back. Run an export with an AMP package for that.",
+        "fullText": "An administrator can import the AMP package into a new workspace and get everything back except credentials and connections.",
+        "partialText": "An administrator can import the AMP package into a new workspace, but not everything comes back as it was. Keep this workspace for as long as you need it.",
+        "switchedOff": "After an import, people are inactive, workflows are paused and automatic invoicing is off until an administrator turns them on.",
+        "full": "Can be restored",
+        "partial": "Can be restored in part",
+        "none": "Cannot be restored"
+      }
     },
     "templates": {
       "comingSoon": "Mapping templates and scheduled imports will live here. Save column mappings, share them across the team, and configure recurring jobs."
@@ -2674,7 +2921,6 @@
         }
       },
       "actions": {
-        "back": "Back to migrations",
         "upload": "Upload package",
         "close": "Close",
         "cancel": "Cancel"
@@ -2747,7 +2993,8 @@
         "snipeItRateLimited": "Snipe-IT rate-limited the pull request. Wait a moment and try again.",
         "snipeItPullFailed": "Could not pull data from Snipe-IT. Check the base URL, connectivity, and API token.",
         "recordTypeInvalid": "Choose record types available for this source.",
-        "recordTypeRequired": "A required record type cannot be excluded."
+        "recordTypeRequired": "A required record type cannot be excluded.",
+        "tenantImportActive": "A full import into this workspace is not finished. Open it under Settings > Import/Export > Imports to resume or confirm it, then start another import."
       },
       "carried": {
         "title": "History retained",
@@ -2790,7 +3037,8 @@
           "matched": "Matched",
           "toSkip": "To skip",
           "conflicts": "Conflicts",
-          "blocked": "Blocked"
+          "blocked": "Blocked",
+          "carried": "Carried, not created"
         },
         "noStagedRecords": "The package staged no records.",
         "blockingIssues": "Blocking issues ({{count}})",
@@ -3162,7 +3410,8 @@
         "CATALOG_PRICES_DEFERRED": "Prices were left for separate review in Price Books.",
         "MIGRATION_DIRECT_DATABASE_REQUIRED": "Migration apply requires a direct PostgreSQL connection. Ask your administrator to configure DB_HOST_ADMIN and DB_PORT_ADMIN for PostgreSQL, not PgBouncer.",
         "COMMENT_AUTHOR_CONTACT_UNRESOLVED": "The source contact was not imported. The comment keeps the source author name as text.",
-        "COMMENT_AUTHOR_UNAVAILABLE": "The source contact was not imported and no source author name was provided. The comment has no author attribution."
+        "COMMENT_AUTHOR_UNAVAILABLE": "The source contact was not imported and no source author name was provided. The comment has no author attribution.",
+        "RECORD_CARRIED_NOT_APPLIED": "Billing records are carried for reference and are not created. This is a partial import, not a complete tenant transfer. Keep the source installation available; use a destination with billing restoration support before transferring the tenant."
       },
       "sourceHistory": {
         "title": "History in the source package",
@@ -3316,7 +3565,58 @@
         "checkouts": "Checkouts",
         "licenses": "Licenses",
         "stock_locations": "Stock locations",
-        "product_stock": "Product stock"
+        "product_stock": "Product stock",
+        "billing_contracts": "Billing contracts",
+        "client_contracts": "Client contracts",
+        "contract_lines": "Contract lines",
+        "contract_line_services": "Contract line services",
+        "contract_line_service_configs": "Contract line service configuration",
+        "tax_regions": "Tax regions",
+        "tax_rates": "Tax rates",
+        "tax_rate_components": "Tax rate components",
+        "price_books": "Price books",
+        "service_prices": "Service prices",
+        "client_billing_cycles": "Client billing cycles",
+        "client_billing_settings": "Client billing settings",
+        "invoices": "Invoices",
+        "invoice_charges": "Invoice charges",
+        "invoice_charge_details": "Invoice charge details",
+        "quotes": "Quotes",
+        "quote_items": "Quote items",
+        "external_identifiers": "Source identifiers",
+        "custom_field_values": "Custom field values",
+        "package_diagnostics": "Package notes",
+        "attachments": "Attachments",
+        "exclusions": "Exclusions",
+        "billing_profiles": "Billing profiles",
+        "invoice_payments": "Invoice payments",
+        "financial_transactions": "Financial transactions",
+        "credits": "Credits",
+        "credit_allocations": "Credit allocations",
+        "client_tax_settings": "Client tax settings",
+        "client_tax_rates": "Client tax rates",
+        "recurring_periods": "Recurring service periods",
+        "usage_records": "Usage records",
+        "invoice_usage_links": "Invoice usage links",
+        "invoice_time_links": "Invoice time links",
+        "payment_terms": "Payment terms",
+        "units_of_measure": "Units of measure",
+        "service_mode_prices": "Service prices by billing mode",
+        "labor_cost_rates": "Labor cost rates",
+        "contract_price_schedules": "Contract price schedules",
+        "invoice_charge_fixed_details": "Fixed-fee invoice details",
+        "invoice_notes": "Invoice notes",
+        "quote_activities": "Quote activity",
+        "quote_decisions": "Quote decisions",
+        "hour_blocks": "Prepaid hour blocks",
+        "hour_block_allocations": "Prepaid hours used",
+        "hour_block_services": "Services covered by prepaid hours",
+        "hour_block_history": "Prepaid hour block history",
+        "project_billing_configs": "Project billing settings",
+        "project_billing_entries": "Project billing milestones",
+        "project_billing_caps": "Project billing caps",
+        "project_phase_rates": "Project phase rates",
+        "ticket_fixed_fees": "Fixed-fee ticket services"
       },
       "states": {
         "uploaded": "Uploaded",
@@ -3336,7 +3636,8 @@
         "pending": "Pending",
         "connecting": "Connecting",
         "pull_review": "Ready to pull",
-        "pulling": "Pulling"
+        "pulling": "Pulling",
+        "transfer_review": "Ready to review"
       },
       "steps": {
         "inspect": "Inspect",
@@ -3375,6 +3676,7 @@
         "CATALOG_PRICES_DEFERRED": "Download the staged prices and import them through Price Books to review their effective date. This job skips price changes.",
         "ATTACHMENT_FILES_EXCLUDED": "Ticket attachment files are unavailable. Download the exclusion list for file names, sizes and tickets.",
         "AMP_23_REQUIRED": "This table requires AMP 2.3.0 or later.",
+        "AMP_27_REQUIRED": "This table requires AMP 2.7.0 or later.",
         "CONTRACT_DATE_INVALID": "Use valid contract dates in YYYY-MM-DD format.",
         "CONTRACT_DATE_ORDER": "The contract ends before it starts.",
         "TIME_ENTRY_DURATION_INVALID": "The time entry duration must be a whole number of minutes from 0 to 2147483647.",
@@ -3385,7 +3687,8 @@
         "CONTRACTS_IMPORTED_AS_DRAFTS": "Contracts arrive as inactive drafts and require manual activation.",
         "AMP_UNKNOWN_TABLE": "Table \"{{table}}\" is not a recognized AMP table.",
         "RECONCILIATION_CONFLICT": "Records with reconciliation conflicts ({{entity}}): {{count}}. Resolve them below before applying.",
-        "ASSET_TAG_CONFLICT": "Records with conflicting asset tags ({{entity}}): {{count}}. Resolve them below before applying."
+        "ASSET_TAG_CONFLICT": "Records with conflicting asset tags ({{entity}}): {{count}}. Resolve them below before applying.",
+        "BILLING_CARRIED_NOT_APPLIED": "Billing records carried for reference and not created: {{count}}. This is a partial import, not a complete tenant transfer. Keep the source installation available; use a destination with billing restoration support before transferring the tenant."
       },
       "failures": {
         "memoryLimit": "This import needed more memory than one conversion may use. Split the export into smaller files and try again.",
@@ -3402,6 +3705,7 @@
         "unsupportedFormat": "This package uses an older AMP format (a bare SQLite file, AMP 1.x), which is no longer supported. Export it again as an AMP 2 package.",
         "noImportableRecords": "This import contained no records that could be staged.",
         "checksumMismatch": "The stored package changed after it was validated, so nothing was staged. Upload it again.",
+        "transferHandoff": "This package holds a whole workspace and was uploaded before such packages could be imported here. Upload it again to review and import it. This workspace was left unchanged.",
         "stagingFailed": "The validated package could not be staged. Please try again.",
         "unknown": "This import could not be prepared.",
         "sourceAuthFailed": "The source system refused these credentials. Check them in the source, then save the connection again.",
@@ -3654,7 +3958,179 @@
         "refreshHistory": "Failed to refresh import history"
       }
     },
-    "selectJobHint": "Select an import job to inspect its results."
+    "selectJobHint": "Select an import job to inspect its results.",
+    "tenantImport": {
+      "actions": {
+        "recheck": "Check again",
+        "start": "Start the import",
+        "pause": "Pause",
+        "resume": "Resume the import",
+        "confirm": "Confirm the import"
+      },
+      "checking": "The package is being checked against this workspace. Nothing is imported yet.",
+      "blocked": {
+        "title": "This package cannot be imported",
+        "description": "Nothing was imported and this workspace is unchanged."
+      },
+      "notFresh": {
+        "title": "This workspace already has work of its own",
+        "description": "A full import goes into a new workspace. Users, teams, clients, contacts and services made during setup may stay. Remove what is listed here and check again, or use another new workspace."
+      },
+      "review": {
+        "intro": "This package holds a whole workspace, exported {{date}}. Read what it contains and what stays behind, then start the import.",
+        "gaps": "What will not come across as it was",
+        "counts": "What will be imported",
+        "people": "People and access",
+        "arriving": "People who arrive inactive, until you activate them: {{number}}.",
+        "matched": "Already have an account here, which stays as it is and takes over their imported work: {{names}}.",
+        "activeElsewhere": "Still active in another workspace. Deactivate them there before you activate them here: {{names}}.",
+        "roles": "These roles take the permissions they had in the exported workspace, so the access of people who hold them here can change: {{names}}. The Admin role and your own roles only gain permissions.",
+        "portalRole": "{{name}} (client portal)",
+        "duplicates": "Possible duplicates",
+        "duplicatesText": "These names exist here already. Both records are kept; nothing is merged by name.",
+        "before": "Before you start",
+        "noUndo": "An import cannot be undone. If it stops, you resume it and nothing is imported twice.",
+        "hold": "From the start until you confirm the result, this workspace sends no emails and runs no scheduled jobs, API keys or webhooks. Everyone signed in sees a notice.",
+        "ownCompany": "The company that owns the exported workspace arrives as an ordinary client. Your own company record stays.",
+        "accept": "I have read what will not come across as it was, and I accept it. The import will stay marked as partial."
+      },
+      "running": "The records are being imported. You can leave this page; the import goes on. Please do not create or change records until it is confirmed.",
+      "stopped": "The import stopped before it was finished. What was imported so far is kept. Resume it: it goes on where it stopped, and nothing is imported twice.",
+      "stop": {
+        "RECORDS_FAILED": "Some records could not be imported. They are listed below with the reason.",
+        "NOT_RECONCILED": "What was imported does not match the package.",
+        "BLOCKED": "The last check before the import found that the package cannot be imported here:",
+        "INTERRUPTED": "The import lost its background worker, for example because the server was restarted.",
+        "OTHER": "An unexpected error stopped the import. If it stops again after you resume it, send the technical details below to support.",
+        "technical": "Technical details for support"
+      },
+      "failures": {
+        "DEPENDENCY": "a record it belongs to was not imported",
+        "DUPLICATE": "a record with the same number, name or other unique value is already here",
+        "MISSING_VALUE": "a value that is required here is missing",
+        "INVALID_VALUE": "a value in it is not accepted here",
+        "FILE": "the file could not be read or stored",
+        "OTHER": "an unexpected error occurred; see the technical details",
+        "title": "Records not imported yet",
+        "more": "Not named here: {{number}}"
+      },
+      "confirm": {
+        "intro": "The records in the package were compared with this workspace, and their counts, amounts and links match. Look through the result, then confirm it to open the workspace for normal use.",
+        "made": "Made here while the import ran",
+        "madeText": "These records did not come from the package. They are kept.",
+        "gaps": "What did not come across as it was",
+        "acceptedBy": "Accepted by {{name}} on {{date}}.",
+        "counts": "What was imported",
+        "kept": "Kept from before the import"
+      },
+      "finished": {
+        "partial": "This workspace was imported in part. What stayed behind or arrived changed is listed below.",
+        "complete": "Everything in the exported workspace was imported. What is still switched off is listed under “What to do next”.",
+        "confirmedBy": "Confirmed by {{name}} on {{date}}."
+      },
+      "startDialog": {
+        "title": "Import this workspace?",
+        "message": "The records are added to the workspace you are signed in to. This cannot be undone."
+      },
+      "pauseDialog": {
+        "title": "Pause the import?",
+        "message": "It stops after the records it is working on. The workspace stays on hold until you resume and confirm the import."
+      },
+      "gaps": {
+        "money": "Billing and money: check these before you send the next invoice",
+        "changed": "Arrives cancelled or switched off: set these up again before anyone relies on them",
+        "files": "Files",
+        "records": "Other records and details",
+        "unknown": "Also stated by the package, in its own words"
+      },
+      "progress": {
+        "records": "Records",
+        "done": "Done",
+        "total": "In the package"
+      },
+      "money": {
+        "total": "Invoiced",
+        "tax": "Of which tax",
+        "paid": "Paid",
+        "credit": "Credit applied",
+        "outstanding": "Outstanding",
+        "title": "Invoice totals, equal to the package",
+        "currency": "Currency"
+      },
+      "adjustments": {
+        "title": "Changed to fit this workspace",
+        "clients": "Clients whose name is taken here were imported with “(imported)” after it: {{names}}.",
+        "emails": "Contact emails that another contact here already uses were left off the imported contact: {{names}}.",
+        "access": "Permissions and role assignments that do not apply here, or would have changed an existing account, were not taken over: {{number}}.",
+        "tickets": "Tickets whose number is taken here got a free one: {{names}}.",
+        "folders": "Document folders whose record is not in the package were left out ({{number}}): {{names}}.",
+        "workflowVersions": "Versions of workflows that are already here were left out, because the workflows here keep their own: {{number}}.",
+        "costRates": "Labor cost rates of people who already have their own here were left out: {{number}}.",
+        "timeSheets": "Time sheets that were here already keep their own status, which differs from the one in the package: {{names}}."
+      },
+      "next": {
+        "title": "What to do next",
+        "users": "Activate the people you need",
+        "usersText": "({{number}} arrived inactive; an active user takes a license)",
+        "usersElsewhere": "First deactivate these in their other workspace: {{names}}.",
+        "integrations": "Connect email, calendar and other integrations again",
+        "workflows": "Review the imported workflows and resume the ones you need",
+        "billing": "Check billing, then turn automatic invoicing back on for each client",
+        "schedule": "Plan upcoming calendar entries, appointments and meetings again",
+        "rules": "Switch on the checklist, asset maintenance and time period rules you need"
+      },
+      "banner": {
+        "message": "Data from another workspace is being imported here. Until an administrator confirms it, please do not create or change records. Emails, scheduled jobs, API keys and webhooks are off.",
+        "open": "Open the import"
+      },
+      "blockers": {
+        "unknown": "The package does not fit this workspace ({{code}}). Export the workspace again, and contact support if this stays.",
+        "TENANT_SUSPENDED": "This workspace is on hold, or another full import into it is not finished. Open that import in the list to resume or confirm it.",
+        "SOURCE_ALREADY_IMPORTED": "This workspace already received records from the same source in an earlier import. A second import from it cannot be completed here, even if those records were deleted. Create another new workspace and import the package there.",
+        "TENANT_PRODUCT_UNSUPPORTED": "This workspace uses AlgaDesk. A full import needs a workspace with AlgaPSA.",
+        "TRANSFER_SOURCE_UNSUPPORTED": "The package was not made by the export of an Alga workspace. Export the workspace again under Settings > Import/Export > Exports.",
+        "TRANSFER_SOURCE_EQUALS_TARGET": "The package was exported from this same workspace. Sign in to the new workspace and upload it there.",
+        "TRANSFER_CAPABILITY_MISSING": "The package was made by an older version and lacks what a full import needs. Update the exported installation, then export again.",
+        "TRANSFER_DEFAULTS_MISSING": "Billing settings of clients, locations or contacts are missing or damaged in the package. Export the workspace again.",
+        "TRANSFER_PRINCIPAL_UNSUPPORTED": "A person in the package has no supported user type, no active or inactive state, or no contact for their portal account. Correct that user in the exported workspace, then export again.",
+        "TRANSFER_TAX_OWNER": "A tax setting belongs to a billing profile or a location of another client. Correct the tax settings in the exported workspace, then export again.",
+        "TRANSFER_PERIOD_INVOICE": "Recurring billing periods and the invoices they point to do not agree. Correct them in the exported workspace, then export again.",
+        "TRANSFER_PERIOD_UNSUPPORTED": "A recurring billing period has a form this version cannot read. Update both installations to the same version, then export again.",
+        "TRANSFER_USAGE_QUANTITY": "A usage record has no valid quantity. Correct it in the exported workspace, then export again.",
+        "TRANSFER_CREDIT_HISTORY": "Credits and the invoices they were applied to do not add up. Correct the credit history in the exported workspace, then export again.",
+        "TRANSFER_PRICING_MISSING": "Prices of services on a contract are missing or damaged in the package. Export the workspace again.",
+        "TRANSFER_OWNER_MISSING": "{{entity}}: some records have no client, and here every one needs one. Assign them to a client in the exported workspace, then export again.",
+        "TRANSFER_ROLE_RESERVED": "A role in the package uses a name that is reserved for the system. Rename it in the exported workspace, then export again.",
+        "TRANSFER_ENTITY_UNSUPPORTED": "{{entity}}: a full import cannot take these records. Export the workspace again with this version.",
+        "TRANSFER_DOMAIN_MISSING": "{{entity}}: this installation does not have this record type. Import into an installation of the same edition and version.",
+        "TRANSFER_FIELDS_MISSING": "This installation is older than the package. Update it, then check again.",
+        "TRANSFER_STATEMENTS_UNREADABLE": "The package was changed after it was exported. Upload it exactly as it was downloaded."
+      },
+      "errors": {
+        "PERMISSION_DENIED": "You need permission to manage imports, users, roles and security settings to import a whole workspace.",
+        "NOT_FOUND": "This import was not found.",
+        "CHANGED": "The review changed since you opened it. Read it again, then start the import.",
+        "NOT_ACCEPTED": "Accept what will not come across before you start the import.",
+        "NOT_FRESH": "Records were made in this workspace since the review. They are listed below.",
+        "ON_HOLD": "Nothing was started, because this workspace is on hold or another full import into it is not finished. Finish that import first, then check this package again.",
+        "NOT_READY": "The import moved on in the meantime. Its current state is shown below.",
+        "NOT_RECONCILED": "Imported records no longer match the package, so the import cannot be confirmed. Undo the changes made to imported records since the import, then confirm again.",
+        "firstDifference": "The first one that differs: {{record}}.",
+        "FAILED": "Something went wrong. Check the state shown below, then try again."
+      },
+      "stages": {
+        "checking": "Checking",
+        "review": "Ready to review",
+        "not_fresh": "Workspace in use",
+        "blocked": "Cannot be imported",
+        "failed": "Failed",
+        "running": "Importing",
+        "stopped": "Stopped",
+        "confirm": "Waiting for you to confirm",
+        "partial": "Imported in part",
+        "complete": "Imported"
+      }
+    }
   },
   "email": {
     "title": "Email Configuration",
@@ -4065,6 +4541,7 @@
     "loading": {
       "payments": "Loading payment settings...",
       "hudu": "Loading Hudu integration settings...",
+      "salesbuildr": "Loading Salesbuildr settings...",
       "marketplace": "Loading marketplace sync health..."
     },
     "categories": {
@@ -4102,6 +4579,10 @@
       "payments": {
         "label": "Payments",
         "description": "Accept online payments for invoices"
+      },
+      "salesQuoting": {
+        "label": "Sales & quoting",
+        "description": "Connect quoting and storefront tools to your clients, products and stock."
       },
       "marketplace": {
         "label": "Marketplace",
@@ -4160,6 +4641,10 @@
       "telephony": {
         "name": "Telephony",
         "description": "Journal calls as interactions, recognise callers, and turn a call into a ticket"
+      },
+      "salesbuildr": {
+        "name": "Salesbuildr",
+        "description": "Keep Salesbuildr's companies, contacts, products and stock up to date from AlgaPSA."
       },
       "marketplace": {
         "name": "Marketplace Source Sync Health",
@@ -5091,6 +5576,7 @@
       "missingFieldNamed": "Missing required user role field: {{field}}.",
       "nameRequired": "Role name is required.",
       "builtInRename": "Built-in roles cannot be renamed.",
+      "builtInReserved": "Built-in role names are reserved.",
       "duplicateName": "A role named \"{{name}}\" already exists for this portal.",
       "lastMspAdmin": "A tenant must keep at least one active MSP Admin user.",
       "lastRole": "A user must keep at least one role. Assign another role first, then remove this one.",
@@ -5550,7 +6036,6 @@
   },
   "coManaged": {
     "providers": {
-      "backToEmail": "Back to Email settings",
       "title": "Email and identity providers",
       "description": "Register your own Google or Microsoft application for inbound email, and staff sign-in. These credentials belong to your workspace."
     }

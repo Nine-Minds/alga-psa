@@ -2,6 +2,7 @@
  * Durability of records imports on a real database: interruption and resume, duplicate deliveries, lost jobs,
  * cancellation, limits and retention. Nothing may be imported twice and nothing may get stuck.
  */
+import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Knex } from 'knex';
 import { createTestDbConnection } from '../../../../test-utils/dbConfig';
@@ -22,7 +23,10 @@ vi.mock('@alga-psa/event-bus/publishers', async (importOriginal) => ({
 }));
 
 import { registerJobRunnerAccessor } from '@alga-psa/jobs/runner';
-import { purgeRecordsImports, recoverRecordsImports } from '@alga-psa/jobs/lib/migrations/recordsImport/maintenance';
+import { StorageService } from '@alga-psa/storage/StorageService';
+import { recordsImportDefinition } from '@alga-psa/jobs/lib/migrations/recordsImport/registry';
+import { cleanupMigrationSources } from '@/lib/migrations/cleanupAmpStaging';
+import { maintainRecordsImports, purgeRecordsImports, recoverRecordsImports } from '@alga-psa/jobs/lib/migrations/recordsImport/maintenance';
 import { cancelRecordsImport, createRecordsImport, getRecordsImportStatus } from '@alga-psa/jobs/lib/migrations/recordsImport/service';
 import { RECORDS_IMPORT_BATCH_ROWS } from '@alga-psa/jobs/lib/migrations/recordsImport/apply';
 
@@ -221,6 +225,75 @@ describe('records import recovery', () => {
     await job(id).update({ created_at: db.raw("now() - interval '25 hours'"), updated_at: db.raw("now() - interval '11 minutes'") });
     await recoverRecordsImports(db, tenant);
     expect(await getRecordsImportStatus(db, tenant, user, id)).toMatchObject({ state: 'failed', failureCode: 'interrupted', notProcessed: 1 });
+  });
+
+  it('an import that has ended stays ended, whatever is delivered afterwards', async () => {
+    // Given up before it was ever queued: its preparation turns up a day later.
+    const late = await startImport(db, request(contactRows(2)));
+    const prepare = latestJob(late, 'migration_prepare');
+    await job(late).update({ created_at: db.raw("now() - interval '25 hours'"), updated_at: db.raw("now() - interval '3 minutes'") });
+    await recoverRecordsImports(db, tenant);
+    expect(await job(late).first()).toMatchObject({ state: 'failed', failure_code: 'interrupted', queued_at: null });
+    await deliver(prepare);
+    expect(await job(late).first()).toMatchObject({ state: 'failed', failure_code: 'interrupted' });
+    expect(await db('migration_staged_records').where({ tenant, migration_job_id: late })).toEqual([]);
+
+    // Given up while a slow preparation was still reading the file.
+    const slow = await startImport(db, request(contactRows(2)));
+    const read = StorageService.prototype.getFileReadStream;
+    const spy = vi.spyOn(StorageService.prototype, 'getFileReadStream').mockImplementation(async function (this: any, fileId: string) {
+      await job(slow).update({ state: 'failed', failure_code: 'interrupted', completed_at: db.fn.now() });
+      return read.call(this, fileId);
+    });
+    try { await deliver(latestJob(slow, 'migration_prepare')); } finally { spy.mockRestore(); }
+    expect(await job(slow).first()).toMatchObject({ state: 'failed', failure_code: 'interrupted' });
+    expect(capturedJobs.filter((entry) => entry.name === 'migration_apply')).toEqual([]);
+
+    for (const state of ['cancelled', 'completed', 'failed']) {
+      const ended = await startImport(db, request(contactRows(1)));
+      await job(ended).update({ state, completed_at: db.fn.now() });
+      await deliver(latestJob(ended, 'migration_prepare'));
+      expect((await job(ended).first()).state).toBe(state);
+    }
+    expect((await countsFor()).contacts).toBe(0);
+  });
+
+  it('a preparation that storage interrupted is tried again instead of being reported as failed', async () => {
+    const id = await startImport(db, request(contactRows(2)));
+    const spy = vi.spyOn(StorageService.prototype, 'getFileReadStream').mockRejectedValueOnce(new Error('storage is away'));
+    await expect(deliver(latestJob(id, 'migration_prepare'))).rejects.toThrow(/storage is away/);
+    spy.mockRestore();
+    expect(await getRecordsImportStatus(db, tenant, user, id)).toMatchObject({ state: 'preparing' });
+    await deliver(latestJob(id, 'migration_prepare'));
+    await deliver(latestJob(id));
+    expect((await read(id)).counts).toMatchObject({ created: 2 });
+  });
+
+  it('a replaced delivery changes neither the state nor the counts of the import', async () => {
+    const id = await queue(contactRows(3));
+    const progress = () => db('migration_job_entities').where({ tenant, migration_job_id: id });
+    // Taken over after the older delivery proved itself alive, and just before it wants to end the import.
+    const spy = vi.spyOn(recordsImportDefinition('contacts')!, 'createImporter').mockImplementation(async () => {
+      await job(id).update({ job_id: randomUUID() });
+      await progress().update({ applied_count: 2 });
+      throw new Error('broken importer');
+    });
+    try { await expect(deliver(latestJob(id))).rejects.toThrow('broken importer'); } finally { spy.mockRestore(); }
+    expect(await job(id).first()).toMatchObject({ state: 'applying', completed_at: null });
+    expect(await progress().first()).toMatchObject({ state: 'applying', applied_count: 2 });
+  });
+
+  it('the sweep for ordinary migrations leaves the file to the 7-day retention', async () => {
+    const { job: ended } = await runImport(db, request(contactRows(1)));
+    const [fileId] = ended.source_file_ids;
+    await cleanupMigrationSources(db, tenant);
+    expect((await db('external_files').where({ tenant, file_id: fileId }).first()).is_deleted).toBe(false);
+    expect((await job(ended.migration_job_id).first()).source_file_ids).toEqual([fileId]);
+  });
+
+  it('sweeps run without harm before the column exists', async () => {
+    const before = { schema: { hasColumn: async (_table: string, column: string) => column !== 'records_import' } } as unknown as Knex;
+    await expect(maintainRecordsImports(before, tenant)).resolves.toBeUndefined();
   });
 
   it('cancels while preparing, while queued and while running', async () => {

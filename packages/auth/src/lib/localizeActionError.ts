@@ -43,20 +43,34 @@ function splitNamespacedKey(messageKey: string): { namespace: string; key: strin
   return { namespace: messageKey.slice(0, separator), key: messageKey.slice(separator + 1) };
 }
 
-async function translate(
+export type MessageTranslator = (
   messageKey: string,
   fallback: string,
-  params: Record<string, string | number> | undefined,
-): Promise<string> {
-  const { namespace, key } = splitNamespacedKey(messageKey);
-  try {
-    const { t } = await getServerTranslation(undefined, namespace);
-    const translated = t(key, { defaultValue: fallback, ...(params ?? {}) });
-    return typeof translated === 'string' && translated ? translated : fallback;
-  } catch {
-    // Never let a missing locale file turn a business-rule error into a crash.
-    return fallback;
-  }
+  params?: Record<string, string | number>,
+) => Promise<string>;
+
+/**
+ * A translator for many messages of one request. Each namespace is loaded, and the caller's locale resolved,
+ * once per translator: React's `cache()` does not do that inside a server action. Do not keep one across requests.
+ */
+export function createMessageTranslator(): MessageTranslator {
+  const namespaces = new Map<string, ReturnType<typeof getServerTranslation>>();
+  return async (messageKey, fallback, params) => {
+    const { namespace, key } = splitNamespacedKey(messageKey);
+    try {
+      let translation = namespaces.get(namespace);
+      if (!translation) {
+        translation = getServerTranslation(undefined, namespace);
+        namespaces.set(namespace, translation);
+      }
+      const { t } = await translation;
+      const translated = t(key, { defaultValue: fallback, ...(params ?? {}) });
+      return typeof translated === 'string' && translated ? translated : fallback;
+    } catch {
+      // Never let a missing locale file turn a business-rule error into a crash.
+      return fallback;
+    }
+  };
 }
 
 /**
@@ -75,6 +89,7 @@ async function translate(
  */
 async function localizeMessageParams(
   params: ActionMessageParams | undefined,
+  translate: MessageTranslator,
 ): Promise<Record<string, string | number> | undefined> {
   if (!params) {
     return undefined;
@@ -82,7 +97,7 @@ async function localizeMessageParams(
   const resolved: Record<string, string | number> = {};
   for (const [name, value] of Object.entries(params)) {
     resolved[name] = isActionMessageParamTranslation(value)
-      ? await translate(value.messageKey, value.defaultValue, undefined)
+      ? await translate(value.messageKey, value.defaultValue)
       : value;
   }
   return resolved;
@@ -97,7 +112,8 @@ export async function localizeActionError<T>(result: T): Promise<T> {
   if (!messageKey) {
     return result;
   }
-  const messageParams = await localizeMessageParams(getActionErrorMessageParams(result));
+  const translate = createMessageTranslator();
+  const messageParams = await localizeMessageParams(getActionErrorMessageParams(result), translate);
   // Written back only when there were params, so a keyed payload without them
   // does not grow an empty bag.
   const resolvedParams = messageParams ? { messageParams } : {};

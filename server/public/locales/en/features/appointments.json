@@ -159,6 +159,5 @@
     "on": "on",
     "declined": "Declined:",
     "invalidDateTime": "Invalid date/time"
-  },
-  "backToAppointments": "Back to Appointments"
+  }
 }

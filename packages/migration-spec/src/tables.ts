@@ -415,7 +415,13 @@ export const AMP_POLYMORPHIC_REFERENCES: Partial<Record<AmpEntityType, {
   targetTables: readonly AmpEntityType[];
   /** Maps a type-column value to its entity table when the value is not the table name itself. */
   typeToTable?: Readonly<Record<string, AmpEntityType>>;
+  /**
+   * The record stands without its owner, which can also be applied after it. A consumer that
+   * does not find the owner leaves the record out instead of refusing the package.
+   */
+  optional?: boolean;
 }>> = {
+  document_folders: { typeColumn: 'target_type', idColumn: 'target_id', targetTables: AMP_LINK_TARGETS, optional: true },
   document_links: { typeColumn: 'target_type', idColumn: 'target_id', targetTables: AMP_LINK_TARGETS },
   asset_links: { typeColumn: 'target_type', idColumn: 'target_id', targetTables: AMP_LINK_TARGETS },
   checkouts: {

@@ -109,9 +109,6 @@
       "inactive": "Inaktiv",
       "composite": "Zusammengesetzt"
     },
-    "actions": {
-      "back": "Zurück zu den Steuersätzen"
-    },
     "subtitle": "{{regionCode}} – {{percentage}} %",
     "tabs": {
       "details": "Einzelheiten",

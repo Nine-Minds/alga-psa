@@ -100,7 +100,6 @@
   "contactDetails": {
     "title": "Szczegóły kontaktu",
     "description": "Widok szczegółów kontaktu z kartami, edycją inline, dostępem do portalu, tagami i notatkami",
-    "backToContacts": "Powrót do kontaktów",
     "inactiveBadge": "nieaktywny",
     "actions": {
       "goToContact": "Przejdź do kontaktu",
@@ -201,8 +200,7 @@
       "nameRequired": "Nazwa jest wymagana",
       "emailRequired": "Adres e-mail jest wymagany",
       "invalidEmail": "Nieprawidłowy format e-mail",
-      "processingCsv": "Błąd podczas przetwarzania danych CSV",
-      "importFailed": "Import nie powiódł się"
+      "processingCsv": "Błąd podczas przetwarzania danych CSV"
     },
     "importOptions": {
       "updateExisting": {
@@ -215,20 +213,16 @@
       }
     },
     "results": {
-      "title": "Wyniki importu",
       "downloadFailedRecords": "Pobierz nieudane rekordy"
     },
     "table": {
       "status": "Status",
       "name": "Nazwa",
       "email": "E-mail",
-      "message": "Wiadomość",
       "exists": "Istnieje",
       "issues": "Problemy"
     },
     "tooltips": {
-      "importSuccessful": "Import zakończony sukcesem",
-      "importFailed": "Import nie powiódł się",
       "validReady": "Poprawne - gotowe do importu",
       "invalidHasErrors": "Niepoprawne - zawiera błędy"
     },
@@ -262,15 +256,6 @@
       "totalRecords": "Łącznie rekordów:",
       "valid": "Poprawne:",
       "invalid": "Niepoprawne:"
-    },
-    "importing": {
-      "title": "Importowanie kontaktów",
-      "processing": "Przetwarzanie: {{current}} z {{total}}",
-      "currentItem": "Obecnie przetwarzany: {{item}}"
-    },
-    "complete": {
-      "title": "Import zakończony",
-      "successMessage": "Pomyślnie zaimportowano {{count}} kontaktów"
     },
     "confirmUpdate": {
       "title": "Aktualizuj istniejące kontakty",
@@ -1005,6 +990,7 @@
       "groupInUse": "Nie można usunąć grupy widoczności, dopóki jest przypisana do kontaktów",
       "importEmailInvalid": "Nieprawidłowy format adresu e-mail kontaktu: {{name}}",
       "importClientMissing": "Nie znaleziono klienta dla kontaktu: {{name}}",
+      "importClientAmbiguous": "Kilku klientów ma nazwę {{name}}, różniącą się wielkością liter",
       "invalidEmailValue": "Nieprawidłowy format adresu e-mail: {{email}}",
       "invalidData": "Nieprawidłowe dane kontaktu",
       "phoneExtensionInvalid": "Telefon {{index}}: wprowadź prawidłowy numer wewnętrzny",
@@ -1039,6 +1025,8 @@
       "locationClientMismatch": "Ta lokalizacja należy do innego klienta.",
       "importLocationUnknown": "Nie można zaimportować {{name}}: lokalizacja „{{location}}” nie istnieje dla tego klienta",
       "importLocationNoClient": "Nie można zaimportować {{name}}: lokalizacje wymagają klienta w tym samym wierszu",
+      "importWorkArrangementInvalid": "Tryb pracy musi mieć wartość „on_site”, „hybrid” lub „remote”",
+      "importEmailLabelRepeated": "Typ adresu e-mail „{{label}}” występuje w tym wierszu więcej niż raz",
       "emailInUse": "Ten adres e-mail jest już używany."
     }
   },

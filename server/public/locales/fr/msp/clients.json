@@ -203,7 +203,6 @@
     "clientSinceHelper": "Date de début de la relation. Si ce champ reste vide, la date d'ajout de ce client est utilisée.",
     "clientSincePlaceholder": "Date d'ajout de ce client",
     "title": "Détails du client",
-    "backToClients": "Retour aux Clients",
     "openInNewTab": "Ouvrir dans un nouvel onglet",
     "addTicket": "Ajouter un ticket",
     "details": "Détails",
@@ -1146,7 +1145,6 @@
     "mapFieldsTitle": "Mapper les champs client aux colonnes CSV",
     "mapFieldsDescription": "Sélectionnez quelle colonne CSV contient les données pour chaque champ client. Les champs marqués d'un * sont obligatoires.",
     "previewTitle": "Aperçu de l'importation",
-    "importComplete": "Importation terminée",
     "downloadTemplate": "Télécharger le modèle CSV",
     "replaceExisting": "Remplacer les données des clients existants",
     "skipInvalidRecords": "Ignorer les enregistrements invalides",
@@ -1177,16 +1175,27 @@
     "exists": "Existe",
     "email": "E-mail",
     "clientName": "Nom du client",
-    "importCompleteMessage": "Clients {{count}} importés avec succès",
-    "importCompleteWithErrors": "Importation terminée avec des erreurs",
-    "importResultSummary": "{{created}} créés, {{updated}} mis à jour, {{skipped}} ignorés, {{failed}} en échec",
-    "skippedExistingMessage": "{{count}} clients ont été ignorés car ils existent déjà. Activez « Mettre à jour les clients existants » pour les remplacer.",
-    "error": "Erreur",
     "updateExistingTitle": "Mettre à jour les clients existants",
     "updateExistingMessage": "Les clients {{count}} existent déjà. Voulez-vous les mettre à jour avec les nouvelles données ?",
     "invalidRowsBlocked": "Corrigez {{count}} ligne(s) non valide(s) ou activez « Ignorer les enregistrements non valides » avant l'importation.",
     "noValidRows": "Aucune ligne de client valide à importer.",
-    "serverFailures": "Échec de l'importation de {{failed}} client(s) sur {{total}}. Examinez les problèmes de ligne ci-dessous."
+    "rows": {
+      "nameRequired": "Le nom du client est obligatoire",
+      "nameAmbiguous": "Plusieurs clients portent le nom {{name}} avec des majuscules différentes",
+      "alreadyExists": "Un client nommé {{name}} existe déjà",
+      "created": "Client créé",
+      "updated": "Client mis à jour",
+      "phoneInvalid": "Veuillez saisir un numéro de téléphone valide",
+      "extensionInvalid": "Veuillez saisir une extension de téléphone valide",
+      "unknownCountry": "Pays inconnu : {{value}}",
+      "clientSinceInvalid": "« Client depuis » doit être une date au format AAAA-MM-JJ",
+      "clientTypeInvalid": "Le type de client doit être « company » ou « individual »",
+      "nameTaken": "Ce nom de client est déjà utilisé",
+      "nameTooLong": "Le nom du client ne peut pas dépasser {{max}} caractères",
+      "emailTooLong": "L’adresse e-mail ne peut pas dépasser {{max}} caractères",
+      "websiteTooLong": "L’URL du site web ne peut pas dépasser {{max}} caractères",
+      "invalidData": "Cette ligne contient une valeur qui ne peut pas être enregistrée"
+    }
   },
   "clientsList": {
     "name": "Nom",
@@ -1731,10 +1740,6 @@
         "delete": {
           "label": "Supprimer l'interaction",
           "helper": "Supprimer définitivement cette interaction"
-        },
-        "back": {
-          "label": "Retour",
-          "helper": "Revenir à la vue précédente"
         },
         "addTicket": {
           "label": "Ajouter un ticket",

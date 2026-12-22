@@ -1214,7 +1214,6 @@
         "title": "Configurar Microsoft Entra"
       },
       "summary": {
-        "backToIntegrations": "Volver a integraciones",
         "description": "Detecte los inquilinos que gestiona, asígnelos a clientes y mantenga los contactos al día.",
         "open": "Abrir",
         "title": "Microsoft Entra"
@@ -2845,7 +2844,6 @@
         "configure": "Configurar integración",
         "selected": "{{title}} seleccionado",
         "title": "Integraciones RMM",
-        "backToList": "Todas las integraciones RMM",
         "loadingProvider": "Cargando la configuración de la integración de {{title}}...",
         "status": {
           "connected": "Conectado",
@@ -5170,6 +5168,173 @@
           "nonInventory": "Pieza sin inventario",
           "inventory": "Pieza de inventario"
         }
+      }
+    },
+    "salesbuildr": {
+      "proFeature": {
+        "description": "La integración con Salesbuildr está disponible en Enterprise Edition."
+      },
+      "title": "Salesbuildr",
+      "description": "AlgaPSA envía clientes, contactos, productos con precios y existencias a su cuenta de Salesbuildr. Solo se leen datos de vuelta para emparejar registros.",
+      "loading": "Cargando la configuración de Salesbuildr...",
+      "connection": {
+        "active": "Conectado",
+        "inactive": "Sin conexión",
+        "host": "Dirección de Salesbuildr",
+        "hostHelp": "Su dirección de Salesbuildr, por ejemplo https://yourcompany.salesbuildr.com, o https://yourcompany.eu1-salesbuildr.com para cuentas de la UE. También puede pegar la dirección de la API que termina en /public-api.",
+        "apiKey": "Clave de API",
+        "apiKeyStored": "Hay una clave guardada. Introduzca una nueva para reemplazarla.",
+        "apiKeyHelp": "Cree una clave de la API pública en Salesbuildr. Se guarda como secreto y no se vuelve a mostrar.",
+        "saved": "Conexión guardada. Pruébela para activar la integración.",
+        "test": "Probar conexión",
+        "tested": "Conectado. AlgaPSA está buscando registros coincidentes.",
+        "disconnect": "Desconectar",
+        "disconnected": "Salesbuildr está desconectado.",
+        "disconnectTitle": "¿Desconectar Salesbuildr?",
+        "disconnectMessage": "Se elimina la clave de API y se detiene la sincronización. Los registros de Salesbuildr no cambian y los vínculos se conservan por si vuelve a conectar la misma cuenta."
+      },
+      "phases": {
+        "client": "Empresas",
+        "contact": "Contactos",
+        "service": "Productos",
+        "stock": "Existencias"
+      },
+      "status": {
+        "title": "Estado de la sincronización",
+        "running": "Hay una sincronización en curso o a punto de empezar.",
+        "lastRun": "Última ejecución {{time}}: {{result}}",
+        "never": "Todavía no se ha ejecutado ninguna sincronización.",
+        "syncNow": "Sincronizar ahora",
+        "queued": "La sincronización empezará en un momento.",
+        "partialHelp": "La última ejecución se detuvo antes de terminar, normalmente por el límite de solicitudes de Salesbuildr. La siguiente continúa donde se detuvo.",
+        "states": {
+          "idle": "sin iniciar",
+          "running": "en curso",
+          "completed": "completada",
+          "partial": "completada en parte",
+          "failed": "con errores"
+        },
+        "outcomes": {
+          "ok": "Completado",
+          "partial": "Completado en parte",
+          "failed": "Con errores",
+          "skipped": "No ejecutado"
+        },
+        "columns": {
+          "type": "Tipo",
+          "result": "Resultado",
+          "checked": "Revisados",
+          "sent": "Enviados",
+          "attention": "Requieren atención",
+          "finished": "Finalizado"
+        }
+      },
+      "setup": {
+        "help": "Revise primero las coincidencias de abajo. No se crea ni se cambia nada en Salesbuildr hasta que finalice la configuración.",
+        "finish": "Finalizar configuración",
+        "finished": "La configuración ha finalizado. La primera sincronización completa empezará en un momento.",
+        "finishTitle": "¿Finalizar la configuración y empezar a sincronizar?",
+        "finishMessage": "AlgaPSA creará registros nuevos en Salesbuildr ({{create}}) y actualizará los que haya vinculado. Las coincidencias pendientes de revisión ({{review}}) no se envían hasta que usted decida."
+      },
+      "settings": {
+        "title": "Configuración de la sincronización",
+        "description": "Qué se envía a Salesbuildr y con qué frecuencia.",
+        "interval": "Sincronizar cada",
+        "intervalOption": "{{minutes}} minutos",
+        "defaultCategory": "Categoría predeterminada de Salesbuildr",
+        "defaultCategoryHelp": "Salesbuildr necesita una categoría para cada producto nuevo. Cargue la lista para elegir una y, si quiere, otra distinta para cada categoría de AlgaPSA.",
+        "noCategory": "Sin categoría predeterminada",
+        "useDefault": "Usar la categoría predeterminada",
+        "loadCategories": "Cargar categorías",
+        "includeServices": "Enviar también los servicios",
+        "includeServicesHelp": "Los servicios se envían como productos. Los de tarifa fija se marcan como mensuales.",
+        "stock": "Enviar existencias",
+        "stockHelp": "Para productos con control de existencias. No se cuentan las existencias reservadas ni retenidas, ni las guardadas para un cliente.",
+        "mode": "Cómo se envían las existencias",
+        "modeTotal": "Un total para las ubicaciones seleccionadas",
+        "modePerLocation": "Por separado para cada ubicación",
+        "locationIdsHelp": "Salesbuildr no muestra la lista de sus ubicaciones; pida a Salesbuildr el ID de cada una. Las ubicaciones sin ID no se envían.",
+        "locationIdPlaceholder": "ID de ubicación de Salesbuildr",
+        "save": "Guardar configuración",
+        "saved": "Configuración guardada."
+      },
+      "records": {
+        "title": "Asignación de registros",
+        "description": "Cómo se vinculan los registros de AlgaPSA con Salesbuildr. Los cambios se aplican en la próxima sincronización.",
+        "counts": "Vinculados: {{linked}} · Pendientes de envío: {{pending}} · Por revisar: {{review}} · Con problemas: {{failed}} · Excluidos: {{excluded}}",
+        "search": "Buscar por nombre",
+        "empty": "No hay registros coincidentes.",
+        "companyNumberNote": "Salesbuildr exige un número de empresa y no muestra el actual. Al vincular una empresa, su número se reemplaza por uno de AlgaPSA.",
+        "confirmAll": "Confirmar todas las coincidencias únicas",
+        "confirmedCount": "Coincidencias confirmadas: {{confirmed}}.",
+        "saved": "Guardado. Se aplica en la próxima sincronización.",
+        "filters": {
+          "all": "Todos los registros",
+          "review": "Por revisar",
+          "pending": "Pendientes de envío",
+          "linked": "Vinculados",
+          "attention": "Requieren atención",
+          "excluded": "Excluidos"
+        },
+        "columns": {
+          "name": "Registro de AlgaPSA",
+          "match": "Registro de Salesbuildr",
+          "status": "Estado",
+          "actions": "Acciones"
+        },
+        "statuses": {
+          "proposed": "Revisar coincidencia",
+          "create": "Se creará",
+          "confirmed": "Se vinculará",
+          "excluded": "Excluido",
+          "synced": "Sincronizado",
+          "error": "Problema",
+          "inactive": "Inactivo en Salesbuildr"
+        },
+        "actions": {
+          "confirm": "Confirmar",
+          "create": "Crear en Salesbuildr",
+          "exclude": "Excluir",
+          "include": "Volver a incluir",
+          "change": "Elegir otro",
+          "retry": "Reintentar"
+        },
+        "issues": {
+          "no_price": "Hoy no se aplica ningún precio en su moneda predeterminada, por lo que el producto no se ofrece.",
+          "no_category": "Elija una categoría predeterminada de Salesbuildr para poder crear este producto."
+        },
+        "stockIssues": {
+          "no_cost": "Las existencias no se envían: el producto no tiene costo en su moneda predeterminada.",
+          "rejected": "Salesbuildr rechazó la actualización de existencias. Se volverá a intentar en la próxima sincronización."
+        },
+        "dialog": {
+          "title": "Vincular {{name}}",
+          "help": "Busque en Salesbuildr y elija el registro con el que debe vincularse este.",
+          "search": "Buscar en Salesbuildr",
+          "noResults": "No se encontró nada.",
+          "select": "Vincular"
+        }
+      },
+      "errors": {
+        "not_configured": "Salesbuildr aún no está configurado.",
+        "invalid_host": "Introduzca una dirección como https://yourcompany.salesbuildr.com o https://yourcompany.eu1-salesbuildr.com.",
+        "invalid_settings": "Esta configuración no es válida. Compruebe que haya al menos una ubicación de existencias seleccionada.",
+        "missing_api_key": "Introduzca la clave de API de Salesbuildr. Una dirección distinta necesita su propia clave.",
+        "unauthorized": "Salesbuildr rechazó la clave de API.",
+        "forbidden": "No tiene permiso para hacer esto, o la clave de API no tiene acceso.",
+        "not_found": "El registro ya no existe en Salesbuildr.",
+        "rate_limited": "Salesbuildr está limitando las solicitudes. Inténtelo de nuevo en unos minutos.",
+        "rejected": "Salesbuildr rechazó el registro.",
+        "unavailable": "No se pudo contactar con Salesbuildr.",
+        "address_refused": "La dirección de Salesbuildr no lleva a una dirección pública de internet.",
+        "bad_response": "Salesbuildr envió una respuesta que AlgaPSA no pudo leer.",
+        "conflict": "Este registro de Salesbuildr ya está vinculado a otro registro.",
+        "already_running": "Todavía hay una sincronización en curso. Inténtelo de nuevo cuando termine.",
+        "configuration_changed": "La conexión cambió durante la prueba. Vuelva a probarla.",
+        "inactive": "Pruebe primero la conexión.",
+        "tier": "Salesbuildr requiere el plan Pro.",
+        "cancelled": "La solicitud se canceló.",
+        "internal": "Algo salió mal. Inténtelo de nuevo."
       }
     }
   },

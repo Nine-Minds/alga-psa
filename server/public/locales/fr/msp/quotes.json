@@ -156,8 +156,6 @@
       "moreActions": "Plus d'actions",
       "cancel": "Annuler",
       "previewPdf": "Aperçu PDF",
-      "backToQuotes": "Retour aux devis",
-      "backToTemplates": "Retour aux modèles de devis",
       "convertToSalesOrder": "Convertir en commande client",
       "convert": "Convertir en…",
       "markAccepted": "Marquer comme accepté"
@@ -408,7 +406,6 @@
       "openConvertedInvoice": "Ouvrir la facture convertie",
       "preview": "Aperçu",
       "saveAsTemplate": "Enregistrer comme modèle",
-      "back": "Retour",
       "openConvertedSalesOrder": "Converti en {{number}}"
     },
     "sections": {
@@ -720,9 +717,6 @@
   "quoteApproval": {
     "title": "Approbations de devis",
     "description": "Examinez les devis en attente de l'approbation du responsable avant de pouvoir être envoyés aux clients.",
-    "actions": {
-      "backToQuotes": "Retour aux devis"
-    },
     "settings": {
       "label": "Approbation requise avant l’envoi",
       "enabled": "Les projets de devis doivent être approuvés avant envoi.",
@@ -803,7 +797,6 @@
   },
   "templateEditor": {
     "actions": {
-      "back": "Retour aux présentations de devis",
       "rerun": "Rediffusion",
       "saveLayout": "Enregistrer la mise en page"
     },

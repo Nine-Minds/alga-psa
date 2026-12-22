@@ -13,7 +13,7 @@ import { toISODate } from '@alga-psa/core';
 import { writeInvoiceAudit } from '@alga-psa/db';
 import { applyCreditToInvoiceInternal, resolveCreditExpirationDate, resolveCreditDrawdownPolicy } from './creditActions';
 import { numberCreditNote, postNegativeInvoiceCredit } from '../lib/negativeInvoiceCredit';
-import { getAvailableCredit } from '../lib/creditBalance';
+import { getInvoiceAvailableCredit } from '../lib/creditBalance';
 import { computeBalanceDue, deriveInvoiceStatus } from '../lib/balanceDue';
 import { reverseCreditApplicationsForInvoice } from '../lib/creditReversal';
 import { clearPrepaidReplenishmentForInvoice } from '../lib/prepaidAutoReplenishment';
@@ -1592,15 +1592,15 @@ export async function finalizeInvoiceWithKnex(
       const policy = await resolveCreditDrawdownPolicy(knex, tenant, invoice.client_id);
       if (policy.autoApplyEnabled === false) return;
 
-      const availableCredit = await getAvailableCredit(knex, tenant, invoice.client_id, invoice.currency_code ?? undefined);
-      if (availableCredit <= 0) return;
-
       const updatedInvoice = await withTransaction(knex, async (trx: Knex.Transaction) => {
         return await tenantScopedTable(trx, tenant, 'invoices')
           .where({ invoice_id: invoiceId })
           .first();
       });
       if (!updatedInvoice) return;
+
+      const availableCredit = await getInvoiceAvailableCredit(knex, tenant, invoice.client_id, updatedInvoice);
+      if (availableCredit <= 0) return;
 
       // Headroom is net of recorded payments: a re-finalized paid invoice owes nothing.
       const netPaid = await withTransaction(knex, async (trx: Knex.Transaction) => {

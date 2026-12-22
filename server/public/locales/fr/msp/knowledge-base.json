@@ -135,8 +135,7 @@
   },
   "editor": {
     "header": {
-      "untitled": "Article sans titre",
-      "back": "Dos"
+      "untitled": "Article sans titre"
     },
     "actions": {
       "submitForReview": "Soumettre pour examen",

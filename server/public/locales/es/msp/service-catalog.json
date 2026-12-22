@@ -109,9 +109,6 @@
       "inactive": "Inactivo",
       "composite": "compuesto"
     },
-    "actions": {
-      "back": "Volver a tasas impositivas"
-    },
     "subtitle": "{{regionCode}} - {{percentage}}%",
     "tabs": {
       "details": "Detalles",

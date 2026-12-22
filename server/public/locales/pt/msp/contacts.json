@@ -100,7 +100,6 @@
   "contactDetails": {
     "title": "Detalhes de contato",
     "description": "Visualização de detalhes do contato com guias, edição em linha, acesso ao portal, tags e notas",
-    "backToContacts": "Voltar para Contatos",
     "inactiveBadge": "inativo",
     "actions": {
       "goToContact": "Vá para contato",
@@ -201,8 +200,7 @@
       "nameRequired": "O nome é obrigatório",
       "emailRequired": "O e-mail é obrigatório",
       "invalidEmail": "Formato de e-mail inválido",
-      "processingCsv": "Erro ao processar dados CSV",
-      "importFailed": "Falha na importação"
+      "processingCsv": "Erro ao processar dados CSV"
     },
     "importOptions": {
       "updateExisting": {
@@ -215,20 +213,16 @@
       }
     },
     "results": {
-      "title": "Importar resultados",
       "downloadFailedRecords": "Baixar registros com falha"
     },
     "table": {
       "status": "Status",
       "name": "Nome",
       "email": "E-mail",
-      "message": "Mensagem",
       "exists": "Existe",
       "issues": "Problemas"
     },
     "tooltips": {
-      "importSuccessful": "Importação bem-sucedida",
-      "importFailed": "Falha na importação",
       "validReady": "Válido - Pronto para importar",
       "invalidHasErrors": "Inválido - contém erros"
     },
@@ -262,15 +256,6 @@
       "totalRecords": "Registros totais:",
       "valid": "Válido:",
       "invalid": "Inválido:"
-    },
-    "importing": {
-      "title": "Importando Contatos",
-      "processing": "Processamento: {{current}} de {{total}}",
-      "currentItem": "Processando atualmente: {{item}}"
-    },
-    "complete": {
-      "title": "Importação concluída",
-      "successMessage": "Contatos {{count}} importados com sucesso"
     },
     "confirmUpdate": {
       "title": "Atualizar contatos existentes",
@@ -995,6 +980,7 @@
       "groupInUse": "Não é possível excluir o grupo de visibilidade enquanto estiver atribuído a contatos",
       "importEmailInvalid": "Formato de email inválido para o contato: {{name}}",
       "importClientMissing": "Cliente não encontrado para o contato: {{name}}",
+      "importClientAmbiguous": "Vários clientes se chamam {{name}} com maiúsculas e minúsculas diferentes",
       "invalidEmailValue": "Formato de email inválido: {{email}}",
       "invalidData": "Dados de contato inválidos",
       "phoneExtensionInvalid": "Telefone {{index}}: Insira um ramal válido",
@@ -1029,6 +1015,8 @@
       "locationClientMismatch": "Essa localização pertence a outro cliente.",
       "importLocationUnknown": "Não é possível importar {{name}}: a localização \"{{location}}\" não existe para esse cliente",
       "importLocationNoClient": "Não é possível importar {{name}}: as localizações exigem um cliente na mesma linha",
+      "importWorkArrangementInvalid": "O regime de trabalho deve ser \"on_site\", \"hybrid\" ou \"remote\"",
+      "importEmailLabelRepeated": "O tipo de email \"{{label}}\" aparece mais de uma vez nesta linha",
       "emailInUse": "Este endereço de e-mail já está em uso."
     }
   },

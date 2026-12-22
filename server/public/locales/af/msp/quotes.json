@@ -156,8 +156,6 @@
       "moreActions": "Meer aksies",
       "cancel": "Kanselleer",
       "previewPdf": "Bekyk PDF-voorskou",
-      "backToQuotes": "Terug na kwotasies",
-      "backToTemplates": "Terug na kwotasiesjablone",
       "convertToSalesOrder": "Skakel om na verkoopsbestelling",
       "convert": "Skakel om na…",
       "markAccepted": "Merk as aanvaar"
@@ -408,7 +406,6 @@
       "openConvertedInvoice": "Maak omgeskakelde faktuur oop",
       "preview": "Bekyk voorskou",
       "saveAsTemplate": "Stoor as sjabloon",
-      "back": "Terug",
       "openConvertedSalesOrder": "Omgeskakel na {{number}}"
     },
     "sections": {
@@ -720,9 +717,6 @@
   "quoteApproval": {
     "title": "Kwotasiegoedkeurings",
     "description": "Gaan kwotasies na wat op ’n bestuurder se goedkeuring wag voordat dit aan kliënte gestuur kan word.",
-    "actions": {
-      "backToQuotes": "Terug na kwotasies"
-    },
     "settings": {
       "label": "Goedkeuring vereis voor versending",
       "enabled": "Konsepkwotasies moet goedgekeur word voordat dit gestuur word.",
@@ -803,7 +797,6 @@
   },
   "templateEditor": {
     "actions": {
-      "back": "Terug na kwotasie-uitlegte",
       "rerun": "Voer weer uit",
       "saveLayout": "Stoor uitleg"
     },

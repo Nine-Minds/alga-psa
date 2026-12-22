@@ -197,7 +197,6 @@
       }
     },
     "detail": {
-      "back": "← Tillbaka till listan",
       "title": "Förfrågans detaljer",
       "section": {
         "requestInformation": "Information om förfrågan"
