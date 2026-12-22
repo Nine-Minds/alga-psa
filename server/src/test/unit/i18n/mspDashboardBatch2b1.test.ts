@@ -61,6 +61,14 @@ describe('MSP dashboard locale batch 2b-1', () => {
   const english = readLocaleJson('en');
   const englishLeaves = collectLeafEntries(english);
 
+  it('quotes the dashboard headings exactly in the English Appearance settings', () => {
+    const settings = readJson('server/public/locales/en/msp/settings.json');
+    const title = getValue(english, 'welcome.title');
+    expect(getValue(settings, 'dashboardWelcome.help')).toContain(`"${title}"`);
+    expect(getValue(settings, 'dashboardWelcome.previewDefault')).toBe(title);
+    expect(getValue(settings, 'dashboardWelcome.preview')).toBe(getValue(english, 'welcome.titleBranded'));
+  });
+
   it('T070: English msp/dashboard.json contains the expected dashboard and onboarding keys', () => {
     const expectedEntries: Record<string, string> = {
       'welcome.title': 'Welcome to your MSP command center',

@@ -195,7 +195,7 @@ letter case changed: no wording, key or layout.
 
 | Measure | Start | After card 8 |
 |---|---|---|
-| English values in title case | 6,948 in 51 namespaces | 5,258 in 42 namespaces |
+| English values in title case | 6,948 in 51 namespaces | 5,255 in 42 namespaces |
 | In-code defaults that differ from the English value | 416 | 385 |
 
 CI checks each language and namespace separately. English also has a ceiling for defaults.
@@ -217,12 +217,16 @@ CI checks each language and namespace separately. English also has a ceiling for
 The defaults in the last column differ in wording, not only in case, so a person
 has to choose the text. Users see the English value, not the default.
 
+Three more English values in `msp/settings:dashboardWelcome` quote the dashboard
+heading. The Appearance help and both previews now match the default and branded
+headings. The rest of Settings stays in part 2.
+
 ### Namespaces left for part 2
 
 | Namespace | Title case |
 |---|---|
 | `msp/integrations` | 654 |
-| `msp/settings` | 570 |
+| `msp/settings` | 567 |
 | `msp/contracts` | 466 |
 | `msp/invoicing` | 320 |
 | `msp/assets` | 254 |
@@ -291,7 +295,7 @@ These still need review for names, saved values and local grammar.
 
 | Language | Original matches | Before | After | Left for part 2 and why |
 |---|---:|---:|---:|---|
-| English | — | 1,690 | 0 | 5,258 outside scope |
+| English | — | 1,690 | 0 | 5,255 outside scope |
 | Afrikaans | 453 | 3 | 0 | 325 outside scope. Preserve the capital after an initial ’n. |
 | Dutch | 711 | 51 | 0 | 589 outside scope. Check geographical adjectives. |
 | French | 744 | 59 | 0 | 591 outside scope. Preserve spaced guillemets and place names. |
@@ -302,7 +306,7 @@ These still need review for names, saved values and local grammar.
 | Swedish | 605 | 6 | 0 | 476 outside scope. Keep label starts inside ”quotes”. |
 | German | 3,655 | 11 for review | 11 for review | Manual review only. The English heuristic counts nouns. |
 
-The 478 translated edits and 1,690 English edits change case only. Two English
+The 478 translated edits and 1,693 English edits change case only. Two English
 values from the first pass were restored for the import column and the matching
 contact role examples. The reviewed counts exclude exceptions, including the
 following texts left for a person.

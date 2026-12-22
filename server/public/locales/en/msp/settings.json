@@ -118,11 +118,11 @@
   },
   "dashboardWelcome": {
     "label": "Use your company name in the dashboard welcome",
-    "help": "Off by default: the MSP dashboard reads \"Welcome to Your MSP Command Center\". Turn this on and it names the client marked as your company instead. This switch saves on its own, right away.",
+    "help": "Off by default: the MSP dashboard reads \"Welcome to your MSP command center\". Turn this on and it names the client marked as your company instead. This switch saves on its own, right away.",
     "noCompany": "No client is marked as your company yet. Pick one under Settings → General and its name can appear here.",
     "previewLabel": "Your team sees:",
-    "preview": "Welcome to the {{companyName}} Command Center",
-    "previewDefault": "Welcome to Your MSP Command Center",
+    "preview": "Welcome to the {{companyName}} command center",
+    "previewDefault": "Welcome to your MSP command center",
     "messages": {
       "saved": "Dashboard welcome updated",
       "saveFailed": "Failed to update the dashboard welcome"

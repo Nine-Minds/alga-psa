@@ -22,7 +22,7 @@ test('anonymous root navigation reaches sign-in and rejects an unknown account w
 test('real sign-in renders the dashboard and preserves the tenant session after reload', async ({ page, browser, credentials, baseURL }, testInfo) => {
   await signIn(page, credentials);
   const title = testInfo.project.metadata.edition === 'enterprise'
-    ? 'Welcome to Your MSP Command Center'
+    ? 'Welcome to your MSP command center'
     : 'Welcome back';
   await expect(page.getByRole('heading', { level: 1, name: title, exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Platform features', exact: true })).toBeVisible();
