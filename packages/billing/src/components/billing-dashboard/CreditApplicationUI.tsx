@@ -296,12 +296,12 @@ const CreditApplicationUI: React.FC<CreditApplicationUIProps> = ({
                 currencyCode || availableCredits[0]?.currency_code)}</span>
             </div>
             
-            {invoiceLimit > 0 && (
+            {invoiceAmount > 0 && (
               <div className="flex justify-between text-sm">
                 <span className="font-medium">
                   {t('application.invoiceAmount', { defaultValue: 'Invoice Amount:' })}
                 </span>
-                <span>{money(invoiceLimit, currencyCode)}</span>
+                <span>{money(invoiceAmount, currencyCode)}</span>
               </div>
             )}
             

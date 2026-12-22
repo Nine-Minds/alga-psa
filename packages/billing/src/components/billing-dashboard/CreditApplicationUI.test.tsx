@@ -32,7 +32,7 @@ function listing(credits: ReturnType<typeof credit>[], spendableTotal: number) {
   return { credits, spendableTotal, total: credits.length, page: 1, pageSize: 10, totalPages: 1 };
 }
 
-function openDialog(invoiceAmount: number, onApplyCredit = vi.fn().mockResolvedValue(undefined)) {
+function openDialog(invoiceAmount: number | undefined, onApplyCredit = vi.fn().mockResolvedValue(undefined)) {
   return render(
     <CurrencyFormatProvider currencyCode="CAD" locale="en-US">
       <CreditApplicationUI
@@ -190,6 +190,54 @@ describe('Apply Credit spendability', () => {
     expect(submit().disabled).toBe(true);
     fireEvent.click(submit());
     expect(applyCredit).not.toHaveBeenCalled();
+  });
+
+  it('shows the original invoice amount when only some services are eligible', async () => {
+    listCredits.mockResolvedValue({
+      ...listing([credit('protected', '15000.00')], 15000),
+      remainingInvoiceAmount: 4000,
+    });
+    const onApplied = vi.fn().mockResolvedValue(undefined);
+    openDialog(10000, onApplied);
+    await screen.findByText('Total Available Credit:');
+
+    expect(screen.getByText('Invoice Amount:').parentElement?.textContent).toBe('Invoice Amount:C$100.00');
+    expect(amountInput().valueAsNumber).toBe(4000);
+    expect(amountInput().max).toBe('4000');
+    fireEvent.change(amountInput(), { target: { value: '4001' } });
+    expect(amountInput().valueAsNumber).toBe(4000);
+    fireEvent.click(submit());
+    await waitFor(() => expect(onApplied).toHaveBeenCalledExactlyOnceWith('protected', 4000));
+    expect(applyCredit).toHaveBeenCalledExactlyOnceWith('client-1', 'invoice-1', 4000);
+  });
+
+  it('shows the original invoice amount and disables application when no services are eligible', async () => {
+    listCredits.mockResolvedValue({
+      ...listing([credit('protected', '15000.00')], 15000),
+      remainingInvoiceAmount: 0,
+    });
+    const onApplied = vi.fn().mockResolvedValue(undefined);
+    openDialog(10000, onApplied);
+    await screen.findByText('Total Available Credit:');
+
+    expect(screen.getByText('Invoice Amount:').parentElement?.textContent).toBe('Invoice Amount:C$100.00');
+    expect(amountInput().valueAsNumber).toBe(0);
+    expect(amountInput().disabled).toBe(true);
+    expect(submit().disabled).toBe(true);
+    fireEvent.click(submit());
+    expect(onApplied).not.toHaveBeenCalled();
+    expect(applyCredit).not.toHaveBeenCalled();
+  });
+
+  it.each([0, undefined])('hides the invoice amount row when invoiceAmount is %s', async (invoiceAmount) => {
+    listCredits.mockResolvedValue({
+      ...listing([credit('protected', '15000.00')], 15000),
+      remainingInvoiceAmount: 4000,
+    });
+    openDialog(invoiceAmount);
+    await screen.findByText('Total Available Credit:');
+
+    expect(screen.queryByText('Invoice Amount:')).toBeNull();
   });
 
   it('caps defaults and reselection at invoice headroom and blocks invalid input', async () => {
