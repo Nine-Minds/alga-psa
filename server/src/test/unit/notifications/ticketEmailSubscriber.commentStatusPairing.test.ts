@@ -315,6 +315,49 @@ describe('a comment paired with a status change sends the customer one email', (
     if (suppressInternalNotifications) expect(internalSends()).toHaveLength(0);
   });
 
+  describe('a reply the mailbox owner already sent from their mail client', () => {
+    const recordedReply = () => handleTicketCommentAdded({
+      id: 'event-owner-reply',
+      eventType: 'TICKET_COMMENT_ADDED',
+      payload: {
+        tenantId: TENANT,
+        ticketId: 'ticket-1',
+        comment: { id: 'comment-1', content: 'The printer is back.', author: 'Support Desk', isInternal: false },
+      },
+    });
+    const recipients = () => state.sends.map((send) => send.to).sort();
+
+    beforeEach(() => {
+      state.ticket = ticketRow({
+        attributes: { watch_list: [
+          { email: 'Copied@example.com', active: true },
+          { email: 'absent@example.com', active: true },
+        ] },
+      });
+      state.commentRow!.comment_metadata = {
+        mailboxOwnerReply: { alreadyDelivered: ['tech@example.com', 'requester@example.com', 'copied@example.com'] },
+      };
+    });
+
+    it('mails only the people the original email did not reach', async () => {
+      await recordedReply();
+      expect(recipients()).toEqual(['absent@example.com']);
+    });
+
+    it('still mails the ticket contact when the reply went to somebody else', async () => {
+      state.commentRow!.comment_metadata = { mailboxOwnerReply: { alreadyDelivered: ['tech@example.com', 'copied@example.com'] } };
+      await recordedReply();
+      expect(recipients()).toContain('requester@example.com');
+      expect(recipients()).not.toContain('copied@example.com');
+    });
+
+    it('treats a shared mailbox reply without a user the same way', async () => {
+      Object.assign(state.commentRow!, { comment_user_id: null, comment_user_email: null });
+      await recordedReply();
+      expect(recipients()).toEqual(['absent@example.com']);
+    });
+  });
+
   describe.each(['cc', 'bcc', 'mixed'] as const)('explicit %s recipients', (recipientList) => {
     it.each([
       [false, false], [true, false], [true, true],

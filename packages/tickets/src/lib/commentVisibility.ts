@@ -64,8 +64,8 @@ export const CLIENT_REDACTED_COMMENT_FIELDS = [
   'scheduled_response_dispatched_at',
 ] as const;
 
-/** Top-level `metadata` keys that carry internal data (inbound-email provenance). */
-export const CLIENT_REDACTED_METADATA_KEYS = ['email'] as const;
+/** Top-level `metadata` keys that carry internal data (inbound-email provenance and recipients). */
+export const CLIENT_REDACTED_METADATA_KEYS = ['email', 'mailboxOwnerReply'] as const;
 
 export function commentVisibleToClient(
   comment: Pick<IComment, 'is_internal' | 'publish_state' | 'deleted_at'>,
