@@ -68,10 +68,10 @@ them in the background, so a refusal that used to be an upload response is now a
 | --- | --- |
 | Create a job from a file not ending in `.amp` for source type `amp` | `400 {"error":"AMP_NOT_SQLITE"}`. The code name is historical; it means "not an `.amp` file". No job is created. |
 | Upload an AMP 1 bare SQLite file renamed `.amp` | The job fails with `failure_code` `unsupported_format`: the prepare job recognises the SQLite header and refuses before validation. The detail view says the older AMP 1.x format is no longer supported and to export again as AMP 2. No AMP 1 conversion exists. |
-| Upload a ZIP whose manifest declares an AMP 1.x version | The job ends `rejected` with an `AMP_UNSUPPORTED_VERSION` finding persisted on it; AMP `2.0.x` through `2.7.x` are accepted. |
+| Upload a ZIP whose manifest declares an AMP 1.x version | The job ends `rejected` with an `AMP_UNSUPPORTED_VERSION` finding persisted on it; AMP `2.0.x` through `2.8.x` are accepted. |
 | Create an upload session or a job without `import_export:manage` | `403` (`FORBIDDEN` from the upload API, `IMPORT_EXPORT_PERMISSION_DENIED` from the job endpoint) |
 | A file type that is not a migration source (`.csv`, `.xlsx`, `.json`, `.amp`) | `415 {"error":{"code":"UPLOAD_TYPE_NOT_ALLOWED"}}` when the session is created, before any byte is sent. |
-| `GET /api/migrations/export` (tenant export) | `200` `application/vnd.alga.amp+zip`, an AMP 2.7 ZIP named `alga-export-<package-id>.amp`, with `x-amp-package-id` and `x-amp-row-counts` headers. It is streamed from private temporary disk and deleted when the download ends. |
+| `GET /api/migrations/export` (tenant export) | `200` `application/vnd.alga.amp+zip`, an AMP 2.8 ZIP named `alga-export-<package-id>.amp`, with `x-amp-package-id` and `x-amp-row-counts` headers. It is streamed from private temporary disk and deleted when the download ends. |
 
 **Deployment prerequisite.** In Enterprise the `migration_prepare` job runs in the Temporal
 worker, which reads the uploaded sources and writes the converted package with *its own*
@@ -123,8 +123,8 @@ Exports screen, or the workflow in Temporal) ends the export: its files are dele
 recorded as cancelled. In Community, a server that dies under an export leaves it to recovery,
 which marks it failed after 20 minutes without progress; the admin runs it again.
 
-**Billing data.** The tenant-owner profile carries the billing domain AMP 2.7
-publishes — contracts, contract lines with their service configuration, invoices
+**Billing data.** The tenant-owner profile carries the billing domain of AMP 2.7 and the
+vendors, stock, orders, materials and layouts of AMP 2.8 — contracts, contract lines with their service configuration, invoices
 with charges, quotes with items, the tax and service-price catalogs, and
 commercial time records, payments, credits and transaction history. The co-managed
 customer-admin export reads none of it and declares no exclusion for it: its
@@ -147,11 +147,12 @@ and provider state of *another* tenant, which stay out. The credential vault, pr
 and sessions are excluded by construction and declared as a `secret` exclusion. Stored invoice and
 quote PDFs, signed quote copies and contract files travel with their bytes and stay linked to their
 invoice, quote or contract; only the note of which template and language rendered a PDF stays
-behind. Products and their prices stay out: `services` holds services only. An invoice charge or
-other record that names a product travels with that link cleared, and a record that cannot exist
-without one, such as a product on a contract line, is left out; both are declared. Documents linked to a product stay out, as the product catalog does, and are declared as a
-`commercial` exclusion. A document link whose record was deleted at the source is dropped without a
-statement. The co-managed profile still leaves every billing document out.
+behind. `services` holds services and products, with their prices, SKU, barcode, manufacturer and
+license terms. Documents linked to a product or a sales order travel, and so does a picture kept for a
+quote. A document link whose record was deleted at the source is dropped without a
+statement. So is the id of a deleted record that vendors, stock, orders, materials or layouts still
+hold, for example the material behind a stock movement: the worker log counts them. The co-managed profile still leaves out every billing
+document, product detail and everything AMP 2.8 added.
 
 **Artifacts.** One repeatable-read snapshot feeds every requested format, so the counts in both
 artifacts always agree:
@@ -416,18 +417,18 @@ confirmed, and again by the worker before it writes. The target is always the se
 | Imported in part, Imported | `completed` | Confirmed. In part when anything was left behind. |
 
 **What the new tenant may hold.** Everything that creating a tenant and onboarding write, and any users,
-teams, clients, contacts and services made during setup. Refused, with the records named: the tenant's own
+teams, clients, contacts, services, products, vendors, stock locations and document layouts made during setup. Refused, with the records named: the tenant's own
 tickets, projects, time entries, calendar entries, interactions, appointments, meetings, assets, documents
 (other than logos and avatars), knowledge articles, contracts, invoices, quotes, payments, credits, usage,
 prepaid hours, price books, custom payment terms, opportunities, sales and purchase orders, vendor bills,
-stock movements, marketing campaigns and service requests. `tenantImportFreshness.ts` holds the decision for
+stock movements, stock counts, vendor returns, marketing campaigns and service requests. `tenantImportFreshness.ts` holds the decision for
 every table an import writes to, and `tenantImportFreshness.test.ts` fails when a new one has none. The
 check runs for the review, when the import is started, and once more under the tenant's advisory lock (the
 one the operator command takes) right before the first write. AlgaDesk tenants are refused.
 
 **What does not travel never blocks it.** The review lists every omission the package declares, billing
 first and unreadable files by name. Where the records of a type arrive and only details of them stay behind,
-such as the layout chosen for an invoice, it says so and names the details. The admin accepts the list
+such as a ticket's due date, it says so and names the details. The admin accepts the list
 before starting. Who accepted it, when, and the list itself are stored in the admission
 (`migration_jobs.target_policies`) and repeated in the `transfer` report. Such an import is always called
 partial, also after it is confirmed. The same list says what arrives, but not as it was (`changedOnArrival` in
@@ -462,6 +463,10 @@ command keeps its stricter rule, below.
 | Time periods, time sheets | A period is matched by its dates, a sheet by person and period. A matched sheet keeps its status; when the package has another one, the result says so. |
 | Tickets | Keep their number. When a ticket made here during the import has it, the restored one gets the next free number. |
 | Document folders | Belong to the same record as at the source. A folder whose record is not in the package is left out. In a package that does not name the records, folders with the same path become one, hidden from clients unless all of them were visible. |
+| Vendors, stock locations | Matched by name. The row takes the packaged values, because restored orders and stock hang on it. |
+| Products | Matched by SKU or barcode, of which a tenant has one each. The row takes the packaged values, and so do its stock settings, vendor prices, kit components and empty stock levels. |
+| Default stock location, preferred vendor of a product, default invoice layout | The source's wins. The one that was here stays as an ordinary one. |
+| Invoice and quote layouts | Kept beside the ones that are here. The layout the workspace uses, and the one a client uses, become the source's. |
 | Clients, contacts, teams, services | Never matched. The review warns about equal names. A client whose name is taken gets "(imported)" after it; a contact email that is taken here is left off the imported contact. |
 
 Renumbered tickets (old and new number), folders left out, renamed clients, dropped contact emails and time
@@ -518,6 +523,24 @@ imported people, imported workflows, connections, automatic invoicing, and every
 The screen says what to do about each.
 An imported internal user cannot be activated while somebody is active under the same email in another
 tenant of the installation. An active user takes a license as usual.
+
+**Stock, orders and materials.** They are restored as history: the import writes the rows and nothing else.
+No stock movement, reservation, invoice, purchase order email, alert or workflow event is made because of
+them. Open purchase orders, transfers on their way and running stock counts arrive in the state they had.
+The daily low-stock alert looks at current levels, so it can report restored stock after the confirmation.
+Beside the comparison of every row, `apply/reconcileCommerce.ts` adds up both sides and fails on a difference:
+
+- moved quantity per product, movement type and pair of locations; on hand, reserved and held per level;
+  serialized items per product, location and state
+- ordered and received quantity and value per purchase order and currency, and its landed costs
+- vendor bills per currency and status, and the lines of each bill
+- ordered, fulfilled and invoiced quantity and value per sales order
+- materials billed and not billed per currency, and how many name an invoice
+
+The result shows them under **Stock, orders and materials**. A level that already disagreed with its movement
+history at the source is copied as it is and counted there (`levelsOffLedger`); **Rebuild stock caches** in
+Inventory > Stock corrects it. Three links stay behind and are declared as details: from a movement to the
+check-out or loan that caused it, and from a return to the custody record of the asset.
 
 There is no undo. A tenant whose import is given up on stays held until somebody resumes and confirms it.
 
@@ -584,8 +607,9 @@ Review the first report before running the second command. If its `notCarried`
 list is not empty, add `--accept-not-carried` once the source tenant agrees to it. Exit 2 means
 blocked. Check the version pair, limits, package counts, staged counts
 (including direct attachment files and associations), exclusions and domain
-diagnostics. Only the Alga tenant-owner AMP 2.7.x profile from
+diagnostics. Only the Alga tenant-owner profile of AMP 2.7 or 2.8 from
 `alga-export` 1.0.0 with files and complete financial tables is eligible.
+A 2.7 package is checked against the tables and columns of 2.7.
 Package claims grant no authority. Versions 2.0–2.3 remain readable for
 compatible legacy operations. Upgrade an older destination or re-export from
 a compatible source. Never edit the manifest, strip records or remove exclusions.
@@ -599,9 +623,8 @@ stay out with it; the people who held it travel, inactive and without that role.
 A role that only shares the reserved name is refused as `TRANSFER_ROLE_RESERVED`;
 rename it at the source. Deleted files are omitted.
 Missing bytes for a live reference block transfer. Sessions, secrets, payment provider tokens and accounting
-bindings must be re-established independently. Billing, stock and file exclusions
-block transfer. Besides the product catalog, documents linked to a product and nonstandard
-recurring schedules, the writer declares each of these that holds rows:
+bindings must be re-established independently. Billing and file exclusions
+block transfer. Besides nonstandard recurring schedules, the writer declares each of these that holds rows:
 
 - contract line buckets, prepaid block configuration and issuances, unit pricing revisions and their
   adjustments (per line and per client assignment), service defaults, service rate tiers and staged
@@ -610,15 +633,19 @@ recurring schedules, the writer declares each of these that holds rows:
   quantity bindings, quantity applications and reconciliation issues that depend on them
 - discounts and their assignments
 - contract templates and contract line presets
-- ticket and project materials, and sales orders
-- custom invoice and quote layouts and their assignments
 - portal access granted per billing profile, and external tax import records
 - bucket usage, usage totals and measurement revisions
 - tax holidays, tax thresholds and composite tax rates
-- purchase orders, vendor bills, stock, stock movements and returns
+
+Each of them has a planned minor in `uncarriedRecords.ts`. A 2.7 package can also declare the
+product catalog, documents linked to a product, materials, sales orders, layouts, purchasing and stock:
+export again with a current version instead.
 
 The same holds for a column of a restored billing record that AMP has no field
-for: the worker log of the export names it. `uncarriedRecords.ts` and
+for: the worker log of the export names it. These are the contract template an assignment came from, the
+online refund a payment, credit or invoice belongs to, the purchase behind prepaid hours, the stored price
+calculation of a charge, the charge an adjustment belongs to, and an invoice's custom fields. The link to an
+online refund stays behind for good: it is state of the payment provider. `uncarriedRecords.ts` and
 `workspaceTableCoverage.ts` are the list, and `workspaceTableCoverage.test.ts`
 fails when a table is added to the product without a decision about it. Remove the data at the source, or use a
 release that supports it.
@@ -627,7 +654,7 @@ For missing references or file bytes, repair the source and export again.
 **Data that stays at the source.** Some business records outside billing have no
 AMP entity: tags, opportunities, project and ticket templates, recurring tickets,
 watchers, surveys, service requests, canned responses, custom field definitions,
-asset assignments and check-outs, software licenses, vendors, marketplace
+asset assignments and check-outs, software licenses, marketplace
 renewal window rules, scheduled reports and others. Ticket comments and time
 entries are restored, but not which time was logged with which comment. Some
 fields of restored records have none either, such as a ticket's due date, a
@@ -677,7 +704,8 @@ accepts only those declared cases.
 
 A contact that belongs to no client is restored without one. Tickets and assets
 always have a client in Alga, so a package where one does not is refused
-(`TRANSFER_OWNER_MISSING`).
+(`TRANSFER_OWNER_MISSING`). A package that uses a built-in document layout the destination
+does not have is refused too (`TRANSFER_LAYOUT_MISSING`): upgrade the destination.
 
 Workflow tasks and their history are restored as audit evidence, not as live
 tasks: `audit_logs` rows with operation `amp_workflow_history_imported` keep the
@@ -686,7 +714,7 @@ to. The destination's `workflow_tasks` and `workflow_task_history` stay empty, a
 a later export carries the evidence again.
 
 Require a completed job and a `transfer` report. Compare its identity counts
-and per-currency minor-unit totals with the original source. Review contract
+and per-currency minor-unit totals with the original source. When the package holds stock or orders, `commerce` has their totals. Review contract
 assignments, invoice charges, credit allocations and billable time. The
 worker compares mapped native records, references and stored file hashes.
 Paid is the signed sum of all payment rows, including refunds. Outstanding
