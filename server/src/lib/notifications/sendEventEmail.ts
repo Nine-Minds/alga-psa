@@ -709,21 +709,34 @@ export async function sendEventEmail(params: SendEmailParams): Promise<void> {
       subject = `New Comment on Ticket: ${typeof title === 'string' ? title : 'Shared ticket'}`;
     }
 
-    // Ticket emails: a tenant-customised subject is kept and only tagged with
-    // [Ticket #N]. Default subjects (system template / subscriber default) become
-    // the uniform `[Ticket #N] <title>` so every event type shares one subject and
-    // mail clients group them into one conversation. The title is read after
-    // sponsor projection so a redacted title stays redacted.
+    // Customer-facing ticket mail carries ONE subject per ticket:
+    // `<Re:/Fwd:>[Ticket #N] <title>`, whatever the event type rendered.
+    // Mail clients thread on matching subjects as well as RFC headers, so a subject
+    // that changes per event splits one ticket into a conversation per notification.
+    // The event type stays in the body heading; the rendered subject contributes only
+    // its reply/forward prefix. Tenant-customised ticket subjects are kept (per the
+    // human decision: only the default subjects become uniform) and get only the
+    // `[Ticket #N]` tag. Default subjects (system template, params.subject fallback,
+    // blank or body-only-edited tenant rows) use the ticket's CURRENT title: nothing
+    // is pinned, so a rename may start a new conversation in the mail client (human
+    // decision, alga0002306). The subject is rendered after sponsor projection, so a
+    // redacted title stays redacted.
     if (params.replyContext?.ticketId) {
       const ticket = (params.context as { ticket?: { id?: unknown; ticket_number?: unknown; title?: unknown } } | undefined)?.ticket;
       const ticketNumber = ticket?.ticket_number ?? ticket?.id;
+      const renderedTitle = typeof ticket?.title === 'string' ? ticket.title.trim() : '';
       if (tenantCustomSubject) {
+        logger.debug('[SendEventEmail] Tenant-customised ticket subject kept and tagged', {
+          template: params.template,
+          ticketId: params.replyContext.ticketId,
+        });
         subject = normalizeTicketSubject(subject, ticketNumber);
+      } else if (params.coManagedRecipient) {
+        subject = buildUniformTicketSubject(subject, ticketNumber, renderedTitle || 'Shared ticket');
+      } else if (renderedTitle) {
+        subject = buildUniformTicketSubject(subject, ticketNumber, renderedTitle);
       } else {
-        const title = typeof ticket?.title === 'string' && ticket.title.trim()
-          ? ticket.title
-          : (params.coManagedRecipient ? 'Shared ticket' : '');
-        subject = buildUniformTicketSubject(subject, ticketNumber, title);
+        subject = normalizeTicketSubject(subject, ticketNumber);
       }
     }
 
