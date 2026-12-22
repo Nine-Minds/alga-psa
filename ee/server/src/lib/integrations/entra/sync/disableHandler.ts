@@ -476,6 +476,7 @@ async function markIdentityInactive(
           })
       );
 
+      const persistedSyncRunId = isUuid(normalizedSyncRunId) ? normalizedSyncRunId : null;
       const transitionId = randomUUID();
       await recordEntraContactLinkTransition(trx, {
         transitionId,
@@ -494,7 +495,7 @@ async function markIdentityInactive(
         toMappingId: null,
         sourceDeactivated: true,
         discrepancySurfaced: false,
-        syncRunId: isUuid(normalizedSyncRunId) ? normalizedSyncRunId : null,
+        syncRunId: persistedSyncRunId,
         metadata: {
           legacyDisableHandler: true,
           ...(replayKey
@@ -528,7 +529,10 @@ async function markIdentityInactive(
       };
       const plannedEffects = await effectRegistry.planEffectsInTrx(trx, effectPlanContext);
       await persistPlannedEntraTransitionEffectsInTrx(trx, {
-        context: effectPlanContext,
+        context: {
+          ...effectPlanContext,
+          syncRunId: persistedSyncRunId,
+        },
         plannedEffects,
       });
 
@@ -868,6 +872,7 @@ export async function markExcludedEntraUsersInactive(
                 })
             );
 
+            const persistedSyncRunId = isUuid(normalizedSyncRunId) ? normalizedSyncRunId : null;
             const transitionId = randomUUID();
             await recordEntraContactLinkTransition(trx, {
               transitionId,
@@ -886,7 +891,7 @@ export async function markExcludedEntraUsersInactive(
               toMappingId: null,
               sourceDeactivated: true,
               discrepancySurfaced: false,
-              syncRunId: isUuid(normalizedSyncRunId) ? normalizedSyncRunId : null,
+              syncRunId: persistedSyncRunId,
               metadata: {
                 legacyDisableHandler: true,
                 ...(replayKey
@@ -920,7 +925,10 @@ export async function markExcludedEntraUsersInactive(
             };
             const plannedEffects = await effectRegistry.planEffectsInTrx(trx, effectPlanContext);
             await persistPlannedEntraTransitionEffectsInTrx(trx, {
-              context: effectPlanContext,
+              context: {
+                ...effectPlanContext,
+                syncRunId: persistedSyncRunId,
+              },
               plannedEffects,
             });
 

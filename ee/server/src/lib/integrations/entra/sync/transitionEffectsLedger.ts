@@ -330,6 +330,16 @@ export function registerEntraCoManagedSeatTransitionEffect(
 
 registerEntraCoManagedSeatTransitionEffect(defaultEntraTransitionEffectRegistry);
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function normalizeOptionalUuid(value: string | null | undefined): string | null {
+  if (typeof value !== 'string') {
+    return null;
+  }
+  const trimmed = value.trim();
+  return UUID_RE.test(trimmed) ? trimmed : null;
+}
+
 function toIsoOrNull(value: unknown): string | null {
   if (!value) {
     return null;
@@ -415,6 +425,7 @@ export async function persistPlannedEntraTransitionEffectsInTrx(
 
   const db = tenantDb(trx, context.tenantId);
   const now = trx.fn.now();
+  const persistedSyncRunId = normalizeOptionalUuid(context.syncRunId);
   const insertedEffectIds: string[] = [];
 
   for (const effect of plannedEffects) {
@@ -442,7 +453,7 @@ export async function persistPlannedEntraTransitionEffectsInTrx(
         payload: trx.raw('?::jsonb', [JSON.stringify(effect.payload ?? {})]),
         snapshot_id: context.snapshotId ?? null,
         snapshot_revision: context.snapshotRevision ?? null,
-        sync_run_id: context.syncRunId ?? null,
+        sync_run_id: persistedSyncRunId,
         status: 'pending',
         attempt_count: 0,
         max_attempts: effect.maxAttempts ?? DEFAULT_ENTRA_TRANSITION_EFFECT_MAX_ATTEMPTS,

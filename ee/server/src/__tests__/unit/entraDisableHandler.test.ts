@@ -1102,7 +1102,40 @@ describe('disableHandler', () => {
         source_client_id: 'client-seat',
         source_contact_name_id: 'contact-103',
         source_mapping_id: 'mapping-1',
-        sync_run_id: `run-${tc.name}`,
+        sync_run_id: null,
+        status: 'pending',
+      });
+
+      // Valid UUID syncRunId on a seated contact still persists sync_run_id verbatim alongside
+      // the deterministic legacy_sync_run dedupe_key.
+      const validUuidSyncRunId = '11111111-2222-4333-8444-555555555555';
+      const uuidSeatMocks = buildDbMocks('client-seat', {
+        liveSeatAssignments: [
+          {
+            assignment_id: `asgn-uuid-${tc.name}`,
+            arrangement_id: 'arr-seat',
+            client_id: 'client-seat',
+            contact_id: 'contact-103',
+            state: tc.state,
+            user_id: tc.state === 'active' ? 'user-seat-uuid' : null,
+            invitation_id: 'inv-seat-uuid',
+          },
+        ],
+      });
+      createTenantKnexMock.mockResolvedValue(uuidSeatMocks.createTenantKnexValue);
+      expect(
+        await tc.fn(
+          'tenant-1',
+          'client-seat',
+          [{ entraTenantId: 'entra-tenant-1', entraObjectId: `obj-uuid-${tc.name}` }],
+          { syncRunId: validUuidSyncRunId }
+        )
+      ).toBe(1);
+      expect(uuidSeatMocks.insertedPendingEffects).toHaveLength(1);
+      expect(uuidSeatMocks.insertedPendingEffects[0]).toMatchObject({
+        dedupe_key: `${ENTRA_CO_MANAGED_SEAT_RECONCILIATION_EFFECT_TYPE}:legacy_sync_run:${validUuidSyncRunId}:${tc.expectedKind}:entra-tenant-1:obj-uuid-${tc.name}:client-seat:contact-103`,
+        sync_run_id: validUuidSyncRunId,
+        phase: 'block',
         status: 'pending',
       });
 
@@ -1240,12 +1273,18 @@ describe('disableHandler', () => {
         { effectRegistry: customRegistry, syncRunId: `run-custom-${tc.name}` }
       );
       expect(customPlanInTrx).toHaveBeenCalledTimes(1);
+      expect(customPlanInTrx).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({
+          syncRunId: `run-custom-${tc.name}`,
+        })
+      );
       expect(customMocks.insertedPendingEffects).toHaveLength(1);
       expect(customMocks.insertedPendingEffects[0]).toMatchObject({
         effect_type: 'custom_legacy_effect',
         dedupe_key: `custom:${tc.name}`,
         transition_kind: tc.expectedKind,
-        sync_run_id: `run-custom-${tc.name}`,
+        sync_run_id: null,
       });
     }
   });
