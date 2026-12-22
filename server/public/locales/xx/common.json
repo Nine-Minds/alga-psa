@@ -142,9 +142,6 @@
     "clearSearch": "⟦Ƈŀḗȧř şḗȧřƈħ⟧",
     "exportCsv": "⟦Ḗẋƥȯřŧ ƇŞṼ⟧"
   },
-  "backTo": {
-    "exports": "⟦Ɓȧƈķ ŧȯ ḗẋƥȯřŧş⟧"
-  },
   "upgradePrompt": {
     "editionLabel": "⟦Ƥřȯ⟧",
     "defaultCta": "⟦Ḗẋƥŀȯřḗ Ƥřȯ⟧"
@@ -2440,6 +2437,7 @@
     "webhooks": "⟦Ɓȧƈķ ŧȯ Ẇḗƀħȯȯķş⟧",
     "inboundWebhooks": "⟦Ɓȧƈķ ŧȯ Īƞƀȯŭƞḓ ẇḗƀħȯȯķş⟧",
     "migrations": "⟦Ɓȧƈķ ŧȯ Ḿīɠřȧŧīȯƞş⟧",
+    "exports": "⟦Ɓȧƈķ ŧȯ Ḗẋƥȯřŧş⟧",
     "coManaged": "⟦Ɓȧƈķ ŧȯ Ƈȯ-ḿȧƞȧɠḗḓ ĪŦ⟧",
     "archives": "⟦Ɓȧƈķ ŧȯ Ȧřƈħīṽḗş⟧",
     "workflows": "⟦Ɓȧƈķ ŧȯ Ẇȯřķƒŀȯẇş⟧",

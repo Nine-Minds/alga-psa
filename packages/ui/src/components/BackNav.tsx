@@ -67,6 +67,7 @@ export const BACK_TO_KEYS = [
   'webhooks',
   'inboundWebhooks',
   'migrations',
+  'exports',
   'coManaged',
   'archives',
   'workflows',
