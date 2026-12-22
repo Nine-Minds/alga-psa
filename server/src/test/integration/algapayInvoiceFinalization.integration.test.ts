@@ -1,6 +1,9 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import knex, { type Knex } from 'knex';
+import { NextRequest } from 'next/server';
+import Stripe from 'stripe';
+import { destroyAdminConnection } from '@alga-psa/db/admin';
 import { EmulatorHost } from '@alga-psa/emulator-host';
 import algapay from '@alga-psa/emulator-algapay';
 import {
@@ -20,7 +23,7 @@ const authContext = vi.hoisted(() => ({
   userId: '00000000-0000-4000-8000-000000000001',
 }));
 
-const ownershipFault = vi.hoisted(() => ({ enabled: false, enrollment: false, checkoutOnce: false }));
+const ownershipFault = vi.hoisted(() => ({ enabled: false, enrollment: false, checkoutOnce: false, expirationLink: false }));
 
 vi.mock('@alga-psa/db', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@alga-psa/db')>();
@@ -28,7 +31,7 @@ vi.mock('@alga-psa/db', async (importOriginal) => {
     ...actual,
     tenantDb: (...args: Parameters<typeof actual.tenantDb>) => {
       const scoped = actual.tenantDb(...args);
-      if (!ownershipFault.enabled && !ownershipFault.enrollment && !ownershipFault.checkoutOnce) return scoped;
+      if (!ownershipFault.enabled && !ownershipFault.enrollment && !ownershipFault.checkoutOnce && !ownershipFault.expirationLink) return scoped;
       const table = scoped.table.bind(scoped);
       scoped.table = ((name: string) => {
         const query = table(name);
@@ -38,6 +41,9 @@ vi.mock('@alga-psa/db', async (importOriginal) => {
         }
         if (ownershipFault.enrollment && name === 'billing_profile_autopay') {
           return query.whereRaw('unavailable_enrollment_lookup IS NULL');
+        }
+        if (ownershipFault.expirationLink && name === 'invoice_payment_links') {
+          return query.whereRaw('unavailable_expiration_link_lookup IS NULL');
         }
         if (ownershipFault.checkoutOnce && name === 'invoice_payment_links as link') {
           ownershipFault.checkoutOnce = false;
@@ -64,27 +70,33 @@ const directPayment = vi.hoisted(() => ({
 
 vi.mock('@enterprise/lib/payments', async () => ({
   PaymentService: (await import('../../../../ee/server/src/lib/payments/PaymentService')).PaymentService,
+  createStripePaymentProvider: (await import('../../../../ee/server/src/lib/payments/StripePaymentProvider')).createStripePaymentProvider,
 }));
 
-vi.mock('../../../../ee/server/src/lib/payments/StripePaymentProvider', () => ({
-  createStripePaymentProvider: () => ({
-    providerType: 'stripe',
-    createPaymentLink: directPayment.createLink,
-    prepareCheckoutSession: async (request: { amount: number; currency: string; expiresAt: Date }) => ({
-      line_items: [{ price_data: { unit_amount: request.amount, currency: request.currency } }],
-      expires_at: Math.floor(request.expiresAt.getTime() / 1000),
+vi.mock('../../../../ee/server/src/lib/payments/StripePaymentProvider', async (importOriginal) => {
+  const { StripePaymentProvider } =
+    await importOriginal<typeof import('../../../../ee/server/src/lib/payments/StripePaymentProvider')>();
+  return {
+    createStripePaymentProvider: () => ({
+      parseWebhookEvent: StripePaymentProvider.prototype.parseWebhookEvent,
+      providerType: 'stripe',
+      createPaymentLink: directPayment.createLink,
+      prepareCheckoutSession: async (request: { amount: number; currency: string; expiresAt: Date }) => ({
+        line_items: [{ price_data: { unit_amount: request.amount, currency: request.currency } }],
+        expires_at: Math.floor(request.expiresAt.getTime() / 1000),
+      }),
+      submitReservedCheckout: directPayment.reserveLink,
+      capabilities: () => ({ supportedCurrencies: ['USD'] }),
+      expirePaymentLink: directPayment.expireLink,
+      getPaymentLinkStatus: directPayment.linkStatus,
+      prepareSavedPaymentMethodCharge: async (input: ChargeSavedPaymentMethodRequest) => {
+        await directPayment.prepareCharge();
+        return () => directPayment.charge(input);
+      },
+      retrieveAttemptPaymentIntent: directPayment.retrieveIntent,
     }),
-    submitReservedCheckout: directPayment.reserveLink,
-    capabilities: () => ({ supportedCurrencies: ['USD'] }),
-    expirePaymentLink: directPayment.expireLink,
-    getPaymentLinkStatus: directPayment.linkStatus,
-    prepareSavedPaymentMethodCharge: async (input: ChargeSavedPaymentMethodRequest) => {
-      await directPayment.prepareCharge();
-      return () => directPayment.charge(input);
-    },
-    retrieveAttemptPaymentIntent: directPayment.retrieveIntent,
-  }),
-}));
+  };
+});
 
 vi.mock('../../../../ee/server/src/lib/temporal/invoiceAutopay', async (importOriginal) => ({
   ...await importOriginal<typeof import('../../../../ee/server/src/lib/temporal/invoiceAutopay')>(),
@@ -454,6 +466,7 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
     featureFlags.clearOverride(ALGAPAY_FEATURE_FLAG);
     featureFlags.clearCache();
     await destroyTenantConnection().catch(() => undefined);
+    await destroyAdminConnection();
     restoreEnv();
     await host?.stop();
     await db?.destroy();
@@ -1726,39 +1739,146 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
       };
     }
 
-    it.each(['ownership lookup failure', 'ordinary pending expiration'])('keeps ordinary flag-off webhook failures acknowledged (%s)', async (scenario) => {
-      vi.stubEnv('EDITION', 'enterprise');
-      featureFlags.setOverride(ALGAPAY_FEATURE_FLAG, false);
-      const tenant = await createTenant(db, 'Ordinary Stripe expiration');
-      const { invoiceId } = await seedCreditInvoice(tenant);
-      const pending = scenario === 'ordinary pending expiration';
-      const { externalLinkId, link } = await seedCheckout(tenant, invoiceId, pending ? 'expire_pending' : 'active');
-      if (pending) {
-        await db('invoice_payment_links').where({ tenant, external_link_id: externalLinkId })
-          .update({ metadata: { expire_state: 'awaiting_checkout_outcome', payment_intent: 'pi_ordinary' } });
+    describe.each(['legacy', 'tenant'] as const)('signed %s Stripe expiration route', (route) => {
+      async function expirationDelivery(tenant: string, invoiceId: string, externalLinkId: string, intent: string) {
+        vi.stubEnv('EDITION', 'enterprise');
+        vi.stubEnv('NEXT_PUBLIC_EDITION', 'enterprise');
+        const secret = 'whsec_t022_' + tenant;
+        vi.stubEnv(`TENANT_${tenant}_stripe_payment_webhook_secret`, secret);
+        await db('payment_provider_configs').insert({ tenant, provider_type: 'stripe', is_enabled: true });
+        const eventId = `evt_${randomUUID()}`;
+        const body = JSON.stringify({
+          id: eventId, object: 'event', type: 'checkout.session.expired',
+          data: { object: {
+            id: externalLinkId, status: 'expired', payment_status: 'unpaid', payment_intent: intent,
+            metadata: { tenant_id: tenant, invoice_id: invoiceId },
+          } },
+        });
+        const deliver = async () => {
+          const path = '/api/webhooks/stripe/payments' + (route === 'tenant' ? `/${tenant}` : '');
+          const request = new NextRequest('http://localhost' + path, {
+            method: 'POST', body,
+            headers: { 'stripe-signature': Stripe.webhooks.generateTestHeaderString({ payload: body, secret }) },
+          });
+          if (route === 'tenant') {
+            const { POST } = await import('../../app/api/webhooks/stripe/payments/[tenantId]/route');
+            return POST(request, { params: Promise.resolve({ tenantId: tenant }) });
+          }
+          const { POST } = await import('../../app/api/webhooks/stripe/payments/route');
+          return POST(request);
+        };
+        const events = () => db('payment_webhook_events').where({ tenant, external_event_id: eventId });
+        return { deliver, events };
       }
-      expect(await db('algapay_invoice_delegations').where({ tenant, invoice_id: invoiceId })).toHaveLength(0);
-      directPayment.linkStatus.mockRejectedValue(new Error('Synthetic Stripe lookup failure'));
-      const { PaymentService } = await import('../../../../ee/server/src/lib/payments/PaymentService');
-      const service = await PaymentService.create(tenant);
-      const event = {
-        eventId: 'evt_ordinary_expiration', eventType: 'checkout.session.expired', provider: 'stripe' as const,
-        externalLinkId, invoiceId, paymentIntentId: 'pi_ordinary', status: 'cancelled' as const,
-        amount: 45_000, currency: 'USD', payload: { data: { object: {
-          id: externalLinkId, status: 'expired', payment_status: 'unpaid', payment_intent: 'pi_ordinary',
-        } } },
-      };
-      ownershipFault.enabled = !pending;
-      try {
-        const result = await service.processWebhookEvent(event);
-        expect(result.success).toBe(false);
-        expect(result.retryDelivery).toBeUndefined();
-      } finally {
-        ownershipFault.enabled = false;
-      }
-      expect(await link()).toMatchObject({ status: pending ? 'expire_pending' : 'active' });
-      expect(await db('payment_webhook_events').where({ tenant, external_event_id: event.eventId }).first())
-        .toMatchObject({ processed: false, processing_status: 'failed' });
+
+      it.each(['enabled', 'expirationLink'] as const)('retries an unknown protection lookup (%s) after persisting failure', async (fault) => {
+        featureFlags.setOverride(ALGAPAY_FEATURE_FLAG, false);
+        const tenant = await createTenant(db, 'Unknown Stripe expiration protection');
+        const { invoiceId } = await seedCreditInvoice(tenant);
+        const { externalLinkId, link } = await seedCheckout(tenant, invoiceId);
+        const { deliver, events } = await expirationDelivery(tenant, invoiceId, externalLinkId, 'pi_unknown');
+        ownershipFault[fault] = true;
+        let failure;
+        try {
+          failure = await deliver();
+        } finally {
+          ownershipFault[fault] = false;
+        }
+        expect(await events().first()).toMatchObject({ processed: false, processing_status: 'failed' });
+        expect(await link()).toMatchObject({ status: 'active' });
+        expect(failure.status).toBe(503);
+        expect(await failure.json()).toMatchObject({ received: true, processed: false });
+
+        const replay = await deliver();
+        expect(replay.status).toBe(200);
+        expect(await replay.json()).toMatchObject({ processed: true, paymentRecorded: false });
+        expect(await events()).toMatchObject([{ processed: true, processing_status: 'completed' }]);
+        expect(await link()).toMatchObject({ status: 'expired' });
+      });
+
+      it('acknowledges an ordinary flag-off expiration failure', async () => {
+        featureFlags.setOverride(ALGAPAY_FEATURE_FLAG, false);
+        const tenant = await createTenant(db, 'Ordinary Stripe expiration');
+        const { invoiceId } = await seedCreditInvoice(tenant);
+        const { externalLinkId, link } = await seedCheckout(tenant, invoiceId, 'expire_pending');
+        await link().update({ metadata: { expire_state: 'awaiting_checkout_outcome', payment_intent: 'pi_ordinary' } });
+        expect(await db('algapay_invoice_delegations').where({ tenant, invoice_id: invoiceId })).toHaveLength(0);
+        const { deliver, events } = await expirationDelivery(tenant, invoiceId, externalLinkId, 'pi_ordinary');
+        directPayment.linkStatus.mockRejectedValue(new Error('Synthetic Stripe lookup failure'));
+
+        const response = await deliver();
+        expect(response.status).toBe(200);
+        expect(await response.json()).toMatchObject({ received: true, processed: false });
+        expect(await link()).toMatchObject({ status: 'expire_pending' });
+        expect(await events().first()).toMatchObject({ processed: false, processing_status: 'failed' });
+      });
+
+      it('retries an exact cancelled obligation across rollback and completes the same event after provider resolution', async () => {
+        const tenant = await createTenant(db, 'Legacy Stripe expiration');
+        const { invoiceId } = await seedCreditInvoice(tenant);
+        const { externalLinkId, link } = await seedCheckout(tenant, invoiceId, 'cancelled');
+        const intent = 'pi_legacy_expiration';
+        const obligation = { session_id: externalLinkId, payment_intent: intent };
+        await link().update({ metadata: {}, credit_recovery_checkout: obligation });
+        const { deliver, events } = await expirationDelivery(tenant, invoiceId, externalLinkId, intent);
+        const evidence: PaymentDetails = {
+          paymentId: intent, status: 'cancelled', amount: 45_000, currency: 'USD', createdAt: new Date(),
+          checkout: {
+            sessionId: externalLinkId, status: 'expired', paymentStatus: 'unpaid', intentStatus: 'canceled',
+            metadata: { tenant_id: tenant, invoice_id: invoiceId },
+          },
+        };
+        const assertRetry = async () => {
+          const response = await deliver();
+          expect(response.status).toBe(503);
+          expect(await response.json()).toMatchObject({ received: true, processed: false });
+          expect(await events()).toMatchObject([{ processed: false, processing_status: 'failed' }]);
+          expect(await link()).toMatchObject({ status: 'cancelled', credit_recovery_checkout: obligation });
+        };
+
+        await assertRetry();
+        featureFlags.setOverride(ALGAPAY_FEATURE_FLAG, false);
+        // Same session but evidence for another intent cannot release the hold.
+        directPayment.linkStatus.mockResolvedValue({ ...evidence, paymentId: 'pi_other' });
+        await assertRetry();
+        directPayment.linkStatus.mockResolvedValue(evidence);
+        for (let delivery = 0; delivery < 2; delivery++) {
+          const response = await deliver();
+          expect(response.status).toBe(200);
+          expect(await response.json()).toMatchObject({ received: true, processed: true, paymentRecorded: false });
+        }
+        expect(directPayment.linkStatus).toHaveBeenCalledTimes(3);
+        expect(await events()).toMatchObject([{ processed: true, processing_status: 'completed', processing_error: null }]);
+        expect(await link()).toMatchObject({ status: 'expired', credit_recovery_checkout: null });
+        expect(await db('invoice_payments').where({ tenant, invoice_id: invoiceId })).toHaveLength(0);
+        expect(await db('credit_allocations').where({ tenant, invoice_id: invoiceId })).toHaveLength(0);
+      });
+
+      it.each(['no obligation', 'different session', 'different tenant', 'different intent'])(
+        'ignores a cancelled link with %s',
+        async (scenario) => {
+          const tenant = await createTenant(db, 'Unrelated Stripe expiration');
+          const { invoiceId } = await seedCreditInvoice(tenant);
+          const { externalLinkId, link } = await seedCheckout(tenant, invoiceId, 'cancelled');
+          const intent = 'pi_legacy_expiration';
+          const obligation = scenario === 'no obligation' ? null : {
+            session_id: scenario === 'different session' ? 'cs_other' : externalLinkId,
+            payment_intent: intent,
+          };
+          await link().update({ metadata: { replaced: true }, credit_recovery_checkout: obligation });
+          const deliveryTenant = scenario === 'different tenant' ? await createTenant(db, 'Other tenant') : tenant;
+          const deliveryInvoice = deliveryTenant === tenant ? invoiceId : (await seedCreditInvoice(deliveryTenant)).invoiceId;
+          const { deliver } = await expirationDelivery(
+            deliveryTenant, deliveryInvoice, externalLinkId, scenario === 'different intent' ? 'pi_other' : intent,
+          );
+
+          const response = await deliver();
+          expect(response.status).toBe(200);
+          expect(await response.json()).toMatchObject({ processed: true, paymentRecorded: false });
+          expect(await link()).toMatchObject({ status: 'cancelled', credit_recovery_checkout: obligation });
+          expect(directPayment.linkStatus).not.toHaveBeenCalled();
+        },
+      );
     });
 
     it.each(['create', 'reuse'])('T022 verifies the provider net amount on recovered Checkout %s after rollback', async (operation) => {

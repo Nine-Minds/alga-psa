@@ -570,6 +570,7 @@ export class PaymentService {
   private async reconcileLegacyCheckoutForCredit(
     link: CreditRecoveryLink,
     obligation: CreditRecoveryCheckout,
+    observedIntent?: string,
   ): Promise<void> {
     const sameSession = link.external_link_id === obligation.session_id;
     const canUpdateLink = sameSession && ['cancelled', 'active', 'expire_pending'].includes(link.status);
@@ -577,7 +578,7 @@ export class PaymentService {
       ...link,
       external_link_id: obligation.session_id,
       metadata: {
-        payment_intent: (sameSession ? link.metadata?.payment_intent : null) ?? obligation.payment_intent,
+        payment_intent: (sameSession ? link.metadata?.payment_intent : null) ?? obligation.payment_intent ?? observedIntent,
       },
     };
     const payment = await this.verifiedStripeCheckout(sessionLink);
@@ -691,6 +692,7 @@ export class PaymentService {
         .update({
           processed: true,
           processing_status: 'completed',
+          ...(event.eventType === 'checkout.session.expired' ? { processing_error: this.knex.raw('NULL') } : {}),
           processed_at: this.knex.fn.now(),
           invoice_id: event.invoiceId || result.invoiceId,
         });
@@ -933,65 +935,97 @@ export class PaymentService {
       ?? event.paymentIntentId;
     const noPayment = session?.status === 'expired' && session.id === event.externalLinkId
       && session.payment_status === 'unpaid' && !intent;
-    if (event.externalLinkId && event.provider === 'stripe') {
-      const claim = this.checkoutClaimForEvent(event);
-      if (claim && session?.status === 'expired') {
-        await claim.update({
-          external_link_id: event.externalLinkId,
-          status: noPayment ? 'expired' : 'expire_pending',
-          metadata: { payment_intent: intent ?? null, expire_state: 'awaiting_checkout_outcome' },
-        });
+    let link: CreditRecoveryLink | undefined;
+    let creditProtected: boolean;
+    try {
+      if (event.externalLinkId && event.provider === 'stripe') {
+        const claim = this.checkoutClaimForEvent(event);
+        if (claim && session?.status === 'expired') {
+          await claim.update({
+            external_link_id: event.externalLinkId,
+            status: noPayment ? 'expired' : 'expire_pending',
+            metadata: { payment_intent: intent ?? null, expire_state: 'awaiting_checkout_outcome' },
+          });
+        }
+
+        link = await this.tenantTable<CreditRecoveryLink>('invoice_payment_links')
+          .where({ provider_type: event.provider, external_link_id: event.externalLinkId })
+          .modify((query) => { if (event.invoiceId) query.where({ invoice_id: event.invoiceId }); })
+          .where((query) => query.whereIn('status', ['active', 'expire_pending'])
+            .orWhere((legacy) => legacy.where({ status: 'cancelled' })
+              .whereRaw("credit_recovery_checkout->>'session_id' = external_link_id")))
+          .first();
+        if (!link) return { success: true, paymentRecorded: false };
+        if (link.status === 'cancelled' && link.credit_recovery_checkout) {
+          return await this.handleLegacyCheckoutExpiration(link, link.credit_recovery_checkout, intent);
+        }
+      } else if (!event.invoiceId || event.externalLinkId) {
+        return { success: true, paymentRecorded: false };
       }
 
-      const link = await this.tenantTable<IInvoicePaymentLink>('invoice_payment_links')
-        .where({ provider_type: event.provider, external_link_id: event.externalLinkId })
-        .modify((query) => { if (event.invoiceId) query.where({ invoice_id: event.invoiceId }); })
-        .whereIn('status', ['active', 'expire_pending']).first();
-      if (!link) return { success: true, paymentRecorded: false };
-      const ownership = await this.readCollectionOwner(link.invoice_id);
-      if (ownership.reason === 'provider-error') {
-        throw new Error('Unable to establish invoice collection ownership', { cause: ownership.providerError });
+      const invoiceId = link?.invoice_id ?? event.invoiceId;
+      if (!invoiceId) return { success: true, paymentRecorded: false };
+      const ownership = await this.readCollectionOwner(invoiceId);
+      creditProtected = ownership.initialCreditResolved || ownership.reason === 'credit-held';
+    } catch (error) {
+      // Persist the failed event while preserving the route's redelivery signal.
+      return { success: false, error: error instanceof Error ? error.message : String(error), retryDelivery: true };
+    }
+
+    if (!link) {
+      if (!creditProtected && event.invoiceId) await this.updatePaymentLinkStatus(event.invoiceId, 'expired');
+      return { success: true, paymentRecorded: false };
+    }
+
+    const awaitingOutcome = link.metadata?.expire_state === 'awaiting_checkout_outcome';
+    if (!creditProtected && !awaitingOutcome) {
+      await this.checkoutLinkRow(link).whereIn('status', ['active', 'expire_pending'])
+        .whereRaw("metadata->>'expire_state' IS DISTINCT FROM 'awaiting_checkout_outcome'")
+        .update({ status: 'expired' });
+    } else {
+      const storedIntent = link.metadata?.payment_intent;
+      if (intent && storedIntent && intent !== storedIntent) {
+        throw new Error('Checkout expiration refers to a different payment intent');
       }
-      const creditProtected = ownership.initialCreditResolved || ownership.reason === 'credit-held';
-      const awaitingOutcome = link.metadata?.expire_state === 'awaiting_checkout_outcome';
-      if (!creditProtected && !awaitingOutcome) {
+      if (noPayment && !storedIntent && !awaitingOutcome) {
         await this.checkoutLinkRow(link).whereIn('status', ['active', 'expire_pending'])
-          .whereRaw("metadata->>'expire_state' IS DISTINCT FROM 'awaiting_checkout_outcome'")
+          .whereRaw("metadata->>'payment_intent' IS NULL AND metadata->>'expire_state' IS DISTINCT FROM 'awaiting_checkout_outcome'")
           .update({ status: 'expired' });
-      } else {
-        const storedIntent = link.metadata?.payment_intent;
-        if (intent && storedIntent && intent !== storedIntent) {
-          throw new Error('Checkout expiration refers to a different payment intent');
-        }
-        if (noPayment && !storedIntent && !awaitingOutcome) {
-          await this.checkoutLinkRow(link).whereIn('status', ['active', 'expire_pending'])
-            .whereRaw("metadata->>'payment_intent' IS NULL AND metadata->>'expire_state' IS DISTINCT FROM 'awaiting_checkout_outcome'")
-            .update({ status: 'expired' });
-        } else {
-          if (!await this.holdAndReconcileCheckoutExpiration(link, intent)) {
-            // A worker or settlement webhook may have resolved this session
-            // while reconciliation was checking the provider.
-            const unresolved = await this.checkoutLinkRow(link)
-              .whereIn('status', ['active', 'expire_pending']).first('link_id');
-            if (unresolved) {
-              return {
-                success: false,
-                error: 'Checkout payment outcome is still uncertain',
-                // Ordinary Stripe cleanup can also set awaiting_checkout_outcome.
-                retryDelivery: creditProtected || undefined,
-              };
-            }
-          }
+      } else if (!await this.holdAndReconcileCheckoutExpiration(link, intent)) {
+        // A worker or settlement webhook may have resolved this session
+        // while reconciliation was checking the provider.
+        const unresolved = await this.checkoutLinkRow(link)
+          .whereIn('status', ['active', 'expire_pending']).first('link_id');
+        if (unresolved) {
+          return {
+            success: false,
+            error: 'Checkout payment outcome is still uncertain',
+            // Ordinary Stripe cleanup can also set awaiting_checkout_outcome.
+            retryDelivery: creditProtected || undefined,
+          };
         }
       }
-    } else if (event.invoiceId && !event.externalLinkId) {
-      const ownership = await this.readCollectionOwner(event.invoiceId);
-      if (ownership.reason === 'provider-error') {
-        throw new Error('Unable to establish invoice collection ownership', { cause: ownership.providerError });
-      }
-      if (!ownership.initialCreditResolved && ownership.reason !== 'credit-held') {
-        await this.updatePaymentLinkStatus(event.invoiceId, 'expired');
-      }
+    }
+    return { success: true, paymentRecorded: false };
+  }
+
+  private async handleLegacyCheckoutExpiration(
+    link: CreditRecoveryLink,
+    obligation: CreditRecoveryCheckout,
+    intent?: string,
+  ): Promise<WebhookProcessingResult> {
+    const storedIntent = link.metadata?.payment_intent;
+    const expectedIntent = obligation.payment_intent ?? storedIntent ?? intent;
+    if ([storedIntent, intent].some((candidate) => candidate && candidate !== expectedIntent)) {
+      return { success: true, paymentRecorded: false };
+    }
+
+    await this.reconcileLegacyCheckoutForCredit(link, obligation, intent);
+    const unresolved = await this.checkoutLinkRow(link)
+      .whereRaw("credit_recovery_checkout->>'session_id' = external_link_id")
+      .first('link_id');
+    if (unresolved) {
+      return { success: false, error: 'Checkout payment outcome is still uncertain', retryDelivery: true };
     }
     return { success: true, paymentRecorded: false };
   }
