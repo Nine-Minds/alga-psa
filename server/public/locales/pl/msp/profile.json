@@ -935,6 +935,7 @@
       "signingSecretMissing": "Brak sekretu podpisu webhooka. Wymień sekret podpisu i spróbuj ponownie.",
       "deliveryNotFound": "Nie znaleziono dostarczenia.",
       "testNotRetryable": "Dostarczeń testowych nie można ponowić.",
+      "tenantImportActive": "Żaden webhook nie zostanie wysłany, dopóki pełny import do tego obszaru roboczego nie zostanie potwierdzony.",
       "validation": {
         "unknownEntity": "Nieznany typ encji webhooka „{{entity}}”.",
         "unknownField": "Nieznane pole „{{field}}” dla encji webhooka „{{entity}}”."

@@ -933,6 +933,7 @@
       "signingSecretMissing": "Die webhook se geheime ondertekeningsleutel ontbreek. Vervang die sleutel en probeer weer.",
       "deliveryNotFound": "Die aflewering is nie gevind nie.",
       "testNotRetryable": "Toetsaflewerings kan nie herhaal word nie.",
+      "tenantImportActive": "Geen webhook word gestuur voordat die volledige invoer in hierdie werkruimte bevestig is nie.",
       "payloadInvalid": "Hierdie aflewering kan nie herhaal word nie omdat die gestoorde datalading ongeldig is.",
       "unsupportedEventType": "Gebeurtenistipes wat nie ondersteun word nie: {{eventTypes}}",
       "validation": {

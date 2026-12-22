@@ -933,6 +933,7 @@
       "signingSecretMissing": "Falta el secreto de firma del webhook. Rote el secreto de firma e inténtelo de nuevo.",
       "deliveryNotFound": "Entrega no encontrada.",
       "testNotRetryable": "Las entregas de prueba no se pueden reintentar.",
+      "tenantImportActive": "No se envía ningún webhook hasta que se confirme la importación completa en este espacio de trabajo.",
       "payloadInvalid": "Esta entrega no se puede reintentar porque la carga útil almacenada no es válida.",
       "unsupportedEventType": "Tipo de evento no compatible: {{eventTypes}}",
       "validation": {

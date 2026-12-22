@@ -3,6 +3,7 @@
 import crypto from 'node:crypto';
 
 import { createTenantKnex, tenantDb } from '@alga-psa/db';
+import { isHeldForTenantImport } from '@alga-psa/jobs/lib/migrations/tenantHold';
 import logger from '@alga-psa/core/logger';
 import type { IUserWithRoles } from '@alga-psa/types';
 import { z } from 'zod';
@@ -418,6 +419,9 @@ export const sendWebhookTest = withAuth(async (
   const permissionFailure = await getWebhookPermissionError(user, 'test');
   if (permissionFailure) {
     return permissionFailure;
+  }
+  if (await isHeldForTenantImport((await createTenantKnex()).knex, user.tenant)) {
+    return actionError('No webhook is sent until the full import into this workspace is confirmed.', 'msp/profile:errors.webhooks.tenantImportActive');
   }
   const webhook = await webhookModel.getById(webhookId, user.tenant);
   if (!webhook) {

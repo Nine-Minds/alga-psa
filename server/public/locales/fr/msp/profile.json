@@ -933,6 +933,7 @@
       "signingSecretMissing": "Le secret de signature du webhook est manquant. Renouvelez le secret de signature et réessayez.",
       "deliveryNotFound": "Livraison introuvable.",
       "testNotRetryable": "Les livraisons de test ne peuvent pas être relancées.",
+      "tenantImportActive": "Aucun webhook n'est envoyé tant que l'importation complète dans cet espace de travail n'est pas confirmée.",
       "payloadInvalid": "Cette livraison ne peut pas être relancée car la charge utile enregistrée n'est pas valide.",
       "unsupportedEventType": "Type d'événement non pris en charge : {{eventTypes}}",
       "validation": {
