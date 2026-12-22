@@ -17,6 +17,6 @@ export async function GET(request: Request): Promise<Response> {
     return badRequest('limit must be a positive number');
   }
 
-  const items = await listOpenEntraReconciliationQueue(accessGate.tenantId, parsedLimit);
+  const items = await listOpenEntraReconciliationQueue(accessGate.tenantId, accessGate.user, parsedLimit);
   return ok({ items });
 }

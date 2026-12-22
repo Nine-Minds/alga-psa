@@ -417,15 +417,23 @@ export type EntraReconciliationQueueItem = {
   email: string | null;
   candidateContacts: Array<Record<string, unknown>>;
   reason: 'multiple_email_matches' | 'email_owned_by_other_client';
-  /** For `email_owned_by_other_client`: the contact (and client) that already holds the address. */
-  owner: {
-    contactNameId: string;
-    fullName: string;
-    clientId: string | null;
-    clientName: string | null;
-    kind: 'primary' | 'additional';
-    isInactive: boolean;
-  } | null;
+  /**
+   * For `email_owned_by_other_client`: the contact (and client) that already holds the address.
+   * `visible: false` when the signed-in user may not read that contact or its client; the server
+   * then sends nothing that names either.
+   */
+  owner:
+    | {
+        visible: true;
+        contactNameId: string;
+        fullName: string;
+        clientId: string | null;
+        clientName: string | null;
+        kind: 'primary' | 'additional';
+        isInactive: boolean;
+      }
+    | { visible: false }
+    | null;
   status: string;
   createdAt: string;
 };

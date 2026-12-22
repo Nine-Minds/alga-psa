@@ -854,6 +854,7 @@
         },
         "linkAnyway": {
           "message": "{{identity}} verrà collegato a {{name}} presso {{client}}, anche se quel contatto appartiene a un cliente diverso da quello sincronizzato. Viene registrato come tua decisione. Le sincronizzazioni successive di questo cliente mantengono il collegamento ma non modificano mai quel contatto: nessun aggiornamento dei campi, nessun accesso al portale clienti dalla directory di questo cliente e nessuna disattivazione quando l'account Microsoft viene disabilitato.",
+          "messageHidden": "{{identity}} verrà collegato al contatto che possiede questo indirizzo. Quel contatto appartiene a un cliente che non puoi visualizzare, quindi il suo nome non viene mostrato. Questa operazione viene registrata come tua decisione. Le sincronizzazioni successive di questo cliente mantengono il collegamento ma non modificano mai quel contatto: nessun aggiornamento dei campi, nessun accesso al portale clienti dalla directory di questo cliente, e non viene contrassegnato come inattivo quando l'account Microsoft viene disabilitato.",
           "noClient": "nessun cliente",
           "title": "Collegare tra clienti?"
         },
@@ -862,6 +863,7 @@
         "owner": {
           "additionalNote": "L’indirizzo è un’e-mail aggiuntiva di quel contatto.",
           "at": "Appartiene a {{name}} presso {{client}}",
+          "hidden": "Appartiene a un contatto di un altro cliente che non puoi visualizzare.",
           "inactiveNote": "Quel contatto è inattivo.",
           "noClient": "Appartiene a {{name}} (senza cliente)"
         },
@@ -874,6 +876,7 @@
         "success": {
           "dismissed": "{{identity}} ignorato. Non tornerà alla prossima sincronizzazione.",
           "linkedAnyway": "{{identity}} collegato a {{name}}.",
+          "linkedAnywayHidden": "{{identity}} è stato collegato al contatto che possiede questo indirizzo.",
           "resolvedExisting": "Elemento della coda {{queueItemId}} risolto sul contatto esistente {{contactNameId}}.",
           "resolvedNew": "Elemento della coda {{queueItemId}} risolto creando il contatto {{contactNameId}}."
         },

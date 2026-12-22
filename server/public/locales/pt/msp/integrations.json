@@ -854,6 +854,7 @@
         },
         "linkAnyway": {
           "message": "{{identity}} será vinculado a {{name}} em {{client}}, embora esse contato pertença a um cliente diferente do que está sendo sincronizado. Isso é registrado como sua decisão. As sincronizações posteriores deste cliente mantêm o vínculo, mas nunca alteram esse contato: nenhuma atualização de campos, nenhum acesso ao portal do cliente pelo diretório deste cliente, e ele não é marcado como inativo quando a conta Microsoft é desativada.",
+          "messageHidden": "{{identity}} será vinculado ao contato que possui este endereço. Esse contato pertence a um cliente que você não pode visualizar, por isso o nome não é exibido. Isso é registrado como sua decisão. As sincronizações posteriores deste cliente mantêm o vínculo, mas nunca alteram esse contato: sem atualizações de campos, sem acesso ao portal do cliente a partir do diretório deste cliente, e ele não é marcado como inativo quando a conta Microsoft é desativada.",
           "noClient": "sem cliente",
           "title": "Vincular entre clientes?"
         },
@@ -862,6 +863,7 @@
         "owner": {
           "additionalNote": "O endereço é um e-mail adicional desse contato.",
           "at": "Pertence a {{name}} em {{client}}",
+          "hidden": "Pertence a um contato de outro cliente que você não pode visualizar.",
           "inactiveNote": "Esse contato está inativo.",
           "noClient": "Pertence a {{name}} (sem cliente)"
         },
@@ -874,6 +876,7 @@
         "success": {
           "dismissed": "{{identity}} dispensado. Não volta na próxima sincronização.",
           "linkedAnyway": "{{identity}} foi vinculado a {{name}}.",
+          "linkedAnywayHidden": "{{identity}} foi vinculado ao contato que possui este endereço.",
           "resolvedExisting": "Item de fila {{queueItemId}} resolvido para o contato existente {{contactNameId}}.",
           "resolvedNew": "Item da fila {{queueItemId}} resolvido criando o contato {{contactNameId}}."
         },

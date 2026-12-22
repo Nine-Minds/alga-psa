@@ -854,6 +854,7 @@
         },
         "linkAnyway": {
           "message": "{{identity}} wird mit {{name}} bei {{client}} verknüpft, obwohl dieser Kontakt zu einem anderen Kunden gehört als dem, der synchronisiert wird. Dies wird als Ihre Entscheidung protokolliert. Spätere Synchronisierungen dieses Kunden behalten die Verknüpfung bei, ändern diesen Kontakt aber nie: keine Feldaktualisierungen, kein Kundenportalzugang über das Verzeichnis dieses Kunden, und er wird nicht als inaktiv markiert, wenn das Microsoft-Konto deaktiviert wird.",
+          "messageHidden": "{{identity}} wird mit dem Kontakt verknüpft, dem diese Adresse gehört. Dieser Kontakt gehört zu einem Kunden, den Sie nicht einsehen können, daher wird sein Name nicht angezeigt. Dies wird als Ihre Entscheidung protokolliert. Spätere Synchronisierungen dieses Kunden behalten die Verknüpfung bei, ändern diesen Kontakt aber nie: keine Feldaktualisierungen, kein Kundenportal-Zugang aus dem Verzeichnis dieses Kunden, und er wird nicht als inaktiv markiert, wenn das Microsoft-Konto deaktiviert wird.",
           "noClient": "kein Kunde",
           "title": "Kundenübergreifend verknüpfen?"
         },
@@ -862,6 +863,7 @@
         "owner": {
           "additionalNote": "Die Adresse ist eine zusätzliche E-Mail-Adresse dieses Kontakts.",
           "at": "Gehört {{name}} bei {{client}}",
+          "hidden": "Gehört einem Kontakt bei einem anderen Kunden, den Sie nicht einsehen können.",
           "inactiveNote": "Dieser Kontakt ist inaktiv.",
           "noClient": "Gehört {{name}} (kein Kunde)"
         },
@@ -874,6 +876,7 @@
         "success": {
           "dismissed": "{{identity}} verworfen. Es kommt bei der nächsten Synchronisierung nicht zurück.",
           "linkedAnyway": "{{identity}} wurde mit {{name}} verknüpft.",
+          "linkedAnywayHidden": "{{identity}} wurde mit dem Kontakt verknüpft, dem diese Adresse gehört.",
           "resolvedExisting": "Warteschlangenelement {{queueItemId}} auf bestehenden Kontakt {{contactNameId}} aufgelöst.",
           "resolvedNew": "Warteschlangenelement {{queueItemId}} durch Erstellen des Kontakts {{contactNameId}} aufgelöst."
         },

@@ -854,6 +854,7 @@
         },
         "linkAnyway": {
           "message": "{{identity}} sera lié à {{name}} chez {{client}}, même si ce contact appartient à un autre client que celui synchronisé. Cette décision est enregistrée à votre nom. Les synchronisations ultérieures de ce client conservent le lien mais ne modifient jamais ce contact : aucune mise à jour de champ, aucun accès au portail client depuis l'annuaire de ce client, et il n'est pas marqué inactif lorsque le compte Microsoft est désactivé.",
+          "messageHidden": "{{identity}} sera lié au contact qui possède cette adresse. Ce contact appartient à un client que vous ne pouvez pas consulter, son nom n'est donc pas affiché. Cette action est enregistrée comme votre décision. Les synchronisations ultérieures de ce client conservent le lien mais ne modifient jamais ce contact : aucune mise à jour des champs, aucun accès au portail client depuis l'annuaire de ce client, et il n'est pas marqué inactif lorsque le compte Microsoft est désactivé.",
           "noClient": "sans client",
           "title": "Lier entre clients ?"
         },
@@ -862,6 +863,7 @@
         "owner": {
           "additionalNote": "L’adresse est une adresse e-mail supplémentaire de ce contact.",
           "at": "Appartient à {{name}} chez {{client}}",
+          "hidden": "Appartient à un contact d'un autre client que vous ne pouvez pas consulter.",
           "inactiveNote": "Ce contact est inactif.",
           "noClient": "Appartient à {{name}} (sans client)"
         },
@@ -874,6 +876,7 @@
         "success": {
           "dismissed": "{{identity}} ignoré. Il ne reviendra pas à la prochaine synchronisation.",
           "linkedAnyway": "{{identity}} a été lié à {{name}}.",
+          "linkedAnywayHidden": "{{identity}} a été lié au contact qui possède cette adresse.",
           "resolvedExisting": "Élément de file {{queueItemId}} résolu vers le contact existant {{contactNameId}}.",
           "resolvedNew": "Élément de file {{queueItemId}} résolu en créant le contact {{contactNameId}}."
         },

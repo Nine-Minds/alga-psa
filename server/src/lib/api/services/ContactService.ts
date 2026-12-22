@@ -137,7 +137,7 @@ function englishContactText(key: string, params: Record<string, string> = {}): s
  * An email-ownership conflict names its owner only when the API caller can read that contact and its client
  * (the same read scope the contact endpoints apply); otherwise it says "another client".
  */
-// LEVERAGE: pattern contact-email-conflict-visibility — same visibility decision as packages/clients/src/lib/contactEmailConflict.ts.
+// LEVERAGE: pattern contact-email-conflict-visibility — scope half of permitsContactRecordRead (packages/authorization clientScopeAuthorization.ts); the REST subject may carry only ids, so the permission half is not applied here.
 async function throwContactModelApiErrorForCaller(
   error: unknown,
   context: ServiceContext,

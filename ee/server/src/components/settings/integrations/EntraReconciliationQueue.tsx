@@ -160,10 +160,10 @@ export default function EntraReconciliationQueue() {
         setError(result.error || t('integrations.entra.reconciliation.errors.resolveFailed'));
       } else {
         await loadQueue();
-        setSuccessMessage(t('integrations.entra.reconciliation.success.linkedAnyway', {
-          identity: item.email || item.userPrincipalName || item.displayName || '',
-          name: item.owner?.fullName || '',
-        }));
+        const identity = item.email || item.userPrincipalName || item.displayName || '';
+        setSuccessMessage(item.owner?.visible
+          ? t('integrations.entra.reconciliation.success.linkedAnyway', { identity, name: item.owner.fullName })
+          : t('integrations.entra.reconciliation.success.linkedAnywayHidden', { identity }));
       }
     } finally {
       setResolvingItemId(null);
@@ -234,13 +234,19 @@ export default function EntraReconciliationQueue() {
               </p>
               {item.owner ? (
                 <div className="mt-1 text-xs text-muted-foreground" id={`entra-queue-owner-${item.queueItemId}`}>
-                  <p>
-                    {item.owner.clientName
-                      ? t('integrations.entra.reconciliation.owner.at', { name: item.owner.fullName, client: item.owner.clientName })
-                      : t('integrations.entra.reconciliation.owner.noClient', { name: item.owner.fullName })}
-                  </p>
-                  {item.owner.kind === 'additional' ? <p>{t('integrations.entra.reconciliation.owner.additionalNote')}</p> : null}
-                  {item.owner.isInactive ? <p>{t('integrations.entra.reconciliation.owner.inactiveNote')}</p> : null}
+                  {item.owner.visible ? (
+                    <>
+                      <p>
+                        {item.owner.clientName
+                          ? t('integrations.entra.reconciliation.owner.at', { name: item.owner.fullName, client: item.owner.clientName })
+                          : t('integrations.entra.reconciliation.owner.noClient', { name: item.owner.fullName })}
+                      </p>
+                      {item.owner.kind === 'additional' ? <p>{t('integrations.entra.reconciliation.owner.additionalNote')}</p> : null}
+                      {item.owner.isInactive ? <p>{t('integrations.entra.reconciliation.owner.inactiveNote')}</p> : null}
+                    </>
+                  ) : (
+                    <p>{t('integrations.entra.reconciliation.owner.hidden')}</p>
+                  )}
                 </div>
               ) : (
                 <p className="mt-1 text-xs text-muted-foreground">
@@ -347,11 +353,15 @@ export default function EntraReconciliationQueue() {
         }}
         isConfirming={linkAnywayItem !== null && resolvingItemId === linkAnywayItem.queueItemId}
         title={t('integrations.entra.reconciliation.linkAnyway.title')}
-        message={t('integrations.entra.reconciliation.linkAnyway.message', {
-          identity: linkAnywayItem?.email || linkAnywayItem?.userPrincipalName || linkAnywayItem?.displayName || '',
-          name: linkAnywayItem?.owner?.fullName || '',
-          client: linkAnywayItem?.owner?.clientName || t('integrations.entra.reconciliation.linkAnyway.noClient'),
-        })}
+        message={linkAnywayItem?.owner?.visible
+          ? t('integrations.entra.reconciliation.linkAnyway.message', {
+              identity: linkAnywayItem.email || linkAnywayItem.userPrincipalName || linkAnywayItem.displayName || '',
+              name: linkAnywayItem.owner.fullName,
+              client: linkAnywayItem.owner.clientName || t('integrations.entra.reconciliation.linkAnyway.noClient'),
+            })
+          : t('integrations.entra.reconciliation.linkAnyway.messageHidden', {
+              identity: linkAnywayItem?.email || linkAnywayItem?.userPrincipalName || linkAnywayItem?.displayName || '',
+            })}
         confirmLabel={t('integrations.entra.reconciliation.actions.linkAnyway')}
       />
 

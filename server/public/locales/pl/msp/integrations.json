@@ -860,6 +860,7 @@
         },
         "linkAnyway": {
           "message": "{{identity}} zostanie połączony z kontaktem {{name}} w firmie {{client}}, mimo że ten kontakt należy do innego klienta niż synchronizowany. Zostanie to zapisane jako Twoja decyzja. Kolejne synchronizacje tego klienta zachowują powiązanie, ale nigdy nie zmieniają tego kontaktu: brak aktualizacji pól, brak dostępu do portalu klienta z katalogu tego klienta i brak oznaczenia jako nieaktywny po wyłączeniu konta Microsoft.",
+          "messageHidden": "{{identity}} zostanie powiązany z kontaktem, który ma ten adres. Ten kontakt należy do klienta, którego nie możesz wyświetlić, więc jego nazwa nie jest pokazywana. Zostanie to zapisane jako Twoja decyzja. Kolejne synchronizacje tego klienta zachowują powiązanie, ale nigdy nie zmieniają tego kontaktu: brak aktualizacji pól, brak dostępu do portalu klienta z katalogu tego klienta i nie jest on oznaczany jako nieaktywny po wyłączeniu konta Microsoft.",
           "noClient": "brak klienta",
           "title": "Połączyć między klientami?"
         },
@@ -868,6 +869,7 @@
         "owner": {
           "additionalNote": "Adres jest dodatkowym adresem e-mail tego kontaktu.",
           "at": "Należy do {{name}} w firmie {{client}}",
+          "hidden": "Należy do kontaktu innego klienta, którego nie możesz wyświetlić.",
           "inactiveNote": "Ten kontakt jest nieaktywny.",
           "noClient": "Należy do {{name}} (bez klienta)"
         },
@@ -880,6 +882,7 @@
         "success": {
           "dismissed": "Odrzucono {{identity}}. Nie wróci przy następnej synchronizacji.",
           "linkedAnyway": "Połączono {{identity}} z kontaktem {{name}}.",
+          "linkedAnywayHidden": "Powiązano {{identity}} z kontaktem, który ma ten adres.",
           "resolvedExisting": "Rozwiązano element kolejki {{queueItemId}} do istniejącego kontaktu {{contactNameId}}.",
           "resolvedNew": "Rozwiązano element kolejki {{queueItemId}} przez utworzenie kontaktu {{contactNameId}}."
         },

@@ -854,6 +854,7 @@
         },
         "linkAnyway": {
           "message": "{{identity}} will be linked to {{name}} at {{client}}, even though that contact belongs to a different client than the one being synced. This is recorded as your decision. Later syncs of this client keep the link but never change that contact: no field updates, no client portal access from this client's directory, and it is not marked inactive when the Microsoft account is disabled.",
+          "messageHidden": "{{identity}} will be linked to the contact that holds this address. That contact belongs to a client you cannot view, so its name is not shown. This is recorded as your decision. Later syncs of this client keep the link but never change that contact: no field updates, no client portal access from this client's directory, and it is not marked inactive when the Microsoft account is disabled.",
           "noClient": "no client",
           "title": "Link across clients?"
         },
@@ -862,6 +863,7 @@
         "owner": {
           "additionalNote": "The address is an additional email on that contact.",
           "at": "Held by {{name}} at {{client}}",
+          "hidden": "Held by a contact at another client that you cannot view.",
           "inactiveNote": "That contact is inactive.",
           "noClient": "Held by {{name}} (no client)"
         },
@@ -874,6 +876,7 @@
         "success": {
           "dismissed": "Dismissed {{identity}}. It will not come back on the next sync.",
           "linkedAnyway": "Linked {{identity}} to {{name}}.",
+          "linkedAnywayHidden": "Linked {{identity}} to the contact that holds this address.",
           "resolvedExisting": "Resolved queue item {{queueItemId}} to existing contact {{contactNameId}}.",
           "resolvedNew": "Resolved queue item {{queueItemId}} by creating contact {{contactNameId}}."
         },

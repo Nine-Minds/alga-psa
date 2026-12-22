@@ -8,6 +8,11 @@ import type { EntraSyncUser } from './sync/types';
 import type { EntraContactMatchCandidate } from './sync/contactMatcher';
 import type { ContactEmailOwner } from '@alga-psa/shared/models/contactEmailOwnership';
 import { upsertEntraContactLinkActive } from './sync/contactLinkRepository';
+import {
+  createClientScopeContext,
+  permitsContactRecordRead,
+} from '@alga-psa/authorization/clientScopeAuthorization';
+import type { IUserWithRoles } from '@alga-psa/types';
 
 export interface QueueAmbiguousEntraMatchInput {
   tenantId: string;
@@ -20,7 +25,7 @@ export interface QueueAmbiguousEntraMatchInput {
 export type EntraQueueReason = 'multiple_email_matches' | 'email_owned_by_other_client';
 
 /** The contact (and client) that already owns the email a queued identity would have been created with. */
-export interface EntraQueueOwner {
+export interface EntraQueueOwnerDetails {
   contactNameId: string;
   fullName: string;
   clientId: string | null;
@@ -30,6 +35,13 @@ export interface EntraQueueOwner {
   /** The matched address (normalized). */
   email: string | null;
 }
+
+/**
+ * The owner as one viewer may see it. Named only when the viewer may read that contact and its
+ * client (the same decision every email-conflict message makes); otherwise only the fact that a
+ * contact at another client holds the address, with nothing that identifies it.
+ */
+export type EntraQueueOwner = ({ visible: true } & EntraQueueOwnerDetails) | { visible: false };
 
 export interface QueueEntraEmailConflictInput {
   tenantId: string;
@@ -267,7 +279,7 @@ export async function dismissEntraQueueItem(
   });
 }
 
-function queueReasonAndOwner(row: any): { reason: EntraQueueReason; owner: EntraQueueOwner | null } {
+function queueReasonAndOwner(row: any): { reason: EntraQueueReason; owner: EntraQueueOwnerDetails | null } {
   const reason: EntraQueueReason =
     row.payload?.reason === 'email_owned_by_other_client' ? 'email_owned_by_other_client' : 'multiple_email_matches';
   const first = Array.isArray(row.candidate_contacts) ? row.candidate_contacts[0] : null;
@@ -288,8 +300,15 @@ function queueReasonAndOwner(row: any): { reason: EntraQueueReason; owner: Entra
   };
 }
 
+/**
+ * Open queue items as `viewer` may see them. An `email_owned_by_other_client` item names its owner
+ * only when the viewer may read that contact and its client; otherwise the owner is
+ * `{ visible: false }` and its candidate row is withheld, so neither the contact's nor the client's
+ * name leaves the server.
+ */
 export async function listOpenEntraReconciliationQueue(
   tenantId: string,
+  viewer: IUserWithRoles,
   limit = 50
 ): Promise<EntraReconciliationQueueItem[]> {
   return runWithTenant(tenantId, async () => {
@@ -300,22 +319,38 @@ export async function listOpenEntraReconciliationQueue(
       .limit(Math.max(1, Math.min(200, Math.floor(limit || 50))))
       .select('*');
 
-    return rows.map((row: any) => ({
-      queueItemId: String(row.queue_item_id),
-      managedTenantId: row.managed_tenant_id ? String(row.managed_tenant_id) : null,
-      clientId: row.client_id ? String(row.client_id) : null,
-      entraTenantId: String(row.entra_tenant_id),
-      entraObjectId: String(row.entra_object_id),
-      userPrincipalName: row.user_principal_name ? String(row.user_principal_name) : null,
-      displayName: row.display_name ? String(row.display_name) : null,
-      email: row.email ? String(row.email) : null,
-      candidateContacts: Array.isArray(row.candidate_contacts)
-        ? row.candidate_contacts
-        : [],
-      ...queueReasonAndOwner(row),
-      status: String(row.status),
-      createdAt:
-        row.created_at instanceof Date ? row.created_at.toISOString() : String(row.created_at),
+    // One scope context for the whole list: the subject and its rules resolve once.
+    let scope: Awaited<ReturnType<typeof createClientScopeContext>> | undefined;
+    const ownerFor = async (details: EntraQueueOwnerDetails | null): Promise<EntraQueueOwner | null> => {
+      if (!details) return null;
+      scope ??= await createClientScopeContext(knex, tenantId, viewer).catch(() => undefined);
+      const visible = scope
+        ? await permitsContactRecordRead(knex, tenantId, viewer, details, scope)
+        : false;
+      return visible ? { visible: true, ...details } : { visible: false };
+    };
+
+    return Promise.all(rows.map(async (row: any) => {
+      const { reason, owner: details } = queueReasonAndOwner(row);
+      const owner = await ownerFor(details);
+      const candidateContacts = Array.isArray(row.candidate_contacts) ? row.candidate_contacts : [];
+      return {
+        queueItemId: String(row.queue_item_id),
+        managedTenantId: row.managed_tenant_id ? String(row.managed_tenant_id) : null,
+        clientId: row.client_id ? String(row.client_id) : null,
+        entraTenantId: String(row.entra_tenant_id),
+        entraObjectId: String(row.entra_object_id),
+        userPrincipalName: row.user_principal_name ? String(row.user_principal_name) : null,
+        displayName: row.display_name ? String(row.display_name) : null,
+        email: row.email ? String(row.email) : null,
+        // A conflict item's only candidate is the owner: it travels as `owner`, never twice.
+        candidateContacts: reason === 'email_owned_by_other_client' ? [] : candidateContacts,
+        reason,
+        owner,
+        status: String(row.status),
+        createdAt:
+          row.created_at instanceof Date ? row.created_at.toISOString() : String(row.created_at),
+      };
     }));
   });
 }

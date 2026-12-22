@@ -854,6 +854,7 @@
         },
         "linkAnyway": {
           "message": "{{identity}} se vinculará a {{name}} en {{client}}, aunque ese contacto pertenece a un cliente distinto del que se está sincronizando. Se registra como decisión suya. Las sincronizaciones posteriores de este cliente mantienen el vínculo, pero nunca modifican ese contacto: no se actualizan campos, no se concede acceso al portal de clientes desde el directorio de este cliente y no se marca como inactivo cuando se deshabilita la cuenta de Microsoft.",
+          "messageHidden": "{{identity}} se vinculará al contacto que tiene esta dirección. Ese contacto pertenece a un cliente que no puede ver, por lo que no se muestra su nombre. Esto se registra como su decisión. Las sincronizaciones posteriores de este cliente mantienen el vínculo pero nunca modifican ese contacto: sin actualizaciones de campos, sin acceso al portal de clientes desde el directorio de este cliente, y no se marca como inactivo cuando se deshabilita la cuenta de Microsoft.",
           "noClient": "sin cliente",
           "title": "¿Vincular entre clientes?"
         },
@@ -862,6 +863,7 @@
         "owner": {
           "additionalNote": "La dirección es un correo adicional de ese contacto.",
           "at": "Pertenece a {{name}} en {{client}}",
+          "hidden": "Pertenece a un contacto de otro cliente que no puede ver.",
           "inactiveNote": "Ese contacto está inactivo.",
           "noClient": "Pertenece a {{name}} (sin cliente)"
         },
@@ -874,6 +876,7 @@
         "success": {
           "dismissed": "{{identity}} descartado. No volverá en la próxima sincronización.",
           "linkedAnyway": "{{identity}} se vinculó a {{name}}.",
+          "linkedAnywayHidden": "Se vinculó {{identity}} al contacto que tiene esta dirección.",
           "resolvedExisting": "Elemento de cola {{queueItemId}} resuelto en el contacto existente {{contactNameId}}.",
           "resolvedNew": "Elemento de cola {{queueItemId}} resuelto creando el contacto {{contactNameId}}."
         },

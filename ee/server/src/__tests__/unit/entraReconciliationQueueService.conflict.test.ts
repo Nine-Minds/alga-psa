@@ -5,6 +5,8 @@ import type { EntraSyncUser } from '@ee/lib/integrations/entra/sync/types';
 const createTenantKnexMock = vi.fn();
 const runWithTenantMock = vi.fn();
 const upsertEntraContactLinkActiveMock = vi.fn();
+const permitsContactRecordReadMock = vi.fn();
+const createClientScopeContextMock = vi.fn();
 let uuidCounter = 0;
 
 vi.mock('@/lib/db', () => ({
@@ -14,6 +16,12 @@ vi.mock('@/lib/db', () => ({
 
 vi.mock('@ee/lib/integrations/entra/sync/contactLinkRepository', () => ({
   upsertEntraContactLinkActive: upsertEntraContactLinkActiveMock,
+}));
+
+// The shared read decision has its own suite (packages/authorization); here it answers per viewer.
+vi.mock('@alga-psa/authorization/clientScopeAuthorization', () => ({
+  createClientScopeContext: createClientScopeContextMock,
+  permitsContactRecordRead: permitsContactRecordReadMock,
 }));
 
 vi.mock('@alga-psa/shared/models/contactModel', () => ({ ContactModel: { createContact: vi.fn() } }));
@@ -81,6 +89,9 @@ const owner = {
   isInactive: false,
 };
 
+const inScopeViewer = { user_id: 'op-in', tenant: 't1', user_type: 'internal', roles: [] } as any;
+const outOfScopeViewer = { user_id: 'op-out', tenant: 't1', user_type: 'internal', roles: [] } as any;
+
 describe('reconciliationQueueService: email_owned_by_other_client', () => {
   let store: ReturnType<typeof buildStore>;
 
@@ -94,6 +105,10 @@ describe('reconciliationQueueService: email_owned_by_other_client', () => {
     upsertEntraContactLinkActiveMock.mockResolvedValue(undefined);
     store = buildStore();
     createTenantKnexMock.mockResolvedValue({ knex: store.conn });
+    permitsContactRecordReadMock.mockReset();
+    permitsContactRecordReadMock.mockResolvedValue(true);
+    createClientScopeContextMock.mockReset();
+    createClientScopeContextMock.mockResolvedValue({ permits: vi.fn(async () => true) });
   });
 
   async function service() {
@@ -104,12 +119,13 @@ describe('reconciliationQueueService: email_owned_by_other_client', () => {
     const { queueEntraEmailConflict, listOpenEntraReconciliationQueue } = await service();
     await queueEntraEmailConflict({ tenantId: 't1', managedTenantId: 'm1', clientId: 'client-1', user: buildUser(), owner });
 
-    const items = await listOpenEntraReconciliationQueue('t1');
+    const items = await listOpenEntraReconciliationQueue('t1', inScopeViewer);
     expect(items).toHaveLength(1);
     expect(items[0]).toMatchObject({
       reason: 'email_owned_by_other_client',
       clientId: 'client-1',
       owner: {
+        visible: true,
         contactNameId: 'owner-contact',
         fullName: 'Benjamin Dixon',
         clientId: 'other-client',
@@ -130,9 +146,55 @@ describe('reconciliationQueueService: email_owned_by_other_client', () => {
       candidates: [{ contactNameId: 'a', clientId: 'client-1', email: 'x@y.z', fullName: 'A', isInactive: false }],
     });
 
-    const [item] = await listOpenEntraReconciliationQueue('t1');
+    const [item] = await listOpenEntraReconciliationQueue('t1', inScopeViewer);
     expect(item.reason).toBe('multiple_email_matches');
     expect(item.owner).toBeNull();
+  });
+
+  it('names the owner for a viewer who may read that contact and its client', async () => {
+    const { queueEntraEmailConflict, listOpenEntraReconciliationQueue } = await service();
+    await queueEntraEmailConflict({ tenantId: 't1', clientId: 'client-1', user: buildUser(), owner });
+
+    const [item] = await listOpenEntraReconciliationQueue('t1', inScopeViewer);
+    expect(permitsContactRecordReadMock).toHaveBeenCalledWith(
+      store.conn,
+      't1',
+      inScopeViewer,
+      expect.objectContaining({ contactNameId: 'owner-contact', clientId: 'other-client' }),
+      expect.anything()
+    );
+    expect(item.owner).toMatchObject({ visible: true, fullName: 'Benjamin Dixon', clientName: 'Muscle Corp' });
+  });
+
+  it('withholds the owner from a viewer outside that contact or client read scope: the response names neither', async () => {
+    const { queueEntraEmailConflict, listOpenEntraReconciliationQueue } = await service();
+    await queueEntraEmailConflict({ tenantId: 't1', clientId: 'client-1', user: buildUser(), owner });
+    permitsContactRecordReadMock.mockImplementation(async (_conn: unknown, _tenant: string, viewer: any) => viewer.user_id === 'op-in');
+
+    const items = await listOpenEntraReconciliationQueue('t1', outOfScopeViewer);
+    expect(items).toHaveLength(1);
+    expect(items[0].reason).toBe('email_owned_by_other_client');
+    expect(items[0].owner).toEqual({ visible: false });
+    expect(items[0].candidateContacts).toEqual([]);
+    const serialized = JSON.stringify(items);
+    expect(serialized).not.toContain('Benjamin Dixon');
+    expect(serialized).not.toContain('Muscle Corp');
+    expect(serialized).not.toContain('owner-contact');
+    expect(serialized).not.toContain('other-client');
+
+    // The same stored item, read by an operator who may read the owner, is named.
+    const [named] = await listOpenEntraReconciliationQueue('t1', inScopeViewer);
+    expect(named.owner).toMatchObject({ visible: true, fullName: 'Benjamin Dixon', clientName: 'Muscle Corp' });
+  });
+
+  it('withholds the owner when the read scope cannot be resolved', async () => {
+    const { queueEntraEmailConflict, listOpenEntraReconciliationQueue } = await service();
+    await queueEntraEmailConflict({ tenantId: 't1', clientId: 'client-1', user: buildUser(), owner });
+    createClientScopeContextMock.mockRejectedValue(new Error('subject resolution failed'));
+
+    const [item] = await listOpenEntraReconciliationQueue('t1', inScopeViewer);
+    expect(item.owner).toEqual({ visible: false });
+    expect(JSON.stringify(item)).not.toContain('Benjamin Dixon');
   });
 
   it('dedupes: one open item per Entra object, refreshed rather than duplicated', async () => {

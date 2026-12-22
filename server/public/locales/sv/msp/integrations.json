@@ -854,6 +854,7 @@
         },
         "linkAnyway": {
           "message": "{{identity}} länkas till {{name}} hos {{client}}, trots att kontakten tillhör en annan kund än den som synkroniseras. Detta registreras som ditt beslut. Senare synkroniseringar av denna kund behåller länken men ändrar aldrig den kontakten: inga fältuppdateringar, ingen åtkomst till kundportalen via denna kunds katalog, och den markeras inte som inaktiv när Microsoft-kontot inaktiveras.",
+          "messageHidden": "{{identity}} kopplas till kontakten som har den här adressen. Kontakten tillhör en kund som du inte kan visa, så namnet visas inte. Detta registreras som ditt beslut. Senare synkroniseringar av den här kunden behåller kopplingen men ändrar aldrig kontakten: inga fältuppdateringar, ingen kundportalåtkomst från den här kundens katalog, och den markeras inte som inaktiv när Microsoft-kontot inaktiveras.",
           "noClient": "ingen kund",
           "title": "Länka mellan kunder?"
         },
@@ -862,6 +863,7 @@
         "owner": {
           "additionalNote": "Adressen är en extra e-postadress för den kontakten.",
           "at": "Tillhör {{name}} hos {{client}}",
+          "hidden": "Tillhör en kontakt hos en annan kund som du inte kan visa.",
           "inactiveNote": "Den kontakten är inaktiv.",
           "noClient": "Tillhör {{name}} (ingen kund)"
         },
@@ -874,6 +876,7 @@
         "success": {
           "dismissed": "{{identity}} har avfärdats och återkommer inte vid nästa synkronisering.",
           "linkedAnyway": "{{identity}} länkades till {{name}}.",
+          "linkedAnywayHidden": "{{identity}} kopplades till kontakten som har den här adressen.",
           "resolvedExisting": "Köposten {{queueItemId}} har kopplats till den befintliga kontakten {{contactNameId}}.",
           "resolvedNew": "Köposten {{queueItemId}} har hanterats genom att kontakten {{contactNameId}} skapades."
         },

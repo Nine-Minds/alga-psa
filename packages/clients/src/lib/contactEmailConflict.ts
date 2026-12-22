@@ -1,6 +1,6 @@
 import type { Knex } from 'knex';
 import { createTenantKnex, withTransaction } from '@alga-psa/db';
-import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
+import { permitsContactRecordRead } from '@alga-psa/authorization/clientScopeAuthorization';
 import type { IUserWithRoles } from '@alga-psa/types';
 import {
   describeContactEmailConflict,
@@ -8,7 +8,7 @@ import {
   type ContactEmailConflictTranslate,
   type ContactEmailOwner,
 } from '@alga-psa/shared/models/contactEmailOwnership';
-import { hasMspPermission, isClientPortalUser } from './authHelpers';
+import { isClientPortalUser } from './authHelpers';
 
 export interface ContactEmailConflictCaller {
   tenant: string;
@@ -20,13 +20,10 @@ export interface ContactEmailConflictCaller {
 /**
  * The single visibility decision for a conflict's owning client: may this caller
  * read that client? It reuses the client read scope the contact and client lists
- * apply (permission + bundle/portfolio narrowing), so a conflict message can
+ * apply (permitsContactRecordRead: permission + bundle/portfolio narrowing), so a conflict message can
  * never name a client the caller could not open. Anything that cannot be decided
  * answers "no": the message then says "another client".
  */
-// LEVERAGE: friction contact-record-read-scope — there is no assertRecordReadAllowed for a record the caller did not
-// load; "may this subject read that contact and its client?" is assembled here from permission + scope.permits().
-// ContactService (REST) repeats the same two permits() calls; a shared record-read check would serve both.
 export async function isConflictClientVisible(
   caller: ContactEmailConflictCaller | undefined,
   conflict: ContactEmailOwner,
@@ -36,19 +33,13 @@ export async function isConflictClientVisible(
   if (caller.ownClientId && conflict.clientId === caller.ownClientId) return true;
   if (isClientPortalUser(caller.user)) return false;
 
-  // The owning contact and its client must both be inside the caller's read scope.
-  const decide = async (conn: Knex.Transaction): Promise<boolean> => {
-    if (!(await hasMspPermission(caller.user, 'contact', 'read', conn))) return false;
-    if (conflict.clientId && !(await hasMspPermission(caller.user, 'client', 'read', conn))) return false;
-    const scope = await createClientScopeContext(conn, caller.tenant, caller.user);
-    if (conflict.clientId && !(await scope.permits('client', conflict.clientId))) return false;
-    return scope.permits('contact', conflict.contactNameId);
-  };
-
+  const record = { contactNameId: conflict.contactNameId, clientId: conflict.clientId };
   try {
-    if (trx) return await decide(trx);
+    if (trx) return await permitsContactRecordRead(trx, caller.tenant, caller.user, record);
     const { knex } = await createTenantKnex();
-    return await withTransaction(knex, decide);
+    return await withTransaction(knex, (conn: Knex.Transaction) =>
+      permitsContactRecordRead(conn, caller.tenant, caller.user, record)
+    );
   } catch {
     return false;
   }

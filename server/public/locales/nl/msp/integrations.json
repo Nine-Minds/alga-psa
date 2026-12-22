@@ -854,6 +854,7 @@
         },
         "linkAnyway": {
           "message": "{{identity}} wordt gekoppeld aan {{name}} bij {{client}}, ook al hoort die contactpersoon bij een andere klant dan degene die wordt gesynchroniseerd. Dit wordt vastgelegd als uw beslissing. Latere synchronisaties van deze klant behouden de koppeling, maar wijzigen dat contact nooit: geen veldupdates, geen toegang tot het klantportaal via de directory van deze klant, en het wordt niet als inactief gemarkeerd wanneer het Microsoft-account wordt uitgeschakeld.",
+          "messageHidden": "{{identity}} wordt gekoppeld aan de contactpersoon die dit adres heeft. Die contactpersoon hoort bij een klant die u niet kunt bekijken, dus de naam wordt niet getoond. Dit wordt vastgelegd als uw beslissing. Latere synchronisaties van deze klant behouden de koppeling maar wijzigen die contactpersoon nooit: geen veldupdates, geen klantportaaltoegang vanuit de directory van deze klant, en hij wordt niet als inactief gemarkeerd wanneer het Microsoft-account wordt uitgeschakeld.",
           "noClient": "geen klant",
           "title": "Over klanten heen koppelen?"
         },
@@ -862,6 +863,7 @@
         "owner": {
           "additionalNote": "Het adres is een extra e-mailadres van die contactpersoon.",
           "at": "Van {{name}} bij {{client}}",
+          "hidden": "In gebruik bij een contactpersoon van een andere klant die u niet kunt bekijken.",
           "inactiveNote": "Die contactpersoon is inactief.",
           "noClient": "Van {{name}} (geen klant)"
         },
@@ -874,6 +876,7 @@
         "success": {
           "dismissed": "{{identity}} genegeerd. Het komt bij de volgende synchronisatie niet terug.",
           "linkedAnyway": "{{identity}} is gekoppeld aan {{name}}.",
+          "linkedAnywayHidden": "{{identity}} is gekoppeld aan de contactpersoon die dit adres heeft.",
           "resolvedExisting": "Wachtrij-item {{queueItemId}} opgelost naar bestaand contact {{contactNameId}}.",
           "resolvedNew": "Wachtrij-item {{queueItemId}} opgelost door contact {{contactNameId}} aan te maken."
         },

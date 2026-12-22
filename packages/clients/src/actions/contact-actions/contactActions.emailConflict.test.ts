@@ -32,6 +32,14 @@ vi.mock('@alga-psa/authorization/clientScopeAuthorization', () => ({
     permits: (...args: any[]) => permitsMock(...args),
     narrowing: async () => ({ narrowed: false, apply: (query: any) => query }),
   })),
+  // The shared record-read decision, composed from the same permission and scope mocks it consults.
+  permitsContactRecordRead: async (_conn: unknown, _tenant: string, user: any, record: { contactNameId: string; clientId: string | null }) => {
+    if (user?.user_type === 'client') return false;
+    if (!(await hasMspPermissionMock(user, 'contact', 'read'))) return false;
+    if (record.clientId && !(await hasMspPermissionMock(user, 'client', 'read'))) return false;
+    if (record.clientId && !(await permitsMock('client', record.clientId))) return false;
+    return Boolean(await permitsMock('contact', record.contactNameId));
+  },
 }));
 
 // The resolver has its own suites; here it only supplies the owner the update pre-check would find.

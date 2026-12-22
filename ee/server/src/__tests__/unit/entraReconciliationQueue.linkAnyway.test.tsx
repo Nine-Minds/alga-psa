@@ -53,7 +53,7 @@ const conflictItem = (queueItemId: string, displayName: string, email: string) =
   status: 'open',
   createdAt: new Date().toISOString(),
   reason: 'email_owned_by_other_client',
-  owner: { contactNameId: 'owner-1', clientId: 'client-hfp', clientName: 'Harbourfront Physio', fullName: displayName, kind: 'primary', isInactive: false, email },
+  owner: { visible: true, contactNameId: 'owner-1', clientId: 'client-hfp', clientName: 'Harbourfront Physio', fullName: displayName, kind: 'primary', isInactive: false, email },
 });
 
 describe('EntraReconciliationQueue: an operator decision says what it did', () => {
@@ -94,5 +94,26 @@ describe('EntraReconciliationQueue: an operator decision says what it did', () =
 
     await waitFor(() => expect(dismissMock).toHaveBeenCalledWith({ queueItemId: 'q-lena' }));
     expect(await screen.findByText(/lena\.fischer@muscle\.ca/)).toBeTruthy();
+  });
+
+  it('an owner the operator may not read is never named: not in the item, the Link anyway dialog or the confirmation', async () => {
+    const hidden = { ...conflictItem('q-hidden', 'Entra User', 'grace.lee@muscle.ca'), owner: { visible: false } };
+    getQueueMock
+      .mockResolvedValueOnce({ success: true, data: { items: [hidden] } })
+      .mockResolvedValue({ success: true, data: { items: [] } });
+    linkAnywayMock.mockResolvedValue({ success: true, data: { queueItemId: 'q-hidden', contactNameId: 'owner-1' } });
+
+    render(<EntraReconciliationQueue />);
+    expect(await screen.findByText('Held by a contact at another client that you cannot view.')).toBeTruthy();
+    expect(screen.queryByText(/Harbourfront Physio/)).toBeNull();
+
+    fireEvent.click(document.querySelector('#entra-queue-link-anyway-q-hidden')!);
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog.textContent).toContain('grace.lee@muscle.ca will be linked to the contact that holds this address.');
+    expect(dialog.textContent).not.toContain('Harbourfront');
+
+    fireEvent.click(screen.getByText('confirm'));
+    await waitFor(() => expect(linkAnywayMock).toHaveBeenCalledWith({ queueItemId: 'q-hidden' }));
+    expect(await screen.findByText('Linked grace.lee@muscle.ca to the contact that holds this address.')).toBeTruthy();
   });
 });
