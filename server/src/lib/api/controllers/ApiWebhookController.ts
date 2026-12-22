@@ -51,6 +51,7 @@ import {
   buildWebhookEnvelope,
 } from '../../webhooks/processWebhookDeliveryJob';
 import { performWebhookDeliveryRequest } from '../../webhooks/delivery';
+import { assertWebhookOperationAllowed } from '../../webhooks/ownerGuard';
 import { getTenantProduct, ProductAccessError } from '@/lib/productAccess';
 import { resolveProductApiBehavior } from '@/lib/productSurfaceRegistry';
 import { partialWithoutDefaults } from '@alga-psa/validation/lib/partialWithoutDefaults';
@@ -434,6 +435,7 @@ export class ApiWebhookController {
           if (!webhook) {
             throw new NotFoundError('Webhook not found');
           }
+          assertWebhookOperationAllowed(webhook, 'test');
 
           const signingSecret = await webhookModel.getSigningSecret(id, apiRequest.context!.tenant);
           if (!signingSecret) {

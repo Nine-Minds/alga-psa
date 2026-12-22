@@ -931,6 +931,7 @@
       "signingSecretMissing": "Webhookens signeringshemlighet saknas. Rotera signeringshemligheten och försök igen.",
       "deliveryNotFound": "Leveransen hittades inte.",
       "testNotRetryable": "Testleveranser kan inte skickas igen.",
+      "managedByMcp": "Denna webhook hanteras av en MCP-klient. Du kan bara pausa, återuppta eller ta bort den.",
       "unsupportedEventType": "Händelsetypen stöds inte: {{eventTypes}}",
       "payloadInvalid": "Denna leverans kan inte skickas igen eftersom den sparade nyttolasten är ogiltig.",
       "validation": {
