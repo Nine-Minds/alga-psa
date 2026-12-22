@@ -120,6 +120,8 @@ export const ACCEPTABLE_EXCLUSIONS: ReadonlySet<string> = new Set([
   ...Object.keys(UNCARRIED_DETAILS).map(entity => notCarriedId('details', entity)),
   // Folders whose record is gone or stays behind.
   notCarriedId('records', 'document_folders'),
+  // Written until folders named their record. Such packages, and transfers admitted with one, are still valid.
+  notCarriedId('details', 'document_folders'),
 ]);
 
 /** Native columns a billing record is restored without on purpose. Any other one that holds a value is declared. */
