@@ -7,6 +7,7 @@ import { withAuth } from '@alga-psa/auth/withAuth';
 import { hasPermission } from '@alga-psa/auth/rbac';
 import { getSecretProviderInstance } from '@alga-psa/core/secrets';
 import { createTenantKnex, tenantDb } from '@alga-psa/db';
+import { isTenantSuspended } from '@alga-psa/db';
 import type { IUserWithRoles } from '@alga-psa/types';
 import {
   actionError,
@@ -1027,6 +1028,20 @@ async function dispatchAndRecordOutcome(args: {
   headers: Record<string, string | string[]>;
   startedAt: number;
 }): Promise<void> {
+  // A replay or test runs the same handler as a live request, so a suspended tenant runs neither.
+  if (await isTenantSuspended(args.knex, args.webhook.tenant)) {
+    await updateInboundDeliveryOutcome(args.knex, {
+      tenant: args.webhook.tenant,
+      deliveryId: args.deliveryId,
+      dispatchStatus: 'failed',
+      handlerOutcome: { error: 'tenant_suspended' },
+      responseStatus: 503,
+      responseBody: { error: 'temporarily_unavailable' },
+      durationMs: Date.now() - args.startedAt,
+    });
+    return;
+  }
+
   try {
     const outcome = await dispatchInboundWebhookHandler({
       webhook: mapWebhookRowToDispatchWebhook(args.webhook),

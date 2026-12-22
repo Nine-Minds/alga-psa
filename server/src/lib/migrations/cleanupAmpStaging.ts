@@ -4,12 +4,16 @@ import {
   deleteMigrationSourceObject,
   listMigrationPullPartObjects,
 } from '@alga-psa/jobs/lib/migrations/migrationSourceObjects';
+import { WHOLE_TENANT_ENTITY, isTenantImportJob } from '@alga-psa/jobs/lib/migrations/types';
 import { AMP_RETENTION } from '@alga-psa/migration-spec';
 
 /** Failed imports retain verified source bytes for 30 days; a retry after expiry restages the
  * original AMP package. Never touches committed native files or another tenant's staging. */
 export async function cleanupAmpStaging(knex: Knex, tenant: string): Promise<number> {
   if (!await knex.schema.hasTable('migration_staged_attachments')) return 0;
+  // A tenant admin's import that stopped holds the tenant until it is resumed, and it
+  // resumes from these bytes: they stay for as long as it does.
+  if (await tenantDb(knex, tenant).table('tenants').where({ suspended_reason: 'amp_tenant_import' }).first('tenant')) return 0;
   return tenantDb(knex, tenant).table('migration_staged_attachments').where('expires_at', '<=', knex.fn.now()).delete();
 }
 
@@ -41,6 +45,12 @@ const TRANSFER_HANDOFF_FAILURE = 'transfer_handoff';
  * still finds the counts and can start the copy.
  */
 const ABANDONED_PULL_STATES = ['pull_review'];
+
+/**
+ * A whole-tenant archive goes once its import is over or was given up on. `completed`
+ * needs it no longer, and one that stopped halfway resumes from its staged records.
+ */
+const FINISHED_ARCHIVE_STATES = ['transfer_review', 'blocked', 'rejected', 'failed', 'cancelled', 'completed'];
 
 /**
  * Remove the uploaded source files of migration jobs that no longer need them
@@ -89,7 +99,8 @@ export async function cleanupMigrationSources(knex: Knex, tenant: string): Promi
       // hold the archive itself, so it is reached by the package alone.
       if (handoffs) {
         builder.orWhere((handoff) => handoff
-          .where('failure_code', TRANSFER_HANDOFF_FAILURE)
+          .where((archive) => archive.where('failure_code', TRANSFER_HANDOFF_FAILURE)
+            .orWhere({ source_type: 'amp', entity_type: WHOLE_TENANT_ENTITY }))
           .whereNotNull('source_file_id'));
       }
       if (pulls) builder.orWhereRaw(storedParts);
@@ -109,9 +120,13 @@ export async function cleanupMigrationSources(knex: Knex, tenant: string): Promi
       .whereIn('state', PREPARED_STATES)
       .orWhere((expired) => expired
         .whereIn('state', pulls ? [...RETRY_FROM_SOURCE_STATES, ...ABANDONED_PULL_STATES] : RETRY_FROM_SOURCE_STATES)
+        .where('updated_at', '<=', expiry))
+      .orWhere((archive) => archive
+        .where({ source_type: 'amp', entity_type: WHOLE_TENANT_ENTITY })
+        .whereIn('state', FINISHED_ARCHIVE_STATES)
         .where('updated_at', '<=', expiry)))
     .select('migration_job_id', 'owner_user_id', 'source_file_id', 'source_file_ids',
-      ...(handoffs ? ['failure_code'] : []), ...(pulls ? ['pull_progress'] : []));
+      ...(handoffs ? ['failure_code', 'state', 'source_type', 'entity_type', 'updated_at'] : []), ...(pulls ? ['pull_progress'] : []));
 
   let removed = 0;
   // The file store resolves its tenant from the ambient context, as every
@@ -133,7 +148,10 @@ export async function cleanupMigrationSources(knex: Knex, tenant: string): Promi
       // retry can ever use — the authorized installation path reads an operator
       // -supplied package, never this row — so once the window closes the
       // archive goes out with the rest of the sources.
-      const handoff = job.failure_code === TRANSFER_HANDOFF_FAILURE && typeof job.source_file_id === 'string'
+      const expiredArchive = isTenantImportJob(job) && FINISHED_ARCHIVE_STATES.includes(job.state) && new Date(job.updated_at) <= expiry;
+      // Until then the archive is what the review, the start of the import and a recheck read.
+      if (isTenantImportJob(job) && !expiredArchive) continue;
+      const handoff = (expiredArchive || job.failure_code === TRANSFER_HANDOFF_FAILURE) && typeof job.source_file_id === 'string'
         ? job.source_file_id as string
         : null;
       const fileIds = [...new Set([...(Array.isArray(raw) ? raw : []), ...parts, ...orphans, ...(handoff ? [handoff] : [])])].filter(

@@ -129,7 +129,7 @@ export class JobHandlerRegistry {
     // DLQ — and jobs without a tenantId (system scope) are unaffected.
     if (data?.tenantId && await this.isTenantGated(data.tenantId) &&
       !(name === 'migration_apply' && await (await import('@alga-psa/jobs/lib/migrations/transferDispatch'))
-        .admittedTransferDelivery(await getAdminConnection(), data.tenantId, data))) {
+        .admittedApplyDelivery(await getAdminConnection(), data.tenantId, data))) {
       logger.info(`Skipping job handler for suspended tenant: ${name}`, {
         jobId,
         tenantId: data.tenantId,
