@@ -155,7 +155,7 @@ describe('reconcileEntraUserToContact', () => {
     queueEntraEmailConflictMock.mockReset();
     resolveContactEmailOwnershipMock.mockReset();
     resolveContactEmailOwnershipMock.mockResolvedValue(null);
-    queueEntraEmailConflictMock.mockResolvedValue({ queueItemId: 'queue-conflict' });
+    queueEntraEmailConflictMock.mockResolvedValue({ queueItemId: 'queue-conflict', dismissed: false });
     createContactMock.mockReset();
     updateContactMock.mockReset();
 
@@ -601,6 +601,7 @@ describe('reconcileEntraUserToContact', () => {
           clientName: 'Muscle Corp',
           email: 'ben@muscle.ca',
         }),
+        dismissed: false,
       });
       expect(queueEntraEmailConflictMock).toHaveBeenCalledWith({
         tenantId: 'tenant-1',

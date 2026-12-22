@@ -95,7 +95,7 @@ describe('queueAmbiguousEntraMatch', () => {
       ],
     });
 
-    expect(result).toEqual({ queueItemId: 'queue-item-115' });
+    expect(result).toEqual({ queueItemId: 'queue-item-115', dismissed: false });
     expect(insertMock).toHaveBeenCalledTimes(1);
 
     const insertedRow = insertMock.mock.calls[0][0];

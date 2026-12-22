@@ -83,7 +83,7 @@ function serializeCandidates(candidates: EntraContactMatchCandidate[]): Array<Re
 
 export async function queueAmbiguousEntraMatch(
   input: QueueAmbiguousEntraMatchInput
-): Promise<{ queueItemId: string }> {
+): Promise<QueuedEntraReviewItem> {
   return queueEntraReviewItem({
     tenantId: input.tenantId,
     managedTenantId: input.managedTenantId,
@@ -101,7 +101,7 @@ export async function queueAmbiguousEntraMatch(
  */
 export async function queueEntraEmailConflict(
   input: QueueEntraEmailConflictInput
-): Promise<{ queueItemId: string }> {
+): Promise<QueuedEntraReviewItem> {
   const { owner } = input;
   return queueEntraReviewItem({
     tenantId: input.tenantId,
@@ -121,6 +121,16 @@ export async function queueEntraEmailConflict(
   });
 }
 
+/**
+ * Where the identity stands in the review queue after this sync. `dismissed` means an
+ * operator already decided to leave it alone: it is not waiting for anyone, so callers
+ * must not report it as needing review.
+ */
+export interface QueuedEntraReviewItem {
+  queueItemId: string;
+  dismissed: boolean;
+}
+
 interface QueueEntraReviewItemInput {
   tenantId: string;
   managedTenantId?: string | null;
@@ -132,7 +142,7 @@ interface QueueEntraReviewItemInput {
 
 async function queueEntraReviewItem(
   input: QueueEntraReviewItemInput
-): Promise<{ queueItemId: string }> {
+): Promise<QueuedEntraReviewItem> {
   return runWithTenant(input.tenantId, async () => {
     const { knex } = await createTenantKnex();
     const db = tenantDb(knex, input.tenantId);
@@ -164,7 +174,7 @@ async function queueEntraReviewItem(
           updated_at: now,
         });
 
-      return { queueItemId: String(existing.queue_item_id) };
+      return { queueItemId: String(existing.queue_item_id), dismissed: false };
     }
 
     // A dismissed identity stays dismissed: the operator has already said this
@@ -179,7 +189,7 @@ async function queueEntraReviewItem(
       .first(['queue_item_id']);
 
     if (dismissed?.queue_item_id) {
-      return { queueItemId: String(dismissed.queue_item_id) };
+      return { queueItemId: String(dismissed.queue_item_id), dismissed: true };
     }
 
     const queueItemId = randomUUID();
@@ -200,7 +210,7 @@ async function queueEntraReviewItem(
       updated_at: now,
     });
 
-    return { queueItemId };
+    return { queueItemId, dismissed: false };
   });
 }
 

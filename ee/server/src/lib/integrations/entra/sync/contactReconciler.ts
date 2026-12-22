@@ -46,6 +46,8 @@ export interface EntraCreatedContactResult {
 export interface EntraAmbiguousContactResult {
   action: 'ambiguous';
   queueItemId: string;
+  /** An operator already dismissed this identity's review item; it is not waiting for review. */
+  dismissed: boolean;
 }
 
 /**
@@ -56,6 +58,8 @@ export interface EntraConflictContactResult {
   action: 'conflict';
   queueItemId: string;
   owner: ContactEmailOwner;
+  /** An operator already dismissed this identity's review item; it is not waiting for review. */
+  dismissed: boolean;
 }
 
 export type EntraReconcileContactResult =
@@ -576,7 +580,12 @@ export async function createContactForEntraUser(
       user,
       owner: createdContact.owner,
     });
-    return { action: 'conflict', queueItemId: queued.queueItemId, owner: createdContact.owner };
+    return {
+      action: 'conflict',
+      queueItemId: queued.queueItemId,
+      owner: createdContact.owner,
+      dismissed: queued.dismissed,
+    };
   }
 
   return {
@@ -610,6 +619,7 @@ export async function queueAmbiguousContactMatch(
   return {
     action: 'ambiguous',
     queueItemId: queued.queueItemId,
+    dismissed: queued.dismissed,
   };
 }
 

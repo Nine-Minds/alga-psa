@@ -130,6 +130,17 @@ describe('decideEntraRunNotifications', () => {
     expect(notifications[0].message).toContain('1 identities are already a contact at another client');
   });
 
+  it('sends no review-queue notification when every skipped identity was already dismissed', () => {
+    // The engine counts dismissed review items as skipped, not ambiguous/conflict.
+    const notifications = decideEntraRunNotifications({
+      status: 'completed',
+      summary: { ...summary({ ambiguous: 0, conflict: 0 }), skipped: 3 } as Parameters<typeof decideEntraRunNotifications>[0]['summary'],
+      previousRunStatuses: [],
+      config: { postRunDigest: false, repeatedFailures: true, reviewQueueArrivals: true },
+    });
+    expect(notifications).toEqual([]);
+  });
+
   it('stays silent about conflicts when review-queue arrivals are switched off, and for a summary that predates the counter', () => {
     expect(decideEntraRunNotifications({
       status: 'completed',

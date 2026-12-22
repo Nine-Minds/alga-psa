@@ -113,6 +113,18 @@ function isInactivationEnabled(config: Record<string, unknown> | undefined): boo
   return value === true || value === 'true' || value === 1 || value === '1';
 }
 
+/**
+ * An identity whose review item an operator already dismissed is not waiting for anyone.
+ * It is still skipped, but counting it as ambiguous/conflict would keep telling operators
+ * to review something that is no longer in the queue.
+ */
+function reviewQueueCounter(
+  reason: 'ambiguous' | 'conflict',
+  dismissed: boolean
+): 'ambiguous' | 'conflict' | 'skipped' {
+  return dismissed ? 'skipped' : reason;
+}
+
 function describeUser(
   user: EntraSyncUser,
   bucket: EntraSyncPreviewBucket
@@ -149,17 +161,18 @@ export async function executeEntraSync(
     const candidates = await findContactMatchesByEmail(input.tenantId, input.clientId, userWithEntitlement);
 
     if (candidates.length > 1) {
-      counters.increment('ambiguous');
       if (dryRun) {
+        counters.increment('ambiguous');
         preview?.push(describeUser(user, 'needs_decision'));
       } else {
-        await queueAmbiguousContactMatch(
+        const queued = await queueAmbiguousContactMatch(
           input.tenantId,
           input.clientId,
           input.managedTenantId,
           userWithEntitlement,
           candidates
         );
+        counters.increment(reviewQueueCounter('ambiguous', queued.dismissed));
       }
       continue;
     }
@@ -282,8 +295,9 @@ export async function executeEntraSync(
         input.managedTenantId
       );
       if (createdContact.action === 'conflict') {
-        // Queued for an operator. Counted so the run report shows the skip, then on to the next user.
-        counters.increment('conflict');
+        // Queued for an operator (or already dismissed by one). Counted so the run report
+        // shows the skip, then on to the next user.
+        counters.increment(reviewQueueCounter('conflict', createdContact.dismissed));
         continue;
       }
       counters.increment(createdContact.action === 'linked' ? 'linked' : 'created');

@@ -212,6 +212,7 @@ describe('executeEntraSync dry-run behavior', () => {
       { contactNameId: 'c1' },
       { contactNameId: 'c2' },
     ]);
+    queueAmbiguousContactMatchMock.mockResolvedValue({ action: 'ambiguous', queueItemId: 'queue-115', dismissed: false });
     linkExistingMatchedContactMock.mockResolvedValue({ contactNameId: 'contact-115' });
     createContactForEntraUserMock.mockResolvedValue({ contactNameId: 'contact-115' });
 
@@ -246,6 +247,7 @@ describe('executeEntraSync dry-run behavior', () => {
         action: 'conflict',
         queueItemId: 'queue-1',
         owner: { email: 'conflicting@example.com', contactNameId: 'owner-1', clientId: 'other', clientName: 'Other Co', fullName: 'Owner', kind: 'primary', isInactive: false },
+        dismissed: false,
       })
       .mockResolvedValueOnce({ action: 'created', contactNameId: 'contact-normal' });
 
@@ -264,6 +266,68 @@ describe('executeEntraSync dry-run behavior', () => {
     expect(createContactForEntraUserMock.mock.calls[1][2].entraObjectId).toBe('entra-object-normal');
     expect(createContactForEntraUserMock.mock.calls[1][3]).toBe('managed-c');
     expect(result.counters).toMatchObject({ conflict: 1, created: 1, linked: 0 });
+  });
+
+  it('a sync where every conflicting identity was already dismissed reports none as waiting for review and sends no review-queue notification', async () => {
+    findContactMatchesByEmailMock.mockReset();
+    queueAmbiguousContactMatchMock.mockReset();
+    createContactForEntraUserMock.mockReset();
+    resetPortalProvisioningMocks();
+
+    const owner = { email: 'conflicting@example.com', contactNameId: 'owner-1', clientId: 'other', clientName: 'Other Co', fullName: 'Owner', kind: 'primary', isInactive: false };
+    findContactMatchesByEmailMock
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([{ contactNameId: 'c1' }, { contactNameId: 'c2' }])
+      .mockResolvedValueOnce([]);
+    queueAmbiguousContactMatchMock.mockResolvedValue({ action: 'ambiguous', queueItemId: 'queue-amb', dismissed: true });
+    createContactForEntraUserMock
+      .mockResolvedValueOnce({ action: 'conflict', queueItemId: 'queue-1', owner, dismissed: true })
+      .mockResolvedValueOnce({ action: 'created', contactNameId: 'contact-normal' });
+
+    const { executeEntraSync } = await import('@ee/lib/integrations/entra/sync/syncEngine');
+    const result = await executeEntraSync({
+      tenantId: 'tenant-c',
+      clientId: 'client-c',
+      managedTenantId: 'managed-c',
+      dryRun: false,
+      users: [buildUser('dismissed-conflict'), buildUser('dismissed-ambiguous'), buildUser('normal')],
+    });
+
+    // Still skipped (nothing linked or created for them), but not waiting for anyone.
+    expect(result.counters).toMatchObject({ conflict: 0, ambiguous: 0, skipped: 2, created: 1 });
+
+    const { decideEntraRunNotifications, DEFAULT_ENTRA_NOTIFICATION_CONFIG } = await import(
+      '@ee/lib/integrations/entra/notifications/entraSyncNotificationRules'
+    );
+    const notifications = decideEntraRunNotifications({
+      status: 'completed',
+      summary: { totalTenants: 1, succeededTenants: 1, failedTenants: 0, ...result.counters },
+      previousRunStatuses: [],
+      config: { ...DEFAULT_ENTRA_NOTIFICATION_CONFIG, reviewQueueArrivals: true },
+    });
+    expect(notifications.map((notification) => notification.kind)).not.toContain('review-queue');
+  });
+
+  it('an open conflict still counts as waiting for review alongside a dismissed one', async () => {
+    findContactMatchesByEmailMock.mockReset();
+    createContactForEntraUserMock.mockReset();
+    resetPortalProvisioningMocks();
+    const owner = { email: 'x@example.com', contactNameId: 'owner-1', clientId: 'other', clientName: 'Other Co', fullName: 'Owner', kind: 'primary', isInactive: false };
+    findContactMatchesByEmailMock.mockResolvedValue([]);
+    createContactForEntraUserMock
+      .mockResolvedValueOnce({ action: 'conflict', queueItemId: 'queue-1', owner, dismissed: true })
+      .mockResolvedValueOnce({ action: 'conflict', queueItemId: 'queue-2', owner, dismissed: false });
+
+    const { executeEntraSync } = await import('@ee/lib/integrations/entra/sync/syncEngine');
+    const result = await executeEntraSync({
+      tenantId: 'tenant-c',
+      clientId: 'client-c',
+      managedTenantId: 'managed-c',
+      dryRun: false,
+      users: [buildUser('dismissed'), buildUser('open')],
+    });
+
+    expect(result.counters).toMatchObject({ conflict: 1, skipped: 1 });
   });
 
   it('a conflicting user gets no portal provisioning', async () => {

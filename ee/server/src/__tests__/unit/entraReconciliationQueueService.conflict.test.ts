@@ -155,8 +155,11 @@ describe('reconciliationQueueService: email_owned_by_other_client', () => {
     const first = await queueEntraEmailConflict({ tenantId: 't1', clientId: 'client-1', user: buildUser(), owner });
     await dismissEntraQueueItem({ tenantId: 't1', queueItemId: first.queueItemId, userId: 'op' });
 
+    expect(first.dismissed).toBe(false);
     const again = await queueEntraEmailConflict({ tenantId: 't1', clientId: 'client-1', user: buildUser(), owner });
     expect(again.queueItemId).toBe(first.queueItemId);
+    // Callers must not report it as waiting for review.
+    expect(again.dismissed).toBe(true);
     expect(store.tables.entra_contact_reconciliation_queue).toHaveLength(1);
     expect(store.tables.entra_contact_reconciliation_queue[0].status).toBe('dismissed');
   });
