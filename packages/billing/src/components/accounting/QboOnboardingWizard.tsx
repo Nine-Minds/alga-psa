@@ -444,7 +444,7 @@ function WizardDone({ onRerun }: { onRerun: () => void }) {
 
 // ─── Main wizard ──────────────────────────────────────────────────────────────
 
-export function QboOnboardingWizard() {
+export function QboOnboardingWizard({ back }: { back?: React.ReactNode }) {
   const steps = useWizardSteps();
   const [step, setStep] = React.useState<Step>(0);
   const [done, setDone] = React.useState(false);
@@ -457,8 +457,11 @@ export function QboOnboardingWizard() {
   if (done) {
     return (
       <Card id="qbo-onboarding-wizard">
-        <CardContent className="pt-6">
-          <WizardDone onRerun={() => { setDone(false); setStep(0); }} />
+        <CardContent className="flex items-start gap-3 pt-6">
+          {back}
+          <div className="min-w-0 flex-1">
+            <WizardDone onRerun={() => { setDone(false); setStep(0); }} />
+          </div>
         </CardContent>
       </Card>
     );
@@ -467,10 +470,15 @@ export function QboOnboardingWizard() {
   return (
     <Card id="qbo-onboarding-wizard">
       <CardHeader>
-        <CardTitle>QuickBooks Reconciliation Wizard</CardTitle>
-        <CardDescription>
-          Map customers, link historical invoices, and set your go-live cutoff.
-        </CardDescription>
+        <div className="flex items-center gap-3">
+          {back}
+          <div className="min-w-0 space-y-1.5">
+            <CardTitle>QuickBooks Reconciliation Wizard</CardTitle>
+            <CardDescription>
+              Map customers, link historical invoices, and set your go-live cutoff.
+            </CardDescription>
+          </div>
+        </div>
       </CardHeader>
 
       <CardContent className="space-y-6">
@@ -552,14 +560,15 @@ export function QboOnboardingWizardEntry() {
 
   if (showWizard) {
     return (
-      <div className="space-y-3">
-        <BackNav
-          id="qbo-wizard-entry-back"
-          onBack={() => { setShowWizard(false); void load(); }}
-          backTo="quickBooksSettings"
-        />
-        <QboOnboardingWizard />
-      </div>
+      <QboOnboardingWizard
+        back={
+          <BackNav
+            id="qbo-wizard-entry-back"
+            onBack={() => { setShowWizard(false); void load(); }}
+            backTo="quickBooksSettings"
+          />
+        }
+      />
     );
   }
 

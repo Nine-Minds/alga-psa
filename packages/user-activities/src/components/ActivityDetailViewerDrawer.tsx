@@ -115,13 +115,14 @@ function DocumentViewerEditor({
     <div className="h-full flex flex-col bg-white">
       <div className="flex-shrink-0 border-b border-gray-200 px-6 py-4">
         <div className="flex items-center justify-between">
-          {showBackButton && onBack ? (
-            <BackNav id="back-to-notification" onBack={onBack} backTo="notification" />
-          ) : (
+          <div className="flex min-w-0 items-center gap-3">
+            {showBackButton && onBack && (
+              <BackNav id="back-to-notification" onBack={onBack} backTo="notification" />
+            )}
             <h2 className="text-xl font-semibold">{documentName || (isEditMode
               ? t('drawer.documentTitleEdit', { defaultValue: 'Edit Document' })
               : t('drawer.documentTitleViewer', { defaultValue: 'Document Viewer' }))}</h2>
-          )}
+          </div>
           <div className="flex items-center gap-2">
             {!isEditMode && (
               <button
@@ -136,9 +137,6 @@ function DocumentViewerEditor({
             )}
           </div>
         </div>
-        {documentName && showBackButton && (
-          <h2 className="text-xl font-semibold mt-3">{documentName}</h2>
-        )}
       </div>
       <div className="flex-1 overflow-y-auto px-6 py-4">
         {isEditMode ? (
@@ -646,15 +644,14 @@ export function ActivityDetailViewerDrawer({
                     const ticketData = await ctx.getConsolidatedTicketData(ticketId);
 
                     setContent(
-                      <div className="h-full flex flex-col">
-                        <div className="flex-shrink-0 border-b border-gray-200 px-4 py-3">
-                          <BackNav
-                            id="back-to-notification-from-ticket"
-                            onBack={() => setContent(currentNotificationContent)}
-                            backTo="notification"
-                          />
-                        </div>
-                        <div className="flex-1 overflow-hidden">
+                      <div className="h-full flex gap-3">
+                        <BackNav
+                          id="back-to-notification-from-ticket"
+                          onBack={() => setContent(currentNotificationContent)}
+                          backTo="notification"
+                          className="mt-2"
+                        />
+                        <div className="min-w-0 flex-1 overflow-hidden">
                           {ctx.renderTicketDetails({
                             isInDrawer: true,
                             consolidatedData: ticketData,
@@ -687,15 +684,14 @@ export function ActivityDetailViewerDrawer({
                     const users = await getAllUsersBasic();
 
                     setContent(
-                      <div className="h-full flex flex-col">
-                        <div className="flex-shrink-0 border-b border-gray-200 px-4 py-3">
-                          <BackNav
-                            id="back-to-notification-from-task"
-                            onBack={() => setContent(currentNotificationContent)}
-                            backTo="notification"
-                          />
-                        </div>
-                        <div className="flex-1 overflow-hidden">
+                      <div className="h-full flex gap-3">
+                        <BackNav
+                          id="back-to-notification-from-task"
+                          onBack={() => setContent(currentNotificationContent)}
+                          backTo="notification"
+                          className="mt-2"
+                        />
+                        <div className="min-w-0 flex-1 overflow-hidden">
                           {ctx.renderTaskEdit({
                             inDrawer: true,
                             users: users || [],

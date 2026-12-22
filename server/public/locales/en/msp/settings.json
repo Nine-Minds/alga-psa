@@ -5439,6 +5439,43 @@
         "load": "Failed to load allowed download hosts.",
         "save": "Could not save the change."
       }
+    },
+    "events": {
+      "title": "Event notifications",
+      "description": "Turn this on to let MCP clients receive ticket event notifications at their own callback URL. That address is outside AlgaPSA.",
+      "switch": "Allow event notifications",
+      "active": "Active subscriptions: {{total}}",
+      "view": "View subscriptions",
+      "errors": {
+        "load": "Failed to load the event notification setting.",
+        "save": "Failed to change the event notification setting."
+      },
+      "disableDialog": {
+        "title": "Turn off event notifications",
+        "message": "All MCP subscriptions in this workspace will be paused. Turning notifications on again does not resume them, and neither does a renewal by the client. An admin has to resume each one, or the client has to unsubscribe and subscribe again.",
+        "confirm": "Turn off"
+      }
+    },
+    "subscriptions": {
+      "title": "Your event subscriptions",
+      "description": "Ticket events that your MCP clients receive as you. To restart a paused subscription, unsubscribe and subscribe again in the client.",
+      "expires": "Expires {{date}}",
+      "pause": "Pause",
+      "stop": "Stop",
+      "status": {
+        "active": "Active",
+        "paused": "Paused",
+        "expired": "Expired"
+      },
+      "errors": {
+        "load": "Failed to load your event subscriptions.",
+        "change": "Failed to change the subscription."
+      },
+      "stopDialog": {
+        "title": "Stop subscription",
+        "message": "Stop \"{{event}}\"? The client will receive no more events until it subscribes again.",
+        "confirm": "Stop"
+      }
     }
   },
   "errors": {

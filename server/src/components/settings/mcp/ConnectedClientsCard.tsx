@@ -7,6 +7,7 @@ import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { EditionGateError, getEditionGateResponse, isEditionGateError } from '@/lib/editionGating/client';
 import type { EditionGateResponseBody } from '@/lib/editionGating/types';
+import McpOwnSubscriptions from './McpOwnSubscriptions';
 
 interface Connection {
   grantId: string;
@@ -45,8 +46,13 @@ function hostOf(url: string): string {
  */
 export default function ConnectedClientsCard({
   onEditionGate,
+  subscriptionsVersion = 0,
+  onSubscriptionsChanged,
 }: {
   onEditionGate?: (response: EditionGateResponseBody) => void;
+  /** Reloads the subscriptions when it changes. */
+  subscriptionsVersion?: number;
+  onSubscriptionsChanged?: () => void;
 }) {
   const { t } = useTranslation('msp/settings');
   const [connections, setConnections] = useState<Connection[]>([]);
@@ -81,6 +87,8 @@ export default function ConnectedClientsCard({
       await api(`/api/v1/mcp/connections?grantId=${encodeURIComponent(removeTarget.grantId)}`, { method: 'DELETE' });
       setRemoveTarget(null);
       reload();
+      // Disconnecting also deletes the client's subscriptions.
+      onSubscriptionsChanged?.();
     } catch (e) {
       console.error('Failed to disconnect MCP client:', e);
       if (isEditionGateError(e)) {
@@ -91,7 +99,7 @@ export default function ConnectedClientsCard({
     } finally {
       setBusy(false);
     }
-  }, [onEditionGate, removeTarget, reload, t]);
+  }, [onEditionGate, onSubscriptionsChanged, removeTarget, reload, t]);
 
   return (
     <Card id="mcp-connected-clients-card">
@@ -140,6 +148,7 @@ export default function ConnectedClientsCard({
             ))}
           </ul>
         )}
+        <McpOwnSubscriptions version={subscriptionsVersion} onChanged={onSubscriptionsChanged} />
       </CardContent>
       <ConfirmationDialog
         id="mcp-disconnect-confirm"

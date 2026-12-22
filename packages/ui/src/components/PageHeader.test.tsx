@@ -37,6 +37,21 @@ describe('PageHeader', () => {
     order.slice(1).forEach((element, index) => expect(follows(order[index], element)).toBe(true));
   });
 
+  it('puts the back control first in the title row, never on a row of its own', () => {
+    const { container } = render(
+      <PageHeader back={<button>Back</button>} title="Office suite" subtitle="Contoso" actions={<button>Edit</button>} />,
+    );
+    const row = container.querySelector('[data-page-header]')!.children;
+    expect(row).toHaveLength(1);
+    const back = screen.getByRole('button', { name: 'Back' });
+    // The title block sits beside the back control and holds the subtitle too.
+    expect(back.nextElementSibling).toContainElement(screen.getByRole('heading', { level: 1 }));
+    expect(back.nextElementSibling).toContainElement(screen.getByText('Contoso'));
+    expect(back.parentElement).toHaveClass('flex', 'items-start');
+    // The actions wrap as a group, so they cannot separate the arrow from the title.
+    expect(back.parentElement).not.toContainElement(screen.getByRole('button', { name: 'Edit' }));
+  });
+
   it('keeps badges out of the heading', () => {
     render(<PageHeader title="Office suite" badges={<span data-testid="badge">Active</span>} />);
     expect(screen.getByRole('heading', { level: 1 })).not.toContainElement(screen.getByTestId('badge'));

@@ -41,7 +41,7 @@ export default async function ExtensionPage({ params }: { params: PageParams | P
 
   if (!info) {
     return (
-      <div className="p-6 space-y-2">
+      <div className="flex items-center gap-3 p-6">
         <BackNav href="/client-portal/dashboard" backTo="dashboard" />
         <div className="text-gray-800 font-medium">{t('clientPortal.notFoundTitle')}</div>
       </div>

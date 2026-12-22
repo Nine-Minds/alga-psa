@@ -117,11 +117,24 @@ const ExportDetail = ({ exportJobId, onBack, onRunAgain }: ExportDetailProps): R
     .filter(([entity, count]) => count > 0 && entity !== 'exclusions' && entity !== 'attachments')
     .sort(([, left], [, right]) => right - left);
   const badge = displayState ? exportStateBadge(displayState, t) : null;
+  const errorAlert = error && (
+    <Alert variant="destructive" className="min-w-0 flex-1">
+      <AlertDescription>{migrationDisplayErrorMessage(error, t)}</AlertDescription>
+    </Alert>
+  );
 
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <BackNav id="tenant-export-detail-back-button" onBack={onBack} backTo="exports" />
+        <div className="flex min-w-0 flex-1 items-start gap-3">
+          <BackNav id="tenant-export-detail-back-button" onBack={onBack} backTo="exports" />
+          {record ? (
+            <h2 className="flex min-h-8 min-w-0 flex-wrap items-center gap-3 text-lg font-semibold">
+              {t('importExport.export.detail.title', { defaultValue: 'Export of {{started}}', started: formatMigrationTimestamp(record.queuedAt ?? record.createdAt, i18n.language) })}
+              {badge && <Badge variant={badge.variant}>{badge.label}</Badge>}
+            </h2>
+          ) : errorAlert}
+        </div>
         <div className="flex flex-wrap gap-2">
           {details?.canManage && active && (
             <Button id="tenant-export-detail-cancel-button" variant="outline" size="sm" onClick={() => void handleCancel()}>
@@ -136,22 +149,12 @@ const ExportDetail = ({ exportJobId, onBack, onRunAgain }: ExportDetailProps): R
         </div>
       </div>
 
-      {error && (
-        <Alert variant="destructive">
-          <AlertDescription>{migrationDisplayErrorMessage(error, t)}</AlertDescription>
-        </Alert>
-      )}
+      {record && errorAlert}
 
       {record && (
         <>
           <Card>
-            <CardHeader>
-              <CardTitle className="flex flex-wrap items-center gap-3">
-                {t('importExport.export.detail.title', { defaultValue: 'Export of {{started}}', started: formatMigrationTimestamp(record.queuedAt ?? record.createdAt, i18n.language) })}
-                {badge && <Badge variant={badge.variant}>{badge.label}</Badge>}
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-2 text-sm">
+            <CardContent className="space-y-2 pt-6 text-sm">
               <p>
                 {t('importExport.export.detail.startedBy', { defaultValue: 'Started by {{name}}', name: details?.userNames[record.requestedBy] ?? '—' })}
               </p>

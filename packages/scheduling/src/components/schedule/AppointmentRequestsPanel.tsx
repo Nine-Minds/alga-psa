@@ -614,12 +614,11 @@ export default function AppointmentRequestsPanel({
         ) : (
           <>
             {/* Detail View */}
-            <div className="mb-4">
+            <div className="mb-4 flex items-center gap-3">
               <BackNav
                 id="back-to-list"
                 onBack={() => setSelectedRequest(null)}
                 backTo="appointmentRequests"
-                className="mb-2"
               />
               <h2 className="text-2xl font-bold">{t('requests.detail.title', { defaultValue: 'Request Details' })}</h2>
             </div>

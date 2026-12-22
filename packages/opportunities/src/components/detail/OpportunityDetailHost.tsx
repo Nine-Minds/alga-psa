@@ -251,16 +251,15 @@ export function OpportunityDetailHost({
 
   return (
     <>
-      {isInDrawer ? null : (
-        <BackNav
-          id="opportunity-back-to-list"
-          href={`/msp/opportunities?tab=${encodeURIComponent(returnTab ?? 'queue')}`}
-          backTo="opportunities"
-          className="mb-3"
-        />
-      )}
       <OpportunityDetailView
         detail={detail}
+        back={isInDrawer ? null : (
+          <BackNav
+            id="opportunity-back-to-list"
+            href={`/msp/opportunities?tab=${encodeURIComponent(returnTab ?? 'queue')}`}
+            backTo="opportunities"
+          />
+        )}
         timeline={
           <OpportunityPlanPanel
             opportunityId={detail.opportunity_id}

@@ -5439,6 +5439,43 @@
         "load": "Impossible de charger les hôtes de téléchargement autorisés.",
         "save": "Impossible d'enregistrer la modification."
       }
+    },
+    "events": {
+      "title": "Notifications d'événements",
+      "description": "Activez cette option pour que les clients MCP reçoivent des notifications d'événements de tickets à leur propre URL de rappel. Cette adresse se trouve en dehors d'AlgaPSA.",
+      "switch": "Autoriser les notifications d'événements",
+      "active": "Abonnements actifs : {{total}}",
+      "view": "Voir les abonnements",
+      "errors": {
+        "load": "Échec du chargement du paramètre de notifications d'événements.",
+        "save": "Échec de la modification du paramètre de notifications d'événements."
+      },
+      "disableDialog": {
+        "title": "Désactiver les notifications d'événements",
+        "message": "Tous les abonnements MCP de cet espace de travail seront suspendus. Ni la réactivation des notifications ni un renouvellement par le client ne les reprend. Un administrateur doit reprendre chacun d'eux, ou le client doit se désabonner puis s'abonner de nouveau.",
+        "confirm": "Désactiver"
+      }
+    },
+    "subscriptions": {
+      "title": "Vos abonnements aux événements",
+      "description": "Événements de tickets que vos clients MCP reçoivent en votre nom. Pour relancer un abonnement suspendu, désabonnez-vous puis abonnez-vous de nouveau dans le client.",
+      "expires": "Expire le {{date}}",
+      "pause": "Suspendre",
+      "stop": "Arrêter",
+      "status": {
+        "active": "Actif",
+        "paused": "Suspendu",
+        "expired": "Expiré"
+      },
+      "errors": {
+        "load": "Échec du chargement de vos abonnements aux événements.",
+        "change": "Échec de la modification de l'abonnement."
+      },
+      "stopDialog": {
+        "title": "Arrêter l'abonnement",
+        "message": "Arrêter « {{event}} » ? Le client ne recevra plus d'événements tant qu'il ne se sera pas abonné de nouveau.",
+        "confirm": "Arrêter"
+      }
     }
   },
   "errors": {

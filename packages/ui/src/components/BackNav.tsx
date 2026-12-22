@@ -5,6 +5,7 @@ import { ArrowLeft } from 'lucide-react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { AutomationProps } from '../ui-reflection/types';
 import { Button } from './Button';
+import { Tooltip } from './Tooltip';
 import { UnsavedChangesContext } from '../context/UnsavedChangesContext';
 import { useTranslation } from '../lib/i18n/client';
 import { cn } from '../lib/utils';
@@ -95,7 +96,10 @@ type BackNavTarget =
 
 export type BackNavProps = BackNavBaseProps & BackNavTarget;
 
-/** The one back control: arrow plus "Back to <destination>", top-left above the page title. */
+/**
+ * The one back control: an arrow-only button, the first item of the title row.
+ * "Back to <destination>" is its accessible name and its tooltip, never visible text.
+ */
 export default function BackNav({ backTo, href, onBack, id = 'back-navigation-button', className, ref }: BackNavProps) {
   const { t } = useTranslation('common');
   const router = useRouter();
@@ -142,18 +146,26 @@ export default function BackNav({ backTo, href, onBack, id = 'back-navigation-bu
   const label = t(`backTo.${backTo}`);
 
   return (
-    <Button
-      id={id}
-      ref={ref}
-      variant="soft"
-      size="sm"
-      label={label}
-      onClick={handleNavigation}
-      className={cn('gap-1.5', className)}
-      data-back-nav
-    >
-      <ArrowLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
-      {label}
-    </Button>
+    <Tooltip content={label}>
+      <Button
+        id={id}
+        ref={ref}
+        variant="soft"
+        size="sm"
+        label={label}
+        aria-label={label}
+        onClick={handleNavigation}
+        // Keyboard focus opens the tooltip; focus moved by a script after a click
+        // (an opening drawer, a list row) must not.
+        onFocus={(event) => {
+          if (!event.currentTarget.matches(':focus-visible')) event.preventDefault();
+        }}
+        // As tall as the first line of a page title, so the two line up.
+        className={cn('h-8 w-8 shrink-0 p-0', className)}
+        data-back-nav
+      >
+        <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+      </Button>
+    </Tooltip>
   );
 }

@@ -44,6 +44,7 @@ const DEFAULT_CONFIG: WebhookDeliveryQueueConfig = {
 export type WebhookDeliveryProcessResult =
   | { outcome: 'delivered' }
   | { outcome: 'retry'; retryDelayMs?: number; errorMessage?: string | null }
+  | { outcome: 'skipped'; reason: string }
   | { outcome: 'abandoned'; errorMessage?: string | null };
 
 export type WebhookDeliveryProcessor = (
@@ -285,6 +286,17 @@ export class WebhookDeliveryQueue {
         eventId: job.eventId,
         tenantId: job.tenantId,
         attempt: job.attempt,
+      });
+      return;
+    }
+
+    if (result.outcome === 'skipped') {
+      logger.info('[WebhookDeliveryQueue] Skipped queued webhook job', {
+        webhookId: job.webhookId,
+        eventId: job.eventId,
+        tenantId: job.tenantId,
+        attempt: job.attempt,
+        reason: result.reason,
       });
       return;
     }

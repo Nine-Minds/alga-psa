@@ -5439,6 +5439,43 @@
         "load": "Toegelate aflaaigashere kon nie gelaai word nie.",
         "save": "Die wysiging kon nie gestoor word nie."
       }
+    },
+    "events": {
+      "title": "Gebeurteniskennisgewings",
+      "description": "Skakel dit aan sodat MCP-kliënte kennisgewings oor kaartjiegebeurtenisse by hul eie terugroep-URL kan ontvang. Daardie adres is buite AlgaPSA.",
+      "switch": "Laat gebeurteniskennisgewings toe",
+      "active": "Aktiewe intekeninge: {{total}}",
+      "view": "Bekyk intekeninge",
+      "errors": {
+        "load": "Die instelling vir gebeurteniskennisgewings kon nie gelaai word nie.",
+        "save": "Die instelling vir gebeurteniskennisgewings kon nie verander word nie."
+      },
+      "disableDialog": {
+        "title": "Skakel gebeurteniskennisgewings af",
+        "message": "Alle MCP-intekeninge in hierdie werkruimte sal onderbreek word. As u kennisgewings weer aanskakel, word hulle nie hervat nie, en ook nie wanneer die kliënt dit hernu nie. ’n Administrateur moet elkeen hervat, of die kliënt moet die intekening kanselleer en weer inteken.",
+        "confirm": "Skakel af"
+      }
+    },
+    "subscriptions": {
+      "title": "U gebeurtenisintekeninge",
+      "description": "Kaartjiegebeurtenisse wat u MCP-kliënte namens u ontvang. Om ’n onderbroke intekening weer te begin, kanselleer dit in die kliënt en teken weer in.",
+      "expires": "Verval op {{date}}",
+      "pause": "Onderbreek",
+      "stop": "Staak",
+      "status": {
+        "active": "Aktief",
+        "paused": "Onderbreek",
+        "expired": "Verval"
+      },
+      "errors": {
+        "load": "U gebeurtenisintekeninge kon nie gelaai word nie.",
+        "change": "Die intekening kon nie verander word nie."
+      },
+      "stopDialog": {
+        "title": "Staak intekening",
+        "message": "Staak “{{event}}”? Die kliënt sal geen gebeurtenisse meer ontvang totdat dit weer inteken nie.",
+        "confirm": "Staak"
+      }
     }
   },
   "errors": {

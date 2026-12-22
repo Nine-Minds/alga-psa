@@ -272,16 +272,15 @@ export default function RmmIntegrationsSetup() {
     const status = statuses[selectedOption.metadata.id];
     return (
       <div className="space-y-4" id="rmm-integrations-setup">
-        <BackNav
-          id="rmm-integrations-back"
-          onBack={() => {
-            selectProvider(null);
-            void loadStatuses();
-          }}
-          backTo="rmmIntegrations"
-        />
-
         <div className="flex items-center gap-3">
+          <BackNav
+            id="rmm-integrations-back"
+            onBack={() => {
+              selectProvider(null);
+              void loadStatuses();
+            }}
+            backTo="rmmIntegrations"
+          />
           <ProviderIcon icon={selectedOption.metadata.icon} />
           <h3 className="text-base font-semibold">{selectedOption.metadata.title}</h3>
           {selectedOption.metadata.badge ? (

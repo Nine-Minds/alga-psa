@@ -645,7 +645,27 @@
         "noResponseBody": "Nie zarejestrowano treści odpowiedzi.",
         "retry": "Ponów",
         "previous": "Poprzednia",
-        "next": "Następna"
+        "next": "Następna",
+        "skipReasons": {
+          "connection_inactive": "Klient został odłączony lub jego klucz nie jest już ważny.",
+          "user_inactive": "Konto właściciela jest nieaktywne.",
+          "user_type_refused": "Ten typ użytkownika nie może otrzymywać zdarzeń.",
+          "principal_tier": "Obecny plan nie obejmuje tego podmiotu usługi.",
+          "principal_archived": "Podmiot usługi jest zarchiwizowany.",
+          "credentials_refused": "Właściciel nie może już używać poświadczeń API.",
+          "ticket_read_refused": "Właściciel nie może już odczytywać zgłoszeń.",
+          "edition_unavailable": "MCP nie jest dostępne w tej edycji.",
+          "events_disabled": "Powiadomienia o zdarzeniach MCP zostały wyłączone.",
+          "tenant_suspended": "Obszar roboczy jest zawieszony.",
+          "tenant_awaiting_acceptance": "Współzarządzany obszar roboczy nie został jeszcze zaakceptowany.",
+          "product_unavailable": "Zgłoszenia nie są dostępne w tym produkcie.",
+          "unsupported_event": "Subskrypcje MCP nie obsługują tego typu zdarzenia.",
+          "ticket_missing": "Zgłoszenie już nie istnieje.",
+          "board_refused": "Właściciel nie może odczytać tablicy tego zgłoszenia.",
+          "ticket_refused": "Właściciel nie może odczytać tego zgłoszenia.",
+          "comment_refused": "Właściciel nie może odczytać tego komentarza.",
+          "subscription_expired": "Subskrypcja wygasła wcześniej."
+        }
       },
       "messages": {
         "loadFailed": "Nie udało się załadować ustawień webhooka.",
@@ -684,7 +704,37 @@
         "delivered": "dostarczone",
         "retrying": "ponawianie",
         "abandoned": "porzucone",
-        "pending": "oczekujące"
+        "pending": "oczekujące",
+        "failed": "nieudane",
+        "rejected": "odrzucone",
+        "skipped_access": "pominięte, brak dostępu"
+      },
+      "mcp": {
+        "title": "Subskrypcje MCP",
+        "description": "Powiadomienia o zdarzeniach zgłoszeń, o które poprosiły klienty MCP. AlgaPSA wysyła je na adres podany przy każdej subskrypcji, znajdujący się poza Twoim obszarem roboczym.",
+        "total": "Subskrypcje łącznie",
+        "empty": "Brak subskrypcji MCP.",
+        "ownerFilter": "Właściciel",
+        "allOwners": "Wszyscy właściciele",
+        "unknownOwner": "Nieznany właściciel",
+        "expired": "Wygasła {{date}}",
+        "readOnly": "Tą subskrypcją zarządza klient MCP. Możesz ją wstrzymać, wznowić lub usunąć, ale nie możesz jej zmienić.",
+        "accessPaused": "Wstrzymano {{date}}, ponieważ właściciel utracił dostęp. Przywróć dostęp przed wznowieniem subskrypcji.",
+        "scope": {
+          "label": "Typ webhooka",
+          "webhooks": "Webhooki",
+          "subscriptions": "Subskrypcje MCP"
+        },
+        "columns": {
+          "owner": "Właściciel",
+          "connection": "Połączenie klienta",
+          "expires": "Wygasa"
+        },
+        "ownerKind": {
+          "mcp_user": "Użytkownik",
+          "mcp_agent": "Agent",
+          "mcp_api_key": "Klucz API"
+        }
       }
     },
     "apiKeys": {
