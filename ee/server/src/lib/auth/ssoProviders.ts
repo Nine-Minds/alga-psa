@@ -203,11 +203,6 @@ interface ClientPortalEntraMetadataInspection {
   parsed: ParsedClientPortalEntraMetadata;
 }
 
-const UNMAPPED_ENTRA_CLIENT_MAPPING_STATES = ['unmapped', 'skipped', 'skip_for_now'] as const;
-const UNMAPPED_ENTRA_CLIENT_MAPPING_STATE_SET = new Set<string>(
-  UNMAPPED_ENTRA_CLIENT_MAPPING_STATES,
-);
-
 function hasNonEmptyMetadataField(value: unknown): boolean {
   if (value === null || value === undefined) {
     return false;
@@ -227,7 +222,7 @@ function inspectClientPortalEntraMetadata(raw: unknown): ClientPortalEntraMetada
   if (typeof raw === 'string') {
     const trimmed = raw.trim();
     if (trimmed.length === 0) {
-      return { ok: true, hasBinding: false, parsed: { managed: false } };
+      return { ok: false, hasBinding: true, parsed: { managed: false } };
     }
     try {
       const parsed = JSON.parse(trimmed);
@@ -378,19 +373,11 @@ async function evaluateUnmappedMicrosoftClientPortalContinuityWithDb(params: {
         client_id: resolvedClientId,
         is_active: true,
       })
-      .andWhereRaw(
-        "coalesce(lower(trim(mapping_state)), '') not in (?, ?, ?)",
-        [...UNMAPPED_ENTRA_CLIENT_MAPPING_STATES],
-      )
-      .select(['mapping_id', 'mapping_state', 'is_active'])
+      .select(['mapping_id', 'is_active'])
       .first();
 
-    if (activeClientMapping) {
-      const rowActive = activeClientMapping.is_active !== false;
-      const rowState = coerceString(activeClientMapping.mapping_state)?.toLowerCase() ?? '';
-      if (rowActive && !UNMAPPED_ENTRA_CLIENT_MAPPING_STATE_SET.has(rowState)) {
-        return false;
-      }
+    if (activeClientMapping && activeClientMapping.is_active !== false) {
+      return false;
     }
 
     const activeContactLink = await tenantDb(knex, tenantId)

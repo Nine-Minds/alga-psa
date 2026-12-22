@@ -27,17 +27,10 @@ vi.mock('@alga-psa/db/admin', () => ({
   getAdminConnection: async () => {
     return (table: string) => {
       const filters: Record<string, unknown> = {};
-      const rawClauses: Array<{ sql: string; bindings?: unknown[] }> = [];
       const chain: any = {
         select: () => chain,
-        whereRaw: (sql: string, bindings?: unknown[]) => {
-          rawClauses.push({ sql, bindings });
-          return chain;
-        },
-        andWhereRaw: (sql: string, bindings?: unknown[]) => {
-          rawClauses.push({ sql, bindings });
-          return chain;
-        },
+        whereRaw: () => chain,
+        andWhereRaw: () => chain,
         where: (arg: unknown) => {
           if (arg && typeof arg === 'object') {
             Object.assign(filters, arg);
@@ -79,21 +72,11 @@ vi.mock('@alga-psa/db/admin', () => ({
             return dbState.entraLinkByIdentityRows[0];
           }
           if (table === 'entra_client_tenant_mappings') {
-            const excludedStates = new Set(
-              rawClauses
-                .filter((clause) => clause.sql.toLowerCase().includes('not in'))
-                .flatMap((clause) => (clause.bindings ?? []).map((b) => String(b).toLowerCase()))
-            );
             return dbState.entraClientMappingsRows.find((row) => {
               if ('client_id' in filters && row.client_id !== filters.client_id) {
                 return false;
               }
               if ('is_active' in filters && Boolean(row.is_active) !== Boolean(filters.is_active)) {
-                return false;
-              }
-              const normalizedState =
-                typeof row.mapping_state === 'string' ? row.mapping_state.trim().toLowerCase() : '';
-              if (excludedStates.size > 0 && excludedStates.has(normalizedState)) {
                 return false;
               }
               return true;
@@ -925,13 +908,26 @@ describe('OAuth profile mapping user boundaries', () => {
       canUseUnmappedMicrosoftClientPortalContinuity({ tenant: tenantId, userId: 'portal-optb-1' })
     ).resolves.toBe(true);
 
-    // 6. Explicitly unmapped / skipped / skip_for_now -> true
+    // 6. Active rows bound to client_id fail closed regardless of mapping_state; active placeholder rows with client_id=null remain unmapped (true)
     for (const state of ['unmapped', 'skipped', 'skip_for_now']) {
       resetBase();
       dbState.entraClientMappingsRows = [
         {
           mapping_id: `map-${state}`,
           client_id: 'client-optb',
+          mapping_state: state,
+          is_active: true,
+        },
+      ];
+      await expect(
+        canUseUnmappedMicrosoftClientPortalContinuity({ tenant: tenantId, userId: 'portal-optb-1' })
+      ).resolves.toBe(false);
+
+      resetBase();
+      dbState.entraClientMappingsRows = [
+        {
+          mapping_id: `map-placeholder-${state}`,
+          client_id: null,
           mapping_state: state,
           is_active: true,
         },
@@ -958,7 +954,7 @@ describe('OAuth profile mapping user boundaries', () => {
     }
 
     // 8. Malformed / non-object metadata -> false (fail closed)
-    for (const malformedMeta of ['{not-valid-json', '[]', '123', ['bad'], 42, true]) {
+    for (const malformedMeta of ['', '   ', '{not-valid-json', '[]', '123', ['bad'], 42, true]) {
       resetBase();
       dbState.userByIdRow = { ...baseUser, client_portal_entra_metadata: malformedMeta };
       await expect(

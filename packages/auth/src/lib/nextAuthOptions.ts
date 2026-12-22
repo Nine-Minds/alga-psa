@@ -1464,12 +1464,11 @@ async function ensureOAuthAccountLink(
     }
 
     const metadata = extractOAuthAccountMetadata(account);
-    const hasIdToken = Boolean(toOptionalString(account?.id_token));
     const isMicrosoftClientPortal =
         normalizedProvider === 'microsoft' && user.user_type === 'client';
     const microsoftOid = toOptionalString(metadata.idTokenClaims?.oid);
 
-    if (isMicrosoftClientPortal && hasIdToken && !microsoftOid) {
+    if (isMicrosoftClientPortal && !microsoftOid) {
         return handleMissingMicrosoftClientPortalOid({
             user,
             tenant: user.tenant,
@@ -1486,14 +1485,6 @@ async function ensureOAuthAccountLink(
             accountKeys: account ? Object.keys(account) : null,
             accountSnapshot: account,
         });
-        if (isMicrosoftClientPortal) {
-            return handleMissingMicrosoftClientPortalOid({
-                user,
-                tenant: user.tenant,
-                metadata,
-                providerId,
-            });
-        }
         return true;
     }
 
@@ -1539,18 +1530,6 @@ async function ensureOAuthAccountLink(
             userId: user.id,
         });
         return false;
-    }
-
-    // Without an ID-token `oid`, `extractProviderAccountId` falls back to NextAuth's
-    // `account.providerAccountId` (the Alga `user_id`). Never use that fallback to create
-    // a new Microsoft client-portal link or match canonical Entra links.
-    if (isMicrosoftClientPortal && !microsoftOid && !existingLinkMatchesUser) {
-        return handleMissingMicrosoftClientPortalOid({
-            user,
-            tenant: user.tenant,
-            metadata,
-            providerId,
-        });
     }
 
     // Guard the forward direction strictly for Microsoft: never allow sign-in or

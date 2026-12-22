@@ -657,7 +657,9 @@ describe('NextAuth S9 Microsoft client-portal OAuth linking guards and scope', (
     expect(signedLinkMissingOid).toBe(false);
     expect(upsertOAuthAccountLinkMock).not.toHaveBeenCalled();
 
-    // 4. Existing Microsoft user_auth_accounts link without oid -> DENIED even if continuity helper were mocked true.
+    // 4. Existing Microsoft user_auth_accounts link with sub-only id_token (no oid) -> DENIED even if continuity helper were mocked true.
+    findOAuthAccountLinkMock.mockClear();
+    decodeOAuthJwtPayloadMock.mockReturnValue({ sub: 'pairwise-sub-only', tid: 'entra-tid-ext' });
     listOAuthAccountLinksForUserMock.mockResolvedValueOnce([
       {
         tenant: 'tenant-1',
@@ -683,5 +685,41 @@ describe('NextAuth S9 Microsoft client-portal OAuth linking guards and scope', (
     );
     expect(linkedMissingOid).toBe(false);
     expect(upsertOAuthAccountLinkMock).not.toHaveBeenCalled();
+    expect(findOAuthAccountLinkMock).not.toHaveBeenCalled();
+
+    // 5. No id_token at all with providerAccountId matching user.id and an existing Microsoft link keyed by user.id -> DENIED without calling findOAuthAccountLink or upsertOAuthAccountLink.
+    findOAuthAccountLinkMock.mockClear();
+    decodeOAuthJwtPayloadMock.mockReturnValue(undefined);
+    findOAuthAccountLinkMock.mockResolvedValueOnce({
+      tenant: 'tenant-1',
+      user_id: 'portal-linked-no-id-token',
+      provider: 'microsoft',
+      provider_account_id: 'portal-linked-no-id-token',
+    });
+    listOAuthAccountLinksForUserMock.mockResolvedValueOnce([
+      {
+        tenant: 'tenant-1',
+        user_id: 'portal-linked-no-id-token',
+        provider: 'microsoft',
+        provider_account_id: 'portal-linked-no-id-token',
+      },
+    ]);
+    canUseUnmappedMicrosoftClientPortalContinuityMock.mockResolvedValueOnce(true);
+
+    const linkedNoIdToken = await invokeSignIn(
+      {
+        id: 'portal-linked-no-id-token',
+        email: 'linked-no-id-token@standalone.test',
+        tenant: 'tenant-1',
+        user_type: 'client',
+      },
+      {
+        provider: 'azure-ad',
+        providerAccountId: 'portal-linked-no-id-token',
+      }
+    );
+    expect(linkedNoIdToken).toBe(false);
+    expect(upsertOAuthAccountLinkMock).not.toHaveBeenCalled();
+    expect(findOAuthAccountLinkMock).not.toHaveBeenCalled();
   });
 });
