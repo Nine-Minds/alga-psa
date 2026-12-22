@@ -632,7 +632,7 @@ export function StockLocationsManager({
               {t('common.cancel', 'Cancel')}
             </Button>
             <Button id="stock-location-save" onClick={save} disabled={saving}>
-              {saving ? t('common.saving', 'Saving…') : editing ? t('common.save', 'Save') : t('locations.create', 'Create')}
+              {saving ? t('common:actions.saving') : editing ? t('common:actions.saveChanges') : t('locations.create', 'Create')}
             </Button>
           </div>
         </div>

@@ -731,8 +731,8 @@ export function TacticalRmmIntegrationSettings() {
             >
               <Save className="h-4 w-4 mr-2" />
               {saving
-                ? t('integrations.rmm.tactical.actions.saving', { defaultValue: 'Saving...' })
-                : t('integrations.rmm.tactical.actions.save', { defaultValue: 'Save' })}
+                ? t('common:actions.saving')
+                : t('common:actions.saveChanges')}
             </Button>
 
             <Button

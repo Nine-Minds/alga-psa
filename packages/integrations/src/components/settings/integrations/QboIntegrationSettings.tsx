@@ -639,7 +639,7 @@ export default function QboIntegrationSettings({ syncHealthSlot, onboardingSlot 
                     disabled={!readyToSave || saving || !canManageConnections}
                   >
                     {saving
-                      ? t('integrations.qbo.settings.actions.saving', { defaultValue: 'Saving…' })
+                      ? t('common:actions.saving')
                       : t('integrations.qbo.settings.actions.saveCredentials', { defaultValue: 'Save QuickBooks Credentials' })}
                   </Button>
                 ) : null}

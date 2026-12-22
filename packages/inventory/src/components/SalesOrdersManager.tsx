@@ -4,6 +4,7 @@ import React, { useState, useCallback, useEffect, useRef } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Input } from '@alga-psa/ui/components/Input';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 import { Label } from '@alga-psa/ui/components/Label';
@@ -1034,14 +1035,15 @@ export function SalesOrdersManager({
             </span>
           </div>
 
-          <div className="flex justify-end gap-2 pt-1">
-            <Button id="sales-order-cancel" variant="outline" onClick={() => setDialogOpen(false)}>
-              {t('common.cancel', 'Cancel')}
-            </Button>
-            <Button id="sales-order-save" onClick={save} disabled={!canSave}>
-              {saving ? t('common.saving', 'Saving…') : t('common.save', 'Save')}
-            </Button>
-          </div>
+          <FormActions
+            id="sales-order"
+            mode="create"
+            isSaving={saving}
+            saveDisabled={!canSave}
+            onCancel={() => setDialogOpen(false)}
+            onSave={save}
+            className="pt-1"
+          />
         </div>
       </Dialog>
 

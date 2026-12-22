@@ -836,7 +836,7 @@ export function PurchaseOrdersManager({
               {t('common.cancel', 'Cancel')}
             </Button>
             <Button id="purchase-order-save" onClick={save} disabled={saving}>
-              {saving ? t('common.saving', 'Saving…') : t('purchaseOrders.actions.create', 'Create')}
+              {saving ? t('common:actions.saving') : t('purchaseOrders.actions.create', 'Create')}
             </Button>
           </div>
         </div>

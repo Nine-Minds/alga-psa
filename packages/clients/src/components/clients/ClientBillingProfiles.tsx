@@ -205,7 +205,7 @@ const ClientBillingProfiles: React.FC<ClientBillingProfilesProps> = ({ clientId,
                           disabled={isBusy}
                           onClick={() => void handleRename(profile)}
                         >
-                          {t('common.actions.save', { defaultValue: 'Save' })}
+                          {t('common:actions.save')}
                         </Button>
                         <Button
                           id={`cancel-billing-profile-${profile.billing_profile_id}`}

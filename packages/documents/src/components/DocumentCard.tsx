@@ -77,7 +77,7 @@ const DocumentCard: React.FC<DocumentCardProps> = ({
               onClick={handleSave}
               className="bg-green-500 hover:bg-green-600 text-white"
             >
-              {t('actions.save', { defaultValue: 'Save' })}
+              {t('common:actions.save')}
             </Button>
             <Button
               id={`${id}-cancel-btn`}
