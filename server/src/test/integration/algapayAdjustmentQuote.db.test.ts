@@ -464,6 +464,21 @@ describeDb('AlgaPay adjustment quote (T006)', () => {
     },
   );
 
+  it('rejects a posted dispute loss whose negative payment names another settlement', async () => {
+    const f = await fixture();
+    const other = await f.payment(5000);
+    const { transactionId } = await recordResolution(f, 'lost');
+    const allocation = await f.db.table('algapay_allocation_identities')
+      .where({ connection_id: f.ids.connectionId, transaction_id: transactionId }).first();
+    const payment = f.db.table('invoice_payments').where({ payment_id: allocation.alga_payment_id });
+    const { metadata } = await payment.clone().first();
+    const req = request('credit', 45000, 0, f.itemId);
+
+    expect(success(await f.quote(req)).capacity.payment).toMatchObject({ original: 50000, reversed: 5000, remaining: 45000 });
+    await payment.update({ metadata: { ...metadata, algapay_payment_id: other.remotePaymentId } });
+    expect(await f.quote(req)).toMatchObject({ kind: 'unavailable', code: 'unresolved_evidence' });
+  });
+
   it.each(['opened', 'won', 'lost'] as const)('rejects a cross-settlement dispute %s', async status => {
     const f = await fixture(40000);
     const other = await f.payment(10000);

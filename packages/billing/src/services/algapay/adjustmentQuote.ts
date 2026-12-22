@@ -249,7 +249,7 @@ async function loadQuoteState(trx: Knex.Transaction, tenant: string, ids: Adjust
       && reversalPayment.metadata?.algapay_connection_id === txn.connection_id
       && reversalPayment.metadata?.algapay_transaction_id === txn.transaction_id
       && reversalPayment.metadata?.algapay_allocation_id === allocation.allocation_id
-      && (txn.transaction_kind !== 'payment_return'
+      && (txn.transaction_kind === 'refund'
         || txn.metadata?.payment_id === original.remotePaymentId
           && reversalPayment.metadata?.algapay_payment_id === original.remotePaymentId)
       && !reversals.has(reversalPayment.payment_id),
