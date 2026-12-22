@@ -340,7 +340,11 @@ describe('owner refusals', () => {
         await expect(deliver(row, payload)).resolves.toMatchObject({ outcome: 'abandoned' });
       }
       // The owner check still refuses on its own, and as a tenant refusal it never counts towards a pause.
-      await expect(checkOwnerAccess(row, { tenantId: row.tenant, eventType: 'ticket.created', payload } as WebhookDeliveryJob))
+      const job: WebhookDeliveryJob = {
+        webhookId: row.webhookId, eventId: crypto.randomUUID(), eventType: 'ticket.created',
+        occurredAt: new Date().toISOString(), tenantId: row.tenant, payload, attempt: 1, deliverAt: 0,
+      };
+      await expect(checkOwnerAccess(row, job))
         .resolves.toEqual({ outcome: 'deny', reason: 'tenant_suspended', scope: 'tenant' });
     } finally {
       await scoped().table('tenants').update({ suspended_at: null });
