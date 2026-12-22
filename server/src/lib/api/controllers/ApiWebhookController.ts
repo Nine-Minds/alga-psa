@@ -17,6 +17,7 @@ import {
   bulkWebhookOperationSchema,
   webhookSearchSchema,
   webhookAnalyticsSchema,
+  webhookOwnerScopeSchema,
   webhookSubscriptionSchema,
   webhookTemplateSchema,
   webhookEventSchema,
@@ -934,13 +935,16 @@ export class ApiWebhookController {
           // Check permissions
           await this.checkPermission(apiRequest, 'analytics');
 
-          const query = this.validateQuery(apiRequest, webhookAnalyticsSchema.omit({ metrics: true }));
+          const query = this.validateQuery(apiRequest, webhookAnalyticsSchema
+            .omit({ metrics: true })
+            .extend({ owner_kind: webhookOwnerScopeSchema.default('tenant') }));
           
           const analytics = await this.webhookService.getWebhookAnalytics(
             query.webhook_id,
             query.date_from || new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString(),
             query.date_to || new Date().toISOString(),
-            apiRequest.context!.tenant
+            apiRequest.context!.tenant,
+            query.owner_kind
           );
           
           return createSuccessResponse(analytics.data);

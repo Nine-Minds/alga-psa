@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const tagMappingState = vi.hoisted(() => ({
   getByEntityMock: vi.fn(),
@@ -12,7 +12,6 @@ vi.mock('@alga-psa/tags/models/tagMapping', () => ({
 
 import {
   buildTicketWebhookPayload,
-  clearTicketWebhookPayloadCache,
   type TicketWebhookSourceEvent,
 } from '../webhookTicketPayload';
 import {
@@ -89,12 +88,7 @@ const ASSIGNED_EVENT: TicketWebhookSourceEvent = {
 
 describe('buildTicketWebhookPayload (T020)', () => {
   beforeEach(() => {
-    clearTicketWebhookPayloadCache();
     tagMappingState.getByEntityMock.mockReset();
-  });
-
-  afterEach(() => {
-    clearTicketWebhookPayloadCache();
   });
 
   it('returns the documented field set with tags as a (possibly empty) array and no undefined leaks', async () => {
@@ -285,20 +279,18 @@ describe('buildTicketWebhookPayload (T020)', () => {
     }
   );
 
-  it('caches by (tenant, ticket_id) within 60s — second call hits neither the snapshot join nor the tag query', async () => {
-    tagMappingState.getByEntityMock.mockResolvedValue([{ tag_text: 'urgent' }]);
-    const { knex, calls } = createFakeKnex(makeTicketRow());
+  it('reads the ticket and its tags for every event', async () => {
+    tagMappingState.getByEntityMock.mockResolvedValueOnce([]).mockResolvedValueOnce([{ tag_text: 'urgent' }]);
+    const row = makeTicketRow({ response_state: 'awaiting_client' });
+    const { knex, calls } = createFakeKnex(row);
 
     const first = await buildTicketWebhookPayload(ASSIGNED_EVENT, knex);
+    Object.assign(row, { title: 'Renamed', response_state: null });
     const second = await buildTicketWebhookPayload(ASSIGNED_EVENT, knex);
 
-    // One cached snapshot join + one fresh response_state read per build.
-    expect(calls.ticketsCalls).toBe(3);
-    expect(tagMappingState.getByEntityMock).toHaveBeenCalledTimes(1);
-
-    // Cache returns the same field values (tags array is cloned so callers can't mutate the cache).
-    expect(second).toEqual(first);
-    expect(second.tags).toEqual(['urgent']);
-    expect(second.tags).not.toBe(first.tags);
+    expect(calls.ticketsCalls).toBe(2);
+    expect(tagMappingState.getByEntityMock).toHaveBeenCalledTimes(2);
+    expect(first).toMatchObject({ title: 'A ticket', tags: [], response_state: 'awaiting_client' });
+    expect(second).toMatchObject({ title: 'Renamed', tags: ['urgent'], response_state: null });
   });
 });

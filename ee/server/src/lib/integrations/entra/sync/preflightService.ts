@@ -12,6 +12,10 @@ import {
   type EntraSyncPreviewIdentity,
 } from './syncEngine';
 import {
+  createEmptyEntraCoManagedSeatConsequenceSummary,
+  type EntraCoManagedSeatConsequenceSummary,
+} from './coManagedSeatTransitionEffect';
+import {
   loadManagedDirectorySyncContextWithDb,
   planDirectorySyncTransitions,
   selectClientSyncPlanSlice,
@@ -60,6 +64,7 @@ export interface EntraPreflightResult {
     inactivated: number;
   };
   buckets: EntraPreflightBucket[];
+  coManagedSeatConsequences: EntraCoManagedSeatConsequenceSummary;
 }
 
 const DEFAULT_SAMPLE_LIMIT = 25;
@@ -281,5 +286,7 @@ export async function runEntraPreflight(params: {
     excludedContactsOutOfScope: result.excludedContactsOutOfScope ?? 0,
     counters: result.counters,
     buckets: bucketize(preview, params.sampleLimit ?? DEFAULT_SAMPLE_LIMIT),
+    coManagedSeatConsequences:
+      result.coManagedSeatConsequences ?? createEmptyEntraCoManagedSeatConsequenceSummary(),
   };
 }

@@ -17,15 +17,21 @@ export async function maybeAutoDisable(webhook: WebhookRecord): Promise<void> {
     return;
   }
 
+  const resumedAt = webhook.subscriptionMeta?.failures_counted_from;
+  const countFrom = Math.max(
+    webhook.lastSuccessAt ? new Date(webhook.lastSuccessAt).getTime() : 0,
+    resumedAt ? new Date(resumedAt).getTime() : 0,
+  );
+
   const knex = await getConnection(webhook.tenant);
   const db = tenantDb(knex, webhook.tenant);
-  const firstFailureSinceLastSuccess = await db.table('webhook_deliveries')
+  const firstFailure = await db.table('webhook_deliveries')
     .where({
       webhook_id: webhook.webhookId,
     })
     .modify((query) => {
-      if (webhook.lastSuccessAt) {
-        query.andWhere('attempted_at', '>', webhook.lastSuccessAt);
+      if (countFrom) {
+        query.andWhere('attempted_at', '>', new Date(countFrom));
       }
     })
     .whereNotIn('status', NON_FAILURE_DELIVERY_STATUSES)
@@ -33,11 +39,11 @@ export async function maybeAutoDisable(webhook: WebhookRecord): Promise<void> {
     .select('attempted_at')
     .first<{ attempted_at: Date | string | null }>();
 
-  if (!firstFailureSinceLastSuccess?.attempted_at) {
+  if (!firstFailure?.attempted_at) {
     return;
   }
 
-  const firstFailureAt = new Date(firstFailureSinceLastSuccess.attempted_at);
+  const firstFailureAt = new Date(firstFailure.attempted_at);
   if (Number.isNaN(firstFailureAt.getTime())) {
     return;
   }

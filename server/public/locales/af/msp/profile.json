@@ -722,7 +722,27 @@
         "noResponseBody": "Geen antwoordinhoud is vasgelê nie.",
         "retry": "Probeer weer",
         "previous": "Vorige",
-        "next": "Volgende"
+        "next": "Volgende",
+        "skipReasons": {
+          "connection_inactive": "Die kliënt is ontkoppel of die sleutel is nie meer geldig nie.",
+          "user_inactive": "Die eienaar se rekening is onaktief.",
+          "user_type_refused": "Hierdie tipe gebruiker kan nie gebeurtenisse ontvang nie.",
+          "principal_tier": "Die huidige plan dek nie hierdie diensidentiteit nie.",
+          "principal_archived": "Die diensidentiteit is geargiveer.",
+          "credentials_refused": "Die eienaar kan nie meer API-geloofsbriewe gebruik nie.",
+          "ticket_read_refused": "Die eienaar kan nie meer ondersteuningskaartjies lees nie.",
+          "edition_unavailable": "MCP is nie in hierdie uitgawe beskikbaar nie.",
+          "events_disabled": "MCP-gebeurteniskennisgewings is afgeskakel.",
+          "tenant_suspended": "Die werkruimte is opgeskort.",
+          "tenant_awaiting_acceptance": "Die medebestuurde werkruimte is nog nie aanvaar nie.",
+          "product_unavailable": "Ondersteuningskaartjies is nie in hierdie produk beskikbaar nie.",
+          "unsupported_event": "MCP-intekeninge ondersteun nie hierdie tipe gebeurtenis nie.",
+          "ticket_missing": "Die ondersteuningskaartjie bestaan nie meer nie.",
+          "board_refused": "Die eienaar kan nie die bord van hierdie ondersteuningskaartjie lees nie.",
+          "ticket_refused": "Die eienaar kan nie hierdie ondersteuningskaartjie lees nie.",
+          "comment_refused": "Die eienaar kan nie hierdie opmerking lees nie.",
+          "subscription_expired": "Die intekening het reeds verval."
+        }
       },
       "messages": {
         "loadFailed": "Die webhookinstellings kon nie gelaai word nie.",
@@ -761,7 +781,37 @@
         "delivered": "afgelewer",
         "retrying": "nuwe poging geskeduleer",
         "abandoned": "gestaak",
-        "pending": "hangende"
+        "pending": "hangende",
+        "failed": "misluk",
+        "rejected": "geweier",
+        "skipped_access": "oorgeslaan, geen toegang"
+      },
+      "mcp": {
+        "title": "MCP-intekeninge",
+        "description": "Kennisgewings oor kaartjiegebeurtenisse wat MCP-kliënte aangevra het. AlgaPSA stuur dit na die adres wat by elke intekening gewys word, buite u werkruimte.",
+        "total": "Totale aantal intekeninge",
+        "empty": "Geen MCP-intekeninge nie.",
+        "ownerFilter": "Eienaar",
+        "allOwners": "Alle eienaars",
+        "unknownOwner": "Onbekende eienaar",
+        "expired": "Het op {{date}} verval",
+        "readOnly": "’n MCP-kliënt bestuur hierdie intekening. U kan dit onderbreek, hervat of skrap, maar nie verander nie.",
+        "accessPaused": "Op {{date}} onderbreek omdat die eienaar toegang verloor het. Herstel die toegang voordat u dit hervat.",
+        "scope": {
+          "label": "Tipe webhook",
+          "webhooks": "Webhooks",
+          "subscriptions": "MCP-intekeninge"
+        },
+        "columns": {
+          "owner": "Eienaar",
+          "connection": "Kliëntverbinding",
+          "expires": "Verval"
+        },
+        "ownerKind": {
+          "mcp_user": "Gebruiker",
+          "mcp_agent": "Agent",
+          "mcp_api_key": "API-sleutel"
+        }
       }
     },
     "apiKeys": {

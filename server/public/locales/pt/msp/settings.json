@@ -5476,6 +5476,43 @@
         "load": "Não foi possível carregar os hosts de download permitidos.",
         "save": "Não foi possível salvar a alteração."
       }
+    },
+    "events": {
+      "title": "Notificações de eventos",
+      "description": "Ative esta opção para permitir que clientes MCP recebam notificações de eventos de tickets em sua própria URL de callback. Esse endereço fica fora do AlgaPSA.",
+      "switch": "Permitir notificações de eventos",
+      "active": "Assinaturas ativas: {{total}}",
+      "view": "Ver assinaturas",
+      "errors": {
+        "load": "Falha ao carregar a configuração de notificações de eventos.",
+        "save": "Falha ao alterar a configuração de notificações de eventos."
+      },
+      "disableDialog": {
+        "title": "Desativar notificações de eventos",
+        "message": "Todas as assinaturas MCP deste espaço de trabalho serão pausadas. Ativar as notificações novamente não as retoma, e uma renovação pelo cliente também não. Um administrador precisa retomar cada uma, ou o cliente precisa cancelar a assinatura e assinar novamente.",
+        "confirm": "Desativar"
+      }
+    },
+    "subscriptions": {
+      "title": "Suas assinaturas de eventos",
+      "description": "Eventos de tickets que seus clientes MCP recebem em seu nome. Para reiniciar uma assinatura pausada, cancele-a no cliente e assine novamente.",
+      "expires": "Expira em {{date}}",
+      "pause": "Pausar",
+      "stop": "Interromper",
+      "status": {
+        "active": "Ativa",
+        "paused": "Pausada",
+        "expired": "Expirada"
+      },
+      "errors": {
+        "load": "Falha ao carregar suas assinaturas de eventos.",
+        "change": "Falha ao alterar a assinatura."
+      },
+      "stopDialog": {
+        "title": "Interromper assinatura",
+        "message": "Interromper \"{{event}}\"? O cliente não receberá mais eventos até assinar novamente.",
+        "confirm": "Interromper"
+      }
     }
   },
   "errors": {

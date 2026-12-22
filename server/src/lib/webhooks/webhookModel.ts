@@ -1,18 +1,21 @@
 import path from 'node:path';
 import crypto from 'node:crypto';
 
+import type { Knex } from 'knex';
+
 import { getSecretProviderInstance } from '@alga-psa/core/secrets';
 import logger from '@alga-psa/core/logger';
 import { tenantDb } from '@alga-psa/db';
 
 import { getConnection } from '@/lib/db/db';
 
-import { assertWebhookOperationAllowed, type WebhookOwnerKind } from './ownerGuard';
+import { assertWebhookOperationAllowed, isTenantOwnedWebhook, type WebhookOwnerKind } from './ownerGuard';
 
 const WEBHOOKS_TABLE = 'webhooks';
 const WEBHOOK_DELIVERIES_TABLE = 'webhook_deliveries';
 const WEBHOOK_SIGNING_SECRET_PREFIX = 'webhook_signing_secret_';
 const PREVIOUS_SIGNING_SECRET_SUFFIX = '_previous';
+const SECRET_ROTATION_GRACE_MS = 5 * 60_000;
 
 export type WebhookDeliveryProfileName = 'alga' | 'mcp_events';
 export type WebhookPayloadMode = 'full' | 'ids_only';
@@ -25,6 +28,10 @@ export interface WebhookSubscriptionMeta {
   verified_at?: string | null;
   /** While open, deliveries are also signed with the `_previous` tenant secret. */
   secret_rotation?: { previous_expires_at: string } | null;
+  /** Set when repeated owner refusals paused the row. */
+  access_paused_at?: string | null;
+  /** Set when a paused row is resumed: auto-disable ignores failures before it. */
+  failures_counted_from?: string | null;
 }
 
 export interface WebhookRecord {
@@ -102,6 +109,14 @@ export interface InsertWebhookInput {
   payloadMode?: WebhookPayloadMode;
   subscriptionKey?: string | null;
   subscriptionMeta?: WebhookSubscriptionMeta | null;
+}
+
+export interface RenewMcpSubscriptionInput {
+  tenant: string;
+  webhookId: string;
+  expiresAt: Date;
+  signingSecret: string;
+  meta: Pick<WebhookSubscriptionMeta, 'event_name' | 'arguments' | 'dialect' | 'verified_at'>;
 }
 
 export interface UpdateWebhookInput {
@@ -195,6 +210,9 @@ export interface ListWebhooksPageOptions {
   filters?: ListWebhooksFilters;
 }
 
+/** `mcp` is every row owned by an MCP user, agent or API key. */
+export type WebhookOwnerScope = 'tenant' | 'mcp' | 'all';
+
 export interface ListWebhooksFilters {
   /** Case-insensitive substring match on name or url. */
   search?: string;
@@ -209,6 +227,10 @@ export interface ListWebhooksFilters {
   lastDeliveryFrom?: Date;
   lastDeliveryTo?: Date;
   hasFailures?: boolean;
+  /** Omit, like `all`, for every row. */
+  ownerScope?: WebhookOwnerScope;
+  ownerKind?: WebhookOwnerKind;
+  ownerUserId?: string;
 }
 
 export interface CountDeliveriesOptions {
@@ -218,6 +240,8 @@ export interface CountDeliveriesOptions {
   /** Inclusive bounds on attempted_at. */
   attemptedFrom?: Date;
   attemptedTo?: Date;
+  /** Only without `webhookId`. Omit, like `all`, to count for every row. */
+  ownerScope?: WebhookOwnerScope;
 }
 
 export interface ListRetryableDeliveriesOptions {
@@ -352,8 +376,9 @@ export function getPreviousSigningSecretName(vaultPath: string): string {
 async function getStoredWebhook(
   webhookId: string,
   tenant: string,
+  trx?: Knex.Transaction,
 ): Promise<StoredWebhookRow | null> {
-  const knex = await getConnection(tenant);
+  const knex = trx ?? await getConnection(tenant);
   const row = await tenantDb(knex, tenant).table(WEBHOOKS_TABLE)
     .where({
       webhook_id: webhookId,
@@ -411,16 +436,71 @@ async function listForEventType(
   return rows.map(mapWebhookRow);
 }
 
-async function listByTenant(tenant: string): Promise<WebhookRecord[]> {
+function escapeLike(value: string): string {
+  return value.replace(/[\\%_]/g, (char) => `\\${char}`);
+}
+
+/** The one predicate behind every filtered listing. No filter means every row, MCP-owned ones included. */
+function filteredWebhooks(db: ReturnType<typeof tenantDb>, filters: ListWebhooksFilters) {
+  const query = db.table(WEBHOOKS_TABLE);
+
+  if (filters.search) {
+    const pattern = `%${escapeLike(filters.search)}%`;
+    query.where((qb) => {
+      qb.whereILike('name', pattern).orWhereILike('url', pattern);
+    });
+  }
+  if (filters.name) query.whereILike('name', `%${escapeLike(filters.name)}%`);
+  if (filters.url) query.whereILike('url', `%${escapeLike(filters.url)}%`);
+  if (filters.eventType) query.whereRaw('? = ANY(event_types)', [filters.eventType]);
+  if (filters.isActive !== undefined) query.where('is_active', filters.isActive);
+  if (filters.createdFrom) query.where('created_at', '>=', filters.createdFrom);
+  if (filters.createdTo) query.where('created_at', '<=', filters.createdTo);
+  if (filters.updatedFrom) query.where('updated_at', '>=', filters.updatedFrom);
+  if (filters.updatedTo) query.where('updated_at', '<=', filters.updatedTo);
+  if (filters.lastDeliveryFrom) query.where('last_delivery_at', '>=', filters.lastDeliveryFrom);
+  if (filters.lastDeliveryTo) query.where('last_delivery_at', '<=', filters.lastDeliveryTo);
+  if (filters.hasFailures !== undefined) {
+    query.where('failed_deliveries', filters.hasFailures ? '>' : '=', 0);
+  }
+  if (filters.ownerScope === 'tenant') query.where('owner_kind', 'tenant');
+  if (filters.ownerScope === 'mcp') query.whereNot('owner_kind', 'tenant');
+  if (filters.ownerKind) query.where('owner_kind', filters.ownerKind);
+  if (filters.ownerUserId) query.where('owner_user_id', filters.ownerUserId);
+
+  return query;
+}
+
+async function listByTenant(tenant: string, filters: ListWebhooksFilters = {}): Promise<WebhookRecord[]> {
   const knex = await getConnection(tenant);
-  const rows = await tenantDb(knex, tenant).table(WEBHOOKS_TABLE)
+  const rows = await filteredWebhooks(tenantDb(knex, tenant), filters)
     .orderBy('created_at', 'desc');
 
   return rows.map(mapWebhookRow);
 }
 
-function escapeLike(value: string): string {
-  return value.replace(/[\\%_]/g, (char) => `\\${char}`);
+/** `active` leaves out expired subscriptions: they stay stored for a while but receive nothing. */
+async function countByOwnerScope(
+  tenant: string,
+  filters: Pick<ListWebhooksFilters, 'ownerScope' | 'ownerUserId'>,
+): Promise<{ total: number; active: number; autoDisabled: number }> {
+  const knex = await getConnection(tenant);
+  const totals: any = await filteredWebhooks(tenantDb(knex, tenant), filters)
+    .select(
+      knex.raw('count(*)::int as total'),
+      knex.raw(
+        'sum(case when is_active and (expires_at is null or expires_at > ?) then 1 else 0 end)::int as active',
+        [new Date()],
+      ),
+      knex.raw('sum(case when auto_disabled_at is not null then 1 else 0 end)::int as auto_disabled'),
+    )
+    .first();
+
+  return {
+    total: Number(totals?.total ?? 0),
+    active: Number(totals?.active ?? 0),
+    autoDisabled: Number(totals?.auto_disabled ?? 0),
+  };
 }
 
 /**
@@ -443,31 +523,7 @@ async function listPage(
   const knex = await getConnection(tenant);
   const db = tenantDb(knex, tenant);
 
-  const filtered = () => {
-    const query = db.table(WEBHOOKS_TABLE);
-
-    if (filters.search) {
-      const pattern = `%${escapeLike(filters.search)}%`;
-      query.where((qb) => {
-        qb.whereILike('name', pattern).orWhereILike('url', pattern);
-      });
-    }
-    if (filters.name) query.whereILike('name', `%${escapeLike(filters.name)}%`);
-    if (filters.url) query.whereILike('url', `%${escapeLike(filters.url)}%`);
-    if (filters.eventType) query.whereRaw('? = ANY(event_types)', [filters.eventType]);
-    if (filters.isActive !== undefined) query.where('is_active', filters.isActive);
-    if (filters.createdFrom) query.where('created_at', '>=', filters.createdFrom);
-    if (filters.createdTo) query.where('created_at', '<=', filters.createdTo);
-    if (filters.updatedFrom) query.where('updated_at', '>=', filters.updatedFrom);
-    if (filters.updatedTo) query.where('updated_at', '<=', filters.updatedTo);
-    if (filters.lastDeliveryFrom) query.where('last_delivery_at', '>=', filters.lastDeliveryFrom);
-    if (filters.lastDeliveryTo) query.where('last_delivery_at', '<=', filters.lastDeliveryTo);
-    if (filters.hasFailures !== undefined) {
-      query.where('failed_deliveries', filters.hasFailures ? '>' : '=', 0);
-    }
-
-    return query;
-  };
+  const filtered = () => filteredWebhooks(db, filters);
 
   const [rows, totalRow] = await Promise.all([
     filtered().orderBy('created_at', 'desc').orderBy('webhook_id', 'asc').limit(limit).offset(offset),
@@ -482,7 +538,8 @@ async function listPage(
   };
 }
 
-async function insert(input: InsertWebhookInput): Promise<WebhookRecord> {
+/** With `trx` the row joins the caller's transaction. */
+async function insert(input: InsertWebhookInput, trx?: Knex.Transaction): Promise<WebhookRecord> {
   if (input.ownerKind && input.ownerKind !== 'tenant' && !input.ownerUserId) {
     throw new Error('An MCP-owned webhook requires ownerUserId');
   }
@@ -500,7 +557,7 @@ async function insert(input: InsertWebhookInput): Promise<WebhookRecord> {
 
   await setSigningSecret(input.tenant, signingSecretVaultPath, input.signingSecret);
 
-  const knex = await getConnection(input.tenant);
+  const knex = trx ?? await getConnection(input.tenant);
 
   try {
     const [row] = await tenantDb(knex, input.tenant).table(WEBHOOKS_TABLE)
@@ -548,6 +605,11 @@ async function insert(input: InsertWebhookInput): Promise<WebhookRecord> {
   }
 }
 
+/** Old failures stay in the log for weeks; without this mark the next one would pause a resumed row again. */
+function failuresCountedFrom(resumedAt: Date): string {
+  return JSON.stringify({ failures_counted_from: resumedAt.toISOString() } satisfies WebhookSubscriptionMeta);
+}
+
 async function update(
   webhookId: string,
   tenant: string,
@@ -579,9 +641,20 @@ async function update(
   if (input.signingSecretVaultPath !== undefined) {
     updatePayload.signing_secret_vault_path = input.signingSecretVaultPath;
   }
-  updatePayload.updated_at = new Date();
+  const now = new Date();
+  updatePayload.updated_at = now;
 
   const knex = await getConnection(tenant);
+  // A person's pause or resume ends the automatic one, so a later renewal cannot lift a manual pause.
+  if (input.isActive !== undefined && !isTenantOwnedWebhook(existing)) {
+    updatePayload.auto_disabled_at = null;
+    if (input.isActive) {
+      updatePayload.subscription_meta = knex.raw(
+        `COALESCE(subscription_meta, '{}'::jsonb) || CASE WHEN is_active THEN '{}'::jsonb ELSE ?::jsonb END`,
+        [failuresCountedFrom(now)],
+      );
+    }
+  }
 
   try {
     const [row] = await tenantDb(knex, tenant).table(WEBHOOKS_TABLE)
@@ -621,16 +694,78 @@ async function update(
   }
 }
 
+/**
+ * The owner's renewal of an MCP subscription: expiry, secret and subscription details only. `update`
+ * refuses all of these on an MCP-owned row. Lifts the automatic pause after failed deliveries, never
+ * another one. A replaced secret keeps signing next to the new one for a short grace window.
+ */
+async function renewMcpSubscription(
+  input: RenewMcpSubscriptionInput,
+  trx?: Knex.Transaction,
+): Promise<WebhookRecord | null> {
+  const { tenant, webhookId } = input;
+  const existing = await getStoredWebhook(webhookId, tenant, trx);
+  if (!existing) {
+    return null;
+  }
+  if (isTenantOwnedWebhook(existing)) {
+    throw new Error('Only an MCP-owned webhook can be renewed');
+  }
+
+  const now = new Date();
+  const secretProvider = await getSecretProviderInstance();
+  const currentSecret = await secretProvider.getTenantSecret(
+    tenant,
+    getSigningSecretNameFromVaultPath(existing.signingSecretVaultPath),
+  );
+  const rotates = Boolean(currentSecret) && currentSecret !== input.signingSecret;
+
+  let secretRotation = existing.subscriptionMeta?.secret_rotation ?? null;
+  if (rotates) {
+    await secretProvider.setTenantSecret(
+      tenant,
+      getPreviousSigningSecretName(existing.signingSecretVaultPath),
+      currentSecret!,
+    );
+    secretRotation = { previous_expires_at: new Date(now.getTime() + SECRET_ROTATION_GRACE_MS).toISOString() };
+  } else if (secretRotation && !(new Date(secretRotation.previous_expires_at) > now)) {
+    secretRotation = null;
+  }
+
+  const knex = trx ?? await getConnection(tenant);
+  const [row] = await tenantDb(knex, tenant).table(WEBHOOKS_TABLE)
+    .where({ webhook_id: webhookId })
+    .update({
+      expires_at: input.expiresAt,
+      // Merged in SQL: a delivery may be writing its own key at the same time.
+      subscription_meta: knex.raw(
+        `COALESCE(subscription_meta, '{}'::jsonb) || ?::jsonb
+          || CASE WHEN auto_disabled_at IS NULL THEN '{}'::jsonb ELSE ?::jsonb END`,
+        [JSON.stringify({ ...input.meta, secret_rotation: secretRotation }), failuresCountedFrom(now)],
+      ),
+      is_active: knex.raw('is_active OR auto_disabled_at IS NOT NULL'),
+      auto_disabled_at: null,
+      updated_at: now,
+    })
+    .returning('*');
+
+  if (row && currentSecret !== input.signingSecret) {
+    await setSigningSecret(tenant, existing.signingSecretVaultPath, input.signingSecret);
+  }
+  return row ? mapWebhookRow(row) : null;
+}
+
 async function deleteWebhook(
   webhookId: string,
   tenant: string,
+  trx?: Knex.Transaction,
 ): Promise<WebhookRecord | null> {
-  const existing = await getStoredWebhook(webhookId, tenant);
+  const existing = await getStoredWebhook(webhookId, tenant, trx);
   if (!existing) {
     return null;
   }
 
-  const knex = await getConnection(tenant);
+  const knex = trx ?? await getConnection(tenant);
   await tenantDb(knex, tenant).table(WEBHOOKS_TABLE)
     .where({
       webhook_id: webhookId,
@@ -754,9 +889,17 @@ async function countDeliveries(
   options: CountDeliveriesOptions = {},
 ): Promise<number> {
   const knex = await getConnection(tenant);
-  const query = tenantDb(knex, tenant).table(WEBHOOK_DELIVERIES_TABLE);
+  const db = tenantDb(knex, tenant);
+  const query = db.table(WEBHOOK_DELIVERIES_TABLE);
 
-  if (options.webhookId) query.where('webhook_id', options.webhookId);
+  if (options.webhookId) {
+    query.where('webhook_id', options.webhookId);
+  } else if (options.ownerScope === 'tenant' || options.ownerScope === 'mcp') {
+    // Read apart instead of joined, which also suits Citus; a tenant has a few hundred of these at most.
+    const mcpWebhookIds: string[] = await filteredWebhooks(db, { ownerScope: 'mcp' }).pluck('webhook_id');
+    if (options.ownerScope === 'mcp') query.whereIn('webhook_id', mcpWebhookIds);
+    else query.whereNotIn('webhook_id', mcpWebhookIds);
+  }
   if (options.status) query.where('status', options.status);
   if (options.attemptedFrom) query.where('attempted_at', '>=', options.attemptedFrom);
   if (options.attemptedTo) query.where('attempted_at', '<=', options.attemptedTo);
@@ -910,8 +1053,10 @@ export const webhookModel = {
   listForEventType,
   listByTenant,
   listPage,
+  countByOwnerScope,
   insert,
   update,
+  renewMcpSubscription,
   delete: deleteWebhook,
   recordDelivery,
   getDeliveryById,
