@@ -1022,7 +1022,6 @@
   },
   "templateEditor": {
     "actions": {
-      "back": "Retour aux présentations de facture",
       "cancel": "Annuler",
       "save": "Enregistrer le modèle",
       "saving": "Enregistrement...",
@@ -3066,7 +3065,6 @@
         "templateName": "Modèle pour {{type}}"
       },
       "actions": {
-        "back": "Retour aux présentations de {{type}}",
         "labelSettings": "Réglages d’étiquette",
         "save": "Enregistrer la mise en page"
       },

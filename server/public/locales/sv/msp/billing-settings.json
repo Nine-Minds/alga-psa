@@ -1102,6 +1102,7 @@
       "summary": "Åtgärda följande fel:",
       "serviceNameRequired": "Tjänstenamn krävs",
       "serviceTypeRequired": "Tjänstetyp krävs",
+      "currencyRequired": "Välj en valuta eller vänta tills standardvalutan har lästs in.",
       "priceRequired": "Minst ett pris krävs",
       "billingMethodRequired": "Debiteringsmetod krävs",
       "skuRequiredForHardware": "SKU krävs för maskinvara",

@@ -1102,6 +1102,7 @@
       "summary": "Corrija os seguintes erros:",
       "serviceNameRequired": "O nome do serviço é obrigatório",
       "serviceTypeRequired": "O tipo de serviço é obrigatório",
+      "currencyRequired": "Selecione uma moeda ou aguarde o carregamento da moeda padrão.",
       "priceRequired": "É necessário pelo menos um preço",
       "billingMethodRequired": "O método de faturamento é obrigatório",
       "skuRequiredForHardware": "SKU é necessário para hardware",

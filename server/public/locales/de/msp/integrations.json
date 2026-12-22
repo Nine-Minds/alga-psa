@@ -1214,7 +1214,6 @@
         "title": "Microsoft Entra einrichten"
       },
       "summary": {
-        "backToIntegrations": "Zurück zu Integrationen",
         "description": "Verwaltete Mandanten ermitteln, Clients zuordnen und Kontakte im Gleichschritt halten.",
         "open": "Öffnen",
         "title": "Microsoft Entra"
@@ -2845,7 +2844,6 @@
         "configure": "Integration konfigurieren",
         "selected": "{{title}} ausgewählt",
         "title": "RMM-Integrationen",
-        "backToList": "Alle RMM-Integrationen",
         "loadingProvider": "{{title}}-Integrationseinstellungen werden geladen...",
         "status": {
           "connected": "Verbunden",

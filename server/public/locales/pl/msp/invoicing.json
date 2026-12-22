@@ -1052,7 +1052,6 @@
   },
   "templateEditor": {
     "actions": {
-      "back": "Powrót do układów faktur",
       "cancel": "Anuluj",
       "save": "Zapisz szablon",
       "saving": "Zapisywanie...",
@@ -3120,7 +3119,6 @@
         "templateName": "Szablon dokumentu typu „{{type}}”"
       },
       "actions": {
-        "back": "Powrót do układów: {{type}}",
         "labelSettings": "Ustawienia etykiety",
         "save": "Zapisz układ"
       },

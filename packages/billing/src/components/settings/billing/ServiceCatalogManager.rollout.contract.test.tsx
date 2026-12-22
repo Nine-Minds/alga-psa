@@ -57,6 +57,10 @@ vi.mock('../../../actions/serviceActions', () => ({
 
 vi.mock('../../../actions/servicePriceRolloutActions', () => ({
   getServiceContractUsage: (...args: unknown[]) => getServiceContractUsageMock(...args),
+  getServiceContractUsageBatch: async (ids: string[]) =>
+    Object.fromEntries(
+      await Promise.all((ids ?? []).map(async (id) => [id, await getServiceContractUsageMock(id)])),
+    ),
   applyServicePriceChange: (...args: unknown[]) => applyServicePriceChangeMock(...args),
   previewServicePriceChange: (...args: unknown[]) => previewServicePriceChangeMock(...args),
 }));

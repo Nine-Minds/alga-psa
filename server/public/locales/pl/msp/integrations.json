@@ -1220,7 +1220,6 @@
         "title": "Skonfiguruj Microsoft Entra"
       },
       "summary": {
-        "backToIntegrations": "Wróć do integracji",
         "description": "Wykryj zarządzane organizacje, przypisz je do klientów i utrzymuj kontakty w zgodzie.",
         "open": "Otwórz",
         "title": "Microsoft Entra"
@@ -2853,7 +2852,6 @@
         "configure": "Konfiguruj integrację",
         "selected": "Wybrano {{title}}",
         "title": "Integracje RMM",
-        "backToList": "Wszystkie integracje RMM",
         "loadingProvider": "Ładowanie ustawień integracji {{title}}...",
         "status": {
           "connected": "Połączono",

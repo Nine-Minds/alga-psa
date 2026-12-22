@@ -653,7 +653,6 @@
         "down": "Af",
         "remove": "Verwyder",
         "addStatus": "Voeg status by",
-        "back": "Terug na borde",
         "changeBoardType": "Verander bordtipe"
       },
       "fields": {
@@ -2891,7 +2890,6 @@
         }
       },
       "actions": {
-        "back": "Terug na migrasies",
         "upload": "Laai pakket op",
         "close": "Sluit",
         "cancel": "Kanselleer"
@@ -5832,7 +5830,6 @@
   },
   "coManaged": {
     "providers": {
-      "backToEmail": "Terug na e-posinstellings",
       "title": "E-pos- en identiteitsverskaffers",
       "description": "Registreer u eie Google- of Microsoft-toepassing vir inkomende e-pos en personeelaanmelding. Hierdie aanmeldbesonderhede behoort aan u werkruimte."
     }

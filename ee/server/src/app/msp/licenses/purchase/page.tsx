@@ -2,29 +2,18 @@
 
 import React from 'react';
 import LicensePurchaseForm from '@ee/components/licensing/LicensePurchaseForm';
-import { ArrowLeft } from 'lucide-react';
+import BackNav from '@alga-psa/ui/components/BackNav';
 import { Button } from '@alga-psa/ui/components/Button';
-import { useRouter } from 'next/navigation';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
 export default function LicensePurchasePage() {
-  const router = useRouter();
   const { t } = useTranslation('msp/licensing');
-  const { t: tCommon } = useTranslation('common');
 
   return (
     <div className="container mx-auto p-4 max-w-4xl">
       {/* Back Button */}
       <div className="mb-6">
-        <Button
-          id="back-button"
-          variant="outline"
-          className="gap-2"
-          onClick={() => router.back()}
-        >
-          <ArrowLeft className="h-4 w-4" />
-          {tCommon('actions.back', { defaultValue: 'Back' })}
-        </Button>
+        <BackNav id="back-button" backTo="previous" />
       </div>
 
       {/* Page Header */}

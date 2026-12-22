@@ -516,7 +516,6 @@
   "assetDetailHeader": {
     "title": "Kopfzeile der Asset-Details",
     "description": "Header-Chrom für die Asset-Detailerfahrung, einschließlich Identität, Abzeichen und Aktualisierungsaktionen",
-    "backToAssets": "Zurück zu den Vermögenswerten",
     "assetTag": "Asset-Tag: {{tag}}",
     "actions": {
       "createTicket": "Ticket erstellen",
@@ -2609,8 +2608,7 @@
   },
   "fullIntake": {
     "title": "Asset hinzufügen",
-    "description": "Wählen Sie eine Mandantennummer oder behalten Sie einen bereits gedruckten Tag bei.",
-    "back": "Zurück zu Assets"
+    "description": "Wählen Sie eine Mandantennummer oder behalten Sie einen bereits gedruckten Tag bei."
   },
   "labelFirstIntake": {
     "start": "Erfassung per Etikett",
@@ -2830,7 +2828,6 @@
     "sheet": {
       "title": "Gehaltene Ausstattung — {{name}}",
       "fallbackTitle": "Gehaltene Ausstattung",
-      "back": "Zurück",
       "previewCaption": "Druckbare Übersicht der gehaltenen Ausstattung",
       "direct": "Direkt",
       "holderKinds": {
@@ -2880,7 +2877,6 @@
     "title": "Lizenzen",
     "mspInternal": "MSP-intern",
     "loading": "Lizenz wird geladen...",
-    "backToList": "Alle Lizenzen",
     "search": "Lizenzen suchen",
     "empty": "Keine Lizenzen gefunden.",
     "noExpiry": "Kein Ablaufdatum",

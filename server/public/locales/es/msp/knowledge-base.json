@@ -135,8 +135,7 @@
   },
   "editor": {
     "header": {
-      "untitled": "Artículo sin título",
-      "back": "Atrás"
+      "untitled": "Artículo sin título"
     },
     "actions": {
       "submitForReview": "Enviar para revisión",

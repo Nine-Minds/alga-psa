@@ -653,7 +653,6 @@
         "down": "Ner",
         "remove": "Ta bort",
         "addStatus": "Lägg till status",
-        "back": "Tillbaka till tavlor",
         "changeBoardType": "Ändra tavltyp"
       },
       "fields": {
@@ -2891,7 +2890,6 @@
         }
       },
       "actions": {
-        "back": "Tillbaka till migreringar",
         "upload": "Ladda upp paket",
         "close": "Stäng",
         "cancel": "Avbryt"
@@ -5832,7 +5830,6 @@
   },
   "coManaged": {
     "providers": {
-      "backToEmail": "Tillbaka till e-postinställningar",
       "title": "E-post- och identitetsleverantörer",
       "description": "Registrera din egen Google- eller Microsoft-applikation för inkommande e-post och inloggning för personal. Dessa autentiseringsuppgifter tillhör din arbetsyta."
     }

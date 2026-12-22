@@ -72,7 +72,6 @@
     },
     "detail": {
       "addDocument": "Adjuntar un documento",
-      "backToList": "Volver a oportunidades",
       "confidence": "su confianza",
       "confidenceNote": "La confianza la decide el responsable. La etapa surge de las pruebas. Ambas se muestran una al lado de la otra, nunca combinadas.",
       "createQuote": "Crear cotización",

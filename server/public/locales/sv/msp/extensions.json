@@ -39,7 +39,6 @@
     "heading": "Tilläggsinställningar",
     "notFound": "Tillägget hittades inte",
     "notFoundDescription": "Tillägget du söker finns inte eller så har du inte åtkomst till det.",
-    "backToExtensions": "Tillbaka till tillägg",
     "nameSuffix": "Inställningar för {{name}}",
     "resetToDefaults": "Återställ till standardvärden",
     "saveChanges": "Spara ändringar",
@@ -340,7 +339,6 @@
   "clientPortal": {
     "loadError": "Det gick inte att läsa in information om tilläggets körmiljö",
     "notFoundTitle": "Tillägget hittades inte.",
-    "backToDashboard": "Tillbaka till översikten",
     "bundleUnavailableTitle": "Tilläggspaketet är inte tillgängligt.",
     "bundleUnavailableDescription": "Tilläggspaketet saknas eller har inte laddats upp.",
     "runtimeDomainUnavailableTitle": "Domänen för tilläggets körmiljö är inte tillgänglig.",

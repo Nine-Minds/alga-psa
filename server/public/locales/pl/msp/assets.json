@@ -516,7 +516,6 @@
   "assetDetailHeader": {
     "title": "Nagłówek szczegółów zasobu",
     "description": "Chrome nagłówka, aby wyświetlić szczegółowe informacje o zasobach, w tym tożsamość, plakietki i akcje odświeżania",
-    "backToAssets": "Powrót do zasobów",
     "assetTag": "Etykieta zasobu: {{tag}}",
     "actions": {
       "createTicket": "Utwórz zgłoszenie",
@@ -2617,8 +2616,7 @@
   },
   "fullIntake": {
     "title": "Dodaj zasób",
-    "description": "Wybierz numer organizacji lub zachowaj istniejącą wydrukowaną etykietę.",
-    "back": "Powrót do zasobów"
+    "description": "Wybierz numer organizacji lub zachowaj istniejącą wydrukowaną etykietę."
   },
   "labelFirstIntake": {
     "start": "Przyjęcie z etykietą wstępną",
@@ -2838,7 +2836,6 @@
     "sheet": {
       "title": "Posiadany sprzęt — {{name}}",
       "fallbackTitle": "Posiadany sprzęt",
-      "back": "Wstecz",
       "previewCaption": "Podsumowanie posiadanego sprzętu do druku",
       "direct": "Bezpośrednio",
       "holderKinds": {
@@ -2888,7 +2885,6 @@
     "title": "Licencje",
     "mspInternal": "Wewnętrzna MSP",
     "loading": "Ładowanie licencji...",
-    "backToList": "Wszystkie licencje",
     "search": "Szukaj licencji",
     "empty": "Nie znaleziono licencji.",
     "noExpiry": "Brak daty wygaśnięcia",

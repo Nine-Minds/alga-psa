@@ -16,7 +16,7 @@ const h = vi.hoisted(() => ({
   find: vi.fn(), complete: vi.fn(), push: vi.fn(), create: vi.fn(), save: vi.fn(), activate: vi.fn(), toast: vi.fn(),
 }));
 vi.mock('@alga-psa/ui/lib/i18n/client', async () => ({ useTranslation: (await import('react-i18next')).useTranslation }));
-vi.mock('next/navigation', () => ({ useRouter: () => ({ push: h.push }) }));
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: h.push }), useSearchParams: () => new URLSearchParams() }));
 vi.mock('next/link', () => ({ default: ({ children, ...props }: any) => <a {...props}>{children}</a> }));
 vi.mock('./AssetForm', () => ({ default: ({ createMode }: any) => <div data-testid="asset-form" data-create-mode={createMode} /> }));
 vi.mock('@alga-psa/reference-data/components/settings/NumberingSettings', () => ({ default: () => null }));
@@ -67,7 +67,8 @@ describe('asset intake with shipped translations', () => {
     const { missing } = await renderLocalized(<FullAddAssetForm />);
     expect(screen.getByRole('heading', { name: 'Ajouter un actif' })).toBeTruthy();
     expect(screen.getByText('Choisissez un numéro du locataire ou conservez une étiquette déjà imprimée.')).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'Retour aux actifs' }).getAttribute('href')).toBe('/msp/assets');
+    fireEvent.click(screen.getByRole('button', { name: 'Retour aux actifs' }));
+    expect(h.push).toHaveBeenCalledWith('/msp/assets');
     expect(screen.getByTestId('asset-form').getAttribute('data-create-mode')).toBe('true');
     expect(missing).not.toHaveBeenCalled();
   });

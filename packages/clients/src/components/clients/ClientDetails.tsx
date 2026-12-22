@@ -42,7 +42,7 @@ import type { ClientCoManagedSlots } from '../../context/ClientCrossFeatureConte
 import { Button } from '@alga-psa/ui/components/Button';
 import { PrintButton } from '@alga-psa/ui/components/PrintButton';
 import { PrintableDetailHeader, type PrintableDetailField } from '@alga-psa/ui/components/PrintableDetailHeader';
-import { ArrowLeft, ClipboardPlus, ExternalLink, Merge, Pencil, RefreshCw, Trash2 } from 'lucide-react';
+import { ClipboardPlus, ExternalLink, Merge, Pencil, RefreshCw, Trash2 } from 'lucide-react';
 import BackNav from '@alga-psa/ui/components/BackNav';
 import { IInteraction } from '@alga-psa/types';
 import { useDrawer } from "@alga-psa/ui";
@@ -332,9 +332,10 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
   const [interactions, setInteractions] = useState<IInteraction[]>([]);
   // Full-page landing renders the command center, which needs none of the legacy
   // tab data. That data loads lazily when the relevant focus view mounts; drawer
-  // and quick view render tabs directly, so they keep loading on mount.
+  // and quick view render tabs directly. Quick view always shows Details.
   const commandCenterMode = !isInDrawer && !quickView;
-  const [detailsRequested, setDetailsRequested] = useState(!commandCenterMode);
+  const [detailsRequested, setDetailsRequested] = useState(quickView);
+  const shouldLoadDetails = quickView || detailsRequested;
   const [documentsRequested, setDocumentsRequested] = useState(!commandCenterMode);
   const [contactsRequested, setContactsRequested] = useState(false);
   const [lazyContacts, setLazyContacts] = useState<IContact[] | null>(null);
@@ -946,7 +947,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
   // Fetch MSP users once or when needed
   useEffect(() => {
     const fetchAllUsers = async () => {
-      if (!detailsRequested || internalUsers.length > 0) return;
+      if (!shouldLoadDetails || internalUsers.length > 0) return;
       setIsLoadingUsers(true);
       try {
         const users = await getAllUsersBasicAsync();
@@ -958,7 +959,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
       }
     };
     fetchAllUsers();
-  }, [internalUsers.length, detailsRequested]);
+  }, [internalUsers.length, shouldLoadDetails]);
 
   // Ticket form options are loaded lazily by the Tickets tab (see ClientTicketsTabContent),
   // not on mount.
@@ -986,7 +987,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
 
   // Fetch tags when component mounts
   useEffect(() => {
-    if (!detailsRequested) return;
+    if (!shouldLoadDetails) return;
     const fetchTags = async () => {
       try {
         const clientTags = await findTagsByEntityId(client.client_id, 'client');
@@ -1001,12 +1002,12 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
       }
     };
     fetchTags();
-  }, [client.client_id, detailsRequested]);
+  }, [client.client_id, shouldLoadDetails]);
 
   // Fetch SLA policies
   useEffect(() => {
     const fetchSlaPolicies = async () => {
-      if (!detailsRequested || slaPolicies.length > 0) return;
+      if (!shouldLoadDetails || slaPolicies.length > 0) return;
       setIsLoadingSlaPolicies(true);
       try {
         const policies = await getSlaPolicies();
@@ -1018,7 +1019,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
       }
     };
     fetchSlaPolicies();
-  }, [slaPolicies.length, detailsRequested]);
+  }, [slaPolicies.length, shouldLoadDetails]);
 
   const handleFieldChange = async (field: string, value: string | boolean | null) => {
     // Check if client is being deactivated (is_inactive changing from false to true)
@@ -1427,7 +1428,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
   const [isInboundDestinationOptionsLoading, setIsInboundDestinationOptionsLoading] = useState(commandCenterMode);
 
   useEffect(() => {
-    if (!detailsRequested) return;
+    if (!shouldLoadDetails) return;
     let cancelled = false;
     (async () => {
       try {
@@ -1446,10 +1447,10 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [editedClient.client_id, detailsRequested]);
+  }, [editedClient.client_id, shouldLoadDetails]);
 
   useEffect(() => {
-    if (!detailsRequested) return;
+    if (!shouldLoadDetails) return;
     let cancelled = false;
     (async () => {
       setIsInboundDestinationOptionsLoading(true);
@@ -1475,7 +1476,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [detailsRequested]);
+  }, [shouldLoadDetails]);
 
   const normalizeInboundDomain = useCallback((raw: string) => {
     const trimmed = (raw ?? '').trim().toLowerCase();
@@ -1548,7 +1549,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
   const [isAliasBusy, setIsAliasBusy] = useState(false);
 
   useEffect(() => {
-    if (!detailsRequested) return;
+    if (!shouldLoadDetails) return;
     let cancelled = false;
     (async () => {
       try {
@@ -1567,7 +1568,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [editedClient.client_id, detailsRequested]);
+  }, [editedClient.client_id, shouldLoadDetails]);
 
   const handleAddClientNameAlias = useCallback(async () => {
     const alias = aliasDraft.replace(/\s+/g, ' ').trim();
@@ -2152,14 +2153,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
           >
             {!quickView ? (
               <div className="-ml-2 shrink-0">
-                <BackNav href="/msp/clients" variant="ghost" size="sm">
-                  <span className="inline-flex items-center gap-1.5">
-                    <ArrowLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
-                    {isInDrawer
-                      ? t('common.actions.back', { defaultValue: 'Back' })
-                      : t('clientDetails.backToClients', { defaultValue: 'Back to Clients' })}
-                  </span>
-                </BackNav>
+                <BackNav href="/msp/clients" backTo={isInDrawer ? 'previous' : 'clients'} />
               </div>
             ) : (
               <div />

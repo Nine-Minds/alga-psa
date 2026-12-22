@@ -1059,7 +1059,6 @@
   },
   "templateEditor": {
     "actions": {
-      "back": "Volver a diseños de facturas",
       "cancel": "Cancelar",
       "save": "Guardar plantilla",
       "saving": "Guardando...",
@@ -3103,7 +3102,6 @@
         "templateName": "Plantilla de {{type}}"
       },
       "actions": {
-        "back": "Volver a diseños de {{type}}",
         "labelSettings": "Ajustes de etiqueta",
         "save": "Guardar diseño"
       },

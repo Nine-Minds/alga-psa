@@ -1,9 +1,7 @@
 'use client';
 
 import React, { useEffect, useRef } from 'react';
-import { useRouter } from 'next/navigation';
-import { ArrowLeft } from 'lucide-react';
-import { Button } from '@alga-psa/ui/components/Button';
+import BackNav from '@alga-psa/ui/components/BackNav';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { recordPlatformNotificationDetailView } from '@enterprise/lib/platformNotifications/actions';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -31,7 +29,6 @@ export function PlatformUpdateDetail({
   variant: variantProp,
   createdAt,
 }: PlatformUpdateDetailProps) {
-  const router = useRouter();
   const { t } = useTranslation('msp/profile');
   const { formatDate } = useFormatters();
   const viewRecorded = useRef(false);
@@ -49,16 +46,7 @@ export function PlatformUpdateDetail({
 
   return (
     <div className="max-w-3xl mx-auto py-6 px-4">
-      <Button
-        id="platform-update-back"
-        variant="ghost"
-        size="sm"
-        onClick={() => router.back()}
-        className="mb-4"
-      >
-        <ArrowLeft className="h-4 w-4 mr-1" />
-        {t('platformUpdates.detail.back', { defaultValue: 'Back' })}
-      </Button>
+      <BackNav id="platform-update-back" backTo="previous" className="mb-4" />
 
       <div className="bg-[rgb(var(--color-card))] rounded-lg border border-[rgb(var(--color-border-200))] p-6">
         <Alert variant={variant} className="mb-4">

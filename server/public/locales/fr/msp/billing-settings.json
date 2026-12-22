@@ -1102,6 +1102,7 @@
       "summary": "Veuillez corriger les erreurs suivantes :",
       "serviceNameRequired": "Le nom du service est requis",
       "serviceTypeRequired": "Le type de service est requis",
+      "currencyRequired": "Sélectionnez une devise ou attendez le chargement de la devise par défaut.",
       "priceRequired": "Au moins un prix est requis",
       "billingMethodRequired": "La méthode de facturation est requise",
       "skuRequiredForHardware": "Le SKU est requis pour le matériel",

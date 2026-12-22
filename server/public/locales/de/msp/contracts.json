@@ -113,7 +113,6 @@
     "loadFailed": "Vertrag konnte nicht geladen werden",
     "invoicesLoadFailed": "Rechnungen für diese Vertragszuweisung konnten nicht geladen werden.",
     "deleteFailed": "Vertrag konnte nicht gelöscht werden",
-    "backToContracts": "Zurück zu Verträgen",
     "viewSourceQuote": "Ursprüngliches Angebot anzeigen",
     "clientDrawer": {
       "loading": "Wird geladen…",
@@ -1408,8 +1407,6 @@
     }
   },
   "templateDetail": {
-    "backToTemplates": "Zurück zu Vorlagen",
-    "backToTemplatesArrow": "← Zurück zu Vorlagen",
     "composition": {
       "addContractLinesBeforeManaging": "Fügen Sie dieser Vorlage Vertragslinien hinzu, bevor Sie Services verwalten.",
       "additionalPlans": "Zusätzliche Pläne",

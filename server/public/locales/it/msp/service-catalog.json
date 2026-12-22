@@ -109,9 +109,6 @@
       "inactive": "Inattivo",
       "composite": "composito"
     },
-    "actions": {
-      "back": "Torniamo alle aliquote fiscali"
-    },
     "subtitle": "{{regionCode}} - {{percentage}}%",
     "tabs": {
       "details": "Dettagli",
