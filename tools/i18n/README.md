@@ -47,6 +47,24 @@ node tools/i18n/check-chrome-labels.cjs --write-baseline  # record the current c
 
 CI runs it in `.github/workflows/ext-v2-guard.yml`, which is a required check, and `npm run test:i18n` runs it locally. `--write-baseline` also raises ceilings, so review the diff. The wording rules are in [Page chrome](../../docs/ui/design_guidelines.md#page-chrome).
 
+## Sentence case
+
+`sentence-case.cjs` keeps English UI text in sentence case. The rule and its exceptions are in [Capitalisation](../../docs/ui/design_guidelines.md#capitalisation).
+
+```sh
+node tools/i18n/sentence-case.cjs --check                 # the CI gate
+node tools/i18n/sentence-case.cjs --report [namespace…]   # dry run: what --write would change
+node tools/i18n/sentence-case.cjs --write <namespace…>    # rewrite English values and their in-code defaults
+node tools/i18n/sentence-case.cjs --write-baseline        # record the current counts
+node tools/i18n/sentence-case.cjs --locales es,pt,it,fr   # count translations that copy English title case
+```
+
+`--check` compares two counts per namespace with `sentence-case-baseline.json`: `titleCase`, the English values in title case, and `defaults`, the `t('key', 'Default')` texts that differ from the English value of their key. A count above the ceiling fails, and so does one below it, until the ceiling is lowered. A namespace that is not listed has a ceiling of zero.
+
+`--write` lower-cases letters and changes nothing else. A default with the same words as its value takes the value's case; a default with other words only has its own case changed. Afterwards it prints what a person has to read: long sentences, a standalone "A", defaults with other words, and defaults whose namespace the code does not say. Tests, menu labels compared by name and text saved into records are yours to check. Run `npm run generate:pseudo-locales` next; other languages are never edited.
+
+`sentence-case-names.json` holds the capitals that stay. `names` lists phrases kept in every value, matched as whole words with their exact case; a phrase may carry context ("press Enter") so that the bare word is not exempt. `keep` maps a namespace and a key, or `prefix.*`, to the phrases kept in that text only, or to `"*"` for the whole text. An entry whose phrase has left the text fails the check.
+
 ## Customer document labels
 
 The `documents` namespace holds the chrome of the documents clients receive — invoices, quotes, sales order confirmations, packing slips and pick lists. Those strings are template content in `packages/billing`, not UI copy, so the hardcoded-English sweep cannot see them and the audits are the only gate that does. They render in the recipient's locale, and the glossaries carry the document-specific decisions (rate versus unit price, neutral tax wording, fulfillment and pick-list terms). See [`docs/billing/document-template-translation.md`](../../docs/billing/document-template-translation.md) before adding or re-wording one.

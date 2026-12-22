@@ -1,0 +1,220 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+
+const require = createRequire(import.meta.url);
+const {
+  applyEdits, compareFindings, compileNames, countTitleCaseCopies, findDefaults, findTitleCase, findTitleCaseValues,
+  groupFindings, planDefaultEdits, readLocale, recaseLiteral, rewriteLocaleFile, staleKeeps, toBaseline, toSentenceCase,
+} = require('../sentence-case.cjs');
+
+const RULES = compileNames({ names: ['Microsoft', 'Microsoft Teams', 'QuickBooks Online', 'press Enter', 'Pro'] });
+const sentence = (value, keep) => toSentenceCase(value, RULES.matcher, keep);
+
+function tempFiles(t, files) {
+  const dir = mkdtempSync(join(tmpdir(), 'sentence-case-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  for (const [file, content] of Object.entries(files)) {
+    mkdirSync(dirname(join(dir, file)), { recursive: true });
+    writeFileSync(join(dir, file), typeof content === 'string' ? content : `${JSON.stringify(content, null, 2)}\n`);
+  }
+  return dir;
+}
+
+function defaultsIn(t, locale, code) {
+  const dir = tempFiles(t, { 'code.tsx': code, ...Object.fromEntries(Object.entries(locale).map(([ns, content]) => [`en/${ns}.json`, content])) });
+  const values = readLocale(join(dir, 'en'));
+  const file = join(dir, 'code.tsx');
+  return { file, locale: values, ...findDefaults([file], values) };
+}
+
+test('lower-cases every word but the first', () => {
+  for (const [value, expected] of [
+    ['Create Ticket', 'Create ticket'],
+    ['Back to Quote Templates', 'Back to quote templates'],
+    ['What\'s Next?', 'What\'s next?'],
+    ['Where It’s Set', 'Where it’s set'],
+    ['Medium-High', 'Medium-high'],
+    ['State/Province', 'State/province'],
+    ['Description (Optional)', 'Description (optional)'],
+    ['Actual vs. Budgeted Hours', 'Actual vs. budgeted hours'],
+    ['30 Days', '30 days'],
+  ]) {
+    assert.equal(sentence(value), expected);
+    assert.deepEqual(findTitleCase(expected, RULES.matcher).flagged, [], expected);
+  }
+});
+
+test('starts again after a sentence end, a separator and an opening quote', () => {
+  for (const value of [
+    'Ticket saved. Close it now?',
+    'Warning: This cannot be undone',
+    'Loading… Please wait',
+    'First line\nSecond line',
+    'Settings → Time entry',
+    'Settings > Ticketing',
+    'Create + View ticket',
+    'Client · Contact',
+    'Edit contact - Details',
+    'Click "Add status" to start',
+    'Selecting \'All categories\' applies it everywhere',
+  ]) {
+    assert.deepEqual(findTitleCase(value, RULES.matcher).flagged, [], value);
+  }
+  assert.equal(sentence('Click "Add Status" To Start'), 'Click "Add status" to start');
+});
+
+test('keeps names, acronyms, mixed-case words, placeholders and tags', () => {
+  for (const value of [
+    'Connect Microsoft Teams',
+    'Sync with QuickBooks Online',
+    'Open the SLA, RMM and CSV list for AlgaPSA on iOS',
+    'Type a tag and press Enter',
+    'Save {{Name}} for {{clientName}}',
+    'Go to <Link>settings</Link>',
+    'Upgrade to Pro',
+  ]) {
+    assert.equal(sentence(value), value);
+  }
+  assert.equal(sentence('Microsoft Email Setup'), 'Microsoft email setup');
+  assert.equal(sentence('Project Prospects'), 'Project prospects', 'a name matches whole words only');
+});
+
+test('treats a leading placeholder as the first word, and a leading tag as nothing', () => {
+  assert.equal(sentence('{{count}} Tickets'), '{{count}} tickets');
+  assert.equal(sentence('<b>Save</b> Changes'), '<b>Save</b> changes');
+});
+
+test('keeps the phrases listed for one key', () => {
+  assert.equal(sentence('Create Periods under Settings → Time entry', ['Settings']), 'Create periods under Settings → Time entry');
+  assert.equal(sentence('Create Teams Meeting', ['Teams']), 'Create Teams meeting');
+});
+
+test('leaves a standalone "A" for a person', () => {
+  const { flagged, standaloneA } = findTitleCase('Send A Ticket', null);
+  assert.deepEqual([flagged, standaloneA], [[7], [5]]);
+  assert.equal(sentence('Send A Ticket'), 'Send A ticket');
+});
+
+test('applies "keep" by key, by prefix, to plural forms and to whole values', (t) => {
+  const rules = compileNames({
+    keep: { 'msp/x': { 'hint': ['Settings'], 'teams.*': ['Teams'], 'moved': ['On'], 'csv.*': '*' } },
+  });
+  const dir = tempFiles(t, {
+    'msp/x.json': {
+      hint: 'Open Settings Now', teams: { a: 'Create Teams Meeting' }, moved_one: 'Moved to On Hold', moved_other: 'All moved to On Hold',
+      csv: { role: 'Chief Explorer' }, other: 'Open Settings',
+    },
+  });
+  const locale = readLocale(dir);
+  assert.deepEqual(findTitleCaseValues(locale, rules).map(({ rewrite }) => rewrite), [
+    'Open Settings now', 'Create Teams meeting', 'Moved to On hold', 'All moved to On hold', 'Open settings',
+  ]);
+  assert.deepEqual(staleKeeps(locale, rules), []);
+});
+
+test('reports a "keep" entry whose key or phrase is gone', (t) => {
+  const locale = readLocale(tempFiles(t, { 'msp/x.json': { hint: 'Open preferences' } }));
+  const problems = staleKeeps(locale, compileNames({ keep: { 'msp/x': { hint: ['Settings'], gone: ['Teams'] }, 'msp/gone': { a: '*' } } }));
+  assert.equal(problems.length, 3);
+  assert.match(problems[0], /"Settings" for hint, but the text no longer has it/);
+  assert.match(problems[1], /lists gone, which has no value/);
+  assert.match(problems[2], /^msp\/gone:/);
+});
+
+test('rewrites a locale file and keeps its key order, layout and escapes', (t) => {
+  const source = '{\n  "b": "Save \\u2014 All Changes",\n  "a": { "one": "New\\nTicket Title", "two": "Done" }\n}';
+  const dir = tempFiles(t, { 'common.json': source });
+  rewriteLocaleFile(join(dir, 'common.json'), findTitleCaseValues(readLocale(dir), RULES));
+  assert.equal(readFileSync(join(dir, 'common.json'), 'utf8'), source.replace('All Changes', 'All changes').replace('Ticket Title', 'Ticket title'));
+});
+
+test('changes only letters in a string literal', () => {
+  assert.equal(recaseLiteral('\'What\\\'s Next\'', 'What\'s next'), '\'What\\\'s next\'');
+  assert.equal(recaseLiteral('"\\u{1F600} Add Tag"', '\u{1F600} Add tag'), '"\\u{1F600} Add tag"');
+});
+
+const LOCALE = {
+  common: { save: 'Save all', greeting: 'Hello there' },
+  'msp/x': { title: 'All tickets', count_one: '{{count}} ticket', count_other: '{{count}} tickets', other: 'Assigned to', shared: 'No client' },
+  'msp/y': { shared: 'No client' },
+};
+
+test('finds defaults that no longer read like the value, in every way a default is written', (t) => {
+  const { drift, checked } = defaultsIn(t, LOCALE, `
+    const NAMESPACE = 'msp/x';
+    function A() {
+      const { t } = useTranslation('msp/x');
+      const { t: tCommon } = useTranslation();
+      return [t('title', 'All Tickets'), t('title', { defaultValue: 'All Tickets' }), t('title') || 'All Tickets',
+        tCommon('save', 'Save All'), t('common:save', 'Save All'), t('title', 'All tickets')];
+    }
+    async function B() {
+      const { t } = await getServerTranslation(undefined, NAMESPACE);
+      return t('count', { count: 2, defaultValue_one: '{{count}} Ticket', defaultValue_other: '{{count}} Tickets' });
+    }
+    function C() {
+      const { t } = useTranslation(['msp/x', 'common']);
+      return t(open ? 'title' : 'other', open ? 'All Tickets' : 'Assigned To');
+    }
+  `);
+  assert.equal(checked, 10);
+  assert.equal(drift.length, 9);
+  assert.ok(drift.every(({ caseOnly }) => caseOnly));
+  assert.deepEqual(new Set(drift.map(({ namespace }) => namespace)), new Set(['msp/x', 'common']));
+});
+
+test('matches a default without a known namespace only when a value has the same words', (t) => {
+  const { drift, unresolved } = defaultsIn(t, LOCALE, `
+    const MENU = [{ name: 'All Tickets', translationKey: 'title' }, { name: 'Tickets', translationKey: 'title' }];
+    function label(t) { return [t('other', 'Assigned To'), t('other', 'Assignee'), fail('other', 'CODE')]; }
+  `);
+  assert.deepEqual(drift.map(({ key, text }) => [key, text]), [['title', 'All Tickets'], ['other', 'Assigned To']]);
+  assert.deepEqual(unresolved.map(({ text }) => text), ['Assignee']);
+});
+
+test('accepts a default that matches any namespace the key could belong to', (t) => {
+  const locale = { ...LOCALE, 'msp/y': { shared: 'No Client' } };
+  assert.equal(defaultsIn(t, locale, 'function f(t) { return t(\'shared\', \'No Client\'); }').drift.length, 0);
+});
+
+test('rewrites a default to its value, and only the case of one with other words', (t) => {
+  const { drift, file } = defaultsIn(t, LOCALE, `
+    const { t } = useTranslation('msp/x');
+    const { t: tCommon } = useTranslation('common');
+    export const labels = [t('title', "All Tickets"), t('title', 'Every Ticket'), t('title', 'Tickets'), tCommon('save', 'Save All')];
+  `);
+  for (const [path, edits] of planDefaultEdits(drift, ['msp/x'], RULES)) applyEdits(path, edits);
+  assert.match(readFileSync(file, 'utf8'), /\[t\('title', "All tickets"\), t\('title', 'Every ticket'\), t\('title', 'Tickets'\), tCommon\('save', 'Save All'\)\]/);
+});
+
+const finding = (namespace, value) => ({ namespace, key: 'a', value, rewrite: sentence(value) });
+
+test('compares counts with the baseline in both directions', () => {
+  const findings = groupFindings([finding('msp/x', 'All Tickets'), finding('msp/x', 'My Tickets')], []);
+  assert.deepEqual(toBaseline(findings), { 'msp/x': { titleCase: 2, defaults: 0 } });
+  assert.deepEqual(compareFindings(findings, toBaseline(findings)), []);
+
+  const [over] = compareFindings(findings, { 'msp/x': { titleCase: 1, defaults: 0 } });
+  assert.match(over, /msp\/x: 2 title-case values, baseline allows 1/);
+  assert.match(over, /a = "All Tickets" -> "All tickets"/);
+
+  const under = compareFindings(findings, { 'msp/x': { titleCase: 2, defaults: 1 }, 'msp/gone': { titleCase: 3, defaults: 0 } });
+  assert.equal(under.length, 2);
+  for (const problem of under) assert.match(problem, /Lower the baseline/);
+});
+
+test('gives a namespace missing from the baseline a ceiling of zero', () => {
+  assert.match(compareFindings(groupFindings([finding('msp/new', 'All Tickets')], []), {})[0], /msp\/new: 1 title-case values, baseline allows 0/);
+});
+
+test('counts translations that copy English title case', (t) => {
+  const dir = tempFiles(t, {
+    'en/common.json': { a: 'All Tickets', b: 'My Tickets', c: 'Saved' },
+    'es/common.json': { a: 'Todos los Tickets', b: 'Mis tickets', c: 'Guardado Ya' },
+  });
+  assert.equal(countTitleCaseCopies(readLocale(join(dir, 'en')), readLocale(join(dir, 'es')), RULES), 1);
+});
