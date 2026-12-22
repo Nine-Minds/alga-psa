@@ -142,9 +142,6 @@
     "clearSearch": "Wyczyść wyszukiwanie",
     "exportCsv": "Eksportuj CSV"
   },
-  "backTo": {
-    "exports": "Powrót do eksportów"
-  },
   "upgradePrompt": {
     "editionLabel": "Pro",
     "defaultCta": "Poznaj Pro"
@@ -2458,6 +2455,7 @@
     "webhooks": "Wróć do webhooków",
     "inboundWebhooks": "Wróć do webhooków przychodzących",
     "migrations": "Wróć do migracji",
+    "exports": "Wróć do eksportów",
     "coManaged": "Wróć do IT we współzarządzaniu",
     "archives": "Wróć do archiwów",
     "workflows": "Wróć do listy workflow",
