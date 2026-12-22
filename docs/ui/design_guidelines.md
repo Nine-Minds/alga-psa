@@ -158,6 +158,41 @@ only `<h1>`, in one size on every screen.
 "Saving…" (the single ellipsis character) while pending. Sentence case. Cancel
 sits to the left of the primary button.
 
+Use `FormActions` from `@alga-psa/ui/components/FormActions`. It holds the Cancel
+and primary buttons of a form, a dialog or a settings card, right-aligned, and
+takes the labels from `common:actions.*`.
+
+```tsx
+<FormActions
+  id="tax-rate-dialog"
+  mode={taxRate ? 'edit' : 'create'}
+  isSaving={isSaving}
+  saveDisabled={!name.trim()}
+  onCancel={onClose}
+/>
+```
+
+| Prop | Meaning |
+|---|---|
+| `mode` | `create` reads "Save", `edit` reads "Save changes". |
+| `id` | Gives the buttons the ids `${id}-cancel` and `${id}-save`. `cancelId` and `saveId` keep an id that tests or automation already use. |
+| `isSaving` | The primary button reads "Saving…" and both buttons are disabled. |
+| `saveDisabled` | Any other reason the entry cannot be saved yet. |
+| `onCancel` | Without it the row holds only the primary button. |
+| `onSave` | Runs a callback. Without it the primary button submits the surrounding form, or the one whose id is in `form`. |
+| `children` | Extra buttons, placed before Cancel: "Delete", "Save as draft". |
+| `size`, `className` | `sm` for compact panels, and spacing. The look is not configurable. |
+
+- **In-place editors say "Save".** A field, comment or table row that turns into an
+  input where it stands keeps the short label, even though it edits an existing
+  value. It is the one exception to "Save changes". Such editors may keep their own
+  small buttons, with `common:actions.save`.
+- **Buttons that name the action keep their text:** "Create ticket", "Add charge",
+  "Save as draft". Use one when a plain "Save" would not say what happens. Their
+  pending text is still `common:actions.saving`.
+- **A row `FormActions` cannot hold** (icons, a "\*" for unsaved changes, more than one
+  primary action) keeps its own buttons and uses `common:actions.*` for the labels.
+
 **Breadcrumbs.** Every crumb except the current page is a link. A nav group with
 no page of its own links to the group's first page.
 
@@ -191,10 +226,8 @@ rules skip `packages/ui`, `packages/ui-kit`, tests and stories.
 
 The shared controls do not meet every rule yet. The series in
 [the consolidation plan](../plans/2026-12-19-page-chrome-consolidation.md) closes
-these gaps:
+this gap:
 
-- `common:actions.saving` is "Saving..." and `common:actions.saveChanges` is
-  "Save Changes". Use the keys anyway; their values change in card 4.
 - The header renders nav-group breadcrumbs as plain text. Card 5.
 
 ## Voice and microcopy

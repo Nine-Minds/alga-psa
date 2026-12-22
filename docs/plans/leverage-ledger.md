@@ -261,7 +261,9 @@ Inline markers are the per-site ledger; `grep -rn "LEVERAGE:"` is the count.
 - **Gate:** pattern. Frequency is saturated, and every copy is translated again in each locale.
 - **Axis-2 (how to land):** **staged-migration.** Add `FormActions`, then move forms over and delete
   their label keys across the 10 locales.
-- **Status:** extracting. Card 4 of `docs/plans/2026-12-19-page-chrome-consolidation.md`.
+- **Status:** landed in card 4 of `docs/plans/2026-12-19-page-chrome-consolidation.md`. 107 rows use
+  `FormActions`. Outside `common.json` 1 "Save" is left (a column title), no "Save changes" or
+  "Saving…", and 181 "Cancel".
 
 ---
 
