@@ -316,13 +316,13 @@ describe('a comment paired with a status change sends the customer one email', (
   });
 
   describe('a reply the mailbox owner already sent from their mail client', () => {
-    const recordedReply = () => handleTicketCommentAdded({
+    const recordedReply = (isInternal = false) => handleTicketCommentAdded({
       id: 'event-owner-reply',
       eventType: 'TICKET_COMMENT_ADDED',
       payload: {
         tenantId: TENANT,
         ticketId: 'ticket-1',
-        comment: { id: 'comment-1', content: 'The printer is back.', author: 'Support Desk', isInternal: false },
+        comment: { id: 'comment-1', content: 'The printer is back.', author: 'Support Desk', isInternal },
       },
     });
     const recipients = () => state.sends.map((send) => send.to).sort();
@@ -349,6 +349,12 @@ describe('a comment paired with a status change sends the customer one email', (
       await recordedReply();
       expect(recipients()).toContain('requester@example.com');
       expect(recipients()).not.toContain('copied@example.com');
+    });
+
+    it('mails nobody on the client side when the reply was stored as an internal note', async () => {
+      state.commentRow!.comment_metadata = { mailboxOwnerReply: { alreadyDelivered: ['tech@example.com', 'customer@example.org'] } };
+      await recordedReply(true);
+      for (const email of ['requester@example.com', 'copied@example.com', 'absent@example.com']) expect(recipients()).not.toContain(email);
     });
 
     it('treats a shared mailbox reply without a user the same way', async () => {

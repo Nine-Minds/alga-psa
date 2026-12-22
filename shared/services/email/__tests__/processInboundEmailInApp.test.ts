@@ -6,7 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { EmailMessageDetails } from '../../../interfaces/inbound-email.interfaces';
 import { parseEmailReply } from '../../../lib/email/replyParser';
-import { NOTIFICATION_AUDIENCE_TOKEN_KEY } from '../../../lib/notificationAudience';
+import { NOTIFICATION_AUDIENCE_TOKEN_KEY, resolveInboundReplyAudience } from '../../../lib/notificationAudience';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const readEmailFixture = (file: string) =>
@@ -886,6 +886,7 @@ describe('processInboundEmailInApp', () => {
       ['IMAP server without Gmail labels', { ...gmailSentCopy, mailboxOrigin: undefined }],
       ['IMAP message carrying a forged Exchange stamp', { ...gmailSentCopy, headers: INTRA_ORG, mailboxOrigin: undefined }],
       ['Gmail API mailbox', { ...gmailSentCopy, provider: 'google' as const }],
+      ['unproven reply to somebody outside the ticket', { headers: {}, to: [{ email: 'customer@example.org' }], cc: undefined }],
     ])('does not attribute a forged or unproven From: %s', async (_label, overrides) => {
       expectSkipped(await run(ownerReply(overrides)), 'origin_unproven');
       expect(findTicketByEmailThreadMock).not.toHaveBeenCalled();
@@ -898,7 +899,7 @@ describe('processInboundEmailInApp', () => {
 
     it.each([
       ['a notice another tool sends from the mailbox to itself', { subject: 'Ticket 1 has been updated', to: [{ email: 'tech@example.com' }] }],
-      ['a forward to a third party', { subject: 'Fwd: Printer is down' }],
+      ['a forward to a third party', { subject: 'Fwd: Printer is down', to: [{ email: 'vendor@example.org' }], cc: undefined }],
     ])('skips %s', async (_label, overrides) => {
       expectSkipped(await run(ownerReply(overrides)), 'not_a_reply');
     });
@@ -955,6 +956,7 @@ describe('processInboundEmailInApp', () => {
         author_type: 'internal',
         parent_comment_id: 'comment-internal',
       });
+      expect(processInboundEmailArtifactsBestEffortMock.mock.calls[0][0].staffOnly).toBe(true);
     });
 
     it.each([
@@ -978,18 +980,77 @@ describe('processInboundEmailInApp', () => {
       expectSkipped(await run(ownerReply()), 'client_contact_address');
     });
 
-    it('skips when nobody on the client side received the reply', async () => {
-      expectSkipped(await run(ownerReply({ to: [{ email: 'vendor@example.org' }], cc: undefined })), 'no_client_side_recipient');
+    describe('when nobody on the client side was addressed', () => {
+      const toOutsider = { to: [{ email: 'Customer@example.org' }], cc: undefined };
 
-      // A colleague who watches the ticket is still not the client.
-      rows.tickets[0].attributes = { watch_list: [{ email: 'colleague@example.com', active: true }] };
-      rows.users = [{ is_inactive: false, email: 'Colleague@example.com' }];
-      expectSkipped(await run(ownerReply({ to: [{ email: 'colleague@example.com' }], cc: undefined })), 'no_client_side_recipient');
+      function expectInternalNote(result: any) {
+        expect(result).toMatchObject({
+          outcome: 'replied',
+          ticketId: TICKET_ID,
+          diagnostics: { ownerReply: { eligible: true, failedGate: null, internalNote: true } },
+        });
+        expect(createCommentFromEmailMock).toHaveBeenCalledTimes(1);
+        const [note] = createCommentFromEmailMock.mock.calls[0];
+        // Its own internal thread: a comment under a public parent would become public.
+        expect(note).toMatchObject({ is_internal: true, parent_comment_id: undefined, author_type: 'internal' });
+        expect(note.metadata.mailboxOwnerReply.alreadyDelivered).toContain('tech@example.com');
+        expect(processInboundEmailArtifactsBestEffortMock.mock.calls[0][0].staffOnly).toBe(true);
+        expect(upsertTicketWatchListRecipientsMock).not.toHaveBeenCalled();
+        expect(createTicketFromEmailMock).not.toHaveBeenCalled();
+        return note;
+      }
+
+      it('records an internal note on a ticket that a noreply form notification opened', async () => {
+        Object.assign(rows.tickets[0], { client_id: 'client-own', contact_name_id: null });
+
+        const note = expectInternalNote(await run(ownerReply(toOutsider)));
+
+        expect(note.author_id).toBe('user-tech');
+        expect(note.metadata.mailboxOwnerReply).toEqual({ alreadyDelivered: ['tech@example.com', 'customer@example.org'] });
+      });
+
+      it('does not join the public thread it answers', async () => {
+        rows.email_sending_logs = [{ rfc_message_id: '<client-mail@example.com>', threadId: 'thread-public' }];
+        rows.comment_threads = [{ ticketId: TICKET_ID, threadId: 'thread-public', is_internal: false }];
+        rows.comments = [{ parentCommentId: 'comment-public' }];
+
+        expectInternalNote(await run(ownerReply(toOutsider)));
+      });
+
+      it('leaves a closed ticket closed', async () => {
+        Object.assign(rows.tickets[0], { is_closed: true, closed_at: '2026-02-10T20:00:00.000Z' });
+        rows.statuses = [{ is_closed: true }];
+
+        const note = expectInternalNote(await run(ownerReply(toOutsider)));
+
+        expect(note.metadata.inboundReopenDecision.action).toBe('comment_only');
+      });
+
+      it('does not count a colleague who watches the ticket as the client', async () => {
+        rows.tickets[0].attributes = { watch_list: [{ email: 'colleague@example.com', active: true }] };
+        rows.users = [{ is_inactive: false, email: 'Colleague@example.com' }];
+
+        expectInternalNote(await run(ownerReply({ to: [{ email: 'colleague@example.com' }], cc: undefined })));
+      });
+
+      it('skips a seat technician, whose notes the client side can always read', async () => {
+        vi.mocked(resolveInboundReplyAudience).mockResolvedValueOnce({
+          seat: true, author: { kind: 'seat' } as any, audience: 'requester', joinThread: false,
+        });
+        expectSkipped(await run(ownerReply(toOutsider)), 'audience_refused');
+      });
     });
 
-    it('accepts a client-side watcher as the only recipient', async () => {
+    it.each([
+      ['the ticket contact', 'client@example.com'],
+      ['a client-side watcher', 'watcher@example.net'],
+    ])('records a public comment when only %s was addressed', async (_label, email) => {
       rows.tickets[0].attributes = { watch_list: [{ email: 'watcher@example.net', active: true }] };
-      expect((await run(ownerReply({ to: [{ email: 'watcher@example.net' }], cc: undefined }))).outcome).toBe('replied');
+
+      expect((await run(ownerReply({ to: [{ email }], cc: undefined }))).outcome).toBe('replied');
+
+      expect(createCommentFromEmailMock.mock.calls[0][0]).not.toHaveProperty('is_internal');
+      expect(processInboundEmailArtifactsBestEffortMock.mock.calls[0][0].staffOnly).toBe(false);
     });
 
     it('skips instead of failing when the comment writer refuses the audience', async () => {

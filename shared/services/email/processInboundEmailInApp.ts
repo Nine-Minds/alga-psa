@@ -148,12 +148,16 @@ type OwnerReplyFailedGate =
   | 'no_ticket_match'
   | 'client_contact_address'
   | 'narrower_audience'
-  | 'no_client_side_recipient'
   | 'audience_refused';
 
 export interface ProcessInboundEmailInAppDiagnostics extends Record<string, unknown> {
   /** Present only when the From is the connected mailbox address and the message has reply signals. */
-  ownerReply?: { eligible: boolean; failedGate: OwnerReplyFailedGate | null };
+  ownerReply?: {
+    eligible: boolean;
+    failedGate: OwnerReplyFailedGate | null;
+    /** Nobody on the client side was addressed, so the reply was stored as an internal note. */
+    internalNote?: true;
+  };
   senderResolution?: {
     autoCreatedContactId: string | null;
     autoCreateSkipReason: 'auto_create_disabled' | 'auth_not_aligned' | 'automated' | 'provider_mailbox' | 'exists_elsewhere' | 'client_inactive' | 'error' | null;
@@ -1422,9 +1426,9 @@ export async function processInboundEmailInApp(
 
   /**
    * Whether the owner's reply was addressed to anyone on the client side of the ticket: its
-   * contact, a contact of its client, a watcher or a one-off recipient. Colleagues and our own
-   * mailboxes do not count even when they watch the ticket, because recording the reply as public
-   * would then show the client a message that was never sent to them.
+   * contact, a contact of its client, a watcher or a one-off recipient. If not, recording the reply
+   * as public would show the client a message that was never sent to them. Colleagues and our own
+   * mailboxes do not count even when they watch the ticket.
    */
   const ownerReplyReachedClientSide = async (
     ticketId: string,
@@ -1745,15 +1749,21 @@ export async function processInboundEmailInApp(
       });
     }
 
+    // Nobody on the client side was addressed: the reply becomes an internal note in its own thread.
+    let ownerReplyAsInternalNote = false;
+    let ownerReplyIsInternal = false;
     if (isOwnerReply) {
       // A reply into an internal thread inherits it from the parent comment and stays internal.
-      const staysInternal = seatReply
+      ownerReplyIsInternal = seatReply
         ? seatReply.audience !== 'requester'
         : Boolean(params.parentCommentId && params.threadId && (await isInternalCommentThread(tenantId, params.threadId)));
-      if (!staysInternal) {
+      if (!ownerReplyIsInternal) {
         if (answersNarrowerAudience) return skipOwnMailboxMessage('narrower_audience');
         if (!(await ownerReplyReachedClientSide(params.ticketId, policyContext, oneOffRecipients))) {
-          return skipOwnMailboxMessage('no_client_side_recipient');
+          // A seat technician works for the client: no audience of theirs excludes the client side.
+          if (seatReply) return skipOwnMailboxMessage('audience_refused');
+          ownerReplyAsInternalNote = true;
+          ownerReplyIsInternal = true;
         }
       }
     }
@@ -2030,7 +2040,11 @@ export async function processInboundEmailInApp(
       {
         ticket_id: params.ticketId,
         content: serializedBlocks,
-        parent_comment_id: seatReply && !seatReply.joinThread ? undefined : replyParentCommentId ?? undefined,
+        // A comment takes the visibility of its parent's thread, so the note never joins a public one.
+        parent_comment_id: ownerReplyAsInternalNote || (seatReply && !seatReply.joinThread)
+          ? undefined
+          : replyParentCommentId ?? undefined,
+        ...(ownerReplyAsInternalNote ? { is_internal: true } : {}),
         ...(seatReply ? { audience: { author: seatReply.author, audience: seatReply.audience } } : {}),
         source: 'email',
         author_type: authorIsInternal ? 'internal' : 'contact',
@@ -2094,6 +2108,7 @@ export async function processInboundEmailInApp(
           && senderContact?.client_id === policyContext.clientId
         ),
         clientVisibleEmbeddedImages: () => isClientVisibleComment(tenantId, commentId),
+        staffOnly: ownerReplyIsInternal,
       });
       await applyEmbeddedImageUrlMappingsToStoredBodies({
         tenantId,
@@ -2119,6 +2134,7 @@ export async function processInboundEmailInApp(
 
     if (diagnostics) {
       diagnostics.threading.matchedCommentId = commentId;
+      if (ownerReplyAsInternalNote) diagnostics.ownerReply = { eligible: true, failedGate: null, internalNote: true };
     }
     return withDiagnostics({
       outcome: 'replied',
