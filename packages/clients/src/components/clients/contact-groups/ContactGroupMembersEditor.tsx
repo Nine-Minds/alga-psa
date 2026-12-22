@@ -58,7 +58,7 @@ export default function ContactGroupMembersEditor({ group, contacts, canManage, 
       toast.error(getErrorMessage(result));
       return;
     }
-    if (!result.ok) {
+    if (result.ok === false) {
       setPendingMove({
         contactId,
         name: contacts.find((contact) => contact.contact_name_id === contactId)?.full_name ?? '',
