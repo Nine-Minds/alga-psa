@@ -356,7 +356,7 @@
     "enteredAt": "Ingevoerd op",
     "closedAt": "Gesloten om",
     "responseSource": "Antwoordbron",
-    "ticketOrigin": "Ticket Herkomst",
+    "ticketOrigin": "Ticket herkomst",
     "isClosed": "is gesloten",
     "tags": "Labels",
     "sla": "SLA",
@@ -653,7 +653,7 @@
   },
   "origin": {
     "internal": "Intern aangemaakt",
-    "clientPortal": "Aangemaakt via Klantenportaal",
+    "clientPortal": "Aangemaakt via klantenportaal",
     "inboundEmail": "Aangemaakt via inkomende e-mail",
     "api": "Aangemaakt via API",
     "import": "Aangemaakt via import",
@@ -661,7 +661,7 @@
     "recurring": "Aangemaakt door terugkerend schema"
   },
   "responseSource": {
-    "clientPortal": "Ontvangen via Klantenportaal",
+    "clientPortal": "Ontvangen via klantenportaal",
     "inboundEmail": "Ontvangen via e-mail"
   },
   "originalEmail": {
@@ -979,7 +979,7 @@
       "selectMasterTicket": "Hoofdticket selecteren...",
       "syncUpdates": "Wijzigingen synchroniseren van hoofd- naar onderliggende tickets (openbare reacties + workflowwijzigingen)",
       "syncUpdatesHelp": "Kindtickets behouden hun huidige status wanneer ze worden gebundeld. Als synchronisatie is ingeschakeld, sluit of heropent het sluiten of heropenen van de master alle kindtickets, worden wijzigingen van status, toegewezene en prioriteit op de master op hen toegepast en zijn hun workflowvelden vergrendeld. Zonder synchronisatie beheren kindtickets zelf hun status, toegewezene en prioriteit. Interne notities blijven op de master.",
-      "childrenDescription": "Kindtickets behouden hun huidige status. Workflowvelden zijn alleen in de modus Sync Updates vergrendeld. Inkomende reacties op kindtickets worden hieronder als alleen-lezen weergegeven.",
+      "childrenDescription": "Kindtickets behouden hun huidige status. Workflowvelden zijn alleen in de modus Sync updates vergrendeld. Inkomende reacties op kindtickets worden hieronder als alleen-lezen weergegeven.",
       "checkingMasters": "Bestaande bundels controleren...",
       "existingMasterSuffix": "(bestaand hoofdticket)",
       "existingMasterLocked": "Eén geselecteerd ticket is al een hoofdticket. Dit wordt als hoofdticket gebruikt; de andere worden als onderliggende tickets toegevoegd.",
@@ -1134,8 +1134,8 @@
   },
   "quickAdd": {
     "dialogTitle": "Ticket toevoegen",
-    "dialogLabel": "Dialoog Ticket toevoegen",
-    "formLabel": "Formulier Ticket toevoegen",
+    "dialogLabel": "Dialoog ticket toevoegen",
+    "formLabel": "Formulier ticket toevoegen",
     "requiredFieldsTitle": "Vul de verplichte velden in:",
     "descriptionLabel": "Beschrijving",
     "clientPlaceholder": "Klant selecteren *",
@@ -1229,7 +1229,7 @@
   "itil": {
     "calculatedPriority": "Prioriteit (berekend)",
     "selectImpactUrgency": "Selecteer impact en urgentie om prioriteit te berekenen",
-    "matrixTitle": "ITIL-prioriteitenmatrix (Impact × Urgentie)",
+    "matrixTitle": "ITIL-prioriteitenmatrix (impact × urgentie)",
     "impactHelp": "Hoeveel gebruikers/bedrijfsfuncties worden getroffen?",
     "urgencyHelp": "Hoe snel moet dit worden opgelost?",
     "impactOptions": {
@@ -2038,7 +2038,7 @@
   },
   "details": {
     "bundle": {
-      "childrenDescription": "Kindtickets behouden hun huidige status wanneer ze worden gebundeld. In de modus Sync Updates sluit of heropent het sluiten of heropenen van de master alle kindtickets, worden wijzigingen van status, toegewezene en prioriteit op de master op hen toegepast en zijn hun workflowvelden vergrendeld. In de modus Link Only beheren kindtickets zelf hun status, toegewezene en prioriteit. Interne notities blijven op de master.",
+      "childrenDescription": "Kindtickets behouden hun huidige status wanneer ze worden gebundeld. In de modus Sync updates sluit of heropent het sluiten of heropenen van de master alle kindtickets, worden wijzigingen van status, toegewezene en prioriteit op de master op hen toegepast en zijn hun workflowvelden vergrendeld. In de modus Link only beheren kindtickets zelf hun status, toegewezene en prioriteit. Interne notities blijven op de master.",
       "title": "Bundel",
       "masterBanner": "Dit ticket is het hoofdticket van een bundel ({{count}} onderliggende tickets). Modus: {{mode}}.",
       "childLockedNotice": "Workflowvelden zijn vergrendeld; werk vanuit het masterticket.",
@@ -2079,8 +2079,8 @@
       "reopenMasterLabel": "Toevoegen en hoofdticket heropenen",
       "reopenMasterHelp": "Heropent alleen het hoofdticket. Al gesloten onderliggende tickets in deze bundel blijven gesloten; heropeningsmeldingen en SLA gelden voor het hoofdticket.",
       "closedMasterGating": "De sluitregels van het bord staan geen open onderliggende tickets onder een gesloten hoofdticket toe, dus het hoofdticket gesloten houden is geen optie.",
-      "modeSwitchDialogIntro": "Het hoofdticket is gesloten. Kies wat er met de open onderliggende tickets moet gebeuren wanneer de bundel naar Sync Updates overschakelt.",
-      "modeSwitchConfirm": "Overschakelen naar Sync Updates",
+      "modeSwitchDialogIntro": "Het hoofdticket is gesloten. Kies wat er met de open onderliggende tickets moet gebeuren wanneer de bundel naar Sync updates overschakelt.",
+      "modeSwitchConfirm": "Overschakelen naar Sync updates",
       "keepClosedSwitchLabel": "Overschakelen en hoofdticket gesloten houden",
       "keepClosedSwitchHelp": "Open onderliggende tickets blijven open met een eigen SLA-klok. De bundel wordt als inconsistent weergegeven totdat ze zijn opgelost.",
       "applyResolutionSwitchLabel": "Overschakelen en de oplossing van het hoofdticket op open onderliggende tickets toepassen",

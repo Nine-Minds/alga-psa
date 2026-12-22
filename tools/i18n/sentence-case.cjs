@@ -1,18 +1,17 @@
 #!/usr/bin/env node
 /**
- * Sentence case for English UI text (docs/ui/design_guidelines.md#capitalisation).
+ * Sentence case for UI text (docs/ui/design_guidelines.md#capitalisation).
  *
- * Finds title-case values in the English locale files and in-code defaults that
+ * Finds title-case values in locale files and in-code defaults that
  * no longer read like the value of their key, and rewrites both.
  *
  *   node tools/i18n/sentence-case.cjs --check                 # the CI gate
- *   node tools/i18n/sentence-case.cjs --report [namespace…]   # dry run
- *   node tools/i18n/sentence-case.cjs --write <namespace…>    # rewrite values and defaults
+ *   node tools/i18n/sentence-case.cjs --report [language] [namespace…]   # dry run
+ *   node tools/i18n/sentence-case.cjs --write [language] <namespace…>    # rewrite values and defaults
  *   node tools/i18n/sentence-case.cjs --write-baseline        # deliberate, reviewed
  *   node tools/i18n/sentence-case.cjs --locales es,pt,it,fr   # count copies of English title case
  *
- * Capitals that stay are listed in sentence-case-names.json: `names` for every
- * value, `keep` for one key.
+ * Shared names and language-specific exceptions live in sentence-case-names.json.
  */
 const fs = require('node:fs');
 const path = require('node:path');
@@ -22,6 +21,8 @@ const ROOT = path.join(__dirname, '../..');
 const LOCALES_DIR = path.join(ROOT, 'server/public/locales');
 const BASELINE_FILE = path.join(__dirname, 'sentence-case-baseline.json');
 const NAMES_FILE = path.join(__dirname, 'sentence-case-names.json');
+// German nouns need human review. Pseudo-locales are generated from English.
+const LANGUAGES = ['en', ...Object.keys(require('./locales.registry.json')).filter((code) => code !== 'de').sort()];
 const CODE_ROOTS = ['server/src', 'packages', 'ee/server/src'];
 const SKIPPED_DIRS = new Set(['node_modules', 'dist', 'build', 'out', 'coverage', '.next', '__tests__', '__mocks__', 'test', 'tests']);
 const PLURAL_SUFFIX = /_(zero|one|two|few|many|other)$/;
@@ -49,7 +50,7 @@ const NO_SENTENCE_END = new Set(['vs']);
  * Positions of the letters to lower-case, plus the standalone "A"s a person has
  * to judge ("Plan A" or "Send A Ticket").
  */
-function findTitleCase(value, names, keep = []) {
+function findTitleCase(value, names, keep = [], language = 'en') {
   const kept = [];
   for (const matcher of [names, phraseMatcher(keep)]) {
     if (matcher) for (const match of value.matchAll(matcher)) kept.push([match.index, match.index + match[0].length]);
@@ -65,6 +66,9 @@ function findTitleCase(value, names, keep = []) {
     const { index } = match;
     if (tag) continue;
     if (placeholder || word) {
+      // The article ’n at the beginning of an Afrikaans sentence leaves
+      // the first full word capitalised, as in “’n Fout het voorgekom”.
+      if (language === 'af' && atStart && word === 'n' && /['’]/.test(value[index - 1])) continue;
       if (word && !atStart && !isKept(index)) {
         if (word === 'A') standaloneA.push(index);
         else if (TITLE_WORD.test(word)) flagged.push(index);
@@ -80,7 +84,8 @@ function findTitleCase(value, names, keep = []) {
     else if (text === '.') atStart ||= !/[\p{L}\p{N}]/u.test(after) && !NO_SENTENCE_END.has(previousWord.toLowerCase());
     else if (text === '-') atStart ||= /\s/.test(before) && /\s/.test(after);
     // An opening quote starts a label of its own; an apostrophe or a closing quote does not.
-    else if (/["'“‘«„]/u.test(text)) atStart ||= /[\s([]/.test(before) && /\S/.test(after);
+    else if (text === '«') atStart = true; // French spacing inside guillemets
+    else if (/["'“‘„”]/u.test(text)) atStart ||= /[\s([]/.test(before) && /\S/.test(after);
   }
   return { flagged, standaloneA };
 }
@@ -99,8 +104,18 @@ function toSentenceCase(value, names, keep = []) {
 // Names and per-key exceptions
 // ---------------------------------------------------------------------------
 
-function compileNames({ names = [], keep = {} }) {
-  return { matcher: phraseMatcher(names), keep };
+function compileNames({ names = [], keep = {}, translationKeep = {}, localizedNames = {}, localizedKeep = {} }, language = 'en') {
+  if (!LANGUAGES.includes(language)) throw new Error(`Unsupported sentence-case language: ${language}`);
+  const exceptions = { ...(language === 'en' ? keep : translationKeep) };
+  const translatedNames = language === 'en' ? [] : localizedNames.all ?? [];
+  for (const [namespace, entries] of Object.entries(localizedKeep[language] ?? {})) {
+    exceptions[namespace] = { ...exceptions[namespace], ...entries };
+  }
+  return {
+    language,
+    matcher: phraseMatcher([...names, ...translatedNames, ...(localizedNames[language] ?? [])]),
+    keep: exceptions,
+  };
 }
 
 /** The phrases kept for one key; '*' keeps the whole value. */
@@ -164,7 +179,7 @@ function findTitleCaseValues(locale, rules) {
   const found = [];
   for (const [namespace, values] of Object.entries(locale)) {
     for (const [key, value] of values) {
-      const { flagged } = findTitleCase(value, rules.matcher, keptPhrases(rules, namespace, key, value));
+      const { flagged } = findTitleCase(value, rules.matcher, keptPhrases(rules, namespace, key, value), rules.language);
       if (flagged.length > 0) found.push({ namespace, key, value, rewrite: lowerAt(value, flagged) });
     }
   }
@@ -528,14 +543,14 @@ function countTitleCaseCopies(english, translated, rules) {
 
 const USAGE = `Usage: node tools/i18n/sentence-case.cjs <command>
   --check                  compare with sentence-case-baseline.json
-  --report [namespace…]    show what --write would change, and what needs a person
-  --write <namespace…>     rewrite English values and their in-code defaults
+  --report [language] [namespace…]    show what --write would change, and what needs a person
+  --write [language] <namespace…>     rewrite values (and code defaults for English)
   --write-baseline         record the current counts
   --locales <code,…>       count translations that copy English title case`;
 
-function scan() {
-  const rules = compileNames(JSON.parse(fs.readFileSync(NAMES_FILE, 'utf8')));
-  const locale = readLocale(path.join(LOCALES_DIR, 'en'));
+function scan(names, language) {
+  const rules = compileNames(names, language);
+  const locale = readLocale(path.join(LOCALES_DIR, language));
   const files = () => CODE_ROOTS.flatMap((root) => [...sourceFiles(path.join(ROOT, root))]);
   return { rules, locale, files, titleCase: findTitleCaseValues(locale, rules) };
 }
@@ -550,13 +565,18 @@ function printReviewList({ locale, rules }, titleCase, defaults, namespaces) {
     .filter(({ value }) => value.split(/\s+/).length >= 6)
     .map(({ namespace, key, value, rewrite }) => `${namespace}:${key}\n      ${value}\n      ${rewrite}`));
   print('A standalone "A", left alone', namespaces.flatMap((namespace) => [...(locale[namespace] ?? [])]
-    .filter(([key, value]) => findTitleCase(value, rules.matcher, keptPhrases(rules, namespace, key, value)).standaloneA.length > 0)
+    .filter(([key, value]) => findTitleCase(value, rules.matcher, keptPhrases(rules, namespace, key, value), rules.language).standaloneA.length > 0)
     .map(([key, value]) => `${namespace}:${key} = ${value}`)));
   print('Defaults with other words than the value', defaults.drift.filter(inScope).filter(({ caseOnly }) => !caseOnly)
     .map((entry) => `${entry.namespace} ${MEASURES.defaults.describe(entry)}`));
   print('Defaults whose namespace the code does not say, in title case', defaults.unresolved
     .filter(({ text }) => findTitleCase(text, rules.matcher).flagged.length > 0)
     .map(({ file, line, key, text }) => `${path.relative(ROOT, file)}:${line} ${key}: ${JSON.stringify(text)}`));
+}
+
+function languageFindings({ rules, locale, titleCase, files }) {
+  const drift = rules.language === 'en' ? findDefaults(files(), locale).drift : [];
+  return groupFindings(titleCase, drift);
 }
 
 function main(args) {
@@ -568,7 +588,14 @@ function main(args) {
     return 2;
   }
 
-  const state = scan();
+  const names = JSON.parse(fs.readFileSync(NAMES_FILE, 'utf8'));
+  const editing = command === '--report' || command === '--write';
+  const language = editing && /^[a-z]{2}$/.test(operands[0]) ? operands.shift() : 'en';
+  if (!LANGUAGES.includes(language) || (command === '--write' && !operands.length)) {
+    console.error(`Choose a language (${LANGUAGES.join(', ')}) and specify namespaces to write.\n${USAGE}`);
+    return 2;
+  }
+  const state = scan(names, language);
   const { rules, locale, titleCase } = state;
 
   if (command === '--locales') {
@@ -578,40 +605,49 @@ function main(args) {
     return 0;
   }
 
-  if (command === '--report' || command === '--write') {
+  if (editing) {
     const namespaces = operands.length > 0 ? operands : Object.keys(locale);
     const unknown = namespaces.filter((namespace) => !locale[namespace]);
     if (unknown.length > 0) {
-      console.error(`No English namespace: ${unknown.join(', ')}`);
+      console.error(`No ${language} namespace: ${unknown.join(', ')}`);
       return 2;
     }
     const changes = titleCase.filter(({ namespace }) => namespaces.includes(namespace));
-    const files = state.files();
     if (command === '--write') {
       for (const namespace of namespaces) {
-        rewriteLocaleFile(path.join(LOCALES_DIR, 'en', `${namespace}.json`), changes.filter((change) => change.namespace === namespace));
-        for (const { key, rewrite } of changes.filter((change) => change.namespace === namespace)) locale[namespace].set(key, rewrite);
+        const rewrites = changes.filter((change) => change.namespace === namespace);
+        if (!rewrites.length) continue;
+        rewriteLocaleFile(path.join(LOCALES_DIR, language, `${namespace}.json`), rewrites);
+        for (const { key, rewrite } of rewrites) locale[namespace].set(key, rewrite);
       }
     } else {
       for (const change of changes) console.log(`${change.namespace} ${MEASURES.titleCase.describe(change)}`);
     }
-    const defaults = findDefaults(files, locale);
+    const defaults = language === 'en' ? findDefaults(state.files(), locale) : { drift: [], unresolved: [] };
     const edits = planDefaultEdits(defaults.drift, namespaces, rules);
     if (command === '--write') for (const [file, fileEdits] of edits) applyEdits(file, fileEdits);
     printReviewList(state, changes, defaults, namespaces);
     const editCount = [...edits.values()].reduce((sum, fileEdits) => sum + fileEdits.length, 0);
     console.log(`\n${command === '--write' ? 'Rewrote' : 'Would rewrite'} ${changes.length} values and ${editCount} defaults in ${edits.size} code files.`);
-    if (command === '--write') console.log('Next: npm run generate:pseudo-locales, then --write-baseline.');
+    if (command === '--write' && language === 'en') console.log('Next: npm run generate:pseudo-locales, then --write-baseline.');
     return 0;
   }
 
-  const findings = groupFindings(titleCase, findDefaults(state.files(), locale).drift);
-  if (command === '--write-baseline') {
-    fs.writeFileSync(BASELINE_FILE, `${JSON.stringify(toBaseline(findings), null, 2)}\n`);
+  const writing = command === '--write-baseline';
+  const baseline = writing ? {} : JSON.parse(fs.readFileSync(BASELINE_FILE, 'utf8'));
+  const problems = [];
+  for (const code of LANGUAGES) {
+    const current = code === 'en' ? state : scan(names, code);
+    const findings = languageFindings(current);
+    problems.push(...staleKeeps(current.locale, current.rules).map((message) => `${code}/${message}`));
+    if (writing) baseline[code] = toBaseline(findings);
+    else problems.push(...compareFindings(findings, baseline[code] ?? {}).map((message) => `${code}/${message}`));
+  }
+  if (writing && !problems.length) {
+    fs.writeFileSync(BASELINE_FILE, `${JSON.stringify(baseline, null, 2)}\n`);
     console.log(`Wrote ${relative(BASELINE_FILE)}; review the diff, ceilings should only fall.`);
     return 0;
   }
-  const problems = [...staleKeeps(locale, rules), ...compareFindings(findings, JSON.parse(fs.readFileSync(BASELINE_FILE, 'utf8')))];
   if (problems.length > 0) {
     console.error(`Sentence case check failed (docs/ui/design_guidelines.md#capitalisation):\n\n  ${problems.join('\n\n  ')}`);
     return 1;

@@ -49,21 +49,23 @@ CI runs it in `.github/workflows/ext-v2-guard.yml`, which is a required check, a
 
 ## Sentence case
 
-`sentence-case.cjs` keeps English UI text in sentence case. The rule and its exceptions are in [Capitalisation](../../docs/ui/design_guidelines.md#capitalisation).
+Use [Capitalisation](../../docs/ui/design_guidelines.md#capitalisation) for labels in every language.
 
 ```sh
-node tools/i18n/sentence-case.cjs --check                 # the CI gate
-node tools/i18n/sentence-case.cjs --report [namespace…]   # dry run: what --write would change
-node tools/i18n/sentence-case.cjs --write <namespace…>    # rewrite English values and their in-code defaults
-node tools/i18n/sentence-case.cjs --write-baseline        # record the current counts
-node tools/i18n/sentence-case.cjs --locales es,pt,it,fr   # count translations that copy English title case
+node tools/i18n/sentence-case.cjs --check
+node tools/i18n/sentence-case.cjs --report [language] [namespace…]
+node tools/i18n/sentence-case.cjs --write [language] <namespace…>
+node tools/i18n/sentence-case.cjs --write-baseline
+node tools/i18n/sentence-case.cjs --locales es,pt,it,fr
 ```
 
-`--check` compares two counts per namespace with `sentence-case-baseline.json`: `titleCase`, the English values in title case, and `defaults`, the `t('key', 'Default')` texts that differ from the English value of their key. A count above the ceiling fails, and so does one below it, until the ceiling is lowered. A namespace that is not listed has a ceiling of zero.
+Omitting the language selects English. Use `--report es features/tickets` to preview Spanish and `--write es features/tickets` to change only that file. German needs human review because nouns and nominalised verbs keep capitals. The tool excludes German from the gate and rejects it for report and write. The read-only `--locales` command counts shared keys where both texts have capitals under the English heuristic. This rough count includes proper names and German nouns.
 
-`--write` lower-cases letters and changes nothing else. A default with the same words as its value takes the value's case; a default with other words only has its own case changed. Afterwards it prints what a person has to read: long sentences, a standalone "A", defaults with other words, and defaults whose namespace the code does not say. Tests, menu labels compared by name and text saved into records are yours to check. Run `npm run generate:pseudo-locales` next; other languages are never edited.
+`--check` compares `titleCase` per language and namespace with `sentence-case-baseline.json`. For English it also checks `defaults`, the number of in-code defaults that differ from the English value of their key. Missing ceilings default to zero. Higher counts fail. Lower counts require a reviewed `--write-baseline`.
 
-`sentence-case-names.json` holds the capitals that stay. `names` lists phrases kept in every value, matched as whole words with their exact case; a phrase may carry context ("press Enter") so that the bare word is not exempt. `keep` maps a namespace and a key, or `prefix.*`, to the phrases kept in that text only, or to `"*"` for the whole text. An entry whose phrase has left the text fails the check.
+`--write` only changes letter case. English defaults with matching words take their key’s case. Other defaults retain their wording. Read the review list for sentences, standalone “A”s, differences in wording and unresolved defaults. Check tests, menu comparisons and names saved to records. After English edits run `npm run generate:pseudo-locales`. Validate every pass with `node scripts/validate-translations.cjs` and `node tools/i18n/audit-all.cjs`.
+
+In `sentence-case-names.json`, `names` applies everywhere. `localizedNames` adds terms by language, with `all` for all translations. Phrases match whole words in exact case, longest first. For a single namespace and key or `prefix.*`, use `keep` for English, `translationKeep` for every translation, or `localizedKeep` for a language-specific override. Give the phrases to preserve, or `"*"` for a whole value such as a CSV example. A stale key or phrase fails the check.
 
 ## Customer document labels
 

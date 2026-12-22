@@ -172,14 +172,14 @@
         "selectFormat": "Sélectionner un format...",
         "formats": {
           "skip": "Ignorer ces dates",
-          "mdySlash": "Mois/Jour/Année (États-Unis)",
-          "dmySlash": "Jour/Mois/Année (international)",
-          "mdySlashShort": "Mois/Jour/Année (année sur 2 chiffres, États-Unis)",
-          "dmySlashShort": "Jour/Mois/Année (année sur 2 chiffres, international)",
-          "mdyDash": "Mois-Jour-Année (États-Unis)",
-          "dmyDash": "Jour-Mois-Année (international)",
-          "ymdDot": "Année.Mois.Jour",
-          "dmyDot": "Jour.Mois.Année"
+          "mdySlash": "Mois/jour/année (États-Unis)",
+          "dmySlash": "Jour/mois/année (international)",
+          "mdySlashShort": "Mois/jour/année (année sur 2 chiffres, États-Unis)",
+          "dmySlashShort": "Jour/mois/année (année sur 2 chiffres, international)",
+          "mdyDash": "Mois-jour-année (États-Unis)",
+          "dmyDash": "Jour-mois-année (international)",
+          "ymdDot": "Année.mois.jour",
+          "dmyDot": "Jour.mois.année"
         }
       }
     },
@@ -653,7 +653,7 @@
   },
   "origin": {
     "internal": "Créé en interne",
-    "clientPortal": "Créé via le Portail Client",
+    "clientPortal": "Créé via le portail client",
     "inboundEmail": "Créé via un e-mail entrant",
     "api": "Créé via l'API",
     "import": "Créé via l'import",
@@ -661,7 +661,7 @@
     "recurring": "Créé par une planification récurrente"
   },
   "responseSource": {
-    "clientPortal": "Reçu via le Portail Client",
+    "clientPortal": "Reçu via le portail client",
     "inboundEmail": "Reçu via e-mail"
   },
   "originalEmail": {
@@ -882,8 +882,8 @@
     "selectDestinationStatus": "Sélectionnez le statut de la destination...",
     "noTicketsSelected": "Aucun ticket sélectionné.",
     "moving": "Déménagement...",
-    "moveConfirm_one": "Déplacer {{count}} Ticket",
-    "moveConfirm_other": "Déplacer {{count}} Tickets",
+    "moveConfirm_one": "Déplacer {{count}} ticket",
+    "moveConfirm_other": "Déplacer {{count}} tickets",
     "moveSuccess_one": "{{count}} ticket déplacé",
     "moveSuccess_other": "{{count}} tickets déplacés",
     "movePartialError": "Certains tickets n'ont pas pu être déplacés",
@@ -893,7 +893,7 @@
     "deleteDialogDescription_one": "Êtes-vous sûr de vouloir supprimer ce ticket ? Cette action ne peut pas être annulée.",
     "deleteDialogDescription_other": "Êtes-vous sûr de vouloir supprimer ces {{count}} tickets ? Cette action ne peut pas être annulée.",
     "deleting": "Suppression...",
-    "deleteConfirm_one": "Supprimer {{count}} Ticket",
+    "deleteConfirm_one": "Supprimer {{count}} ticket",
     "deleteConfirm_other": "Supprimer {{count}} tickets",
     "deleteSuccess_one": "{{count}} ticket supprimé",
     "deleteSuccess_other": "{{count}} tickets supprimés",
@@ -979,7 +979,7 @@
       "selectMasterTicket": "Sélectionnez le ticket principal...",
       "syncUpdates": "Synchroniser les mises à jour du maître vers les enfants (réponses publiques + modifications du workflow)",
       "syncUpdatesHelp": "Les tickets enfants conservent leur statut actuel lors du regroupement. Avec la synchronisation activée, la fermeture ou la réouverture du maître ferme ou rouvre tous les enfants, les modifications de statut, d’assigné et de priorité sur le maître s’appliquent à eux, et leurs champs de workflow sont verrouillés. Sans synchronisation, les enfants gèrent eux-mêmes leur statut, leur assigné et leur priorité. Les notes internes restent sur le maître.",
-      "childrenDescription": "Les tickets enfants conservent leur statut actuel. Les champs de workflow ne sont verrouillés qu’en mode Sync Updates. Les réponses entrantes des enfants sont affichées ci-dessous en lecture seule.",
+      "childrenDescription": "Les tickets enfants conservent leur statut actuel. Les champs de workflow ne sont verrouillés qu’en mode Sync updates. Les réponses entrantes des enfants sont affichées ci-dessous en lecture seule.",
       "checkingMasters": "Vérification des regroupements existants...",
       "existingMasterSuffix": "(maître existant)",
       "existingMasterLocked": "Un ticket sélectionné est déjà un ticket principal. Il sera utilisé comme maître ; les autres seront ajoutés comme enfants.",
@@ -1114,8 +1114,8 @@
     "deleteSuccess_many": "{{count}} tickets supprimés",
     "exportSelectedTooltip_few": "Exporter {{count}} tickets sélectionnés au format CSV",
     "exportSelectedTooltip_many": "Exporter {{count}} tickets sélectionnés au format CSV",
-    "moveConfirm_few": "Déplacer {{count}} Tickets",
-    "moveConfirm_many": "Déplacer {{count}} Tickets",
+    "moveConfirm_few": "Déplacer {{count}} tickets",
+    "moveConfirm_many": "Déplacer {{count}} tickets",
     "moveSuccess_few": "{{count}} tickets déplacés",
     "moveSuccess_many": "{{count}} tickets déplacés",
     "handoff": {
@@ -1172,7 +1172,7 @@
     "boardPlaceholder": "Sélectionnez le tableau *",
     "assignTo": "Attribuer à",
     "addTeamMembers": "Ajouter des membres de l'équipe",
-    "statusPlaceholder": "Sélectionnez Statut *",
+    "statusPlaceholder": "Sélectionnez statut *",
     "priorityCalculated": "Priorité (calculée)",
     "showPriorityMatrix": "Afficher la matrice des priorités ITIL",
     "submit": "Ajouter un ticket",
@@ -1182,7 +1182,7 @@
     "continueEditing": "Continuer la modification",
     "clipboardDraftMessage": "Cette description de création rapide contient des images collées qui n'ont pas encore été jointes à un ticket enregistré. Continuer la modification ou supprimer les images préparées et fermer ?",
     "clipboardUploadSessionRequired": "Une session utilisateur est requise pour le téléchargement d’images dans le presse-papiers.",
-    "clipboardUploadFailed": "Le téléchargement de l'image du Presse-papiers a échoué.",
+    "clipboardUploadFailed": "Le téléchargement de l'image du presse-papiers a échoué.",
     "clipboardUploadPartialFailure": "Ticket créé, mais les images collées n'ont pas pu être jointes à la description.",
     "teamAssignmentPartialFailure": "Ticket créé mais l'affectation de l'équipe a échoué",
     "tagCreatePartialFailure_one": "Impossible de créer la balise {{count}}",
@@ -1229,7 +1229,7 @@
   "itil": {
     "calculatedPriority": "Priorité (calculée)",
     "selectImpactUrgency": "Sélectionner l'impact et l'urgence pour calculer la priorité",
-    "matrixTitle": "Matrice de priorités ITIL (Impact × Urgence)",
+    "matrixTitle": "Matrice de priorités ITIL (impact × urgence)",
     "impactHelp": "Combien d'utilisateurs/fonctions commerciales sont concernés ?",
     "urgencyHelp": "Dans combien de temps ce problème doit-il être résolu ?",
     "impactOptions": {
@@ -1247,7 +1247,7 @@
       "five": "5 - Faible (le travail se poursuit normalement)"
     },
     "matrixColumns": {
-      "one": "Haute Urgence (1)",
+      "one": "Haute urgence (1)",
       "two": "Urgence moyenne-élevée (2)",
       "three": "Urgence moyenne (3)",
       "four": "Urgence moyenne-faible (4)",
@@ -1263,24 +1263,24 @@
     "impact": "Impact",
     "urgency": "Urgence",
     "selectImpact": "Sélectionnez l'impact",
-    "selectUrgency": "Sélectionnez Urgence",
-    "calculatePrompt": "Sélectionnez Impact et Urgence pour calculer la priorité",
+    "selectUrgency": "Sélectionnez urgence",
+    "calculatePrompt": "Sélectionnez impact et urgence pour calculer la priorité",
     "explainer": {
       "impact": "Impact : combien d'utilisateurs/fonctions commerciales sont concernés ?",
       "urgency": "Urgence : dans combien de temps ce problème doit-il être résolu ?"
     },
     "impactLevels": {
-      "1": "1 - Élevé (Fonction commerciale critique affectée)",
-      "2": "2 - Moyen-Élevé (Fonction importante affectée)",
-      "3": "3 - Moyen (Fonction mineure affectée)",
-      "4": "4 - Moyen-Faible (impact minimal)",
-      "5": "5 - Faible (Aucun impact commercial)"
+      "1": "1 - Élevé (fonction commerciale critique affectée)",
+      "2": "2 - Moyen-élevé (fonction importante affectée)",
+      "3": "3 - Moyen (fonction mineure affectée)",
+      "4": "4 - Moyen-faible (impact minimal)",
+      "5": "5 - Faible (aucun impact commercial)"
     },
     "urgencyLevels": {
       "1": "1 - Élevé (le travail ne peut pas continuer)",
-      "2": "2 - Moyen-Élevé (Travail gravement altéré)",
+      "2": "2 - Moyen-élevé (travail gravement altéré)",
       "3": "3 - Moyen (le travail se poursuit avec des limites)",
-      "4": "4 - Moyen-Faible (Inconvénient mineur)",
+      "4": "4 - Moyen-faible (inconvénient mineur)",
       "5": "5 - Faible (le travail continue normalement)"
     },
     "priorityLevels": {
@@ -1301,7 +1301,7 @@
       "1": "Élevé\nUrgence (1)",
       "2": "Moyen-élevé\nUrgence (2)",
       "3": "Moyen\nUrgence (3)",
-      "4": "Moyen-Faible\nUrgence (4)",
+      "4": "Moyen-faible\nUrgence (4)",
       "5": "Faible\nUrgence (5)"
     },
     "notAssessed": "Non évalué",
@@ -1806,7 +1806,7 @@
   },
   "errors": {
     "clipboardUploadSessionRequired": "Une session utilisateur est requise pour le téléchargement d'images dans le presse-papiers.",
-    "clipboardUploadFailed": "Le téléchargement de l'image du Presse-papiers a échoué.",
+    "clipboardUploadFailed": "Le téléchargement de l'image du presse-papiers a échoué.",
     "createTicketFailed": "Échec de la création du ticket. Veuillez réessayer.",
     "loadBoardsFailed": "Échec du chargement des tableaux",
     "createCategoryFailed": "Échec de la création de la catégorie",
@@ -2038,7 +2038,7 @@
   },
   "details": {
     "bundle": {
-      "childrenDescription": "Les tickets enfants conservent leur statut actuel lors du regroupement. En mode Sync Updates, la fermeture ou la réouverture du maître ferme ou rouvre tous les enfants, les modifications de statut, d’assigné et de priorité sur le maître s’appliquent à eux, et leurs champs de workflow sont verrouillés. En mode Link Only, les enfants gèrent eux-mêmes leur statut, leur assigné et leur priorité. Les notes internes restent sur le maître.",
+      "childrenDescription": "Les tickets enfants conservent leur statut actuel lors du regroupement. En mode Sync updates, la fermeture ou la réouverture du maître ferme ou rouvre tous les enfants, les modifications de statut, d’assigné et de priorité sur le maître s’appliquent à eux, et leurs champs de workflow sont verrouillés. En mode Link only, les enfants gèrent eux-mêmes leur statut, leur assigné et leur priorité. Les notes internes restent sur le maître.",
       "title": "Groupe",
       "masterBanner": "Ce ticket est le maître d'un groupe ({{count}} enfants). Mode : {{mode}}.",
       "childLockedNotice": "Les champs de workflow sont verrouillés ; travaillez depuis le ticket maître.",
@@ -2079,8 +2079,8 @@
       "reopenMasterLabel": "Ajouter et rouvrir le ticket principal",
       "reopenMasterHelp": "Rouvre uniquement le ticket principal. Les tickets enfants déjà clôturés de ce groupe restent clôturés ; les notifications de réouverture et le SLA s’appliquent au ticket principal.",
       "closedMasterGating": "Les règles de clôture du tableau n’autorisent pas de tickets enfants ouverts sous un ticket principal clôturé ; il n’est donc pas possible de laisser le ticket principal clôturé.",
-      "modeSwitchDialogIntro": "Le ticket principal est clôturé. Choisissez ce qui doit arriver aux tickets enfants ouverts lorsque le groupe passe en Sync Updates.",
-      "modeSwitchConfirm": "Passer en Sync Updates",
+      "modeSwitchDialogIntro": "Le ticket principal est clôturé. Choisissez ce qui doit arriver aux tickets enfants ouverts lorsque le groupe passe en Sync updates.",
+      "modeSwitchConfirm": "Passer en Sync updates",
       "keepClosedSwitchLabel": "Passer et laisser le ticket principal clôturé",
       "keepClosedSwitchHelp": "Les tickets enfants ouverts restent ouverts avec leur propre horloge SLA. Le groupe sera signalé comme incohérent tant qu’ils ne sont pas résolus.",
       "applyResolutionSwitchLabel": "Passer et appliquer la résolution du ticket principal aux tickets enfants ouverts",

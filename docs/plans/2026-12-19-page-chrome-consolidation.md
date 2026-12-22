@@ -195,10 +195,10 @@ letter case changed: no wording, key or layout.
 
 | Measure | Start | After card 8 |
 |---|---|---|
-| English values in title case | 6,950 in 51 namespaces | 5,258 in 42 namespaces |
+| English values in title case | 6,948 in 51 namespaces | 5,258 in 42 namespaces |
 | In-code defaults that differ from the English value | 416 | 385 |
 
-The check in CI holds both counts per namespace and lets them only go down.
+CI checks each language and namespace separately. English also has a ceiling for defaults.
 
 ### Namespaces converted
 
@@ -206,9 +206,9 @@ The check in CI holds both counts per namespace and lets them only go down.
 |---|---|---|
 | `common` | 325 | 23 |
 | `features/tickets` | 402 | 19 |
-| `features/projects` | 373 | 23 |
+| `features/projects` | 372 | 23 |
 | `msp/clients` | 330 | 20 |
-| `msp/contacts` | 87 | 7 |
+| `msp/contacts` | 86 | 7 |
 | `msp/core` | 84 | 2 |
 | `msp/time-entry` | 64 | 0 |
 | `msp/dashboard` | 24 | 2 |
@@ -274,16 +274,73 @@ title-case tab name until part 2.
 - 'Mark as Inactive' in `deletionValidation.ts` is a token that
   `DeleteEntityDialog` compares; the screen shows the translated text.
 - Names saved as data keep their case: ticket and task statuses, interaction types,
-  the "Main Office" location, CSV column headers and the "New Task" template name.
+  the "Main Office" location, CSV column headers, the "New Task" template name,
+  the "No Status Specified" import column and the "Ad-hoc Entry" schedule title.
 
-### Other languages
+### Languages after review
 
-These translations copy English title case, counted against the English text before
-this card. They were not changed.
+The original `--locales` count compared each translation to the English at
+`fa064f5b9c` across the whole tree. It included proper names, quoted references
+and German nouns. The next two columns use the reviewed rules on the nine
+namespaces above. The last column counts candidates across all other namespaces.
+These still need review for names, saved values and local grammar.
 
-| Language | Values |
-|---|---|
-| Portuguese | 1,186 |
-| Italian | 774 |
-| Spanish | 753 |
-| French | 744 |
+| Language | Original matches | Before | After | Left for part 2 and why |
+|---|---:|---:|---:|---|
+| English | — | 1,690 | 0 | 5,258 outside scope |
+| Afrikaans | 453 | 3 | 0 | 325 outside scope. Preserve the capital after an initial ’n. |
+| Dutch | 711 | 52 | 0 | 589 outside scope. Check geographical adjectives. |
+| French | 744 | 59 | 0 | 591 outside scope. Preserve spaced guillemets and place names. |
+| Italian | 774 | 46 | 0 | 676 outside scope. Check abbreviations and keys. |
+| Polish | 730 | 51 | 0 | 743 outside scope. Preserve polite forms of address. |
+| Portuguese | 1,186 | 209 | 0 | 975 outside scope. Check plan names and product references. |
+| Spanish | 753 | 56 | 0 | 627 outside scope. Check named actions and keys. |
+| Swedish | 605 | 6 | 0 | 476 outside scope. Keep label starts inside ”quotes”. |
+| German | 3,655 | 11 for review | 11 for review | Manual review only. The English heuristic counts nouns. |
+
+The 482 translated edits and 1,690 English edits change case only. Two English
+values from the first pass were restored for the import column and the matching
+contact role examples. The reviewed counts exclude exceptions, including the
+following texts left for a person.
+
+- French `features/tickets:dashboard.allMatchingSelected_one` contains “votre Les
+  filtres”. This needs a wording decision. In `msp/clients:quickAddClient.websiteUrl`,
+  “Web” may be a proper name.
+- Polish `msp/clients:clientServiceOverlapMatrix.legendTitle` has “Matrixa”, which
+  may be a name. `clientContractLineGuide.troubleshooting.issueReportingItem1`
+  mentions the identifier `Contract_line_id`. Confirm the identifier before editing.
+- Portuguese `common:pages.errors.teamsTabUnavailable` uses “Equipes” where other
+  messages name Teams. In `msp/clients:clientContractLineGuide.scenarios`,
+  `scenario1Title` and `scenario3Title` may use “Bucket” as a plan name.
+- Italian `common:clients.validation.companySize.invalid` and
+  `clients.validation.annualRevenue.invalid` use “Mln” in quoted input examples.
+  Confirm the accepted abbreviation before changing those examples.
+
+#### German labels for human review
+
+German files are unchanged. Compare the terms in `tools/i18n/de/glossary.json`
+in context. “zum Bearbeiten” and “Ohne Speichern verlassen” use nominalised
+verbs and need no change.
+
+| Keys | Text to review | Reason |
+|---|---|---|
+| `features/tickets:itil.impactOptions.two`, `urgencyOptions.two`, `impactLevels.2`, `urgencyLevels.2` under `itil` | Mittel-Hoch | The second adjective is lower case in the matrix axes. |
+| The same four paths with `four` or `4` | Mittel-Niedrig | Same distinction between a label and an adjective. |
+| `features/tickets:responseState.awaitingInternal` | Warten auf Intern | Check whether “Intern” names a status. |
+| `msp/clients:clientsPage.selectedSingle` and `selectedPlural` | {{count}} Ausgewählt | The participle follows a count. |
+
+#### Part 2 workflow
+
+1. Record `--locales af,de,es,fr,it,nl,pl,pt,sv` before changing English. Run
+   `node tools/i18n/sentence-case.cjs --report <language> <namespace>` for English
+   and each non-German translation. Use whole namespaces.
+2. Review phrases, calendar terms, keyboard keys, proper names and references
+   in each language. Pin shared and local exceptions in `sentence-case-names.json`.
+   Keep saved names, CSV samples, customer documents and uncertain labels intact.
+   List uncertain keys and reasons. Review German separately with its glossary.
+3. Run `--write <language> <namespace>` for each reviewed language. Check defaults
+   and menu comparisons for English, update translated assertions, and compare
+   keys, placeholders and case-folded text. Generate pseudo-locales from English.
+4. Run `node scripts/validate-translations.cjs`, `node tools/i18n/audit-all.cjs`,
+   `node scripts/find-missing-i18n-keys.cjs` and the i18n self-tests. Review the
+   changes from `--write-baseline`, run `--check`, and record counts by language.

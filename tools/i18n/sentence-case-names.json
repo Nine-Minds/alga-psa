@@ -1,6 +1,5 @@
 {
   "names": [
-    "Afrikaans",
     "AI Assistant add-on",
     "Alga",
     "Alt",
@@ -8,8 +7,6 @@
     "Android",
     "App Store",
     "Apple",
-    "April",
-    "August",
     "Australian",
     "Autotask",
     "Avery",
@@ -27,20 +24,12 @@
     "Community Edition",
     "Ctrl",
     "Datto",
-    "December",
-    "Dutch",
-    "English",
     "Enterprise Edition",
     "Entra",
     "Essentials",
     "Excel",
-    "February",
-    "French",
     "Freshdesk",
-    "Fri",
-    "Friday",
     "Galaxy Store",
-    "German",
     "Gmail",
     "Google",
     "Google Calendar",
@@ -53,17 +42,12 @@
     "Huntress",
     "Indian",
     "Intuit",
-    "Italian",
-    "January",
     "Japanese",
     "Java",
     "Jira",
-    "July",
-    "June",
     "Kanban",
     "Keycloak",
     "Linux",
-    "March",
     "Markdown",
     "Microsoft",
     "Microsoft 365 Lighthouse",
@@ -73,19 +57,13 @@
     "Microsoft Outlook",
     "Microsoft Partner Center",
     "Microsoft Teams",
-    "Mon",
-    "Monday",
     "Namecheap",
     "New York",
     "Nine Minds",
-    "November",
-    "October",
     "Office 365",
     "Outlook",
     "Partner Center",
     "Play Store",
-    "Polish",
-    "Portuguese",
     "press Enter",
     "Press Enter",
     "Pro",
@@ -96,28 +74,20 @@
     "Safari/Edge",
     "Salesbuildr",
     "Samsung Knox",
-    "Saturday",
-    "September",
     "Shift",
     "Slack",
     "Snipe-IT",
     "Solo",
-    "Spanish",
     "Stripe",
-    "Sunday",
-    "Swedish",
     "Swiss",
     "Tab key",
     "Tactical",
     "Tanium",
     "Temporal",
-    "Thursday",
-    "Tuesday",
     "Ubuntu",
     "United Kingdom",
     "United States",
     "Vim",
-    "Wednesday",
     "Windows",
     "Xcitium",
     "Xero",
@@ -200,6 +170,515 @@
     },
     "projects": {
       "errors.statusUpdate.emailNotConfigured": ["Settings"]
+    }
+  },
+  "localizedNames": {
+    "en": ["Afrikaans", "April", "August", "December", "Dutch", "English", "February", "French", "Fri", "Friday", "German", "Italian", "January", "July", "June", "March", "May", "Mon", "Monday", "November", "October", "Polish", "Portuguese", "Saturday", "September", "Spanish", "Sunday", "Swedish", "Thursday", "Tuesday", "Wednesday"],
+    "all": ["AI Assistant", "AlgaPSA Mobile", "Enter", "Outlook Calendar", "Teams"],
+    "af": ["Afrikaans", "April", "Augustus", "Australiese", "Boole", "Brasiliaanse", "Brasilië", "Britse", "Desember", "Dinsdag", "Donderdag", "Duits", "Duitse", "Edge", "Engels", "Februarie", "Frans", "Franse", "Indiese", "Italiaans", "Italiaanse", "Januarie", "Japannese", "Julie", "Junie", "Kalifornië", "Kanadese", "Kanbanbord", "Maandag", "Maart", "Mei", "Nederlands", "Nederlandse", "November", "Oktober", "Pools", "Portugees", "Saterdag", "September", "Sondag", "Spaans", "Spaanse", "Sweeds", "Switserse", "Vrydag", "Woensdag"],
+    "es": ["Brasil", "California", "Cco", "Mayús"],
+    "fr": ["Brésil", "Californie", "Cci", "Enterprise", "Maj", "États-Unis"],
+    "it": ["Brasile", "California", "Ccn", "Maiusc", "Mln"],
+    "nl": ["Australische", "Braziliaanse", "Brazilië", "Britse", "Californië", "Canadese", "Duitse", "Franse", "Indiase", "Italiaanse", "Japanse", "Nederlandse", "Spaanse", "Zwitserse"],
+    "pl": ["Brazylia", "Ciebie", "Cię", "Dw", "Kalifornii", "Kanbana", "Twoja", "Twoje", "Twojego", "Twojej", "Twoją", "Ty", "Udw"],
+    "pt": ["Brasil", "Califórnia", "Cco"],
+    "sv": ["Brasilien", "Kalifornien", "Skift"]
+  },
+  "translationKeep": {
+    "common": {
+      "surveys.settings.templateForm.placeholders.ratingLabels": "*"
+    },
+    "features/projects": {
+      "import.noStatusSpecified": "*",
+      "templates.editor.newTaskFallback": "*"
+    },
+    "features/tickets": {
+      "details.bundle.childrenDescription": ["Sync", "Link"],
+      "details.bundle.modeSwitchConfirm": ["Sync"],
+      "details.bundle.modeSwitchDialogIntro": ["Sync"]
+    },
+    "msp/contacts": {
+      "csvTemplate.*": "*"
+    }
+  },
+  "localizedKeep": {
+    "af": {
+      "common": {
+        "clients.locations.form.locationNameHelper": ["Pakhuis"],
+        "clients.locations.form.placeholder.locationName": ["Pakhuis"],
+        "pages.mcpAuthorize.consentScope": ["Instellings"],
+        "timezonePicker.regions.Atlantic": ["Oseaan"],
+        "timezonePicker.regions.Indian": ["Oseaan"],
+        "timezonePicker.regions.Pacific": ["Oseaan"]
+      },
+      "features/projects": {
+        "quickAddStatus.namePlaceholder": ["Hersiening", "Klaar"],
+        "settings.statuses.no_statuses_available_hint": ["Instellings"],
+        "settings.statuses.status_name_placeholder": ["Geblokkeer"],
+        "staging.overrideMessage": ["As"]
+      },
+      "features/tickets": {
+        "recurring.assetRule.preview.everyClientNote": ["Kliënte"],
+        "settings.display.countryDrivesFormat": ["Instellings"]
+      },
+      "msp/clients": {
+        "clientDetails.checklists.description": ["Instellings"],
+        "clientLocations.locationNamePlaceholder": ["Pakhuis"],
+        "clients.locations.form.locationNameHelper": ["Pakhuis"],
+        "clients.locations.form.placeholder.locationName": ["Pakhuis"],
+        "taxSettingsForm.taxSourceHelp": ["Rekeningadministrasie", "Instellings"]
+      },
+      "msp/core": {
+        "telephony.incomingCall.discardNotesWarning": ["Maak"],
+        "telephony.quickCall.ticketExists": ["Stoor"]
+      },
+      "msp/time-entry": {
+        "launch.noPeriods": ["Instellings"]
+      }
+    },
+    "es": {
+      "common": {
+        "clients.locations.form.locationNameHelper": ["Almacén"],
+        "clients.locations.form.placeholder.locationName": ["Almacén"],
+        "labels.layout.letter-2x5": ["Carta"],
+        "labels.layout.letter-full": ["Carta"],
+        "pages.mcpAuthorize.consentScope": ["Configuración"],
+        "timezonePicker.regions.Indian": ["Índico"]
+      },
+      "features/projects": {
+        "billing.schedule.productsMovedToHold": ["En"],
+        "clientPortal.showBudgetHoursDescription": ["Horas"],
+        "materials.productsMovedToHoldOnClose": ["En"],
+        "quickAddStatus.namePlaceholder": ["Revisión", "Completado"],
+        "settings.statuses.delete_scope_help": ["Biblioteca"],
+        "settings.statuses.fork_message": ["Valores"],
+        "settings.statuses.no_statuses_available_hint": ["Configuración"],
+        "settings.statuses.rename_impact_keeping": ["Biblioteca"],
+        "settings.statuses.status_name_placeholder": ["Bloqueado"],
+        "smartSearch.addOnRequired": ["Asistente"],
+        "staging.overrideMessage": ["Instalar"],
+        "taskForm.documentCleanupFailure": ["Documentos"],
+        "taskForm.keepUploadedDocumentsMessage": ["Documentos"],
+        "templates.create.categoryPlaceholder": ["Implementación"],
+        "templates.wizard.basics.categoryPlaceholder": ["Infraestructura", "Consultoría"],
+        "templates.wizard.basics.namePlaceholder": ["Migración"],
+        "templates.wizard.phases.phaseNamePlaceholder": ["Desarrollo", "Pruebas"]
+      },
+      "features/tickets": {
+        "categoryPicker.excludingNoCategory": ["Sin"],
+        "conversation.ccBccNotSentOnInternal": ["Interna"],
+        "recurring.assetRule.preview.everyClientNote": ["Clientes"],
+        "settings.display.countryDrivesFormat": ["Configuración"],
+        "settings.display.defaultReplyInternalDescription": ["Cliente"],
+        "smartSearch.addOnRequired": ["Asistente"],
+        "templates.editor.fromTicket": ["Guardar"],
+        "bulk.bundle.childrenDescription": ["Sync"]
+      },
+      "msp/clients": {
+        "clientBillingProfiles.addPlaceholder": ["Norte"],
+        "clientDetails.checklists.description": ["Configuración"],
+        "taxSettingsForm.taxSourceHelp": ["Facturación", "Configuración"],
+        "clientContractLineGuide.bestPractices.minimizeOverlapsItem1": ["Matriz"],
+        "clientsPage.defaultClientDeleteError": ["Configuración"]
+      },
+      "msp/contacts": {
+        "contactPortalTab.portalAdmin.helper": ["Administrador", "Usuario"],
+        "contactPortalTab.toast.errors.noDefaultClient": ["Configuración"]
+      },
+      "msp/core": {
+        "marketing.calendar.emptyBody": ["Publicaciones"],
+        "marketing.channels.dialog.namePlaceholder": ["Robert"],
+        "marketing.content.emptyBody": ["Publicaciones"],
+        "marketing.posts.createDialog.noChannels": ["Canales"],
+        "telephony.incomingCall.discardNotesWarning": ["Descartar"],
+        "telephony.quickCall.ticketExists": ["Guardar"],
+        "header.quickAsk.shortcutHint": ["Quick"]
+      },
+      "msp/time-entry": {
+        "addWorkItemDialog.close": ["Agregar"],
+        "addWorkItemDialog.focus": ["Agregar"],
+        "launch.noPeriods": ["Configuración"],
+        "suggestions.description": ["Registrar"],
+        "timeSheetClient.reopen.message": ["Cambios"]
+      },
+      "projects": {
+        "errors.statusUpdate.emailNotConfigured": ["Configuración"]
+      }
+    },
+    "fr": {
+      "common": {
+        "emailRecipients.placeholder": ["Entrée"],
+        "labels.layout.letter-2x5": ["Lettre"],
+        "labels.layout.letter-full": ["Lettre"],
+        "pages.mcpAuthorize.consentScope": ["Paramètres"],
+        "timezonePicker.regions.Indian": ["Indien"]
+      },
+      "features/projects": {
+        "bulk.tags.placeholder": ["Entrée"],
+        "clientPortal.showBudgetHoursDescription": ["Heures"],
+        "quickAddStatus.namePlaceholder": ["Révision", "Terminé"],
+        "settings.statuses.delete_scope_help": ["Bibliothèque"],
+        "settings.statuses.no_statuses_available_hint": ["Paramètres"],
+        "settings.statuses.rename_impact_keeping": ["Bibliothèque"],
+        "settings.statuses.status_name_placeholder": ["Bloqué"],
+        "smartSearch.addOnRequired": ["Assistant"],
+        "staging.overrideMessage": ["Installer"],
+        "taskForm.documentCleanupFailure": ["Documents"],
+        "taskForm.keepUploadedDocumentsMessage": ["Documents"],
+        "templates.create.categoryPlaceholder": ["Mise"],
+        "templates.wizard.basics.categoryPlaceholder": ["Infrastructure", "Conseil"],
+        "templates.wizard.basics.namePlaceholder": ["Migration"],
+        "templates.wizard.phases.phaseNamePlaceholder": ["Développement", "Tests"]
+      },
+      "features/tickets": {
+        "activityTimeline.comment.actor": ["Conversation"],
+        "bulk.tags.placeholder": ["Entrée"],
+        "categoryPicker.excludingNoCategory": ["Aucune"],
+        "conversation.ccBccNotSentOnInternal": ["Interne"],
+        "recurring.assetRule.preview.everyClientNote": ["Clients"],
+        "settings.display.countryDrivesFormat": ["Paramètres"],
+        "settings.display.defaultReplyInternalDescription": ["Interne", "Client"],
+        "settings.display.defaultReplyInternalLabel": ["Interne"],
+        "smartSearch.addOnRequired": ["Assistant"],
+        "templates.editor.fromTicket": ["Enregistrer"],
+        "dashboard.allMatchingSelected_one": ["Les"],
+        "bulk.bundle.childrenDescription": ["Sync"]
+      },
+      "msp/clients": {
+        "clientBillingProfiles.addPlaceholder": ["Nord"],
+        "clientDetails.checklists.description": ["Paramètres"],
+        "taxSettingsForm.taxSourceHelp": ["Facturation", "Paramètres"],
+        "quickAddClient.websiteUrl": ["Web"]
+      },
+      "msp/contacts": {
+        "contactPortalTab.portalAdmin.helper": ["Administrateur", "Utilisateur"]
+      },
+      "msp/core": {
+        "marketing.calendar.emptyBody": ["Publications"],
+        "marketing.channels.dialog.namePlaceholder": ["Robert"],
+        "marketing.content.emptyBody": ["Publications"],
+        "marketing.posts.createDialog.noChannels": ["Canaux"],
+        "telephony.incomingCall.discardNotesWarning": ["Fermer"],
+        "telephony.quickCall.ticketExists": ["Enregistrer"],
+        "header.quickAsk.shortcutHint": ["Quick"]
+      },
+      "msp/time-entry": {
+        "launch.noPeriods": ["Paramètres"],
+        "suggestions.description": ["Saisir"],
+        "timeSheetClient.reopen.message": ["Modifications"]
+      }
+    },
+    "it": {
+      "common": {
+        "clients.locations.form.locationNameHelper": ["Magazzino"],
+        "clients.locations.form.placeholder.locationName": ["Magazzino"],
+        "emailRecipients.placeholder": ["Invio"],
+        "labels.layout.letter-2x5": ["Lettera"],
+        "labels.layout.letter-full": ["Lettera"],
+        "pages.mcpAuthorize.consentScope": ["Impostazioni"],
+        "timezonePicker.regions.Indian": ["Indiano"]
+      },
+      "features/projects": {
+        "billing.schedule.productsMovedToHold": ["In"],
+        "bulk.tags.placeholder": ["Invio"],
+        "clientPortal.showBudgetHoursDescription": ["Ore"],
+        "materials.productsMovedToHoldOnClose": ["In"],
+        "quickAddStatus.namePlaceholder": ["Revisione", "Completato"],
+        "settings.statuses.delete_scope_help": ["Libreria"],
+        "settings.statuses.no_statuses_available_hint": ["Impostazioni"],
+        "settings.statuses.rename_impact_keeping": ["Libreria"],
+        "settings.statuses.status_name_placeholder": ["Bloccato"],
+        "smartSearch.addOnRequired": ["Assistente"],
+        "staging.overrideMessage": ["Installare"],
+        "taskForm.documentCleanupFailure": ["Documenti"],
+        "taskForm.keepUploadedDocumentsMessage": ["Documenti"],
+        "templates.create.categoryPlaceholder": ["Configurazione"],
+        "templates.wizard.basics.categoryPlaceholder": ["Infrastruttura", "Consulenza"],
+        "templates.wizard.basics.namePlaceholder": ["Migrazione"],
+        "templates.wizard.phases.phaseNamePlaceholder": ["Sviluppo", "Test"]
+      },
+      "features/tickets": {
+        "activityTimeline.comment.actor": ["Conversazione"],
+        "bulk.tags.placeholder": ["Invio"],
+        "categoryPicker.excludingNoCategory": ["Nessuna"],
+        "conversation.ccBccNotSentOnInternal": ["Interna"],
+        "recurring.assetRule.preview.everyClientNote": ["Clienti"],
+        "settings.display.countryDrivesFormat": ["Impostazioni"],
+        "settings.display.defaultReplyInternalDescription": ["Cliente"],
+        "smartSearch.addOnRequired": ["Assistente"],
+        "templates.editor.fromTicket": ["Salva"],
+        "bulk.bundle.childrenDescription": ["Sync"]
+      },
+      "msp/clients": {
+        "clientBillingProfiles.addPlaceholder": ["Nord"],
+        "clientDetails.checklists.description": ["Impostazioni"],
+        "taxSettingsForm.taxSourceHelp": ["Impostazioni", "Fatturazione"]
+      },
+      "msp/contacts": {
+        "contactDetailsEdit.fields.rolePlaceholder": ["Developer"],
+        "contactPortalTab.portalAdmin.helper": ["Amministratore", "Utente"],
+        "quickAddContact.fields.rolePlaceholder": ["Developer"],
+        "contactPortalTab.toast.errors.noDefaultClient": ["Impostazioni"]
+      },
+      "msp/core": {
+        "marketing.calendar.emptyBody": ["Post"],
+        "marketing.channels.dialog.namePlaceholder": ["Robert"],
+        "marketing.content.emptyBody": ["Post"],
+        "marketing.posts.createDialog.noChannels": ["Canali"],
+        "telephony.incomingCall.discardNotesWarning": ["Chiudi"],
+        "telephony.quickCall.ticketExists": ["Salva"],
+        "header.quickAsk.shortcutHint": ["Quick"]
+      },
+      "msp/time-entry": {
+        "addWorkItemDialog.close": ["Aggiungi"],
+        "addWorkItemDialog.focus": ["Aggiungi"],
+        "launch.noPeriods": ["Impostazioni"],
+        "suggestions.description": ["Registra"],
+        "timeSheetClient.reopen.message": ["Modifiche"]
+      },
+      "projects": {
+        "errors.statusUpdate.emailNotConfigured": ["Impostazioni"]
+      }
+    },
+    "nl": {
+      "common": {
+        "clients.locations.form.locationNameHelper": ["Magazijn"],
+        "clients.locations.form.placeholder.locationName": ["Magazijn"],
+        "pages.mcpAuthorize.consentScope": ["Instellingen"],
+        "timezonePicker.regions.Atlantic": ["Oceaan"],
+        "timezonePicker.regions.Indian": ["Oceaan"],
+        "timezonePicker.regions.Pacific": ["Oceaan"]
+      },
+      "features/projects": {
+        "billing.schedule.productsMovedToHold": ["Aangehouden"],
+        "clientPortal.showBudgetHoursDescription": ["Budget"],
+        "materials.productsMovedToHoldOnClose": ["Aangehouden"],
+        "quickAddStatus.namePlaceholder": ["Review", "Voltooid"],
+        "settings.statuses.delete_scope_help": ["Taakstatusbibliotheek"],
+        "settings.statuses.no_statuses_available_hint": ["Instellingen"],
+        "settings.statuses.rename_impact_keeping": ["Taakstatusbibliotheek"],
+        "settings.statuses.status_name_placeholder": ["In", "Geblokkeerd"],
+        "staging.overrideMessage": ["Toch"],
+        "taskForm.documentCleanupFailure": ["Documenten"],
+        "taskForm.keepUploadedDocumentsMessage": ["Documenten"],
+        "templates.wizard.tasks.taskNamePlaceholder": ["Ontwerpdatabaseschema"]
+      },
+      "features/tickets": {
+        "activityTimeline.comment.actor": ["Gesprek"],
+        "categoryPicker.excludingNoCategory": ["Geen"],
+        "conversation.ccBccNotSentOnInternal": ["Intern"],
+        "recurring.assetRule.preview.everyClientNote": ["Klanten"],
+        "settings.display.countryDrivesFormat": ["Instellingen"],
+        "settings.display.defaultReplyInternalDescription": ["Intern", "Klant"],
+        "settings.display.defaultReplyInternalLabel": ["Intern"],
+        "templates.editor.fromTicket": ["Opslaan"],
+        "bulk.bundle.childrenDescription": ["Sync"]
+      },
+      "msp/clients": {
+        "clientBillingProfiles.addPlaceholder": ["Noord"],
+        "clientDetails.checklists.description": ["Instellingen"],
+        "taxSettingsForm.taxSourceHelp": ["Facturering", "Factureringsinstellingen"],
+        "clientContractLineGuide.bestPractices.minimizeOverlapsItem1": ["Service"],
+        "clientsPage.defaultClientDeleteError": ["Algemene"]
+      },
+      "msp/contacts": {
+        "contactDetailsEdit.fields.rolePlaceholder": ["Developer"],
+        "contactPortalTab.portalAdmin.helper": ["Klantbeheerder", "Klantgebruiker"],
+        "quickAddContact.fields.rolePlaceholder": ["Developer"],
+        "contactPortalTab.toast.errors.noDefaultClient": ["Algemene"]
+      },
+      "msp/core": {
+        "marketing.calendar.emptyBody": ["Berichten"],
+        "marketing.content.emptyBody": ["Berichten"],
+        "marketing.posts.createDialog.noChannels": ["Kanalen"],
+        "telephony.incomingCall.discardNotesWarning": ["Sluiten"],
+        "telephony.quickCall.ticketExists": ["Opslaan"],
+        "header.quickAsk.shortcutHint": ["Quick"]
+      },
+      "msp/time-entry": {
+        "launch.noPeriods": ["Instellingen"],
+        "managerDashboard.access.goToTeamSettings": ["Teaminstellingen"],
+        "suggestions.description": ["Tijd"],
+        "timeSheetClient.reopen.message": ["Wijzigingen"]
+      },
+      "projects": {
+        "errors.statusUpdate.emailNotConfigured": ["Instellingen"]
+      }
+    },
+    "pl": {
+      "common": {
+        "clients.locations.form.locationNameHelper": ["Magazyn"],
+        "clients.locations.form.placeholder.locationName": ["Magazyn"],
+        "labels.layout.letter-2x5": ["Letter"],
+        "labels.layout.letter-full": ["Letter"],
+        "pages.mcpAuthorize.consentScope": ["Ustawienia"],
+        "timezonePicker.regions.Indian": ["Indyjski"]
+      },
+      "features/projects": {
+        "billing.schedule.productsMovedToHold": ["Wstrzymane"],
+        "clientPortal.showBudgetHoursDescription": ["Godziny"],
+        "materials.productsMovedToHoldOnClose": ["Wstrzymane"],
+        "quickAddStatus.namePlaceholder": ["Przegląd", "Zakończone"],
+        "settings.statuses.delete_scope_help": ["Bibliotece"],
+        "settings.statuses.no_statuses_available_hint": ["Ustawieniach"],
+        "settings.statuses.rename_impact_keeping": ["Biblioteki"],
+        "settings.statuses.status_name_placeholder": ["Zablokowane"],
+        "smartSearch.addOnRequired": ["Asystent"],
+        "staging.overrideMessage": ["Instalacja"],
+        "taskForm.documentCleanupFailure": ["Dokumentach"],
+        "taskForm.keepUploadedDocumentsMessage": ["Dokumenty"],
+        "templates.wizard.basics.categoryPlaceholder": ["Infrastruktura", "Doradztwo"]
+      },
+      "features/tickets": {
+        "activityTimeline.comment.actor": ["Rozmowa"],
+        "conversation.ccBccNotSentOnInternal": ["Wewnętrzna"],
+        "recurring.assetRule.preview.everyClientNote": ["Klienci"],
+        "settings.display.countryDrivesFormat": ["Ustawienia"],
+        "smartSearch.addOnRequired": ["Asystent"],
+        "templates.editor.fromTicket": ["Zapisz"],
+        "bulk.bundle.childrenDescription": ["Sync"]
+      },
+      "msp/clients": {
+        "clientBillingProfiles.addPlaceholder": ["Północ"],
+        "clientDetails.checklists.description": ["Ustawienia"],
+        "clients.locations.form.locationNameHelper": ["Magazyn"],
+        "taxSettingsForm.taxSourceHelp": ["Rozliczenia", "Ustawienia"],
+        "clientServiceOverlapMatrix.legendTitle": ["Matrixa"],
+        "clientContractLineGuide.troubleshooting.issueReportingItem1": ["Contract_line_id"],
+        "clientsPage.defaultClientDeleteError": ["Ustawieniach"]
+      },
+      "msp/contacts": {
+        "contactDetailsEdit.fields.rolePlaceholder": ["Developer"],
+        "contactPortalTab.portalAdmin.helper": ["Administratora", "Użytkownika"],
+        "quickAddContact.fields.rolePlaceholder": ["Developer"]
+      },
+      "msp/core": {
+        "marketing.calendar.emptyBody": ["Wpisy"],
+        "marketing.channels.dialog.namePlaceholder": ["Roberta"],
+        "marketing.content.emptyBody": ["Wpisy"],
+        "marketing.posts.createDialog.noChannels": ["Kanały"],
+        "telephony.incomingCall.discardNotesWarning": ["Zamknij"],
+        "telephony.quickCall.ticketExists": ["Zapisz"]
+      },
+      "msp/time-entry": {
+        "launch.noPeriods": ["Ustawienia"],
+        "managerDashboard.access.goToTeamSettings": ["Ustawień"],
+        "suggestions.description": ["Zarejestruj"]
+      },
+      "projects": {
+        "errors.statusUpdate.emailNotConfigured": ["Ustawieniach"]
+      }
+    },
+    "pt": {
+      "common": {
+        "labels.layout.letter-2x5": ["Letter"],
+        "labels.layout.letter-full": ["Letter"],
+        "labels.paper.legal": ["Legal"],
+        "labels.paper.letter": ["Letter"],
+        "pages.mcpAuthorize.consentScope": ["Configurações"],
+        "statusDialog.namePlaceholder": ["Em"],
+        "pages.errors.teamsTabUnavailable": ["Equipes"]
+      },
+      "features/projects": {
+        "billing.schedule.productsMovedToHold": ["Em"],
+        "clientPortal.showBudgetHoursDescription": ["Orçamento"],
+        "materials.productsMovedToHoldOnClose": ["Em"],
+        "quickAddStatus.namePlaceholder": ["Em", "Revisão", "Concluído"],
+        "settings.statuses.delete_scope_help": ["Biblioteca"],
+        "settings.statuses.no_statuses_available_hint": ["Configurações"],
+        "settings.statuses.rename_impact_keeping": ["Biblioteca"],
+        "smartSearch.addOnRequired": ["Assistente"],
+        "staging.overrideMessage": ["Instalar"],
+        "taskForm.documentCleanupFailure": ["Documentos"],
+        "taskForm.keepUploadedDocumentsMessage": ["Documentos"],
+        "templates.wizard.basics.categoryPlaceholder": ["Desenvolvimento", "Infraestrutura", "Consultoria"]
+      },
+      "features/tickets": {
+        "conversation.ccBccNotSentOnInternal": ["Interna"],
+        "recurring.assetRule.preview.everyClientNote": ["Clientes"],
+        "settings.display.countryDrivesFormat": ["Configurações"],
+        "settings.display.defaultReplyInternalDescription": ["Cliente"],
+        "smartSearch.addOnRequired": ["Assistente"],
+        "templates.editor.fromTicket": ["Guardar"],
+        "bulk.bundle.childrenDescription": ["Sync"]
+      },
+      "msp/clients": {
+        "clientBillingProfiles.addPlaceholder": ["Norte"],
+        "clientDetails.checklists.description": ["Configurações"],
+        "taxSettingsForm.taxSourceHelp": ["Configurações", "Faturamento"],
+        "clientContractLineGuide.bestPractices.minimizeOverlapsItem1": ["Matriz"],
+        "clientContractLineGuide.scenarios.scenario1Title": ["Bucket"],
+        "clientContractLineGuide.scenarios.scenario3Title": ["Bucket"],
+        "clientsPage.defaultClientDeleteError": ["Configurações"]
+      },
+      "msp/contacts": {
+        "contactPortalTab.toast.errors.noDefaultClient": ["Configurações"]
+      },
+      "msp/core": {
+        "marketing.calendar.emptyBody": ["Publicações"],
+        "marketing.channels.dialog.namePlaceholder": ["Robert"],
+        "marketing.content.emptyBody": ["Publicações"],
+        "marketing.posts.createDialog.noChannels": ["Canais"],
+        "telephony.incomingCall.discardNotesWarning": ["Dispensar"],
+        "telephony.quickCall.ticketExists": ["Salvar"],
+        "header.quickAsk.shortcutHint": ["Quick"]
+      },
+      "msp/time-entry": {
+        "addWorkItemDialog.focus": ["Adicionar"],
+        "launch.noPeriods": ["Configurações"],
+        "suggestions.description": ["Registrar"],
+        "timeSheetClient.reopen.message": ["Alterações"]
+      },
+      "projects": {
+        "errors.statusUpdate.emailNotConfigured": ["Configurações"]
+      }
+    },
+    "sv": {
+      "common": {
+        "emailRecipients.placeholder": ["Retur"],
+        "pages.mcpAuthorize.consentScope": ["Inställningar"]
+      },
+      "features/projects": {
+        "quickAddStatus.namePlaceholder": ["Granskning", "Klar"],
+        "settings.statuses.no_statuses_available_hint": ["Inställningar"],
+        "settings.statuses.status_name_placeholder": ["Blockerad"],
+        "staging.overrideMessage": ["Att"],
+        "taskForm.documentCleanupFailure": ["Dokument"],
+        "taskForm.keepUploadedDocumentsMessage": ["Dokument"]
+      },
+      "features/tickets": {
+        "conversation.ccBccNotSentOnInternal": ["Intern"],
+        "recurring.assetRule.preview.everyClientNote": ["Kunder"],
+        "settings.display.countryDrivesFormat": ["Inställningar"],
+        "settings.display.defaultReplyInternalDescription": ["Kund"],
+        "templates.editor.fromTicket": ["Spara"],
+        "bulk.bundle.childrenDescription": ["Sync"]
+      },
+      "msp/clients": {
+        "clientDetails.checklists.description": ["Inställningar"],
+        "taxSettingsForm.taxSourceHelp": ["Fakturering", "Faktureringsinställningar"],
+        "clientsPage.defaultClientDeleteError": ["Allmänna"]
+      },
+      "msp/contacts": {
+        "contactPortalTab.portalAdmin.helper": ["Kundadministratör", "Kundanvändare"],
+        "contactPortalTab.toast.errors.noDefaultClient": ["Allmänna"]
+      },
+      "msp/core": {
+        "marketing.calendar.emptyBody": ["Inlägg"],
+        "marketing.content.emptyBody": ["Inlägg"],
+        "marketing.posts.createDialog.noChannels": ["Kanaler"],
+        "telephony.incomingCall.discardNotesWarning": ["Stäng"],
+        "telephony.quickCall.ticketExists": ["Spara"],
+        "header.quickAsk.shortcutHint": ["Fråga"]
+      },
+      "msp/time-entry": {
+        "launch.noPeriods": ["Inställningar"],
+        "suggestions.description": ["Logga"],
+        "timeSheetClient.reopen.message": ["Ändringar"]
+      },
+      "projects": {
+        "errors.statusUpdate.emailNotConfigured": ["Inställningar"]
+      }
     }
   }
 }

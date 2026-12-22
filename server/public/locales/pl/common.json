@@ -351,7 +351,7 @@
   },
   "tickets": {
     "responseSource": {
-      "clientPortal": "Otrzymano przez Portal Klienta",
+      "clientPortal": "Otrzymano przez portal klienta",
       "inboundEmail": "Otrzymano przez e-mail"
     },
     "origin": {
@@ -393,7 +393,7 @@
       "cleared": "Preferencja językowa wyczyszczona. Używanie języka domyślnego...",
       "updating": "Aktualizowanie preferencji językowych...",
       "notSet": "Nie ustawiono",
-      "notSetWithSource": "Nie ustawiono (Używa {{source}}: {{languageName}} - {{locale}})",
+      "notSetWithSource": "Nie ustawiono (używa {{source}}: {{languageName}} - {{locale}})",
       "source": {
         "client": "domyślne klienta",
         "tenant": "domyślne tenanta",

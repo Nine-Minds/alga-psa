@@ -75,9 +75,9 @@ describe('ticket bundle status propagation copy contract', () => {
         expect(json.bulk.bundleSyncUpdatesHelp).not.toBe(english.bulk.bundleSyncUpdatesHelp);
         expect(json.bulk.bundle.syncUpdatesHelp).not.toBe(english.bulk.bundle.syncUpdatesHelp);
         expect(json.details.bundle.childrenDescription).not.toBe(english.details.bundle.childrenDescription);
-        // The panel copy names both modes (product terms stay untranslated).
-        expect(json.details.bundle.childrenDescription).toContain('Sync Updates');
-        expect(json.details.bundle.childrenDescription).toContain('Link Only');
+        // The panel names both modes. German keeps its existing spelling.
+        expect(json.details.bundle.childrenDescription).toContain(locale === 'de' ? 'Sync Updates' : 'Sync updates');
+        expect(json.details.bundle.childrenDescription).toContain(locale === 'de' ? 'Link Only' : 'Link only');
       }
     }
   });

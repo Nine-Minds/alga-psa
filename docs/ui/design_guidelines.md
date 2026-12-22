@@ -218,7 +218,7 @@ ratchets' own tests.
 | `custom-rules/ui-page-heading` | `<h1>` | `PageHeader` | same file |
 | `custom-rules/ui-raw-button` | `<button>` | `Button` | same file |
 | `tools/i18n/check-chrome-labels.cjs` | English values outside `common.json` that read "Save", "Save changes", "Saving…" or "Cancel", start with the word "Back", or contain "←" (any letter case) | `common:actions.*` | per namespace, `tools/i18n/chrome-labels-baseline.json` |
-| `tools/i18n/sentence-case.cjs --check` | English values in title case, and `t()` defaults that differ from the English value of their key | See [Capitalisation](#capitalisation) | per namespace, `tools/i18n/sentence-case-baseline.json` |
+| `tools/i18n/sentence-case.cjs --check` | Title case in supported languages except German, and `t()` defaults that differ from the English value of their key | See [Capitalisation](#capitalisation) | per language and namespace, `tools/i18n/sentence-case-baseline.json` |
 
 A file or namespace that is not in its baseline has a ceiling of zero. The lint
 rules skip `packages/ui`, `packages/ui-kit`, tests and stories.
@@ -236,8 +236,8 @@ rules skip `packages/ui`, `packages/ui-kit`, tests and stories.
 
 ## Capitalisation
 
-English UI text uses sentence case: the first word starts with a capital, the rest
-is lower case. "Create ticket", "Print page", "Save changes", not "Create Ticket".
+Use sentence case throughout the UI. In English, capitalise the first word and use
+lower case for the rest, as in "Create ticket", "Print page" and "Save changes".
 
 The rule covers every kind of text: buttons, menu items, links, tabs, page and dialog
 titles, column headers, field labels, badges, built-in statuses, empty states. The
@@ -258,15 +258,22 @@ These keep their capitals:
 A new sentence, a separator (`→`, `·`, `—`, ` - `, `+`) and an opening quote start
 again with a capital: `Create + View ticket`, `Click "Add status" to start`.
 
-Only English follows this rule. Other languages keep their own grammar.
+Follow each language’s spelling rules. Keep product names, acronyms, keys and
+tenant-entered names intact in every language. For example, use "Guardar cambios"
+in Spanish. Use lower case for months, weekdays and language names within labels
+in Spanish, French, Italian, Portuguese, Dutch, Swedish and Polish. Afrikaans and
+German capitalise them. In Afrikaans the first word after an initial ’n takes a
+capital. German also capitalises nouns and nominalised verbs, as in "Neues Ticket"
+and "Ohne Speichern verlassen". Other verbs take lower case within the label,
+as in "Änderungen speichern".
 
-`tools/i18n/sentence-case.cjs --check` enforces the rule. Names that keep their
-capitals are listed in `tools/i18n/sentence-case-names.json`: `names` applies
-everywhere, `keep` to one key. The `t('key', 'Default')` text in code must read like
-the English value of its key.
+`tools/i18n/sentence-case.cjs --check` checks each language except German, which
+needs human review. Shared names and language-specific exceptions live in
+`tools/i18n/sentence-case-names.json`. The `t('key', 'Default')` text in code
+must read like the English value of its key.
 
 ```sh
-node tools/i18n/sentence-case.cjs --report msp/settings   # what would change
+node tools/i18n/sentence-case.cjs --report es msp/settings  # Spanish preview
 node tools/i18n/sentence-case.cjs --write msp/settings    # change it, then read the review list
 npm run generate:pseudo-locales
 node tools/i18n/sentence-case.cjs --write-baseline

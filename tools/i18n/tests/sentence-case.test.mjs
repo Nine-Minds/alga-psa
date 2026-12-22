@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { spawnSync } from 'node:child_process';
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -232,4 +233,67 @@ test('counts translations that copy English title case', (t) => {
     'es/common.json': { a: 'Todos los Tickets', b: 'Mis tickets', c: 'Guardado Ya' },
   });
   assert.equal(countTitleCaseCopies(readLocale(join(dir, 'en')), readLocale(join(dir, 'es')), RULES), 1);
+});
+
+test('uses the spelling rules and the names of the selected language', () => {
+  const names = require('../sentence-case-names.json');
+  for (const [language, value, expected] of [
+    ['af', '’n Nuwe Taak op Maandag in April', '’n Nuwe taak op Maandag in April'],
+    ['af', "'n Nuwe Taak", "'n Nuwe taak"],
+    ['es', 'Guardar Cambios en Microsoft Teams', 'Guardar cambios en Microsoft Teams'],
+    ['fr', 'Choisir « Créer Un Ticket » aux États-Unis', 'Choisir « Créer un ticket » aux États-Unis'],
+    ['it', 'Lingua Italiano', 'Lingua italiano'],
+    ['nl', 'Systeemstandaard (Engels)', 'Systeemstandaard (engels)'],
+    ['pl', 'Wybierz Język', 'Wybierz język'],
+    ['pt', 'Gerenciar Usuários no Brasil', 'Gerenciar usuários no Brasil'],
+    ['sv', 'Välj ”Skapa Ärende” i April', 'Välj ”Skapa ärende” i april'],
+  ]) {
+    const locale = { common: new Map([['example', value]]) };
+    assert.equal(findTitleCaseValues(locale, compileNames(names, language))[0]?.rewrite, expected, language);
+  }
+  assert.throws(() => compileNames(names, 'de'), /Unsupported/);
+});
+
+test('keeps separate ceilings, limits writes to one language and never scans German', (t) => {
+  const tool = 'tools/i18n/sentence-case.cjs';
+  const dir = tempFiles(t, {
+    [tool]: readFileSync(require.resolve('../sentence-case.cjs'), 'utf8'),
+    'tools/i18n/locales.registry.json': { es: {}, de: {} },
+    'tools/i18n/sentence-case-names.json': {
+      translationKeep: { common: { 'sample.*': '*' } },
+      localizedKeep: { es: { common: { button: ['Guardar'] } } },
+    },
+    'server/public/locales/en/common.json': { save: 'Save changes' },
+    'server/public/locales/es/common.json': {
+      save: 'Guardar Cambios', button: 'Pulse Guardar', sample: { name: 'Casa Blanca' },
+    },
+    'server/public/locales/es/projects.json': { field: 'Fecha Final' },
+    'server/public/locales/de/common.json': { save: 'Neues Ticket' },
+    'server/src/app.ts': "t('common:save', 'Save Changes')",
+    'ee/server/src/empty.ts': '',
+    'packages/empty.ts': '',
+  });
+  const run = (...args) => spawnSync(process.execPath, [tool, ...args], {
+    cwd: dir, encoding: 'utf8', env: { ...process.env, NODE_PATH: dirname(dirname(require.resolve('typescript/package.json'))) },
+  });
+  const read = (file) => readFileSync(join(dir, file), 'utf8');
+  assert.match(run('--report', 'es', 'common').stdout, /Guardar Cambios.*Guardar cambios/);
+  assert.equal(run('--write-baseline').status, 0);
+  const baseline = JSON.parse(read('tools/i18n/sentence-case-baseline.json'));
+  assert.deepEqual(Object.keys(baseline), ['en', 'es']);
+  assert.equal(baseline.en.common.defaults, 1);
+  assert.equal(baseline.es.common.titleCase, 1);
+  assert.equal(run('--check').status, 0);
+  assert.equal(run('--write', 'de', 'common').status, 2);
+  assert.equal(run('--write', 'es').status, 2);
+  assert.equal(run('--write', 'es', 'common').status, 0);
+  assert.deepEqual(JSON.parse(read('server/public/locales/es/common.json')), {
+    save: 'Guardar cambios', button: 'Pulse Guardar', sample: { name: 'Casa Blanca' },
+  });
+  assert.match(read('server/public/locales/es/projects.json'), /Fecha Final/);
+  assert.match(read('server/public/locales/de/common.json'), /Neues Ticket/);
+  assert.match(read('server/src/app.ts'), /Save Changes/);
+  assert.match(run('--check').stderr, /es\/common: .*Lower the baseline/);
+  writeFileSync(join(dir, 'server/public/locales/es/common.json'), '{"button":"Pulse Crear","sample":{"name":"Casa Blanca"}}');
+  assert.match(run('--check').stderr, /es\/common: .*Guardar.*no longer/);
 });

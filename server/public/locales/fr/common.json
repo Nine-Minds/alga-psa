@@ -272,7 +272,7 @@
       "cleared": "Préférence de langue réinitialisée. Langue par défaut utilisée...",
       "updating": "Mise à jour de la préférence de langue...",
       "notSet": "Non défini",
-      "notSetWithSource": "Non défini (Paramètre par défaut du {{source}} : {{languageName}} - {{locale}})",
+      "notSetWithSource": "Non défini (paramètre par défaut du {{source}} : {{languageName}} - {{locale}})",
       "source": {
         "client": "paramètre par défaut de l'entreprise",
         "tenant": "paramètre par défaut du locataire",
@@ -358,7 +358,7 @@
         "addressLine3": "Adresse (ligne 3)",
         "city": "Ville",
         "cityHelper": "Nom de la ville (obligatoire)",
-        "stateProvince": "État/Province",
+        "stateProvince": "État/province",
         "stateProvinceHelper": "Nom de l'état ou de la province",
         "postalCode": "Code postal",
         "postalCodeHelper": "Code postal ou ZIP",
@@ -990,7 +990,7 @@
   },
   "tickets": {
     "responseSource": {
-      "clientPortal": "Reçu via le Portail Client",
+      "clientPortal": "Reçu via le portail client",
       "inboundEmail": "Reçu via e-mail"
     },
     "origin": {
