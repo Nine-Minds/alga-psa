@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 vi.mock('server-only', () => ({}));
 import { getBreadcrumbTrailByPath, getMenuItemNameByPath } from '../../../components/layout/Header';
+import { bottomMenuItems, menuItems } from '../../../config/menuConfig';
 
 const translate = (_key: string, options?: Record<string, unknown>) => String(options?.defaultValue ?? '');
 
@@ -53,14 +54,63 @@ describe('getBreadcrumbTrailByPath', () => {
     expect(trailNames('/msp/settings/integrations')).toEqual(['Integrations']);
   });
 
-  it('keeps a nav group without a page of its own unlinked', () => {
-    const trail = getBreadcrumbTrailByPath('/msp/assets/custody', translate);
-    expect(trail[0].href).toBeUndefined();
-    expect(trail[1].href).toBe('/msp/assets/custody');
+  it.each([
+    ['Tickets', '/msp/tickets/recurring', '/msp/tickets'],
+    ['Service Requests', '/msp/service-requests/submit', '/msp/service-requests'],
+    ['Projects', '/msp/projects/templates', '/msp/projects'],
+    ['Marketing', '/msp/marketing/posts', '/msp/marketing/calendar'],
+    ['Documents', '/msp/knowledge-base', '/msp/documents'],
+    ['Assets', '/msp/assets/custody', '/msp/assets'],
+    ['Time Management', '/msp/time-sheet-approvals', '/msp/time-entry'],
+    ['Workflows', '/msp/workflow-editor', '/msp/workflow-control'],
+    ['System Monitoring', '/msp/email-logs', '/msp/jobs'],
+    ['Settings', '/msp/profile', '/msp/settings'],
+  ])('links the %s group to its first page', (name, path, href) => {
+    expect(getBreadcrumbTrailByPath(path, translate)[0]).toEqual({ name, href, current: false });
+  });
+
+  it('has no group whose first page needs a permission or tier of its own', () => {
+    // The header cannot see permissions or tiers, so such a page would be a dead link for some users.
+    const groups = [...menuItems, ...bottomMenuItems].filter((item) => item.subItems && !item.href);
+    expect(groups.length).toBeGreaterThan(0);
+    for (const { name, subItems } of groups) {
+      const { href, requiredPermission, requiredAnyPermission, requiredFeature } = subItems![0];
+      expect({ name, linked: Boolean(href), requiredPermission, requiredAnyPermission, requiredFeature })
+        .toEqual({ name, linked: true });
+    }
+  });
+
+  it('skips pages the product does not include when it links a group', () => {
+    const trail = getBreadcrumbTrailByPath(
+      '/msp/knowledge-base/article-1', translate, (item) => item.href !== '/msp/documents',
+    );
+    expect(trail).toEqual([
+      { name: 'Documents', href: '/msp/knowledge-base', current: false },
+      { name: 'Knowledge Base', href: '/msp/knowledge-base', current: false },
+    ]);
+  });
+
+  it('falls back to the matched page when no page of the group is reachable', () => {
+    expect(getBreadcrumbTrailByPath('/msp/assets/custody', translate, () => false)[0].href).toBe('/msp/assets/custody');
+  });
+
+  it('marks the last crumb as the current page on a list and as a link on a record', () => {
+    expect(getBreadcrumbTrailByPath('/msp/tickets', translate)[1])
+      .toEqual({ name: 'All Tickets', href: '/msp/tickets', current: true });
+    expect(getBreadcrumbTrailByPath('/msp/tickets/ticket-1', translate)[1])
+      .toEqual({ name: 'All Tickets', href: '/msp/tickets', current: false });
+  });
+
+  it('links a group matched through its related paths to its first page', () => {
+    const path = '/msp/workflows/runs/run-1';
+    expect(getBreadcrumbTrailByPath(path, translate))
+      .toEqual([{ name: 'Workflows', href: '/msp/workflow-control', current: false }]);
+    expect(getBreadcrumbTrailByPath(path, translate, () => false))
+      .toEqual([{ name: 'Workflows', href: undefined, current: true }]);
   });
 
   it('falls back to the dashboard label for unknown routes', () => {
-    expect(trailNames('/msp/not-a-route')).toEqual(['Dashboard']);
+    expect(getBreadcrumbTrailByPath('/msp/not-a-route', translate)).toEqual([{ name: 'Dashboard', current: true }]);
     expect(trailNames(null)).toEqual(['Dashboard']);
   });
 });

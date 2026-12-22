@@ -2,12 +2,10 @@
 
 import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { signOut } from 'next-auth/react';
-import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
   Activity,
   BookOpen,
-  ChevronRight,
   ExternalLink,
   HelpCircle,
   Home,
@@ -25,6 +23,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger
 } from '@alga-psa/ui/components/DropdownMenu';
+import { Breadcrumbs, type BreadcrumbItem } from '@alga-psa/ui/components/Breadcrumbs';
 import { Button } from '@alga-psa/ui/components/Button';
 import UserAvatar from '@alga-psa/ui/components/UserAvatar';
 import ContactAvatar from '@alga-psa/ui/components/ContactAvatar';
@@ -33,6 +32,7 @@ import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { isLicensedUserType } from '@alga-psa/types';
 import { menuItems, bottomMenuItems, settingsNavigationSections, MenuItem } from '@/config/menuConfig';
 import { usePageBreadcrumbLeaf } from './pageBreadcrumbLeaf';
+import { filterMenuItemsByEdition } from './SidebarWithFeatureFlags';
 import { CO_MANAGED_BREADCRUMB_ONLY_ITEMS, CO_MANAGED_MENU_GROUP } from '@/config/coManagedMenu';
 import { getCurrentUser } from '@alga-psa/user-composition/actions/userQueryActions';
 import { useUserAvatar, useContactAvatar } from '@alga-psa/user-composition/hooks';
@@ -46,6 +46,7 @@ import { getQueueMetricsAction } from '@alga-psa/jobs/actions/job-actions';
 import { analytics } from '@alga-psa/analytics/client';
 import { QuickCreateDialog, QuickCreateType } from './QuickCreateDialog';
 import { useProduct } from '@/context/ProductContext';
+import { filterMenuSectionsByProduct } from '@/lib/productSurfaceRegistry';
 import { CO_MANAGED_SEAT_SURFACE } from '@shared/services/productSurfaceKinds';
 import { ThemeToggle } from '@alga-psa/ui/components/ThemeToggle';
 import { TrialBanner } from './TrialBanner';
@@ -188,22 +189,28 @@ type HeaderTranslator = (key: string, options?: Record<string, unknown>) => stri
 
 export interface BreadcrumbTrailItem {
   name: string;
-  /** Absent for section rows that are nav groups rather than pages. */
+  /** A nav group links to its first reachable page. Absent only when nothing can be linked. */
   href?: string;
+  /** The page being shown; every other crumb is a link. */
+  current: boolean;
 }
 
 /**
  * Walks the menu tree for `path` and returns the deepest match preceded by its
  * parent sections, so a collapsed-nav user still reads where they are
  * ("Assets > Equipment in custody" rather than a bare leaf label).
+ *
+ * `isReachable` says whether the user's product and edition include a page, so a
+ * group never links to one they do not have.
  */
 export const getBreadcrumbTrailByPath = (
   path: string | null | undefined,
   t: HeaderTranslator,
+  isReachable: (item: MenuItem) => boolean = () => true,
 ): BreadcrumbTrailItem[] => {
   const label = (item: MenuItem): string =>
     item.translationKey ? t(item.translationKey, { defaultValue: item.name }) : item.name;
-  const fallback = [{ name: t('header.breadcrumb.dashboard', { defaultValue: 'Dashboard' }) }];
+  const fallback = [{ name: t('header.breadcrumb.dashboard', { defaultValue: 'Dashboard' }), current: true }];
 
   if (!path) {
     return fallback;
@@ -240,9 +247,13 @@ export const getBreadcrumbTrailByPath = (
     return fallback;
   }
 
+  const linkFor = (item: MenuItem): string | undefined =>
+    item.href ?? item.subItems?.find((subItem) => subItem.href && isReachable(subItem))?.href;
+  const matchHref = linkFor(match.item);
+
   return [
-    ...match.parents.map((parent) => ({ name: label(parent), href: parent.href })),
-    { name: label(match.item), href: match.item.href },
+    ...match.parents.map((parent) => ({ name: label(parent), href: linkFor(parent) ?? matchHref, current: false })),
+    { name: label(match.item), href: matchHref, current: !matchHref || matchHref === path },
   ];
 };
 
@@ -639,29 +650,6 @@ export default function Header({
     signOut({ callbackUrl: '/auth/signin', redirect: true });
   };
 
-  const getBreadcrumbItems = (path: string | null | undefined): { name: string; href: string }[] => {
-    const homeLabel = t('header.breadcrumb.home', { defaultValue: 'Home' });
-    const breadcrumbs = [
-      {
-        name: homeLabel,
-        href: '/'
-      }
-    ];
-
-    if (path && path !== '/') {
-      // Parent sections first, then the page itself; a group with no page of its
-      // own becomes plain text ('#').
-      for (const crumb of getBreadcrumbTrailByPath(path, t)) {
-        breadcrumbs.push({
-          name: crumb.name,
-          href: crumb.href ?? '#'
-        });
-      }
-    }
-
-    return breadcrumbs;
-  };
-
   const pathname = usePathname();
   const showWorkflowQuickAsk = aiAssistantAvailable && Boolean(pathname?.startsWith('/msp/workflow-editor'));
   const handleWorkflowQuickAskOpen = () => {
@@ -669,17 +657,28 @@ export default function Header({
     openQuickAsk();
   };
   const pageLeaf = usePageBreadcrumbLeaf(pathname);
+  const { productCode, surfaceKind, edition } = useProduct();
   const breadcrumbItems = useMemo(() => {
-    const items = getBreadcrumbItems(pathname);
-    // A page-supplied leaf (e.g. the open record) follows the route's own trail, which becomes a link.
-    if (pageLeaf && pathname) {
-      const last = items[items.length - 1];
-      if (last && last.href === '#') items[items.length - 1] = { ...last, href: pathname };
-      items.push({ name: pageLeaf, href: '#leaf' });
+    const items: BreadcrumbItem[] = [{
+      label: t('header.breadcrumb.home', { defaultValue: 'Home' }),
+      href: '/',
+      icon: <Home className="h-5 w-5" />,
+      iconOnly: true,
+    }];
+    if (!pathname || pathname === '/') return items;
+
+    const isReachable = (item: MenuItem) => filterMenuSectionsByProduct(
+      { productCode, surfaceKind },
+      [{ items: filterMenuItemsByEdition([item], edition) }],
+    ).length > 0;
+    for (const crumb of getBreadcrumbTrailByPath(pathname, t, isReachable)) {
+      // A page-supplied leaf (e.g. the open record) is then the current page, so the route's own crumb links back.
+      const href = crumb.current ? (pageLeaf ? pathname : undefined) : crumb.href;
+      items.push({ label: crumb.name, href });
     }
+    if (pageLeaf) items.push({ label: pageLeaf });
     return items;
-  }, [pathname, t, pageLeaf]);
-  const homeLabel = t('header.breadcrumb.home', { defaultValue: 'Home' });
+  }, [pathname, t, pageLeaf, productCode, surfaceKind, edition]);
   const tenantBadgeAriaLabel = userData?.tenant
     ? t('header.tenantBadge.ariaLabel', {
         defaultValue: 'Active tenant {{tenant}}',
@@ -690,44 +689,7 @@ export default function Header({
   return (
     <header className="flex flex-wrap items-center justify-between gap-y-2 border-b border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-4 py-3 shadow-sm md:flex-nowrap">
       <div className="flex min-w-0 items-center gap-3">
-        <nav aria-label={t('header.breadcrumb.label', { defaultValue: 'Breadcrumb' })} className="min-w-0">
-          <ol className="flex min-w-0 items-center space-x-2">
-            {breadcrumbItems.map((item, index) => (
-              <li key={`${item.href}-${index}`}
-                className={`flex items-center whitespace-nowrap ${index === breadcrumbItems.length - 1 ? 'min-w-0' : 'shrink-0'}`}>
-                {index > 0 && (
-                  <ChevronRight className="w-4 h-4 mx-2 text-[rgb(var(--color-text-400))]" />
-                )}
-                {index === 0 ? (
-                  <Link
-                    prefetch={false}
-                    href={item.href}
-                    className="text-gray-500 hover:text-main-800 text-md transition-colors cursor-pointer"
-                    aria-label={homeLabel}
-                  >
-                    <Home className="w-5 h-5" />
-                    <span className="sr-only">{homeLabel}</span>
-                  </Link>
-                ) : index === breadcrumbItems.length - 1 ? (
-                  <span className="truncate text-xl font-semibold text-main-800" title={item.name}>
-                    {item.name}
-                  </span>
-                ) : item.href === '#' ? (
-                  // A nav group with no page of its own: context, not a link.
-                  <span className="text-md text-gray-500">{item.name}</span>
-                ) : (
-                  <Link
-                    prefetch={false}
-                    href={item.href}
-                    className="text-md text-gray-500 hover:text-main-800 transition-colors cursor-pointer"
-                  >
-                    {item.name}
-                  </Link>
-                )}
-              </li>
-            ))}
-          </ol>
-        </nav>
+        <Breadcrumbs items={breadcrumbItems} />
       </div>
 
       <div className="flex max-w-full flex-wrap items-center gap-2 md:flex-nowrap md:gap-3">
