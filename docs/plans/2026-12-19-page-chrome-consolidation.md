@@ -193,6 +193,17 @@ trail through `Breadcrumbs`. The last crumb is the open page or record. Each cru
 before it is a link, unless a later crumb opens the same page or the install does not
 have the page.
 
+### Two crumbs that open the same list
+
+Changed on 2026-12-22, after the operator's review of the ticket page. The first
+version linked both "Tickets" and "All Tickets" to `/msp/tickets` and never named the
+ticket. With the back arrow, that made three ways to one place. The trail now ends at the
+record, "All Tickets" is the link to the list, and "Tickets" is plain text.
+
+This narrows the first rule, "every crumb except the current page is a link". A group
+whose first page is not in the rest of the trail is still a link: "Documents" on a
+Knowledge Base article opens All Documents.
+
 ### Record pages that name their record
 
 | Page | Label | How |

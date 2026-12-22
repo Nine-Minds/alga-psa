@@ -219,7 +219,8 @@ page it is the record: Home > Tickets > All Tickets > **#TIC001047**. Every crum
 before it is a link, with two exceptions that stay plain text:
 
 - A crumb never links to the page a later crumb names, or to the open page. "Tickets"
-  and "All Tickets" open the same list, so only "All Tickets" is a link.
+  and "All Tickets" open the same list, so only "All Tickets" is a link (changed on
+  2026-12-22, after the operator's review).
 - A crumb never links to a page the install does not have (License on hosted AlgaPSA).
 
 A nav group with no page of its own links to its first page that the user's product

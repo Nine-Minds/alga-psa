@@ -288,4 +288,4 @@ Inline markers are the per-site ledger; `grep -rn "LEVERAGE:"` is the count.
   trail through `Breadcrumbs`. The open record is the last crumb. `PageHeader` hands its text title to
   the top bar, and other record pages call `useRecordCrumb`
   (`packages/ui/src/components/RecordCrumb.tsx`, which replaced the header's own page-leaf store). A
-  crumb is plain text when a later crumb has the same target.
+  crumb is plain text when a later crumb has the same target (operator review, 2026-12-22).
