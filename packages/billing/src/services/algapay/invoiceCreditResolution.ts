@@ -4,6 +4,7 @@ import logger from '@alga-psa/core/logger';
 import { resolveCreditDrawdownPolicy } from '@alga-psa/shared/billingClients/billingSettings';
 import { computeBalanceDue } from '../../lib/balanceDue';
 import { getAvailableCredit } from '../../lib/creditBalance';
+import { loadEnterprisePaymentsModule } from '../enterprisePaymentsBridge';
 import { getDirectCollectionPin } from '../invoiceCollectionOwner';
 import { normalizeCoordinationState } from './delegationMutationGuard';
 import { PaymentRequestPublishCommandPayloadSchema } from './publishHandlers';
@@ -169,10 +170,20 @@ export async function recoverAlgaPayInvoiceCredit(
 
   for (const command of held) {
     try {
+      const invoiceId = String(command.payload.invoice_id);
+      // Provider work must finish before taking the invoice, delegation and
+      // command locks. Credit resolution rechecks outstanding links in its transaction.
+      await runWithTenant(tenant, async () => {
+        const payments = await loadEnterprisePaymentsModule();
+        if (payments) {
+          const service = await payments.PaymentService.create(tenant);
+          await service.reconcileCheckoutBeforeCreditRecovery(invoiceId);
+        }
+      });
       await resolveAlgaPayInvoiceCredit(knex, tenant, {
         connectionId: command.connection_id,
         commandId: command.command_id,
-        invoiceId: String(command.payload.invoice_id),
+        invoiceId,
       }, now);
     } catch (error) {
       // Defer individual failures so a repeatedly failing invoice cannot

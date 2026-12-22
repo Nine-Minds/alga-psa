@@ -58,6 +58,10 @@ const directPayment = vi.hoisted(() => ({
   linkStatus: vi.fn<(id: string) => Promise<PaymentDetails | null>>(),
 }));
 
+vi.mock('@enterprise/lib/payments', async () => ({
+  PaymentService: (await import('../../../../ee/server/src/lib/payments/PaymentService')).PaymentService,
+}));
+
 vi.mock('../../../../ee/server/src/lib/payments/StripePaymentProvider', () => ({
   createStripePaymentProvider: () => ({
     providerType: 'stripe',
@@ -1913,15 +1917,23 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
       { path: 'lost response', enabled: false, posted: 0 },
       { path: 'lost response', enabled: true, posted: 15_000 },
       { path: 'lost response', enabled: true, posted: 45_000 },
+      { path: 'lost gross response', enabled: true, posted: 0 },
       { path: 'lost gross response', enabled: false, posted: 15_000 },
+      { path: 'lost gross response', enabled: false, posted: 50_000 },
+      { path: 'webhook', enabled: false, posted: 0 },
     ])('T022 blocks competing collection for an expired processing Checkout ($path, flag $enabled, posted $posted)', async ({ path, enabled, posted }) => {
       const { PaymentService } = await import('../../../../ee/server/src/lib/payments/PaymentService');
       const fromWebhook = path === 'webhook';
       const held = path !== 'lost response';
       const fixture = held ? await seedHeldDirectInvoice() : await recoveredCheckoutFixture();
+      vi.stubEnv('EDITION', 'enterprise');
       const { tenant, invoiceId, autopay, remoteConnectionId } = fixture;
       const service = await PaymentService.create(tenant);
       const engine = makeEngine();
+      const syncDueCredit = async () => {
+        host.clock.advance(60_001);
+        await engine.runTenantSync(tenant);
+      };
       const links = () => db('invoice_payment_links').where({ tenant, invoice_id: invoiceId });
       const amount = held ? 50_000 : 45_000;
       const sessionId = 'cs_t022_expired_processing';
@@ -1962,12 +1974,21 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
         },
       };
       featureFlags.setOverride(ALGAPAY_FEATURE_FLAG, enabled);
-      directPayment.linkStatus.mockResolvedValue(providerEvidence);
+      let acquiredInvoiceLock = false;
+      directPayment.linkStatus.mockImplementation(async () => {
+        // A separate transaction can acquire the invoice lock during provider I/O.
+        await db.transaction(async (trx) => {
+          await trx('invoices').where({ tenant, invoice_id: invoiceId }).forUpdate().noWait().first();
+        });
+        acquiredInvoiceLock = true;
+        return providerEvidence;
+      });
       if (fromWebhook) {
         await service.processWebhookEvent(expiration);
       } else {
         directPayment.reserveLink.mockResolvedValueOnce(session);
-        await service.recoverExpiredCheckoutCreations(invoiceId);
+        if (held) await syncDueCredit();
+        else await service.recoverExpiredCheckoutCreations(invoiceId);
       }
       expect.soft(await links().first()).toMatchObject({
         external_link_id: sessionId, status: 'expire_pending', metadata: { payment_intent: intentId },
@@ -1985,7 +2006,7 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
       }
       const assertBlocked = async () => {
         if (held) {
-          await engine.runTenantSync(tenant);
+          await syncDueCredit();
           expect.soft(await db('algapay_command_outbox').where({ tenant }).first()).toMatchObject({ status: 'held_for_credit' });
           expect.soft(await db('credit_allocations').where({ tenant, invoice_id: invoiceId })).toHaveLength(0);
           expect.soft(await autopay.prepareInvoiceAutopay(invoiceId)).toEqual({ status: 'skip', reason: 'not_direct_owner' });
@@ -2003,10 +2024,15 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
         expect.soft(directPayment.reserveLink).toHaveBeenCalledTimes(fromWebhook ? 0 : held ? 1 : 2);
         expect.soft(await readRequests(remoteConnectionId)).toHaveLength(0);
       };
+      acquiredInvoiceLock = false;
+      directPayment.linkStatus.mockClear();
       await assertBlocked();
-      directPayment.linkStatus.mockRejectedValue(new Error('Synthetic Stripe lookup failure'));
-      await service.processWebhookEvent(expiration);
+      expect.soft(directPayment.linkStatus).toHaveBeenCalledWith(sessionId);
+      expect.soft(acquiredInvoiceLock).toBe(true);
+      directPayment.linkStatus.mockReset().mockRejectedValue(new Error('Synthetic Stripe lookup failure'));
+      if (!held) await service.processWebhookEvent(expiration);
       await assertBlocked();
+      expect.soft(directPayment.linkStatus).toHaveBeenCalledWith(sessionId);
       expect.soft(await links().first()).toMatchObject({ status: 'expire_pending' });
 
       if (posted) {
@@ -2014,8 +2040,14 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
           ...providerEvidence, status: 'succeeded',
           checkout: { ...providerEvidence.checkout, intentStatus: 'succeeded' },
         });
-        await service.processWebhookEvent(expiration);
-        await service.expireActiveLinksForInvoice(invoiceId, 'stale_balance');
+        if (held) {
+          directPayment.linkStatus.mockClear();
+          await syncDueCredit();
+          expect.soft(directPayment.linkStatus).toHaveBeenCalledExactlyOnceWith(sessionId);
+        } else {
+          await service.processWebhookEvent(expiration);
+          await service.expireActiveLinksForInvoice(invoiceId, 'stale_balance');
+        }
         expect(await links().first()).toMatchObject({ status: 'completed', metadata: { payment_intent: intentId } });
         await assertBlocked();
         await postCheckout(tenant, invoiceId, sessionId, intentId, posted);
@@ -2024,14 +2056,20 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
           ...providerEvidence, status: 'cancelled', paymentId: 'pi_other',
           checkout: { ...providerEvidence.checkout, intentStatus: 'canceled' },
         });
-        await service.processWebhookEvent(expiration);
+        if (!held) await service.processWebhookEvent(expiration);
         await assertBlocked();
         directPayment.linkStatus.mockResolvedValue({
           ...providerEvidence, status: 'cancelled',
           checkout: { ...providerEvidence.checkout, intentStatus: 'canceled' },
         });
-        await service.processWebhookEvent(expiration);
-        await service.expireActiveLinksForInvoice(invoiceId, 'stale_balance');
+        if (held) {
+          directPayment.linkStatus.mockClear();
+          await syncDueCredit();
+          expect.soft(directPayment.linkStatus).toHaveBeenCalledExactlyOnceWith(sessionId);
+        } else {
+          await service.processWebhookEvent(expiration);
+          await service.expireActiveLinksForInvoice(invoiceId, 'stale_balance');
+        }
         expect(await links().first()).toMatchObject({ status: 'expired' });
       }
       host.clock.advance(120_000);

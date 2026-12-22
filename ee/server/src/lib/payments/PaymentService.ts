@@ -526,6 +526,19 @@ export class PaymentService {
     }
   }
 
+  /** Reconcile existing Stripe evidence before scheduled credit recovery takes the invoice lock. */
+  async reconcileCheckoutBeforeCreditRecovery(invoiceId: string): Promise<void> {
+    const pending = await this.tenantTable<IInvoicePaymentLink>('invoice_payment_links')
+      .where({ invoice_id: invoiceId, provider_type: 'stripe', status: 'expire_pending' })
+      .whereRaw("metadata->>'expire_state' = 'awaiting_checkout_outcome'");
+
+    for (const link of pending) await this.reconcileCheckoutExpiration(link);
+
+    // Recover lost creation responses by their original reservation after its
+    // provider expiry. A newly discovered session is verified by the recovery call.
+    await this.recoverExpiredCheckoutCreations(invoiceId);
+  }
+
   /** A crashed Checkout creator can be reconciled after its fixed provider expiry. */
   async recoverExpiredCheckoutCreations(invoiceId: string): Promise<void> {
     const creations = await this.tenantTable<CheckoutCreation>('invoice_payment_links')
