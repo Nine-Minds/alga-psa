@@ -249,9 +249,18 @@ address does not qualify and the message stays skipped.
 
 People who were in To or Cc of the original email are not mailed again. A closed
 ticket stays closed, a reply to an internal note stays internal, and the message
-never creates a ticket or a watcher. Automated mail, forwards, replies that
-match no ticket, and replies with no recipient on the client side of the ticket
-stay skipped as `self_notification`.
+never creates a ticket or a watcher.
+
+If nobody in To or Cc is on the client side of the ticket (its contact, another
+contact of its client, a watcher, or someone copied on a comment), the reply is
+stored as an internal note. The client is not mailed and cannot see the note or
+its attachments, and the response state does not change. The comment shows the
+team who the reply was sent to.
+
+Automated mail, forwards and replies that match no ticket stay skipped as
+`self_notification`. A reply that matches no ticket is checked again after 30
+seconds and once more 3 minutes later, in case the message that opens its ticket
+arrives after it.
 
 Replies that exist only in **Sent Items** are not seen, because AlgaPSA watches
 only the folders in **Folder Filters**.
