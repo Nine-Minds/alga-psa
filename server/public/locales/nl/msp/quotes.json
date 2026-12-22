@@ -156,8 +156,6 @@
       "moreActions": "Meer acties",
       "cancel": "Annuleren",
       "previewPdf": "Pdf-voorvertoning",
-      "backToQuotes": "Terug naar offertes",
-      "backToTemplates": "Terug naar offertesjablonen",
       "convertToSalesOrder": "Converteren naar verkooporder",
       "convert": "Omzetten naar…",
       "markAccepted": "Markeren als geaccepteerd"
@@ -262,7 +260,8 @@
       "resent": "Offerte opnieuw verzonden.",
       "sent": "Offerte verzonden naar de klant.",
       "submittedForApproval": "Offerte ingediend voor interne goedkeuring.",
-      "markedAccepted": "Offerte gemarkeerd als geaccepteerd."
+      "markedAccepted": "Offerte gemarkeerd als geaccepteerd.",
+      "imagesLeftOut": "De offerte is verzonden zonder afbeelding voor: {{lines}}"
     },
     "readOnlyNotice": "Deze offerte is alleen-lezen. Als u wijzigingen wilt aanbrengen, maakt u een nieuwe revisie.",
     "validation": {
@@ -407,7 +406,6 @@
       "openConvertedInvoice": "Open de geconverteerde factuur",
       "preview": "Voorbeeld",
       "saveAsTemplate": "Opslaan als sjabloon",
-      "back": "Terug",
       "openConvertedSalesOrder": "Geconverteerd naar {{number}}"
     },
     "sections": {
@@ -607,6 +605,11 @@
       "needMoreLocations": "Deze klant heeft maar één actieve locatie. Voeg in klantinstellingen een tweede locatie toe voor offertes met meerdere locaties.",
       "allLocationsInUse": "Elke actieve locatie van deze klant heeft al een groep op deze offerte.",
       "emptyGroup": "Nog geen items voor deze locatie."
+    },
+    "image": {
+      "afterSave": "De huidige productafbeelding wordt na het opslaan gebruikt.",
+      "none": "Geen afbeelding",
+      "useProduct": "Huidige productafbeelding gebruiken"
     }
   },
   "quoteRecipients": {
@@ -714,9 +717,6 @@
   "quoteApproval": {
     "title": "Goedkeuringen van offertes",
     "description": "Beoordeel offertes die wachten op goedkeuring van de manager voordat ze naar klanten kunnen worden verzonden.",
-    "actions": {
-      "backToQuotes": "Terug naar offertes"
-    },
     "settings": {
       "label": "Goedkeuring vereist vóór verzending",
       "enabled": "Conceptoffertes moeten worden goedgekeurd voordat ze worden verzonden.",
@@ -797,7 +797,6 @@
   },
   "templateEditor": {
     "actions": {
-      "back": "Terug naar offerte-indelingen",
       "rerun": "Opnieuw uitvoeren",
       "saveLayout": "Lay-out opslaan"
     },

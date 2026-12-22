@@ -630,8 +630,7 @@
         "rotateSecret": "Rotar secreto",
         "rotating": "Rotando…",
         "retryFailed": "Reintentar entregas fallidas",
-        "retryingFailed": "Reintentando…",
-        "back": "Volver a webhooks"
+        "retryingFailed": "Reintentando…"
       },
       "deliveries": {
         "title": "Historial de entregas",
@@ -849,7 +848,6 @@
   },
   "platformUpdates": {
     "detail": {
-      "back": "Volver",
       "labels": {
         "info": "Información",
         "warning": "Advertencia",
@@ -933,6 +931,7 @@
       "signingSecretMissing": "Falta el secreto de firma del webhook. Rote el secreto de firma e inténtelo de nuevo.",
       "deliveryNotFound": "Entrega no encontrada.",
       "testNotRetryable": "Las entregas de prueba no se pueden reintentar.",
+      "managedByMcp": "Este webhook está gestionado por un cliente MCP. Solo puede pausarlo, reanudarlo o eliminarlo.",
       "payloadInvalid": "Esta entrega no se puede reintentar porque la carga útil almacenada no es válida.",
       "unsupportedEventType": "Tipo de evento no compatible: {{eventTypes}}",
       "validation": {

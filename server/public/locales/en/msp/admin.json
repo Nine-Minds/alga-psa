@@ -467,7 +467,6 @@
       }
     },
     "workspace": {
-      "backToLibrary": "Back to library",
       "updatedWithAssignments": "Updated {{date}} · {{count}} active assignment(s)",
       "eyebrow": "Bundle workspace",
       "fallbackBundleName": "Selected bundle",

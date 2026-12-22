@@ -570,8 +570,7 @@
       "exportCsv": "Esporta CSV",
       "exportJson": "Esporta JSON",
       "close": "Chiudi",
-      "viewRunDetails": "Visualizza dettagli esecuzione",
-      "backToEvents": "Torna agli eventi"
+      "viewRunDetails": "Visualizza dettagli esecuzione"
     },
     "table": {
       "schemaConflict": "catalogo ≠ invio",
@@ -633,8 +632,7 @@
     },
     "actions": {
       "refresh": "Aggiorna",
-      "loadMore": "Carica altri",
-      "backToList": "Torna ai messaggi non recapitabili"
+      "loadMore": "Carica altri"
     },
     "table": {
       "columns": {
@@ -724,7 +722,6 @@
       }
     },
     "toolbar": {
-      "backToList": "Torna ai workflow",
       "newWorkflow": "Nuovo workflow",
       "saveDraft": "Salva bozza",
       "saving": "Salvataggio...",
@@ -1842,7 +1839,6 @@
   },
   "taskInbox": {
     "title": "Casella attività",
-    "backToList": "← Torna all’elenco attività",
     "tabs": {
       "pending": "In attesa",
       "claimed": "Assegnato",
@@ -1937,8 +1933,7 @@
   },
   "embeddedTaskInbox": {
     "title": "Le mie attività",
-    "viewAll": "Vedi tutto",
-    "backToTasks": "← Torna alle attività"
+    "viewAll": "Vedi tutto"
   },
   "actionButton": {
     "processing": "Elaborazione...",
@@ -2540,8 +2535,7 @@
       "workflows": "Workflow",
       "runs": "Esecuzioni",
       "currentRunOf": "Esecuzione di {{workflow}}",
-      "currentRun": "Esecuzione {{id}}",
-      "backToWorkflow": "Torna al workflow"
+      "currentRun": "Esecuzione {{id}}"
     },
     "title": "Studio di esecuzione del workflow",
     "communityEdition": {

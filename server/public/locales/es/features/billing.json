@@ -91,6 +91,8 @@
     "partial": "Parcial",
     "draft": "Borrador",
     "finalized": "Finalizada",
+    "voided": "Anulada",
+    "voidedNotPayable": "Anulada – no se puede pagar",
     "sendEmail": "Enviar por correo",
     "sendEmailFailed": "No se pudo enviar la factura por correo. Inténtelo de nuevo.",
     "loadFailed": "No se pudieron cargar los detalles de la factura. Inténtelo de nuevo.",
@@ -243,7 +245,6 @@
       "acceptQuote": "Aceptar cotización",
       "acceptedBanner": "Cotización aceptada.",
       "acceptedBannerOptional": "Cotización aceptada. Sus artículos opcionales seleccionados se compartieron con su proveedor de servicios.",
-      "backToQuotes": "Volver a cotizaciones",
       "cancel": "Cancelar",
       "columns": {
         "amount": "Importe",

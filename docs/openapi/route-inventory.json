@@ -1696,6 +1696,17 @@
   },
   {
     "edition": "CE",
+    "route_path": "/api/migrations/exports/{exportJobId}/download",
+    "methods": [
+      "GET"
+    ],
+    "route_file": "server/src/app/api/migrations/exports/[exportJobId]/download/route.ts",
+    "controller": "",
+    "controller_import": "",
+    "controller_file": ""
+  },
+  {
+    "edition": "CE",
     "route_path": "/api/migrations/jobs",
     "methods": [
       "POST"

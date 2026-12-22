@@ -630,8 +630,7 @@
         "rotateSecret": "Girar segredo",
         "rotating": "Girando…",
         "retryFailed": "Tentar novamente entregas com falha",
-        "retryingFailed": "Tentando novamente…",
-        "back": "Voltar aos webhooks"
+        "retryingFailed": "Tentando novamente…"
       },
       "deliveries": {
         "title": "Histórico de entrega",
@@ -849,7 +848,6 @@
   },
   "platformUpdates": {
     "detail": {
-      "back": "Voltar",
       "labels": {
         "info": "Informações",
         "warning": "Aviso",
@@ -933,6 +931,7 @@
       "signingSecretMissing": "O segredo de assinatura do webhook está ausente. Faça a rotação do segredo de assinatura e tente novamente.",
       "deliveryNotFound": "Entrega não encontrada.",
       "testNotRetryable": "Entregas de teste não podem ser repetidas.",
+      "managedByMcp": "Este webhook é gerenciado por um cliente MCP. Você só pode pausá-lo, retomá-lo ou excluí-lo.",
       "unsupportedEventType": "Tipo de evento não suportado: {{eventTypes}}",
       "payloadInvalid": "Esta entrega não pode ser repetida porque o payload armazenado é inválido.",
       "validation": {

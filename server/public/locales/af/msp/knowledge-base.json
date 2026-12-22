@@ -135,8 +135,7 @@
   },
   "editor": {
     "header": {
-      "untitled": "Artikel sonder titel",
-      "back": "Terug"
+      "untitled": "Artikel sonder titel"
     },
     "actions": {
       "submitForReview": "Dien vir hersiening in",

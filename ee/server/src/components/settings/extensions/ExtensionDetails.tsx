@@ -12,7 +12,7 @@ import { ReflectionContainer } from '@alga-psa/ui/ui-reflection/ReflectionContai
 import { useAutomationIdAndRegister } from '@alga-psa/ui/ui-reflection/useAutomationIdAndRegister';
 import { ContainerComponent } from '@alga-psa/ui/ui-reflection/types';
 import { Extension } from '../../../lib/extensions/types';
-import { ChevronLeftIcon, InfoIcon, SettingsIcon, PackageIcon, ShieldIcon, CheckCircleIcon, XCircleIcon } from 'lucide-react';
+import { InfoIcon, SettingsIcon, PackageIcon, ShieldIcon, CheckCircleIcon, XCircleIcon } from 'lucide-react';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { toast } from 'react-hot-toast';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -21,6 +21,7 @@ import { fetchExtensionById, toggleExtension, uninstallExtension } from '../../.
 import { fetchExtensionVersions } from '../../../lib/actions/extensionVersionActions';
 import { ExtensionPermissions } from './ExtensionPermissions';
 import { getInstallInfo, reprovisionExtension } from '../../../lib/actions/extensionDomainActions';
+import BackNav from '@alga-psa/ui/components/BackNav';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 
 /**
@@ -166,13 +167,7 @@ export default function ExtensionDetails() {
       <div className="p-6" {...automationIdProps}>
         <div className="flex justify-between items-center mb-6">
           <div className="flex items-center">
-            <Link
-              href="/msp/settings/extensions"
-              className="mr-4 text-gray-500 hover:text-gray-700"
-              data-automation-id="back-button"
-            >
-              <ChevronLeftIcon className="h-5 w-5" />
-            </Link>
+            <BackNav id="extension-details-back" href="/msp/settings/extensions" backTo="extensions" className="mr-4" />
             <h1 className="text-2xl font-semibold text-gray-900">
               {loading ? t('details.fallbackTitle') : extension?.name || t('details.notFoundTitle')}
             </h1>

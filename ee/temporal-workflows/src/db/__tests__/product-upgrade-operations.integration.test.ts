@@ -449,6 +449,7 @@ describe.sequential("AlgaDesk to PSA product upgrade engine (real DB)", () => {
           "project_task",
           "contract",
           "asset",
+          "product",
         ]),
       );
       expect(

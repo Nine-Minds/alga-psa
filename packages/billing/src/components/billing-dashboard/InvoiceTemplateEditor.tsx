@@ -308,11 +308,7 @@ const InvoiceTemplateEditor: React.FC<InvoiceTemplateEditorProps> = ({ templateI
     >
        <CardHeader className="pb-3 shrink-0">
          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-           <BackNav>
-             {t('templateEditor.actions.back', {
-               defaultValue: 'Back to Invoice Layouts',
-             })}
-           </BackNav>
+           <BackNav href="/msp/billing?tab=invoice-templates" backTo="invoiceLayouts" />
            <h2 className="text-lg font-semibold">
              {isNewTemplate
                ? t('templateEditor.titles.create', {

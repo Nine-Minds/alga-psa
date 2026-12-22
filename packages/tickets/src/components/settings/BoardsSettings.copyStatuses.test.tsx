@@ -20,6 +20,11 @@ const checkCurrentUserPermissionsMock = vi.fn(async (checks: Array<{ resource: s
 );
 const useFeatureFlagMock = vi.fn(() => ({ enabled: false }));
 
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), back: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(),
+}));
+
 vi.mock('@alga-psa/tickets/actions', () => ({
   getAllBoards: (...args: unknown[]) => getAllBoardsMock(...args),
   getBoardListStats: () => Promise.resolve({}),

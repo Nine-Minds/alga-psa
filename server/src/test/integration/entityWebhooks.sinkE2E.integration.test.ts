@@ -353,6 +353,23 @@ describe('entity webhooks → signed delivery at the webhook-sink (no app server
       expectSigned(reqs[0]);
     });
 
+    it('an ids_only row receives ids without changed_fields', async () => {
+      const added: any = await addContact({ full_name: 'Ids Only', email: `ids-${uuidv4()}@example.com`, client_id: clientId } as any);
+      const contactId = added.contact.contact_name_id;
+      await drain();
+      model.subs.push({ ...model.subs[0], webhookId: 'wh-ids', payloadMode: 'ids_only' });
+
+      await updateContact({ contact_name_id: contactId, full_name: 'Ids Only Renamed' } as any);
+      const reqs = await drain();
+
+      expect(names(reqs)).toEqual(['contact.updated', 'contact.updated']);
+      reqs.forEach(expectSigned);
+      const ids = reqs.find((r) => r.headers['x-alga-webhook-id'] === 'wh-ids');
+      const full = reqs.find((r) => r.headers['x-alga-webhook-id'] === 'wh-all');
+      expect(ids.body.data).toEqual({ contact_id: contactId, client_id: clientId });
+      expect(full.body.data.changed_fields).toContain('full_name');
+    });
+
     it('client-less contact still emits contact.created without client_id', async () => {
       const added: any = await addContact({ full_name: 'No Client', email: `nc-${uuidv4()}@example.com` } as any);
       const reqs = await drain();

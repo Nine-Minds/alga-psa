@@ -159,6 +159,5 @@
     "on": "den",
     "declined": "Avböjd:",
     "invalidDateTime": "Ogiltigt datum eller klockslag"
-  },
-  "backToAppointments": "Tillbaka till bokningar"
+  }
 }

@@ -8,7 +8,7 @@ import { EmbeddedTaskInbox } from './EmbeddedTaskInbox';
 import { WorkflowTaskStatus } from '@alga-psa/shared/workflow/persistence/workflowTaskStatus';
 import { useState } from 'react';
 import { Card } from '@alga-psa/ui/components/Card';
-import { Button } from '@alga-psa/ui/components/Button';
+import BackNav from '@alga-psa/ui/components/BackNav';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@alga-psa/ui/components/Tabs';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
@@ -67,14 +67,7 @@ export function TaskInbox({ className = '' }: TaskInboxProps) {
         
         {selectedTaskId ? (
           <div>
-            <Button
-              id="back-to-task-list"
-              variant="soft"
-              className="mb-4"
-              onClick={() => setSelectedTaskId(null)}
-            >
-              {t('taskInbox.backToList', { defaultValue: '← Back to Task List' })}
-            </Button>
+            <BackNav id="back-to-task-list" onBack={() => setSelectedTaskId(null)} backTo="tasks" className="mb-4" />
             
             <TaskDetailsComponent
               taskId={selectedTaskId}

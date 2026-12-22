@@ -25,6 +25,7 @@ import {
 } from '@/lib/webhooks/deliveryRetry';
 import { WEBHOOK_EVENT_NAMES, disallowedEventTypes } from '@/lib/webhooks/eventRegistry';
 import { unevaluableEventFilterReason } from '@/lib/webhooks/eventFilterValidation';
+import { WebhookManagedExternallyError, assertWebhookOperationAllowed } from '@/lib/webhooks/ownerGuard';
 import { webhookModel, type WebhookDeliveryRecord, type WebhookRecord } from '@/lib/webhooks/webhookModel';
 import { payloadFieldsByEntitySchema } from '@/lib/webhooks/payloadFields';
 
@@ -194,6 +195,23 @@ async function getWebhookPermissionError(user: IUserWithRoles, _action: string):
   return permissionError('Permission denied: Admin access required', 'msp/profile:errors.permissions.adminRequired');
 }
 
+/** Runs a write that MCP-owned rows refuse, turning the refusal into a translated action error. */
+async function withMcpOwnerRefusal<T>(
+  run: () => T | Promise<T>,
+): Promise<{ refused: false; value: T } | { refused: true; error: ActionMessageError }> {
+  try {
+    return { refused: false, value: await run() };
+  } catch (error) {
+    if (error instanceof WebhookManagedExternallyError) {
+      return {
+        refused: true,
+        error: actionError(error.message, 'msp/profile:errors.webhooks.managedByMcp'),
+      };
+    }
+    throw error;
+  }
+}
+
 function normalizeCustomHeaders(headers: Record<string, string>): Record<string, string> {
   return Object.fromEntries(
     Object.entries(headers)
@@ -297,7 +315,8 @@ export const upsertWebhook = withAuth(async (
   }
 
   if (parsed.webhookId) {
-    const updated = await webhookModel.update(parsed.webhookId, user.tenant, {
+    const { webhookId } = parsed;
+    const update = await withMcpOwnerRefusal(() => webhookModel.update(webhookId, user.tenant, {
       name: parsed.name,
       url: parsed.url,
       eventTypes: parsed.eventTypes,
@@ -308,8 +327,12 @@ export const upsertWebhook = withAuth(async (
       verifySsl: parsed.verifySsl,
       rateLimitPerMin: parsed.rateLimitPerMin,
       isActive: parsed.isActive,
-    });
+    }));
 
+    if (update.refused === true) {
+      return update.error;
+    }
+    const updated = update.value;
     if (!updated) {
       return actionError('Webhook not found.', 'msp/profile:errors.webhooks.notFound');
     }
@@ -388,10 +411,14 @@ export const rotateWebhookSecret = withAuth(async (
     return permissionFailure;
   }
   const signingSecret = crypto.randomBytes(32).toString('base64url');
-  const updated = await webhookModel.update(webhookId, user.tenant, {
+  const rotation = await withMcpOwnerRefusal(() => webhookModel.update(webhookId, user.tenant, {
     signingSecret,
-  });
+  }));
 
+  if (rotation.refused === true) {
+    return rotation.error;
+  }
+  const updated = rotation.value;
   if (!updated) {
     return actionError('Webhook not found.', 'msp/profile:errors.webhooks.notFound');
   }
@@ -422,6 +449,11 @@ export const sendWebhookTest = withAuth(async (
   const webhook = await webhookModel.getById(webhookId, user.tenant);
   if (!webhook) {
     return actionError('Webhook not found.', 'msp/profile:errors.webhooks.notFound');
+  }
+
+  const test = await withMcpOwnerRefusal(() => assertWebhookOperationAllowed(webhook, 'test'));
+  if (test.refused === true) {
+    return test.error;
   }
 
   const signingSecret = await webhookModel.getSigningSecret(webhookId, user.tenant);
@@ -539,7 +571,11 @@ export const retryWebhookDelivery = withAuth(async (
     return actionError('Test deliveries cannot be retried.', 'msp/profile:errors.webhooks.testNotRetryable');
   }
 
-  const enqueued = await enqueueDeliveryRetry(delivery, user.tenant);
+  const retry = await withMcpOwnerRefusal(() => enqueueDeliveryRetry(delivery, user.tenant));
+  if (retry.refused === true) {
+    return retry.error;
+  }
+  const enqueued = retry.value;
   if (!enqueued.queued) {
     return actionError('This delivery cannot be retried because the stored payload is invalid.', 'msp/profile:errors.webhooks.payloadInvalid');
   }
@@ -572,7 +608,8 @@ export const retryFailedWebhookDeliveries = withAuth(async (
     return actionError('Webhook not found.', 'msp/profile:errors.webhooks.notFound');
   }
 
-  return retryFailedDeliveriesForWebhook(user.tenant, webhookId);
+  const retry = await withMcpOwnerRefusal(() => retryFailedDeliveriesForWebhook(user.tenant, webhookId));
+  return retry.refused === true ? retry.error : retry.value;
 });
 
 export const getWebhookSummary = withAuth(async (

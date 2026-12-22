@@ -159,6 +159,5 @@
     "on": "sobre",
     "declined": "Recusado:",
     "invalidDateTime": "Data/hora inválida"
-  },
-  "backToAppointments": "Voltar para compromissos"
+  }
 }

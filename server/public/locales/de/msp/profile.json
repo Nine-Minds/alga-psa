@@ -630,8 +630,7 @@
         "rotateSecret": "Geheimnis rotieren",
         "rotating": "Wird rotiert…",
         "retryFailed": "Fehlgeschlagene Zustellungen wiederholen",
-        "retryingFailed": "Wird wiederholt…",
-        "back": "Zurück zu Webhooks"
+        "retryingFailed": "Wird wiederholt…"
       },
       "deliveries": {
         "title": "Zustellverlauf",
@@ -849,7 +848,6 @@
   },
   "platformUpdates": {
     "detail": {
-      "back": "Zurück",
       "labels": {
         "info": "Info",
         "warning": "Warnung",
@@ -933,6 +931,7 @@
       "signingSecretMissing": "Das Signaturgeheimnis des Webhooks fehlt. Erneuern Sie das Signaturgeheimnis und versuchen Sie es erneut.",
       "deliveryNotFound": "Zustellung nicht gefunden.",
       "testNotRetryable": "Testzustellungen können nicht wiederholt werden.",
+      "managedByMcp": "Dieser Webhook wird von einem MCP-Client verwaltet. Sie können ihn nur pausieren, fortsetzen oder löschen.",
       "payloadInvalid": "Diese Zustellung kann nicht wiederholt werden, da die gespeicherte Nutzlast ungültig ist.",
       "unsupportedEventType": "Nicht unterstützter Ereignistyp: {{eventTypes}}",
       "validation": {

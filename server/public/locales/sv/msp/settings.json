@@ -653,7 +653,6 @@
         "down": "Ner",
         "remove": "Ta bort",
         "addStatus": "Lägg till status",
-        "back": "Tillbaka till tavlor",
         "changeBoardType": "Ändra tavltyp"
       },
       "fields": {
@@ -2576,7 +2575,7 @@
   },
   "importExport": {
     "title": "Arbetsyta för import och export",
-    "description": "Konfigurera import, export och automatiserade dataflöden från en gemensam kontrollpanel.",
+    "description": "Konfigurera import och export av den här organisationens data från en gemensam kontrollpanel.",
     "history": {
       "title": "Import- och exporthistorik",
       "description": "Granska alla import- och exportjobb på ett ställe.",
@@ -2594,7 +2593,9 @@
     "tabs": {
       "assetImport": "Tillgångsimport",
       "assetExport": "Tillgångsexport",
-      "templatesAutomation": "Mallar och automatisering"
+      "templatesAutomation": "Mallar och automatisering",
+      "imports": "Importer",
+      "exports": "Exporter"
     },
     "import": {
       "fields": {
@@ -2645,7 +2646,222 @@
       }
     },
     "export": {
-      "comingSoon": "Verktyg för tillgångsexport kommer snart. Planerade funktioner omfattar export av filtrerade tillgångslistor, granskningsdata och mappningsmallar direkt till CSV/XLSX."
+      "home": {
+        "title": "Exporter",
+        "description": "Exportera denna klients poster och filer som ett AMP-paket, en CSV-ZIP eller båda. Nedladdningarna upphör efter sju dagar. Hemligheter undantas. För att återställa faktureringen ska du ta med filer och be operatören kontrollera kompatibilitet med AMP {{version}} och undantag före överföringen.",
+        "activeExplanation": "En export körs i taget. Vänta tills den pågående är klar, eller avbryt den.",
+        "progress": "{{entity}} · {{rows}} poster · {{files}} filer",
+        "empty": {
+          "title": "Inga exporter än",
+          "amp": "AMP är ett validerat arkiv med poster och filer. Import av en arbetsyta kräver en installationsoperatör och en ny destination. För att återställa faktureringen ska du ta med filer och be operatören kontrollera kompatibilitet med AMP {{version}} och undantag före överföringen.",
+          "csv": "Ett CSV-paket är en ZIP med ett kalkylblad per posttyp, för att läsa samma data utanför Alga.",
+          "docsLink": "Läs referensen för AMP-paketet"
+        }
+      },
+      "columns": {
+        "started": "Startad",
+        "startedBy": "Startad av",
+        "formats": "Format",
+        "state": "Tillstånd",
+        "size": "Storlek",
+        "expires": "Upphör",
+        "actions": "Åtgärder",
+        "sha256": "SHA-256",
+        "downloadedAt": "Nedladdad",
+        "downloadedBy": "Av"
+      },
+      "states": {
+        "queued": "I kö",
+        "running": "Pågår",
+        "completed": "Slutförd",
+        "failed": "Misslyckades",
+        "cancelled": "Avbruten",
+        "expired": "Utgången"
+      },
+      "formats": {
+        "amp": "AMP-paket",
+        "csv": "CSV-paket"
+      },
+      "actions": {
+        "new": "Ny export",
+        "download": "Ladda ner {{format}}",
+        "runAgain": "Kör igen"
+      },
+      "dialog": {
+        "title": "Ny export",
+        "scope": "Den här exporten omfattar hela affärsboken för organisationen: kunder, kontakter, ärenden med sina kommentarer, tillgångar, projekt, dokument, kunskapsartiklar, avtal, fakturor, offerter och fakturerbar tid. Inloggningsuppgifter, sessioner, anslutningar till andra system, loggar och personliga visningsinställningar tas aldrig med. Alla andra affärsposter eller uppgifter som utelämnats listas i den färdiga exporten.",
+        "estimateTotals": "{{records}} poster · {{files}} filer · {{bytes}}",
+        "estimateMore": "och {{types}} fler posttyper",
+        "recordsOnlyOffer": "Exportera bara poster och exporten får plats. Filerna listas som ett undantag så att inget försvinner tyst.",
+        "formatLabel": "Format",
+        "formatBoth": "AMP-paket och CSV-paket",
+        "formatHelp": "Import av en AMP-arbetsyta kräver en installationsoperatör och en ny destination. För att återställa faktureringen ska du ta med filer och be operatören kontrollera kompatibilitet med AMP {{version}} och undantag före överföringen. CSV innehåller ett kalkylblad per posttyp.",
+        "includeFilesLabel": "Ta med filer",
+        "includeFilesHelp": "Innehållet i dokument och bilagor följer med posterna. Stäng av det här för en export med bara poster.",
+        "start": "Starta export",
+        "starting": "Startar…"
+      },
+      "detail": {
+        "title": "Export från {{started}}",
+        "startedBy": "Startad av {{name}}",
+        "formats": "Format: {{formats}}",
+        "withFiles": "med filer",
+        "recordsOnly": "bara poster",
+        "expires": "Nedladdningarna upphör {{expires}}",
+        "expired": "Den här exportens artefakter har tagits bort; anteckningen om vad som exporterades finns kvar.",
+        "artifacts": "Artefakter",
+        "counts": "Exporterade poster",
+        "exclusions": "Utanför den här exporten",
+        "downloads": "Nedladdningshistorik",
+        "noDownloads": "Ingen har laddat ner den här exporten än."
+      },
+      "exclusionReasons": {
+        "secret": "Hemligheter, exporteras aldrig",
+        "commercial": "Kommersiellt och faktureringsgenererat innehåll",
+        "msp_private": "Privat för den MSP som sköter driften",
+        "deferred": "Ingår inte i den här exporten",
+        "attachment_unreadable": "Filen kunde inte läsas"
+      },
+      "exclusionDetails": {
+        "CREDENTIALS": "Innehållet i kassaskåpet för inloggningsuppgifter och anslutningshemligheter exporteras aldrig.",
+        "PRODUCT_CATALOG": "Produktkatalogen och leverantörernas prislistor ingår inte i den här exporten.",
+        "PROVIDER_STATE": "Leverantörsuppgifter, kopplingar och inspelningar som bara finns hos leverantören exporteras aldrig; anslutningar måste auktoriseras på nytt.",
+        "MSP_PRIVATE_STORES": "Privata konversationslager och auktoriseringar som tillhör den förvaltande MSP:n ingår inte i den här exporten.",
+        "CROSS_TENANT_STORES": "Konversationslager, auktoriseringar och leverantörstillstånd som tillhör en annan organisation ingår inte i den här exporten; organisationens eget privata trådinnehåll följer med.",
+        "FILES_NOT_REQUESTED": "Den här exporten omfattade bara poster, så inget filinnehåll följer med.",
+        "FILE_UNREADABLE": "En fil kunde inte läsas, hade ändrats eller överskred en storleksgräns.",
+        "CONVERSATION_FILE_PRIVATE": "En konversationsbilaga som är privat för den förvaltande MSP:n utelämnades.",
+        "CONVERSATION_FILE_UNLINKED": "En konversationsbilaga vars meddelande inte finns i den här exporten utelämnades.",
+        "CONVERSATION_FILE_UNREADABLE": "En konversationsbilaga kunde inte läsas eller överskred en storleksgräns.",
+        "DOMAIN_NOT_PROVISIONED": "{{entity}}: den här installationen har inte den posttypen.",
+        "FINANCIAL_HISTORY_UNSUPPORTED": "{{entity}}: formatet omfattar inte dessa faktureringsposter eller uppgifter. De hindrar en fullständig överföring.",
+        "FIELDS_NOT_PROVISIONED": "{{entity}}: den här installationen lagrar inte vissa uppgifter för den här posttypen, så de har utelämnats.",
+        "COMMERCIAL_TIME": "{{count}} kommersiella tidposter utelämnades.",
+        "ASSET_ATTRIBUTE_UNDECLARED": "Ett inventarieattribut utan deklarerat fält utelämnades.",
+        "DOCUMENTS_COMMERCIAL": "{{count}} dokument som skapats av faktureringen eller är kopplade till den, och innehållet som beror på dem, utelämnades.",
+        "DOCUMENTS_RESTRICTED": "{{count}} privata dokument, utkast, kommersiella eller oklassificerade dokument, och innehållet som beror på dem, utelämnades.",
+        "CREDIT_HISTORY_MISSING": "Historik för kreditfördelning saknas. Korrigera källdata och exportera igen.",
+        "USAGE_HISTORY_UNSUPPORTED": "{{entity}}: formatet omfattar inte denna historik för förbrukning eller återkommande fakturering. Den hindrar en fullständig överföring.",
+        "PRODUCT_ARTIFACTS": "{{count}} export- eller migreringsfiler uteslöts.",
+        "MANAGED_ROLES": "{{count}} systemhanterade roller har utelämnats. Målet skapar dem när funktionen som använder dem konfigureras.",
+        "FOLDER_RULE_UNCLASSIFIED": "En arkiveringsregel för kommersiellt eller oklassificerat innehåll utelämnades.",
+        "THREAD_WITHOUT_ROOT": "Konversationsuppgifter utan ett exporterat första meddelande utelämnades; själva meddelandena följer med.",
+        "CONTENT_TOO_LARGE": "{{entity}}: {{count}} innehållsfält över den överförbara storleken utelämnades. Själva posterna följer med.",
+        "TEXT_SHORTENED": "{{entity}}: {{count}} värde(n) var längre än formatet tillåter och kortades. Själva posterna följer med.",
+        "PARENT_UNAVAILABLE": "{{entity}}: poster vars obligatoriska överordnade post inte finns i den här exporten utelämnades.",
+        "REFERENCE_CLEARED": "{{entity}}: länken till ”{{target}}” rensades eftersom målet inte finns i den här exporten. Själva posterna följer med.",
+        "RECORDS_NOT_CARRIED": "{{entity}}: ingår inte i den här exporten. Posterna finns kvar i den här arbetsytan.",
+        "DETAILS_NOT_CARRIED": "{{entity}}: posterna följer med utan dessa uppgifter: {{fields}}.",
+        "unknown": "Det här paketet rapporterar en uteslutning som den här versionen inte beskriver: {{detail}}"
+      },
+      "uncarriedAreas": {
+        "contract_pricing": "Avtalspotter, blockscheman och styckpriser",
+        "marketplace_pricing": "Prisregler för marketplace och kvantitetskopplingar för avtal",
+        "discounts": "Rabatter",
+        "contract_templates": "Avtalsmallar och förinställningar",
+        "materials": "Material för ärenden och projekt",
+        "sales_orders": "Försäljningsorder",
+        "billing_layouts": "Layouter för fakturor och offerter",
+        "billing_access": "Portalåtkomst till faktureringsprofiler",
+        "external_tax": "Importerade externa skatteposter",
+        "special_tax_rules": "Skattefria perioder, trösklar och sammansatta skattesatser",
+        "usage_totals": "Förbrukningssummor och pottanvändning",
+        "purchasing": "Inköpsorder och leverantörsfakturor",
+        "stock": "Lager, lagerrörelser och returer",
+        "tags": "Taggar",
+        "opportunities": "Affärsmöjligheter",
+        "project_templates": "Projektmallar och uppgiftstyper",
+        "ticket_templates": "Ärendemallar",
+        "recurring_tickets": "Återkommande ärenden",
+        "ticket_followers": "Bevakare, länkar och buntar för ärenden",
+        "comment_time": "Länkar mellan ärendekommentarer och tidposter",
+        "board_rules": "Regler för stängning, avisering och eskalering av ärenden",
+        "canned_responses": "Standardsvar",
+        "surveys": "Enkäter och svar",
+        "service_requests": "Formulär och inskickade tjänstebegäranden",
+        "client_relationships": "Kontakters platser, kundportföljer och kundalias",
+        "portal_content": "Synlighetsgrupper och meddelanden i kundportalen",
+        "asset_tracking": "Tilldelningar, utlåning, grupper och granskningar av tillgångar",
+        "software_licenses": "Programvarulicenser",
+        "custom_fields": "Definitioner av anpassade fält",
+        "suppliers": "Leverantörer och lagerplatser",
+        "marketing": "Marknadsföringskampanjer och inlägg i sociala medier",
+        "call_records": "Samtals- och chattposter",
+        "assistant_chats": "Konversationer med AI-assistenten",
+        "saved_views": "Anpassade rapporter och sparade vyer",
+        "report_schedules": "Schemalagda rapporter",
+        "email_setup": "E-postmallar och regler för inkommande e-post",
+        "notification_settings": "Aviseringsinställningar",
+        "document_templates": "Dokumentmallar",
+        "access_policies": "Åtkomstpolicyer och godkännandenivåer",
+        "time_sheet_notes": "Anteckningar på tidrapporter",
+        "shared_calendars": "Kalendrar och kalenderdelning",
+        "technician_capacity": "Teknikers kompetens och kapacitet",
+        "workflow_data": "Arbetsflödesscheman och lagrade data",
+        "extensions": "Installerade tillägg och deras data",
+        "monitoring_alerts": "Övervakningslarm och larmregler",
+        "marketplace_renewals": "Regler för förnyelsefrister i marketplace",
+        "webhooks": "Webhookar"
+      },
+      "uncarriedDetails": {
+        "notes": "anteckningar",
+        "account_manager": "kundansvarig",
+        "profile": "profiluppgifter",
+        "automatic_invoicing": "automatisk fakturering",
+        "routing": "servicepolicy och standardvärden för inkommande ärenden",
+        "due_date": "förfallodatum",
+        "start_date": "startdatum",
+        "team": "tilldelat team",
+        "classification": "underkategori, allvarlighetsgrad, brådska och påverkan",
+        "escalation": "eskalering",
+        "service_timers": "tider för servicenivå",
+        "bundle": "buntade och duplicerade ärenden",
+        "response_state": "svarsstatus",
+        "opened_closed_by": "vem som öppnade och stängde",
+        "resolution": "lösningsmarkering",
+        "purchase": "inköpskostnad och beställning",
+        "holder": "ägande, innehavare och granskningsdatum",
+        "number": "projektnummer",
+        "portal": "inställningar för kundportalen",
+        "settings": "visningsinställningar och standardvärden",
+        "conditions": "villkor",
+        "opportunity": "länkad affärsmöjlighet",
+        "additional_fields": "ytterligare fält"
+      },
+      "limits": {
+        "packageBytes": "Filerna i organisationen uppgår till {{actual}} byte, mer än de {{value}} byte ett paket får innehålla.",
+        "attachmentBytes": "{{actual}} fil(er) är större än gränsen {{value}} byte per fil och listas som undantag.",
+        "zipEntries": "Organisationen har {{actual}} filer, mer än de {{value}} ett enda paket får innehålla.",
+        "rowsPerEntity": "{{entity}} har {{actual}} poster, mer än de {{value}} en entitet får ha i ett paket.",
+        "rowsPerPackage": "Organisationen har {{actual}} poster, mer än de {{value}} ett enda paket får innehålla."
+      },
+      "failures": {
+        "limitRecords": "{{entity}} har fler poster än de {{value}} ett enda paket får innehålla, så den här exporten stoppades.",
+        "limitBytes": "Filerna i den här exporten passerade de {{value}} ett enda paket får innehålla. Exportera bara poster och försök igen.",
+        "limitFiles": "Den här exporten har fler filer än de {{value}} ett enda paket får innehålla.",
+        "artifactTooLarge": "Exportens {{format}} blev {{size}}, mer än de {{limit}} den här installationen lagrar i en fil. Exportera bara poster, eller be administratören höja lagringens filstorleksgräns.",
+        "tooLarge": "Den här exporten behöver ungefär {{required}} minne, mer än de {{available}} som den här installationen ger exporter. {{entity}} är den största delen. Be administratören höja minnesgränsen för exporter.",
+        "runnerLost": "Workern som körde exporten rapporterade ett fel. Inget sparades; kör exporten igen.",
+        "noProgress": "Den här exporten rapporterade ingen förloppsinformation på mer än {{minutes}} minuter och markerades som misslyckad. Kör den igen.",
+        "unknown": "Exporten misslyckades innan den kunde skrivas. Försök igen; om den fortsätter att misslyckas, kontakta supporten."
+      },
+      "errors": {
+        "load": "Exporterna kunde inte hämtas.",
+        "cancel": "Exporten kunde inte avbrytas.",
+        "estimate": "Beräkningen för exporten kunde inte hämtas.",
+        "start": "Exporten kunde inte startas.",
+        "notFound": "Exporten hittades inte.",
+        "slotTaken": "En export körs redan för organisationen. Vänta tills den är klar, eller avbryt den först.",
+        "noFormat": "Välj minst ett exportformat.",
+        "schedulingFailed": "Schemaläggningen av exporten avslutades utan ett jobb-id.",
+        "cancelState": "En export med tillståndet {{state}} kan inte avbrytas.",
+        "downloadExpired": "Denna export har gått ut. Starta en ny export för att ladda ner dina data.",
+        "downloadPermission": "Du har inte längre behörighet att ladda ner denna export. Logga in med ett behörigt konto.",
+        "downloadSameOrigin": "Ladda ner denna export via inställningarna för denna installation.",
+        "downloadNotReady": "Denna export är inte klar ännu. Vänta tills den är klar och försök igen.",
+        "downloadUnavailable": "Denna nedladdning är inte längre tillgänglig. Starta en ny export.",
+        "downloadFailed": "Nedladdningen kunde inte starta. Försök igen. Kontakta din administratör om problemet kvarstår."
+      }
     },
     "templates": {
       "comingSoon": "Här kommer mappningsmallar och schemalagda importer att finnas. Spara kolumnmappningar, dela dem med teamet och konfigurera återkommande bakgrundsjobb."
@@ -2674,7 +2890,6 @@
         }
       },
       "actions": {
-        "back": "Tillbaka till migreringar",
         "upload": "Ladda upp paket",
         "close": "Stäng",
         "cancel": "Avbryt"
@@ -2790,7 +3005,8 @@
           "matched": "Matchade",
           "toSkip": "Att hoppa över",
           "conflicts": "Konflikter",
-          "blocked": "Blockerade"
+          "blocked": "Blockerade",
+          "carried": "Medföljer, skapas inte"
         },
         "noStagedRecords": "Inga poster mellanlagrades från paketet.",
         "blockingIssues": "Blockerande problem ({{count}})",
@@ -3162,7 +3378,8 @@
         "CATALOG_PRICES_DEFERRED": "Priserna lämnades för separat granskning i prislistorna.",
         "MIGRATION_DIRECT_DATABASE_REQUIRED": "Att tillämpa migreringen kräver en direkt PostgreSQL-anslutning. Be administratören att ställa in DB_HOST_ADMIN och DB_PORT_ADMIN mot PostgreSQL och inte mot PgBouncer.",
         "COMMENT_AUTHOR_CONTACT_UNRESOLVED": "Källkontakten importerades inte. Kommentaren behåller källans författarnamn som text.",
-        "COMMENT_AUTHOR_UNAVAILABLE": "Källkontakten importerades inte och källan saknar författarnamn. Kommentaren har ingen författartillskrivning."
+        "COMMENT_AUTHOR_UNAVAILABLE": "Källkontakten importerades inte och källan saknar författarnamn. Kommentaren har ingen författartillskrivning.",
+        "RECORD_CARRIED_NOT_APPLIED": "Faktureringsposter följer med som referens och skapas inte. Detta är en partiell import, inte en fullständig överföring av klientorganisationen. Behåll källinstallationen tillgänglig; använd en destination med stöd för återställning av fakturering innan klientorganisationen överförs."
       },
       "sourceHistory": {
         "title": "Historik i källpaketet",
@@ -3316,7 +3533,58 @@
         "checkouts": "Utlämningar",
         "licenses": "Licenser",
         "stock_locations": "Lagerplatser",
-        "product_stock": "Produktlager"
+        "product_stock": "Produktlager",
+        "billing_contracts": "Faktureringsavtal",
+        "client_contracts": "Kundavtal",
+        "contract_lines": "Avtalsrader",
+        "contract_line_services": "Tjänster på avtalsraden",
+        "contract_line_service_configs": "Tjänstekonfiguration för avtalsraden",
+        "tax_regions": "Skatteregioner",
+        "tax_rates": "Skattesatser",
+        "tax_rate_components": "Delar av skattesatsen",
+        "price_books": "Prisböcker",
+        "service_prices": "Tjänstepriser",
+        "client_billing_cycles": "Kundernas faktureringscykler",
+        "client_billing_settings": "Kundernas faktureringsinställningar",
+        "invoices": "Fakturor",
+        "invoice_charges": "Fakturarader",
+        "invoice_charge_details": "Fakturaradsdetaljer",
+        "quotes": "Offerter",
+        "quote_items": "Offertrader",
+        "external_identifiers": "Källidentifierare",
+        "custom_field_values": "Värden för anpassade fält",
+        "package_diagnostics": "Paketanteckningar",
+        "attachments": "Bilagor",
+        "exclusions": "Undantag",
+        "billing_profiles": "Faktureringsprofiler",
+        "invoice_payments": "Fakturabetalningar",
+        "financial_transactions": "Finansiella transaktioner",
+        "credits": "Tillgodohavanden",
+        "credit_allocations": "Tilldelningar av tillgodohavanden",
+        "client_tax_settings": "Kundernas skatteinställningar",
+        "client_tax_rates": "Kundernas skattesatser",
+        "recurring_periods": "Återkommande tjänsteperioder",
+        "usage_records": "Förbrukningsposter",
+        "invoice_usage_links": "Kopplingar mellan fakturor och förbrukning",
+        "invoice_time_links": "Kopplingar mellan fakturor och tidposter",
+        "payment_terms": "Betalningsvillkor",
+        "units_of_measure": "Måttenheter",
+        "service_mode_prices": "Tjänstepriser per faktureringssätt",
+        "labor_cost_rates": "Arbetskostnadssatser",
+        "contract_price_schedules": "Prisscheman för avtal",
+        "invoice_charge_fixed_details": "Detaljer för fasta avgifter på fakturor",
+        "invoice_notes": "Fakturaanteckningar",
+        "quote_activities": "Offertaktivitet",
+        "quote_decisions": "Offertbeslut",
+        "hour_blocks": "Förbetalda timblock",
+        "hour_block_allocations": "Använda förbetalda timmar",
+        "hour_block_services": "Tjänster som täcks av förbetalda timmar",
+        "hour_block_history": "Historik för förbetalda timblock",
+        "project_billing_configs": "Faktureringsinställningar för projekt",
+        "project_billing_entries": "Faktureringsmilstolpar för projekt",
+        "project_billing_caps": "Faktureringstak för projekt",
+        "project_phase_rates": "Timpriser per projektfas",
+        "ticket_fixed_fees": "Tjänster med fast avgift på ärenden"
       },
       "states": {
         "uploaded": "Uppladdad",
@@ -3375,6 +3643,7 @@
         "CATALOG_PRICES_DEFERRED": "Hämta priserna och importera dem via prislistorna för att granska startdatumet. Den här migreringen hoppar över prisändringar.",
         "ATTACHMENT_FILES_EXCLUDED": "Ärendebilagor är inte tillgängliga. Hämta undantagslistan för filnamn, storlekar och ärenden.",
         "AMP_23_REQUIRED": "Den här tabellen kräver AMP 2.3.0 eller senare.",
+        "AMP_27_REQUIRED": "Den här tabellen kräver AMP 2.7.0 eller senare.",
         "CONTRACT_DATE_INVALID": "Använd giltiga avtalsdatum i formatet YYYY-MM-DD.",
         "CONTRACT_DATE_ORDER": "Avtalet löper ut innan det börjar gälla.",
         "TIME_ENTRY_DURATION_INVALID": "Tidpostens längd måste vara ett helt antal minuter mellan 0 och 2147483647.",
@@ -3385,7 +3654,8 @@
         "CONTRACTS_IMPORTED_AS_DRAFTS": "Avtal importeras som inaktiva utkast och måste aktiveras manuellt.",
         "AMP_UNKNOWN_TABLE": "AMP känner inte igen tabellen ”{{table}}”.",
         "RECONCILIATION_CONFLICT": "Poster med avstämningskonflikter ({{entity}}): {{count}}. Lös dem nedan innan tillämpning.",
-        "ASSET_TAG_CONFLICT": "Poster med motstridiga tillgångstaggar ({{entity}}): {{count}}. Lös dem nedan innan tillämpning."
+        "ASSET_TAG_CONFLICT": "Poster med motstridiga tillgångstaggar ({{entity}}): {{count}}. Lös dem nedan innan tillämpning.",
+        "BILLING_CARRIED_NOT_APPLIED": "Faktureringsposter som följer med som referens och inte skapas: {{count}}. Detta är en partiell import, inte en fullständig överföring av klientorganisationen. Behåll källinstallationen tillgänglig; använd en destination med stöd för återställning av fakturering innan klientorganisationen överförs."
       },
       "failures": {
         "memoryLimit": "Den här importen behövde mer minne än en konvertering får använda. Dela upp exporten i mindre filer och försök igen.",
@@ -3402,6 +3672,7 @@
         "unsupportedFormat": "Det här paketet använder ett äldre AMP-format (en ren SQLite-fil, AMP 1.x) som inte längre stöds. Exportera det igen som ett AMP 2-paket.",
         "noImportableRecords": "Den här importen innehöll inga poster som kunde mellanlagras.",
         "checksumMismatch": "Det lagrade paketet ändrades efter valideringen, så ingenting mellanlagrades. Ladda upp det igen.",
+        "transferHandoff": "Det här paketet kräver ett nytt mål. Ge installationsansvarig importjobbets ID och paketets SHA-256. Den här klienten är oförändrad.",
         "stagingFailed": "Det validerade paketet kunde inte mellanlagras. Försök igen.",
         "unknown": "Den här importen kunde inte förberedas.",
         "sourceAuthFailed": "Källsystemet avvisade dessa inloggningsuppgifter. Kontrollera dem i källan och spara anslutningen igen.",
@@ -5091,6 +5362,7 @@
       "missingFieldNamed": "Ett obligatoriskt fält för användarroll saknas: {{field}}.",
       "nameRequired": "Rollnamn krävs.",
       "builtInRename": "Inbyggda roller kan inte byta namn.",
+      "builtInReserved": "Namn på inbyggda roller är reserverade.",
       "duplicateName": "En roll med namnet ”{{name}}” finns redan för den här portalen.",
       "lastMspAdmin": "En organisation måste behålla minst en aktiv användare med rollen MSP Admin.",
       "lastRole": "En användare måste behålla minst en roll. Tilldela en annan roll först och ta sedan bort den här.",
@@ -5550,7 +5822,6 @@
   },
   "coManaged": {
     "providers": {
-      "backToEmail": "Tillbaka till e-postinställningar",
       "title": "E-post- och identitetsleverantörer",
       "description": "Registrera din egen Google- eller Microsoft-applikation för inkommande e-post och inloggning för personal. Dessa autentiseringsuppgifter tillhör din arbetsyta."
     }

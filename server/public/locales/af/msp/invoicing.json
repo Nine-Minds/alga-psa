@@ -624,7 +624,8 @@
       "viewPayments": "Betalings"
     },
     "status": {
-      "finalized": "Gefinaliseer"
+      "finalized": "Gefinaliseer",
+      "voided": "Nietig verklaar"
     },
     "empty": {
       "title": "Geen gefinaliseerde fakture nie",
@@ -1022,7 +1023,6 @@
   },
   "templateEditor": {
     "actions": {
-      "back": "Terug na faktuuruitlegte",
       "cancel": "Kanselleer",
       "save": "Stoor sjabloon",
       "saving": "Word gestoor…",
@@ -3066,7 +3066,6 @@
         "templateName": "Sjabloon vir {{type}}"
       },
       "actions": {
-        "back": "Terug na uitlegte vir {{type}}",
         "labelSettings": "Etiketinstellings",
         "save": "Stoor uitleg"
       },

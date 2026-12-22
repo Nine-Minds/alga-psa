@@ -113,7 +113,6 @@
     "loadFailed": "Falha ao carregar o contrato",
     "invoicesLoadFailed": "Falha ao carregar as faturas desta atribuição de contrato.",
     "deleteFailed": "Falha ao excluir o contrato",
-    "backToContracts": "Voltar aos contratos",
     "viewSourceQuote": "Ver cotação de origem",
     "clientDrawer": {
       "loading": "Carregando…",
@@ -1408,8 +1407,6 @@
     }
   },
   "templateDetail": {
-    "backToTemplates": "Voltar aos modelos",
-    "backToTemplatesArrow": "← Voltar para Modelos",
     "composition": {
       "addContractLinesBeforeManaging": "Adicione linhas de contrato a este modelo antes de gerenciar serviços.",
       "additionalPlans": "Planos Adicionais",

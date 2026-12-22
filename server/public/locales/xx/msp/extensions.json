@@ -39,7 +39,6 @@
     "heading": "⟦Ḗẋŧḗƞşīȯƞ Şḗŧŧīƞɠş⟧",
     "notFound": "⟦Ḗẋŧḗƞşīȯƞ ƞȯŧ ƒȯŭƞḓ⟧",
     "notFoundDescription": "⟦Ŧħḗ ḗẋŧḗƞşīȯƞ ẏȯŭ'řḗ ŀȯȯķīƞɠ ƒȯř ḓȯḗşƞ'ŧ ḗẋīşŧ ȯř ẏȯŭ ḓȯƞ'ŧ ħȧṽḗ ȧƈƈḗşş ŧȯ īŧ.⟧",
-    "backToExtensions": "⟦Ɓȧƈķ ŧȯ Ḗẋŧḗƞşīȯƞş⟧",
     "nameSuffix": "⟦{{name}} Şḗŧŧīƞɠş⟧",
     "resetToDefaults": "⟦Řḗşḗŧ ŧȯ Ḓḗƒȧŭŀŧş⟧",
     "saveChanges": "⟦Şȧṽḗ Ƈħȧƞɠḗş⟧",
@@ -340,7 +339,6 @@
   "clientPortal": {
     "loadError": "⟦Ƒȧīŀḗḓ ŧȯ ŀȯȧḓ ḗẋŧḗƞşīȯƞ řŭƞŧīḿḗ īƞƒȯ⟧",
     "notFoundTitle": "⟦Ḗẋŧḗƞşīȯƞ ƞȯŧ ƒȯŭƞḓ.⟧",
-    "backToDashboard": "⟦Ɓȧƈķ ŧȯ Ḓȧşħƀȯȧřḓ⟧",
     "bundleUnavailableTitle": "⟦Ḗẋŧḗƞşīȯƞ ƀŭƞḓŀḗ ƞȯŧ ȧṽȧīŀȧƀŀḗ.⟧",
     "bundleUnavailableDescription": "⟦Ŧħḗ ḗẋŧḗƞşīȯƞ ƀŭƞḓŀḗ īş ḿīşşīƞɠ ȯř ħȧş ƞȯŧ ƀḗḗƞ ŭƥŀȯȧḓḗḓ.⟧",
     "runtimeDomainUnavailableTitle": "⟦Ḗẋŧḗƞşīȯƞ řŭƞŧīḿḗ ḓȯḿȧīƞ ƞȯŧ ȧṽȧīŀȧƀŀḗ.⟧",

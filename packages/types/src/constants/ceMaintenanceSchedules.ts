@@ -21,6 +21,7 @@ import { listExtensionMaintenanceSchedules } from './jobScheduleExtensions';
 export const CE_SHARED_MAINTENANCE_JOBS: ReadonlyArray<string> = [
   'recover-file-uploads',
   'expire-document-upload-sessions',
+  'tenant-export-retention',
   'co-managed-upload-cleanup',
   'expired-credits',
   'expiring-credits-notification',

@@ -32,7 +32,6 @@
       "description": "Il nostro sistema di fatturazione rinnovato è attualmente in versione beta. Potresti riscontrare problemi o funzionalità incomplete. Apprezziamo la tua pazienza mentre continuiamo a migliorare l'esperienza."
     },
     "errorPrefix": "Errore:",
-    "backToPresets": "Torna all'elenco delle preimpostazioni della linea di contratto",
     "quoteTemplatesHeading": "Modelli di preventivo",
     "tabs": {
       "quotes": "Preventivi",

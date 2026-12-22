@@ -957,7 +957,6 @@
       "due": "Förfaller",
       "unassigned": "Ej tilldelad",
       "projectHeading": "Uppgifter i det delade projektet",
-      "back": "Tillbaka till Delade uppgifter",
       "search": "Sök delade projekt",
       "searchSubmit": "Sök",
       "resultCount": "{{count}} resultat",
@@ -1332,7 +1331,6 @@
       "label": "Vem behöver en plats?",
       "answer": "Bara dina kunders tekniker. De som bara skickar in ärenden är kostnadsfria, och dina egna tekniker täcks av dina AlgaPSA-licenser."
     },
-    "backToOverview": "Samförvaltad IT",
     "trialSeatsNote": "Din kostnadsfria provplats är extra och räknas inte här."
   },
   "common": {

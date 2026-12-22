@@ -10,6 +10,7 @@ import {
 } from './webhook/webhookTicketPayload';
 import { applyPayloadAllowlist, webhookEntityForEventType } from '../../webhooks/payloadFields';
 import { matchesEventFilter } from '../../webhooks/eventFilter';
+import { buildIdsOnlyPayload } from '../../webhooks/idsOnlyPayload';
 import { webhookModel } from '../../webhooks/webhookModel';
 import { WebhookDeliveryQueue } from '../../webhooks/WebhookDeliveryQueue';
 import {
@@ -192,7 +193,9 @@ async function dispatchWebhookDelivery(internalEvent: TicketWebhookBusEvent): Pr
     // it (full payload OR explicit `comments` selection on the ticket entity).
     const wantsCommentsFor = (sub: {
       payloadFields: Record<string, string[] | null> | null | undefined;
+      payloadMode?: string;
     }) => {
+      if (sub.payloadMode === 'ids_only') return false;
       const fields = allowlistFor(sub);
       return fields === null || fields.includes('comments');
     };
@@ -206,11 +209,13 @@ async function dispatchWebhookDelivery(internalEvent: TicketWebhookBusEvent): Pr
       const payloadWithComments = wantsCommentsFor(subscriber) && fullCommentThread !== null
         ? { ...payload, comments: fullCommentThread }
         : payload;
-      const subscriberPayload = applyPayloadAllowlist(
-        entity,
-        payloadWithComments,
-        allowlistFor(subscriber),
-      );
+      const subscriberPayload = subscriber.payloadMode === 'ids_only'
+        ? buildIdsOnlyPayload(publicEventType, payload, commentIdOf(internalEvent))
+        : applyPayloadAllowlist(
+          entity,
+          payloadWithComments,
+          allowlistFor(subscriber),
+        );
       await WebhookDeliveryQueue.getInstance().enqueue({
         webhookId: subscriber.webhookId,
         eventId: internalEvent.id,
@@ -223,6 +228,12 @@ async function dispatchWebhookDelivery(internalEvent: TicketWebhookBusEvent): Pr
       });
     }
   }
+}
+
+function commentIdOf(event: TicketWebhookBusEvent): string | undefined {
+  const { commentId, comment } = event.payload as { commentId?: unknown; comment?: { id?: unknown } | null };
+  const id = commentId ?? comment?.id;
+  return typeof id === 'string' && id.length > 0 ? id : undefined;
 }
 
 type EventPayloadShape = {

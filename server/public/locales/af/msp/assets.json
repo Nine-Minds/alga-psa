@@ -516,7 +516,6 @@
   "assetDetailHeader": {
     "title": "Kopstuk vir batebesonderhede",
     "description": "Kopstuk vir batebesonderhede met identifiserende inligting, kentekens en verfrisaksies",
-    "backToAssets": "Terug na bates",
     "assetTag": "Bate-etiket: {{tag}}",
     "actions": {
       "createTicket": "Skep ondersteuningskaartjie",
@@ -2609,8 +2608,7 @@
   },
   "fullIntake": {
     "title": "Voeg bate by",
-    "description": "Kies ’n batenommer uit die huurder se nommerreeks of behou ’n bestaande gedrukte etiket.",
-    "back": "Terug na bates"
+    "description": "Kies ’n batenommer uit die huurder se nommerreeks of behou ’n bestaande gedrukte etiket."
   },
   "labelFirstIntake": {
     "start": "Begin inname met ’n etiket",
@@ -2831,7 +2829,6 @@
     "sheet": {
       "title": "Toerusting in besit van {{name}}",
       "fallbackTitle": "Toerusting in besit",
-      "back": "Terug",
       "previewCaption": "Drukbare opsomming van die toerusting in die houer se besit",
       "direct": "Regstreeks",
       "holderKinds": {
@@ -2880,7 +2877,6 @@
     "title": "Lisensies",
     "mspInternal": "Intern by die MSP",
     "loading": "Laai lisensie…",
-    "backToList": "Alle lisensies",
     "search": "Soek lisensies",
     "empty": "Geen lisensies gevind nie.",
     "noExpiry": "Geen vervaldatum nie",

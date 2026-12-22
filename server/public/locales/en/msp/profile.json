@@ -703,8 +703,7 @@
         "rotateSecret": "Rotate Secret",
         "rotating": "Rotating…",
         "retryFailed": "Retry Failed Deliveries",
-        "retryingFailed": "Retrying…",
-        "back": "Back to webhooks"
+        "retryingFailed": "Retrying…"
       },
       "deliveries": {
         "title": "Delivery History",
@@ -849,7 +848,6 @@
   },
   "platformUpdates": {
     "detail": {
-      "back": "Back",
       "labels": {
         "info": "Info",
         "warning": "Warning",
@@ -933,6 +931,7 @@
       "signingSecretMissing": "Webhook signing secret is missing. Rotate the signing secret and try again.",
       "deliveryNotFound": "Delivery not found.",
       "testNotRetryable": "Test deliveries cannot be retried.",
+      "managedByMcp": "This webhook is managed by an MCP client. You can only pause, resume or delete it.",
       "payloadInvalid": "This delivery cannot be retried because the stored payload is invalid.",
       "unsupportedEventType": "Unsupported event type: {{eventTypes}}",
       "validation": {

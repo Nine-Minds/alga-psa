@@ -1102,6 +1102,7 @@
       "summary": "Corrija os seguintes erros:",
       "serviceNameRequired": "O nome do serviço é obrigatório",
       "serviceTypeRequired": "O tipo de serviço é obrigatório",
+      "currencyRequired": "Selecione uma moeda ou aguarde o carregamento da moeda padrão.",
       "priceRequired": "É necessário pelo menos um preço",
       "billingMethodRequired": "O método de faturamento é obrigatório",
       "skuRequiredForHardware": "SKU é necessário para hardware",
@@ -1223,6 +1224,11 @@
       },
       "barcode": {
         "label": "Código de barras (UPC/EAN)"
+      },
+      "documents": {
+        "label": "Imagens e arquivos",
+        "help": "Somente para uso interno. Use um JPEG ou PNG como imagem do produto; arquivos HEIC não podem ser exibidos.",
+        "saveFirst": "Para adicionar imagens e arquivos, crie primeiro o produto e depois edite-o."
       }
     },
     "options": {
