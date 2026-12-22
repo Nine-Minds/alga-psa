@@ -2432,7 +2432,6 @@
     }
   },
   "backTo": {
-    "exports": "Zurück zu den Exporten",
     "previous": "Zurück",
     "tickets": "Zurück zu den Tickets",
     "cannedResponses": "Zurück zu den Textbausteinen",
@@ -2489,6 +2488,7 @@
     "webhooks": "Zurück zu den Webhooks",
     "inboundWebhooks": "Zurück zu den eingehenden Webhooks",
     "migrations": "Zurück zu den Migrationen",
+    "exports": "Zurück zu den Exporten",
     "coManaged": "Zurück zur gemeinsam verwalteten IT",
     "archives": "Zurück zu den Archiven",
     "workflows": "Zurück zu den Workflows",

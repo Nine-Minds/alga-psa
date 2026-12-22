@@ -2434,7 +2434,6 @@
     }
   },
   "backTo": {
-    "exports": "Tillbaka till exporter",
     "previous": "Tillbaka",
     "tickets": "Tillbaka till ärenden",
     "cannedResponses": "Tillbaka till färdiga svar",
@@ -2491,6 +2490,7 @@
     "webhooks": "Tillbaka till webhookar",
     "inboundWebhooks": "Tillbaka till inkommande webhookar",
     "migrations": "Tillbaka till migreringar",
+    "exports": "Tillbaka till exporter",
     "coManaged": "Tillbaka till samförvaltad IT",
     "archives": "Tillbaka till arkiv",
     "workflows": "Tillbaka till arbetsflöden",

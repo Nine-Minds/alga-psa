@@ -2434,7 +2434,6 @@
     }
   },
   "backTo": {
-    "exports": "Torna alle esportazioni",
     "previous": "Indietro",
     "tickets": "Torna ai ticket",
     "cannedResponses": "Torna alle risposte predefinite",
@@ -2491,6 +2490,7 @@
     "webhooks": "Torna ai webhook",
     "inboundWebhooks": "Torna ai webhook in entrata",
     "migrations": "Torna alle migrazioni",
+    "exports": "Torna alle esportazioni",
     "coManaged": "Torna all'IT in co-gestione",
     "archives": "Torna agli archivi",
     "workflows": "Torna ai workflow",

@@ -2434,7 +2434,6 @@
     }
   },
   "backTo": {
-    "exports": "Terug naar exports",
     "previous": "Terug",
     "tickets": "Terug naar tickets",
     "cannedResponses": "Terug naar standaardantwoorden",
@@ -2491,6 +2490,7 @@
     "webhooks": "Terug naar webhooks",
     "inboundWebhooks": "Terug naar inkomende webhooks",
     "migrations": "Terug naar migraties",
+    "exports": "Terug naar exports",
     "coManaged": "Terug naar gezamenlijk beheerde IT",
     "archives": "Terug naar archieven",
     "workflows": "Terug naar workflows",
