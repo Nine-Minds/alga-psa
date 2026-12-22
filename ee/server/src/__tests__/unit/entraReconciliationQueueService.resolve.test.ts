@@ -886,4 +886,297 @@ describe('reconciliationQueueService resolve flows', () => {
       'entra_contact_reconciliation_queue',
     ]);
   });
+
+  it('guards against queue payload TOCTOU between unlocked read and FOR UPDATE lock across dismiss, resolve-existing, and resolve-new', async () => {
+    const {
+      ENTRA_OWNERSHIP_CONFLICT_REASON,
+      dismissEntraQueueItemWithDb,
+      resolveEntraQueueToExistingContactWithDb,
+      resolveEntraQueueToNewContactWithDb,
+    } = await import('@ee/lib/integrations/entra/reconciliationQueueService');
+
+    const buildToctouDb = (params: {
+      readsSequence: Array<Record<string, unknown>>;
+      activeMappingsByAttempt?: Array<Array<Record<string, unknown>>>;
+      mappingRowByAttempt?: Array<Record<string, unknown> | null>;
+      callerOwned?: boolean;
+    }) => {
+      let readIdx = 0;
+      let attempt = 0;
+      const queueUpdateMock = vi.fn(async () => 1);
+      const lockOrdersByAttempt: string[][] = [];
+
+      const createTrx = (currentAttempt: number) => {
+        const attemptLocks: string[] = [];
+        lockOrdersByAttempt.push(attemptLocks);
+
+        const trx = Object.assign(
+          vi.fn((table: string) => {
+            if (table === 'entra_contact_reconciliation_queue') {
+              const chain: any = {
+                forUpdate: vi.fn(() => {
+                  attemptLocks.push('entra_contact_reconciliation_queue');
+                  return chain;
+                }),
+                first: vi.fn(async () => {
+                  const row =
+                    params.readsSequence[Math.min(readIdx, params.readsSequence.length - 1)];
+                  readIdx += 1;
+                  return row;
+                }),
+                update: queueUpdateMock,
+              };
+              return withTenantScope({ where: vi.fn(() => chain) });
+            }
+            if (table === 'entra_managed_tenants') {
+              const chain: any = {
+                orderBy: vi.fn(() => chain),
+                forUpdate: vi.fn(() => {
+                  attemptLocks.push('entra_managed_tenants');
+                  return chain;
+                }),
+                first: vi.fn(async () => ({
+                  managed_tenant_id: 'managed-1',
+                  entra_tenant_id: 'entra-1',
+                })),
+              };
+              return withTenantScope({ where: vi.fn(() => chain) });
+            }
+            if (table === 'entra_client_tenant_mappings') {
+              const rows = params.activeMappingsByAttempt?.[currentAttempt] ?? [];
+              const mappingRow =
+                params.mappingRowByAttempt?.[currentAttempt] !== undefined
+                  ? params.mappingRowByAttempt[currentAttempt]
+                  : {
+                      mapping_id: 'map-a',
+                      managed_tenant_id: 'managed-1',
+                      client_id: 'client-a',
+                      revision: 1,
+                    };
+              const chain: any = {
+                andWhere: vi.fn(() => chain),
+                whereIn: vi.fn(() => chain),
+                orderBy: vi.fn(() => chain),
+                forUpdate: vi.fn(() => {
+                  attemptLocks.push('entra_client_tenant_mappings');
+                  return chain;
+                }),
+                select: vi.fn(async () => rows),
+                first: vi.fn(async () => mappingRow ?? undefined),
+              };
+              return withTenantScope({ where: vi.fn(() => chain) });
+            }
+            if (table === 'entra_contact_links') {
+              const chain: any = {
+                forUpdate: vi.fn(() => {
+                  attemptLocks.push('entra_contact_links');
+                  return chain;
+                }),
+                first: vi.fn(async () => undefined),
+              };
+              return withTenantScope({ where: vi.fn(() => chain) });
+            }
+            if (table === 'contacts') {
+              return withTenantScope({
+                where: vi.fn(() => ({
+                  first: vi.fn(async () => ({
+                    contact_name_id: 'contact-a',
+                    client_id: 'client-a',
+                  })),
+                })),
+              });
+            }
+            throw new Error(`Unexpected table ${table}`);
+          }),
+          {
+            fn: { now: vi.fn(() => 'db-now') },
+            raw: vi.fn((sql: string, args: unknown[]) => ({ sql, args })),
+            ...(params.callerOwned
+              ? { isTransaction: true, commit: vi.fn(), rollback: vi.fn() }
+              : {}),
+          }
+        ) as any;
+
+        return trx;
+      };
+
+      if (params.callerOwned) {
+        return {
+          knex: createTrx(0),
+          transactionSpy: null,
+          queueUpdateMock,
+          lockOrdersByAttempt,
+        };
+      }
+
+      const transactionSpy = vi.fn(async (cb: (trx: any) => Promise<unknown>) => {
+        const currentAttempt = attempt;
+        attempt += 1;
+        return cb(createTrx(currentAttempt));
+      });
+      const knex = { transaction: transactionSpy } as any;
+      return { knex, transactionSpy, queueUpdateMock, lockOrdersByAttempt };
+    };
+
+    // 1. ownership_conflict whose competingOwners changes to include a retired mappingId:
+    //    owned transaction rolls back & restarts cleanly -> rejects with 409 OBSOLETE_MAPPING.
+    const conflictInitial = {
+      queue_item_id: 'q-toctou-conflict',
+      managed_tenant_id: 'managed-1',
+      client_id: null,
+      entra_tenant_id: 'entra-1',
+      entra_object_id: 'obj-1',
+      status: 'open',
+      payload: {
+        reason: ENTRA_OWNERSHIP_CONFLICT_REASON,
+        competingOwners: [
+          { mappingId: 'map-a', clientId: 'client-a' },
+          { mappingId: 'map-b', clientId: 'client-b' },
+        ],
+      },
+    };
+    const conflictMutated = {
+      ...conflictInitial,
+      payload: {
+        reason: ENTRA_OWNERSHIP_CONFLICT_REASON,
+        competingOwners: [
+          { mappingId: 'map-a', clientId: 'client-a' },
+          { mappingId: 'map-retired', clientId: 'client-c' },
+        ],
+      },
+    };
+    const ownedConflict = buildToctouDb({
+      readsSequence: [conflictInitial, conflictMutated, conflictMutated],
+      activeMappingsByAttempt: [
+        [
+          { mapping_id: 'map-a', client_id: 'client-a' },
+          { mapping_id: 'map-b', client_id: 'client-b' },
+        ],
+        [{ mapping_id: 'map-a', client_id: 'client-a' }],
+      ],
+    });
+    await expect(
+      dismissEntraQueueItemWithDb(ownedConflict.knex, {
+        tenantId: 'tenant-1',
+        queueItemId: 'q-toctou-conflict',
+        userId: 'op-1',
+      })
+    ).rejects.toMatchObject({ code: 'OBSOLETE_MAPPING', httpStatus: 409 });
+    expect(ownedConflict.transactionSpy).toHaveBeenCalledTimes(2);
+    expect(ownedConflict.queueUpdateMock).not.toHaveBeenCalled();
+    expect(ownedConflict.lockOrdersByAttempt).toEqual([
+      ['entra_managed_tenants', 'entra_client_tenant_mappings', 'entra_contact_reconciliation_queue'],
+      ['entra_managed_tenants', 'entra_client_tenant_mappings'],
+    ]);
+
+    // 2. Caller-owned trx on ownership_conflict TOCTOU -> rejects 409 QUEUE_ITEM_CONCURRENTLY_MODIFIED without retry.
+    const callerConflict = buildToctouDb({
+      readsSequence: [conflictInitial, conflictMutated],
+      activeMappingsByAttempt: [
+        [
+          { mapping_id: 'map-a', client_id: 'client-a' },
+          { mapping_id: 'map-b', client_id: 'client-b' },
+        ],
+      ],
+      callerOwned: true,
+    });
+    await expect(
+      dismissEntraQueueItemWithDb(callerConflict.knex, {
+        tenantId: 'tenant-1',
+        queueItemId: 'q-toctou-conflict',
+        userId: 'op-1',
+      })
+    ).rejects.toMatchObject({ code: 'QUEUE_ITEM_CONCURRENTLY_MODIFIED', httpStatus: 409 });
+    expect(callerConflict.queueUpdateMock).not.toHaveBeenCalled();
+    expect(callerConflict.lockOrdersByAttempt).toEqual([
+      ['entra_managed_tenants', 'entra_client_tenant_mappings', 'entra_contact_reconciliation_queue'],
+    ]);
+
+    // 3. Client-scoped resolve-existing & resolve-new TOCTOU when payload.mappingId changes before FOR UPDATE.
+    const clientInitial = {
+      queue_item_id: 'q-toctou-client',
+      managed_tenant_id: 'managed-1',
+      client_id: 'client-a',
+      entra_tenant_id: 'entra-1',
+      entra_object_id: 'obj-2',
+      email: 'u@example.test',
+      display_name: 'User Two',
+      status: 'open',
+      payload: {
+        reason: 'multiple_email_matches',
+        mappingId: 'map-a',
+        mappingRevision: 1,
+      },
+    };
+    const clientMutated = {
+      ...clientInitial,
+      payload: {
+        reason: 'multiple_email_matches',
+        mappingId: 'map-retired',
+        mappingRevision: 1,
+      },
+    };
+
+    const resolveExistingOwned = buildToctouDb({
+      readsSequence: [clientInitial, clientMutated, clientMutated],
+      mappingRowByAttempt: [
+        { mapping_id: 'map-a', managed_tenant_id: 'managed-1', client_id: 'client-a', revision: 1 },
+        null,
+      ],
+    });
+    await expect(
+      resolveEntraQueueToExistingContactWithDb(resolveExistingOwned.knex, {
+        tenantId: 'tenant-1',
+        queueItemId: 'q-toctou-client',
+        contactNameId: 'contact-a',
+      })
+    ).rejects.toMatchObject({ code: 'OBSOLETE_MAPPING', httpStatus: 409 });
+    expect(resolveExistingOwned.transactionSpy).toHaveBeenCalledTimes(2);
+    expect(upsertEntraContactLinkActiveMock).not.toHaveBeenCalled();
+    expect(resolveExistingOwned.queueUpdateMock).not.toHaveBeenCalled();
+
+    const resolveNewCallerOwned = buildToctouDb({
+      readsSequence: [clientInitial, clientMutated],
+      mappingRowByAttempt: [
+        { mapping_id: 'map-a', managed_tenant_id: 'managed-1', client_id: 'client-a', revision: 1 },
+      ],
+      callerOwned: true,
+    });
+    await expect(
+      resolveEntraQueueToNewContactWithDb(resolveNewCallerOwned.knex, {
+        tenantId: 'tenant-1',
+        queueItemId: 'q-toctou-client',
+        actor,
+      })
+    ).rejects.toMatchObject({ code: 'QUEUE_ITEM_CONCURRENTLY_MODIFIED', httpStatus: 409 });
+    expect(createContactMock).not.toHaveBeenCalled();
+    expect(upsertEntraContactLinkActiveMock).not.toHaveBeenCalled();
+    expect(resolveNewCallerOwned.queueUpdateMock).not.toHaveBeenCalled();
+
+    // 4. Exhausted retry bound (3 consecutive TOCTOU mutations) rejects with 409 QUEUE_ITEM_CONCURRENTLY_MODIFIED.
+    const exhaustedOwned = buildToctouDb({
+      readsSequence: [
+        clientInitial,
+        { ...clientInitial, payload: { reason: 'multiple_email_matches', mappingId: 'map-a', mappingRevision: 2 } },
+        clientInitial,
+        { ...clientInitial, payload: { reason: 'multiple_email_matches', mappingId: 'map-a', mappingRevision: 3 } },
+        clientInitial,
+        { ...clientInitial, payload: { reason: 'multiple_email_matches', mappingId: 'map-a', mappingRevision: 4 } },
+      ],
+      mappingRowByAttempt: [
+        { mapping_id: 'map-a', managed_tenant_id: 'managed-1', client_id: 'client-a', revision: 1 },
+        { mapping_id: 'map-a', managed_tenant_id: 'managed-1', client_id: 'client-a', revision: 1 },
+        { mapping_id: 'map-a', managed_tenant_id: 'managed-1', client_id: 'client-a', revision: 1 },
+      ],
+    });
+    await expect(
+      resolveEntraQueueToNewContactWithDb(exhaustedOwned.knex, {
+        tenantId: 'tenant-1',
+        queueItemId: 'q-toctou-client',
+        actor,
+      })
+    ).rejects.toMatchObject({ code: 'QUEUE_ITEM_CONCURRENTLY_MODIFIED', httpStatus: 409 });
+    expect(exhaustedOwned.transactionSpy).toHaveBeenCalledTimes(3);
+    expect(createContactMock).not.toHaveBeenCalled();
+  });
 });

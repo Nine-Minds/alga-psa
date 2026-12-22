@@ -19,6 +19,7 @@ import {
 import {
   ENTRA_EXCLUDED_CONTACT_DISCREPANCY_RESOLVED_ACTION,
   ENTRA_EXCLUDED_CONTACT_RETAINED_REASON,
+  clearExcludedContactRetainedDiscrepanciesBatchWithDb,
   clearExcludedContactRetainedDiscrepanciesWithDb,
   queueExcludedContactRetainedDiscrepancyWithDb,
 } from '@ee/lib/integrations/entra/reconciliationQueueService';
@@ -808,5 +809,115 @@ describe('S7 lifecycle transition helpers and planner contracts (F025–F028)', 
     expect(updates[0]).toMatchObject({ id: 'excl-client-a', clientId: 'client-a' });
     expect(rows.find((r) => r.queue_item_id === 'excl-client-a')?.status).toBe('resolved');
     expect(rows.find((r) => r.queue_item_id === 'excl-client-b')?.status).toBe('open');
+  });
+
+  it('clearExcludedContactRetainedDiscrepanciesBatchWithDb acquires FOR UPDATE once in ascending queue_item_id order across inverted targets', async () => {
+    const rows: Array<Record<string, unknown>> = [
+      {
+        tenant: 'tenant-1',
+        queue_item_id: 'ffff-higher-uuid',
+        client_id: 'client-a',
+        entra_tenant_id: 'entra-dir-1',
+        entra_object_id: 'obj-1',
+        status: 'open',
+        payload: { reason: ENTRA_EXCLUDED_CONTACT_RETAINED_REASON },
+      },
+      {
+        tenant: 'tenant-1',
+        queue_item_id: '0000-lower-uuid',
+        client_id: 'client-b',
+        entra_tenant_id: 'entra-dir-1',
+        entra_object_id: 'obj-2',
+        status: 'open',
+        payload: { reason: ENTRA_EXCLUDED_CONTACT_RETAINED_REASON },
+      },
+      {
+        tenant: 'tenant-1',
+        queue_item_id: '5555-untargeted-cross-pair',
+        client_id: 'client-a',
+        entra_tenant_id: 'entra-dir-1',
+        entra_object_id: 'obj-2',
+        status: 'open',
+        payload: { reason: ENTRA_EXCLUDED_CONTACT_RETAINED_REASON },
+      },
+    ];
+    let selectCalls = 0;
+    let forUpdateCalls = 0;
+    const orderByCalls: Array<[string, string]> = [];
+    const updatedOrder: string[] = [];
+
+    const tableSpy = vi.fn((table: string) => {
+      if (table !== 'entra_contact_reconciliation_queue') {
+        throw new Error(`Unexpected table ${table}`);
+      }
+      let whereFilter: Record<string, unknown> = {};
+      let whereInClientIds: string[] | null = null;
+      const chain: any = {
+        where: vi.fn((filter: Record<string, unknown>) => {
+          whereFilter = { ...whereFilter, ...filter };
+          return chain;
+        }),
+        whereIn: vi.fn((col: string, vals: string[]) => {
+          if (col === 'client_id') whereInClientIds = vals;
+          return chain;
+        }),
+        whereRaw: vi.fn(() => chain),
+        orderBy: vi.fn((col: string, dir: string) => {
+          orderByCalls.push([col, dir]);
+          return chain;
+        }),
+        forUpdate: vi.fn(() => {
+          forUpdateCalls += 1;
+          return chain;
+        }),
+        select: vi.fn(async () => {
+          selectCalls += 1;
+          return rows.filter((r) => {
+            if (whereInClientIds && !whereInClientIds.includes(String(r.client_id))) {
+              return false;
+            }
+            return r.status === whereFilter.status;
+          });
+        }),
+        update: vi.fn(async (patch: Record<string, unknown>) => {
+          const id = String(whereFilter.queue_item_id ?? '');
+          updatedOrder.push(id);
+          const target = rows.find(
+            (r) => r.queue_item_id === id && r.client_id === whereFilter.client_id
+          );
+          if (target) {
+            Object.assign(target, patch);
+            return 1;
+          }
+          return 0;
+        }),
+      };
+      return withTenantScope(chain);
+    });
+
+    const knexMock = Object.assign(tableSpy, {
+      fn: { now: vi.fn(() => 'db-now') },
+      raw: vi.fn((sql: string, args: unknown[] = []) => ({ sql, args })),
+    }) as any;
+
+    const result = await clearExcludedContactRetainedDiscrepanciesBatchWithDb(knexMock, {
+      tenantId: 'tenant-1',
+      entraTenantId: 'entra-dir-1',
+      targets: [
+        { clientId: 'client-a', entraObjectId: 'obj-1' },
+        { clientId: 'client-b', entraObjectId: 'obj-2' },
+      ],
+      clearedReason: 'transferred',
+    });
+
+    expect(selectCalls).toBe(1);
+    expect(forUpdateCalls).toBe(1);
+    expect(orderByCalls).toEqual([['queue_item_id', 'asc']]);
+    expect(updatedOrder).toEqual(['0000-lower-uuid', 'ffff-higher-uuid']);
+    expect(result).toEqual({
+      resolved: 2,
+      queueItemIds: ['0000-lower-uuid', 'ffff-higher-uuid'],
+    });
+    expect(rows.find((r) => r.queue_item_id === '5555-untargeted-cross-pair')?.status).toBe('open');
   });
 });

@@ -103,11 +103,14 @@ export {
   ENTRA_EXCLUDED_CONTACT_DISCREPANCY_RESOLVED_ACTION,
   queueExcludedContactRetainedDiscrepancyWithDb,
   clearExcludedContactRetainedDiscrepanciesWithDb,
+  clearExcludedContactRetainedDiscrepanciesBatchWithDb,
 } from './reconciliationQueueService';
 
 export type {
   QueueExcludedContactRetainedDiscrepancyInput,
   ClearExcludedContactRetainedDiscrepanciesInput,
+  ClearExcludedContactRetainedDiscrepanciesBatchTarget,
+  ClearExcludedContactRetainedDiscrepanciesBatchInput,
 } from './reconciliationQueueService';
 
 export {

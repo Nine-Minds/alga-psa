@@ -364,6 +364,12 @@ export interface ApplyEntraMappingRetirementLinkExclusionInput {
   entraObjectId: string;
   reason: 'mapping_unmapped' | 'mapping_remapped';
   deactivateContact: boolean;
+  /**
+   * Internal flag for multi-link callers (`unmapEntraMappingWithDb`, `remapEntraMappingWithDb`)
+   * that defer `excluded_contact_retained` queue cleanup to a single transaction-wide ascending
+   * `queue_item_id` lock pass after all links are processed. Defaults to `false`.
+   */
+  skipQueueDiscrepancyCleanup?: boolean;
 }
 
 export interface ApplyEntraMappingRetirementLinkExclusionResult {
@@ -475,7 +481,7 @@ export async function applyEntraMappingRetirementLinkExclusionInTrx(
       updated_at: now,
     });
 
-  if (input.deactivateContact) {
+  if (input.deactivateContact && !input.skipQueueDiscrepancyCleanup) {
     await clearExcludedContactRetainedDiscrepanciesWithDb(trx, {
       tenantId: input.tenantId,
       clientId: input.clientId,

@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { createTenantKnex, runWithTenant } from '@/lib/db';
-import { tenantDb, withTransaction } from '@alga-psa/db';
+import { tenantDb, withSavepoint, withTransaction } from '@alga-psa/db';
 import type { Knex } from 'knex';
 import type {
   EntraMappingPartitionCriteria,
@@ -13,6 +13,7 @@ import {
   toNullableBooleanValue,
 } from '../entraRowMappers';
 import { normalizeSnapshotId } from '../snapshot/helpers';
+import { clearExcludedContactRetainedDiscrepanciesBatchWithDb } from '../reconciliationQueueService';
 import { applyEntraMappingRetirementLinkExclusionInTrx } from '../sync/contactLifecycleTransitions';
 import {
   executeEntraContactTransferWithDb,
@@ -717,6 +718,17 @@ export async function inspectEntraMappingAffectedLinks(
   });
 }
 
+function runAtomic<T>(
+  knex: Knex | Knex.Transaction,
+  fn: (trx: Knex.Transaction) => Promise<T>
+): Promise<T> {
+  const maybeTrx = knex as Knex.Transaction;
+  if (Boolean(maybeTrx?.isTransaction) && typeof maybeTrx?.transaction === 'function') {
+    return withSavepoint(maybeTrx, fn);
+  }
+  return withTransaction(knex, fn);
+}
+
 /**
  * Unmaps a single active Entra client mapping row by `mappingId` inside a
  * serialized directory lock (`entra_managed_tenants FOR UPDATE`).
@@ -744,7 +756,7 @@ export async function unmapEntraMappingWithDb(
   const expectedRevision = normalizeExpectedRevisionInput(params.expectedRevision);
   const linkReconciliation = normalizeUnmapLinkReconciliationInput(params.linkReconciliation);
 
-  return withTransaction(knex, async (trx) => {
+  return runAtomic(knex, async (trx) => {
     const db = tenantDb(trx, params.tenant);
     const now = trx.fn.now();
 
@@ -869,9 +881,10 @@ export async function unmapEntraMappingWithDb(
     let retainedContacts = 0;
     let preservedManualInactivityCount = 0;
     const transitionIds: string[] = [];
+    const deactivatedLinkObjectIds: string[] = [];
+    const deactivateContact = linkReconciliation === 'deactivate_links_and_contacts';
 
     if (linkRows.length > 0 && linkReconciliation) {
-      const deactivateContact = linkReconciliation === 'deactivate_links_and_contacts';
       for (const linkRow of linkRows) {
         const outcome = await applyEntraMappingRetirementLinkExclusionInTrx(trx, {
           tenantId: params.tenant,
@@ -884,9 +897,11 @@ export async function unmapEntraMappingWithDb(
           entraObjectId: String(linkRow.entra_object_id),
           reason: 'mapping_unmapped',
           deactivateContact,
+          skipQueueDiscrepancyCleanup: true,
         });
         if (outcome.linkDeactivated) {
           deactivatedLinks += 1;
+          deactivatedLinkObjectIds.push(String(linkRow.entra_object_id));
         }
         if (outcome.contactDeactivated) {
           deactivatedContacts += 1;
@@ -964,6 +979,20 @@ export async function unmapEntraMappingWithDb(
       entraTenantId: managedTenant.entra_tenant_id,
       now,
     });
+
+    // 7. Acquire and clear open retained-exclusion queue rows ONCE across the
+    //    transaction in strictly ascending queue_item_id order (canonical lock order step 4).
+    if (deactivateContact && deactivatedLinkObjectIds.length > 0) {
+      await clearExcludedContactRetainedDiscrepanciesBatchWithDb(trx, {
+        tenantId: params.tenant,
+        entraTenantId: managedTenant.entra_tenant_id,
+        targets: deactivatedLinkObjectIds.map((entraObjectId) => ({
+          clientId: sourceClientId,
+          entraObjectId,
+        })),
+        clearedReason: 'mapping_unmapped',
+      });
+    }
 
     return {
       mappingId,
@@ -1138,7 +1167,7 @@ export async function remapEntraMappingWithDb(
     }
   }
 
-  return withTransaction(knex, async (trx) => {
+  return runAtomic(knex, async (trx) => {
     const db = tenantDb(trx, params.tenant);
     const now = trx.fn.now();
 
@@ -1488,6 +1517,7 @@ export async function remapEntraMappingWithDb(
 
     if (linkRows.length > 0 && linkReconciliation) {
       if (linkReconciliation === 'transfer_to_target') {
+        const transferredObjectIds: string[] = [];
         for (const { linkRow, hydratedUser } of hydratedTransfers) {
           const contact = contactById.get(String(linkRow.contact_name_id));
           const transferResult = await executeEntraContactTransferWithDb(trx, {
@@ -1501,6 +1531,7 @@ export async function remapEntraMappingWithDb(
             toMappingId: newMappingId,
             expectedToMappingRevision: nextRevision,
             user: hydratedUser,
+            skipQueueDiscrepancyCleanup: true,
           });
 
           if (transferResult.action !== 'transferred') {
@@ -1526,6 +1557,7 @@ export async function remapEntraMappingWithDb(
           }
 
           transferredItems.push(transferResult);
+          transferredObjectIds.push(hydratedUser.entraObjectId);
           transitionIds.push(transferResult.transitionId);
           if (transferResult.sourceDeactivated) {
             deactivatedContacts += 1;
@@ -1533,8 +1565,24 @@ export async function remapEntraMappingWithDb(
             retainedContacts += 1;
           }
         }
+
+        // Lock and clear open retained-exclusion queue rows ONCE across all transferred
+        // links and both participating clients in strictly ascending queue_item_id order.
+        if (transferredObjectIds.length > 0) {
+          const batchTargets = transferredObjectIds.flatMap((entraObjectId) => [
+            { clientId: sourceClientId, entraObjectId },
+            { clientId: targetClientId, entraObjectId },
+          ]);
+          await clearExcludedContactRetainedDiscrepanciesBatchWithDb(trx, {
+            tenantId: params.tenant,
+            entraTenantId: managedTenant.entra_tenant_id,
+            targets: batchTargets,
+            clearedReason: 'transferred',
+          });
+        }
       } else {
         const deactivateContact = linkReconciliation === 'deactivate_links_and_contacts';
+        const deactivatedLinkObjectIds: string[] = [];
         for (const linkRow of linkRows) {
           const outcome = await applyEntraMappingRetirementLinkExclusionInTrx(trx, {
             tenantId: params.tenant,
@@ -1547,9 +1595,11 @@ export async function remapEntraMappingWithDb(
             entraObjectId: String(linkRow.entra_object_id),
             reason: 'mapping_remapped',
             deactivateContact,
+            skipQueueDiscrepancyCleanup: true,
           });
           if (outcome.linkDeactivated) {
             deactivatedLinks += 1;
+            deactivatedLinkObjectIds.push(String(linkRow.entra_object_id));
           }
           if (outcome.contactDeactivated) {
             deactivatedContacts += 1;
@@ -1562,6 +1612,20 @@ export async function remapEntraMappingWithDb(
           if (outcome.transitionId) {
             transitionIds.push(outcome.transitionId);
           }
+        }
+
+        // Lock and clear open retained-exclusion queue rows ONCE across all deactivated
+        // links in strictly ascending queue_item_id order (canonical lock order step 4).
+        if (deactivateContact && deactivatedLinkObjectIds.length > 0) {
+          await clearExcludedContactRetainedDiscrepanciesBatchWithDb(trx, {
+            tenantId: params.tenant,
+            entraTenantId: managedTenant.entra_tenant_id,
+            targets: deactivatedLinkObjectIds.map((entraObjectId) => ({
+              clientId: sourceClientId,
+              entraObjectId,
+            })),
+            clearedReason: 'mapping_remapped',
+          });
         }
       }
     }

@@ -17,7 +17,7 @@ import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { config as loadDotEnv } from 'dotenv';
-import { withTransaction } from '@alga-psa/db';
+import { registerAfterCommit, withTransaction } from '@alga-psa/db';
 import * as workflowEventPublishers from '@alga-psa/event-bus/publishers';
 
 const legacyRouteState = vi.hoisted(() => ({
@@ -219,6 +219,74 @@ function buildSnapshot(
     freshReadIdentityIds: [],
     ...overrides,
   };
+}
+
+async function getBackendPid(conn: Knex | Knex.Transaction): Promise<number> {
+  const result = await conn.raw<{ rows: Array<{ pid: number }> }>(
+    'SELECT pg_backend_pid() AS pid'
+  );
+  const pid = Number(result.rows?.[0]?.pid);
+  if (!Number.isInteger(pid) || pid <= 0) {
+    throw new Error(`Failed to resolve PostgreSQL backend PID (got ${String(pid)})`);
+  }
+  return pid;
+}
+
+async function waitForBlockedContender(
+  observerDb: Knex,
+  holderPid: number,
+  timeoutMs = 5000
+): Promise<number[]> {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    const result = await observerDb.raw<{
+      rows: Array<{ pid: number }>;
+    }>(
+      `
+        SELECT a.pid
+        FROM pg_stat_activity a
+        WHERE a.datname = current_database()
+          AND a.pid <> ?
+          AND a.wait_event_type = 'Lock'
+          AND ? = ANY(pg_blocking_pids(a.pid))
+      `,
+      [holderPid, holderPid]
+    );
+    const blockedPids = (result.rows ?? [])
+      .map((row) => Number(row.pid))
+      .filter((pid) => Number.isInteger(pid) && pid > 0);
+    if (blockedPids.length > 0) {
+      return blockedPids;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 15));
+  }
+
+  const activitySnapshot = await observerDb.raw<{
+    rows: Array<{
+      pid: number;
+      state: string | null;
+      wait_event_type: string | null;
+      wait_event: string | null;
+      blocking_pids: number[] | null;
+      query: string | null;
+    }>;
+  }>(
+    `
+      SELECT
+        a.pid,
+        a.state,
+        a.wait_event_type,
+        a.wait_event,
+        pg_blocking_pids(a.pid) AS blocking_pids,
+        LEFT(a.query, 160) AS query
+      FROM pg_stat_activity a
+      WHERE a.datname = current_database()
+    `
+  );
+  throw new Error(
+    `Timed out after ${timeoutMs}ms waiting for a contender session to block on holder PID ${holderPid}. ` +
+      `Active sessions: ${JSON.stringify(activitySnapshot.rows ?? [])}`
+  );
 }
 
 describe('Entra mapping-identity remap & unmap with link reconciliation (S14 — T004, F008)', () => {
@@ -1913,13 +1981,14 @@ describe('Entra mapping-identity remap & unmap with link reconciliation (S14 —
       });
 
       const t1Promise = db.transaction(async (trx) => {
+        const holderPid = await getBackendPid(trx);
         await trx('entra_managed_tenants')
           .where({ tenant: tenantId, managed_tenant_id: dir.managedTenantId })
           .forUpdate()
           .first();
         releaseT1();
         await waitT2Started;
-        await new Promise((r) => setTimeout(r, 80));
+        await waitForBlockedContender(db, holderPid);
         return unmapEntraMappingWithDb(trx, {
           tenant: tenantId,
           userId,
@@ -2022,13 +2091,14 @@ describe('Entra mapping-identity remap & unmap with link reconciliation (S14 —
       });
 
       const t1Promise = db.transaction(async (trx) => {
+        const holderPid = await getBackendPid(trx);
         await trx('entra_managed_tenants')
           .where({ tenant: tenantId, managed_tenant_id: dir.managedTenantId })
           .forUpdate()
           .first();
         releaseT1();
         await waitT2Started;
-        await new Promise((r) => setTimeout(r, 80));
+        await waitForBlockedContender(db, holderPid);
         // Unmap updates the open excluded_contact_retained row in entra_contact_reconciliation_queue.
         // If T2 had locked entra_contact_reconciliation_queue first, this would immediately deadlock (40P01).
         return unmapEntraMappingWithDb(trx, {
@@ -2198,7 +2268,9 @@ describe('Entra mapping-identity remap & unmap with link reconciliation (S14 —
       });
 
       let caughtCreateErr: unknown;
+      const outerHook = vi.fn();
       await withTransaction(db, async (callerTrx) => {
+        registerAfterCommit(callerTrx, outerHook);
         try {
           await executeEntraContactTransferWithDb(callerTrx, {
             tenantId,
@@ -2223,9 +2295,13 @@ describe('Entra mapping-identity remap & unmap with link reconciliation (S14 —
         // Outer caller transaction commits cleanly after catching the transfer failure.
       });
 
-      expect(caughtCreateErr).toBeDefined();
+      expect(caughtCreateErr).toBeInstanceOf(Error);
+      expect((caughtCreateErr as Error).message).toContain(
+        'EMAIL_EXISTS: A contact with this email address already exists in the system'
+      );
 
-      // Savepoint rolled back ALL A-side writes AND discarded A's afterCommit hooks!
+      // Savepoint rolled back ALL A-side writes AND discarded A's afterCommit hooks,
+      // while the unrelated outer afterCommit hook fired exactly once on outer commit.
       expect(
         await db('entra_contact_links')
           .where({ tenant: tenantId, link_id: sourceLinkCreateFail.linkId })
@@ -2250,6 +2326,7 @@ describe('Entra mapping-identity remap & unmap with link reconciliation (S14 —
           entra_object_id: 'obj-sp-source-2',
         })
       ).toHaveLength(0);
+      expect(outerHook).toHaveBeenCalledTimes(1);
       expect(publishSpy).not.toHaveBeenCalled();
     } finally {
       publishSpy.mockRestore();
@@ -2302,13 +2379,14 @@ describe('Entra mapping-identity remap & unmap with link reconciliation (S14 —
       });
 
       const siblingCommitPromise = db.transaction(async (trx) => {
+        const holderPid = await getBackendPid(trx);
         await trx('entra_managed_tenants')
           .where({ tenant: tenantId, managed_tenant_id: dir.managedTenantId })
           .forUpdate()
           .first();
         dirLocked();
         await waitUnmapStarted;
-        await new Promise((r) => setTimeout(r, 80));
+        await waitForBlockedContender(db, holderPid);
 
         await confirmEntraMappingsWithDb(trx, {
           tenant: tenantId,
@@ -2410,13 +2488,14 @@ describe('Entra mapping-identity remap & unmap with link reconciliation (S14 —
       });
 
       const remapCommitPromise = db.transaction(async (trx) => {
+        const holderPid = await getBackendPid(trx);
         await trx('entra_managed_tenants')
           .where({ tenant: tenantId, managed_tenant_id: dir.managedTenantId })
           .forUpdate()
           .first();
         dirLocked();
         await waitUnmapStarted;
-        await new Promise((r) => setTimeout(r, 80));
+        await waitForBlockedContender(db, holderPid);
 
         await remapEntraMappingWithDb(trx, {
           tenant: tenantId,
@@ -2457,6 +2536,926 @@ describe('Entra mapping-identity remap & unmap with link reconciliation (S14 —
       expect(
         await db('clients').where({ tenant: tenantId, client_id: clientB }).first('entra_tenant_id')
       ).toEqual({ entra_tenant_id: null });
+    }
+  });
+
+  it('10. Caller-owned remapEntraMappingWithDb rolls back the entire remap savepoint and discards inner afterCommit hooks on late link transfer failure', async () => {
+    const { tenantId, userId, clientIds } = await seedTenant('remap-savepoint', [
+      'Remap SP Source A',
+      'Remap SP Target B',
+      'Remap SP Holder C',
+    ]);
+    const [clientA, clientB, clientC] = clientIds;
+    const dir = await seedManagedTenant(tenantId, {
+      displayName: 'Remap Savepoint Dir',
+      primaryDomain: 'remap-sp.test',
+    });
+    const confirmed = await confirmEntraMappingsWithDb(db, {
+      tenant: tenantId,
+      userId,
+      mappings: [
+        {
+          managedTenantId: dir.managedTenantId,
+          clientId: clientA,
+          mappingState: 'mapped',
+          deactivateExcludedContacts: true,
+        },
+      ],
+    });
+    const mappingA = confirmed.mappings![0];
+
+    // Link 1 transfers cleanly (entra_object_id sorts first) and queues contact create/update hooks.
+    const link1 = await seedLinkedContact({
+      tenantId,
+      clientId: clientA,
+      entraTenantId: dir.entraTenantId,
+      entraObjectId: 'obj-remap-sp-01-clean',
+      fullName: 'Clean Transfer User',
+      email: 'clean-transfer@remap-sp.test',
+    });
+
+    // Link 2 (entra_object_id sorts second) has email=null on source contact with UPN matching an
+    // unrelated contact in clientC, so destination preflight in clientB sees 0 matches and late
+    // ContactModel.createContact throws EMAIL_EXISTS AFTER mapping retirement and Link 1 transfer.
+    const link2ContactId = randomUUID();
+    const link2Id = randomUUID();
+    await db('contacts').insert({
+      tenant: tenantId,
+      contact_name_id: link2ContactId,
+      client_id: clientA,
+      full_name: 'Late Fail User',
+      email: null,
+      is_inactive: false,
+      entra_object_id: 'obj-remap-sp-02-fail',
+      entra_user_principal_name: 'taken-in-client-c@remap-sp.test',
+      entra_account_enabled: true,
+      entra_sync_source: 'entra_sync',
+      entra_sync_status: 'active',
+      entra_sync_status_reason: null,
+    });
+    await db('entra_contact_links').insert({
+      tenant: tenantId,
+      link_id: link2Id,
+      client_id: clientA,
+      contact_name_id: link2ContactId,
+      entra_tenant_id: dir.entraTenantId,
+      entra_object_id: 'obj-remap-sp-02-fail',
+      is_active: true,
+      link_status: 'active',
+    });
+    await db('contacts').insert({
+      tenant: tenantId,
+      contact_name_id: randomUUID(),
+      client_id: clientC,
+      full_name: 'Unrelated Holder In C',
+      email: 'taken-in-client-c@remap-sp.test',
+      is_inactive: false,
+    });
+
+    const publishSpy = vi
+      .spyOn(workflowEventPublishers, 'publishWorkflowEvent')
+      .mockResolvedValue(undefined as never);
+
+    try {
+      const outerHook = vi.fn();
+      let caughtErr: unknown;
+
+      await withTransaction(db, async (callerTrx) => {
+        registerAfterCommit(callerTrx, outerHook);
+        try {
+          await remapEntraMappingWithDb(callerTrx, {
+            tenant: tenantId,
+            userId,
+            mappingId: mappingA.mappingId,
+            targetClientId: clientB,
+            expectedRevision: mappingA.revision,
+            linkReconciliation: 'transfer_to_target',
+          });
+        } catch (err) {
+          caughtErr = err;
+        }
+        // Caller catches the remap error and commits its outer transaction cleanly.
+      });
+
+      expect(caughtErr).toBeInstanceOf(Error);
+      expect((caughtErr as Error).message).toContain(
+        'EMAIL_EXISTS: A contact with this email address already exists in the system'
+      );
+
+      // Whole-remap savepoint rolled back ALL mutations:
+      // 1. Original mapping remains active; zero replacement active mappings exist.
+      const activeMappings = await db('entra_client_tenant_mappings')
+        .where({ tenant: tenantId, managed_tenant_id: dir.managedTenantId, is_active: true })
+        .select(['mapping_id', 'client_id', 'mapping_state', 'revision']);
+      expect(activeMappings).toEqual([
+        {
+          mapping_id: mappingA.mappingId,
+          client_id: clientA,
+          mapping_state: 'mapped',
+          revision: mappingA.revision,
+        },
+      ]);
+
+      // 2. Source & target clients.entra_tenant_id are unchanged.
+      expect(
+        await db('clients').where({ tenant: tenantId, client_id: clientA }).first('entra_tenant_id')
+      ).toEqual({ entra_tenant_id: dir.entraTenantId });
+      expect(
+        await db('clients').where({ tenant: tenantId, client_id: clientB }).first('entra_tenant_id')
+      ).toEqual({ entra_tenant_id: null });
+
+      // 3. ALL source links (including Link 1) remain active on clientA and contacts untouched.
+      const links = await db('entra_contact_links')
+        .where({ tenant: tenantId, entra_tenant_id: dir.entraTenantId })
+        .orderBy('entra_object_id', 'asc')
+        .select(['link_id', 'client_id', 'contact_name_id', 'is_active']);
+      expect(links).toEqual([
+        {
+          link_id: link1.linkId,
+          client_id: clientA,
+          contact_name_id: link1.contactNameId,
+          is_active: true,
+        },
+        {
+          link_id: link2Id,
+          client_id: clientA,
+          contact_name_id: link2ContactId,
+          is_active: true,
+        },
+      ]);
+      expect(
+        await db('contacts')
+          .where({ tenant: tenantId, contact_name_id: link1.contactNameId })
+          .first(['is_inactive', 'email', 'entra_sync_status_reason'])
+      ).toEqual({
+        is_inactive: false,
+        email: 'clean-transfer@remap-sp.test',
+        entra_sync_status_reason: null,
+      });
+
+      // 4. Zero destination contacts created in clientB; zero transition rows written.
+      expect(
+        await db('contacts').where({ tenant: tenantId, client_id: clientB }).select('contact_name_id')
+      ).toHaveLength(0);
+      expect(
+        await db('entra_contact_link_transitions').where({ tenant: tenantId })
+      ).toHaveLength(0);
+
+      // 5. Outer hook fired once; zero inner publishWorkflowEvent calls fired.
+      expect(outerHook).toHaveBeenCalledTimes(1);
+      expect(publishSpy).not.toHaveBeenCalled();
+    } finally {
+      publishSpy.mockRestore();
+    }
+  });
+
+  it('11. Queue actions reject TOCTOU payload mutations between unlocked read and FOR UPDATE lock without mutating stale rows', async () => {
+    const { tenantId, userId, clientIds } = await seedTenant('queue-toctou', [
+      'TOCTOU Client A',
+      'TOCTOU Client B',
+      'TOCTOU Client C',
+    ]);
+    const [clientA, clientB, clientC] = clientIds;
+    const dir = await seedManagedTenant(tenantId, {
+      displayName: 'TOCTOU Dir',
+      primaryDomain: 'toctou.test',
+    });
+
+    const confirmed = await confirmEntraMappingsWithDb(db, {
+      tenant: tenantId,
+      userId,
+      allowSharedDirectoryWrites: true,
+      mappings: [
+        {
+          managedTenantId: dir.managedTenantId,
+          clientId: clientA,
+          mappingState: 'mapped',
+          partitionCriteria: { version: 1, emailDomains: ['a.toctou.test'] },
+        },
+        {
+          managedTenantId: dir.managedTenantId,
+          clientId: clientB,
+          mappingState: 'mapped',
+          partitionCriteria: { version: 1, emailDomains: ['b.toctou.test'] },
+        },
+        {
+          managedTenantId: dir.managedTenantId,
+          clientId: clientC,
+          mappingState: 'mapped',
+          partitionCriteria: { version: 1, emailDomains: ['c.toctou.test'] },
+        },
+      ],
+    });
+    const mappingA = confirmed.mappings!.find((m) => m.clientId === clientA)!;
+    const mappingB = confirmed.mappings!.find((m) => m.clientId === clientB)!;
+    const mappingC = confirmed.mappings!.find((m) => m.clientId === clientC)!;
+
+    // Retire mappingC so any queue payload referencing mappingC is obsolete.
+    await unmapEntraMappingWithDb(db, {
+      tenant: tenantId,
+      userId,
+      mappingId: mappingC.mappingId,
+      expectedRevision: mappingC.revision,
+    });
+
+    const makeMatched = (domain: string) => ({
+      legacyUnrestricted: false,
+      groupIds: [],
+      mailDomains: [domain],
+      upnSuffixes: [],
+      departments: [],
+      companyNames: [],
+    });
+
+    // --- (a) ownership_conflict TOCTOU on dismissEntraQueueItemWithDb ---
+    const conflictItem = await queueEntraOwnershipConflictWithDb(db, {
+      tenantId,
+      managedTenantId: dir.managedTenantId,
+      entraTenantId: dir.entraTenantId,
+      entraObjectId: 'obj-toctou-conflict',
+      userPrincipalName: 'overlap@toctou.test',
+      displayName: 'Overlap User',
+      email: 'overlap@toctou.test',
+      competingOwners: [
+        { mappingId: mappingA.mappingId, clientId: clientA, matchedCriteria: makeMatched('a.toctou.test') },
+        { mappingId: mappingB.mappingId, clientId: clientB, matchedCriteria: makeMatched('b.toctou.test') },
+      ],
+    });
+
+    // (a.1) Owned transaction: T2 replaces competingOwners with [mappingA, retired mappingC] while
+    //       holding the queue row lock; T1 reads old committed payload unlocked, blocks on FOR UPDATE,
+    //       detects mismatch after T2 commits, rolls back & restarts fresh -> 409 OBSOLETE_MAPPING.
+    {
+      let t2Updated!: () => void;
+      const waitT2Updated = new Promise<void>((resolve) => {
+        t2Updated = resolve;
+      });
+      let t1Started!: () => void;
+      const waitT1Started = new Promise<void>((resolve) => {
+        t1Started = resolve;
+      });
+
+      const t2Promise = db.transaction(async (t2Trx) => {
+        const holderPid = await getBackendPid(t2Trx);
+        await queueEntraOwnershipConflictWithDb(t2Trx, {
+          tenantId,
+          managedTenantId: dir.managedTenantId,
+          entraTenantId: dir.entraTenantId,
+          entraObjectId: 'obj-toctou-conflict',
+          userPrincipalName: 'overlap@toctou.test',
+          displayName: 'Overlap User',
+          email: 'overlap@toctou.test',
+          competingOwners: [
+            { mappingId: mappingA.mappingId, clientId: clientA, matchedCriteria: makeMatched('a.toctou.test') },
+            { mappingId: mappingC.mappingId, clientId: clientC, matchedCriteria: makeMatched('c.toctou.test') },
+          ],
+        });
+        t2Updated();
+        await waitT1Started;
+        await waitForBlockedContender(db, holderPid);
+      });
+
+      await waitT2Updated;
+      const t1Promise = (async () => {
+        t1Started();
+        return dismissEntraQueueItemWithDb(db, {
+          tenantId,
+          queueItemId: conflictItem.queueItemId,
+          userId,
+          reason: 'attempt dismiss on stale snapshot',
+        });
+      })();
+
+      const [t2Result, t1Result] = await Promise.allSettled([t2Promise, t1Promise]);
+      expect(t2Result.status).toBe('fulfilled');
+      expect(t1Result.status).toBe('rejected');
+      expect((t1Result as PromiseRejectedResult).reason).toMatchObject({
+        code: 'OBSOLETE_MAPPING',
+        httpStatus: 409,
+      });
+
+      expect(
+        await db('entra_contact_reconciliation_queue')
+          .where({ tenant: tenantId, queue_item_id: conflictItem.queueItemId })
+          .first('status')
+      ).toEqual({ status: 'open' });
+    }
+
+    // (a.2) Caller-owned trx: restore competingOwners to [mappingA, mappingB], then mutate to
+    //       [mappingA, retired mappingC] while caller-owned dismiss waits on FOR UPDATE ->
+    //       rejects with 409 QUEUE_ITEM_CONCURRENTLY_MODIFIED without mutating the row.
+    {
+      await queueEntraOwnershipConflictWithDb(db, {
+        tenantId,
+        managedTenantId: dir.managedTenantId,
+        entraTenantId: dir.entraTenantId,
+        entraObjectId: 'obj-toctou-conflict',
+        userPrincipalName: 'overlap@toctou.test',
+        displayName: 'Overlap User',
+        email: 'overlap@toctou.test',
+        competingOwners: [
+          { mappingId: mappingA.mappingId, clientId: clientA, matchedCriteria: makeMatched('a.toctou.test') },
+          { mappingId: mappingB.mappingId, clientId: clientB, matchedCriteria: makeMatched('b.toctou.test') },
+        ],
+      });
+
+      let t2Updated!: () => void;
+      const waitT2Updated = new Promise<void>((resolve) => {
+        t2Updated = resolve;
+      });
+      let t1Started!: () => void;
+      const waitT1Started = new Promise<void>((resolve) => {
+        t1Started = resolve;
+      });
+
+      const t2Promise = db.transaction(async (t2Trx) => {
+        const holderPid = await getBackendPid(t2Trx);
+        await queueEntraOwnershipConflictWithDb(t2Trx, {
+          tenantId,
+          managedTenantId: dir.managedTenantId,
+          entraTenantId: dir.entraTenantId,
+          entraObjectId: 'obj-toctou-conflict',
+          userPrincipalName: 'overlap@toctou.test',
+          displayName: 'Overlap User',
+          email: 'overlap@toctou.test',
+          competingOwners: [
+            { mappingId: mappingA.mappingId, clientId: clientA, matchedCriteria: makeMatched('a.toctou.test') },
+            { mappingId: mappingC.mappingId, clientId: clientC, matchedCriteria: makeMatched('c.toctou.test') },
+          ],
+        });
+        t2Updated();
+        await waitT1Started;
+        await waitForBlockedContender(db, holderPid);
+      });
+
+      await waitT2Updated;
+      const t1Promise = (async () => {
+        t1Started();
+        return withTransaction(db, (callerTrx) =>
+          dismissEntraQueueItemWithDb(callerTrx, {
+            tenantId,
+            queueItemId: conflictItem.queueItemId,
+            userId,
+            reason: 'caller-owned dismiss on stale snapshot',
+          })
+        );
+      })();
+
+      const [t2Result, t1Result] = await Promise.allSettled([t2Promise, t1Promise]);
+      expect(t2Result.status).toBe('fulfilled');
+      expect(t1Result.status).toBe('rejected');
+      expect((t1Result as PromiseRejectedResult).reason).toMatchObject({
+        code: 'QUEUE_ITEM_CONCURRENTLY_MODIFIED',
+        httpStatus: 409,
+      });
+
+      expect(
+        await db('entra_contact_reconciliation_queue')
+          .where({ tenant: tenantId, queue_item_id: conflictItem.queueItemId })
+          .first('status')
+      ).toEqual({ status: 'open' });
+    }
+
+    // --- (b) Client-scoped TOCTOU on resolveEntraQueueToExistingContactWithDb & resolveEntraQueueToNewContactWithDb ---
+    const contactAId = randomUUID();
+    await db('contacts').insert({
+      tenant: tenantId,
+      contact_name_id: contactAId,
+      client_id: clientA,
+      full_name: 'Candidate A',
+      email: 'ambig-a@a.toctou.test',
+      is_inactive: false,
+    });
+
+    const ambigItem = await queueAmbiguousEntraMatchWithDb(db, {
+      tenantId,
+      managedTenantId: dir.managedTenantId,
+      clientId: clientA,
+      mappingId: mappingA.mappingId,
+      mappingRevision: mappingA.revision,
+      user: buildSnapshotUser(dir.entraTenantId, 'obj-toctou-ambig', 'ambig-a@a.toctou.test'),
+      candidates: [
+        {
+          contactNameId: contactAId,
+          clientId: clientA,
+          email: 'ambig-a@a.toctou.test',
+          fullName: 'Candidate A',
+          isInactive: false,
+        },
+      ],
+    });
+
+    // (b.1) resolveEntraQueueToExistingContactWithDb (owned trx): payload.mappingId mutated to
+    //       retired mappingC before FOR UPDATE -> restarts and rejects with 409 OBSOLETE_MAPPING.
+    {
+      let t2Updated!: () => void;
+      const waitT2Updated = new Promise<void>((resolve) => {
+        t2Updated = resolve;
+      });
+      let t1Started!: () => void;
+      const waitT1Started = new Promise<void>((resolve) => {
+        t1Started = resolve;
+      });
+
+      const t2Promise = db.transaction(async (t2Trx) => {
+        const holderPid = await getBackendPid(t2Trx);
+        await queueAmbiguousEntraMatchWithDb(t2Trx, {
+          tenantId,
+          managedTenantId: dir.managedTenantId,
+          clientId: clientA,
+          mappingId: mappingC.mappingId,
+          mappingRevision: mappingC.revision,
+          user: buildSnapshotUser(dir.entraTenantId, 'obj-toctou-ambig', 'ambig-a@a.toctou.test'),
+          candidates: [
+            {
+              contactNameId: contactAId,
+              clientId: clientA,
+              email: 'ambig-a@a.toctou.test',
+              fullName: 'Candidate A',
+              isInactive: false,
+            },
+          ],
+        });
+        t2Updated();
+        await waitT1Started;
+        await waitForBlockedContender(db, holderPid);
+      });
+
+      await waitT2Updated;
+      const t1Promise = (async () => {
+        t1Started();
+        return resolveEntraQueueToExistingContactWithDb(db, {
+          tenantId,
+          queueItemId: ambigItem.queueItemId,
+          contactNameId: contactAId,
+          resolvedBy: userId,
+        });
+      })();
+
+      const [t2Result, t1Result] = await Promise.allSettled([t2Promise, t1Promise]);
+      expect(t2Result.status).toBe('fulfilled');
+      expect(t1Result.status).toBe('rejected');
+      expect((t1Result as PromiseRejectedResult).reason).toMatchObject({
+        code: 'OBSOLETE_MAPPING',
+        httpStatus: 409,
+      });
+
+      expect(
+        await db('entra_contact_links').where({
+          tenant: tenantId,
+          entra_object_id: 'obj-toctou-ambig',
+        })
+      ).toHaveLength(0);
+      expect(
+        await db('entra_contact_reconciliation_queue')
+          .where({ tenant: tenantId, queue_item_id: ambigItem.queueItemId })
+          .first('status')
+      ).toEqual({ status: 'open' });
+    }
+
+    // (b.2) resolveEntraQueueToNewContactWithDb (caller-owned trx): restore payload.mappingId to
+    //       active mappingA, mutate to retired mappingC while waiting on FOR UPDATE ->
+    //       409 QUEUE_ITEM_CONCURRENTLY_MODIFIED, zero contacts/links/queue mutations.
+    {
+      await queueAmbiguousEntraMatchWithDb(db, {
+        tenantId,
+        managedTenantId: dir.managedTenantId,
+        clientId: clientA,
+        mappingId: mappingA.mappingId,
+        mappingRevision: mappingA.revision,
+        user: buildSnapshotUser(dir.entraTenantId, 'obj-toctou-ambig', 'ambig-new@a.toctou.test'),
+        candidates: [
+          {
+            contactNameId: contactAId,
+            clientId: clientA,
+            email: 'ambig-a@a.toctou.test',
+            fullName: 'Candidate A',
+            isInactive: false,
+          },
+        ],
+      });
+
+      const actor = { user_id: userId, user_type: 'internal', tenant: tenantId } as any;
+      let t2Updated!: () => void;
+      const waitT2Updated = new Promise<void>((resolve) => {
+        t2Updated = resolve;
+      });
+      let t1Started!: () => void;
+      const waitT1Started = new Promise<void>((resolve) => {
+        t1Started = resolve;
+      });
+
+      const t2Promise = db.transaction(async (t2Trx) => {
+        const holderPid = await getBackendPid(t2Trx);
+        await queueAmbiguousEntraMatchWithDb(t2Trx, {
+          tenantId,
+          managedTenantId: dir.managedTenantId,
+          clientId: clientA,
+          mappingId: mappingC.mappingId,
+          mappingRevision: mappingC.revision,
+          user: buildSnapshotUser(dir.entraTenantId, 'obj-toctou-ambig', 'ambig-new@a.toctou.test'),
+          candidates: [
+            {
+              contactNameId: contactAId,
+              clientId: clientA,
+              email: 'ambig-a@a.toctou.test',
+              fullName: 'Candidate A',
+              isInactive: false,
+            },
+          ],
+        });
+        t2Updated();
+        await waitT1Started;
+        await waitForBlockedContender(db, holderPid);
+      });
+
+      await waitT2Updated;
+      const t1Promise = (async () => {
+        t1Started();
+        return withTransaction(db, (callerTrx) =>
+          resolveEntraQueueToNewContactWithDb(callerTrx, {
+            tenantId,
+            queueItemId: ambigItem.queueItemId,
+            actor,
+            resolvedBy: userId,
+          })
+        );
+      })();
+
+      const [t2Result, t1Result] = await Promise.allSettled([t2Promise, t1Promise]);
+      expect(t2Result.status).toBe('fulfilled');
+      expect(t1Result.status).toBe('rejected');
+      expect((t1Result as PromiseRejectedResult).reason).toMatchObject({
+        code: 'QUEUE_ITEM_CONCURRENTLY_MODIFIED',
+        httpStatus: 409,
+      });
+
+      expect(
+        await db('contacts').where({ tenant: tenantId, email: 'ambig-new@a.toctou.test' })
+      ).toHaveLength(0);
+      expect(
+        await db('entra_contact_links').where({
+          tenant: tenantId,
+          entra_object_id: 'obj-toctou-ambig',
+        })
+      ).toHaveLength(0);
+      expect(
+        await db('entra_contact_reconciliation_queue')
+          .where({ tenant: tenantId, queue_item_id: ambigItem.queueItemId })
+          .first('status')
+      ).toEqual({ status: 'open' });
+    }
+  });
+
+  it('12. Multi-link unmap/remap and standalone transfer acquire queue row locks once in strictly ascending queue_item_id order without deadlocking on inverted UUIDs', async () => {
+    const seedExcludedQueueRow = async (params: {
+      tenantId: string;
+      queueItemId: string;
+      managedTenantId: string;
+      clientId: string;
+      entraTenantId: string;
+      entraObjectId: string;
+      email: string;
+      contactNameId: string;
+    }) => {
+      const now = new Date();
+      await db('entra_contact_reconciliation_queue').insert({
+        tenant: params.tenantId,
+        queue_item_id: params.queueItemId,
+        managed_tenant_id: params.managedTenantId,
+        client_id: params.clientId,
+        entra_tenant_id: params.entraTenantId,
+        entra_object_id: params.entraObjectId,
+        user_principal_name: params.email,
+        display_name: params.entraObjectId,
+        email: params.email,
+        candidate_contacts: JSON.stringify([]),
+        status: 'open',
+        payload: JSON.stringify({
+          reason: 'excluded_contact_retained',
+          contactNameId: params.contactNameId,
+          unassignedReason: 'excluded',
+          exclusionReason: 'guest_user',
+        }),
+        created_at: now,
+        updated_at: now,
+      });
+    };
+
+    const runInvertedQueueLockProof = async <T>(params: {
+      tenantId: string;
+      lowQueueId: string;
+      highQueueId: string;
+      runOperation: () => Promise<T>;
+    }): Promise<T> => {
+      let lowLocked!: () => void;
+      const waitLowLocked = new Promise<void>((resolve) => {
+        lowLocked = resolve;
+      });
+      let opStarted!: () => void;
+      const waitOpStarted = new Promise<void>((resolve) => {
+        opStarted = resolve;
+      });
+
+      // T1 locks lowQueueId FIRST, waits until T2 blocks on lowQueueId, then locks highQueueId.
+      // If T2 had locked highQueueId before lowQueueId, T1's second lock would immediately trigger
+      // PostgreSQL 40P01 deadlock! Succeeding with zero deadlock proves T2 locks low -> high.
+      const t1Promise = db.transaction(async (t1Trx) => {
+        const holderPid = await getBackendPid(t1Trx);
+        await t1Trx('entra_contact_reconciliation_queue')
+          .where({ tenant: params.tenantId, queue_item_id: params.lowQueueId })
+          .forUpdate()
+          .first();
+        lowLocked();
+        await waitOpStarted;
+        await waitForBlockedContender(db, holderPid);
+        await t1Trx('entra_contact_reconciliation_queue')
+          .where({ tenant: params.tenantId, queue_item_id: params.highQueueId })
+          .forUpdate()
+          .first();
+      });
+
+      await waitLowLocked;
+      const t2Promise = (async () => {
+        opStarted();
+        return params.runOperation();
+      })();
+
+      const [t1Settled, t2Settled] = await Promise.allSettled([t1Promise, t2Promise]);
+      expect(t1Settled.status).toBe('fulfilled');
+      expect(t2Settled.status).toBe('fulfilled');
+      return (t2Settled as PromiseFulfilledResult<T>).value;
+    };
+
+    // --- (a) Multi-link unmap (deactivate_links_and_contacts): obj-01 has HIGH UUID, obj-02 has LOW UUID ---
+    {
+      const { tenantId, userId, clientIds } = await seedTenant('qorder-unmap', [
+        'QOrder Unmap A',
+      ]);
+      const [clientA] = clientIds;
+      const dir = await seedManagedTenant(tenantId, {
+        displayName: 'QOrder Unmap Dir',
+        primaryDomain: 'qorder-unmap.test',
+      });
+      const confirmed = await confirmEntraMappingsWithDb(db, {
+        tenant: tenantId,
+        userId,
+        mappings: [
+          {
+            managedTenantId: dir.managedTenantId,
+            clientId: clientA,
+            mappingState: 'mapped',
+          },
+        ],
+      });
+      const mappingA = confirmed.mappings![0];
+      const link1 = await seedLinkedContact({
+        tenantId,
+        clientId: clientA,
+        entraTenantId: dir.entraTenantId,
+        entraObjectId: 'obj-01-first',
+        fullName: 'First Object',
+        email: 'first@qorder-unmap.test',
+      });
+      const link2 = await seedLinkedContact({
+        tenantId,
+        clientId: clientA,
+        entraTenantId: dir.entraTenantId,
+        entraObjectId: 'obj-02-second',
+        fullName: 'Second Object',
+        email: 'second@qorder-unmap.test',
+      });
+
+      const highQueueId = `ffffff01-${randomUUID().slice(9)}`;
+      const lowQueueId = `00000001-${randomUUID().slice(9)}`;
+      await seedExcludedQueueRow({
+        tenantId,
+        queueItemId: highQueueId,
+        managedTenantId: dir.managedTenantId,
+        clientId: clientA,
+        entraTenantId: dir.entraTenantId,
+        entraObjectId: 'obj-01-first',
+        email: 'first@qorder-unmap.test',
+        contactNameId: link1.contactNameId,
+      });
+      await seedExcludedQueueRow({
+        tenantId,
+        queueItemId: lowQueueId,
+        managedTenantId: dir.managedTenantId,
+        clientId: clientA,
+        entraTenantId: dir.entraTenantId,
+        entraObjectId: 'obj-02-second',
+        email: 'second@qorder-unmap.test',
+        contactNameId: link2.contactNameId,
+      });
+
+      await runInvertedQueueLockProof({
+        tenantId,
+        lowQueueId,
+        highQueueId,
+        runOperation: () =>
+          unmapEntraMappingWithDb(db, {
+            tenant: tenantId,
+            userId,
+            mappingId: mappingA.mappingId,
+            expectedRevision: mappingA.revision,
+            linkReconciliation: 'deactivate_links_and_contacts',
+          }),
+      });
+
+      const queueRows = await db('entra_contact_reconciliation_queue')
+        .where({ tenant: tenantId })
+        .whereIn('queue_item_id', [lowQueueId, highQueueId])
+        .orderBy('queue_item_id', 'asc')
+        .select(['queue_item_id', 'status']);
+      expect(queueRows).toEqual([
+        { queue_item_id: lowQueueId, status: 'resolved' },
+        { queue_item_id: highQueueId, status: 'resolved' },
+      ]);
+    }
+
+    // --- (b) Standalone transfer A -> B: clientA has HIGH UUID, clientB has LOW UUID ---
+    {
+      const { tenantId, userId, clientIds } = await seedTenant('qorder-transfer', [
+        'QOrder Transfer A',
+        'QOrder Transfer B',
+      ]);
+      const [clientA, clientB] = clientIds;
+      const dir = await seedManagedTenant(tenantId, {
+        displayName: 'QOrder Transfer Dir',
+        primaryDomain: 'qorder-xfer.test',
+      });
+      const confirmed = await confirmEntraMappingsWithDb(db, {
+        tenant: tenantId,
+        userId,
+        allowSharedDirectoryWrites: true,
+        mappings: [
+          {
+            managedTenantId: dir.managedTenantId,
+            clientId: clientA,
+            mappingState: 'mapped',
+            partitionCriteria: { version: 1, emailDomains: ['a.qxfer.test'] },
+          },
+          {
+            managedTenantId: dir.managedTenantId,
+            clientId: clientB,
+            mappingState: 'mapped',
+            partitionCriteria: { version: 1, emailDomains: ['b.qxfer.test'] },
+          },
+        ],
+      });
+      const mappingA = confirmed.mappings!.find((m) => m.clientId === clientA)!;
+      const mappingB = confirmed.mappings!.find((m) => m.clientId === clientB)!;
+      const linkA = await seedLinkedContact({
+        tenantId,
+        clientId: clientA,
+        entraTenantId: dir.entraTenantId,
+        entraObjectId: 'obj-qxfer-1',
+        fullName: 'Transfer User',
+        email: 'xfer@a.qxfer.test',
+      });
+
+      const highQueueId = `ffffff02-${randomUUID().slice(9)}`;
+      const lowQueueId = `00000002-${randomUUID().slice(9)}`;
+      await seedExcludedQueueRow({
+        tenantId,
+        queueItemId: highQueueId,
+        managedTenantId: dir.managedTenantId,
+        clientId: clientA,
+        entraTenantId: dir.entraTenantId,
+        entraObjectId: 'obj-qxfer-1',
+        email: 'xfer@a.qxfer.test',
+        contactNameId: linkA.contactNameId,
+      });
+      await seedExcludedQueueRow({
+        tenantId,
+        queueItemId: lowQueueId,
+        managedTenantId: dir.managedTenantId,
+        clientId: clientB,
+        entraTenantId: dir.entraTenantId,
+        entraObjectId: 'obj-qxfer-1',
+        email: 'xfer@a.qxfer.test',
+        contactNameId: randomUUID(),
+      });
+
+      await runInvertedQueueLockProof({
+        tenantId,
+        lowQueueId,
+        highQueueId,
+        runOperation: () =>
+          executeEntraContactTransferWithDb(db, {
+            tenantId,
+            managedTenantId: dir.managedTenantId,
+            fromClientId: clientA,
+            fromContactNameId: linkA.contactNameId,
+            fromLinkId: linkA.linkId,
+            fromMappingId: mappingA.mappingId,
+            expectedFromMappingRevision: mappingA.revision,
+            toClientId: clientB,
+            toMappingId: mappingB.mappingId,
+            expectedToMappingRevision: mappingB.revision,
+            user: buildSnapshotUser(dir.entraTenantId, 'obj-qxfer-1', 'xfer@a.qxfer.test'),
+          }),
+      });
+
+      const queueRows = await db('entra_contact_reconciliation_queue')
+        .where({ tenant: tenantId })
+        .whereIn('queue_item_id', [lowQueueId, highQueueId])
+        .orderBy('queue_item_id', 'asc')
+        .select(['queue_item_id', 'status']);
+      expect(queueRows).toEqual([
+        { queue_item_id: lowQueueId, status: 'resolved' },
+        { queue_item_id: highQueueId, status: 'resolved' },
+      ]);
+    }
+
+    // --- (c) Multi-link remap (transfer_to_target): obj-01/source has HIGH UUID, obj-02/target has LOW UUID ---
+    {
+      const { tenantId, userId, clientIds } = await seedTenant('qorder-remap', [
+        'QOrder Remap A',
+        'QOrder Remap B',
+      ]);
+      const [clientA, clientB] = clientIds;
+      const dir = await seedManagedTenant(tenantId, {
+        displayName: 'QOrder Remap Dir',
+        primaryDomain: 'qorder-remap.test',
+      });
+      const confirmed = await confirmEntraMappingsWithDb(db, {
+        tenant: tenantId,
+        userId,
+        mappings: [
+          {
+            managedTenantId: dir.managedTenantId,
+            clientId: clientA,
+            mappingState: 'mapped',
+          },
+        ],
+      });
+      const mappingA = confirmed.mappings![0];
+      const link1 = await seedLinkedContact({
+        tenantId,
+        clientId: clientA,
+        entraTenantId: dir.entraTenantId,
+        entraObjectId: 'obj-remap-01',
+        fullName: 'Remap User One',
+        email: 'one@qorder-remap.test',
+      });
+      const link2 = await seedLinkedContact({
+        tenantId,
+        clientId: clientA,
+        entraTenantId: dir.entraTenantId,
+        entraObjectId: 'obj-remap-02',
+        fullName: 'Remap User Two',
+        email: 'two@qorder-remap.test',
+      });
+
+      const highQueueId = `ffffff03-${randomUUID().slice(9)}`;
+      const lowQueueId = `00000003-${randomUUID().slice(9)}`;
+      await seedExcludedQueueRow({
+        tenantId,
+        queueItemId: highQueueId,
+        managedTenantId: dir.managedTenantId,
+        clientId: clientA,
+        entraTenantId: dir.entraTenantId,
+        entraObjectId: 'obj-remap-01',
+        email: 'one@qorder-remap.test',
+        contactNameId: link1.contactNameId,
+      });
+      await seedExcludedQueueRow({
+        tenantId,
+        queueItemId: lowQueueId,
+        managedTenantId: dir.managedTenantId,
+        clientId: clientB,
+        entraTenantId: dir.entraTenantId,
+        entraObjectId: 'obj-remap-02',
+        email: 'two@qorder-remap.test',
+        contactNameId: link2.contactNameId,
+      });
+
+      await runInvertedQueueLockProof({
+        tenantId,
+        lowQueueId,
+        highQueueId,
+        runOperation: () =>
+          remapEntraMappingWithDb(db, {
+            tenant: tenantId,
+            userId,
+            mappingId: mappingA.mappingId,
+            targetClientId: clientB,
+            expectedRevision: mappingA.revision,
+            linkReconciliation: 'transfer_to_target',
+          }),
+      });
+
+      const queueRows = await db('entra_contact_reconciliation_queue')
+        .where({ tenant: tenantId })
+        .whereIn('queue_item_id', [lowQueueId, highQueueId])
+        .orderBy('queue_item_id', 'asc')
+        .select(['queue_item_id', 'status']);
+      expect(queueRows).toEqual([
+        { queue_item_id: lowQueueId, status: 'resolved' },
+        { queue_item_id: highQueueId, status: 'resolved' },
+      ]);
     }
   });
 });

@@ -7,7 +7,7 @@ import { queueContactCreated, trackContactUpdates } from '@alga-psa/shared/lib/c
 import { toNullableBooleanValue } from '../entraRowMappers';
 import { normalizeEntraId } from '../ownership/criteria';
 import {
-  clearExcludedContactRetainedDiscrepanciesWithDb,
+  clearExcludedContactRetainedDiscrepanciesBatchWithDb,
   queueAmbiguousEntraMatchWithDb,
 } from '../reconciliationQueueService';
 import { buildContactFieldSyncPatch, buildEntraContactPhoneNumbers } from './contactFieldSync';
@@ -57,6 +57,12 @@ export interface ExecuteEntraContactTransferInput {
   snapshotId?: string | null;
   snapshotRevision?: string | null;
   syncRunId?: string | null;
+  /**
+   * Internal flag for multi-link callers (e.g. `remapEntraMappingWithDb`) that defer
+   * `excluded_contact_retained` queue cleanup to a single transaction-wide ascending
+   * `queue_item_id` lock pass after all link transfers complete. Defaults to `false`.
+   */
+  skipQueueDiscrepancyCleanup?: boolean;
 }
 
 export interface EntraContactTransferAppliedResult {
@@ -1099,13 +1105,16 @@ export async function executeEntraContactTransferWithDb(
       }
 
       // 6. Clear open retained-exclusion discrepancy queue items for the participating
-      // source and destination clients only (never touching unrelated sibling clients).
-      for (const participantClientId of new Set([fromClientId, toClientId])) {
-        await clearExcludedContactRetainedDiscrepanciesWithDb(trx, {
+      // source and destination clients in a single ascending queue_item_id lock pass
+      // (unless deferred to a transaction-wide batch pass by a multi-link caller).
+      if (!input.skipQueueDiscrepancyCleanup) {
+        await clearExcludedContactRetainedDiscrepanciesBatchWithDb(trx, {
           tenantId: input.tenantId,
-          clientId: participantClientId,
           entraTenantId: input.user.entraTenantId,
-          entraObjectId: input.user.entraObjectId,
+          targets: [
+            { clientId: fromClientId, entraObjectId: input.user.entraObjectId },
+            { clientId: toClientId, entraObjectId: input.user.entraObjectId },
+          ],
           clearedReason: 'transferred',
           snapshotId: input.snapshotId,
           snapshotRevision: input.snapshotRevision,

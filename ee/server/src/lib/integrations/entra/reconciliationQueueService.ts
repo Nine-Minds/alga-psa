@@ -6,7 +6,7 @@ import type { Knex } from 'knex';
 import type { EntraSyncUser } from './sync/types';
 import type { EntraContactMatchCandidate } from './sync/contactMatcher';
 import type { EntraMatchedPartitionCriteria } from './ownership/types';
-import { normalizeEntraId } from './ownership/criteria';
+import { compareCanonical, normalizeEntraId } from './ownership/criteria';
 import { upsertEntraContactLinkActive } from './sync/contactLinkRepository';
 
 export const ENTRA_OWNERSHIP_CONFLICT_REASON = 'ownership_conflict' as const;
@@ -28,7 +28,8 @@ export type EntraReconciliationQueueErrorCode =
   | 'IDENTITY_ALREADY_LINKED'
   | 'CLIENT_MISMATCH'
   | 'MISSING_EMAIL'
-  | 'UNSUPPORTED_QUEUE_ITEM_REASON';
+  | 'UNSUPPORTED_QUEUE_ITEM_REASON'
+  | 'QUEUE_ITEM_CONCURRENTLY_MODIFIED';
 
 export class EntraReconciliationQueueError extends Error {
   public readonly code: EntraReconciliationQueueErrorCode;
@@ -172,6 +173,20 @@ export interface ClearExcludedContactRetainedDiscrepanciesInput {
   snapshotRevision?: string | null;
 }
 
+export interface ClearExcludedContactRetainedDiscrepanciesBatchTarget {
+  clientId: string;
+  entraObjectId: string;
+}
+
+export interface ClearExcludedContactRetainedDiscrepanciesBatchInput {
+  tenantId: string;
+  entraTenantId: string;
+  targets: ReadonlyArray<ClearExcludedContactRetainedDiscrepanciesBatchTarget>;
+  clearedReason?: string | null;
+  snapshotId?: string | null;
+  snapshotRevision?: string | null;
+}
+
 interface QueueRow {
   queue_item_id: string;
   managed_tenant_id: string | null;
@@ -231,6 +246,150 @@ function readPayloadMappingExpectations(rawPayload: unknown): {
     mappingId: rawMappingId || null,
     mappingRevision,
   };
+}
+
+function extractCanonicalCompetingOwners(
+  rawPayload: unknown
+): Array<{ mappingId: string; clientId: string | null }> {
+  const payload = parsePayloadObject(rawPayload);
+  const rawCompetingOwners = Array.isArray(payload.competingOwners)
+    ? payload.competingOwners
+    : [];
+  const referencedOwners: Array<{ mappingId: string; clientId: string | null }> = [];
+  const seenMappingIds = new Set<string>();
+  for (const entry of rawCompetingOwners) {
+    if (!entry || typeof entry !== 'object') {
+      continue;
+    }
+    const record = entry as Record<string, unknown>;
+    const mappingId = typeof record.mappingId === 'string' ? record.mappingId.trim() : '';
+    if (!mappingId || seenMappingIds.has(mappingId)) {
+      continue;
+    }
+    seenMappingIds.add(mappingId);
+    const clientId = typeof record.clientId === 'string' ? record.clientId.trim() || null : null;
+    referencedOwners.push({ mappingId, clientId });
+  }
+  referencedOwners.sort((a, b) => {
+    const byMapping = compareCanonical(a.mappingId, b.mappingId);
+    if (byMapping !== 0) {
+      return byMapping;
+    }
+    return compareCanonical(a.clientId ?? '', b.clientId ?? '');
+  });
+  return referencedOwners;
+}
+
+interface QueueRowValidationSnapshot {
+  managedTenantId: string | null;
+  clientId: string | null;
+  entraTenantId: string | null;
+  entraObjectId: string | null;
+  reason: string | null;
+  mappingId: string | null;
+  mappingRevision: number | undefined;
+  competingOwners: Array<{ mappingId: string; clientId: string | null }>;
+}
+
+function buildQueueRowValidationSnapshot(row: QueueRow): QueueRowValidationSnapshot {
+  const payload = parsePayloadObject(row.payload);
+  const expectations = readPayloadMappingExpectations(row.payload);
+  return {
+    managedTenantId:
+      typeof row.managed_tenant_id === 'string' ? row.managed_tenant_id.trim() || null : null,
+    clientId: typeof row.client_id === 'string' ? row.client_id.trim() || null : null,
+    entraTenantId: normalizeEntraId(row.entra_tenant_id),
+    entraObjectId: normalizeEntraId(row.entra_object_id),
+    reason:
+      typeof payload.reason === 'string'
+        ? payload.reason.trim() || null
+        : payload.reason === null || payload.reason === undefined
+          ? null
+          : String(payload.reason),
+    mappingId: expectations.mappingId,
+    mappingRevision: expectations.mappingRevision,
+    competingOwners: extractCanonicalCompetingOwners(row.payload),
+  };
+}
+
+function queueRowValidationSnapshotsEqual(
+  a: QueueRowValidationSnapshot,
+  b: QueueRowValidationSnapshot
+): boolean {
+  if (
+    a.managedTenantId !== b.managedTenantId ||
+    a.clientId !== b.clientId ||
+    a.entraTenantId !== b.entraTenantId ||
+    a.entraObjectId !== b.entraObjectId ||
+    a.reason !== b.reason ||
+    a.mappingId !== b.mappingId ||
+    a.mappingRevision !== b.mappingRevision ||
+    a.competingOwners.length !== b.competingOwners.length
+  ) {
+    return false;
+  }
+  for (let i = 0; i < a.competingOwners.length; i += 1) {
+    if (
+      a.competingOwners[i].mappingId !== b.competingOwners[i].mappingId ||
+      a.competingOwners[i].clientId !== b.competingOwners[i].clientId
+    ) {
+      return false;
+    }
+  }
+  return true;
+}
+
+const MAX_QUEUE_ACTION_TOCTOU_ATTEMPTS = 3;
+
+class QueueRowSnapshotChangedError extends Error {
+  constructor() {
+    super('Queue row snapshot changed between unlocked read and FOR UPDATE lock acquisition.');
+    this.name = 'QueueRowSnapshotChangedError';
+  }
+}
+
+function isCallerOwnedTransaction(knex: Knex | Knex.Transaction): boolean {
+  const maybeTrx = knex as unknown as {
+    isTransaction?: unknown;
+    commit?: unknown;
+    rollback?: unknown;
+  };
+  return (
+    Boolean(maybeTrx?.isTransaction) ||
+    (typeof maybeTrx?.commit === 'function' && typeof maybeTrx?.rollback === 'function')
+  );
+}
+
+function createQueueItemConcurrentlyModifiedError(): EntraReconciliationQueueError {
+  return new EntraReconciliationQueueError(
+    'QUEUE_ITEM_CONCURRENTLY_MODIFIED',
+    'Reconciliation queue item was modified concurrently before it could be locked. Reload and try again.',
+    409
+  );
+}
+
+async function runQueueActionWithToctouRetry<T>(
+  knex: Knex | Knex.Transaction,
+  action: (trx: Knex.Transaction) => Promise<T>
+): Promise<T> {
+  const callerOwned = isCallerOwnedTransaction(knex);
+  const maxAttempts = callerOwned ? 1 : MAX_QUEUE_ACTION_TOCTOU_ATTEMPTS;
+
+  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+    try {
+      return await withTransaction(knex, action);
+    } catch (error) {
+      if (error instanceof QueueRowSnapshotChangedError) {
+        if (callerOwned || attempt >= maxAttempts) {
+          throw createQueueItemConcurrentlyModifiedError();
+        }
+        continue;
+      }
+      throw error;
+    }
+  }
+
+  throw createQueueItemConcurrentlyModifiedError();
 }
 
 function serializeCandidates(candidates: EntraContactMatchCandidate[]): Array<Record<string, unknown>> {
@@ -573,29 +732,11 @@ async function validateDirectoryScopedOwnershipConflict(
     );
   }
 
-  const payload = parsePayloadObject(params.queueRow.payload);
-  const rawCompetingOwners = Array.isArray(payload.competingOwners)
-    ? payload.competingOwners
-    : [];
-  const referencedOwners: Array<{ mappingId: string; clientId: string | null }> = [];
-  const seenMappingIds = new Set<string>();
-  for (const entry of rawCompetingOwners) {
-    if (!entry || typeof entry !== 'object') {
-      continue;
-    }
-    const record = entry as Record<string, unknown>;
-    const mappingId = typeof record.mappingId === 'string' ? record.mappingId.trim() : '';
-    if (!mappingId || seenMappingIds.has(mappingId)) {
-      continue;
-    }
-    seenMappingIds.add(mappingId);
-    const clientId = typeof record.clientId === 'string' ? record.clientId.trim() || null : null;
-    referencedOwners.push({ mappingId, clientId });
-  }
+  const referencedOwners = extractCanonicalCompetingOwners(params.queueRow.payload);
 
   if (referencedOwners.length > 0) {
     // Canonical lock order step 2: lock competing active mappings in mapping_id ASC order.
-    const competingMappingIds = referencedOwners.map((owner) => owner.mappingId).sort();
+    const competingMappingIds = referencedOwners.map((owner) => owner.mappingId);
     const mappingsQuery = db
       .table('entra_client_tenant_mappings')
       .where({
@@ -792,7 +933,7 @@ export async function dismissEntraQueueItemWithDb(
   knex: Knex | Knex.Transaction,
   input: DismissEntraQueueItemInput
 ): Promise<{ queueItemId: string; status: string }> {
-  return withTransaction(knex, async (trx) => {
+  return runQueueActionWithToctouRetry(knex, async (trx) => {
     const db = tenantDb(trx, input.tenantId);
     const now = trx.fn.now();
 
@@ -810,6 +951,7 @@ export async function dismissEntraQueueItemWithDb(
     if (String(initialRow.status) !== 'open') {
       return { queueItemId: input.queueItemId, status: String(initialRow.status) };
     }
+    const initialSnapshot = buildQueueRowValidationSnapshot(initialRow);
 
     // 2. Acquire directory -> mapping -> link locks in canonical order and validate
     //    mapping liveness/revision/ownership.
@@ -820,7 +962,8 @@ export async function dismissEntraQueueItemWithDb(
       expectedMappingRevision: input.expectedMappingRevision,
     });
 
-    // 3. Canonical lock order step 4: lock the queue row FOR UPDATE and re-check status.
+    // 3. Canonical lock order step 4: lock the queue row FOR UPDATE, re-check status,
+    //    and verify its scope/payload snapshot did not change since the unlocked read.
     const lockedRow = await lockQueueItemForUpdate(trx, input.tenantId, input.queueItemId);
     if (!lockedRow?.queue_item_id) {
       throw new EntraReconciliationQueueError(
@@ -832,6 +975,12 @@ export async function dismissEntraQueueItemWithDb(
 
     if (String(lockedRow.status) !== 'open') {
       return { queueItemId: input.queueItemId, status: String(lockedRow.status) };
+    }
+
+    if (
+      !queueRowValidationSnapshotsEqual(initialSnapshot, buildQueueRowValidationSnapshot(lockedRow))
+    ) {
+      throw new QueueRowSnapshotChangedError();
     }
 
     await db
@@ -994,9 +1143,10 @@ export async function resolveEntraQueueToExistingContactWithDb(
     expectedMappingRevision?: number;
   }
 ): Promise<{ queueItemId: string; contactNameId: string }> {
-  return withTransaction(knex, async (trx) => {
+  return runQueueActionWithToctouRetry(knex, async (trx) => {
     // 1. Unlocked initial read to inspect scope without violating canonical lock order.
     const initialQueueRow = await loadOpenQueueItemUnlocked(trx, input.tenantId, input.queueItemId);
+    const initialSnapshot = buildQueueRowValidationSnapshot(initialQueueRow);
 
     // 2. Validate mapping liveness/retirement/revision/ownership under canonical locks
     //    BEFORE checking manual-resolution reason eligibility so obsolete ownership_conflict
@@ -1016,8 +1166,14 @@ export async function resolveEntraQueueToExistingContactWithDb(
     }
     const validated = validatedScope;
 
-    // 3. Canonical lock order step 4: lock the queue row FOR UPDATE and verify still open.
+    // 3. Canonical lock order step 4: lock the queue row FOR UPDATE, verify still open,
+    //    and confirm its scope/payload snapshot did not change since the unlocked read.
     const queueRow = await lockOpenQueueItemForUpdate(trx, input.tenantId, input.queueItemId);
+    if (
+      !queueRowValidationSnapshotsEqual(initialSnapshot, buildQueueRowValidationSnapshot(queueRow))
+    ) {
+      throw new QueueRowSnapshotChangedError();
+    }
     assertManualContactResolutionAllowed(queueRow);
 
     const db = tenantDb(trx, input.tenantId);
@@ -1122,9 +1278,10 @@ export async function resolveEntraQueueToNewContactWithDb(
     expectedMappingRevision?: number;
   }
 ): Promise<{ queueItemId: string; contactNameId: string }> {
-  return withTransaction(knex, async (trx) => {
+  return runQueueActionWithToctouRetry(knex, async (trx) => {
     // 1. Unlocked initial read to inspect scope without violating canonical lock order.
     const initialQueueRow = await loadOpenQueueItemUnlocked(trx, input.tenantId, input.queueItemId);
+    const initialSnapshot = buildQueueRowValidationSnapshot(initialQueueRow);
 
     // 2. Validate mapping liveness/retirement/revision/ownership under canonical locks
     //    BEFORE checking manual-resolution reason eligibility so obsolete ownership_conflict
@@ -1145,8 +1302,14 @@ export async function resolveEntraQueueToNewContactWithDb(
     }
     const validated = validatedScope;
 
-    // 3. Canonical lock order step 4: lock the queue row FOR UPDATE and verify still open.
+    // 3. Canonical lock order step 4: lock the queue row FOR UPDATE, verify still open,
+    //    and confirm its scope/payload snapshot did not change since the unlocked read.
     const queueRow = await lockOpenQueueItemForUpdate(trx, input.tenantId, input.queueItemId);
+    if (
+      !queueRowValidationSnapshotsEqual(initialSnapshot, buildQueueRowValidationSnapshot(queueRow))
+    ) {
+      throw new QueueRowSnapshotChangedError();
+    }
     assertManualContactResolutionAllowed(queueRow);
 
     if (validated.existingLink?.isActive) {
@@ -1693,34 +1856,70 @@ export async function queueExcludedContactRetainedDiscrepancyWithDb(
 }
 
 /**
- * Clears open client-scoped `excluded_contact_retained` discrepancy queue rows
- * for a given Entra identity (e.g. after transfer, departure, return, or policy-driven
- * deactivation). Never touches `multiple_email_matches` or `ownership_conflict` rows.
+ * Locks and clears open client-scoped `excluded_contact_retained` discrepancy queue rows
+ * across one or more `(clientId, entraObjectId)` targets in a SINGLE query ordered by
+ * `queue_item_id ASC FOR UPDATE`, ensuring transaction-wide canonical queue lock ordering.
+ * Never touches `multiple_email_matches` or `ownership_conflict` rows.
  */
-export async function clearExcludedContactRetainedDiscrepanciesWithDb(
+export async function clearExcludedContactRetainedDiscrepanciesBatchWithDb(
   knex: Knex | Knex.Transaction,
-  input: ClearExcludedContactRetainedDiscrepanciesInput
+  input: ClearExcludedContactRetainedDiscrepanciesBatchInput
 ): Promise<{ resolved: number; queueItemIds: string[] }> {
-  const scopedClientId = typeof input.clientId === 'string' ? input.clientId.trim() : '';
   const normalizedEntraTenantId = normalizeEntraId(input.entraTenantId);
-  const normalizedEntraObjectId = normalizeEntraId(input.entraObjectId);
-  if (!scopedClientId || !normalizedEntraTenantId || !normalizedEntraObjectId) {
+  if (!normalizedEntraTenantId || input.targets.length === 0) {
     return { resolved: 0, queueItemIds: [] };
   }
 
+  const clientIdSet = new Set<string>();
+  const objectIdSet = new Set<string>();
+  const targetKeySet = new Set<string>();
+
+  for (const target of input.targets) {
+    const scopedClientId = typeof target.clientId === 'string' ? target.clientId.trim() : '';
+    const normalizedEntraObjectId = normalizeEntraId(target.entraObjectId);
+    if (!scopedClientId || !normalizedEntraObjectId) {
+      continue;
+    }
+    clientIdSet.add(scopedClientId);
+    objectIdSet.add(normalizedEntraObjectId);
+    targetKeySet.add(`${scopedClientId}\0${normalizedEntraObjectId}`);
+  }
+
+  if (targetKeySet.size === 0) {
+    return { resolved: 0, queueItemIds: [] };
+  }
+
+  const clientIds = Array.from(clientIdSet).sort(compareCanonical);
+  const normalizedObjectIds = Array.from(objectIdSet).sort(compareCanonical);
+
   const db = tenantDb(knex, input.tenantId);
-  const query = db.table('entra_contact_reconciliation_queue').where({
-    status: 'open',
-    client_id: scopedClientId,
-  });
+  const query =
+    clientIds.length === 1
+      ? db.table('entra_contact_reconciliation_queue').where({
+          status: 'open',
+          client_id: clientIds[0],
+        })
+      : db.table('entra_contact_reconciliation_queue').where({
+          status: 'open',
+        });
+
+  if (clientIds.length > 1 && typeof query.whereIn === 'function') {
+    query.whereIn('client_id', clientIds);
+  }
   if (typeof query.whereRaw === 'function') {
     query.whereRaw("(payload->>'reason') = ?", [ENTRA_EXCLUDED_CONTACT_RETAINED_REASON]);
+    const placeholders = normalizedObjectIds.map(() => '?').join(', ');
+    query.whereRaw(
+      `LOWER(BTRIM(entra_tenant_id)) = ? AND LOWER(BTRIM(entra_object_id)) IN (${placeholders})`,
+      [normalizedEntraTenantId, ...normalizedObjectIds]
+    );
   }
   if (typeof query.orderBy === 'function') {
     query.orderBy('queue_item_id', 'asc');
   }
 
-  const openRows = (await query.select([
+  const lockedQuery = typeof query.forUpdate === 'function' ? query.forUpdate() : query;
+  const openRows = (await lockedQuery.select([
     'queue_item_id',
     'client_id',
     'entra_tenant_id',
@@ -1734,24 +1933,31 @@ export async function clearExcludedContactRetainedDiscrepanciesWithDb(
     payload?: unknown;
   }>;
 
+  const matchingRows = openRows
+    .filter((row) => {
+      const rowClientId = String(row.client_id ?? '').trim();
+      if (!rowClientId) {
+        return false;
+      }
+      const existingPayload = parsePayloadObject(row.payload);
+      if (existingPayload.reason !== ENTRA_EXCLUDED_CONTACT_RETAINED_REASON) {
+        return false;
+      }
+      const rowEntraTenantId = normalizeEntraId(row.entra_tenant_id);
+      const rowEntraObjectId = normalizeEntraId(row.entra_object_id);
+      if (rowEntraTenantId !== normalizedEntraTenantId || !rowEntraObjectId) {
+        return false;
+      }
+      return targetKeySet.has(`${rowClientId}\0${rowEntraObjectId}`);
+    })
+    .sort((a, b) => compareCanonical(String(a.queue_item_id), String(b.queue_item_id)));
+
   const now = knex.fn.now();
   const resolvedQueueItemIds: string[] = [];
 
-  for (const row of openRows) {
-    if (String(row.client_id ?? '').trim() !== scopedClientId) {
-      continue;
-    }
+  for (const row of matchingRows) {
+    const rowClientId = String(row.client_id ?? '').trim();
     const existingPayload = parsePayloadObject(row.payload);
-    if (existingPayload.reason !== ENTRA_EXCLUDED_CONTACT_RETAINED_REASON) {
-      continue;
-    }
-    if (
-      normalizeEntraId(row.entra_tenant_id) !== normalizedEntraTenantId ||
-      normalizeEntraId(row.entra_object_id) !== normalizedEntraObjectId
-    ) {
-      continue;
-    }
-
     const updatedPayload = {
       ...existingPayload,
       ...(input.clearedReason ? { clearedReason: input.clearedReason } : {}),
@@ -1761,7 +1967,7 @@ export async function clearExcludedContactRetainedDiscrepanciesWithDb(
 
     const updatedCount = await db
       .table('entra_contact_reconciliation_queue')
-      .where({ queue_item_id: row.queue_item_id, client_id: scopedClientId, status: 'open' })
+      .where({ queue_item_id: row.queue_item_id, client_id: rowClientId, status: 'open' })
       .update({
         status: 'resolved',
         resolution_action: ENTRA_EXCLUDED_CONTACT_DISCREPANCY_RESOLVED_ACTION,
@@ -1779,4 +1985,30 @@ export async function clearExcludedContactRetainedDiscrepanciesWithDb(
     resolved: resolvedQueueItemIds.length,
     queueItemIds: resolvedQueueItemIds,
   };
+}
+
+/**
+ * Clears open client-scoped `excluded_contact_retained` discrepancy queue rows
+ * for a given Entra identity (e.g. after transfer, departure, return, or policy-driven
+ * deactivation). Never touches `multiple_email_matches` or `ownership_conflict` rows.
+ */
+export async function clearExcludedContactRetainedDiscrepanciesWithDb(
+  knex: Knex | Knex.Transaction,
+  input: ClearExcludedContactRetainedDiscrepanciesInput
+): Promise<{ resolved: number; queueItemIds: string[] }> {
+  const scopedClientId = typeof input.clientId === 'string' ? input.clientId.trim() : '';
+  const normalizedEntraTenantId = normalizeEntraId(input.entraTenantId);
+  const normalizedEntraObjectId = normalizeEntraId(input.entraObjectId);
+  if (!scopedClientId || !normalizedEntraTenantId || !normalizedEntraObjectId) {
+    return { resolved: 0, queueItemIds: [] };
+  }
+
+  return clearExcludedContactRetainedDiscrepanciesBatchWithDb(knex, {
+    tenantId: input.tenantId,
+    entraTenantId: normalizedEntraTenantId,
+    targets: [{ clientId: scopedClientId, entraObjectId: normalizedEntraObjectId }],
+    clearedReason: input.clearedReason,
+    snapshotId: input.snapshotId,
+    snapshotRevision: input.snapshotRevision,
+  });
 }
