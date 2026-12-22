@@ -1,5 +1,6 @@
 import { buildSenderAuthEvidenceFromParsedMime } from '../../lib/email/senderAuthVerification';
 import { withContactDkimEvidence } from '../../lib/email/contactDkimEvidence';
+import { buildImapMailboxOriginEvidence } from '../../lib/email/mailboxOrigin';
 import type { DKIMVerifyOptions } from 'mailauth';
 import { normalizeTrustedAuthservIds } from '../../lib/email/trustedAuthservIds';
 import { isInboundRetryLaterError } from './inboundRetryLaterError';
@@ -322,6 +323,8 @@ export function mapParsedMimeToEmailMessageDetails(params: {
   fallbackMessageId: string;
   /** IMAP only: authserv-ids the mailbox configuration vouches for. Empty = trust nothing. */
   imapTrustedAuthservIds?: ReadonlyArray<string>;
+  /** IMAP only: X-GM-LABELS as fetched; absent on servers without the Gmail extension. */
+  gmailLabels?: Iterable<string> | null;
 }): EmailMessageDetails {
   const to = params.parsed.to?.value || [];
   const cc = params.parsed.cc?.value || [];
@@ -398,6 +401,9 @@ export function mapParsedMimeToEmailMessageDetails(params: {
     ...replyIdentity,
     rawMimeBase64: params.rawMimeBuffer.toString('base64'),
     senderAuth,
+    mailboxOrigin: params.provider === 'imap'
+      ? buildImapMailboxOriginEvidence({ parsed: params.parsed, gmailLabels: params.gmailLabels })
+      : undefined,
     // Diagnostics only: trust decisions use `senderAuth`, never these raw values.
     headers: resolved.headers,
   };
@@ -737,7 +743,7 @@ export async function fetchImapMessageForPointer(job: UnifiedInboundEmailQueueJo
             let matched: any | null = null;
             for await (const msg of client.fetch(
               `${pointerUid}:${pointerUid}`,
-              { uid: true, source: true },
+              { uid: true, source: true, labels: true },
               { uid: true }
             )) {
               if (Number(msg?.uid) === pointerUid && msg?.source) {
@@ -771,6 +777,7 @@ export async function fetchImapMessageForPointer(job: UnifiedInboundEmailQueueJo
           parsed,
           fallbackMessageId: `imap-uid-${pointerUid}`,
           imapTrustedAuthservIds: normalizeTrustedAuthservIds(provider.trusted_authserv_ids),
+          gmailLabels: fetched.labels,
         });
       } finally {
         lock.release();
@@ -978,6 +985,7 @@ function buildProcessingMetadata(params: {
             subject: params.emailData.subject ?? null,
             relevantHeaders: extractRelevantInboundHeaders(params.emailData),
           },
+          ...(params.emailData.mailboxOrigin ? { mailboxOrigin: params.emailData.mailboxOrigin } : {}),
         }
       : {}),
     ...(params.diagnostics ?? {}),

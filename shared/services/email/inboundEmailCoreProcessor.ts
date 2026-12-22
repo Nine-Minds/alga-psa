@@ -46,6 +46,7 @@ import {
 import { processInboundEmailInApp } from './processInboundEmailInApp';
 import { resolveInboundAuthTrust } from './inboundAuthTrust';
 import { withContactDkimEvidence } from '../../lib/email/contactDkimEvidence';
+import { readMailboxOriginEvidence } from '../../lib/email/mailboxOrigin';
 import { normalizeTrustedAuthservIds } from '../../lib/email/trustedAuthservIds';
 import { InboundEmailOutboxEventPublisher } from '../../workflow/adapters/inboundEmailOutboxEventPublisher';
 import { buildArtifactKey } from './inboundEmailIdentity';
@@ -211,6 +212,7 @@ export async function processInboundInbox(
       rawMime,
       fallbackProviderMessageId: inbox.provider_message_id,
       imapTrustedAuthservIds,
+      mailboxOrigin: readMailboxOriginEvidence(inbox.envelope?.mailboxOrigin),
     });
     if (inbox.provider_type === 'imap') {
       // Contact-only DKIM fallback over the raw bytes (never feeds internal attribution);
