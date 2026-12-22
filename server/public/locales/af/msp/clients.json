@@ -1989,7 +1989,7 @@
     "tenantDefaultValue": "Huurderverstek: {{value}}",
     "usingClientCopyList": "Die kliënt se lys word gebruik. Voeg iemand hier by om ’n aparte lys vir hierdie profiel te gebruik.",
     "noInvoiceCopies": "Moenie afskrifte vir hierdie profiel stuur nie",
-    "noInvoiceCopiesHint": "Fakture op hierdie profiel gaan slegs na die hoofontvanger. Wanneer jy stoor, word hierdie profiel se lys leeggemaak."
+    "noInvoiceCopiesHint": "Fakture op hierdie profiel gaan slegs na die hoofontvanger. Wanneer u stoor, word hierdie profiel se lys leeggemaak."
   },
   "invoiceCopyRecipients": {
     "label": "Stuur fakture ook aan",

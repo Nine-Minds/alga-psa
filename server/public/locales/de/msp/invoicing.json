@@ -1299,6 +1299,24 @@
       "pdfTransferProhibited": "Die delegierte AlgaPay-Zustellung kann das Rechnungs-PDF nicht anhängen, da die Einwilligung zur PDF-Freigabe oder die Funktion pdf_transfer deaktiviert ist.",
       "contactSharingProhibited": "Die delegierte AlgaPay-Zustellung erfordert vor dem Versand die Einwilligung zur Weitergabe der Empfänger-Kontaktdaten.",
       "communicationOwnerConflict": "Diese Rechnungskommunikation gehört bereits einem anderen Zustellkanal und kann den Eigentümer nicht wechseln."
+    },
+    "copies": {
+      "label": "Kopien",
+      "remove": "Keine Kopie an {{name}} senden",
+      "addLabel": "Adresse für diesen Versand hinzufügen",
+      "add": "Hinzufügen",
+      "full": "Sie können einer Rechnung bis zu {{limit}} Adressen hinzufügen.",
+      "invalidEmail": "Geben Sie eine gültige E-Mail-Adresse ein.",
+      "alreadyAdded": "{{email}} erhält diese Rechnung bereits.",
+      "algaPayNote": "Wenn AlgaPay die Rechnung zustellt, werden keine Kopien gesendet.",
+      "skipped": {
+        "inactiveContact": "inaktiver Kontakt",
+        "invalidEmail": "keine gültige E-Mail-Adresse",
+        "contactNotOnClient": "gehört nicht mehr zu diesem Kunden",
+        "addressRemoved": "Adresse vom Kontakt entfernt",
+        "sameAsTo": "bereits der Hauptempfänger",
+        "duplicate": "bereits in der Liste"
+      }
     }
   },
   "generateTab": {
@@ -3217,6 +3235,10 @@
       "integrationOwned": "Diese Zahlung stammt aus der {{provider}}-Zahlung {{reference}}. Löschen oder bearbeiten Sie sie in {{provider}}; die nächste Synchronisierung storniert sie dann hier.",
       "remoteMutateRequired": "Zugriff verweigert: Zum Stornieren einer synchronisierten Zahlung nur in AlgaPSA ist die Berechtigung für Remote-Änderungen der Buchhaltung erforderlich.",
       "reverseFailed": "Die Zahlung konnte nicht storniert werden. Bitte versuchen Sie es erneut."
+    },
+    "copies": {
+      "limit": "Sie können einer Rechnung bis zu {{limit}} Adressen hinzufügen.",
+      "invalidEmail": "„{{email}}“ ist keine gültige E-Mail-Adresse."
     }
   },
   "periodTotal": {

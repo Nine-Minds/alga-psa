@@ -1299,6 +1299,24 @@
       "pdfTransferProhibited": "AlgaPay-gedelegeerde aflewering kan nie die faktuur-PDF aanheg nie omdat toestemming vir PDF-deling of die pdf_transfer-vermoë gedeaktiveer is.",
       "contactSharingProhibited": "AlgaPay-gedelegeerde aflewering vereis toestemming om die ontvanger se kontakinligting te deel voordat dit gestuur word.",
       "communicationOwnerConflict": "Hierdie faktuurkommunikasie behoort reeds aan ’n ander afleweringskanaal en kan nie van eienaar verander nie."
+    },
+    "copies": {
+      "label": "Afskrifte",
+      "remove": "Moenie ’n afskrif aan {{name}} stuur nie",
+      "addLabel": "Voeg adres by slegs vir hierdie keer",
+      "add": "Voeg by",
+      "full": "U kan tot {{limit}} adresse by een faktuur voeg.",
+      "invalidEmail": "Voer ’n geldige e-posadres in.",
+      "alreadyAdded": "{{email}} kry reeds hierdie faktuur.",
+      "algaPayNote": "Afskrifte word nie gestuur wanneer AlgaPay die faktuur aflewer nie.",
+      "skipped": {
+        "inactiveContact": "onaktiewe kontakpersoon",
+        "invalidEmail": "geen geldige e-posadres nie",
+        "contactNotOnClient": "behoort nie meer aan hierdie kliënt nie",
+        "addressRemoved": "adres van kontakpersoon verwyder",
+        "sameAsTo": "reeds die hoofontvanger",
+        "duplicate": "reeds in die lys"
+      }
     }
   },
   "generateTab": {
@@ -3217,6 +3235,10 @@
       "integrationOwned": "Hierdie betaling is uit {{provider}} ingevoer (verwysing {{reference}}). Skrap of wysig die betaling in {{provider}}. Met die volgende sinchronisasie word dit hier omgekeer.",
       "remoteMutateRequired": "Toegang geweier. Om ’n gesinchroniseerde betaling slegs in AlgaPSA om te keer, het u toestemming nodig om rekeningkundige data op afstand te wysig (remote-mutate).",
       "reverseFailed": "Die betaling kon nie omgekeer word nie. Probeer weer."
+    },
+    "copies": {
+      "limit": "U kan tot {{limit}} adresse by een faktuur voeg.",
+      "invalidEmail": "“{{email}}” is nie ’n geldige e-posadres nie."
     }
   },
   "periodTotal": {

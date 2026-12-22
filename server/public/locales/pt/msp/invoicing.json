@@ -1299,6 +1299,24 @@
       "pdfTransferProhibited": "A entrega delegada do AlgaPay não pode anexar o PDF da fatura porque o consentimento para compartilhamento de PDF ou o recurso pdf_transfer está desativado.",
       "contactSharingProhibited": "A entrega delegada do AlgaPay exige consentimento para compartilhar os dados de contato do destinatário antes do envio.",
       "communicationOwnerConflict": "Esta comunicação de fatura já pertence a outro canal de entrega e não pode alterar o proprietário."
+    },
+    "copies": {
+      "label": "Cópias",
+      "remove": "Não enviar cópia para {{name}}",
+      "addLabel": "Adicionar endereço para este envio",
+      "add": "Adicionar",
+      "full": "Você pode adicionar até {{limit}} endereços a uma fatura.",
+      "invalidEmail": "Insira um endereço de e-mail válido.",
+      "alreadyAdded": "{{email}} já recebe esta fatura.",
+      "algaPayNote": "As cópias não são enviadas quando a AlgaPay entrega a fatura.",
+      "skipped": {
+        "inactiveContact": "contato inativo",
+        "invalidEmail": "nenhum e-mail válido",
+        "contactNotOnClient": "não pertence mais a este cliente",
+        "addressRemoved": "endereço removido do contato",
+        "sameAsTo": "já é o destinatário principal",
+        "duplicate": "já está na lista"
+      }
     }
   },
   "generateTab": {
@@ -3217,6 +3235,10 @@
       "integrationOwned": "Este pagamento veio do pagamento {{reference}} do {{provider}}. Exclua-o ou edite-o no {{provider}} e a próxima sincronização o reverterá aqui.",
       "remoteMutateRequired": "Permissão negada: reverter um pagamento sincronizado somente no AlgaPSA exige a permissão de alteração remota da contabilidade.",
       "reverseFailed": "Falha ao reverter o pagamento. Tente novamente."
+    },
+    "copies": {
+      "limit": "Você pode adicionar até {{limit}} endereços a uma fatura.",
+      "invalidEmail": "\"{{email}}\" não é um endereço de e-mail válido."
     }
   },
   "periodTotal": {
