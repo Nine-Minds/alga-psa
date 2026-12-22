@@ -2,6 +2,7 @@ import { isEnterprise } from '@alga-psa/core';
 
 export const CALENDAR_SETTINGS_CATEGORY = 'calendar';
 export const IT_DOCUMENTATION_SETTINGS_CATEGORY = 'it-documentation';
+export const SALES_QUOTING_SETTINGS_CATEGORY = 'sales-quoting';
 export const MARKETPLACE_SETTINGS_CATEGORY = 'marketplace';
 export const CALENDAR_PROFILE_TAB = 'calendar';
 
@@ -39,6 +40,7 @@ export function getVisibleIntegrationCategoryIds(
         IT_DOCUMENTATION_SETTINGS_CATEGORY,
         BASE_INTEGRATION_CATEGORY_IDS[2],
         CALENDAR_SETTINGS_CATEGORY,
+        SALES_QUOTING_SETTINGS_CATEGORY,
         ...BASE_INTEGRATION_CATEGORY_IDS.slice(3),
         ...(includeMarketplace ? [MARKETPLACE_SETTINGS_CATEGORY] : []),
       ]

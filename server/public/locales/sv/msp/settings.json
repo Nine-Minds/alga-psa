@@ -4541,6 +4541,7 @@
     "loading": {
       "payments": "Läser in betalningsinställningar…",
       "hudu": "Läser in integrationsinställningar för Hudu…",
+      "salesbuildr": "Läser in Salesbuildr-inställningar...",
       "marketplace": "Läser in synkroniseringsstatus för Marketplace..."
     },
     "categories": {
@@ -4578,6 +4579,10 @@
       "payments": {
         "label": "Betalningar",
         "description": "Ta emot onlinebetalningar för fakturor"
+      },
+      "salesQuoting": {
+        "label": "Försäljning och offerter",
+        "description": "Anslut offert- och butiksverktyg till dina kunder, produkter och ditt lager."
       },
       "marketplace": {
         "label": "Marknadsplats",
@@ -4636,6 +4641,10 @@
       "telephony": {
         "name": "Telefoni",
         "description": "Logga samtal som interaktioner, identifiera uppringare och omvandla ett samtal till ett ärende"
+      },
+      "salesbuildr": {
+        "name": "Salesbuildr",
+        "description": "Håll företag, kontakter, produkter och lager i Salesbuildr uppdaterade från AlgaPSA."
       },
       "marketplace": {
         "name": "Marknadsplatsintegrationer",

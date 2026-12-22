@@ -14,7 +14,8 @@ import {
   type QuoteLineImageSource,
 } from '@alga-psa/shared/lib/quotes/quoteLineImages';
 import { releaseQuoteImageFiles } from '../services/quoteImageFiles';
-import { latestEffectivePriceRowsIncludingRetiredByCurrency, priceBookCreatedCatalogItemIds, primaryCurrencyFromEffectiveRows } from '../lib/catalog/publishedPriceBookRows';
+import { selectEffectiveCatalogRate } from '../lib/catalog/effectiveCatalogRate';
+import { priceBookCreatedCatalogItemIds } from '../lib/catalog/publishedPriceBookRows';
 
 function ensureIntegerField(value: unknown, fieldName: string): void {
   if (value !== undefined && value !== null && !Number.isInteger(Number(value))) {
@@ -232,21 +233,18 @@ const QuoteItem = {
           .where('effective_date', '<=', today)
           .orderBy('effective_date', 'desc')
           .select('service_id', 'currency_code', 'rate', 'effective_date', 'display_order', 'is_retired');
-        const latestByCurrency = latestEffectivePriceRowsIncludingRetiredByCurrency<ServicePriceLookupRow>(priceRows, today);
-        const exact = latestByCurrency.get(`${item.service_id}|${currencyCode}`);
-        const primary = primaryCurrencyFromEffectiveRows(latestByCurrency.values(), item.service_id);
         const importedItemIds = await priceBookCreatedCatalogItemIds(knexOrTrx, tenant, [item.service_id]);
-        // A retired exact row is an explicit "no rate". The untagged legacy
-        // mirror is safe only while no effective primary row assigns it to a
-        // different currency. Missing applicability stays missing: zero is a
-        // valid quote price only when the caller supplied it explicitly.
-        if (exact && !exact.is_retired) {
-          resolvedUnitPrice = Number(exact.rate);
-        } else if (!exact && currencyCode && currencyCode === tenantCurrency
-          && (!primary || primary === currencyCode) && !importedItemIds.has(String(item.service_id))
-          && service.default_rate != null) {
-          resolvedUnitPrice = Number(service.default_rate);
-        }
+        // Zero is a valid quote price only when the caller supplied it
+        // explicitly, so a missing rate stays missing.
+        resolvedUnitPrice = selectEffectiveCatalogRate<ServicePriceLookupRow>({
+          serviceId: item.service_id,
+          priceRows,
+          currencyCode,
+          tenantCurrency,
+          defaultRate: service.default_rate,
+          createdByPriceBook: importedItemIds.has(String(item.service_id)),
+          today,
+        }) ?? undefined;
         if (resolvedUnitPrice == null) {
           throw new Error('Set an explicit price in the quote currency when no applicable catalog rate exists. Enter 0 if zero is intentional.');
         }

@@ -289,6 +289,7 @@ const TENANT_TABLE_METADATA = {
   google_email_provider_config: { scope: 'tenant' },
   holidays: { scope: 'tenant' },
   hudu_integrations: { scope: 'tenant' },
+  salesbuildr_integrations: { scope: 'tenant' },
   impacts: { scope: 'tenant' },
   import_jobs: { scope: 'tenant' },
   import_job_items: { scope: 'tenant' },

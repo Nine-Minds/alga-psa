@@ -4541,6 +4541,7 @@
     "loading": {
       "payments": "Zahlungseinstellungen werden geladen...",
       "hudu": "Hudu-Integrationseinstellungen werden geladen...",
+      "salesbuildr": "Salesbuildr-Einstellungen werden geladen...",
       "marketplace": "Marktplatz-Synchronisierungsstatus wird geladen..."
     },
     "categories": {
@@ -4578,6 +4579,10 @@
       "payments": {
         "label": "Zahlungen",
         "description": "Akzeptieren Sie Online-Zahlungen für Rechnungen"
+      },
+      "salesQuoting": {
+        "label": "Vertrieb & Angebote",
+        "description": "Verbinden Sie Angebots- und Shop-Tools mit Ihren Kunden, Produkten und Beständen."
       },
       "marketplace": {
         "label": "Marktplatz",
@@ -4636,6 +4641,10 @@
       "telephony": {
         "name": "Telefonie",
         "description": "Anrufe als Interaktionen protokollieren, Anrufer erkennen und aus einem Anruf ein Ticket erstellen"
+      },
+      "salesbuildr": {
+        "name": "Salesbuildr",
+        "description": "Firmen, Kontakte, Produkte und Bestand in Salesbuildr aus AlgaPSA aktuell halten."
       },
       "marketplace": {
         "name": "Marktplatz-Integrationen",
