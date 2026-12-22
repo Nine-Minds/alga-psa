@@ -4041,6 +4041,8 @@
         "portalRole": "{{name}} (portal klienta)",
         "duplicates": "Możliwe duplikaty",
         "duplicatesText": "Te nazwy już tu istnieją. Oba rekordy zostaną zachowane; nic nie jest scalane na podstawie nazwy.",
+        "replaced": "Produkty, które już tu są",
+        "replacedText": "Te produkty mają SKU lub kod kreskowy produktu z pakietu i stają się tym produktem. To, co wprowadzono dla nich tutaj, zostanie zastąpione: ceny, ceny dostawców, ustawienia magazynowe i składniki zestawów.",
         "before": "Zanim zaczniesz",
         "noUndo": "Importu nie można cofnąć. Jeśli się zatrzyma, możesz go wznowić i nic nie zostanie zaimportowane dwa razy.",
         "hold": "Od rozpoczęcia do potwierdzenia wyniku ten obszar roboczy nie wysyła wiadomości e-mail i nie uruchamia zaplanowanych zadań, kluczy API ani webhooków. Wszystkie zalogowane osoby widzą komunikat.",

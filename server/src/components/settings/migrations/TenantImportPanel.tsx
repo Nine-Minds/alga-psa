@@ -156,6 +156,12 @@ const TenantImportPanel = ({ details, onStateChanged }: TenantImportPanelProps):
               <RecordsList records={review.duplicates} />
             </Section>
           )}
+          {review.replacedProducts && (
+            <Section title={t('importExport.tenantImport.review.replaced', { defaultValue: 'Products that are here already' })}
+              text={t('importExport.tenantImport.review.replacedText', { defaultValue: 'These products have the SKU or barcode of a product in the package and become that product. What was entered for them here is replaced: prices, vendor prices, stock settings and kit components.' })}>
+              <RecordsList records={[review.replacedProducts]} />
+            </Section>
+          )}
           <Section title={t('importExport.tenantImport.review.before', { defaultValue: 'Before you start' })}>
             <ul className="list-disc space-y-1 pl-5 text-sm">
               <li>{t('importExport.tenantImport.review.noUndo', { defaultValue: 'An import cannot be undone. If it stops, you resume it and nothing is imported twice.' })}</li>

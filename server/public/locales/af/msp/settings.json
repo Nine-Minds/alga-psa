@@ -4023,6 +4023,8 @@
         "portalRole": "{{name}} (kliënteportaal)",
         "duplicates": "Moontlike duplikate",
         "duplicatesText": "Hierdie name bestaan reeds hier. Albei rekords word behou; niks word op naam saamgevoeg nie.",
+        "replaced": "Produkte wat reeds hier is",
+        "replacedText": "Hierdie produkte het die SKU of strepieskode van ’n produk in die pakket en word daardie produk. Wat hier vir hulle ingevoer is, word vervang: pryse, verskafferspryse, voorraadinstellings en komponente van stelle.",
         "before": "Voordat u begin",
         "noUndo": "’n Invoer kan nie ongedaan gemaak word nie. As dit stop, hervat u dit en niks word twee keer ingevoer nie.",
         "hold": "Van die begin totdat u die resultaat bevestig, stuur hierdie werkruimte geen e-posse nie en laat dit geen geskeduleerde take, API-sleutels of webhooks loop nie. Almal wat aangemeld is, sien ’n kennisgewing.",

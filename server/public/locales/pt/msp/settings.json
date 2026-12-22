@@ -4023,6 +4023,8 @@
         "portalRole": "{{name}} (portal do cliente)",
         "duplicates": "Possíveis duplicatas",
         "duplicatesText": "Estes nomes já existem aqui. Ambos os registros são mantidos; nada é mesclado pelo nome.",
+        "replaced": "Produtos que já existem aqui",
+        "replacedText": "Estes produtos têm o SKU ou o código de barras de um produto do pacote e passam a ser esse produto. O que foi inserido aqui para eles é substituído: preços, preços de fornecedores, configurações de estoque e componentes de kits.",
         "before": "Antes de começar",
         "noUndo": "Uma importação não pode ser desfeita. Se ela parar, você a retoma e nada é importado duas vezes.",
         "hold": "Do início até você confirmar o resultado, este espaço de trabalho não envia e-mails nem executa tarefas agendadas, chaves de API ou webhooks. Todas as pessoas conectadas veem um aviso.",

@@ -4023,6 +4023,8 @@
         "portalRole": "{{name}} (Kundenportal)",
         "duplicates": "Mögliche Duplikate",
         "duplicatesText": "Diese Namen gibt es hier bereits. Beide Datensätze bleiben erhalten; nach Namen wird nichts zusammengeführt.",
+        "replaced": "Produkte, die es hier bereits gibt",
+        "replacedText": "Diese Produkte haben die SKU oder den Barcode eines Produkts im Paket und werden zu diesem Produkt. Was hier für sie eingegeben wurde, wird ersetzt: Preise, Lieferantenpreise, Lagereinstellungen und Bestandteile von Paketen.",
         "before": "Bevor Sie beginnen",
         "noUndo": "Ein Import kann nicht rückgängig gemacht werden. Wenn er anhält, setzen Sie ihn fort; nichts wird doppelt importiert.",
         "hold": "Vom Start bis zu Ihrer Bestätigung des Ergebnisses sendet dieser Arbeitsbereich keine E-Mails, und geplante Aufträge, API-Schlüssel und Webhooks sind außer Betrieb. Alle angemeldeten Personen sehen einen Hinweis.",

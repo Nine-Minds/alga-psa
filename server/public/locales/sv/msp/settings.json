@@ -4023,6 +4023,8 @@
         "portalRole": "{{name}} (kundportal)",
         "duplicates": "Möjliga dubbletter",
         "duplicatesText": "De här namnen finns redan här. Båda posterna behålls; inget slås ihop utifrån namn.",
+        "replaced": "Produkter som redan finns här",
+        "replacedText": "De här produkterna har samma SKU eller streckkod som en produkt i paketet och blir den produkten. Det som har angetts för dem här ersätts: priser, leverantörspriser, lagerinställningar och komponenter i paket.",
         "before": "Innan du börjar",
         "noUndo": "En import kan inte ångras. Om den stannar återupptar du den och inget importeras två gånger.",
         "hold": "Från starten tills du bekräftar resultatet skickar arbetsytan inga e-postmeddelanden och kör inga schemalagda jobb, API-nycklar eller webhooks. Alla som är inloggade ser ett meddelande.",

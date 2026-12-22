@@ -4023,6 +4023,8 @@
         "portalRole": "{{name}} (portail client)",
         "duplicates": "Doublons possibles",
         "duplicatesText": "Ces noms existent déjà ici. Les deux enregistrements sont conservés ; rien n’est fusionné d’après le nom.",
+        "replaced": "Produits déjà présents ici",
+        "replacedText": "Ces produits ont le SKU ou le code-barres d’un produit du paquet et deviennent ce produit. Ce qui a été saisi ici pour eux est remplacé : prix, prix fournisseurs, paramètres de stock et composants de kits.",
         "before": "Avant de commencer",
         "noUndo": "Une importation ne peut pas être annulée. Si elle s’arrête, vous la reprenez et rien n’est importé deux fois.",
         "hold": "Du lancement jusqu’à votre confirmation du résultat, aucun e-mail n’est envoyé d’ici, et les tâches planifiées, clés API et webhooks ne fonctionnent pas. Toutes les personnes connectées voient un avis.",

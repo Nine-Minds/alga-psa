@@ -88,6 +88,15 @@ describe('the screens of a full tenant import', () => {
     expect(said()).not.toContain('client portal');
   });
 
+  it('names the products that are replaced, and says nothing about it when there are none', async () => {
+    await show('review', { review: review() });
+    expect(said()).not.toContain('Products that are here already');
+    cleanup();
+    await show('review', { review: review({ replacedProducts: { area: 'products', count: 2, names: ['Firewall'] } }) });
+    expect(said()).toContain('What was entered for them here is replaced: prices, vendor prices, stock settings and kit components.');
+    expect(said()).toContain('Products: 2 (Firewall, …)');
+  });
+
   it('offers no action to somebody who may only read', async () => {
     await show('review', { review: review(), canManage: false });
     expect(button('tenant-import-start-button')).toBeNull();

@@ -4023,6 +4023,8 @@
         "portalRole": "{{name}} (client portal)",
         "duplicates": "Possible duplicates",
         "duplicatesText": "These names exist here already. Both records are kept; nothing is merged by name.",
+        "replaced": "Products that are here already",
+        "replacedText": "These products have the SKU or barcode of a product in the package and become that product. What was entered for them here is replaced: prices, vendor prices, stock settings and kit components.",
         "before": "Before you start",
         "noUndo": "An import cannot be undone. If it stops, you resume it and nothing is imported twice.",
         "hold": "From the start until you confirm the result, this workspace sends no emails and runs no scheduled jobs, API keys or webhooks. Everyone signed in sees a notice.",
