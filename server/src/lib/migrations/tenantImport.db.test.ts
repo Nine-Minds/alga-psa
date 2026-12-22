@@ -635,6 +635,35 @@ describe('the products, stock and orders of a tenant admin', () => {
     expect(await confirmTenantImport(migrationJobId)).toEqual({ ok: true });
   });
 
+  it('restores a source that still has the layouts of clients deleted since', async () => {
+    const source = await createWorkspace('community', 'Layout MSP'), layout = randomUUID(), quoteLayout = randomUUID();
+    const templateAst = JSON.stringify({ kind: 'invoice-template-ast', version: 1, layout: { id: 'root', type: 'document', children: [] } });
+    await insert('invoice_templates', source.tenant, { template_id: layout, name: 'Our invoice', version: 1, templateAst });
+    await insert('quote_document_templates', source.tenant, { template_id: quoteLayout, name: 'Our quote', version: 1, templateAst });
+    const kept = await only('clients', source.tenant);
+    for (const scope_id of [kept.client_id, randomUUID()]) {
+      await insert('invoice_template_assignments', source.tenant, { scope_type: 'company', scope_id, template_source: 'custom', invoice_template_id: layout });
+      await insert('quote_document_template_assignments', source.tenant, { scope_type: 'company', scope_id, template_source: 'custom', quote_document_template_id: quoteLayout });
+    }
+    const { bytes } = await exportPackage(source);
+
+    const target = await createWorkspace('community', 'Layout MSP, new');
+    const migrationJobId = await uploadPackage(target, bytes);
+    const { review } = (await getTenantImport(migrationJobId))!;
+    expect(review!.state, JSON.stringify([review!.blockers, review!.found])).toBe('ready');
+    expect(await start(migrationJobId)).toEqual({ ok: true });
+    await work();
+    expect(await failedOutcomes(target)).toEqual([]);
+    const job = await jobOf(target, migrationJobId);
+    expect(job.state, job.error).toBe('completed');
+    for (const table of ['invoice_template_assignments', 'quote_document_template_assignments']) {
+      const assigned = await rows(table, target.tenant, { scope_type: 'company' });
+      expect(assigned, table).toHaveLength(1);
+      expect(await only('clients', target.tenant, { client_id: assigned[0].scope_id }), table).toBeDefined();
+    }
+    expect(await confirmTenantImport(migrationJobId)).toEqual({ ok: true });
+  });
+
   it('refuses a workspace that already moved stock, by the names of what it holds', async () => {
     const target = await createWorkspace('community', 'Busy MSP');
     await insert('vendors', target.tenant, { vendor_id: target.admin, vendor_name: 'Distributor' });
@@ -1116,6 +1145,8 @@ describe('what a tenant admin cannot import, and who cannot', () => {
       ['TRANSFER_ROLE_RESERVED', (records: any) => { records.roles.push({ ...identity('seat'), name: 'Seat Technician', internal: 1, external: 0 }); }],
       ['TRANSFER_CREDIT_HISTORY', (records: any) => { records.financial_transactions[0] = { ...records.financial_transactions[0], kind: 'credit_application' }; }],
       ['TRANSFER_PRINCIPAL_UNSUPPORTED', (records: any) => { records.people[0].principal_type = 'service'; }],
+      // As an export wrote it that kept the layout of a deleted client.
+      ['TRANSFER_OWNER_MISSING', (records: any) => { records.invoice_layout_assignments.push({ ...identity('orphan'), scope: 'company', source: 'standard', standard_layout_code: 'standard-default' }); }],
       ['TRANSFER_SOURCE_EQUALS_TARGET', (_records: any, manifest: any) => { manifest.source_instance_id = target.tenant; }],
     ] as const) {
       const migrationJobId = await uploadPackage(target, await rewritten(bytes, change));

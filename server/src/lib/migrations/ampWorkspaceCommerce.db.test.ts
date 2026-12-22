@@ -240,21 +240,48 @@ describe('products, stock, orders, materials and layouts of a full transfer', ()
     expect((await activate()).state).toBe('activated');
   }, 120_000);
 
-  it('is refused by an installation without a layout it uses, before anything is written', async () => {
+  it('leaves out the layouts of clients that were deleted since', async () => {
+    const { tenant: source, id } = await stocked();
+    await db('invoice_template_assignments').insert({ tenant: source, assignment_id: randomUUID(), scope_type: 'company', scope_id: randomUUID(), template_source: 'custom', invoice_template_id: id.invoiceLayout });
+    await db('quote_document_template_assignments').insert({ tenant: source, assignment_id: randomUUID(), scope_type: 'company', scope_id: randomUUID(), template_source: 'custom', quote_document_template_id: id.quoteLayout });
+    const { path, rowCounts } = await exportPackage(source, 'deleted-clients');
+    expect(rowCounts).toMatchObject({ invoice_layout_assignments: 2, quote_layout_assignments: 1 });
+    expect(await preflightWorkspaceTransfer(db, path, randomUUID())).toMatchObject({ state: 'ready', issues: [] });
+
+    const { own, activate } = await transfer(path);
+    // The workspace's own choices and the one of a client that is still there.
+    const client = await own('clients').where({ client_name: 'Harbor Dental' }).first();
+    expect((await own('invoice_template_assignments').orderBy('scope_type')).map(row => [row.scope_type, row.scope_id])).toEqual([['company', client.client_id], ['tenant', null]]);
+    expect((await own('quote_document_template_assignments')).map(row => [row.scope_type, row.scope_id])).toEqual([['tenant', null]]);
+    expect((await activate()).state).toBe('activated');
+  }, 240_000);
+
+  it('is refused before anything is written when a layout it uses, or the client of one, is missing', async () => {
     const { tenant: source } = await stocked();
-    const { path } = await exportPackage(source, 'unknown-layout');
-    const reader = new AmpSqliteReader(path), changed = join(directory, 'unknown-layout-changed.amp');
-    const { content_sha256: _content, ...manifest } = reader.manifestRows()[0], rows: Record<string, Record<string, unknown>[]> = {};
-    for (const table of AMP_ALLOWLISTED_TABLES) if (table !== 'amp_manifest') rows[table] = reader.allRows(table as AmpTable);
-    rows.quotes.find(row => row.standard_layout_code)!.standard_layout_code = 'standard-of-tomorrow';
+    const { path } = await exportPackage(source, 'layouts');
+    const reader = new AmpSqliteReader(path);
+    const { content_sha256: _content, ...manifest } = reader.manifestRows()[0];
     const files = await Promise.all(reader.attachmentDigests().map(async sha256 => {
       const filePath = join(directory, sha256);
       await copyFile(reader.attachmentPath(sha256)!, filePath);
       return { sha256, size: reader.attachmentSize(sha256)!, filePath };
     }));
-    new AmpPackageBuilder(changed).write(manifest, rows, files);
-    reader.close();
-    expect((await preflightWorkspaceTransfer(db, changed, randomUUID())).issues).toEqual([expect.objectContaining({ code: 'TRANSFER_LAYOUT_MISSING', entity: 'quotes' })]);
+    const unknown = { source: 'standard', standard_layout_code: 'standard-of-tomorrow', layout_package_record_id: null };
+    const orphan = { scope: 'company', organization_package_record_id: null };
+    const cases: Array<[AmpTable, Record<string, unknown>, string]> = [
+      ['quotes', { standard_layout_code: 'standard-of-tomorrow', layout_package_record_id: null }, 'TRANSFER_LAYOUT_MISSING'],
+      ['invoice_layout_assignments', unknown, 'TRANSFER_LAYOUT_MISSING'], ['quote_layout_assignments', unknown, 'TRANSFER_LAYOUT_MISSING'],
+      ['invoice_layout_assignments', orphan, 'TRANSFER_OWNER_MISSING'], ['quote_layout_assignments', orphan, 'TRANSFER_OWNER_MISSING'],
+    ];
+    try {
+      for (const [entity, change, code] of cases) {
+        const changed = join(directory, `${entity}-${code}.amp`), rows: Record<string, Record<string, unknown>[]> = {};
+        for (const table of AMP_ALLOWLISTED_TABLES) if (table !== 'amp_manifest') rows[table] = reader.allRows(table as AmpTable);
+        Object.assign(rows[entity][0], change);
+        new AmpPackageBuilder(changed).write(manifest, rows, files);
+        expect((await preflightWorkspaceTransfer(db, changed, randomUUID())).issues, `${entity} ${code}`).toEqual([expect.objectContaining({ code, entity })]);
+      }
+    } finally { reader.close(); }
   }, 120_000);
 
   it('keeps the co-managed export as it was', async () => {

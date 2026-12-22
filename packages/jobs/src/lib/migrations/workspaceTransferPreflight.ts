@@ -195,7 +195,9 @@ export async function preflightWorkspaceTransfer(knex: Knex, packagePath: string
         }
       }
       const readable = !report.issues.some(item => item.code === 'TRANSFER_DEFAULTS_MISSING');
-      if (readable) for (const [entity, layouts] of Object.entries({ organizations: 'invoice_layouts', ...LAYOUT_CHOICES } as const)) {
+      if (readable) for (const [entity, layouts] of Object.entries({ organizations: 'invoice_layouts', ...LAYOUT_CHOICES,
+        invoice_layout_assignments: 'invoice_layouts', quote_layout_assignments: 'quote_layouts' } as const)) {
+        if (!validation.rowCounts[entity as keyof typeof LAYOUT_CHOICES]) continue;
         const known = new Set((await builtInLayoutCodes(own, layouts)).values());
         for (const row of reader.readRows(entity as keyof typeof LAYOUT_CHOICES)) {
           const code = entity === 'organizations' ? clientInvoiceLayout(row.extension_json).standardCode : row.standard_layout_code;
@@ -228,6 +230,12 @@ export async function preflightWorkspaceTransfer(knex: Knex, packagePath: string
     for (const entity of ['tickets', 'assets'] as const) {
       if (validation.rowCounts[entity] && reader.validationDatabase.prepare(`SELECT 1 FROM ${entity} WHERE organization_package_record_id IS NULL LIMIT 1`).get()) {
         issue('TRANSFER_OWNER_MISSING', `Missing client for ${entity}.`, 'Assign the source records to their client and export again.', { entity });
+      }
+    }
+    // Written by an export that kept the layout assignment of a deleted client. The database refuses such a row.
+    for (const entity of ['invoice_layout_assignments', 'quote_layout_assignments'] as const) {
+      if (validation.rowCounts[entity] && reader.validationDatabase.prepare(`SELECT 1 FROM ${entity} WHERE scope <> 'tenant' AND organization_package_record_id IS NULL LIMIT 1`).get()) {
+        issue('TRANSFER_OWNER_MISSING', `Missing client for ${entity}.`, 'Update the source installation and export again: it leaves out the layout assignments of deleted clients.', { entity });
       }
     }
     if (validation.rowCounts.roles) {

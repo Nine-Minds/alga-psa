@@ -686,7 +686,8 @@ async function nameChosenLayouts(own: ReturnType<typeof tenantDb>, output: Recor
  * The product lets a user delete a material whose movements stay, the document a quote took its
  * picture from, or a layout a quote chose, and keeps the id. Every record of the tenant is in the
  * output at this point, so an id without one points at nothing: there is no value to carry or to
- * declare. The kind of a movement's origin still travels.
+ * declare. The kind of a movement's origin still travels. A client's own layout assignment is
+ * nothing without the client: it is left out, because the database takes no such row back.
  */
 function dropLinksToDeletedRecords(output: Record<string, Record<string, unknown>[]>): void {
   const introduced: Array<[AmpEntityType, (column: string) => boolean]> = [
@@ -698,6 +699,12 @@ function dropLinksToDeletedRecords(output: Record<string, Record<string, unknown
     if (!ids.has(entity)) ids.set(entity, new Set((output[entity] ?? []).map(row => String(row.package_record_id))));
     return ids.get(entity)!;
   };
+  for (const entity of ['invoice_layout_assignments', 'quote_layout_assignments']) {
+    const rows = output[entity] ?? [];
+    output[entity] = rows.filter(({ organization_package_record_id: client }) => client == null || known('organizations').has(String(client)));
+    const count = rows.length - output[entity].length;
+    if (count) logger.info('[tenant_export] layout assignments of deleted clients were left out', { entity, count });
+  }
   for (const [entity, applies] of introduced) {
     for (const { column, targetTable, required } of AMP_ENTITY_REFERENCES[entity]) {
       if (required || !applies(column)) continue;

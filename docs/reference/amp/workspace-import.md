@@ -151,7 +151,8 @@ behind. `services` holds services and products, with their prices, SKU, barcode,
 license terms. Documents linked to a product or a sales order travel, and so does a picture kept for a
 quote. A document link whose record was deleted at the source is dropped without a
 statement. So is the id of a deleted record that vendors, stock, orders, materials or layouts still
-hold, for example the material behind a stock movement: the worker log counts them. The co-managed profile still leaves out every billing
+hold, for example the material behind a stock movement: the worker log counts them. A layout
+assignment of a deleted client is left out whole, because nothing uses it any more. The co-managed profile still leaves out every billing
 document, product detail and everything AMP 2.8 added.
 
 **Artifacts.** One repeatable-read snapshot feeds every requested format, so the counts in both
@@ -705,7 +706,9 @@ accepts only those declared cases.
 A contact that belongs to no client is restored without one. Tickets and assets
 always have a client in Alga, so a package where one does not is refused
 (`TRANSFER_OWNER_MISSING`). A package that uses a built-in document layout the destination
-does not have is refused too (`TRANSFER_LAYOUT_MISSING`): upgrade the destination.
+does not have is refused too (`TRANSFER_LAYOUT_MISSING`): upgrade the destination. So is one with a
+layout assignment for a client that is not named (`TRANSFER_OWNER_MISSING`): export again from an
+updated source, which leaves such assignments out.
 
 Workflow tasks and their history are restored as audit evidence, not as live
 tasks: `audit_logs` rows with operation `amp_workflow_history_imported` keep the

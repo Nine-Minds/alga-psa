@@ -57,3 +57,5 @@ The areas outside billing (`ACCEPTABLE_AREAS`) are a card of their own and come 
   an asset. All three wait for the asset card and are declared as details.
 - Deleting a material, a document or a quote layout leaves its id behind in other rows. Such an id points at
   nothing and is dropped by the exporter with a log line, not declared as missing money.
+- Deleting a client leaves its layout assignments behind too. There the client is the scope of the row and
+  the database refuses a scope without one, so the exporter leaves out the whole row.
