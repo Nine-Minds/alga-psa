@@ -255,7 +255,9 @@ export async function reconcileTransfer(trx: Knex.Transaction, context: ApplierC
         }
         if (!financial && entity !== 'time_records' && entity !== 'services') continue;
         const layouts = LAYOUT_CHOICES[entity as AmpWorkspaceEntity];
-        const chosen = projection.columns.layout_package_record_id;
+        // Typed as columns by name: only some entities have a layout, and ee/server compiles without strict.
+        const columns: Readonly<Record<string, string>> = projection.columns;
+        const chosen = columns.layout_package_record_id;
         if (layouts && payload.standard_layout_code != null && native[chosen] !== await builtInLayoutId(own, layouts, payload.standard_layout_code)) {
           throw new Error(`Transfer reconciliation failed for ${entity}.standard_layout_code`);
         }
