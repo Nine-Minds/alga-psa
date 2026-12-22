@@ -42,6 +42,15 @@ function buildDbMocks(
     managedTenantRow?: { managed_tenant_id: string; entra_tenant_id: string } | null;
     activeMappings?: MockMappingSpec[];
     linksByObjectId?: Record<string, MockLinkSpec>;
+    liveSeatAssignments?: Array<{
+      assignment_id: string;
+      arrangement_id: string;
+      client_id: string;
+      contact_id: string;
+      state: 'invited' | 'active';
+      user_id?: string | null;
+      invitation_id?: string | null;
+    }>;
   }
 ) {
   const linkStatus = options?.linkStatus ?? 'active';
@@ -64,6 +73,8 @@ function buildDbMocks(
   const linkUpdateWhereFilters: Array<Record<string, unknown>> = [];
   const contactWhereFilters: Array<Record<string, unknown>> = [];
   const contactUpdateWhereFilters: Array<Record<string, unknown>> = [];
+  const insertedPendingEffects: Array<Record<string, unknown>> = [];
+  const coManagedRowLockAttempts: string[] = [];
   const operationOrder: string[] = [];
   const contactsUpdateMock = vi.fn(async () => {
     operationOrder.push('update_contact');
@@ -188,6 +199,52 @@ function buildDbMocks(
           });
         }
 
+        if (table === 'co_managed_seat_assignments as a') {
+          let contactFilter: string | undefined;
+          let clientFilter: string | undefined;
+          const query: any = {
+            where: vi.fn((colOrObj: string | Record<string, unknown>, value?: unknown) => {
+              if (typeof colOrObj === 'string') {
+                if (colOrObj === 'a.contact_id' && typeof value === 'string') {
+                  contactFilter = value;
+                } else if (colOrObj === 'arr.client_id' && typeof value === 'string') {
+                  clientFilter = value;
+                }
+              } else if (colOrObj && typeof colOrObj === 'object') {
+                if (typeof colOrObj['a.contact_id'] === 'string') {
+                  contactFilter = String(colOrObj['a.contact_id']);
+                }
+                if (typeof colOrObj['arr.client_id'] === 'string') {
+                  clientFilter = String(colOrObj['arr.client_id']);
+                }
+              }
+              return query;
+            }),
+            whereNot: vi.fn(() => query),
+            whereNotNull: vi.fn(() => query),
+            join: vi.fn(() => query),
+            select: vi.fn(() => query),
+            orderBy: vi.fn(() => query),
+            forUpdate: vi.fn(() => {
+              coManagedRowLockAttempts.push('forUpdate');
+              return query;
+            }),
+            forShare: vi.fn(() => {
+              coManagedRowLockAttempts.push('forShare');
+              return query;
+            }),
+            then: (resolve: (value: unknown) => unknown, reject?: (err: unknown) => unknown) => {
+              const rows = (options?.liveSeatAssignments ?? []).filter((row) => {
+                if (contactFilter && row.contact_id !== contactFilter) return false;
+                if (clientFilter && row.client_id !== clientFilter) return false;
+                return true;
+              });
+              return Promise.resolve(rows).then(resolve, reject);
+            },
+          };
+          return withTenantScope(query);
+        }
+
         if (table === 'entra_transition_pending_effects') {
           let currentFilter: Record<string, unknown> = {};
           const query: any = {
@@ -196,6 +253,16 @@ function buildDbMocks(
               return query;
             }),
             whereIn: vi.fn(() => query),
+            insert: vi.fn((row: Record<string, unknown>) => {
+              insertedPendingEffects.push(row);
+              return {
+                onConflict: vi.fn(() => ({
+                  ignore: vi.fn(() => ({
+                    returning: vi.fn(async () => [{ effect_id: row.effect_id }]),
+                  })),
+                })),
+              };
+            }),
             first: vi.fn(async () => {
               const spec = resolveLinkSpec(
                 typeof currentFilter.entra_object_id === 'string'
@@ -257,11 +324,12 @@ function buildDbMocks(
       }),
       {
         isTransaction: true,
-        raw: vi.fn(async (sql: string) => {
+        raw: vi.fn((sql: string, bindings?: unknown[]) => {
           if (sql.includes('pg_advisory_xact_lock')) {
             operationOrder.push('advisory_lock');
+            return Promise.resolve({ rows: [] });
           }
-          return { rows: [] };
+          return { sql, bindings };
         }),
         fn: {
           now: vi.fn(() => 'db-now'),
@@ -285,6 +353,8 @@ function buildDbMocks(
     linkUpdateWhereFilters,
     contactWhereFilters,
     contactUpdateWhereFilters,
+    insertedPendingEffects,
+    coManagedRowLockAttempts,
     operationOrder,
   };
 }
@@ -786,6 +856,154 @@ describe('disableHandler', () => {
       expect(directMocks.contactUpdateWhereFilters).toEqual([
         expect.objectContaining({ client_id: 'client-a', contact_name_id: 'contact-first' }),
       ]);
+    }
+  });
+
+  it('S11 legacy inactivation parity: plans and persists block-phase co-managed seat effects for disabled, deleted, and excluded deactivations without row locks, and honors custom effectRegistry', async () => {
+    const {
+      markDisabledEntraUsersInactive,
+      markDeletedEntraUsersInactive,
+      markExcludedEntraUsersInactive,
+    } = await import('@ee/lib/integrations/entra/sync/disableHandler');
+    const { ENTRA_CO_MANAGED_SEAT_RECONCILIATION_EFFECT_TYPE } = await import(
+      '@ee/lib/integrations/entra/sync/coManagedSeatTransitionEffect'
+    );
+    const { EntraTransitionEffectRegistry } = await import(
+      '@ee/lib/integrations/entra/sync/transitionEffectsLedger'
+    );
+
+    const cases = [
+      {
+        name: 'disabled',
+        fn: markDisabledEntraUsersInactive,
+        expectedKind: 'departure',
+        expectedReason: 'disabled_upstream',
+        state: 'active' as const,
+      },
+      {
+        name: 'deleted',
+        fn: markDeletedEntraUsersInactive,
+        expectedKind: 'departure',
+        expectedReason: 'deleted_upstream',
+        state: 'invited' as const,
+      },
+      {
+        name: 'excluded',
+        fn: markExcludedEntraUsersInactive,
+        expectedKind: 'exclusion',
+        expectedReason: 'excluded_by_filter',
+        state: 'active' as const,
+      },
+    ] as const;
+
+    for (const tc of cases) {
+      // 1. Live co-managed seat exists -> persists block-phase effect via defaultEntraTransitionEffectRegistry
+      const seatMocks = buildDbMocks('client-seat', {
+        liveSeatAssignments: [
+          {
+            assignment_id: `asgn-${tc.name}`,
+            arrangement_id: 'arr-seat',
+            client_id: 'client-seat',
+            contact_id: 'contact-103',
+            state: tc.state,
+            user_id: tc.state === 'active' ? 'user-seat' : null,
+            invitation_id: 'inv-seat',
+          },
+        ],
+      });
+      createTenantKnexMock.mockResolvedValue(seatMocks.createTenantKnexValue);
+
+      const updatedWithSeat = await tc.fn(
+        'tenant-1',
+        'client-seat',
+        [{ entraTenantId: 'entra-tenant-1', entraObjectId: `obj-${tc.name}` }],
+        { syncRunId: `run-${tc.name}` }
+      );
+
+      expect(updatedWithSeat).toBe(1);
+      expect(seatMocks.coManagedRowLockAttempts).toEqual([]);
+      expect(seatMocks.operationOrder).toEqual([
+        'lock_managed_tenant',
+        'lock_mappings_sorted',
+        'advisory_lock',
+        'lock_link',
+        'update_link',
+        'update_contact',
+      ]);
+      expect(seatMocks.insertedPendingEffects).toHaveLength(1);
+      expect(seatMocks.insertedPendingEffects[0]).toMatchObject({
+        tenant: 'tenant-1',
+        transition_id: null,
+        link_id: 'link-103',
+        managed_tenant_id: 'managed-1',
+        entra_tenant_id: 'entra-tenant-1',
+        entra_object_id: `obj-${tc.name}`,
+        transition_kind: tc.expectedKind,
+        effect_type: ENTRA_CO_MANAGED_SEAT_RECONCILIATION_EFFECT_TYPE,
+        phase: 'block',
+        source_client_id: 'client-seat',
+        source_contact_name_id: 'contact-103',
+        source_mapping_id: 'mapping-1',
+        sync_run_id: `run-${tc.name}`,
+        status: 'pending',
+      });
+      expect(
+        JSON.parse(
+          String(
+            (seatMocks.insertedPendingEffects[0].payload as { bindings?: string[] }).bindings?.[0]
+          )
+        )
+      ).toMatchObject({
+        transitionKind: tc.expectedKind,
+        sourceClientId: 'client-seat',
+        sourceContactNameId: 'contact-103',
+        sourceDeactivated: true,
+        reason: tc.expectedReason,
+      });
+
+      // 2. Contact without a live co-managed seat -> persists 0 ledger rows
+      const noSeatMocks = buildDbMocks('client-seat', { liveSeatAssignments: [] });
+      createTenantKnexMock.mockResolvedValue(noSeatMocks.createTenantKnexValue);
+
+      const updatedWithoutSeat = await tc.fn('tenant-1', 'client-seat', [
+        { entraTenantId: 'entra-tenant-1', entraObjectId: `obj-noseat-${tc.name}` },
+      ]);
+      expect(updatedWithoutSeat).toBe(1);
+      expect(noSeatMocks.insertedPendingEffects).toEqual([]);
+
+      // 3. Custom effectRegistry option is honored
+      const customPlanInTrx = vi.fn(async () => [
+        {
+          effectType: 'custom_legacy_effect',
+          phase: 'block' as const,
+          dedupeKey: `custom:${tc.name}`,
+          payload: { custom: true },
+        },
+      ]);
+      const customRegistry = new EntraTransitionEffectRegistry();
+      customRegistry.register({
+        effectType: 'custom_legacy_effect',
+        plan: () => [],
+        planInTrx: customPlanInTrx,
+        execute: async () => {},
+      });
+      const customMocks = buildDbMocks('client-seat');
+      createTenantKnexMock.mockResolvedValue(customMocks.createTenantKnexValue);
+
+      await tc.fn(
+        'tenant-1',
+        'client-seat',
+        [{ entraTenantId: 'entra-tenant-1', entraObjectId: `obj-custom-${tc.name}` }],
+        { effectRegistry: customRegistry, syncRunId: `run-custom-${tc.name}` }
+      );
+      expect(customPlanInTrx).toHaveBeenCalledTimes(1);
+      expect(customMocks.insertedPendingEffects).toHaveLength(1);
+      expect(customMocks.insertedPendingEffects[0]).toMatchObject({
+        effect_type: 'custom_legacy_effect',
+        dedupe_key: `custom:${tc.name}`,
+        transition_kind: tc.expectedKind,
+        sync_run_id: `run-custom-${tc.name}`,
+      });
     }
   });
 });

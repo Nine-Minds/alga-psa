@@ -12,6 +12,11 @@ import {
   lockAndValidateManagedDirectoryMappings,
   selectCanonicalEntraLinkForUpdate,
 } from './transitionCommitGuards';
+import {
+  type EntraTransitionEffectRegistry,
+  defaultEntraTransitionEffectRegistry,
+  persistPlannedEntraTransitionEffectsInTrx,
+} from './transitionEffectsLedger';
 
 export interface EntraIdentityRef {
   entraTenantId: string;
@@ -36,6 +41,8 @@ export interface EntraLegacyInactivationOptions {
   mappingId?: string | null;
   expectedMappingRevision?: number;
   expectedSiblingMappings?: readonly EntraExpectedSiblingMapping[];
+  effectRegistry?: EntraTransitionEffectRegistry;
+  syncRunId?: string | null;
   issues?: EntraLegacyInactivationPendingIssue[];
   onPendingReconciliation?: (issue: EntraLegacyInactivationPendingIssue) => void;
   onIdentityError?: (failure: EntraLegacyInactivationIdentityError) => void;
@@ -57,7 +64,7 @@ async function lockAndValidateLegacyClientMapping(
     entraTenantId: string;
     options?: EntraLegacyInactivationOptions;
   }
-): Promise<void> {
+): Promise<{ managedTenantId: string | null; mappingId: string }> {
   const { options } = params;
   const mappingId = typeof options?.mappingId === 'string' ? options.mappingId.trim() : '';
   const hasMappingId = mappingId.length > 0;
@@ -116,6 +123,11 @@ async function lockAndValidateLegacyClientMapping(
       }
     );
   }
+
+  return {
+    managedTenantId: managedTenantId ?? options?.managedTenantId ?? null,
+    mappingId: matchingMapping.mappingId,
+  };
 }
 
 async function runLegacyInactivationIdentity(
@@ -176,12 +188,13 @@ async function markIdentityInactive(
 
       // Strict total lock order Steps 1 & 2: lock managed directory and active
       // confirmed client mappings (FOR SHARE) and validate live client mapping.
-      await lockAndValidateLegacyClientMapping(trx, {
-        tenantId,
-        clientId: scopedClientId,
-        entraTenantId: identity.entraTenantId,
-        options,
-      });
+      const { managedTenantId: resolvedManagedTenantId, mappingId: resolvedMappingId } =
+        await lockAndValidateLegacyClientMapping(trx, {
+          tenantId,
+          clientId: scopedClientId,
+          entraTenantId: identity.entraTenantId,
+          options,
+        });
 
       // Strict total lock order Step 3: per-identity transaction-scoped advisory lock.
       await acquireEntraIdentityTransitionLock(trx, {
@@ -262,6 +275,31 @@ async function markIdentityInactive(
             updated_at: now,
           })
       );
+
+      const effectRegistry = options?.effectRegistry ?? defaultEntraTransitionEffectRegistry;
+      const effectPlanContext = {
+        tenantId,
+        managedTenantId: resolvedManagedTenantId,
+        entraTenantId: identity.entraTenantId,
+        entraObjectId: identity.entraObjectId,
+        transitionKind: 'departure' as const,
+        transitionId: null,
+        linkId: String(existingLink.link_id),
+        sourceClientId: scopedClientId,
+        sourceContactNameId: contactNameId,
+        sourceMappingId: resolvedMappingId,
+        destinationClientId: null,
+        destinationContactNameId: null,
+        destinationMappingId: null,
+        sourceDeactivated: true,
+        reason,
+        syncRunId: options?.syncRunId ?? null,
+      };
+      const plannedEffects = await effectRegistry.planEffectsInTrx(trx, effectPlanContext);
+      await persistPlannedEntraTransitionEffectsInTrx(trx, {
+        context: effectPlanContext,
+        plannedEffects,
+      });
 
       return 1;
     });
@@ -466,12 +504,13 @@ export async function markExcludedEntraUsersInactive(
 
             // Strict total lock order Steps 1 & 2: lock managed directory and active
             // confirmed client mappings (FOR SHARE) and validate live client mapping.
-            await lockAndValidateLegacyClientMapping(trx, {
-              tenantId,
-              clientId: scopedClientId,
-              entraTenantId: identity.entraTenantId,
-              options,
-            });
+            const { managedTenantId: resolvedManagedTenantId, mappingId: resolvedMappingId } =
+              await lockAndValidateLegacyClientMapping(trx, {
+                tenantId,
+                clientId: scopedClientId,
+                entraTenantId: identity.entraTenantId,
+                options,
+              });
 
             // Strict total lock order Step 3: per-identity transaction-scoped advisory lock.
             await acquireEntraIdentityTransitionLock(trx, {
@@ -559,6 +598,31 @@ export async function markExcludedEntraUsersInactive(
                   updated_at: now,
                 })
             );
+
+            const effectRegistry = options?.effectRegistry ?? defaultEntraTransitionEffectRegistry;
+            const effectPlanContext = {
+              tenantId,
+              managedTenantId: resolvedManagedTenantId,
+              entraTenantId: identity.entraTenantId,
+              entraObjectId: identity.entraObjectId,
+              transitionKind: 'exclusion' as const,
+              transitionId: null,
+              linkId: String(existingLink.link_id),
+              sourceClientId: scopedClientId,
+              sourceContactNameId: contactNameId,
+              sourceMappingId: resolvedMappingId,
+              destinationClientId: null,
+              destinationContactNameId: null,
+              destinationMappingId: null,
+              sourceDeactivated: true,
+              reason: 'excluded_by_filter',
+              syncRunId: options?.syncRunId ?? null,
+            };
+            const plannedEffects = await effectRegistry.planEffectsInTrx(trx, effectPlanContext);
+            await persistPlannedEntraTransitionEffectsInTrx(trx, {
+              context: effectPlanContext,
+              plannedEffects,
+            });
 
             return 1;
           });

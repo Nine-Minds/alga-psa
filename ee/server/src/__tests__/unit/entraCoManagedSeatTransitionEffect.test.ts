@@ -25,6 +25,9 @@ const dryRunMocks = vi.hoisted(() => ({
   previewLinkedContactChangeMock: vi.fn().mockResolvedValue({ alreadyLinked: false, fieldsWouldChange: false }),
   reactivateExcludedEntraContactMock: vi.fn().mockResolvedValue(false),
   reactivateDisabledSharedMailboxContactMock: vi.fn().mockResolvedValue(false),
+  markDisabledEntraUsersInactiveMock: vi.fn().mockResolvedValue(1),
+  markDeletedEntraUsersInactiveMock: vi.fn().mockResolvedValue(1),
+  markExcludedEntraUsersInactiveMock: vi.fn().mockResolvedValue(1),
   selectLinkedEntraIdentitiesMock: vi.fn().mockResolvedValue([]),
   selectDeactivatableExcludedEntraIdentitiesMock: vi.fn().mockResolvedValue([]),
   previewEntraContactTransferDestinationMock: vi.fn().mockResolvedValue({ bucket: 'create', willReactivate: false }),
@@ -49,9 +52,9 @@ vi.mock('@ee/lib/integrations/entra/sync/contactReconciler', () => ({
 }));
 
 vi.mock('@ee/lib/integrations/entra/sync/disableHandler', () => ({
-  markDisabledEntraUsersInactive: vi.fn(),
-  markDeletedEntraUsersInactive: vi.fn(),
-  markExcludedEntraUsersInactive: vi.fn(),
+  markDisabledEntraUsersInactive: dryRunMocks.markDisabledEntraUsersInactiveMock,
+  markDeletedEntraUsersInactive: dryRunMocks.markDeletedEntraUsersInactiveMock,
+  markExcludedEntraUsersInactive: dryRunMocks.markExcludedEntraUsersInactiveMock,
   selectLinkedEntraIdentities: dryRunMocks.selectLinkedEntraIdentitiesMock,
   selectDeactivatableExcludedEntraIdentities: dryRunMocks.selectDeactivatableExcludedEntraIdentitiesMock,
 }));
@@ -1027,5 +1030,192 @@ describe('S11 dry-run co-managed seat consequence reporting in executeEntraSync 
       total: 0,
       items: [],
     });
+  });
+
+  it('reports outgoing transfer seat consequence as no_change/transferred_out even if selectLinkedEntraIdentities skips a deactivating outgoing identity', async () => {
+    const clientA = 'client-a';
+    const clientB = 'client-b';
+
+    // Simulate selectLinkedEntraIdentities skipping obj-skipped-seat (e.g. inactive contact row)
+    // while real executeEntraContactTransferWithDb will still transfer and revoke the live seat.
+    dryRunMocks.selectLinkedEntraIdentitiesMock.mockResolvedValueOnce([]);
+    dryRunMocks.previewLiveCoManagedSeatAssignmentsForContactsMock.mockResolvedValueOnce(
+      new Map([
+        [
+          'contact-skipped-seat',
+          [
+            {
+              assignmentId: 'asgn-skipped',
+              arrangementId: 'arr-a',
+              clientId: clientA,
+              contactId: 'contact-skipped-seat',
+              state: 'active',
+              userId: 'usr-skipped',
+              invitationId: 'inv-skipped',
+            },
+          ],
+        ],
+      ])
+    );
+
+    const { executeEntraSync } = await import('@ee/lib/integrations/entra/sync/syncEngine');
+    const result = await executeEntraSync({
+      tenantId: 'tenant-skip-parity',
+      clientId: clientA,
+      managedTenantId: 'mt-1',
+      dryRun: true,
+      users: [],
+      transfersOut: [
+        {
+          kind: 'transfer',
+          identity: { entraTenantId: 'entra-dir-1', entraObjectId: 'obj-skipped-seat' },
+          fromClientId: clientA,
+          fromContactNameId: 'contact-skipped-seat',
+          fromLinkId: 'link-skipped-seat',
+          fromMappingId: 'map-a',
+          fromMappingRevision: 1,
+          deactivateSourceContact: true,
+          toClientId: clientB,
+          toMappingId: 'map-b',
+          toMappingRevision: 1,
+          targetClientId: clientB,
+          targetMappingId: 'map-b',
+          owner: { clientId: clientB, mappingId: 'map-b', matchedCriteria: EMPTY_MATCHED_CRITERIA },
+          priorOwner: {
+            linkId: 'link-skipped-seat',
+            contactNameId: 'contact-skipped-seat',
+            clientId: clientA,
+            entraTenantId: 'entra-dir-1',
+            entraObjectId: 'obj-skipped-seat',
+            isActive: true,
+            linkStatus: 'active',
+          },
+          user: makeSyncUser('skipped-seat'),
+        },
+        // Outgoing transfer with no seat also skipped -> should NOT emit a spurious preview item
+        {
+          kind: 'transfer',
+          identity: { entraTenantId: 'entra-dir-1', entraObjectId: 'obj-skipped-noseat' },
+          fromClientId: clientA,
+          fromContactNameId: 'contact-skipped-noseat',
+          fromLinkId: 'link-skipped-noseat',
+          fromMappingId: 'map-a',
+          fromMappingRevision: 1,
+          deactivateSourceContact: true,
+          toClientId: clientB,
+          toMappingId: 'map-b',
+          toMappingRevision: 1,
+          targetClientId: clientB,
+          targetMappingId: 'map-b',
+          owner: { clientId: clientB, mappingId: 'map-b', matchedCriteria: EMPTY_MATCHED_CRITERIA },
+          priorOwner: {
+            linkId: 'link-skipped-noseat',
+            contactNameId: 'contact-skipped-noseat',
+            clientId: clientA,
+            entraTenantId: 'entra-dir-1',
+            entraObjectId: 'obj-skipped-noseat',
+            isActive: true,
+            linkStatus: 'active',
+          },
+          user: makeSyncUser('skipped-noseat'),
+        },
+      ],
+    });
+
+    expect(result.coManagedSeatConsequences).toMatchObject({
+      withdrawInvitationCount: 0,
+      revokeSeatCount: 1,
+      total: 1,
+      items: [
+        expect.objectContaining({
+          entraObjectId: 'obj-skipped-seat',
+          action: 'revoke_seat',
+          transitionKind: 'transfer',
+          reason: 'transferred_out',
+        }),
+      ],
+    });
+    expect(result.preview).toEqual([
+      {
+        bucket: 'no_change',
+        reason: 'transferred_out',
+        entraObjectId: 'obj-skipped-seat',
+        displayName: 'User skipped-seat',
+        email: 'skipped-seat@contoso.test',
+        userPrincipalName: 'skipped-seat@contoso.test',
+        coManagedSeatConsequences: ['revoke_seat'],
+      },
+    ]);
+  });
+
+  it('forwards effectRegistry and syncRunId to legacy disableHandler calls on dryRun: false', async () => {
+    const customRegistry = new EntraTransitionEffectRegistry();
+    dryRunMocks.markDisabledEntraUsersInactiveMock.mockResolvedValueOnce(1);
+    dryRunMocks.markDeletedEntraUsersInactiveMock.mockResolvedValueOnce(1);
+    dryRunMocks.markExcludedEntraUsersInactiveMock.mockResolvedValueOnce(1);
+    dryRunMocks.selectDeactivatableExcludedEntraIdentitiesMock.mockResolvedValueOnce([
+      {
+        identity: { entraTenantId: 'entra-dir-1', entraObjectId: 'obj-legacy-excl' },
+        linkedContactCount: 1,
+        contactNameIds: ['contact-legacy-excl'],
+      },
+    ]);
+
+    const { executeEntraSync } = await import('@ee/lib/integrations/entra/sync/syncEngine');
+    await executeEntraSync({
+      tenantId: 'tenant-legacy-fwd',
+      clientId: 'client-a',
+      managedTenantId: 'mt-1',
+      dryRun: false,
+      users: [],
+      enabledSourceUserCount: 5,
+      directoryEligibleUserCount: 4,
+      deactivateExcludedContacts: true,
+      effectRegistry: customRegistry,
+      syncRunId: 'run-legacy-123',
+      disabledIdentities: [{ entraTenantId: 'entra-dir-1', entraObjectId: 'obj-legacy-dis' }],
+      deletedIdentities: [{ entraTenantId: 'entra-dir-1', entraObjectId: 'obj-legacy-del' }],
+      excludedIdentities: [
+        {
+          entraTenantId: 'entra-dir-1',
+          entraObjectId: 'obj-legacy-excl',
+          reason: 'no_matching_rule',
+        },
+      ],
+    });
+
+    expect(dryRunMocks.markDisabledEntraUsersInactiveMock).toHaveBeenCalledWith(
+      'tenant-legacy-fwd',
+      'client-a',
+      [{ entraTenantId: 'entra-dir-1', entraObjectId: 'obj-legacy-dis' }],
+      expect.objectContaining({
+        effectRegistry: customRegistry,
+        syncRunId: 'run-legacy-123',
+      })
+    );
+    expect(dryRunMocks.markDeletedEntraUsersInactiveMock).toHaveBeenCalledWith(
+      'tenant-legacy-fwd',
+      'client-a',
+      [{ entraTenantId: 'entra-dir-1', entraObjectId: 'obj-legacy-del' }],
+      expect.objectContaining({
+        effectRegistry: customRegistry,
+        syncRunId: 'run-legacy-123',
+      })
+    );
+    expect(dryRunMocks.markExcludedEntraUsersInactiveMock).toHaveBeenCalledWith(
+      'tenant-legacy-fwd',
+      'client-a',
+      [
+        {
+          entraTenantId: 'entra-dir-1',
+          entraObjectId: 'obj-legacy-excl',
+          reason: 'no_matching_rule',
+        },
+      ],
+      expect.objectContaining({
+        effectRegistry: customRegistry,
+        syncRunId: 'run-legacy-123',
+      })
+    );
   });
 });

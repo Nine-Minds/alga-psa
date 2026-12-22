@@ -791,6 +791,7 @@ export async function executeEntraSync(
           )
         : new Map<string, LiveCoManagedSeatAssignmentForContact[]>();
 
+    const emittedOutgoingKeys = new Set<string>();
     const deactivatingOutgoing = outgoingTransfersForClient.filter(
       (outgoing) => outgoing.deactivateSourceContact && outgoing.priorOwner.isActive
     );
@@ -813,6 +814,7 @@ export async function executeEntraSync(
         const entryKey =
           normalizeEntraId(entry.identity.entraObjectId) ??
           entry.identity.entraObjectId.trim().toLowerCase();
+        emittedOutgoingKeys.add(entryKey);
         const matchingOutgoing = outgoingByObjectKey.get(entryKey);
         const contactIds =
           entry.contactNameIds && entry.contactNameIds.length > 0
@@ -845,12 +847,18 @@ export async function executeEntraSync(
       }
     }
 
-    // Transfers with deactivateSourceContact: false retain the source contact row
-    // locally, but still end source-client co-managed authority (F036, F037).
-    const nonDeactivatingOutgoing = outgoingTransfersForClient.filter(
-      (outgoing) => !(outgoing.deactivateSourceContact && outgoing.priorOwner.isActive)
-    );
-    for (const outgoing of nonDeactivatingOutgoing) {
+    // Any remaining outgoing transfer not emitted as `mark_inactive` above
+    // (including `deactivateSourceContact: false`, inactive prior links, or any
+    // identity skipped by `selectLinkedEntraIdentities` that real transfer
+    // reconciliation will still transfer) still ends source-client co-managed
+    // authority (F036, F037).
+    for (const outgoing of outgoingTransfersForClient) {
+      const outgoingKey =
+        normalizeEntraId(outgoing.identity.entraObjectId) ??
+        outgoing.identity.entraObjectId.trim().toLowerCase();
+      if (emittedOutgoingKeys.has(outgoingKey)) {
+        continue;
+      }
       const seatAssignments = collectAssignmentsForContactIds(
         outgoingSeatAssignmentsByContact,
         [outgoing.fromContactNameId]
@@ -933,6 +941,8 @@ export async function executeEntraSync(
       ...(input.expectedSiblingMappings !== undefined
         ? { expectedSiblingMappings: input.expectedSiblingMappings }
         : {}),
+      ...(input.effectRegistry !== undefined ? { effectRegistry: input.effectRegistry } : {}),
+      ...(input.syncRunId !== undefined ? { syncRunId: input.syncRunId } : {}),
       onPendingReconciliation: (issue) => {
         const source = resolveIdentitySource(issue.identity);
         counters.increment('failed');
