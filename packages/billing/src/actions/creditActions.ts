@@ -1044,7 +1044,7 @@ export async function applyCreditToInvoiceInternal(
         // after this lock is held (see below).
         const now = new Date().toISOString();
         const eligibleCreditEntries = tenantScopedTable(trx, tenant, 'credit_tracking')
-            .where({ client_id: invoiceClientId, tenant });
+            .where({ 'credit_tracking.client_id': invoiceClientId, 'credit_tracking.tenant': tenant });
         scopeCreditsToInvoice(eligibleCreditEntries, trx, tenant, invoice, now);
 
         // Ordinary credits retain their existing eligibility. Refund credit may
@@ -1054,10 +1054,11 @@ export async function applyCreditToInvoiceInternal(
         const refundEligible = canApplyRefundCredit(invoice) &&
             (!options.systemPolicy || (Boolean(finalizationCutoff) && policy.autoApplyEnabled));
         if (!refundEligible) {
-            eligibleCreditEntries.whereNull('refund_origin_leg_id');
+            eligibleCreditEntries.whereNull('credit_tracking.refund_origin_leg_id');
         } else if (finalizationCutoff) {
             eligibleCreditEntries.where((credits) => {
-                credits.whereNull('refund_origin_leg_id').orWhere('created_at', '<=', finalizationCutoff);
+                credits.whereNull('credit_tracking.refund_origin_leg_id')
+                    .orWhere('credit_tracking.created_at', '<=', finalizationCutoff);
             });
         }
 
@@ -1066,7 +1067,7 @@ export async function applyCreditToInvoiceInternal(
         if (!options.systemPolicy && requestedAmount === 0) {
             if (!refundEligible) return;
 
-            const protectedCredits = eligibleCreditEntries.clone().whereNotNull('refund_origin_leg_id');
+            const protectedCredits = eligibleCreditEntries.clone().whereNotNull('credit_tracking.refund_origin_leg_id');
             if (invoice.project_id) {
                 await restrictProjectDepositEligibility(protectedCredits, trx, tenant, invoice.project_id);
             }

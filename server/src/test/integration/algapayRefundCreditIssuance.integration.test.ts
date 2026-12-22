@@ -1169,7 +1169,7 @@ describe('T012/T013 AlgaPay refund credit application and restoration', () => {
     }
   });
 
-  async function setupProjectCreditListing() {
+  async function setupProjectCreditListing(invoiceAmount = 10000) {
     const f = await setupDrawdown();
     const [status] = await f.db.table('statuses').insert({
       tenant: f.tenant, name: 'Planning', status_type: 'project', order_number: 1, created_by: f.actor,
@@ -1178,7 +1178,7 @@ describe('T012/T013 AlgaPay refund credit application and restoration', () => {
       tenant: f.tenant, client_id: f.client.client_id, project_name: `Project ${name}`,
       status: status.status_id, wbs_code: name, project_number: `PRJ-${name}`,
     }))).returning('project_id');
-    const invoiceId = await f.newInvoice(10000, false);
+    const invoiceId = await f.newInvoice(invoiceAmount, false);
     await f.db.table('invoices').where({ invoice_id: invoiceId }).update({ project_id: projectA.project_id });
     return { f, projectA, projectB, invoiceId };
   }
@@ -1322,10 +1322,11 @@ describe('T012/T013 AlgaPay refund credit application and restoration', () => {
     expect(balances.map(row => Number(row.remaining_amount))).toEqual([0, 0]);
   });
 
-  it('preserves ordinary-only manual no-ops and database errors and accepts REST zero', async () => {
-    const f = await setupDrawdown();
+  it.each(['', ' on a project invoice'])('preserves ordinary-only manual no-ops and database errors and accepts REST zero%s', async (projectCase) => {
+    const { f, invoiceId } = projectCase
+      ? await setupProjectCreditListing(3000)
+      : await setupDrawdown().then(async f => ({ f, invoiceId: await f.newInvoice(3000, false) }));
     const creditId = await addLegacyCredit(f, 5000);
-    const invoiceId = await f.newInvoice(3000, false);
     const { financial, ctx } = apiServices(f);
     const request = { client_id: f.client.client_id, invoice_id: invoiceId, requested_amount: 0 };
     expect.soft(applyCreditToInvoiceSchema.safeParse(request).success).toBe(true);
@@ -1361,6 +1362,31 @@ describe('T012/T013 AlgaPay refund credit application and restoration', () => {
     await expect(f.applyInternal(invoiceId, 500.5)).rejects.toMatchObject({ code: '22P02' });
     await expectInvoiceCredit(f, invoiceId, 0);
     expect(Number((await f.db.table('credit_tracking').where({ credit_id: creditId }).first()).remaining_amount)).toBe(5000);
+  });
+
+  it('rejects invalid protected credit applications on a project invoice', async () => {
+    const { f, invoiceId } = await setupProjectCreditListing(3000);
+    const { remaining, effects } = await f.issue();
+    const { financial, ctx } = apiServices(f);
+    for (const requested_amount of [0, -1, 0.5]) {
+      const response = await financial.applyCreditToInvoice({
+        client_id: f.client.client_id, invoice_id: invoiceId, requested_amount,
+      }, ctx).catch(handleApiError);
+      expect(response).toBeInstanceOf(Response);
+      if (!(response instanceof Response)) throw new Error('Expected an HTTP error response');
+      expect(response.status).toBe(400);
+      expect(await response.json()).toMatchObject({
+        error: {
+          code: 'BAD_REQUEST',
+          message: requested_amount <= 0
+            ? 'Credit application amount must be positive.'
+            : 'Refund credit applications require whole minor units.',
+        },
+      });
+    }
+    await expectInvoiceCredit(f, invoiceId, 0);
+    expect(await remaining()).toBe(5000);
+    expect(await effects()).toEqual([]);
   });
 
   it('preserves ordinary behavior beside protected credit on a sibling profile', async () => {
