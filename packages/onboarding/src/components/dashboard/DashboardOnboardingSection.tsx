@@ -62,11 +62,11 @@ const getQuickStartStatus = (
   t: DashboardTranslator
 ): Record<OnboardingStep['status'], { label: string; variant: import('@alga-psa/ui/components/Badge').BadgeVariant }> => ({
   not_started: {
-    label: t('onboarding.badges.notStarted', { defaultValue: 'Not Started' }),
+    label: t('onboarding.badges.notStarted', { defaultValue: 'Not started' }),
     variant: 'default',
   },
   in_progress: {
-    label: t('onboarding.badges.inProgress', { defaultValue: 'In Progress' }),
+    label: t('onboarding.badges.inProgress', { defaultValue: 'In progress' }),
     variant: 'secondary',
   },
   complete: {
@@ -150,7 +150,7 @@ function ProgressSummaryCard({
           </p>
           <p className="text-xs font-semibold text-slate-700">
             {t('onboarding.progress.steps', {
-              defaultValue: '{{completed}} of {{total}} Steps',
+              defaultValue: '{{completed}} of {{total}} steps',
               completed,
               total,
             })}

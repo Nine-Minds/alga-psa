@@ -237,7 +237,7 @@ export default function ProjectInfo({
             onClick={() => setShowTemplateDialog(true)}
           >
             <Save className="h-4 w-4 mr-2" />
-            {t('projectInfo.saveAsTemplate', 'Save as Template')}
+            {t('projectInfo.saveAsTemplate', 'Save as template')}
           </Button>
           <Button
             id="export-tasks-button"
@@ -247,8 +247,8 @@ export default function ProjectInfo({
           >
             <Download className="h-4 w-4 mr-2" />
             {selectedTaskCount > 0
-              ? t('export.exportSelected', 'Export {{count}} Selected', { count: selectedTaskCount })
-              : t('export.exportTasks', 'Export Tasks')}
+              ? t('export.exportSelected', 'Export {{count}} selected', { count: selectedTaskCount })
+              : t('export.exportTasks', 'Export tasks')}
           </Button>
           <Button
             id="send-status-update-button"
@@ -331,7 +331,7 @@ export default function ProjectInfo({
                   showTooltip={true}
                   tooltipContent={
                     <div className="p-2">
-                      <p className="font-medium">{t('hoursUsage', 'Hours Usage')}</p>
+                      <p className="font-medium">{t('hoursUsage', 'Hours usage')}</p>
                       <p className="text-sm">{t('hoursUsedDetail', '{{spent}} of {{budgeted}} hours used', { spent: projectMetrics.spentHours.toFixed(1), budgeted: projectMetrics.budgetedHours.toFixed(1) })}</p>
                       <p className="text-sm">{t('hoursRemaining', '{{remaining}} hours remaining', { remaining: projectMetrics.remainingHours.toFixed(1) })}</p>
                       <p className="text-sm text-gray-300 mt-1">{t('projectInfo.hoursUsageDescription', 'Shows budget hours usage for the entire project')}</p>

@@ -560,7 +560,7 @@ export const ProjectTaskStatusSettings = forwardRef<
           title={t('settings.statuses.fork_title', 'Use custom status columns for this phase?')}
           message={`${t(
             'settings.statuses.fork_message',
-            'This phase will stop inheriting the project default columns. Status columns you add to Project Defaults later will not appear here until you switch the phase back.'
+            'This phase will stop inheriting the project default columns. Status columns you add to project defaults later will not appear here until you switch the phase back.'
           )} ${t('settings.statuses.pending_apply_hint', 'Nothing changes until you save.')}`}
           confirmLabel={t('settings.statuses.fork_confirm', 'Use custom statuses')}
           cancelLabel={t('common:actions.cancel')}

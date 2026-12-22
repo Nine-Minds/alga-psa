@@ -663,7 +663,7 @@ const TimeEntryDialogContent = memo(function TimeEntryDialogContent(props: TimeE
               await deleteTimeEntryAtIndex(deleteConfirmation.index);
             }
           }}
-          title="Delete Time Entry"
+          title="Delete time entry"
           message="Are you sure you want to delete this time entry?"
           confirmLabel="Delete"
           cancelLabel="Cancel"
@@ -679,10 +679,10 @@ const TimeEntryDialogContent = memo(function TimeEntryDialogContent(props: TimeE
             onClose();
             setCloseConfirmation(false);
           }}
-          title="Discard Changes"
+          title="Discard changes"
           message="You have unsaved changes. Are you sure you want to discard them?"
           confirmLabel="Discard"
-          cancelLabel="Keep Editing"
+          cancelLabel="Keep editing"
         />
       )}
     </>

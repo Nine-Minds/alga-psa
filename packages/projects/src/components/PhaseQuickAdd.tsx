@@ -109,7 +109,7 @@ const PhaseQuickAdd: React.FC<PhaseQuickAddProps> = ({
         setHasAttemptedSubmit(false);
         onClose();
       }}
-      title={t('projectPhases.addPhase', 'Add Phase')}
+      title={t('projectPhases.addPhase', 'Add phase')}
       className="max-w-2xl"
       footer={footer}
     >
@@ -139,7 +139,7 @@ const PhaseQuickAdd: React.FC<PhaseQuickAddProps> = ({
               />
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">{t('startDate', 'Start Date')}</label>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">{t('startDate', 'Start date')}</label>
                   <DatePicker
                     value={startDate}
                     onChange={setStartDate}
@@ -148,7 +148,7 @@ const PhaseQuickAdd: React.FC<PhaseQuickAddProps> = ({
                   />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">{t('endDate', 'End Date')}</label>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">{t('endDate', 'End date')}</label>
                   <DatePicker
                     value={endDate}
                     onChange={setEndDate}
@@ -159,7 +159,7 @@ const PhaseQuickAdd: React.FC<PhaseQuickAddProps> = ({
               </div>
               {/* Default service for time entries logged against this phase's tasks */}
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">{t('projectPhases.serviceLabel', 'Default Service (for time entries)')}</label>
+                <label className="block text-sm font-medium text-gray-700 mb-1">{t('projectPhases.serviceLabel', 'Default service (for time entries)')}</label>
                 <SearchableSelect
                   id="phase-quick-add-service-select"
                   value={serviceId || ''}

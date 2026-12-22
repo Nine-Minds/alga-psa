@@ -241,7 +241,7 @@ export default function TicketLinkedTasksBadge({
       </PopoverTrigger>
       <PopoverContent align="start" className="w-80 p-0">
         <div className="px-3 py-2 border-b border-[rgb(var(--color-border-200))]">
-          <h4 className="text-sm font-medium">{t('dialogs.ticketLinkedTasks.title', 'Linked Project Tasks')}</h4>
+          <h4 className="text-sm font-medium">{t('dialogs.ticketLinkedTasks.title', 'Linked project tasks')}</h4>
         </div>
         {taskList}
       </PopoverContent>

@@ -795,10 +795,10 @@ const PhaseTaskImportDialog: React.FC<PhaseTaskImportDialogProps> = ({
           {isProcessing
             ? importT('processingPreview', 'Processing...')
             : unmatchedAgents.length > 0
-              ? importT('nextMapAgents', 'Next: Map Agents')
+              ? importT('nextMapAgents', 'Next: Map agents')
               : unmatchedStatuses.length > 0
-                ? importT('nextResolveStatuses', 'Next: Resolve Statuses')
-                : importT('importTasksButton', 'Import {{tasks}} Tasks', { tasks: totalTasks })}
+                ? importT('nextResolveStatuses', 'Next: Resolve statuses')
+                : importT('importTasksButton', 'Import {{tasks}} tasks', { tasks: totalTasks })}
         </Button>
       </div>
     );
@@ -821,8 +821,8 @@ const PhaseTaskImportDialog: React.FC<PhaseTaskImportDialogProps> = ({
           {isProcessing
             ? importT('processingPreview', 'Processing...')
             : unmatchedStatuses.length > 0
-              ? importT('nextResolveStatuses', 'Next: Resolve Statuses')
-              : importT('importTasksButton', 'Import {{tasks}} Tasks', { tasks: totalTasks })}
+              ? importT('nextResolveStatuses', 'Next: Resolve statuses')
+              : importT('importTasksButton', 'Import {{tasks}} tasks', { tasks: totalTasks })}
         </Button>
       </div>
     );
@@ -844,7 +844,7 @@ const PhaseTaskImportDialog: React.FC<PhaseTaskImportDialogProps> = ({
         >
           {isProcessing
             ? importT('importingButton', 'Importing...')
-            : importT('importTasksButton', 'Import {{tasks}} Tasks', { tasks: totalTasks })}
+            : importT('importTasksButton', 'Import {{tasks}} tasks', { tasks: totalTasks })}
         </Button>
       </div>
     );
@@ -862,7 +862,7 @@ const PhaseTaskImportDialog: React.FC<PhaseTaskImportDialogProps> = ({
     <Dialog
       isOpen={isOpen}
       onClose={handleClose}
-      title={importT('title', 'Import Phases & Tasks')}
+      title={importT('title', 'Import phases & tasks')}
       className="max-w-5xl"
       footer={footer}
     >
@@ -914,7 +914,7 @@ const PhaseTaskImportDialog: React.FC<PhaseTaskImportDialogProps> = ({
                 }}
                 className="w-full"
               >
-                {importT('downloadTemplate', 'Download CSV Template')}
+                {importT('downloadTemplate', 'Download CSV template')}
               </Button>
             </div>
           </div>
@@ -923,14 +923,14 @@ const PhaseTaskImportDialog: React.FC<PhaseTaskImportDialogProps> = ({
         {/* Step 2: Mapping */}
         {step === 'mapping' && previewData && (
           <div>
-            <h3 className="text-lg font-medium mb-4">{importT('mapFieldsTitle', 'Map Task Fields to CSV Columns')}</h3>
+            <h3 className="text-lg font-medium mb-4">{importT('mapFieldsTitle', 'Map task fields to CSV columns')}</h3>
             <p className="text-sm text-[rgb(var(--color-text-600))] mb-4">
               {importT('fieldInstructions', 'Select which CSV column contains the data for each field. Fields marked with * are required.')}
             </p>
             <div className="max-h-[60vh] overflow-y-auto pr-2">
               <div className="mb-2 flex items-center gap-4 text-sm font-semibold text-[rgb(var(--color-text-700))]">
                 <span className="w-1/3">{importT('fieldColumn', 'Field')}</span>
-                <span className="w-2/3">{importT('selectCsvColumn', 'Select CSV Column')}</span>
+                <span className="w-2/3">{importT('selectCsvColumn', 'Select CSV column')}</span>
               </div>
               <div className="border-t pt-4 space-y-3">
                 {Object.entries(TASK_IMPORT_FIELDS).map(([fieldKey, { label }]) => {
@@ -1006,7 +1006,7 @@ const PhaseTaskImportDialog: React.FC<PhaseTaskImportDialogProps> = ({
         {/* Step 3: Preview */}
         {step === 'preview' && validationResults.length > 0 && (
           <div>
-            <h3 className="text-lg font-medium mb-4">{importT('previewTitle', 'Preview Import')}</h3>
+            <h3 className="text-lg font-medium mb-4">{importT('previewTitle', 'Preview import')}</h3>
             <Alert variant="info" className="mb-4">
               <AlertDescription>
                 <strong>{importT('totalRows', 'Total rows:')}</strong> {validationResults.length} |
@@ -1097,7 +1097,7 @@ const PhaseTaskImportDialog: React.FC<PhaseTaskImportDialogProps> = ({
 
             {/* Grouped Preview */}
             <div className="mb-4">
-              <h4 className="text-sm font-medium text-[rgb(var(--color-text-700))] mb-2">{importT('structureTitle', 'Import Structure')}</h4>
+              <h4 className="text-sm font-medium text-[rgb(var(--color-text-700))] mb-2">{importT('structureTitle', 'Import structure')}</h4>
               <div className="border rounded-lg max-h-64 overflow-y-auto">
                 {groupedPhases.map((phase) => (
                   <div key={phase.phase_name} className="border-b last:border-b-0">
@@ -1136,7 +1136,7 @@ const PhaseTaskImportDialog: React.FC<PhaseTaskImportDialogProps> = ({
             {/* Row filter — lets users focus on rows that will be skipped vs. imported */}
             <div className="mb-2 flex items-center justify-between">
               <h4 className="text-sm font-medium text-[rgb(var(--color-text-700))]">
-                {importT('rowResultsTitle', 'Row Results')}
+                {importT('rowResultsTitle', 'Row results')}
               </h4>
               <div className="flex items-center gap-2">
                 <span className="text-sm text-[rgb(var(--color-text-500))]">{importT('rowFilterLabel', 'Show:')}</span>
@@ -1376,7 +1376,7 @@ const PhaseTaskImportDialog: React.FC<PhaseTaskImportDialogProps> = ({
         {/* Step 4: Agent Resolution */}
         {step === 'agent_resolution' && unmatchedAgentInfo.length > 0 && (
           <div>
-            <h3 className="text-lg font-medium mb-4">{importT('mapUnmatchedAgentsTitle', 'Map Unmatched Agents')}</h3>
+            <h3 className="text-lg font-medium mb-4">{importT('mapUnmatchedAgentsTitle', 'Map unmatched agents')}</h3>
             <Alert variant="info" className="mb-4">
               <AlertDescription>
                 {importT('agentResolutionIntro', "The following agent names from your CSV don't match any existing users. Choose how to handle each one. The first agent in a comma-separated list becomes the primary assignee, and additional agents become task resources.")}
@@ -1514,7 +1514,7 @@ const PhaseTaskImportDialog: React.FC<PhaseTaskImportDialogProps> = ({
         {/* Step 5: Status Resolution */}
         {step === 'status_resolution' && unmatchedStatusInfo.length > 0 && (
           <div>
-            <h3 className="text-lg font-medium mb-4">{importT('resolveStatusesTitle', 'Resolve Unmatched Statuses')}</h3>
+            <h3 className="text-lg font-medium mb-4">{importT('resolveStatusesTitle', 'Resolve unmatched statuses')}</h3>
             <Alert variant="info" className="mb-4">
               <AlertDescription>
                 {importT('statusResolutionIntro', "The following statuses from your CSV don't match any existing project statuses. Choose how to handle each one:")}
@@ -1586,7 +1586,7 @@ const PhaseTaskImportDialog: React.FC<PhaseTaskImportDialogProps> = ({
                           className="text-primary-500"
                         />
                         <span className="text-sm">
-                          {importT('noStatusSpecified', 'Use "No Status Specified" column (will be created if needed)')}
+                          {importT('noStatusSpecified', 'Use "No status specified" column (will be created if needed)')}
                         </span>
                       </label>
 
@@ -1674,7 +1674,7 @@ const PhaseTaskImportDialog: React.FC<PhaseTaskImportDialogProps> = ({
             {importResult.success ? (
               <>
                 <Check className="h-12 w-12 text-green-600 mx-auto mb-4" />
-                <h3 className="text-lg font-medium mb-2">{importT('completeTitle', 'Import Complete')}</h3>
+                <h3 className="text-lg font-medium mb-2">{importT('completeTitle', 'Import complete')}</h3>
                 <p className="text-[rgb(var(--color-text-600))] mb-4">
                   {importT('successSummary', 'Successfully created {{phases}} phases and {{tasks}} tasks', {
                     phases: importResult.phasesCreated,
@@ -1685,7 +1685,7 @@ const PhaseTaskImportDialog: React.FC<PhaseTaskImportDialogProps> = ({
             ) : (
               <>
                 <AlertTriangle className="h-12 w-12 text-primary-500 mx-auto mb-4" />
-                <h3 className="text-lg font-medium mb-2">{importT('completeWithIssuesTitle', 'Import Completed with Issues')}</h3>
+                <h3 className="text-lg font-medium mb-2">{importT('completeWithIssuesTitle', 'Import completed with issues')}</h3>
                 <p className="text-[rgb(var(--color-text-600))] mb-2">
                   {importT('createdSummary', 'Created {{phases}} phases and {{tasks}} tasks', {
                     phases: importResult.phasesCreated,
