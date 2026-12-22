@@ -69,7 +69,11 @@ import {
   resolveEntraQueueToNewContactWithDb,
 } from '@ee/lib/integrations/entra/reconciliationQueueService';
 import { upsertEntraContactLinkActive } from '@ee/lib/integrations/entra/sync/contactLinkRepository';
-import { clearResolvedExcludedDiscrepanciesForPlanWithDb } from '@ee/lib/integrations/entra/sync/contactLifecycleTransitions';
+import {
+  applyEntraContactDepartureWithDb,
+  applyEntraContactExclusionWithDb,
+  clearResolvedExcludedDiscrepanciesForPlanWithDb,
+} from '@ee/lib/integrations/entra/sync/contactLifecycleTransitions';
 import { executeEntraContactTransferWithDb } from '@ee/lib/integrations/entra/sync/contactTransferCommand';
 import {
   ENTRA_CONTACT_IDENTITY_ADVISORY_LOCK_SQL,
@@ -4022,13 +4026,16 @@ describe('Entra mapping-identity remap & unmap with link reconciliation (S14 —
     }
 
     const selectQuery = observedQueries.find(
-      (q) => /select/i.test(q.sql) && /for update/i.test(q.sql)
+      (q) => /^\s*select\b/i.test(q.sql) && /\bfor\s+update\b/i.test(q.sql)
     );
-    const updateQuery = observedQueries.find((q) => /update/i.test(q.sql));
+    const updateQuery = observedQueries.find((q) => /^\s*update\b/i.test(q.sql));
+    expect(selectQuery).toBeDefined();
+    expect(updateQuery).toBeDefined();
+    expect(updateQuery).not.toBe(selectQuery);
     expect(selectQuery?.txId).toBeTruthy();
     expect(updateQuery?.txId).toBe(selectQuery?.txId);
 
-    // --- (b) Concurrent payload refresh in T1 cannot be clobbered by pool-level clearResolvedExcludedDiscrepanciesForPlanWithDb ---
+    // --- (b) Pool cleanup acquires SELECT ... FOR UPDATE first and holds the row lock until its UPDATE commits while concurrent refresh blocks on it ---
     const queuedConcurrent = await queueExcludedContactRetainedDiscrepancyWithDb(db, {
       tenantId,
       clientId: clientA,
@@ -4042,36 +4049,6 @@ describe('Entra mapping-identity remap & unmap with link reconciliation (S14 —
       unassignedReason: 'excluded',
       exclusionReason: 'guest_user',
       snapshotId: 'snap-before-refresh',
-    });
-
-    let t1Locked!: () => void;
-    const waitT1Locked = new Promise<void>((resolve) => {
-      t1Locked = resolve;
-    });
-    let t2Started!: () => void;
-    const waitT2Started = new Promise<void>((resolve) => {
-      t2Started = resolve;
-    });
-
-    const t1Promise = db.transaction(async (t1Trx) => {
-      const holderPid = await getBackendPid(t1Trx);
-      await queueExcludedContactRetainedDiscrepancyWithDb(t1Trx, {
-        tenantId,
-        clientId: clientA,
-        managedTenantId: dir.managedTenantId,
-        entraTenantId: dir.entraTenantId,
-        entraObjectId: 'obj-pool-concurrent',
-        userPrincipalName: 'a@a.pool-cleanup.test',
-        displayName: 'Pool User A',
-        email: 'a@a.pool-cleanup.test',
-        contactNameId: contactAId,
-        unassignedReason: 'excluded',
-        exclusionReason: 'no_matching_rule',
-        snapshotId: 'snap-concurrent-refresh',
-      });
-      t1Locked();
-      await waitT2Started;
-      await waitForBlockedContender(db, holderPid);
     });
 
     const planForConcurrent = {
@@ -4092,27 +4069,159 @@ describe('Entra mapping-identity remap & unmap with link reconciliation (S14 —
       ],
     } as any;
 
-    await waitT1Locked;
-    const t2Promise = (async () => {
-      t2Started();
-      return clearResolvedExcludedDiscrepanciesForPlanWithDb(db, planForConcurrent);
-    })();
-
-    const [t1Settled, t2Settled] = await Promise.allSettled([t1Promise, t2Promise]);
-    expect(t1Settled.status).toBe('fulfilled');
-    expect(t2Settled.status).toBe('fulfilled');
-
-    const finalConcurrentRow = await db('entra_contact_reconciliation_queue')
-      .where({ tenant: tenantId, queue_item_id: queuedConcurrent.queueItemId })
-      .first('status', 'payload');
-    expect(finalConcurrentRow.status).toBe('resolved');
-    expect(finalConcurrentRow.payload).toMatchObject({
-      reason: 'excluded_contact_retained',
-      exclusionReason: 'no_matching_rule',
-      snapshotId: 'snap-concurrent-refresh',
-      clearedReason: 'matched_again',
-      resolvedSnapshotId: 'snap-clear-pass',
+    // Use a dedicated real Knex pool with a test-only barrier right before cleanup's UPDATE
+    // so SELECT ... FOR UPDATE runs first inside the pool transaction and pauses before UPDATE
+    // is dispatched. If pool cleanup did NOT hold a single transaction across SELECT FOR UPDATE
+    // and UPDATE, the row lock would have been released on autocommit and the concurrent refresh
+    // would not block on cleanup's backend PID.
+    const gatedPoolDb = connectTo(dbName, 2);
+    let cleanupPid = 0;
+    let sawSelectForUpdateBeforeUpdate = false;
+    let cleanupSelectLocked!: () => void;
+    const waitCleanupSelectLocked = new Promise<void>((resolve) => {
+      cleanupSelectLocked = resolve;
     });
+    let allowCleanupUpdate!: () => void;
+    const waitAllowCleanupUpdate = new Promise<void>((resolve) => {
+      allowCleanupUpdate = resolve;
+    });
+
+    const originalAcquire = (gatedPoolDb.client as any).acquireConnection.bind(gatedPoolDb.client);
+    (gatedPoolDb.client as any).acquireConnection = async () => {
+      const conn = await originalAcquire();
+      if (!conn.__testBarrierWrapped) {
+        conn.__testBarrierWrapped = true;
+        const originalConnQuery = conn.query.bind(conn);
+        conn.query = (config: any, cb?: any) => {
+          const sql = typeof config === 'string' ? config : String(config?.text ?? '');
+          if (
+            /^\s*select\b/i.test(sql) &&
+            /\bfor\s+update\b/i.test(sql) &&
+            sql.includes('entra_contact_reconciliation_queue') &&
+            typeof cb === 'function'
+          ) {
+            return originalConnQuery(config, (err: unknown, res: unknown) => {
+              if (!err) {
+                sawSelectForUpdateBeforeUpdate = true;
+              }
+              cb(err, res);
+            });
+          }
+          if (
+            /^\s*update\b/i.test(sql) &&
+            sql.includes('entra_contact_reconciliation_queue')
+          ) {
+            cleanupPid = Number(conn.processID);
+            cleanupSelectLocked();
+            waitAllowCleanupUpdate.then(
+              () => originalConnQuery(config, cb),
+              (err) => (typeof cb === 'function' ? cb(err) : undefined)
+            );
+            return;
+          }
+          return originalConnQuery(config, cb);
+        };
+      }
+      return conn;
+    };
+
+    try {
+      const cleanupPromise = clearResolvedExcludedDiscrepanciesForPlanWithDb(
+        gatedPoolDb,
+        planForConcurrent
+      );
+
+      await waitCleanupSelectLocked;
+      expect(sawSelectForUpdateBeforeUpdate).toBe(true);
+      expect(Number.isInteger(cleanupPid) && cleanupPid > 0).toBe(true);
+
+      // Start concurrent refresh AFTER cleanup's SELECT ... FOR UPDATE has acquired the row lock
+      // and BEFORE cleanup's UPDATE runs.
+      const refreshPromise = queueExcludedContactRetainedDiscrepancyWithDb(db, {
+        tenantId,
+        clientId: clientA,
+        managedTenantId: dir.managedTenantId,
+        entraTenantId: dir.entraTenantId,
+        entraObjectId: 'obj-pool-concurrent',
+        userPrincipalName: 'a@a.pool-cleanup.test',
+        displayName: 'Pool User A',
+        email: 'a@a.pool-cleanup.test',
+        contactNameId: contactAId,
+        unassignedReason: 'excluded',
+        exclusionReason: 'no_matching_rule',
+        snapshotId: 'snap-concurrent-refresh',
+      });
+
+      const blockedPids = await waitForBlockedContender(db, cleanupPid);
+      expect(blockedPids.length).toBeGreaterThan(0);
+
+      // Confirm via pg_locks that the blocked refresh session is genuinely waiting on a lock
+      // while cleanup's transaction holds its SELECT ... FOR UPDATE lock.
+      const waitingLocks = await db.raw<{ rows: Array<{ pid: number; locktype: string }> }>(
+        `
+          SELECT pid, locktype
+          FROM pg_locks
+          WHERE NOT granted
+            AND pid = ANY(?::int[])
+        `,
+        [blockedPids]
+      );
+      expect(waitingLocks.rows.length).toBeGreaterThan(0);
+
+      // Release cleanup's UPDATE so cleanup commits and the blocked refresh proceeds serially.
+      allowCleanupUpdate();
+
+      const [cleanupSettled, refreshSettled] = await Promise.allSettled([
+        cleanupPromise,
+        refreshPromise,
+      ]);
+      expect(cleanupSettled.status).toBe('fulfilled');
+      expect(refreshSettled.status).toBe('fulfilled');
+
+      const cleanupResult = (
+        cleanupSettled as PromiseFulfilledResult<{ resolved: number; queueItemIds: string[] }>
+      ).value;
+      const refreshResult = (
+        refreshSettled as PromiseFulfilledResult<{
+          queueItemId: string;
+          action: 'inserted' | 'updated';
+        }>
+      ).value;
+
+      expect(cleanupResult).toEqual({
+        resolved: 1,
+        queueItemIds: [queuedConcurrent.queueItemId],
+      });
+      expect(refreshResult.action).toBe('inserted');
+      expect(refreshResult.queueItemId).not.toBe(queuedConcurrent.queueItemId);
+
+      // Post-commit state: original row is resolved with cleanup metadata, and the serialized
+      // concurrent refresh cleanly created a new open row without being clobbered.
+      const resolvedRow = await db('entra_contact_reconciliation_queue')
+        .where({ tenant: tenantId, queue_item_id: queuedConcurrent.queueItemId })
+        .first('status', 'payload');
+      expect(resolvedRow.status).toBe('resolved');
+      expect(resolvedRow.payload).toMatchObject({
+        reason: 'excluded_contact_retained',
+        exclusionReason: 'guest_user',
+        snapshotId: 'snap-before-refresh',
+        clearedReason: 'matched_again',
+        resolvedSnapshotId: 'snap-clear-pass',
+      });
+
+      const refreshedRow = await db('entra_contact_reconciliation_queue')
+        .where({ tenant: tenantId, queue_item_id: refreshResult.queueItemId })
+        .first('status', 'payload');
+      expect(refreshedRow.status).toBe('open');
+      expect(refreshedRow.payload).toMatchObject({
+        reason: 'excluded_contact_retained',
+        exclusionReason: 'no_matching_rule',
+        snapshotId: 'snap-concurrent-refresh',
+      });
+    } finally {
+      allowCleanupUpdate();
+      await gatedPoolDb.destroy().catch(() => undefined);
+    }
 
     // --- (c) Plan-level pool cleanup locks multiple inverted-UUID rows in one transaction in ascending queue_item_id order ---
     const highQueueId = `ffffff09-${randomUUID().slice(9)}`;
@@ -4223,5 +4332,461 @@ describe('Entra mapping-identity remap & unmap with link reconciliation (S14 —
       resolved: 2,
       queueItemIds: [lowQueueId, highQueueId],
     });
+  });
+
+  it('15. First retained-exclusion queue INSERT and departure acquire canonical stages 1–2 before stage 3 and never deadlock (40P01) against directory-first writers', async () => {
+    const assertNoAdvisoryLockHeld = async (pids: number[]) => {
+      const heldAdvisory = await db.raw<{ rows: Array<{ pid: number; locktype: string }> }>(
+        `
+          SELECT pid, locktype
+          FROM pg_locks
+          WHERE granted = true
+            AND locktype = 'advisory'
+            AND pid = ANY(?::int[])
+        `,
+        [pids]
+      );
+      expect(heldAdvisory.rows).toHaveLength(0);
+    };
+
+    // --- (a) First retained-exclusion queue INSERT (explicit managedTenantId) vs directory-first writer ---
+    {
+      const { tenantId, userId, clientIds } = await seedTenant('excl-fk-stage1-race', [
+        'Excl FK Client',
+      ]);
+      const [clientA] = clientIds;
+      const dir = await seedManagedTenant(tenantId, {
+        displayName: 'Excl FK Dir',
+        primaryDomain: 'excl-fk.test',
+      });
+      const confirmed = await confirmEntraMappingsWithDb(db, {
+        tenant: tenantId,
+        userId,
+        mappings: [{ managedTenantId: dir.managedTenantId, clientId: clientA, mappingState: 'mapped' }],
+      });
+      const mappingA = confirmed.mappings![0];
+
+      const entraObjectId = 'obj-excl-first-insert-race';
+      const { contactNameId: contactAId, linkId } = await seedLinkedContact({
+        tenantId,
+        clientId: clientA,
+        entraTenantId: dir.entraTenantId,
+        entraObjectId,
+        fullName: 'Excluded Retained Contact',
+        email: 'retained@excl-fk.test',
+      });
+
+      // Confirm zero pre-existing open queue rows so exclusion executes a fresh INSERT
+      // hitting the entra_managed_tenants FK.
+      expect(
+        await db('entra_contact_reconciliation_queue').where({
+          tenant: tenantId,
+          entra_object_id: entraObjectId,
+        })
+      ).toHaveLength(0);
+
+      let dirLocked!: () => void;
+      const waitDirLocked = new Promise<void>((resolve) => {
+        dirLocked = resolve;
+      });
+      let exclStarted!: () => void;
+      const waitExclStarted = new Promise<void>((resolve) => {
+        exclStarted = resolve;
+      });
+
+      const advisoryKey = buildEntraIdentityAdvisoryLockKey({
+        tenantId,
+        entraTenantId: dir.entraTenantId,
+        entraObjectId,
+      });
+
+      // T1: directory-first writer holds entra_managed_tenants FOR UPDATE (stage 1), waits for
+      // T2 (applyEntraContactExclusionWithDb) to block on stage 1 BEFORE stage 3, verifies T2
+      // holds no advisory lock yet, and then acquires the same stage-3 advisory lock.
+      // Without stages 1–2 in applyEntraContactExclusionWithDb, T2 would hold stage 3 while
+      // blocking on the entra_managed_tenants FK during INSERT, causing an immediate 40P01 deadlock.
+      const t1Promise = db.transaction(async (t1Trx) => {
+        const holderPid = await getBackendPid(t1Trx);
+        await t1Trx('entra_managed_tenants')
+          .where({ tenant: tenantId, managed_tenant_id: dir.managedTenantId })
+          .forUpdate()
+          .first();
+        dirLocked();
+        await waitExclStarted;
+        const blockedPids = await waitForBlockedContender(db, holderPid);
+        await assertNoAdvisoryLockHeld(blockedPids);
+        await t1Trx.raw(ENTRA_CONTACT_IDENTITY_ADVISORY_LOCK_SQL, [advisoryKey]);
+      });
+
+      await waitDirLocked;
+      const t2Promise = (async () => {
+        exclStarted();
+        return applyEntraContactExclusionWithDb(db, {
+          tenantId,
+          managedTenantId: dir.managedTenantId,
+          snapshotId: 'snap-excl-fk-1',
+          snapshotRevision: 'rev-excl-fk-1',
+          transition: {
+            kind: 'exclusion',
+            identity: { entraTenantId: dir.entraTenantId, entraObjectId },
+            targetClientId: clientA,
+            targetMappingId: mappingA.mappingId,
+            targetMappingRevision: mappingA.revision,
+            priorOwner: {
+              linkId,
+              contactNameId: contactAId,
+              clientId: clientA,
+              entraTenantId: dir.entraTenantId,
+              entraObjectId,
+              isActive: true,
+              linkStatus: 'active',
+            },
+            unassignedReason: 'excluded',
+            exclusionReason: 'guest_user',
+            priorMappingDeactivatePolicy: false,
+            deactivateExcludedContacts: false,
+            user: buildSnapshotUser(dir.entraTenantId, entraObjectId, 'retained@excl-fk.test', {
+              userType: 'Guest',
+            }),
+          },
+        });
+      })();
+
+      const [t1Settled, t2Settled] = await Promise.allSettled([t1Promise, t2Promise]);
+      expect(t1Settled.status).toBe('fulfilled');
+      expect(t2Settled.status).toBe('fulfilled');
+
+      const exclResult = (
+        t2Settled as PromiseFulfilledResult<Awaited<ReturnType<typeof applyEntraContactExclusionWithDb>>>
+      ).value;
+      expect(exclResult).toMatchObject({
+        action: 'retained_discrepancy',
+        deactivated: false,
+        discrepancySurfaced: true,
+        discrepancyAction: 'inserted',
+        linkId,
+        contactNameId: contactAId,
+      });
+      expect(exclResult.queueItemId).toBeTruthy();
+      expect(exclResult.transitionId).toBeTruthy();
+
+      const queueRow = await db('entra_contact_reconciliation_queue')
+        .where({ tenant: tenantId, queue_item_id: exclResult.queueItemId })
+        .first('status', 'managed_tenant_id', 'client_id', 'payload');
+      expect(queueRow).toMatchObject({
+        status: 'open',
+        managed_tenant_id: dir.managedTenantId,
+        client_id: clientA,
+        payload: expect.objectContaining({
+          reason: 'excluded_contact_retained',
+          exclusionReason: 'guest_user',
+          snapshotId: 'snap-excl-fk-1',
+        }),
+      });
+      expect(
+        await db('contacts').where({ tenant: tenantId, contact_name_id: contactAId }).first('is_inactive')
+      ).toEqual({ is_inactive: false });
+      expect(
+        await db('entra_contact_links').where({ tenant: tenantId, link_id: linkId }).first('is_active')
+      ).toEqual({ is_active: true });
+    }
+
+    // --- (b) First retained-exclusion queue INSERT with managedTenantId omitted (null) vs directory-first writer ---
+    {
+      const { tenantId, userId, clientIds } = await seedTenant('excl-null-mt-race', [
+        'Excl Null MT Client',
+      ]);
+      const [clientA] = clientIds;
+      const dir = await seedManagedTenant(tenantId, {
+        displayName: 'Excl Null MT Dir',
+        primaryDomain: 'excl-null-mt.test',
+      });
+      const confirmed = await confirmEntraMappingsWithDb(db, {
+        tenant: tenantId,
+        userId,
+        mappings: [{ managedTenantId: dir.managedTenantId, clientId: clientA, mappingState: 'mapped' }],
+      });
+      const mappingA = confirmed.mappings![0];
+
+      const entraObjectId = 'obj-excl-null-mt-race';
+      const { contactNameId: contactAId, linkId } = await seedLinkedContact({
+        tenantId,
+        clientId: clientA,
+        entraTenantId: dir.entraTenantId,
+        entraObjectId,
+        fullName: 'Excluded Null MT Contact',
+        email: 'null-mt@excl-null-mt.test',
+      });
+
+      let dirLocked!: () => void;
+      const waitDirLocked = new Promise<void>((resolve) => {
+        dirLocked = resolve;
+      });
+      let exclStarted!: () => void;
+      const waitExclStarted = new Promise<void>((resolve) => {
+        exclStarted = resolve;
+      });
+
+      const advisoryKey = buildEntraIdentityAdvisoryLockKey({
+        tenantId,
+        entraTenantId: dir.entraTenantId,
+        entraObjectId,
+      });
+
+      const t1Promise = db.transaction(async (t1Trx) => {
+        const holderPid = await getBackendPid(t1Trx);
+        await t1Trx('entra_managed_tenants')
+          .where({ tenant: tenantId, managed_tenant_id: dir.managedTenantId })
+          .forUpdate()
+          .first();
+        dirLocked();
+        await waitExclStarted;
+        const blockedPids = await waitForBlockedContender(db, holderPid);
+        await assertNoAdvisoryLockHeld(blockedPids);
+        await t1Trx.raw(ENTRA_CONTACT_IDENTITY_ADVISORY_LOCK_SQL, [advisoryKey]);
+      });
+
+      await waitDirLocked;
+      const t2Promise = (async () => {
+        exclStarted();
+        return applyEntraContactExclusionWithDb(db, {
+          tenantId,
+          managedTenantId: null,
+          transition: {
+            kind: 'exclusion',
+            identity: { entraTenantId: dir.entraTenantId, entraObjectId },
+            targetClientId: clientA,
+            targetMappingId: mappingA.mappingId,
+            targetMappingRevision: mappingA.revision,
+            priorOwner: {
+              linkId,
+              contactNameId: contactAId,
+              clientId: clientA,
+              entraTenantId: dir.entraTenantId,
+              entraObjectId,
+              isActive: true,
+              linkStatus: 'active',
+            },
+            unassignedReason: 'excluded',
+            exclusionReason: 'guest_user',
+            priorMappingDeactivatePolicy: false,
+            deactivateExcludedContacts: false,
+            user: buildSnapshotUser(dir.entraTenantId, entraObjectId, 'null-mt@excl-null-mt.test', {
+              userType: 'Guest',
+            }),
+          },
+        });
+      })();
+
+      const [t1Settled, t2Settled] = await Promise.allSettled([t1Promise, t2Promise]);
+      expect(t1Settled.status).toBe('fulfilled');
+      expect(t2Settled.status).toBe('fulfilled');
+      expect(
+        (t2Settled as PromiseFulfilledResult<Awaited<ReturnType<typeof applyEntraContactExclusionWithDb>>>).value
+      ).toMatchObject({
+        action: 'retained_discrepancy',
+        discrepancyAction: 'inserted',
+      });
+    }
+
+    // --- (c) Departure transition acquires stages 1–2 before stage 3 against directory-first writer ---
+    {
+      const { tenantId, userId, clientIds } = await seedTenant('dep-stage1-race', [
+        'Dep Stage1 Client',
+      ]);
+      const [clientA] = clientIds;
+      const dir = await seedManagedTenant(tenantId, {
+        displayName: 'Dep Stage1 Dir',
+        primaryDomain: 'dep-stage1.test',
+      });
+      const confirmed = await confirmEntraMappingsWithDb(db, {
+        tenant: tenantId,
+        userId,
+        mappings: [{ managedTenantId: dir.managedTenantId, clientId: clientA, mappingState: 'mapped' }],
+      });
+      const mappingA = confirmed.mappings![0];
+
+      const entraObjectId = 'obj-dep-stage1-race';
+      const { contactNameId: contactAId, linkId } = await seedLinkedContact({
+        tenantId,
+        clientId: clientA,
+        entraTenantId: dir.entraTenantId,
+        entraObjectId,
+        fullName: 'Departing Contact',
+        email: 'depart@dep-stage1.test',
+      });
+
+      let dirLocked!: () => void;
+      const waitDirLocked = new Promise<void>((resolve) => {
+        dirLocked = resolve;
+      });
+      let depStarted!: () => void;
+      const waitDepStarted = new Promise<void>((resolve) => {
+        depStarted = resolve;
+      });
+
+      const advisoryKey = buildEntraIdentityAdvisoryLockKey({
+        tenantId,
+        entraTenantId: dir.entraTenantId,
+        entraObjectId,
+      });
+
+      const t1Promise = db.transaction(async (t1Trx) => {
+        const holderPid = await getBackendPid(t1Trx);
+        await t1Trx('entra_managed_tenants')
+          .where({ tenant: tenantId, managed_tenant_id: dir.managedTenantId })
+          .forUpdate()
+          .first();
+        dirLocked();
+        await waitDepStarted;
+        const blockedPids = await waitForBlockedContender(db, holderPid);
+        await assertNoAdvisoryLockHeld(blockedPids);
+        await t1Trx.raw(ENTRA_CONTACT_IDENTITY_ADVISORY_LOCK_SQL, [advisoryKey]);
+      });
+
+      await waitDirLocked;
+      const t2Promise = (async () => {
+        depStarted();
+        return applyEntraContactDepartureWithDb(db, {
+          tenantId,
+          managedTenantId: dir.managedTenantId,
+          clientId: clientA,
+          markInactiveWhenDisabled: true,
+          transition: {
+            kind: 'departure',
+            identity: { entraTenantId: dir.entraTenantId, entraObjectId },
+            departureReason: 'disabled',
+            targetClientId: clientA,
+            targetMappingId: mappingA.mappingId,
+            targetMappingRevision: mappingA.revision,
+            priorOwner: {
+              linkId,
+              contactNameId: contactAId,
+              clientId: clientA,
+              entraTenantId: dir.entraTenantId,
+              entraObjectId,
+              isActive: true,
+              linkStatus: 'active',
+            },
+            user: buildSnapshotUser(dir.entraTenantId, entraObjectId, 'depart@dep-stage1.test', {
+              accountEnabled: false,
+            }),
+          },
+        });
+      })();
+
+      const [t1Settled, t2Settled] = await Promise.allSettled([t1Promise, t2Promise]);
+      expect(t1Settled.status).toBe('fulfilled');
+      expect(t2Settled.status).toBe('fulfilled');
+      expect(
+        (t2Settled as PromiseFulfilledResult<Awaited<ReturnType<typeof applyEntraContactDepartureWithDb>>>).value
+      ).toMatchObject({
+        action: 'deactivated',
+        deactivated: true,
+        linkId,
+        contactNameId: contactAId,
+      });
+
+      expect(
+        await db('contacts')
+          .where({ tenant: tenantId, contact_name_id: contactAId })
+          .first('is_inactive', 'entra_sync_status_reason')
+      ).toEqual({
+        is_inactive: true,
+        entra_sync_status_reason: 'disabled_upstream',
+      });
+    }
+
+    // --- (d) Concurrent first retained-exclusion INSERT vs real unmapEntraMappingWithDb: zero 40P01 deadlock ---
+    {
+      const { tenantId, userId, clientIds } = await seedTenant('excl-unmap-live-race', [
+        'Excl Unmap Client',
+      ]);
+      const [clientA] = clientIds;
+      const dir = await seedManagedTenant(tenantId, {
+        displayName: 'Excl Unmap Dir',
+        primaryDomain: 'excl-unmap.test',
+      });
+      const confirmed = await confirmEntraMappingsWithDb(db, {
+        tenant: tenantId,
+        userId,
+        mappings: [{ managedTenantId: dir.managedTenantId, clientId: clientA, mappingState: 'mapped' }],
+      });
+      const mappingA = confirmed.mappings![0];
+
+      const entraObjectId = 'obj-excl-unmap-live-race';
+      const { contactNameId: contactAId, linkId } = await seedLinkedContact({
+        tenantId,
+        clientId: clientA,
+        entraTenantId: dir.entraTenantId,
+        entraObjectId,
+        fullName: 'Excl Unmap Contact',
+        email: 'live@excl-unmap.test',
+      });
+
+      const [exclSettled, unmapSettled] = await Promise.allSettled([
+        applyEntraContactExclusionWithDb(db, {
+          tenantId,
+          managedTenantId: dir.managedTenantId,
+          transition: {
+            kind: 'exclusion',
+            identity: { entraTenantId: dir.entraTenantId, entraObjectId },
+            targetClientId: clientA,
+            targetMappingId: mappingA.mappingId,
+            targetMappingRevision: mappingA.revision,
+            priorOwner: {
+              linkId,
+              contactNameId: contactAId,
+              clientId: clientA,
+              entraTenantId: dir.entraTenantId,
+              entraObjectId,
+              isActive: true,
+              linkStatus: 'active',
+            },
+            unassignedReason: 'excluded',
+            exclusionReason: 'guest_user',
+            priorMappingDeactivatePolicy: false,
+            deactivateExcludedContacts: false,
+            user: buildSnapshotUser(dir.entraTenantId, entraObjectId, 'live@excl-unmap.test', {
+              userType: 'Guest',
+            }),
+          },
+        }),
+        unmapEntraMappingWithDb(db, {
+          tenant: tenantId,
+          userId,
+          mappingId: mappingA.mappingId,
+          expectedRevision: mappingA.revision,
+          linkReconciliation: 'deactivate_links_and_contacts',
+        }),
+      ]);
+
+      for (const settled of [exclSettled, unmapSettled]) {
+        if (settled.status === 'rejected') {
+          expect((settled.reason as { code?: string })?.code).not.toBe('40P01');
+        }
+      }
+      expect(exclSettled.status).toBe('fulfilled');
+      expect(unmapSettled.status).toBe('fulfilled');
+
+      // After both commit cleanly in serialized order, zero active links and zero open
+      // retained-exclusion queue rows remain on the unmapped client.
+      expect(
+        await db('entra_contact_links').where({
+          tenant: tenantId,
+          client_id: clientA,
+          is_active: true,
+        })
+      ).toHaveLength(0);
+      expect(
+        await db('entra_contact_reconciliation_queue')
+          .where({
+            tenant: tenantId,
+            client_id: clientA,
+            entra_object_id: entraObjectId,
+            status: 'open',
+          })
+      ).toHaveLength(0);
+    }
   });
 });

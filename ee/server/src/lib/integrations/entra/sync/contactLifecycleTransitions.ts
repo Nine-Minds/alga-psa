@@ -99,6 +99,104 @@ async function detectContactFieldChangesInConn(
   return describe(existingPhones) !== describe(phoneNumbers);
 }
 
+/**
+ * Acquires canonical lock stages 1 and 2 before stage 3 (`pg_advisory_xact_lock`)
+ * for exclusion and departure lifecycle transitions:
+ *   1. `entra_managed_tenants` (`FOR UPDATE`, `managed_tenant_id ASC` when looked up by directory)
+ *   2. `entra_client_tenant_mappings` (`FOR UPDATE`, `mapping_id ASC`)
+ *
+ * Unlike transfer/return/upsert, exclusion and departure preserve existing no-op /
+ * non-throwing semantics if a directory or mapping row is absent or inactive; locking
+ * whatever rows exist in canonical order prevents FK/lock-order inversions (`40P01`)
+ * against directory-first writers.
+ */
+async function lockDirectoryAndClientMappingsForLifecycleInTrx(
+  trx: Knex.Transaction,
+  params: {
+    tenantId: string;
+    managedTenantId?: string | null;
+    entraTenantId: string;
+    clientId: string;
+  }
+): Promise<void> {
+  const db = tenantDb(trx, params.tenantId);
+  const requestedManagedTenantId =
+    typeof params.managedTenantId === 'string' ? params.managedTenantId.trim() : '';
+
+  // Canonical lock order step 1: lock entra_managed_tenants FOR UPDATE.
+  let lockedManagedTenantIds: string[] = [];
+  if (requestedManagedTenantId) {
+    const managedTenantQuery = db
+      .table('entra_managed_tenants')
+      .where({ managed_tenant_id: requestedManagedTenantId });
+    const managedTenantRow = (await (
+      typeof managedTenantQuery.forUpdate === 'function'
+        ? managedTenantQuery.forUpdate()
+        : managedTenantQuery
+    ).first(['managed_tenant_id'])) as { managed_tenant_id?: string } | undefined;
+
+    if (managedTenantRow?.managed_tenant_id) {
+      lockedManagedTenantIds = [String(managedTenantRow.managed_tenant_id)];
+    }
+  } else {
+    const managedTenantQuery = db
+      .table('entra_managed_tenants')
+      .where({ entra_tenant_id: params.entraTenantId });
+    if (typeof managedTenantQuery.orderBy === 'function') {
+      managedTenantQuery.orderBy('managed_tenant_id', 'asc');
+    }
+    const lockedQuery =
+      typeof managedTenantQuery.forUpdate === 'function'
+        ? managedTenantQuery.forUpdate()
+        : managedTenantQuery;
+    const managedTenantRows =
+      typeof lockedQuery.select === 'function'
+        ? ((await lockedQuery.select(['managed_tenant_id'])) as Array<{
+            managed_tenant_id?: string;
+          }>)
+        : ([await lockedQuery.first(['managed_tenant_id'])].filter(Boolean) as Array<{
+            managed_tenant_id?: string;
+          }>);
+    lockedManagedTenantIds = managedTenantRows
+      .map((row) => (row?.managed_tenant_id ? String(row.managed_tenant_id) : ''))
+      .filter(Boolean);
+  }
+
+  // Canonical lock order step 2: lock client mapping rows for the locked directory(ies)
+  // in mapping_id ASC order before acquiring stage 3 (per-identity advisory lock).
+  if (lockedManagedTenantIds.length === 0) {
+    return;
+  }
+
+  const mappingQuery =
+    lockedManagedTenantIds.length === 1
+      ? db.table('entra_client_tenant_mappings').where({
+          managed_tenant_id: lockedManagedTenantIds[0],
+          client_id: params.clientId,
+        })
+      : db.table('entra_client_tenant_mappings').where({
+          client_id: params.clientId,
+        });
+
+  if (lockedManagedTenantIds.length > 1 && typeof mappingQuery.whereIn === 'function') {
+    mappingQuery.whereIn('managed_tenant_id', lockedManagedTenantIds);
+  }
+  if (typeof mappingQuery.orderBy === 'function') {
+    mappingQuery.orderBy('mapping_id', 'asc');
+  }
+
+  const lockedMappingQuery =
+    typeof (mappingQuery as { forUpdate?: unknown }).forUpdate === 'function'
+      ? (mappingQuery as Knex.QueryBuilder).forUpdate()
+      : mappingQuery;
+
+  if (typeof lockedMappingQuery.select === 'function') {
+    await lockedMappingQuery.select(['mapping_id']);
+  } else {
+    await lockedMappingQuery.first(['mapping_id']);
+  }
+}
+
 // ============================================================================
 // F026: Confirmed Exclusion Reconciliation
 // ============================================================================
@@ -151,6 +249,17 @@ export async function applyEntraContactExclusionWithDb(
 
   return withTransaction(knex, async (trx) => {
     const db = tenantDb(trx, input.tenantId);
+
+    // Canonical lock order steps 1–2: lock entra_managed_tenants and
+    // entra_client_tenant_mappings FOR UPDATE before acquiring stage 3 so
+    // retained-exclusion queue INSERTs (FK on entra_managed_tenants) cannot
+    // invert lock order against directory-first writers.
+    await lockDirectoryAndClientMappingsForLifecycleInTrx(trx, {
+      tenantId: input.tenantId,
+      managedTenantId: input.managedTenantId,
+      entraTenantId: transition.identity.entraTenantId,
+      clientId,
+    });
 
     // Canonical lock order step 3: acquire per-identity advisory lock before
     // locking entra_contact_links (step 4) and reconciliation queue rows (step 5).
@@ -588,6 +697,15 @@ export async function applyEntraContactDepartureWithDb(
 
   return withTransaction(knex, async (trx) => {
     const db = tenantDb(trx, input.tenantId);
+
+    // Canonical lock order steps 1–2: lock entra_managed_tenants and
+    // entra_client_tenant_mappings FOR UPDATE before acquiring stage 3.
+    await lockDirectoryAndClientMappingsForLifecycleInTrx(trx, {
+      tenantId: input.tenantId,
+      managedTenantId: input.managedTenantId,
+      entraTenantId: transition.identity.entraTenantId,
+      clientId,
+    });
 
     // Canonical lock order step 3: acquire per-identity advisory lock before
     // locking entra_contact_links (step 4) and reconciliation queue rows (step 5).
