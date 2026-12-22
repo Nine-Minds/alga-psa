@@ -27,7 +27,7 @@ events are off sends nothing until they are on.
 
 | Method | Result |
 |---|---|
-| `events/list` | The ticket events of `WEBHOOK_EVENT_REGISTRY`, with argument and payload schemas |
+| `events/list` | The eleven ticket events of `WEBHOOK_EVENT_REGISTRY`, with argument and payload schemas |
 | `events/subscribe` | Creates a subscription, or renews the one with the same owner, URL, event and arguments |
 | `events/unsubscribe` | `{}`, whether or not there was a subscription |
 
@@ -44,6 +44,15 @@ and narrow the subscription further; all of them must match. A `ticket_id` must 
 `ticket.comment.added` also takes `comment_author_type` (`client`, `internal`, `unknown`) and
 `comment_is_internal`. With neither, only public customer replies are sent, from the portal or by email, so an
 agent does not wake itself with its own reply.
+
+On `ticket.unassigned` the ticket no longer has an assignee, so there `assigned_to` means the user who was removed.
+
+### Timing worth knowing
+
+`ticket.sla_stage_breached` is sent when a ticket is closed after its resolution deadline. It is not sent when the
+deadline passes, so it cannot be used to react while the ticket is open. A reopen by an email reply may send
+only `ticket.status_changed`, not `ticket.reopened`.
+[Ticket webhooks](api/api-rate-limiting-and-webhooks.md#transition-events) describes when each event is sent.
 
 ### Payload
 

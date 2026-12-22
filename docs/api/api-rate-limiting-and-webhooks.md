@@ -112,6 +112,38 @@ Ticket webhooks support these event types in v1:
 - `ticket.closed`
 - `ticket.comment.added`
 - `ticket.response_state_changed` fires when a ticket's response-tracking state transitions between `awaiting_client` and `awaiting_internal`. It is emitted by all comment paths: the MSP UI, the REST API, the client portal, and inbound email replies. Only one event fires per state transition; a reply that does not change the state produces no event. Response-state tracking must be enabled in **Settings → Ticketing** for the event to fire. The payload includes `previous_response_state`, `new_response_state`, and `response_state` (always equal to `new_response_state`); `comment` and `comments[]` entries carry `author_type`, and `contact_id` / `contact_name` when a contact wrote them.
+- `ticket.priority_changed`
+- `ticket.unassigned`
+- `ticket.reopened`
+- `ticket.sla_stage_breached`
+
+### Transition Events
+
+The last four events each report one specific change, once per change, with the fields that describe it. The fields
+appear on that event only. All of them can be selected in `payload_fields.ticket` and used as `event_filter`
+condition fields.
+
+| Event | Sent when | Added fields |
+| --- | --- | --- |
+| `ticket.priority_changed` | A ticket moves from one priority to another. Setting the first priority does not send it. | `previous_priority_id`, `previous_priority_name`, `new_priority_id`, `new_priority_name` |
+| `ticket.unassigned` | The assigned user is removed and nobody replaces them. A reassignment sends only `ticket.assigned`, and removing only the team sends nothing. | `previous_assigned_to`, `previous_assigned_to_name` |
+| `ticket.reopened` | A closed ticket moves to an open status. | `previous_status_id`, `previous_status_name` |
+| `ticket.sla_stage_breached` | A ticket is closed after its SLA resolution deadline. | `sla_policy_id`, `sla_policy_name`, `sla_stage`, `sla_target_at`, `sla_breached_at`, `sla_overdue_seconds` |
+
+**SLA breaches are reported at close.** `ticket.sla_stage_breached` is not sent when the deadline passes, so it does
+not tell you about a late ticket that is still open. It is not sent for a missed first response: `sla_stage` is
+always `resolution`, and `sla_breached_at` is the time of the close. A ticket that is reopened and closed late again
+sends it again. The event follows `ticket.closed`; a close that sends no `ticket.closed` sends no breach either.
+
+**Other events may arrive for the same change.** They are separate deliveries with different `event_id` values.
+
+- A priority change, unassignment or reopen made by a user in the app or through the REST API also sends
+  `ticket.updated`. The same change made by a workflow, an inbound webhook, Microsoft Teams or a ticket bundle may not.
+- A reopen also sends `ticket.status_changed`. A reopen from the client portal sends no `ticket.updated`.
+- A reopen by an email reply may send only `ticket.status_changed`. Subscribe to that event too if you need every reopen.
+
+The notification suppression flags below are always `false` on these four events, even when the operator suppressed
+notifications. Read them from the event that accompanies the change.
 
 ### Notification Suppression
 
@@ -337,6 +369,98 @@ Every outbound webhook is delivered as JSON:
 The `author` field is always populated. For comments from an internal user or contact, `author` carries their display name. For inbound-email comments whose sender does not match any contact or user record, `author` is resolved from the message's sender name and email address. If no sender identity is available, `author` falls back to `"System"`.
 
 Comment payloads never include attachments.
+
+#### `ticket.priority_changed`
+
+```json
+{
+  "event_id": "11111111-aaaa-bbbb-cccc-777777777777",
+  "event_type": "ticket.priority_changed",
+  "occurred_at": "2026-05-05T14:30:00.000Z",
+  "tenant_id": "11111111-1111-1111-1111-111111111111",
+  "data": {
+    "ticket_id": "22222222-2222-2222-2222-222222222222",
+    "ticket_number": "T-1042",
+    "priority_id": "44444444-4444-4444-4444-444444444445",
+    "priority_name": "Urgent",
+    "previous_priority_id": "44444444-4444-4444-4444-444444444444",
+    "previous_priority_name": "High",
+    "new_priority_id": "44444444-4444-4444-4444-444444444445",
+    "new_priority_name": "Urgent",
+    "tags": [],
+    "url": "https://algapsa.com/msp/tickets/22222222-2222-2222-2222-222222222222"
+  }
+}
+```
+
+#### `ticket.unassigned`
+
+```json
+{
+  "event_id": "11111111-aaaa-bbbb-cccc-888888888888",
+  "event_type": "ticket.unassigned",
+  "occurred_at": "2026-05-05T14:35:00.000Z",
+  "tenant_id": "11111111-1111-1111-1111-111111111111",
+  "data": {
+    "ticket_id": "22222222-2222-2222-2222-222222222222",
+    "ticket_number": "T-1042",
+    "assigned_to": null,
+    "assigned_to_name": null,
+    "previous_assigned_to": "77777777-7777-7777-7777-777777777777",
+    "previous_assigned_to_name": "Pat Lee",
+    "tags": [],
+    "url": "https://algapsa.com/msp/tickets/22222222-2222-2222-2222-222222222222"
+  }
+}
+```
+
+#### `ticket.reopened`
+
+```json
+{
+  "event_id": "11111111-aaaa-bbbb-cccc-999999999999",
+  "event_type": "ticket.reopened",
+  "occurred_at": "2026-05-06T09:00:00.000Z",
+  "tenant_id": "11111111-1111-1111-1111-111111111111",
+  "data": {
+    "ticket_id": "22222222-2222-2222-2222-222222222222",
+    "ticket_number": "T-1042",
+    "status_id": "33333333-3333-3333-3333-333333333333",
+    "status_name": "Open",
+    "is_closed": false,
+    "previous_status_id": "33333333-3333-3333-3333-333333333335",
+    "previous_status_name": "Closed",
+    "tags": [],
+    "url": "https://algapsa.com/msp/tickets/22222222-2222-2222-2222-222222222222"
+  }
+}
+```
+
+#### `ticket.sla_stage_breached`
+
+```json
+{
+  "event_id": "11111111-aaaa-bbbb-cccc-aaaaaaaaaaaa",
+  "event_type": "ticket.sla_stage_breached",
+  "occurred_at": "2026-05-07T11:30:00.000Z",
+  "tenant_id": "11111111-1111-1111-1111-111111111111",
+  "data": {
+    "ticket_id": "22222222-2222-2222-2222-222222222222",
+    "ticket_number": "T-1042",
+    "status_name": "Closed",
+    "is_closed": true,
+    "closed_at": "2026-05-07T11:30:00.000Z",
+    "sla_policy_id": "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb",
+    "sla_policy_name": "Standard",
+    "sla_stage": "resolution",
+    "sla_target_at": "2026-05-07T10:00:00.000Z",
+    "sla_breached_at": "2026-05-07T11:30:00.000Z",
+    "sla_overdue_seconds": 5400,
+    "tags": [],
+    "url": "https://algapsa.com/msp/tickets/22222222-2222-2222-2222-222222222222"
+  }
+}
+```
 
 ## Project Webhooks
 
