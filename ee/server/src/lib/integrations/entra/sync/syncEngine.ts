@@ -34,6 +34,7 @@ import {
   previewEntraContactReturn,
 } from './contactLifecycleTransitions';
 import { previewEntraContactTransferDestination } from './contactTransferCommand';
+import { isExclusionReasonDeactivatable } from './contactTransitionHistory';
 import type {
   EntraSyncDepartureTransition,
   EntraSyncExclusionTransition,
@@ -775,11 +776,14 @@ export async function executeEntraSync(
   }
 
   if (input.exclusionTransitions !== undefined) {
-    const deactivatableTransitions = input.exclusionTransitions.filter(
-      (t) => t.deactivateExcludedContacts
+    const eligibleExclusions = input.exclusionTransitions.filter((t) =>
+      isExclusionReasonDeactivatable(t.unassignedReason, t.exclusionReason)
     );
-    const retainedTransitions = input.exclusionTransitions.filter(
-      (t) => !t.deactivateExcludedContacts
+    const deactivatableTransitions = eligibleExclusions.filter(
+      (t) => t.deactivateExcludedContacts && t.priorMappingDeactivatePolicy
+    );
+    const retainedTransitions = eligibleExclusions.filter(
+      (t) => !t.deactivateExcludedContacts && !t.priorMappingDeactivatePolicy
     );
 
     if (deactivatableTransitions.length > 0) {

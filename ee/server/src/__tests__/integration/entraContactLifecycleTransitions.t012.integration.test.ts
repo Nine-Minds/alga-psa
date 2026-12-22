@@ -1173,4 +1173,233 @@ describe('Entra contact lifecycle transitions: transfers, exclusions, departures
     expect(await db('entra_contact_link_transitions').where({ tenant: msp1.tenantId })).toHaveLength(1);
     expect(await db('entra_contact_link_transitions').where({ tenant: msp2.tenantId })).toHaveLength(0);
   }, HOOK_TIMEOUT);
+
+  it('F026 & F028 shared-mailbox protection: linked shared mailbox with importSharedMailboxes=false is never deactivated or queued as retained discrepancy, and disabled shared mailbox never reactivates person/null contacts', async () => {
+    const env = await seedTwoClientSharedDirectory({
+      tenantDeactivateDefault: true,
+      clientADeactivateOverride: null, // inherits true
+      clientBDeactivateOverride: false, // explicit false
+    });
+
+    // Enable importSharedMailboxes initially so both shared mailboxes are linked.
+    await db('entra_sync_settings')
+      .where({ tenant: env.tenantId })
+      .update({
+        user_filter_config: JSON.stringify({
+          memberUsersOnly: true,
+          importSharedMailboxes: true,
+          deactivateExcludedContacts: true,
+        }),
+      });
+
+    const sharedA = buildSnapshotUser(env.entraTenantId, 'obj-mbx-a', 'mbxa@shared.test', {
+      accountEnabled: false,
+      mailboxKind: 'shared',
+    });
+    const sharedB = buildSnapshotUser(env.entraTenantId, 'obj-mbx-b', 'mbxb@shared.test', {
+      accountEnabled: false,
+      mailboxKind: 'shared',
+    });
+    const activeUserA = buildSnapshotUser(env.entraTenantId, 'obj-active-a', 'activea@shared.test');
+
+    await runDirectorySync({
+      tenantId: env.tenantId,
+      managedTenantId: env.managedTenantId,
+      snapshot: buildSnapshot(env.managedTenantId, env.entraTenantId, [sharedA, sharedB, activeUserA], {
+        requestedGroupIds: ['grp-a', 'grp-b'],
+        groupMemberships: {
+          'grp-a': { status: 'known', groupId: 'grp-a', memberObjectIds: ['obj-mbx-a', 'obj-active-a'], pages: 1 },
+          'grp-b': { status: 'known', groupId: 'grp-b', memberObjectIds: ['obj-mbx-b'], pages: 1 },
+        },
+        sharedMailboxes: { status: 'known', mailboxObjectIds: ['obj-mbx-a', 'obj-mbx-b'] },
+      }),
+    });
+
+    // Turn importSharedMailboxes OFF: shared_mailbox is non-deactivatable -> must NOT deactivate
+    // AND must NOT queue excluded_contact_retained or write exclusion history under either true or false!
+    await db('entra_sync_settings')
+      .where({ tenant: env.tenantId })
+      .update({
+        user_filter_config: JSON.stringify({
+          memberUsersOnly: true,
+          importSharedMailboxes: false,
+          deactivateExcludedContacts: true,
+        }),
+      });
+
+    const runOff = await runDirectorySync({
+      tenantId: env.tenantId,
+      managedTenantId: env.managedTenantId,
+      snapshot: buildSnapshot(env.managedTenantId, env.entraTenantId, [sharedA, sharedB, activeUserA], {
+        requestedGroupIds: ['grp-a', 'grp-b'],
+        groupMemberships: {
+          'grp-a': { status: 'known', groupId: 'grp-a', memberObjectIds: ['obj-mbx-a', 'obj-active-a'], pages: 1 },
+          'grp-b': { status: 'known', groupId: 'grp-b', memberObjectIds: ['obj-mbx-b'], pages: 1 },
+        },
+        sharedMailboxes: { status: 'known', mailboxObjectIds: ['obj-mbx-a', 'obj-mbx-b'] },
+      }),
+    });
+
+    expect(runOff.resultsByClient[env.clientA].counters.inactivated).toBe(0);
+    expect(runOff.resultsByClient[env.clientA].excludedContactsOutOfScope).toBe(0);
+    expect(runOff.resultsByClient[env.clientB].counters.inactivated).toBe(0);
+    expect(runOff.resultsByClient[env.clientB].excludedContactsOutOfScope).toBe(0);
+    expect(runOff.resultsByClient[env.clientA].warnings ?? []).not.toEqual(
+      expect.arrayContaining([expect.stringContaining('retained active')])
+    );
+    expect(runOff.resultsByClient[env.clientB].warnings ?? []).not.toEqual(
+      expect.arrayContaining([expect.stringContaining('retained active')])
+    );
+    expect(
+      await db('entra_contact_reconciliation_queue').where({ tenant: env.tenantId })
+    ).toHaveLength(0);
+    expect(
+      await db('entra_contact_link_transitions').where({ tenant: env.tenantId, transition_kind: 'exclusion' })
+    ).toHaveLength(0);
+
+    // Now test disabled shared-mailbox return guard (F028):
+    // Seed three inactive links returning as upstream-disabled shared mailboxes:
+    //   1) person contact with disabled_upstream -> must STAY inactive!
+    //   2) legacy null contact_kind with disabled_upstream -> must STAY inactive!
+    //   3) shared_mailbox contact with disabled_upstream -> MUST reactivate!
+    await db('entra_sync_settings')
+      .where({ tenant: env.tenantId })
+      .update({
+        user_filter_config: JSON.stringify({
+          memberUsersOnly: true,
+          importSharedMailboxes: true,
+          deactivateExcludedContacts: true,
+        }),
+      });
+
+    const personContactId = randomUUID();
+    const legacyNullContactId = randomUUID();
+    const sharedContactId = randomUUID();
+    await db.raw('ALTER TABLE contacts ALTER COLUMN contact_kind DROP NOT NULL');
+    try {
+      await db('contacts').insert([
+        {
+          tenant: env.tenantId,
+          contact_name_id: personContactId,
+          client_id: env.clientA,
+          full_name: 'Pre-Recon Person',
+          email: 'person-mbx@shared.test',
+          contact_kind: 'person',
+          is_inactive: true,
+          entra_sync_status: 'inactive',
+          entra_sync_status_reason: 'disabled_upstream',
+        },
+        {
+          tenant: env.tenantId,
+          contact_name_id: legacyNullContactId,
+          client_id: env.clientA,
+          full_name: 'Legacy Null Kind',
+          email: 'null-mbx@shared.test',
+          contact_kind: null,
+          is_inactive: true,
+          entra_sync_status: 'inactive',
+          entra_sync_status_reason: 'disabled_upstream',
+        },
+        {
+          tenant: env.tenantId,
+          contact_name_id: sharedContactId,
+          client_id: env.clientA,
+          full_name: 'Classified Shared Mailbox',
+          email: 'shared-ok@shared.test',
+          contact_kind: 'shared_mailbox',
+          is_inactive: true,
+          entra_sync_status: 'inactive',
+          entra_sync_status_reason: 'disabled_upstream',
+        },
+      ]);
+      await db('entra_contact_links').insert([
+        {
+          tenant: env.tenantId,
+          link_id: randomUUID(),
+          contact_name_id: personContactId,
+          client_id: env.clientA,
+          entra_tenant_id: env.entraTenantId,
+          entra_object_id: 'obj-ret-person-mbx',
+          is_active: false,
+          link_status: 'inactive',
+        },
+        {
+          tenant: env.tenantId,
+          link_id: randomUUID(),
+          contact_name_id: legacyNullContactId,
+          client_id: env.clientA,
+          entra_tenant_id: env.entraTenantId,
+          entra_object_id: 'obj-ret-null-mbx',
+          is_active: false,
+          link_status: 'inactive',
+        },
+        {
+          tenant: env.tenantId,
+          link_id: randomUUID(),
+          contact_name_id: sharedContactId,
+          client_id: env.clientA,
+          entra_tenant_id: env.entraTenantId,
+          entra_object_id: 'obj-ret-shared-ok',
+          is_active: false,
+          link_status: 'inactive',
+        },
+      ]);
+
+      await runDirectorySync({
+        tenantId: env.tenantId,
+        managedTenantId: env.managedTenantId,
+        snapshot: buildSnapshot(
+          env.managedTenantId,
+          env.entraTenantId,
+          [
+            buildSnapshotUser(env.entraTenantId, 'obj-ret-person-mbx', 'person-mbx@shared.test', {
+              accountEnabled: false,
+              mailboxKind: 'shared',
+            }),
+            buildSnapshotUser(env.entraTenantId, 'obj-ret-null-mbx', 'null-mbx@shared.test', {
+              accountEnabled: false,
+              mailboxKind: 'shared',
+            }),
+            buildSnapshotUser(env.entraTenantId, 'obj-ret-shared-ok', 'shared-ok@shared.test', {
+              accountEnabled: false,
+              mailboxKind: 'shared',
+            }),
+          ],
+          {
+            requestedGroupIds: ['grp-a', 'grp-b'],
+            groupMemberships: {
+              'grp-a': {
+                status: 'known',
+                groupId: 'grp-a',
+                memberObjectIds: ['obj-ret-person-mbx', 'obj-ret-null-mbx', 'obj-ret-shared-ok'],
+                pages: 1,
+              },
+              'grp-b': { status: 'known', groupId: 'grp-b', memberObjectIds: [], pages: 1 },
+            },
+            sharedMailboxes: {
+              status: 'known',
+              mailboxObjectIds: ['obj-ret-person-mbx', 'obj-ret-null-mbx', 'obj-ret-shared-ok'],
+            },
+          }
+        ),
+      });
+
+      expect(
+        (await db('contacts').where({ tenant: env.tenantId, contact_name_id: personContactId }).first()).is_inactive
+      ).toBe(true);
+      expect(
+        (await db('contacts').where({ tenant: env.tenantId, contact_name_id: legacyNullContactId }).first()).is_inactive
+      ).toBe(true);
+      expect(
+        await db('contacts').where({ tenant: env.tenantId, contact_name_id: sharedContactId }).first()
+      ).toMatchObject({
+        is_inactive: false,
+        entra_sync_status: 'active',
+        entra_sync_status_reason: null,
+      });
+    } finally {
+      await db('contacts').whereNull('contact_kind').update({ contact_kind: 'person' });
+      await db.raw('ALTER TABLE contacts ALTER COLUMN contact_kind SET NOT NULL');
+    }
+  }, HOOK_TIMEOUT);
 });

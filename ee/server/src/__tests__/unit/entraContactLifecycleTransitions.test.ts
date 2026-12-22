@@ -12,7 +12,9 @@ import {
 import { toResolverPartitionCriteria } from '@ee/lib/integrations/entra/projection/projectLicenseHolders';
 import {
   ENTRA_SYNC_MANAGED_INACTIVE_REASONS,
+  canReactivateEntraContactOnSync,
   isEntraSyncManagedInactiveReason,
+  isExclusionReasonDeactivatable,
 } from '@ee/lib/integrations/entra/sync/contactTransitionHistory';
 import {
   ENTRA_EXCLUDED_CONTACT_DISCREPANCY_RESOLVED_ACTION,
@@ -594,5 +596,99 @@ describe('S7 lifecycle transition helpers and planner contracts (F025–F028)', 
     });
     expect(res).toEqual({ action: 'noop', deactivated: false, discrepancySurfaced: false });
     expect(knexMock.transaction).not.toHaveBeenCalled();
+  });
+
+  it('treats non-deactivatable exclusions (shared_mailbox, service_account, missing_identity) as strict noops under both deactivateExcludedContacts=true and false', async () => {
+    const knexMock = { transaction: vi.fn() } as any;
+
+    for (const reason of ['shared_mailbox', 'service_account', 'missing_identity'] as const) {
+      expect(isExclusionReasonDeactivatable('excluded', reason)).toBe(false);
+      for (const policy of [true, false]) {
+        const res = await applyEntraContactExclusionWithDb(knexMock, {
+          tenantId: 'tenant-1',
+          managedTenantId: 'managed-1',
+          transition: {
+            kind: 'exclusion',
+            identity: { entraTenantId: 'entra-dir-1', entraObjectId: `u-${reason}` },
+            targetClientId: 'client-a',
+            targetMappingId: 'map-a',
+            targetMappingRevision: 1,
+            priorOwner: {
+              linkId: 'link-1',
+              contactNameId: 'contact-1',
+              clientId: 'client-a',
+              entraTenantId: 'entra-dir-1',
+              entraObjectId: `u-${reason}`,
+              isActive: true,
+              linkStatus: 'active',
+            },
+            unassignedReason: 'excluded',
+            exclusionReason: reason,
+            priorMappingDeactivatePolicy: policy,
+            deactivateExcludedContacts: false,
+            user: makeUser(`u-${reason}`),
+          },
+        });
+        expect(res).toEqual({
+          action: 'noop',
+          deactivated: false,
+          discrepancySurfaced: false,
+        });
+      }
+    }
+
+    expect(knexMock.transaction).not.toHaveBeenCalled();
+  });
+
+  it('canReactivateEntraContactOnSync protects pre-reconciliation person/null contacts from disabled shared-mailbox reactivation', () => {
+    const disabledSharedUser = { accountEnabled: false, mailboxKind: 'shared' as const };
+    const enabledUser = { accountEnabled: true, mailboxKind: null };
+
+    // Disabled shared mailbox MUST NOT reactivate 'person' or legacy-null contact_kind rows.
+    expect(
+      canReactivateEntraContactOnSync(
+        { isInactive: true, entraSyncStatusReason: 'disabled_upstream', contactKind: 'person' },
+        disabledSharedUser
+      )
+    ).toBe(false);
+    expect(
+      canReactivateEntraContactOnSync(
+        { isInactive: true, entraSyncStatusReason: 'disabled_upstream', contactKind: null },
+        disabledSharedUser
+      )
+    ).toBe(false);
+    // Disabled shared mailbox ONLY reactivates explicitly classified shared_mailbox disabled_upstream rows.
+    expect(
+      canReactivateEntraContactOnSync(
+        { isInactive: true, entraSyncStatusReason: 'disabled_upstream', contactKind: 'shared_mailbox' },
+        disabledSharedUser
+      )
+    ).toBe(true);
+    expect(
+      canReactivateEntraContactOnSync(
+        { isInactive: true, entraSyncStatusReason: 'excluded_by_filter', contactKind: 'shared_mailbox' },
+        disabledSharedUser
+      )
+    ).toBe(false);
+    expect(
+      canReactivateEntraContactOnSync(
+        { isInactive: true, entraSyncStatusReason: null, contactKind: 'shared_mailbox' },
+        disabledSharedUser
+      )
+    ).toBe(false);
+
+    // Enabled user reactivates sync-managed reasons, never manual inactivity.
+    expect(
+      canReactivateEntraContactOnSync(
+        { isInactive: true, entraSyncStatusReason: 'transferred_out', contactKind: 'person' },
+        enabledUser
+      )
+    ).toBe(true);
+    expect(
+      canReactivateEntraContactOnSync(
+        { isInactive: true, entraSyncStatusReason: null, contactKind: 'person' },
+        enabledUser
+      )
+    ).toBe(false);
   });
 });

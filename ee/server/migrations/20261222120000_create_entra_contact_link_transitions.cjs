@@ -77,6 +77,18 @@ const truncateStaleCitusLocalHeap = async (knex, tableName) => {
   }
 };
 
+const findRetainedExclusionIndex = async (knex) => {
+  const result = await knex.raw(
+    `SELECT i.indisvalid
+     FROM pg_index i
+     JOIN pg_class c ON c.oid = i.indexrelid
+     WHERE i.indrelid = 'public.${QUEUE_TABLE_NAME}'::regclass
+       AND c.relname = ?`,
+    [RETAINED_EXCLUSION_INDEX_NAME]
+  );
+  return result.rows?.[0] ?? null;
+};
+
 exports.up = async function up(knex) {
   const tableExists = await knex.schema.hasTable(TABLE_NAME);
   if (!tableExists) {
@@ -150,13 +162,34 @@ exports.up = async function up(knex) {
   if (queueExists) {
     await truncateStaleCitusLocalHeap(knex, QUEUE_TABLE_NAME);
 
-    await knex.raw(`
-      CREATE UNIQUE INDEX CONCURRENTLY IF NOT EXISTS ${RETAINED_EXCLUSION_INDEX_NAME}
-      ON ${QUEUE_TABLE_NAME} (tenant, client_id, entra_tenant_id, entra_object_id)
-      WHERE status = 'open'
-        AND client_id IS NOT NULL
-        AND (payload->>'reason') = 'excluded_contact_retained'
-    `);
+    const existingIndex = await findRetainedExclusionIndex(knex);
+    let hasValidIndex = false;
+    if (existingIndex) {
+      if (existingIndex.indisvalid === true) {
+        hasValidIndex = true;
+      } else {
+        await knex.raw(`
+          DROP INDEX CONCURRENTLY IF EXISTS ${RETAINED_EXCLUSION_INDEX_NAME}
+        `);
+      }
+    }
+
+    if (!hasValidIndex) {
+      await knex.raw(`
+        CREATE UNIQUE INDEX CONCURRENTLY IF NOT EXISTS ${RETAINED_EXCLUSION_INDEX_NAME}
+        ON ${QUEUE_TABLE_NAME} (tenant, client_id, entra_tenant_id, entra_object_id)
+        WHERE status = 'open'
+          AND client_id IS NOT NULL
+          AND (payload->>'reason') = 'excluded_contact_retained'
+      `);
+    }
+
+    const verifiedIndex = await findRetainedExclusionIndex(knex);
+    if (!verifiedIndex || verifiedIndex.indisvalid !== true) {
+      throw new Error(
+        `Expected ${RETAINED_EXCLUSION_INDEX_NAME} on public.${QUEUE_TABLE_NAME} to exist and be valid after migration up`
+      );
+    }
   }
 
   const dbUserServer = process.env.DB_USER_SERVER;

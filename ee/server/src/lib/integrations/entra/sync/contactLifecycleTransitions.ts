@@ -16,7 +16,8 @@ import {
   type ExecuteEntraContactTransferResult,
 } from './contactTransferCommand';
 import {
-  isEntraSyncManagedInactiveReason,
+  canReactivateEntraContactOnSync,
+  isExclusionReasonDeactivatable,
   recordEntraContactLinkTransition,
 } from './contactTransitionHistory';
 import type {
@@ -28,19 +29,6 @@ import type {
   EntraSyncTransferTransition,
 } from './syncPlanner';
 import type { EntraSyncUser, EntraSyncUserIssue } from './types';
-import { DEACTIVATABLE_EXCLUSION_REASONS } from './userFilterPipeline';
-
-function isExclusionReasonDeactivatable(
-  unassignedReason: 'excluded' | 'no_matching_rule',
-  exclusionReason: string
-): boolean {
-  if (unassignedReason === 'no_matching_rule') {
-    return true;
-  }
-  return DEACTIVATABLE_EXCLUSION_REASONS.includes(
-    exclusionReason as (typeof DEACTIVATABLE_EXCLUSION_REASONS)[number]
-  );
-}
 
 function entraContactEventKeys(
   user: EntraSyncUser,
@@ -148,9 +136,16 @@ export async function applyEntraContactExclusionWithDb(
     return { action: 'noop', deactivated: false, discrepancySurfaced: false };
   }
 
+  const deactivatable = isExclusionReasonDeactivatable(
+    transition.unassignedReason,
+    transition.exclusionReason
+  );
+  if (!deactivatable) {
+    return { action: 'noop', deactivated: false, discrepancySurfaced: false };
+  }
+
   const shouldDeactivate =
-    transition.deactivateExcludedContacts &&
-    isExclusionReasonDeactivatable(transition.unassignedReason, transition.exclusionReason);
+    transition.deactivateExcludedContacts && transition.priorMappingDeactivatePolicy;
 
   return withTransaction(knex, async (trx) => {
     const db = tenantDb(trx, input.tenantId);
@@ -759,7 +754,15 @@ export async function applyEntraContactReturnWithDb(
       ? String(contactRow.entra_sync_status_reason)
       : null;
     const isInactive = Boolean(contactRow.is_inactive);
-    const canReactivate = isInactive && isEntraSyncManagedInactiveReason(previousReason);
+    const contactKind = contactRow.contact_kind ? String(contactRow.contact_kind) : null;
+    const canReactivate = canReactivateEntraContactOnSync(
+      {
+        isInactive,
+        entraSyncStatusReason: previousReason,
+        contactKind,
+      },
+      input.user
+    );
     const preservedManualInactivity = isInactive && !canReactivate;
 
     const now = trx.fn.now();
@@ -926,13 +929,18 @@ export async function previewEntraContactReturnWithDb(
       contact_name_id: params.priorLink.contactNameId,
       client_id: params.clientId,
     })
-    .first(['is_inactive', 'entra_sync_status_reason']);
+    .first(['is_inactive', 'entra_sync_status_reason', 'contact_kind']);
 
-  const willReactivate =
-    Boolean(contactRow?.is_inactive) &&
-    isEntraSyncManagedInactiveReason(
-      contactRow?.entra_sync_status_reason ? String(contactRow.entra_sync_status_reason) : null
-    );
+  const willReactivate = canReactivateEntraContactOnSync(
+    {
+      isInactive: Boolean(contactRow?.is_inactive),
+      entraSyncStatusReason: contactRow?.entra_sync_status_reason
+        ? String(contactRow.entra_sync_status_reason)
+        : null,
+      contactKind: contactRow?.contact_kind ? String(contactRow.contact_kind) : null,
+    },
+    params.user
+  );
 
   const syncedFieldPatch = buildContactFieldSyncPatch(params.user, params.fieldSyncConfig || {});
   const { phone_numbers, ...directContactPatch } = syncedFieldPatch as Record<string, unknown> & {

@@ -77,6 +77,8 @@ export type {
 export {
   ENTRA_SYNC_MANAGED_INACTIVE_REASONS,
   isEntraSyncManagedInactiveReason,
+  isExclusionReasonDeactivatable,
+  canReactivateEntraContactOnSync,
   recordEntraContactLinkTransition,
   findPriorVerifiedContactInClientFromHistory,
 } from './sync/contactTransitionHistory';

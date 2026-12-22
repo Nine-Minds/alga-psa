@@ -17,8 +17,8 @@ import {
   type EntraContactMatchCandidate,
 } from './contactMatcher';
 import {
+  canReactivateEntraContactOnSync,
   findPriorVerifiedContactInClientFromHistory,
-  isEntraSyncManagedInactiveReason,
   recordEntraContactLinkTransition,
 } from './contactTransitionHistory';
 import type { EntraSyncUser } from './types';
@@ -627,16 +627,18 @@ export async function executeEntraContactTransferWithDb(
           normalizedDestEmail &&
           sourceContactNormalizedEmail === normalizedDestEmail
         ) {
-          await db
-            .table('contacts')
-            .where({
-              contact_name_id: fromContactNameId,
-              client_id: fromClientId,
-            })
-            .update({
-              email: null,
-              updated_at: now,
-            });
+          await trackContactUpdates(trx, input.tenantId, [fromContactNameId], ['email'], () =>
+            db
+              .table('contacts')
+              .where({
+                contact_name_id: fromContactNameId,
+                client_id: fromClientId,
+              })
+              .update({
+                email: null,
+                updated_at: now,
+              })
+          );
           releasedSourceEmail = normalizedDestEmail;
         }
       };
@@ -802,8 +804,17 @@ export async function executeEntraContactTransferWithDb(
         const destReason = destContactRow.entra_sync_status_reason
           ? String(destContactRow.entra_sync_status_reason)
           : null;
-        const canReactivate =
-          Boolean(destContactRow.is_inactive) && isEntraSyncManagedInactiveReason(destReason);
+        const destContactKind = destContactRow.contact_kind
+          ? String(destContactRow.contact_kind)
+          : null;
+        const canReactivate = canReactivateEntraContactOnSync(
+          {
+            isInactive: Boolean(destContactRow.is_inactive),
+            entraSyncStatusReason: destReason,
+            contactKind: destContactKind,
+          },
+          input.user
+        );
 
         const syncedFieldPatch = buildContactFieldSyncPatch(
           input.user,
@@ -1007,9 +1018,14 @@ export async function previewEntraContactTransferDestinationWithDb(
   if (priorBContact) {
     return {
       bucket: 'link',
-      willReactivate:
-        priorBContact.isInactive &&
-        isEntraSyncManagedInactiveReason(priorBContact.entraSyncStatusReason),
+      willReactivate: canReactivateEntraContactOnSync(
+        {
+          isInactive: priorBContact.isInactive,
+          entraSyncStatusReason: priorBContact.entraSyncStatusReason,
+          contactKind: priorBContact.contactKind,
+        },
+        params.user
+      ),
     };
   }
 
@@ -1029,14 +1045,19 @@ export async function previewEntraContactTransferDestinationWithDb(
         contact_name_id: localCandidates[0].contactNameId,
         client_id: params.toClientId,
       })
-      .first(['is_inactive', 'entra_sync_status_reason']);
+      .first(['is_inactive', 'entra_sync_status_reason', 'contact_kind']);
     return {
       bucket: 'link',
-      willReactivate:
-        Boolean(row?.is_inactive) &&
-        isEntraSyncManagedInactiveReason(
-          row?.entra_sync_status_reason ? String(row.entra_sync_status_reason) : null
-        ),
+      willReactivate: canReactivateEntraContactOnSync(
+        {
+          isInactive: Boolean(row?.is_inactive),
+          entraSyncStatusReason: row?.entra_sync_status_reason
+            ? String(row.entra_sync_status_reason)
+            : null,
+          contactKind: row?.contact_kind ? String(row.contact_kind) : null,
+        },
+        params.user
+      ),
     };
   }
   return { bucket: 'create', willReactivate: false };

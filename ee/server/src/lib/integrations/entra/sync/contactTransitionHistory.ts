@@ -2,6 +2,8 @@ import { randomUUID } from 'crypto';
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import { normalizeEntraId } from '../ownership/criteria';
+import type { EntraSyncUser } from './types';
+import { DEACTIVATABLE_EXCLUSION_REASONS } from './userFilterPipeline';
 
 export type EntraContactLinkTransitionKind = 'transfer' | 'exclusion' | 'departure' | 'return';
 
@@ -31,6 +33,68 @@ export function isEntraSyncManagedInactiveReason(
     return false;
   }
   return SYNC_MANAGED_INACTIVE_REASON_SET.has(reason.trim());
+}
+
+/**
+ * Whether an exclusion reason is eligible for deactivation or policy-retained
+ * exclusion discrepancy surfacing. Non-deactivatable exclusions (such as
+ * `shared_mailbox`, `service_account`, or `missing_identity`) are neither
+ * deactivated nor surfaced as retained-exclusion discrepancies.
+ */
+export function isExclusionReasonDeactivatable(
+  unassignedReason: 'excluded' | 'no_matching_rule',
+  exclusionReason: string
+): boolean {
+  if (unassignedReason === 'no_matching_rule') {
+    return true;
+  }
+  return DEACTIVATABLE_EXCLUSION_REASONS.includes(
+    exclusionReason as (typeof DEACTIVATABLE_EXCLUSION_REASONS)[number]
+  );
+}
+
+/**
+ * Shared guard determining whether a returning or transferred-in Entra user may
+ * reactivate an inactive local contact.
+ *
+ * Rules:
+ *   - Active contacts return `false` (no reactivation needed).
+ *   - Manually deactivated contacts (`entraSyncStatusReason` null/empty) NEVER
+ *     reactivate automatically.
+ *   - An upstream-disabled user (`accountEnabled === false`) may ONLY reactivate
+ *     a contact when it is a shared mailbox (`mailboxKind === 'shared'`) whose
+ *     local contact is explicitly classified as `contact_kind === 'shared_mailbox'`
+ *     and was previously disabled upstream (`disabled_upstream`). Pre-reconciliation
+ *     `'person'` or legacy `null` `contact_kind` contacts stay inactive.
+ *   - An upstream-enabled user reactivates only sync-managed inactive reasons
+ *     (`ENTRA_SYNC_MANAGED_INACTIVE_REASONS`).
+ */
+export function canReactivateEntraContactOnSync(
+  contact: {
+    isInactive: boolean;
+    entraSyncStatusReason: string | null | undefined;
+    contactKind?: string | null | undefined;
+  },
+  user: Pick<EntraSyncUser, 'accountEnabled' | 'mailboxKind'>
+): boolean {
+  if (!contact.isInactive) {
+    return false;
+  }
+  const reason =
+    typeof contact.entraSyncStatusReason === 'string'
+      ? contact.entraSyncStatusReason.trim()
+      : '';
+  if (!reason) {
+    return false;
+  }
+  if (!user.accountEnabled) {
+    return (
+      user.mailboxKind === 'shared' &&
+      contact.contactKind === 'shared_mailbox' &&
+      reason === 'disabled_upstream'
+    );
+  }
+  return isEntraSyncManagedInactiveReason(reason);
 }
 
 export interface RecordEntraContactLinkTransitionInput {
