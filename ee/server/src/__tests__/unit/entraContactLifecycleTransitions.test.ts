@@ -667,6 +667,18 @@ describe('S7 lifecycle transition helpers and planner contracts (F025–F028)', 
     ).toBe(true);
     expect(
       canReactivateEntraContactOnSync(
+        { isInactive: true, entraSyncStatusReason: 'excluded_by_filter', contactKind: 'person' },
+        disabledSharedUser
+      )
+    ).toBe(false);
+    expect(
+      canReactivateEntraContactOnSync(
+        { isInactive: true, entraSyncStatusReason: 'excluded_by_filter', contactKind: null },
+        disabledSharedUser
+      )
+    ).toBe(false);
+    expect(
+      canReactivateEntraContactOnSync(
         { isInactive: true, entraSyncStatusReason: 'excluded_by_filter', contactKind: 'shared_mailbox' },
         disabledSharedUser
       )
@@ -679,6 +691,12 @@ describe('S7 lifecycle transition helpers and planner contracts (F025–F028)', 
     ).toBe(false);
 
     // Enabled user reactivates sync-managed reasons, never manual inactivity.
+    expect(
+      canReactivateEntraContactOnSync(
+        { isInactive: true, entraSyncStatusReason: 'excluded_by_filter', contactKind: 'person' },
+        enabledUser
+      )
+    ).toBe(true);
     expect(
       canReactivateEntraContactOnSync(
         { isInactive: true, entraSyncStatusReason: 'transferred_out', contactKind: 'person' },

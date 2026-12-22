@@ -17,6 +17,7 @@ import {
 } from './contactLinkRepository';
 import type { EntraSyncUser } from './types';
 import { buildContactFieldSyncPatch, buildEntraContactPhoneNumbers } from './contactFieldSync';
+import { canReactivateEntraContactOnSync } from './contactTransitionHistory';
 
 export interface EntraLinkedContactResult {
   action: 'linked';
@@ -387,27 +388,60 @@ export async function reactivateExcludedEntraContact(
   tenantId: string,
   clientId: string,
   contactNameId: string,
-  dryRun: boolean
+  dryRun: boolean,
+  user: Pick<EntraSyncUser, 'accountEnabled' | 'mailboxKind'>
 ): Promise<boolean> {
   const scopedClientId = requireClientId(clientId, 'reactivate an excluded Entra contact');
+  const filterWhere = {
+    contact_name_id: contactNameId,
+    client_id: scopedClientId,
+    is_inactive: true,
+    entra_sync_status_reason: 'excluded_by_filter',
+  };
+  const selectColumns = [
+    'contact_name_id',
+    'client_id',
+    'is_inactive',
+    'entra_sync_status_reason',
+    'contact_kind',
+  ];
   return runWithTenant(tenantId, async () => {
     const { knex } = await createTenantKnex();
-    const db = tenantDb(knex, tenantId);
-    const query = db.table('contacts').where({
-      contact_name_id: contactNameId,
-      client_id: scopedClientId,
-      entra_sync_status_reason: 'excluded_by_filter',
-    });
-    if (dryRun) return Boolean(await query.first('contact_name_id'));
+    if (dryRun) {
+      const contact = await tenantDb(knex, tenantId)
+        .table('contacts')
+        .where(filterWhere)
+        .first(selectColumns);
+      if (!contact) return false;
+      return canReactivateEntraContactOnSync(
+        {
+          isInactive: Boolean(contact.is_inactive),
+          entraSyncStatusReason: contact.entra_sync_status_reason ?? null,
+          contactKind: contact.contact_kind ?? null,
+        },
+        user
+      );
+    }
     return withTransaction(knex, (trx) =>
       trackContactUpdates(trx, tenantId, [contactNameId], ['is_inactive'], async () => {
-        const changed = await tenantDb(trx, tenantId)
+        const db = tenantDb(trx, tenantId);
+        const contact = await db.table('contacts').where(filterWhere).first(selectColumns);
+        if (
+          !contact ||
+          !canReactivateEntraContactOnSync(
+            {
+              isInactive: Boolean(contact.is_inactive),
+              entraSyncStatusReason: contact.entra_sync_status_reason ?? null,
+              contactKind: contact.contact_kind ?? null,
+            },
+            user
+          )
+        ) {
+          return false;
+        }
+        const changed = await db
           .table('contacts')
-          .where({
-            contact_name_id: contactNameId,
-            client_id: scopedClientId,
-            entra_sync_status_reason: 'excluded_by_filter',
-          })
+          .where(filterWhere)
           .update({
             is_inactive: false,
             entra_account_enabled: true,

@@ -1668,6 +1668,422 @@ describe('Entra contact lifecycle transitions: transfers, exclusions, departures
     }
   }, HOOK_TIMEOUT);
 
+  it('S7 repair: excluded_by_filter contacts stay inactive across return, transfer, and subsequent unchanged syncs for disabled shared mailboxes while enabled users reactivate', async () => {
+    const env = await seedTwoClientSharedDirectory();
+    await db('entra_sync_settings')
+      .where({ tenant: env.tenantId })
+      .update({
+        user_filter_config: JSON.stringify({
+          memberUsersOnly: true,
+          importSharedMailboxes: true,
+          deactivateExcludedContacts: true,
+        }),
+      });
+
+    const retPersonId = randomUUID();
+    const retNullId = randomUUID();
+    const retSharedId = randomUUID();
+    const xferSrcPersonId = randomUUID();
+    const xferSrcNullId = randomUUID();
+    const xferDstPersonId = randomUUID();
+    const xferDstNullId = randomUUID();
+    const enabledSameOwnerId = randomUUID();
+
+    await db.raw('ALTER TABLE contacts ALTER COLUMN contact_kind DROP NOT NULL');
+    try {
+      await db('contacts').insert([
+        {
+          tenant: env.tenantId,
+          contact_name_id: retPersonId,
+          client_id: env.clientA,
+          full_name: 'Excluded Return Person',
+          email: 'excl-ret-person@shared.test',
+          contact_kind: 'person',
+          is_inactive: true,
+          entra_sync_status: 'inactive',
+          entra_sync_status_reason: 'excluded_by_filter',
+        },
+        {
+          tenant: env.tenantId,
+          contact_name_id: retNullId,
+          client_id: env.clientA,
+          full_name: 'Excluded Return Null Kind',
+          email: 'excl-ret-null@shared.test',
+          contact_kind: null,
+          is_inactive: true,
+          entra_sync_status: 'inactive',
+          entra_sync_status_reason: 'excluded_by_filter',
+        },
+        {
+          tenant: env.tenantId,
+          contact_name_id: retSharedId,
+          client_id: env.clientA,
+          full_name: 'Excluded Return Shared Mailbox',
+          email: 'excl-ret-shared@shared.test',
+          contact_kind: 'shared_mailbox',
+          is_inactive: true,
+          entra_sync_status: 'inactive',
+          entra_sync_status_reason: 'excluded_by_filter',
+        },
+      ]);
+      await db('entra_contact_links').insert([
+        {
+          tenant: env.tenantId,
+          link_id: randomUUID(),
+          contact_name_id: retPersonId,
+          client_id: env.clientA,
+          entra_tenant_id: env.entraTenantId,
+          entra_object_id: 'obj-excl-ret-person',
+          is_active: false,
+          link_status: 'inactive',
+        },
+        {
+          tenant: env.tenantId,
+          link_id: randomUUID(),
+          contact_name_id: retNullId,
+          client_id: env.clientA,
+          entra_tenant_id: env.entraTenantId,
+          entra_object_id: 'obj-excl-ret-null',
+          is_active: false,
+          link_status: 'inactive',
+        },
+        {
+          tenant: env.tenantId,
+          link_id: randomUUID(),
+          contact_name_id: retSharedId,
+          client_id: env.clientA,
+          entra_tenant_id: env.entraTenantId,
+          entra_object_id: 'obj-excl-ret-shared',
+          is_active: false,
+          link_status: 'inactive',
+        },
+      ]);
+
+      const returnSnapshot = buildSnapshot(
+        env.managedTenantId,
+        env.entraTenantId,
+        [
+          buildSnapshotUser(env.entraTenantId, 'obj-excl-ret-person', 'excl-ret-person@shared.test', {
+            accountEnabled: false,
+            mailboxKind: 'shared',
+          }),
+          buildSnapshotUser(env.entraTenantId, 'obj-excl-ret-null', 'excl-ret-null@shared.test', {
+            accountEnabled: false,
+            mailboxKind: 'shared',
+          }),
+          buildSnapshotUser(env.entraTenantId, 'obj-excl-ret-shared', 'excl-ret-shared@shared.test', {
+            accountEnabled: false,
+            mailboxKind: 'shared',
+          }),
+        ],
+        {
+          requestedGroupIds: ['grp-a', 'grp-b'],
+          groupMemberships: {
+            'grp-a': {
+              status: 'known',
+              groupId: 'grp-a',
+              memberObjectIds: ['obj-excl-ret-person', 'obj-excl-ret-null', 'obj-excl-ret-shared'],
+              pages: 1,
+            },
+            'grp-b': { status: 'known', groupId: 'grp-b', memberObjectIds: [], pages: 1 },
+          },
+          sharedMailboxes: {
+            status: 'known',
+            mailboxObjectIds: ['obj-excl-ret-person', 'obj-excl-ret-null', 'obj-excl-ret-shared'],
+          },
+        }
+      );
+
+      // Run 1 = return transition; Run 2 & Run 3 = unchanged same-owner syncs via syncEngine/reactivateExcludedEntraContact.
+      for (const runIndex of [1, 2, 3]) {
+        if (runIndex === 2) {
+          const dryRunSameOwner = await runDirectorySync({
+            tenantId: env.tenantId,
+            managedTenantId: env.managedTenantId,
+            snapshot: returnSnapshot,
+            dryRun: true,
+          });
+          expect(dryRunSameOwner.resultsByClient[env.clientA].counters.updated).toBe(0);
+          expect(dryRunSameOwner.resultsByClient[env.clientA].preview?.map((p) => p.bucket)).toEqual([
+            'no_change',
+            'no_change',
+            'no_change',
+          ]);
+        }
+
+        const runResult = await runDirectorySync({
+          tenantId: env.tenantId,
+          managedTenantId: env.managedTenantId,
+          snapshot: returnSnapshot,
+        });
+        expect(runResult.resultsByClient[env.clientA].counters.updated).toBe(0);
+
+        expect(
+          await db('contacts').where({ tenant: env.tenantId, contact_name_id: retPersonId }).first()
+        ).toMatchObject({
+          is_inactive: true,
+          contact_kind: 'person',
+          entra_sync_status_reason: 'excluded_by_filter',
+        });
+        expect(
+          await db('contacts').where({ tenant: env.tenantId, contact_name_id: retNullId }).first()
+        ).toMatchObject({
+          is_inactive: true,
+          contact_kind: null,
+          entra_sync_status_reason: 'excluded_by_filter',
+        });
+        expect(
+          await db('contacts').where({ tenant: env.tenantId, contact_name_id: retSharedId }).first()
+        ).toMatchObject({
+          is_inactive: true,
+          contact_kind: 'shared_mailbox',
+          entra_sync_status_reason: 'excluded_by_filter',
+        });
+      }
+
+      // Transfer path (Client B -> Client A reusing inactive excluded_by_filter Client A contacts)
+      // followed by unchanged same-owner sync.
+      await db('contacts').insert([
+        {
+          tenant: env.tenantId,
+          contact_name_id: xferSrcPersonId,
+          client_id: env.clientB,
+          full_name: 'Excluded Xfer Src Person',
+          email: 'excl-xfer-src-person@shared.test',
+          contact_kind: 'person',
+          is_inactive: false,
+        },
+        {
+          tenant: env.tenantId,
+          contact_name_id: xferSrcNullId,
+          client_id: env.clientB,
+          full_name: 'Excluded Xfer Src Null',
+          email: 'excl-xfer-src-null@shared.test',
+          contact_kind: 'person',
+          is_inactive: false,
+        },
+        {
+          tenant: env.tenantId,
+          contact_name_id: xferDstPersonId,
+          client_id: env.clientA,
+          full_name: 'Excluded Xfer Dst Person',
+          email: 'excl-xfer-person@shared.test',
+          contact_kind: 'person',
+          is_inactive: true,
+          entra_sync_status: 'inactive',
+          entra_sync_status_reason: 'excluded_by_filter',
+        },
+        {
+          tenant: env.tenantId,
+          contact_name_id: xferDstNullId,
+          client_id: env.clientA,
+          full_name: 'Excluded Xfer Dst Null',
+          email: 'excl-xfer-null@shared.test',
+          contact_kind: null,
+          is_inactive: true,
+          entra_sync_status: 'inactive',
+          entra_sync_status_reason: 'excluded_by_filter',
+        },
+      ]);
+      await db('entra_contact_links').insert([
+        {
+          tenant: env.tenantId,
+          link_id: randomUUID(),
+          contact_name_id: xferSrcPersonId,
+          client_id: env.clientB,
+          entra_tenant_id: env.entraTenantId,
+          entra_object_id: 'obj-excl-xfer-person',
+          is_active: true,
+          link_status: 'active',
+        },
+        {
+          tenant: env.tenantId,
+          link_id: randomUUID(),
+          contact_name_id: xferSrcNullId,
+          client_id: env.clientB,
+          entra_tenant_id: env.entraTenantId,
+          entra_object_id: 'obj-excl-xfer-null',
+          is_active: true,
+          link_status: 'active',
+        },
+      ]);
+
+      const transferSnapshot = buildSnapshot(
+        env.managedTenantId,
+        env.entraTenantId,
+        [
+          buildSnapshotUser(env.entraTenantId, 'obj-excl-ret-person', 'excl-ret-person@shared.test', {
+            accountEnabled: false,
+            mailboxKind: 'shared',
+          }),
+          buildSnapshotUser(env.entraTenantId, 'obj-excl-ret-null', 'excl-ret-null@shared.test', {
+            accountEnabled: false,
+            mailboxKind: 'shared',
+          }),
+          buildSnapshotUser(env.entraTenantId, 'obj-excl-ret-shared', 'excl-ret-shared@shared.test', {
+            accountEnabled: false,
+            mailboxKind: 'shared',
+          }),
+          buildSnapshotUser(env.entraTenantId, 'obj-excl-xfer-person', 'excl-xfer-person@shared.test', {
+            accountEnabled: false,
+            mailboxKind: 'shared',
+          }),
+          buildSnapshotUser(env.entraTenantId, 'obj-excl-xfer-null', 'excl-xfer-null@shared.test', {
+            accountEnabled: false,
+            mailboxKind: 'shared',
+          }),
+        ],
+        {
+          requestedGroupIds: ['grp-a', 'grp-b'],
+          groupMemberships: {
+            'grp-a': {
+              status: 'known',
+              groupId: 'grp-a',
+              memberObjectIds: [
+                'obj-excl-ret-person',
+                'obj-excl-ret-null',
+                'obj-excl-ret-shared',
+                'obj-excl-xfer-person',
+                'obj-excl-xfer-null',
+              ],
+              pages: 1,
+            },
+            'grp-b': { status: 'known', groupId: 'grp-b', memberObjectIds: [], pages: 1 },
+          },
+          sharedMailboxes: {
+            status: 'known',
+            mailboxObjectIds: [
+              'obj-excl-ret-person',
+              'obj-excl-ret-null',
+              'obj-excl-ret-shared',
+              'obj-excl-xfer-person',
+              'obj-excl-xfer-null',
+            ],
+          },
+        }
+      );
+
+      // Run 1 applies the transfer; Run 2 is an unchanged same-owner sync through syncEngine.
+      for (const runIndex of [1, 2]) {
+        if (runIndex === 2) {
+          const dryRunAfterTransfer = await runDirectorySync({
+            tenantId: env.tenantId,
+            managedTenantId: env.managedTenantId,
+            snapshot: transferSnapshot,
+            dryRun: true,
+          });
+          expect(dryRunAfterTransfer.resultsByClient[env.clientA].counters.updated).toBe(0);
+        }
+
+        const transferRun = await runDirectorySync({
+          tenantId: env.tenantId,
+          managedTenantId: env.managedTenantId,
+          snapshot: transferSnapshot,
+        });
+        if (runIndex === 2) {
+          expect(transferRun.resultsByClient[env.clientA].counters.updated).toBe(0);
+        }
+
+        expect(
+          await db('contacts').where({ tenant: env.tenantId, contact_name_id: xferDstPersonId }).first()
+        ).toMatchObject({
+          is_inactive: true,
+          contact_kind: 'person',
+          entra_sync_status_reason: 'excluded_by_filter',
+        });
+        expect(
+          await db('contacts').where({ tenant: env.tenantId, contact_name_id: xferDstNullId }).first()
+        ).toMatchObject({
+          is_inactive: true,
+          contact_kind: null,
+          entra_sync_status_reason: 'excluded_by_filter',
+        });
+      }
+
+      // Legitimate reactivation still works when the Entra user is enabled upstream (accountEnabled: true)
+      // on the same-owner sync path (exercising reactivateExcludedEntraContact in both dry-run and live runs).
+      await db('contacts').insert({
+        tenant: env.tenantId,
+        contact_name_id: enabledSameOwnerId,
+        client_id: env.clientA,
+        full_name: 'Excluded Enabled User',
+        email: 'excl-enabled-user@shared.test',
+        contact_kind: 'person',
+        is_inactive: true,
+        entra_sync_status: 'inactive',
+        entra_sync_status_reason: 'excluded_by_filter',
+      });
+      await db('entra_contact_links').insert({
+        tenant: env.tenantId,
+        link_id: randomUUID(),
+        contact_name_id: enabledSameOwnerId,
+        client_id: env.clientA,
+        entra_tenant_id: env.entraTenantId,
+        entra_object_id: 'obj-excl-enabled-user',
+        is_active: true,
+        link_status: 'active',
+      });
+
+      const enabledSnapshot = buildSnapshot(
+        env.managedTenantId,
+        env.entraTenantId,
+        [
+          buildSnapshotUser(env.entraTenantId, 'obj-excl-enabled-user', 'excl-enabled-user@shared.test', {
+            accountEnabled: true,
+          }),
+          buildSnapshotUser(env.entraTenantId, 'obj-excl-ret-person', 'excl-ret-person@shared.test', {
+            accountEnabled: true,
+          }),
+        ],
+        {
+          requestedGroupIds: ['grp-a', 'grp-b'],
+          groupMemberships: {
+            'grp-a': {
+              status: 'known',
+              groupId: 'grp-a',
+              memberObjectIds: ['obj-excl-enabled-user', 'obj-excl-ret-person'],
+              pages: 1,
+            },
+            'grp-b': { status: 'known', groupId: 'grp-b', memberObjectIds: [], pages: 1 },
+          },
+          sharedMailboxes: {
+            status: 'known',
+            mailboxObjectIds: [],
+          },
+        }
+      );
+
+      const enabledDryRun = await runDirectorySync({
+        tenantId: env.tenantId,
+        managedTenantId: env.managedTenantId,
+        snapshot: enabledSnapshot,
+        dryRun: true,
+      });
+      expect(enabledDryRun.resultsByClient[env.clientA].counters.updated).toBe(2);
+
+      const enabledLiveRun = await runDirectorySync({
+        tenantId: env.tenantId,
+        managedTenantId: env.managedTenantId,
+        snapshot: enabledSnapshot,
+      });
+      expect(enabledLiveRun.resultsByClient[env.clientA].counters.updated).toBe(2);
+
+      for (const reactivatedId of [enabledSameOwnerId, retPersonId]) {
+        expect(
+          await db('contacts').where({ tenant: env.tenantId, contact_name_id: reactivatedId }).first()
+        ).toMatchObject({
+          is_inactive: false,
+          entra_account_enabled: true,
+          entra_sync_status: 'active',
+          entra_sync_status_reason: null,
+        });
+      }
+    } finally {
+      await db('contacts').whereNull('contact_kind').update({ contact_kind: 'person' });
+      await db.raw('ALTER TABLE contacts ALTER COLUMN contact_kind SET NOT NULL');
+    }
+  }, HOOK_TIMEOUT);
+
   it('S7 repair: directory-scoped ownership_conflict dismissal succeeds while manual link/create and mismatched clientId reject', async () => {
     const env = await seedTwoClientSharedDirectory();
     const contactAId = randomUUID();

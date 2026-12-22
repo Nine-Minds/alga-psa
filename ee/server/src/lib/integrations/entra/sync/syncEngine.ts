@@ -280,7 +280,8 @@ async function syncOneEntraUser(
         input.tenantId,
         input.clientId,
         candidates[0].contactNameId,
-        true
+        true,
+        userWithEntitlement
       );
       const wouldRecoverSharedMailbox = userWithEntitlement.mailboxKind === 'shared'
         && await reactivateDisabledSharedMailboxContact(
@@ -316,7 +317,8 @@ async function syncOneEntraUser(
         input.tenantId,
         input.clientId,
         linkedContact.contactNameId,
-        false
+        false,
+        userWithEntitlement
       );
       if (linkedContact.fieldsUpdated || linkedContact.recovered || reactivatedExcluded) counters.increment('updated');
       const eligibility = evaluateClientPortalProvisioningEligibility(
@@ -400,7 +402,8 @@ async function syncOneEntraUser(
         input.tenantId,
         input.clientId,
         createdContact.contactNameId,
-        false
+        false,
+        userWithEntitlement
       );
       if (createdContact.fieldsUpdated || createdContact.recovered || reactivatedExcluded) {
         counters.increment('updated');
