@@ -2,6 +2,7 @@
 import React from 'react';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import german from '../../../../public/locales/de/msp/settings.json';
 import type { MigrationJobDetails, TenantImportReport, TenantImportReview, TenantImportStage, TransferGap } from '@/lib/migrations/types';
 import type { TenantImportView } from '@/lib/migrations/tenantImportActions';
 
@@ -33,7 +34,7 @@ const gaps: TransferGap[] = [
 const review = (over: Partial<TenantImportReview> = {}): TenantImportReview => ({
   state: 'ready', digest: 'a', packageId: 'p', exportedAt: '2026-12-20T10:00:00.000Z', fingerprint: 'print', counts: { tickets: 12 }, gaps, blockers: [], found: [],
   people: { arriving: 4, matched: ['kim@example.test'], activeElsewhere: ['robin@example.test'] },
-  duplicates: [{ area: 'organizations', count: 1, names: ['Acme'] }], rolesChanging: ['Technician'], ...over,
+  duplicates: [{ area: 'organizations', count: 1, names: ['Acme'] }], rolesChanging: [{ name: 'Technician', side: 'staff' }], ...over,
 });
 const report: TenantImportReport = {
   sha256: 'a', packageId: 'p', counts: { tickets: 12 }, currencies: { USD: { total: '10500', tax: '500', paid: '3500', appliedCredit: '1000', outstanding: '6000' } },
@@ -74,6 +75,17 @@ describe('the screens of a full tenant import', () => {
     fireEvent.click(await waitFor(() => button('tenant-import-start-dialog-confirm')!));
     await waitFor(() => expect(actions.startTenantImport).toHaveBeenCalledWith('job', { fingerprint: 'print', acceptGaps: true }));
     await waitFor(() => expect(changed).toHaveBeenCalled());
+  });
+
+  it('names the side of a client-portal role in the language of the reader, and still shows roles stored as text', async () => {
+    const inGerman = (key: string, options?: { defaultValue: string; [name: string]: unknown }) => {
+      const text = key.split('.').reduce<unknown>((node, part) => (node as Record<string, unknown> | undefined)?.[part], german);
+      return t(key, { ...options, defaultValue: typeof text === 'string' ? text : options?.defaultValue ?? key });
+    };
+    useTranslation.mockReturnValue({ t: inGerman, i18n: { language: 'de' } });
+    await show('review', { review: review({ rolesChanging: [{ name: 'Technician', side: 'staff' }, { name: 'Finance', side: 'client_portal' }, 'Dispatcher'] }) });
+    expect(said()).toContain('kann sich dadurch ändern: Technician, Finance (Kundenportal), Dispatcher. Die Rolle Admin');
+    expect(said()).not.toContain('client portal');
   });
 
   it('offers no action to somebody who may only read', async () => {

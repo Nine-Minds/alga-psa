@@ -15,7 +15,7 @@ import {
   confirmTenantImport, getTenantImport, recheckTenantImport, resumeTenantImport, startTenantImport,
   type TenantImportResult, type TenantImportView,
 } from '@/lib/migrations/tenantImportActions';
-import { MIGRATION_PHASE_ORDER, type MigrationJobDetails, type NamedRecords, type TenantImportReport, type TenantImportStop, type TransferGap } from '@/lib/migrations/types';
+import { MIGRATION_PHASE_ORDER, type MigrationJobDetails, type NamedRecords, type TenantImportReport, type TenantImportReview, type TenantImportStop, type TransferGap } from '@/lib/migrations/types';
 import { TENANT_IMPORT_CHANGED } from './TenantImportBanner';
 import {
   exportExclusionDetailMessage, formatMigrationCount, formatMigrationTimestamp, migrationFailureMessage,
@@ -73,6 +73,9 @@ const TenantImportPanel = ({ details, onStateChanged }: TenantImportPanelProps):
   const { review, report, canManage } = view;
   const count = (value: number) => formatMigrationCount(value, i18n.language);
   const when = (value: string | null | undefined) => formatMigrationTimestamp(value, i18n.language);
+  const roleName = (role: TenantImportReview['rolesChanging'][number]) => typeof role === 'string' ? role
+    : role.side === 'client_portal' ? t('importExport.tenantImport.review.portalRole', { defaultValue: '{{name}} (client portal)', name: role.name })
+      : role.name;
   const onHold = review?.blockers.length === 1 && review.blockers[0].code === 'TENANT_SUSPENDED';
   const recheck = canManage && (
     <Button id="tenant-import-recheck-button" variant="outline" disabled={busy} onClick={() => void run(() => recheckTenantImport(migrationJobId))}>
@@ -143,7 +146,7 @@ const TenantImportPanel = ({ details, onStateChanged }: TenantImportPanelProps):
                 <li>{t('importExport.tenantImport.review.activeElsewhere', { defaultValue: 'Still active in another workspace. Deactivate them there before you activate them here: {{names}}.', names: review.people.activeElsewhere.join(', ') })}</li>
               )}
               {review.rolesChanging.length > 0 && (
-                <li>{t('importExport.tenantImport.review.roles', { defaultValue: 'These roles take the permissions they had in the exported workspace, so the access of people who hold them here can change: {{names}}. The Admin role and your own roles only gain permissions.', names: review.rolesChanging.join(', ') })}</li>
+                <li>{t('importExport.tenantImport.review.roles', { defaultValue: 'These roles take the permissions they had in the exported workspace, so the access of people who hold them here can change: {{names}}. The Admin role and your own roles only gain permissions.', names: review.rolesChanging.map(roleName).join(', ') })}</li>
               )}
             </ul>
           </Section>

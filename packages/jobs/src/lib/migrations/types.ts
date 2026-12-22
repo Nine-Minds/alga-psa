@@ -452,6 +452,12 @@ export const REVIEW_REPORT = 'transfer_review';
 export const BASELINE_REPORT = 'transfer_baseline';
 export const CONFIRMATION_REPORT = 'activation';
 
+/** A role by its name, and whose it is: the screen has the words for the side. */
+export interface ReviewedRole {
+  name: string;
+  side: 'staff' | 'client_portal';
+}
+
 /** `transfer_review`: what an admin reads before a whole-tenant import starts. */
 export interface TenantImportReview {
   state: 'ready' | 'not_fresh' | 'blocked';
@@ -475,8 +481,8 @@ export interface TenantImportReview {
   };
   /** Records that will exist twice under one name. */
   duplicates: NamedRecords[];
-  /** Roles of this tenant whose permissions become the source's. */
-  rolesChanging: string[];
+  /** Roles of this tenant whose permissions become the source's. Reviews stored earlier hold them as text. */
+  rolesChanging: Array<ReviewedRole | string>;
 }
 
 /** `transfer` on a tenant admin's import: what was restored, and everything that was not. */

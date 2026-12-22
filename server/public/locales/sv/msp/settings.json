@@ -3986,6 +3986,7 @@
         "matched": "Har redan ett konto här. Det lämnas som det är och tar över deras importerade arbete: {{names}}.",
         "activeElsewhere": "Fortfarande aktiva i en annan arbetsyta. Inaktivera dem där innan du aktiverar dem här: {{names}}.",
         "roles": "De här rollerna får de behörigheter de hade i den exporterade arbetsytan, så åtkomsten för dem som har rollerna här kan ändras: {{names}}. Rollen Admin och dina egna roller får bara fler behörigheter.",
+        "portalRole": "{{name}} (kundportal)",
         "duplicates": "Möjliga dubbletter",
         "duplicatesText": "De här namnen finns redan här. Båda posterna behålls; inget slås ihop utifrån namn.",
         "before": "Innan du börjar",

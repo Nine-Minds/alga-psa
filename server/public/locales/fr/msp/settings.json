@@ -3986,6 +3986,7 @@
         "matched": "Ont déjà un compte ici, qui reste tel quel et reprend leur travail importé : {{names}}.",
         "activeElsewhere": "Encore actives dans un autre espace de travail. Désactivez-les là-bas avant de les activer ici : {{names}}.",
         "roles": "Ces rôles prennent les autorisations qu’ils avaient dans l’espace de travail exporté ; l’accès des personnes qui les ont ici peut donc changer : {{names}}. Le rôle Admin et vos propres rôles ne font que gagner des autorisations.",
+        "portalRole": "{{name}} (portail client)",
         "duplicates": "Doublons possibles",
         "duplicatesText": "Ces noms existent déjà ici. Les deux enregistrements sont conservés ; rien n’est fusionné d’après le nom.",
         "before": "Avant de commencer",

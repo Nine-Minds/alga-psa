@@ -3986,6 +3986,7 @@
         "matched": "Haben hier bereits ein Konto; es bleibt unverändert und übernimmt ihre importierte Arbeit: {{names}}.",
         "activeElsewhere": "Noch in einem anderen Arbeitsbereich aktiv. Deaktivieren Sie sie dort, bevor Sie sie hier aktivieren: {{names}}.",
         "roles": "Diese Rollen erhalten die Berechtigungen aus dem exportierten Arbeitsbereich. Der Zugriff von Personen, die sie hier haben, kann sich dadurch ändern: {{names}}. Die Rolle Admin und Ihre eigenen Rollen erhalten nur Berechtigungen hinzu.",
+        "portalRole": "{{name}} (Kundenportal)",
         "duplicates": "Mögliche Duplikate",
         "duplicatesText": "Diese Namen gibt es hier bereits. Beide Datensätze bleiben erhalten; nach Namen wird nichts zusammengeführt.",
         "before": "Bevor Sie beginnen",

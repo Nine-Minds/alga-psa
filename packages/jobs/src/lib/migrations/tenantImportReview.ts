@@ -6,7 +6,7 @@ import type { AmpEntityType } from '@alga-psa/migration-spec';
 import { findOwnWork } from './tenantImportFreshness';
 import { changedOnArrival, sortedGaps } from './transferBlockers';
 import { preflightWorkspaceTransfer } from './workspaceTransferPreflight';
-import { REVIEW_REPORT, type NamedRecords, type TenantImportReview } from './types';
+import { REVIEW_REPORT, type NamedRecords, type ReviewedRole, type TenantImportReview } from './types';
 
 const folded = (value: unknown): string => String(value ?? '').trim().toLowerCase();
 /** Rows an admin is shown by name; the count beside them is always the whole number. */
@@ -121,7 +121,7 @@ async function activeInAnotherTenant(knex: Knex, tenant: string, emails: string[
  * the roles of whoever starts the import, which the screen says: it need not be who uploaded the package.
  */
 async function rolesChanging(knex: Knex, tenant: string,
-  rows: (entity: AmpEntityType) => Iterable<Record<string, unknown>>): Promise<string[]> {
+  rows: (entity: AmpEntityType) => Iterable<Record<string, unknown>>): Promise<ReviewedRole[]> {
   const own = tenantDb(knex, tenant);
   const side = (msp: unknown, client: unknown) => `${msp === true || msp === 1}/${client === true || client === 1}`;
   const permissions = new Map<string, string>();
@@ -135,7 +135,7 @@ async function rolesChanging(knex: Knex, tenant: string,
     .map(row => [row.permission_id, `${row.resource}:${row.action}:${side(row.msp, row.client)}`]));
   const known = new Set(catalog.values());
   const roles = await own.table('roles').whereNull('managed_by').select('role_id', 'role_name', 'msp', 'client');
-  const changing: string[] = [];
+  const changing: ReviewedRole[] = [];
   // Paired as the import pairs them: the role spelled the same first, and one that is spelled otherwise only when no other is.
   const incoming = [...rows('roles')], paired = new Set<string>();
   const sameSide = (existing: Record<string, unknown>, row: Record<string, unknown>) => side(existing.msp, existing.client) === side(row.internal, row.external);
@@ -149,7 +149,7 @@ async function rolesChanging(knex: Knex, tenant: string,
     const here = new Set((await own.table('role_permissions').where({ role_id: role.role_id }).pluck('permission_id')).map(id => catalog.get(id)));
     const there = new Set([...(packaged.get(String(row.package_record_id)) ?? [])].filter(permission => known.has(permission)));
     if ([...there].some(permission => !here.has(permission)) || (!gainsOnly && [...here].some(permission => permission && !there.has(permission)))) {
-      changing.push(role.msp ? String(role.role_name) : `${role.role_name} (client portal)`);
+      changing.push({ name: String(role.role_name), side: role.msp ? 'staff' : 'client_portal' });
     }
   }
   return changing;

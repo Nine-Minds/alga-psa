@@ -3986,6 +3986,7 @@
         "matched": "Already have an account here, which stays as it is and takes over their imported work: {{names}}.",
         "activeElsewhere": "Still active in another workspace. Deactivate them there before you activate them here: {{names}}.",
         "roles": "These roles take the permissions they had in the exported workspace, so the access of people who hold them here can change: {{names}}. The Admin role and your own roles only gain permissions.",
+        "portalRole": "{{name}} (client portal)",
         "duplicates": "Possible duplicates",
         "duplicatesText": "These names exist here already. Both records are kept; nothing is merged by name.",
         "before": "Before you start",

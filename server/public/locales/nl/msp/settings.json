@@ -3986,6 +3986,7 @@
         "matched": "Hebben hier al een account; dat blijft zoals het is en neemt hun geïmporteerde werk over: {{names}}.",
         "activeElsewhere": "Nog actief in een andere werkruimte. Deactiveer ze daar voordat u ze hier activeert: {{names}}.",
         "roles": "Deze rollen krijgen de rechten die ze in de geëxporteerde werkruimte hadden, dus de toegang van personen die ze hier hebben kan veranderen: {{names}}. De rol Admin en uw eigen rollen krijgen er alleen rechten bij.",
+        "portalRole": "{{name}} (klantenportaal)",
         "duplicates": "Mogelijke duplicaten",
         "duplicatesText": "Deze namen bestaan hier al. Beide records blijven behouden; er wordt niets op naam samengevoegd.",
         "before": "Voordat u begint",

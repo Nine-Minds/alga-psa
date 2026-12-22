@@ -445,7 +445,7 @@ describe('a tenant admin restores a full export into their own new tenant', () =
     expect(review!.duplicates).toEqual(expect.arrayContaining([
       { area: 'organizations', count: 2, names: expect.arrayContaining(['Customer organization', 'Moving MSP']) },
       { area: 'contacts', count: 1, names: ['Customer Contact'] }, { area: 'services', count: 1, names: ['Support hour'] }, { area: 'teams', count: 1, names: ['Service desk'] }]));
-    expect(review!.rolesChanging).toEqual(['Technician']);
+    expect(review!.rolesChanging).toEqual([{ name: 'Technician', side: 'staff' }]);
 
     // The steps of an ordinary import do not start this one, and the start needs the admin's word.
     await expect(executeMigrationJob(migrationJobId)).rejects.toThrow();

@@ -4004,6 +4004,7 @@
         "matched": "Mają tu już konto, które pozostaje bez zmian i przejmuje ich zaimportowaną pracę: {{names}}.",
         "activeElsewhere": "Nadal aktywne w innym obszarze roboczym. Dezaktywuj je tam, zanim aktywujesz je tutaj: {{names}}.",
         "roles": "Te role otrzymają uprawnienia z wyeksportowanego obszaru roboczego, więc dostęp osób, które mają je tutaj, może się zmienić: {{names}}. Rola Admin i Twoje własne role mogą tylko zyskać uprawnienia.",
+        "portalRole": "{{name}} (portal klienta)",
         "duplicates": "Możliwe duplikaty",
         "duplicatesText": "Te nazwy już tu istnieją. Oba rekordy zostaną zachowane; nic nie jest scalane na podstawie nazwy.",
         "before": "Zanim zaczniesz",

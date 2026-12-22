@@ -3986,6 +3986,7 @@
         "matched": "Hanno già un account qui, che resta com’è e riceve il loro lavoro importato: {{names}}.",
         "activeElsewhere": "Ancora attive in un altro spazio di lavoro. Le disattivi lì prima di attivarle qui: {{names}}.",
         "roles": "Questi ruoli assumono i permessi che avevano nello spazio di lavoro esportato, quindi l’accesso di chi li ha qui può cambiare: {{names}}. Il ruolo Admin e i Suoi ruoli possono solo acquisire permessi.",
+        "portalRole": "{{name}} (portale clienti)",
         "duplicates": "Possibili duplicati",
         "duplicatesText": "Questi nomi esistono già qui. Entrambi i record vengono conservati; nulla viene unito in base al nome.",
         "before": "Prima di iniziare",

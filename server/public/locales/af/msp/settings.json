@@ -3986,6 +3986,7 @@
         "matched": "Het reeds ’n rekening hier, wat bly soos dit is en hul ingevoerde werk oorneem: {{names}}.",
         "activeElsewhere": "Steeds aktief in ’n ander werkruimte. Deaktiveer hulle daar voordat u hulle hier aktiveer: {{names}}.",
         "roles": "Hierdie rolle kry die toestemmings wat hulle in die uitgevoerde werkruimte gehad het, dus kan die toegang van mense wat dit hier het, verander: {{names}}. Die rol Admin en u eie rolle kry slegs toestemmings by.",
+        "portalRole": "{{name}} (kliënteportaal)",
         "duplicates": "Moontlike duplikate",
         "duplicatesText": "Hierdie name bestaan reeds hier. Albei rekords word behou; niks word op naam saamgevoeg nie.",
         "before": "Voordat u begin",
