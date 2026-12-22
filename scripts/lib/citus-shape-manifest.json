@@ -297,6 +297,7 @@
     "email_sending_logs": "local",
     "email_templates": "local",
     "entra_client_tenant_mappings": "distributed",
+    "entra_contact_link_transitions": "distributed",
     "entra_contact_links": "distributed",
     "entra_contact_reconciliation_queue": "distributed",
     "entra_managed_tenant_user_filters": "distributed",
