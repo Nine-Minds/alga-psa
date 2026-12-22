@@ -219,8 +219,34 @@ export const createRole = withAuth(async (user, { tenant }, roleName: string, de
     const { knex: db } = await createTenantKnex();
     return await withTransaction(db, async (trx: Knex.Transaction) => {
         await assertSecuritySettingsPermission(user, 'create', trx);
+        await lockClientPortalMutations(trx, tenant);
+        const name = typeof roleName === 'string' ? roleName.trim() : '';
+        if (!name) {
+            return actionError('Role name is required.', 'msp/settings:errors.roles.nameRequired');
+        }
+        // Built-in names are reserved: the real MSP Admin is identified by system_role_key, and a
+        // look-alike role must not be creatable (alga-2026-0003730).
+        if (isBuiltInRoleName(name)) {
+            return actionError('Built-in role names are reserved.', 'msp/settings:errors.roles.builtInReserved');
+        }
+        // Names are unique per portal: MSP "Admin" and client-portal "Admin" coexist.
+        const duplicate = await tenantScopedTable(trx, 'roles', tenant)
+            .whereRaw('LOWER(role_name) = ?', [name.toLowerCase()])
+            .andWhere((portals) => {
+                if (msp) portals.orWhere('msp', true);
+                if (client) portals.orWhere('client', true);
+            })
+            .first();
+        if (duplicate) {
+            return actionError(
+                `A role named "${name}" already exists for this portal.`,
+                'msp/settings:errors.roles.duplicateName',
+                { name }
+            );
+        }
+        // system_role_key is never taken from the caller: custom roles are always keyless.
         const [role] = await tenantScopedTable(trx, 'roles', tenant).insert({
-            role_name: roleName,
+            role_name: name,
             description,
             tenant,
             msp,
@@ -259,7 +285,7 @@ export const updateRole = withAuth(async (
             if (!roleName) {
                 return actionError('Role name is required.', 'msp/settings:errors.roles.nameRequired');
             }
-            if (isBuiltInRoleName(existing.role_name)) {
+            if (existing.system_role_key || isBuiltInRoleName(existing.role_name)) {
                 return actionError('Built-in roles cannot be renamed.', 'msp/settings:errors.roles.builtInRename');
             }
             // Names are unique per portal: MSP "Admin" and client-portal "Admin" coexist.
@@ -338,12 +364,12 @@ export const deleteRole = withAuth(async (
       };
     }
 
-    if (role.role_name.toLowerCase() === 'admin') {
+    if (role.system_role_key || role.role_name.toLowerCase() === 'admin') {
       return {
         success: false,
         canDelete: false,
         code: 'PERMISSION_DENIED',
-        message: 'Admin roles cannot be deleted',
+        message: role.system_role_key ? 'System roles cannot be deleted' : 'Admin roles cannot be deleted',
         dependencies: [],
         alternatives: []
       };
@@ -378,7 +404,7 @@ export const deleteRole = withAuth(async (
   }
 });
 
-const ROLE_LIST_COLUMNS = ['role_id', 'role_name', 'description', 'tenant', 'msp', 'client', 'managed_by'] as const;
+const ROLE_LIST_COLUMNS = ['role_id', 'role_name', 'description', 'tenant', 'msp', 'client', 'managed_by', 'system_role_key'] as const;
 
 /**
  * The roles an administrator may edit or assign by hand: every ordinary role. A capability-owned

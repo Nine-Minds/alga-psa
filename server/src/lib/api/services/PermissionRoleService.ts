@@ -22,6 +22,7 @@ import type { UserRoleFloorChange } from '@alga-psa/db';
 import { ListOptions } from '../controllers/types';
 import { withTransaction } from '@alga-psa/db';
 import { isManagedRoleOwnershipError } from '@alga-psa/types';
+import { isBuiltInRoleName } from '@alga-psa/auth/lib/policy/builtInRoles';
 import { unservedManagedOwners, unservedPermissionResources } from '@alga-psa/auth/lib/permissionCapabilities';
 import { 
   IRole, 
@@ -584,9 +585,15 @@ export class PermissionRoleService extends BaseService<IRole> {
     const { knex } = await this.getKnex();
     
     return withTransaction(knex, async (trx) => {
+      // Built-in names are reserved: the MSP Admin role is identified by system_role_key, so a
+      // look-alike must not be creatable (alga-2026-0003730). system_role_key is never caller-set.
+      if (isBuiltInRoleName(data.role_name)) {
+        throw new ConflictError(`Role name '${data.role_name}' is reserved for a built-in role`);
+      }
+
       // Check for duplicate role name
       const existing = await tenantDb(trx, context.tenant).table('roles')
-        .where('role_name', data.role_name)
+        .whereRaw('LOWER(role_name) = ?', [String(data.role_name).trim().toLowerCase()])
         .first();
       
       if (existing) {
@@ -683,6 +690,12 @@ export class PermissionRoleService extends BaseService<IRole> {
 
       // Check for duplicate name if changing
       if (data.role_name && data.role_name !== existing.role_name) {
+        if (existing.system_role_key || isBuiltInRoleName(existing.role_name)) {
+          throw new ConflictError('Built-in roles cannot be renamed');
+        }
+        if (isBuiltInRoleName(data.role_name)) {
+          throw new ConflictError(`Role name '${data.role_name}' is reserved for a built-in role`);
+        }
         const duplicate = await tenantDb(trx, context.tenant).table('roles')
           .where('role_name', data.role_name)
           .whereNot('role_id', roleId)
@@ -741,6 +754,10 @@ export class PermissionRoleService extends BaseService<IRole> {
       
       if (!role) {
         throw new NotFoundError('Role not found');
+      }
+
+      if (role.system_role_key) {
+        throw new ConflictError('System roles cannot be deleted');
       }
 
       // Check if role is in use
