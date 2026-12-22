@@ -248,7 +248,7 @@
       },
       "changed": {
         "title": "Ce devis a été modifié",
-        "body": "Ce devis a été modifié depuis que vous l'avez ouvert. Veuillez nous contacter."
+        "body": "Ce devis a été modifié depuis que vous l'avez ouvert. Veuillez recharger la page pour voir le total mis à jour."
       },
       "optionalItems": "Éléments facultatifs",
       "optionalHint": "Choisissez les éléments facultatifs souhaités. Votre choix est envoyé lors de l'acceptation.",

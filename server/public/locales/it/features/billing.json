@@ -248,7 +248,7 @@
       },
       "changed": {
         "title": "Questo preventivo è cambiato",
-        "body": "Questo preventivo è cambiato da quando lo ha aperto. La preghiamo di contattarci."
+        "body": "Questo preventivo è cambiato da quando lo ha aperto. La preghiamo di ricaricare la pagina per vedere il totale aggiornato."
       },
       "optionalItems": "Voci facoltative",
       "optionalHint": "Scelga le voci facoltative desiderate. La sua scelta viene inviata all'accettazione.",

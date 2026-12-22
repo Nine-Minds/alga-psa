@@ -248,7 +248,7 @@
       },
       "changed": {
         "title": "Den här offerten har ändrats",
-        "body": "Den här offerten har ändrats sedan du öppnade den. Kontakta oss."
+        "body": "Den här offerten har ändrats sedan du öppnade den. Ladda om sidan för att se den uppdaterade totalsumman."
       },
       "optionalItems": "Valfria poster",
       "optionalHint": "Välj de valfria poster du vill ha. Ditt val skickas när du godkänner.",

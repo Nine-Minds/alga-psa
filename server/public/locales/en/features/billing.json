@@ -248,7 +248,7 @@
       },
       "changed": {
         "title": "This quote has changed",
-        "body": "This quote has changed since you opened it. Please contact us."
+        "body": "This quote has changed since you opened it. Please reload the page to see the updated total."
       },
       "optionalItems": "Optional items",
       "optionalHint": "Choose the optional items you want. Your choices are sent when you accept.",
