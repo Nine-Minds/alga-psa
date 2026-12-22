@@ -195,7 +195,15 @@ takes the labels from `common:actions.*`.
   primary action) keeps its own buttons and uses `common:actions.*` for the labels.
 
 **Breadcrumbs.** Every crumb except the current page is a link. A nav group with
-no page of its own links to the group's first page.
+no page of its own links to the group's first page that the user's product and
+edition include. Render the trail with `Breadcrumbs`
+(`@alga-psa/ui/components/Breadcrumbs`).
+
+- `items` lists the crumbs in order. Give each one an `href`, and leave it out on the
+  current page. On a record page the trail ends at the record's list, so that last crumb
+  keeps its `href`.
+- `iconOnly` shows a crumb's `icon` alone and keeps its label for screen readers.
+- The trail stays on one line, and the last crumb is cut off when space runs out.
 
 ### How the rules are enforced
 
@@ -222,14 +230,6 @@ rules skip `packages/ui`, `packages/ui-kit`, tests and stories.
   title. Raise that file's ceiling with the same command and say why in the pull
   request, where the reviewer sees it. Comments that switch these rules off are
   rejected by `npm run lint:ui-chrome:check`.
-
-### Known gaps
-
-The shared controls do not meet every rule yet. The series in
-[the consolidation plan](../plans/2026-12-19-page-chrome-consolidation.md) closes
-this gap:
-
-- The header renders nav-group breadcrumbs as plain text. Card 5.
 
 ## Voice and microcopy
 

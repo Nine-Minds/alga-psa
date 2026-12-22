@@ -279,4 +279,6 @@ Inline markers are the per-site ledger; `grep -rn "LEVERAGE:"` is the count.
 - **Gate:** friction. There is one site, but it frames every MSP screen and a customer reported it.
 - **Axis-2 (how to land):** **staged-migration**, as the last step of the page-chrome series: resolve
   group links, then render the trail through `Breadcrumbs`.
-- **Status:** extracting. Card 5 of `docs/plans/2026-12-19-page-chrome-consolidation.md`.
+- **Status:** landed in card 5 of `docs/plans/2026-12-19-page-chrome-consolidation.md`. The trail helper
+  links each group to its first page in the user's product and edition, and `Header.tsx` renders the
+  trail through `Breadcrumbs`.

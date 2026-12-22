@@ -17,7 +17,7 @@ decisions behind each control are in the [leverage ledger](./leverage-ledger.md)
 | 2 | Revise `BackNav`: it owns the arrow, takes `href` or `onBack` plus a `backTo` key, and drops `variant` and `size`. Migrate back navigation package by package, billing first. | In review |
 | 3 | `PageHeader` with back slot, title, subtitle and actions; `ListPageHeading` becomes a caller. Migrate list pages, then detail pages. | In review |
 | 4 | `FormActions`, where `mode="create" \| "edit"` picks the label. Consolidate labels across the 10 locales. | In review |
-| 5 | Render the header breadcrumb through the shared `Breadcrumbs`. | Not started |
+| 5 | Render the header breadcrumb through the shared `Breadcrumbs`. | In review |
 
 Every later card updates this table and lowers the baselines it affects:
 
@@ -158,3 +158,29 @@ unchanged too. The dialogs-and-forms cards move them.
 | `AnswerMappingSection` rule form | "Save rule" |
 | `ClientPortalDomainSettings` | "Save Domain" / "Update Domain" |
 | `AddStatusColumnControls` | "Add Status" |
+
+## After card 5
+
+The baselines did not change: no lint rule or label class counts breadcrumbs. The
+MSP top bar renders its trail through `Breadcrumbs`, and every crumb except the
+current page is a link.
+
+### Trails left outside `Breadcrumbs`
+
+| Trail | Why it stays |
+|---|---|
+| Workflow run screen (`RunStudioShell`) | Part of the page, below the top bar. |
+| Documents folder path (`FolderBreadcrumb`) | Moves between folders inside one page. |
+| Invoice designer hierarchy (`DesignerShell`) | Selects a layout element; it does not navigate. |
+| Client portal top bar (`ClientPortalTopBar`) | The portal has its own frame. |
+
+### Pages the trail names "Dashboard"
+
+Some pages match no menu entry, so the top bar calls them "Dashboard": `/msp/billing`,
+`/msp/account`, `/msp/search`, `/msp/platform-updates`, `/msp/quote-approvals` and
+`/msp/surveys/responses`. Each needs a name of its own. Card 5 changed links, not names.
+
+### Narrow screens
+
+At 390 px a trail of four crumbs leaves no room for the last one. Only an open
+co-managed archive record has such a trail, and it was the same before card 5.
