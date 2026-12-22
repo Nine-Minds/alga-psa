@@ -91,6 +91,9 @@ const CreditApplicationUI: React.FC<CreditApplicationUIProps> = ({
     const fetchCredits = async () => {
       setLoading(true);
       setError(null);
+      setSelectedCreditId('');
+      setApplicationAmount(0);
+      let clampingPage = false;
       try {
         const result = await listClientCredits(clientId, false, page, pageSize, undefined, invoiceId, true);
         if (cancelled) return;
@@ -103,15 +106,21 @@ const CreditApplicationUI: React.FC<CreditApplicationUIProps> = ({
           return;
         }
 
+        setTotalCredits(result.total);
+        setTotalAvailableCredit(result.spendableTotal ?? 0);
+        setRemainingInvoiceAmount(result.remainingInvoiceAmount);
+        if (result.total > 0 && page > result.totalPages) {
+          clampingPage = true;
+          setPage(result.totalPages);
+          return;
+        }
+
         // PostgreSQL returns NUMERIC tracking amounts as strings. Ordinary
         // fractions stay on their own rows and cannot fund a whole-unit draw.
         const spendableCredits = result.credits
           .map(credit => ({ ...credit, spendableAmount: wholeMinorUnits(credit.remaining_amount) }))
           .filter(credit => credit.spendableAmount > 0);
         setAvailableCredits(spendableCredits);
-        setTotalCredits(result.total);
-        setTotalAvailableCredit(result.spendableTotal ?? 0);
-        setRemainingInvoiceAmount(result.remainingInvoiceAmount);
 
         const firstCredit = spendableCredits[0];
         const headroom = result.remainingInvoiceAmount ?? invoiceAmount;
@@ -126,7 +135,7 @@ const CreditApplicationUI: React.FC<CreditApplicationUIProps> = ({
         setTotalAvailableCredit(0);
         setError(failedToLoadCredits);
       } finally {
-        if (!cancelled) setLoading(false);
+        if (!cancelled && !clampingPage) setLoading(false);
       }
     };
 
@@ -250,7 +259,7 @@ const CreditApplicationUI: React.FC<CreditApplicationUIProps> = ({
           </div>
         ) : error ? (
           <div className="text-red-500">{error}</div>
-        ) : availableCredits.length === 0 ? (
+        ) : totalCredits === 0 ? (
           <div className="text-muted-foreground">
             {t('application.noCreditsAvailable', { defaultValue: 'No credits available for this client' })}
           </div>

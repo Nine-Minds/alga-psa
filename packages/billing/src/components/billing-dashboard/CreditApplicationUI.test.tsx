@@ -107,8 +107,40 @@ describe('Apply Credit spendability', () => {
     expect(screen.getByText('C$11.00')).toBeTruthy();
   });
 
+  it('returns to the last valid page when the eligible pool shrinks from eleven credits to ten', async () => {
+    const credits = Array.from({ length: 10 }, (_, index) => credit(`credit-${index}`, '100.75'));
+    listCredits
+      .mockResolvedValueOnce({ ...listing(credits, 1100), total: 11, totalPages: 2 })
+      .mockResolvedValueOnce({ ...listing([], 1000), page: 2, total: 10, remainingInvoiceAmount: 75 })
+      .mockResolvedValueOnce({ ...listing(credits, 1000), remainingInvoiceAmount: 75 });
+
+    openDialog(10000);
+    expect(await screen.findByText('C$11.00')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: '2' }));
+
+    await waitFor(() => expect(listCredits.mock.calls.map(call => call[2])).toEqual([1, 2, 1]));
+    await screen.findByRole('button', { name: 'Selected' });
+    expect(screen.getByText('C$10.00')).toBeTruthy();
+    expect(screen.getAllByText('C$1.00')).toHaveLength(10);
+    expect(screen.getAllByRole('button', { name: 'Select' })).toHaveLength(9);
+    expect(amountInput().valueAsNumber).toBe(75);
+    expect(submit().disabled).toBe(false);
+    expect(screen.queryByText('No credits available for this client')).toBeNull();
+  });
+
+  it('shows the no-credits message when the eligible pool is empty', async () => {
+    listCredits.mockResolvedValue({ ...listing([], 0), totalPages: 0 });
+    openDialog(5000);
+    await screen.findByText('No credits available for this client');
+    expect(submit().disabled).toBe(true);
+  });
+
   it('offers no application when two fractional rows sum to more than one unit', async () => {
-    listCredits.mockResolvedValue(listing([credit('one', '0.75'), credit('two', '0.75')], 0));
+    listCredits.mockResolvedValue({
+      ...listing([credit('one', '0.75'), credit('two', '0.75')], 0),
+      total: 0,
+      totalPages: 0,
+    });
     openDialog(5000);
     await screen.findByText('No credits available for this client');
     expect(submit().disabled).toBe(true);

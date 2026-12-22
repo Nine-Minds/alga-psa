@@ -264,6 +264,40 @@ function tenantScopedTable(
     return tenantDb(conn, tenant).table(tableExpression);
 }
 
+const projectDepositKind = 'project_deposit';
+
+function getDepositProjectId(metadata: CreditTransactionRow['metadata'] | string): unknown {
+    const parsed = typeof metadata === 'string'
+        ? (() => {
+            try { return JSON.parse(metadata); } catch { return {}; }
+        })()
+        : metadata ?? {};
+    return parsed.project_billing_credit_kind === projectDepositKind ? parsed.project_id ?? null : null;
+}
+
+async function restrictProjectDepositEligibility(
+    query: Knex.QueryBuilder,
+    trx: Knex.Transaction,
+    tenant: string,
+    invoiceProjectId: string,
+): Promise<void> {
+    const candidates = query.clone();
+    tenantDb(trx, tenant).tenantJoin(
+        candidates, 'transactions', 'credit_tracking.transaction_id', 'transactions.transaction_id',
+    );
+    // Use the engine's parser for legacy string metadata as well as JSON objects.
+    const transactions = await candidates
+        .whereRaw("(transactions.metadata->>'project_billing_credit_kind' = ? OR jsonb_typeof(transactions.metadata) = 'string')", [projectDepositKind])
+        .distinct<Pick<CreditTransactionRow, 'transaction_id' | 'metadata'>[]>('transactions.transaction_id', 'transactions.metadata');
+    const excludedTransactionIds = transactions.filter(({ metadata }) => {
+        const projectId = getDepositProjectId(metadata);
+        return projectId && projectId !== invoiceProjectId;
+    }).map(({ transaction_id }) => transaction_id);
+    if (excludedTransactionIds.length > 0) {
+        query.whereRaw('?? <> ALL(?::uuid[])', ['credit_tracking.transaction_id', excludedTransactionIds]);
+    }
+}
+
 type CreditInvoicePeriodSummary = {
     service_period_start: string | null;
     service_period_end: string | null;
@@ -1108,19 +1142,10 @@ export async function applyCreditToInvoiceInternal(
                     .select('transaction_id', 'metadata')
                 : [];
             const projectIdByTransaction = new Map(
-                creditTransactions.map((transaction) => {
-                    const metadata = typeof transaction.metadata === 'string'
-                        ? (() => {
-                            try { return JSON.parse(transaction.metadata); } catch { return {}; }
-                        })()
-                        : transaction.metadata ?? {};
-                    return [
-                        transaction.transaction_id,
-                        metadata.project_billing_credit_kind === 'project_deposit'
-                            ? metadata.project_id ?? null
-                            : null,
-                    ];
-                }),
+                creditTransactions.map(transaction => [
+                    transaction.transaction_id,
+                    getDepositProjectId(transaction.metadata),
+                ]),
             );
             creditEntries = creditEntries
                 .map((credit, index) => ({
@@ -1619,6 +1644,9 @@ export const listClientCredits = withAuth(async (
             if (!invoice) throw new Error(`Invoice ${targetInvoiceId} not found`);
             if (spendableOnly && clientId) {
                 scopeCreditsToInvoice(baseQuery, trx, tenant, invoice);
+                if (invoice.project_id) {
+                    await restrictProjectDepositEligibility(baseQuery, trx, tenant, invoice.project_id);
+                }
                 const policy = await resolveCreditDrawdownPolicy(trx, tenant, clientId);
                 const eligibleAmount = await computeEligibleCreditAmount(trx, tenant, targetInvoiceId, policy);
                 const payments = await tenantScopedTable(trx, tenant, 'invoice_payments')

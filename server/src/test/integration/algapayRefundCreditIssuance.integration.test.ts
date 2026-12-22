@@ -376,10 +376,10 @@ async function targetInvoice(
   return invoice.invoice_id as string;
 }
 
-async function addLegacyCredit(f: Fixture, amount: number) {
+async function addLegacyCredit(f: Fixture, amount: number, metadata?: Record<string, unknown>) {
   const identity = { tenant: f.tenant, client_id: f.client.client_id, currency_code: currency, amount };
   const [transaction] = await f.db.table('transactions').insert({
-    ...identity, type: 'credit_issuance', status: 'completed',
+    ...identity, type: 'credit_issuance', status: 'completed', metadata,
   }).returning('transaction_id');
   const [credit] = await f.db.table('credit_tracking').insert({
     ...identity, ...transaction, remaining_amount: amount, billing_profile_id: null, is_expired: false,
@@ -1151,6 +1151,42 @@ describe('T012/T013 AlgaPay refund credit application and restoration', () => {
       expect(result.credits).toHaveLength(length);
       expect(result.credits.every(credit => eligible.includes(credit.credit_id))).toBe(true);
     }
+  });
+
+  it('excludes deposits for another project before counting, summing, and paging spendable credits', async () => {
+    const f = await setupDrawdown();
+    const [status] = await f.db.table('statuses').insert({
+      tenant: f.tenant, name: 'Planning', status_type: 'project', order_number: 1, created_by: f.actor,
+    }).returning('status_id');
+    const [projectA, projectB] = await f.db.table('projects').insert(['A', 'B'].map(name => ({
+      tenant: f.tenant, client_id: f.client.client_id, project_name: `Project ${name}`,
+      status: status.status_id, wbs_code: name, project_number: `PRJ-${name}`,
+    }))).returning('project_id');
+    const invoiceId = await f.newInvoice(10000, false);
+    await f.db.table('invoices').where({ invoice_id: invoiceId }).update({ project_id: projectA.project_id });
+    const matching = await addLegacyCredit(f, 1200, {
+      project_billing_credit_kind: 'project_deposit', project_id: projectA.project_id,
+    });
+    const unrestricted = await addLegacyCredit(f, 305);
+    const reserved = await addLegacyCredit(f, 5000, {
+      project_billing_credit_kind: 'project_deposit', project_id: projectB.project_id,
+    });
+    // Put the filtered deposit first in listing order so it would displace an eligible row.
+    await f.db.table('credit_tracking').where({ credit_id: reserved }).update({ created_at: '2026-01-02T12:00:00Z' });
+    await f.db.table('credit_tracking').where({ credit_id: unrestricted }).update({ remaining_amount: 304.75 });
+    const list = (page: number, pageSize: number, target = invoiceId, spendableOnly = true) =>
+      listClientCredits(f.client.client_id, false, page, pageSize, undefined, target, spendableOnly);
+
+    const first = await list(1, 2);
+    expect(first).toMatchObject({ total: 2, totalPages: 1, spendableTotal: 1504 });
+    if (!('credits' in first)) throw new Error('Missing credit listing');
+    expect(new Map(first.credits.map(row => [row.credit_id, Math.floor(Number(row.remaining_amount))])))
+      .toEqual(new Map([[matching, 1200], [unrestricted, 304]]));
+    expect(await list(2, 2)).toMatchObject({ credits: [], total: 2, totalPages: 1, spendableTotal: 1504 });
+
+    const noProjectInvoice = await f.newInvoice(10000, false);
+    expect(await list(1, 3, noProjectInvoice)).toMatchObject({ total: 3, spendableTotal: 6504 });
+    expect(await list(1, 3, invoiceId, false)).toMatchObject({ total: 3 });
   });
 
   it('T012 keeps separate fractional residuals below one spendable unit per row', async () => {
