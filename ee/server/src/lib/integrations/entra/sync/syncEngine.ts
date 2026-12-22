@@ -3,7 +3,8 @@ import type { EntraSyncUser, EntraSyncUserIssue, EntraSyncUserIssueStage } from 
 import { buildContactFieldSyncPatch, buildEntraContactPhoneRows } from './contactFieldSync';
 import { DEACTIVATABLE_EXCLUSION_REASONS } from './userFilterPipeline';
 import { EntraSyncResultAggregator, type EntraTenantSyncCounters } from './syncResultAggregator';
-import { findContactMatchesByEmail } from './contactMatcher';
+import { findContactMatchesByEmail, findExistingLinkedContactForClient } from './contactMatcher';
+import type { EntraContactLinkWriteGuard } from './contactLinkRepository';
 import {
   createContactForEntraUser,
   linkExistingMatchedContact,
@@ -19,12 +20,27 @@ import {
 } from './clientPortalProvisioning';
 import { publishWorkflowManagedPortalProvisioningEvent } from './workflowManagedProvisioning';
 import {
+  markDeletedEntraUsersInactive,
   markDisabledEntraUsersInactive,
   markExcludedEntraUsersInactive,
   selectDeactivatableExcludedEntraIdentities,
   selectLinkedEntraIdentities,
   type EntraIdentityRef,
 } from './disableHandler';
+import {
+  applyEntraContactDeparture,
+  applyEntraContactExclusion,
+  applyEntraContactReturn,
+  previewEntraContactReturn,
+} from './contactLifecycleTransitions';
+import { previewEntraContactTransferDestination } from './contactTransferCommand';
+import { isExclusionReasonDeactivatable } from './contactTransitionHistory';
+import type {
+  EntraSyncDepartureTransition,
+  EntraSyncExclusionTransition,
+  EntraSyncReturnTransition,
+  EntraSyncTransferTransition,
+} from './syncPlanner';
 
 /** What the sync would do to one identity, in the operator's terms. */
 export type EntraSyncPreviewBucket =
@@ -36,7 +52,12 @@ export type EntraSyncPreviewBucket =
 
 export interface EntraSyncPreviewIdentity {
   bucket: EntraSyncPreviewBucket;
-  reason?: 'excluded_by_filter' | 'disabled_upstream';
+  reason?:
+    | 'excluded_by_filter'
+    | 'disabled_upstream'
+    | 'deleted_upstream'
+    | 'ownership_conflict'
+    | 'transferred_out';
   entraObjectId: string;
   displayName: string | null;
   email: string | null;
@@ -53,10 +74,24 @@ export interface EntraExcludedIdentityInput extends EntraDisabledIdentityInput {
   reason: string;
 }
 
+export interface EntraHeldConflictInput extends EntraDisabledIdentityInput {
+  competingClientIds?: readonly string[];
+  competingMappingIds?: readonly string[];
+  priorClientId?: string | null;
+}
+
+export interface EntraDeferredIdentityInput extends EntraIdentityRef {
+  reason: string;
+  reasons?: readonly string[];
+  missingFacts?: readonly string[];
+}
+
 export interface ExecuteEntraSyncInput {
   tenantId: string;
   clientId: string;
   managedTenantId: string | null;
+  mappingId?: string | null;
+  expectedMappingRevision?: number;
   users: EntraSyncUser[];
   portalEntitlement?: {
     provisioningMode: 'disabled' | 'built_in' | 'workflow_managed';
@@ -77,10 +112,37 @@ export interface ExecuteEntraSyncInput {
    * function and outside the flag.
    */
   disabledIdentities?: EntraDisabledIdentityInput[];
+  deletedIdentities?: EntraDisabledIdentityInput[];
   excludedIdentities?: EntraExcludedIdentityInput[];
   deactivateExcludedContacts?: boolean;
+  /**
+   * Directory-level overlapping-ownership conflicts affecting this client.
+   * Held with zero link/contact/portal writes; counted as ambiguous and surfaced
+   * in `needs_decision` on dry run.
+   */
+  heldConflicts?: EntraHeldConflictInput[];
+  /**
+   * Identities deferred due to incomplete directory facts.
+   * Zero link/contact/portal/queue writes and zero inferred departures.
+   */
+  deferredIdentities?: EntraDeferredIdentityInput[];
   enabledSourceUserCount?: number;
+  /**
+   * Eligible user count across the whole directory so the mass-exclusion safety
+   * brake reflects directory-wide eligibility rather than a legitimately empty
+   * sibling partition. Falls back to `users.length` when omitted.
+   */
+  directoryEligibleUserCount?: number;
   entraTenantId?: string;
+  /** S7 typed lifecycle transitions from `planDirectorySyncTransitions`. */
+  returnTransitions?: readonly EntraSyncReturnTransition[];
+  exclusionTransitions?: readonly EntraSyncExclusionTransition[];
+  departureTransitions?: readonly EntraSyncDepartureTransition[];
+  /** Dry-run-only transfer preview inputs (real transfers run once at directory scope). */
+  transfersIn?: readonly EntraSyncTransferTransition[];
+  transfersOut?: readonly EntraSyncTransferTransition[];
+  snapshotId?: string | null;
+  snapshotRevision?: string | null;
 }
 
 export interface ExecuteEntraSyncResult {
@@ -163,7 +225,19 @@ async function syncOneEntraUser(
       }
     : user;
   ctx.progress.stage = 'match';
-  const candidates = await findContactMatchesByEmail(input.tenantId, input.clientId, userWithEntitlement);
+  const linkGuard: EntraContactLinkWriteGuard = {
+    managedTenantId: input.managedTenantId,
+    mappingId: input.mappingId,
+    expectedMappingRevision: input.expectedMappingRevision,
+  };
+  const existingLinked = await findExistingLinkedContactForClient(
+    input.tenantId,
+    input.clientId,
+    userWithEntitlement
+  );
+  const candidates = existingLinked
+    ? [existingLinked]
+    : await findContactMatchesByEmail(input.tenantId, input.clientId, userWithEntitlement);
 
   if (candidates.length > 1) {
     if (dryRun) {
@@ -175,7 +249,11 @@ async function syncOneEntraUser(
         input.clientId,
         input.managedTenantId,
         userWithEntitlement,
-        candidates
+        candidates,
+        {
+          mappingId: input.mappingId,
+          mappingRevision: input.expectedMappingRevision,
+        }
       );
       counters.increment('ambiguous');
     }
@@ -190,6 +268,7 @@ async function syncOneEntraUser(
       // the real run applies, so the counts match on unchanged data.
       const outcome = await previewLinkedContactChange(
         input.tenantId,
+        input.clientId,
         candidates[0],
         user,
         input.fieldSyncConfig
@@ -197,9 +276,20 @@ async function syncOneEntraUser(
       if ('phone_numbers' in buildContactFieldSyncPatch(user, input.fieldSyncConfig)) {
         issues.push(...phoneNoticeIssues(user, 'link', null));
       }
-      const wouldReactivateExcluded = await reactivateExcludedEntraContact(input.tenantId, candidates[0].contactNameId, true);
+      const wouldReactivateExcluded = await reactivateExcludedEntraContact(
+        input.tenantId,
+        input.clientId,
+        candidates[0].contactNameId,
+        true,
+        userWithEntitlement
+      );
       const wouldRecoverSharedMailbox = userWithEntitlement.mailboxKind === 'shared'
-        && await reactivateDisabledSharedMailboxContact(input.tenantId, candidates[0].contactNameId, true);
+        && await reactivateDisabledSharedMailboxContact(
+          input.tenantId,
+          input.clientId,
+          candidates[0].contactNameId,
+          true
+        );
       if (outcome.fieldsWouldChange || wouldReactivateExcluded || wouldRecoverSharedMailbox) counters.increment('updated');
       preview?.push(
         describeUser(
@@ -213,7 +303,8 @@ async function syncOneEntraUser(
         input.clientId,
         candidates[0],
         userWithEntitlement,
-        input.fieldSyncConfig
+        input.fieldSyncConfig,
+        linkGuard
       );
       ctx.progress.contactNameId = linkedContact.contactNameId;
       counters.increment('linked');
@@ -222,7 +313,13 @@ async function syncOneEntraUser(
       }
       // `updated` counts contacts whose values the field-sync rules actually
       // changed. A link that overwrote nothing is a link and nothing more.
-      const reactivatedExcluded = await reactivateExcludedEntraContact(input.tenantId, linkedContact.contactNameId, false);
+      const reactivatedExcluded = await reactivateExcludedEntraContact(
+        input.tenantId,
+        input.clientId,
+        linkedContact.contactNameId,
+        false,
+        userWithEntitlement
+      );
       if (linkedContact.fieldsUpdated || linkedContact.recovered || reactivatedExcluded) counters.increment('updated');
       const eligibility = evaluateClientPortalProvisioningEligibility(
         userWithEntitlement,
@@ -288,15 +385,35 @@ async function syncOneEntraUser(
     issues.push(...phoneNoticeIssues(user, 'create', null));
     preview?.push(describeUser(user, 'create'));
   } else {
-    const createdContact = await createContactForEntraUser(input.tenantId, input.clientId, userWithEntitlement);
+    const createdContact = await createContactForEntraUser(
+      input.tenantId,
+      input.clientId,
+      userWithEntitlement,
+      input.fieldSyncConfig,
+      linkGuard
+    );
     ctx.progress.contactNameId = createdContact.contactNameId;
-    counters.increment('created');
-    if (createdContact.action === 'created') {
-      issues.push(...phoneNoticeIssues(user, 'create', createdContact.contactNameId));
+    if (createdContact.action === 'linked') {
+      counters.increment('linked');
+      if ('phone_numbers' in buildContactFieldSyncPatch(user, input.fieldSyncConfig)) {
+        issues.push(...phoneNoticeIssues(user, 'link', createdContact.contactNameId));
+      }
+      const reactivatedExcluded = await reactivateExcludedEntraContact(
+        input.tenantId,
+        input.clientId,
+        createdContact.contactNameId,
+        false,
+        userWithEntitlement
+      );
+      if (createdContact.fieldsUpdated || createdContact.recovered || reactivatedExcluded) {
+        counters.increment('updated');
+      }
+    } else {
+      counters.increment('created');
+      if (createdContact.action === 'created') {
+        issues.push(...phoneNoticeIssues(user, 'create', createdContact.contactNameId));
+      }
     }
-    const reactivatedExcluded = createdContact.action === 'linked'
-      && await reactivateExcludedEntraContact(input.tenantId, createdContact.contactNameId, false);
-    if (createdContact.action === 'linked' && (createdContact.recovered || reactivatedExcluded)) counters.increment('updated');
     const eligibility = evaluateClientPortalProvisioningEligibility(
       userWithEntitlement,
       input.portalEntitlement
@@ -395,62 +512,404 @@ export async function executeEntraSync(
     }
   }
 
-  // The inactivation rule is a field-sync rule like any other: an operator who
-  // turned it off must not have contacts deactivated behind their back.
-  const inactivationEnabled = isInactivationEnabled(input.fieldSyncConfig);
-  const disabledIdentities = inactivationEnabled ? input.disabledIdentities || [] : [];
-  if (disabledIdentities.length > 0) {
-    if (dryRun) {
-      // Only identities with a contact behind them: a disabled account that was
-      // never synced here has nothing to mark, and listing it would promise a
-      // change the run cannot make.
-      const linked = await selectLinkedEntraIdentities(input.tenantId, disabledIdentities);
-      for (const entry of linked) {
+  // Return transitions (F028): re-bind the verified inactive local contact and
+  // restore only sync-managed state without restoring revoked privileges.
+  for (const returnTransition of input.returnTransitions || []) {
+    const user = returnTransition.user;
+    try {
+      if (dryRun) {
+        const returnPreview = await previewEntraContactReturn({
+          tenantId: input.tenantId,
+          clientId: input.clientId,
+          priorLink: returnTransition.priorLink,
+          user,
+          fieldSyncConfig: input.fieldSyncConfig,
+        });
+        counters.increment('linked');
+        if (returnPreview.willReactivate || returnPreview.fieldsWouldChange) {
+          counters.increment('updated');
+        }
+        preview?.push(describeUser(user, 'link'));
+      } else {
+        const applied = await applyEntraContactReturn({
+          tenantId: input.tenantId,
+          managedTenantId: input.managedTenantId,
+          clientId: input.clientId,
+          mappingId: input.mappingId ?? returnTransition.targetMappingId,
+          expectedMappingRevision:
+            input.expectedMappingRevision ?? returnTransition.targetMappingRevision,
+          priorLink: returnTransition.priorLink,
+          user,
+          fieldSyncConfig: input.fieldSyncConfig,
+          snapshotId: input.snapshotId,
+          snapshotRevision: input.snapshotRevision,
+          syncRunId: input.syncRunId ?? null,
+        });
+        counters.increment('linked');
+        if (applied.reactivated || applied.fieldsUpdated) {
+          counters.increment('updated');
+        }
+      }
+    } catch (error) {
+      counters.increment('failed');
+      const message = error instanceof Error ? error.message : String(error);
+      userIssues.push({
+        severity: 'failure',
+        stage: 'link',
+        entraObjectId: user.entraObjectId,
+        userPrincipalName: user.userPrincipalName,
+        displayName: user.displayName,
+        contactNameId: returnTransition.priorLink.contactNameId,
+        message,
+      });
+      logger.warn('Entra sync: return transition failed, continuing', {
+        tenantId: input.tenantId,
+        clientId: input.clientId,
+        entraObjectId: user.entraObjectId,
+        error: message,
+      });
+    }
+  }
+
+  // Dry-run classification of incoming and outgoing transfers (strictly zero writes).
+  if (dryRun) {
+    for (const incoming of input.transfersIn || []) {
+      const destPreview = await previewEntraContactTransferDestination({
+        tenantId: input.tenantId,
+        toClientId: input.clientId,
+        user: incoming.user,
+      });
+      if (destPreview.bucket === 'create') {
+        counters.increment('created');
+      } else if (destPreview.bucket === 'needs_decision') {
+        counters.increment('ambiguous');
+      } else {
+        counters.increment('linked');
+        if (destPreview.willReactivate) {
+          counters.increment('updated');
+        }
+      }
+      preview?.push(describeUser(incoming.user, destPreview.bucket));
+    }
+
+    const deactivatingOutgoing = (input.transfersOut || []).filter(
+      (outgoing) => outgoing.deactivateSourceContact && outgoing.priorOwner.isActive
+    );
+    if (deactivatingOutgoing.length > 0) {
+      const linkedOutgoing = await selectLinkedEntraIdentities(
+        input.tenantId,
+        input.clientId,
+        deactivatingOutgoing.map((t) => ({
+          entraTenantId: t.identity.entraTenantId,
+          entraObjectId: t.identity.entraObjectId,
+          displayName: t.user.displayName,
+          email: t.user.email,
+          userPrincipalName: t.user.userPrincipalName,
+        }))
+      );
+      for (const entry of linkedOutgoing) {
         for (let index = 0; index < entry.linkedContactCount; index += 1) {
           counters.increment('inactivated');
         }
         preview?.push({
           bucket: 'mark_inactive',
-          reason: 'disabled_upstream',
+          reason: 'transferred_out',
           entraObjectId: entry.identity.entraObjectId,
           displayName: entry.identity.displayName ?? null,
           email: entry.identity.email ?? null,
           userPrincipalName: entry.identity.userPrincipalName ?? null,
         });
       }
-    } else {
-      const inactivated = await markDisabledEntraUsersInactive(
-        input.tenantId,
-        disabledIdentities.map((identity) => ({
-          entraTenantId: identity.entraTenantId,
-          entraObjectId: identity.entraObjectId,
-        }))
-      );
-      for (let index = 0; index < inactivated; index += 1) {
-        counters.increment('inactivated');
+    }
+  }
+
+  // Held overlapping-ownership conflicts: never mutate links, contacts, or portal
+  // access. Counted consistently across dry-run and real runs; real-run queue
+  // persistence/deduplication happens once per directory outside this per-client loop.
+  for (const conflict of input.heldConflicts || []) {
+    counters.increment('ambiguous');
+    preview?.push({
+      bucket: 'needs_decision',
+      reason: 'ownership_conflict',
+      entraObjectId: conflict.entraObjectId,
+      displayName: conflict.displayName ?? null,
+      email: conflict.email ?? null,
+      userPrincipalName: conflict.userPrincipalName ?? null,
+    });
+  }
+
+  // Deferred incomplete-fact identities: zero link changes, zero inferred
+  // departures, zero provisioning, and zero queue mutations.
+  if ((input.deferredIdentities?.length ?? 0) > 0) {
+    warnings.push(
+      `${input.deferredIdentities!.length} Entra identity decision(s) were deferred due to incomplete directory facts.`
+    );
+  }
+
+  // The inactivation rule is a field-sync rule like any other: an operator who
+  // turned it off must not have contacts deactivated behind their back.
+  const inactivationEnabled = isInactivationEnabled(input.fieldSyncConfig);
+
+  if (input.departureTransitions !== undefined) {
+    if (inactivationEnabled && input.departureTransitions.length > 0) {
+      if (dryRun) {
+        const disabledRefs = input.departureTransitions
+          .filter((t) => t.departureReason === 'disabled')
+          .map((t) => ({
+            entraTenantId: t.identity.entraTenantId,
+            entraObjectId: t.identity.entraObjectId,
+            displayName: t.user.displayName,
+            email: t.user.email,
+            userPrincipalName: t.user.userPrincipalName,
+          }));
+        const deletedRefs = input.departureTransitions
+          .filter((t) => t.departureReason === 'deleted')
+          .map((t) => ({
+            entraTenantId: t.identity.entraTenantId,
+            entraObjectId: t.identity.entraObjectId,
+            displayName: t.user.displayName,
+            email: t.user.email,
+            userPrincipalName: t.user.userPrincipalName,
+          }));
+        for (const [refs, reason] of [
+          [disabledRefs, 'disabled_upstream'] as const,
+          [deletedRefs, 'deleted_upstream'] as const,
+        ]) {
+          if (refs.length === 0) continue;
+          const linked = await selectLinkedEntraIdentities(input.tenantId, input.clientId, refs);
+          for (const entry of linked) {
+            for (let index = 0; index < entry.linkedContactCount; index += 1) {
+              counters.increment('inactivated');
+            }
+            preview?.push({
+              bucket: 'mark_inactive',
+              reason,
+              entraObjectId: entry.identity.entraObjectId,
+              displayName: entry.identity.displayName ?? null,
+              email: entry.identity.email ?? null,
+              userPrincipalName: entry.identity.userPrincipalName ?? null,
+            });
+          }
+        }
+      } else {
+        for (const departureTransition of input.departureTransitions) {
+          const outcome = await applyEntraContactDeparture({
+            tenantId: input.tenantId,
+            managedTenantId: input.managedTenantId,
+            clientId: input.clientId,
+            transition: departureTransition,
+            markInactiveWhenDisabled: inactivationEnabled,
+            snapshotId: input.snapshotId,
+            snapshotRevision: input.snapshotRevision,
+            syncRunId: input.syncRunId ?? null,
+          });
+          if (outcome.deactivated) {
+            counters.increment('inactivated');
+          }
+        }
+      }
+    }
+  } else {
+    const disabledIdentities = inactivationEnabled ? input.disabledIdentities || [] : [];
+    if (disabledIdentities.length > 0) {
+      if (dryRun) {
+        // Only identities with a contact behind them: a disabled account that was
+        // never synced here has nothing to mark, and listing it would promise a
+        // change the run cannot make.
+        const linked = await selectLinkedEntraIdentities(input.tenantId, input.clientId, disabledIdentities);
+        for (const entry of linked) {
+          for (let index = 0; index < entry.linkedContactCount; index += 1) {
+            counters.increment('inactivated');
+          }
+          preview?.push({
+            bucket: 'mark_inactive',
+            reason: 'disabled_upstream',
+            entraObjectId: entry.identity.entraObjectId,
+            displayName: entry.identity.displayName ?? null,
+            email: entry.identity.email ?? null,
+            userPrincipalName: entry.identity.userPrincipalName ?? null,
+          });
+        }
+      } else {
+        const inactivated = await markDisabledEntraUsersInactive(
+          input.tenantId,
+          input.clientId,
+          disabledIdentities.map((identity) => ({
+            entraTenantId: identity.entraTenantId,
+            entraObjectId: identity.entraObjectId,
+          }))
+        );
+        for (let index = 0; index < inactivated; index += 1) {
+          counters.increment('inactivated');
+        }
+      }
+    }
+
+    const deletedIdentities = inactivationEnabled ? input.deletedIdentities || [] : [];
+    if (deletedIdentities.length > 0) {
+      if (dryRun) {
+        const linked = await selectLinkedEntraIdentities(input.tenantId, input.clientId, deletedIdentities);
+        for (const entry of linked) {
+          for (let index = 0; index < entry.linkedContactCount; index += 1) {
+            counters.increment('inactivated');
+          }
+          preview?.push({
+            bucket: 'mark_inactive',
+            reason: 'deleted_upstream',
+            entraObjectId: entry.identity.entraObjectId,
+            displayName: entry.identity.displayName ?? null,
+            email: entry.identity.email ?? null,
+            userPrincipalName: entry.identity.userPrincipalName ?? null,
+          });
+        }
+      } else {
+        const inactivated = await markDeletedEntraUsersInactive(
+          input.tenantId,
+          input.clientId,
+          deletedIdentities.map((identity) => ({
+            entraTenantId: identity.entraTenantId,
+            entraObjectId: identity.entraObjectId,
+          }))
+        );
+        for (let index = 0; index < inactivated; index += 1) {
+          counters.increment('inactivated');
+        }
       }
     }
   }
 
-  const allowedExcludedIdentities = input.deactivateExcludedContacts
-    ? (input.excludedIdentities || []).filter((item) => DEACTIVATABLE_EXCLUSION_REASONS.includes(item.reason as typeof DEACTIVATABLE_EXCLUSION_REASONS[number]))
-    : [];
-  if (allowedExcludedIdentities.length > 0) {
-    const linked = await selectDeactivatableExcludedEntraIdentities(input.tenantId, allowedExcludedIdentities);
-    const linkedCount = linked.reduce((total, entry) => total + entry.linkedContactCount, 0);
-    const everyUserExcluded = (input.enabledSourceUserCount ?? 0) > 0 && input.users.length === 0;
-    if (everyUserExcluded && linkedCount > 0) {
-      warnings.push('Excluded contacts were left active because the filter excludes every enabled user and linked contacts exist.');
-    } else if (dryRun) {
-      for (const entry of linked) {
-        for (let index = 0; index < entry.linkedContactCount; index += 1) counters.increment('inactivated');
-        excludedContactsOutOfScope += entry.linkedContactCount;
-        preview?.push({ bucket: 'mark_inactive', reason: 'excluded_by_filter', entraObjectId: entry.identity.entraObjectId, displayName: entry.identity.displayName ?? null, email: entry.identity.email ?? null, userPrincipalName: entry.identity.userPrincipalName ?? null });
+  if (input.exclusionTransitions !== undefined) {
+    const eligibleExclusions = input.exclusionTransitions.filter((t) =>
+      isExclusionReasonDeactivatable(t.unassignedReason, t.exclusionReason)
+    );
+    const deactivatableTransitions = eligibleExclusions.filter(
+      (t) => t.deactivateExcludedContacts && t.priorMappingDeactivatePolicy
+    );
+    const retainedTransitions = eligibleExclusions.filter(
+      (t) => !t.deactivateExcludedContacts && !t.priorMappingDeactivatePolicy
+    );
+
+    if (deactivatableTransitions.length > 0) {
+      const refs = deactivatableTransitions.map((t) => ({
+        entraTenantId: t.identity.entraTenantId,
+        entraObjectId: t.identity.entraObjectId,
+        displayName: t.user.displayName,
+        email: t.user.email,
+        userPrincipalName: t.user.userPrincipalName,
+        reason: t.exclusionReason,
+      }));
+      const linked = await selectDeactivatableExcludedEntraIdentities(
+        input.tenantId,
+        input.clientId,
+        refs
+      );
+      const linkedCount = linked.reduce((total, entry) => total + entry.linkedContactCount, 0);
+      const everyUserExcluded =
+        input.directoryEligibleUserCount !== undefined
+          ? (input.enabledSourceUserCount ?? 0) > 0 && input.directoryEligibleUserCount === 0
+          : (input.enabledSourceUserCount ?? 0) > 0 && input.users.length === 0;
+      if (everyUserExcluded && linkedCount > 0) {
+        warnings.push(
+          'Excluded contacts were left active because the filter excludes every enabled user and linked contacts exist.'
+        );
+      } else if (dryRun) {
+        for (const entry of linked) {
+          for (let index = 0; index < entry.linkedContactCount; index += 1) {
+            counters.increment('inactivated');
+          }
+          excludedContactsOutOfScope += entry.linkedContactCount;
+          preview?.push({
+            bucket: 'mark_inactive',
+            reason: 'excluded_by_filter',
+            entraObjectId: entry.identity.entraObjectId,
+            displayName: entry.identity.displayName ?? null,
+            email: entry.identity.email ?? null,
+            userPrincipalName: entry.identity.userPrincipalName ?? null,
+          });
+        }
+      } else {
+        for (const transition of deactivatableTransitions) {
+          const outcome = await applyEntraContactExclusion({
+            tenantId: input.tenantId,
+            managedTenantId: input.managedTenantId,
+            transition,
+            snapshotId: input.snapshotId,
+            snapshotRevision: input.snapshotRevision,
+            syncRunId: input.syncRunId ?? null,
+          });
+          if (outcome.deactivated) {
+            counters.increment('inactivated');
+            excludedContactsOutOfScope += 1;
+          }
+        }
       }
-    } else {
-      const inactivated = await markExcludedEntraUsersInactive(input.tenantId, allowedExcludedIdentities);
-      for (let index = 0; index < inactivated; index += 1) counters.increment('inactivated');
-      excludedContactsOutOfScope = inactivated;
+    }
+
+    if (retainedTransitions.length > 0) {
+      let retainedSurfacedCount = 0;
+      if (dryRun) {
+        retainedSurfacedCount = retainedTransitions.length;
+        excludedContactsOutOfScope += retainedSurfacedCount;
+      } else {
+        for (const transition of retainedTransitions) {
+          const outcome = await applyEntraContactExclusion({
+            tenantId: input.tenantId,
+            managedTenantId: input.managedTenantId,
+            transition,
+            snapshotId: input.snapshotId,
+            snapshotRevision: input.snapshotRevision,
+            syncRunId: input.syncRunId ?? null,
+          });
+          if (outcome.discrepancySurfaced) {
+            retainedSurfacedCount += 1;
+            excludedContactsOutOfScope += 1;
+          }
+        }
+      }
+      if (retainedSurfacedCount > 0) {
+        warnings.push(
+          `${retainedSurfacedCount} excluded Entra contact(s) were retained active per mapping policy and surfaced for review.`
+        );
+      }
+    }
+  } else {
+    const allowedExcludedIdentities = input.deactivateExcludedContacts
+      ? (input.excludedIdentities || []).filter(
+          (item) =>
+            item.reason === 'no_matching_rule' ||
+            DEACTIVATABLE_EXCLUSION_REASONS.includes(
+              item.reason as (typeof DEACTIVATABLE_EXCLUSION_REASONS)[number]
+            )
+        )
+      : [];
+    if (allowedExcludedIdentities.length > 0) {
+      const linked = await selectDeactivatableExcludedEntraIdentities(
+        input.tenantId,
+        input.clientId,
+        allowedExcludedIdentities
+      );
+      const linkedCount = linked.reduce((total, entry) => total + entry.linkedContactCount, 0);
+      const everyUserExcluded =
+        input.directoryEligibleUserCount !== undefined
+          ? (input.enabledSourceUserCount ?? 0) > 0 && input.directoryEligibleUserCount === 0
+          : (input.enabledSourceUserCount ?? 0) > 0 && input.users.length === 0;
+      if (everyUserExcluded && linkedCount > 0) {
+        warnings.push('Excluded contacts were left active because the filter excludes every enabled user and linked contacts exist.');
+      } else if (dryRun) {
+        for (const entry of linked) {
+          for (let index = 0; index < entry.linkedContactCount; index += 1) counters.increment('inactivated');
+          excludedContactsOutOfScope += entry.linkedContactCount;
+          preview?.push({ bucket: 'mark_inactive', reason: 'excluded_by_filter', entraObjectId: entry.identity.entraObjectId, displayName: entry.identity.displayName ?? null, email: entry.identity.email ?? null, userPrincipalName: entry.identity.userPrincipalName ?? null });
+        }
+      } else {
+        const inactivated = await markExcludedEntraUsersInactive(
+          input.tenantId,
+          input.clientId,
+          allowedExcludedIdentities
+        );
+        for (let index = 0; index < inactivated; index += 1) counters.increment('inactivated');
+        excludedContactsOutOfScope = inactivated;
+      }
     }
   }
 

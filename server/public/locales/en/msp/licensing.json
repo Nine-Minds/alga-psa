@@ -957,7 +957,6 @@
       "due": "Due",
       "unassigned": "Not assigned",
       "projectHeading": "Shared project tasks",
-      "back": "Back to Shared Tasks",
       "projectNotFound": "This project is not available. It may no longer be shared with you.",
       "search": "Search shared projects",
       "searchSubmit": "Search",
@@ -1332,7 +1331,6 @@
       "label": "Who needs a seat?",
       "answer": "Only your clients' technicians. People who just submit tickets are free, and your own technicians are covered by your AlgaPSA licences."
     },
-    "backToOverview": "Co-managed IT",
     "trialSeatsNote": "Your free-trial seat is extra and not counted here."
   },
   "common": {

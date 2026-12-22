@@ -110,7 +110,7 @@
       "F042"
     ],
     "description": "Preview overlap with a prior owner. Compare database state before and after preview. Run twice to produce one queue item and no link changes. Correct the rules and verify the case clears.",
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "T010",
@@ -121,7 +121,7 @@
       "F030"
     ],
     "description": "Seed matching emails in siblings and ambiguous local contacts. Verify local-only matching, rejection of a foreign queue target and an email rename that preserves the verified link and manual fields.",
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "T011",
@@ -144,7 +144,7 @@
       "F028"
     ],
     "description": "Run A-to-B moves, unmatched exclusions, returns and confirmed leavers with inherited true and explicit false. Inspect both contacts and unrelated links after each run.",
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "T013",

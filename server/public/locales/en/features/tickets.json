@@ -207,7 +207,6 @@
       "internalHelper": "Skips their emails and in-app notifications too"
     }
   },
-  "backToTickets": "Back to Tickets",
   "createNew": "Create New Ticket",
   "createButton": "Create Support Ticket",
   "viewAll": "View All Tickets",
@@ -619,8 +618,7 @@
         "audienceUnresolved": "Choose who can see this comment before posting it.",
         "unknownOutcome": "We could not confirm the comment was posted. Check the conversation before sending it again."
       },
-      "unavailable": "This ticket is not available.",
-      "back": "Back to Customer Tickets"
+      "unavailable": "This ticket is not available."
     },
     "opener": {
       "openedBy": "Opened by email from {{sender}}",
@@ -1765,8 +1763,7 @@
   "navigation": {
     "previousTicket": "Previous ticket",
     "nextTicket": "Next ticket",
-    "backTo": "Back to",
-    "tickets": "Tickets"
+    "backTo": "Back to"
   },
   "debug": {
     "commentMetadata": "Comment metadata",
@@ -2793,7 +2790,6 @@
     "editor": {
       "created": "Recurring ticket created. Add the clients it should run for.",
       "saved": "Recurring ticket saved",
-      "back": "Recurring tickets",
       "newTitle": "New recurring ticket",
       "archivedNotice": "This recurring ticket is archived and can no longer be changed.",
       "clientsAfterSave": "Save the recurring ticket first, then add the clients it should run for.",
@@ -3119,7 +3115,6 @@
       "add": "Add field"
     },
     "editor": {
-      "back": "Ticket templates",
       "newTitle": "New ticket template",
       "created": "Template created",
       "saved": "Template saved",
@@ -3270,7 +3265,6 @@
     },
     "loading": "Loading…",
     "editor": {
-      "back": "Canned responses",
       "newTitle": "New canned response",
       "save": "Save",
       "saving": "Saving…",

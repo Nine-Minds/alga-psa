@@ -957,7 +957,6 @@
       "due": "Vence",
       "unassigned": "Sin asignar",
       "projectHeading": "Tareas del proyecto compartido",
-      "back": "Volver a Tareas compartidas",
       "search": "Buscar proyectos compartidos",
       "searchSubmit": "Buscar",
       "resultCount": "{{count}} resultados",
@@ -1332,7 +1331,6 @@
       "label": "¿Quién necesita un puesto?",
       "answer": "Solo los técnicos de sus clientes. Quienes solo envían tickets no pagan, y sus propios técnicos están cubiertos por sus licencias de AlgaPSA."
     },
-    "backToOverview": "TI cogestionada",
     "trialSeatsNote": "Su puesto de prueba gratuita es adicional y no se cuenta aquí."
   },
   "common": {

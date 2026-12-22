@@ -1,21 +1,103 @@
 'use client';
 
 import { useContext } from 'react';
+import { ArrowLeft } from 'lucide-react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { AutomationProps } from '../ui-reflection/types';
 import { Button } from './Button';
 import { UnsavedChangesContext } from '../context/UnsavedChangesContext';
+import { useTranslation } from '../lib/i18n/client';
+import { cn } from '../lib/utils';
 
-interface BackNavProps extends AutomationProps {
-  children: React.ReactNode;
-  href?: string;
+/** Every destination a back control can name; each is one full string under `common:backTo.*`. */
+export const BACK_TO_KEYS = [
+  'previous',
+  'tickets',
+  'cannedResponses',
+  'ticketTemplates',
+  'recurringTickets',
+  'customerTickets',
+  'boards',
+  'clients',
+  'contacts',
+  'assets',
+  'siteAudits',
+  'licenses',
+  'projects',
+  'project',
+  'sharedTasks',
+  'projectTemplates',
+  'contracts',
+  'contractTemplates',
+  'contractLinePresets',
+  'invoiceLayouts',
+  'quoteLayouts',
+  'salesOrderLayouts',
+  'packingSlipLayouts',
+  'pickListLayouts',
+  'workTagLayouts',
+  'rmaReturnSlipLayouts',
+  'packingManifestLayouts',
+  'documentLayouts',
+  'quotes',
+  'portalQuotes',
+  'quoteTemplates',
+  'quoteApprovals',
+  'taxRates',
+  'quickBooksSettings',
+  'serviceRequests',
+  'myRequests',
+  'knowledgeBase',
+  'articles',
+  'appointments',
+  'appointmentRequests',
+  'timeEntry',
+  'opportunities',
+  'opportunity',
+  'notification',
+  'dashboard',
+  'integrations',
+  'rmmIntegrations',
+  'emailSettings',
+  'extensions',
+  'extension',
+  'credentials',
+  'authorizationBundles',
+  'slaPolicies',
+  'webhooks',
+  'inboundWebhooks',
+  'migrations',
+  'exports',
+  'coManaged',
+  'archives',
+  'workflows',
+  'workflow',
+  'workflowEvents',
+  'deadLetter',
+  'tasks',
+] as const;
+
+export type BackToKey = (typeof BACK_TO_KEYS)[number];
+
+interface BackNavBaseProps extends AutomationProps {
   /** Stable id for the button; defaults to the shared back-navigation id. */
   id?: string;
-  variant?: 'soft' | 'ghost';
-  size?: 'default' | 'sm';
+  /** Spacing and placement only; the look belongs to the control. */
+  className?: string;
+  ref?: React.Ref<HTMLButtonElement>;
 }
 
-export default function BackNav({ children, href, id = 'back-navigation-button', variant = 'soft', size = 'default' }: BackNavProps) {
+type BackNavTarget =
+  | { backTo: BackToKey; href: string; onBack?: never }
+  | { backTo: BackToKey; onBack: () => void; href?: never }
+  /** Plain "Back" through the browser history, for screens opened from several places. */
+  | { backTo: 'previous'; href?: never; onBack?: never };
+
+export type BackNavProps = BackNavBaseProps & BackNavTarget;
+
+/** The one back control: arrow plus "Back to <destination>", top-left above the page title. */
+export default function BackNav({ backTo, href, onBack, id = 'back-navigation-button', className, ref }: BackNavProps) {
+  const { t } = useTranslation('common');
   const router = useRouter();
   const searchParams = useSearchParams();
 
@@ -23,6 +105,12 @@ export default function BackNav({ children, href, id = 'back-navigation-button',
   const unsavedChangesContext = useContext(UnsavedChangesContext);
 
   const handleNavigation = () => {
+    // Callers that pass a handler guard unsaved changes themselves; guarding here would prompt twice.
+    if (onBack) {
+      onBack();
+      return;
+    }
+
     const navigateAction = () => {
       if (href) {
         // Check if there are returnFilters in the current URL
@@ -51,14 +139,21 @@ export default function BackNav({ children, href, id = 'back-navigation-button',
     }
   };
 
+  const label = t(`backTo.${backTo}`);
+
   return (
     <Button
       id={id}
-      variant={variant}
-      size={size}
+      ref={ref}
+      variant="soft"
+      size="sm"
+      label={label}
       onClick={handleNavigation}
+      className={cn('gap-1.5', className)}
+      data-back-nav
     >
-      {children}
+      <ArrowLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
+      {label}
     </Button>
   );
 }

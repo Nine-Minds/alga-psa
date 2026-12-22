@@ -653,7 +653,6 @@
         "down": "Descendre",
         "remove": "Supprimer",
         "addStatus": "Ajouter un statut",
-        "back": "Retour aux Tableaux",
         "changeBoardType": "Changer le type de tableau"
       },
       "fields": {
@@ -2922,7 +2921,6 @@
         }
       },
       "actions": {
-        "back": "Retour aux migrations",
         "upload": "Téléverser le paquet",
         "close": "Fermer",
         "cancel": "Annuler"
@@ -5569,6 +5567,7 @@
       "missingFieldNamed": "Un champ obligatoire du rôle utilisateur est manquant : {{field}}.",
       "nameRequired": "Le nom du rôle est obligatoire.",
       "builtInRename": "Les rôles intégrés ne peuvent pas être renommés.",
+      "builtInReserved": "Les noms des rôles intégrés sont réservés.",
       "duplicateName": "Un rôle nommé « {{name}} » existe déjà pour ce portail.",
       "lastMspAdmin": "Un locataire doit conserver au moins un utilisateur MSP Admin actif.",
       "lastRole": "Un utilisateur doit conserver au moins un rôle. Affectez d’abord un autre rôle, puis supprimez celui-ci.",
@@ -6028,7 +6027,6 @@
   },
   "coManaged": {
     "providers": {
-      "backToEmail": "Retour aux paramètres e-mail",
       "title": "Fournisseurs d'e-mail et d'identité",
       "description": "Enregistrez votre propre application Google ou Microsoft pour les e-mails entrants et la connexion du personnel. Ces identifiants appartiennent à votre espace de travail."
     }

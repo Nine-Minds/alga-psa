@@ -197,7 +197,6 @@
       }
     },
     "detail": {
-      "back": "← Back to List",
       "title": "Request Details",
       "section": {
         "requestInformation": "Request Information"

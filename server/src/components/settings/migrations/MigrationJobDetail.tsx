@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
-import { Button } from '@alga-psa/ui/components/Button';
+import BackNav from '@alga-psa/ui/components/BackNav';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import Spinner from '@alga-psa/ui/components/Spinner';
@@ -141,12 +141,10 @@ const MigrationJobDetail = ({ migrationJobId, onBack }: MigrationJobDetailProps)
     return (
       <Card>
         <CardContent className="space-y-4 pt-6">
+          <BackNav id="amp-job-error-back-button" onBack={onBack} backTo="migrations" />
           <Alert variant="destructive">
             <AlertDescription>{loadError ? migrationDisplayErrorMessage(loadError, t) : t('importExport.migration.errors.jobNotFound', { defaultValue: 'Migration job not found.' })}</AlertDescription>
           </Alert>
-          <Button id="amp-job-error-back-button" variant="outline" onClick={onBack}>
-            {t('importExport.migration.actions.back', { defaultValue: 'Back to migrations' })}
-          </Button>
         </CardContent>
       </Card>
     );
@@ -158,13 +156,14 @@ const MigrationJobDetail = ({ migrationJobId, onBack }: MigrationJobDetailProps)
 
   return (
     <div className="space-y-6">
+      <BackNav id="amp-back-to-jobs-button" onBack={onBack} backTo="migrations" />
       {loadError && (
         <Alert variant="destructive">
           <AlertDescription>{migrationDisplayErrorMessage(loadError, t)}</AlertDescription>
         </Alert>
       )}
       <Card>
-        <CardHeader className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
+        <CardHeader>
           <div className="space-y-1">
             <div className="flex flex-wrap items-center gap-2">
               <CardTitle>{details.sourceFileName}</CardTitle>
@@ -182,9 +181,6 @@ const MigrationJobDetail = ({ migrationJobId, onBack }: MigrationJobDetailProps)
                 : t('importExport.migration.detail.uploaded', { defaultValue: 'Uploaded {{timestamp}}', timestamp: formatMigrationTimestamp(details.createdAt, i18n.language) })}`}
             </CardDescription>
           </div>
-          <Button id="amp-back-to-jobs-button" variant="outline" onClick={onBack} className="w-full md:w-auto">
-            {t('importExport.migration.actions.back', { defaultValue: 'Back to migrations' })}
-          </Button>
         </CardHeader>
         <CardContent className="space-y-6">
           {/*

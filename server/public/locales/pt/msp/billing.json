@@ -32,7 +32,6 @@
       "description": "Nosso sistema de faturamento renovado está atualmente em versão beta. Você pode encontrar problemas ou recursos incompletos. Agradecemos sua paciência enquanto continuamos a melhorar a experiência."
     },
     "errorPrefix": "Erro:",
-    "backToPresets": "Voltar à lista de predefinições de linha de contrato",
     "quoteTemplatesHeading": "Modelos de cotação",
     "tabs": {
       "quotes": "Cotações",

@@ -957,7 +957,6 @@
       "due": "Vencimento",
       "unassigned": "Não atribuída",
       "projectHeading": "Tarefas do projeto compartilhado",
-      "back": "Voltar para Tarefas compartilhadas",
       "search": "Pesquisar projetos compartilhados",
       "searchSubmit": "Pesquisar",
       "resultCount": "{{count}} resultados",
@@ -1332,7 +1331,6 @@
       "label": "Quem precisa de um posto?",
       "answer": "Apenas os técnicos dos seus clientes. Quem só submete tickets não paga, e os seus próprios técnicos estão cobertos pelas suas licenças AlgaPSA."
     },
-    "backToOverview": "TI cogerida",
     "trialSeatsNote": "Seu lugar do teste gratuito é adicional e não é contado aqui."
   },
   "common": {

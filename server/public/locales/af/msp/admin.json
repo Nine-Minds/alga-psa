@@ -467,7 +467,6 @@
       }
     },
     "workspace": {
-      "backToLibrary": "Terug na biblioteek",
       "updatedWithAssignments": "Bygewerk op {{date}} · Aktiewe toewysings: {{count}}",
       "eyebrow": "Bundelwerkruimte",
       "fallbackBundleName": "Gekose bundel",

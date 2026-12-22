@@ -39,7 +39,6 @@
     "heading": "Extension Settings",
     "notFound": "Extension not found",
     "notFoundDescription": "The extension you're looking for doesn't exist or you don't have access to it.",
-    "backToExtensions": "Back to Extensions",
     "nameSuffix": "{{name}} Settings",
     "resetToDefaults": "Reset to Defaults",
     "saveChanges": "Save Changes",
@@ -340,7 +339,6 @@
   "clientPortal": {
     "loadError": "Failed to load extension runtime info",
     "notFoundTitle": "Extension not found.",
-    "backToDashboard": "Back to Dashboard",
     "bundleUnavailableTitle": "Extension bundle not available.",
     "bundleUnavailableDescription": "The extension bundle is missing or has not been uploaded.",
     "runtimeDomainUnavailableTitle": "Extension runtime domain not available.",

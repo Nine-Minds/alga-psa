@@ -653,7 +653,6 @@
         "down": "Bajar",
         "remove": "Eliminar",
         "addStatus": "Agregar estado",
-        "back": "Volver a Tableros",
         "changeBoardType": "Cambiar el tipo de tablero"
       },
       "fields": {
@@ -2922,7 +2921,6 @@
         }
       },
       "actions": {
-        "back": "Volver a migraciones",
         "upload": "Subir paquete",
         "close": "Cerrar",
         "cancel": "Cancelar"
@@ -5569,6 +5567,7 @@
       "missingFieldNamed": "Falta un campo obligatorio del rol de usuario: {{field}}.",
       "nameRequired": "El nombre del rol es obligatorio.",
       "builtInRename": "Los roles integrados no se pueden renombrar.",
+      "builtInReserved": "Los nombres de roles integrados están reservados.",
       "duplicateName": "Ya existe un rol llamado «{{name}}» para este portal.",
       "lastMspAdmin": "Un inquilino debe conservar al menos un usuario MSP Admin activo.",
       "lastRole": "Un usuario debe conservar al menos un rol. Asigne primero otro rol y luego quite este.",
@@ -6028,7 +6027,6 @@
   },
   "coManaged": {
     "providers": {
-      "backToEmail": "Volver a la configuración de correo electrónico",
       "title": "Proveedores de correo electrónico e identidad",
       "description": "Registre su propia aplicación de Google o Microsoft para el correo electrónico entrante y el inicio de sesión del personal. Estas credenciales pertenecen a su espacio de trabajo."
     }

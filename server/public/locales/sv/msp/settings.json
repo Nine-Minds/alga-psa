@@ -653,7 +653,6 @@
         "down": "Ner",
         "remove": "Ta bort",
         "addStatus": "Lägg till status",
-        "back": "Tillbaka till tavlor",
         "changeBoardType": "Ändra tavltyp"
       },
       "fields": {
@@ -2922,7 +2921,6 @@
         }
       },
       "actions": {
-        "back": "Tillbaka till migreringar",
         "upload": "Ladda upp paket",
         "close": "Stäng",
         "cancel": "Avbryt"
@@ -5569,6 +5567,7 @@
       "missingFieldNamed": "Ett obligatoriskt fält för användarroll saknas: {{field}}.",
       "nameRequired": "Rollnamn krävs.",
       "builtInRename": "Inbyggda roller kan inte byta namn.",
+      "builtInReserved": "Namn på inbyggda roller är reserverade.",
       "duplicateName": "En roll med namnet ”{{name}}” finns redan för den här portalen.",
       "lastMspAdmin": "En organisation måste behålla minst en aktiv användare med rollen MSP Admin.",
       "lastRole": "En användare måste behålla minst en roll. Tilldela en annan roll först och ta sedan bort den här.",
@@ -6028,7 +6027,6 @@
   },
   "coManaged": {
     "providers": {
-      "backToEmail": "Tillbaka till e-postinställningar",
       "title": "E-post- och identitetsleverantörer",
       "description": "Registrera din egen Google- eller Microsoft-applikation för inkommande e-post och inloggning för personal. Dessa autentiseringsuppgifter tillhör din arbetsyta."
     }

@@ -653,7 +653,6 @@
         "down": "Af",
         "remove": "Verwyder",
         "addStatus": "Voeg status by",
-        "back": "Terug na borde",
         "changeBoardType": "Verander bordtipe"
       },
       "fields": {
@@ -2922,7 +2921,6 @@
         }
       },
       "actions": {
-        "back": "Terug na migrasies",
         "upload": "Laai pakket op",
         "close": "Sluit",
         "cancel": "Kanselleer"
@@ -5569,6 +5567,7 @@
       "missingFieldNamed": "’n Verpligte veld vir die gebruikersrol ontbreek: {{field}}.",
       "nameRequired": "’n Rolnaam word vereis.",
       "builtInRename": "Ingeboude rolle kan nie hernoem word nie.",
+      "builtInReserved": "Name van ingeboude rolle is voorbehou.",
       "duplicateName": "’n Rol met die naam “{{name}}” bestaan reeds vir hierdie portaal.",
       "lastMspAdmin": "’n Huurder moet minstens een aktiewe MSP-administrateur behou.",
       "lastRole": "’n Gebruiker moet minstens een rol behou. Wys eers ’n ander rol toe en verwyder dan hierdie een.",
@@ -6028,7 +6027,6 @@
   },
   "coManaged": {
     "providers": {
-      "backToEmail": "Terug na e-posinstellings",
       "title": "E-pos- en identiteitsverskaffers",
       "description": "Registreer u eie Google- of Microsoft-toepassing vir inkomende e-pos en personeelaanmelding. Hierdie aanmeldbesonderhede behoort aan u werkruimte."
     }

@@ -48,7 +48,7 @@ vi.mock('../src/components/project-templates/CreateTemplateDialog', () => ({
 }));
 
 vi.mock('@alga-psa/ui/components/BackNav', () => ({
-  default: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
+  default: ({ backTo }: { backTo: string }) => <div>{backTo}</div>,
 }));
 
 vi.mock('@alga-psa/ui/components/Button', () => ({

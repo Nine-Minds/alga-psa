@@ -653,7 +653,6 @@
         "down": "Nach unten",
         "remove": "Entfernen",
         "addStatus": "Status hinzufügen",
-        "back": "Zurück zu Boards",
         "changeBoardType": "Board-Typ ändern"
       },
       "fields": {
@@ -2922,7 +2921,6 @@
         }
       },
       "actions": {
-        "back": "Zurück zu Migrationen",
         "upload": "Paket hochladen",
         "close": "Schließen",
         "cancel": "Abbrechen"
@@ -5569,6 +5567,7 @@
       "missingFieldNamed": "Erforderliches Feld der Benutzerrolle fehlt: {{field}}.",
       "nameRequired": "Rollenname ist erforderlich.",
       "builtInRename": "Integrierte Rollen können nicht umbenannt werden.",
+      "builtInReserved": "Namen integrierter Rollen sind reserviert.",
       "duplicateName": "Eine Rolle mit dem Namen „{{name}}“ existiert für dieses Portal bereits.",
       "lastMspAdmin": "Ein Mandant muss mindestens einen aktiven MSP-Admin-Benutzer behalten.",
       "lastRole": "Ein Benutzer muss mindestens eine Rolle behalten. Weisen Sie zuerst eine andere Rolle zu und entfernen Sie dann diese.",
@@ -6028,7 +6027,6 @@
   },
   "coManaged": {
     "providers": {
-      "backToEmail": "Zurück zu den E-Mail-Einstellungen",
       "title": "E-Mail- und Identitätsanbieter",
       "description": "Registrieren Sie Ihre eigene Google- oder Microsoft-Anwendung für eingehende E-Mails und die Anmeldung von Mitarbeitern. Diese Anmeldedaten gehören zu Ihrem Arbeitsbereich."
     }

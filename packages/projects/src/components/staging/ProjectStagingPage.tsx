@@ -230,7 +230,7 @@ export default function ProjectStagingPage({ projectId, containerId }: Props) {
   if (loadError && !state) {
     return (
       <div className="p-6 space-y-4">
-        <BackNav href={`/msp/projects/${projectId}`}>{st('backToProject', '← Back to project')}</BackNav>
+        <BackNav href={`/msp/projects/${projectId}`} backTo="project" />
         <Alert variant="destructive" id="staging-load-error">
           <AlertDescription>{loadError}</AlertDescription>
         </Alert>
@@ -243,7 +243,7 @@ export default function ProjectStagingPage({ projectId, containerId }: Props) {
       <div className="p-6 space-y-6" id="project-staging-page">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="space-y-1">
-            <BackNav href={`/msp/projects/${projectId}`}>{st('backToProject', '← Back to project')}</BackNav>
+            <BackNav href={`/msp/projects/${projectId}`} backTo="project" />
             <h1 className="text-xl font-bold flex items-center gap-2">
               <Package className="w-5 h-5" />
               {st('heading', 'Staging')}

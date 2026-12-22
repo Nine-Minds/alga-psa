@@ -39,7 +39,6 @@
     "heading": "Configuración de la extensión",
     "notFound": "Extensión no encontrada",
     "notFoundDescription": "La extensión que busca no existe o no tiene acceso a ella.",
-    "backToExtensions": "Volver a extensiones",
     "nameSuffix": "Configuración de {{name}}",
     "resetToDefaults": "Restablecer valores predeterminados",
     "saveChanges": "Guardar cambios",
@@ -340,7 +339,6 @@
   "clientPortal": {
     "loadError": "No se pudo cargar la información de ejecución de la extensión",
     "notFoundTitle": "Extensión no encontrada.",
-    "backToDashboard": "Volver al panel",
     "bundleUnavailableTitle": "El paquete de la extensión no está disponible.",
     "bundleUnavailableDescription": "El paquete de la extensión falta o no se ha cargado.",
     "runtimeDomainUnavailableTitle": "El dominio de ejecución de la extensión no está disponible.",
