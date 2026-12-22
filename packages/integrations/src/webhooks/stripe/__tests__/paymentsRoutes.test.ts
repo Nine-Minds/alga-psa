@@ -96,6 +96,19 @@ describe('Stripe payments webhook routes', () => {
     expect(await response.json()).toMatchObject({ received: true, processed: false });
   });
 
+  it.each([
+    ['legacy', 'checkout.session.expired'],
+    ['tenant', 'checkout.session.expired'],
+    ['legacy', 'charge.refunded'],
+    ['tenant', 'charge.refunded'],
+  ])('requests redelivery for a retryable %s delivery of %s', async (route, type) => {
+    processWebhookEvent.mockResolvedValueOnce({ success: false, retryable: true });
+    const request = req(body({ tenant_id: A }, type), SECRETS[A]);
+    const response = route === 'legacy' ? await legacyPOST(request) : await tenantPOST(request, tenantCtx(A));
+    expect(response.status).toBe(503);
+    expect(await response.json()).toMatchObject({ received: true, processed: false });
+  });
+
   it('payload tagged B signed with A secret: 200 ignored, nothing dispatched (both routes)', async () => {
     const raw = body({ tenant_id: B });
     for (const res of [await legacyPOST(req(raw, SECRETS[A])), await tenantPOST(req(raw, SECRETS[A]), tenantCtx(A))]) {

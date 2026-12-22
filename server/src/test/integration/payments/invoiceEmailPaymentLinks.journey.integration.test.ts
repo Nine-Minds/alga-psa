@@ -1084,9 +1084,22 @@ describe('journey: invoice email payment links against the Stripe emulator', () 
       expect(open.status).toBe('open');
 
       const event = stripeCore.expireSession(open.id);
+      const claim = await local.clone().first();
+      const lookup = vi.spyOn(StripePaymentProvider.prototype, 'getPaymentLinkStatus').mockResolvedValueOnce(null);
+      try {
+        expect(await deliverStripeWebhook(event, 503)).toMatchObject({ processed: false });
+        expect(await local.clone().first()).toMatchObject({
+          link_id: claim.link_id, external_link_id: claim.external_link_id, status: creationStatus,
+        });
+        expect(await rows('payment_webhook_events').where({ external_event_id: event.id }).first())
+          .toMatchObject({ processed: false });
+      } finally {
+        lookup.mockRestore();
+      }
       expect(await deliverStripeWebhook(event)).toMatchObject({ processed: true });
       expect(await local.clone().first()).toMatchObject({ external_link_id: open.id, status: 'expired' });
       expect(await checkout.getOrCreatePaymentLink(invoiceId)).toHaveProperty('url');
+      expect(await deliverStripeWebhook(event)).toMatchObject({ processed: true, paymentRecorded: false });
       expect((await emulatorState('checkout-sessions')).filter((session) => session.status === 'open')).toHaveLength(1);
     } finally {
       create.mockRestore();
@@ -1375,7 +1388,12 @@ describe('journey: invoice email payment links against the Stripe emulator', () 
     }
   }, HOOK_TIMEOUT);
 
-  it.each([false, true])('holds an early Stripe refund and publishes only the net balance (rollback=%s)', async (rollback) => {
+  it.each([
+    { rollback: false, transient: false },
+    { rollback: true, transient: false },
+    { rollback: false, transient: true },
+    { rollback: true, transient: true },
+  ])('holds an early Stripe refund and publishes only the net balance (%j)', async ({ rollback, transient }) => {
     const { invoiceId, delegationId, rows } = await seedDirectCollectionInvoice(true);
     const { PaymentService } = await import('@ee/lib/payments');
     const { getAlgaPayInvoiceEmailCollection } = await import('@alga-psa/billing/services/algapay/hostedLinkResolver');
@@ -1399,7 +1417,19 @@ describe('journey: invoice email payment links against the Stripe emulator', () 
       const outbox = () => rows('algapay_command_outbox').where({ delegation_id: delegationId });
       const heldEvent = () => rows('payment_webhook_events').where({ external_event_id: refund.id }).first();
 
-      expect(await deliverStripeWebhook(refund)).toMatchObject({ processed: false });
+      if (transient) {
+        const postingSeam = PaymentService.prototype as unknown as { postStripeRefund: () => Promise<unknown> };
+        const posting = vi.spyOn(postingSeam, 'postStripeRefund')
+          .mockRejectedValueOnce(new Error('Transient refund posting failure'));
+        try {
+          expect(await deliverStripeWebhook(refund, 503)).toMatchObject({ processed: false });
+          expect(posting).toHaveBeenCalledOnce();
+        } finally {
+          posting.mockRestore();
+        }
+      } else {
+        expect(await deliverStripeWebhook(refund)).toMatchObject({ processed: false });
+      }
       expect(await payments()).toHaveLength(0);
       expect(await outbox()).toHaveLength(0);
       expect(await heldEvent()).toMatchObject({
@@ -1414,8 +1444,6 @@ describe('journey: invoice email payment links against the Stripe emulator', () 
 
       if (rollback) featureFlags.setOverride('alga-pay', false);
       expect(await deliverStripeWebhook(settlement)).toMatchObject({ processed: true, paymentRecorded: true });
-      expect(await deliverStripeWebhook(refund)).toMatchObject({ processed: true, paymentRecorded: false });
-      expect(await deliverStripeWebhook(settlement)).toMatchObject({ processed: true, paymentRecorded: false });
       expect((await payments()).map((row) => Number(row.amount)).sort((a, b) => a - b)).toEqual([-5_000, 15_000]);
       expect(await heldEvent()).toMatchObject({ processed: true, processing_error: null });
       const commands = await outbox();
@@ -1423,6 +1451,10 @@ describe('journey: invoice email payment links against the Stripe emulator', () 
       expect(commands[0]).toMatchObject({ operation: 'payment_request.amend', payload: { amount: 5_000 } });
       expect(Number((await rows('algapay_invoice_delegations').where({ delegation_id: delegationId }).first()).pending_amount_minor))
         .toBe(5_000);
+      expect(await deliverStripeWebhook(refund)).toMatchObject({ processed: true, paymentRecorded: false });
+      expect(await deliverStripeWebhook(settlement)).toMatchObject({ processed: true, paymentRecorded: false });
+      expect(await payments()).toHaveLength(2);
+      expect(await outbox()).toHaveLength(1);
 
       if (rollback) {
         // The guard admitted the first refund before rollback. Every later

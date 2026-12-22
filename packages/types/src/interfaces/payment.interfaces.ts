@@ -200,6 +200,8 @@ export interface PaymentWebhookEvent {
 export interface WebhookProcessingResult {
   /** Whether the event was processed successfully */
   success: boolean;
+  /** Whether the provider should redeliver the same event */
+  retryable?: boolean;
   /** Error message if processing failed */
   error?: string;
   /** Whether a payment was recorded */
