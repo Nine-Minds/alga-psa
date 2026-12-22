@@ -5,6 +5,9 @@ import { JobHandlerRegistry } from './jobHandlerRegistry';
 import { BaseJobData } from './interfaces';
 import { StorageService } from '@alga-psa/storage/StorageService';
 import { JobService } from '../../services/job.service';
+// Reserves the seat role's name in the process that runs migration_prepare, so a package using it is
+// refused. The Temporal worker gets this from its co-managed activities.
+import '@alga-psa/co-managed/seatRole';
 
 // Import all job handlers
 import { generateInvoiceHandler, GenerateInvoiceData } from './handlers/generateInvoiceHandler';

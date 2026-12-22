@@ -45,6 +45,8 @@ vi.mock('@alga-psa/jobs/lib/jobRunnerAccessor', () => ({ getJobRunner: async () 
 vi.mock('@alga-psa/jobs/runner', () => ({ getJobRunner: async () => runner }));
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn(), revalidateTag: vi.fn(), unstable_noStore: vi.fn() }));
 
+// As the job hosts do, so a package naming the seat role is refused.
+import '@alga-psa/co-managed/seatRole';
 import { getUserWithRoles, isTenantSuspended, runWithTenant } from '@alga-psa/db';
 import { publishEvent, publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
 import { ampTestDatabaseName, openAmpTestDatabase } from '../../../test-utils/ampTestDatabase';
