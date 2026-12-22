@@ -471,6 +471,7 @@
     "toast": {
       "created": "Buchhaltungsexportstapel erstellt",
       "executing": "Die Stapelausführung wurde gestartet",
+      "copiesOmitted": "Das Kopie-Feld der QuickBooks-Rechnungen ist voll. Nicht hinzugefügt: {{emails}}",
       "loadBatchesError": "Das Laden der Buchhaltungsexport-Batches ist fehlgeschlagen",
       "loadDetailError": "Batch-Details konnten nicht geladen werden",
       "createError": "Exportstapel konnte nicht erstellt werden",

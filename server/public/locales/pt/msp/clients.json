@@ -153,7 +153,9 @@
       "serviceUsageRecord": "registro de uso do serviço",
       "serviceUsageRecords": "registros de uso de serviço",
       "bucketUsageRecord": "registro de uso do bucket",
-      "bucketUsageRecords": "registros de uso de bucket"
+      "bucketUsageRecords": "registros de uso de bucket",
+      "invoiceCopyRecipient": "destinatário de cópias de faturas",
+      "invoiceCopyRecipients": "destinatários de cópias de faturas"
     },
     "deleteSelectedPrompt_one": "Tem certeza de que deseja excluir o cliente selecionado {{count}}? Esta ação não pode ser desfeita.",
     "deleteSelectedPrompt_other": "Tem certeza de que deseja excluir os clientes selecionados {{count}}? Esta ação não pode ser desfeita.",

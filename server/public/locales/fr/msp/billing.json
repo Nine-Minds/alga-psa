@@ -471,6 +471,7 @@
     "toast": {
       "created": "Lot d'export comptable créé",
       "executing": "L'exécution par lots a commencé",
+      "copiesOmitted": "Le champ de copie des factures QuickBooks est plein. Adresses non ajoutées : {{emails}}",
       "loadBatchesError": "Échec du chargement des lots d'exportation comptable",
       "loadDetailError": "Échec du chargement des détails du lot",
       "createError": "Échec de la création du lot d'exportation",

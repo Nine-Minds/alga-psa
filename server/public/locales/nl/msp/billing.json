@@ -471,6 +471,7 @@
     "toast": {
       "created": "Boekhoudexportbatch gemaakt",
       "executing": "Batchuitvoering gestart",
+      "copiesOmitted": "Het kopieveld van de QuickBooks-facturen is vol. Niet toegevoegd: {{emails}}",
       "loadBatchesError": "Kan boekhoudexportbatches niet laden",
       "loadDetailError": "Kan batchdetails niet laden",
       "createError": "Kan exportbatch niet maken",

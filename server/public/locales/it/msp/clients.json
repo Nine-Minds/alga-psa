@@ -151,7 +151,9 @@
       "serviceUsageRecord": "registro dell'utilizzo del servizio",
       "serviceUsageRecords": "registri di utilizzo del servizio",
       "bucketUsageRecord": "record di utilizzo del pacchetto ore",
-      "bucketUsageRecords": "record di utilizzo dei pacchetti ore"
+      "bucketUsageRecords": "record di utilizzo dei pacchetti ore",
+      "invoiceCopyRecipient": "destinatario di copie delle fatture",
+      "invoiceCopyRecipients": "destinatari di copie delle fatture"
     },
     "deleteSelectedPrompt_one": "Sei sicuro di voler eliminare {{count}} cliente selezionato? Questa azione non può essere annullata.",
     "deleteSelectedPrompt_other": "Sei sicuro di voler eliminare {{count}} clienti selezionati? Questa azione non può essere annullata.",

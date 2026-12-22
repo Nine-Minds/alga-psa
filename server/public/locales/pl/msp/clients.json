@@ -173,7 +173,9 @@
       "serviceUsageRecord": "zapis korzystania z usługi",
       "serviceUsageRecords": "zapisy korzystania z usług",
       "bucketUsageRecord": "rekord użycia łyżki",
-      "bucketUsageRecords": "zapisy użycia łyżek"
+      "bucketUsageRecords": "zapisy użycia łyżek",
+      "invoiceCopyRecipient": "odbiorca kopii faktur",
+      "invoiceCopyRecipients": "odbiorcy kopii faktur"
     },
     "deleteSelectedPrompt_one": "Czy na pewno chcesz usunąć {{count}} wybranego klienta? Tej akcji nie można cofnąć.",
     "deleteSelectedPrompt_few": "Czy na pewno chcesz usunąć {{count}} wybranych klientów? Tej akcji nie można cofnąć.",

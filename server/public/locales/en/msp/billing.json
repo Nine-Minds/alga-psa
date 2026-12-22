@@ -471,6 +471,7 @@
     "toast": {
       "created": "Accounting export batch created",
       "executing": "Batch execution started",
+      "copiesOmitted": "The copy field on QuickBooks invoices is full. Not added: {{emails}}",
       "loadBatchesError": "Failed to load accounting export batches",
       "loadDetailError": "Failed to load batch details",
       "createError": "Failed to create export batch",

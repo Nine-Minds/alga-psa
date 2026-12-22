@@ -471,6 +471,7 @@
     "toast": {
       "created": "Batchen för bokföringsexport har skapats",
       "executing": "Batchkörningen har startats",
+      "copiesOmitted": "Kopiefältet på QuickBooks-fakturorna är fullt. Inte tillagda: {{emails}}",
       "loadBatchesError": "Det gick inte att läsa in batcher för bokföringsexport",
       "loadDetailError": "Det gick inte att läsa in batchdetaljer",
       "createError": "Det gick inte att skapa exportbatchen",

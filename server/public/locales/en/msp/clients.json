@@ -153,7 +153,9 @@
       "serviceUsageRecord": "service usage record",
       "serviceUsageRecords": "service usage records",
       "bucketUsageRecord": "bucket usage record",
-      "bucketUsageRecords": "bucket usage records"
+      "bucketUsageRecords": "bucket usage records",
+      "invoiceCopyRecipient": "invoice copy recipient",
+      "invoiceCopyRecipients": "invoice copy recipients"
     },
     "deleteSelectedPrompt_one": "Are you sure you want to delete {{count}} selected client? This action cannot be undone.",
     "deleteSelectedPrompt_other": "Are you sure you want to delete {{count}} selected clients? This action cannot be undone.",

@@ -151,7 +151,9 @@
       "serviceUsageRecord": "enregistrement d'utilisation du service",
       "serviceUsageRecords": "enregistrements d'utilisation des services",
       "bucketUsageRecord": "enregistrement d'utilisation du forfait d'heures",
-      "bucketUsageRecords": "enregistrements d'utilisation du forfait d'heures"
+      "bucketUsageRecords": "enregistrements d'utilisation du forfait d'heures",
+      "invoiceCopyRecipient": "destinataire de copies de factures",
+      "invoiceCopyRecipients": "destinataires de copies de factures"
     },
     "deleteSelectedPrompt_one": "Êtes-vous sûr de vouloir supprimer {{count}} client sélectionné ? Cette action ne peut pas être annulée.",
     "deleteSelectedPrompt_other": "Êtes-vous sûr de vouloir supprimer {{count}} clients sélectionnés ? Cette action ne peut pas être annulée.",

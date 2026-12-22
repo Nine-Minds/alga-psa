@@ -471,6 +471,7 @@
     "toast": {
       "created": "Batch di esportazione contabile creato",
       "executing": "Avviata l'esecuzione batch",
+      "copiesOmitted": "Il campo copia delle fatture QuickBooks è pieno. Indirizzi non aggiunti: {{emails}}",
       "loadBatchesError": "Impossibile caricare i batch di esportazione contabile",
       "loadDetailError": "Impossibile caricare i dettagli del batch",
       "createError": "Impossibile creare il batch di esportazione",

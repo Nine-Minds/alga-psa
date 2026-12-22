@@ -471,6 +471,7 @@
     "toast": {
       "created": "Lote de exportación contable creado",
       "executing": "Se inició la ejecución por lotes",
+      "copiesOmitted": "El campo de copia de las facturas de QuickBooks está lleno. Direcciones no agregadas: {{emails}}",
       "loadBatchesError": "No se pudieron cargar los lotes de exportación contable",
       "loadDetailError": "No se pudieron cargar los detalles del lote",
       "createError": "No se pudo crear el lote de exportación",

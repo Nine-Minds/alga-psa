@@ -151,7 +151,9 @@
       "serviceUsageRecord": "registro de uso del servicio",
       "serviceUsageRecords": "registros de uso del servicio",
       "bucketUsageRecord": "registro de uso de la bolsa de horas",
-      "bucketUsageRecords": "registros de uso de bolsas de horas"
+      "bucketUsageRecords": "registros de uso de bolsas de horas",
+      "invoiceCopyRecipient": "destinatario de copias de facturas",
+      "invoiceCopyRecipients": "destinatarios de copias de facturas"
     },
     "deleteSelectedPrompt_one": "¿Está seguro de que desea eliminar {{count}} cliente seleccionado? Esta acción no se puede deshacer.",
     "deleteSelectedPrompt_other": "¿Está seguro de que desea eliminar {{count}} clientes seleccionados? Esta acción no se puede deshacer.",

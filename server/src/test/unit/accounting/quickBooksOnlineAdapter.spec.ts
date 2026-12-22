@@ -1844,9 +1844,9 @@ describe('QuickBooksOnlineAdapter invoice copy recipients', () => {
     vi.restoreAllMocks();
   });
 
-  const transform = (copies?: string[], billEmail = 'ap@client.test') => {
+  const transform = (copies?: string[], billEmail = 'ap@client.test', invoiceType?: string) => {
     const adapter = new QuickBooksOnlineAdapter();
-    vi.spyOn(adapter as any, 'loadInvoices').mockResolvedValue(new Map([[INVOICE_ID, invoice]]));
+    vi.spyOn(adapter as any, 'loadInvoices').mockResolvedValue(new Map([[INVOICE_ID, invoiceType ? { ...invoice, invoice_type: invoiceType } : invoice]]));
     vi.spyOn(adapter as any, 'loadCharges').mockResolvedValue(new Map([['charge-cc-1', charge]]));
     vi.spyOn(adapter as any, 'loadClients').mockResolvedValue({
       clients: new Map([[CLIENT_ID, { client_id: CLIENT_ID, client_name: 'Acme', billing_email: billEmail, payment_terms: null }]]),
@@ -1880,6 +1880,15 @@ describe('QuickBooksOnlineAdapter invoice copy recipients', () => {
     const exported = (result.documents[0].payload as any).invoice;
     expect(exported.BillEmail).toEqual({ Address: 'ap@client.test' });
     expect(exported.BillEmailCc).toEqual({ Address: 'ana@client.test, books@firm.test' });
+    expect(result.metadata).not.toHaveProperty('billEmailCcOmitted');
+  });
+
+  it('puts no copies on a credit memo, which keeps its one address', async () => {
+    const result = await transform(['ana@client.test'], undefined, 'credit_note');
+    const payload = result.documents[0].payload as any;
+    expect(payload.documentType).toBe('CreditMemo');
+    expect(payload.invoice.BillEmail).toEqual({ Address: 'ap@client.test' });
+    expect(payload.invoice).not.toHaveProperty('BillEmailCc');
     expect(result.metadata).not.toHaveProperty('billEmailCcOmitted');
   });
 

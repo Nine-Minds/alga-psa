@@ -471,6 +471,7 @@
     "toast": {
       "created": "Utworzono partię eksportu księgowego",
       "executing": "Rozpoczęto wykonywanie wsadowe",
+      "copiesOmitted": "Pole kopii na fakturach QuickBooks jest pełne. Nie dodano: {{emails}}",
       "loadBatchesError": "Nie udało się załadować partii eksportu księgowego",
       "loadDetailError": "Nie udało się załadować szczegółów partii",
       "createError": "Nie udało się utworzyć partii eksportu",

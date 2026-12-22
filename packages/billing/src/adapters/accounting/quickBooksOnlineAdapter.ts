@@ -730,7 +730,8 @@ export class QuickBooksOnlineAdapter implements AccountingExportAdapter {
         });
       } else if (billEmail) {
         qboInvoice.BillEmail = { Address: billEmail };
-        const cc = fitBillEmailCc(clientData.copyEmails?.get(invoiceId) ?? []);
+        // Invoices only: QuickBooks is not confirmed to accept BillEmailCc on a CreditMemo.
+        const cc = fitBillEmailCc(isCreditNote ? [] : clientData.copyEmails?.get(invoiceId) ?? []);
         if (cc.value) {
           qboInvoice.BillEmailCc = { Address: cc.value };
         }

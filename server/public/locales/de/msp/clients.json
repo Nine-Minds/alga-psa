@@ -153,7 +153,9 @@
       "serviceUsageRecord": "Dienstnutzungsaufzeichnung",
       "serviceUsageRecords": "Dienstnutzungsaufzeichnungen",
       "bucketUsageRecord": "Nutzungsdatensatz für ein Stundenkontingent",
-      "bucketUsageRecords": "Nutzungsdatensätze für Stundenkontingente"
+      "bucketUsageRecords": "Nutzungsdatensätze für Stundenkontingente",
+      "invoiceCopyRecipient": "Empfänger von Rechnungskopien",
+      "invoiceCopyRecipients": "Empfänger von Rechnungskopien"
     },
     "deleteSelectedPrompt_one": "Sind Sie sicher, dass Sie {{count}} ausgewählten Kunden löschen möchten? Diese Aktion kann nicht rückgängig gemacht werden.",
     "deleteSelectedPrompt_other": "Sind Sie sicher, dass Sie {{count}} ausgewählte Kunden löschen möchten? Diese Aktion kann nicht rückgängig gemacht werden.",

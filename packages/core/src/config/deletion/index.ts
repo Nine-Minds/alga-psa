@@ -591,7 +591,7 @@ export const DELETION_CONFIGS: Record<string, EntityDeletionConfig> = {
         label: 'co-managed IT seat arrangement',
         countQuery: countLiveCoManagedSeatArrangementsForClient
       },
-      // Removed with the client; reported so the operator knows, never a reason to refuse.
+      // Removed with the client, never a reason to refuse. Listed only when something else blocks.
       {
         type: 'invoice_copy_recipient',
         table: 'client_invoice_copy_recipients',
