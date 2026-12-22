@@ -957,7 +957,6 @@
       "due": "Sperdatum",
       "unassigned": "Nie toegewys nie",
       "projectHeading": "Gedeelde projektake",
-      "back": "Terug na gedeelde take",
       "projectNotFound": "Hierdie projek is nie beskikbaar nie. Dit word moontlik nie meer met u gedeel nie.",
       "search": "Soek gedeelde projekte",
       "searchSubmit": "Soek",
@@ -1332,7 +1331,6 @@
       "label": "Wie het ’n plek nodig?",
       "answer": "Slegs u kliënte se tegnici. Mense wat net ondersteuningskaartjies indien, betaal niks nie en u AlgaPSA-lisensies dek u eie tegnici."
     },
-    "backToOverview": "Gesamentlike IT-bestuur",
     "trialSeatsNote": "U plek vir die gratis proeftydperk is ekstra en word nie hier meegetel nie."
   },
   "common": {

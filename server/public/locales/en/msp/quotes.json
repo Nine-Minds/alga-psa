@@ -156,8 +156,6 @@
       "moreActions": "More actions",
       "cancel": "Cancel",
       "previewPdf": "Preview PDF",
-      "backToQuotes": "Back to Quotes",
-      "backToTemplates": "Back to Quote Templates",
       "convertToSalesOrder": "Convert to Sales Order",
       "convert": "Convert to…",
       "markAccepted": "Mark as accepted"
@@ -408,7 +406,6 @@
       "openConvertedInvoice": "Open Converted Invoice",
       "preview": "Preview",
       "saveAsTemplate": "Save as Template",
-      "back": "Back",
       "openConvertedSalesOrder": "Converted to {{number}}"
     },
     "sections": {
@@ -720,9 +717,6 @@
   "quoteApproval": {
     "title": "Quote Approvals",
     "description": "Review quotes waiting for manager approval before they can be sent to clients.",
-    "actions": {
-      "backToQuotes": "Back to Quotes"
-    },
     "settings": {
       "label": "Approval required before sending",
       "enabled": "Draft quotes must be approved before sending.",
@@ -803,7 +797,6 @@
   },
   "templateEditor": {
     "actions": {
-      "back": "Back to Quote Layouts",
       "rerun": "Re-run",
       "saveLayout": "Save Layout"
     },

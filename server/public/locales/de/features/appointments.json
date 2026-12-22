@@ -159,6 +159,5 @@
     "cellWithCount": "{{date}}, {{count}} Termine",
     "moreAria": "{{count}} weitere am {{date}} anzeigen",
     "requestOnDate": "Termin am {{date}} anfragen"
-  },
-  "backToAppointments": "Zurück zu Terminen"
+  }
 }

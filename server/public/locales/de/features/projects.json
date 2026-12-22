@@ -1474,7 +1474,6 @@
     "errorWithMessage": "Fehler: {{message}}",
     "notFoundOrNoAccess": "Projekt nicht gefunden oder Sie haben keinen Zugriff auf dieses Projekt."
   },
-  "backToProjects": "Zurück zu Projekten",
   "invalidProjectData": "Ungültige Projektdaten",
   "viewDetails": "Details anzeigen →",
   "details": "Einzelheiten",
@@ -2113,7 +2112,6 @@
     "actionFailed": "Das hat nicht funktioniert. Bitte versuchen Sie es erneut.",
     "installed": "{{count}} Artikel installiert. Sie sind jetzt Projektmaterial.",
     "installFailed": "Installation fehlgeschlagen.",
-    "backToProject": "← Zurück zum Projekt",
     "title": "Bereitstellung",
     "heading": "Bereitstellung",
     "intro": "Reservieren und stellen Sie Ausrüstung vor der Installation bereit, verpacken Sie sie in beschriftete Boxen und installieren Sie sie anschließend. Der Bestand wird erst verwendet und abrechenbar, wenn ein Artikel installiert wird.",
@@ -2276,6 +2274,5 @@
         "inventoryStock": "Sie benötigen Inventarzugriff, um Lagerbestände einzusehen."
       }
     }
-  },
-  "backToSharedTasks": "← Zurück zu gemeinsamen Aufgaben"
+  }
 }

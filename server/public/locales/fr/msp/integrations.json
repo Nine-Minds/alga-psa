@@ -1214,7 +1214,6 @@
         "title": "Configurer Microsoft Entra"
       },
       "summary": {
-        "backToIntegrations": "Retour aux intégrations",
         "description": "Découvrez les locataires que vous gérez, associez-les à des clients et gardez les contacts à jour.",
         "open": "Ouvrir",
         "title": "Microsoft Entra"
@@ -2845,7 +2844,6 @@
         "configure": "Configurer l'intégration",
         "selected": "{{title}} sélectionné",
         "title": "Intégrations RMM",
-        "backToList": "Toutes les intégrations RMM",
         "loadingProvider": "Chargement des paramètres de l'intégration {{title}}...",
         "status": {
           "connected": "Connecté",

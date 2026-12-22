@@ -5,9 +5,10 @@ import { useRouter } from 'next/navigation';
 import { IContact } from '@alga-psa/types';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { QuickAddInteraction } from '../interactions/QuickAddInteraction';
+import BackNav from '@alga-psa/ui/components/BackNav';
 import { Button } from '@alga-psa/ui/components/Button';
 import { PhoneText } from '@alga-psa/ui/components/PhoneText';
-import { Pen, Plus, ArrowLeft, ExternalLink } from 'lucide-react';
+import { Pen, Plus, ExternalLink } from 'lucide-react';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { useDrawer, useClientDrawer } from '@alga-psa/ui';
 import ContactDetailsEdit from './ContactDetailsEdit';
@@ -379,6 +380,9 @@ const ContactDetailsView: React.FC<ContactDetailsViewProps> = ({
             <AlertDescription>{error}</AlertDescription>
           </Alert>
         )}
+        {(!quickView || isInDrawer) && (
+          <BackNav id={`${id}-back-button`} onBack={goBack} backTo="previous" className="mb-2" />
+        )}
         <div className="mb-6">
           <div className="flex justify-between items-center mb-4">
             <div className="flex items-center">
@@ -397,18 +401,6 @@ const ContactDetailsView: React.FC<ContactDetailsViewProps> = ({
               {contact.contact_kind === 'shared_mailbox' && <Badge variant="default-muted">{t('contactsPage.sharedMailbox')}</Badge>}
             </div>
             <div className="flex items-center space-x-2">
-              {(!quickView || isInDrawer) && (
-                <Button
-                  id={`${id}-back-button`}
-                  onClick={goBack}
-                  variant="ghost"
-                  size="sm"
-                  className="flex items-center"
-                >
-                  <ArrowLeft className="mr-2 h-4 w-4" />
-                  {t('common.actions.back', { defaultValue: 'Back' })}
-                </Button>
-              )}
               {isInDrawer && (
                 <Button
                   id={`${id}-go-to-contact-button`}

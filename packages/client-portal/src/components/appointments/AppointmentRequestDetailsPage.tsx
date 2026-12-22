@@ -2,8 +2,9 @@
 
 import { useParams, useRouter } from 'next/navigation';
 import { useState, useEffect, useCallback } from 'react';
-import { ArrowLeft, Calendar, Clock, User, FileText, AlertCircle, ExternalLink, Download } from 'lucide-react';
+import { Calendar, Clock, User, FileText, AlertCircle, ExternalLink, Download } from 'lucide-react';
 import { useTranslation, useFormatters } from '@alga-psa/ui/lib/i18n/client';
+import BackNav from '@alga-psa/ui/components/BackNav';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Card, CardContent } from '@alga-psa/ui/components/Card';
@@ -210,15 +211,7 @@ export function AppointmentRequestDetailsPage() {
   if (error || !appointment) {
     return (
       <div className="w-full">
-        <Button
-          id="back-to-appointments-button"
-          variant="soft"
-          onClick={handleClose}
-          className="mb-4"
-        >
-          <ArrowLeft className="h-4 w-4 mr-2" />
-          {t('backToAppointments', 'Back to Appointments')}
-        </Button>
+        <BackNav id="back-to-appointments-button" onBack={handleClose} backTo="appointments" className="mb-4" />
         <Card>
           <CardContent className="p-6">
             <div className="flex items-center gap-3 text-red-600">
@@ -241,14 +234,7 @@ export function AppointmentRequestDetailsPage() {
 
   return (
     <div className="w-full space-y-4">
-      <Button
-        id="back-to-appointments-button"
-        variant="soft"
-        onClick={handleClose}
-      >
-        <ArrowLeft className="h-4 w-4 mr-2" />
-        {t('backToAppointments', 'Back to Appointments')}
-      </Button>
+      <BackNav id="back-to-appointments-button" onBack={handleClose} backTo="appointments" />
 
       <Card>
         <CardContent className="p-6">

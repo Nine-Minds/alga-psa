@@ -159,6 +159,5 @@
     "cellWithCount": "{{date}}, {{count}} afspraken",
     "moreAria": "Toon nog {{count}} op {{date}}",
     "requestOnDate": "Afspraak aanvragen op {{date}}"
-  },
-  "backToAppointments": "Terug naar afspraken"
+  }
 }

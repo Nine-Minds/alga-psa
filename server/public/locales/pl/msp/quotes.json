@@ -156,8 +156,6 @@
       "moreActions": "Więcej akcji",
       "cancel": "Anuluj",
       "previewPdf": "Podgląd PDF",
-      "backToQuotes": "Powrót do wycen",
-      "backToTemplates": "Powrót do szablonów wycen",
       "convertToSalesOrder": "Konwertuj na zamówienie sprzedaży",
       "convert": "Przekształć w…",
       "markAccepted": "Oznacz jako zaakceptowaną"
@@ -408,7 +406,6 @@
       "openConvertedInvoice": "Otwórz przekonwertowaną fakturę",
       "preview": "Zapowiedź",
       "saveAsTemplate": "Zapisz jako szablon",
-      "back": "Wstecz",
       "openConvertedSalesOrder": "Przekonwertowano na {{number}}"
     },
     "sections": {
@@ -720,9 +717,6 @@
   "quoteApproval": {
     "title": "Akceptacje wycen",
     "description": "Przejrzyj oferty oczekujące na zatwierdzenie przez menedżera, zanim będą mogły zostać wysłane do klientów.",
-    "actions": {
-      "backToQuotes": "Powrót do wycen"
-    },
     "settings": {
       "label": "Wymagana akceptacja przed wysłaniem",
       "enabled": "Projekty ofert muszą zostać zatwierdzone przed wysłaniem.",
@@ -803,7 +797,6 @@
   },
   "templateEditor": {
     "actions": {
-      "back": "Powrót do układów ofert",
       "rerun": "Ponowne odtworzenie",
       "saveLayout": "Zapisz układ"
     },

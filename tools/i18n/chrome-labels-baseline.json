@@ -3,27 +3,22 @@
     "saveChanges": 2,
     "saving": 1,
     "cancel": 4,
-    "back": 4,
+    "back": 3,
     "arrow": 1
   },
-  "client-portal/service-requests": {
-    "back": 1
-  },
   "features/appointments": {
-    "cancel": 1,
-    "back": 1
+    "cancel": 1
   },
   "features/billing": {
     "save": 1,
     "saving": 2,
     "cancel": 5,
-    "back": 3
+    "back": 2
   },
   "features/documents": {
     "save": 1,
     "saving": 2,
-    "cancel": 1,
-    "back": 1
+    "cancel": 1
   },
   "features/inventory": {
     "save": 1,
@@ -35,15 +30,15 @@
     "saveChanges": 2,
     "saving": 6,
     "cancel": 4,
-    "back": 4,
-    "arrow": 3
+    "back": 3,
+    "arrow": 1
   },
   "features/tickets": {
     "save": 7,
     "saveChanges": 2,
     "saving": 5,
     "cancel": 10,
-    "back": 6
+    "back": 4
   },
   "msp/account": {
     "saving": 1,
@@ -51,15 +46,14 @@
   },
   "msp/admin": {
     "saving": 3,
-    "cancel": 2,
-    "back": 1
+    "cancel": 2
   },
   "msp/assets": {
     "save": 5,
     "saveChanges": 2,
     "saving": 5,
     "cancel": 6,
-    "back": 5
+    "back": 2
   },
   "msp/auth": {
     "arrow": 1
@@ -76,7 +70,7 @@
     "saveChanges": 1,
     "saving": 4,
     "cancel": 5,
-    "back": 2
+    "back": 1
   },
   "msp/calendar": {
     "saving": 1,
@@ -90,7 +84,7 @@
     "save": 8,
     "saving": 4,
     "cancel": 8,
-    "back": 3
+    "back": 1
   },
   "msp/co-managed-lifecycle": {
     "cancel": 2,
@@ -101,7 +95,7 @@
     "saveChanges": 1,
     "saving": 1,
     "cancel": 3,
-    "back": 2
+    "back": 1
   },
   "msp/contract-lines": {
     "save": 1,
@@ -114,8 +108,7 @@
     "saveChanges": 3,
     "saving": 6,
     "cancel": 10,
-    "back": 4,
-    "arrow": 1
+    "back": 2
   },
   "msp/core": {
     "save": 2,
@@ -125,8 +118,7 @@
   "msp/credentials": {
     "save": 1,
     "saving": 2,
-    "cancel": 2,
-    "back": 1
+    "cancel": 2
   },
   "msp/credits": {
     "saveChanges": 1,
@@ -142,8 +134,7 @@
   "msp/extensions": {
     "save": 1,
     "saveChanges": 1,
-    "cancel": 6,
-    "back": 2
+    "cancel": 6
   },
   "msp/hour-blocks": {
     "save": 1,
@@ -154,14 +145,13 @@
     "saveChanges": 2,
     "saving": 24,
     "cancel": 17,
-    "back": 5
+    "back": 4
   },
   "msp/invoicing": {
     "save": 2,
     "saveChanges": 1,
     "saving": 4,
     "cancel": 12,
-    "back": 2,
     "arrow": 1
   },
   "msp/jobs": {
@@ -173,14 +163,13 @@
   "msp/knowledge-base": {
     "save": 1,
     "saving": 1,
-    "cancel": 1,
-    "back": 1
+    "cancel": 1
   },
   "msp/licensing": {
     "save": 3,
     "saving": 1,
     "cancel": 7,
-    "back": 2
+    "back": 1
   },
   "msp/onboarding": {
     "save": 2,
@@ -192,43 +181,38 @@
     "save": 2,
     "saveChanges": 1,
     "cancel": 1,
-    "back": 2,
+    "back": 1,
     "arrow": 1
   },
   "msp/profile": {
     "save": 1,
     "saveChanges": 3,
     "saving": 1,
-    "cancel": 3,
-    "back": 2
+    "cancel": 3
   },
   "msp/quotes": {
     "save": 1,
     "saving": 3,
     "cancel": 2,
-    "back": 8
+    "back": 3
   },
   "msp/schedule": {
     "save": 3,
     "saving": 3,
-    "cancel": 4,
-    "arrow": 1
+    "cancel": 4
   },
   "msp/service-catalog": {
     "saving": 3,
-    "cancel": 4,
-    "back": 1
+    "cancel": 4
   },
   "msp/service-requests": {
-    "cancel": 1,
-    "back": 1
+    "cancel": 1
   },
   "msp/settings": {
     "save": 6,
     "saveChanges": 12,
     "saving": 13,
-    "cancel": 29,
-    "back": 3
+    "cancel": 29
   },
   "msp/surveys": {
     "saveChanges": 2
@@ -237,19 +221,18 @@
     "save": 1,
     "saving": 1,
     "cancel": 2,
-    "back": 2
+    "back": 1
   },
   "msp/user-activities": {
     "save": 1,
     "saving": 1,
-    "cancel": 2,
-    "back": 1
+    "cancel": 2
   },
   "msp/workflows": {
     "saveChanges": 1,
     "saving": 3,
     "cancel": 12,
-    "back": 5,
-    "arrow": 4
+    "back": 1,
+    "arrow": 2
   }
 }
