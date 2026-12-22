@@ -820,9 +820,13 @@ describeDb('AlgaPay adjustment quote (T006)', () => {
     ['ACH return', 'transaction_id', 'payment.returned', 36000],
     ['refund acknowledgment', 'refund_id', 'refund.failed', 47000],
     ['refund acknowledgment', 'transaction_id', 'refund.failed', 47000],
+    ['applied refund failure', 'refund_id', 'refund.succeeded', 50000],
+    ['applied refund failure', 'transaction_id', 'refund.succeeded', 50000],
   ] as const)('scopes inbox events for a %s identified only by %s', async (history, field, eventType, remaining) => {
     const f = await fixture(history === 'ACH return' ? 40000 : 50000);
     const otherConnection = await addUnappliedConnection(f);
+    const req = request('credit', 1000, 0, f.itemId);
+    const failureTransactionId = randomUUID();
     let identity: string;
     if (history === 'refund acknowledgment') {
       const refundId = randomUUID();
@@ -832,6 +836,17 @@ describeDb('AlgaPay adjustment quote (T006)', () => {
         remote_transaction_id: ` ${transactionId} `,
       });
       identity = field === 'refund_id' ? refundId : transactionId;
+    } else if (history === 'applied refund failure') {
+      const beforeFailure = success(await f.quote(req));
+      const refundId = `Refund-${randomUUID()}`;
+      await f.db.table('algapay_transaction_identities').insert({
+        tenant: f.tenant, connection_id: f.ids.connectionId, delegation_id: f.delegation,
+        transaction_id: failureTransactionId, original_transaction_id: f.ids.transactionId,
+        transaction_kind: 'refund_failed', amount_minor: 3000, currency_code: currency, applied_at: date,
+        metadata: { refund_id: ` ${refundId}\t`, payment_id: f.ids.remotePaymentId, status: 'failed' },
+      });
+      identity = field === 'refund_id' ? refundId : failureTransactionId;
+      expect(success(await f.quote(req))).toEqual(beforeFailure);
     } else if (history === 'posted refund') {
       const refund = await f.settle(3000, 'refund', f.ids);
       await linkRepayment(f, refund, 3000);
@@ -842,7 +857,6 @@ describeDb('AlgaPay adjustment quote (T006)', () => {
       ({ transactionId: identity } = await f.settle(4000, 'payment_return', f.ids));
     }
 
-    const req = request('credit', 1000, 0, f.itemId);
     const before = success(await f.quote(req));
     expect(before.capacity.payment.remaining).toBe(remaining);
     if (history === 'refund acknowledgment') {
@@ -859,9 +873,25 @@ describeDb('AlgaPay adjustment quote (T006)', () => {
     }
 
     await quarantine(f.ids.connectionId, randomUUID(), 1);
+    expect(success(await f.quote(req))).toEqual(before);
     await quarantine(otherConnection, identity, 1);
     expect(success(await f.quote(req))).toEqual(before);
-    const eventId = await quarantine(f.ids.connectionId, field === 'refund_id' ? ` ${identity}\t` : identity, 2);
+    if (history === 'applied refund failure' && field === 'refund_id') {
+      await quarantine(f.ids.connectionId, identity.toLowerCase(), 2);
+      expect(success(await f.quote(req))).toEqual(before);
+    }
+    const eventId = await quarantine(f.ids.connectionId, field === 'refund_id' ? ` ${identity}\t` : identity, 3);
+    if (history === 'applied refund failure') {
+      const other = await fixture(50000, false, f.ids.connectionId, f.tenant);
+      const failure = f.db.table('algapay_transaction_identities')
+        .where({ connection_id: f.ids.connectionId, transaction_id: failureTransactionId });
+      // Keep the local delegation in scope while the original transaction names another settlement.
+      await failure.clone().update({ original_transaction_id: other.ids.transactionId });
+      expect(success(await f.quote(req))).toEqual(before);
+      await failure.clone().update({ original_transaction_id: f.ids.transactionId, applied_at: null });
+      expect(success(await f.quote(req))).toEqual(before);
+      await failure.update({ applied_at: date });
+    }
     const conflict = await f.quote(req);
     expect.soft(conflict).toMatchObject({ kind: 'unavailable', code: 'unresolved_evidence' });
     expect.soft(conflict).not.toHaveProperty('quote');

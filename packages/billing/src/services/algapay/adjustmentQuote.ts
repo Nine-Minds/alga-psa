@@ -465,21 +465,30 @@ async function loadQuoteState(trx: Knex.Transaction, tenant: string, ids: Adjust
           const requestIds = delegations.filter(row => row.connection_id === connection_id)
             .flatMap(row => row.remote_request_id ?? []);
           const commandReferences = legacy.commandReferences.filter(row => row.connectionId === connection_id);
+          const refundFailures = transactions.filter(row => row.transaction_kind === 'refund_failed'
+            && row.applied_at && row.connection_id === connection_id
+            && sourceByTxn(connection_id, row.original_transaction_id));
           const refundIds = [
             ...(refundIdsByConnection.get(connection_id) ?? []),
             ...commandReferences.flatMap(row => row.refundId ?? []),
+            ...refundFailures.flatMap(row => refundReferences(row.metadata))
+              .filter((reference): reference is string => typeof reference === 'string' && reference.length > 0),
           ];
           const disputeIds = disputes.filter(row => row.connection_id === connection_id).map(row => row.dispute_id);
           const reversalIds = [...reversals.values()].filter(row => row.source.connectionId === connection_id)
             .map(row => row.transactionId);
-          const commandTransactionIds = commandReferences.flatMap(row => row.transactionId ?? []);
+          const inboxTransactionIds = [
+            ...reversalIds,
+            ...commandReferences.flatMap(row => row.transactionId ?? []),
+            ...refundFailures.filter(row => row.transaction_id.trim()).map(row => row.transaction_id),
+          ];
           query.orWhere(onConnection => onConnection.where({ connection_id }).andWhere(match => match
             .whereIn('request_id', requestIds)
             .orWhereRaw("payload->>'original_transaction_id' = ANY(?::text[])", [settlements.map(row => row.transactionId)])
             .orWhereRaw("payload->>'payment_id' = ANY(?::text[])", [settlements.map(row => row.remotePaymentId)])
             .orWhereRaw("btrim(payload->>'refund_id', ?) = ANY(?::text[])", [REFUND_REFERENCE_WHITESPACE, refundIds])
             .orWhereRaw("payload->>'dispute_id' = ANY(?::text[])", [disputeIds])
-            .orWhereRaw("payload->>'transaction_id' = ANY(?::text[])", [[...reversalIds, ...commandTransactionIds]])));
+            .orWhereRaw("payload->>'transaction_id' = ANY(?::text[])", [inboxTransactionIds])));
         }
         for (const { connection_id, delegation_id } of delegations) {
           query.orWhere(match => match.where({ connection_id }).whereRaw(`${inboxUuid} = ?`, [delegation_id]));
