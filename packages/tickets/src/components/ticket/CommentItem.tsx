@@ -450,7 +450,7 @@ const CommentItem: React.FC<CommentItemProps> = ({
                 onCheckedChange={setIsInternalToggle}
               />
               <Label htmlFor={`${commentId}-edit-internal-toggle`}>
-                {isInternalToggle ? t('conversation.markedAsInternal', 'Marked as Internal') : t('conversation.markAsInternal', 'Mark as Internal')}
+                {isInternalToggle ? t('conversation.markedAsInternal', 'Marked as internal') : t('conversation.markAsInternal', 'Mark as internal')}
               </Label>
             </div>
           )}
@@ -462,7 +462,7 @@ const CommentItem: React.FC<CommentItemProps> = ({
                 onCheckedChange={setIsResolutionToggle}
               />
               <Label htmlFor={`${commentId}-edit-resolution-toggle`}>
-                {isResolutionToggle ? t('conversation.markedAsResolution', 'Marked as Resolution') : t('conversation.markAsResolution', 'Mark as Resolution')}
+                {isResolutionToggle ? t('conversation.markedAsResolution', 'Marked as resolution') : t('conversation.markAsResolution', 'Mark as resolution')}
               </Label>
             </div>
           )}
@@ -724,8 +724,8 @@ const CommentItem: React.FC<CommentItemProps> = ({
                     size={isCompact ? 'icon' : 'sm'}
                     source={commentSource}
                     labels={{
-                      clientPortal: t('responseSource.clientPortal', 'Received via Client Portal'),
-                      inboundEmail: t('responseSource.inboundEmail', 'Received via Inbound Email'),
+                      clientPortal: t('responseSource.clientPortal', 'Received via client portal'),
+                      inboundEmail: t('responseSource.inboundEmail', 'Received via inbound email'),
                     }}
                   />
                 )}
@@ -838,7 +838,7 @@ const CommentItem: React.FC<CommentItemProps> = ({
                     })}
                     {conversation.updated_at &&
                     new Date(conversation.updated_at).getTime() > new Date(conversation.created_at).getTime()
-                      ? ` (${t('conversation.edited', 'edited')})`
+                      ? ` (${t('conversation.edited', 'Edited')})`
                       : ''}
                   </span>
                 )}
@@ -861,7 +861,7 @@ const CommentItem: React.FC<CommentItemProps> = ({
                         {formatDate(new Date(conversation.created_at), { dateStyle: 'medium', timeStyle: 'short' })}
                         {conversation.updated_at &&
                          new Date(conversation.updated_at).getTime() > new Date(conversation.created_at).getTime() &&
-                         ` (${t('conversation.edited', 'edited')})`}
+                         ` (${t('conversation.edited', 'Edited')})`}
                       </span>
                     )}
                   </p>

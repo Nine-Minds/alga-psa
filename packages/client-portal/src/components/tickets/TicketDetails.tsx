@@ -193,13 +193,13 @@ export function TicketDetails({
   const [appointmentsLoading, setAppointmentsLoading] = useState(true);
   const ticketOrigin = useMemo(() => getTicketOrigin(ticket as any), [ticket]);
   const ticketOriginLabels = useMemo(() => ({
-    internal: t('origin.internal', 'Created Internally'),
-    clientPortal: t('origin.clientPortal', 'Created via Client Portal'),
-    inboundEmail: t('origin.inboundEmail', 'Created via Inbound Email'),
+    internal: t('origin.internal', 'Created internally'),
+    clientPortal: t('origin.clientPortal', 'Created via client portal'),
+    inboundEmail: t('origin.inboundEmail', 'Created via inbound email'),
     api: t('origin.api', 'Created via API'),
-    recurring: t('origin.recurring', 'Created by Recurring Schedule'),
-    imported: t('origin.import', 'Created via Import'),
-    other: t('origin.other', 'Created via Other'),
+    recurring: t('origin.recurring', 'Created by recurring schedule'),
+    imported: t('origin.import', 'Created via import'),
+    other: t('origin.other', 'Created via other'),
   }), [t]);
 
   // Team avatar URL state
@@ -628,7 +628,7 @@ export function TicketDetails({
               </div>
               {ticket.updated_at && (
                 <div className="whitespace-nowrap">
-                  {t('fields.lastUpdated', 'Last Updated')} {format(new Date(ticket.updated_at), 'MMM d, yyyy h:mm a', { locale: dateLocale })} ({formatDistanceToNow(new Date(ticket.updated_at), { addSuffix: true, locale: dateLocale })})
+                  {t('fields.lastUpdated', 'Last updated')} {format(new Date(ticket.updated_at), 'MMM d, yyyy h:mm a', { locale: dateLocale })} ({formatDistanceToNow(new Date(ticket.updated_at), { addSuffix: true, locale: dateLocale })})
                 </div>
               )}
             </div>
@@ -690,8 +690,8 @@ export function TicketDetails({
                     isClientPortal={true}
                     size="md"
                     labels={{
-                      awaitingClient: t('responseState.awaitingYourResponse', 'Awaiting Your Response'),
-                      awaitingInternal: t('responseState.awaitingSupportResponse', 'Awaiting Support Response'),
+                      awaitingClient: t('responseState.awaitingYourResponse', 'Awaiting your response'),
+                      awaitingInternal: t('responseState.awaitingSupportResponse', 'Awaiting support response'),
                       awaitingClientTooltip: t('responseState.awaitingYourResponseTooltip', 'Support is waiting for your response'),
                       awaitingInternalTooltip: t('responseState.awaitingSupportResponseTooltip', 'Your response has been received. Support will respond soon.'),
                     }}
@@ -708,7 +708,7 @@ export function TicketDetails({
             {/* Assigned To */}
             <div>
               <label className="font-bold text-gray-900 block mb-2">
-                {t('fields.assignedTo', 'Assigned To')}
+                {t('fields.assignedTo', 'Assigned to')}
               </label>
               <div className="flex items-center gap-2">
                 {ticket.assigned_to_name ? (
@@ -742,7 +742,7 @@ export function TicketDetails({
                     <Tooltip
                       content={
                         <div className="text-xs space-y-1.5">
-                          <div className="font-medium text-gray-300 mb-1">Additional Agents:</div>
+                          <div className="font-medium text-gray-300 mb-1">Additional agents:</div>
                           {additionalAgents.map((agent, i: number) => (
                             <div key={i} className="flex items-center gap-2">
                               <UserAvatar
@@ -783,7 +783,7 @@ export function TicketDetails({
                   style={ticket.priority_color ? { backgroundColor: ticket.priority_color } : undefined}
                 />
                 <span className="text-sm text-gray-700">
-                  {ticket.priority_name || t('priority.unknown', 'Unknown Priority')}
+                  {ticket.priority_name || t('priority.unknown', 'Unknown priority')}
                 </span>
               </div>
             </div>
@@ -871,7 +871,7 @@ export function TicketDetails({
             {/* Due Date */}
             <div>
               <label className="font-bold text-gray-900 block mb-2">
-                {t('fields.dueDate', 'Due Date')}
+                {t('fields.dueDate', 'Due date')}
               </label>
               {ticket.due_date ? (() => {
                 const dueDate = new Date(ticket.due_date);
@@ -1069,7 +1069,7 @@ export function TicketDetails({
           isOpen={!!ticketToUpdateStatus}
           onClose={() => setTicketToUpdateStatus(null)}
           onConfirm={handleStatusChangeConfirm}
-          title={t('actions.changeStatus', 'Change Status')}
+          title={t('actions.changeStatus', 'Change status')}
           message={t('actions.confirmStatusChange', 'Are you sure you want to change the status of this ticket?')}
           confirmLabel={tCommon('common.update', 'Update')}
           cancelLabel={tCommon('common.cancel', 'Cancel')}
@@ -1094,7 +1094,7 @@ export function TicketDetails({
         isOpen={!!ticketToUpdateStatus}
         onClose={() => setTicketToUpdateStatus(null)}
         onConfirm={handleStatusChangeConfirm}
-        title={t('actions.changeStatus', 'Change Status')}
+        title={t('actions.changeStatus', 'Change status')}
         message={t('actions.confirmStatusChange', 'Are you sure you want to change the status of this ticket?')}
         confirmLabel={tCommon('common.update', 'Update')}
         cancelLabel={tCommon('common.cancel', 'Cancel')}

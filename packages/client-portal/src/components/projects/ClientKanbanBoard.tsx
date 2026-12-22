@@ -204,7 +204,7 @@ function TaskCard({
                   content={
                     task.checklist_items && task.checklist_items.length > 0 ? (
                       <div className="text-xs space-y-1 max-w-xs">
-                        <div className="font-medium text-gray-300 mb-1">{t('tasks.checklistItems', 'Checklist Items')}:</div>
+                        <div className="font-medium text-gray-300 mb-1">{t('tasks.checklistItems', 'Checklist items')}:</div>
                         {task.checklist_items.map((item, i) => (
                           <div key={i} className="flex items-center gap-1.5">
                             <CheckSquare className={`h-3 w-3 ${item.completed ? 'text-green-400' : 'text-gray-400'}`} />
@@ -304,7 +304,7 @@ function TaskCard({
               <Tooltip
                 content={
                   <div className="text-xs space-y-1.5">
-                    <div className="font-medium text-gray-300 mb-1">{t('tasks.additionalAgents', 'Additional Agents')}:</div>
+                    <div className="font-medium text-gray-300 mb-1">{t('tasks.additionalAgents', 'Additional agents')}:</div>
                     {task.additional_agents.map((agent, i) => (
                       <div key={i} className="flex items-center gap-2">
                         <UserAvatar

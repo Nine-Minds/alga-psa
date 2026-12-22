@@ -292,7 +292,7 @@ export default function BulkBundleDialog({ id, isOpen, onClose, initialTicketIds
 
   return (
     <>
-      <Dialog isOpen={isOpen} onClose={onClose} id={`${id}-bundle-dialog`} title={t('bulk.bundle.dialogTitle', 'Bundle Tickets')} className="max-w-2xl">
+      <Dialog isOpen={isOpen} onClose={onClose} id={`${id}-bundle-dialog`} title={t('bulk.bundle.dialogTitle', 'Bundle tickets')} className="max-w-2xl">
         <DialogContent>
           <div ref={setPortalEl} className="space-y-4">
             {displayedError && (
@@ -354,7 +354,7 @@ export default function BulkBundleDialog({ id, isOpen, onClose, initialTicketIds
             </section>
 
             <div>
-              <div className="mb-1 text-sm font-medium text-[rgb(var(--color-text-700))]">{t('bulk.bundle.masterTicket', 'Select Master Ticket')}</div>
+              <div className="mb-1 text-sm font-medium text-[rgb(var(--color-text-700))]">{t('bulk.bundle.masterTicket', 'Select master ticket')}</div>
               <CustomSelect
                 id={`${id}-bundle-master-select`}
                 value={masterId ?? ''}
@@ -400,7 +400,7 @@ export default function BulkBundleDialog({ id, isOpen, onClose, initialTicketIds
             <div className="flex justify-end gap-2">
               <Button id={`${id}-bundle-cancel`} variant="outline" onClick={onClose}>{t('actions.cancel', 'Cancel')}</Button>
               <Button id={`${id}-bundle-confirm`} onClick={confirm} disabled={members.length < 2 || !masterId || loadingMasters || loadingClosed || !choiceReady || hasMultipleMasters}>
-                {t('bulk.bundleTickets', 'Bundle Tickets')}
+                {t('bulk.bundleTickets', 'Bundle tickets')}
               </Button>
             </div>
           </div>

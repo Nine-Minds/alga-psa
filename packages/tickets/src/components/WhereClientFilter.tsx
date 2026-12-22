@@ -53,7 +53,7 @@ export function WhereClientFilter({
         onSelectedClientIdsChange={(ids) =>
           onChange(ids.length > 0 ? { mode: selection?.mode ?? 'in', ids } : null)
         }
-        placeholder={t('filters.allClients', 'All Clients')}
+        placeholder={t('filters.allClients', 'All clients')}
         filterState={filterState}
         onFilterStateChange={onFilterStateChange}
         clientTypeFilter={clientTypeFilter}

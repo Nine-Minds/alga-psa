@@ -238,11 +238,11 @@ const TICKET_ORIGIN_OPTIONS: Array<{
   labelKey: string;
   fallback: string;
 }> = [
-  { value: TICKET_ORIGINS.INTERNAL, labelKey: 'origin.internal', fallback: 'Created Internally' },
-  { value: TICKET_ORIGINS.CLIENT_PORTAL, labelKey: 'origin.clientPortal', fallback: 'Created via Client Portal' },
-  { value: TICKET_ORIGINS.INBOUND_EMAIL, labelKey: 'origin.inboundEmail', fallback: 'Created via Inbound Email' },
+  { value: TICKET_ORIGINS.INTERNAL, labelKey: 'origin.internal', fallback: 'Created internally' },
+  { value: TICKET_ORIGINS.CLIENT_PORTAL, labelKey: 'origin.clientPortal', fallback: 'Created via client portal' },
+  { value: TICKET_ORIGINS.INBOUND_EMAIL, labelKey: 'origin.inboundEmail', fallback: 'Created via inbound email' },
   { value: TICKET_ORIGINS.API, labelKey: 'origin.api', fallback: 'Created via API' },
-  { value: TICKET_ORIGINS.RECURRING, labelKey: 'origin.recurring', fallback: 'Created by Recurring Schedule' },
+  { value: TICKET_ORIGINS.RECURRING, labelKey: 'origin.recurring', fallback: 'Created by recurring schedule' },
 ];
 
 function parseNumericInput(raw: string): number | null {

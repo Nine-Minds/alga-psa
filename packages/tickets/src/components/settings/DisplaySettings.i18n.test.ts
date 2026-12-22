@@ -13,14 +13,14 @@ describe('display settings i18n wiring contract', () => {
     const source = read('./DisplaySettings.tsx');
 
     expect(source).toContain("const { t } = useTranslation('features/tickets');");
-    expect(source).toContain("t('settings.display.responseStateTrackingTitle', 'Response State Tracking')");
+    expect(source).toContain("t('settings.display.responseStateTrackingTitle', 'Response state tracking')");
     expect(source).toContain("'settings.display.responseStateTrackingDescription'");
-    expect(source).toContain("t('settings.display.preferencesTitle', 'Ticket Display Preferences')");
+    expect(source).toContain("t('settings.display.preferencesTitle', 'Ticket display preferences')");
     expect(source).toContain("'settings.display.preferencesDescription'");
     expect(source).toContain("t('settings.display.showWeekday', 'Show weekday in timestamps')");
     expect(source).toContain("'settings.display.countryDrivesFormat'");
-    expect(source).toContain("t('settings.display.columnsTitle', 'Ticket List Columns')");
-    expect(source).toContain("t('settings.display.showTags', 'Show Tags')");
+    expect(source).toContain("t('settings.display.columnsTitle', 'Ticket list columns')");
+    expect(source).toContain("t('settings.display.showTags', 'Show tags')");
   });
 
   it('T081: routes the save action and save-result feedback through translations', () => {

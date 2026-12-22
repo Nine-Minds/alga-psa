@@ -231,9 +231,9 @@ export default function ProjectPhaseTasksView({ projectId, config }: ProjectPhas
     <div className="space-y-4">
       <h3 className="text-lg font-semibold">
         {showPhases && showTasks
-          ? t('phasesAndTasks', 'Phases & Tasks')
+          ? t('phasesAndTasks', 'Phases & tasks')
           : showPhases
-            ? t('phases.title', 'Project Phases')
+            ? t('phases.title', 'Project phases')
             : t('tasks.title', 'Tasks')}
       </h3>
 
@@ -275,7 +275,7 @@ export default function ProjectPhaseTasksView({ projectId, config }: ProjectPhas
                           <h4 className="font-semibold text-gray-900">{phase.phase_name}</h4>
                           {showTasks && (
                             <span className="text-sm text-gray-500">
-                              ({phaseTasks.length} {phaseTasks.length === 1 ? t('task', 'task') : t('tasks.title', 'tasks').toLowerCase()})
+                              ({phaseTasks.length} {phaseTasks.length === 1 ? t('task', 'task') : t('tasks.title', 'Tasks').toLowerCase()})
                             </span>
                           )}
                         </div>

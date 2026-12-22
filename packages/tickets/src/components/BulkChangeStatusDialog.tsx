@@ -157,7 +157,7 @@ export default function BulkChangeStatusDialog({
       onClose={onClose}
       hasUnsavedChanges={trimmedResolution.length > 0}
       id={`${idPrefix}-dialog`}
-      title={t('bulk.status.dialogTitle', 'Change Status for Selected Tickets')}
+      title={t('bulk.status.dialogTitle', 'Change status for selected tickets')}
       className="max-w-md"
     >
       <DialogContent>
@@ -223,7 +223,7 @@ export default function BulkChangeStatusDialog({
                 disabled={isSubmitting}
               />
               <Label htmlFor={`${idPrefix}-resolution-internal`}>
-                {t('info.markResolutionInternal', 'Mark as Internal')}
+                {t('info.markResolutionInternal', 'Mark as internal')}
               </Label>
             </div>
             <p id={`${idPrefix}-resolution-hint`} className="text-xs text-gray-600">
@@ -304,7 +304,7 @@ export default function BulkChangeStatusDialog({
               ? t('bulk.status.submitting', 'Updating...')
               : t('bulk.status.confirm', {
                   count: ticketCount,
-                  defaultValue: ticketCount === 1 ? 'Update {{count}} Ticket' : 'Update {{count}} Tickets',
+                  defaultValue: ticketCount === 1 ? 'Update {{count}} ticket' : 'Update {{count}} tickets',
                 })}
           </Button>
         </div>

@@ -168,8 +168,8 @@ export default function ProjectsOverviewPage() {
             <option value="open">All Open Projects</option>
             <option value="closed">All Closed Projects</option>
             <option value="planning">Planning</option>
-            <option value="in progress">In Progress</option>
-            <option value="on hold">On Hold</option>
+            <option value="in progress">In progress</option>
+            <option value="on hold">On hold</option>
             <option value="completed">Completed</option>
             <option value="cancelled">Cancelled</option>
           </select>

@@ -181,7 +181,7 @@ describe('BulkBundleDialog', () => {
   it('adds a search result and submits the selected master and children', async () => {
     const { onBundled } = renderDialog();
     mocks.fetch.mockResolvedValue({ tickets: [ticket('two')], totalCount: 1 });
-    expect(screen.getByRole('button', { name: 'Bundle Tickets' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Bundle tickets' })).toBeDisabled();
     await openSearch();
     expect(mocks.fetch).toHaveBeenCalledWith(expect.objectContaining({
       searchQuery: 'TWO',
@@ -191,9 +191,9 @@ describe('BulkBundleDialog', () => {
     }), 1, 10);
     await chooseSearchResult(/TWO – Ticket two/);
     await waitFor(() => expect(within(getElement('bundle-test-bundle-members')).getAllByRole('listitem')).toHaveLength(2));
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Bundle Tickets' })).toBeEnabled());
-    expect(screen.getByRole('button', { name: 'Bundle Tickets' })).toBeEnabled();
-    fireEvent.click(screen.getByRole('button', { name: 'Bundle Tickets' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Bundle tickets' })).toBeEnabled());
+    expect(screen.getByRole('button', { name: 'Bundle tickets' })).toBeEnabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Bundle tickets' }));
     await waitFor(() => expect(mocks.bundle).toHaveBeenCalledWith(expect.objectContaining({
       masterTicketId: 'one',
       childTicketIds: ['two'],
@@ -264,7 +264,7 @@ describe('BulkBundleDialog', () => {
     mocks.status.mockResolvedValue({ masterTicketIds: ['one', 'two'] });
     renderDialog({ initialTicketIds: ['one', 'two'], knownRows: [[ticket('one'), ticket('two')]] });
     expect(await screen.findByText(/Multiple selected tickets are already bundle masters/)).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Bundle Tickets' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Bundle tickets' })).toBeDisabled();
   });
 
   it('clears the multiple-masters error once only one existing master remains', async () => {
@@ -276,7 +276,7 @@ describe('BulkBundleDialog', () => {
     fireEvent.click(getElement('bundle-test-bundle-member-remove-two'));
     expect(await screen.findByText(/It will be used as the master/)).toBeTruthy();
     expect(screen.queryByText(/Multiple selected tickets are already bundle masters/)).toBeNull();
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Bundle Tickets' })).toBeEnabled());
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Bundle tickets' })).toBeEnabled());
   });
 
   it('removes a member and reassigns master to the first remaining member', async () => {
@@ -302,7 +302,7 @@ describe('BulkBundleDialog', () => {
   it('requires two members before enabling confirm', async () => {
     renderDialog();
     await waitFor(() => expect(mocks.status).toHaveBeenCalled());
-    expect(screen.getByRole('button', { name: 'Bundle Tickets' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Bundle tickets' })).toBeDisabled();
     expect(screen.getByText('Add at least one more ticket to bundle.')).toBeTruthy();
   });
 
@@ -311,8 +311,8 @@ describe('BulkBundleDialog', () => {
     renderDialog();
     await openSearch();
     await chooseSearchResult(/TWO – Ticket two/);
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Bundle Tickets' })).toBeEnabled());
-    fireEvent.click(screen.getByRole('button', { name: 'Bundle Tickets' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Bundle tickets' })).toBeEnabled());
+    fireEvent.click(screen.getByRole('button', { name: 'Bundle tickets' }));
     expect((await screen.findAllByText('This bundle includes tickets from multiple clients. Confirm that you want to proceed.')).length).toBeGreaterThan(0);
     expect(mocks.bundle).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Proceed' }));
@@ -323,7 +323,7 @@ describe('BulkBundleDialog', () => {
     mocks.loadByIds.mockResolvedValue({ tickets: [ticket('off-page', 'client-b')] });
     renderDialog({ initialTicketIds: ['one', 'off-page'], knownRows: [[ticket('one')]] });
     await screen.findByText('OFF-PAGE');
-    const confirmButton = screen.getByRole('button', { name: 'Bundle Tickets' });
+    const confirmButton = screen.getByRole('button', { name: 'Bundle tickets' });
     await waitFor(() => expect(confirmButton).toBeEnabled());
     fireEvent.click(confirmButton);
     expect((await screen.findAllByText('This bundle includes tickets from multiple clients. Confirm that you want to proceed.')).length).toBeGreaterThan(0);
