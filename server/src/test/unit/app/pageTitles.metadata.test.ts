@@ -355,7 +355,7 @@ describe('route title metadata coverage', () => {
   it('T017: survey response metadata returns a string title for the root template', () => {
     const content = read('server/src/app/surveys/respond/[token]/page.tsx');
     expect(content).toMatch(/generateMetadata/);
-    expect(content).toContain("title: t('surveys.response.pageTitle', 'Customer Satisfaction Survey')");
+    expect(content).toContain("title: t('surveys.response.pageTitle', 'Customer satisfaction survey')");
   });
 
   it('T020: page routes do not use client-side document.title mutations', () => {

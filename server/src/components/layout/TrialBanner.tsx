@@ -52,7 +52,7 @@ export function TrialBanner() {
       <Clock className="h-3 w-3" />
       <span>
         {t('banners.trial.stripeTrial', {
-          defaultValue: '{{tier}} Trial: {{daysLabel}}',
+          defaultValue: '{{tier}} trial: {{daysLabel}}',
           tier: TIER_LABELS[tier],
           daysLabel,
         })}

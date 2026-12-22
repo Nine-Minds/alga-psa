@@ -59,17 +59,17 @@ function latestBillingHrefs(): string[] {
     .filter(Boolean);
 }
 
-describe('S16: Billing -> Issue Queue menuConfig entry', () => {
-  it('registers Issue Queue as Enterprise-only with billing:read / invoice:read permissions', () => {
+describe('S16: Billing -> Issue queue menuConfig entry', () => {
+  it('registers Issue queue as Enterprise-only with billing:read / invoice:read permissions', () => {
     const trackingSection = billingNavigationSections.find(
-      (s) => s.title === 'Tracking & Reports'
+      (s) => s.title === 'Tracking & reports'
     );
     expect(trackingSection).toBeDefined();
     const issueQueueItem = trackingSection?.items.find(
       (item) => item.href === MARKETPLACE_ISSUES_HREF
     );
     expect(issueQueueItem).toMatchObject({
-      name: 'Issue Queue',
+      name: 'Issue queue',
       translationKey: 'nav.billing.marketplaceIssues',
       href: MARKETPLACE_ISSUES_HREF,
       availableEditions: ['enterprise'],
@@ -89,7 +89,7 @@ describe('S16: SidebarWithFeatureFlags marketplace-core flag, edition & permissi
 
   afterEach(() => cleanup());
 
-  it('checks marketplace-core with defaultValue: false and hides Issue Queue when flag is off', async () => {
+  it('checks marketplace-core with defaultValue: false and hides Issue queue when flag is off', async () => {
     useFeatureFlag.mockImplementation((flag: string) =>
       flag === 'marketplace-core' ? { enabled: false, loading: false } : { enabled: true }
     );
@@ -101,7 +101,7 @@ describe('S16: SidebarWithFeatureFlags marketplace-core flag, edition & permissi
     expect(latestBillingHrefs()).not.toContain(MARKETPLACE_ISSUES_HREF);
   });
 
-  it('hides Issue Queue in Community Edition even when marketplace-core flag is on', async () => {
+  it('hides Issue queue in Community Edition even when marketplace-core flag is on', async () => {
     useProduct.mockReturnValue({ productCode: 'psa', edition: 'community' });
     useFeatureFlag.mockImplementation(() => ({ enabled: true, loading: false }));
 
@@ -111,7 +111,7 @@ describe('S16: SidebarWithFeatureFlags marketplace-core flag, edition & permissi
     expect(latestBillingHrefs()).not.toContain(MARKETPLACE_ISSUES_HREF);
   });
 
-  it('hides Issue Queue when user lacks billing:read and invoice:read', async () => {
+  it('hides Issue queue when user lacks billing:read and invoice:read', async () => {
     heldPermissions.mockResolvedValue(['ticket:read']);
     useFeatureFlag.mockImplementation(() => ({ enabled: true, loading: false }));
 
@@ -121,7 +121,7 @@ describe('S16: SidebarWithFeatureFlags marketplace-core flag, edition & permissi
     expect(latestBillingHrefs()).not.toContain(MARKETPLACE_ISSUES_HREF);
   });
 
-  it('shows Issue Queue in Enterprise Edition when marketplace-core is on and user holds invoice:read', async () => {
+  it('shows Issue queue in Enterprise Edition when marketplace-core is on and user holds invoice:read', async () => {
     heldPermissions.mockResolvedValue(['invoice:read']);
     useFeatureFlag.mockImplementation(() => ({ enabled: true, loading: false }));
 

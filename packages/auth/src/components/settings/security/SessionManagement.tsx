@@ -159,7 +159,7 @@ export default function SessionManagement() {
     return (
       <Card>
         <CardHeader>
-          <CardTitle>{t('sessionManagement.title', 'Active Sessions')}</CardTitle>
+          <CardTitle>{t('sessionManagement.title', 'Active sessions')}</CardTitle>
         </CardHeader>
         <CardContent>
           <div className="text-center py-8 text-muted-foreground">
@@ -177,7 +177,7 @@ export default function SessionManagement() {
       <CardHeader>
         <div className="flex items-center justify-between">
           <div>
-            <CardTitle>{t('sessionManagement.title', 'Active Sessions')}</CardTitle>
+            <CardTitle>{t('sessionManagement.title', 'Active sessions')}</CardTitle>
             <p className="text-sm text-muted-foreground mt-1">
               {t('sessionManagement.description', 'Manage your active sessions and logout from other devices')}
             </p>
@@ -220,11 +220,11 @@ export default function SessionManagement() {
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">
                         <h4 className="font-medium">
-                          {session.device_name || t('sessionManagement.labels.unknownDevice', 'Unknown Device')}
+                          {session.device_name || t('sessionManagement.labels.unknownDevice', 'Unknown device')}
                         </h4>
                         {session.is_current && (
                           <Badge variant="default" className="text-xs">
-                            {t('sessionManagement.labels.currentSession', 'Current Session')}
+                            {t('sessionManagement.labels.currentSession', 'Current session')}
                           </Badge>
                         )}
                         {getLoginMethodBadge(session.login_method)}

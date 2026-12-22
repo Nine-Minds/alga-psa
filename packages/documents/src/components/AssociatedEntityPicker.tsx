@@ -88,8 +88,8 @@ export default function AssociatedEntityPicker({
   const selectedSearchableEntityType = SEARCHABLE_ENTITY_TYPES.has(selectedEntityType)
     ? selectedEntityType as PickerAssociationEntityType
     : undefined;
-  const emptyTypeLabel = noEntityTypeLabel ?? t('documents.associatedEntityPicker.allEntities', 'All Entities');
-  const typeLabel = entityTypeLabel ?? t('documents.associatedEntityPicker.typeLabel', 'Associated Entity Type');
+  const emptyTypeLabel = noEntityTypeLabel ?? t('documents.associatedEntityPicker.allEntities', 'All entities');
+  const typeLabel = entityTypeLabel ?? t('documents.associatedEntityPicker.typeLabel', 'Associated entity type');
   const selectedEntityTypeLabel = selectedEntityType ? formatEntityTypeLabel(selectedEntityType) : '';
 
   const typeOptions = useMemo<SearchableSelectOption[]>(() => {

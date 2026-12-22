@@ -294,7 +294,7 @@ export default function FolderTreeView({
         isOpen={folderToDelete !== null}
         onClose={() => setFolderToDelete(null)}
         onConfirm={confirmDeleteFolder}
-        title={t('documents.folders.deleteTitle', 'Delete Folder')}
+        title={t('documents.folders.deleteTitle', 'Delete folder')}
         message={t('documents.folders.deleteConfirm', {
           name: folderToDelete ?? '',
           defaultValue: `Are you sure you want to delete the folder "${folderToDelete}"? This will only work if the folder is empty.`

@@ -184,7 +184,7 @@ describe('client profile ticket tab, standard categories across ITIL boards', ()
       return found;
     });
     expect(row.textContent).toContain('Hardware');
-    expect(row.textContent).not.toContain('Unknown Category');
+    expect(row.textContent).not.toContain('Unknown category');
 
     expect(screen.getByTestId('row-ticket-on-board-one').textContent).toContain('Hardware');
   });
@@ -197,6 +197,6 @@ describe('client profile ticket tab, standard categories across ITIL boards', ()
       if (!found.textContent?.trim()) throw new Error('row not rendered');
       return found;
     });
-    expect(row.textContent).toContain('Unknown Category');
+    expect(row.textContent).toContain('Unknown category');
   });
 });

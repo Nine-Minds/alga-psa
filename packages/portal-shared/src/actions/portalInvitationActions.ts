@@ -727,7 +727,7 @@ async function resolvePortalInvitationBatchContext(
 
   if (!tenantDefaultClient) {
     throw new PortalInvitationError(
-      'No default client configured for this tenant. Please set a default client in General Settings.',
+      'No default client configured for this tenant. Please set a default client in General settings.',
       'NO_DEFAULT_CLIENT'
     );
   }

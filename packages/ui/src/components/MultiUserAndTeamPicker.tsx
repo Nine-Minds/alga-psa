@@ -446,7 +446,7 @@ const MultiUserAndTeamPicker = ({
               size="xs"
             />
             <span className="truncate max-w-[120px]">
-              {`${user.first_name || ''} ${user.last_name || ''}`.trim() || 'Unnamed User'}
+              {`${user.first_name || ''} ${user.last_name || ''}`.trim() || 'Unnamed user'}
             </span>
           </div>
         );
@@ -458,12 +458,12 @@ const MultiUserAndTeamPicker = ({
           <div className="flex items-center gap-2">
             <TeamAvatar
               teamId={team.team_id}
-              teamName={team.team_name || 'Unnamed Team'}
+              teamName={team.team_name || 'Unnamed team'}
               avatarUrl={teamAvatarUrls[team.team_id] ?? null}
               size="xs"
             />
             <span className="truncate max-w-[120px]">
-              {team.team_name || 'Unnamed Team'}
+              {team.team_name || 'Unnamed team'}
             </span>
           </div>
         );
@@ -595,7 +595,7 @@ const MultiUserAndTeamPicker = ({
                 avatarUrl={avatarUrls[user.user_id] || null}
                 size="xs"
               />
-              <span>{`${user.first_name || ''} ${user.last_name || ''}`.trim() || 'Unnamed User'}</span>
+              <span>{`${user.first_name || ''} ${user.last_name || ''}`.trim() || 'Unnamed user'}</span>
             </div>
             <div
               role="button"
@@ -622,11 +622,11 @@ const MultiUserAndTeamPicker = ({
             <div className="flex items-center gap-1">
               <TeamAvatar
                 teamId={team.team_id}
-                teamName={team.team_name || 'Unnamed Team'}
+                teamName={team.team_name || 'Unnamed team'}
                 avatarUrl={teamAvatarUrls[team.team_id] ?? null}
                 size="xs"
               />
-              <span>{team.team_name || 'Unnamed Team'}</span>
+              <span>{team.team_name || 'Unnamed team'}</span>
             </div>
             <div
               role="button"
@@ -784,7 +784,7 @@ const MultiUserAndTeamPicker = ({
                 <>
                   {filteredUsers.map((user): React.JSX.Element => {
                     const isSelected = values.includes(user.user_id);
-                    const userName = `${user.first_name || ''} ${user.last_name || ''}`.trim() || 'Unnamed User';
+                    const userName = `${user.first_name || ''} ${user.last_name || ''}`.trim() || 'Unnamed user';
 
                     return (
                       <div
@@ -841,12 +841,12 @@ const MultiUserAndTeamPicker = ({
                         </div>
                         <TeamAvatar
                           teamId={team.team_id}
-                          teamName={team.team_name || 'Unnamed Team'}
+                          teamName={team.team_name || 'Unnamed team'}
                           avatarUrl={teamAvatarUrls[team.team_id] ?? null}
                           size="sm"
                         />
                         <div className="ml-2 flex flex-col flex-1 min-w-0">
-                          <span>{team.team_name || 'Unnamed Team'}</span>
+                          <span>{team.team_name || 'Unnamed team'}</span>
                           <span className="text-xs text-gray-500">{memberCount} members · Lead: {leadName}</span>
                           {team.description && (
                             <span className="text-xs text-gray-500 truncate" title={team.description}>

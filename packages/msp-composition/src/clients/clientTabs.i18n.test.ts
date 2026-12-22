@@ -55,8 +55,8 @@ describe('msp-composition client/contact tab i18n wiring', () => {
     expect(clients.clientTabs.tickets.title).toBe('Tickets');
     expect(clients.clientTabs.tickets.filters.searchPlaceholder).toBe('Search tickets...');
     expect(clients.clientTabs.assets.loading).toBe('Loading assets...');
-    expect(clients.clientTabs.assets.types.all).toBe('All Asset Types');
-    expect(contacts.contactTabs.tickets.title).toBe('Contact Tickets');
+    expect(clients.clientTabs.assets.types.all).toBe('All asset types');
+    expect(contacts.contactTabs.tickets.title).toBe('Contact tickets');
     expect(contacts.contactTabs.tickets.empty).toBe('No tickets found for this contact');
 
     expect(clientsXx.clientTabs.tickets.title).toMatch(pseudoPattern('xx'));

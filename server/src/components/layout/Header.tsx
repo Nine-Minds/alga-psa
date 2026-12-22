@@ -377,7 +377,7 @@ const QuickCreateMenu: React.FC<{
           >
             <PlusCircle className="h-5 w-5" />
             <span className="hidden lg:inline text-sm font-medium">
-              {t('header.quickCreate.title', { defaultValue: 'Quick Create' })}
+              {t('header.quickCreate.title', { defaultValue: 'Quick create' })}
             </span>
           </Button>
         </DropdownMenuTrigger>
@@ -424,7 +424,7 @@ const RESOURCE_LINKS = [
     href: 'https://www.nineminds.com/support',
     icon: LifeBuoy,
     labelKey: 'header.resources.support',
-    labelDefault: 'Contact Support',
+    labelDefault: 'Contact support',
   },
 ] as const;
 
@@ -546,7 +546,7 @@ const JobActivityIndicator: React.FC<{
       <DropdownMenuContent align="end" className="w-72">
         <div className="px-3 py-2">
           <p className="text-sm font-semibold text-gray-900">
-            {t('header.jobs.title', { defaultValue: 'Background Jobs' })}
+            {t('header.jobs.title', { defaultValue: 'Background jobs' })}
           </p>
           <p className="text-xs text-gray-500">
             {t('header.jobs.description', {
@@ -583,7 +583,7 @@ const JobActivityIndicator: React.FC<{
             router.push('/msp/jobs');
           }}
         >
-          {t('header.jobs.openJobCenter', { defaultValue: 'Open Job Center' })}
+          {t('header.jobs.openJobCenter', { defaultValue: 'Open job center' })}
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
@@ -702,7 +702,7 @@ export default function Header({
             type="button"
             className="inline-flex items-center gap-2 rounded-md px-2 py-1.5 text-sm font-medium text-[rgb(var(--color-primary-600))] transition-colors hover:bg-[rgb(var(--color-primary-50))] hover:text-[rgb(var(--color-primary-700))] focus:outline-none focus:ring-2 focus:ring-[rgb(var(--color-primary-500))] focus:ring-offset-2"
             aria-label={t('header.quickAsk.ariaLabel', { defaultValue: 'Ask AI about this workflow' })}
-            title={t('header.quickAsk.shortcutHint', { defaultValue: 'Open Quick Ask for workflow guidance' })}
+            title={t('header.quickAsk.shortcutHint', { defaultValue: 'Open Quick ask for workflow guidance' })}
             onClick={handleWorkflowQuickAskOpen}
           >
             <Sparkles className="h-5 w-5" />

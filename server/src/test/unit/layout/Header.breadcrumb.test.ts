@@ -14,14 +14,14 @@ describe('getMenuItemNameByPath', () => {
   });
 
   it('preserves existing parent and nested route labels', () => {
-    expect(getMenuItemNameByPath('/msp/assets', translate)).toBe('All Assets');
-    expect(getMenuItemNameByPath('/msp/documents', translate)).toBe('All Documents');
+    expect(getMenuItemNameByPath('/msp/assets', translate)).toBe('All assets');
+    expect(getMenuItemNameByPath('/msp/documents', translate)).toBe('All documents');
   });
 
   it('labels the tickets list and the recurring tickets page', () => {
-    expect(getMenuItemNameByPath('/msp/tickets', translate)).toBe('All Tickets');
-    expect(getMenuItemNameByPath('/msp/tickets/recurring', translate)).toBe('Recurring Tickets');
-    expect(getMenuItemNameByPath('/msp/tickets/recurring/new', translate)).toBe('Recurring Tickets');
+    expect(getMenuItemNameByPath('/msp/tickets', translate)).toBe('All tickets');
+    expect(getMenuItemNameByPath('/msp/tickets/recurring', translate)).toBe('Recurring tickets');
+    expect(getMenuItemNameByPath('/msp/tickets/recurring/new', translate)).toBe('Recurring tickets');
   });
 
   it('uses the specific settings route instead of the settings landing page', () => {
@@ -30,7 +30,7 @@ describe('getMenuItemNameByPath', () => {
 
   it('labels workflow run pages as Workflows instead of falling back to Dashboard', () => {
     expect(getMenuItemNameByPath('/msp/workflows/runs/3f2c9a8e-0000-4000-8000-000000000001', translate)).toBe('Workflows');
-    expect(getMenuItemNameByPath('/msp/workflow-control', translate)).toBe('Control Panel');
+    expect(getMenuItemNameByPath('/msp/workflow-control', translate)).toBe('Control panel');
   });
 });
 
@@ -45,8 +45,8 @@ describe('getBreadcrumbTrailByPath', () => {
     expect(trailNames('/msp/assets/custody')).toEqual(['Assets', 'Equipment in custody']);
     expect(trailNames('/msp/assets/checkouts')).toEqual(['Assets', 'Checkouts']);
     expect(trailNames('/msp/assets/maintenance')).toEqual(['Assets', 'Maintenance']);
-    expect(trailNames('/msp/tickets/recurring')).toEqual(['Tickets', 'Recurring Tickets']);
-    expect(trailNames('/msp/knowledge-base')).toEqual(['Documents', 'Knowledge Base']);
+    expect(trailNames('/msp/tickets/recurring')).toEqual(['Tickets', 'Recurring tickets']);
+    expect(trailNames('/msp/knowledge-base')).toEqual(['Documents', 'Knowledge base']);
   });
 
   it('leaves a top-level page as a single crumb', () => {
@@ -56,14 +56,14 @@ describe('getBreadcrumbTrailByPath', () => {
 
   it.each([
     ['Tickets', '/msp/tickets/recurring', '/msp/tickets'],
-    ['Service Requests', '/msp/service-requests/submit', '/msp/service-requests'],
+    ['Service requests', '/msp/service-requests/submit', '/msp/service-requests'],
     ['Projects', '/msp/projects/templates', '/msp/projects'],
     ['Marketing', '/msp/marketing/posts', '/msp/marketing/calendar'],
     ['Documents', '/msp/knowledge-base', '/msp/documents'],
     ['Assets', '/msp/assets/custody', '/msp/assets'],
-    ['Time Management', '/msp/time-sheet-approvals', '/msp/time-entry'],
+    ['Time management', '/msp/time-sheet-approvals', '/msp/time-entry'],
     ['Workflows', '/msp/workflow-editor', '/msp/workflow-control'],
-    ['System Monitoring', '/msp/email-logs', '/msp/jobs'],
+    ['System monitoring', '/msp/email-logs', '/msp/jobs'],
     ['Settings', '/msp/profile', '/msp/settings'],
   ])('links the %s group to its first page', (name, path, href) => {
     expect(getBreadcrumbTrailByPath(path, translate)[0]).toEqual({ name, href, current: false });
@@ -86,7 +86,7 @@ describe('getBreadcrumbTrailByPath', () => {
     );
     expect(trail).toEqual([
       { name: 'Documents', href: '/msp/knowledge-base', current: false },
-      { name: 'Knowledge Base', href: '/msp/knowledge-base', current: false },
+      { name: 'Knowledge base', href: '/msp/knowledge-base', current: false },
     ]);
   });
 
@@ -103,9 +103,9 @@ describe('getBreadcrumbTrailByPath', () => {
 
   it('marks the last crumb as the current page on a list and as a link on a record', () => {
     expect(getBreadcrumbTrailByPath('/msp/tickets', translate)[1])
-      .toEqual({ name: 'All Tickets', href: '/msp/tickets', current: true });
+      .toEqual({ name: 'All tickets', href: '/msp/tickets', current: true });
     expect(getBreadcrumbTrailByPath('/msp/tickets/ticket-1', translate)[1])
-      .toEqual({ name: 'All Tickets', href: '/msp/tickets', current: false });
+      .toEqual({ name: 'All tickets', href: '/msp/tickets', current: false });
   });
 
   it('links a group matched through its related paths to its first page', () => {

@@ -49,7 +49,7 @@ describe('BackNav', () => {
 
   it('names the destination and draws exactly one arrow', () => {
     const { container } = render(<BackNav href="/msp/billing?tab=quotes" backTo="quoteTemplates" />);
-    const button = screen.getByRole('button', { name: 'Back to Quote templates' });
+    const button = screen.getByRole('button', { name: 'Back to quote templates' });
     expect(button.id).toBe('back-navigation-button');
     expect(button.hasAttribute('data-back-nav')).toBe(true);
     expect(container.querySelectorAll('svg')).toHaveLength(1);
