@@ -32,6 +32,7 @@ import UserAvatar from '@alga-psa/ui/components/UserAvatar';
 import ContactAvatar from '@alga-psa/ui/components/ContactAvatar';
 import { NotificationBell } from '@alga-psa/notifications/components/NotificationBell';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { copyTextToClipboard } from '@alga-psa/ui/lib/clipboard';
 import { isLicensedUserType } from '@alga-psa/types';
 import { menuItems, bottomMenuItems, settingsNavigationSections, MenuItem } from '@/config/menuConfig';
 import { usePageBreadcrumbLeaf } from './pageBreadcrumbLeaf';
@@ -266,15 +267,11 @@ const TenantIdCopyBlock: React.FC<{ tenant: string }> = ({ tenant }) => {
   }, []);
 
   const handleCopy = async () => {
-    try {
-      if (typeof navigator === 'undefined' || !navigator.clipboard) return;
-      await navigator.clipboard.writeText(tenant);
-      setCopied(true);
-      if (timerRef.current) clearTimeout(timerRef.current);
-      timerRef.current = setTimeout(() => setCopied(false), 2000);
-    } catch {
-      // Copy failed (e.g. permission denied); leave the UI unchanged.
-    }
+    // Falls back to execCommand on plain-http origins, where navigator.clipboard is absent.
+    if (!(await copyTextToClipboard(tenant))) return;
+    setCopied(true);
+    if (timerRef.current) clearTimeout(timerRef.current);
+    timerRef.current = setTimeout(() => setCopied(false), 2000);
   };
 
   return (

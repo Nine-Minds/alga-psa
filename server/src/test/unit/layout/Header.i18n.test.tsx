@@ -422,6 +422,25 @@ describe('Header i18n wiring', () => {
     expect(writeText).toHaveBeenCalledWith('Acme MSP');
   });
 
+  it('copies the tenant ID on a plain-http origin without the Clipboard API', async () => {
+    Object.defineProperty(navigator, 'clipboard', { value: undefined, configurable: true });
+    const execCommand = vi.fn().mockReturnValue(true);
+    Object.defineProperty(document, 'execCommand', { value: execCommand, configurable: true });
+
+    render(
+      <Header
+        sidebarOpen={true}
+        setSidebarOpen={vi.fn()}
+        rightSidebarOpen={false}
+        setRightSidebarOpen={vi.fn()}
+      />
+    );
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Copier l ID du locataire' }));
+    await waitFor(() => expect(screen.getByText('Copie')).toBeInTheDocument());
+    expect(execCommand).toHaveBeenCalledWith('copy');
+  });
+
   it('T030: theme toggle labels are translated before being passed to the shared toggle', () => {
     render(
       <Header
