@@ -7,13 +7,23 @@ export interface EntraIdentityRef {
   entraObjectId: string;
 }
 
+function requireClientId(clientId: string): string {
+  const trimmed = typeof clientId === 'string' ? clientId.trim() : '';
+  if (!trimmed) {
+    throw new Error('clientId is required for Entra disable and exclusion operations.');
+  }
+  return trimmed;
+}
+
 async function markIdentityInactive(
   tenantId: string,
+  clientId: string,
   identity: EntraIdentityRef,
   reason: string,
   accountEnabled = false,
   protectSharedMailboxes = false
 ): Promise<number> {
+  const scopedClientId = requireClientId(clientId);
   return runWithTenant(tenantId, async () => {
     const { knex } = await createTenantKnex();
 
@@ -22,6 +32,7 @@ async function markIdentityInactive(
       const now = trx.fn.now();
       const links = await db.table('entra_contact_links')
         .where({
+          client_id: scopedClientId,
           entra_tenant_id: identity.entraTenantId,
           entra_object_id: identity.entraObjectId,
         })
@@ -32,15 +43,19 @@ async function markIdentityInactive(
       }
 
       const linkedContactIds = links.map((row: any) => String(row.contact_name_id));
-      let contactIds = linkedContactIds;
+      const contactQuery = db.table('contacts')
+        .where({ client_id: scopedClientId })
+        .whereIn('contact_name_id', linkedContactIds);
       if (protectSharedMailboxes) {
-        const contacts = await db.table('contacts').whereIn('contact_name_id', linkedContactIds)
-          .whereRaw('contact_kind IS DISTINCT FROM ?', ['shared_mailbox']).select(['contact_name_id']);
-        contactIds = contacts.map((row: any) => String(row.contact_name_id));
+        contactQuery.whereRaw('contact_kind IS DISTINCT FROM ?', ['shared_mailbox']);
       }
+      const contacts = await contactQuery.select(['contact_name_id']);
+      const contactIds = contacts.map((row: any) => String(row.contact_name_id));
       if (contactIds.length === 0) return 0;
+
       await trackContactUpdates(trx, tenantId, contactIds, ['is_inactive'], () =>
         db.table('contacts')
+          .where({ client_id: scopedClientId })
           .whereIn('contact_name_id', contactIds)
           .update({
             is_inactive: true,
@@ -52,12 +67,14 @@ async function markIdentityInactive(
           })
       );
 
-      const linkUpdateQuery = db.table('entra_contact_links').where({
+      await db.table('entra_contact_links')
+        .where({
+          client_id: scopedClientId,
           entra_tenant_id: identity.entraTenantId,
           entra_object_id: identity.entraObjectId,
-        });
-      if (protectSharedMailboxes) linkUpdateQuery.whereIn('contact_name_id', contactIds);
-      await linkUpdateQuery.update({
+        })
+        .whereIn('contact_name_id', contactIds)
+        .update({
           is_active: false,
           link_status: 'inactive',
           last_synced_at: now,
@@ -80,9 +97,10 @@ async function markIdentityInactive(
  */
 export async function countEntraIdentityLinkedContacts(
   tenantId: string,
+  clientId: string,
   identities: EntraIdentityRef[]
 ): Promise<number> {
-  const linked = await selectLinkedEntraIdentities(tenantId, identities);
+  const linked = await selectLinkedEntraIdentities(tenantId, clientId, identities);
   return linked.reduce((total, entry) => total + entry.linkedContactCount, 0);
 }
 
@@ -100,8 +118,10 @@ export interface LinkedEntraIdentity<T extends EntraIdentityRef = EntraIdentityR
  */
 export async function selectLinkedEntraIdentities<T extends EntraIdentityRef>(
   tenantId: string,
+  clientId: string,
   identities: T[]
 ): Promise<Array<LinkedEntraIdentity<T>>> {
+  const scopedClientId = requireClientId(clientId);
   if (identities.length === 0) {
     return [];
   }
@@ -116,6 +136,8 @@ export async function selectLinkedEntraIdentities<T extends EntraIdentityRef>(
       db.tenantJoin(query, 'contacts as contact', 'link.contact_name_id', 'contact.contact_name_id');
       const links = await query
         .where({
+          'link.client_id': scopedClientId,
+          'contact.client_id': scopedClientId,
           'link.entra_tenant_id': identity.entraTenantId,
           'link.entra_object_id': identity.entraObjectId,
         })
@@ -134,8 +156,10 @@ export async function selectLinkedEntraIdentities<T extends EntraIdentityRef>(
 /** Remove identities whose linked contact is a previously classified shared mailbox. */
 export async function excludeSharedMailboxEntraIdentities<T extends EntraIdentityRef>(
   tenantId: string,
+  clientId: string,
   identities: T[]
 ): Promise<T[]> {
+  const scopedClientId = requireClientId(clientId);
   if (identities.length === 0) return [];
   return runWithTenant(tenantId, async () => {
     const { knex } = await createTenantKnex();
@@ -145,7 +169,12 @@ export async function excludeSharedMailboxEntraIdentities<T extends EntraIdentit
       const query = db.table('entra_contact_links as link');
       db.tenantJoin(query, 'contacts as contact', 'link.contact_name_id', 'contact.contact_name_id');
       const shared = await query
-        .where({ 'link.entra_tenant_id': identity.entraTenantId, 'link.entra_object_id': identity.entraObjectId })
+        .where({
+          'link.client_id': scopedClientId,
+          'contact.client_id': scopedClientId,
+          'link.entra_tenant_id': identity.entraTenantId,
+          'link.entra_object_id': identity.entraObjectId,
+        })
         .where({ 'contact.contact_kind': 'shared_mailbox' })
         .first('contact.contact_name_id');
       if (!shared) safe.push(identity);
@@ -157,8 +186,10 @@ export async function excludeSharedMailboxEntraIdentities<T extends EntraIdentit
 /** Contacts an exclusion can actually deactivate; keep preview aligned with the write guard. */
 export async function selectDeactivatableExcludedEntraIdentities<T extends EntraIdentityRef>(
   tenantId: string,
+  clientId: string,
   identities: T[]
 ): Promise<Array<LinkedEntraIdentity<T>>> {
+  const scopedClientId = requireClientId(clientId);
   if (identities.length === 0) return [];
 
   return runWithTenant(tenantId, async () => {
@@ -170,6 +201,8 @@ export async function selectDeactivatableExcludedEntraIdentities<T extends Entra
       db.tenantJoin(query, 'contacts as contact', 'link.contact_name_id', 'contact.contact_name_id');
       const links = await query
         .where({
+          'link.client_id': scopedClientId,
+          'contact.client_id': scopedClientId,
           'link.entra_tenant_id': identity.entraTenantId,
           'link.entra_object_id': identity.entraObjectId,
           'link.is_active': true,
@@ -185,16 +218,23 @@ export async function selectDeactivatableExcludedEntraIdentities<T extends Entra
 
 export async function markDisabledEntraUsersInactive(
   tenantId: string,
+  clientId: string,
   identities: EntraIdentityRef[]
 ): Promise<number> {
+  const scopedClientId = requireClientId(clientId);
   let updated = 0;
   for (const identity of identities) {
-    updated += await markIdentityInactive(tenantId, identity, 'disabled_upstream', false, true);
+    updated += await markIdentityInactive(tenantId, scopedClientId, identity, 'disabled_upstream', false, true);
   }
   return updated;
 }
 
-export async function markExcludedEntraUsersInactive(tenantId: string, identities: EntraIdentityRef[]): Promise<number> {
+export async function markExcludedEntraUsersInactive(
+  tenantId: string,
+  clientId: string,
+  identities: EntraIdentityRef[]
+): Promise<number> {
+  const scopedClientId = requireClientId(clientId);
   let updated = 0;
   for (const identity of identities) {
     updated += await runWithTenant(tenantId, async () => {
@@ -202,14 +242,19 @@ export async function markExcludedEntraUsersInactive(tenantId: string, identitie
       return withTransaction(knex, async (trx) => {
         const db = tenantDb(trx, tenantId);
         const activeLinks = await db.table('entra_contact_links')
-          .where({ entra_tenant_id: identity.entraTenantId, entra_object_id: identity.entraObjectId, is_active: true })
+          .where({
+            client_id: scopedClientId,
+            entra_tenant_id: identity.entraTenantId,
+            entra_object_id: identity.entraObjectId,
+            is_active: true,
+          })
           .select(['contact_name_id']);
         if (activeLinks.length === 0) return 0;
 
         const contactIds = activeLinks.map((row: any) => String(row.contact_name_id));
         const eligibleContacts = await db.table('contacts')
+          .where({ client_id: scopedClientId, is_inactive: false })
           .whereIn('contact_name_id', contactIds)
-          .where({ is_inactive: false })
           .whereNull('entra_sync_status_reason')
           .select(['contact_name_id']);
         const eligibleIds = eligibleContacts.map((row: any) => String(row.contact_name_id));
@@ -217,8 +262,11 @@ export async function markExcludedEntraUsersInactive(tenantId: string, identitie
 
         const now = trx.fn.now();
         await trackContactUpdates(trx, tenantId, eligibleIds, ['is_inactive'], () =>
-          db.table('contacts').whereIn('contact_name_id', eligibleIds).where({ is_inactive: false })
-            .whereNull('entra_sync_status_reason').update({
+          db.table('contacts')
+            .where({ client_id: scopedClientId, is_inactive: false })
+            .whereIn('contact_name_id', eligibleIds)
+            .whereNull('entra_sync_status_reason')
+            .update({
               is_inactive: true,
               entra_account_enabled: true,
               entra_sync_status: 'inactive',
@@ -228,7 +276,12 @@ export async function markExcludedEntraUsersInactive(tenantId: string, identitie
             })
         );
         await db.table('entra_contact_links')
-          .where({ entra_tenant_id: identity.entraTenantId, entra_object_id: identity.entraObjectId, is_active: true })
+          .where({
+            client_id: scopedClientId,
+            entra_tenant_id: identity.entraTenantId,
+            entra_object_id: identity.entraObjectId,
+            is_active: true,
+          })
           .whereIn('contact_name_id', eligibleIds)
           .update({ is_active: false, link_status: 'inactive', last_synced_at: now, updated_at: now });
         return eligibleIds.length;
@@ -240,11 +293,13 @@ export async function markExcludedEntraUsersInactive(tenantId: string, identitie
 
 export async function markDeletedEntraUsersInactive(
   tenantId: string,
+  clientId: string,
   identities: EntraIdentityRef[]
 ): Promise<number> {
+  const scopedClientId = requireClientId(clientId);
   let updated = 0;
   for (const identity of identities) {
-    updated += await markIdentityInactive(tenantId, identity, 'deleted_upstream');
+    updated += await markIdentityInactive(tenantId, scopedClientId, identity, 'deleted_upstream');
   }
   return updated;
 }

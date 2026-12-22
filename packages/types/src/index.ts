@@ -25,8 +25,10 @@ export * from './lib/invoice-renderer/types';
 export * from './lib/invoice-template-ast';
 export * from './lib/invoice-print-settings';
 export * from './lib/recordLinks';
+export * from './lib/warrantyAging';
 export * from './lib/taskCommentRedaction';
 export * from './lib/labels';
+export * from './lib/connectionTypes';
 export * from './lib/stagingManifest';
 export * from './lib/rmaReturnSlip';
 export * from './lib/xeroCsvTaxImport';
@@ -34,6 +36,7 @@ export * from './lib/companySync';
 export * from './lib/telemetry';
 export * from './lib/tenancy';
 export * from './lib/userResponse';
+export * from './lib/authenticatedUser';
 export * from './lib/onboardingWizard';
 export * from './lib/knowledgeBase';
 export * from './lib/senderActionResult';
@@ -258,3 +261,5 @@ export interface IEventPublisher {
     assignedByUserId?: string;
   }): Promise<void>;
 }
+
+export * from './lib/userResponse';

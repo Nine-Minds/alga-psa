@@ -197,6 +197,10 @@ export default function ProjectStagingPage({ projectId, containerId }: Props) {
       const ok = results.filter((r) => r.ok).length;
       const failed = results.filter((r): r is Extract<InstallLineResult, { ok: false }> => !r.ok);
       if (ok > 0) toast.success(st('installed', '{{count}} item(s) installed. They are now project materials.', { count: ok }));
+      // Asset-link problems on installed lines (server text verbatim, as drop-ship does).
+      for (const r of results) {
+        if (r.ok) r.warnings?.forEach((warning) => toast(warning, { icon: '⚠️', duration: 10000 }));
+      }
       const overrideable = failed.filter((f) => f.stockConflict?.overrideable);
       for (const f of failed.filter((f) => !f.stockConflict?.overrideable)) toast.error(f.message);
       if (overrideable.length > 0 && !allowReservedOverride) {
@@ -226,7 +230,7 @@ export default function ProjectStagingPage({ projectId, containerId }: Props) {
   if (loadError && !state) {
     return (
       <div className="p-6 space-y-4">
-        <BackNav href={`/msp/projects/${projectId}`}>{st('backToProject', '← Back to project')}</BackNav>
+        <BackNav href={`/msp/projects/${projectId}`} backTo="project" />
         <Alert variant="destructive" id="staging-load-error">
           <AlertDescription>{loadError}</AlertDescription>
         </Alert>
@@ -239,7 +243,7 @@ export default function ProjectStagingPage({ projectId, containerId }: Props) {
       <div className="p-6 space-y-6" id="project-staging-page">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="space-y-1">
-            <BackNav href={`/msp/projects/${projectId}`}>{st('backToProject', '← Back to project')}</BackNav>
+            <BackNav href={`/msp/projects/${projectId}`} backTo="project" />
             <h1 className="text-xl font-bold flex items-center gap-2">
               <Package className="w-5 h-5" />
               {st('heading', 'Staging')}

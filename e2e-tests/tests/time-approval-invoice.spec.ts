@@ -12,7 +12,16 @@ const test = authenticatedTest.extend<{ billing: Awaited<ReturnType<typeof creat
 
 async function selectDuePeriod(page: Page, billing: Awaited<ReturnType<typeof createTimeBillingFixture>>) {
   await page.goto('/msp/billing?tab=invoicing&subtab=generate');
-  await page.locator('#filter-clients-input').fill(billing.client.name);
+  // The client filter commits after a debounce, and committing it clears the
+  // selection and refetches. Select only after the filtered fetch returns, or
+  // a quick check lands on the unfiltered list and is silently dropped.
+  const clientNameArg = `"clientName":${JSON.stringify(billing.client.name)}`;
+  await Promise.all([
+    page.waitForResponse(response => response.request().method() === 'POST'
+      && Boolean(response.request().headers()['next-action'])
+      && (response.request().postData() || '').includes(clientNameArg)),
+    page.locator('#filter-clients-input').fill(billing.client.name),
+  ]);
   const month = new Intl.DateTimeFormat('en-US', { month: 'short', year: 'numeric', timeZone: 'UTC' })
     .format(new Date(`${billing.period.start}T00:00:00Z`));
   const row = page.locator('[data-automation-id="automatic-invoices-table"]').getByRole('row')

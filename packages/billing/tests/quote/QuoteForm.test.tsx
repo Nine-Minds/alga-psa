@@ -5,6 +5,11 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const toastMock = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), back: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(),
+}));
+
 vi.mock('react-hot-toast', () => ({ toast: toastMock }));
 
 const senderActions = vi.hoisted(() => ({ list: vi.fn(async () => ({ senders: [], effectiveSenderId: null, effectiveSenderAddress: 'provider@example.test', allowOverride: false })) }));
@@ -98,10 +103,6 @@ vi.mock('@alga-psa/ui/context', () => ({
   }),
 }));
 
-vi.mock('@radix-ui/themes', () => ({
-  Card: ({ children }: any) => React.createElement('div', null, children),
-  Box: ({ children }: any) => React.createElement('div', null, children),
-}));
 
 vi.mock('@alga-psa/ui/components/Button', () => ({
   Button: ({ children, id, onClick, disabled }: any) =>
@@ -217,7 +218,15 @@ vi.mock('../../src/components/billing-dashboard/quotes/QuoteSendRecipientsField'
 vi.mock('../../src/components/billing-dashboard/quotes/QuoteStatusBadge', () => ({
   default: () => null,
 }));
+// The location remove-group confirmation is covered in
+// QuoteForm.locations.test.tsx; stub it here so this suite keeps its minimal
+// Dialog mock (the real component also needs DialogFooter and RadioGroup).
+vi.mock('@alga-psa/ui/components/ConfirmationDialog', () => ({
+  ConfirmationDialog: ({ id, isOpen }: any) =>
+    (isOpen ? React.createElement('div', { id }) : null),
+}));
 vi.mock('../../src/components/billing-dashboard/quotes/quoteLineItemDraft', () => ({
+  buildDraftLocalId: () => `local-${Math.random().toString(36).slice(2, 10)}`,
   createDraftQuoteItemFromQuoteItem: (item: any) => ({
     local_id: item.quote_item_id,
     quote_item_id: item.quote_item_id,
@@ -401,6 +410,17 @@ describe('QuoteForm template instantiation', () => {
       po_number: 'PO-123',
       currency_code: 'EUR',
     });
+  });
+
+  it('keeps "No image" of a template line and makes no choice for the other lines', async () => {
+    const [plain, other] = template.quote_items;
+    actions.getQuote.mockResolvedValue({ ...template, quote_items: [{ ...plain, image_hidden: true }, other] });
+    renderForm({ initialContext: { clientId: 'client-1', sourceTemplateId: 'tmpl-1' } });
+    await waitFor(() => expect(lineItemsEditorMock.current?.items).toHaveLength(2));
+    fireEvent.click(document.getElementById('quote-form-save') as HTMLButtonElement);
+    await waitFor(() => expect(actions.createQuoteFromTemplate).toHaveBeenCalledTimes(1));
+    const [, payload] = actions.createQuoteFromTemplate.mock.calls[0];
+    expect(payload.items.map((item: any) => item.image_choice)).toEqual(['none', undefined]);
   });
 
   it('T003: deep-linked create routes through createQuoteFromTemplate without re-persisting line items', async () => {

@@ -199,6 +199,7 @@
     "serviceHelp": "Used for time entries on this project when neither the task nor its phase sets a service."
   },
   "projectDetail": {
+    "permissionDenied": "You do not have permission to view this project.",
     "allAgents": "All Agents",
     "primaryAssigneeOnly": "Only show tasks where selected agent is the primary assignee",
     "taskType": "Task Type",
@@ -405,6 +406,7 @@
     "editChecklistItem": "Edit checklist item",
     "removeChecklistItem": "Remove checklist item",
     "tagsTitle": "Tags",
+    "noTagsAvailable": "No project-task tags available",
     "checklistTitle": "Checklist",
     "createFromTicket": "Create from ticket",
     "deletingTitle": "Delete Task",
@@ -1472,8 +1474,6 @@
     "errorWithMessage": "Error: {{message}}",
     "notFoundOrNoAccess": "Project not found or you do not have access to this project."
   },
-  "backToProjects": "Back to Projects",
-  "backToSharedTasks": "← Back to Shared Tasks",
   "invalidProjectData": "Invalid project data",
   "viewDetails": "View Details →",
   "details": "Details",
@@ -2112,7 +2112,6 @@
     "actionFailed": "That did not work. Please try again.",
     "installed": "{{count}} item(s) installed. They are now project materials.",
     "installFailed": "Install failed.",
-    "backToProject": "← Back to project",
     "title": "Staging",
     "heading": "Staging",
     "intro": "Reserve and stage equipment ahead of installation, pack it into labelled boxes, then install it. Stock is used, and becomes billable, only when an item is installed.",

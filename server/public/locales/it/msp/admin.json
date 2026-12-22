@@ -330,7 +330,8 @@
     },
     "badges": {
       "active": "Attivo",
-      "inactive": "Inattivo"
+      "inactive": "Inattivo",
+      "priorityNotOnBoard": "Priorità non presente in questa bacheca"
     },
     "fields": {
       "board": "Bacheca:",
@@ -466,7 +467,6 @@
       }
     },
     "workspace": {
-      "backToLibrary": "Torna alla libreria",
       "updatedWithAssignments": "Aggiornato {{date}} · {{count}} assegnazione/i attiva/e",
       "eyebrow": "Workspace del pacchetto",
       "fallbackBundleName": "Pacchetto selezionato",

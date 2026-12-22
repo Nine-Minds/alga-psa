@@ -109,7 +109,6 @@
     "saveDocumentError": "Échec de l'enregistrement du document",
     "timeEntryUpdatedSuccess": "Saisie de temps mise à jour avec succès",
     "timeEntryUpdatedError": "Échec de la mise à jour de la saisie de temps",
-    "backToNotification": "Retour à la notification",
     "documentTitleEdit": "Modifier le document",
     "documentTitleViewer": "Visionneuse de documents",
     "actions": {
@@ -124,6 +123,7 @@
       "dismissError": "Échec du rejet de la tâche : {{message}}"
     },
     "retryLater": "Veuillez réessayer plus tard.",
+    "tryAgain": "Réessayer",
     "adHoc": {
       "endBeforeStart": "L'heure de fin doit être postérieure à l'heure de début.",
       "fields": {

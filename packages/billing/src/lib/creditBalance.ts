@@ -60,6 +60,14 @@ export async function getAvailableCredit(
     return Number(row?.total ?? 0);
 }
 
+export async function getProfileCreditsByCurrency(conn: Knex, tenant: string, clientId: string) {
+    return activeCreditRows(conn, tenant)
+        .where('credit_tracking.client_id', clientId)
+        .select('credit_tracking.currency_code', 'credit_tracking.billing_profile_id')
+        .sum({ total: 'credit_tracking.remaining_amount' })
+        .groupBy('credit_tracking.currency_code', 'credit_tracking.billing_profile_id');
+}
+
 /**
  * Available credit per billing profile for one client (F112, F115).
  *

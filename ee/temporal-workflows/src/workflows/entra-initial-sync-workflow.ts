@@ -19,6 +19,8 @@ const activities = proxyActivities<{
   }): Promise<{ mappings: Array<{
     managedTenantId: string;
     entraTenantId: string;
+    mappingId?: string | null;
+    expectedMappingRevision?: number;
     clientId?: string | null;
     mappingState?: 'mapped' | 'create_new';
     displayName?: string | null;
@@ -29,6 +31,8 @@ const activities = proxyActivities<{
     mapping: {
       managedTenantId: string;
       entraTenantId: string;
+      mappingId?: string | null;
+      expectedMappingRevision?: number;
       clientId?: string | null;
       mappingState?: 'mapped' | 'create_new';
       displayName?: string | null;
@@ -38,13 +42,15 @@ const activities = proxyActivities<{
   }): Promise<{
     managedTenantId: string;
     entraTenantId: string;
+    mappingId?: string | null;
+    expectedMappingRevision?: number;
     clientId?: string | null;
     mappingState?: 'mapped' | 'create_new';
   }>;
   syncTenantUsersActivity(input: {
     tenantId: string;
     runId: string;
-    mapping: { managedTenantId: string; entraTenantId: string; clientId?: string | null };
+    mapping: { managedTenantId: string; entraTenantId: string; mappingId?: string | null; expectedMappingRevision?: number; clientId?: string | null };
   }): Promise<EntraTenantSyncResult>;
   recordSyncTenantResultActivity(input: {
     tenantId: string;
@@ -79,6 +85,7 @@ function createEmptySummary(totalTenants: number): EntraSyncRunSummary {
     ambiguous: 0,
     inactivated: 0,
     skipped: 0,
+    failed: 0,
   };
 }
 
@@ -142,6 +149,7 @@ export async function entraInitialSyncWorkflow(
         ambiguous: 0,
         inactivated: 0,
         skipped: 0,
+        failed: 0,
         errorMessage,
       };
       tenantResults.push(failedResult);
@@ -166,6 +174,7 @@ export async function entraInitialSyncWorkflow(
     summary.ambiguous += result.ambiguous;
     summary.inactivated += result.inactivated;
     summary.skipped += result.skipped;
+    summary.failed += result.failed;
   }
 
   const runStatus =

@@ -109,7 +109,6 @@
     "saveDocumentError": "Impossibile salvare il documento",
     "timeEntryUpdatedSuccess": "Inserimento ore aggiornato correttamente",
     "timeEntryUpdatedError": "Impossibile aggiornare l'inserimento ore",
-    "backToNotification": "Torna alla notifica",
     "documentTitleEdit": "Modifica documento",
     "documentTitleViewer": "Visualizzatore di documenti",
     "actions": {
@@ -124,6 +123,7 @@
       "dismissError": "Impossibile rifiutare l'attività: {{message}}"
     },
     "retryLater": "Riprova più tardi.",
+    "tryAgain": "Riprova",
     "adHoc": {
       "endBeforeStart": "L'ora di fine deve essere successiva all'ora di inizio.",
       "fields": {

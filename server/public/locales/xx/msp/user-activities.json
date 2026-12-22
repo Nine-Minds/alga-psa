@@ -109,7 +109,6 @@
     "saveDocumentError": "⟦Ƒȧīŀḗḓ ŧȯ şȧṽḗ ḓȯƈŭḿḗƞŧ⟧",
     "timeEntryUpdatedSuccess": "⟦Ŧīḿḗ ḗƞŧřẏ ŭƥḓȧŧḗḓ şŭƈƈḗşşƒŭŀŀẏ⟧",
     "timeEntryUpdatedError": "⟦Ƒȧīŀḗḓ ŧȯ ŭƥḓȧŧḗ ŧīḿḗ ḗƞŧřẏ⟧",
-    "backToNotification": "⟦Ɓȧƈķ ŧȯ Ƞȯŧīƒīƈȧŧīȯƞ⟧",
     "documentTitleEdit": "⟦Ḗḓīŧ Ḓȯƈŭḿḗƞŧ⟧",
     "documentTitleViewer": "⟦Ḓȯƈŭḿḗƞŧ Ṽīḗẇḗř⟧",
     "actions": {
@@ -124,6 +123,7 @@
       "dismissError": "⟦Ƒȧīŀḗḓ ŧȯ ḓīşḿīşş ŧȧşķ: {{message}}⟧"
     },
     "retryLater": "⟦Ƥŀḗȧşḗ ŧřẏ ȧɠȧīƞ ŀȧŧḗř.⟧",
+    "tryAgain": "⟦Ŧřẏ ȧɠȧīƞ⟧",
     "adHoc": {
       "endBeforeStart": "⟦Ḗƞḓ ŧīḿḗ ḿŭşŧ ƀḗ ȧƒŧḗř ŧħḗ şŧȧřŧ ŧīḿḗ.⟧",
       "fields": {

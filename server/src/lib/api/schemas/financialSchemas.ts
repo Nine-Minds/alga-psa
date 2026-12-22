@@ -724,6 +724,7 @@ export const accountBalanceReportSchema = z.object({
 });
 
 export const agingReportItemSchema = z.object({
+  currency_code: z.string(),
   client_id: uuidSchema,
   client_name: z.string(),
   current: z.number(),
@@ -734,8 +735,8 @@ export const agingReportItemSchema = z.object({
   total_outstanding: z.number()
 });
 
-export const agingReportSchema = z.object({
-  report_date: dateSchema,
+const agingCurrencySchema = z.object({
+  currency_code: z.string(),
   summary: z.object({
     total_current: z.number(),
     total_30_days: z.number(),
@@ -745,6 +746,13 @@ export const agingReportSchema = z.object({
     grand_total: z.number()
   }),
   clients: z.array(agingReportItemSchema)
+});
+
+// Keep the numeric single-currency projection for existing API clients.
+// Mixed ledgers expose every complete section under by_currency.
+export const agingReportSchema = agingCurrencySchema.extend({
+  report_date: dateSchema,
+  by_currency: z.array(agingCurrencySchema),
 });
 
 export const financialAnalyticsQuerySchema = z.object({

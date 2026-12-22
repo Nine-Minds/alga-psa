@@ -362,7 +362,7 @@ async function closeDueTickets(knex: Knex, tenant: string): Promise<{ closed: nu
         // The comment precedes the status change, mirroring the manual
         // close-with-comment flow; closes_ticket suppresses the duplicate
         // comment email.
-        await TicketModel.createComment(
+        const closingComment = await TicketModel.createComment(
           {
             ticket_id: row.ticket_id,
             content: `Closed automatically after ${row.inactivity_days} days of inactivity.`,
@@ -390,6 +390,9 @@ async function closeDueTickets(knex: Knex, tenant: string): Promise<{ closed: nu
             bypassCloseRules: { source: 'auto_close' },
             suppressContactNotifications: Boolean(row.suppress_contact_notifications),
             suppressInternalNotifications: Boolean(row.suppress_internal_notifications),
+            // The close email is the only message this note gets, so the event names it: its
+            // files and inline images travel with the close, and no earlier resolution's do.
+            ...(closingComment?.comment_id ? { closingCommentIds: [closingComment.comment_id] } : {}),
           },
           undefined,
           AUTO_CLOSE_TICKET_AUTHORIZATION,

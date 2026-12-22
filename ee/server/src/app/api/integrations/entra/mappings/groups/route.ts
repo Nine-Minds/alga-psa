@@ -1,9 +1,10 @@
 import { badRequest, dynamic, ok, runtime } from '../../_responses';
 import { requireEntraAccess } from '../../_guards';
-import { createTenantKnex, runWithTenant } from '@enterprise/lib/db';
+import { entraRouteErrorMessage } from '../../_errors';
+import { createTenantKnex, runWithTenant } from '@ee/lib/db';
 import { tenantDb } from '@alga-psa/db';
-import { getActiveEntraPartnerConnection } from '@enterprise/lib/integrations/entra/connectionRepository';
-import { getEntraProviderAdapter } from '@enterprise/lib/integrations/entra/providers';
+import { getActiveEntraPartnerConnection } from '@ee/lib/integrations/entra/connectionRepository';
+import { getEntraProviderAdapter } from '@ee/lib/integrations/entra/providers';
 
 export { dynamic, runtime };
 
@@ -19,35 +20,66 @@ export async function GET(request: Request): Promise<Response> {
     return badRequest('managedTenantId is required.');
   }
 
-  const managedTenant = await runWithTenant(accessGate.tenantId, async () => {
-    const { knex } = await createTenantKnex();
-    return tenantDb(knex, accessGate.tenantId).table('entra_managed_tenants')
-      .where({ managed_tenant_id: managedTenantId })
-      .first(['entra_tenant_id']);
-  });
+  const scopeParam = String(searchParams.get('scope') || '').trim().toLowerCase();
+  const includeMicrosoft365 =
+    scopeParam === 'partition' ||
+    String(searchParams.get('includeMicrosoft365') || '').trim().toLowerCase() === 'true';
 
-  if (!managedTenant?.entra_tenant_id) {
-    return badRequest('Managed tenant was not found.');
+  try {
+    const managedTenant = await runWithTenant(accessGate.tenantId, async () => {
+      const { knex } = await createTenantKnex();
+      return tenantDb(knex, accessGate.tenantId).table('entra_managed_tenants')
+        .where({ managed_tenant_id: managedTenantId })
+        .first(['entra_tenant_id']);
+    });
+
+    if (!managedTenant?.entra_tenant_id) {
+      return badRequest('Managed tenant was not found.');
+    }
+
+    const activeConnection = await getActiveEntraPartnerConnection(accessGate.tenantId);
+    if (!activeConnection) {
+      return badRequest('No active Entra connection exists for this tenant.');
+    }
+
+    const provider = getEntraProviderAdapter(activeConnection.connection_type);
+    const entraTenantId = String(managedTenant.entra_tenant_id);
+
+    if (includeMicrosoft365 && provider.listDirectoryGroupsForTenant) {
+      const groups = await provider.listDirectoryGroupsForTenant({
+        tenant: accessGate.tenantId,
+        managedTenantId: entraTenantId,
+      });
+
+      return ok({
+        groups: groups
+          .map((group) => ({
+            id: group.id,
+            displayName: group.displayName || null,
+            kind: group.kind,
+            securityEnabled: group.securityEnabled,
+          }))
+          .sort((a, b) => (a.displayName || a.id).localeCompare(b.displayName || b.id)),
+      });
+    }
+
+    const groups = await provider.listSecurityGroupsForTenant({
+      tenant: accessGate.tenantId,
+      managedTenantId: entraTenantId,
+    });
+
+    return ok({
+      groups: groups
+        .map((group) => ({
+          id: group.id,
+          displayName: group.displayName || null,
+        }))
+        .sort((a, b) => (a.displayName || a.id).localeCompare(b.displayName || b.id)),
+    });
+  } catch (error: unknown) {
+    return badRequest(
+      entraRouteErrorMessage(error, 'Failed to load Entra directory groups.')
+    );
   }
-
-  const activeConnection = await getActiveEntraPartnerConnection(accessGate.tenantId);
-  if (!activeConnection) {
-    return badRequest('No active Entra connection exists for this tenant.');
-  }
-
-  const provider = getEntraProviderAdapter(activeConnection.connection_type);
-  const groups = await provider.listSecurityGroupsForTenant({
-    tenant: accessGate.tenantId,
-    managedTenantId: String(managedTenant.entra_tenant_id),
-  });
-
-  return ok({
-    groups: groups
-      .map((group) => ({
-        id: group.id,
-        displayName: group.displayName || null,
-      }))
-      .sort((a, b) => (a.displayName || a.id).localeCompare(b.displayName || b.id)),
-  });
 }
 

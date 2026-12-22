@@ -14,8 +14,9 @@
 import type { Knex } from 'knex';
 import { randomUUID } from 'node:crypto';
 import { tenantDb } from '@alga-psa/db';
+import { resolvePrepaidBlockBusinessDate } from '@alga-psa/billing/lib/prepaidBlockDates';
 import { getAvailableCredit } from '@alga-psa/billing/lib/creditBalance';
-import { getAvailableHourBlockMinutesForSubjects } from '@alga-psa/shared/billingClients/hourBlockService';
+import { blockOwnerAtDate, getAvailableHourBlockMinutesForSubjects } from '@alga-psa/shared/billingClients/hourBlockService';
 import {
   bucketCapacity,
   bucketDedupeKey,
@@ -601,32 +602,42 @@ async function resolvePrepaidBlockSubjects(
   todayISO: string
 ): Promise<PrepaidBlockSubject[]> {
   const db = tenantDb(trx, tenantId);
-  const query = db.table('hour_blocks as b')
+  const query = db.table('hour_blocks as hb')
     .select(
-      'b.block_id',
-      'b.contract_line_id',
-      'b.client_contract_id',
-      'b.service_id',
-      'b.total_minutes',
-      'b.remaining_minutes',
-      'b.purchased_at',
-      'b.expiration_date',
+      'hb.block_id',
+      'cfg.contract_line_id',
+      'cc.client_contract_id',
+      'hb.service_id',
+      'hb.total_minutes',
+      'hb.remaining_minutes',
+      'hb.purchased_at',
+      'hb.expiration_date',
       'cfg.trigger_on_exhaustion',
       'cfg.trigger_threshold_percent'
     );
-  db.tenantJoin(query, 'contract_line_prepaid_blocks as cfg', 'cfg.contract_line_id', 'b.contract_line_id');
-  db.tenantJoin(query, 'client_contracts as cc', 'cc.client_contract_id', 'b.client_contract_id');
+  // Ownership changes in storage at activation; the dated handoff keeps the source
+  // line's policy and assignment eligible until the successor actually starts.
+  db.tenantJoin(query, 'contract_line_prepaid_blocks as cfg', 'cfg.tenant', 'hb.tenant', {
+    on(join) {
+      join.andOn('cfg.contract_line_id', '=', blockOwnerAtDate(trx, tenantId, todayISO, 'contract_line_id'));
+    },
+  });
+  db.tenantJoin(query, 'client_contracts as cc', 'cc.tenant', 'hb.tenant', {
+    on(join) {
+      join.andOn('cc.client_contract_id', '=', blockOwnerAtDate(trx, tenantId, todayISO, 'client_contract_id'));
+    },
+  });
   query
-    .where('b.client_id', clientId)
-    .andWhere('b.status', 'active')
-    .whereNotNull('b.contract_line_id')
-    .andWhere((qb) => qb.whereNull('b.expiration_date').orWhere('b.expiration_date', '>=', todayISO))
+    .where('hb.client_id', clientId)
+    .andWhere('hb.status', 'active')
+    .whereNotNull('hb.contract_line_id')
+    .andWhere((qb) => qb.whereNull('hb.expiration_date').orWhere('hb.expiration_date', '>=', todayISO))
     .andWhere('cc.is_active', true)
     .andWhere((qb) => qb.whereNull('cc.start_date').orWhere('cc.start_date', '<=', todayISO))
     .andWhere((qb) => qb.whereNull('cc.end_date').orWhere('cc.end_date', '>=', todayISO))
-    .orderBy('b.purchased_at', 'desc')
-    .orderBy('b.created_at', 'desc')
-    .orderBy('b.block_id', 'desc');
+    .orderBy('hb.purchased_at', 'desc')
+    .orderBy('hb.created_at', 'desc')
+    .orderBy('hb.block_id', 'desc');
 
   const rows = (await query) as Array<Record<string, any>>;
   const newestPerLine = new Map<string, PrepaidBlockSubject>();
@@ -815,6 +826,7 @@ export async function evaluatePrepaidBalanceAlertsForTenant(
   }
 
   const todayISO = new Date().toISOString().slice(0, 10);
+  const prepaidBusinessDate = await resolvePrepaidBlockBusinessDate(knex, tenantId);
 
   const creditConfiguredFor = (c: ConfiguredClient) =>
     c.prepaid_credit_alert_threshold != null && c.prepaid_credit_alert_currency_code != null;
@@ -917,7 +929,7 @@ export async function evaluatePrepaidBalanceAlertsForTenant(
           .where({ client_id: candidate.client_id })
           .forUpdate()
           .first('client_id');
-        await evaluateClientPrepaidBlocks(trx, tenantId, candidate, summary, todayISO);
+        await evaluateClientPrepaidBlocks(trx, tenantId, candidate, summary, prepaidBusinessDate);
       });
     } catch (error) {
       summary.warnings.push({

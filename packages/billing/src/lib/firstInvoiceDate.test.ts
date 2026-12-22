@@ -28,6 +28,7 @@ describe('resolveFirstInvoiceDate — contract cadence', () => {
       servicePeriodEndInclusive: '2025-02-14',
       schedulePeriodStart: '2025-01-15',
       schedulePeriodEnd: '2025-02-15',
+      schedulePeriodEndInclusive: '2025-02-14',
       startsMidPeriod: false,
     });
   });
@@ -49,6 +50,7 @@ describe('resolveFirstInvoiceDate — contract cadence', () => {
       servicePeriodEndInclusive: '2025-02-14',
       schedulePeriodStart: '2025-01-15',
       schedulePeriodEnd: '2025-02-15',
+      schedulePeriodEndInclusive: '2025-02-14',
       startsMidPeriod: false,
     });
   });
@@ -105,6 +107,7 @@ describe('resolveFirstInvoiceDate — client cadence', () => {
       servicePeriodEndInclusive: '2025-01-31',
       schedulePeriodStart: '2025-01-01',
       schedulePeriodEnd: '2025-02-01',
+      schedulePeriodEndInclusive: '2025-01-31',
       startsMidPeriod: true,
     });
   });
@@ -137,6 +140,34 @@ describe('resolveFirstInvoiceDate — client cadence', () => {
     ).toMatchObject({ invoiceDate: '2025-02-10', servicePeriodStart: '2025-01-20', servicePeriodEnd: '2025-02-10' });
   });
 
+  // The case the browser check read as a contradiction: a Dec 1 start on a
+  // quarterly client invoices on Jan 1 and covers only Dec 1 – Dec 31, because
+  // the quarter containing Dec 1 is Oct 1 – Dec 31. Both dates are the client's
+  // quarter, not a month; the schedule period is what makes that legible, so it
+  // is pinned here and named in the copy.
+  it('arrears: a quarterly client starting Dec 1 covers Dec 1 – Dec 31 of the Oct–Dec quarter', () => {
+    expect(
+      resolveFirstInvoiceDate({
+        cadenceOwner: 'client',
+        billingTiming: 'arrears',
+        billingFrequency: 'quarterly',
+        startDate: '2026-12-01',
+        clientSchedule: clientSchedule('quarterly'),
+      }),
+    ).toEqual({
+      status: 'date',
+      scenario: 'client_arrears',
+      invoiceDate: '2027-01-01',
+      servicePeriodStart: '2026-12-01',
+      servicePeriodEnd: '2027-01-01',
+      servicePeriodEndInclusive: '2026-12-31',
+      schedulePeriodStart: '2026-10-01',
+      schedulePeriodEnd: '2027-01-01',
+      schedulePeriodEndInclusive: '2026-12-31',
+      startsMidPeriod: true,
+    });
+  });
+
   it('arrears: follows the client cycle length, not the line frequency', () => {
     expect(
       resolveFirstInvoiceDate({
@@ -166,6 +197,7 @@ describe('resolveFirstInvoiceDate — client cadence', () => {
       servicePeriodEndInclusive: '2025-01-31',
       schedulePeriodStart: '2025-01-01',
       schedulePeriodEnd: '2025-02-01',
+      schedulePeriodEndInclusive: '2025-01-31',
       startsMidPeriod: true,
     });
   });

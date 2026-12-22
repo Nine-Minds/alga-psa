@@ -167,7 +167,7 @@ TicketingDashboard (Main Container)
 ```
 TicketDetail
 ├── Header
-│   ├── BackNav [href: /msp/tickets]
+│   ├── BackNav [href: /msp/tickets, backTo: tickets]
 │   ├── Ticket Number and Status
 │   └── Action Buttons
 │       ├── Edit Ticket [id: edit-ticket-btn]
@@ -317,7 +317,7 @@ Companies (Main Container)
 ```
 CompanyDetails
 ├── Header
-│   ├── BackNav [href: /msp/clients]
+│   ├── BackNav [href: /msp/clients, backTo: clients]
 │   ├── EntityImageUpload (Logo management)
 │   └── Company Name heading
 └── CustomTabs (Tab-based navigation)

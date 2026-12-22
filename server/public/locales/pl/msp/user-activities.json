@@ -109,7 +109,6 @@
     "saveDocumentError": "Nie udało się zapisać dokumentu",
     "timeEntryUpdatedSuccess": "Wpis czasu został pomyślnie zaktualizowany",
     "timeEntryUpdatedError": "Nie udało się zaktualizować wpisu czasu",
-    "backToNotification": "Powrót do powiadomienia",
     "documentTitleEdit": "Edytuj dokument",
     "documentTitleViewer": "Przeglądarka dokumentów",
     "actions": {
@@ -124,6 +123,7 @@
       "dismissError": "Nie udało się odrzucić zadania: {{message}}"
     },
     "retryLater": "Spróbuj ponownie później.",
+    "tryAgain": "Spróbuj ponownie",
     "adHoc": {
       "endBeforeStart": "Godzina zakończenia musi być późniejsza niż godzina rozpoczęcia.",
       "fields": {

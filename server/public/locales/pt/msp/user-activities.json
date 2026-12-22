@@ -109,7 +109,6 @@
     "saveDocumentError": "Falha ao salvar o documento",
     "timeEntryUpdatedSuccess": "Entrada de hora atualizada com sucesso",
     "timeEntryUpdatedError": "Falha ao atualizar a entrada de horário",
-    "backToNotification": "Voltar para notificação",
     "documentTitleEdit": "Editar documento",
     "documentTitleViewer": "Visualizador de documentos",
     "actions": {
@@ -124,6 +123,7 @@
       "dismissError": "Falha ao dispensar tarefa: {{message}}"
     },
     "retryLater": "Por favor, tente novamente mais tarde.",
+    "tryAgain": "Tentar novamente",
     "adHoc": {
       "endBeforeStart": "O horário de término deve ser posterior ao horário de início.",
       "fields": {

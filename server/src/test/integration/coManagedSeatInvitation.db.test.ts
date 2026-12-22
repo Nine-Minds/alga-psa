@@ -17,7 +17,7 @@ import {
   coManagedSeatCommitmentCounter, createCoManagedSeatArrangement, inviteCoManagedSeatTechnician, setCoManagedSeatBoardScope,
 } from '@alga-psa/co-managed';
 import {
-  reconcileHostedCoManagedEntitlement, releaseCoManagedSeatAllocation, reserveAndActivateCoManagedSeatAllocation,
+  drawCoManagedSeatFromPool, reconcileHostedCoManagedEntitlement, releaseCoManagedSeatAllocation, reserveAndActivateCoManagedSeatAllocation,
   resizeCoManagedSeatAllocation, runCoManagedPurchase,
 } from '@alga-psa/licensing';
 import { createTestDbConnection } from '../../../test-utils/dbConfig';
@@ -136,7 +136,8 @@ describeDb('inviting a seat technician against the allocation', { shuffle: false
 
   // F016
   it('inviting the same technician again returns the same invitation and takes no further seat', async () => {
-    const sponsor = await sponsorWithPool(10);
+    // Every pool seat is allocated, so a second invitation cannot draw one from the pool.
+    const sponsor = await sponsorWithPool(2);
     const arrangement = await arrange(sponsor, 1);
     const elsewhere = await arrange(sponsor, 1);
     const email = address();
@@ -188,6 +189,7 @@ describeDb('inviting a seat technician against the allocation', { shuffle: false
     const arrangement = await arrange(sponsor, 3);
     const otherTenant = await createTenant(db, `Other MSP ${randomUUID().slice(0, 8)}`, { productCode: 'psa' });
     const pending = (tenant: string, email: string, expiresAt: Date) => db('user_invitations').insert({ tenant, email,
+      email_normalized: email.trim().toLowerCase(),
       first_name: 'Team', last_name: 'Member', role_id: randomUUID(), token: randomUUID(), expires_at: expiresAt });
     const [here, there, lapsed] = [address('here'), address('there'), address('lapsed')];
     await pending(sponsor, here, new Date(Date.now() + DAY));
@@ -236,12 +238,15 @@ describeDb('inviting a seat technician against the allocation', { shuffle: false
 
   // F017
   it('refuses an invitation once committed seats equal the allocation, and admits again after a raise', async () => {
-    const sponsor = await sponsorWithPool(10);
+    // The pool holds exactly the arrangement's seats, so a full arrangement has nothing to draw on.
+    const sponsor = await sponsorWithPool(2);
     const arrangement = await arrange(sponsor, 2);
     await invite(sponsor, arrangement.arrangement_id);
     const technician = await createUser(db, sponsor, { user_type: 'internal' });
     // An active technician and a pending invitation each hold a seat; a revoked one holds none.
     await db.transaction((trx) => retainBuiltinResolverSubject(trx, { tenant: sponsor, userId: technician }, CO_MANAGED_SEAT_RESOLVER_ID));
+    // Bound rows need a marked user (20261113130000); Citus runs no marker trigger, so mark it as acceptance does.
+    await db('users').where({ tenant: sponsor, user_id: technician }).update({ seat_reader: true });
     await db('co_managed_seat_assignments').insert([
       { tenant: sponsor, assignment_id: randomUUID(), arrangement_id: arrangement.arrangement_id, user_id: technician, state: 'active' },
       { tenant: sponsor, assignment_id: randomUUID(), arrangement_id: arrangement.arrangement_id, state: 'revoked', revoked_at: new Date() },
@@ -251,17 +256,67 @@ describeDb('inviting a seat technician against the allocation', { shuffle: false
     expect(refusal).toMatchObject({ name: 'CoManagedSeatInvitationError', code: 'SEAT_LIMIT' });
     expect(await invitations(sponsor)).toHaveLength(1);
 
+    await db('co_managed_entitlements').where({ tenant: sponsor }).update({ capacity: 3 });
     await resizeCoManagedSeatAllocation(db, sponsor, { allocationId: arrangement.allocation_id, seats: 3, expectedSeats: 2,
       countCommittedSeats: coManagedSeatCommitmentCounter(sponsor) });
     await expect(invite(sponsor, arrangement.arrangement_id)).resolves.toMatchObject({ created: true });
     await expect(invite(sponsor, arrangement.arrangement_id)).rejects.toMatchObject({ code: 'SEAT_LIMIT' });
     // Another arrangement's seats are its own.
+    await db('co_managed_entitlements').where({ tenant: sponsor }).update({ capacity: 4 });
     await expect(invite(sponsor, (await arrange(sponsor, 1)).arrangement_id)).resolves.toMatchObject({ created: true });
   });
 
+  it('a full paid arrangement takes one free pool seat per invitation, and refuses once the pool has none', async () => {
+    const sponsor = await sponsorWithPool(3);
+    const arrangement = await arrange(sponsor, 2);
+    const seatsOf = async () => Number((await db('co_managed_allocations')
+      .where({ tenant: sponsor, allocation_id: arrangement.allocation_id }).first('seats')).seats);
+    await invite(sponsor, arrangement.arrangement_id);
+    await invite(sponsor, arrangement.arrangement_id);
+    expect(await seatsOf()).toBe(2);
+
+    // The arrangement is full; the pool's third seat moves to it with the invitation.
+    await expect(invite(sponsor, arrangement.arrangement_id)).resolves.toMatchObject({ created: true });
+    expect(await seatsOf()).toBe(3);
+    // Nothing left in the pool: refused, and the allocation does not move.
+    await expect(invite(sponsor, arrangement.arrangement_id)).rejects.toMatchObject({ code: 'SEAT_LIMIT' });
+    expect(await seatsOf()).toBe(3);
+    expect(await assignments(sponsor)).toHaveLength(3);
+  });
+
+  it('a lapsed pool or a trial-funded allocation lends no seat', async () => {
+    const sponsor = await sponsorWithPool(5);
+    const arrangement = await arrange(sponsor, 1);
+    const draw = () => db.transaction((trx) => drawCoManagedSeatFromPool(trx, sponsor, arrangement.allocation_id));
+    await db('co_managed_allocations').where({ tenant: sponsor, allocation_id: arrangement.allocation_id })
+      .update({ funding_source: 'seat_trial' });
+    await expect(draw()).resolves.toBe(false);
+    await db('co_managed_allocations').where({ tenant: sponsor, allocation_id: arrangement.allocation_id })
+      .update({ funding_source: 'paid' });
+    await db('co_managed_entitlements').where({ tenant: sponsor }).update({ valid_until: new Date(Date.now() - DAY) });
+    await expect(draw()).resolves.toBe(false);
+    expect((await db('co_managed_allocations').where({ tenant: sponsor, allocation_id: arrangement.allocation_id })
+      .first('seats')).seats).toBe(1);
+  });
+
+  it('eight concurrent invitations into a full arrangement draw the last pool seat exactly once', async () => {
+    const sponsor = await sponsorWithPool(4);
+    const arrangement = await arrange(sponsor, 3);
+    for (let index = 0; index < 3; index += 1) await invite(sponsor, arrangement.arrangement_id);
+
+    const results = await within(60_000, pileUpBehind(poolLock(sponsor), 8,
+      () => Array.from({ length: 8 }, () => invite(sponsor, arrangement.arrangement_id))));
+
+    expect(results.filter((result) => result.status === 'fulfilled')).toHaveLength(1);
+    expect(codes(results)).toEqual(Array(7).fill('SEAT_LIMIT'));
+    expect((await db('co_managed_allocations').where({ tenant: sponsor, allocation_id: arrangement.allocation_id })
+      .first('seats')).seats).toBe(4);
+    expect(await assignments(sponsor)).toHaveLength(4);
+  }, 90_000);
+
   // T009 / F017
   it('eight concurrent invitations for the last seat admit exactly one', async () => {
-    const sponsor = await sponsorWithPool(10);
+    const sponsor = await sponsorWithPool(3);
     const arrangement = await arrange(sponsor, 3);
     await invite(sponsor, arrangement.arrangement_id);
     await invite(sponsor, arrangement.arrangement_id);

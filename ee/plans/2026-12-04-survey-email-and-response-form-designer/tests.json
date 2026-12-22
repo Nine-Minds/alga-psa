@@ -1,0 +1,308 @@
+[
+  {
+    "id": "T001",
+    "commitGroup": "email-rules-defects",
+    "featureIds": [
+      "F003",
+      "F004",
+      "F005"
+    ],
+    "implemented": true,
+    "description": "Rendering both survey templates through Handlebars at 3, 5 and 10 points and for each rating type: the HTML is the shared layout (gradient header band, 600px card, standard footer slogan), the body carries no rating_links_text while the text part still does, there is no 'Assigned To' row when technician_name is empty and there is one when it is set, the Closed row shows the formatted date it was given and not an ISO string, and the ticket number appears once in the header meta (server/src/test/unit/migrations/surveyEmailTemplate.test.ts)"
+  },
+  {
+    "id": "T002",
+    "commitGroup": "email-rules-defects",
+    "featureIds": [
+      "F003",
+      "F004",
+      "F005"
+    ],
+    "implemented": true,
+    "description": "Every color literal in both rendered templates is either a _shared/constants.cjs token or one of the four allowed sibling neutrals (#0f172a, #1f2933, #475467, #eef2ff, plus #ffffff) - the old #f8fafc / #f1f5f9 / #2563eb / #fbbf24 are gone; all 9 locales are present for both templates and the subject follows 'How did we do? • …' in each (surveyEmailTemplate.test.ts, templateLocaleParity.test.ts)"
+  },
+  {
+    "id": "T003",
+    "commitGroup": "email-rules-defects",
+    "featureIds": [
+      "F004"
+    ],
+    "implemented": true,
+    "description": "A7 narrow-screen guard: the 10-point row is one table row of ten width:10% cells with cellspacing 0 and no horizontal cell padding, so the tiles compress to ~29px at a 360px body column and ~25.6px at 320px - both still at or above the declared 22px emoji font size - and the markup contains no media query and no inline-block/flex/grid in the rating row (surveyEmailTemplate.test.ts)"
+  },
+  {
+    "id": "T004",
+    "commitGroup": "email-rules-defects",
+    "featureIds": [
+      "F004",
+      "F006"
+    ],
+    "implemented": true,
+    "description": "applyEmailPalette over the rendered survey template rewrites the rating tiles' background, border and text to the tenant's tokens and leaves the emoji and the neutrals alone; and a tenant-customized copy that still uses {{rating_buttons_html}} renders the tile table buildRatingButtonsHtml now produces (packages/email/src/branding/__tests__ + surveyEmailTemplate.test.ts)"
+  },
+  {
+    "id": "T005",
+    "commitGroup": "email-rules-defects",
+    "featureIds": [
+      "F001",
+      "F002"
+    ],
+    "implemented": true,
+    "description": "ratingMarks: the per-scale emoji maps are exactly the approved sequences for 3, 5 and 10 points, an off-list scale interpolates into the 10-map and clamps at both ends, and getRatingMark returns 'N ★' for stars and 'N' for numbers (packages/ui/src/form-fields/ratingMarks.test.ts)"
+  },
+  {
+    "id": "T006",
+    "commitGroup": "email-rules-defects",
+    "featureIds": [
+      "F009",
+      "F011",
+      "F012"
+    ],
+    "implemented": true,
+    "description": "Negative-rule table at both call sites: floor(scale*2/5) gives 1 of 3, 2 of 5 and 4 of 10, isNegativeRating agrees at the boundary and just above it, and the SQL form (sr.rating_scale * 2) / 5 with Postgres integer division produces the same threshold for all three scales (packages/surveys/src/lib/negativeRating.test.ts + an analytics SQL test)"
+  },
+  {
+    "id": "T007",
+    "commitGroup": "email-rules-defects",
+    "featureIds": [
+      "F010"
+    ],
+    "implemented": true,
+    "description": "rating_scale backfill: responses of templates on different scales in the same tenant each get their own template's scale, the backfill issues one statement per (tenant, template) rather than per response, the column ends NOT NULL with no nulls left, and a newly submitted response writes its scale (server/src/test/unit/migrations/surveyResponseRatingScaleMigration.test.ts, against an in-memory knex stub)"
+  },
+  {
+    "id": "T008",
+    "commitGroup": "email-rules-defects",
+    "featureIds": [
+      "F016"
+    ],
+    "implemented": true,
+    "description": "A3 both cases: a tenant row that is the OLD survey stock with an applied palette substituted classifies as branded (so the next apply rebuilds it from the new stock), and a row the tenant actually edited still classifies as customized and is left alone; the same two cases through planEmailBrandingApply produce an update and a skip respectively (packages/email/src/branding/__tests__/supersededSurveyStock.test.ts)"
+  },
+  {
+    "id": "T009",
+    "commitGroup": "email-rules-defects",
+    "featureIds": [
+      "F013",
+      "F014",
+      "F015"
+    ],
+    "implemented": true,
+    "description": "Defects: surveyService no longer imports appendFileSync and no source line writes survey-debug.log; TemplateForm has no rating settings of its own left to overwrite, so opening a template with saved custom labels cannot reseed them; SurveyResponsePage labels the comment box with the template's commentPrompt and falls back to the translated default when it is empty (packages/surveys/src/components/surveyTemplateDefects.test.tsx + a source guard in surveyEmailTemplate.test.ts)"
+  },
+  {
+    "id": "T010",
+    "commitGroup": "forms-extraction",
+    "featureIds": [
+      "F017",
+      "F019",
+      "F020"
+    ],
+    "implemented": true,
+    "description": "Every existing service-request form schema, visibility, validation, renderer and builder suite passes unchanged after the extraction, importing through the shims as before; a dependency assertion proves @alga-psa/forms does not import @alga-psa/tickets (A5)"
+  },
+  {
+    "id": "T011",
+    "commitGroup": "forms-extraction",
+    "featureIds": [
+      "F021"
+    ],
+    "implemented": true,
+    "description": "Appearance settings normalize and validate: #rgb and #rrggbb accepted and lowercased, anything else rejected, unknown keys dropped; with no appearance set the renderer emits no color style at all (A6) so a dark-mode host is untouched, pageBackground is ignored where the form does not own the page, and the contrast guard flips button text by luminance and warns under 4.5:1"
+  },
+  {
+    "id": "T012",
+    "commitGroup": "forms-extraction",
+    "featureIds": [
+      "F022"
+    ],
+    "implemented": true,
+    "description": "at-most / at-least parse, validate and evaluate over numeric values, are offered by the builder rules UI, and reject a non-numeric comparand"
+  },
+  {
+    "id": "T013",
+    "commitGroup": "rating-element-storage",
+    "featureIds": [
+      "F023",
+      "F024"
+    ],
+    "implemented": true,
+    "description": "Rating-block invariants: a survey schema with zero or two rating elements is refused, one with the rating element optional, hidden or carrying visibleWhen is refused, the same schema with the rating element moved to the last position is accepted, and the builder host reports the element as not deletable / not hideable / not conditional"
+  },
+  {
+    "id": "T014",
+    "commitGroup": "rating-element-storage",
+    "featureIds": [
+      "F025",
+      "F026"
+    ],
+    "implemented": true,
+    "description": "A1/A2: a draft save leaves the template's projected rating columns untouched, a publish rewrites them in the same transaction, an invitation pins the version that was live at send and keeps rendering that version after a later publish, and createSurveyTemplate / updateSurveyTemplate change the form rather than writing the columns"
+  },
+  {
+    "id": "T015",
+    "commitGroup": "rating-element-storage",
+    "featureIds": [
+      "F027"
+    ],
+    "implemented": true,
+    "description": "Migration equivalence: every existing template gains a default form whose rating block carries its stored type, scale and custom labels and whose comment field carries its comment_prompt, successMessage is thank_you_text, the form is published as version 1, old responses still display, and an invitation with no form_version_id resolves to version 1"
+  },
+  {
+    "id": "T016",
+    "commitGroup": "designer-response-page",
+    "featureIds": [
+      "F031"
+    ],
+    "implemented": true,
+    "description": "Submit: answers are validated server-side against the pinned schema (a missing required answer, a hidden-field answer and an option not in the list are each refused), a prefilled rating saves nothing until Submit, a second submit on the same token is refused, and the rating / comment columns plus answers jsonb, form_version_id and rating_scale are all written from the pinned version - the last against a real migrated database, with a pinned version whose scale (10) differs from the template's column (5), so a rating the template would refuse is accepted and the stored rating_scale is the version's (server/src/services/surveyResponseActions.db.test.ts)"
+  },
+  {
+    "id": "T017",
+    "commitGroup": "designer-response-page",
+    "featureIds": [
+      "F029",
+      "F030"
+    ],
+    "implemented": true,
+    "description": "The respond page renders the pinned schema with the form's own width and colors and no page chrome; a display-block placeholder resolves from the invitation's subject and an angle-bracketed subject is escaped rather than injected (A8); ?rating=N pre-selects the rating element and shows the 'not sent yet' notice naming the submit label"
+  },
+  {
+    "id": "T018",
+    "commitGroup": "answers-analytics",
+    "featureIds": [
+      "F032",
+      "F033"
+    ],
+    "implemented": true,
+    "description": "Response detail and export list every answer against the version answered and fall back to rating + comment when answers is null; per-question distribution counts group choice answers per option across a template's versions"
+  },
+  {
+    "id": "T019",
+    "commitGroup": "rating-element-storage",
+    "featureIds": [
+      "F025"
+    ],
+    "implemented": true,
+    "description": "survey_form_versions is a registered tenant table: tenantTableMetadata and the migration metadata both scope it to the tenant (unregistered, every tenantDb().table('survey_form_versions') throws, so every survey send and every respond-page load dies), the deletion manifest carries it and the computed order clears it before survey_templates, and it is in the literal the deletion workflow runs (server/src/test/unit/temporal/surveyFormVersionsTenantDeletionOrder.test.ts)"
+  },
+  {
+    "id": "T020",
+    "commitGroup": "rating-element-storage",
+    "featureIds": [
+      "F024"
+    ],
+    "implemented": true,
+    "description": "The rating block's invariants on the side the author touches (server/src/components/surveys/SurveyFormBuilder.test.tsx): the palette offers no 'rating' tile while the form holds one and offers it again when it holds none, never offers a file upload, the obligatory block has neither a duplicate nor a delete button while a plain question has both, a stray second rating stays deletable (packages/surveys surveyFormSchema.test.ts), and a refused save names the rule it broke"
+  },
+  {
+    "id": "T021",
+    "commitGroup": "designer-response-page",
+    "featureIds": [
+      "F034",
+      "F035",
+      "F036"
+    ],
+    "implemented": true,
+    "description": "Nothing the designer stores or says reaches a client in the wrong language (server/src/test/unit/surveyDesignerLanguage.test.ts): a new template created under a German translator stores German prompts and German score labels in its form, a caller's own wording still wins, the publish pre-flight reports a broken form in German, and all three degrade to English rather than throwing when no translator is in scope. server/src/components/surveys/SurveyFormBuilder.test.tsx pins the survey publish-blocked wording so no service-request definition page is named on a survey screen"
+  },
+  {
+    "id": "T022",
+    "commitGroup": "designer-response-page",
+    "featureIds": [
+      "F037"
+    ],
+    "implemented": true,
+    "description": "packages/surveys/src/lib/surveyAnswers.test.ts: a form whose comment block is shown only at a low score accepts a high score with no comment, asks for the comment again once the condition is met, refuses a comment it never asked for, refuses an answer to a question the published form does not have, and still records an empty answer for a comment box the form actually showed"
+  },
+  {
+    "id": "T023",
+    "commitGroup": "email-rules-defects",
+    "featureIds": [
+      "F038"
+    ],
+    "implemented": true,
+    "description": "packages/forms/src/formRating.test.ts: our shipped English wording is replaced by the reader's language, the author's own wording is not, our wording is only ours on the score it belongs to, and nothing changes without a resolver. packages/surveys/src/lib/surveyFormSchema.test.ts: localizeSurveyRatingLabels re-words only the rating element and keeps the form's settings. server/src/test/unit/migrations/surveyEmailTemplate.test.ts: the tile labels render in the body's language for a tenant that never worded its scores, an authored label still renders verbatim, and the send path derives the labels inside the per-language callback"
+  },
+  {
+    "id": "T024",
+    "commitGroup": "forms-extraction",
+    "featureIds": [
+      "F039"
+    ],
+    "implemented": true,
+    "description": "server/src/test/unit/product/{readAuthorizationCoverage,permissionCoverage}.contract.test.ts pass with no new pinned entry and no stale one, and packages/user-composition/src/hooks/useDesignerFocusPreference.test.tsx pins the designer key list including survey_response_form"
+  },
+  {
+    "id": "T025",
+    "commitGroup": "designer-response-page",
+    "featureIds": [
+      "F040"
+    ],
+    "implemented": true,
+    "description": "server/src/components/forms/builder/ratingDefaultLabels.test.ts: every route that mounts the shared builder — /msp/service-requests/form-builder and /msp/surveys/settings/<id>/form — resolves DESIGNER_I18N_NAMESPACE through getNamespacesForRoute, so the pack the designer reads is awaited and embedded rather than fetched after first paint"
+  },
+  {
+    "id": "T026",
+    "commitGroup": "designer-response-page",
+    "featureIds": [
+      "F041"
+    ],
+    "implemented": true,
+    "description": "packages/surveys/src/components/surveyTemplateDefects.test.tsx: with the permission the template screen links to the designer; without it the screen names who can change the form and offers no link; while the answer is in flight the control is disabled and is not a link; and a brand-new template never probes at all"
+  },
+  {
+    "id": "T027",
+    "commitGroup": "designer-response-page",
+    "featureIds": [
+      "F042"
+    ],
+    "implemented": true,
+    "description": "packages/surveys/src/actions/serverActionExports.contract.test.ts: every 'use server' module under src/actions (surveyFormActions.ts among them) exports only async or wrapped values, so a sync export cannot break the app-wide action manifest again"
+  },
+  {
+    "id": "T028",
+    "commitGroup": "email-rules-defects",
+    "featureIds": [
+      "F043"
+    ],
+    "implemented": true,
+    "description": "packages/notifications/src/components/settings/EmailTemplatePreview.test.ts: both survey stock templates preview the roomy labelled tile for their five-point sample row — the compact row's '1 = <low label>' legend appears on neither the editor surface nor the test-send surface — and EmailBrandingPanel.test.ts still pins the preview's per-URL memo deps"
+  },
+  {
+    "id": "T029",
+    "commitGroup": "designer-response-page",
+    "featureIds": [
+      "F044"
+    ],
+    "implemented": true,
+    "description": "packages/surveys/src/lib/surveyRecipientLocale.test.ts (the client-portal chain off the invitation's own client, no client → tenant default, a failed lookup degrades rather than costing the send or the page) and server/src/test/unit/surveyRespondLanguage.test.ts (the route pattern matches only a respond URL; the resolver answers with the invitation's language and falls through for a refused token; the page mounts a provider with that locale and the embedded bundles on both branches and re-words the score labels in it; the root layout registers the resolver at module scope)"
+  },
+  {
+    "id": "T030",
+    "commitGroup": "designer-response-page",
+    "featureIds": [
+      "F045"
+    ],
+    "implemented": true,
+    "description": "server/src/test/unit/surveyDesignerLanguage.test.ts: with `settings` withheld, the three form actions return the keyed permission payload (so it survives the trip to the browser and is localized) and the publish pre-flight reports the same refusal in the author's language"
+  },
+  {
+    "id": "T031",
+    "commitGroup": "designer-response-page",
+    "featureIds": [
+      "F046"
+    ],
+    "implemented": true,
+    "description": "packages/surveys/src/components/triggers/TriggerForm.statusScope.test.tsx: every status is listed while no board narrows it (each attributed, since two boards are in play); one board narrows the list and drops the attribution it no longer needs; several boards keep each status attributed in the list and on the chips; removing a board takes its statuses with it while the board-agnostic one stays; opening a saved trigger whose status sits outside its boards leaves that condition alone"
+  },
+  {
+    "id": "T032",
+    "commitGroup": "email-rules-defects",
+    "featureIds": [
+      "F047"
+    ],
+    "implemented": true,
+    "description": "packages/notifications/src/components/settings/EmailTemplatePreview.test.ts: both survey stock templates preview one tile per score — five ?rating=N links in scale order, every mark and every label present, and no compact legend — and a sample row that spells out several rows draws one pass each with its {{#unless @first}} separator between them"
+  }
+]

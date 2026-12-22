@@ -199,6 +199,7 @@
     "serviceHelp": "Używana we wpisach czasu tego projektu, gdy ani zadanie, ani jego faza nie ustawia usługi."
   },
   "projectDetail": {
+    "permissionDenied": "Nie masz uprawnień do wyświetlania tego projektu.",
     "allAgents": "Wszyscy agenci",
     "primaryAssigneeOnly": "Wyświetlaj tylko zadania, w przypadku których wybrany agent jest głównym przypisanym",
     "taskType": "Typ zadania",
@@ -413,6 +414,7 @@
     "editChecklistItem": "Edytuj element listy",
     "removeChecklistItem": "Usuń element listy",
     "tagsTitle": "Tagi",
+    "noTagsAvailable": "Brak dostępnych tagów zadań projektu",
     "checklistTitle": "Lista kontrolna",
     "createFromTicket": "Utwórz ze zgłoszenia",
     "deletingTitle": "Usuń zadanie",
@@ -1472,7 +1474,6 @@
     "errorWithMessage": "Błąd: {{message}}",
     "notFoundOrNoAccess": "Nie znaleziono projektu lub nie masz do niego dostępu."
   },
-  "backToProjects": "Wróć do projektów",
   "invalidProjectData": "Nieprawidłowe dane projektu",
   "viewDetails": "Zobacz szczegóły →",
   "details": "Szczegóły",
@@ -2111,7 +2112,6 @@
     "actionFailed": "To się nie powiodło. Spróbuj ponownie.",
     "installed": "Zainstalowano {{count}} elementów. Są teraz materiałami projektu.",
     "installFailed": "Instalacja nie powiodła się.",
-    "backToProject": "← Wróć do projektu",
     "title": "Przygotowanie",
     "heading": "Przygotowanie",
     "intro": "Zarezerwuj i przygotuj sprzęt przed instalacją, zapakuj go do oznaczonych kartonów, a następnie zainstaluj. Zapas jest zużywany i staje się rozliczany tylko wtedy, gdy element zostanie zainstalowany.",
@@ -2274,6 +2274,5 @@
         "inventoryStock": "Potrzebujesz dostępu do magazynu, aby zobaczyć stany zapasów."
       }
     }
-  },
-  "backToSharedTasks": "← Wróć do udostępnionych zadań"
+  }
 }

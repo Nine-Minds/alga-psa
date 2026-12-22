@@ -41,3 +41,79 @@ The IMAP-specific flags are OR-ed with the shared in-app flags:
 - `IMAP_MAX_RAW_MIME_BYTES`
 
 The IMAP webhook enforces these caps before in-app persistence and records structured `ingressSkipReasons` for over-limit artifacts.
+
+## Sender authentication on IMAP mailboxes
+
+Inbound processing decides whether a message really comes from the address in
+its `From` header before it attributes the message to a known contact or an
+internal user. It reads only the topmost `Authentication-Results` header block,
+and only when that block was written by a receiving server it trusts. Gmail
+mailboxes trust `mx.google.com`; Microsoft 365 mailboxes trust
+`mx.microsoft.com` (or a topmost block with no authserv-id). IMAP mailboxes
+trust **no** `Authentication-Results` header by default, because a generic IMAP
+server may deliver headers that the sender wrote.
+
+To trust your own receiving MTA, open the IMAP mailbox in **Inbound Email**
+settings and fill in **Trusted Authentication-Results Servers** in the
+**Processing Settings** card. The value is stored per mailbox in
+`imap_email_provider_config.trusted_authserv_ids`.
+
+- Enter comma-separated authserv-ids, for example `mx.example.net`. Entries
+  are trimmed, lower-cased and de-duplicated. Each must be a single token with
+  no spaces, `;` or `=`, at most 253 characters, and a mailbox can list at most
+  20. Invalid input is rejected and nothing is saved.
+- A topmost block matches only on an exact, case-insensitive authserv-id after
+  the header is unfolded and comments are stripped. Lower blocks are ignored.
+- List an id only if that MTA strips or overrides inbound
+  `Authentication-Results` headers that claim the same id. Otherwise a sender
+  can forge a passing result.
+- Clearing the field removes the trust.
+
+When no trusted result is present on an IMAP mailbox:
+
+- Internal-user attribution stays off. A message from an internal user's
+  address is not attributed to that user, and co-managed internal replies are
+  quarantined as **Co-managed sender not verified**
+  (`co_managed_sender_unauthenticated`).
+- A message from a known contact can also be credited to that contact if the
+  raw MIME carries a DKIM signature that verifies and aligns with the `From`
+  domain. This check runs for IMAP mailboxes only. It uses strict verification,
+  rejects RSA-SHA1 signatures, times out after 5 seconds, and fails closed on
+  DNS or parse errors. DKIM evidence is never used for internal-user
+  attribution.
+
+## Private mail servers
+
+IMAP connections are checked against an outbound-target policy before any
+socket opens. Every DNS answer for the mailbox host must be a public address,
+and the connection is pinned to the address that was checked. A mailbox whose
+host resolves to a private address (RFC 1918 IPv4 or IPv6 unique-local) is
+refused by default, both in **Test connection** and in the live listener.
+
+To allow an on-premises or VPN-only mail server, list its exact hostnames or IP
+addresses in `EMAIL_PROVIDER_IMAP_PRIVATE_TARGET_ALLOWLIST`:
+
+```dotenv
+EMAIL_PROVIDER_IMAP_PRIVATE_TARGET_ALLOWLIST=imap.internal.example,10.40.8.12
+```
+
+- Set the same value on **both** the server and the email-service containers
+  (Helm: `imap.privateTargetAllowlist` in both charts), then restart or roll
+  out both. The server uses it for connection tests, OAuth callbacks and
+  recovery of auth-paused providers; email-service uses it for the live
+  listener and inbound queue fetches.
+- Set it **before** upgrading a deployment that already reads a private
+  mailbox, or that mailbox stops syncing after the upgrade.
+- Entries are exact matches only. Wildcards, CIDR ranges, URLs and ports are
+  not accepted. Loopback, link-local, metadata and CGNAT addresses stay blocked
+  even when listed.
+- Custom IMAP ports (1–65535) are accepted and go through the same checks.
+- The IMAP OAuth token endpoint is not covered by this allowlist. It must be a
+  public HTTPS endpoint on port 443.
+
+For OAuth mailboxes, the stored mailbox tokens are bound to the token endpoint
+they were issued by. Changing the provider's token endpoint clears those tokens
+and the mailbox must be authorized again.
+
+The full operator contract is in
+[Private IMAP target allowlist](../../security/email-provider-private-target-allowlist.md).

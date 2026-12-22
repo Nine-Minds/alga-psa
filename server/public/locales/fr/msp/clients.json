@@ -203,7 +203,6 @@
     "clientSinceHelper": "Date de début de la relation. Si ce champ reste vide, la date d'ajout de ce client est utilisée.",
     "clientSincePlaceholder": "Date d'ajout de ce client",
     "title": "Détails du client",
-    "backToClients": "Retour aux Clients",
     "openInNewTab": "Ouvrir dans un nouvel onglet",
     "addTicket": "Ajouter un ticket",
     "details": "Détails",
@@ -330,7 +329,11 @@
       "loadFailed": "Échec du chargement des modèles de listes de contrôle",
       "retry": "Réessayer"
     },
-    "audits": "Audits"
+    "audits": "Audits",
+    "submitServiceRequest": "Soumettre une demande de service",
+    "editDetails": "Modifier les détails",
+    "serviceSummary": "Synthèse de service",
+    "marketplaceAllocations": "Abonnements et allocations"
   },
   "clientCommandCenter": {
     "cards": {
@@ -448,6 +451,7 @@
     "record": {
       "accountManager": "Chargé de compte",
       "additionalInfo": "Informations complémentaires",
+      "clientName": "Nom du client",
       "clientSince": "Client depuis",
       "defaultContact": "Contact par défaut",
       "edit": "Modifier",
@@ -460,7 +464,8 @@
       "open": "tickets ouverts",
       "overdue": "en retard",
       "overdueTag": "en retard",
-      "unassigned": "Non attribué"
+      "unassigned": "Non attribué",
+      "summaryLink": "Synthèse de service"
     },
     "sla": {
       "atRisk": "SLA à risque",
@@ -686,7 +691,7 @@
     "weekday": "Jour de la semaine",
     "selectWeekday": "Sélectionnez le jour de la semaine...",
     "firstCycleStartDate": "Date de début du premier cycle (UTC)",
-    "firstCycleStartHelp": "Utilisé pour établir une parité stable ; laissez vide pour les cycles bihebdomadaires.",
+    "firstCycleStartHelp": "Utilisé pour établir une parité stable ; laissez vide pour les cycles récurrents toutes les deux semaines.",
     "startMonth": "Mois de début",
     "selectMonth": "Sélectionnez le mois...",
     "historyStartDate": "Date de début de l'historique de facturation (facultatif)",
@@ -694,7 +699,7 @@
     "billingPeriodsSemantics": "Les périodes de facturation utilisent la sémantique [début, fin). La date de fin est le début de la période suivante.",
     "rollingNoAnchor": "Roulant (pas d'ancre)",
     "weeklyRolling": "Hebdomadaire (roulant)",
-    "biWeeklyRolling": "Bihebdomadaire (continu)",
+    "biWeeklyRolling": "Toutes les deux semaines (continu)",
     "createInProgress": "Création...",
     "previewLoading": "Chargement de l'aperçu de la cadence client...",
     "currentScheduleLoading": "Chargement du planning actuel...",
@@ -705,7 +710,7 @@
     "uninvoicedCyclesToRegenerate": "Cycles non facturés à régénérer : {{count}}",
     "cycleOptions": {
       "weekly": "Hebdomadaire",
-      "bi-weekly": "Bihebdomadaire",
+      "bi-weekly": "Toutes les deux semaines",
       "monthly": "Mensuel",
       "quarterly": "Trimestriel",
       "semi-annually": "Semestriellement",
@@ -751,7 +756,9 @@
       "periods": "{{count}} période(s) de facturation à venir sur {{lines}} ligne(s) de contrat seront reconstruites selon le nouveau calendrier.",
       "from": "Reconstruit à partir du {{date}}.",
       "billedPreserved": "Les charges déjà facturées sont conservées et ne changeront pas.",
-      "confirmHint": "Choisissez « Confirmer et enregistrer » pour appliquer."
+      "confirmHint": "Choisissez « Confirmer et enregistrer » pour appliquer.",
+      "perPeriodRates": "{{count}} ligne(s) de contrat sont facturées par période de facturation client. Leur tarif n'est pas proportionné : chacune facturera désormais son montant complet à chaque période {{cycle}}.",
+      "perPeriodExample": "Par exemple, une ligne de {{amount}} facturera {{amount}} à chaque période {{cycle}}."
     }
   },
   "clientContractAssignment": {
@@ -1040,6 +1047,7 @@
   "clientQuickView": {
     "notFound": "Client introuvable",
     "loadError": "Échec du chargement des détails du client",
+    "contactsLoadError": "Échec du chargement des contacts du client",
     "unknownError": "Quelque chose s'est mal passé"
   },
   "clientServiceOverlapMatrix": {
@@ -1367,7 +1375,8 @@
         "unnamed": "Emplacement sans nom",
         "contactCount_one": "1 contact",
         "contactCount_other": "{{count}} contacts",
-        "contactPrimary": "Principal"
+        "contactPrimary": "Principal",
+        "equipment": "Équipement"
       },
       "dialog": {
         "addTitle": "Ajouter un nouvel emplacement",
@@ -1650,6 +1659,7 @@
         "status": "Statut"
       },
       "empty": "Aucune interaction ne correspond à ces filtres.",
+      "incompleteEmpty": "D'autres interactions restent à rechercher.",
       "loading": "Chargement des interactions…",
       "openClient": "Ouvrir le client {{name}}",
       "openContact": "Ouvrir le contact {{name}}",
@@ -1669,13 +1679,26 @@
       "title": "Interactions récentes",
       "statusesLoadFailed": "Impossible de charger les statuts d'interaction. Réessayez."
     },
+    "callJournal": {
+      "unknownNumber": "Numéro inconnu",
+      "inbound": "Appel entrant de {{number}}",
+      "outbound": "Appel sortant vers {{number}}",
+      "missed": "Appel manqué de {{number}}",
+      "voicemailTitle": "Message vocal de {{number}}",
+      "from": "De",
+      "to": "À",
+      "duration": "Durée"
+    },
     "callArtifacts": {
-      "sectionTitle": "Enregistrement et transcription de l'appel",
+      "sectionTitle": "Audio et transcriptions des appels",
       "viewTranscript": "Voir la transcription",
       "downloadRecording": "Télécharger l'enregistrement",
       "transcriptTitle": "Transcription de l'appel",
       "loading": "Chargement de la transcription…",
-      "loadFailed": "La transcription n'a pas pu être chargée."
+      "loadFailed": "La transcription n'a pas pu être chargée.",
+      "voicemail": "Message vocal",
+      "downloadVoicemail": "Télécharger le message vocal",
+      "withheld": "Cet appel comporte des enregistrements ou des transcriptions, mais il concernait un autre client que celui de cette interaction. Rétablissez le client d’origine pour les afficher."
     },
     "details": {
       "title": "Détails de l'interaction",
@@ -1708,10 +1731,6 @@
           "label": "Supprimer l'interaction",
           "helper": "Supprimer définitivement cette interaction"
         },
-        "back": {
-          "label": "Retour",
-          "helper": "Revenir à la vue précédente"
-        },
         "addTicket": {
           "label": "Ajouter un ticket",
           "helper": "Créer un nouveau ticket lié à cette interaction"
@@ -1743,7 +1762,8 @@
         "agent": "Agent",
         "patching": "Correctifs",
         "coverage": "Couverture",
-        "assignedTo": "Attribué à"
+        "assignedTo": "Attribué à",
+        "heldBy": "Détenu par"
       },
       "details": {
         "local": "Local",
@@ -2084,6 +2104,7 @@
       "otherClient": "Ce profil de facturation appartient à un autre client.",
       "archived": "Ce profil de facturation est archivé.",
       "selectionNotThisClient": "L’un des profils de facturation sélectionnés n’appartient pas à ce client.",
+      "ignoredPaymentTerm": "La condition de paiement inconnue « {{value}} » a été ignorée.",
       "invalidPaymentTerms": "Choisissez l’une des conditions de paiement proposées.",
       "invalidPaymentMethod": "Choisissez l’un des modes de paiement proposés."
     },
@@ -2161,6 +2182,7 @@
     "pinGrantsHelp": "Un utilisateur du portail sans restriction de segment voit aujourd'hui tous les profils de son client. Après la fusion, ce serait tous les profils du client de destination. En laissant cette option activée, les segments dont il dispose aujourd'hui sont enregistrés explicitement.",
     "pinGrantsCount": "{{count}} utilisateur(s) du portail concerné(s)",
     "groupRenames": "Groupes de visibilité renommés pour éviter un conflit",
+    "callRecords": "Journaux d’appels",
     "previewHeading": "Ce qui sera transféré",
     "profilesHeading": "Profils de facturation après la fusion",
     "confirmLabel": "Saisissez « {{name}} » pour confirmer",
@@ -2224,5 +2246,76 @@
     "loadError": "Impossible de charger l'inventaire des logiciels.",
     "moreAssets": "et {{count}} de plus (les {{limit}} premiers par nom)",
     "searchPlaceholder": "Rechercher un logiciel..."
+  },
+  "clientAlgaPayAutopay": {
+    "invalidNoticeDays": "Le préavis doit être compris entre 0 et 30 jours.",
+    "linkCopied": "Lien de configuration hébergé AlgaPay copié",
+    "policySaved": "Politique de prélèvement automatique AlgaPay enregistrée",
+    "revoked": "Consentement au prélèvement automatique AlgaPay révoqué",
+    "title": "Moyens enregistrés et prélèvement automatique AlgaPay · {{profile}}",
+    "actions": {
+      "copyHostedLink": "Copier le lien de configuration hébergé",
+      "revokeConsent": "Révoquer le consentement",
+      "savePolicy": "Enregistrer la politique"
+    },
+    "controls": {
+      "cap": "Plafond d’approbation (facultatif)",
+      "noticeDays": "Préavis (jours)",
+      "timing": "Moment du prélèvement"
+    },
+    "fields": {
+      "cap": "Plafond d’approbation",
+      "method": "Moyen enregistré",
+      "nextAttempt": "Prochaine tentative",
+      "noAttempt": "Aucune prévue",
+      "noCap": "Aucun plafond",
+      "noMethod": "Aucun enregistré",
+      "schedule": "Échéancier et préavis"
+    },
+    "revokeDialog": {
+      "body": "La révocation du consentement au prélèvement automatique pour {{profile}} arrête immédiatement les futurs débits automatiques.",
+      "title": "Révoquer le consentement au prélèvement automatique AlgaPay"
+    },
+    "setupDialog": {
+      "body": "Partagez ce lien hébergé AlgaPay révocable afin que votre client puisse gérer ses moyens enregistrés et autoriser le prélèvement automatique.",
+      "open": "Ouvrir le lien",
+      "title": "Lien de configuration hébergé AlgaPay"
+    },
+    "status": {
+      "active": "Actif",
+      "none": "Non inscrit",
+      "pending": "Autorisation en attente",
+      "revoked": "Révoqué"
+    },
+    "timing": {
+      "dueDate": "À la date d’échéance",
+      "dueDateSummary": "À la date d’échéance (préavis de {{days}} j)",
+      "finalization": "À la finalisation",
+      "finalizationSummary": "À la finalisation (préavis de {{days}} j)"
+    }
+  },
+  "marketplaceAllocations": {
+    "title": "Abonnements et allocations de pools partagés",
+    "description": "Attributions de licences par client et abonnements directs. Les reliquats non alloués restent au niveau du pool et ne sont jamais imputés à un client.",
+    "loading": "Chargement des abonnements et allocations du client...",
+    "sharedPoolsHeading": "Allocations de pools partagés",
+    "subscriptionsHeading": "Abonnements attribués",
+    "noPoolAllocations": "Aucune allocation de pool partagé n'est attribuée à ce client.",
+    "noSubscriptions": "Aucun abonnement fournisseur direct n'est associé à ce client.",
+    "attributed": "Attribuée",
+    "ongoing": "En cours",
+    "columns": {
+      "product": "Produit",
+      "pool": "Pool partagé",
+      "quantity": "Quantité attribuée",
+      "window": "Fenêtre d'effet",
+      "source": "Source d'attribution",
+      "status": "Statut",
+      "subscription": "Abonnement",
+      "provider": "Fournisseur",
+      "term": "Durée"
+    },
+    "heldConflictsBadge": "{{count}} conflit(s) retenu(s) ({{qty}} {{unit}})",
+    "heldConflictsNotice": "{{count}} conflit(s) d'affectation impliquant ce client sont actuellement retenus en attente de résolution d'identité et exclus de l'attribution automatique."
   }
 }

@@ -44,6 +44,10 @@ export type DraftQuoteItem = {
   tax_region?: string | null;
   tax_rate?: number | null;
   location_id?: string | null;
+  /** Unsaved line only: the product's picture document, for the editor's thumbnail. */
+  image_document_id?: string | null;
+  /** What the user asked for since the last save; undefined leaves the picture alone. */
+  image_choice?: 'none' | 'product';
 };
 
 export interface DraftQuoteTotals {
@@ -57,7 +61,8 @@ export interface DraftQuoteTotals {
   optional_total: number;
 }
 
-function buildLocalId(): string {
+/** Stable client-side row key for a draft line item. */
+export function buildDraftLocalId(): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
     return crypto.randomUUID();
   }
@@ -96,18 +101,19 @@ export function createDraftQuoteItemFromQuoteItem(item: IQuoteItem): DraftQuoteI
     tax_region: item.tax_region ?? null,
     tax_rate: item.tax_rate ?? null,
     location_id: item.location_id ?? null,
+    image_choice: undefined,
   };
 }
 
 export function createDraftQuoteItemFromService(item: CatalogPickerItem, quoteCurrencyCode?: string): DraftQuoteItem {
   const hasCurrencyRate = item.currency_rate != null;
-  // Only flag needs_price when the service has multi-currency pricing configured
-  // but no rate for the quote's currency. Services without any service_prices rows
-  // use default_rate as their universal price.
-  const needsPrice = Boolean(quoteCurrencyCode) && !hasCurrencyRate && Boolean(item.has_currency_prices);
+  // A default_rate is currency-neutral legacy data only when the picker has
+  // already resolved it as applicable in the requested tenant currency.
+  // Missing or retired quote-currency rates must remain unresolved.
+  const needsPrice = Boolean(quoteCurrencyCode) && !hasCurrencyRate;
 
   return {
-    local_id: buildLocalId(),
+    local_id: buildDraftLocalId(),
     service_id: item.service_id,
     service_item_kind: item.item_kind,
     service_name: item.service_name,
@@ -139,6 +145,7 @@ export function createDraftQuoteItemFromService(item: CatalogPickerItem, quoteCu
     tax_region: null,
     tax_rate: null,
     location_id: null,
+    image_document_id: item.image_document_id ?? null,
   };
 }
 
@@ -149,7 +156,7 @@ export function createCustomDraftQuoteItem(input: {
   unit_of_measure?: string | null;
 }): DraftQuoteItem {
   return {
-    local_id: buildLocalId(),
+    local_id: buildDraftLocalId(),
     service_id: null,
     service_item_kind: null,
     service_name: null,
@@ -186,7 +193,7 @@ export function createDraftDiscountQuoteItem(input: {
   applies_to_service_id?: string | null;
 }): DraftQuoteItem {
   return {
-    local_id: buildLocalId(),
+    local_id: buildDraftLocalId(),
     service_id: null,
     service_item_kind: null,
     service_name: null,

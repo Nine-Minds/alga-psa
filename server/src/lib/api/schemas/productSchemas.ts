@@ -96,6 +96,9 @@ export const updateProductSchema = z.object(productShape)
     }
   });
 
+/** Body of `PUT /api/v1/products/{id}/primary-image`. */
+export const setProductPrimaryImageSchema = z.object({ document_id: uuidSchema });
+
 const productSortSchema = z.enum(['service_name', 'default_rate']);
 
 export const productListQuerySchema = z.object({

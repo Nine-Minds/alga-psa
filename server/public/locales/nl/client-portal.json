@@ -21,6 +21,8 @@
     "newRequest": "Nieuw verzoek",
     "schedule": "Planning",
     "myDevices": "Mijn apparaten",
+    "checkouts": "Uitleen",
+    "myEquipment": "Mijn uitrusting",
     "helpCenter": "Helpcentrum",
     "organization": "Organisatie",
     "clientPortalLabel": "Klantenportaal",
@@ -34,7 +36,8 @@
       "more": "Meer",
       "apps": "Apps"
     },
-    "licenses": "Licenties"
+    "licenses": "Licenties",
+    "reports": "Rapporten"
   },
   "dashboard": {
     "title": "Dashboard",
@@ -124,7 +127,8 @@
           "_default": "Serviceverzoek: {{name}}",
           "pending": "Serviceverzoek ingediend: {{name}}",
           "succeeded": "Serviceverzoek afgehandeld: {{name}}",
-          "failed": "Serviceverzoek mislukt: {{name}}"
+          "failed": "Serviceverzoek mislukt: {{name}}",
+          "cancelled": "Serviceverzoek geannuleerd: {{name}}"
         },
         "appointment": {
           "_default": "Afspraak: {{name}}",
@@ -173,7 +177,9 @@
       "emailPlaceholder": "Voer uw e-mailadres in",
       "sendResetButton": "Verstuur resetlink",
       "backToLogin": "← Terug naar inloggen",
-      "resetLinkSent": "Als er een account met dit e-mailadres bestaat, is er een link verzonden waarmee u uw wachtwoord opnieuw kunt instellen."
+      "resetLinkSent": "Als er een account met dit e-mailadres bestaat, is er een link verzonden waarmee u uw wachtwoord opnieuw kunt instellen.",
+      "rateLimited_one": "Te veel verzoeken om opnieuw in te stellen voor dit adres. Er is dit keer niets verzonden. Wacht {{count}} minuut en probeer het opnieuw.",
+      "rateLimited_other": "Te veel verzoeken om opnieuw in te stellen voor dit adres. Er is dit keer niets verzonden. Wacht {{count}} minuten en probeer het opnieuw."
     },
     "resetPassword": "Wachtwoord opnieuw instellen",
     "backToSignIn": "Terug naar aanmelden",
@@ -245,14 +251,19 @@
         "contactNotFound": "Contact niet gevonden.",
         "contactMissingEmail": "Het contact heeft geen e-mailadres.",
         "contactInvalidEmail": "Het contact heeft een ongeldig e-mailadres.",
+        "contactInactive": "Dit contact is niet langer actief. Neem contact op met uw serviceprovider.",
         "userExistsForContact": "Er bestaat al een gebruikersaccount voor dit contact.",
-        "portalUserAlreadyExists": "Er bestaat al een portaalgebruiker voor dit contact.",
+        "portalUserAlreadyExists": "Er bestaat al een account voor dit e-mailadres. Meld u aan of stel uw wachtwoord opnieuw in via de aanmeldpagina.",
         "noDefaultClient": "Er is geen standaardklant geconfigureerd voor deze tenant.",
         "noDefaultLocation": "De standaardklant heeft geen standaardlocatie geconfigureerd.",
         "noLocationEmail": "De klantlocatie heeft geen contact-e-mail geconfigureerd.",
         "baseUrlNotConfigured": "De basis-URL van de applicatie is niet geconfigureerd.",
         "invitationNotFound": "Uitnodiging niet gevonden.",
-        "revokeFailed": "De uitnodiging kon niet worden ingetrokken. Probeer het opnieuw."
+        "revokeFailed": "De uitnodiging kon niet worden ingetrokken. Probeer het opnieuw.",
+        "batchLimitExceeded": "Te veel contacten in één verzoek. Nodig minder contacten tegelijk uit.",
+        "noTargetsSelected": "Selecteer ten minste één contact om uit te nodigen.",
+        "invitationStateMismatch": "Deze uitnodiging is niet langer geldig. Vraag uw serviceprovider om een nieuwe.",
+        "rateLimited": "Te veel pogingen. Wacht een paar minuten en probeer het opnieuw."
       }
     },
     "features": {
@@ -297,6 +308,8 @@
       "submitting": "Bezig met verzenden...",
       "invalidEmail": "Voer een geldig e-mailadres in",
       "linksSent": "Controleer uw e-mail voor de aanmeldlinks",
+      "rateLimited_one": "Te veel verzoeken voor dit adres. Er is dit keer niets verzonden. Wacht {{count}} minuut en probeer het opnieuw.",
+      "rateLimited_other": "Te veel verzoeken voor dit adres. Er is dit keer niets verzonden. Wacht {{count}} minuten en probeer het opnieuw.",
       "sent": {
         "title": "Controleer uw e-mail",
         "description": "Als er een account bestaat met dat e-mailadres, hebben wij u aanmeldlinks gestuurd voor elke organisatie waartoe u toegang heeft.",
@@ -493,6 +506,63 @@
         "unavailable": "We konden de betaalpagina nu niet openen. Probeer het over enkele minuten opnieuw.",
         "viewInPortal": "Factuur bekijken in het klantenportaal",
         "contactProvider": "Neem contact op met uw facturatiepartij voor een nieuwe link."
+      },
+      "algapay": {
+        "cardTitle": "Opgeslagen methoden en automatische betaling · {{profile}}",
+        "hostedNotice": "Betaalgegevens worden uitsluitend ingevoerd en opgeslagen op de beveiligde gehoste omgeving van AlgaPay.",
+        "invalidNoticeDays": "De vooraankondiging moet tussen 0 en 30 dagen liggen.",
+        "loading": "AlgaPay-betaalinstellingen laden…",
+        "policyError": "Kan voorkeuren voor automatische betaling niet bijwerken.",
+        "policySaved": "Voorkeuren voor automatische betaling bijgewerkt voor {{profile}}.",
+        "revokedSuccess": "Toestemming voor automatische betaling ingetrokken voor {{profile}}.",
+        "revokeError": "Kan toestemming voor automatische betaling niet intrekken.",
+        "sessionError": "Kan het gehoste beheer van betaalmethoden niet openen. Probeer het opnieuw.",
+        "actions": {
+          "manageHosted": "Opgeslagen methode beheren op AlgaPay",
+          "revokeConsent": "Toestemming intrekken",
+          "savePolicy": "Instellingen voor automatische betaling opslaan",
+          "setupHosted": "Opgeslagen methode en automatische betaling instellen"
+        },
+        "controls": {
+          "advanceNotice": "Vooraankondiging (dagen)",
+          "approvalCap": "Goedkeuringsmaximum (optioneel)",
+          "approvalCapHelp": "Facturen boven dit bedrag vereisen uitdrukkelijke goedkeuring van de betaler.",
+          "scheduleTiming": "Moment van afschrijving"
+        },
+        "fields": {
+          "approvalCap": "Goedkeuringsmaximum",
+          "nextAttempt": "Volgende geplande poging",
+          "noCap": "Geen maximum",
+          "noMethod": "Geen opgeslagen",
+          "noScheduledAttempt": "Geen gepland",
+          "savedMethod": "Opgeslagen methode",
+          "schedule": "Planning en vooraankondiging"
+        },
+        "hostedDialog": {
+          "body": "Ga verder op de gehoste omgeving van AlgaPay om opgeslagen betaalmethoden en machtiging voor automatische betaling voor {{profile}} te beheren.",
+          "open": "Gehoste pagina openen",
+          "title": "Gehoste AlgaPay-instellingslink"
+        },
+        "method": {
+          "achDebit": "ACH-bankincasso",
+          "card": "Kaart"
+        },
+        "revokeDialog": {
+          "body": "Het intrekken van de toestemming voor automatische betaling voor {{profile}} stopt toekomstige automatische afschrijvingen onmiddellijk. U kunt facturen nog steeds handmatig betalen via de gehoste betaallink.",
+          "title": "Toestemming voor automatische betaling intrekken"
+        },
+        "status": {
+          "active": "Actief",
+          "none": "Niet aangemeld",
+          "pending": "In afwachting van machtiging",
+          "revoked": "Ingetrokken"
+        },
+        "timing": {
+          "dueDate": "Op de vervaldatum van de factuur",
+          "dueDateSummary": "Op vervaldatum ({{days}} d vooraankondiging)",
+          "finalization": "Bij definitief maken",
+          "finalizationSummary": "Bij definitief maken ({{days}} d vooraankondiging)"
+        }
       }
     }
   },
@@ -648,7 +718,9 @@
       "cropFromWide": "Uitsnijden uit breed logo",
       "recropSuccess": "Beeldmerk bijgewerkt.",
       "recropError": "Het beeldmerk kon niet worden bijgewerkt.",
-      "fileNameLabel": "Opgeslagen bestand"
+      "fileNameLabel": "Opgeslagen bestand",
+      "changeLogo": "Logo wijzigen",
+      "changeAvatar": "Avatar wijzigen"
     },
     "validation": {
       "clientNameRequired": "Bedrijfsnaam is verplicht",
@@ -848,6 +920,7 @@
     "bellUnreadAria": "Notificaties ({{unread}} ongelezen)",
     "unreadDot": "Ongelezen notificaties",
     "reconnecting": "Opnieuw verbinden...",
+    "toastOpen": "Openen",
     "markAsRead": "Markeren als gelezen",
     "markAllAsRead": "Alles als gelezen markeren",
     "noNotifications": "Geen nieuwe notificaties",
@@ -918,7 +991,11 @@
     "goToDashboard": "Naar dashboard",
     "logoAlt": "Klantenportaal-logo",
     "expandSidebar": "Zijbalk uitvouwen",
-    "collapseSidebar": "Zijbalk inklappen"
+    "collapseSidebar": "Zijbalk inklappen",
+    "needHelp": {
+      "title": "Hulp nodig?",
+      "trigger": "Supportcontact tonen"
+    }
   },
   "devices": {
     "pageTitle": "Mijn apparaten",
@@ -960,6 +1037,116 @@
     "createTicketForDevice": "Maak een ticket voor dit apparaat",
     "rowActionsLabel": "Rijacties"
   },
+  "checkouts": {
+    "pageTitle": "Uitleen",
+    "loadError": "Uitleen kon niet worden geladen",
+    "unknownItem": "Onbekend item",
+    "notAvailable": "n.v.t.",
+    "holderProviderStaff": "Medewerker van de leverancier",
+    "columns": {
+      "item": "Artikel",
+      "kind": "Type",
+      "quantity": "Aantal",
+      "heldBy": "In bezit van",
+      "checkedOut": "Uitgeleend",
+      "expectedBack": "Verwacht terug",
+      "checkedIn": "Teruggebracht",
+      "status": "Status"
+    },
+    "filters": {
+      "allStatuses": "Alle statussen",
+      "allKinds": "Alle typen"
+    },
+    "itemKinds": {
+      "asset": "Apparaat",
+      "license": "Licentieplek",
+      "product": "Product"
+    },
+    "status": {
+      "open": "Open",
+      "overdue": "Te laat",
+      "closed": "Gesloten"
+    },
+    "acceptance": {
+      "pending": "Acceptatie in afwachting",
+      "accepted": "Geaccepteerd",
+      "declined": "Geweigerd"
+    },
+    "empty": {
+      "title": "Nog geen uitleen",
+      "filteredTitle": "Geen uitleen komt overeen met deze filters",
+      "body": "Apparatuur, licenties en producten die aan uw organisatie zijn uitgeleend, verschijnen hier."
+    }
+  },
+  "equipment": {
+    "pageTitle": "Mijn uitrusting",
+    "loading": "Uitrusting laden…",
+    "loadFailed": "Uw uitrusting kon niet worden geladen. Probeer het zo opnieuw.",
+    "retry": "Opnieuw proberen",
+    "empty": {
+      "title": "Nog geen uitrusting",
+      "body": "Apparatuur, licentieplaatsen en accessoires die aan u zijn uitgegeven, verschijnen hier."
+    },
+    "pending": {
+      "title": "Wacht op uw reactie",
+      "subtitle": "Controleer en accepteer de uitrusting die aan u is uitgegeven.",
+      "accept": "Accepteren",
+      "decline": "Weigeren",
+      "dueBy": "Terug vóór {{date}}"
+    },
+    "sections": {
+      "assets": "Assets",
+      "licenseSeats": "Licentieplaatsen",
+      "accessories": "Accessoires"
+    },
+    "columns": {
+      "name": "Naam",
+      "heldBy": "In bezit van",
+      "dueDate": "Terug vóór",
+      "acceptance": "Acceptatie",
+      "quantity": "Aantal"
+    },
+    "heldBy": {
+      "you": "U",
+      "via": "Via {{name}}"
+    },
+    "noDueDate": "Geen retourdatum",
+    "overdue": "Te laat",
+    "loaner": "Leenexemplaar",
+    "acceptanceStates": {
+      "not_required": "Niet vereist",
+      "pending": "Wacht op u",
+      "pendingOther": "Acceptatie in afwachting",
+      "accepted": "Geaccepteerd",
+      "declined": "Geweigerd"
+    },
+    "dialog": {
+      "acceptTitle": "{{item}} accepteren",
+      "declineTitle": "{{item}} weigeren",
+      "agreementLabel": "Overeenkomst",
+      "signerLabel": "Typ uw volledige naam om te ondertekenen",
+      "signerPlaceholder": "Uw volledige naam",
+      "commentLabel": "Opmerking",
+      "commentPlaceholder": "Laat uw provider weten waarom u weigert (optioneel)",
+      "confirmAccept": "Uitrusting accepteren",
+      "confirmDecline": "Uitrusting weigeren",
+      "cancel": "Annuleren",
+      "saving": "Opslaan…"
+    },
+    "toast": {
+      "accepted": "Bedankt, u hebt deze uitrusting geaccepteerd.",
+      "declined": "U hebt deze uitrusting geweigerd. Uw provider is op de hoogte gebracht."
+    },
+    "errors": {
+      "portalOnly": "Alleen gebruikers van het klantportaal kunnen hun uitrusting bekijken.",
+      "permissionDenied": "U hebt geen toestemming om apparatuur te bekijken of erop te reageren.",
+      "notFound": "Dit verzoek is niet gevonden.",
+      "agreementChanged": "De overeenkomst is gewijzigd. Laad de pagina opnieuw en bekijk deze nogmaals.",
+      "noLongerPending": "Dit verzoek wacht niet meer op een beslissing.",
+      "invalidInput": "Controleer uw invoer en probeer het opnieuw.",
+      "decisionFailed": "Uw reactie kon niet worden opgeslagen. Probeer het opnieuw."
+    }
+  },
   "billing": {
     "columns": {
       "service": "Service",
@@ -971,6 +1158,13 @@
       "endDate": "Einddatum",
       "apply": "Filter toepassen"
     },
+    "export": {
+      "csv": "CSV exporteren",
+      "client": "Klant",
+      "dateRange": "Datumbereik",
+      "period": "Periode",
+      "rangeValue": "{{start}} tot {{end}}"
+    },
     "usageMetrics": {
       "title": "Gebruiksstatistieken",
       "bucketHistoryTitle": "Gebruiksgeschiedenis van de urenbundel",
@@ -981,9 +1175,19 @@
       "empty": {
         "title": "Geen gebruiksstatistieken beschikbaar",
         "description": "Er zijn geen gebruiksstatistieken geregistreerd voor het geselecteerde datumbereik."
+      },
+      "history": {
+        "columns": {
+          "periodStart": "Begin periode",
+          "periodEnd": "Einde periode",
+          "hoursUsed": "Gebruikte uren",
+          "hoursTotal": "Totaal aantal uren",
+          "percentUsed": "% gebruikt"
+        }
       }
     },
     "hoursByService": {
+      "title": "Uren per dienst",
       "columns": {
         "serviceType": "Servicetype",
         "hours": "Uren"
@@ -1066,13 +1270,24 @@
       }
     },
     "segments": {
+      "title": "Facturatie per segment",
       "allSegments": "Hele organisatie",
       "organizationTotalLabel": "Totaal van uw organisatie",
       "periodLabel": "{{start}} tot {{end}}",
       "selectorLabel": "Tonen",
       "empty": "Geen gefactureerde kosten in deze periode.",
       "chargesTitle": "Kosten in dit segment",
-      "noCharges": "Geen kosten in deze periode."
+      "noCharges": "Geen kosten in deze periode.",
+      "columns": {
+        "segment": "Segment",
+        "total": "Totaal",
+        "share": "Aandeel %",
+        "currency": "Valuta",
+        "description": "Beschrijving",
+        "invoiceNumber": "Factuurnummer",
+        "invoiceDate": "Factuurdatum",
+        "amount": "Bedrag"
+      }
     }
   },
   "assets": {
@@ -1137,7 +1352,11 @@
       "invoiceData": "Geen toegang tot factuurgegevens",
       "billingData": "Geen toegang tot facturatiegegevens",
       "settingsUpdate": "U hebt geen rechten om deze instellingen te wijzigen.",
-      "billingSegment": "Geen toegang tot dat facturatiesegment"
+      "billingSegment": "Geen toegang tot dat facturatiesegment",
+      "warrantyReport": "Geen toegang: het rapport over het einde van de garantie is niet ingeschakeld voor uw account",
+      "auditReport": "Geen toegang: het rapport over controles op locatie is niet ingeschakeld voor uw account",
+      "reports": "Geen toegang tot rapporten in het klantportaal",
+      "reportDisabled": "Dit rapport is niet beschikbaar in uw portaal"
     },
     "billing": {
       "quoteNotFound": "Offerte niet gevonden of toegang geweigerd",
@@ -1178,6 +1397,145 @@
     "paymentMethods": "Betaalmethoden en automatische betaling"
   },
   "invoice": {
-    "autopayWillCharge": "Wordt op {{date}} afgeschreven van {{brand}} •••• {{last4}}"
+    "autopayWillCharge": "Wordt op {{date}} afgeschreven van {{brand}} •••• {{last4}}",
+    "algapayApproved": "Automatische betaling voor deze factuur goedgekeurd.",
+    "algapayApproveFailed": "Kan automatische betaling niet goedkeuren. Probeer het opnieuw.",
+    "algapayCapApprovalNeeded": "Overschrijdt het maximum voor automatische betaling ({{cap}}) — goedkeuring van betaler vereist",
+    "algapayScheduledNotice": "Automatische betaling gepland voor {{date}} via {{method}}",
+    "approvalRequiredBadge": "Goedkeuring vereist",
+    "approvedBadge": "Automatische betaling goedgekeurd",
+    "approveAutopayAction": "Automatische betaling goedkeuren",
+    "algapayAboveCapDetail": "Deze factuur overschrijdt uw maximum voor automatische betaling van {{cap}} ({{method}}). Keur automatische betaling voor deze factuur goed of betaal nu via de gehoste link.",
+    "algapayScheduledDetail": "Gepland voor automatische betaling op {{date}} via {{method}}."
+  },
+  "reports": {
+    "actions": {
+      "exportCsv": "CSV exporteren"
+    },
+    "errors": {
+      "load": "Dit rapport kon niet worden geladen. Probeer het opnieuw."
+    },
+    "warranty": {
+      "title": "Einde van de garantie",
+      "description": "Uw apparaten gegroepeerd naar de garantie die ze nog hebben.",
+      "asOf": "Resterende garantie op {{date}}",
+      "empty": "Voor geen van uw apparaten is al een garantiedatum vastgelegd.",
+      "truncated": "De {{count}} apparaten met de eerstvolgende einddatum worden getoond; de aantallen hierboven dekken alle apparaten.",
+      "buckets": {
+        "expired": "Verlopen",
+        "d30": "Binnen 30 dagen",
+        "d60": "Binnen 60 dagen",
+        "d90": "Binnen 90 dagen",
+        "y1": "Binnen 1 jaar",
+        "m18": "Binnen 18 maanden",
+        "later": "Over meer dan 18 maanden"
+      },
+      "columns": {
+        "device": "Apparaat",
+        "serial": "Serienummer / tag",
+        "expiry": "Garantie eindigt",
+        "timeRemaining": "Resterende tijd",
+        "devices": "Apparaten"
+      },
+      "metrics": {
+        "total": "Apparaten met garantie",
+        "within90": "Binnen 90 dagen",
+        "withoutWarranty": "Geen garantiedatum vastgelegd"
+      },
+      "sections": {
+        "buckets": "Apparaten per resterende tijd",
+        "devices": "Apparaten per einde van de garantie"
+      }
+    },
+    "audits": {
+      "title": "Controles op locatie",
+      "description": "Wat een ronde langs uw locatie heeft aangetroffen, wat niet, en wat daar niet werd verwacht.",
+      "detailTitle": "Controle op locatie",
+      "detailSubtitle": "{{location}} — {{date}}",
+      "intro": "Elke controle noemt de apparaten die op een locatie zijn aangetroffen, en die niet.",
+      "empty": "Uw provider heeft nog geen controle op locatie met u gedeeld.",
+      "emptyRestricted": "Een controle op locatie omvat alle apparaten op een locatie en wordt daarom alleen getoond aan mensen die al uw apparaten kunnen zien. Uw toegang is beperkt tot een deel ervan.",
+      "truncated": "Er worden {{count}} apparaten weergegeven, ontbrekende en onverwachte eerst; de aantallen hierboven gelden voor de hele controle.",
+      "noLocation": "Alle locaties",
+      "auditedOn": "Gecontroleerd op {{date}}",
+      "unavailable": "Deze controle op locatie is niet langer beschikbaar.",
+      "sectionEmpty": "Niets in deze lijst.",
+      "redactedDevice": "Een apparaat dat niet in uw inventaris staat",
+      "sections": {
+        "present": "Aangetroffen apparaten",
+        "missing": "Niet aangetroffen apparaten",
+        "unexpected": "Hier niet verwachte apparaten"
+      },
+      "metrics": {
+        "expected": "Verwachte apparaten"
+      },
+      "columns": {
+        "result": "Resultaat",
+        "audited": "Gecontroleerd op"
+      }
+    },
+    "units": {
+      "hours": "{{value}} u",
+      "dash": "—",
+      "durationMinutes": "{{minutes}} min",
+      "durationHoursMinutes": "{{hours}} u {{minutes}} min",
+      "durationHours": "{{hours}} u"
+    },
+    "range": {
+      "lastDays": "Laatste {{count}} dagen",
+      "from": "Vanaf datum",
+      "to": "Tot datum",
+      "errors": {
+        "malformed": "Het aangepaste datumbereik kon niet worden gelezen. Kies beide datums opnieuw.",
+        "backwards": "De einddatum ligt vóór de begindatum.",
+        "tooLong": "Een aangepast datumbereik kan maximaal {{maxDays}} dagen beslaan.",
+        "startsInFuture": "Het aangepaste datumbereik begint na vandaag, dus er is nog niets te rapporteren."
+      }
+    },
+    "serviceSummary": {
+      "title": "Serviceoverzicht",
+      "period": "{{start}} tot {{end}}",
+      "sections": {
+        "tickets": "Supportverzoeken",
+        "sla": "Serviceniveaus",
+        "hours": "Uren per dienst",
+        "buckets": "Vooruitbetaalde uren",
+        "projects": "Projecten",
+        "csat": "Uw feedback"
+      },
+      "metrics": {
+        "opened": "Geopend",
+        "closed": "Gesloten",
+        "openAtEnd": "Nog open",
+        "responseRate": "Reactie op tijd",
+        "resolutionRate": "Opgelost op tijd",
+        "avgResponse": "Gemiddelde reactietijd",
+        "avgResolution": "Gemiddelde oplostijd",
+        "totalHours": "Totaal aantal uren",
+        "billableHours": "Factureerbare uren",
+        "projectsOpen": "Open projecten",
+        "projectsCompleted": "Projecten voltooid in de periode",
+        "csatPeriod": "Gemiddelde beoordeling",
+        "csatResponses": "Reacties",
+        "csatAllTime": "Gemiddelde aller tijden"
+      },
+      "bucketLine": "{{used}} gebruikt van {{purchased}} — {{remaining}} resterend",
+      "rating": "{{value}} / 5",
+      "empty": {
+        "noHours": "Er zijn in deze periode geen uren geboekt.",
+        "noBuckets": "U heeft geen vooruitbetaalde urenpools.",
+        "noProjects": "Geen projecten in deze periode."
+      },
+      "omitted": "{{section}} is niet opgenomen in dit rapport.",
+      "hours": {
+        "noService": "Overig werk"
+      },
+      "description": "Ondersteuning, serviceniveaus, uren en projecten voor uw account.",
+      "noStatus": "Geen status",
+      "rollover": "Overgedragen: {{hours}}",
+      "completedInPeriod": "Voltooid in de periode",
+      "periodUsageNote": "Het verbruik betreft de geselecteerde periode. Tegoeden zijn gebaseerd op de huidige contractconfiguratie; resterende uren worden berekend aan het einde van de periode.",
+      "completionHistoryNote": "Voltooiingen zijn gebaseerd op vastgelegde statuswijzigingen. Oudere projecten zonder historie worden niet meegeteld als voltooid."
+    }
   }
 }

@@ -57,6 +57,8 @@ function controller(overrides: Partial<ListViewsController> = {}): ListViewsCont
     canShare: false,
     isDirty: false,
     isSaving: false,
+    currentSearch: '',
+    keeps: { columns: false, density: false },
     applyView: vi.fn(),
     discardChanges: vi.fn(),
     saveChanges: vi.fn(async () => true),
@@ -160,5 +162,50 @@ describe('ListViewPicker', () => {
 
     const shared = screen.getByDisplayValue('shared') as HTMLInputElement;
     expect(shared.disabled).toBe(false);
+  });
+
+  const openCreateDialog = () => {
+    openPicker();
+    fireEvent.click(byId('tickets-view-picker-save-as-new-button')!);
+  };
+  const keptParts = () => Array.from(
+    document.querySelectorAll('#tickets-view-picker-keeps-summary li'),
+    (item) => item.textContent,
+  );
+  const ALWAYS_KEPT = ['Filters', 'Sort order', 'Page size', 'Column widths'];
+
+  it('lists what a view keeps in the save dialog, naming columns and density only when the list keeps them', () => {
+    const { unmount } = render(<ListViewPicker id="tickets-view-picker" controller={controller()} />);
+    openCreateDialog();
+    expect(keptParts()).toEqual(ALWAYS_KEPT);
+    unmount();
+
+    render(<ListViewPicker id="tickets-view-picker" controller={controller({ keeps: { columns: true, density: true } })} />);
+    openCreateDialog();
+    expect(keptParts()).toEqual([...ALWAYS_KEPT, 'Columns shown and their order', 'Row density']);
+  });
+
+  it('says that a typed search is not saved, in the popover and the save dialog', () => {
+    const note = () => document.querySelector('[data-automation-id="tickets-view-picker-search-not-saved-note"]');
+    const { unmount } = render(<ListViewPicker id="tickets-view-picker" controller={controller({ currentSearch: 'mict' })} />);
+    openPicker();
+    expect(note()).not.toBeNull();
+    fireEvent.click(byId('tickets-view-picker-save-as-new-button')!);
+    expect(byId('tickets-view-picker-search-not-saved-alert')?.textContent).toContain('"mict" is not saved');
+    unmount();
+
+    render(<ListViewPicker id="tickets-view-picker" controller={controller()} />);
+    openPicker();
+    expect(note()).toBeNull();
+    fireEvent.click(byId('tickets-view-picker-save-as-new-button')!);
+    expect(byId('tickets-view-picker-search-not-saved-alert')).toBeNull();
+  });
+
+  it('shows what is kept, without the search alert, when managing a view', () => {
+    render(<ListViewPicker id="tickets-view-picker" controller={controller({ currentSearch: 'mict' })} />);
+    openPicker();
+    fireEvent.click(byId('tickets-view-picker-manage-view-button')!);
+    expect(keptParts()).toEqual(ALWAYS_KEPT);
+    expect(byId('tickets-view-picker-search-not-saved-alert')).toBeNull();
   });
 });

@@ -1,5 +1,5 @@
 /**
- * One suite for the whole theme contract, in six layers:
+ * One suite for the whole theme contract, in eight layers:
  *
  *   1. token blocks     — every pair declares the values it must, and the
  *                         shade-inversion / separation invariants hold.
@@ -11,10 +11,16 @@
  *   6. element contrast — what components actually paint: every className that
  *                         names a --color-* as both ink and fill, measured
  *                         across all nine pairs in both modes.
+ *   7. tab chrome ink   — the grey rungs tab strips name, measured against the
+ *                         ground they rest on, in shipped and generated pairs.
+ *   8. palette classes  — no file grows a new raw Tailwind palette class, which
+ *                         no layer above can see and no theme can reach.
  *
- * They live together because they fail together: all six exist to catch styling
- * that looks correct in light mode and breaks in dark. Layers 4 and 6 are the
- * pair: 4 checks tokens against each other, 6 checks the combinations shipped.
+ * They live together because they fail together: each one catches styling that
+ * looks correct as authored and breaks once the tenant's pair, mode or
+ * high-contrast setting moves. Layers 4 and 6 are the pair: 4 checks tokens
+ * against each other, 6 checks the combinations shipped. Layers 5, 7 and 8 are
+ * the escape hatches — colour that names no token, so no other layer sees it.
  */
 import { execFileSync } from 'node:child_process';
 import fs from 'fs';
@@ -22,6 +28,7 @@ import path from 'path';
 import { describe, expect, it } from 'vitest';
 import { THEME_PAIRS } from '@alga-psa/tenancy/lib/themePairs';
 import { CUSTOM_THEME_PRESETS, generateCustomThemeStyles } from '@alga-psa/tenancy/lib/customTheme';
+import { PALETTE_BASELINE } from './themeContract.paletteBaseline';
 
 const REPO = path.resolve(__dirname, '../../../../..');
 const GLOBALS = path.resolve(__dirname, '../../../app/globals.css');
@@ -652,7 +659,6 @@ const LITERAL_BASELINE = new Map<string, number>([
   ['packages/client-portal/src/components/projects/ClientTaskListView.tsx', 1],
   ['packages/client-portal/src/components/tickets/TicketList.tsx', 1],
   ['packages/clients/src/components/clients/command-center/PulseCards.tsx', 2],
-  ['packages/msp-composition/src/reports/Reports.tsx', 2],
   ['packages/notifications/src/components/NotificationDetailView.tsx', 1],
   ['packages/notifications/src/components/NotificationItem.tsx', 1],
   ['packages/projects/src/components/ProjectDetail.tsx', 2],
@@ -785,7 +791,12 @@ describe('element colour contrast', () => {
       if (!head) continue;
       const [, file, lineNo, code] = head;
 
-      const uses: Use[] = [...code.matchAll(CLASS)].map((m) => ({
+      // `bg-alert-*-bg` is a Tailwind alias for the --color-alert-*-bg token.
+      const aliased = code.replace(
+        /\bbg-(alert-(?:info|success|warning|destructive|default)-bg)\b/g,
+        'bg-[rgb(var(--color-$1))]',
+      );
+      const uses: Use[] = [...aliased.matchAll(CLASS)].map((m) => ({
         variant: m[1] ?? '', kind: m[2], token: m[3], alpha: m[4] ?? '',
       }));
       if (uses.length === 0) continue;
@@ -854,6 +865,62 @@ describe('element colour contrast', () => {
   });
 });
 
+/**
+ * Measured: primary-600 on the info fill is below 4.5:1 in shipped pairs
+ * (dark/alga 3.83, dark/vice 4.26, light/forest 4.10) and in the derived forest
+ * preset (4.13). Reported rather than hidden; no shipped pair was changed, so
+ * this check holds the 3:1 large-text/UI floor.
+ */
+const LINK_MIN = 3;
+
+describe('alert info fill', () => {
+  const modes = ['light', 'dark'] as const;
+
+  // The custom block is spread over the base `html.light`/`html.dark` block in
+  // themeTokens(), so a missing declaration would silently inherit the default
+  // purple and hide the gap. Read the generator's own block instead.
+  it('is declared by every generated custom block, not inherited from the base', () => {
+    const gaps: string[] = [];
+    Object.entries(CUSTOM_THEME_PRESETS).forEach(([id, preset]) => {
+      const generated = generateCustomThemeStyles(preset);
+      modes.forEach((mode) => {
+        const own = tokensIn(generated, `html.${mode}[data-theme-pair="custom"]`);
+        ['info', 'success', 'warning', 'destructive'].forEach((kind) => {
+          if (!own[`--color-alert-${kind}-bg`]) gaps.push(`${id}/${mode}/${kind}`);
+        });
+      });
+    });
+    expect(gaps).toEqual([]);
+  });
+
+  // Measured before setting thresholds (see summary): ink is text-800 and the
+  // banner link is primary-600, both on alert-info-bg.
+  const measure = (ink: string) => {
+    const rows: Array<{ key: string; ratio: number }> = [];
+    modes.forEach((mode) => MEASURED_PAIRS.forEach((pair) => {
+      const t = themeTokens(mode, pair);
+      const fg = resolveTriple(t, ink);
+      const bg = resolveTriple(t, '--color-alert-info-bg');
+      if (fg && bg) rows.push({ key: `${mode}/${pair}`, ratio: contrast(fg, bg) });
+    }));
+    return rows;
+  };
+
+  it('keeps text-800 legible on the info fill', () => {
+    const rows = measure('--color-text-800');
+    expect(rows.length).toBeGreaterThan(20);
+    const bad = rows.filter((r) => r.ratio < 4.5).map((r) => `${r.key} = ${r.ratio.toFixed(2)}:1`);
+    expect(bad).toEqual([]);
+  });
+
+  it('keeps the banner link (primary-600) legible on the info fill', () => {
+    const rows = measure('--color-primary-600');
+    expect(rows.length).toBeGreaterThan(20);
+    const bad = rows.filter((r) => r.ratio < LINK_MIN).map((r) => `${r.key} = ${r.ratio.toFixed(2)}:1`);
+    expect(bad).toEqual([]);
+  });
+});
+
 /* ---------------------------------------------------------------------------
  * Layer 7 — tab chrome ink.
  *
@@ -912,5 +979,110 @@ describe('tab chrome ink', () => {
     });
 
     expect(failures, `tab chrome ink below WCAG AA:\n${failures.join('\n')}`).toEqual([]);
+  });
+});
+
+/* ---------------------------------------------------------------------------
+ * Layer 8 — raw palette classes.
+ *
+ * Every layer above reads either a --color-* token or a colour literal, so a
+ * Tailwind palette class — `bg-sky-50`, `text-sky-800` — is invisible to all of
+ * them: it names no token and spells no hex. That is how the ticket list's
+ * live-update chrome shipped in sky: a refresh banner, an "Updated" badge, a
+ * board dot and two field flashes, none of which any layer could see.
+ *
+ * The defect is not contrast — sky reads fine on white. It is that sky is a
+ * fixed hue: it ignores the tenant's theme pair, and it ignores high contrast,
+ * where every surface is supposed to collapse to black and white. A `dark:`
+ * variant does not redeem it; it adapts to the mode and to nothing else.
+ *
+ * Reach instead for the `.chip-*` utilities — soft fills drawn from the pair's
+ * own primary/secondary/accent ramp, with their own high-contrast rule — or the
+ * token rungs: `--color-primary-*` for a pair-hued accent, `--color-border-*`
+ * for surfaces and hairlines. Not `--badge-*`: that family is deliberately
+ * branding-independent, restated per mode and in both high-contrast blocks but
+ * never by a pair, so for seven of the nine it only trades a fixed sky for a
+ * fixed blue.
+ *
+ * Per-file ceilings live in ./themeContract.paletteBaseline.ts, which is the
+ * same mechanism as LITERAL_BASELINE and externalised only for its size. There
+ * is deliberately no themed-file gate here: layer 5 only judges a file that
+ * names three tokens, and two of the five sky sites would have slipped straight
+ * through that bar — BoardTabStrip named no token at all, TicketProperties
+ * exactly one.
+ * ------------------------------------------------------------------------- */
+
+/** The `.ts` files Tailwind's content list compiles; everything else is `.tsx`. */
+const PALETTE_TS_FILES = [
+  'packages/scheduling/src/components/technician-dispatch/utils.ts',
+  'packages/tickets/src/actions/optimizedTicketActions.ts',
+  'packages/core/src/lib/projectBillingStatus.ts',
+];
+
+describe('raw palette classes', () => {
+  const UTILITY = 'bg|text|border|ring|divide|from|via|to|fill|stroke|outline|decoration|shadow';
+  const HUE = 'slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan'
+    + '|sky|blue|indigo|violet|purple|fuchsia|pink|rose';
+  const RUNG = '50|100|200|300|400|500|600|700|800|900|950';
+  // Variant prefixes are counted, not excused: `dark:bg-sky-400` still fixes the
+  // hue against the pair and against high contrast.
+  const PALETTE = new RegExp(String.raw`\b(?:${UTILITY})-(?:${HUE})-(?:${RUNG})\b`, 'g');
+
+  const { counts, scanned } = (() => {
+    const find = (args: string[]) => {
+      try {
+        return execFileSync('grep', args, { cwd: REPO, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+      } catch (error) {
+        // grep exits 1 on no match, which is a clean result, not a failure.
+        if ((error as { status?: number }).status === 1) return '';
+        throw error;
+      }
+    };
+    const pattern = `(${UTILITY})-(${HUE})-(${RUNG})`;
+    const files = [
+      ...find(['-rlE', pattern, 'packages', 'server/src', 'ee/server/src', '--include=*.tsx']).split('\n'),
+      // `--include` filters named files too, so the `.ts` trio needs its own sweep.
+      ...find(['-lE', pattern, ...PALETTE_TS_FILES]).split('\n'),
+    ].filter(Boolean);
+
+    const tally = new Map<string, number>();
+    let total = 0;
+    files.forEach((file) => {
+      if (file.includes('/dist/') || file.includes('/node_modules/')) return;
+      if (file.includes('.test.') || file.includes('.stories.') || file.includes('themeContract')) return;
+      const n = (fs.readFileSync(path.join(REPO, file), 'utf8').match(PALETTE) ?? []).length;
+      if (n > 0) {
+        tally.set(file, n);
+        total += n;
+      }
+    });
+    return { counts: tally, scanned: total };
+  })();
+
+  it('sweeps a meaningful amount of source', () => {
+    // Guard the guard: a regex or path change that stopped matching would make
+    // both assertions below pass over an empty tally.
+    expect(counts.size).toBeGreaterThan(400);
+    expect(scanned).toBeGreaterThan(5000);
+  });
+
+  it('adds no new raw palette class', () => {
+    const offenders: string[] = [];
+    counts.forEach((n, file) => {
+      const allowed = PALETTE_BASELINE.get(file);
+      if (allowed === undefined) offenders.push(`${file} — ${n} palette class(es), file not in baseline`);
+      else if (n > allowed) offenders.push(`${file} — ${n} palette class(es), baseline allows ${allowed}`);
+    });
+    offenders.sort();
+    expect(offenders, `raw Tailwind palette classes:\n${offenders.join('\n')}`).toEqual([]);
+  });
+
+  it('keeps the palette baseline honest — a themed file must be struck or lowered', () => {
+    const stale: string[] = [];
+    PALETTE_BASELINE.forEach((allowed, file) => {
+      const now = counts.get(file) ?? 0;
+      if (now < allowed) stale.push(`${file} — now ${now}, baseline still says ${allowed}`);
+    });
+    expect(stale, `baseline is stale, lower it:\n${stale.join('\n')}`).toEqual([]);
   });
 });

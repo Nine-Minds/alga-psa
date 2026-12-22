@@ -71,7 +71,7 @@ vi.mock('@alga-psa/ui', () => ({
 
 vi.mock('@alga-psa/ui/context', () => ({
   UnsavedChangesProvider: ({ children }: { children: React.ReactNode }) => <>{children}</>,
-  useStopwatch: () => null,
+  useStopwatch: () => ({ session: null, refresh: async () => undefined }),
   useStopwatchElapsedMs: () => 90_000,
   formatStopwatchClock: () => '00:01:30',
   formatStopwatchDuration: () => '1m',

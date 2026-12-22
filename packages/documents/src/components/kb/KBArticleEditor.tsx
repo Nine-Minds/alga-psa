@@ -2,11 +2,13 @@
 
 import React, { useState, useCallback, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
+import BackNav from '@alga-psa/ui/components/BackNav';
 import { Button } from '@alga-psa/ui/components/Button';
 import Spinner from '@alga-psa/ui/components/Spinner';
 import { Card, CardContent, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { Input } from '@alga-psa/ui/components/Input';
 import CustomSelect, { SelectOption } from '@alga-psa/ui/components/CustomSelect';
+import { AsyncClientPicker } from '@alga-psa/ui/components/AsyncClientPicker';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { toast } from 'react-hot-toast';
@@ -21,7 +23,6 @@ import {
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
   Save,
-  ArrowLeft,
   Eye,
   ThumbsUp,
   ThumbsDown,
@@ -46,10 +47,12 @@ import {
   deleteArticle,
   IKBArticleWithDocument,
   IUpdateArticleInput,
+  IKBArticleCategory,
   ArticleType,
   ArticleAudience,
   ArticleStatus,
 } from '../../actions/kbArticleActions';
+import type { KbArticleClientScopeValue } from '@alga-psa/types';
 import { TagManager, findTagsByEntityId, isTagActionError } from '@alga-psa/tags';
 import type { ITag } from '@alga-psa/types';
 import {
@@ -84,7 +87,7 @@ interface KBArticleEditorProps {
   tenantId?: string;
   aiAssistantEnabled?: boolean;
   onBack?: () => void;
-  categories?: Array<{ id: string; name: string }>;
+  categories?: IKBArticleCategory[];
 }
 
 export default function KBArticleEditor({
@@ -139,10 +142,20 @@ export default function KBArticleEditor({
   const [audience, setAudience] = useState<ArticleAudience>('internal');
   const [categoryId, setCategoryId] = useState<string>('');
   const [reviewCycleDays, setReviewCycleDays] = useState<string>('');
+  // The optional per-client restriction. Only meaningful for the `client`
+  // audience: internal staff always see every article and `public` means the
+  // whole internet, which a client list cannot narrow.
+  const [clientScope, setClientScope] = useState<KbArticleClientScopeValue>('all');
+  const [restrictedClientIds, setRestrictedClientIds] = useState<string[]>([]);
 
   const formatStatus = useFormatArticleStatus();
   const typeOptions: SelectOption[] = useArticleTypeOptions();
   const audienceOptions: SelectOption[] = useArticleAudienceOptions();
+
+  const clientScopeOptions: SelectOption[] = [
+    { value: 'all', label: t('editor.metadata.fields.clientScopeAll', { defaultValue: 'All clients' }) },
+    { value: 'restricted', label: t('editor.metadata.fields.clientScopeRestricted', { defaultValue: 'Selected clients' }) },
+  ];
 
   const reviewCycleOptions: SelectOption[] = REVIEW_CYCLE_OPTION_DEFAULTS.map((option) => ({
     ...option,
@@ -156,6 +169,11 @@ export default function KBArticleEditor({
     { value: '', label: t('editor.metadata.fields.noCategory', { defaultValue: 'No category' }) },
     ...categories.map((cat) => ({ value: cat.id, label: cat.name })),
   ];
+  // Resolve only the displayed option. Loading or saving other metadata must preserve the
+  // article's board-owned category id even if another board becomes the representative.
+  const displayedCategoryId = categories.find(cat =>
+    cat.id === categoryId || cat.aliasIds?.includes(categoryId)
+  )?.id ?? categoryId;
 
   const loadArticle = useCallback(async () => {
     setIsLoading(true);
@@ -177,6 +195,8 @@ export default function KBArticleEditor({
       setAudience(articleData.audience);
       setCategoryId(articleData.category_id || '');
       setReviewCycleDays(articleData.review_cycle_days?.toString() || '');
+      setClientScope(articleData.client_scope === 'restricted' ? 'restricted' : 'all');
+      setRestrictedClientIds(articleData.client_ids ?? []);
 
       // Load tags for the article
       try {
@@ -225,6 +245,18 @@ export default function KBArticleEditor({
       const newReviewCycleDays = reviewCycleDays ? parseInt(reviewCycleDays, 10) : null;
       if (newReviewCycleDays !== article.review_cycle_days) {
         updates.reviewCycleDays = newReviewCycleDays;
+      }
+      // A public article cannot be restricted, so moving to `public` sends the
+      // restriction off in the same call rather than letting the server refuse.
+      const nextScope: KbArticleClientScopeValue = audience === 'public' ? 'all' : clientScope;
+      const storedClientIds = article.client_ids ?? [];
+      const clientIdsChanged =
+        nextScope === 'restricted' &&
+        (restrictedClientIds.length !== storedClientIds.length ||
+          restrictedClientIds.some((id) => !storedClientIds.includes(id)));
+      if (nextScope !== (article.client_scope ?? 'all') || clientIdsChanged) {
+        updates.clientScope = nextScope;
+        updates.clientIds = nextScope === 'restricted' ? restrictedClientIds : [];
       }
 
       if (Object.keys(updates).length === 0) {
@@ -377,14 +409,13 @@ export default function KBArticleEditor({
 
   if (!article) {
     return (
-      <div className="text-center py-12">
-        <p className="text-muted-foreground">{t('editor.feedback.notFound', { defaultValue: 'Article not found' })}</p>
+      <div>
         {onBack && (
-          <Button id="kb-editor-back" variant="outline" onClick={onBack} className="mt-4">
-            <ArrowLeft className="w-4 h-4 mr-2" />
-            {t('editor.header.back', { defaultValue: 'Back' })}
-          </Button>
+          <BackNav id="kb-editor-back" onBack={onBack} backTo="knowledgeBase" />
         )}
+        <div className="text-center py-12">
+          <p className="text-muted-foreground">{t('editor.feedback.notFound', { defaultValue: 'Article not found' })}</p>
+        </div>
       </div>
     );
   }
@@ -394,13 +425,11 @@ export default function KBArticleEditor({
       {/* Main Editor */}
       <div className="flex-1 min-w-0">
         {/* Header */}
+        {onBack && (
+          <BackNav id="kb-editor-back-nav" onBack={onBack} backTo="knowledgeBase" className="mb-2" />
+        )}
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center gap-3">
-            {onBack && (
-              <Button id="kb-editor-back-nav" variant="ghost" size="sm" onClick={onBack}>
-                <ArrowLeft className="w-4 h-4" />
-              </Button>
-            )}
             <div>
               <h2 className="text-lg font-semibold">{title || t('editor.header.untitled', { defaultValue: 'Untitled Article' })}</h2>
               <div className="flex items-center gap-2 mt-1">
@@ -627,6 +656,58 @@ export default function KBArticleEditor({
               />
             </div>
 
+            {/* Client restriction — every audience a per-client list can narrow.
+                Not `public` (the whole internet; the save path forces `all`
+                there), but internal counts: it is what a co-managed seat
+                technician reads, and a Hudu-imported article is internal and
+                restricted, so hiding it here left that article's restriction
+                invisible to the person editing it. */}
+            {audience !== 'public' && (
+              <div>
+                <label className="text-xs font-medium text-muted-foreground mb-1.5 block">
+                  {t('editor.metadata.fields.clientScope', { defaultValue: 'Visible to' })}
+                </label>
+                <CustomSelect
+                  id="kb-editor-client-scope"
+                  options={clientScopeOptions}
+                  value={clientScope}
+                  onValueChange={(value) => {
+                    setClientScope(value as KbArticleClientScopeValue);
+                    handleMetadataChange();
+                  }}
+                />
+                {clientScope === 'restricted' && (
+                  <div className="mt-2">
+                    <AsyncClientPicker
+                      id="kb-editor-client-restriction"
+                      selectedClientIds={restrictedClientIds}
+                      onSelectedClientIdsChange={(ids) => {
+                        setRestrictedClientIds(ids);
+                        handleMetadataChange();
+                      }}
+                      placeholder={t('editor.metadata.fields.clientScopePlaceholder', {
+                        defaultValue: 'Select clients...',
+                      })}
+                    />
+                    {restrictedClientIds.length === 0 && (
+                      <p className="mt-1 text-xs text-[rgb(var(--color-status-warning))]">
+                        {t('editor.metadata.fields.clientScopeEmpty', {
+                          defaultValue: 'With no client selected, no client can see this article.',
+                        })}
+                      </p>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+            {audience === 'public' && (article.client_scope === 'restricted' || clientScope === 'restricted') && (
+              <p className="text-xs text-[rgb(var(--color-status-warning))]">
+                {t('editor.metadata.fields.clientScopePublicConflict', {
+                  defaultValue: 'A public article cannot be limited to particular clients. Saving will remove the restriction.',
+                })}
+              </p>
+            )}
+
             {/* Category */}
             {categories.length > 0 && (
               <div>
@@ -634,8 +715,9 @@ export default function KBArticleEditor({
                   {t('editor.metadata.fields.category', { defaultValue: 'Category' })}
                 </label>
                 <CustomSelect
+                  id="kb-editor-category"
                   options={categoryOptions}
-                  value={categoryId}
+                  value={displayedCategoryId}
                   onValueChange={(value) => {
                     setCategoryId(value);
                     handleMetadataChange();

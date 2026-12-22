@@ -286,6 +286,28 @@ describe('writeTicketActivity', () => {
     expect(JSON.stringify(inbound!.details)).not.toMatch(/body/i);
   });
 
+  it('stores an inbound email whose Message-ID is longer than 128 characters', async () => {
+    const fx = await createFixture();
+    // 265 characters: the longest id seen failing in production (alga-2026-0003458).
+    const messageId = `<${'a'.repeat(242)}@sharepointonline.com>`;
+    expect(messageId).toHaveLength(265);
+
+    await writeTicketActivity(db, {
+      tenant: fx.tenantId,
+      ticketId: fx.ticketId,
+      eventType: TICKET_ACTIVITY_EVENT.INBOUND_EMAIL_RECEIVED,
+      entityType: TICKET_ACTIVITY_ENTITY.EMAIL,
+      entityId: messageId,
+      actor: { actorType: TICKET_ACTIVITY_ACTOR.SYSTEM },
+      source: TICKET_ACTIVITY_SOURCE.INBOUND_EMAIL,
+      details: { email: { messageId } },
+    });
+
+    const rows = await readTicketActivity(db, fx.tenantId, fx.ticketId);
+    expect(rows).toHaveLength(1);
+    expect(rows[0].entity_id).toBe(messageId);
+  });
+
   it('orders results newest-first with stable tie-breaking', async () => {
     const fx = await createFixture();
     const sameTs = '2026-05-25T12:00:00.000Z';

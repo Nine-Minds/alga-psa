@@ -47,24 +47,32 @@ describe('project read authorization', () => {
     expect(kernel.authorizeResource).not.toHaveBeenCalled();
   });
 
-  it('the boolean authorizer still returns only the verdict', async () => {
+  it('the authorizer carries the verdict and the kernel redaction set', async () => {
     const authorize = await createProjectReadAuthorizer(conn, 't1', user);
     kernel.authorizeResource.mockResolvedValueOnce({ allowed: true, redactedFields: ['description'] });
-    await expect(authorize({ project_id: 'p1' })).resolves.toBe(true);
+    await expect(authorize({ project_id: 'p1' })).resolves.toEqual({
+      allowed: true,
+      redactedFields: ['description'],
+      governed: false,
+    });
     kernel.authorizeResource.mockResolvedValueOnce({ allowed: false, redactedFields: [] });
-    await expect(authorize({ project_id: 'p2' })).resolves.toBe(false);
-    await expect(authorize({})).resolves.toBe(false);
+    await expect(authorize({ project_id: 'p2' })).resolves.toEqual({
+      allowed: false,
+      redactedFields: [],
+      governed: false,
+    });
+    await expect(authorize({})).resolves.toEqual({ allowed: false, redactedFields: [], governed: false });
     expect(kernel.authorizeResource).toHaveBeenCalledTimes(2);
   });
 
   it.each(['update', 'delete'] as const)('decides %s through the kernel mutation path, which requires read', async (action) => {
     kernel.authorizeMutation.mockResolvedValueOnce({ allowed: true, reasons: [] });
     const authorize = await createProjectReadAuthorizer(conn, 't1', user, action);
-    await expect(authorize({ project_id: 'p1' })).resolves.toBe(true);
+    await expect(authorize({ project_id: 'p1' })).resolves.toMatchObject({ allowed: true });
     expect(kernel.authorizeMutation).toHaveBeenCalledWith(expect.objectContaining({ resource: { type: 'project', action, id: 'p1' } }));
     expect(kernel.authorizeResource).not.toHaveBeenCalled();
 
     kernel.authorizeMutation.mockResolvedValueOnce({ allowed: false, reasons: [] });
-    await expect(authorize({ project_id: 'p1' })).resolves.toBe(false);
+    await expect(authorize({ project_id: 'p1' })).resolves.toMatchObject({ allowed: false });
   });
 });

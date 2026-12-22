@@ -1,0 +1,952 @@
+{
+  "page": {
+    "title": "Skedule",
+    "actions": {
+      "configureAvailability": "Stel beskikbaarheid op",
+      "appointmentRequests": "Afspraakversoeke"
+    }
+  },
+  "sidebar": {
+    "actions": {
+      "compareAll": "Vergelyk alles",
+      "clearAll": "Stel terug",
+      "viewWeek": "Bekyk week",
+      "compare": "Vergelyk",
+      "stopComparing": "Staak vergelyking",
+      "shareMyCalendar": "Deel my kalender",
+      "newGroupCalendar": "Nuwe groepkalender",
+      "manageGroupCalendar": "Bestuur kalender"
+    },
+    "labels": {
+      "inactive": "(Onaktief)",
+      "archived": "(Geargiveer)"
+    },
+    "aria": {
+      "viewWeek": "Bekyk {{name}} se weekskedule",
+      "compare": "Vergelyk {{name}} se kalender",
+      "toggleGroupCalendar": "Wys {{name}}"
+    },
+    "sections": {
+      "myCalendar": "My kalender",
+      "people": "Mense",
+      "groupCalendars": "Groepkalenders"
+    },
+    "empty": {
+      "people": "Niemand het nog ’n kalender met u gedeel nie. Deel u kalender sodat spanlede kan sien wanneer u beskikbaar is.",
+      "groups": "Op ’n groepkalender kan u byvoorbeeld wys wie wanneer op bystand is en wanneer die kantoor gesluit is."
+    }
+  },
+  "agentView": {
+    "loading": "Laai tans...",
+    "errors": {
+      "loadPermissions": "Gebruikersregte kon nie gelaai word nie.",
+      "forbidden": "U het nie toestemming om hierdie skedule te bekyk nie.",
+      "moveFailed": "Die skedule-inskrywing kon nie geskuif word nie."
+    },
+    "schedulingFor": "Skedulering",
+    "selectSlotHint": "Sleep om inskrywings te skep of te skuif, of om hul tydsduur te verander. Klik op ’n inskrywing om dit te wysig.",
+    "readOnlyHint": "U kan hierdie skedule bekyk. Om inskrywings by te voeg of te wysig, het u toestemming nodig om die skedule by te werk.",
+    "workItemLegend": "Hierdie werkitem",
+    "schedulingForAgent": "Skedulering vir {{name}}",
+    "otherWorkLegend": "Ander werk",
+    "workItemTypeLabel": {
+      "ticket": "Ondersteuningskaartjie"
+    }
+  },
+  "calendar": {
+    "legend": {
+      "types": {
+        "ticket": "Ondersteuningskaartjie",
+        "projectTask": "Projektaak",
+        "nonBillableCategory": "Nie-faktureerbare kategorie",
+        "adHoc": "Ad hoc-inskrywing",
+        "interaction": "Interaksie",
+        "appointmentRequest": "Afspraakversoek",
+        "opportunityStep": "Stap in verkoopsgeleentheid"
+      },
+      "showInactiveUsers": "Wys onaktiewe gebruikers"
+    },
+    "loading": {
+      "initial": "Laai tans die skedule...",
+      "overlay": "Laai tans..."
+    },
+    "errors": {
+      "validateDeletion": "Die stelsel kon nie bepaal of die inskrywing geskrap kan word nie. Probeer weer.",
+      "loadPermissions": "Toegangsregte kon nie gelaai word nie.",
+      "loadCurrentUser": "Die huidige gebruiker kon nie gelaai word nie.",
+      "unknown": "’n Onbekende fout het voorgekom.",
+      "deepLinkEntryUnavailable": "Die skedule-inskrywing kon nie oopgemaak word nie. Dit is dalk geskrap of u het dalk nie toegang daartoe nie.",
+      "deleteFailed": "Die skedule-inskrywing kon nie geskrap word nie.",
+      "deleteUnexpected": "’n Fout het voorgekom toe die skedule-inskrywing geskrap is.",
+      "updateFailed": "Die skedule-inskrywing kon nie bygewerk word nie: {{error}}",
+      "createFailed": "Die skedule-inskrywing kon nie bygevoeg word nie: {{error}}",
+      "saveUnexpected": "’n Fout het voorgekom toe die skedule-inskrywing gestoor is."
+    },
+    "toolbar": {
+      "previousAria": "Vorige {{view}}",
+      "previous": "< Vorige",
+      "today": "Vandag",
+      "nextAria": "Volgende {{view}}",
+      "next": "Volgende >",
+      "views": {
+        "month": "Maand",
+        "week": "Week",
+        "day": "Dag"
+      }
+    },
+    "event": {
+      "fallbacks": {
+        "unknownTechnician": "Onbekend",
+        "unassigned": "Nie toegewys nie",
+        "untitled": "Sonder titel"
+      },
+      "tooltip": {
+        "scheduledFor": "Geskeduleer vir: {{technicians}}",
+        "start": "Begin: {{dateTime}}",
+        "end": "Einde: {{dateTime}}",
+        "multiDay": "(Oor meer as een dag)"
+      },
+      "busy": "Besig"
+    },
+    "deleteDialog": {
+      "title": "Skrap skedule-inskrywing",
+      "messageRecurring": "Kies watter gebeurtenisse u wil skrap:",
+      "messageSingle": "Is u seker u wil hierdie skedule-inskrywing skrap? Hierdie aksie kan nie ongedaan gemaak word nie.",
+      "confirm": "Skrap",
+      "entityFallback": "hierdie skedule-inskrywing",
+      "options": {
+        "single": "Slegs hierdie gebeurtenis",
+        "future": "Hierdie en toekomstige gebeurtenisse",
+        "all": "Alle gebeurtenisse"
+      },
+      "messageWithTeamsWarning": "Is u seker u wil hierdie skedule-inskrywing skrap? Hierdie aksie kan nie ongedaan gemaak word nie. Die Microsoft Teams-vergadering sal ook geskrap word."
+    },
+    "print": {
+      "title": "Skedule in lysvorm",
+      "subtitle": "Geskeduleerde inskrywings: {{count}}",
+      "noEntries": "Geen geskeduleerde inskrywings om te druk nie",
+      "emptyValue": "-",
+      "columns": {
+        "title": "Titel",
+        "type": "Tipe",
+        "start": "Begin",
+        "end": "Einde",
+        "assigned": "Toegewys aan",
+        "status": "Status"
+      },
+      "optionsDialog": {
+        "title": "Drukopsies",
+        "description": "Kies watter kolomme u wil insluit wanneer u die skedule druk."
+      }
+    },
+    "busyDialog": {
+      "title": "Besig",
+      "close": "Sluit",
+      "timeRange": "{{start}} – {{end}}"
+    }
+  },
+  "weeklyEvent": {
+    "actions": {
+      "delete": "Skrap inskrywing"
+    },
+    "continuation": {
+      "previousWeek": "Was die vorige week reeds aan die gang"
+    }
+  },
+  "requests": {
+    "errors": {
+      "load": "Afspraakversoeke kon nie gelaai word nie.",
+      "ticketNotFound": "Ondersteuningskaartjie nie gevind nie.",
+      "loadTicket": "Die ondersteuningskaartjie kon nie gelaai word nie.",
+      "assignTechnicianRequired": "Wys ’n tegnikus toe.",
+      "approve": "Die versoek kon nie goedgekeur word nie.",
+      "declineReasonRequired": "Gee ’n rede vir die afwysing.",
+      "decline": "Die versoek kon nie afgewys word nie.",
+      "reschedule": "Die afspraak kon nie herskeduleer word nie.",
+      "rescheduleDateRequired": "Kies ’n nuwe datum en tyd.",
+      "generateTeamsMeeting": "Die Microsoft Teams-vergadering kon nie geskep word nie."
+    },
+    "feedback": {
+      "approved": "Afspraakversoek goedgekeur",
+      "declined": "Afspraakversoek afgewys",
+      "rescheduled": "Afspraak herskeduleer",
+      "teamsMeetingGenerated": "Microsoft Teams-vergadering geskep"
+    },
+    "filters": {
+      "statusLabel": "Filtreer volgens status",
+      "statusOptions": {
+        "all": "Alles",
+        "pending": "Hangende",
+        "approved": "Goedgekeur",
+        "declined": "Afgewys",
+        "cancelled": "Gekanselleer"
+      }
+    },
+    "fallbacks": {
+      "invalidDateTime": "Ongeldige datum/tyd"
+    },
+    "list": {
+      "title": "Afspraakversoeke",
+      "badgeTotal": "Totaal",
+      "loading": "Laai tans versoeke...",
+      "empty": "Geen versoeke pas by die statusfilter {{status}} nie.",
+      "duration": "{{count}} min",
+      "ticketFallback": "Ondersteuningskaartjie #{{ticket}}",
+      "fallbacks": {
+        "publicRequest": "Openbare versoek"
+      }
+    },
+    "detail": {
+      "title": "Versoekbesonderhede",
+      "section": {
+        "requestInformation": "Inligting oor die versoek"
+      },
+      "labels": {
+        "reference": "Verwysing",
+        "client": "Kliënt",
+        "requester": "Versoeker",
+        "contact": "Kontakpersoon",
+        "email": "E-pos",
+        "phone": "Telefoon",
+        "service": "Diens",
+        "requestedTime": "Aangevraagde tyd",
+        "duration": "Tydsduur",
+        "teamsMeeting": "Teams-vergadering",
+        "status": "Status",
+        "linkedTicket": "Gekoppelde ondersteuningskaartjie",
+        "description": "Beskrywing"
+      },
+      "actions": {
+        "joinTeamsMeeting": "Sluit by Teams-vergadering aan",
+        "generateTeamsMeeting": "Skep Teams-vergadering"
+      },
+      "teamsMeetingMissing": "Daar is nog geen skakel na ’n Teams-vergadering vir hierdie goedgekeurde afspraak nie."
+    },
+    "approval": {
+      "title": "Goedkeuringsbesonderhede",
+      "fields": {
+        "assignedTechnician": "Wys tegnikus toe *",
+        "finalDateTime": "Finale datum en tyd",
+        "generateTeamsMeeting": "Skep skakel na Microsoft Teams-vergadering",
+        "internalNotes": "Interne notas (opsioneel)",
+        "linkedTicket": "Koppel aan ondersteuningskaartjie (opsioneel)"
+      },
+      "placeholders": {
+        "assignedTechnician": "Kies tegnikus",
+        "internalNotes": "Voeg interne notas by...",
+        "linkedTicket": "Voer die ondersteuningskaartjie-ID in..."
+      },
+      "actions": {
+        "approve": "Keur goed",
+        "decline": "Wys af"
+      },
+      "teamsMeetingFailure": {
+        "title": "Die Microsoft Teams-vergadering kon nie geskep word nie.",
+        "description": "Die afspraak is nie goedgekeur nie. Probeer weer om die vergadering te skep. U kan ook die afspraak sonder ’n vergadering goedkeur en later een skep.",
+        "retry": "Probeer weer",
+        "approveWithout": "Keur sonder vergadering goed"
+      }
+    },
+    "decline": {
+      "title": "Wys versoek af",
+      "fields": {
+        "reason": "Rede vir afwysing *"
+      },
+      "placeholders": {
+        "reason": "Gee ’n rede waarom u hierdie versoek afwys..."
+      },
+      "actions": {
+        "confirm": "Bevestig afwysing",
+        "cancel": "Kanselleer"
+      }
+    },
+    "reschedule": {
+      "title": "Herskeduleer",
+      "teamsNote": "Deelnemers sal ’n bygewerkte uitnodiging na die Microsoft Teams-vergadering ontvang.",
+      "fields": {
+        "newDateTime": "Nuwe datum en tyd"
+      },
+      "actions": {
+        "open": "Herskeduleer afspraak",
+        "confirm": "Bevestig herskedulering",
+        "cancel": "Kanselleer"
+      }
+    }
+  },
+  "availabilitySettings": {
+    "dialog": {
+      "title": "Beskikbaarheidsinstellings"
+    },
+    "loading": "Laai tans instellings...",
+    "tabs": {
+      "general": "Algemene instellings",
+      "userHours": "Gebruikersure",
+      "serviceRules": "Diensreëls",
+      "exceptions": "Uitsonderings",
+      "teamsMeetings": "Teams-vergaderings"
+    },
+    "days": {
+      "sunday": "Sondag",
+      "monday": "Maandag",
+      "tuesday": "Dinsdag",
+      "wednesday": "Woensdag",
+      "thursday": "Donderdag",
+      "friday": "Vrydag",
+      "saturday": "Saterdag"
+    },
+    "common": {
+      "yes": "Ja",
+      "no": "Nee",
+      "columns": {
+        "action": "Aksie"
+      },
+      "actions": {
+        "edit": "Wysig",
+        "delete": "Skrap",
+        "deleting": "Skrap tans..."
+      },
+      "defaultApprover": {
+        "placeholder": "Kies goedkeurders"
+      },
+      "teamSelect": {
+        "label": "Filtreer tegnici volgens span",
+        "placeholder": "Alle gemagtigde tegnici",
+        "help": "Dit filtreer net die lys tegnici. ’n Tegnikus se beskikbaarheid vir besprekings geld vir alle spanne."
+      }
+    },
+    "feedback": {
+      "loadError": "Die instellings kon nie gelaai word nie."
+    },
+    "general": {
+      "autoApproval": {
+        "title": "Aktiveer outomatiese goedkeuring",
+        "description": "Keur afsprake wat aan die kriteria hieronder voldoen, outomaties goed.",
+        "criteriaTitle": "Kriteria vir outomatiese goedkeuring:",
+        "criteria": {
+          "requireAvailability": "Die tegnikus se besprekingsure moet die aangevraagde tyd insluit.",
+          "requireContract": "Die kliënt moet ’n aktiewe kontrak hê (indien die diens dit vereis).",
+          "checkConflicts": "Die afspraak mag nie met bestaande afsprake bots nie.",
+          "respectBuffers": "Hou rekening met buffertye voor en ná afsprake."
+        }
+      },
+      "defaultApprover": {
+        "label": "Goedkeurders",
+        "help": "Hierdie goedkeurders hanteer alle afspraakversoeke in die onderneming wat handmatige goedkeuring vereis. Voeg verskeie gebruikers en/of spanne by. Almal wat u kies, ontvang ’n kennisgewing en kan versoeke goedkeur. U kan die goedkeurders vir elke tegnikus onder “Gebruikersure” verander."
+      },
+      "advanceBookingDays": {
+        "label": "Verstektydperk vir vooruitbesprekings (dae)"
+      },
+      "minimumNoticeHours": {
+        "label": "Minimum kennisgewingstydperk (ure)"
+      },
+      "actions": {
+        "save": "Stoor algemene instellings"
+      },
+      "feedback": {
+        "saveSuccess": "Algemene instellings gestoor",
+        "saveError": "Die instellings kon nie gestoor word nie."
+      }
+    },
+    "userHours": {
+      "roleManager": {
+        "label": "Spanbestuurder:",
+        "description": "U kan besprekingsure slegs vir gemagtigde spanlede en persone wat direk aan u rapporteer, opstel. Die spanfilter bepaal watter tegnici in die tabel hieronder verskyn."
+      },
+      "roleAdmin": {
+        "label": "Administrateur:",
+        "description": "U kan besprekingsure vir enige gemagtigde tegnikus opstel. Die ure geld vir alle spanne. Die spanfilter bepaal watter tegnici in die tabel hieronder verskyn."
+      },
+      "userSelect": {
+        "label": "Tegnikus",
+        "placeholderSelectTeamFirst": "Kies eers ’n span",
+        "placeholder": "Kies ’n tegnikus om besprekingsure op te stel"
+      },
+      "appointmentSettings": {
+        "title": "Afspraakinstellings",
+        "defaultDuration": {
+          "label": "Verstektydsduur van afsprake (minute)",
+          "help": "Stel ’n ander tydsduur vir hierdie tegnikus in. Laat die veld leeg om die diens se tydsduur onder “Diensreëls” te gebruik.",
+          "placeholder": "Laat leeg om die diens se verstekwaarde te gebruik"
+        },
+        "bufferAfter": {
+          "label": "Buffertyd tussen afsprake (minute)",
+          "placeholder": "15"
+        },
+        "defaultApprover": {
+          "label": "Goedkeurders",
+          "help": "Kies wie afspraakversoeke vir hierdie tegnikus moet nagaan en goedkeur wanneer handmatige goedkeuring nodig is. Voeg verskeie gebruikers en/of spanne by. Laat die veld leeg om die onderneming se goedkeurders te gebruik."
+        },
+        "allowClientPreference": {
+          "label": "Laat kliënte ’n voorkeurtegnikus kies",
+          "help": "Laat kliënte toe om spesifiek vir hierdie tegnikus te vra."
+        }
+      },
+      "schedule": {
+        "timezoneNotice": "Tye word in u plaaslike tydsone ({{timeZone}}) aangedui.",
+        "columns": {
+          "day": "Dag",
+          "available": "Beskikbaar",
+          "startTime": "Begintyd",
+          "endTime": "Eindtyd"
+        },
+        "availableFor": "Beskikbaar op {{day}}",
+        "startTimeFor": "Begintyd vir {{day}}",
+        "endTimeFor": "Eindtyd vir {{day}}"
+      },
+      "configuredUsers": {
+        "title": "Gebruikers met besprekingsure",
+        "description": "Hier verskyn slegs tegnici wat aan die huidige filter voldoen en vir wie besprekingsure gestoor is.",
+        "empty": "Daar is nog geen besprekingsure gestoor vir die tegnici wat aan die huidige filter voldoen nie.",
+        "columns": {
+          "userName": "Gebruiker se naam",
+          "status": "Status"
+        },
+        "status": {
+          "configured": "Opgestel"
+        },
+        "actions": {
+          "edit": "Wysig besprekingsure vir {{name}}",
+          "delete": "Skrap besprekingsure vir {{name}}"
+        }
+      },
+      "actions": {
+        "save": "Stoor gebruikersure",
+        "retry": "Probeer weer",
+        "saving": "Stoor tans..."
+      },
+      "feedback": {
+        "selectUserError": "Kies ’n gebruiker.",
+        "saveSuccess": "Gebruikersure gestoor",
+        "saveError": "Die gebruikersure kon nie gestoor word nie.",
+        "deleteSuccess": "Gebruiker se beskikbaarheid geskrap",
+        "deleteError": "Die gebruiker se beskikbaarheid kon nie geskrap word nie."
+      },
+      "deleteDialog": {
+        "title": "Skrap gebruiker se beskikbaarheid",
+        "message": "Is u seker u wil die beskikbaarheidsinstellings vir {{userName}} skrap? Dit sal al die werkure wat vir dié gebruiker opgestel is, verwyder. Hierdie aksie kan nie ongedaan gemaak word nie."
+      },
+      "scope": {
+        "team": "Spanfilter:",
+        "allTeams": "Alle gemagtigde tegnici",
+        "technician": "Tegnikus:",
+        "schedule": "Skedule:",
+        "loading": "Gestoorde besprekingsure word nagegaan",
+        "saved": "Gestoorde besprekingsure",
+        "partial": "Besprekingsure gestoor. Die verstekwaardes vir ontbrekende dae is nog nie gestoor nie.",
+        "draft": "Sjabloon vir Maandag tot Vrydag, 09:00–17:00 (nog nie gestoor nie)",
+        "explanation": "Hierdie besprekingsure geld vir die gebruiker in alle spanne. Die ure word nie van die afsonderlike werkskedule oorgeneem nie."
+      },
+      "loading": "Laai tans die tegnikus se ure..."
+    },
+    "serviceRules": {
+      "serviceSelect": {
+        "label": "Kies diens om op te stel",
+        "placeholder": "Kies ’n diens om op te stel"
+      },
+      "editor": {
+        "title": "Wysig reëls: {{serviceName}}",
+        "allowWithoutContract": {
+          "label": "Laat besprekings sonder kontrak toe"
+        },
+        "maxAppointmentsPerDay": {
+          "label": "Maksimum aantal afsprake per dag"
+        },
+        "defaultDuration": {
+          "label": "Verstektydsduur van afsprake (minute)",
+          "help": "Die verstektydsduur vir afsprake van hierdie dienstipe. U kan onder “Gebruikersure” ’n ander tydsduur vir ’n spesifieke tegnikus instel.",
+          "placeholder": "bv. 60 (minute)"
+        }
+      },
+      "configuredServices": {
+        "title": "Dienste wat opgestel is",
+        "description": "Dienste waarvoor afspraakreëls opgestel is",
+        "empty": "Nog geen dienste opgestel nie",
+        "columns": {
+          "serviceName": "Diensnaam",
+          "duration": "Tydsduur (min)",
+          "withoutContract": "Sonder kontrak",
+          "maxPerDay": "Maksimum per dag"
+        }
+      },
+      "common": {
+        "noLimit": "Geen beperking"
+      },
+      "actions": {
+        "save": "Stoor diensreëls",
+        "savePortalBooking": "Stoor besprekingsinstellings"
+      },
+      "feedback": {
+        "selectServiceError": "Kies ’n diens.",
+        "saveSuccess": "Diensreëls gestoor",
+        "saveError": "Die diensreëls kon nie gestoor word nie.",
+        "deleteSuccess": "Diensreëls geskrap",
+        "deleteError": "Die diensreëls kon nie geskrap word nie.",
+        "portalBookingSaveSuccess": "Besprekingsinstellings vir die kliënteportaal gestoor"
+      },
+      "deleteDialog": {
+        "title": "Skrap diensreëls",
+        "message": "Is u seker u wil die reëls vir {{serviceName}} skrap? Hierdie aksie kan nie ongedaan gemaak word nie."
+      },
+      "portalBooking": {
+        "title": "Besprekings in die kliënteportaal",
+        "description": "Wat kliënte sien wanneer hulle ’n afspraak via die portaal aanvra."
+      },
+      "portalHideContractServices": {
+        "label": "Wys in die kliënteportaal slegs dienste wat vir besprekings opgestel is",
+        "help": "Versteek die dienste wat by kliënte se kontrakte ingesluit is. Die portaal wys dan net die dienste waarvoor u hierbo “Laat besprekings sonder kontrak toe” gekies het."
+      },
+      "portalDefaultService": {
+        "label": "Verstekdiens vir besprekings",
+        "none": "Geen verstekdiens nie — die kliënt kies",
+        "help": "Die diens word vooraf gekies sodat kliënte nie self ’n diens hoef te kies nie. Kies een van die dienste wat u opgestel het. Tot dan is geen diens vooraf gekies nie."
+      },
+      "portalShowServiceRates": {
+        "label": "Wys dienstariewe aan kliënte",
+        "help": "As hierdie opsie gedeaktiveer is, sien kliënte geen dienstariewe wanneer hulle ’n afspraak bespreek nie."
+      }
+    },
+    "exceptions": {
+      "form": {
+        "title": "Voeg uitsondering by",
+        "date": {
+          "label": "Kies datum"
+        },
+        "user": {
+          "label": "Gebruiker (opsioneel – laat leeg vir die hele onderneming)",
+          "placeholder": "Kies gebruiker"
+        },
+        "isAvailable": {
+          "label": "Beskikbaar op hierdie dag"
+        },
+        "reason": {
+          "label": "Rede",
+          "placeholder": "Vakansiedag, verlof, ens."
+        }
+      },
+      "common": {
+        "companyWide": "Hele onderneming"
+      },
+      "actions": {
+        "add": "Voeg uitsondering by"
+      },
+      "list": {
+        "title": "Bestaande uitsonderings",
+        "empty": "Geen uitsonderings opgestel nie",
+        "status": {
+          "available": "Beskikbaar",
+          "unavailable": "Nie beskikbaar nie"
+        }
+      },
+      "feedback": {
+        "selectDateError": "Kies ’n datum.",
+        "addSuccess": "Uitsondering bygevoeg",
+        "addError": "Die uitsondering kon nie bygevoeg word nie.",
+        "deleteSuccess": "Uitsondering geskrap",
+        "deleteError": "Die uitsondering kon nie geskrap word nie."
+      }
+    },
+    "teamsMeetings": {
+      "prerequisites": {
+        "title": "Voorvereistes vir Azure",
+        "description": "Voordat u hierdie funksie aktiveer, moet u die toepassingstoestemming OnlineMeetings.ReadWrite.All verleen en ’n Application Access Policy vir die organiseerder se rekening skep.",
+        "steps": {
+          "toggle": "Wys stappe om Azure op te stel",
+          "step1": {
+            "title": "1. Verleen toepassingstoestemming vir Graph",
+            "item1": "Gaan na Entra admin center → “App registrations”.",
+            "item2": "Kies die toepassing wat hierdie huurder se Teams-integrasie gebruik.",
+            "item3": "Kies “API permissions” → “Add” → “Microsoft Graph” → “Application permissions”.",
+            "item4": "Voeg OnlineMeetings.ReadWrite.All by en verleen administrateurstoestemming."
+          },
+          "step2": {
+            "title": "2. Skep ’n Application Access Policy",
+            "intro": "U moet uitdruklik toelaat dat die toepassing sonder ’n aangemelde gebruiker vergaderings namens die organiseerder se rekening skep.",
+            "note": "Dit kan tot 30 minute duur voordat die beleid in werking tree. Klik daarna op “Verifieer”."
+          }
+        }
+      },
+      "organizer": {
+        "title": "Organiseerder van die vergadering",
+        "label": "Microsoft-objek-ID van die verstekorganiseerder",
+        "help": "Vir goedgekeurde afsprake word Teams-vergaderings namens hierdie Microsoft-gebruiker geskep. Gebruik die Entra-objek-ID. As u ’n UPN gebruik, kan die onlineMeetings-eindpunt van Microsoft Graph ’n 404-fout terugstuur.",
+        "placeholder": "00000000-0000-0000-0000-000000000000"
+      },
+      "actions": {
+        "save": "Stoor",
+        "saving": "Stoor tans...",
+        "verify": "Verifieer",
+        "verifying": "Verifieer tans...",
+        "openRunbook": "Maak die opstellingsgids oop"
+      },
+      "feedback": {
+        "saveSuccess": "Organiseerder van Teams-vergaderings gestoor",
+        "saveError": "Die organiseerder van Teams-vergaderings kon nie gestoor word nie.",
+        "verifySuccess": "Organiseerder van Teams-vergaderings geverifieer",
+        "verifyError": "Die organiseerder van Teams-vergaderings kon nie geverifieer word nie."
+      },
+      "verify": {
+        "valid": "Die Microsoft-organiseerder is suksesvol geverifieer.",
+        "validWithName": "Geverifieerde Microsoft-gebruiker: {{displayName}}.",
+        "reasons": {
+          "eeDisabled": "Verifikasie van Teams-vergaderings is slegs in Pro beskikbaar.",
+          "notConfigured": "Die Teams-integrasie moet aktief wees voordat ’n organiseerder geverifieer kan word.",
+          "userNotFound": "Microsoft kon geen gebruiker vind wat met die ingevoerde organiseerder-ID ooreenstem nie.",
+          "policyMissing": "Die Microsoft-gebruiker bestaan, maar die toegangsbeleid vir toepassings laat nog nie toe dat vergaderings geskep word nie.",
+          "graphError": "Microsoft Graph kon hierdie organiseerder nie op die oomblik verifieer nie."
+        }
+      }
+    }
+  },
+  "entryPopup": {
+    "title": {
+      "appointmentRequest": "Afspraakversoek",
+      "view": "Bekyk inskrywing",
+      "edit": "Wysig inskrywing",
+      "new": "Nuwe inskrywing",
+      "newForWorkItem": "Skeduleer {{name}}"
+    },
+    "alerts": {
+      "privateEntryOnlyCreator": "Hierdie inskrywing is privaat. Slegs die persoon wat dit geskep het, kan die besonderhede bekyk of wysig."
+    },
+    "validation": {
+      "summaryTitle": "Vul die verpligte velde in:",
+      "titleRequiredForAdHoc": "’n Titel word vir ad hoc-inskrywings vereis.",
+      "startRequired": "Begindatum en -tyd",
+      "endRequired": "Einddatum en -tyd",
+      "assigneeRequired": "Minstens een toegewysde gebruiker",
+      "startInvalid": "Die begindatum is ongeldig.",
+      "endInvalid": "Die einddatum is ongeldig.",
+      "endAfterStart": "Die inskrywing moet later eindig as wat dit begin.",
+      "recurrenceIntervalPositive": "Die herhalingsinterval moet ’n positiewe heelgetal wees.",
+      "recurrenceCountPositive": "Die aantal gebeurtenisse moet ’n positiewe heelgetal wees.",
+      "recurrenceEndInvalid": "Die einddatum van die herhaling is ongeldig.",
+      "recurrenceEndAfterStart": "Die einddatum van die herhaling moet ná die begindatum wees."
+    },
+    "fields": {
+      "title": "Titel",
+      "assignedUsers": "Toegewysde gebruikers *",
+      "privateEntry": "Privaat inskrywing (nie vir ander gebruikers sigbaar nie)",
+      "start": "Begin *",
+      "end": "Einde *",
+      "notes": "Notas",
+      "technician": "Tegnikus",
+      "notesPlaceholder": "Enigiets wat die tegnikus moet weet voordat die werk begin",
+      "calendarPersonal": "Persoonlik",
+      "calendarUnavailable": "Groepkalender",
+      "calendar": "Kalender",
+      "assignedUsersOptional": "Toegewysde gebruikers"
+    },
+    "actions": {
+      "cancel": "Kanselleer",
+      "close": "Sluit",
+      "save": "Stoor",
+      "delete": "Skrap inskrywing"
+    },
+    "workItem": {
+      "adHocFallback": "Ad hoc-inskrywing (geen werkitem nie)",
+      "openDetails": "Besonderhede",
+      "loading": "Laai tans die werkitem…",
+      "openTicket": "Maak ondersteuningskaartjie oop",
+      "openTask": "Maak taak oop",
+      "openInteraction": "Maak interaksie oop"
+    },
+    "appointmentRequest": {
+      "approved": {
+        "title": "Goedgekeurde afspraak",
+        "descriptionWithDate": "’n Kliënt het hierdie afspraak aangevra en dit is op {{date}} goedgekeur.",
+        "description": "’n Kliënt het hierdie afspraak aangevra.",
+        "joinTeamsMeeting": "Sluit by Teams-vergadering aan",
+        "downloadRecording": "Laai opname af",
+        "viewTranscript": "Bekyk transkripsie"
+      },
+      "pending": {
+        "title": "Hangende afspraakversoek",
+        "description": "Hierdie afspraakversoek kom van ’n kliënt. U kan dit hieronder goedkeur of afwys."
+      },
+      "declined": {
+        "title": "Afgewese afspraakversoek",
+        "descriptionWithReason": "Hierdie afspraakversoek is afgewys: {{reason}}",
+        "description": "Hierdie afspraakversoek is afgewys."
+      },
+      "cancelled": {
+        "title": "Gekanselleerde afspraakversoek",
+        "description": "Die kliënt het hierdie afspraakversoek gekanselleer."
+      },
+      "requesterInfo": {
+        "title": "Besonderhede van die versoeker",
+        "company": "Onderneming",
+        "name": "Naam",
+        "email": "E-pos",
+        "phone": "Telefoon"
+      },
+      "requestedDateTimeLabel": "Aangevraagde datum en tyd",
+      "assignTechnicianLabel": "Wys tegnikus toe *",
+      "assignTechnicianPlaceholder": "Kies tegnikus",
+      "scheduledDateTimeLabel": "Geskeduleerde datum en tyd",
+      "generateTeamsMeeting": "Skep skakel na Microsoft Teams-vergadering",
+      "noNotes": "Geen notas verskaf nie",
+      "declineReasonLabel": "Rede vir afwysing *",
+      "declineReasonPlaceholder": "Gee ’n rede waarom u hierdie versoek afwys...",
+      "actions": {
+        "approve": "Keur goed",
+        "decline": "Wys af",
+        "confirmDecline": "Bevestig afwysing"
+      },
+      "toasts": {
+        "assignTechnicianRequired": "Wys ’n tegnikus toe.",
+        "approved": "Afspraakversoek goedgekeur",
+        "approveFailed": "Die versoek kon nie goedgekeur word nie.",
+        "declineReasonRequired": "Gee ’n rede vir die afwysing.",
+        "declined": "Afspraakversoek afgewys",
+        "declineFailed": "Die versoek kon nie afgewys word nie."
+      }
+    },
+    "recurrence": {
+      "label": "Herhaling",
+      "intervalLabel": "Herhalingsinterval",
+      "endLabel": "Einde",
+      "endDateLabel": "Einddatum",
+      "occurrencesLabel": "Aantal gebeurtenisse",
+      "workdaysOnly": "Slegs werksdae (Maandag tot Vrydag, vakansiedae uitgesluit)",
+      "options": {
+        "none": "Geen",
+        "daily": "Daagliks",
+        "weekly": "Weekliks",
+        "monthly": "Maandeliks",
+        "yearly": "Jaarliks"
+      },
+      "endOptions": {
+        "never": "Nooit",
+        "date": "Op ’n spesifieke datum",
+        "count": "Ná ’n aantal gebeurtenisse"
+      },
+      "applyDialog": {
+        "title": "Pas wysigings toe",
+        "message": "Kies watter gebeurtenisse u wil bywerk:"
+      }
+    },
+    "delete": {
+      "validationFailed": "Die stelsel kon nie bepaal of die inskrywing geskrap kan word nie. Probeer weer.",
+      "entityFallback": "hierdie skedule-inskrywing",
+      "confirm": "Is u seker u wil hierdie skedule-inskrywing skrap? Hierdie aksie kan nie ongedaan gemaak word nie.",
+      "confirmWithTeamsWarning": "Is u seker u wil hierdie skedule-inskrywing skrap? Hierdie aksie kan nie ongedaan gemaak word nie. Die Microsoft Teams-vergadering sal ook geskrap word.",
+      "scopeDialog": {
+        "title": "Skrap skedule-inskrywing",
+        "message": "Kies watter gebeurtenisse u wil skrap:",
+        "confirm": "Gaan voort"
+      }
+    },
+    "scopeOptions": {
+      "single": "Slegs hierdie gebeurtenis",
+      "future": "Hierdie en toekomstige gebeurtenisse",
+      "all": "Alle gebeurtenisse"
+    },
+    "errors": {
+      "loadWorkItem": "Die werkitem kon nie gelaai word nie."
+    },
+    "teamsMeeting": {
+      "create": "Skep Teams-vergadering",
+      "creating": "Skep tans ’n Teams-vergadering…",
+      "join": "Sluit by Teams-vergadering aan",
+      "created": "Microsoft Teams-vergadering geskep",
+      "createFailed": "Die Teams-vergadering kon nie geskep word nie.",
+      "recurringUnsupported": "U kan Teams-vergaderings slegs by losstaande inskrywings voeg, nie by herhalende reekse nie."
+    },
+    "duration": {
+      "minutes": "{{count}} min",
+      "hours": "{{count}} h",
+      "hoursMinutes": "{{hours}} h {{minutes}} min"
+    }
+  },
+  "actions": {
+    "print": "Druk",
+    "printOptions": "Drukopsies"
+  },
+  "interactionDetails": {
+    "fields": {
+      "client": "Kliënt",
+      "contact": "Kontakpersoon",
+      "duration": "Tydsduur",
+      "endTime": "Eindtyd",
+      "notes": "Notas",
+      "startTime": "Begintyd",
+      "status": "Status",
+      "title": "Titel",
+      "user": "Gebruiker"
+    },
+    "noClient": "Geen kliënt gekoppel nie",
+    "noContact": "Geen kontakpersoon gekoppel nie",
+    "noTitle": "Geen titel",
+    "notAvailable": "Nie beskikbaar nie",
+    "title": "Interaksiebesonderhede",
+    "unknownUser": "Onbekend"
+  },
+  "errors": {
+    "entry": {
+      "notFound": "Skedule-inskrywing nie gevind nie.",
+      "invalid": "Die gekose skedule-inskrywing is ongeldig. Verfris en probeer weer.",
+      "assigneesMissing": "Een of meer van die toegewysde gebruikers kon nie gevind word nie."
+    },
+    "activities": {
+      "otherUserForbidden": "Toegang geweier. U kan nie die aktiwiteite op ’n ander gebruiker se skedule bekyk nie."
+    },
+    "workItem": {
+      "adHocTimesRequired": "’n Begintyd en eindtyd word vir ad hoc-inskrywings vereis.",
+      "typeUnsupported": "Skedulering word nie vir hierdie tipe werkitem ondersteun nie.",
+      "entryOrUserUnavailable": "Die gekose skedule-inskrywing of gebruiker is nie meer beskikbaar nie. Verfris en probeer weer.",
+      "invalid": "Die gekose werkitem is ongeldig. Verfris en probeer weer.",
+      "referenceMissing": "Die gekose werkitem, skedule-inskrywing of toegewysde persoon is nie meer geldig nie. Verfris en probeer weer.",
+      "duplicateEntry": "Hierdie skedule-inskrywing bestaan reeds. Verfris en probeer weer.",
+      "missingField": "’n Verpligte skeduleveld ontbreek.",
+      "missingFieldNamed": "’n Verpligte skeduleveld ontbreek: {{field}}."
+    },
+    "meetingArtifacts": {
+      "meetingIdRequired": "’n Vergadering-ID word vereis.",
+      "refreshPermission": "Toegang geweier: U kan nie opnames van vergaderings verfris nie.",
+      "refreshFailed": "Die opnames van vergaderings kon nie verfris word nie. Probeer weer.",
+      "graphForbidden": "Microsoft Graph het toegang tot die Teams-opname geweier. Gaan die toegangsregte vir opnames na en probeer weer.",
+      "graphNotFound": "Die Teams-opname is nie meer via Microsoft Graph beskikbaar nie.",
+      "graphThrottled": "Microsoft Graph beperk die tempo waarteen opnames afgelaai kan word. Probeer binnekort weer.",
+      "graphHttpStatus": "Microsoft Graph het HTTP {{status}} teruggestuur terwyl die Teams-opname afgelaai is."
+    }
+  },
+  "workItemEditor": {
+    "created": "{{title}} geskeduleer",
+    "updated": "Skedule-inskrywing bygewerk",
+    "deleted": "Skedule-inskrywing geskrap",
+    "createFailed": "Hierdie werk kon nie geskeduleer word nie.",
+    "updateFailed": "Die skedule-inskrywing kon nie bygewerk word nie.",
+    "deleteFailed": "Die skedule-inskrywing kon nie geskrap word nie.",
+    "loadFailed": "Die skedule-inskrywing kon nie gelaai word nie.",
+    "noPermission": "Om werk te skeduleer, het u toestemming nodig om die skedule by te werk."
+  },
+  "sharing": {
+    "levels": {
+      "freeBusy": "Beskikbaar/besig",
+      "read": "Bekyk besonderhede",
+      "edit": "Wysig",
+      "manage": "Bestuur"
+    },
+    "addRecipient": "Voeg ’n persoon of span by",
+    "noRecipients": "Hierdie kalender word nog met niemand gedeel nie.",
+    "unknownRecipient": "Onbekende ontvanger",
+    "removeRecipient": "Verwyder {{name}}",
+    "errors": {
+      "load": "Die instellings vir kalenderdeling kon nie gelaai word nie.",
+      "save": "Die instellings vir kalenderdeling kon nie gestoor word nie."
+    },
+    "shareDialog": {
+      "title": "Deel my kalender",
+      "description": "“Beskikbaar/besig” wys net wanneer u besig is. Met “Bekyk besonderhede” kan ander u inskrywings sien, buiten dié wat privaat is. Met “Wysig” kan hulle ook namens u inskrywings byvoeg en wysig."
+    },
+    "actions": {
+      "cancel": "Kanselleer",
+      "saving": "Stoor tans...",
+      "save": "Stoor"
+    },
+    "settings": {
+      "title": "Kalenderdeling",
+      "description": "Kies watter kollegas en spanne u skedule kan sien en of hulle namens u tyd kan bespreek."
+    }
+  },
+  "groupCalendars": {
+    "errors": {
+      "load": "Die kalender kon nie gelaai word nie.",
+      "nameRequired": "’n Kalendernaam word vereis.",
+      "save": "Die kalender kon nie gestoor word nie."
+    },
+    "dialog": {
+      "manageTitle": "Bestuur groepkalender",
+      "createTitle": "Nuwe groepkalender"
+    },
+    "actions": {
+      "restore": "Herstel",
+      "archive": "Argiveer",
+      "create": "Skep kalender"
+    },
+    "fields": {
+      "name": "Naam",
+      "namePlaceholder": "bv. Wie is op bystand?",
+      "color": "Kleur",
+      "description": "Beskrywing (opsioneel)",
+      "members": "Lede",
+      "creatorNote": "U sal hierdie kalender kan bestuur."
+    }
+  },
+  "ticketDetails": {
+    "title": "Besonderhede van die ondersteuningskaartjie",
+    "numberedTitle": "Ondersteuningskaartjie #{{number}}",
+    "untitled": "Ondersteuningskaartjie sonder titel",
+    "noDescription": "Geen beskrywing",
+    "notAvailable": "Nie beskikbaar nie",
+    "unassigned": "Nie toegewys nie",
+    "fields": {
+      "title": {
+        "label": "Titel"
+      },
+      "description": {
+        "label": "Beskrywing"
+      },
+      "status": {
+        "label": "Status"
+      },
+      "priority": {
+        "label": "Prioriteit"
+      },
+      "board": {
+        "label": "Bord"
+      },
+      "client": {
+        "label": "Kliënt"
+      },
+      "contact": {
+        "label": "Kontakpersoon"
+      },
+      "assignedUser": {
+        "label": "Toegewysde gebruiker"
+      },
+      "entered": {
+        "label": "Ingevoer"
+      },
+      "updated": {
+        "label": "Bygewerk"
+      },
+      "closed": {
+        "label": "Gesluit"
+      }
+    }
+  },
+  "projectTaskDetails": {
+    "title": "Projektaak",
+    "noDescription": "Geen beskrywing",
+    "notAvailable": "Nie beskikbaar nie",
+    "unassigned": "Nie toegewys nie",
+    "untitledItem": "Item sonder titel",
+    "noChecklistItems": "Geen kontrolelysitems nie",
+    "fields": {
+      "description": {
+        "label": "Beskrywing"
+      },
+      "project": {
+        "label": "Projek"
+      },
+      "phase": {
+        "label": "Fase"
+      },
+      "assignedTo": {
+        "label": "Toegewys aan"
+      },
+      "dueDate": {
+        "label": "Sperdatum"
+      },
+      "checklist": {
+        "label": "Kontrolelys"
+      }
+    }
+  },
+  "fallback": {
+    "agentSchedule": "U kan die agent se skedule nou onder “Skedule” bekyk. (agentId: {{agentId}})",
+    "timeEntry": "Bestuur tydinskrywings onder “Skedule”.",
+    "scheduling": "Gaan na “Skedule” om werk te skeduleer."
+  }
+}

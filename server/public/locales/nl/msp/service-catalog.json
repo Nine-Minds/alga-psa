@@ -109,9 +109,6 @@
       "inactive": "Inactief",
       "composite": "Composiet"
     },
-    "actions": {
-      "back": "Terug naar Belastingtarieven"
-    },
     "subtitle": "{{regionCode}} - {{percentage}}%",
     "tabs": {
       "details": "Details",

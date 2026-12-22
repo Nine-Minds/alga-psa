@@ -5,7 +5,7 @@ import { ITicketListItem, ITicketCategory, ITicketListFilters } from '@alga-psa/
 import { IBoard, IUser } from '@alga-psa/types';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Input } from '@alga-psa/ui/components/Input';
+import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import { getCurrentUser } from '@alga-psa/user-composition/actions/userQueryActions';
 import { BoardPicker } from '@alga-psa/ui/components/settings/general/BoardPicker';
 import CategoryPicker from '@alga-psa/tickets/components/CategoryPicker';
@@ -26,6 +26,7 @@ import {
 import { useRouter } from 'next/navigation';
 import { buildCreateTicketHref } from '@alga-psa/tickets/lib/createTicketRoute';
 import { createTicketColumns } from '@alga-psa/tickets/lib';
+import { TICKET_DRAWER_WIDTH } from '@alga-psa/tickets/lib/ticketDrawer';
 import { getTicketingDisplaySettings, type TicketingDisplaySettings } from '@alga-psa/tickets/actions/ticketDisplaySettings';
 import { ITag } from '@alga-psa/types';
 import { findTagsByEntityIds } from '@alga-psa/tags/actions/tagActions';
@@ -46,6 +47,11 @@ interface ClientTicketsProps {
   initialStatuses?: SelectOption[];
   initialPriorities?: SelectOption[];
   initialCategories?: ITicketCategory[];
+  /**
+   * R9: the category list shows a standard category once across ITIL boards, so a ticket can
+   * carry another board's copy of a listed row; the aliases let the row's label resolve.
+   */
+  initialCategoryAliases?: Readonly<Record<string, string>>;
   initialTags?: ITag[];
   initialUsers?: IUser[];
 }
@@ -74,6 +80,7 @@ const MspClientTickets: React.FC<ClientTicketsProps> = ({
   initialStatuses = [],
   initialPriorities = [],
   initialCategories = [],
+  initialCategoryAliases,
   initialTags = [],
   initialUsers = []
 }) => {
@@ -224,7 +231,10 @@ const MspClientTickets: React.FC<ClientTicketsProps> = ({
           initialCategories={ticketData.categories}
           initialLocations={ticketData.locations}
           currentUser={currentUser}
-        />
+        />,
+        undefined,
+        undefined,
+        TICKET_DRAWER_WIDTH
       );
     } catch (error) {
       handleError(error, t('clientTabs.tickets.toasts.openTicketFailed', { defaultValue: 'Failed to open ticket' }));
@@ -311,6 +321,7 @@ const MspClientTickets: React.FC<ClientTicketsProps> = ({
   const columns = useMemo(() =>
     createTicketColumns({
       categories: initialCategories,
+      categoryAliases: initialCategoryAliases,
       boards: initialBoards,
       displaySettings: clientDisplaySettings,
       onTicketClick: handleTicketClick,
@@ -329,7 +340,7 @@ const MspClientTickets: React.FC<ClientTicketsProps> = ({
       }
       const width = CLIENT_LIST_COLUMN_WIDTHS[columnId];
       return width ? { ...column, width } : column;
-    }), [initialCategories, initialBoards, clientDisplaySettings, handleTicketClick, handleTagsChange, locale, dateFormat]);
+    }), [initialCategories, initialCategoryAliases, initialBoards, clientDisplaySettings, handleTicketClick, handleTagsChange, locale, dateFormat]);
 
   // Filter tickets by selected tags
   const filteredTickets = useMemo(() => {
@@ -495,12 +506,13 @@ const MspClientTickets: React.FC<ClientTicketsProps> = ({
 
           <div className="h-6 w-px bg-gray-200 mx-1 shrink-0" />
 
-          <Input
+          <SearchInput
             id="client-tickets-search-input"
             placeholder={t('clientTabs.tickets.filters.searchPlaceholder', { defaultValue: 'Search tickets...' })}
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="h-[38px] min-w-[220px] text-sm"
+            onClear={() => setSearchQuery('')}
+            className="h-[38px] min-w-[220px] text-sm w-full"
             containerClassName="flex-1 min-w-[220px] max-w-[350px]"
           />
 

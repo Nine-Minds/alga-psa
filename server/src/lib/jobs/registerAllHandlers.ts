@@ -19,7 +19,19 @@ import {
   GENERATE_DOCUMENT_PREVIEWS_JOB,
   GenerateDocumentPreviewsJobData,
 } from '@alga-psa/documents/lib/documentPreviewJob';
-import { handleMigrationApplyJob, MigrationApplyJobData } from './handlers/migrationJobHandler';
+import { handleMigrationApplyJob, MigrationApplyJobData } from '@alga-psa/jobs/handlers/migrationApplyHandler';
+import {
+  handleMigrationPrepareJob,
+  MigrationPrepareJobData,
+} from '@alga-psa/jobs/handlers/migrationPrepareHandler';
+import {
+  handleMigrationPullJob,
+  MigrationPullJobData,
+} from '@alga-psa/jobs/handlers/migrationPullHandler';
+import { MIGRATION_PREPARE_JOB, MIGRATION_PULL_JOB } from '@alga-psa/jobs/lib/migrations/migrationJobNames';
+import { startPullRunnerAddressReporting } from '@alga-psa/jobs/lib/migrations/pullRunnerAddress';
+import { handleTenantExportJob, type TenantExportJobData } from '@alga-psa/jobs/handlers/tenantExportHandler';
+import { TENANT_EXPORT_JOB_NAME } from '@alga-psa/jobs/lib/migrations/types';
 import {
   KB_ARTICLE_IMPORT_JOB,
   kbArticleImportHandler,
@@ -49,8 +61,19 @@ import {
   finalizeLinkAcceptedQuoteHandler,
   FinalizeLinkAcceptedQuoteJobData,
 } from './handlers/finalizeLinkAcceptedQuoteHandler';
+import {
+  STORE_CHECKOUT_ACCEPTANCE_RECEIPT_JOB,
+  storeCheckoutAcceptanceReceiptHandler,
+  StoreCheckoutAcceptanceReceiptJobData,
+} from './handlers/storeCheckoutAcceptanceReceiptHandler';
+import {
+  QUOTE_DECISION_MSP_NOTIFICATION_JOB,
+  quoteDecisionMspNotificationHandler,
+  QuoteDecisionMspNotificationJobData,
+} from './handlers/quoteDecisionMspNotificationHandler';
 import { opportunityDisciplineHandler, OpportunityDisciplineJobData } from './handlers/opportunityDisciplineHandler';
 import { opportunityWeeklyDigestHandler, OpportunityWeeklyDigestJobData } from './handlers/opportunityWeeklyDigestHandler';
+import { reportScheduleSendHandler, ReportScheduleSendJobData } from './handlers/reportScheduleSendHandler';
 import { opportunityGeneratorsHandler, OpportunityGeneratorsJobData } from './handlers/opportunityGeneratorsHandler';
 import { InvoiceZipJobHandler, InvoiceZipJobData } from './handlers/invoiceZipHandler';
 import { InvoiceEmailHandler, InvoiceEmailJobData } from './handlers/invoiceEmailHandler';
@@ -73,7 +96,7 @@ import { cleanupTemporaryFormsJob } from '@alga-psa/jobs/handlers/cleanupTempora
 import {
   cleanupAiSessionKeysHandler,
   CleanupAiSessionKeysJobData,
-} from '@alga-psa/jobs/handlers/cleanupAiSessionKeysHandler';
+} from './handlers/cleanupAiSessionKeysHandler';
 import {
   renewMicrosoftCalendarWebhooks,
   verifyGoogleCalendarProvisioning,
@@ -102,6 +125,14 @@ import {
   TELEPHONY_CALL_ARTIFACT_SWEEP_JOB,
 } from '@alga-psa/jobs/handlers/telephonyCallArtifactHandler';
 import {
+  processZoomPhoneEvent, ZoomPhoneEventJobData, ZOOM_PHONE_EVENT_JOB,
+} from '@alga-psa/jobs/handlers/zoomPhoneEventHandler';
+import {
+  recheckDeferredAutoTickets,
+  TelephonyDeferredAutoTicketJobData,
+  TELEPHONY_DEFERRED_AUTO_TICKET_JOB,
+} from '@alga-psa/jobs/handlers/telephonyDeferredAutoTicketHandler';
+import {
   processThreecxCallEvent,
   ThreecxCallEventJobData,
   THREECX_CALL_EVENT_JOB,
@@ -111,6 +142,14 @@ import {
   ThreecxChatJobData,
   THREECX_CHAT_JOB,
 } from '@alga-psa/jobs/handlers/threecxChatHandler';
+import {
+  processYeastarCallEvent,
+  refreshYeastarExtensions,
+  YeastarCallEventJobData,
+  YeastarExtensionRefreshJobData,
+  YEASTAR_CALL_EVENT_JOB,
+  YEASTAR_EXTENSION_REFRESH_JOB,
+} from '@alga-psa/jobs/handlers/yeastarCallEventHandler';
 import {
   syncThreecxPhonebookContactHandler,
   ThreecxPhonebookContactJobData,
@@ -150,6 +189,11 @@ import {
   HUNTRESS_INCIDENT_POLL_JOB,
   RMM_DEVICE_SYNC_JOB,
 } from '@alga-psa/jobs/handlers/rmmAlertPollingHandlers';
+import {
+  RMM_INVENTORY_SYNC_JOB,
+  rmmInventorySyncHandler,
+  RmmInventorySyncJobData,
+} from '@alga-psa/jobs/handlers/rmmInventorySyncHandler';
 import { slaTimerHandler, SlaTimerJobData } from './handlers/slaTimerHandler';
 import { MAINTENANCE_FANOUT_JOB } from './serverMaintenanceJobNames';
 import { prepareMaintenanceRegistry, runMaintenanceJobExclusive } from './runMaintenanceJobExclusive';
@@ -167,6 +211,16 @@ import {
   HUDU_AUTO_SYNC_JOB,
   HuduAutoSyncJobData,
 } from './handlers/huduAutoSyncHandler';
+import {
+  MARKETPLACE_READER_INGEST_JOB,
+  marketplaceReaderIngestHandler,
+  type MarketplaceReaderIngestJobData,
+} from './handlers/marketplaceReaderIngestHandler';
+import {
+  MARKETPLACE_RENEWAL_WINDOW_SCAN_JOB,
+  marketplaceRenewalWindowScanHandler,
+  type MarketplaceRenewalWindowScanJobData,
+} from './handlers/marketplaceRenewalWindowScanHandler';
 import {
   SEARCH_VISIBLE_USER_REINDEX_JOB_NAME,
   searchVisibleUserReindexHandler,
@@ -205,6 +259,11 @@ import {
   CONTRACT_CADENCE_REPLENISHMENT_JOB_NAME,
   replenishContractCadenceServicePeriodsSweep,
 } from './handlers/replenishContractCadenceServicePeriodsHandler';
+import {
+  ALGAPAY_SYNC_JOB,
+  algapaySyncHandler,
+  type AlgaPaySyncJobData,
+} from './handlers/algapaySyncHandler';
 
 /**
  * Options for registering handlers
@@ -276,6 +335,19 @@ export async function registerAllJobHandlers(
       },
       retry: { maxAttempts: 3 },
       timeoutMs: 1800000, // 30 minutes: one sweep across all tenants
+    },
+    registerOpts
+  );
+
+  // Outbound AlgaPay sync engine (shared CE + EE; no-op when unconfigured or unconnected).
+  JobHandlerRegistry.register<AlgaPaySyncJobData & BaseJobData>(
+    {
+      name: ALGAPAY_SYNC_JOB,
+      handler: async (_jobId, data) => {
+        await algapaySyncHandler(data);
+      },
+      retry: { maxAttempts: 1 }, // outbox & cursor replay are self-healing on the next tick
+      timeoutMs: 300000, // 5 minutes
     },
     registerOpts
   );
@@ -423,6 +495,29 @@ export async function registerAllJobHandlers(
     registerOpts
   );
 
+  JobHandlerRegistry.register<StoreCheckoutAcceptanceReceiptJobData & BaseJobData>(
+    {
+      name: STORE_CHECKOUT_ACCEPTANCE_RECEIPT_JOB,
+      handler: async (_jobId, data) => {
+        await storeCheckoutAcceptanceReceiptHandler(data);
+      },
+      retry: { maxAttempts: 3 },
+      timeoutMs: 300000, // PDF render
+    },
+    registerOpts
+  );
+
+  JobHandlerRegistry.register<QuoteDecisionMspNotificationJobData & BaseJobData>(
+    {
+      name: QUOTE_DECISION_MSP_NOTIFICATION_JOB,
+      handler: async (_jobId, data) => {
+        await quoteDecisionMspNotificationHandler(data);
+      },
+      retry: { maxAttempts: 3 },
+    },
+    registerOpts
+  );
+
   JobHandlerRegistry.register<OpportunityDisciplineJobData & BaseJobData>(
     {
       name: 'opportunity-discipline',
@@ -450,6 +545,22 @@ export async function registerAllJobHandlers(
     registerOpts
   );
 
+  // One send of one report schedule. maxAttempts 1 on purpose: the handler
+  // records its own failure on the schedule (and auto-pauses past the
+  // threshold), so a runner retry would re-render and re-mail an already
+  // delivered report rather than fix anything.
+  JobHandlerRegistry.register<ReportScheduleSendJobData & BaseJobData>(
+    {
+      name: 'report-schedule-send',
+      handler: async (_jobId, data) => {
+        await reportScheduleSendHandler(data);
+      },
+      retry: { maxAttempts: 1 },
+      timeoutMs: 300000, // PDF render + SMTP
+    },
+    registerOpts
+  );
+
 
   // ============================================================================
   // ASSET & IMPORT HANDLERS
@@ -469,6 +580,50 @@ export async function registerAllJobHandlers(
     registerOpts
   );
 
+  // AMP migration preparation: convert, validate and store a job's package.
+  // The CPU-bound half runs in a worker thread inside this handler, so a
+  // pg-boss host keeps answering health checks while it works. Retries are
+  // safe: an already-prepared job is a no-op and a crashed one restarts from
+  // its stored source files.
+  JobHandlerRegistry.register<MigrationPrepareJobData & BaseJobData>(
+    {
+      name: MIGRATION_PREPARE_JOB,
+      handler: async (jobId, data) => {
+        await handleMigrationPrepareJob(jobId, data);
+      },
+      retry: { maxAttempts: 3 },
+      timeoutMs: 4 * 60 * 60 * 1000, // conversion of the largest allowed source, with room
+    },
+    registerOpts
+  );
+
+  // AMP migration pull: copying a source system's records into the job's
+  // source files. In Community there is no Temporal worker, so pg-boss runs it
+  // inside this process; the work is streamed and I/O-bound, which is the only
+  // protection that gives (NFR3). Retries are safe and are how a pull resumes:
+  // it continues from its checkpoint and never re-stores a part.
+  JobHandlerRegistry.register<MigrationPullJobData & BaseJobData>(
+    {
+      name: MIGRATION_PULL_JOB,
+      handler: async (jobId, data) => {
+        await handleMigrationPullJob(jobId, data);
+      },
+      retry: { maxAttempts: 3 },
+      // A pull has no total limit of its own (FR25); the idle timeout inside
+      // the handler is what ends one that has stopped making progress. This is
+      // the host's own ceiling, generous enough for a large account.
+      timeoutMs: 12 * 60 * 60 * 1000,
+    },
+    registerOpts
+  );
+  // In Community this process is the pull runner, so it is the one whose
+  // outbound address the Connect tab must show (FR34). In Enterprise the
+  // Temporal worker reports its own and this never runs, because the server
+  // never executes the pull there.
+  if (!includeEnterprise) {
+    startPullRunnerAddressReporting({ runnerKind: 'server' });
+  }
+
   // AMP migration apply handler. Retries are safe by construction: the
   // identity ledger skips every record already applied under its source key.
   JobHandlerRegistry.register<MigrationApplyJobData & BaseJobData>(
@@ -478,7 +633,27 @@ export async function registerAllJobHandlers(
         await handleMigrationApplyJob({ id: jobId, data } as any);
       },
       retry: { maxAttempts: 3 },
-      timeoutMs: 3600000, // 1 hour for large packages
+      // Community pg-boss expiry. The largest CSV import a screen may start takes about an hour.
+      timeoutMs: 4 * 60 * 60 * 1000,
+      workflowExecutionTimeoutMs: 13 * 60 * 60 * 1000, // three four-hour activities plus retry backoff
+    },
+    registerOpts
+  );
+
+  // Self-serve tenant data export. Community runs it here, under pg-boss;
+  // Enterprise runs the same handler in the Temporal worker and reads only the
+  // budgets below. Not retried by pg-boss: a failed attempt has recorded its
+  // reason and freed the per-tenant slot, and a server that died under an
+  // export is reported to the admin, who runs it again.
+  JobHandlerRegistry.register<TenantExportJobData & BaseJobData>(
+    {
+      name: TENANT_EXPORT_JOB_NAME,
+      handler: async (jobId, data) => {
+        await handleTenantExportJob({ id: jobId, data } as any);
+      },
+      retry: { maxAttempts: 1 },
+      timeoutMs: 2 * 60 * 60 * 1000, // a whole book of business with files
+      workflowExecutionTimeoutMs: 7 * 60 * 60 * 1000, // three two-hour activities plus retry backoff
     },
     registerOpts
   );
@@ -659,6 +834,43 @@ export async function registerAllJobHandlers(
       registerOpts
     );
 
+    // Marketplace reader ingestion (EE-only, dark posture: no recurring schedule;
+    // runs only when explicitly invoked for a configured connection & source).
+    JobHandlerRegistry.register<MarketplaceReaderIngestJobData & BaseJobData>(
+      {
+        name: MARKETPLACE_READER_INGEST_JOB,
+        handler: async (jobId, data) => {
+          await marketplaceReaderIngestHandler(jobId, data);
+        },
+        retry: { maxAttempts: 1 }, // runner owns bounded retryable backoff & checkpoint resume
+        timeoutMs: 600000, // 10 minutes
+      },
+      registerOpts
+    );
+
+    // Register the EE marketplace spreadsheet applier for pg-boss/server-side
+    // migration apply runs without statically pulling ee/server/src into @alga-psa/jobs.
+    void import('@enterprise/lib/integrations/marketplace/spreadsheetImportWorkerRegistration').catch(
+      (error) => {
+        logger.warn('Failed to register marketplace spreadsheet applier', { error });
+      }
+    );
+
+    // Marketplace subscription renewal-window scan (EE-only; runs on the
+    // maintenance-fanout:marketplace-renewal-window-scan schedule across tenants
+    // with active renewal rules or pending renewal-window occurrences).
+    JobHandlerRegistry.register<MarketplaceRenewalWindowScanJobData & BaseJobData>(
+      {
+        name: MARKETPLACE_RENEWAL_WINDOW_SCAN_JOB,
+        handler: async (_jobId, data) => {
+          await marketplaceRenewalWindowScanHandler(data);
+        },
+        retry: { maxAttempts: 1 }, // occurrence persistence & delivery are self-healing on the next tick
+        timeoutMs: 300000, // 5 minutes
+      },
+      registerOpts
+    );
+
     JobHandlerRegistry.register<ExtensionScheduledInvocationJobData & BaseJobData>(
       {
         name: 'extension-scheduled-invocation',
@@ -791,6 +1003,30 @@ export async function registerAllJobHandlers(
       registerOpts
     );
 
+    JobHandlerRegistry.register<ZoomPhoneEventJobData & BaseJobData>(
+      {
+        name: ZOOM_PHONE_EVENT_JOB,
+        handler: async (_jobId, data) => {
+          await processZoomPhoneEvent(data);
+        },
+        retry: { maxAttempts: 3 },
+      },
+      registerOpts
+    );
+
+    // The automatic ticket a technician's claim deferred: created here if they
+    // never finished the quick call form, so no call ends without a ticket.
+    JobHandlerRegistry.register<TelephonyDeferredAutoTicketJobData & BaseJobData>(
+      {
+        name: TELEPHONY_DEFERRED_AUTO_TICKET_JOB,
+        handler: async (_jobId, data) => {
+          await recheckDeferredAutoTickets(data);
+        },
+        retry: { maxAttempts: 2 },
+      },
+      registerOpts
+    );
+
     // 3CX Call Control events (ring/connect/end) forwarded by the Temporal
     // worker's socket consumer; the incoming-call card is the only consumer.
     JobHandlerRegistry.register<ThreecxCallEventJobData & BaseJobData>(
@@ -800,6 +1036,30 @@ export async function registerAllJobHandlers(
           await processThreecxCallEvent(data);
         },
         retry: { maxAttempts: 1 },
+      },
+      registerOpts
+    );
+
+    // Yeastar Webhook Event Push: ring-time card events (30011) and the daily
+    // extension-map refresh the webhook asks for when the map goes stale.
+    JobHandlerRegistry.register<YeastarCallEventJobData & BaseJobData>(
+      {
+        name: YEASTAR_CALL_EVENT_JOB,
+        handler: async (_jobId, data) => {
+          await processYeastarCallEvent(data);
+        },
+        retry: { maxAttempts: 1 },
+      },
+      registerOpts
+    );
+
+    JobHandlerRegistry.register<YeastarExtensionRefreshJobData & BaseJobData>(
+      {
+        name: YEASTAR_EXTENSION_REFRESH_JOB,
+        handler: async (_jobId, data) => {
+          await refreshYeastarExtensions(data);
+        },
+        retry: { maxAttempts: 2 },
       },
       registerOpts
     );
@@ -978,6 +1238,21 @@ export async function registerAllJobHandlers(
     registerOpts
   );
 
+  // One job for every whole-fleet inventory sync kind (software, patches),
+  // scheduled on demand by the Fleet Compliance trigger actions.
+  JobHandlerRegistry.register<RmmInventorySyncJobData & BaseJobData>(
+    {
+      name: RMM_INVENTORY_SYNC_JOB,
+      handler: async (jobId, data) => {
+        await rmmInventorySyncHandler(jobId, data);
+      },
+      // The walk is idempotent (upserts), so one retry is worth the lost provider traffic.
+      retry: { maxAttempts: 2 },
+      timeoutMs: 1800000,
+    },
+    registerOpts
+  );
+
   JobHandlerRegistry.register<HuntressIncidentPollJobData & BaseJobData>(
     {
       name: HUNTRESS_INCIDENT_POLL_JOB,
@@ -1058,7 +1333,10 @@ export function getAvailableJobHandlers(): string[] {
     'generate-invoice',
     'invoice_zip',
     'invoice_email',
+    ALGAPAY_SYNC_JOB,
     FINALIZE_LINK_ACCEPTED_QUOTE_JOB,
+    STORE_CHECKOUT_ACCEPTANCE_RECEIPT_JOB,
+    QUOTE_DECISION_MSP_NOTIFICATION_JOB,
     PROJECT_DATE_READINESS_JOB,
     // Credits
     'expired-credits',
@@ -1094,7 +1372,7 @@ export function getAvailableJobHandlers(): string[] {
       process.env.EDITION === 'enterprise'
       || process.env.EDITION === 'ee'
       || process.env.NEXT_PUBLIC_EDITION === 'enterprise'
-        ? ['renew-teams-meeting-artifact-subscriptions', 'process-teams-meeting-artifact-notification', 'renew-telephony-call-subscriptions', 'process-telephony-call-notification', 'process-telephony-canonical-call', TELEPHONY_CALL_ARTIFACT_SWEEP_JOB, THREECX_CALL_EVENT_JOB, THREECX_CHAT_JOB, THREECX_PHONEBOOK_CONTACT_JOB]
+        ? ['renew-teams-meeting-artifact-subscriptions', 'process-teams-meeting-artifact-notification', 'renew-telephony-call-subscriptions', 'process-telephony-call-notification', 'process-telephony-canonical-call', TELEPHONY_CALL_ARTIFACT_SWEEP_JOB, ZOOM_PHONE_EVENT_JOB, TELEPHONY_DEFERRED_AUTO_TICKET_JOB, THREECX_CALL_EVENT_JOB, THREECX_CHAT_JOB, THREECX_PHONEBOOK_CONTACT_JOB, YEASTAR_CALL_EVENT_JOB, YEASTAR_EXTENSION_REFRESH_JOB]
         : []
     ),
     // SLA
@@ -1104,7 +1382,7 @@ export function getAvailableJobHandlers(): string[] {
       process.env.EDITION === 'enterprise'
       || process.env.EDITION === 'ee'
       || process.env.NEXT_PUBLIC_EDITION === 'enterprise'
-        ? ['cleanup-ai-session-keys', 'workflow-quota-resume-scan', 'accounting-sync-cycle']
+        ? ['cleanup-ai-session-keys', 'workflow-quota-resume-scan', 'accounting-sync-cycle', MARKETPLACE_READER_INGEST_JOB, MARKETPLACE_RENEWAL_WINDOW_SCAN_JOB]
         : []
     ),
   ];

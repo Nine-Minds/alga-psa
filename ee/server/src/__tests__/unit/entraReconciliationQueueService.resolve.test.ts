@@ -15,11 +15,98 @@ vi.mock('@ee/lib/integrations/entra/sync/contactLinkRepository', () => ({
   upsertEntraContactLinkActive: upsertEntraContactLinkActiveMock,
 }));
 
-vi.mock('@alga-psa/shared/models/contactModel', () => ({
-  ContactModel: {
-    createContact: createContactMock,
-  },
+vi.mock('@alga-psa/shared/models/contactCreateCommand', () => ({
+  createContactAs: createContactMock,
 }));
+
+const actor = { user_id: 'resolver-117', user_type: 'internal', tenant: 'tenant-117' } as any;
+
+interface QueueHarnessConfig {
+  queueRow: Record<string, unknown> | null;
+  mappingRow?: Record<string, unknown> | null;
+  identityLinkRow?: Record<string, unknown> | null;
+  contactRow?: Record<string, unknown> | null;
+  contactActiveLinkRow?: Record<string, unknown> | null;
+}
+
+function buildQueueTrxHarness(config: QueueHarnessConfig) {
+  const queueUpdateMock = vi.fn(async () => 1);
+  const mappingRow =
+    config.mappingRow === undefined && config.queueRow
+      ? {
+          mapping_id: 'mapping-default',
+          managed_tenant_id: config.queueRow.managed_tenant_id ?? 'managed-default',
+          client_id: config.queueRow.client_id,
+          revision: 1,
+        }
+      : config.mappingRow;
+
+  const trxMock = Object.assign(
+    vi.fn((table: string) => {
+      if (table === 'entra_contact_reconciliation_queue') {
+        const chain: any = {
+          forUpdate: vi.fn(() => chain),
+          first: vi.fn(async () => config.queueRow),
+          update: queueUpdateMock,
+        };
+        return withTenantScope({
+          where: vi.fn(() => chain),
+        });
+      }
+
+      if (table.startsWith('entra_client_tenant_mappings')) {
+        const query: any = {
+          select: vi.fn(() => query),
+          join: vi.fn(() => query),
+          andWhere: vi.fn(() => query),
+          first: vi.fn(async () => mappingRow ?? undefined),
+        };
+        return withTenantScope({
+          where: vi.fn(() => query),
+        });
+      }
+
+      if (table === 'entra_contact_links') {
+        return withTenantScope({
+          where: vi.fn((filter: Record<string, unknown>) => {
+            const chain: any = {
+              forUpdate: vi.fn(() => chain),
+              first: vi.fn(async () => {
+                if ('contact_name_id' in filter) {
+                  return config.contactActiveLinkRow ?? undefined;
+                }
+                return config.identityLinkRow ?? undefined;
+              }),
+            };
+            return chain;
+          }),
+        });
+      }
+
+      if (table === 'contacts') {
+        return withTenantScope({
+          where: vi.fn(() => ({
+            first: vi.fn(async () => config.contactRow ?? undefined),
+          })),
+        });
+      }
+
+      throw new Error(`Unexpected table ${table}`);
+    }),
+    {
+      fn: { now: vi.fn(() => 'db-now') },
+      raw: vi.fn((sql: string, args: unknown[]) => ({ sql, args })),
+    }
+  ) as any;
+
+  createTenantKnexMock.mockResolvedValue({
+    knex: {
+      transaction: vi.fn(async (cb: (trx: typeof trxMock) => Promise<unknown>) => cb(trxMock)),
+    },
+  });
+
+  return { trxMock, queueUpdateMock };
+}
 
 describe('reconciliationQueueService resolve flows', () => {
   beforeEach(() => {
@@ -32,55 +119,28 @@ describe('reconciliationQueueService resolve flows', () => {
     upsertEntraContactLinkActiveMock.mockResolvedValue(undefined);
   });
 
-  it('T116: resolving queue to existing contact links identity and marks queue item resolved', async () => {
-    const queueFirstMock = vi.fn(async () => ({
-      queue_item_id: 'queue-116',
-      managed_tenant_id: 'managed-116',
-      client_id: 'client-116',
-      entra_tenant_id: 'entra-tenant-116',
-      entra_object_id: 'entra-object-116',
-      user_principal_name: 'user116@example.com',
-      display_name: 'User 116',
-      email: 'user116@example.com',
-      status: 'open',
-    }));
-    const queueUpdateMock = vi.fn(async () => 1);
-    const contactFirstMock = vi.fn(async () => ({
-      contact_name_id: 'contact-116',
-      client_id: 'client-116',
-    }));
-
-    const trxMock = Object.assign(
-      vi.fn((table: string) => {
-        if (table === 'entra_contact_reconciliation_queue') {
-          return withTenantScope({
-            where: vi.fn(() => ({
-              first: queueFirstMock,
-              update: queueUpdateMock,
-            })),
-          });
-        }
-
-        if (table === 'contacts') {
-          return withTenantScope({
-            where: vi.fn(() => ({
-              first: contactFirstMock,
-            })),
-          });
-        }
-
-        throw new Error(`Unexpected table ${table}`);
-      }),
-      {
-        fn: {
-          now: vi.fn(() => 'db-now'),
-        },
-      }
-    ) as any;
-
-    createTenantKnexMock.mockResolvedValue({
-      knex: {
-        transaction: vi.fn(async (cb: (trx: typeof trxMock) => Promise<unknown>) => cb(trxMock)),
+  it('T116: resolving queue to existing contact links identity with validated mapping context and resolves queue item', async () => {
+    const { queueUpdateMock } = buildQueueTrxHarness({
+      queueRow: {
+        queue_item_id: 'queue-116',
+        managed_tenant_id: 'managed-116',
+        client_id: 'client-116',
+        entra_tenant_id: 'entra-tenant-116',
+        entra_object_id: 'entra-object-116',
+        user_principal_name: 'user116@example.com',
+        display_name: 'User 116',
+        email: 'user116@example.com',
+        status: 'open',
+      },
+      mappingRow: {
+        mapping_id: 'mapping-116',
+        managed_tenant_id: 'managed-116',
+        client_id: 'client-116',
+        revision: 3,
+      },
+      contactRow: {
+        contact_name_id: 'contact-116',
+        client_id: 'client-116',
       },
     });
 
@@ -104,6 +164,10 @@ describe('reconciliationQueueService resolve flows', () => {
         tenantId: 'tenant-116',
         clientId: 'client-116',
         contactNameId: 'contact-116',
+        managedTenantId: 'managed-116',
+        mappingId: 'mapping-116',
+        expectedMappingRevision: 3,
+        expectedPriorClientId: null,
         user: expect.objectContaining({
           entraTenantId: 'entra-tenant-116',
           entraObjectId: 'entra-object-116',
@@ -121,46 +185,27 @@ describe('reconciliationQueueService resolve flows', () => {
     );
   });
 
-  it('T117: resolving queue to new contact creates contact, links identity, and resolves queue', async () => {
-    const queueFirstMock = vi.fn(async () => ({
-      queue_item_id: 'queue-117',
-      managed_tenant_id: 'managed-117',
-      client_id: 'client-117',
-      entra_tenant_id: 'entra-tenant-117',
-      entra_object_id: 'entra-object-117',
-      user_principal_name: 'user117@example.com',
-      display_name: 'User 117',
-      email: 'USER117@EXAMPLE.COM',
-      status: 'open',
-    }));
-    const queueUpdateMock = vi.fn(async () => 1);
-    createContactMock.mockResolvedValue({ contact_name_id: 'contact-117' });
-
-    const trxMock = Object.assign(
-      vi.fn((table: string) => {
-        if (table === 'entra_contact_reconciliation_queue') {
-          return withTenantScope({
-            where: vi.fn(() => ({
-              first: queueFirstMock,
-              update: queueUpdateMock,
-            })),
-          });
-        }
-
-        throw new Error(`Unexpected table ${table}`);
-      }),
-      {
-        fn: {
-          now: vi.fn(() => 'db-now'),
-        },
-      }
-    ) as any;
-
-    createTenantKnexMock.mockResolvedValue({
-      knex: {
-        transaction: vi.fn(async (cb: (trx: typeof trxMock) => Promise<unknown>) => cb(trxMock)),
+  it('T117: resolving queue to new contact creates contact, links identity with mapping guard, and resolves queue', async () => {
+    const { queueUpdateMock } = buildQueueTrxHarness({
+      queueRow: {
+        queue_item_id: 'queue-117',
+        managed_tenant_id: 'managed-117',
+        client_id: 'client-117',
+        entra_tenant_id: 'entra-tenant-117',
+        entra_object_id: 'entra-object-117',
+        user_principal_name: 'user117@example.com',
+        display_name: 'User 117',
+        email: 'USER117@EXAMPLE.COM',
+        status: 'open',
+      },
+      mappingRow: {
+        mapping_id: 'mapping-117',
+        managed_tenant_id: 'managed-117',
+        client_id: 'client-117',
+        revision: 2,
       },
     });
+    createContactMock.mockResolvedValue({ contact_name_id: 'contact-117' });
 
     const { resolveEntraQueueToNewContact } = await import(
       '@ee/lib/integrations/entra/reconciliationQueueService'
@@ -168,6 +213,7 @@ describe('reconciliationQueueService resolve flows', () => {
     const result = await resolveEntraQueueToNewContact({
       tenantId: 'tenant-117',
       queueItemId: 'queue-117',
+      actor,
       resolvedBy: 'resolver-117',
     });
 
@@ -175,14 +221,18 @@ describe('reconciliationQueueService resolve flows', () => {
       queueItemId: 'queue-117',
       contactNameId: 'contact-117',
     });
+    expect(createContactMock).toHaveBeenCalledTimes(1);
     expect(createContactMock).toHaveBeenCalledWith(
+      expect.anything(),
       expect.objectContaining({
-        full_name: 'User 117',
-        email: 'user117@example.com',
-        client_id: 'client-117',
-      }),
-      'tenant-117',
-      expect.anything()
+        tenant: 'tenant-117',
+        actor,
+        input: expect.objectContaining({
+          full_name: 'User 117',
+          email: 'user117@example.com',
+          client_id: 'client-117',
+        }),
+      })
     );
     expect(upsertEntraContactLinkActiveMock).toHaveBeenCalledWith(
       expect.anything(),
@@ -190,6 +240,9 @@ describe('reconciliationQueueService resolve flows', () => {
         tenantId: 'tenant-117',
         clientId: 'client-117',
         contactNameId: 'contact-117',
+        managedTenantId: 'managed-117',
+        mappingId: 'mapping-117',
+        expectedMappingRevision: 2,
         user: expect.objectContaining({
           entraTenantId: 'entra-tenant-117',
           entraObjectId: 'entra-object-117',
@@ -207,56 +260,56 @@ describe('reconciliationQueueService resolve flows', () => {
     );
   });
 
+  it('resolve-new: a refused create (no contact:create, or client out of scope) writes no link and resolves no queue item', async () => {
+    const { queueUpdateMock } = buildQueueTrxHarness({
+      queueRow: {
+        queue_item_id: 'queue-119',
+        managed_tenant_id: 'managed-119',
+        client_id: 'client-119',
+        entra_tenant_id: 'entra-tenant-119',
+        entra_object_id: 'entra-object-119',
+        user_principal_name: 'user119@example.com',
+        display_name: 'User 119',
+        email: 'user119@example.com',
+        status: 'open',
+      },
+    });
+    createContactMock.mockRejectedValue(new Error('Permission denied: Cannot create contacts'));
+
+    const { resolveEntraQueueToNewContact } = await import(
+      '@ee/lib/integrations/entra/reconciliationQueueService'
+    );
+
+    await expect(
+      resolveEntraQueueToNewContact({
+        tenantId: 'tenant-119',
+        queueItemId: 'queue-119',
+        actor: { user_id: 'no-create', user_type: 'internal', tenant: 'tenant-119' } as any,
+        resolvedBy: 'no-create',
+      })
+    ).rejects.toThrow('Permission denied: Cannot create contacts');
+
+    expect(createContactMock).toHaveBeenCalledTimes(1);
+    expect(upsertEntraContactLinkActiveMock).not.toHaveBeenCalled();
+    expect(queueUpdateMock).not.toHaveBeenCalled();
+  });
+
   it('T118: resolve-to-existing rejects cross-client and cross-tenant contact targets', async () => {
-    const queueFirstCrossClientMock = vi.fn(async () => ({
-      queue_item_id: 'queue-118-a',
-      managed_tenant_id: 'managed-118',
-      client_id: 'client-a',
-      entra_tenant_id: 'entra-tenant-118',
-      entra_object_id: 'entra-object-118',
-      user_principal_name: 'user118@example.com',
-      display_name: 'User 118',
-      email: 'user118@example.com',
-      status: 'open',
-    }));
-    const contactFirstCrossClientMock = vi.fn(async () => ({
-      contact_name_id: 'contact-118',
-      client_id: 'client-b',
-    }));
-
-    const crossClientTrxMock = Object.assign(
-      vi.fn((table: string) => {
-        if (table === 'entra_contact_reconciliation_queue') {
-          return withTenantScope({
-            where: vi.fn(() => ({
-              first: queueFirstCrossClientMock,
-              update: vi.fn(async () => 1),
-            })),
-          });
-        }
-
-        if (table === 'contacts') {
-          return withTenantScope({
-            where: vi.fn(() => ({
-              first: contactFirstCrossClientMock,
-            })),
-          });
-        }
-
-        throw new Error(`Unexpected table ${table}`);
-      }),
-      {
-        fn: {
-          now: vi.fn(() => 'db-now'),
-        },
-      }
-    ) as any;
-
-    createTenantKnexMock.mockResolvedValue({
-      knex: {
-        transaction: vi.fn(async (cb: (trx: typeof crossClientTrxMock) => Promise<unknown>) =>
-          cb(crossClientTrxMock)
-        ),
+    buildQueueTrxHarness({
+      queueRow: {
+        queue_item_id: 'queue-118-a',
+        managed_tenant_id: 'managed-118',
+        client_id: 'client-a',
+        entra_tenant_id: 'entra-tenant-118',
+        entra_object_id: 'entra-object-118',
+        user_principal_name: 'user118@example.com',
+        display_name: 'User 118',
+        email: 'user118@example.com',
+        status: 'open',
+      },
+      contactRow: {
+        contact_name_id: 'contact-118',
+        client_id: 'client-b',
       },
     });
 
@@ -272,53 +325,19 @@ describe('reconciliationQueueService resolve flows', () => {
       })
     ).rejects.toThrow('Queue item and contact belong to different clients.');
 
-    const queueFirstCrossTenantMock = vi.fn(async () => ({
-      queue_item_id: 'queue-118-b',
-      managed_tenant_id: 'managed-118',
-      client_id: 'client-118',
-      entra_tenant_id: 'entra-tenant-118',
-      entra_object_id: 'entra-object-118',
-      user_principal_name: 'user118@example.com',
-      display_name: 'User 118',
-      email: 'user118@example.com',
-      status: 'open',
-    }));
-    const contactFirstCrossTenantMock = vi.fn(async () => null);
-
-    const crossTenantTrxMock = Object.assign(
-      vi.fn((table: string) => {
-        if (table === 'entra_contact_reconciliation_queue') {
-          return withTenantScope({
-            where: vi.fn(() => ({
-              first: queueFirstCrossTenantMock,
-              update: vi.fn(async () => 1),
-            })),
-          });
-        }
-
-        if (table === 'contacts') {
-          return withTenantScope({
-            where: vi.fn(() => ({
-              first: contactFirstCrossTenantMock,
-            })),
-          });
-        }
-
-        throw new Error(`Unexpected table ${table}`);
-      }),
-      {
-        fn: {
-          now: vi.fn(() => 'db-now'),
-        },
-      }
-    ) as any;
-
-    createTenantKnexMock.mockResolvedValue({
-      knex: {
-        transaction: vi.fn(async (cb: (trx: typeof crossTenantTrxMock) => Promise<unknown>) =>
-          cb(crossTenantTrxMock)
-        ),
+    buildQueueTrxHarness({
+      queueRow: {
+        queue_item_id: 'queue-118-b',
+        managed_tenant_id: 'managed-118',
+        client_id: 'client-118',
+        entra_tenant_id: 'entra-tenant-118',
+        entra_object_id: 'entra-object-118',
+        user_principal_name: 'user118@example.com',
+        display_name: 'User 118',
+        email: 'user118@example.com',
+        status: 'open',
       },
+      contactRow: null,
     });
 
     await expect(
@@ -330,5 +349,219 @@ describe('reconciliationQueueService resolve flows', () => {
     ).rejects.toThrow('Contact does not exist for this tenant.');
 
     expect(upsertEntraContactLinkActiveMock).not.toHaveBeenCalled();
+  });
+
+  it('F030: rejects resolve-existing when mapping is obsolete, revision is stale, owner is foreign, or target contact is linked elsewhere', async () => {
+    const { resolveEntraQueueToExistingContact } = await import(
+      '@ee/lib/integrations/entra/reconciliationQueueService'
+    );
+
+    const baseQueueRow = {
+      queue_item_id: 'queue-f30',
+      managed_tenant_id: 'managed-1',
+      client_id: 'client-a',
+      entra_tenant_id: 'entra-tenant-1',
+      entra_object_id: 'entra-object-1',
+      user_principal_name: 'user@example.com',
+      display_name: 'User',
+      email: 'user@example.com',
+      status: 'open',
+      payload: { reason: 'multiple_email_matches', mappingRevision: 2 },
+    };
+
+    // 1. Missing/inactive mapping -> OBSOLETE_MAPPING
+    buildQueueTrxHarness({ queueRow: baseQueueRow, mappingRow: null });
+    await expect(
+      resolveEntraQueueToExistingContact({
+        tenantId: 'tenant-1',
+        queueItemId: 'queue-f30',
+        contactNameId: 'contact-a',
+      })
+    ).rejects.toMatchObject({ code: 'OBSOLETE_MAPPING' });
+
+    // 2. Stale mapping revision -> STALE_MAPPING_REVISION
+    buildQueueTrxHarness({
+      queueRow: baseQueueRow,
+      mappingRow: { mapping_id: 'm1', managed_tenant_id: 'managed-1', client_id: 'client-a', revision: 5 },
+    });
+    await expect(
+      resolveEntraQueueToExistingContact({
+        tenantId: 'tenant-1',
+        queueItemId: 'queue-f30',
+        contactNameId: 'contact-a',
+      })
+    ).rejects.toMatchObject({ code: 'STALE_MAPPING_REVISION' });
+
+    // 3. Identity owned by sibling client -> FOREIGN_OWNER
+    buildQueueTrxHarness({
+      queueRow: baseQueueRow,
+      mappingRow: { mapping_id: 'm1', managed_tenant_id: 'managed-1', client_id: 'client-a', revision: 2 },
+      identityLinkRow: {
+        link_id: 'l-foreign',
+        client_id: 'client-b',
+        contact_name_id: 'contact-b',
+        is_active: true,
+        link_status: 'active',
+      },
+    });
+    await expect(
+      resolveEntraQueueToExistingContact({
+        tenantId: 'tenant-1',
+        queueItemId: 'queue-f30',
+        contactNameId: 'contact-a',
+      })
+    ).rejects.toMatchObject({ code: 'FOREIGN_OWNER' });
+
+    // 4. Target contact already actively linked to a different Entra identity -> CONTACT_ALREADY_LINKED
+    buildQueueTrxHarness({
+      queueRow: baseQueueRow,
+      mappingRow: { mapping_id: 'm1', managed_tenant_id: 'managed-1', client_id: 'client-a', revision: 2 },
+      contactRow: { contact_name_id: 'contact-a', client_id: 'client-a' },
+      contactActiveLinkRow: {
+        link_id: 'l-other',
+        entra_tenant_id: 'entra-tenant-1',
+        entra_object_id: 'other-entra-object',
+      },
+    });
+    await expect(
+      resolveEntraQueueToExistingContact({
+        tenantId: 'tenant-1',
+        queueItemId: 'queue-f30',
+        contactNameId: 'contact-a',
+      })
+    ).rejects.toMatchObject({ code: 'CONTACT_ALREADY_LINKED' });
+
+    expect(upsertEntraContactLinkActiveMock).not.toHaveBeenCalled();
+  });
+
+  it('F030: rejects resolve-new when identity is already actively linked or owned by another client before calling createContactAs', async () => {
+    const { resolveEntraQueueToNewContact } = await import(
+      '@ee/lib/integrations/entra/reconciliationQueueService'
+    );
+
+    const baseQueueRow = {
+      queue_item_id: 'queue-new-f30',
+      managed_tenant_id: 'managed-1',
+      client_id: 'client-a',
+      entra_tenant_id: 'entra-tenant-1',
+      entra_object_id: 'entra-object-1',
+      user_principal_name: 'user@example.com',
+      display_name: 'User',
+      email: 'user@example.com',
+      status: 'open',
+    };
+
+    buildQueueTrxHarness({
+      queueRow: baseQueueRow,
+      identityLinkRow: {
+        link_id: 'l-existing',
+        client_id: 'client-a',
+        contact_name_id: 'contact-existing',
+        is_active: true,
+        link_status: 'active',
+      },
+    });
+
+    await expect(
+      resolveEntraQueueToNewContact({
+        tenantId: 'tenant-1',
+        queueItemId: 'queue-new-f30',
+        actor,
+      })
+    ).rejects.toMatchObject({ code: 'IDENTITY_ALREADY_LINKED' });
+
+    buildQueueTrxHarness({
+      queueRow: baseQueueRow,
+      identityLinkRow: {
+        link_id: 'l-foreign',
+        client_id: 'client-b',
+        contact_name_id: 'contact-b',
+        is_active: true,
+        link_status: 'active',
+      },
+    });
+
+    await expect(
+      resolveEntraQueueToNewContact({
+        tenantId: 'tenant-1',
+        queueItemId: 'queue-new-f30',
+        actor,
+      })
+    ).rejects.toMatchObject({ code: 'FOREIGN_OWNER' });
+
+    expect(createContactMock).not.toHaveBeenCalled();
+    expect(upsertEntraContactLinkActiveMock).not.toHaveBeenCalled();
+  });
+
+  it('F030: dismissEntraQueueItem preserves missing-item error, re-checks mapping/owner, and rejects obsolete items', async () => {
+    const { dismissEntraQueueItem } = await import(
+      '@ee/lib/integrations/entra/reconciliationQueueService'
+    );
+
+    buildQueueTrxHarness({ queueRow: null });
+    await expect(
+      dismissEntraQueueItem({ tenantId: 'tenant-1', queueItemId: 'missing' })
+    ).rejects.toThrow('Queue item does not exist for this tenant.');
+
+    const openQueueRow = {
+      queue_item_id: 'queue-dismiss',
+      managed_tenant_id: 'managed-1',
+      client_id: 'client-a',
+      entra_tenant_id: 'entra-tenant-1',
+      entra_object_id: 'entra-object-1',
+      status: 'open',
+      payload: { mappingRevision: 1 },
+    };
+
+    // Obsolete mapping rejected without mutating queue item.
+    const obsoleteHarness = buildQueueTrxHarness({ queueRow: openQueueRow, mappingRow: null });
+    await expect(
+      dismissEntraQueueItem({ tenantId: 'tenant-1', queueItemId: 'queue-dismiss' })
+    ).rejects.toMatchObject({ code: 'OBSOLETE_MAPPING' });
+    expect(obsoleteHarness.queueUpdateMock).not.toHaveBeenCalled();
+
+    // Foreign owner rejected without mutating queue item.
+    const foreignHarness = buildQueueTrxHarness({
+      queueRow: openQueueRow,
+      identityLinkRow: {
+        link_id: 'l-b',
+        client_id: 'client-b',
+        contact_name_id: 'contact-b',
+        is_active: true,
+        link_status: 'active',
+      },
+    });
+    await expect(
+      dismissEntraQueueItem({ tenantId: 'tenant-1', queueItemId: 'queue-dismiss' })
+    ).rejects.toMatchObject({ code: 'FOREIGN_OWNER' });
+    expect(foreignHarness.queueUpdateMock).not.toHaveBeenCalled();
+
+    // ClientId mismatch rejected without mutating queue item.
+    const mismatchHarness = buildQueueTrxHarness({ queueRow: openQueueRow });
+    await expect(
+      dismissEntraQueueItem({
+        tenantId: 'tenant-1',
+        queueItemId: 'queue-dismiss',
+        clientId: 'client-b',
+      })
+    ).rejects.toMatchObject({ code: 'CLIENT_MISMATCH' });
+    expect(mismatchHarness.queueUpdateMock).not.toHaveBeenCalled();
+
+    // Valid open item is dismissed.
+    const validHarness = buildQueueTrxHarness({ queueRow: openQueueRow });
+    const dismissed = await dismissEntraQueueItem({
+      tenantId: 'tenant-1',
+      queueItemId: 'queue-dismiss',
+      userId: 'user-1',
+      reason: 'duplicate mailbox',
+    });
+    expect(dismissed).toEqual({ queueItemId: 'queue-dismiss', status: 'dismissed' });
+    expect(validHarness.queueUpdateMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        status: 'dismissed',
+        resolution_action: 'dismissed',
+        resolved_by: 'user-1',
+      })
+    );
   });
 });

@@ -164,11 +164,13 @@ test('questionnaire mapping deletion is required by the Temporal readiness inven
 });
 
 test('tenant deletion regressions remain required in the Temporal readiness lane', () => {
-  const files = ['defaultTaxRate', 'workSchedule', 'teamsObservability', 'coManaged', 'servicePrincipals'].map(name =>
+  const files = ['algapayAdjustment', 'defaultTaxRate', 'workSchedule', 'teamsObservability', 'coManaged', 'servicePrincipals'].map(name =>
     `ee/temporal-workflows/src/activities/__tests__/${name}TenantDeletionOrder.test.ts`);
   files.push('ee/temporal-workflows/src/activities/__tests__/coManagedTenantDeletion.test.ts');
   const candidates = files.filter(file => isAdditionalWorkspaceTest(file, 'temporal-readiness'));
   assert.deepEqual(candidates, files);
+  const config = readFileSync(new URL('../../ee/temporal-workflows/vitest.readiness.config.ts', import.meta.url), 'utf8');
+  for (const file of files) assert.ok(config.includes(`'${file.replace('ee/temporal-workflows/', '')}'`), file);
   const collected = { runner: 'temporal-readiness', status: 'passed', files };
   assert.equal(inspect({ candidates, collections: [collected] }).status, 'passed');
   for (const missing of files) {
@@ -205,6 +207,30 @@ test('migration forwarding must execute in Temporal readiness', () => {
   assert.equal(inspect({ candidates, collections: [] }).status, 'failed');
 });
 
+test('Entra tenant sync result recording executes in Temporal readiness', () => {
+  const file = 'ee/temporal-workflows/src/activities/__tests__/entra-sync-record-tenant-result.test.ts';
+  assert.equal(isAdditionalWorkspaceTest(file, 'temporal-readiness'), true);
+  assert.equal(isAdditionalWorkspaceTest(file, 'temporal-engine'), false);
+  assert.equal(isAdditionalWorkspaceTest(file, 'temporal-database'), false);
+  const readinessConfig = readFileSync(new URL('../../ee/temporal-workflows/vitest.readiness.config.ts', import.meta.url), 'utf8');
+  assert.match(readinessConfig, /'src\/activities\/__tests__\/entra-sync-record-tenant-result\.test\.ts'/);
+  const candidates = [file].filter(candidate => isAdditionalWorkspaceTest(candidate, 'temporal-readiness'));
+  assert.equal(inspect({ candidates, collections: [] }).status, 'failed');
+  assert.equal(inspect({ candidates, collections: [{ runner: 'temporal-readiness', status: 'passed', files: [{ file: `/repo/${file}` }] }] }).status, 'passed');
+});
+
+test('Entra sync mapping guard propagation executes in Temporal readiness', () => {
+  const file = 'ee/temporal-workflows/src/activities/__tests__/entra-sync-mapping-guard.test.ts';
+  assert.equal(isAdditionalWorkspaceTest(file, 'temporal-readiness'), true);
+  assert.equal(isAdditionalWorkspaceTest(file, 'temporal-engine'), false);
+  assert.equal(isAdditionalWorkspaceTest(file, 'temporal-database'), false);
+  const readinessConfig = readFileSync(new URL('../../ee/temporal-workflows/vitest.readiness.config.ts', import.meta.url), 'utf8');
+  assert.match(readinessConfig, /'src\/activities\/__tests__\/entra-sync-mapping-guard\.test\.ts'/);
+  const candidates = [file].filter(candidate => isAdditionalWorkspaceTest(candidate, 'temporal-readiness'));
+  assert.equal(inspect({ candidates, collections: [] }).status, 'failed');
+  assert.equal(inspect({ candidates, collections: [{ runner: 'temporal-readiness', status: 'passed', files: [{ file: `/repo/${file}` }] }] }).status, 'passed');
+});
+
 test('quote acceptance finalization forwarding executes in Temporal readiness', () => {
   const file = 'ee/temporal-workflows/src/activities/__tests__/quote-acceptance-finalization-forwarding.test.ts';
   assert.equal(isAdditionalWorkspaceTest(file, 'temporal-readiness'), true);
@@ -212,6 +238,18 @@ test('quote acceptance finalization forwarding executes in Temporal readiness', 
   assert.equal(isAdditionalWorkspaceTest(file, 'temporal-database'), false);
   const candidates = [file].filter(candidate => isAdditionalWorkspaceTest(candidate, 'temporal-readiness'));
   assert.equal(inspect({ candidates, collections: [] }).status, 'failed');
+});
+
+test('checkout acceptance receipt forwarding executes in Temporal readiness', () => {
+  const file = 'ee/temporal-workflows/src/activities/__tests__/checkout-acceptance-receipt-forwarding.test.ts';
+  assert.equal(isAdditionalWorkspaceTest(file, 'temporal-readiness'), true);
+  assert.equal(isAdditionalWorkspaceTest(file, 'temporal-engine'), false);
+  assert.equal(isAdditionalWorkspaceTest(file, 'temporal-database'), false);
+  const readinessConfig = readFileSync(new URL('../../ee/temporal-workflows/vitest.readiness.config.ts', import.meta.url), 'utf8');
+  assert.match(readinessConfig, /'src\/activities\/__tests__\/checkout-acceptance-receipt-forwarding\.test\.ts'/);
+  const candidates = [file].filter(candidate => isAdditionalWorkspaceTest(candidate, 'temporal-readiness'));
+  assert.equal(inspect({ candidates, collections: [] }).status, 'failed');
+  assert.equal(inspect({ candidates, collections: [{ runner: 'temporal-readiness', status: 'passed', files: [{ file: `/repo/${file}` }] }] }).status, 'passed');
 });
 
 test('invoice auto-pay Temporal suites are assigned to the lanes that execute them', () => {
@@ -304,4 +342,13 @@ test('worker boot under a failing capability gate must execute in Temporal readi
   assert.equal(isAdditionalWorkspaceTest(file, 'temporal-database'), false);
   const readinessConfig = readFileSync(new URL('../../ee/temporal-workflows/vitest.readiness.config.ts', import.meta.url), 'utf8');
   assert.ok(readinessConfig.includes("'src/__tests__/worker.capabilityBoot.test.ts'"));
+});
+
+test('worker billing catalog loader registration must execute in Temporal readiness', () => {
+  const file = 'ee/temporal-workflows/src/__tests__/worker.billingCatalogLoader.test.ts';
+  assert.equal(isAdditionalWorkspaceTest(file, 'temporal-readiness'), true);
+  assert.equal(isAdditionalWorkspaceTest(file, 'temporal-engine'), false);
+  assert.equal(isAdditionalWorkspaceTest(file, 'temporal-database'), false);
+  const readinessConfig = readFileSync(new URL('../../ee/temporal-workflows/vitest.readiness.config.ts', import.meta.url), 'utf8');
+  assert.ok(readinessConfig.includes("'src/__tests__/worker.billingCatalogLoader.test.ts'"));
 });

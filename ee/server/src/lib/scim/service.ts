@@ -471,12 +471,16 @@ export class ScimProvisioningService {
         });
     } else if (link.scim_inactive_at) {
       if (user.is_inactive) {
-        // The one admission primitive, so a directory-provisioned seat technician is admitted
-        // against the arrangement's allocation like every other reactivation.
+        // Use the shared admission primitive so seat technicians are checked against
+        // their arrangement allocation, while ordinary users follow tenant limits.
         const licenseCheck = await admitInternalUserSeat(trx, this.connection.tenant, {
-          email: user.email, kind: 'user', existingUserId: link.user_id,
-        }).catch((error) => {
-          if (error instanceof CoManagedAdmissionError) throw new ScimError(409, error.message);
+          email: user.email ?? user.username,
+          kind: 'user',
+          existingUserId: user.user_id,
+        }).catch((error: unknown) => {
+          if (error instanceof CoManagedAdmissionError) {
+            throw new ScimError(409, error.message);
+          }
           throw error;
         });
         if (isInternalUserLicenseLimitRejected(licenseCheck)) {
@@ -736,7 +740,7 @@ export function scimSchemas(baseUrl: string): Record<string, unknown> {
         attributes: [
           { name: 'userName', type: 'string', multiValued: false, required: true, caseExact: false, mutability: 'readWrite', returned: 'default', uniqueness: 'none' },
           { name: 'externalId', type: 'string', multiValued: false, required: true, caseExact: true, mutability: 'immutable', returned: 'default', uniqueness: 'server' },
-          { name: 'active', type: 'boolean', multiValued: false, required: false, mutability: 'readWrite', returned: 'default' },
+          { name: 'active', type: 'boolean', multiValued: false, required: true, mutability: 'readWrite', returned: 'default' },
           { name: 'displayName', type: 'string', multiValued: false, required: false, mutability: 'readWrite', returned: 'default' },
           { name: 'title', type: 'string', multiValued: false, required: false, mutability: 'readWrite', returned: 'default' },
           { name: 'name', type: 'complex', multiValued: false, required: false, mutability: 'readWrite', returned: 'default' },

@@ -1,7 +1,7 @@
 'use client';
 
 import type { DocumentFilters } from '@alga-psa/types';
-import { Input } from '@alga-psa/ui/components/Input';
+import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import CustomSelect, { SelectOption } from '@alga-psa/ui/components/CustomSelect';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 import UserPicker from '@alga-psa/ui/components/UserPicker';
@@ -95,10 +95,12 @@ export default function DocumentFilters({
           <label className="block text-sm font-medium text-gray-700 mb-1">
             {t('documents.filters.searchLabel', 'Search Documents')}
           </label>
-          <Input
+          <SearchInput
             placeholder={t('documents.filters.searchPlaceholder', 'Search by document name...')}
             value={filters.searchTerm || ''}
             onChange={(e) => onFiltersChange({ ...filters, searchTerm: e.target.value })}
+            onClear={() => onFiltersChange({ ...filters, searchTerm: '' })}
+            className="w-full h-9 text-sm"
           />
         </div>
 

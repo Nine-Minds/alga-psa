@@ -7,7 +7,6 @@
   "common": {
     "actions": {
       "view": "Anzeigen",
-      "back": "Zurück",
       "save": "Eintrag speichern",
       "saveGeneric": "Speichern",
       "saving": "Wird gespeichert...",
@@ -153,7 +152,9 @@
       "endAfterStartPicker": "Die Endzeit muss nach der Startzeit liegen",
       "durationSameDay": "Die Dauer muss am selben Tag enden",
       "endSameDay": "Die Endzeit muss am selben Tag wie die Startzeit liegen",
-      "invalidTimeRange": "Geben Sie einen gültigen Zeitraum ein"
+      "invalidTimeRange": "Geben Sie einen gültigen Zeitraum ein",
+      "billableExceedsDuration": "Die abrechenbare Dauer darf die Gesamtdauer nicht überschreiten",
+      "servicesLoadFailed": "Die Dienste konnten nicht geladen werden. Schließen Sie dies und versuchen Sie es erneut."
     },
     "serviceSource": {
       "task": "Standard aus Aufgabe",
@@ -472,6 +473,7 @@
     "timeEntry": {
       "notFoundRefresh": "Zeiteintrag nicht gefunden. Er wurde möglicherweise gelöscht. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",
       "serviceRequired": "Wählen Sie einen Dienst aus, bevor Sie diesen Zeiteintrag speichern.",
+      "operationalNoBilling": "Ihre Zeit wird ohne Dienst und ohne Abrechnungsdaten erfasst. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",
       "alreadyInvoiced": "Dieser Zeiteintrag wurde bereits abgerechnet und kann nicht geändert werden.",
       "workItemTypeUnsupported": "Der ausgewählte Arbeitselementtyp wird für Zeiteinträge nicht unterstützt.",
       "bucketUpdateFailed": "Der Verbrauch des Stundenkontingents kann für diesen Zeiteintrag nicht aktualisiert werden. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",
@@ -531,6 +533,12 @@
     "save": {
       "noPeriod": "Kein Zeitraum umfasst den {{date}}. Wählen Sie einen Tag innerhalb eines Zeitraums.",
       "sheetLocked": "Der Stundenzettel für den {{date}} hat den Status „{{status}}“. Wählen Sie einen Tag auf einem Entwurf oder einem Stundenzettel mit angeforderten Änderungen."
+    },
+    "multiDay": {
+      "notice": "Dieser Timer lief über {{count}} Tage und wird daher als ein Zeiteintrag pro Tag gespeichert. Entfernen Sie einen Tag, um dessen Zeit nicht zu erfassen.",
+      "dayHeading": "Tag {{index}} von {{count}} · {{date}}",
+      "remove": "Entfernen",
+      "total": "Gesamt: {{duration}}"
     }
   },
   "launch": {

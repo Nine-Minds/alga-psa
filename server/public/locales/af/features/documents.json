@@ -1,0 +1,400 @@
+{
+  "templatesSettings": {
+    "folderCount_one": "{{count}} vouer",
+    "folderCount_other": "{{count}} vouers"
+  },
+  "title": "Dokumente",
+  "noDocuments": "Geen dokumente aangeheg nie",
+  "upload": "Laai dokument op",
+  "download": "Laai af",
+  "remove": "Verwyder",
+  "preview": "Voorskou",
+  "linkDocuments": "Koppel bestaande dokumente",
+  "editDocument": "Wysig dokument",
+  "viewDocument": "Bekyk dokument",
+  "downloadToPlay": "Laai af om te kyk",
+  "delete": "Skrap",
+  "previewUnavailable": "Voorskou nie beskikbaar nie",
+  "newDocument": "Voeg dokument by",
+  "uploadFile": "Laai lêer op",
+  "deleteTitle": "Skrap dokument",
+  "deleteMessage": "Is u seker u wil “{{name}}” skrap? Hierdie aksie kan nie ongedaan gemaak word nie.",
+  "deleteVideoTitle": "Skrap video",
+  "deleteVideoMessage": "Is u seker u wil die video “{{name}}” skrap? Hierdie aksie kan nie ongedaan gemaak word nie.",
+  "removeTitle": "Verwyder dokument",
+  "removeMessage": "Is u seker u wil “{{name}}” van hierdie item verwyder? Die dokument sal steeds in die dokumentbiblioteek beskikbaar wees.",
+  "removeVideoTitle": "Verwyder video",
+  "removeVideoMessage": "Is u seker u wil die video “{{name}}” van hierdie item verwyder? Die lêer sal steeds in die dokumentbiblioteek beskikbaar wees.",
+  "downloadFile": "Laai lêer af",
+  "videoUnsupported": "Die blaaier kan nie video’s in hierdie formaat ({{mimeType}}) afspeel nie.",
+  "videoTagUnsupported": "U blaaier ondersteun nie die videomerker nie.",
+  "unnamed": "Sonder titel",
+  "videoDownloadInfo": "Nadat die video afgelaai is, kan u dit met u stelsel se verstekvideospeler afspeel.",
+  "previewUnavailableNoId": "Voorskou nie beskikbaar nie (geen identifiseerder)",
+  "previewLoadFailed": "Die voorskou kon nie gelaai word nie.",
+  "videoCodecWarning": "Chrome ondersteun dalk nie hierdie videokodek nie. Probeer om die video af te laai of gebruik Safari of Edge.",
+  "messages": {
+    "fetchFailed": "Die dokumente kon nie verkry word nie.",
+    "folderCreated": "Die vouer “{{name}}” is geskep.",
+    "folderCreateFailed": "Die vouer kon nie geskep word nie.",
+    "moveDocumentsSuccess_one": "{{count}} dokument is na {{destination}} geskuif.",
+    "moveDocumentsSuccess_other": "{{count}} dokumente is na {{destination}} geskuif.",
+    "moveDocumentsFailed": "Die dokumente kon nie geskuif word nie.",
+    "deleteSuccess": "Die dokument “{{name}}” is geskrap.",
+    "deleteFailed": "Die dokument kon nie geskrap word nie.",
+    "removeAssociationFailed": "Die dokumentkoppeling kon nie verwyder word nie.",
+    "moveDocumentSuccess": "Die dokument “{{name}}” is geskuif.",
+    "moveDocumentFailed": "Die dokument kon nie geskuif word nie.",
+    "createFailed": "Die dokument kon nie geskep word nie.",
+    "saveFailed": "Die dokument kon nie gestoor word nie.",
+    "loadContentFailed": "Die dokumentinhoud kon nie gelaai word nie.",
+    "downloadFailed": "Die dokument kon nie afgelaai word nie.",
+    "bulkDeleteFailed": "Sommige dokumente kon nie geskrap word nie.",
+    "bulkDeleteSuccess_one": "{{count}} dokument is geskrap.",
+    "bulkDeleteSuccess_other": "{{count}} dokumente is geskrap.",
+    "passwordRequired": "’n Wagwoord word vereis.",
+    "shareLinkCreateFailed": "Die deelskakel kon nie geskep word nie.",
+    "shareLinkCreated": "Die deelskakel is geskep.",
+    "linkCopied": "Die skakel is na die knipbord gekopieer.",
+    "shareLinkRevokeFailed": "Die deelskakel kon nie herroep word nie.",
+    "shareLinkRevoked": "Die deelskakel is herroep.",
+    "shareLinksLoadFailed": "Die deelskakels kon nie gelaai word nie.",
+    "folderPathRequired": "’n Vouerpad word vereis.",
+    "folderAlreadyExists": "Die vouer bestaan reeds.",
+    "defaultsSaveFailed": "Die verstekinstellings kon nie gestoor word nie.",
+    "defaultsRemoved": "Die verstekvouers vir {{entity}} is verwyder.",
+    "defaultsSaved": "Die verstekvouers vir {{entity}} is gestoor.",
+    "suggestedDefaultsAllLoaded": "Al die voorgestelde verstekinstellings is reeds gelaai.",
+    "suggestedDefaultsLoaded_one": "Die verstekinstellings vir {{count}} entiteitstipe is gelaai.",
+    "suggestedDefaultsLoaded_other": "Die verstekinstellings vir {{count}} entiteitstipes is gelaai.",
+    "suggestedDefaultsLoadFailed": "Die voorgestelde verstekinstellings kon nie gelaai word nie.",
+    "entityTypesAllConfigured": "Verstekvouers is reeds vir alle entiteitstipes opgestel.",
+    "defaultFoldersLoadFailed": "Die verstekvouers kon nie gelaai word nie.",
+    "parseContentFailed": "Die dokumentinhoud kon nie ontleed word nie."
+  },
+  "validation": {
+    "nameRequired": "’n Dokumentnaam word vereis.",
+    "typeRequired": "’n Dokumenttipe word vereis.",
+    "userIdRequired": "’n Gebruikers-ID word vereis.",
+    "orderNumberRequired": "’n Volgnommer word vereis.",
+    "contentRequired": "Inhoud word vereis."
+  },
+  "bulkActions": {
+    "selected_one": "{{count}} dokument gekies",
+    "selected_other": "{{count}} dokumente gekies",
+    "moveToFolder": "Skuif na vouer",
+    "deleteSelected": "Skrap gekose dokumente",
+    "clearSelection": "Maak seleksie skoon"
+  },
+  "prompts": {
+    "confirmBulkDelete_one": "Is u seker u wil {{count}} dokument skrap?",
+    "confirmBulkDelete_other": "Is u seker u wil {{count}} dokumente skrap?"
+  },
+  "pagination": {
+    "perPage": "{{count}} per bladsy"
+  },
+  "folderSelector": {
+    "defaultTitle": "Kies bestemmingsvouer",
+    "defaultDescription": "Kies waar u hierdie dokument wil stoor.",
+    "newDocumentTitle": "Kies vouer vir nuwe dokument",
+    "newDocumentDescription": "Kies waar u hierdie nuwe dokument wil stoor.",
+    "moveTitle": "Skuif dokument",
+    "moveDescriptionWithName": "Kies die bestemmingsvouer vir “{{name}}”.",
+    "moveDescription": "Kies die bestemmingsvouer.",
+    "bulkMoveTitle": "Skuif gekose dokumente",
+    "bulkMoveDescription_one": "Kies die bestemmingsvouer vir {{count}} dokument.",
+    "bulkMoveDescription_other": "Kies die bestemmingsvouer vir {{count}} dokumente.",
+    "errors": {
+      "nameRequired": "Voer ’n vouernaam in.",
+      "invalidCharacters": "Die vouernaam mag nie “/” bevat nie.",
+      "createFailed": "Die vouer kon nie geskep word nie."
+    },
+    "creating": "Vouer word geskep...",
+    "createButton": "Skep vouer",
+    "newFolderButton": "Nuwe vouer",
+    "parentLabel": "Ouervouer: {{folder}}",
+    "rootLabel": "/ (Hoofvlak)",
+    "namePlaceholder": "Voer vouernaam in",
+    "loading": "Vouers word gelaai...",
+    "rootOption": "Hoofvlak (geen vouer nie)",
+    "empty": "Geen vouers is beskikbaar nie. Dokumente sal op die hoofvlak gestoor word."
+  },
+  "filters": {
+    "searchLabel": "Soek dokumente",
+    "searchPlaceholder": "Soek volgens dokumentnaam...",
+    "typeLabel": "Dokumenttipe",
+    "entityTypeLabel": "Tipe gekoppelde entiteit",
+    "uploadedByLabel": "Opgelaai deur",
+    "uploadedByPlaceholder": "Alle gebruikers",
+    "updatedStartLabel": "Bygewerk vanaf",
+    "updatedEndLabel": "Bygewerk tot",
+    "startDatePlaceholder": "Kies begindatum",
+    "endDatePlaceholder": "Kies einddatum",
+    "sortByLabel": "Sorteer volgens",
+    "clear": "Vee filters uit",
+    "typeOptions": {
+      "all": "Alle dokumenttipes",
+      "pdf": "PDF",
+      "image": "Afbeeldings",
+      "text": "Dokumente",
+      "video": "Video",
+      "other": "Ander"
+    },
+    "sortOptions": {
+      "updated_at": "Datum",
+      "document_name": "Dokumentnaam",
+      "file_size": "Lêergrootte",
+      "created_by_full_name": "Geskep deur"
+    },
+    "sortOrder": {
+      "default": {
+        "asc": "Wys in stygende volgorde",
+        "desc": "Wys in dalende volgorde"
+      },
+      "document_name": {
+        "asc": "Wys A-Z",
+        "desc": "Wys Z-A"
+      },
+      "updated_at": {
+        "asc": "Wys die oudste eerste",
+        "desc": "Wys die nuutste eerste"
+      },
+      "file_size": {
+        "asc": "Wys die kleinste eerste",
+        "desc": "Wys die grootste eerste"
+      },
+      "created_by_full_name": {
+        "asc": "Wys A-Z",
+        "desc": "Wys Z-A"
+      }
+    }
+  },
+  "selector": {
+    "title": "Kies dokumente",
+    "reflectionLabel": "Dokumentkieser",
+    "searchPlaceholder": "Soek dokumente...",
+    "foldersLabel": "Vouers",
+    "folderHint": "in die vouer “{{folder}}”",
+    "saving": "Word gestoor...",
+    "selectDocument": "Kies dokument",
+    "associateSelected": "Koppel gekose dokumente",
+    "errors": {
+      "configuration": "Opstellingsfout: Entiteitsinligting ontbreek.",
+      "invalidData": "Ongeldige dokumentdata is ontvang.",
+      "load": "Die dokumente kon nie gelaai word nie.",
+      "save": "Die dokumentseleksie kon nie gestoor word nie."
+    },
+    "configErrorTitle": "Opstellingsfout",
+    "configErrorMessage": "Vereiste instellings ontbreek. Kontak die ondersteuningspan."
+  },
+  "uploadSection": {
+    "reflectionLabel": "Oplaai van dokumente",
+    "dragDrop": "Sleep u lêer hierheen en laat dit los, of",
+    "browse": "Blaai deur lêers",
+    "uploading": "Word opgelaai...",
+    "error": "Die dokument kon nie opgelaai word nie.",
+    "fileError": "Die lêer kon nie opgelaai word nie."
+  },
+  "folders": {
+    "root": "Hoofvlak",
+    "loadFailed": "Die vouerstruktuur kon nie gelaai word nie.",
+    "deleteConfirm": "Is u seker u wil die vouer “{{name}}” skrap? U kan die vouer slegs skrap as dit leeg is.",
+    "deleteSuccess": "Die vouer “{{name}}” is geskrap.",
+    "deleteFailed": "Die vouer kon nie geskrap word nie.",
+    "deleteAction": "Skrap vouer",
+    "loading": "Vouers word gelaai...",
+    "title": "Vouers",
+    "collapse": "Versteek vouerlys",
+    "allDocuments": "Alle dokumente",
+    "show": "Wys vouerlys"
+  },
+  "folderManager": {
+    "title": "Skep nuwe vouer",
+    "nameLabel": "Vouernaam",
+    "namePlaceholder": "Voer vouernaam in",
+    "willCreateIn": "Die nuwe vouer sal in “{{folder}}” geskep word."
+  },
+  "portal": {
+    "subtitle": "Bekyk dokumente wat met u gedeel is en laai dit af.",
+    "searchPlaceholder": "Soek dokumente...",
+    "showing": "Dokumente: {{count}}",
+    "loadError": "Die dokumente kon nie gelaai word nie. Probeer weer.",
+    "view": "Bekyk",
+    "download": "Laai af",
+    "downloadPdf": "Laai PDF af",
+    "downloadMarkdown": "Laai Markdown af",
+    "previewUnavailable": "Geen voorskou is vir hierdie lêertipe beskikbaar nie.",
+    "previewError": "Hierdie voorskou kon nie gelaai word nie. Probeer weer.",
+    "downloadError": "Hierdie dokument kon nie afgelaai word nie. Probeer weer.",
+    "notFound": "Hierdie dokument is nie meer beskikbaar nie.",
+    "noContent": "Hierdie dokument het geen inhoud om uit te voer nie.",
+    "accessDenied": "U het nie toegang tot hierdie dokument nie.",
+    "loadingPreview": "Voorskou word gelaai…",
+    "exportFailed": "Uitvoer na PDF het misluk. Probeer eerder Markdown."
+  },
+  "kb": {
+    "title": "Kennisbasis",
+    "subtitle": "Vind stap-vir-stap-gidse en antwoorde op algemene vrae.",
+    "categories": "Kategorieë",
+    "allArticles": "Alle artikels",
+    "searchPlaceholder": "Soek artikels...",
+    "articleCount": "Artikels: {{count}}",
+    "noArticles": "Geen artikels gevind nie",
+    "loadError": "Die artikels kon nie gelaai word nie. Probeer weer.",
+    "noContent": "Geen inhoud beskikbaar nie",
+    "articleNotFound": "Artikel nie gevind nie",
+    "views": "keer bekyk",
+    "wasHelpful": "Was hierdie artikel nuttig?",
+    "yes": "Ja",
+    "no": "Nee",
+    "feedbackThanks": "Dankie vir u terugvoer!",
+    "feedbackError": "U terugvoer kon nie ingedien word nie.",
+    "filterByTags": "Filtreer volgens etikette..."
+  },
+  "visibility": {
+    "cascadeTitle": "Werk dokumentsigbaarheid by",
+    "cascadeMakeVisible": "Wil u ook alle dokumente ({{count}}) in “{{name}}” op die kliënteportaal sigbaar maak?",
+    "cascadeMakeHidden": "Wil u ook alle dokumente ({{count}}) in “{{name}}” op die kliënteportaal versteek?",
+    "cascadeYes": "Ja, werk dokumente by",
+    "cascadeNo": "Nee, net die vouer",
+    "visibleToClients": "Sigbaar vir kliënte",
+    "hiddenFromClients": "Vir kliënte versteek"
+  },
+  "empty": {
+    "default": "Geen dokumente gevind nie"
+  },
+  "shared": {
+    "statusLabels": {
+      "draft": "Konsep",
+      "review": "Word nagegaan",
+      "published": "Gepubliseer",
+      "archived": "Geargiveer"
+    },
+    "audienceLabels": {
+      "internal": "Intern",
+      "client": "Kliënt",
+      "public": "Openbaar"
+    },
+    "typeLabels": {
+      "how_to": "Stap-vir-stap-gids",
+      "faq": "FAQ",
+      "troubleshooting": "Foutopsporing",
+      "reference": "Verwysing"
+    }
+  },
+  "documents": {
+    "messages": {
+      "error": {
+        "noPermission": "U het nie toestemming om dokumente te bekyk nie.",
+        "invalidData": "Ongeldige dokumentdata is ontvang.",
+        "fetchFailed": "Die dokumente kon nie verkry word nie."
+      }
+    }
+  },
+  "uploadError": "Die dokument kon nie opgelaai word nie.",
+  "downloadError": "Die dokument kon nie afgelaai word nie.",
+  "uploadHint": "Laai lêers op om dit as aanhegsels by hierdie taak te deel.",
+  "file": "lêer",
+  "files": "lêers",
+  "view": "Bekyk",
+  "common:pagination": {
+    "next": "Volgende",
+    "pageOf": "Bladsy {{current}} van {{total}}",
+    "previous": "Vorige"
+  },
+  "ticketDocuments": "Dokumente vir die ondersteuningskaartjie",
+  "actions": {
+    "save": "Stoor",
+    "saving": "Word gestoor...",
+    "cancel": "Kanselleer",
+    "markdown": "Markdown",
+    "print": "Druk",
+    "edit": "Wysig",
+    "upload": "Laai op",
+    "closePreview": "Sluit voorskou"
+  },
+  "card": {
+    "noDate": "Geen datum",
+    "reflectionLabel": "Dokumentkaart"
+  },
+  "editor": {
+    "loading": "Word gelaai...",
+    "initializing": "Redigeerder word voorberei...",
+    "placeholder": "Begin skryf...",
+    "errorPrefix": "Fout: {{message}}",
+    "status": {
+      "offline": "Vanlyn — wysigings sal gesinkroniseer word sodra die verbinding herstel is.",
+      "allChangesSaved": "Alle wysigings is gestoor.",
+      "syncing": "{{status}} (besig om te sinkroniseer)"
+    },
+    "connection": {
+      "connected": "Gekoppel",
+      "connecting": "Besig om te koppel",
+      "disconnected": "Ontkoppel"
+    },
+    "presence": {
+      "unknownUser": "Gebruiker"
+    },
+    "toolbar": {
+      "bold": "Vetdruk (Ctrl+B)",
+      "italic": "Kursief (Ctrl+I)",
+      "underline": "Onderstreep (Ctrl+U)",
+      "strikethrough": "Deurstreep",
+      "code": "Kode",
+      "heading1": "Opskrif 1",
+      "heading2": "Opskrif 2",
+      "bulletList": "Kolpuntlys",
+      "orderedList": "Genommerde lys",
+      "quote": "Blokaanhaling",
+      "link": "Skakel",
+      "image": "Voeg prent in",
+      "linkPrompt": "URL",
+      "imagePrompt": "Prent-URL"
+    },
+    "imageUpload": {
+      "failed": "Die prent kon nie opgelaai word nie.",
+      "tooLarge": "Die prent oorskry die oplaailimiet van 10 MB.",
+      "notAnImage": "Slegs prentlêers kan in die redigeerder ingevoeg word.",
+      "noSession": "Meld weer aan om afbeeldings op te laai."
+    }
+  },
+  "form": {
+    "errorsHeading": "Stel die volgende foute reg:",
+    "submit": "Skep dokument",
+    "fields": {
+      "documentName": "Dokumentnaam *",
+      "documentType": "Dokumenttipe *",
+      "userId": "Gebruikers-ID *",
+      "contactNameId": "Kontakpersoon-ID",
+      "clientId": "Kliënt-ID",
+      "ticketId": "Ondersteuningskaartjie-ID",
+      "orderNumber": "Volgnommer *",
+      "content": "Inhoud *"
+    }
+  },
+  "previewPane": {
+    "loading": "Voorskou word gelaai...",
+    "pdfDocument": "PDF-dokument",
+    "videoFile": "Videolêer",
+    "notAvailable": "Voorskou nie beskikbaar nie",
+    "altPdf": "Voorskou van {{name}}",
+    "altVideoThumbnail": "Kleinkiekie van {{name}}",
+    "pageCount_one": "{{count}} bladsy",
+    "pageCount_other": "{{count}} bladsye"
+  },
+  "skeleton": {
+    "cardLabel": "Plekhouer vir dokumentkaart"
+  },
+  "fallbackUserName": "Gebruiker",
+  "selectOrCreate": "Kies ’n dokument of skep ’n nuwe een.",
+  "viewMode": {
+    "grid": "Rooster",
+    "list": "Lys"
+  },
+  "unsavedChanges": {
+    "title": "Wysigings wat nog nie gestoor is nie",
+    "message": "Is u seker u wil kanselleer? Enige wysigings wat nog nie gestoor is nie, sal verlore gaan.",
+    "confirm": "Verwerp wysigings",
+    "cancel": "Gaan voort met redigering"
+  }
+}

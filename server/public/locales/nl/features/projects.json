@@ -199,6 +199,7 @@
     "serviceHelp": "Wordt gebruikt voor tijdinvoer op dit project wanneer noch de taak noch de fase een service instelt."
   },
   "projectDetail": {
+    "permissionDenied": "U heeft geen toestemming om dit project te bekijken.",
     "allAgents": "Alle agenten",
     "primaryAssigneeOnly": "Toon alleen taken waarbij de geselecteerde agent de primaire toegewezen persoon is",
     "taskType": "Taaktype",
@@ -405,6 +406,7 @@
     "editChecklistItem": "Item bewerken",
     "removeChecklistItem": "Item verwijderen",
     "tagsTitle": "Labels",
+    "noTagsAvailable": "Geen projecttaaklabels beschikbaar",
     "checklistTitle": "Controlelijst",
     "createFromTicket": "Maken vanaf ticket",
     "deletingTitle": "Taak verwijderen",
@@ -1472,7 +1474,6 @@
     "errorWithMessage": "Fout: {{message}}",
     "notFoundOrNoAccess": "Project niet gevonden of u hebt geen toegang tot dit project."
   },
-  "backToProjects": "Terug naar Projecten",
   "invalidProjectData": "Ongeldige projectgegevens",
   "viewDetails": "Details bekijken →",
   "details": "Details",
@@ -2111,7 +2112,6 @@
     "actionFailed": "Dat is niet gelukt. Probeer het opnieuw.",
     "installed": "{{count}} item(s) geïnstalleerd. Ze zijn nu projectmateriaal.",
     "installFailed": "Installeren mislukt.",
-    "backToProject": "← Terug naar project",
     "title": "Klaarzetten",
     "heading": "Klaarzetten",
     "intro": "Reserveer en zet apparatuur klaar vóór de installatie, verpak het in geëtiketteerde dozen en installeer het daarna. Voorraad wordt pas gebruikt, en factureerbaar, zodra een item is geïnstalleerd.",
@@ -2274,6 +2274,5 @@
         "inventoryStock": "U heeft toegang tot de voorraad nodig om voorraadniveaus te zien."
       }
     }
-  },
-  "backToSharedTasks": "← Terug naar gedeelde taken"
+  }
 }

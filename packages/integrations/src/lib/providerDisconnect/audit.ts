@@ -34,9 +34,6 @@ async function insertDisconnectAuditRow(
   trx: Knex | Knex.Transaction,
   params: DisconnectAuditParams,
 ): Promise<void> {
-  await trx.raw('select set_config(?, ?, true)', ['app.current_tenant', params.tenantId]);
-  await trx.raw('select set_config(?, ?, true)', ['app.current_user', params.userId ?? 'system']);
-
   const details: Record<string, unknown> = {
     provider: params.provider,
     target_id: params.targetId ?? null,
@@ -48,6 +45,7 @@ async function insertDisconnectAuditRow(
 
   await tenantDb(trx, params.tenantId).table('audit_logs').insert({
     audit_id: uuidv4(),
+    tenant: params.tenantId,
     user_id: params.userId ?? null,
     operation: params.operation,
     table_name: 'provider_disconnect_records',
@@ -73,8 +71,7 @@ export async function writeDisconnectAuditInTransaction(
 
 /**
  * Writes a disconnect audit row to `audit_logs`. The row is scoped to the
- * tenant via the `app.current_tenant` GUC (set inside the transaction) so the
- * trigger stamps the right tenant. Never records tokens or raw provider
+ * explicit audit owner. Never records tokens or raw provider
  * response bodies — only sanitized outcome classes and ids.
  */
 export async function writeDisconnectAudit(params: DisconnectAuditParams): Promise<void> {

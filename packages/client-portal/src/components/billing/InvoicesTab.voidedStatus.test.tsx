@@ -52,6 +52,7 @@ vi.mock('@alga-psa/ui/components/DropdownMenu', () => ({
 vi.mock('@alga-psa/client-portal/actions', () => ({ getClientInvoices: mocks.getClientInvoices, downloadClientInvoicePdf: vi.fn(), sendClientInvoiceEmail: vi.fn() }));
 vi.mock('@alga-psa/billing/actions/paymentActions', () => ({ getInvoiceAutopayContexts: mocks.getInvoiceAutopayContexts }));
 vi.mock('./ClientInvoicePreview', () => ({ default: () => null }));
+vi.mock('@alga-psa/ui/hooks/useFeatureFlag', () => ({ useFeatureFlag: () => ({ enabled: false }) }));
 
 afterEach(() => {
   cleanup();

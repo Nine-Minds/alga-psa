@@ -1,22 +1,24 @@
 'use client';
 
 import React, { useMemo, useCallback, useRef, type ReactNode } from 'react';
+import {
+  LazyQuickAddTicket as QuickAddTicket,
+  LazyTicketDetails as TicketDetails,
+  LazyCustodyEventPhotos as CustodyEventPhotos,
+} from '../lazy';
 import { AssetCrossFeatureProvider } from '@alga-psa/assets/context/AssetCrossFeatureContext';
 import type { AssetCrossFeatureCallbacks, AssetQuickAddTicketRenderProps, AssetTicketDetailsRenderProps } from '@alga-psa/assets/context/AssetCrossFeatureContext';
-import { QuickAddTicket } from '@alga-psa/tickets/components/QuickAddTicket';
 import { renderQuickAddAssetPicker } from '../tickets/renderQuickAddAssetPicker';
 import { getConsolidatedTicketData } from '@alga-psa/tickets/actions/optimizedTicketActions';
 import { createTicketFromAsset } from '@alga-psa/tickets/actions/ticketActions';
 import { getAllUsersBasic } from '@alga-psa/user-composition/actions/userQueryActions';
 import { getAllBoards } from '@alga-psa/reference-data/actions/boardActions';
 import { getAssetRmmData, refreshAssetRmmData, triggerRmmReboot, getAssetRemoteControlTypes, getAssetRemoteControlUrl } from '@alga-psa/integrations/actions/integrations/assetRmmActions';
-import TicketDetails from '@alga-psa/tickets/components/ticket/TicketDetails';
 import { ticketDetailsInitialProps } from '../tickets/ticketDetailsInitialProps';
 import { useDrawer } from '@alga-psa/ui';
 import { toast } from 'react-hot-toast';
 import { handleError } from '@alga-psa/ui/lib/errorHandling';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
-import { CustodyEventPhotos } from './CustodyEventPhotos';
 import { recordCustodyEventWithPhotos } from './custodyPhotoActions';
 
 export function MspAssetCrossFeatureProvider({ children }: { children: ReactNode }) {

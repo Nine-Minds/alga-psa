@@ -1,6 +1,8 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { MigrationRecordTypePicker } from './MigrationRecordTypePicker';
+
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { Button } from '@alga-psa/ui/components/Button';
@@ -12,34 +14,91 @@ import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import Spinner from '@alga-psa/ui/components/Spinner';
-import type { AmpDiagnostic } from '@alga-psa/migration-sdk';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@alga-psa/ui/components/Tabs';
 import type { AmpEntityType } from '@alga-psa/migration-spec';
-import { listMigrationJobs } from '@/lib/migrations/migrationActions';
-import { MAX_MIGRATION_PACKAGE_BYTES, MIGRATION_PHASE_ORDER, type MigrationJobSummary } from '@/lib/migrations/types';
+import { connectWiseRecordTypes, haloPsaRecordTypes, mspManagerRecordTypes } from '@alga-psa/migration-connectors/recordTypeSelection';
 import {
+  UploadSessionClientError,
+  uploadFileInSession,
+  type UploadedSourceFile,
+} from '@alga-psa/documents/lib/uploadSessionClient';
+import {
+  getMigrationPullCapabilities,
+  getMigrationUploadLimit,
+  listMigrationJobs,
+  listMigrationSourceConnections,
+} from '@/lib/migrations/migrationActions';
+import {
+  MIGRATION_PHASE_ORDER,
+  migrationSourceTypeForSelection,
+  type MigrationJobSummary,
+  type MigrationPullCapabilities,
+  type MigrationPullSourceDescriptor,
+  type MigrationSourceConnectionSummary,
+  type MigrationSourceType,
+} from '@/lib/migrations/types';
+import MigrationConnectForm, { connectionDefaults, type ConnectionValues } from './MigrationConnectForm';
+import MigrationConnectionsCard from './MigrationConnectionsCard';
+import {
+  AMP_DOCS_URL,
   formatMigrationTimestamp,
+  isMigrationStateTransient,
+  MIGRATION_SOURCE_PICKER,
   migrationEntityLabel,
-  migrationErrorMessage,
+  migrationDisplayErrorMessage,
+  type MigrationDisplayError,
   migrationOutcomeBadge,
+  migrationSourceTypeLabel,
   migrationUploadErrorCopy,
 } from './migrationUi';
 
-const MAX_PACKAGE_MEGABYTES = Math.round(MAX_MIGRATION_PACKAGE_BYTES / (1024 * 1024));
-const AMP_DOCS_URL = 'https://github.com/nine-minds/alga-psa/tree/main/docs/reference/amp';
+/** How often the list refreshes while a job is converting, inspecting or applying. */
+const TRANSIENT_POLL_MS = 4000;
+
+const megabytes = (bytes: number): number => Math.round(bytes / (1024 * 1024));
+
+/** The upload-session failure reasons, as codes the dialog already has copy for. */
+const SESSION_ERROR_CODES = {
+  tooLarge: 'AMP_LIMIT_EXCEEDED',
+  typeNotAllowed: 'AMP_SOURCE_TYPE_NOT_ALLOWED',
+  permissionDenied: 'IMPORT_EXPORT_PERMISSION_DENIED',
+  sessionGone: 'AMP_UPLOAD_INTERRUPTED',
+  network: 'AMP_UPLOAD_INTERRUPTED',
+  cancelled: 'AMP_UPLOAD_INTERRUPTED',
+  unknown: 'AMP_UPLOAD_FAILED',
+} as const;
+
+/** What the upload form says and accepts for each source with files of its own. */
+const SOURCE_UPLOAD: Partial<Record<MigrationSourceType, { accept: string; instructions: string; omissions: string; accountHelp: string }>> = {
+  'mspmanager-odata': {
+    accept: '.csv,.xlsx,.json',
+    instructions: 'importExport.migration.mspManager.instructions',
+    omissions: 'importExport.migration.mspManager.omissions',
+    accountHelp: 'importExport.migration.mspManager.accountHelp',
+  },
+  'connectwise-psa-csv': {
+    accept: '.csv',
+    instructions: 'importExport.migration.connectWise.instructions',
+    omissions: 'importExport.migration.connectWise.omissions',
+    accountHelp: 'importExport.migration.connectWise.accountHelp',
+  },
+  'halopsa-rest': {
+    accept: '.csv',
+    instructions: 'importExport.migration.haloPsa.instructions',
+    omissions: 'importExport.migration.haloPsa.omissions',
+    accountHelp: 'importExport.migration.haloPsa.accountHelp',
+  },
+};
 
 interface MigrationJobsHomeProps {
   onSelectJob: (migrationJobId: string) => void;
 }
 
 const MigrationJobsHome = ({ onSelectJob }: MigrationJobsHomeProps): React.JSX.Element => {
-  const { t } = useTranslation('msp/settings');
-  // Loaders read the latest translator through a ref so a new `t` (namespace load,
-  // language switch) never re-triggers the fetch.
-  const tRef = useRef(t);
-  tRef.current = t;
+  const { t, i18n } = useTranslation('msp/settings');
   const [jobs, setJobs] = useState<MigrationJobSummary[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<MigrationDisplayError | null>(null);
   const [isUploadOpen, setUploadOpen] = useState(false);
 
   const loadJobs = useCallback(async (showSpinner: boolean) => {
@@ -50,7 +109,7 @@ const MigrationJobsHome = ({ onSelectJob }: MigrationJobsHomeProps): React.JSX.E
     try {
       setJobs(await listMigrationJobs());
     } catch (error) {
-      setLoadError(migrationErrorMessage(error, tRef.current('importExport.migration.errors.loadJobs', { defaultValue: 'Failed to load migration jobs.' })));
+      setLoadError({ error, key: 'importExport.migration.errors.loadJobs', defaultValue: 'Failed to load migration jobs.' });
     } finally {
       setIsLoading(false);
     }
@@ -60,17 +119,26 @@ const MigrationJobsHome = ({ onSelectJob }: MigrationJobsHomeProps): React.JSX.E
     void loadJobs(true);
   }, [loadJobs]);
 
-  const handleUploaded = useCallback(
-    (migrationJobId: string, rejected: boolean) => {
-      if (!rejected) {
-        setUploadOpen(false);
-        onSelectJob(migrationJobId);
-        return;
-      }
+  // A job converts and inspects in the background now, so the list follows it
+  // rather than showing a state the operator has to refresh to leave.
+  const hasTransientJob = jobs.some((job) => isMigrationStateTransient(job.state));
+  useEffect(() => {
+    if (!hasTransientJob) return undefined;
+    const timer = setInterval(() => void loadJobs(false), TRANSIENT_POLL_MS);
+    return () => clearInterval(timer);
+  }, [hasTransientJob, loadJobs]);
 
-      void loadJobs(false);
+  const [connectionsToken, setConnectionsToken] = useState(0);
+
+  const handleCreated = useCallback(
+    (migrationJobId: string) => {
+      setUploadOpen(false);
+      // A new job may have saved a connection, and a pull stamps the one it
+      // used, so the list below is no longer current.
+      setConnectionsToken((token) => token + 1);
+      onSelectJob(migrationJobId);
     },
-    [loadJobs, onSelectJob]
+    [onSelectJob]
   );
 
   return (
@@ -90,7 +158,7 @@ const MigrationJobsHome = ({ onSelectJob }: MigrationJobsHomeProps): React.JSX.E
         <CardContent>
           {loadError && (
             <Alert variant="destructive" className="mb-4">
-              <AlertDescription>{loadError}</AlertDescription>
+              <AlertDescription>{migrationDisplayErrorMessage(loadError, t)}</AlertDescription>
             </Alert>
           )}
 
@@ -128,7 +196,7 @@ const MigrationJobsHome = ({ onSelectJob }: MigrationJobsHomeProps): React.JSX.E
                       <TableCell>
                         <JobEntitySummary job={job} />
                       </TableCell>
-                      <TableCell className="text-right">{formatMigrationTimestamp(job.createdAt)}</TableCell>
+                      <TableCell className="text-right">{formatMigrationTimestamp(job.createdAt, i18n.language)}</TableCell>
                     </TableRow>
                   );
                 })}
@@ -138,10 +206,12 @@ const MigrationJobsHome = ({ onSelectJob }: MigrationJobsHomeProps): React.JSX.E
         </CardContent>
       </Card>
 
+      <MigrationConnectionsCard onJobCreated={handleCreated} reloadToken={connectionsToken} />
+
       <UploadPackageDialog
         isOpen={isUploadOpen}
         onClose={() => setUploadOpen(false)}
-        onUploaded={handleUploaded}
+        onCreated={handleCreated}
       />
     </div>
   );
@@ -171,6 +241,7 @@ const MigrationsEmptyState = (): React.JSX.Element => {
 };
 
 const JobEntitySummary = ({ job }: { job: MigrationJobSummary }): React.JSX.Element => {
+  const { t } = useTranslation('msp/settings');
   const parts = MIGRATION_PHASE_ORDER.flatMap((entityType: AmpEntityType) => {
     const progress = job.entityCounts[entityType];
     return progress ? [{ entityType, progress }] : [];
@@ -184,10 +255,10 @@ const JobEntitySummary = ({ job }: { job: MigrationJobSummary }): React.JSX.Elem
     <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
       {parts.map(({ entityType, progress }) => (
         <span key={entityType} className="whitespace-nowrap">
-          <span className="font-medium text-foreground">{migrationEntityLabel(entityType)}</span>{' '}
+          <span className="font-medium text-foreground">{migrationEntityLabel(entityType, t)}</span>{' '}
           {progress.appliedCount}/{progress.plannedCount}
           {progress.failedCount > 0 && (
-            <span className="text-destructive"> ({progress.failedCount} failed)</span>
+            <span className="text-destructive"> ({t('importExport.migration.home.failedCount', { defaultValue: '{{count}} failed', count: progress.failedCount })})</span>
           )}
         </span>
       ))}
@@ -198,127 +269,350 @@ const JobEntitySummary = ({ job }: { job: MigrationJobSummary }): React.JSX.Elem
 interface UploadPackageDialogProps {
   isOpen: boolean;
   onClose: () => void;
-  onUploaded: (migrationJobId: string, rejected: boolean) => void;
+  onCreated: (migrationJobId: string) => void;
 }
 
-const UploadPackageDialog = ({ isOpen, onClose, onUploaded }: UploadPackageDialogProps): React.JSX.Element => {
+interface FileProgress {
+  name: string;
+  committed: number;
+  total: number;
+}
+
+/**
+ * Selecting a source and getting it to the server.
+ *
+ * Nothing is converted here, and nothing waits for a conversion: each file goes
+ * to object storage through the chunked upload-session API (purpose
+ * `migration-source`), the resulting file ids become a migration job, and the
+ * dialog closes onto that job, which shows Converting while a background job
+ * does the work. The one size limit comes from the storage upload policy, is
+ * shown in the hint, and refuses an oversized selection before any byte leaves
+ * the browser.
+ */
+const UploadPackageDialog = ({ isOpen, onClose, onCreated }: UploadPackageDialogProps): React.JSX.Element => {
   const { t } = useTranslation('msp/settings');
-  const [file, setFile] = useState<File | null>(null);
+  const [source, setSource] = useState<MigrationSourceType>('generic');
+  const [sourceAccount, setSourceAccount] = useState('default');
+  const [snipeItMode, setSnipeItMode] = useState<'api' | 'files'>('api');
+  const [snipeItBaseUrl, setSnipeItBaseUrl] = useState('');
+  const [snipeItApiToken, setSnipeItApiToken] = useState('');
+  const [selected, setSelected] = useState<File[]>([]);
   const [entityType, setEntityType] = useState<AmpEntityType>('assets');
   const [isUploading, setIsUploading] = useState(false);
-  const [uploadError, setUploadError] = useState<string | null>(null);
-  const [rejectionDiagnostics, setRejectionDiagnostics] = useState<AmpDiagnostic[] | null>(null);
-  const [stageDiagnostics, setStageDiagnostics] = useState<Array<{ code: string; message: string }> | null>(null);
-  const [stagedJobId, setStagedJobId] = useState<string | null>(null);
+  const [progress, setProgress] = useState<FileProgress[]>([]);
+  const [excludeRecordTypes, setExcludeRecordTypes] = useState<string[]>([]);
+  const [uploadError, setUploadError] = useState<MigrationDisplayError | null>(null);
+  const [maxFileSize, setMaxFileSize] = useState<number | null>(null);
+  const abort = useRef<AbortController | null>(null);
+  // The Connect half: what the sources with a puller declare, the operator's
+  // saved connections, and the form state for a new one.
+  const [capabilities, setCapabilities] = useState<MigrationPullCapabilities | null>(null);
+  const [connections, setConnections] = useState<MigrationSourceConnectionSummary[]>([]);
+  const [tab, setTab] = useState<'connect' | 'upload'>('connect');
+  const [connectionId, setConnectionId] = useState('');
+  const [connectionName, setConnectionName] = useState('');
+  const [connectionValues, setConnectionValues] = useState<ConnectionValues>({});
+  const [isConnecting, setIsConnecting] = useState(false);
+
+  // The limit is the storage policy's, read once the dialog opens rather than
+  // restated as a browser constant.
+  useEffect(() => {
+    if (!isOpen) return;
+    let active = true;
+    void getMigrationUploadLimit()
+      .then((policy) => { if (active) setMaxFileSize(policy.maxFileSize); })
+      .catch(() => { if (active) setMaxFileSize(null); });
+    return () => { active = false; };
+  }, [isOpen]);
+
+  // Uploads can use the connectors' data-only rosters even while pull
+  // discovery is pending or unavailable.
+  const uploadRoster = source === 'connectwise-psa-csv' ? connectWiseRecordTypes
+    : source === 'mspmanager-odata' ? mspManagerRecordTypes
+      : source === 'halopsa-rest' ? haloPsaRecordTypes : undefined;
+
+  useEffect(() => {
+    if (!isOpen) return;
+    let active = true;
+    void Promise.all([
+      getMigrationPullCapabilities().catch(() => null),
+      listMigrationSourceConnections().catch(() => []),
+    ]).then(([pull, saved]) => {
+      if (!active) return;
+      setCapabilities(pull);
+      setConnections(saved);
+    });
+    return () => { active = false; };
+  }, [isOpen]);
+
+  const pullSource: MigrationPullSourceDescriptor | undefined = useMemo(
+    () => capabilities?.sources.find((candidate) => candidate.sourceType === source),
+    [capabilities, source],
+  );
+  const savedForSource = useMemo(
+    () => connections.filter((connection) => connection.sourceType === source),
+    [connections, source],
+  );
+
+  // A source without a puller has nothing to connect to, so the tabs are not
+  // offered and the upload form is the whole dialog (F042).
+  useEffect(() => {
+    setTab(pullSource ? 'connect' : 'upload');
+    setConnectionId('');
+    setConnectionValues(pullSource ? connectionDefaults(pullSource) : {});
+    setConnectionName('');
+  }, [pullSource]);
+
+  const limitMegabytes = maxFileSize === null ? null : megabytes(maxFileSize);
+  const totals = useMemo(() => ({
+    committed: progress.reduce((sum, item) => sum + item.committed, 0),
+    total: progress.reduce((sum, item) => sum + item.total, 0),
+  }), [progress]);
 
   const resetUploadState = useCallback(() => {
-    setFile(null);
+    setSelected([]);
+    setExcludeRecordTypes([]);
+    setProgress([]);
     setUploadError(null);
-    setRejectionDiagnostics(null);
-    setStageDiagnostics(null);
-    setStagedJobId(null);
+    setSnipeItApiToken('');
   }, []);
 
   const resetAndClose = useCallback(() => {
     if (isUploading) {
+      // The same button cancels: an upload in flight is aborted, not abandoned.
+      abort.current?.abort();
       return;
     }
     resetUploadState();
+    setSnipeItBaseUrl('');
+    setSnipeItMode('api');
+    setSource('generic');
     onClose();
   }, [isUploading, onClose, resetUploadState]);
 
-  const continueToStagedJob = useCallback(() => {
-    const jobId = stagedJobId;
-    resetUploadState();
-    if (jobId) {
-      onUploaded(jobId, false);
-    }
-  }, [onUploaded, resetUploadState, stagedJobId]);
-
-  const handleUpload = useCallback(async () => {
-    if (!file) {
+  const handleSnipeItApiConnect = useCallback(async () => {
+    const trimmedUrl = snipeItBaseUrl.trim();
+    const trimmedToken = snipeItApiToken.trim();
+    if (!trimmedUrl) {
+      setUploadError(migrationUploadErrorCopy('AMP_SNIPEIT_URL_INVALID'));
       return;
     }
-    if (file.size > MAX_MIGRATION_PACKAGE_BYTES) {
-      setUploadError(t('importExport.migration.upload.tooLarge', { defaultValue: 'Migration packages must be {{megabytes}} MB or smaller.', megabytes: MAX_PACKAGE_MEGABYTES }));
+    if (!trimmedToken) {
+      setUploadError(migrationUploadErrorCopy('AMP_SNIPEIT_TOKEN_MISSING'));
       return;
     }
 
+    const controller = new AbortController();
+    abort.current = controller;
     setIsUploading(true);
     setUploadError(null);
-    setRejectionDiagnostics(null);
-    setStageDiagnostics(null);
-    setStagedJobId(null);
     try {
-      const spreadsheet = /\.(csv|xlsx)$/i.test(file.name);
-      const response = await fetch(spreadsheet ? '/api/migrations/spreadsheet' : '/api/migrations/upload', {
+      const response = await fetch('/api/migrations/jobs/snipeit', {
         method: 'POST',
-        headers: {
-          'content-type': file.type || 'application/vnd.sqlite3',
-          'x-amp-file-size': String(file.size),
-          'x-amp-file-name': encodeURIComponent(file.name),
-          ...(spreadsheet ? { 'x-amp-entity-type': entityType } : {}),
-        },
-        body: file,
+        headers: { 'content-type': 'application/json' },
+        signal: controller.signal,
+        body: JSON.stringify({
+          baseUrl: trimmedUrl,
+          apiToken: trimmedToken,
+          sourceAccountKey: sourceAccount,
+        }),
       });
       const result = await response.json();
       if (!response.ok) {
-        const copy = migrationUploadErrorCopy(typeof result.error === 'string' ? result.error : '');
-        setUploadError(t(copy.key, { defaultValue: copy.defaultValue }));
+        const code = typeof result.error === 'string' ? result.error : 'AMP_SNIPEIT_PULL_FAILED';
+        setUploadError({
+          ...migrationUploadErrorCopy(code),
+          values: {
+            files: Array.isArray(result.files) ? result.files.join(', ') : '',
+            megabytes: limitMegabytes ?? 0,
+          },
+        });
         return;
       }
-      if (result.state === 'rejected') {
-        setRejectionDiagnostics(result.diagnostics);
-        onUploaded(result.migrationJobId, true);
+      resetUploadState();
+      setSnipeItBaseUrl('');
+      onCreated(result.migrationJobId);
+    } catch (error) {
+      if ((error as { name?: string })?.name === 'AbortError') {
+        setUploadError(migrationUploadErrorCopy('AMP_UPLOAD_INTERRUPTED'));
         return;
       }
-      // Surface conversion diagnostics after a successful stage so an ignored
-      // client or name column is visible before the user reaches apply.
-      const conversionDiagnostics = Array.isArray(result.conversionDiagnostics)
-        ? result.conversionDiagnostics.filter(
-            (diagnostic: { code?: unknown; message?: unknown }) =>
-              typeof diagnostic?.message === 'string' && diagnostic.message.length > 0
-          )
-        : [];
-      if (conversionDiagnostics.length > 0) {
-        setStageDiagnostics(conversionDiagnostics);
-        setStagedJobId(result.migrationJobId);
-        return;
-      }
-      setFile(null);
-      onUploaded(result.migrationJobId, false);
-    } catch {
-      const copy = migrationUploadErrorCopy('AMP_UPLOAD_FAILED');
-      setUploadError(t(copy.key, { defaultValue: copy.defaultValue }));
+      setUploadError(migrationUploadErrorCopy('AMP_SNIPEIT_PULL_FAILED'));
     } finally {
+      abort.current = null;
       setIsUploading(false);
     }
-  }, [entityType, file, onUploaded, t]);
+  }, [onCreated, resetUploadState, snipeItApiToken, snipeItBaseUrl, sourceAccount]);
 
-  return (
-    <Dialog id="amp-upload-package-dialog" isOpen={isOpen} onClose={resetAndClose} title={t('importExport.migration.upload.title', { defaultValue: 'Upload migration package' })}>
-      <DialogContent>
-        <div className="space-y-4">
+  const handleUpload = useCallback(async () => {
+    if (selected.length === 0) return;
+    if (maxFileSize !== null) {
+      const tooLarge = selected.find((file) => file.size > maxFileSize);
+      if (tooLarge) {
+        setUploadError({ ...migrationUploadErrorCopy('AMP_LIMIT_EXCEEDED'), values: { megabytes: megabytes(maxFileSize) } });
+        return;
+      }
+    }
+    const controller = new AbortController();
+    abort.current = controller;
+    setIsUploading(true);
+    setUploadError(null);
+    setProgress(selected.map((file) => ({ name: file.name, committed: 0, total: file.size })));
+    try {
+      const uploaded: UploadedSourceFile[] = [];
+      for (const [index, file] of selected.entries()) {
+        const stored = await uploadFileInSession({
+          file,
+          purpose: 'migration-source',
+          signal: controller.signal,
+          onProgress: ({ committed }) => setProgress((current) => current.map(
+            (item, position) => (position === index ? { ...item, committed } : item),
+          )),
+        });
+        uploaded.push(stored);
+      }
+
+      // The selector's first option offers a package and a spreadsheet as one
+      // choice; the file decides which of the two this is. An .amp package
+      // needs neither an entity type nor a source account.
+      const sourceType = migrationSourceTypeForSelection(source, uploaded.map((file) => file.file_name));
+      const response = await fetch('/api/migrations/jobs', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          fileIds: uploaded.map((file) => file.file_id),
+          ...(excludeRecordTypes.length ? { excludeRecordTypes } : {}),
+          sourceType,
+          ...(sourceType === 'generic' ? { entityType }
+            : sourceType === 'amp' ? {} : { sourceAccountKey: sourceAccount }),
+        }),
+      });
+      const result = await response.json();
+      if (!response.ok) {
+        const code = typeof result.error === 'string' ? result.error : '';
+        setUploadError({
+          ...migrationUploadErrorCopy(code),
+          values: {
+            files: Array.isArray(result.files) ? result.files.join(', ') : '',
+            megabytes: limitMegabytes ?? 0,
+          },
+        });
+        return;
+      }
+      resetUploadState();
+      onCreated(result.migrationJobId);
+    } catch (error) {
+      if (error instanceof UploadSessionClientError) {
+        // A cancelled upload is the operator's own doing: say what happened and
+        // let them select again, rather than reporting a failure.
+        const copy = migrationUploadErrorCopy(SESSION_ERROR_CODES[error.reason]);
+        setUploadError({
+          ...copy,
+          values: { megabytes: error.details.maxFileSize ? megabytes(error.details.maxFileSize) : (limitMegabytes ?? 0) },
+        });
+        return;
+      }
+      setUploadError(migrationUploadErrorCopy('AMP_UPLOAD_FAILED'));
+    } finally {
+      abort.current = null;
+      setIsUploading(false);
+    }
+  }, [entityType, excludeRecordTypes, limitMegabytes, maxFileSize, onCreated, resetUploadState, selected, source, sourceAccount]);
+
+  /**
+   * Save the connection (or name one already saved) and let the job do the
+   * rest. Nothing here talks to the source: the check runs in the pull runner,
+   * so it always happens from the same network position as the copy itself.
+   */
+  const handleConnect = useCallback(async () => {
+    if (!pullSource) return;
+    setIsConnecting(true);
+    setUploadError(null);
+    try {
+      const response = await fetch('/api/migrations/jobs', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          sourceType: pullSource.sourceType,
+          sourceAccountKey: sourceAccount,
+          ...(excludeRecordTypes.length ? { excludeRecordTypes } : {}),
+          ...(connectionId
+            ? { connectionId }
+            : { connectionName, connection: connectionValues }),
+        }),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        setUploadError(migrationUploadErrorCopy(typeof result.error === 'string' ? result.error : ''));
+        return;
+      }
+      // The secret leaves browser state the moment the job exists.
+      setConnectionValues(connectionDefaults(pullSource));
+      setConnectionName('');
+      setExcludeRecordTypes([]);
+      onCreated(result.migrationJobId);
+    } catch {
+      setUploadError(migrationUploadErrorCopy('AMP_UPLOAD_FAILED'));
+    } finally {
+      setIsConnecting(false);
+    }
+  }, [connectionId, connectionName, connectionValues, excludeRecordTypes, onCreated, pullSource, sourceAccount]);
+
+  const canConnect = Boolean(pullSource) && (
+    connectionId !== ''
+    || (connectionName.trim().length > 0 && pullSource!.fields.some(
+      (field) => field.kind === 'secret' && String(connectionValues[field.name] ?? '').length > 0,
+    ))
+  );
+
+  const sourceUpload = SOURCE_UPLOAD[source];
+  const spreadsheetSelected = source === 'generic' && selected.length === 1 && /\.(csv|xlsx)$/i.test(selected[0].name);
+
+  /**
+   * The upload form is the fallback and the only way in for a
+   * source with no puller (FR, goal 10), and Snipe-IT's own files mode.
+   * Declared here so both the tabbed and the untabbed dialog render exactly
+   * the same thing.
+   */
+  const uploadBody = (
+    <>
+      {sourceUpload && <>
+        <p className="text-sm">{t(excludeRecordTypes.length > 0
+          ? 'importExport.migration.selection.upload'
+          : sourceUpload.instructions)}</p>
+        {source === 'mspmanager-odata' && <p className="text-sm">{t('importExport.migration.mspManager.workbook')}</p>}
+        <p className="text-xs text-muted-foreground">
+          {/* A source with a record type roster states these per selection; others say it in their omissions. */}
+          {uploadRoster && <>
+            {!excludeRecordTypes.includes('contracts') && t('importExport.migration.selection.contractDrafts')}{' '}
+            {!excludeRecordTypes.includes('time_entries') && t('importExport.migration.selection.technicians')}{' '}
+            {!excludeRecordTypes.includes('attachments') && t('importExport.migration.selection.attachmentMetadata')}{' '}
+          </>}
+          {t(sourceUpload.omissions)}
+        </p>
+      </>}
           <div className="space-y-2">
             <Label htmlFor="amp-package-file-input">{t('importExport.migration.upload.fileLabel', { defaultValue: 'Package or spreadsheet' })}</Label>
             <Input
               id="amp-package-file-input"
               type="file"
-              accept=".amp,.csv,.xlsx"
+              key={`${source}-${snipeItMode}`}
+              multiple={source !== 'generic'}
+              accept={sourceUpload?.accept ?? (source === 'snipeit' ? '.json' : '.amp,.csv,.xlsx')}
               disabled={isUploading}
               onChange={(event) => {
-                setFile(event.target.files?.[0] ?? null);
+                setSelected(Array.from(event.target.files ?? []));
+                setProgress([]);
                 setUploadError(null);
-                setRejectionDiagnostics(null);
-                setStageDiagnostics(null);
-                setStagedJobId(null);
               }}
             />
             <p className="text-xs text-muted-foreground">
-              {t('importExport.migration.upload.fileHint', { defaultValue: 'AMP (.amp) or CSV/XLSX, up to {{megabytes}} MB. Spreadsheets become an AMP package before staging; nothing is imported until you run the migration.', megabytes: MAX_PACKAGE_MEGABYTES })}
+              {limitMegabytes === null
+                ? t('importExport.migration.upload.fileHintNoLimit', { defaultValue: 'AMP (.amp) or CSV/XLSX. Spreadsheets and source exports are converted in the background; nothing is imported until you run the migration.' })
+                : t('importExport.migration.upload.fileHint', { defaultValue: 'AMP (.amp) or CSV/XLSX, up to {{megabytes}} MB per file. Spreadsheets become an AMP package before staging; nothing is imported until you run the migration.', megabytes: limitMegabytes })}
             </p>
           </div>
-          {file && /\.(csv|xlsx)$/i.test(file.name) && (
+          {spreadsheetSelected && (
             <div className="space-y-2">
               <Label htmlFor="amp-spreadsheet-entity">{t('importExport.migration.upload.entityLabel', { defaultValue: 'Spreadsheet records represent' })}</Label>
               <CustomSelect id="amp-spreadsheet-entity" value={entityType} onValueChange={(value) => setEntityType(value as AmpEntityType)} disabled={isUploading} options={[
@@ -333,80 +627,257 @@ const UploadPackageDialog = ({ isOpen, onClose, onUploaded }: UploadPackageDialo
             </div>
           )}
 
+          {progress.length > 0 && (
+            <div className="space-y-2" data-testid="amp-upload-progress">
+              <p className="text-xs font-medium text-foreground">
+                {t('importExport.migration.upload.progressOverall', {
+                  defaultValue: 'Uploaded {{uploaded}} of {{total}} MB',
+                  uploaded: megabytes(totals.committed),
+                  total: megabytes(totals.total),
+                })}
+              </p>
+              <ul className="space-y-1 text-xs text-muted-foreground">
+                {progress.map((item) => (
+                  <li key={item.name} className="flex items-center justify-between gap-2">
+                    <span className="truncate">{item.name}</span>
+                    <span className="shrink-0 font-mono">
+                      {item.total === 0 ? 100 : Math.floor((item.committed / item.total) * 100)}%
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+    </>
+  );
+
+  return (
+    <Dialog id="amp-upload-package-dialog" isOpen={isOpen} onClose={resetAndClose} title={pullSource
+      // A source Alga can connect to opens a dialog that is not about
+      // uploading at all, so it is not titled as though it were.
+      ? t('importExport.migration.pull.dialogTitle', { defaultValue: 'Start a migration' })
+      : t('importExport.migration.upload.title', { defaultValue: 'Upload migration package' })}>
+      <DialogContent>
+        <div className="space-y-4">
+          <Label htmlFor="amp-import-source">{t('importExport.migration.mspManager.source')}</Label>
+          <CustomSelect id="amp-import-source" value={source} disabled={isUploading} onValueChange={(value) => { resetUploadState(); setSource(value as MigrationSourceType); }} options={MIGRATION_SOURCE_PICKER.map((entry) => ({
+            value: entry.sourceType,
+            label: migrationSourceTypeLabel(entry.sourceType, t),
+          }))} />
+          {source === 'snipeit' ? (
+            <div className="space-y-3">
+              <p className="text-sm">
+                {t('importExport.migration.snipeIt.instructions', {
+                  defaultValue: 'Connect to Snipe-IT via read-only API to pull companies, locations, users, categories, manufacturers, models, status labels, suppliers, hardware with custom fields, open checkouts, checkout activity history, licenses with seats, accessories, consumables, and components — or upload JSON files saved with alga-migrate snipeit pull.',
+                })}
+              </p>
+              <div className="space-y-2">
+                <Label htmlFor="amp-snipeit-mode">
+                  {t('importExport.migration.snipeIt.modeLabel', { defaultValue: 'Import method' })}
+                </Label>
+                <CustomSelect
+                  id="amp-snipeit-mode"
+                  value={snipeItMode}
+                  disabled={isUploading}
+                  onValueChange={(value) => {
+                    resetUploadState();
+                    setSnipeItMode(value as 'api' | 'files');
+                  }}
+                  options={[
+                    { value: 'api', label: t('importExport.migration.snipeIt.modeApi', { defaultValue: 'Connect to Snipe-IT API (read-only)' }) },
+                    { value: 'files', label: t('importExport.migration.snipeIt.modeFiles', { defaultValue: 'Upload pulled Snipe-IT JSON files' }) },
+                  ]}
+                />
+              </div>
+              {snipeItMode === 'api' && (
+                <>
+                  <div className="space-y-2">
+                    <Label htmlFor="amp-snipeit-base-url">
+                      {t('importExport.migration.snipeIt.baseUrlLabel', { defaultValue: 'Snipe-IT base URL' })}
+                    </Label>
+                    <Input
+                      id="amp-snipeit-base-url"
+                      type="url"
+                      placeholder="https://assets.example.com"
+                      value={snipeItBaseUrl}
+                      disabled={isUploading}
+                      onChange={(event) => {
+                        setSnipeItBaseUrl(event.target.value);
+                        setUploadError(null);
+                      }}
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="amp-snipeit-api-token">
+                      {t('importExport.migration.snipeIt.apiTokenLabel', { defaultValue: 'API token' })}
+                    </Label>
+                    <Input
+                      id="amp-snipeit-api-token"
+                      type="password"
+                      autoComplete="off"
+                      value={snipeItApiToken}
+                      disabled={isUploading}
+                      onChange={(event) => {
+                        setSnipeItApiToken(event.target.value);
+                        setUploadError(null);
+                      }}
+                    />
+                    <p className="text-xs text-muted-foreground">
+                      {t('importExport.migration.snipeIt.tokenSecurityHint', {
+                        defaultValue: 'Used once for read-only GET requests during this pull. Never stored, logged, or included in the migration package.',
+                      })}
+                    </p>
+                  </div>
+                </>
+              )}
+              <div className="space-y-2">
+                <Label htmlFor="amp-source-account">{t('importExport.migration.mspManager.accountLabel')}</Label>
+                <Input id="amp-source-account" value={sourceAccount} maxLength={80} disabled={isUploading}
+                  onChange={(event) => setSourceAccount(event.target.value)} />
+                <p className="text-xs text-muted-foreground">
+                  {t('importExport.migration.snipeIt.accountHelp', {
+                    defaultValue: 'Keep the same key on re-imports from this Snipe-IT instance so matched assets keep their source identity.',
+                  })}
+                </p>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                {t('importExport.migration.snipeIt.omissions', {
+                  defaultValue: 'Hardware is reconciled against existing RMM-synced devices before anything is written. Licenses import with their seat holders; accessories, consumables, and components import as stock in one stock location per Snipe-IT location. Product keys are never pulled.',
+                })}
+              </p>
+            </div>
+          ) : sourceUpload && (
+            <>
+              <Label htmlFor="amp-source-account">{t('importExport.migration.mspManager.accountLabel')}</Label>
+              <Input id="amp-source-account" value={sourceAccount} maxLength={80} disabled={isUploading || isConnecting}
+                onChange={(event) => setSourceAccount(event.target.value)} />
+              <p className="text-xs text-muted-foreground">{t(sourceUpload.accountHelp)}</p>
+            </>
+          )}
+
+          <MigrationRecordTypePicker roster={pullSource?.recordTypes ?? uploadRoster} excluded={excludeRecordTypes}
+            pullSourceType={tab === 'connect' ? pullSource?.sourceType : undefined}
+            onChange={setExcludeRecordTypes} disabled={isUploading || isConnecting} />
+          {pullSource && (
+            <Tabs value={tab} onValueChange={(next) => setTab(next as 'connect' | 'upload')}>
+              <TabsList>
+                <TabsTrigger id="amp-pull-connect-tab" value="connect">
+                  {t('importExport.migration.pull.tabs.connect', { defaultValue: 'Connect' })}
+                </TabsTrigger>
+                <TabsTrigger id="amp-pull-upload-tab" value="upload">
+                  {t('importExport.migration.pull.tabs.upload', { defaultValue: 'Upload files' })}
+                </TabsTrigger>
+              </TabsList>
+              <TabsContent value="connect" className="space-y-4 pt-4">
+                <p className="text-sm text-muted-foreground">
+                  {t('importExport.migration.pull.connect.description', {
+                    defaultValue: 'Alga connects to the source system and downloads the data itself. You will see what it holds, and what your options select, before anything is copied.',
+                  })}
+                </p>
+                {savedForSource.length > 0 && (
+                  <div className="space-y-1">
+                    <Label htmlFor="amp-pull-saved-connection">
+                      {t('importExport.migration.pull.connect.savedLabel', { defaultValue: 'Use a saved connection' })}
+                    </Label>
+                    <CustomSelect
+                      id="amp-pull-saved-connection"
+                      value={connectionId}
+                      disabled={isConnecting}
+                      onValueChange={(value) => setConnectionId(value)}
+                      options={[
+                        { value: '', label: t('importExport.migration.pull.connect.savedNew', { defaultValue: 'A new connection' }) },
+                        ...savedForSource.map((connection) => ({
+                          value: connection.connectionId,
+                          label: connection.name,
+                        })),
+                      ]}
+                    />
+                  </div>
+                )}
+                {connectionId === '' && (
+                  <>
+                    <div className="space-y-1">
+                      <Label htmlFor="amp-pull-connection-name">
+                        {t('importExport.migration.pull.connect.nameLabel', { defaultValue: 'Name for this connection' })}
+                      </Label>
+                      <Input
+                        id="amp-pull-connection-name"
+                        value={connectionName}
+                        maxLength={120}
+                        disabled={isConnecting}
+                        onChange={(event) => setConnectionName(event.target.value)}
+                      />
+                      <p className="text-xs text-muted-foreground">
+                        {t('importExport.migration.pull.connect.nameHelp', { defaultValue: 'Shown in your list of saved connections.' })}
+                      </p>
+                    </div>
+                    <MigrationConnectForm
+                      source={pullSource}
+                      capabilities={capabilities ?? { sources: [], outboundAddresses: [], allowPrivateAddresses: false }}
+                      values={connectionValues}
+                      onChange={setConnectionValues}
+                      disabled={isConnecting}
+                    />
+                  </>
+                )}
+              </TabsContent>
+              <TabsContent value="upload" className="space-y-4 pt-4">
+                {uploadBody}
+              </TabsContent>
+            </Tabs>
+          )}
+          {!pullSource && !(source === 'snipeit' && snipeItMode === 'api') && uploadBody}
+
+          {/* One error line for both halves of the dialog. */}
           {uploadError && (
             <Alert variant="destructive">
-              <AlertDescription>{uploadError}</AlertDescription>
-            </Alert>
-          )}
-
-          {rejectionDiagnostics && (
-            <Alert variant="destructive">
-              <AlertDescription>
-                <span className="font-medium">
-                  {t('importExport.migration.upload.rejected', { defaultValue: 'The package was rejected and nothing was staged. Fix these problems in the source package and upload it again:' })}
-                </span>
-                <ul className="mt-2 max-h-56 space-y-1 overflow-y-auto pl-1 text-sm">
-                  {rejectionDiagnostics.map((diagnostic, index) => (
-                    <li key={`${diagnostic.code}-${index}`} className="flex items-start gap-2">
-                      <Badge variant="outline" size="sm" className="mt-0.5 shrink-0 font-mono">
-                        {diagnostic.code}
-                      </Badge>
-                      <span className="break-words">
-                        {diagnostic.message}
-                        {diagnostic.table ? ` (table: ${diagnostic.table})` : ''}
-                        {diagnostic.recordId ? ` (record: ${diagnostic.recordId})` : ''}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              </AlertDescription>
-            </Alert>
-          )}
-
-          {stageDiagnostics && (
-            <Alert>
-              <AlertDescription>
-                <span className="font-medium">
-                  {t('importExport.migration.upload.stagedWithDiagnostics', { defaultValue: 'The package staged, but some source data needs your attention before you run the import:' })}
-                </span>
-                <ul className="mt-2 max-h-56 space-y-1 overflow-y-auto pl-1 text-sm">
-                  {stageDiagnostics.map((diagnostic, index) => (
-                    <li key={`${diagnostic.code}-${index}`} className="flex items-start gap-2">
-                      <Badge variant="outline" size="sm" className="mt-0.5 shrink-0 font-mono">
-                        {diagnostic.code}
-                      </Badge>
-                      <span className="break-words">{diagnostic.message}</span>
-                    </li>
-                  ))}
-                </ul>
-              </AlertDescription>
+              <AlertDescription>{migrationDisplayErrorMessage(uploadError, t)}</AlertDescription>
             </Alert>
           )}
         </div>
       </DialogContent>
       <DialogFooter>
-        {stagedJobId ? (
-          <Button id="amp-upload-continue-button" onClick={continueToStagedJob}>
-            {t('importExport.migration.upload.continueToConfigure', { defaultValue: 'Continue to configure' })}
+        <Button id="amp-upload-cancel-button" variant="outline" onClick={resetAndClose}>
+          {isUploading
+            ? t('importExport.migration.actions.cancel', { defaultValue: 'Cancel' })
+            : t('importExport.migration.actions.close', { defaultValue: 'Close' })}
+        </Button>
+        {pullSource && tab === 'connect' ? (
+          <Button id="amp-pull-connect-button" onClick={() => void handleConnect()} disabled={!canConnect || isConnecting}>
+            {isConnecting ? (
+              <span className="flex items-center gap-2">
+                <Spinner size="sm" />
+                {t('importExport.migration.pull.connect.connecting', { defaultValue: 'Connecting…' })}
+              </span>
+            ) : (
+              t('importExport.migration.pull.connect.submit', { defaultValue: 'Connect and continue' })
+            )}
           </Button>
         ) : (
-          <>
-            <Button id="amp-upload-cancel-button" variant="outline" onClick={resetAndClose} disabled={isUploading}>
-              {rejectionDiagnostics
-                ? t('importExport.migration.actions.close', { defaultValue: 'Close' })
-                : t('importExport.migration.actions.cancel', { defaultValue: 'Cancel' })}
-            </Button>
-            <Button id="amp-upload-submit-button" onClick={() => void handleUpload()} disabled={!file || isUploading}>
-              {isUploading ? (
-                <span className="flex items-center gap-2">
-                  <Spinner size="sm" />
-                  {t('importExport.migration.upload.uploading', { defaultValue: 'Uploading…' })}
-                </span>
-              ) : (
-                t('importExport.migration.upload.submit', { defaultValue: 'Upload' })
-              )}
-            </Button>
-          </>
+          <Button
+            id="amp-upload-submit-button"
+            onClick={() => void (source === 'snipeit' && snipeItMode === 'api' ? handleSnipeItApiConnect() : handleUpload())}
+            disabled={
+              isUploading ||
+              (source === 'snipeit' && snipeItMode === 'api'
+                ? !snipeItBaseUrl.trim() || !snipeItApiToken.trim()
+                : selected.length === 0)
+            }
+          >
+            {isUploading ? (
+              <span className="flex items-center gap-2">
+                <Spinner size="sm" />
+                {source === 'snipeit' && snipeItMode === 'api'
+                  ? t('importExport.migration.snipeIt.pulling', { defaultValue: 'Pulling from Snipe-IT…' })
+                  : t('importExport.migration.upload.uploading', { defaultValue: 'Uploading…' })}
+              </span>
+            ) : source === 'snipeit' && snipeItMode === 'api' ? (
+              t('importExport.migration.snipeIt.connectSubmit', { defaultValue: 'Pull & start import' })
+            ) : (
+              t('importExport.migration.upload.submit', { defaultValue: 'Upload' })
+            )}
+          </Button>
         )}
       </DialogFooter>
     </Dialog>

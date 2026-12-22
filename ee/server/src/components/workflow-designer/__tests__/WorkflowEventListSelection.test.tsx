@@ -92,7 +92,7 @@ describe('WorkflowEventList URL-driven selection', () => {
 
   it('Back removes eventId and keeps section', async () => {
     render(<WorkflowEventList isActive />);
-    fireEvent.click(await screen.findByText('Back to events'));
+    fireEvent.click(await screen.findByText('backTo.workflowEvents'));
     expect(navigationMocks.replace).toHaveBeenCalledWith('/msp/workflow-control?section=events', { scroll: false });
   });
 

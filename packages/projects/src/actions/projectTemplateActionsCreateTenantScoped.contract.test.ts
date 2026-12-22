@@ -57,7 +57,7 @@ describe('project template tenant-scoped query contract', () => {
       '/**\n * Get all templates'
     );
 
-    expect(actionSource).toContain('applyProjectTemplate(trx, tenant, templateId, projectData)');
+    expect(actionSource).toContain('applyProjectTemplate(trx, tenant, templateId, projectData, user)');
     expect(applyTemplateSource).toContain("tenantScopedTable(trx, 'project_templates', tenant)");
     expect(applyTemplateSource).toContain("tenantScopedTable(trx, 'project_template_status_mappings', tenant)");
     expect(applyTemplateSource).toContain("tenantScopedTable(trx, 'projects', tenant)");

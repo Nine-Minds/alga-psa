@@ -109,7 +109,6 @@
     "saveDocumentError": "Document kon niet worden opgeslagen",
     "timeEntryUpdatedSuccess": "Tijdregistratie succesvol bijgewerkt",
     "timeEntryUpdatedError": "Tijdregistratie kon niet worden bijgewerkt",
-    "backToNotification": "Terug naar melding",
     "documentTitleEdit": "Document bewerken",
     "documentTitleViewer": "Documentviewer",
     "actions": {
@@ -124,6 +123,7 @@
       "dismissError": "Taak kon niet worden afgewezen: {{message}}"
     },
     "retryLater": "Probeer het later opnieuw.",
+    "tryAgain": "Opnieuw proberen",
     "adHoc": {
       "endBeforeStart": "De eindtijd moet na de starttijd liggen.",
       "fields": {

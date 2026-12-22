@@ -19,11 +19,11 @@ const activities = proxyActivities<{
   loadMappedTenantsActivity(input: {
     tenantId: string;
     managedTenantId?: string;
-  }): Promise<{ mappings: Array<{ managedTenantId: string; entraTenantId: string; clientId?: string | null }> }>;
+  }): Promise<{ mappings: Array<{ managedTenantId: string; entraTenantId: string; mappingId?: string | null; expectedMappingRevision?: number; clientId?: string | null }> }>;
   syncTenantUsersActivity(input: {
     tenantId: string;
     runId: string;
-    mapping: { managedTenantId: string; entraTenantId: string; clientId?: string | null };
+    mapping: { managedTenantId: string; entraTenantId: string; mappingId?: string | null; expectedMappingRevision?: number; clientId?: string | null };
   }): Promise<EntraTenantSyncResult>;
   recordSyncTenantResultActivity(input: {
     tenantId: string;
@@ -58,6 +58,7 @@ function createEmptySummary(totalTenants: number): EntraSyncRunSummary {
     ambiguous: 0,
     inactivated: 0,
     skipped: 0,
+    failed: 0,
   };
 }
 
@@ -134,6 +135,7 @@ export async function entraTenantSyncWorkflow(
       ambiguous: 0,
       inactivated: 0,
       skipped: 0,
+      failed: 0,
       errorMessage: activityFailureMessage(error, 'Tenant sync failed.'),
     };
   }
@@ -157,6 +159,7 @@ export async function entraTenantSyncWorkflow(
   summary.ambiguous = tenantResult.ambiguous;
   summary.inactivated = tenantResult.inactivated;
   summary.skipped = tenantResult.skipped;
+  summary.failed = tenantResult.failed;
 
   const status = tenantResult.status === 'completed' ? 'completed' : 'failed';
   await activities.finalizeSyncRunActivity({

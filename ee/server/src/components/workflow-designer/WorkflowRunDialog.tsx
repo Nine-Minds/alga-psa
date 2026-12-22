@@ -5,6 +5,7 @@ import { ChevronRight } from 'lucide-react';
 import Link from 'next/link';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Input } from '@alga-psa/ui/components/Input';
+import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 import { DateTimePicker } from '@alga-psa/ui/components/DateTimePicker';
@@ -43,6 +44,7 @@ import {
 } from './workflowRunDialogUtils';
 import {
   buildRecordFill,
+  fillableRecord,
   collectChangedPayloadPaths,
   isPayloadPathEdited,
   listRecordFillTargets,
@@ -1411,7 +1413,7 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
       );
       // Fields the pick promised to fill that this record has no value for, said next to the picker.
       const promised = listRecordFillTargets(source, pickedKey, siblings);
-      const available = buildRecordFill(record, pickedKey, siblings, {}, () => true, source.kindFields);
+      const available = buildRecordFill(fillableRecord(record, source), pickedKey, siblings, {}, () => true, source.kindFields);
       const missing = promised.filter((key) => available[key] === undefined);
       setRecordFillGaps((current) => ({
         ...current,
@@ -1426,7 +1428,7 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
         if (currentValues[pickedKey] !== recordId) return prev;
         // Sample, template, and earlier record values may be replaced; values the user typed may not.
         const fill = buildRecordFill(
-          record,
+          fillableRecord(record, source),
           pickedKey,
           siblings,
           currentValues,
@@ -1813,7 +1815,10 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
       );
     }
 
-    const isNumeric = type === 'number' || type === 'integer';
+    // A nullable number (zod `.nullable()` -> anyOf [number, null]) has no direct type; read its
+    // non-null variant so the field is a number input and submits a number, not a string.
+    const concreteType = type ? undefined : normalizeSchemaType(resolveConcreteFieldSchema(resolved, rootSchema));
+    const isNumeric = type === 'number' || type === 'integer' || concreteType === 'number' || concreteType === 'integer';
     const dateFormat = !isNumeric ? getRunDialogDateFormat(resolveConcreteFieldSchema(resolved, rootSchema)) : null;
 
     if (dateFormat) {
@@ -2092,15 +2097,21 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              <Input
-                id="run-dialog-event-search"
-                label={t('runDialog.eventCatalog.searchLabel', { defaultValue: 'Search events' })}
-                value={eventSearch}
-                onChange={(event) => setEventSearch(event.target.value)}
-                placeholder={t('runDialog.eventCatalog.searchPlaceholder', {
-                  defaultValue: 'Search by name, type, or category',
-                })}
-              />
+              <div>
+                <label htmlFor="run-dialog-event-search" className="mb-1 block text-sm font-medium text-[rgb(var(--color-text-700))]">
+                  {t('runDialog.eventCatalog.searchLabel', { defaultValue: 'Search events' })}
+                </label>
+                <SearchInput
+                  id="run-dialog-event-search"
+                  value={eventSearch}
+                  onChange={(event) => setEventSearch(event.target.value)}
+                  onClear={() => setEventSearch('')}
+                  placeholder={t('runDialog.eventCatalog.searchPlaceholder', {
+                    defaultValue: 'Search by name, type, or category',
+                  })}
+                  className="w-full h-9 text-sm"
+                />
+              </div>
               <CustomSelect
                 id="run-dialog-event-type"
                 label={t('runDialog.eventCatalog.eventTypeLabel', { defaultValue: 'Event type' })}

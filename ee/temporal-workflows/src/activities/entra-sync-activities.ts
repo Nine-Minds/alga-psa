@@ -8,6 +8,7 @@ import { publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
 import { buildClientCreatedPayload } from '@alga-psa/workflow-streams';
 import { getEntraProviderAdapter } from '@ee/lib/integrations/entra/providers';
 import { executeEntraSync } from '@ee/lib/integrations/entra/sync/syncEngine';
+import { capEntraSyncUserIssues } from '@ee/lib/integrations/entra/sync/types';
 import {
   normalizeWorkspaceProvisioningMode,
   resolveEffectiveDefaultRoleName,
@@ -42,6 +43,8 @@ import type {
 type MappingRow = {
   managed_tenant_id: string;
   entra_tenant_id: string;
+  mapping_id: string;
+  revision: number | null;
   client_id: string | null;
   mapping_state: 'mapped' | 'create_new';
   display_name: string | null;
@@ -174,6 +177,8 @@ export async function loadMappedTenantsActivity(
       })
       .select({
         managed_tenant_id: 'm.managed_tenant_id',
+        mapping_id: 'm.mapping_id',
+        revision: 'm.revision',
         client_id: 'm.client_id',
         mapping_state: 'm.mapping_state',
         entra_tenant_id: 't.entra_tenant_id',
@@ -210,10 +215,16 @@ export async function loadMappedTenantsActivity(
   });
 
   return {
-    mappings: (mappings as MappingRow[]).map((row) => ({
-      managedTenantId: String(row.managed_tenant_id),
-      entraTenantId: String(row.entra_tenant_id),
-      clientId: row.client_id ? String(row.client_id) : null,
+    mappings: (mappings as MappingRow[]).map((row) => {
+      const parsedRevision = Number(row.revision ?? 1);
+      const expectedMappingRevision =
+        Number.isInteger(parsedRevision) && parsedRevision >= 1 ? parsedRevision : 1;
+      return {
+        managedTenantId: String(row.managed_tenant_id),
+        entraTenantId: String(row.entra_tenant_id),
+        mappingId: row.mapping_id ? String(row.mapping_id) : null,
+        expectedMappingRevision,
+        clientId: row.client_id ? String(row.client_id) : null,
       mappingState: row.mapping_state,
       displayName: row.display_name ? String(row.display_name) : null,
       primaryDomain: row.primary_domain ? String(row.primary_domain) : null,
@@ -248,7 +259,8 @@ export async function loadMappedTenantsActivity(
         !Array.isArray(row.client_portal_workflow_config)
           ? row.client_portal_workflow_config
           : null,
-    })),
+      };
+    }),
   };
 }
 
@@ -404,7 +416,7 @@ export async function syncTenantUsersActivity(
       userPrincipalName: entry.user.userPrincipalName,
     }));
   const disabledIdentities = filteredUsers.sharedMailboxIds === null
-    ? await excludeSharedMailboxEntraIdentities(input.tenantId, disabledCandidates)
+    ? await excludeSharedMailboxEntraIdentities(input.tenantId, input.mapping.clientId, disabledCandidates)
     : disabledCandidates;
   const excludedIdentities = filteredUsers.deactivateExcludedContacts
     ? filteredUsers.excluded.filter((entry) => DEACTIVATABLE_EXCLUSION_REASONS.includes(entry.reason as typeof DEACTIVATABLE_EXCLUSION_REASONS[number])).map((entry) => ({
@@ -418,6 +430,8 @@ export async function syncTenantUsersActivity(
     tenantId: input.tenantId,
     clientId: input.mapping.clientId,
     managedTenantId: input.mapping.managedTenantId,
+    mappingId: input.mapping.mappingId ?? null,
+    expectedMappingRevision: input.mapping.expectedMappingRevision,
     users: usersWithEntitlement,
     fieldSyncConfig: fieldSyncConfig.fieldSyncConfig,
     dryRun: Boolean(input.dryRun),
@@ -461,6 +475,7 @@ export async function syncTenantUsersActivity(
         const { knex } = await createTenantKnex();
         return tenantDb(knex, input.tenantId).table('entra_contact_links')
           .where({
+            client_id: input.mapping.clientId,
             entra_tenant_id: entry.user.entraTenantId,
             entra_object_id: entry.user.entraObjectId,
           })
@@ -522,6 +537,9 @@ export async function syncTenantUsersActivity(
     inactivated: syncResult.counters.inactivated + portalDisabledCount,
     warnings: syncResult.warnings || [],
     skipped: syncResult.counters.skipped,
+    failed: syncResult.counters.failed,
+    // failed carries the true count; the list is capped to stay inside Temporal payload limits.
+    userIssues: capEntraSyncUserIssues(syncResult.userIssues),
     errorMessage: null,
   };
 }
@@ -711,6 +729,10 @@ export async function recordSyncTenantResultWithDb(
     updated_count: input.result.updated,
     ambiguous_count: input.result.ambiguous,
     inactivated_count: input.result.inactivated,
+    failed_count: input.result.failed ?? 0,
+    user_issues: knex.raw('?::jsonb', [
+      JSON.stringify(capEntraSyncUserIssues(input.result.userIssues ?? [])),
+    ]),
     error_message: input.result.errorMessage || null,
     started_at: now,
     completed_at: now,

@@ -9,14 +9,16 @@ type Translate = (key: string, options?: Record<string, unknown>) => string;
 export interface FirstInvoiceLine {
   key: string;
   name: string;
+  cadenceOwner: 'client' | 'contract';
   billingTiming: 'arrears' | 'advance';
   billingFrequency: string;
 }
 
-/** Lines sharing timing and frequency first invoice on the same date, so they share one sentence. */
+/** Lines sharing cadence owner, timing and frequency first invoice on the same date, so they share one sentence. */
 export interface FirstInvoiceGroup {
   key: string;
   names: string[];
+  cadenceOwner: 'client' | 'contract';
   billingTiming: 'arrears' | 'advance';
   billingFrequency: string;
 }
@@ -50,16 +52,20 @@ export function firstInvoiceLines(data: ContractWizardData, t: Translate): First
   const lines: FirstInvoiceLine[] = fixedLines.map((line, index) => ({
     key: line.line_key,
     name: fixedLineDisplayName(line, index, fixedLines.length, t),
+    cadenceOwner: line.cadence_owner ?? data.cadence_owner ?? 'client',
     billingTiming: resolveEffectiveBillingTiming('Fixed', line.billing_timing ?? data.billing_timing),
     billingFrequency: line.billing_frequency ?? data.billing_frequency,
   }));
 
-  if (data.product_services.length > 0) {
+  // Resumed quote drafts can contain products on different schedules. Keep
+  // each product's schedule until grouping, just as we do for fixed lines.
+  for (const [index, product] of data.product_services.entries()) {
     lines.push({
-      key: 'products',
-      name: t('wizardReview.sections.products', { defaultValue: 'Products' }),
+      key: `products-${index}`,
+      name: product.service_name || t('wizardReview.sections.products', { defaultValue: 'Products' }),
+      cadenceOwner: product.cadence_owner ?? data.cadence_owner ?? 'client',
       billingTiming: resolveEffectiveBillingTiming('Product', data.product_billing_timing ?? data.billing_timing),
-      billingFrequency: data.billing_frequency,
+      billingFrequency: product.billing_frequency ?? data.billing_frequency,
     });
   }
 
@@ -71,11 +77,11 @@ export function hasFirstInvoiceLines(data: ContractWizardData): boolean {
   return meaningfulFixedLines(data.fixed_lines).length > 0 || data.product_services.length > 0;
 }
 
-/** Groups lines by timing and frequency, keeping first-seen order. */
+/** Groups lines by cadence owner, timing and frequency, keeping first-seen order. */
 export function groupFirstInvoiceLines(lines: readonly FirstInvoiceLine[]): FirstInvoiceGroup[] {
   const groups = new Map<string, FirstInvoiceGroup>();
   for (const line of lines) {
-    const key = `${line.billingTiming}|${line.billingFrequency}`;
+    const key = `${line.cadenceOwner}|${line.billingTiming}|${line.billingFrequency}`;
     const group = groups.get(key);
     if (group) {
       group.names.push(line.name);
@@ -83,6 +89,7 @@ export function groupFirstInvoiceLines(lines: readonly FirstInvoiceLine[]): Firs
       groups.set(key, {
         key,
         names: [line.name],
+        cadenceOwner: line.cadenceOwner,
         billingTiming: line.billingTiming,
         billingFrequency: line.billingFrequency,
       });

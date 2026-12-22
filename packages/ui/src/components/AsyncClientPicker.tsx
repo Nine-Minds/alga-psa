@@ -13,6 +13,7 @@ import type { EntityAvatarProps } from './EntityAvatar';
 import { EntityTagBadges } from './EntityChip';
 import { TagFilter } from './tags/TagFilter';
 import { useClientTags } from '../context/ClientTagsContext';
+import { useClientNames } from '../hooks/useClientNames';
 import { useClientPickerSearch } from '../context/ClientPickerSearchContext';
 import { useTranslation } from '../lib/i18n/client';
 import type { AutomationProps } from '../ui-reflection/types';
@@ -30,6 +31,9 @@ export interface PickerClientOption {
   client_type?: string | null;
   is_inactive?: boolean;
   logoUrl?: string | null;
+  /** Read by id for the picked client (see `PickerClient` in the shared model). */
+  lifecycle_status?: string | null;
+  default_currency_code?: string | null;
   /** Chip tags for the viewer, already filtered by the display rules. */
   displayTags?: IDisplayTag[];
 }
@@ -51,15 +55,13 @@ export type ClientPickerSearchFn = (
   params: ClientPickerSearchParams
 ) => Promise<{ clients: PickerClientOption[]; total: number }>;
 
-export interface AsyncClientPickerProps {
+interface AsyncClientPickerBaseProps {
   id?: string;
   /**
    * Server search (`searchClientsForPicker`). Optional: falls back to the searcher supplied by
    * `ClientPickerSearchProvider` (mounted in the MSP shells). An explicit prop wins.
    */
   searchClients?: ClientPickerSearchFn;
-  onSelect: (clientId: string | null) => void;
-  selectedClientId: string | null;
   filterState?: ClientPickerStatusFilter;
   onFilterStateChange?: (state: ClientPickerStatusFilter) => void;
   clientTypeFilter?: ClientPickerTypeFilter;
@@ -83,7 +85,35 @@ export interface AsyncClientPickerProps {
   disabled?: boolean;
   pageSize?: number;
   debounceMs?: number;
+  /** Rendered in the list footer, above "Add new client" (multi mode: once something is selected). */
+  footerContent?: React.ReactNode;
+  /** Rewrites the trigger text once something is selected, e.g. to mark an exclusion. */
+  formatSelectedLabel?: (label: string) => string;
+  /**
+   * Rows the caller has already resolved by id (`lookupClientsByIds`). A screen with one picker per
+   * row passes them so the pickers do not each look their selection up.
+   */
+  knownClients?: readonly PickerClientOption[];
 }
+
+/** One client; picking a row commits it and closes the list. */
+interface AsyncClientPickerSingleProps {
+  onSelect: (clientId: string | null) => void;
+  selectedClientId: string | null;
+  selectedClientIds?: undefined;
+  onSelectedClientIdsChange?: undefined;
+}
+
+/** Many clients; picking a row toggles it and the list stays open. */
+interface AsyncClientPickerMultiProps {
+  selectedClientIds: string[];
+  onSelectedClientIdsChange: (clientIds: string[]) => void;
+  onSelect?: undefined;
+  selectedClientId?: undefined;
+}
+
+export type AsyncClientPickerProps = AsyncClientPickerBaseProps &
+  (AsyncClientPickerSingleProps | AsyncClientPickerMultiProps);
 
 const DEFAULT_PAGE_SIZE = 25;
 
@@ -116,6 +146,7 @@ function PickerFilters({
   selectedTags: string[];
   onSelectedTagsChange: (tags: string[]) => void;
 }) {
+  const { t } = useTranslation('msp/clients');
   const { fetchClientTagOptions } = useClientTags();
   const [tagOptions, setTagOptions] = useState<ITag[]>([]);
 
@@ -135,19 +166,19 @@ function PickerFilters({
 
   const statusOptions = useMemo(
     () => [
-      { value: 'active', label: 'Active Clients' },
-      { value: 'inactive', label: 'Inactive Clients' },
-      { value: 'all', label: 'All Clients' },
+      { value: 'active', label: t('clientsPage.activeClients', { defaultValue: 'Active Clients' }) },
+      { value: 'inactive', label: t('clientsPage.inactiveClients', { defaultValue: 'Inactive Clients' }) },
+      { value: 'all', label: t('clientsPage.allClients', { defaultValue: 'All Clients' }) },
     ],
-    []
+    [t]
   );
   const typeOptions = useMemo(
     () => [
-      { value: 'all', label: 'All Types' },
-      { value: 'company', label: 'Companies' },
-      { value: 'individual', label: 'Individuals' },
+      { value: 'all', label: t('clientsPage.allTypes', { defaultValue: 'All Types' }) },
+      { value: 'company', label: t('clientsPage.companies', { defaultValue: 'Companies' }) },
+      { value: 'individual', label: t('clientsPage.individuals', { defaultValue: 'Individuals' }) },
     ],
-    []
+    [t]
   );
 
   return (
@@ -159,7 +190,7 @@ function PickerFilters({
           value={status}
           onValueChange={(value) => onStatusChange(value as ClientPickerStatusFilter)}
           options={statusOptions}
-          placeholder="Filter"
+          placeholder={t('clientsPage.filterByStatus', { defaultValue: 'Filter by status' })}
           customStyles={ABOVE_PICKER_PANEL}
         />
       </div>
@@ -169,7 +200,7 @@ function PickerFilters({
           value={clientType}
           onValueChange={(value) => onClientTypeChange(value as ClientPickerTypeFilter)}
           options={typeOptions}
-          placeholder="Type"
+          placeholder={t('clientsPage.filterByType', { defaultValue: 'Filter by type' })}
           customStyles={ABOVE_PICKER_PANEL}
         />
       </div>
@@ -197,6 +228,17 @@ function PickerFilters({
   );
 }
 
+// Kept as a component so cached search results follow language changes without refetching.
+function ClientOptionDescription({ client }: { client: PickerClientOption }) {
+  const { t } = useTranslation('msp/clients');
+  const type = client.client_type === 'company'
+    ? t('clientsPage.clientTypes.company', { defaultValue: 'Company' })
+    : client.client_type === 'individual'
+      ? t('clientsPage.clientTypes.individual', { defaultValue: 'Individual' })
+      : client.client_type || '—';
+  return <>{type}{client.is_inactive ? ` • ${t('common.states.inactive', { defaultValue: 'Inactive' })}` : ''}</>;
+}
+
 /**
  * ClientPicker backed by a server-side, paged, debounced search. Never loads the
  * whole client list. Selected values that are not on a loaded page are hydrated
@@ -206,7 +248,9 @@ export const AsyncClientPicker: React.FC<AsyncClientPickerProps & AutomationProp
   id = 'client-picker',
   searchClients: searchClientsProp,
   onSelect,
-  selectedClientId,
+  selectedClientId = null,
+  selectedClientIds,
+  onSelectedClientIdsChange,
   filterState,
   onFilterStateChange,
   clientTypeFilter,
@@ -226,6 +270,9 @@ export const AsyncClientPicker: React.FC<AsyncClientPickerProps & AutomationProp
   disabled = false,
   pageSize = DEFAULT_PAGE_SIZE,
   debounceMs,
+  footerContent: extraFooter,
+  formatSelectedLabel,
+  knownClients,
   'data-automation-type': dataAutomationType = 'picker',
 }) => {
   const { t } = useTranslation('common');
@@ -238,38 +285,16 @@ export const AsyncClientPicker: React.FC<AsyncClientPickerProps & AutomationProp
   const status = filterState ?? internalStatus;
   const clientType = clientTypeFilter ?? internalType;
 
-  // Every client we've seen (loaded pages + hydrated), for labels/avatars of the selection.
-  const [known, setKnown] = useState<Record<string, PickerClientOption>>({});
-  const hydratedRef = useRef<Set<string>>(new Set());
+  // Every client we've seen (loaded pages + hydrated), for labels/avatars of the selection. Names
+  // for selected ids that are off the loaded page come from one batched `ids` lookup.
+  const isMulti = selectedClientIds !== undefined;
+  const selectedIds = useMemo(
+    () => (selectedClientIds !== undefined ? selectedClientIds : selectedClientId ? [selectedClientId] : []),
+    [selectedClientIds, selectedClientId],
+  );
   const searchRef = useRef(searchClients);
   searchRef.current = searchClients;
-
-  const remember = useCallback((clients: PickerClientOption[]) => {
-    if (clients.length === 0) return;
-    setKnown((prev) => {
-      const next = { ...prev };
-      for (const c of clients) next[c.client_id] = c;
-      return next;
-    });
-  }, []);
-
-  // Hydrate the selected value once per id when it isn't known yet.
-  useEffect(() => {
-    if (!selectedClientId || known[selectedClientId] || hydratedRef.current.has(selectedClientId)) return;
-    hydratedRef.current.add(selectedClientId);
-    let cancelled = false;
-    searchRef
-      .current({ ids: [selectedClientId] })
-      .then((result) => {
-        if (!cancelled) remember(result.clients);
-      })
-      .catch((error) => {
-        console.error('[AsyncClientPicker] Failed to load selected client:', error);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [selectedClientId, known, remember]);
+  const { clients: known, remember } = useClientNames(selectedIds, searchClients, knownClients);
 
   // Disabled state is presentation only: read through refs and keyed by content, so a new-but-equal
   // Set (or a tooltip change) from a parent re-render never re-issues the server query.
@@ -300,7 +325,7 @@ export const AsyncClientPicker: React.FC<AsyncClientPickerProps & AutomationProp
         return {
           value: client.client_id,
           label: client.client_name,
-          secondaryLabel: `${client.client_type ? client.client_type : '—'}${client.is_inactive ? ' • Inactive' : ''}`,
+          secondaryLabel: <ClientOptionDescription client={client} />,
           disabled: isDisabled,
           title: isDisabled ? disabledTooltip : undefined,
           badge: isDisabled ? { text: disabledTooltip, variant: 'secondary' } : undefined,
@@ -324,6 +349,27 @@ export const AsyncClientPicker: React.FC<AsyncClientPickerProps & AutomationProp
   );
 
   const selected = selectedClientId ? known[selectedClientId] : undefined;
+  // Multi trigger: the one client's name, or a count. Wording is translated here, not by the select.
+  const multiLabel =
+    selectedIds.length === 0
+      ? undefined
+      : selectedIds.length === 1
+        ? known[selectedIds[0]]?.client_name
+        : t('pickers.clientsSelectedCount', { count: selectedIds.length, defaultValue: '{{count}} clients' });
+  const selectionProps = isMulti
+    ? {
+        values: selectedIds,
+        onValuesChange: (ids: string[]) => {
+          // Disabled rows are not selectable, but a selection already holding one may drop it.
+          onSelectedClientIdsChange!(ids.filter((cid) => !disabledClientIds?.has(cid) || selectedIds.includes(cid)));
+        },
+      }
+    : {
+        value: selectedClientId ?? '',
+        onChange: (value: string) => {
+          if (value !== selectedClientId && !disabledClientIds?.has(value)) onSelect!(value);
+        },
+      };
 
   const handleStatus = (state: ClientPickerStatusFilter) => {
     if (filterState === undefined) setInternalStatus(state);
@@ -338,18 +384,18 @@ export const AsyncClientPicker: React.FC<AsyncClientPickerProps & AutomationProp
     <AsyncSearchableSelect
       id={id}
       triggerId={`${id}-trigger`}
-      value={selectedClientId ?? ''}
-      onChange={(value) => {
-        if (value !== selectedClientId && !disabledClientIds?.has(value)) onSelect(value);
-      }}
+      {...selectionProps}
       loadOptions={loadOptions}
       limit={pageSize}
       debounceMs={debounceMs}
       placeholder={placeholder}
-      selectedLabel={selected?.client_name}
-      selectedTrailing={<EntityTagBadges tags={selected?.displayTags} maxBadges={2} />}
+      selectedLabel={(() => {
+        const label = isMulti ? multiLabel : selected?.client_name;
+        return label && formatSelectedLabel ? formatSelectedLabel(label) : label;
+      })()}
+      selectedTrailing={isMulti ? undefined : <EntityTagBadges tags={selected?.displayTags} maxBadges={2} />}
       selectedIcon={
-        selected ? (
+        !isMulti && selected ? (
           <ClientAvatar
             clientId={selected.client_id}
             clientName={selected.client_name}
@@ -358,8 +404,8 @@ export const AsyncClientPicker: React.FC<AsyncClientPickerProps & AutomationProp
           />
         ) : undefined
       }
-      searchPlaceholder="Search clients..."
-      emptyMessage="No clients found."
+      searchPlaceholder={t('pickers.searchClients', { defaultValue: 'Search clients...' })}
+      emptyMessage={t('pickers.noClientsFound', { defaultValue: 'No clients found.' })}
       className={className}
       disabled={disabled}
       fitContent={fitContent}
@@ -382,24 +428,29 @@ export const AsyncClientPicker: React.FC<AsyncClientPickerProps & AutomationProp
         />
       }
       footerContent={
-        onAddNew
+        onAddNew || (extraFooter && (!isMulti || selectedIds.length > 0))
           ? ({ close }) => (
-              <Button
-                id="client-picker-add-new-btn"
-                type="button"
-                variant="ghost"
-                size="sm"
-                className="w-full justify-start gap-2 rounded-none text-primary"
-                onClick={(e) => {
-                  e.preventDefault();
-                  e.stopPropagation();
-                  close();
-                  onAddNew();
-                }}
-              >
-                <Plus className="h-4 w-4" />
-                {t('pickers.addNewClient', { defaultValue: 'Add new client' })}
-              </Button>
+              <>
+                {(!isMulti || selectedIds.length > 0) && extraFooter}
+                {onAddNew && (
+                  <Button
+                    id="client-picker-add-new-btn"
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="w-full justify-start gap-2 rounded-none text-primary"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      close();
+                      onAddNew();
+                    }}
+                  >
+                    <Plus className="h-4 w-4" />
+                    {t('pickers.addNewClient', { defaultValue: 'Add new client' })}
+                  </Button>
+                )}
+              </>
             )
           : undefined
       }

@@ -7,7 +7,6 @@
   "common": {
     "actions": {
       "view": "Visualizar",
-      "back": "Voltar",
       "save": "Salvar entrada",
       "saveGeneric": "Salvar",
       "saving": "Salvando...",
@@ -153,7 +152,9 @@
       "endAfterStartPicker": "O horário de término deve ser posterior ao horário de início",
       "durationSameDay": "A duração deve terminar no mesmo dia",
       "endSameDay": "O horário de término deve ser no mesmo dia do horário de início",
-      "invalidTimeRange": "Insira um intervalo de tempo válido"
+      "invalidTimeRange": "Insira um intervalo de tempo válido",
+      "billableExceedsDuration": "A duração faturável não pode exceder a duração total",
+      "servicesLoadFailed": "Não foi possível carregar os serviços. Feche isto e tente novamente."
     },
     "serviceSource": {
       "task": "Padrão da tarefa",
@@ -472,6 +473,7 @@
     "timeEntry": {
       "notFoundRefresh": "Lançamento de horas não encontrado. Ele pode ter sido excluído. Atualize a página e tente novamente.",
       "serviceRequired": "Selecione um serviço antes de salvar este lançamento de horas.",
+      "operationalNoBilling": "Seu tempo é registrado sem serviço nem dados de faturamento. Atualize a página e tente novamente.",
       "alreadyInvoiced": "Este lançamento de horas já foi faturado e não pode ser alterado.",
       "workItemTypeUnsupported": "O tipo de item de trabalho selecionado não é compatível com lançamentos de horas.",
       "bucketUpdateFailed": "Não é possível atualizar o consumo do banco de horas para este lançamento de horas. Atualize a página e tente novamente.",
@@ -531,6 +533,12 @@
     "save": {
       "noPeriod": "Nenhum período abrange {{date}}. Escolha um dia dentro de um período.",
       "sheetLocked": "A folha de horas de {{date}} tem o estado «{{status}}». Escolha um dia numa folha de rascunho ou numa folha com alterações solicitadas."
+    },
+    "multiDay": {
+      "notice": "Este cronômetro abrangeu {{count}} dias, por isso será salvo como uma entrada de tempo por dia. Remova um dia para deixar o tempo dele de fora.",
+      "dayHeading": "Dia {{index}} de {{count}} · {{date}}",
+      "remove": "Remover",
+      "total": "Total: {{duration}}"
     }
   },
   "launch": {

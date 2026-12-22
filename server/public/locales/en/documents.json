@@ -11,7 +11,8 @@
       "oneTime": "One-time",
       "other": "Other",
       "quarterly": "Quarterly",
-      "semiAnnually": "Semi-annually"
+      "semiAnnually": "Semi-annually",
+      "weekly": "Weekly"
     },
     "cadenceTotal": "{{cadence}} Total",
     "currency": "Currency",
@@ -28,7 +29,21 @@
     "invoiceNumber": "Invoice #",
     "invoiceTitle": "INVOICE",
     "issueDate": "Issue Date",
+    "licenceBreakdown": {
+      "title": "Licence Breakdown",
+      "billingPeriod": "Billing Period",
+      "product": "Product",
+      "serviceDates": "Service Dates",
+      "quantity": "Quantity",
+      "unitPrice": "Unit Price",
+      "amount": "Amount",
+      "adjustment": "Mid-period adjustment",
+      "prorated": "Prorated",
+      "proratedDays": "Prorated · {{coveredDays}}/{{periodDays}} days",
+      "subtotal": "Licence Breakdown Subtotal"
+    },
     "locationSubtotal": "Location Subtotal",
+    "unassignedLocation": "Quote-wide",
     "monthly": "Monthly",
     "monthlyItems": "Monthly Items",
     "monthlyTotal": "Monthly Total",
@@ -67,7 +82,8 @@
       "methods": {
         "emailLink": "Emailed link",
         "portal": "Client portal",
-        "msp": "Recorded by MSP"
+        "msp": "Recorded by MSP",
+        "external": "External order"
       }
     },
     "quoteNumber": "Quote #",
@@ -140,7 +156,31 @@
     "replacementSerial": "Replacement serial",
     "shipping": "Shipping",
     "returnBy": "Return by",
-    "returnShipTo": "Return ship to"
+    "returnShipTo": "Return ship to",
+    "yes": "Yes",
+    "no": "No",
+    "worksheet": {
+      "ticketNumber": "Ticket #",
+      "customer": "Customer",
+      "assetTag": "Asset Tag",
+      "serial": "Serial",
+      "custodyLocation": "Custody location",
+      "nextAction": "Next action",
+      "assetSpecifications": "Asset Specifications",
+      "ticketDetails": "Ticket Details",
+      "imageNotIncluded": "[Image not included]",
+      "imageNotIncludedNamed": "[Image not included: {{name}}]",
+      "assetName": "Name",
+      "make": "Make",
+      "model": "Model",
+      "os": "Operating system",
+      "cpu": "CPU",
+      "ram": "RAM",
+      "storage": "Storage",
+      "cpuCoreCount_one": "{{count}} core",
+      "cpuCoreCount_other": "{{count}} cores",
+      "cpuCoreCount_many": "{{count}} cores"
+    }
   },
   "errors": {
     "permissions": {
@@ -181,6 +221,9 @@
       "typeNotAllowed": "This file type is not allowed.",
       "contentMismatch": "This file's contents don't match its file type, so it was not uploaded. Check that you picked the right file.",
       "sessionRequired": "Your session is required to upload documents. Please sign in again."
+    },
+    "productImage": {
+      "notAnImage": "Only a JPEG, PNG or another readable image can be the product image."
     }
   },
   "time": {

@@ -105,9 +105,6 @@ vi.mock('@alga-psa/auth/components/useLoginCaptcha', () => ({
 vi.mock('@mantine/core', () => ({
   MantineProvider: ({ children }: React.PropsWithChildren) => <>{children}</>,
 }));
-vi.mock('@radix-ui/themes', () => ({
-  Theme: ({ children }: React.PropsWithChildren) => <>{children}</>,
-}));
 vi.mock('next-themes', () => ({ useTheme: () => ({ resolvedTheme: undefined }) }));
 
 // This application-level composition belongs in server: tenancy must not depend on ThemeBridge.

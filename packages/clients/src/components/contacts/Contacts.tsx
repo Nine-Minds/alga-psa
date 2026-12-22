@@ -1,14 +1,20 @@
 'use client';
 
-import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
+import { flushSync } from 'react-dom';
+import React, { useState, useEffect, useRef, useMemo, useCallback, lazy, Suspense } from 'react';
 import type { DeletionValidationResult, IContact } from '@alga-psa/types';
 import { ITag } from '@alga-psa/types';
-import type { IDocument } from '@alga-psa/types';
 import { formatPhoneForDisplay, formatPhoneLabel } from '@alga-psa/validation';
-import { getAllContacts, getContactsByClient, searchContactListIds } from '@alga-psa/clients/actions';
+import {
+  exportContactsList, getAllContacts, getContactListOutput, getContactsByClient,
+  searchContactListIds, type loadContactsPage,
+} from '@alga-psa/clients/actions';
 import { exportContactsToCSV, deleteContact, updateContact, getContactLastUsagePhoneTypes, deleteOrphanedPhoneTypes } from '@alga-psa/clients/actions';
-import { findTagsByEntityIds, findAllTagsByType, isTagActionError } from '@alga-psa/tags/actions';
-import { contactMatchesPhoneDigits, phoneSearchDigits } from '../../lib/contactSearchMatch';
+import { findTagsByEntityIds, isTagActionError } from '@alga-psa/tags/actions';
+import { phoneSearchDigits } from '../../lib/contactSearchMatch';
+import { groupContactTags, matchesContactListText } from '../../lib/contactListQuery';
+import { useContactsListPage } from '../../hooks/useContactsListPage';
+import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Tooltip } from '@alga-psa/ui/components/Tooltip';
@@ -24,6 +30,8 @@ import {
   usePrintColumnSelection,
 } from '@alga-psa/ui/components/PrintOptionsDialog';
 import { PrintableTable } from '@alga-psa/ui/components/PrintableTable';
+import { AsyncClientPicker } from '@alga-psa/ui/components/AsyncClientPicker';
+import { useClientPickerSearch } from '@alga-psa/ui/context';
 import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import { Pen, Eye, CloudDownload, MoreVertical, Upload, Trash2, XCircle, ExternalLink, Power, RotateCcw, Printer, Settings2, Share2 } from 'lucide-react';
 import toast from 'react-hot-toast';
@@ -33,28 +41,25 @@ import {
   isActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
-import QuickAddContact from './QuickAddContact';
 import { useDrawer, useClientDrawer } from "@alga-psa/ui";
-import ContactQuickView from './bento/ContactQuickView';
-import ContactsImportDialog from './ContactsImportDialog';
-import ClientQuickView from '../clients/ClientQuickView';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import ClientNameCell from '@alga-psa/ui/components/ClientNameCell';
 import { ColumnDefinition } from '@alga-psa/types';
 import { contactLocationCell } from '../../lib/contactLocationDisplay';
 import { TagFilter } from '@alga-psa/ui/components';
 import { TagManager } from '@alga-psa/tags/components';
-import { useTagPermissions } from '@alga-psa/tags/hooks';
-import { getUniqueTagTexts } from '@alga-psa/ui';
+import { useListTagChoices } from '../../hooks/useListTagChoices';
+import { useListTagPermissions } from '../../hooks/useListTagPermissions';
 import { DeleteEntityDialog } from '@alga-psa/ui';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { EntraContactBadge } from './EntraContactBadge';
 import { getCurrentUserAsync } from '../../lib/usersHelpers';
-import { useDocumentsCrossFeature } from '@alga-psa/core/context/DocumentsCrossFeatureContext';
 import { preCheckDeletion } from '@alga-psa/auth/lib/preCheckDeletion';
 import { ReflectionContainer } from '@alga-psa/ui/ui-reflection/ReflectionContainer';
 import ContactAvatar from '@alga-psa/ui/components/ContactAvatar';
+import { isPlainLeftClick } from '@alga-psa/ui/lib/plainLeftClick';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import ContactsSkeleton from './ContactsSkeleton';
 import { useUserPreference } from '@alga-psa/user-composition/hooks';
@@ -68,7 +73,14 @@ import {
   type ContactListLiveState,
 } from '../../lib/clientListViewAdapters';
 
-const CONTACTS_PAGE_SIZE_SETTING = 'contacts_page_size';
+import { CONTACTS_PAGE_SIZE_SETTING, DEFAULT_CONTACTS_PAGE_SIZE } from '../../lib/contactListPreferences';
+
+export type ContactsPageData = Awaited<ReturnType<typeof loadContactsPage>>;
+
+const QuickAddContact = lazy(() => import('./QuickAddContact'));
+const ContactsImportDialog = lazy(() => import('./ContactsImportDialog'));
+const ContactQuickView = lazy(() => import('./bento/ContactQuickView'));
+const ClientQuickView = lazy(() => import('../clients/ClientQuickView'));
 
 /**
  * Folds contacts returned by a CSV import into the list: a contact the import
@@ -102,20 +114,31 @@ function mergeContactsById(
   return [...merged, ...importedById.values()];
 }
 
+/**
+ * The clients saved views may name when the list opens. Only the opening view's clients were checked
+ * on the server; the rest count as known until the list has looked them up.
+ */
+function initialKnownClientIds({ listViews, verifiedClientIds }: ContactsPageData): Set<string> {
+  const known = new Set(listViews.collection.views.flatMap((view) => view.settings.filters?.clientIds ?? []));
+  (listViews.view?.settings.filters?.clientIds ?? []).forEach((id) => known.delete(id));
+  verifiedClientIds.forEach((id) => known.add(id));
+  return known;
+}
+
 const isReturnedActionError = (value: unknown) =>
   isActionMessageError(value) || isActionPermissionError(value);
 
 interface ContactsProps {
   initialContacts: IContact[];
+  initialPage?: ContactsPageData;
   clientId?: string;
   preSelectedClientId?: string;
 }
 
-const Contacts: React.FC<ContactsProps> = ({ initialContacts, clientId, preSelectedClientId }) => {
+const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage, clientId, preSelectedClientId }) => {
   const { t } = useTranslation('msp/contacts');
-  // Pre-fetch tag permissions to prevent individual API calls
-  useTagPermissions(['contact']);
-  const { getDocumentsByEntity } = useDocumentsCrossFeature();
+  const tagPermissions = useListTagPermissions('contact', initialPage?.tagPermissions);
+  const tagChoices = useListTagChoices('contact');
 
   // Use user preference for page size
   const {
@@ -124,7 +147,9 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, clientId, preSelec
   } = useUserPreference<number>(
     CONTACTS_PAGE_SIZE_SETTING,
     {
-      defaultValue: 10,
+      defaultValue: DEFAULT_CONTACTS_PAGE_SIZE,
+      userId: initialPage?.userId,
+      initialServerValue: initialPage?.pageSize,
       localStorageKey: CONTACTS_PAGE_SIZE_SETTING,
       debounceMs: 300
     }
@@ -132,41 +157,65 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, clientId, preSelec
   
   const [contacts, setContacts] = useState<IContact[]>(initialContacts);
 
-  // Sync state when initialContacts changes (e.g., from router.refresh())
-  useEffect(() => {
-    setContacts(initialContacts);
-  }, [initialContacts]);
-
-  const [documents, setDocuments] = useState<Record<string, IDocument[]>>({});
-  const [documentLoading, setDocumentLoading] = useState<Record<string, boolean>>({});
-  const [currentUser, setCurrentUser] = useState<string | null>(null);
-  const [filterStatus, setFilterStatus] = useState<'all' | 'active' | 'inactive'>('active');
+  const currentUserId = useRef(initialPage?.userId);
+  const [filterStatus, setFilterStatus] = useState<'all' | 'active' | 'inactive'>(initialPage?.live.filters.status ?? 'active');
   const [searchTerm, setSearchTerm] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+  const [printResult, setPrintResult] = useState<Awaited<ReturnType<typeof getContactListOutput>> | null>(null);
   const [indexedSearchContactIds, setIndexedSearchContactIds] = useState<Set<string> | null>(null);
   const [isQuickAddOpen, setIsQuickAddOpen] = useState(false);
   const [isImportDialogOpen, setIsImportDialogOpen] = useState(false);
-  const [selectedTags, setSelectedTags] = useState<string[]>([]);
+  const [selectedTags, setSelectedTags] = useState<string[]>(initialPage?.live.filters.tags ?? []);
+  const [selectedClientIds, setSelectedClientIds] = useState<string[]>(initialPage?.live.filters.clientIds ?? []);
   const [currentPage, setCurrentPage] = useState(1);
-  const [isFiltered, setIsFiltered] = useState(false);
-  const [sortBy, setSortBy] = useState<string>('full_name');
-  const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('asc');
+  const isFiltered = searchTerm !== '' || selectedTags.length > 0 || selectedClientIds.length > 0 || filterStatus !== 'active';
+  const [sortBy, setSortBy] = useState<string>(initialPage?.live.sort.by ?? 'full_name');
+  const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>(initialPage?.live.sort.direction ?? 'asc');
   const openQuickAddContact = useCallback(() => setIsQuickAddOpen(true), []);
   usePageCreateShortcut(openQuickAddContact);
   const { openDrawer } = useDrawer();
   const clientDrawer = useClientDrawer();
   const router = useRouter();
-  const contactTagsRef = useRef<Record<string, ITag[]>>({});
-  const [allUniqueTags, setAllUniqueTags] = useState<ITag[]>([]);
-  const [tagsVersion, setTagsVersion] = useState(0); // Used to force re-render when tags are fetched
+  const [contactTags, setContactTags] = useState<Record<string, ITag[]>>(initialPage?.page.tags ?? {});
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [contactToDelete, setContactToDelete] = useState<IContact | null>(null);
   const [deleteValidation, setDeleteValidation] = useState<DeletionValidationResult | null>(null);
   const [isDeleteValidating, setIsDeleteValidating] = useState(false);
   const [isDeleteProcessing, setIsDeleteProcessing] = useState(false);
   const [lastUsagePhoneTypes, setLastUsagePhoneTypes] = useState<Array<{ contact_phone_type_id: string; label: string }>>([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const [isLoading, setIsLoading] = useState(!initialPage);
   const [refreshKey, setRefreshKey] = useState(0);
-  const [changesSavedInDrawer, setChangesSavedInDrawer] = useState(false);
+
+  const paginated = !!initialPage && !clientId;
+  const currentFilters = {
+    status: filterStatus,
+    sortBy,
+    sortDirection,
+    search: searchTerm.trim(),
+    tags: selectedTags,
+    clientIds: selectedClientIds,
+  };
+  const { result, current: pageResultCurrent, loading: pageLoading, loadError } = useContactsListPage(
+    paginated ? initialPage : undefined,
+    { ...currentFilters, search: debouncedSearch, page: currentPage, pageSize: Math.min(pageSize, 100) },
+    refreshKey,
+  );
+  useEffect(() => {
+    if (paginated && result) {
+      setContacts(result.contacts);
+      setContactTags(result.tags);
+    }
+  }, [paginated, result]);
+
+  // The table is controlled by the page the user asked for; adopt the server's page only when it clamped a
+  // request past the last page (e.g. after the last row of the last page was deleted).
+  useEffect(() => {
+    if (paginated && pageResultCurrent && result && result.page !== currentPage) setCurrentPage(result.page);
+  }, [paginated, pageResultCurrent, result, currentPage]);
+
+  useEffect(() => {
+    if (!paginated) setContacts(initialContacts);
+  }, [initialContacts, paginated]);
 
   const statusOptions = useMemo(() => [
     {
@@ -202,138 +251,49 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, clientId, preSelec
     return () => window.removeEventListener('alga:quick-create:created', onCreated);
   }, []);
 
-  const handleChangesSaved = () => {
-    setChangesSavedInDrawer(true);
-  };
-
-  const handleDrawerClose = () => {
-    if (changesSavedInDrawer) {
-      refreshContacts();
-      setChangesSavedInDrawer(false);
-    }
-  };
-
   const handleSortChange = (newSortBy: string, newSortDirection: 'asc' | 'desc') => {
     setSortBy(newSortBy);
     setSortDirection(newSortDirection);
     setCurrentPage(1); // Reset to first page when sorting changes
   };
 
-  // Fetch contacts and clients when filter status or sorting changes
   useEffect(() => {
-    const fetchContactsAndClients = async () => {
-      // Only show loading for the first load and major filter changes, not for sorting
-      const isInitialLoad = contacts.length === 0;
-      const isFilterChange = refreshKey > 0;
+    if (paginated) return;
+    let cancelled = false;
+    if (refreshKey > 0) setIsLoading(true);
 
-      if (isInitialLoad || isFilterChange) {
-        setIsLoading(true);
-      }
+    const request = clientId
+      ? getContactsByClient(clientId, filterStatus, sortBy, sortDirection)
+      : getAllContacts(filterStatus, sortBy, sortDirection);
+    void request.then((rows) => {
+      if (!cancelled) setContacts(rows);
+    }).catch((error) => {
+      if (!cancelled) console.error('Error fetching contacts:', error);
+    }).finally(() => {
+      if (!cancelled) setIsLoading(false);
+    });
+    return () => { cancelled = true; };
+  }, [clientId, filterStatus, refreshKey, sortBy, sortDirection, paginated]);
 
-      try {
-        let fetchedContacts: IContact[] = [];
-
-        // Fetch contacts based on filter status
-        if (clientId) {
-          if (filterStatus === 'all') {
-            fetchedContacts = await getContactsByClient(clientId, 'all', sortBy, sortDirection);
-          } else if (filterStatus === 'active') {
-            fetchedContacts = await getContactsByClient(clientId, 'active', sortBy, sortDirection);
-          } else { // 'inactive'
-            fetchedContacts = await getContactsByClient(clientId, 'inactive', sortBy, sortDirection);
-          }
-        } else {
-          if (filterStatus === 'all') {
-            fetchedContacts = await getAllContacts('all', sortBy, sortDirection);
-          } else if (filterStatus === 'active') {
-            fetchedContacts = await getAllContacts('active', sortBy, sortDirection);
-          } else { // 'inactive'
-            fetchedContacts = await getAllContacts('inactive', sortBy, sortDirection);
-          }
-        }
-
-        // Only fetch the user on initial load to avoid unnecessary refetches. Client names and
-        // logos arrive on the contact rows, so no client list is loaded here.
-        if (isInitialLoad || !currentUser) {
-          const userData = await getCurrentUserAsync();
-          if (userData?.user_id) {
-            setCurrentUser(userData.user_id);
-          }
-        }
-
-        setContacts(fetchedContacts);
-      } catch (error) {
-        console.error('Error fetching contacts and clients:', error);
-      } finally {
-        setIsLoading(false);
-      }
-    };
-    fetchContactsAndClients();
-  }, [clientId, filterStatus, refreshKey, sortBy, sortDirection]);
-
-  // Fetch tags separately - only fetch contact-specific tags when contacts change
   useEffect(() => {
-    const fetchTags = async () => {
-      if (contacts.length === 0) return;
-      
-      try {
-        // Only fetch contact-specific tags, not all tags again
-        const contactTags = await findTagsByEntityIds(
-          contacts.map((contact: IContact): string => contact.contact_name_id),
-          'contact'
-        );
-        if (isTagActionError(contactTags)) {
-          console.error('Error fetching tags:', contactTags);
-          return;
-        }
-
-        const newContactTags: Record<string, ITag[]> = {};
-        contactTags.forEach(tag => {
-          if (!newContactTags[tag.tagged_id]) {
-            newContactTags[tag.tagged_id] = [];
-          }
-          newContactTags[tag.tagged_id].push(tag);
-        });
-
-        contactTagsRef.current = newContactTags;
-        // Force re-render to show fetched tags
-        setTagsVersion(v => v + 1);
-      } catch (error) {
-        console.error('Error fetching tags:', error);
+    if (paginated || contacts.length === 0) return;
+    let cancelled = false;
+    const request = findTagsByEntityIds(contacts.map((contact) => contact.contact_name_id), 'contact');
+    void request.then((tags) => {
+      if (cancelled) return;
+      if (isTagActionError(tags)) {
+        console.error('Error loading contact tags:', tags);
+        return;
       }
-    };
-    fetchTags();
-  }, [contacts]);
-
-  // Fetch all unique tags only once on mount
-  useEffect(() => {
-    const fetchAllTags = async () => {
-      try {
-        const allTags = await findAllTagsByType('contact');
-        if (isTagActionError(allTags)) {
-          console.error('Error fetching all tags:', allTags);
-          setAllUniqueTags([]);
-          return;
-        }
-        setAllUniqueTags(allTags);
-      } catch (error) {
-        console.error('Error fetching all tags:', error);
-      }
-    };
-    fetchAllTags();
-  }, [t]);
+      setContactTags(groupContactTags(tags));
+    }).catch((error) => {
+      if (!cancelled) console.error('Error loading contact tags:', error);
+    });
+    return () => { cancelled = true; };
+  }, [contacts, paginated]);
 
   const handleTagsChange = (contactId: string, updatedTags: ITag[]) => {
-    contactTagsRef.current = {
-      ...contactTagsRef.current,
-      [contactId]: updatedTags,
-    };
-    // Update unique tags list if needed
-    setAllUniqueTags(current => {
-      const currentTagTexts = new Set(current.map(t => t.tag_text));
-      const newTags = updatedTags.filter(tag => !currentTagTexts.has(tag.tag_text));
-      return [...current, ...newTags];
-    });
+    setContactTags((current) => ({ ...current, [contactId]: updatedTags }));
   };
 
   const getContactClientName = useCallback((contact: IContact) => (
@@ -343,22 +303,13 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, clientId, preSelec
   ), [t]);
 
   const handleContactAdded = (newContact: IContact) => {
-    // Store tags for the new contact if provided
-    if (newContact.contact_name_id && newContact.tags && newContact.tags.length > 0) {
-      contactTagsRef.current[newContact.contact_name_id] = newContact.tags;
-
-      // Update unique tags list with any new tags
-      setAllUniqueTags(prevTags => {
-        const currentTagTexts = new Set(prevTags.map(t => t.tag_text));
-        const newUniqueTags = newContact.tags!.filter(tag => !currentTagTexts.has(tag.tag_text));
-        if (newUniqueTags.length > 0) {
-          return [...prevTags, ...newUniqueTags];
-        }
-        return prevTags;
-      });
+    if (newContact.tags?.length) {
+      handleTagsChange(newContact.contact_name_id, newContact.tags);
+      tagChoices.invalidate();
     }
 
-    setContacts(prevContacts => [...prevContacts, newContact]);
+    if (paginated) setRefreshKey((previous) => previous + 1);
+    else setContacts(prevContacts => [...prevContacts, newContact]);
   };
 
 
@@ -369,131 +320,26 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, clientId, preSelec
   };
 
   const handleQuickView = async (contact: IContact) => {
-    // If this is being used within a client context (clientId prop exists),
-    // maintain the drawer behavior. Otherwise, open drawer with quick view functionality.
-    if (clientId) {
-      // Client context - keep existing drawer behavior for quick view
-      if (!currentUser) return;
+    const currentUser = currentUserId.current ?? (await getCurrentUserAsync().catch((error) => {
+      console.error('Error fetching current user for contact quick view:', error);
+      return null;
+    }))?.user_id;
+    if (!currentUser) return;
+    currentUserId.current = currentUser;
 
-      try {
-        setDocumentLoading(prev => ({
-          ...prev,
-          [contact.contact_name_id]: true
-        }));
-
-        const existingDocuments = documents[contact.contact_name_id];
-
-        if (!existingDocuments || existingDocuments.length === 0) {
-          const response = await getDocumentsByEntity(contact.contact_name_id, 'contact');
-
-          if (!isActionPermissionError(response)) {
-            setDocuments(prev => {
-              const newDocuments = { ...prev };
-              newDocuments[contact.contact_name_id] = Array.isArray(response)
-                ? response
-                : response.documents || [];
-              return newDocuments;
-            });
-          }
-        }
-
-        openDrawer(
-          <ContactQuickView
-            contact={contact}
-            documents={documents[contact.contact_name_id] || []}
-            userId={currentUser}
-            onDocumentCreated={async () => {
-              try {
-                const updatedResponse = await getDocumentsByEntity(contact.contact_name_id, 'contact');
-
-                if (!isActionPermissionError(updatedResponse)) {
-                  setDocuments(prev => {
-                    const newDocuments = { ...prev };
-                    newDocuments[contact.contact_name_id] = Array.isArray(updatedResponse)
-                      ? updatedResponse
-                      : updatedResponse.documents || [];
-                    return newDocuments;
-                  });
-                }
-              } catch (err) {
-                console.error('Error refreshing documents:', err);
-              }
-            }}
-            onChangesSaved={handleChangesSaved}
-          />,
-          undefined, // onMount
-          handleDrawerClose // onClose
-        );
-      } catch (error) {
-        console.error('Error fetching contact documents:', error);
-      } finally {
-        setDocumentLoading(prev => ({
-          ...prev,
-          [contact.contact_name_id]: false
-        }));
-      }
-    } else {
-      // Main contacts list - open drawer with quick view functionality
-      if (!currentUser) return;
-
-      try {
-        setDocumentLoading(prev => ({
-          ...prev,
-          [contact.contact_name_id]: true
-        }));
-
-        const existingDocuments = documents[contact.contact_name_id];
-
-        if (!existingDocuments || existingDocuments.length === 0) {
-          const response = await getDocumentsByEntity(contact.contact_name_id, 'contact');
-
-          if (!isActionPermissionError(response)) {
-            setDocuments(prev => {
-              const newDocuments = { ...prev };
-              newDocuments[contact.contact_name_id] = Array.isArray(response)
-                ? response
-                : response.documents || [];
-              return newDocuments;
-            });
-          }
-        }
-
-        openDrawer(
-          <ContactQuickView
-            contact={contact}
-            documents={documents[contact.contact_name_id] || []}
-            userId={currentUser}
-            onDocumentCreated={async () => {
-              try {
-                const updatedResponse = await getDocumentsByEntity(contact.contact_name_id, 'contact');
-
-                if (!isActionPermissionError(updatedResponse)) {
-                  setDocuments(prev => {
-                    const newDocuments = { ...prev };
-                    newDocuments[contact.contact_name_id] = Array.isArray(updatedResponse)
-                      ? updatedResponse
-                      : updatedResponse.documents || [];
-                    return newDocuments;
-                  });
-                }
-              } catch (err) {
-                console.error('Error refreshing documents:', err);
-              }
-            }}
-            onChangesSaved={handleChangesSaved}
-          />,
-          undefined, // onMount
-          handleDrawerClose // onClose
-        );
-      } catch (error) {
-        console.error('Error fetching contact documents:', error);
-      } finally {
-        setDocumentLoading(prev => ({
-          ...prev,
-          [contact.contact_name_id]: false
-        }));
-      }
-    }
+    let changed = false;
+    openDrawer(
+      <Suspense fallback={<ContactsSkeleton />}>
+        <ContactQuickView
+          contact={contact}
+          clientName={contact.client_name ?? null}
+          userId={currentUser}
+          onChangesSaved={() => { changed = true; }}
+        />
+      </Suspense>,
+      undefined,
+      () => { if (changed) void refreshContacts(); },
+    );
   };
 
   const runDeleteValidation = useCallback(async (contactId: string) => {
@@ -538,6 +384,7 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, clientId, preSelec
           prevContacts.filter(c => c.contact_name_id !== contactToDelete.contact_name_id)
         );
 
+        if (paginated) setRefreshKey((previous) => previous + 1);
         resetDeleteState();
         toast.success(
           t('contactsPage.deleteSuccess', {
@@ -600,6 +447,7 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, clientId, preSelec
         )
       );
 
+      if (paginated) setRefreshKey((previous) => previous + 1);
       resetDeleteState();
       toast.success(
         t('contactsPage.markInactiveSuccess', {
@@ -639,7 +487,9 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, clientId, preSelec
 
   const handleExportToCSV = async () => {
     try {
-      const csvData = await exportContactsToCSV(filteredContacts, contactTagsRef.current);
+      const csvData = paginated
+        ? await exportContactsList(currentFilters)
+        : await exportContactsToCSV(filteredContacts, contactTags);
 
       const blob = new Blob([csvData], { type: 'text/csv;charset=utf-8;' });
 
@@ -659,8 +509,10 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, clientId, preSelec
   };
 
   const handleImportComplete = (importedContacts: IContact[]) => {
-    setContacts(prev => mergeContactsById(prev, importedContacts));
+    if (paginated) setRefreshKey((previous) => previous + 1);
+    else setContacts(prev => mergeContactsById(prev, importedContacts));
     setIsImportDialogOpen(false);
+    tagChoices.invalidate();
   };
 
   const handlePageChange = (page: number) => {
@@ -673,20 +525,28 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, clientId, preSelec
   };
 
   // ── Named list views ──────────────────────────────────────────────────────
-  const [columnSizing, setColumnSizing] = useState<Record<string, number> | undefined>(undefined);
+  const [columnSizing, setColumnSizing] = useState<Record<string, number> | undefined>(initialPage?.live.columnSizing);
 
   const listViewLive = useMemo<ContactListLiveState>(() => ({
-    filters: { status: filterStatus, tags: selectedTags },
+    filters: { status: filterStatus, tags: selectedTags, clientIds: selectedClientIds },
     sort: { by: sortBy, direction: sortDirection },
-    pageSize: pageSize ?? 10,
+    pageSize: pageSize ?? DEFAULT_CONTACTS_PAGE_SIZE,
     columnSizing,
-  }), [filterStatus, selectedTags, sortBy, sortDirection, pageSize, columnSizing]);
+  }), [filterStatus, selectedTags, selectedClientIds, sortBy, sortDirection, pageSize, columnSizing]);
+
+  const { searchClients } = useClientPickerSearch();
+  /** Undefined until checked: nothing is dropped. */
+  const [knownClientIds, setKnownClientIds] = useState<ReadonlySet<string> | undefined>(
+    () => initialPage && initialKnownClientIds(initialPage),
+  );
+  const checkedClientIdsRef = useRef(new Set(initialPage?.listViews.view?.settings.filters?.clientIds));
 
   const contactListViewAdapter = useMemo(() => createContactListViewAdapter({
-    defaultPageSize: 10,
+    defaultPageSize: DEFAULT_CONTACTS_PAGE_SIZE,
     // Tags load after the contacts; until then nothing is dropped.
-    knownTags: allUniqueTags.length > 0 ? new Set(allUniqueTags.map((tag) => tag.tag_text)) : undefined,
-  }), [allUniqueTags]);
+    knownTags: tagChoices.tags && tagChoices.tags.length > 0 ? new Set(tagChoices.tags.map((tag) => tag.tag_text)) : undefined,
+    knownClientIds,
+  }), [tagChoices.tags, knownClientIds]);
 
   const handleListViewApply = useCallback((next: ContactListLiveState) => {
     const status = next.filters.status ?? 'active';
@@ -695,19 +555,60 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, clientId, preSelec
     setSearchTerm('');
     setFilterStatus(status);
     setSelectedTags(tags);
-    setIsFiltered(tags.length > 0 || status !== 'active');
+    setSelectedClientIds(next.filters.clientIds ?? []);
     setSortBy(next.sort.by);
     setSortDirection(next.sort.direction);
-    setPageSize(next.pageSize);
+    setPageSize(paginated ? Math.min(next.pageSize, 100) : next.pageSize);
     setColumnSizing(next.columnSizing);
     setCurrentPage(1);
-  }, [setPageSize]);
+  }, [paginated, setPageSize]);
 
   const listViews = useListViews({
     adapter: contactListViewAdapter,
     live: listViewLive,
+    searchText: searchTerm,
     onApply: handleListViewApply,
+    initial: initialPage?.listViews,
   });
+
+  // Saved views name clients by id. Look up only those ids, so a view that points at a deleted or
+  // unreadable client drops it when applied.
+  useEffect(() => {
+    if (listViews.isLoading) return;
+    const referenced = new Set(listViews.views.flatMap((view) => view.settings.filters?.clientIds ?? []));
+    const unchecked = Array.from(referenced).filter((id) => !checkedClientIdsRef.current.has(id));
+    if (unchecked.length === 0) return;
+    // Until the answer is in (or when it cannot be had) a reference is kept, never dropped.
+    setKnownClientIds((previous) => new Set([...(previous ?? []), ...unchecked]));
+    if (!searchClients) return;
+    let cancelled = false;
+    void (async () => {
+      const existing = new Set<string>();
+      try {
+        // The picker's `ids` lookup takes at most 100 per call.
+        for (let i = 0; i < unchecked.length; i += 100) {
+          const { clients } = await searchClients({ ids: unchecked.slice(i, i + 100) });
+          clients.forEach((client) => existing.add(client.client_id));
+        }
+      } catch (error) {
+        console.error('Error checking the clients named by saved views:', error);
+        return;
+      }
+      if (cancelled) return;
+      unchecked.forEach((id) => checkedClientIdsRef.current.add(id));
+      const missing = new Set(unchecked.filter((id) => !existing.has(id)));
+      if (missing.size > 0) {
+        setKnownClientIds((previous) => new Set([...(previous ?? [])].filter((id) => !missing.has(id))));
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [listViews.isLoading, listViews.views, searchClients]);
+
+  const handleClientFilterChange = (clientIds: string[]) => {
+    setSelectedClientIds(clientIds);
+    setCurrentPage(1);
+    setKnownClientIds((previous) => previous && new Set([...previous, ...clientIds]));
+  };
 
 
   const columns: ColumnDefinition<IContact>[] = [
@@ -720,24 +621,20 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, clientId, preSelec
           <ContactAvatar
             contactId={record.contact_name_id}
             contactName={record.full_name}
-            avatarUrl={record.avatarUrl || null}
+            avatarUrl={record.avatarUrl ?? null}
             size="sm"
             className="mr-2"
           />
-          <div
-            role="button"
-            tabIndex={0}
-            onClick={() => handleEditContact(record)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' || e.key === ' ') {
-                e.preventDefault();
-                handleEditContact(record);
-              }
-            }}
+          {/* A real anchor, so Ctrl/Cmd+Click, middle-click and "Open link in
+              new tab" reach the contact page the way a plain click does. */}
+          <Link
+            id={`contact-name-link-${record.contact_name_id}`}
+            href={`/msp/contacts/${record.contact_name_id}`}
+            prefetch={false}
             className="min-w-0 truncate text-blue-600 hover:underline cursor-pointer"
           >
             {record.full_name}
-          </div>
+          </Link>
           {/* Renders nothing unless this contact is directory-maintained. */}
           <EntraContactBadge contact={record as unknown as Record<string, unknown>} />
           {record.contact_kind === 'shared_mailbox' && <Badge variant="default-muted">{t('contactsPage.sharedMailbox')}</Badge>}
@@ -822,30 +719,29 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, clientId, preSelec
           }
           // The quick view loads the client by id when it opens; no client list is held here.
           openDrawer(
-            <ClientQuickView
-              clientId={clientId}
-              isInDrawer={true}
-              quickView={true}
-            />
+            <Suspense fallback={<ContactsSkeleton />}>
+              <ClientQuickView clientId={clientId} isInDrawer={true} quickView={true} />
+            </Suspense>
           );
         };
 
         return (
           <ClientNameCell clientId={clientId} clientName={clientName} logoUrl={record.client_logo_url ?? null}>
-            <div
-              role="button"
-              tabIndex={0}
-              onClick={handleClientOpen}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                  e.preventDefault();
-                  handleClientOpen();
-                }
+            {/* Plain click keeps the drawer; modified and middle clicks are the
+                browser's, so the client page can open in a new tab. */}
+            <Link
+              id={`contact-client-link-${record.contact_name_id}`}
+              href={`/msp/clients/${clientId}`}
+              prefetch={false}
+              onClick={(e) => {
+                if (!isPlainLeftClick(e)) return;
+                e.preventDefault();
+                handleClientOpen();
               }}
               className="text-blue-600 hover:underline cursor-pointer truncate"
             >
               {clientName}
-            </div>
+            </Link>
           </ClientNameCell>
         );
       },
@@ -862,7 +758,15 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, clientId, preSelec
           <TagManager
             entityId={record.contact_name_id}
             entityType="contact"
-            initialTags={contactTagsRef.current[record.contact_name_id] || []}
+            permissions={tagPermissions}
+            sharedChoices={{
+              ...tagChoices,
+              invalidate: () => {
+                tagChoices.invalidate();
+                if (paginated) setRefreshKey((previous) => previous + 1);
+              },
+            }}
+            initialTags={contactTags[record.contact_name_id] || []}
             onTagsChange={(tags) => handleTagsChange(record.contact_name_id, tags)}
           />
         );
@@ -921,6 +825,18 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, clientId, preSelec
 
   useEffect(() => {
     const query = searchTerm.trim();
+    if (paginated) {
+      if (!query) {
+        setCurrentPage((page) => page === 1 ? page : 1);
+        setDebouncedSearch('');
+        return;
+      }
+      const timeout = setTimeout(() => {
+        setDebouncedSearch(query);
+        setCurrentPage(1);
+      }, 300);
+      return () => clearTimeout(timeout);
+    }
     if (!query) {
       setIndexedSearchContactIds(null);
       return;
@@ -947,26 +863,15 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, clientId, preSelec
       isCancelled = true;
       clearTimeout(timeout);
     };
-  }, [searchTerm]);
+  }, [paginated, searchTerm]);
 
   const filteredContacts = useMemo(() => {
-    const searchTermLower = searchTerm.toLowerCase();
-    // Mirrors the server legs in buildContactListSearchQuery so instant results
-    // match what the indexed search returns a moment later.
+    if (paginated) return contacts;
     const searchDigits = phoneSearchDigits(searchTerm);
-    const matchesLocally = (contact: IContact): boolean => Boolean(
-      contact.full_name.toLowerCase().includes(searchTermLower) ||
-      (contact.email && contact.email.toLowerCase().includes(searchTermLower)) ||
-      contact.additional_email_addresses?.some((emailAddress) =>
-        emailAddress.email_address.toLowerCase().includes(searchTermLower)
-      ) ||
-      (contact.client_name && String(contact.client_name).toLowerCase().includes(searchTermLower)) ||
-      (contact.notes && contact.notes.toLowerCase().includes(searchTermLower)) ||
-      (searchDigits && contactMatchesPhoneDigits(contact, searchDigits))
-    );
+    const matchesLocally = (contact: IContact) => matchesContactListText(contact, searchTerm, searchDigits);
 
     return contacts.filter(contact => {
-      const matchesSearch = !searchTermLower ||
+      const matchesSearch = !searchTerm ||
                           (indexedSearchContactIds
                             ? indexedSearchContactIds.has(contact.contact_name_id) || matchesLocally(contact)
                             : matchesLocally(contact));
@@ -975,14 +880,17 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, clientId, preSelec
         (filterStatus === 'inactive' && contact.is_inactive);
 
       const matchesTags = selectedTags.length === 0 || (
-        contactTagsRef.current[contact.contact_name_id]?.some(tag =>
+        contactTags[contact.contact_name_id]?.some(tag =>
           selectedTags.includes(tag.tag_text)
         )
       );
 
-      return matchesSearch && matchesStatus && matchesTags;
+      const matchesClient = selectedClientIds.length === 0 ||
+        (!!contact.client_id && selectedClientIds.includes(contact.client_id));
+
+      return matchesSearch && matchesStatus && matchesTags && matchesClient;
     });
-  }, [contacts, searchTerm, filterStatus, selectedTags, indexedSearchContactIds]);
+  }, [contacts, paginated, searchTerm, filterStatus, selectedTags, selectedClientIds, indexedSearchContactIds, contactTags]);
 
   // Memoize the data transformation for DataTable
   const tableData = useMemo(() => filteredContacts.map((contact) => ({
@@ -1039,7 +947,7 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, clientId, preSelec
       label: t('contactsPage.table.tags', { defaultValue: 'Tags' }),
       header: t('contactsPage.table.tags', { defaultValue: 'Tags' }),
       render: (contact) => {
-        const tags = contact.contact_name_id ? contactTagsRef.current[contact.contact_name_id] ?? [] : [];
+        const tags = (printResult?.tags ?? contactTags)[contact.contact_name_id] ?? [];
         return tags.length > 0
           ? tags.map((tag) => tag.tag_text).join(', ')
           : t('contactsPage.print.emptyValue', { defaultValue: '-' });
@@ -1053,7 +961,7 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, clientId, preSelec
         ? t('common.states.inactive', { defaultValue: 'Inactive' })
         : t('common.states.active', { defaultValue: 'Active' }),
     },
-  ], [t, getContactClientName]);
+  ], [t, getContactClientName, contactTags, printResult]);
   const {
     selectedColumnKeys: selectedContactPrintColumnKeys,
     selectedColumns: selectedContactPrintColumns,
@@ -1063,7 +971,16 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, clientId, preSelec
 
   const [isPrintOptionsOpen, setIsPrintOptionsOpen] = useState(false);
 
-  const { triggerPrint: triggerPrintContacts, isPreparing: isPreparingContactPrint } = usePrintAction();
+  const { triggerPrint: triggerPrintContacts, isPreparing: isPreparingContactPrint } = usePrintAction({
+    onBeforePrint: async () => {
+      if (paginated) {
+        const printable = await getContactListOutput(currentFilters);
+        flushSync(() => setPrintResult(printable));
+      }
+    },
+    onAfterPrint: () => setPrintResult(null),
+  });
+  const printRows = printResult?.contacts ?? (paginated ? [] : filteredContacts);
 
   if (isLoading) {
     return <ContactsSkeleton />;
@@ -1141,38 +1058,38 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, clientId, preSelec
                   })}
                   className="w-64"
                   value={searchTerm}
-                  onChange={(e) => {
-                    setSearchTerm(e.target.value);
-                    setIsFiltered(e.target.value !== '' || selectedTags.length > 0 || filterStatus !== 'active');
-                  }}
-                  onClear={() => {
-                    setSearchTerm('');
-                    setIsFiltered(selectedTags.length > 0 || filterStatus !== 'active');
-                  }}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                  onClear={() => setSearchTerm('')}
                 />
 
                 <TagFilter
-                  tags={allUniqueTags}
+                  tags={tagChoices.tags ?? []}
+                  onOpen={tagChoices.load}
                   selectedTags={selectedTags}
                   onToggleTag={(tag: string) => {
-                    setSelectedTags(prev => {
-                      const newTags = prev.includes(tag)
-                        ? prev.filter(t => t !== tag)
-                        : [...prev, tag];
-                      setIsFiltered(searchTerm !== '' || newTags.length > 0 || filterStatus !== 'active');
-                      return newTags;
-                    });
+                    setCurrentPage(1);
+                    setSelectedTags(prev => prev.includes(tag)
+                      ? prev.filter(t => t !== tag)
+                      : [...prev, tag]);
                   }}
-                  onClearTags={() => setSelectedTags([])}
+                  onClearTags={() => { setSelectedTags([]); setCurrentPage(1); }}
+                />
+
+                <AsyncClientPicker
+                  id="contacts-client-filter"
+                  selectedClientIds={selectedClientIds}
+                  onSelectedClientIdsChange={handleClientFilterChange}
+                  placeholder={t('contactsPage.clientFilter.placeholder', { defaultValue: 'All clients' })}
+                  fitContent
+                  triggerButtonClassName="max-w-[16rem]"
                 />
 
                 <CustomSelect
                   id='filter-status'
                   value={filterStatus}
                   onValueChange={(value) => {
-                    const newStatus = value as 'all' | 'active' | 'inactive';
-                    setFilterStatus(newStatus);
-                    setIsFiltered(searchTerm !== '' || selectedTags.length > 0 || newStatus !== 'active');
+                    setCurrentPage(1);
+                    setFilterStatus(value as 'all' | 'active' | 'inactive');
                   }}
                   options={statusOptions}
                   className="min-w-[180px]"
@@ -1185,8 +1102,9 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, clientId, preSelec
                   onClick={() => {
                     setSearchTerm('');
                     setSelectedTags([]);
+                    setSelectedClientIds([]);
+                    setCurrentPage(1);
                     setFilterStatus('active');
-                    setIsFiltered(false);
                   }}
                   disabled={!isFiltered}
                 >
@@ -1198,39 +1116,49 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, clientId, preSelec
                 </div>
             </div>
           </ReflectionContainer>
+          {loadError && (
+            <Alert id="contacts-load-error" variant="destructive">
+              <AlertDescription>
+                {t('contactsPage.loadFailed', { defaultValue: 'Could not load contacts.' })}
+              </AlertDescription>
+            </Alert>
+          )}
           <ShortcutActiveRegion id="contacts-shortcut-region" className="outline-none">
-            <DataTable
-              key={`${currentPage}-${pageSize}`}
-              id="contacts-table"
-              persistPageSize={false}
-              data={tableData}
-              columns={columns}
-              pagination={true}
-              currentPage={currentPage}
-              onPageChange={handlePageChange}
-              pageSize={pageSize}
-              onItemsPerPageChange={handlePageSizeChange}
-              sortBy={sortBy}
-              sortDirection={sortDirection}
-              onSortChange={handleSortChange}
-              manualSorting={true}
-              columnSizing={columnSizing}
-              onColumnSizingChange={setColumnSizing}
-            />
+            <div aria-busy={pageLoading}>
+              <DataTable
+                key={paginated ? 'server-pagination' : `${currentPage}-${pageSize}`}
+                id="contacts-table"
+                persistPageSize={false}
+                data={tableData}
+                columns={columns}
+                pagination={true}
+                currentPage={currentPage}
+                onPageChange={handlePageChange}
+                pageSize={paginated ? Math.min(pageSize, 100) : pageSize}
+                totalItems={paginated ? result?.totalCount : undefined}
+                onItemsPerPageChange={handlePageSizeChange}
+                sortBy={sortBy}
+                sortDirection={sortDirection}
+                onSortChange={handleSortChange}
+                manualSorting={true}
+                columnSizing={columnSizing}
+                onColumnSizingChange={setColumnSizing}
+              />
+            </div>
           </ShortcutActiveRegion>
-          <div className="app-print-root app-print-only">
+          {(!paginated || printResult) && <div className="app-print-root app-print-only">
             <PrintableTable
               title={t('contactsPage.print.title', { defaultValue: 'Contacts' })}
               subtitle={t('contactsPage.print.subtitle', {
-                count: filteredContacts.length,
+                count: printRows.length,
                 defaultValue: '{{count}} contacts',
               })}
-              rows={filteredContacts}
+              rows={printRows}
               columns={selectedContactPrintColumns}
               getRowKey={(contact) => contact.contact_name_id}
               emptyMessage={t('contactsPage.print.noContacts', { defaultValue: 'No contacts to print' })}
             />
-          </div>
+          </div>}
           <PrintOptionsDialog
             id="contacts-print-options-dialog"
             open={isPrintOptionsOpen}
@@ -1247,18 +1175,23 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, clientId, preSelec
             isPrinting={isPreparingContactPrint}
           />
         </div>
-        <QuickAddContact
-          isOpen={isQuickAddOpen}
-          onClose={() => setIsQuickAddOpen(false)}
-          onContactAdded={handleContactAdded}
-          selectedClientId={preSelectedClientId}
-        />
-
-        <ContactsImportDialog
-          isOpen={isImportDialogOpen}
-          onClose={() => setIsImportDialogOpen(false)}
-          onImportComplete={handleImportComplete}
-        />
+        <Suspense fallback={null}>
+          {isQuickAddOpen && (
+            <QuickAddContact
+              isOpen={isQuickAddOpen}
+              onClose={() => setIsQuickAddOpen(false)}
+              onContactAdded={handleContactAdded}
+              selectedClientId={preSelectedClientId}
+            />
+          )}
+          {isImportDialogOpen && (
+            <ContactsImportDialog
+              isOpen={isImportDialogOpen}
+              onClose={() => setIsImportDialogOpen(false)}
+              onImportComplete={handleImportComplete}
+            />
+          )}
+        </Suspense>
 
         {/* ConfirmationDialog for Delete */}
         <DeleteEntityDialog

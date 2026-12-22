@@ -11,7 +11,8 @@
       "oneTime": "Jednorazowo",
       "other": "Inne",
       "quarterly": "Kwartalnie",
-      "semiAnnually": "Półrocznie"
+      "semiAnnually": "Półrocznie",
+      "weekly": "Co tydzień"
     },
     "cadenceTotal": "Suma {{cadence}}",
     "currency": "Waluta",
@@ -28,7 +29,21 @@
     "invoiceNumber": "Faktura nr",
     "invoiceTitle": "FAKTURA",
     "issueDate": "Data wystawienia",
+    "licenceBreakdown": {
+      "title": "Zestawienie licencji",
+      "billingPeriod": "Okres rozliczeniowy",
+      "product": "Produkt",
+      "serviceDates": "Daty usługi",
+      "quantity": "Ilość",
+      "unitPrice": "Cena jednostkowa",
+      "amount": "Kwota",
+      "adjustment": "Korekta w trakcie okresu",
+      "prorated": "Proporcjonalnie",
+      "proratedDays": "Proporcjonalnie · {{coveredDays}}/{{periodDays}} dni",
+      "subtotal": "Suma częściowa zestawienia licencji"
+    },
     "locationSubtotal": "Suma częściowa lokalizacji",
+    "unassignedLocation": "Cała oferta",
     "monthly": "Miesięcznie",
     "monthlyItems": "Pozycje miesięczne",
     "monthlyTotal": "Razem miesięcznie",
@@ -67,7 +82,8 @@
       "methods": {
         "emailLink": "Link w wiadomości e-mail",
         "portal": "Portal klienta",
-        "msp": "Zarejestrowane przez MSP"
+        "msp": "Zarejestrowane przez MSP",
+        "external": "Zamówienie zewnętrzne"
       }
     },
     "quoteNumber": "Oferta nr",
@@ -140,7 +156,32 @@
     "replacementSerial": "Numer seryjny zamiennika",
     "shipping": "Wysyłka",
     "returnBy": "Zwrot do",
-    "returnShipTo": "Adres wysyłki zwrotnej"
+    "returnShipTo": "Adres wysyłki zwrotnej",
+    "yes": "Tak",
+    "no": "Nie",
+    "worksheet": {
+      "ticketNumber": "Zgłoszenie nr",
+      "customer": "Klient",
+      "assetTag": "Tag zasobu",
+      "serial": "Numer seryjny",
+      "custodyLocation": "Miejsce przechowywania",
+      "nextAction": "Następne działanie",
+      "assetSpecifications": "Specyfikacja zasobu",
+      "ticketDetails": "Szczegóły zgłoszenia",
+      "imageNotIncluded": "[Obraz nie został dołączony]",
+      "imageNotIncludedNamed": "[Obraz nie został dołączony: {{name}}]",
+      "assetName": "Nazwa",
+      "make": "Producent",
+      "model": "Model",
+      "os": "System operacyjny",
+      "cpu": "Procesor",
+      "ram": "Pamięć RAM",
+      "storage": "Pamięć masowa",
+      "cpuCoreCount_one": "{{count}} rdzeń",
+      "cpuCoreCount_other": "{{count}} rdzenia",
+      "cpuCoreCount_few": "{{count}} rdzenie",
+      "cpuCoreCount_many": "{{count}} rdzeni"
+    }
   },
   "errors": {
     "permissions": {
@@ -181,6 +222,9 @@
       "typeNotAllowed": "Ten typ pliku jest niedozwolony.",
       "contentMismatch": "Zawartość tego pliku nie odpowiada jego typowi, więc nie został przesłany. Sprawdź, czy wybrano właściwy plik.",
       "sessionRequired": "Przesyłanie dokumentów wymaga aktywnej sesji. Zaloguj się ponownie."
+    },
+    "productImage": {
+      "notAnImage": "Zdjęciem produktu może być tylko plik JPEG, PNG lub inny czytelny obraz."
     }
   },
   "time": {

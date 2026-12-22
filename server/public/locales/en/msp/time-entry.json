@@ -7,7 +7,6 @@
   "common": {
     "actions": {
       "view": "View",
-      "back": "Back",
       "save": "Save Entry",
       "saveGeneric": "Save",
       "saving": "Saving...",
@@ -153,7 +152,9 @@
       "endAfterStartPicker": "End time must be after start time",
       "durationSameDay": "Duration must end on the same day",
       "endSameDay": "End time must be on the same day as start time",
-      "invalidTimeRange": "Enter a valid time range"
+      "invalidTimeRange": "Enter a valid time range",
+      "billableExceedsDuration": "Billable duration cannot exceed total duration",
+      "servicesLoadFailed": "Services could not be loaded. Close this and try again."
     },
     "serviceSource": {
       "task": "Default from task",
@@ -472,6 +473,7 @@
     "timeEntry": {
       "notFoundRefresh": "Time entry not found. It may have been deleted. Please refresh and try again.",
       "serviceRequired": "Select a service before saving this time entry.",
+      "operationalNoBilling": "Your time is recorded without a service or billing details. Please refresh the page and try again.",
       "alreadyInvoiced": "This time entry has already been invoiced and cannot be changed.",
       "workItemTypeUnsupported": "The selected work item type is not supported for time entries.",
       "bucketUpdateFailed": "Unable to update bucket usage for this time entry. Please refresh and try again.",
@@ -531,6 +533,12 @@
     "save": {
       "noPeriod": "No time period covers {{date}}. Pick a day inside a time period.",
       "sheetLocked": "The time sheet for {{date}} is {{status}}. Pick a day on a draft sheet or one with changes requested."
+    },
+    "multiDay": {
+      "notice": "This timer ran across {{count}} days, so it will be saved as one time entry per day. Remove a day to leave its time out.",
+      "dayHeading": "Day {{index}} of {{count}} · {{date}}",
+      "remove": "Remove",
+      "total": "Total: {{duration}}"
     }
   },
   "launch": {

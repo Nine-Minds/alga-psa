@@ -199,6 +199,7 @@
     "serviceHelp": "Usado nas entradas de horas deste projeto quando nem a tarefa nem a sua fase define um serviço."
   },
   "projectDetail": {
+    "permissionDenied": "Você não tem permissão para visualizar este projeto.",
     "allAgents": "Todos os agentes",
     "primaryAssigneeOnly": "Mostrar apenas tarefas em que o agente selecionado é o responsável principal",
     "taskType": "Tipo de tarefa",
@@ -405,6 +406,7 @@
     "editChecklistItem": "Editar item da lista de verificação",
     "removeChecklistItem": "Remover item da lista de verificação",
     "tagsTitle": "Etiquetas",
+    "noTagsAvailable": "Nenhuma etiqueta de tarefa de projeto disponível",
     "checklistTitle": "Lista de verificação",
     "createFromTicket": "Criar a partir do ticket",
     "deletingTitle": "Excluir tarefa",
@@ -1472,7 +1474,6 @@
     "errorWithMessage": "Erro: {{message}}",
     "notFoundOrNoAccess": "Projeto não encontrado ou você não tem acesso a este projeto."
   },
-  "backToProjects": "Voltar para Projetos",
   "invalidProjectData": "Dados de projeto inválidos",
   "viewDetails": "Ver detalhes →",
   "details": "Detalhes",
@@ -2111,7 +2112,6 @@
     "actionFailed": "Isso não funcionou. Tente novamente.",
     "installed": "{{count}} item(ns) instalado(s). Agora são materiais do projeto.",
     "installFailed": "Falha na instalação.",
-    "backToProject": "← Voltar ao projeto",
     "title": "Preparação",
     "heading": "Preparação",
     "intro": "Reserve e prepare o equipamento antes da instalação, embale-o em caixas etiquetadas e, em seguida, instale-o. O estoque só é usado, e se torna faturável, quando um item é instalado.",
@@ -2274,6 +2274,5 @@
         "inventoryStock": "Você precisa de acesso ao estoque para ver os níveis de estoque."
       }
     }
-  },
-  "backToSharedTasks": "← Voltar às tarefas partilhadas"
+  }
 }

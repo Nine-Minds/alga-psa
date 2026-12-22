@@ -43,6 +43,10 @@ export default function ProjectPage({ params }: { params: Promise<{ id: string }
     : null;
   const [projectId, setProjectId] = useState<string | null>(null);
   const [projectMetadata, setProjectMetadata] = useState<ProjectMetadata | null>(null);
+  const [metadataAccess, setMetadataAccess] = useState<{ projectId: string | null; status: 'loading' | 'ready' | 'denied' }>({
+    projectId: null,
+    status: 'loading',
+  });
   const [projectTags, setProjectTags] = useState<ITag[]>([]);
   const [allTagTexts, setAllTagTexts] = useState<string[]>([]);
   // The edit drawer deletes status columns (moving their tasks) without the
@@ -50,25 +54,50 @@ export default function ProjectPage({ params }: { params: Promise<{ id: string }
   const [statusRefreshKey, setStatusRefreshKey] = useState(0);
 
   useEffect(() => {
+    let active = true;
     const initializeParams = async () => {
       const resolvedParams = await params;
-      setProjectId(resolvedParams.id);
+      if (active) setProjectId(resolvedParams.id);
     };
-    initializeParams();
+    void initializeParams();
+    return () => { active = false; };
   }, [params]);
 
   useEffect(() => {
     if (!projectId) return;
+    let active = true;
+    setProjectMetadata(null);
+    setMetadataAccess({ projectId, status: 'loading' });
 
     const fetchProjectMetadata = async () => {
       const metadata = await projectSource.project.metadata(projectId);
+      if (!active) return;
       if (isReturnedActionError(metadata)) {
+        if (isActionPermissionError(metadata) || getErrorMessage(metadata).toLowerCase().includes('permission denied')) {
+          setProjectMetadata(null);
+          setMetadataAccess({ projectId, status: 'denied' });
+          return;
+        }
         handleError(getErrorMessage(metadata));
+        setProjectMetadata(null);
+        setMetadataAccess({ projectId, status: 'denied' });
         return;
       }
       setProjectMetadata(metadata);
+      setMetadataAccess({ projectId, status: 'ready' });
     };
-    fetchProjectMetadata();
+    void fetchProjectMetadata().catch((error) => {
+      if (!active) return;
+      if (error instanceof Error && error.message.toLowerCase().includes('permission denied')) {
+        setProjectMetadata(null);
+        setMetadataAccess({ projectId, status: 'denied' });
+        return;
+      }
+      handleError(getErrorMessage(error));
+      setProjectMetadata(null);
+      setMetadataAccess({ projectId, status: 'denied' });
+    });
+    return () => { active = false; };
   }, [projectId, projectSource]);
 
   const handleAssignedUserChange = async (userId: string | null) => {
@@ -169,7 +198,10 @@ export default function ProjectPage({ params }: { params: Promise<{ id: string }
     window.history.replaceState(null, '', newUrl);
   }, [pathname, taskIdFromUrl]);
 
-  if (!projectMetadata) {
+  if (metadataAccess.projectId === projectId && metadataAccess.status === 'denied') {
+    return <div role="alert">{t('projectDetail.permissionDenied', { defaultValue: 'You do not have permission to view this project.' })}</div>;
+  }
+  if (!projectId || metadataAccess.projectId !== projectId || metadataAccess.status === 'loading' || !projectMetadata) {
     return <div>{t('projectDetail.loading')}</div>;
   }
 

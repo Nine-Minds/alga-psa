@@ -21,6 +21,61 @@ export { getConnection, withTransaction, createTenantKnex, runWithTenant, runWit
 export { isTenantScopedQuery } from './lib/tenantScopedQuery';
 export type { TenantScopedQuery } from './lib/tenantScopedQuery';
 export { tenantDb } from './lib/tenantDb';
+export { ALGAPAY_ADJUSTMENT_TABLES, algapayAdjustmentTables } from './lib/algapayAdjustmentLedger';
+export type {
+  AlgapayAdjustmentAttemptRow,
+  AlgapayAdjustmentComponentAllocationRow,
+  AlgapayAdjustmentComponentRow,
+  AlgapayAdjustmentEffectKind,
+  AlgapayAdjustmentEffectRow,
+  AlgapayAdjustmentLegRow,
+  AlgapayAdjustmentMode,
+  AlgapayAdjustmentRow,
+  AlgapayAdjustmentState,
+  AlgapayRefundCreditOriginRow,
+  AlgapayRefundCreditProvenance,
+} from './lib/algapayAdjustmentLedger';
+export { ALGAPAY_TABLES, algapayTables } from './lib/algapayPersistence';
+export type {
+  AlgapayActiveDisputeJson,
+  AlgapayAllocationIdentityRow,
+  AlgapayAttemptReservationRow,
+  AlgapayBillingProfileAuthorizationRow,
+  AlgapayCommandOutboxRow,
+  AlgapayCommandStatus,
+  AlgapayCommunicationKind,
+  AlgapayConnectionGrantsJson,
+  AlgapayConnectionRow,
+  AlgapayConnectionStateJson,
+  AlgapayConnectionStatus,
+  AlgapayConsentStatus,
+  AlgapayDelegationCoordinationStateJson,
+  AlgapayDelegationPendingAction,
+  AlgapayDeliveryMode,
+  AlgapayDeliveryRecordRow,
+  AlgapayDiscrepancyConflictKind,
+  AlgapayDiscrepancyHistoryEntry,
+  AlgapayDiscrepancyStatus,
+  AlgapayDisputeRow,
+  AlgapayDisputeStatus,
+  AlgapayEventCursorRow,
+  AlgapayEventInboxRow,
+  AlgapayCapApprovalStatus,
+  AlgapayFeeKind,
+  AlgapayFeeRecordRow,
+  AlgapayInvoiceCapApprovalRow,
+  AlgapayInvoiceDelegationRow,
+  AlgapayMerchantMappingRow,
+  AlgapayOnlinePaymentMethod,
+  AlgapayOutsideSettlementMismatch,
+  AlgapayPayoutRow,
+  AlgapayPayoutStatus,
+  AlgapayPendingPaymentJson,
+  AlgapayPreferencesJson,
+  AlgapayReconciliationDiscrepancyRow,
+  AlgapayScheduleTiming,
+  AlgapayTransactionIdentityRow,
+} from './lib/algapayPersistence';
 export type { TenantDb, TenantJoinOptions } from './lib/tenantDb';
 export { advanceSeatTicketWork, liveSeatArrangement, prepareTicketAssigneeChange, recordSeatTicketCreated, recordTicketAssigneeChange, registerSeatResponsibilityObserver, releaseSeatTicketOnMove, seatTicketWork } from './lib/seatTicketWork';
 export type { SeatResponsibilityChange } from './lib/seatTicketWork';
@@ -83,7 +138,7 @@ export { auditLog } from './lib/auditLog';
 export { writeAccountingAudit } from './lib/accountingAudit';
 export type { AccountingAuditOperation, AccountingAuditProvider, AccountingAuditParams } from './lib/accountingAudit';
 export { writeInvoiceAudit, listInvoiceAuditHistory, INVOICE_AUDIT_OPERATIONS } from './lib/invoiceAudit';
-export type { InvoiceAuditOperation, InvoiceAuditParams, InvoiceAuditState, InvoiceHistoryEntry } from './lib/invoiceAudit';
+export type { InvoiceAuditOperation, InvoiceAuditParams, InvoiceAuditState, InvoiceHistoryEntry, InvoiceTaxChangeDetails } from './lib/invoiceAudit';
 export * from './lib/workDate';
 
 // Shared invoice external-sync row lock (billing adapters + integrations
@@ -109,6 +164,24 @@ export {
 } from './lib/userRoleFloor';
 export type { UserRoleFloorChange, UserRoleFloorResult, UserRoleFloorViolation } from './lib/userRoleFloor';
 
+// contacts.is_client_admin mirrors the client portal 'Admin' role; every
+// user_roles writer re-derives it in the same transaction as its write, every
+// writer that moves the user's contact link re-derives both contacts, and every
+// account-creation path reads the pre-mark with resolveInitialPortalRoleId.
+export {
+  resolveInitialPortalRoleId,
+  syncContactClientAdminFlag,
+  syncContactClientAdminFlagForContact,
+  syncContactClientAdminFlagsForUserLinkChange,
+  syncContactClientAdminFlagsForRole,
+} from './lib/clientPortalAdminFlag';
+
+// The role-set writes themselves, so the flag sync travels with every one of
+// them instead of being a line each writer has to remember.
+export { addUserRoles, removeUserRoles, setUserRoles } from './lib/userRoleWrites';
+export type { UserRoleWriteRow } from './lib/userRoleWrites';
+export { checkClientPortalContactAvailability, assertClientPortalContactAvailable, lockClientPortalMutations } from './lib/clientPortalContactOwnership';
+
 // A live co-managed seat technician holds only the seat role and joins no MSP team; every
 // user_roles / team_members writer runs this first.
 export {
@@ -118,6 +191,20 @@ export {
   isSeatTechnicianGuardError,
 } from './lib/seatTechnicianGuard';
 export type { SeatTechnicianGuardCode, SeatTechnicianWrite } from './lib/seatTechnicianGuard';
+export {
+  MANAGED_ROLE_TABLES,
+  admitManagedRoleWrite,
+  currentRoleOwner,
+  isManagedRoleTable,
+  listManagedRoles,
+  registerManagedRoleIdentity,
+  registerManagedRoleRefusal,
+  registeredManagedRoleIdentities,
+  runAsRoleOwner,
+  runAsTenantTeardown,
+  currentTeardownTenant,
+} from './lib/managedRoleOwnership';
+export type { ManagedRoleIdentity, ManagedRoleOwnershipCode, ManagedRoleRefusalFactory, ManagedRoleTable, ManagedRoleWrite } from './lib/managedRoleOwnership';
 
 // QBO item-target advisory lock (shared by integrations mapping CRUD and billing item import)
 export { lockQboItemTarget, lockQboItemTargets, qboItemTargetLockKey } from './lib/qboItemTargetLock';
@@ -130,7 +217,7 @@ export { isTenantSuspended, suspendTenant, resumeTenant } from './lib/tenantSusp
 export type { TenantSuspensionReason } from './lib/tenantSuspension';
 
 // User with Roles utilities (session-independent)
-export { getUserWithRoles, getUserWithRolesByEmail } from './lib/getUserWithRoles';
+export { getUserWithRoles, getUserWithRolesByEmail } from './lib/getUserWithRolesCore';
 
 // DB models (tenant-scoped data access patterns)
 export * from './models/index';
@@ -258,3 +345,6 @@ export {
   type ProjectTaskCommentEvent,
   type TicketCommentEvent,
 } from './lib/commentEventRegistry';
+
+// Generic acceptance engine (signed-link decisions); consumers arrive in S31/S33.
+export * from './services/acceptance/acceptanceEngine';

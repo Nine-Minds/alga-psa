@@ -156,8 +156,6 @@
       "moreActions": "Mais ações",
       "cancel": "Cancelar",
       "previewPdf": "Visualizar PDF",
-      "backToQuotes": "Voltar para cotações",
-      "backToTemplates": "Voltar aos modelos de cotação",
       "convertToSalesOrder": "Converter em pedido de venda",
       "convert": "Converter em…",
       "markAccepted": "Marcar como aceita"
@@ -262,12 +260,14 @@
       "resent": "Cotação reenviada.",
       "sent": "Cotação enviada ao cliente.",
       "submittedForApproval": "Cotação submetida para aprovação interna.",
-      "markedAccepted": "Cotação marcada como aceita."
+      "markedAccepted": "Cotação marcada como aceita.",
+      "imagesLeftOut": "A cotação foi enviada sem imagem para: {{lines}}"
     },
     "readOnlyNotice": "Esta cotação é somente leitura. Para fazer alterações, crie uma nova revisão.",
     "validation": {
       "clientRequired": "O cliente é obrigatório",
-      "titleRequired": "O título é obrigatório, a menos que seja criado a partir do modelo"
+      "titleRequired": "O título é obrigatório, a menos que seja criado a partir do modelo",
+      "priceRequired": "Introduza um preço explícito para {{item}} na moeda da proposta antes de guardar. Introduza 0 se zero for intencional."
     },
     "header": {
       "editTemplate": "Editar modelo de cotação",
@@ -333,6 +333,16 @@
       "addLocation": "+ Adicionar localização",
       "fromTemplate": "+ Do modelo"
     },
+    "locations": {
+      "removeGroup": {
+        "title": "Remover este local?",
+        "message": "Este local ainda tem {{count}} item(ns). Escolha o que acontece com eles.",
+        "moveOption": "Mover estes itens para {{location}}",
+        "ungroupOption": "Manter estes itens e deixar de agrupar por localização",
+        "deleteOption": "Excluir estes itens",
+        "confirm": "Remover local"
+      }
+    },
     "clientFacing": {
       "title": "Texto voltado para o cliente",
       "subtitle": "Aparece no PDF, abaixo dos totais.",
@@ -396,7 +406,6 @@
       "openConvertedInvoice": "Abrir fatura convertida",
       "preview": "Visualização",
       "saveAsTemplate": "Salvar como modelo",
-      "back": "Voltar",
       "openConvertedSalesOrder": "Convertido em {{number}}"
     },
     "sections": {
@@ -588,11 +597,19 @@
       "groupHeading": "Localização {{index}}",
       "pickerPlaceholder": "Selecione um local",
       "unassigned": "Itens sem localização são listados aqui até que um seja escolhido.",
+      "quoteWide": "Toda a cotação",
+      "quoteWideHint": "Os descontos aplicam-se a toda a cotação, por isso não estão associados a uma localização.",
       "removeGroup": "Remover local",
       "subtotal": "Subtotal de localização",
       "addLocationButton": "+ Adicionar localização",
       "needMoreLocations": "Este cliente possui apenas um local ativo. Adicione um segundo local nas configurações do cliente para ativar a cotação de vários sites.",
+      "allLocationsInUse": "Todos os locais ativos deste cliente já têm um grupo nesta cotação.",
       "emptyGroup": "Ainda não há itens para este local."
+    },
+    "image": {
+      "afterSave": "A imagem atual do produto será usada depois de salvar.",
+      "none": "Sem imagem",
+      "useProduct": "Usar a imagem atual do produto"
     }
   },
   "quoteRecipients": {
@@ -700,9 +717,6 @@
   "quoteApproval": {
     "title": "Aprovações de cotação",
     "description": "Revise as cotações que aguardam a aprovação do gerente antes de serem enviadas aos clientes.",
-    "actions": {
-      "backToQuotes": "Voltar para cotações"
-    },
     "settings": {
       "label": "Aprovação necessária antes do envio",
       "enabled": "Os rascunhos de cotações devem ser aprovados antes do envio.",
@@ -783,7 +797,6 @@
   },
   "templateEditor": {
     "actions": {
-      "backToLayouts": "Voltar para Layouts",
       "rerun": "Executar novamente",
       "saveLayout": "Salvar layout"
     },
@@ -792,8 +805,6 @@
       "copyOf": "Cópia de {{name}}",
       "standardTemplate": "Modelo padrão"
     },
-    "title": "Editor de layout de cotação",
-    "description": "Projete o layout da cotação usando o editor visual e visualize-o com dados de amostra.",
     "errors": {
       "exportAst": "Falha ao exportar o modelo AST do espaço de trabalho visual: {{message}}",
       "load": "Falha ao carregar o editor de modelo de cotação",
@@ -806,16 +817,13 @@
       "quoteDetailLoad": "Falha ao carregar os detalhes da cotação."
     },
     "fields": {
-      "layoutDetails": "Detalhes do layout",
+      "created": "Criado {{time}}",
+      "notSaved": "Ainda não salvo",
+      "savedAt": "Salvo {{time}}",
       "templateName": "Nome do modelo",
       "version": "Versão"
     },
-    "footer": {
-      "created": "Criado:",
-      "lastUpdated": "Última atualização:"
-    },
     "headings": {
-      "editLayout": "Editar layout de cotação",
       "newLayout": "Novo layout de cotação"
     },
     "placeholders": {
@@ -837,7 +845,14 @@
       "noQuotesFound": "Nenhuma cotação encontrada.",
       "selectQuote": "Selecione a cotação",
       "selectQuoteHint": "Selecione uma cotação para visualizar a saída vinculada a dados.",
-      "loadingQuoteDetails": "Carregando detalhes da cotação..."
+      "loadingQuoteDetails": "Carregando detalhes da cotação...",
+      "frameTitle": "Pré-visualização do orçamento",
+      "zoom": {
+        "fit": "Ajustar",
+        "actual": "100 %",
+        "label": "Zoom da pré-visualização",
+        "fitWithScale": "Ajustar ({{percent}} %)"
+      }
     },
     "pipeline": {
       "render": "Renderizar",
@@ -852,6 +867,9 @@
       "preview": "Visualização",
       "transforms": "Transformações",
       "visual": "Visual"
+    },
+    "titles": {
+      "edit": "Editar layout: {{name}}"
     }
   },
   "templatesPage": {
@@ -903,7 +921,8 @@
       "missingField": "Falta um campo obrigatório da cotação.",
       "missingFieldNamed": "Falta um campo obrigatório da cotação: {{field}}.",
       "templateCannotBeAccepted": "Modelos de cotação não podem ser marcados como aceitos",
-      "onlySentCanBeAccepted": "Somente cotações enviadas podem ser marcadas como aceitas"
+      "onlySentCanBeAccepted": "Somente cotações enviadas podem ser marcadas como aceitas",
+      "priceRequired": "Introduza um preço explícito para o item na moeda da proposta antes de guardar. Introduza 0 se o zero for intencional."
     },
     "emailLinkReview": {
       "invalidLifetime": "A duração do link deve ser um número inteiro de horas entre 24 e 2160"
@@ -913,12 +932,18 @@
     "accepted": {
       "emailLink": "Aceito por {{signer}} por link de e-mail, {{date}}",
       "portal": "Aceito por {{signer}} pelo portal do cliente, {{date}}",
-      "mspMarked": "Marcado como aceito pelo MSP em nome do cliente, {{date}}"
+      "mspMarked": "Marcado como aceito pelo MSP em nome do cliente, {{date}}",
+      "external": "Pedido feito por {{signer}} em uma ferramenta de cotação externa, {{date}}"
     },
     "rejected": {
       "emailLink": "Rejeitado por {{signer}} por link de e-mail, {{date}}",
       "portal": "Rejeitado por {{signer}} pelo portal do cliente, {{date}}"
     },
     "title": "({{title}})"
+  },
+  "quoteExternalSource": {
+    "orderedWithNumber": "Pedido feito em {{source}}, nº {{number}}",
+    "ordered": "Pedido feito em {{source}}",
+    "open": "Abrir em {{source}}"
   }
 }

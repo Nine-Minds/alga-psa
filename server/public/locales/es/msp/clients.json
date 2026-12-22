@@ -203,7 +203,6 @@
     "clientSinceHelper": "Fecha de inicio de la relación. Si el campo se deja vacío, se usa la fecha en que se agregó este cliente aquí.",
     "clientSincePlaceholder": "Fecha en que se agregó este cliente",
     "title": "Detalles del cliente",
-    "backToClients": "Volver a Clientes",
     "openInNewTab": "Abrir en nueva pestaña",
     "addTicket": "Agregar ticket",
     "details": "Detalles",
@@ -330,7 +329,11 @@
       "loadFailed": "No se pudieron cargar las plantillas de listas de verificación",
       "retry": "Reintentar"
     },
-    "audits": "Auditorías"
+    "audits": "Auditorías",
+    "submitServiceRequest": "Enviar solicitud de servicio",
+    "editDetails": "Editar detalles",
+    "serviceSummary": "Resumen de servicio",
+    "marketplaceAllocations": "Suscripciones y asignaciones"
   },
   "clientCommandCenter": {
     "cards": {
@@ -448,6 +451,7 @@
     "record": {
       "accountManager": "Responsable de cuenta",
       "additionalInfo": "Información adicional",
+      "clientName": "Nombre del cliente",
       "clientSince": "Cliente desde",
       "defaultContact": "Contacto predeterminado",
       "edit": "Editar",
@@ -460,7 +464,8 @@
       "open": "tickets abiertos",
       "overdue": "vencidos",
       "overdueTag": "vencido",
-      "unassigned": "Sin asignar"
+      "unassigned": "Sin asignar",
+      "summaryLink": "Resumen de servicio"
     },
     "sla": {
       "atRisk": "SLA en riesgo",
@@ -751,7 +756,9 @@
       "periods": "Se reconstruirán {{count}} período(s) de cargo próximos en {{lines}} línea(s) de contrato para ajustarse al nuevo calendario.",
       "from": "Reconstruido a partir del {{date}}.",
       "billedPreserved": "Los cargos ya facturados se conservan y no cambiarán.",
-      "confirmHint": "Elija «Confirmar y guardar» para aplicar."
+      "confirmHint": "Elija «Confirmar y guardar» para aplicar.",
+      "perPeriodRates": "{{count}} línea(s) de contrato se facturan por período de facturación del cliente. Su tarifa no se prorratea: cada una cobrará ahora su importe completo en cada período {{cycle}}.",
+      "perPeriodExample": "Por ejemplo, una línea de {{amount}} cobrará {{amount}} en cada período {{cycle}}."
     }
   },
   "clientContractAssignment": {
@@ -1040,6 +1047,7 @@
   "clientQuickView": {
     "notFound": "Cliente no encontrado",
     "loadError": "No se pudieron cargar los detalles del cliente",
+    "contactsLoadError": "Error al cargar los contactos del cliente",
     "unknownError": "algo salió mal"
   },
   "clientServiceOverlapMatrix": {
@@ -1367,7 +1375,8 @@
         "unnamed": "Ubicación sin nombre",
         "contactCount_one": "1 contacto",
         "contactCount_other": "{{count}} contactos",
-        "contactPrimary": "Principal"
+        "contactPrimary": "Principal",
+        "equipment": "Equipamiento"
       },
       "dialog": {
         "addTitle": "Agregar nueva ubicación",
@@ -1650,6 +1659,7 @@
         "status": "Estado"
       },
       "empty": "Ninguna interacción coincide con estos filtros.",
+      "incompleteEmpty": "Quedan más interacciones por buscar.",
       "loading": "Cargando interacciones…",
       "openClient": "Abrir cliente {{name}}",
       "openContact": "Abrir contacto {{name}}",
@@ -1669,13 +1679,26 @@
       "title": "Interacciones recientes",
       "statusesLoadFailed": "No se pudieron cargar los estados de interacción. Inténtelo de nuevo."
     },
+    "callJournal": {
+      "unknownNumber": "Número desconocido",
+      "inbound": "Llamada entrante de {{number}}",
+      "outbound": "Llamada saliente a {{number}}",
+      "missed": "Llamada perdida de {{number}}",
+      "voicemailTitle": "Mensaje de voz de {{number}}",
+      "from": "De",
+      "to": "Para",
+      "duration": "Duración"
+    },
     "callArtifacts": {
-      "sectionTitle": "Grabación y transcripción de la llamada",
+      "sectionTitle": "Audio y transcripciones de llamadas",
       "viewTranscript": "Ver transcripción",
       "downloadRecording": "Descargar grabación",
       "transcriptTitle": "Transcripción de la llamada",
       "loading": "Cargando la transcripción…",
-      "loadFailed": "No se pudo cargar la transcripción."
+      "loadFailed": "No se pudo cargar la transcripción.",
+      "voicemail": "Mensaje de voz",
+      "downloadVoicemail": "Descargar mensaje de voz",
+      "withheld": "Esta llamada tiene grabaciones o transcripciones, pero se realizó con un cliente distinto al de esta interacción. Vuelva a asignar el cliente original a la interacción para verlas."
     },
     "details": {
       "title": "Detalles de la interacción",
@@ -1708,10 +1731,6 @@
           "label": "Eliminar interacción",
           "helper": "Elimine esta interacción de forma permanente"
         },
-        "back": {
-          "label": "Atrás",
-          "helper": "Vuelva a la vista anterior"
-        },
         "addTicket": {
           "label": "Agregar ticket",
           "helper": "Cree un nuevo ticket relacionado con esta interacción"
@@ -1743,7 +1762,8 @@
         "agent": "Agente",
         "patching": "Parches",
         "coverage": "Cobertura",
-        "assignedTo": "Asignado a"
+        "assignedTo": "Asignado a",
+        "heldBy": "En poder de"
       },
       "details": {
         "local": "Local",
@@ -2084,6 +2104,7 @@
       "otherClient": "Ese perfil de facturación pertenece a otro cliente.",
       "archived": "Ese perfil de facturación está archivado.",
       "selectionNotThisClient": "Uno de los perfiles de facturación seleccionados no pertenece a este cliente.",
+      "ignoredPaymentTerm": "Se ha ignorado el plazo de pago desconocido «{{value}}».",
       "invalidPaymentTerms": "Elija uno de los plazos de pago de la lista.",
       "invalidPaymentMethod": "Elija uno de los métodos de pago de la lista."
     },
@@ -2161,6 +2182,7 @@
     "pinGrantsHelp": "Un usuario del portal sin restricción de segmento ve hoy todos los perfiles de su cliente. Tras la fusión serían todos los perfiles del cliente de destino. Si deja esta opción activada, se registran los segmentos que tiene hoy.",
     "pinGrantsCount": "{{count}} usuario(s) del portal afectados",
     "groupRenames": "Grupos de visibilidad renombrados para evitar un conflicto",
+    "callRecords": "Registros de llamadas",
     "previewHeading": "Qué se trasladará",
     "profilesHeading": "Perfiles de facturación tras la fusión",
     "confirmLabel": "Escriba «{{name}}» para confirmar",
@@ -2224,5 +2246,76 @@
     "loadError": "No se pudo cargar el inventario de software.",
     "moreAssets": "y {{count}} más (se muestran los primeros {{limit}} por nombre)",
     "searchPlaceholder": "Buscar software..."
+  },
+  "clientAlgaPayAutopay": {
+    "invalidNoticeDays": "El aviso previo debe estar entre 0 y 30 días.",
+    "linkCopied": "Enlace alojado de configuración de AlgaPay copiado",
+    "policySaved": "Política de pago automático de AlgaPay guardada",
+    "revoked": "Consentimiento de pago automático de AlgaPay revocado",
+    "title": "Métodos guardados y pago automático de AlgaPay · {{profile}}",
+    "actions": {
+      "copyHostedLink": "Copiar enlace alojado de configuración",
+      "revokeConsent": "Revocar consentimiento",
+      "savePolicy": "Guardar política"
+    },
+    "controls": {
+      "cap": "Límite de aprobación (opcional)",
+      "noticeDays": "Aviso previo (días)",
+      "timing": "Momento del cobro"
+    },
+    "fields": {
+      "cap": "Límite de aprobación",
+      "method": "Método guardado",
+      "nextAttempt": "Próximo intento",
+      "noAttempt": "Ninguno programado",
+      "noCap": "Sin límite",
+      "noMethod": "Ninguno guardado",
+      "schedule": "Programación y aviso"
+    },
+    "revokeDialog": {
+      "body": "Revocar el consentimiento de pago automático para {{profile}} detiene de inmediato los débitos automáticos futuros.",
+      "title": "Revocar consentimiento de pago automático de AlgaPay"
+    },
+    "setupDialog": {
+      "body": "Comparta este enlace alojado revocable de AlgaPay para que su cliente pueda administrar métodos guardados y autorizar el pago automático.",
+      "open": "Abrir enlace",
+      "title": "Enlace alojado de configuración de AlgaPay"
+    },
+    "status": {
+      "active": "Activo",
+      "none": "No inscrito",
+      "pending": "Autorización pendiente",
+      "revoked": "Revocado"
+    },
+    "timing": {
+      "dueDate": "En la fecha de vencimiento",
+      "dueDateSummary": "En la fecha de vencimiento (aviso de {{days}} d)",
+      "finalization": "Al finalizar",
+      "finalizationSummary": "Al finalizar (aviso de {{days}} d)"
+    }
+  },
+  "marketplaceAllocations": {
+    "title": "Suscripciones y asignaciones de grupos compartidos",
+    "description": "Atribuciones de licencias por cliente y suscripciones directas. Los remanentes de grupos no asignados permanecen a nivel de grupo y nunca se atribuyen a un cliente.",
+    "loading": "Cargando suscripciones y asignaciones del cliente...",
+    "sharedPoolsHeading": "Asignaciones de grupos compartidos",
+    "subscriptionsHeading": "Suscripciones atribuidas",
+    "noPoolAllocations": "No hay asignaciones de grupos compartidos atribuidas a este cliente.",
+    "noSubscriptions": "No hay suscripciones directas de proveedores asociadas a este cliente.",
+    "attributed": "Atribuida",
+    "ongoing": "En curso",
+    "columns": {
+      "product": "Producto",
+      "pool": "Grupo compartido",
+      "quantity": "Cantidad atribuida",
+      "window": "Ventana de vigencia",
+      "source": "Fuente de atribución",
+      "status": "Estado",
+      "subscription": "Suscripción",
+      "provider": "Proveedor",
+      "term": "Plazo"
+    },
+    "heldConflictsBadge": "{{count}} conflicto(s) retenido(s) ({{qty}} {{unit}})",
+    "heldConflictsNotice": "{{count}} conflicto(s) de asignación relacionados con este cliente permanecen retenidos pendientes de resolución de identidad y quedan excluidos de la atribución automática."
   }
 }

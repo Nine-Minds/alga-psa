@@ -1,5 +1,6 @@
 import type { Knex } from 'knex';
 import { describe, expect, it, vi } from 'vitest';
+import { releaseClientMemberships } from './clientDeletionGuard';
 import { DELETION_CONFIGS, getDeletionConfig } from './index';
 
 const capabilityServed = vi.hoisted(() => vi.fn(async () => true));
@@ -40,6 +41,10 @@ function makeJoinTrx(count = 0) {
 }
 
 describe('deletion configs', () => {
+  it('releases memberships and refuses the default client before a client delete', () => {
+    expect(DELETION_CONFIGS.client.beforeDelete).toBe(releaseClientMemberships);
+  });
+
   it('T019: client config has correct foreign keys', () => {
     const config = DELETION_CONFIGS.client;
     const deps = Object.fromEntries(config.dependencies.map((dep) => [dep.type, dep]));
@@ -240,6 +245,15 @@ describe('deletion configs', () => {
     expect(dep?.foreignKey).toBe('ticket_id');
   });
 
+  it('ticket config blocks deletion while fixed-fee services reference the ticket', () => {
+    const dep = DELETION_CONFIGS.ticket.dependencies.find((d) => d.type === 'ticket_fixed_fee_service');
+    expect(dep).toMatchObject({ table: 'ticket_fixed_fee_services', foreignKey: 'ticket_id' });
+  });
+
+  it('service config blocks deletion while ticket fixed-fee services reference the service', () => {
+    const dep = DELETION_CONFIGS.service.dependencies.find((d) => d.type === 'ticket_fixed_fee_service');
+    expect(dep).toMatchObject({ table: 'ticket_fixed_fee_services', foreignKey: 'service_id' });
+  });
   it('project config includes project_material blocker', () => {
     const dep = DELETION_CONFIGS.project.dependencies.find((d) => d.type === 'project_material');
     expect(dep).toBeDefined();

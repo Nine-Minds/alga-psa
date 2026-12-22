@@ -199,6 +199,7 @@
     "serviceHelp": "Se usa en los partes de tiempo de este proyecto cuando ni la tarea ni su fase definen un servicio."
   },
   "projectDetail": {
+    "permissionDenied": "No tiene permiso para ver este proyecto.",
     "allAgents": "Todos los agentes",
     "primaryAssigneeOnly": "Mostrar solo las tareas donde el agente seleccionado es el asignado principal",
     "taskType": "Tipo de tarea",
@@ -405,6 +406,7 @@
     "editChecklistItem": "Editar elemento de la lista",
     "removeChecklistItem": "Eliminar elemento de la lista",
     "tagsTitle": "Etiquetas",
+    "noTagsAvailable": "No hay etiquetas de tareas de proyecto disponibles",
     "checklistTitle": "Lista de verificación",
     "createFromTicket": "Crear desde ticket",
     "deletingTitle": "Eliminar tarea",
@@ -1472,7 +1474,6 @@
     "errorWithMessage": "Error: {{message}}",
     "notFoundOrNoAccess": "No se encontró el proyecto o usted no tiene acceso a este proyecto."
   },
-  "backToProjects": "Volver a Proyectos",
   "invalidProjectData": "Datos del proyecto inválidos",
   "viewDetails": "Ver detalles →",
   "details": "Detalles",
@@ -2111,7 +2112,6 @@
     "actionFailed": "Eso no funcionó. Vuelva a intentarlo.",
     "installed": "{{count}} artículo(s) instalado(s). Ahora son materiales del proyecto.",
     "installFailed": "No se pudo instalar.",
-    "backToProject": "← Volver al proyecto",
     "title": "Preparación",
     "heading": "Preparación",
     "intro": "Reserve y prepare el equipo antes de la instalación, empaquételo en cajas etiquetadas y luego instálelo. El stock se usa, y se factura, solo cuando se instala un artículo.",
@@ -2274,6 +2274,5 @@
         "inventoryStock": "Necesita acceso al inventario para ver los niveles de stock."
       }
     }
-  },
-  "backToSharedTasks": "← Volver a tareas compartidas"
+  }
 }

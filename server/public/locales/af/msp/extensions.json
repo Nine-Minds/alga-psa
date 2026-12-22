@@ -1,0 +1,424 @@
+{
+  "navigation": {
+    "heading": "Uitbreidings"
+  },
+  "enterpriseFeature": {
+    "title": "Pro-funksie",
+    "description": "{{feature}} vereis Pro. Gradeer op om toegang tot hierdie funksie te kry."
+  },
+  "settings": {
+    "unavailable": {
+      "title": "Uitbreidingsinstellings nie beskikbaar nie",
+      "description": "U kan uitbreidingsinstellings in AlgaPSA Pro bestuur."
+    },
+    "title": "Uitbreidingsbestuur",
+    "description": "Installeer, konfigureer en bestuur uitbreidings om meer funksies by AlgaPSA te voeg.",
+    "tabs": {
+      "manage": "Bestuur",
+      "install": "Installeer"
+    },
+    "enterpriseOnly": {
+      "title": "Pro-funksie",
+      "description": "Uitbreidings is in AlgaPSA Pro beskikbaar."
+    },
+    "links": {
+      "needLogs": "Het u uitbreidingslogboeke nodig?",
+      "debugConsole": "Maak die ontfoutingskonsole van Service Proxy Demo oop"
+    },
+    "loading": {
+      "extensions": "Uitbreidings word gelaai...",
+      "installer": "Installasieprogram word gelaai..."
+    },
+    "featureNames": {
+      "settings": "Uitbreidingsinstellings",
+      "details": "Uitbreidingsbesonderhede",
+      "permissions": "Toegangsregte vir uitbreidings",
+      "management": "Uitbreidingsbestuur",
+      "installer": "Installasieprogram vir uitbreidings"
+    },
+    "heading": "Uitbreidingsinstellings",
+    "notFound": "Uitbreiding nie gevind nie",
+    "notFoundDescription": "Die uitbreiding wat u soek, bestaan nie, of u het nie toegang daartoe nie.",
+    "nameSuffix": "Instellings vir {{name}}",
+    "resetToDefaults": "Stel terug na verstekwaardes",
+    "saveChanges": "Stoor wysigings",
+    "confirmReset": "Is u seker u wil alle instellings na hul verstekwaardes terugstel?",
+    "cardTitle": "Uitbreidingsinstellings",
+    "cardDescription": "Stel hierdie uitbreiding op. Die instellings bepaal hoe die uitbreiding werk.",
+    "noConfigurable": "Hierdie uitbreiding het geen instellings wat u kan aanpas nie.",
+    "customConfig": {
+      "title": "Pasgemaakte konfigurasie",
+      "description": "Voeg pasgemaakte konfigurasiewaardes vir hierdie uitbreiding by. Die uitbreiding ontvang dié waardes saam met die instellings hier bo.",
+      "empty": "Geen pasgemaakte konfigurasie-inskrywings nie.",
+      "addEntry": "Voeg inskrywing by",
+      "keyPlaceholder": "Sleutel (bv. MY_API_KEY)",
+      "valuePlaceholder": "Waarde",
+      "markSensitive": "Merk as sensitief",
+      "markPublic": "Merk as openbaar"
+    },
+    "schedules": {
+      "title": "Skedules",
+      "description": "Kies ’n API-eindpunt uit die uitbreiding se manifes om ’n taak te skeduleer. Die cron-skedule bepaal wanneer die stelsel die eindpunt aanroep. Wanneer u die uitbreiding bywerk, karteer die stelsel die skedules opnuut volgens elke eindpunt se metode en pad. Die bywerking kan geblokkeer word as ’n eindpunt wat in ’n skedule gebruik word, verwyder is.",
+      "loading": "Skedules word gelaai…",
+      "noEndpoints": "Die uitbreiding se manifes bevat geen API-eindpunte nie. U kan dus geen take skeduleer nie.",
+      "endpoint": "Eindpunt",
+      "cron": "Cron",
+      "timezone": "Tydsone",
+      "selectEndpoint": "Kies ’n eindpunt",
+      "payloadLabel": "Datalading (JSON, opsioneel)",
+      "payloadHelp": "GET-eindpunte ignoreer die datalading. By POST-eindpunte vorm die datalading die inhoud van die versoek. Moenie geheime waardes by die datalading insluit nie. Stoor dit eerder in die uitbreiding se konfigurasie of onder “Geheime waardes”.",
+      "create": "Skep skedule",
+      "creating": "Skep tans...",
+      "refresh": "Verfris",
+      "empty": "Geen skedules opgestel nie.",
+      "lastStatus": " • laaste status: {{status}}",
+      "save": "Stoor",
+      "cancel": "Kanselleer",
+      "edit": "Wysig",
+      "runNow": "Voer nou uit",
+      "delete": "Skrap",
+      "confirmDelete": "Wil u hierdie skedule skrap?"
+    },
+    "secrets": {
+      "title": "Geheime waardes",
+      "descriptionPrefix": "Geheime waardes word in geënkripteerde vorm gestoor.",
+      "descriptionHasStored": "Laat ’n veld leeg om die bestaande geheime waarde te behou.",
+      "descriptionNoStored": "Vul die vereiste geheime waardes in voordat u stoor.",
+      "version": "Weergawe: {{version}}",
+      "valuePlaceholder": "Voer geheime waarde in",
+      "storedHint": "’n Geheime waarde is reeds gestoor. Voer ’n nuwe waarde in om dit te vervang."
+    },
+    "selectOption": "Kies ’n opsie"
+  },
+  "communityEdition": {
+    "listUnavailable": "Uitbreidings is nie in hierdie uitgawe beskikbaar nie.",
+    "dynamicListUnavailable": "Uitbreidings is nie in Community Edition beskikbaar nie.",
+    "dynamicInstallUnavailable": "U kan nie uitbreidings in Community Edition installeer nie."
+  },
+  "page": {
+    "metadata": {
+      "title": "Uitbreidings",
+      "description": "Bestuur uitbreidings"
+    },
+    "title": "Uitbreidings",
+    "description": "U kan uitbreidings in Pro bestuur.",
+    "unavailable": {
+      "metadataTitle": "Uitbreidings (slegs EE)",
+      "title": "Uitbreidings nie beskikbaar nie",
+      "description": "Beskikbaar in Pro."
+    }
+  },
+  "detail": {
+    "metadataTitle": "Uitbreidings - Pro-funksie",
+    "extensionId": "Uitbreidings-ID: {{id}}"
+  },
+  "runtime": {
+    "metadataTitle": "Uitbreiding",
+    "loadError": "Inligting oor die uitbreiding se uitvoeromgewing kon nie gelaai word nie.",
+    "notFoundTitle": "Uitbreiding nie gevind nie.",
+    "goToExtensions": "Gaan na uitbreidings",
+    "bundleUnavailableTitle": "Uitbreidingsbundel nie beskikbaar nie.",
+    "bundleUnavailableDescription": "Die uitbreidingsbundel ontbreek of is nog nie opgelaai nie.",
+    "goToDetails": "Gaan na uitbreidingsbesonderhede",
+    "runtimeDomainUnavailableTitle": "Die domein vir die uitbreiding se uitvoeromgewing is nie beskikbaar nie.",
+    "runtimeDomainUnavailableDescription": "Stel die uitbreiding se domein weer op via “Instellings” -> “Uitbreidings” -> kies die uitbreiding -> “Stel domein op”."
+  },
+  "detailsPage": {
+    "metadata": {
+      "title": "Uitbreidingsbesonderhede",
+      "description": "Bekyk uitbreidingsbesonderhede"
+    },
+    "title": "Uitbreidingsbesonderhede",
+    "description": "Uitbreidingsbesonderhede is in Pro beskikbaar.",
+    "unavailable": {
+      "metadataTitle": "Uitbreidingsbesonderhede (slegs EE)",
+      "title": "Uitbreidingsbesonderhede nie beskikbaar nie",
+      "description": "Hierdie bladsy is in Pro beskikbaar."
+    }
+  },
+  "settingsPage": {
+    "metadata": {
+      "title": "Uitbreidingsinstellings",
+      "description": "Pas uitbreidingsinstellings aan"
+    },
+    "title": "Uitbreidingsinstellings",
+    "description": "Uitbreidingsinstellings is in Pro beskikbaar.",
+    "unavailable": {
+      "metadataTitle": "Uitbreidingsinstellings (slegs EE)",
+      "title": "Uitbreidingsinstellings nie beskikbaar nie",
+      "description": "Hierdie bladsy is in Pro beskikbaar."
+    }
+  },
+  "details": {
+    "label": "Uitbreidingsbesonderhede",
+    "fallbackTitle": "Uitbreidingsbesonderhede",
+    "notFoundTitle": "Uitbreiding nie gevind nie",
+    "enabled": "Geaktiveer",
+    "disabled": "Gedeaktiveer",
+    "settings": "Instellings",
+    "disable": "Deaktiveer",
+    "enable": "Aktiveer",
+    "remove": "Verwyder",
+    "loading": "Uitbreidingsbesonderhede word gelaai...",
+    "error": "Fout",
+    "sectionInfo": "Uitbreidingsinligting",
+    "runtimeDomain": "Domein van die uitvoeromgewing",
+    "open": "Maak oop",
+    "copy": "Kopieer",
+    "provision": "Stel domein op",
+    "description": "Beskrywing",
+    "version": "Weergawe",
+    "author": "Outeur",
+    "unknownAuthor": "Onbekend",
+    "homepage": "Tuisblad",
+    "license": "Lisensie",
+    "installedDate": "Installasiedatum",
+    "lastUpdated": "Laas bygewerk",
+    "sectionPermissions": "Toegangsregte",
+    "noPermissions": "Hierdie uitbreiding vereis geen toegangsregte nie.",
+    "sectionVersions": "Weergawes",
+    "loadingVersions": "Weergawes word gelaai…",
+    "noVersions": "Geen gepubliseerde weergawes beskikbaar nie.",
+    "colVersion": "Weergawe",
+    "colPublished": "Gepubliseer",
+    "colContentHash": "Hutswaarde van die inhoud",
+    "colInstalled": "Geïnstalleer",
+    "yes": "Ja",
+    "no": "Nee",
+    "sectionComponents": "Komponente",
+    "noComponents": "Hierdie uitbreiding definieer geen komponente nie.",
+    "colType": "Tipe",
+    "colId": "ID",
+    "colEntryPoint": "Intreepunt",
+    "colMountPoint": "Koppelpunt",
+    "infoTitle": "Uitbreidingsinligting",
+    "infoInstalled": "Hierdie uitbreiding is op {{installedDate}} geïnstalleer en op {{updatedDate}} laas bygewerk.",
+    "infoRefreshHint": "Nadat u die uitbreiding geaktiveer of gedeaktiveer het, moet u dalk die bladsy verfris voordat die wysigings in werking tree.",
+    "settingsCountOne": "Hierdie uitbreiding het {{count}} instelling wat u kan aanpas.",
+    "settingsCountOther": "Hierdie uitbreiding het {{count}} instellings wat u kan aanpas.",
+    "manageSettings": "Bestuur instellings",
+    "removeTitle": "Verwyder uitbreiding",
+    "removeMessage": "Is u seker u wil hierdie uitbreiding verwyder? U kan hierdie aksie nie ongedaan maak nie.",
+    "confirmRemove": "Verwyder",
+    "cancel": "Kanselleer"
+  },
+  "detailsModal": {
+    "description": "Beskrywing",
+    "version": "Weergawe",
+    "author": "Outeur",
+    "unknownAuthor": "Onbekend",
+    "status": "Status",
+    "enabled": "Geaktiveer",
+    "disabled": "Gedeaktiveer",
+    "created": "Geskep",
+    "lastUpdated": "Laas bygewerk",
+    "extensionId": "Uitbreidings-ID",
+    "settingsComingSoon": "Uitbreidingsinstellings sal in die volgende bywerking beskikbaar wees.",
+    "settings": "Instellings",
+    "disable": "Deaktiveer",
+    "enable": "Aktiveer",
+    "remove": "Verwyder",
+    "removeTitle": "Verwyder uitbreiding",
+    "removeMessage": "Is u seker u wil hierdie uitbreiding verwyder? U kan hierdie aksie nie ongedaan maak nie.",
+    "confirmRemove": "Verwyder",
+    "cancel": "Kanselleer"
+  },
+  "simple": {
+    "heading": "Uitbreidings",
+    "loading": "Uitbreidings word gelaai...",
+    "error": "Fout",
+    "emptyTitle": "Geen uitbreidings geïnstalleer nie",
+    "emptyDescription": "Installeer uitbreidings om nuwe funksies by AlgaPSA te voeg.",
+    "colExtension": "Uitbreiding",
+    "colVersion": "Weergawe",
+    "colAuthor": "Outeur",
+    "colStatus": "Status",
+    "colActions": "Aksies",
+    "unknownAuthor": "Onbekend",
+    "enabled": "Geaktiveer",
+    "disabled": "Gedeaktiveer",
+    "view": "Bekyk",
+    "settings": "Instellings",
+    "settingsComingSoon": "Uitbreidingsinstellings sal in die volgende bywerking beskikbaar wees.",
+    "disable": "Deaktiveer",
+    "enable": "Aktiveer",
+    "remove": "Verwyder",
+    "removeFailed": "Die uitbreiding kon nie verwyder word nie.",
+    "toggleDisableFailed": "Die uitbreiding kon nie gedeaktiveer word nie.",
+    "toggleEnableFailed": "Die uitbreiding kon nie geaktiveer word nie.",
+    "loadFailed": "Die uitbreidings kon nie gelaai word nie.",
+    "removeTitle": "Verwyder uitbreiding",
+    "removeMessage": "Is u seker u wil hierdie uitbreiding verwyder? U kan hierdie aksie nie ongedaan maak nie.",
+    "confirmRemove": "Verwyder",
+    "cancel": "Kanselleer"
+  },
+  "list": {
+    "unavailable": {
+      "title": "Uitbreidings nie beskikbaar nie",
+      "description": "U kan uitbreidings in AlgaPSA Pro bestuur."
+    },
+    "label": "Uitbreidingsbestuur",
+    "heading": "Uitbreidings",
+    "loading": "Uitbreidings word gelaai...",
+    "error": "Fout",
+    "loadFailed": "Die uitbreidings kon nie gelaai word nie.",
+    "emptyTitle": "Geen uitbreidings geïnstalleer nie",
+    "emptyDescription": "Installeer uitbreidings om nuwe funksies by AlgaPSA te voeg.",
+    "colExtension": "Uitbreiding",
+    "colVersion": "Weergawe",
+    "colAuthor": "Outeur",
+    "colDomain": "Domein",
+    "colActions": "Aksies",
+    "enabled": "Geaktiveer",
+    "disabled": "Gedeaktiveer",
+    "view": "Bekyk",
+    "settings": "Instellings",
+    "provision": "Stel domein op",
+    "disable": "Deaktiveer",
+    "enable": "Aktiveer",
+    "remove": "Verwyder",
+    "debug": "Ontfout",
+    "removeTitle": "Verwyder uitbreiding",
+    "removeMessage": "Is u seker u wil hierdie uitbreiding verwyder? U kan hierdie aksie nie ongedaan maak nie.",
+    "confirmRemove": "Verwyder",
+    "cancel": "Kanselleer",
+    "dialogVersion": "Weergawe:",
+    "dialogAuthor": "Outeur:",
+    "dialogDomain": "Domein:",
+    "dialogStatus": "Status:"
+  },
+  "installer": {
+    "title": "Installeer uitbreiding",
+    "description": "Kies ’n ondertekende bundel en installeer dit.",
+    "bundleLabel": "Uitbreidingsbundel (.tar.zst)",
+    "bundleHint": "Die manifes word outomaties uit die bundel onttrek.",
+    "advancedOptions": "Gevorderde opsies",
+    "customManifestLabel": "Pasgemaakte manifes (opsionele vervanging)",
+    "customManifestPlaceholder": "Laat die veld leeg om die bundel se manifes te gebruik of plak die inhoud van u eie manifest.json hier",
+    "manifestJsonLabel": "Manifes in JSON-formaat",
+    "manifestJsonPlaceholder": "Plak die inhoud van manifest.json hier",
+    "browse": "Blaai",
+    "manifestExtractFailed": "Die manifes kon nie uit die bundel onttrek word nie. Voer dit handmatig in.",
+    "install": "Installeer",
+    "installing": "Installeer tans…",
+    "reset": "Stel terug",
+    "finalize": "Finaliseer",
+    "finalizing": "Finaliseer tans…",
+    "cancel": "Kanselleer",
+    "manageExtensions": "Bestuur uitbreidings",
+    "installAnother": "Installeer nog een",
+    "error": "Fout",
+    "installed": "Uitbreiding geïnstalleer",
+    "installedName": "{{name}} v{{version}}",
+    "uploadNoKey": "Die bundel is opgelaai, maar geen sleutel is teruggestuur nie.",
+    "manifestMissing": "Geen geldige manifes kon uit die bundel onttrek word nie.",
+    "finalizeError": "’n Onverwagse fout het tydens die finalisering van die installasie voorgekom.",
+    "installCompleteError": "Die uitbreiding is gefinaliseer, maar die installasie is nie voltooi nie.",
+    "installUnexpected": "’n Onverwagse fout het tydens die installasie voorgekom.",
+    "finalizeRequireManifest": "Plak die manifes in JSON-formaat voordat u die uitbreiding finaliseer.",
+    "finalizeProvidedFailed": "Die uitbreiding kon nie met die verskafte manifes gefinaliseer word nie.",
+    "pro": {
+      "title": "Uitbreidings (Pro)",
+      "description": "U kan uitbreidings in AlgaPSA Pro installeer en bestuur.",
+      "featureTitle": "Pro-funksie",
+      "help": "Die installasieprogram vir uitbreidings is slegs in AlgaPSA Pro beskikbaar.",
+      "actions": {
+        "learnMore": "Vind meer uit oor Pro"
+      }
+    },
+    "unavailable": {
+      "title": "Installasie van uitbreidings nie beskikbaar nie",
+      "description": "U kan uitbreidings in AlgaPSA Pro installeer."
+    }
+  },
+  "installSimple": {
+    "title": "Installeer uitbreiding",
+    "heading": "Installasie van uitbreidings",
+    "description": "Gebruik die volledige installasieprogram vir uitbreidings om toegang tot gevorderde opsies te kry."
+  },
+  "clientPortal": {
+    "loadError": "Inligting oor die uitbreiding se uitvoeromgewing kon nie gelaai word nie.",
+    "notFoundTitle": "Uitbreiding nie gevind nie.",
+    "bundleUnavailableTitle": "Uitbreidingsbundel nie beskikbaar nie.",
+    "bundleUnavailableDescription": "Die uitbreidingsbundel ontbreek of is nog nie opgelaai nie.",
+    "runtimeDomainUnavailableTitle": "Die domein vir die uitbreiding se uitvoeromgewing is nie beskikbaar nie.",
+    "runtimeDomainUnavailableDescription": "Die uitbreiding se domein is nie opgestel nie."
+  },
+  "messages": {
+    "loadSettingsFailed": "Die uitbreidingsinstellings kon nie gelaai word nie.",
+    "refreshSchedulesFailed": "Die skedules kon nie verfris word nie.",
+    "requiredSecretsMissing": "Vul die vereiste geheime waardes in voordat u stoor.",
+    "enterSecretValues": "Voer geheime waardes in voordat u stoor.",
+    "invalidCustomKey": "Pasgemaakte sleutels mag slegs letters, syfers, onderstrepe, punte en koppeltekens bevat.",
+    "saveSettingsFailed": "Die uitbreidingsinstellings kon nie gestoor word nie.",
+    "updateSecretsFailed": "Die uitbreiding se geheime waardes kon nie bygewerk word nie.",
+    "secretsUpdated": "Die uitbreiding se geheime waardes is bygewerk.",
+    "settingsSaved": "Die uitbreidingsinstellings is suksesvol gestoor.",
+    "resetSettingsFailed": "Die uitbreidingsinstellings kon nie teruggestel word nie.",
+    "settingsReset": "Die instellings is na hul verstekwaardes teruggestel.",
+    "invalidPayloadJson": "Die datalading moet geldige JSON wees.",
+    "createScheduleFailed": "Die skedule kon nie geskep word nie.",
+    "scheduleCreated": "Die skedule is geskep.",
+    "updateScheduleFailed": "Die skedule kon nie bygewerk word nie.",
+    "scheduleUpdated": "Die skedule is bygewerk.",
+    "runScheduleFailed": "Die skedule kon nie uitgevoer word nie.",
+    "scheduleRunEnqueued": "Die uitvoering van die skedule is in die wagtou geplaas.",
+    "deleteScheduleFailed": "Die skedule kon nie geskrap word nie.",
+    "scheduleDeleted": "Die skedule is geskrap.",
+    "toggleFailed": "Die uitbreiding se toestand kon nie bygewerk word nie.",
+    "extensionEnabled": "Uitbreiding geaktiveer",
+    "extensionDisabled": "Uitbreiding gedeaktiveer",
+    "enableFailed": "Die uitbreiding kon nie geaktiveer word nie.",
+    "disableFailed": "Die uitbreiding kon nie gedeaktiveer word nie.",
+    "removeFailed": "Die uitbreiding kon nie verwyder word nie.",
+    "extensionRemoved": "Uitbreiding verwyder",
+    "reprovisionFailed": "Die domein kon nie weer opgestel word nie.",
+    "manifestReadFailed": "Die manifeslêer kon nie gelees word nie.",
+    "invalidBundleExtension": "Die lêernaam moet op “.tar.zst” eindig: {{filename}}",
+    "bundleTooLarge": "Hierdie bundel is {{size}} groot. Die huidige limiet is {{limit}} per bundel."
+  },
+  "debug": {
+    "scopeToOneInstall": "Beperk tot een installasie",
+    "overrideTenantContext": "Vervang huurderkonteks",
+    "matchRequestId": "Filtreer volgens x-request-id / context.request_id"
+  },
+  "permissions": {
+    "categoryHeadings": {
+      "storage": "Bergingsregte",
+      "ui": "UI-regte",
+      "data": "Datatoegangsregte",
+      "api": "API-regte",
+      "system": "Stelselregte",
+      "other": "Ander toegangsregte"
+    },
+    "access": {
+      "low": "Slegs leestoegang",
+      "medium": "Toegang om data te wysig",
+      "high": "Gevorderde toegang"
+    },
+    "severity": {
+      "low": "Laag",
+      "medium": "Gemiddeld",
+      "high": "Hoog"
+    },
+    "legend": {
+      "low": "Met slegs leesregte kan die uitbreiding data bekyk, maar nie wysig nie.",
+      "medium": "Met wysigingsregte kan die uitbreiding bestaande data bywerk.",
+      "high": "Met gevorderde regte kan die uitbreiding data skep, data skrap of bewerkings uitvoer."
+    }
+  },
+  "iframe": {
+    "title": "Uitbreidingstoepassing",
+    "starting": "Uitbreiding word begin",
+    "loadingUi": "Die uitbreiding se UI word gelaai…",
+    "connecting": "Koppel tans aan die uitvoeromgewing se werkruimte…",
+    "loadFailed": "Ons kon hierdie uitbreiding nie laai nie.",
+    "configurationHint": "Gaan die uitbreiding se opstelling na en probeer weer."
+  },
+  "unavailable": {
+    "metadataTitle": "Uitbreidings (slegs EE)",
+    "title": "Uitbreiding nie beskikbaar nie",
+    "description": "Die uitbreidingstelsel is in Pro beskikbaar en is nie by hierdie weergawe van Community Edition ingesluit nie.",
+    "requestedId": "Versoekte ID: {{id}}"
+  }
+}

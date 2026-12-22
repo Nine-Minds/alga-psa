@@ -20,6 +20,8 @@ const activities = proxyActivities<{
   }): Promise<{ mappings: Array<{
     managedTenantId: string;
     entraTenantId: string;
+    mappingId?: string | null;
+    expectedMappingRevision?: number;
     clientId?: string | null;
     mappingState?: 'mapped' | 'create_new';
     displayName?: string | null;
@@ -30,6 +32,8 @@ const activities = proxyActivities<{
     mapping: {
       managedTenantId: string;
       entraTenantId: string;
+      mappingId?: string | null;
+      expectedMappingRevision?: number;
       clientId?: string | null;
       mappingState?: 'mapped' | 'create_new';
       displayName?: string | null;
@@ -39,13 +43,15 @@ const activities = proxyActivities<{
   }): Promise<{
     managedTenantId: string;
     entraTenantId: string;
+    mappingId?: string | null;
+    expectedMappingRevision?: number;
     clientId?: string | null;
     mappingState?: 'mapped' | 'create_new';
   }>;
   syncTenantUsersActivity(input: {
     tenantId: string;
     runId: string;
-    mapping: { managedTenantId: string; entraTenantId: string; clientId?: string | null };
+    mapping: { managedTenantId: string; entraTenantId: string; mappingId?: string | null; expectedMappingRevision?: number; clientId?: string | null };
   }): Promise<EntraTenantSyncResult>;
   recordSyncTenantResultActivity(input: {
     tenantId: string;
@@ -80,6 +86,7 @@ function createEmptySummary(totalTenants: number): EntraSyncRunSummary {
     ambiguous: 0,
     inactivated: 0,
     skipped: 0,
+    failed: 0,
   };
 }
 
@@ -142,6 +149,7 @@ export async function entraAllTenantsSyncWorkflow(
         ambiguous: 0,
         inactivated: 0,
         skipped: 0,
+        failed: 0,
         errorMessage: activityFailureMessage(error, 'Tenant sync failed.'),
       };
       tenantResults.push(failedResult);
@@ -166,6 +174,7 @@ export async function entraAllTenantsSyncWorkflow(
     summary.ambiguous += result.ambiguous;
     summary.inactivated += result.inactivated;
     summary.skipped += result.skipped;
+    summary.failed += result.failed;
   }
 
   const status =

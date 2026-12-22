@@ -35,6 +35,7 @@ vi.mock('@alga-psa/clients/actions', () => ({
 }));
 
 vi.mock('@alga-psa/tags/actions', () => ({
+  checkTagPermissions: vi.fn(async () => undefined),
   findTagsByEntityIds: hoisted.findTagsByEntityIds,
   findAllTagsByType: vi.fn(async () => []),
   isTagActionError: () => false,
@@ -78,7 +79,7 @@ vi.mock('@alga-psa/ui/components/Badge', () => ({ Badge: ({ children }: any) => 
 vi.mock('@alga-psa/ui/components/Tooltip', () => ({ Tooltip: ({ children }: any) => <>{children}</> }));
 vi.mock('@alga-psa/ui/components/DropdownMenu', () => ({
   DropdownMenuContent: ({ children }: any) => <div>{children}</div>,
-  DropdownMenuItem: ({ children }: any) => <div>{children}</div>,
+  DropdownMenuItem: ({ children, onSelect }: any) => <button type="button" onClick={onSelect}>{children}</button>,
   DropdownMenuSeparator: () => null,
 }));
 vi.mock('@radix-ui/react-dropdown-menu', () => ({
@@ -129,7 +130,7 @@ vi.mock('@alga-psa/ui/components/DataTable', () => ({
     );
   },
 }));
-vi.mock('@alga-psa/list-views/hooks', () => ({ useListViews: () => ({}) }));
+vi.mock('@alga-psa/list-views/hooks', () => ({ useListViews: () => ({ isLoading: false, views: [] }) }));
 vi.mock('@alga-psa/list-views/components', () => ({ ListViewPicker: () => null }));
 vi.mock('@alga-psa/user-composition/hooks', () => ({
   useUserPreference: () => ({ value: 10, setValue: vi.fn() }),
@@ -204,9 +205,8 @@ describe('Contacts — CSV import refreshes row tags', () => {
 
   async function finishImport(updated: IContact) {
     hoisted.importedContacts = [updated];
-    await act(async () => {
-      fireEvent.click(screen.getByText('finish-import'));
-    });
+    fireEvent.click(screen.getByRole('button', { name: 'Upload CSV' }));
+    fireEvent.click(await screen.findByText('finish-import'));
   }
 
   it('leaves the chip in place when the import mapped Tags but left the cell blank', async () => {

@@ -203,7 +203,6 @@
     "clientSinceHelper": "Begin van de relatie. Als dit veld leeg blijft, wordt de datum gebruikt waarop deze klant hier is toegevoegd.",
     "clientSincePlaceholder": "Datum waarop deze klant is toegevoegd",
     "title": "Klantgegevens",
-    "backToClients": "Terug naar Klanten",
     "openInNewTab": "Openen in nieuw tabblad",
     "addTicket": "Ticket toevoegen",
     "details": "Details",
@@ -330,7 +329,11 @@
       "loadFailed": "Checklistsjablonen laden mislukt",
       "retry": "Opnieuw proberen"
     },
-    "audits": "Audits"
+    "audits": "Audits",
+    "submitServiceRequest": "Serviceaanvraag indienen",
+    "editDetails": "Details bewerken",
+    "serviceSummary": "Serviceoverzicht",
+    "marketplaceAllocations": "Abonnementen & toewijzingen"
   },
   "clientCommandCenter": {
     "cards": {
@@ -448,6 +451,7 @@
     "record": {
       "accountManager": "Accountmanager",
       "additionalInfo": "Aanvullende informatie",
+      "clientName": "Klantnaam",
       "clientSince": "Klant sinds",
       "defaultContact": "Standaardcontact",
       "edit": "Bewerken",
@@ -460,7 +464,8 @@
       "open": "openstaande tickets",
       "overdue": "achterstallig",
       "overdueTag": "achterstallig",
-      "unassigned": "Niet toegewezen"
+      "unassigned": "Niet toegewezen",
+      "summaryLink": "Serviceoverzicht"
     },
     "sla": {
       "atRisk": "SLA loopt risico",
@@ -751,7 +756,9 @@
       "periods": "{{count}} aankomende factureringsperiode(n) over {{lines}} contractregel(s) worden opnieuw opgebouwd volgens het nieuwe schema.",
       "from": "Opnieuw opgebouwd vanaf {{date}}.",
       "billedPreserved": "Reeds gefactureerde kosten blijven behouden en veranderen niet.",
-      "confirmHint": "Kies ‘Bevestigen en opslaan’ om toe te passen."
+      "confirmHint": "Kies ‘Bevestigen en opslaan’ om toe te passen.",
+      "perPeriodRates": "{{count}} contractregel(s) worden per facturatieperiode van de klant gefactureerd. Hun tarief wordt niet herrekend: elke regel brengt voortaan het volledige bedrag per {{cycle}} periode in rekening.",
+      "perPeriodExample": "Bijvoorbeeld: een regel van {{amount}} brengt {{amount}} per {{cycle}} periode in rekening."
     }
   },
   "clientContractAssignment": {
@@ -1040,6 +1047,7 @@
   "clientQuickView": {
     "notFound": "Klant niet gevonden",
     "loadError": "Kan klantgegevens niet laden",
+    "contactsLoadError": "Klantcontacten konden niet worden geladen",
     "unknownError": "Er is iets misgegaan"
   },
   "clientServiceOverlapMatrix": {
@@ -1394,7 +1402,8 @@
         "unnamed": "Naamloze locatie",
         "contactCount_one": "1 contactpersoon",
         "contactCount_other": "{{count}} contactpersonen",
-        "contactPrimary": "Primair"
+        "contactPrimary": "Primair",
+        "equipment": "Uitrusting"
       },
       "dialog": {
         "addTitle": "Nieuwe locatie toevoegen",
@@ -1677,6 +1686,7 @@
         "status": "Status"
       },
       "empty": "Geen interacties komen overeen met deze filters.",
+      "incompleteEmpty": "Er zijn nog meer interacties om te doorzoeken.",
       "loading": "Interacties laden…",
       "openClient": "Klant {{name}} openen",
       "openContact": "Contact {{name}} openen",
@@ -1696,13 +1706,26 @@
       "title": "Recente interacties",
       "statusesLoadFailed": "Interactiestatussen konden niet worden geladen. Probeer het opnieuw."
     },
+    "callJournal": {
+      "unknownNumber": "Onbekend nummer",
+      "inbound": "Inkomend gesprek van {{number}}",
+      "outbound": "Uitgaand gesprek naar {{number}}",
+      "missed": "Gemist gesprek van {{number}}",
+      "voicemailTitle": "Voicemailbericht van {{number}}",
+      "from": "Van",
+      "to": "Aan",
+      "duration": "Duur"
+    },
     "callArtifacts": {
-      "sectionTitle": "Gespreksopname en transcript",
+      "sectionTitle": "Gespreksaudio en transcripties",
       "viewTranscript": "Transcript bekijken",
       "downloadRecording": "Opname downloaden",
       "transcriptTitle": "Gesprekstranscript",
       "loading": "Transcript wordt geladen…",
-      "loadFailed": "Het transcript kon niet worden geladen."
+      "loadFailed": "Het transcript kon niet worden geladen.",
+      "voicemail": "Voicemailbericht",
+      "downloadVoicemail": "Voicemailbericht downloaden",
+      "withheld": "Dit gesprek heeft opnamen of transcripties, maar was met een andere klant dan die van deze interactie. Stel de oorspronkelijke klant weer in om ze te bekijken."
     },
     "details": {
       "title": "Interactiedetails",
@@ -1735,10 +1758,6 @@
           "label": "Interactie verwijderen",
           "helper": "Deze interactie definitief verwijderen"
         },
-        "back": {
-          "label": "Terug",
-          "helper": "Terug naar de vorige weergave"
-        },
         "addTicket": {
           "label": "Ticket toevoegen",
           "helper": "Een nieuw ticket aanmaken voor deze interactie"
@@ -1770,7 +1789,8 @@
         "agent": "Medewerker",
         "patching": "Patches",
         "coverage": "Dekking",
-        "assignedTo": "Toegewezen aan"
+        "assignedTo": "Toegewezen aan",
+        "heldBy": "In bezit van"
       },
       "details": {
         "local": "Lokaal",
@@ -2111,6 +2131,7 @@
       "otherClient": "Dat facturatieprofiel hoort bij een andere klant.",
       "archived": "Dat facturatieprofiel is gearchiveerd.",
       "selectionNotThisClient": "Een van de geselecteerde facturatieprofielen hoort niet bij deze klant.",
+      "ignoredPaymentTerm": "De onbekende betalingstermijn ‘{{value}}’ is genegeerd.",
       "invalidPaymentTerms": "Kies een van de vermelde betalingstermijnen.",
       "invalidPaymentMethod": "Kies een van de vermelde betaalmethoden."
     },
@@ -2161,6 +2182,7 @@
     "pinGrantsHelp": "Een portaalgebruiker zonder segmentbeperking ziet nu alle profielen van zijn klant. Na het samenvoegen zouden dat alle profielen van de doelklant zijn. Laat u dit aan staan, dan worden de segmenten die hij vandaag heeft expliciet vastgelegd.",
     "pinGrantsCount": "{{count}} portaalgebruiker(s) betrokken",
     "groupRenames": "Zichtbaarheidsgroepen hernoemd om een naamconflict te voorkomen",
+    "callRecords": "Gespreksgegevens",
     "previewHeading": "Wat er wordt overgezet",
     "profilesHeading": "Facturatieprofielen na het samenvoegen",
     "confirmLabel": "Typ ‘{{name}}’ om te bevestigen",
@@ -2224,5 +2246,76 @@
     "loadError": "Softwareinventaris kon niet worden geladen.",
     "moreAssets": "en {{count}} meer (de eerste {{limit}} op naam)",
     "searchPlaceholder": "Software zoeken..."
+  },
+  "clientAlgaPayAutopay": {
+    "invalidNoticeDays": "De vooraankondiging moet tussen 0 en 30 dagen liggen.",
+    "linkCopied": "Gehoste AlgaPay-instellingslink gekopieerd",
+    "policySaved": "AlgaPay-beleid voor automatische betaling opgeslagen",
+    "revoked": "AlgaPay-toestemming voor automatische betaling ingetrokken",
+    "title": "Opgeslagen AlgaPay-methoden en automatische betaling · {{profile}}",
+    "actions": {
+      "copyHostedLink": "Gehoste instellingslink kopiëren",
+      "revokeConsent": "Toestemming intrekken",
+      "savePolicy": "Beleid opslaan"
+    },
+    "controls": {
+      "cap": "Goedkeuringsmaximum (optioneel)",
+      "noticeDays": "Vooraankondiging (dagen)",
+      "timing": "Moment van afschrijving"
+    },
+    "fields": {
+      "cap": "Goedkeuringsmaximum",
+      "method": "Opgeslagen methode",
+      "nextAttempt": "Volgende poging",
+      "noAttempt": "Geen gepland",
+      "noCap": "Geen maximum",
+      "noMethod": "Geen opgeslagen",
+      "schedule": "Planning en vooraankondiging"
+    },
+    "revokeDialog": {
+      "body": "Het intrekken van de toestemming voor automatische betaling voor {{profile}} stopt toekomstige automatische afschrijvingen onmiddellijk.",
+      "title": "AlgaPay-toestemming voor automatische betaling intrekken"
+    },
+    "setupDialog": {
+      "body": "Deel deze intrekbare gehoste AlgaPay-link zodat uw klant opgeslagen methoden kan beheren en automatische betaling kan machtigen.",
+      "open": "Link openen",
+      "title": "Gehoste AlgaPay-instellingslink"
+    },
+    "status": {
+      "active": "Actief",
+      "none": "Niet aangemeld",
+      "pending": "In afwachting van machtiging",
+      "revoked": "Ingetrokken"
+    },
+    "timing": {
+      "dueDate": "Op vervaldatum",
+      "dueDateSummary": "Op vervaldatum ({{days}} d vooraankondiging)",
+      "finalization": "Bij definitief maken",
+      "finalizationSummary": "Bij definitief maken ({{days}} d vooraankondiging)"
+    }
+  },
+  "marketplaceAllocations": {
+    "title": "Abonnementen & gedeelde pooltoewijzingen",
+    "description": "Klantspecifieke licentietoewijzingen en directe abonnementen. Niet-toegewezen poolrestanten blijven op poolniveau en worden nooit aan een klant toegekend.",
+    "loading": "Klantabonnementen en toewijzingen laden...",
+    "sharedPoolsHeading": "Gedeelde pooltoewijzingen",
+    "subscriptionsHeading": "Toegewezen abonnementen",
+    "noPoolAllocations": "Er zijn geen gedeelde pooltoewijzingen aan deze klant toegekend.",
+    "noSubscriptions": "Er zijn geen directe leveranciersabonnementen aan deze klant gekoppeld.",
+    "attributed": "Toegekend",
+    "ongoing": "Doorlopend",
+    "columns": {
+      "product": "Product",
+      "pool": "Gedeelde pool",
+      "quantity": "Toegekende hoeveelheid",
+      "window": "Geldigheidsvenster",
+      "source": "Toewijzingsbron",
+      "status": "Status",
+      "subscription": "Abonnement",
+      "provider": "Aanbieder",
+      "term": "Looptijd"
+    },
+    "heldConflictsBadge": "{{count}} geblokkeerd(e) conflict(en) ({{qty}} {{unit}})",
+    "heldConflictsNotice": "{{count}} toewijzingsconflict(en) met betrekking tot deze klant worden momenteel vastgehouden in afwachting van identiteitsafhandeling en uitgesloten van automatische toewijzing."
   }
 }

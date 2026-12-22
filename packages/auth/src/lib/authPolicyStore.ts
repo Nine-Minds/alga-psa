@@ -113,11 +113,9 @@ export async function listBreakGlassCandidates(
 }
 
 /**
- * Insert one `audit_logs` row. The table's BEFORE INSERT trigger reads
- * `app.current_tenant` (no missing_ok), so the insert must run in a transaction
- * that has set the tenant GUC. With a caller-supplied `trx` the GUC is set on
- * that transaction (transaction-local) and the row commits or rolls back with
- * the caller's work; without one a private transaction is opened.
+ * Insert one `audit_logs` row under its explicit owner. With a caller-supplied
+ * `trx`, the row commits or rolls back with the caller's work; otherwise a
+ * private transaction is opened.
  */
 async function writeAudit(
   tenant: string,
@@ -131,7 +129,6 @@ async function writeAudit(
   trx?: Knex.Transaction,
 ): Promise<void> {
   const insert = async (conn: Knex.Transaction) => {
-    await conn.raw("SELECT set_config('app.current_tenant', ?, true)", [tenant]);
     await tenantDb(conn, tenant).table('audit_logs').insert({
       audit_id: conn.raw('gen_random_uuid()'),
       tenant,
@@ -236,12 +233,7 @@ export async function saveTenantAuthPolicy(params: {
     ...currentSettings,
     sso: {
       ...(currentSettings.sso ?? {}),
-      requireSsoForInternalUsers: after.requireSsoForInternalUsers,
-      require2faForInternalUsers: after.require2faForInternalUsers,
-      require2faForClientUsers: after.require2faForClientUsers,
-      allowKnownDevice2faSkip: after.allowKnownDevice2faSkip,
-      passwordBreakGlassUserIds: after.passwordBreakGlassUserIds,
-      passwordAuthDisabledAt: after.passwordAuthDisabledAt,
+      ...after,
     },
   };
 

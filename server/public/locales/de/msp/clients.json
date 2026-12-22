@@ -203,7 +203,6 @@
     "clientSinceHelper": "Beginn der Geschäftsbeziehung. Bleibt das Feld leer, wird das Datum verwendet, an dem dieser Kunde hier angelegt wurde.",
     "clientSincePlaceholder": "Anlagedatum dieses Kunden",
     "title": "Kundendaten",
-    "backToClients": "Zurück zu Kunden",
     "openInNewTab": "In neuem Tab öffnen",
     "addTicket": "Ticket hinzufügen",
     "details": "Details",
@@ -330,7 +329,11 @@
       "loadFailed": "Checklistenvorlagen konnten nicht geladen werden",
       "retry": "Erneut versuchen"
     },
-    "audits": "Inventuren"
+    "audits": "Inventuren",
+    "submitServiceRequest": "Serviceanfrage einreichen",
+    "editDetails": "Details bearbeiten",
+    "serviceSummary": "Leistungsübersicht",
+    "marketplaceAllocations": "Abonnements & Zuweisungen"
   },
   "clientCommandCenter": {
     "cards": {
@@ -448,6 +451,7 @@
     "record": {
       "accountManager": "Kundenbetreuer",
       "additionalInfo": "Zusatzinformationen",
+      "clientName": "Kundenname",
       "clientSince": "Kunde seit",
       "defaultContact": "Standardkontakt",
       "edit": "Bearbeiten",
@@ -460,7 +464,8 @@
       "open": "offene Tickets",
       "overdue": "überfällig",
       "overdueTag": "überfällig",
-      "unassigned": "Nicht zugewiesen"
+      "unassigned": "Nicht zugewiesen",
+      "summaryLink": "Leistungsübersicht"
     },
     "sla": {
       "atRisk": "SLA gefährdet",
@@ -751,7 +756,9 @@
       "periods": "{{count}} bevorstehende(r) Abrechnungszeitraum/-räume über {{lines}} Vertragsposition(en) werden an den neuen Zeitplan angepasst.",
       "from": "Neu aufgebaut ab {{date}}.",
       "billedPreserved": "Bereits in Rechnung gestellte Posten bleiben erhalten und ändern sich nicht.",
-      "confirmHint": "Wählen Sie „Bestätigen und speichern“, um anzuwenden."
+      "confirmHint": "Wählen Sie „Bestätigen und speichern“, um anzuwenden.",
+      "perPeriodRates": "{{count}} Vertragsposition(en) werden pro Kundenabrechnungszeitraum abgerechnet. Ihr Tarif wird nicht umgerechnet: Jede berechnet künftig ihren vollen Betrag in jedem {{cycle}} Zeitraum.",
+      "perPeriodExample": "Beispiel: Eine Position über {{amount}} berechnet {{amount}} in jedem {{cycle}} Zeitraum."
     }
   },
   "clientContractAssignment": {
@@ -1040,6 +1047,7 @@
   "clientQuickView": {
     "notFound": "Kunde nicht gefunden",
     "loadError": "Kundendetails konnten nicht geladen werden",
+    "contactsLoadError": "Kundenkontakte konnten nicht geladen werden",
     "unknownError": "Etwas ist schief gelaufen"
   },
   "clientServiceOverlapMatrix": {
@@ -1394,7 +1402,8 @@
         "unnamed": "Unbenannter Standort",
         "contactCount_one": "1 Kontakt",
         "contactCount_other": "{{count}} Kontakte",
-        "contactPrimary": "Primär"
+        "contactPrimary": "Primär",
+        "equipment": "Ausstattung"
       },
       "dialog": {
         "addTitle": "Neuen Standort hinzufügen",
@@ -1677,6 +1686,7 @@
         "status": "Status"
       },
       "empty": "Keine Interaktionen entsprechen diesen Filtern.",
+      "incompleteEmpty": "Es sind noch weitere Interaktionen zu durchsuchen.",
       "loading": "Interaktionen werden geladen…",
       "openClient": "Kunden {{name}} öffnen",
       "openContact": "Kontakt {{name}} öffnen",
@@ -1696,13 +1706,26 @@
       "title": "Letzte Interaktionen",
       "statusesLoadFailed": "Interaktionsstatus konnten nicht geladen werden. Versuchen Sie es erneut."
     },
+    "callJournal": {
+      "unknownNumber": "Unbekannte Nummer",
+      "inbound": "Eingehender Anruf von {{number}}",
+      "outbound": "Ausgehender Anruf an {{number}}",
+      "missed": "Verpasster Anruf von {{number}}",
+      "voicemailTitle": "Sprachnachricht von {{number}}",
+      "from": "Von",
+      "to": "An",
+      "duration": "Dauer"
+    },
     "callArtifacts": {
-      "sectionTitle": "Anrufaufzeichnung und Transkript",
+      "sectionTitle": "Anrufaudio und Transkripte",
       "viewTranscript": "Transkript anzeigen",
       "downloadRecording": "Aufzeichnung herunterladen",
       "transcriptTitle": "Anruftranskript",
       "loading": "Transkript wird geladen …",
-      "loadFailed": "Das Transkript konnte nicht geladen werden."
+      "loadFailed": "Das Transkript konnte nicht geladen werden.",
+      "voicemail": "Sprachnachricht",
+      "downloadVoicemail": "Sprachnachricht herunterladen",
+      "withheld": "Zu diesem Anruf gibt es Aufzeichnungen oder Transkripte, er wurde aber mit einem anderen Kunden geführt als in dieser Interaktion angegeben. Stellen Sie den ursprünglichen Kunden wieder ein, um sie anzuzeigen."
     },
     "details": {
       "title": "Interaktionsdetails",
@@ -1735,10 +1758,6 @@
           "label": "Interaktion löschen",
           "helper": "Diese Interaktion dauerhaft löschen"
         },
-        "back": {
-          "label": "Zurück",
-          "helper": "Zur vorherigen Ansicht zurückkehren"
-        },
         "addTicket": {
           "label": "Ticket hinzufügen",
           "helper": "Ein neues Ticket zu dieser Interaktion erstellen"
@@ -1770,7 +1789,8 @@
         "agent": "Agent",
         "patching": "Patches",
         "coverage": "Abdeckung",
-        "assignedTo": "Zugewiesen an"
+        "assignedTo": "Zugewiesen an",
+        "heldBy": "Gehalten von"
       },
       "details": {
         "local": "Lokal",
@@ -2111,6 +2131,7 @@
       "otherClient": "Dieses Abrechnungsprofil gehört zu einem anderen Kunden.",
       "archived": "Dieses Abrechnungsprofil ist archiviert.",
       "selectionNotThisClient": "Eines der ausgewählten Abrechnungsprofile gehört nicht zu diesem Kunden.",
+      "ignoredPaymentTerm": "Die unbekannte Zahlungsbedingung „{{value}}“ wurde ignoriert.",
       "invalidPaymentTerms": "Wählen Sie eine der aufgeführten Zahlungsbedingungen.",
       "invalidPaymentMethod": "Wählen Sie eine der aufgeführten Zahlungsmethoden."
     },
@@ -2161,6 +2182,7 @@
     "pinGrantsHelp": "Ein Portalbenutzer ohne Einschränkung auf Abrechnungssegmente sieht derzeit alle Profile seines Kunden. Nach der Zusammenführung wären das alle Profile des Zielkunden. Bleibt diese Option aktiv, werden die heute gültigen Segmente festgeschrieben.",
     "pinGrantsCount": "{{count}} Portalbenutzer betroffen",
     "groupRenames": "Sichtbarkeitsgruppen zur Vermeidung von Namenskonflikten umbenannt",
+    "callRecords": "Anrufprotokolle",
     "previewHeading": "Was übernommen wird",
     "profilesHeading": "Abrechnungsprofile nach der Zusammenführung",
     "confirmLabel": "Geben Sie zur Bestätigung „{{name}}“ ein",
@@ -2224,5 +2246,76 @@
     "loadError": "Software-Inventar konnte nicht geladen werden.",
     "moreAssets": "und {{count}} weitere (die ersten {{limit}} nach Name)",
     "searchPlaceholder": "Software suchen..."
+  },
+  "clientAlgaPayAutopay": {
+    "invalidNoticeDays": "Die Vorankündigung muss zwischen 0 und 30 Tagen liegen.",
+    "linkCopied": "Gehosteter AlgaPay-Einrichtungslink kopiert",
+    "policySaved": "AlgaPay-Richtlinie für automatische Zahlung gespeichert",
+    "revoked": "AlgaPay-Einwilligung zur automatischen Zahlung widerrufen",
+    "title": "Gespeicherte AlgaPay-Methoden & automatische Zahlung · {{profile}}",
+    "actions": {
+      "copyHostedLink": "Gehosteten Einrichtungslink kopieren",
+      "revokeConsent": "Einwilligung widerrufen",
+      "savePolicy": "Richtlinie speichern"
+    },
+    "controls": {
+      "cap": "Genehmigungslimit (optional)",
+      "noticeDays": "Vorankündigung (Tage)",
+      "timing": "Abbuchungszeitpunkt"
+    },
+    "fields": {
+      "cap": "Genehmigungslimit",
+      "method": "Gespeicherte Methode",
+      "nextAttempt": "Nächster Versuch",
+      "noAttempt": "Keiner geplant",
+      "noCap": "Kein Limit",
+      "noMethod": "Keine gespeichert",
+      "schedule": "Zeitplan & Vorankündigung"
+    },
+    "revokeDialog": {
+      "body": "Durch den Widerruf der Einwilligung zur automatischen Zahlung für {{profile}} werden künftige automatische Abbuchungen sofort gestoppt.",
+      "title": "AlgaPay-Einwilligung zur automatischen Zahlung widerrufen"
+    },
+    "setupDialog": {
+      "body": "Teilen Sie diesen widerrufbaren gehosteten AlgaPay-Link, damit Ihr Kunde gespeicherte Methoden verwalten und automatische Zahlungen autorisieren kann.",
+      "open": "Link öffnen",
+      "title": "Gehosteter AlgaPay-Einrichtungslink"
+    },
+    "status": {
+      "active": "Aktiv",
+      "none": "Nicht angemeldet",
+      "pending": "Autorisierung ausstehend",
+      "revoked": "Widerrufen"
+    },
+    "timing": {
+      "dueDate": "Am Fälligkeitsdatum",
+      "dueDateSummary": "Am Fälligkeitsdatum ({{days}} Tage Vorlauf)",
+      "finalization": "Bei Abschluss",
+      "finalizationSummary": "Bei Abschluss ({{days}} Tage Vorlauf)"
+    }
+  },
+  "marketplaceAllocations": {
+    "title": "Abonnements & Zuweisungen aus gemeinsamen Pools",
+    "description": "Kundenbezogene Lizenzzuweisungen und direkte Abonnements. Nicht zugewiesene Pool-Restbestände verbleiben auf Poolebene und werden keinem Kunden zugeordnet.",
+    "loading": "Kundenabonnements und -zuweisungen werden geladen...",
+    "sharedPoolsHeading": "Zuweisungen aus gemeinsamen Pools",
+    "subscriptionsHeading": "Zugewiesene Abonnements",
+    "noPoolAllocations": "Diesem Kunden sind keine Zuweisungen aus gemeinsamen Pools zugeordnet.",
+    "noSubscriptions": "Diesem Kunden sind keine direkten Lieferantenabonnements zugeordnet.",
+    "attributed": "Zugeordnet",
+    "ongoing": "Laufend",
+    "columns": {
+      "product": "Produkt",
+      "pool": "Gemeinsamer Pool",
+      "quantity": "Zugewiesene Menge",
+      "window": "Gültigkeitszeitraum",
+      "source": "Zuordnungsquelle",
+      "status": "Status",
+      "subscription": "Abonnement",
+      "provider": "Anbieter",
+      "term": "Laufzeit"
+    },
+    "heldConflictsBadge": "{{count}} zurückgehaltene(r) Konflikt(e) ({{qty}} {{unit}})",
+    "heldConflictsNotice": "{{count}} Zuordnungskonflikt(e) mit Beteiligung dieses Kunden werden derzeit bis zur Identitätsklärung zurückgehalten und von der automatischen Zuordnung ausgeschlossen."
   }
 }

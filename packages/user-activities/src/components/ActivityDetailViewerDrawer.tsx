@@ -10,8 +10,8 @@ import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { useActivitiesCache } from "../hooks/useActivitiesCache";
 import { useActivitiesInvalidationSignal } from "../hooks/ActivitiesCacheProvider";
 import { useTenant } from "@alga-psa/ui/components/providers/TenantProvider";
-import { ArrowLeft } from 'lucide-react';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
+import BackNav from '@alga-psa/ui/components/BackNav';
 import { Button } from '@alga-psa/ui/components/Button';
 import Spinner from '@alga-psa/ui/components/Spinner';
 import { getCurrentUser, getAllUsersBasic } from "@alga-psa/user-composition/actions/userQueryActions";
@@ -25,7 +25,7 @@ import {
 import { formatISO } from 'date-fns';
 import { IWorkItem } from "@alga-psa/types";
 import { TimeSheetStatus, ITimePeriodWithStatusView } from "@alga-psa/types";
-import { NotificationDetailView } from "@alga-psa/notifications/components";
+import { NotificationDetailView } from "@alga-psa/notifications/components/NotificationDetailView";
 import { NotificationActivity } from "@alga-psa/types";
 import { getNotificationByIdAction } from "@alga-psa/notifications/actions/internal-notification-actions/internalNotificationActions";
 import { RichTextViewer, TextEditor } from "@alga-psa/ui/editor";
@@ -90,10 +90,14 @@ function DocumentViewerEditor({
   const handleSave = async () => {
     try {
       setIsSaving(true);
-      await updateBlockContent(documentId, {
+      const updateResult = await updateBlockContent(documentId, {
         block_data: JSON.stringify(currentContent),
         user_id: currentUser.user_id
       });
+      if (isReturnedActionError(updateResult)) {
+        handleError(updateResult, getErrorMessage(updateResult));
+        return;
+      }
       setHasContentChanged(false);
       setIsEditMode(false);
       toast.success(t('drawer.saveDocumentSuccess', { defaultValue: 'Document saved successfully' }));
@@ -111,14 +115,7 @@ function DocumentViewerEditor({
       <div className="flex-shrink-0 border-b border-gray-200 px-6 py-4">
         <div className="flex items-center justify-between">
           {showBackButton && onBack ? (
-            <Button
-              id="back-to-notification"
-              variant="soft"
-              onClick={onBack}
-            >
-              <ArrowLeft className="h-4 w-4 mr-2" />
-              {t('drawer.backToNotification', { defaultValue: 'Back to Notification' })}
-            </Button>
+            <BackNav id="back-to-notification" onBack={onBack} backTo="notification" />
           ) : (
             <h2 className="text-xl font-semibold">{documentName || (isEditMode
               ? t('drawer.documentTitleEdit', { defaultValue: 'Edit Document' })
@@ -548,6 +545,10 @@ export function ActivityDetailViewerDrawer({
           try {
             // Load the document content
             const content = await ctx.getBlockContent(documentId);
+            if (isReturnedActionError(content)) {
+              setError(getErrorMessage(content));
+              return;
+            }
             let parsedContent: PartialBlock[] = [{
               type: "paragraph",
               props: {
@@ -653,14 +654,11 @@ export function ActivityDetailViewerDrawer({
                     setContent(
                       <div className="h-full flex flex-col">
                         <div className="flex-shrink-0 border-b border-gray-200 px-4 py-3">
-                          <Button
+                          <BackNav
                             id="back-to-notification-from-ticket"
-                            variant="soft"
-                            onClick={() => setContent(currentNotificationContent)}
-                          >
-                            <ArrowLeft className="h-4 w-4 mr-2" />
-                            ← {t('drawer.backToNotification', { defaultValue: 'Back to Notification' })}
-                          </Button>
+                            onBack={() => setContent(currentNotificationContent)}
+                            backTo="notification"
+                          />
                         </div>
                         <div className="flex-1 overflow-hidden">
                           {ctx.renderTicketDetails({
@@ -697,14 +695,11 @@ export function ActivityDetailViewerDrawer({
                     setContent(
                       <div className="h-full flex flex-col">
                         <div className="flex-shrink-0 border-b border-gray-200 px-4 py-3">
-                          <Button
+                          <BackNav
                             id="back-to-notification-from-task"
-                            variant="soft"
-                            onClick={() => setContent(currentNotificationContent)}
-                          >
-                            <ArrowLeft className="h-4 w-4 mr-2" />
-                            {t('drawer.backToNotification', { defaultValue: 'Back to Notification' })}
-                          </Button>
+                            onBack={() => setContent(currentNotificationContent)}
+                            backTo="notification"
+                          />
                         </div>
                         <div className="flex-1 overflow-hidden">
                           {ctx.renderTaskEdit({
@@ -750,6 +745,10 @@ export function ActivityDetailViewerDrawer({
                     try {
                       setIsLoading(true);
                       const documentContent = await ctx.getBlockContent(documentId);
+                      if (isReturnedActionError(documentContent)) {
+                        setError(getErrorMessage(documentContent));
+                        return;
+                      }
                       let parsedContent: PartialBlock[] = [{
                         type: "paragraph",
                         props: {
@@ -818,18 +817,6 @@ export function ActivityDetailViewerDrawer({
     } catch (error) {
       console.error('Error loading activity details:', error);
       setError(t('drawer.errorLoadingMessage', { defaultValue: 'Failed to load activity details. Please try again later.' }));
-      setContent(
-        <div className="h-full p-6">
-          <Alert variant="destructive">
-            <AlertDescription>
-              <p className="font-medium">{t('drawer.errorLoadingTitle', { defaultValue: 'Error loading activity details' })}</p>
-              <p className="mt-1">
-                {t('drawer.retryLater', { defaultValue: 'Please try again later.' })}
-              </p>
-            </AlertDescription>
-          </Alert>
-        </div>
-      );
     } finally {
       setIsLoading(false);
     }
@@ -849,8 +836,20 @@ export function ActivityDetailViewerDrawer({
         </div>
       );
     }
+    if (error) {
+      return (
+        <div className="h-full p-6 space-y-4">
+          <Alert variant="destructive">
+            <AlertDescription>{error}</AlertDescription>
+          </Alert>
+          <Button id="activity-detail-retry" variant="outline" onClick={() => void loadContent()}>
+            {t('drawer.tryAgain', { defaultValue: 'Try again' })}
+          </Button>
+        </div>
+      );
+    }
     return content;
-  }, [isLoading, content]);
+  }, [isLoading, error, content, loadContent, t]);
 
   return (
     <div className="min-w-auto h-full bg-white">
