@@ -182,7 +182,7 @@
       "F041"
     ],
     "description": "Preview then apply departures and transfers for an invited technician and an active seat. Attempt acceptance and the next authorized read after revocation. Replay without releasing capacity twice or creating a destination seat.",
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "T016",

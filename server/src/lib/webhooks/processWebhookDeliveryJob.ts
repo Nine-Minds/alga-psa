@@ -4,6 +4,7 @@ import crypto from 'node:crypto';
 
 import logger from '@alga-psa/core/logger';
 import { TokenBucketRateLimiter } from '@alga-psa/core/rateLimit';
+import { isTenantSuspended } from '@alga-psa/db';
 
 import {
   WebhookDeliveryJob,
@@ -29,7 +30,11 @@ export const MAX_WEBHOOK_WAIT_MS = 60 * 60_000;
 export async function processWebhookDeliveryJob(
   job: WebhookDeliveryJob,
 ): Promise<WebhookDeliveryProcessResult> {
-  const result = await withWebhookDeliveryReceipt(await getConnection(job.tenantId), job, () => deliverWebhookJob(job));
+  const knex = await getConnection(job.tenantId);
+  if (await isTenantSuspended(knex, job.tenantId)) {
+    return { outcome: 'abandoned', errorMessage: 'Tenant is suspended; the delivery is dropped' };
+  }
+  const result = await withWebhookDeliveryReceipt(knex, job, () => deliverWebhookJob(job));
   // Only a job refused again is given up; one that may go when it wakes is sent, however old.
   if (
     result.outcome === 'wait'

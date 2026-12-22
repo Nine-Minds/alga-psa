@@ -99,13 +99,24 @@ const conflict = (overrides: Record<string, unknown>) => ({
   },
 });
 
+// A <select> ignores a value whose option has not loaded yet, so wait for the option first.
+async function chooseWidget() {
+  await screen.findByRole('option', { name: /Widget/ });
+  fireEvent.change(screen.getByTestId('async-searchable-select'), { target: { value: 'service-1' } });
+}
+
+// The submit button stays disabled until the product's price has loaded.
+async function submitWhenEnabled() {
+  await waitFor(() => expect(document.getElementById('ticket-materials-card-save-add-btn')).not.toBeDisabled());
+  fireEvent.click(document.getElementById('ticket-materials-card-save-add-btn')!);
+}
+
 async function openFormAndSubmit() {
   render(<TicketMaterialsCard ticketId="ticket-1" clientId="client-1" />);
   fireEvent.click(await screen.findByRole('button', { name: 'Add Material' }));
-  fireEvent.change(await screen.findByTestId('async-searchable-select'), { target: { value: 'service-1' } });
+  await chooseWidget();
   fireEvent.change(await screen.findByLabelText('Quantity'), { target: { value: '5' } });
-  const submit = await screen.findAllByRole('button', { name: 'Add Material' });
-  fireEvent.click(submit[submit.length - 1]);
+  await submitWhenEnabled();
 }
 
 describe('TicketMaterialsCard stock reserved or held for sales orders (B1)', () => {
@@ -169,14 +180,13 @@ describe('TicketMaterialsCard stock reserved or held for sales orders (B1)', () 
     render(<TicketMaterialsCard ticketId="ticket-1" clientId="client-1" />);
     fireEvent.click(await screen.findByRole('button', { name: 'Add Material' }));
     fireEvent.change(screen.getByLabelText('Quantity'), { target: { value: '5' } });
-    fireEvent.change(await screen.findByTestId('async-searchable-select'), { target: { value: 'service-1' } });
+    await chooseWidget();
     await waitFor(() => {
       expect(screen.getByLabelText('Quantity')).toBeDisabled();
       expect(screen.getByLabelText('Quantity')).toHaveValue(1);
     });
     fireEvent.change(await screen.findByTestId('ticket-materials-card-unit-select'), { target: { value: 'unit-1' } });
-    const submit = screen.getAllByRole('button', { name: 'Add Material' });
-    fireEvent.click(submit[submit.length - 1]);
+    await submitWhenEnabled();
     await waitFor(() => expect(actions.addTicketMaterial).toHaveBeenCalledWith(
       expect.objectContaining({ quantity: 1, unit_id: 'unit-1' }),
     ));
@@ -200,10 +210,8 @@ describe('TicketMaterialsCard stock reserved or held for sales orders (B1)', () 
     </SWRConfig>);
     await waitFor(() => expect(loadAssets).toHaveBeenCalledOnce());
     fireEvent.click(await screen.findByRole('button', { name: 'Add Material' }));
-    fireEvent.change(await screen.findByTestId('async-searchable-select'), { target: { value: 'service-1' } });
-    await waitFor(() => expect(document.getElementById('ticket-materials-card-save-add-btn')).not.toBeDisabled());
-    const submit = screen.getAllByRole('button', { name: 'Add Material' });
-    fireEvent.click(submit[submit.length - 1]);
+    await chooseWidget();
+    await submitWhenEnabled();
     await waitFor(() => expect(screen.getByTestId('linked-assets')).toHaveTextContent('SERIAL-1'));
     expect(loadAssets).toHaveBeenCalledTimes(2);
   });

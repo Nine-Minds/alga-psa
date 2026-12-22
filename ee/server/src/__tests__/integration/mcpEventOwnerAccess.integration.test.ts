@@ -33,6 +33,7 @@ import { unregisterBuiltinRuleResolver } from '@alga-psa/authorization/kernel/bu
 import { retainBuiltinResolverSubject } from '@alga-psa/authorization/subject';
 import { createCoManagedSeatArrangement, setCoManagedSeatBoardScope } from '@alga-psa/co-managed';
 import { CO_MANAGED_SEAT_RESOLVER_ID, registerCoManagedSeatAuthority } from '@alga-psa/co-managed/seatAuthority';
+import { checkOwnerAccess } from 'server/src/lib/webhooks/ownerAccess';
 import { processWebhookDeliveryJob } from 'server/src/lib/webhooks/processWebhookDeliveryJob';
 import { webhookModel, type WebhookRecord } from 'server/src/lib/webhooks/webhookModel';
 import type { WebhookDeliveryJob } from 'server/src/lib/webhooks/WebhookDeliveryQueue';
@@ -331,14 +332,25 @@ describe('owner refusals', () => {
 
   it('do not include a suspended tenant', async () => {
     const { row } = await humanSubscription();
+    const payload = { ticket_id: await insertTicket() };
     await scoped().table('tenants').update({ suspended_at: new Date() });
     try {
+      // A held tenant runs no webhook at all: the processor drops the job before it reaches the owner.
       for (let i = 0; i < 3; i += 1) {
-        await expect(deliver(row, { ticket_id: crypto.randomUUID() })).resolves.toEqual({ outcome: 'skipped', reason: 'tenant_suspended' });
+        await expect(deliver(row, payload)).resolves.toMatchObject({ outcome: 'abandoned' });
       }
+      // The owner check still refuses on its own, and as a tenant refusal it never counts towards a pause.
+      const job: WebhookDeliveryJob = {
+        webhookId: row.webhookId, eventId: crypto.randomUUID(), eventType: 'ticket.created',
+        occurredAt: new Date().toISOString(), tenantId: row.tenant, payload, attempt: 1, deliverAt: 0,
+      };
+      await expect(checkOwnerAccess(row, job))
+        .resolves.toEqual({ outcome: 'deny', reason: 'tenant_suspended', scope: 'tenant' });
     } finally {
       await scoped().table('tenants').update({ suspended_at: null });
     }
+    expect(state.send).not.toHaveBeenCalled();
+    expect(await deliveries(row)).toEqual([]);
     expect((await reload(row)).isActive).toBe(true);
   });
 });

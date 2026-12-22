@@ -192,7 +192,8 @@ export interface ProcessInboundEmailInAppDiagnostics extends Record<string, unkn
   /**
    * Present only when `outcome.reason === 'notification_loop'`: the composite
    * evidence that decided this was our own outbound notification looping back
-   * through a different connected mailbox, not genuine correspondence. See
+   * into a connected mailbox (directly, or through a group, alias or forwarding
+   * rule), not genuine correspondence. See
    * `notificationLoopDetection.ts` for what each field means.
    */
   notificationLoop?: NotificationLoopDetectionResult;
@@ -1216,7 +1217,8 @@ export async function processInboundEmailInApp(
       })
     : undefined;
 
-  // Cross-mailbox notification-loop guard: runs before the narrower
+  // Notification-loop guard (another connected mailbox, or a group, alias or
+  // forwarding rule that delivers into this one): runs before the narrower
   // single-mailbox self_notification heuristics below (and before any
   // ticket/comment/watch-list mutation) because it is the most authoritative
   // signal available — a tenant-scoped ledger correlation, not a sender-string
@@ -1258,6 +1260,8 @@ export async function processInboundEmailInApp(
       tier: loopDetection.tier,
       matchedEntityType: loopDetection.matchedEntityType,
       matchedEntityId: loopDetection.matchedEntityId,
+      recipientIndependentMatch: loopDetection.evidence.recipientIndependentMatch,
+      notificationStamp: loopDetection.evidence.notificationStamp,
     });
     if (diagnostics) {
       diagnostics.threading.failureReason = 'notification_loop';

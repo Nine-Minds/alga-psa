@@ -38,6 +38,7 @@ import {
   extractSnapshotWatermarkFromLinkMetadata,
   isEntraStaleTransitionError,
 } from '@ee/lib/integrations/entra/sync/transitionCommitGuards';
+import { ENTRA_CO_MANAGED_SEAT_RECONCILIATION_EFFECT_TYPE } from '@ee/lib/integrations/entra/sync/coManagedSeatTransitionEffect';
 import {
   EntraTransitionEffectRegistry,
   defaultEntraTransitionEffectRegistry,
@@ -180,6 +181,10 @@ function buildSnapshotUser(
     ...overrides,
   };
 }
+
+// The hand-written snapshot times below must stay ahead of the real clock, which
+// stamps the other snapshots, so they are all placed on tomorrow.
+const FIXTURE_DAY = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
 
 let t011SnapshotClockMs = Date.now();
 function nextMonotonicSnapshotIso(): string {
@@ -442,8 +447,11 @@ describe('Entra stale-worker re-evaluation and failed-transition recovery (S8 â€
     await s8Migration.up(db);
     await verifyTableAndIndexes();
 
-    // Verify default registry starts empty (dark S8 posture)
-    expect(defaultEntraTransitionEffectRegistry.size).toBe(0);
+    // Verify default registry includes the built-in S11 co-managed seat handler
+    expect(defaultEntraTransitionEffectRegistry.size).toBe(1);
+    expect(defaultEntraTransitionEffectRegistry.listEffectTypes()).toEqual([
+      ENTRA_CO_MANAGED_SEAT_RECONCILIATION_EFFECT_TYPE,
+    ]);
   }, HOOK_TIMEOUT);
 
   it('T011: concurrent A vs B workers with outdated sibling mapping revision and stale snapshot serialize, reject stale writes, re-evaluate, and prevent last-writer-win', async () => {
@@ -452,7 +460,7 @@ describe('Entra stale-worker re-evaluation and failed-transition recovery (S8 â€
     const userEmail = 'alice.race@shared.test';
 
     // 1. Seed initial active link on Client A at snapshot T0.
-    const t0 = '2026-12-22T10:00:00.000Z';
+    const t0 = `${FIXTURE_DAY}T10:00:00.000Z`;
     const snap0 = buildSnapshot(
       env.managedTenantId,
       env.entraTenantId,
@@ -510,8 +518,8 @@ describe('Entra stale-worker re-evaluation and failed-transition recovery (S8 â€
       { mappingId: env.mappingB, clientId: env.clientB, revision: 1 }, // outdated!
     ]);
 
-    const t1Stale = '2026-12-22T10:01:00.000Z';
-    const t2Fresh = '2026-12-22T10:05:00.000Z';
+    const t1Stale = `${FIXTURE_DAY}T10:01:00.000Z`;
+    const t2Fresh = `${FIXTURE_DAY}T10:05:00.000Z`;
 
     const staleSnapshotForA = buildSnapshot(
       env.managedTenantId,
@@ -671,7 +679,7 @@ describe('Entra stale-worker re-evaluation and failed-transition recovery (S8 â€
       {
         snapshotId: 'snap-t3-newbie',
         revision: 'rev-t3',
-        collectedAt: '2026-12-22T10:10:00.000Z',
+        collectedAt: `${FIXTURE_DAY}T10:10:00.000Z`,
         groupMemberships: {
           'grp-a': { status: 'known', groupId: 'grp-a', memberObjectIds: [newbieObjId], pages: 1 },
           'grp-b': { status: 'known', groupId: 'grp-b', memberObjectIds: [userObjId], pages: 1 },
@@ -679,7 +687,7 @@ describe('Entra stale-worker re-evaluation and failed-transition recovery (S8 â€
       }
     );
 
-    const t3NewbieMs = Date.parse('2026-12-22T10:10:00.000Z');
+    const t3NewbieMs = Date.parse(`${FIXTURE_DAY}T10:10:00.000Z`);
     await Promise.all([
       runManagedDirectorySyncWithDb(db, {
         tenantId: env.tenantId,
@@ -730,7 +738,7 @@ describe('Entra stale-worker re-evaluation and failed-transition recovery (S8 â€
     const siblingEmail = 'gamma.steady@shared.test';
 
     // Seed move user on Client A and unrelated steady user on Client C.
-    const t0 = '2026-12-22T11:00:00.000Z';
+    const t0 = `${FIXTURE_DAY}T11:00:00.000Z`;
     const snapInitial = buildSnapshot(
       env.managedTenantId,
       env.entraTenantId,
@@ -885,7 +893,7 @@ describe('Entra stale-worker re-evaluation and failed-transition recovery (S8 â€
           user: buildSnapshotUser(env.entraTenantId, moveObjId, moveEmail),
           snapshotId: 'snap-mid-fail',
           snapshotRevision: 'rev-mid-fail',
-          snapshotCollectedAt: '2026-12-22T11:05:00.000Z',
+          snapshotCollectedAt: `${FIXTURE_DAY}T11:05:00.000Z`,
           snapshotComplete: true,
           effectRegistry: registry,
         })
@@ -923,7 +931,7 @@ describe('Entra stale-worker re-evaluation and failed-transition recovery (S8 â€
     // ------------------------------------------------------------------------
     // Part 2: Post-commit `block` effect failure -> pending_reconciliation -> replay recovery
     // ------------------------------------------------------------------------
-    const tTransfer = '2026-12-22T11:10:00.000Z';
+    const tTransfer = `${FIXTURE_DAY}T11:10:00.000Z`;
     const transferRes = await executeEntraContactTransferWithDb(db, {
       tenantId: env.tenantId,
       managedTenantId: env.managedTenantId,
@@ -986,7 +994,7 @@ describe('Entra stale-worker re-evaluation and failed-transition recovery (S8 â€
       tenantId: env.tenantId,
       managedTenantId: env.managedTenantId,
       registry,
-      nowMs: Date.parse('2026-12-22T11:11:00.000Z'),
+      nowMs: Date.parse(`${FIXTURE_DAY}T11:11:00.000Z`),
     });
     expect(drain1.completed).toBe(1);
     expect(drain1.failed).toBe(1);
@@ -1052,7 +1060,7 @@ describe('Entra stale-worker re-evaluation and failed-transition recovery (S8 â€
       {
         snapshotId: 'snap-rec-converge',
         revision: 'rev-rec-converge',
-        collectedAt: '2026-12-22T11:15:00.000Z',
+        collectedAt: `${FIXTURE_DAY}T11:15:00.000Z`,
         groupMemberships: {
           'grp-a': { status: 'known', groupId: 'grp-a', memberObjectIds: [], pages: 1 },
           'grp-b': { status: 'known', groupId: 'grp-b', memberObjectIds: [moveObjId], pages: 1 },
@@ -1066,7 +1074,7 @@ describe('Entra stale-worker re-evaluation and failed-transition recovery (S8 â€
       managedTenantId: env.managedTenantId,
       effectRegistry: registry,
       ignoreDrainBackoff: true,
-      nowMs: Date.parse('2026-12-22T11:15:00.000Z'),
+      nowMs: Date.parse(`${FIXTURE_DAY}T11:15:00.000Z`),
       collectSnapshot: async () => snapAfterMove,
     });
 
@@ -1153,7 +1161,7 @@ describe('Entra stale-worker re-evaluation and failed-transition recovery (S8 â€
       {
         snapshotId: 'snap-iso-t1-init',
         revision: 'rev-1',
-        collectedAt: '2026-12-22T12:00:00.000Z',
+        collectedAt: `${FIXTURE_DAY}T12:00:00.000Z`,
         groupMemberships: {
           'grp-a': { status: 'known', groupId: 'grp-a', memberObjectIds: [sharedObjectId], pages: 1 },
           'grp-b': { status: 'known', groupId: 'grp-b', memberObjectIds: [], pages: 1 },
@@ -1163,7 +1171,7 @@ describe('Entra stale-worker re-evaluation and failed-transition recovery (S8 â€
     await runManagedDirectorySyncWithDb(db, {
       tenantId: tenant1.tenantId,
       managedTenantId: tenant1.managedTenantId,
-      nowMs: Date.parse('2026-12-22T12:00:00.000Z'),
+      nowMs: Date.parse(`${FIXTURE_DAY}T12:00:00.000Z`),
       collectSnapshot: async () => snapT1Initial,
     });
 
@@ -1201,7 +1209,7 @@ describe('Entra stale-worker re-evaluation and failed-transition recovery (S8 â€
       user: buildSnapshotUser(sharedEntraTenantId, sharedObjectId, sharedEmail),
       snapshotId: 'snap-iso-t1-future',
       snapshotRevision: 'rev-future',
-      snapshotCollectedAt: '2026-12-22T12:30:00.000Z',
+      snapshotCollectedAt: `${FIXTURE_DAY}T12:30:00.000Z`,
       snapshotComplete: true,
       effectRegistry: failingRegistry,
     });
@@ -1231,7 +1239,7 @@ describe('Entra stale-worker re-evaluation and failed-transition recovery (S8 â€
       {
         snapshotId: 'snap-iso-t2-earlier',
         revision: 'rev-t2',
-        collectedAt: '2026-12-22T12:05:00.000Z',
+        collectedAt: `${FIXTURE_DAY}T12:05:00.000Z`,
         groupMemberships: {
           'grp-a': { status: 'known', groupId: 'grp-a', memberObjectIds: [sharedObjectId], pages: 1 },
           'grp-b': { status: 'known', groupId: 'grp-b', memberObjectIds: [], pages: 1 },
@@ -1242,7 +1250,7 @@ describe('Entra stale-worker re-evaluation and failed-transition recovery (S8 â€
     await runManagedDirectorySyncWithDb(db, {
       tenantId: tenant2.tenantId,
       managedTenantId: tenant2.managedTenantId,
-      nowMs: Date.parse('2026-12-22T12:05:00.000Z'),
+      nowMs: Date.parse(`${FIXTURE_DAY}T12:05:00.000Z`),
       collectSnapshot: async () => snapT2Earlier,
     });
 
@@ -1257,7 +1265,7 @@ describe('Entra stale-worker re-evaluation and failed-transition recovery (S8 â€
     expect(extractSnapshotWatermarkFromLinkMetadata(t2Link.metadata)).toEqual({
       lastSnapshotId: 'snap-iso-t2-earlier',
       lastSnapshotRevision: 'rev-t2',
-      lastSnapshotCollectedAt: '2026-12-22T12:05:00.000Z',
+      lastSnapshotCollectedAt: `${FIXTURE_DAY}T12:05:00.000Z`,
     });
 
     // Tenant 1's link remains pending_reconciliation and untouched by Tenant 2's drain or sync.
@@ -1344,15 +1352,18 @@ describe('Entra stale-worker re-evaluation and failed-transition recovery (S8 â€
     //    leaving the block effect stranded in `status = 'in_progress'`.
     const crashObjId = 'obj-crash-lease';
     const crashEmail = 'crash.lease@shared.test';
+    const initialCrashSeedIso = '2026-12-22T13:55:00.000Z';
     await runManagedDirectorySyncWithDb(db, {
       tenantId: env1.tenantId,
       managedTenantId: env1.managedTenantId,
+      nowMs: Date.parse(initialCrashSeedIso),
       collectSnapshot: async () =>
         buildSnapshot(
           env1.managedTenantId,
           env1.entraTenantId,
           [buildSnapshotUser(env1.entraTenantId, crashObjId, crashEmail)],
           {
+            collectedAt: initialCrashSeedIso,
             groupMemberships: {
               'grp-a': {
                 status: 'known',
@@ -1421,13 +1432,14 @@ describe('Entra stale-worker re-evaluation and failed-transition recovery (S8 â€
       snapshotRevision: 'rev-crash',
       snapshotCollectedAt: nextMonotonicSnapshotIso(),
       snapshotComplete: true,
+      nowMs: Date.parse('2026-12-22T14:00:00.000Z'),
       effectRegistry: registry,
     });
     expect(transfer.action).toBe('transferred');
     if (transfer.action !== 'transferred') throw new Error('expected transferred');
 
     // Simulate worker crash mid-handler: block row is stuck in_progress at 14:00:00Z.
-    const crashTimeIso = '2026-12-22T14:00:00.000Z';
+    const crashTimeIso = `${FIXTURE_DAY}T14:00:00.000Z`;
     await db('entra_transition_pending_effects')
       .where({
         tenant: env1.tenantId,
@@ -1449,7 +1461,7 @@ describe('Entra stale-worker re-evaluation and failed-transition recovery (S8 â€
       managedTenantId: env1.managedTenantId,
       registry,
       inProgressLeaseMs: 5 * 60_000,
-      nowMs: Date.parse('2026-12-22T14:02:00.000Z'),
+      nowMs: Date.parse(`${FIXTURE_DAY}T14:02:00.000Z`),
     });
     expect(drainWithinLease.processed).toBe(0);
     expect(drainWithinLease.linksPromoted).toBe(0);
@@ -1556,7 +1568,7 @@ describe('Entra stale-worker re-evaluation and failed-transition recovery (S8 â€
       managedTenantId: env1.managedTenantId,
       registry,
       inProgressLeaseMs: 5 * 60_000,
-      nowMs: Date.parse('2026-12-22T14:06:00.000Z'),
+      nowMs: Date.parse(`${FIXTURE_DAY}T14:06:00.000Z`),
     });
     expect(drainAfterLease.completed).toBe(2);
     expect(drainAfterLease.linksPromoted).toBe(1);
@@ -1903,7 +1915,7 @@ describe('Entra stale-worker re-evaluation and failed-transition recovery (S8 â€
     if (transfer.action !== 'transferred') throw new Error('expected transferred');
 
     // Start Worker 1 (attempt 1) at T0; it stalls inside execute().
-    const t0 = Date.parse('2026-12-22T16:00:00.000Z');
+    const t0 = Date.parse(`${FIXTURE_DAY}T16:00:00.000Z`);
     const worker1Promise = drainPendingEntraTransitionEffectsWithDb(db, {
       tenantId: env.tenantId,
       managedTenantId: env.managedTenantId,
@@ -2199,7 +2211,7 @@ describe('Entra stale-worker re-evaluation and failed-transition recovery (S8 â€
 
     // Non-blocking #1: eligibility filter runs BEFORE batch limit so older exhausted/backoff rows
     // never starve newer eligible work even with limit=1!
-    const starveBaseMs = Date.parse('2026-12-22T18:00:00.000Z');
+    const starveBaseMs = Date.parse(`${FIXTURE_DAY}T18:00:00.000Z`);
     const exhaustedId = randomUUID();
     const backedOffId = randomUUID();
     const eligibleId = randomUUID();
@@ -2285,7 +2297,7 @@ describe('Entra stale-worker re-evaluation and failed-transition recovery (S8 â€
       is_inactive: false,
     });
 
-    const tCommitted = '2026-12-22T19:00:00.000Z';
+    const tCommitted = `${FIXTURE_DAY}T19:00:00.000Z`;
     const user = buildSnapshotUser(env.entraTenantId, objId, email);
 
     // 1. Missing snapshotCollectedAt rejected with STALE_SNAPSHOT
@@ -2361,7 +2373,7 @@ describe('Entra stale-worker re-evaluation and failed-transition recovery (S8 â€
           snapshotFreshness: {
             snapshotId: 'snap-base',
             snapshotRevision: 'rev-base',
-            snapshotCollectedAt: '2026-12-22T18:59:59.000Z',
+            snapshotCollectedAt: `${FIXTURE_DAY}T18:59:59.000Z`,
             snapshotComplete: true,
           },
         })
@@ -2381,7 +2393,7 @@ describe('Entra stale-worker re-evaluation and failed-transition recovery (S8 â€
         snapshotFreshness: {
           snapshotId: 'snap-base',
           snapshotRevision: 'rev-base',
-          snapshotCollectedAt: '2026-12-22T19:01:00.000Z',
+          snapshotCollectedAt: `${FIXTURE_DAY}T19:01:00.000Z`,
           snapshotComplete: true,
         },
       })
@@ -2398,7 +2410,7 @@ describe('Entra stale-worker re-evaluation and failed-transition recovery (S8 â€
 
   it('S8 turn-2 repair #1 (PG): excludes blocked enable rows before LIMIT so limit=1 never starves block phase or other identities', async () => {
     const env = await seedSharedDirectory();
-    const baseMs = Date.parse('2026-12-22T20:00:00.000Z');
+    const baseMs = Date.parse(`${FIXTURE_DAY}T20:00:00.000Z`);
     const sharedCreatedAt = new Date(baseMs).toISOString();
 
     const executedIds: string[] = [];

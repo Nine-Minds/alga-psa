@@ -989,6 +989,7 @@
       "deliveryNotFound": "Nie znaleziono dostarczenia.",
       "testNotRetryable": "Dostarczeń testowych nie można ponowić.",
       "managedByMcp": "Tym webhookiem zarządza klient MCP. Można go tylko wstrzymać, wznowić lub usunąć.",
+      "tenantImportActive": "Żaden webhook nie zostanie wysłany, dopóki pełny import do tego obszaru roboczego nie zostanie potwierdzony.",
       "validation": {
         "unknownEntity": "Nieznany typ encji webhooka „{{entity}}”.",
         "unknownField": "Nieznane pole „{{field}}” dla encji webhooka „{{entity}}”."

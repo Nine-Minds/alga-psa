@@ -419,7 +419,7 @@ export async function upsertEntraContactLinkActive(
       snapshotRevision: input.snapshotFreshness?.snapshotRevision ?? null,
       syncRunId: input.syncRunId ?? null,
     };
-    const plannedEffects = effectRegistry.planEffects(planContext);
+    const plannedEffects = await effectRegistry.planEffectsInTrx(trx, planContext);
     await persistPlannedEntraTransitionEffectsInTrx(trx, {
       context: planContext,
       plannedEffects,

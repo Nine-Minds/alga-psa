@@ -421,6 +421,9 @@ export const AMP_WORKSPACE_FIELDS = {
     name: { kind: 'text', required: true },
     parent_package_record_id: { kind: 'reference', target: 'document_folders' },
     client_visible: { kind: 'flag' },
+    // The record the folder belongs to; empty on a folder of the whole workspace.
+    target_type: { kind: 'text' },
+    target_id: { kind: 'text' },
   },
   knowledge_reviewers: {
     article_package_record_id: { kind: 'reference', target: 'knowledge_articles', required: true },

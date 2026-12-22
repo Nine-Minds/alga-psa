@@ -701,7 +701,9 @@
       "path": "path example",
       "name": "name example",
       "parent_package_record_id": null,
-      "client_visible": 0
+      "client_visible": 0,
+      "target_type": "tickets",
+      "target_id": "tickets-example"
     }
   ],
   "knowledge_reviewers": [
