@@ -140,9 +140,9 @@ const MigrationJobDetail = ({ migrationJobId, onBack }: MigrationJobDetailProps)
   if (!details) {
     return (
       <Card>
-        <CardContent className="space-y-4 pt-6">
+        <CardContent className="flex items-start gap-3 pt-6">
           <BackNav id="amp-job-error-back-button" onBack={onBack} backTo="migrations" />
-          <Alert variant="destructive">
+          <Alert variant="destructive" className="min-w-0 flex-1">
             <AlertDescription>{loadError ? migrationDisplayErrorMessage(loadError, t) : t('importExport.migration.errors.jobNotFound', { defaultValue: 'Migration job not found.' })}</AlertDescription>
           </Alert>
         </CardContent>
@@ -156,16 +156,16 @@ const MigrationJobDetail = ({ migrationJobId, onBack }: MigrationJobDetailProps)
 
   return (
     <div className="space-y-6">
-      <BackNav id="amp-back-to-jobs-button" onBack={onBack} backTo="migrations" />
       {loadError && (
         <Alert variant="destructive">
           <AlertDescription>{migrationDisplayErrorMessage(loadError, t)}</AlertDescription>
         </Alert>
       )}
       <Card>
-        <CardHeader>
-          <div className="space-y-1">
-            <div className="flex flex-wrap items-center gap-2">
+        <CardHeader className="flex-row items-start gap-3 space-y-0">
+          <BackNav id="amp-back-to-jobs-button" onBack={onBack} backTo="migrations" />
+          <div className="min-w-0 space-y-1">
+            <div className="flex min-h-8 flex-wrap items-center gap-2">
               <CardTitle>{details.sourceFileName}</CardTitle>
               <Badge variant={badge.variant}>{badge.label}</Badge>
             </div>

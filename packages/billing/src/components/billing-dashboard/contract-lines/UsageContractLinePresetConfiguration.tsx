@@ -29,11 +29,13 @@ const isReturnedActionError = (value: unknown) =>
 
 interface UsagePresetConfigurationProps {
   presetId: string;
+  back?: React.ReactNode;
   className?: string;
 }
 
 export function UsagePresetConfiguration({
   presetId,
+  back,
   className = '',
 }: UsagePresetConfigurationProps) {
   const { t } = useTranslation('msp/contract-lines');
@@ -171,10 +173,13 @@ export function UsagePresetConfiguration({
 
   if (error) {
     return (
-      <Alert variant="destructive" className={`m-4 ${className}`}>
-        <AlertCircle className="h-4 w-4" />
-        <AlertDescription>{error}</AlertDescription>
-      </Alert>
+      <div className={`m-4 flex items-start gap-3 ${className}`}>
+        {back}
+        <Alert variant="destructive" className="min-w-0 flex-1">
+          <AlertCircle className="h-4 w-4" />
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      </div>
     );
   }
 
@@ -183,12 +188,15 @@ export function UsagePresetConfiguration({
           {/* Contract Line Preset Basics - Inline Editing */}
           <Card>
               <CardHeader>
-                  <CardTitle>
-                    {t('preset.usage.basics.cardTitle', {
-                      defaultValue: 'Edit Contract Line Preset: {{name}} (Usage)',
-                      name: plan?.preset_name || '...',
-                    })}
-                  </CardTitle>
+                  <div className="flex items-center gap-3">
+                    {back}
+                    <CardTitle>
+                      {t('preset.usage.basics.cardTitle', {
+                        defaultValue: 'Edit Contract Line Preset: {{name}} (Usage)',
+                        name: plan?.preset_name || '...',
+                      })}
+                    </CardTitle>
+                  </div>
               </CardHeader>
               <CardContent className="space-y-6">
                   {planBasicsErrors.length > 0 && (

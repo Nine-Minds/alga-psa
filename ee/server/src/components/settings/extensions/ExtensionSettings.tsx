@@ -619,9 +619,9 @@ export default function ExtensionSettings() {
 
   if (!extension) {
     return (
-      <div className="p-6">
+      <div className="flex items-start gap-3 p-6">
         <BackNav id="back-to-extensions-button" href="/msp/settings/extensions" backTo="extensions" />
-        <div className="text-center">
+        <div className="flex-1 text-center">
           <h2 className="text-xl font-medium">{t('settings.notFound')}</h2>
           <p className="text-gray-500 mt-2">{t('settings.notFoundDescription')}</p>
         </div>

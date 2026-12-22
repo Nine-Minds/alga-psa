@@ -31,10 +31,10 @@ vi.mock('@alga-psa/client-portal/actions', () => ({
 // This file-level mock replaces the global one in src/test/setup.ts, so it has to
 // carry every export the page imports — the page renders the requested date/time
 // through useFormatters().
+// `t` keeps one identity, as in the app: the page reloads whenever it changes.
+const { t } = vi.hoisted(() => ({ t: (_key: string, fallback?: string) => fallback ?? _key }));
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
-  useTranslation: () => ({
-    t: (_key: string, fallback?: string) => fallback ?? _key,
-  }),
+  useTranslation: () => ({ t }),
   useFormatters: () => ({
     formatDate: (date: Date | string, options?: Intl.DateTimeFormatOptions) =>
       new Intl.DateTimeFormat('en', options).format(

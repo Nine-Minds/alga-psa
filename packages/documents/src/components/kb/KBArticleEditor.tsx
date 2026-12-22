@@ -410,11 +410,11 @@ export default function KBArticleEditor({
 
   if (!article) {
     return (
-      <div>
+      <div className="flex items-start gap-3">
         {onBack && (
           <BackNav id="kb-editor-back" onBack={onBack} backTo="knowledgeBase" />
         )}
-        <div className="text-center py-12">
+        <div className="flex-1 text-center py-12">
           <p className="text-muted-foreground">{t('editor.feedback.notFound', { defaultValue: 'Article not found' })}</p>
         </div>
       </div>

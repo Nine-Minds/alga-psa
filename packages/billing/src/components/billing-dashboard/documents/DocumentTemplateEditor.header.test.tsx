@@ -165,7 +165,7 @@ describe('document layout editor header row', () => {
   it('names the document type in the back navigation and cancels with it', async () => {
     const { onCancel } = renderEditor({ documentType: 'sales-order' });
 
-    expect(byId('document-template-editor-back').textContent).toContain('backTo.salesOrderLayouts');
+    expect(byId('document-template-editor-back').getAttribute('aria-label')).toBe('backTo.salesOrderLayouts');
 
     await userEvent.click(byId('document-template-editor-back'));
     expect(onCancel).toHaveBeenCalledTimes(1);

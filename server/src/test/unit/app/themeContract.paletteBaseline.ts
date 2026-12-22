@@ -697,7 +697,7 @@ export const PALETTE_BASELINE = new Map<string, number>([
   ['packages/user-activities/src/components/ActivitiesTableSkeleton.tsx', 4],
   ['packages/user-activities/src/components/ActivityActionMenu.tsx', 1],
   ['packages/user-activities/src/components/ActivityCard.tsx', 20],
-  ['packages/user-activities/src/components/ActivityDetailViewerDrawer.tsx', 11],
+  ['packages/user-activities/src/components/ActivityDetailViewerDrawer.tsx', 9],
   ['packages/user-activities/src/components/AdHocDetailPanel.tsx', 4],
   ['packages/user-activities/src/components/NotificationCard.tsx', 6],
   ['packages/user-activities/src/components/NotificationsSection.tsx', 7],

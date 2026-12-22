@@ -504,16 +504,14 @@ export function ContactBentoLayout({
 
   const hero = (
     <BentoTile id={`${id}-hero`} className="col-span-12">
-      <div className={`flex flex-col gap-2.5 ${quickView ? 'pr-8' : ''}`}>
-        {!quickView ? (
-          <div className="flex items-center" data-print-hide>
-            <div className="-ml-2 shrink-0">
-              <BackNav href="/msp/contacts" backTo="contacts" />
-            </div>
-          </div>
-        ) : null}
+      <div className={quickView ? 'pr-8' : undefined}>
         <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
           <div className="flex flex-wrap items-start gap-3 min-w-[min(100%,18rem)] flex-1">
+            {!quickView ? (
+              <div className="mt-1 shrink-0" data-print-hide>
+                <BackNav href="/msp/contacts" backTo="contacts" />
+              </div>
+            ) : null}
             <ContactAvatarUpload
               contactId={contact.contact_name_id}
               contactName={contact.full_name}

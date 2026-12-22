@@ -230,9 +230,9 @@ export default function ProjectStagingPage({ projectId, containerId }: Props) {
 
   if (loadError && !state) {
     return (
-      <div className="p-6 space-y-4">
+      <div className="flex items-start gap-3 p-6">
         <BackNav href={`/msp/projects/${projectId}`} backTo="project" />
-        <Alert variant="destructive" id="staging-load-error">
+        <Alert variant="destructive" id="staging-load-error" className="min-w-0 flex-1">
           <AlertDescription>{loadError}</AlertDescription>
         </Alert>
       </div>

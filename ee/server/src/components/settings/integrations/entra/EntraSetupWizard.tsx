@@ -33,6 +33,7 @@ import {
 } from './entraSetupModel';
 
 interface EntraSetupWizardProps {
+  back?: React.ReactNode;
   status: EntraStatusResponse | null;
   statusLoading: boolean;
   cippAvailable: boolean;
@@ -65,6 +66,7 @@ const STEP_DESCRIPTION_KEYS: Record<EntraSetupStepId, string> = {
  * three quarters of the screen and teaches nothing either.
  */
 export function EntraSetupWizard({
+  back,
   status,
   statusLoading,
   cippAvailable,
@@ -284,6 +286,7 @@ export function EntraSetupWizard({
     <div className="space-y-5" id="entra-setup-wizard">
       <div>
         <PageHeader
+          back={back}
           title={t('integrations.entra.setup.title')}
           badges={
             <Badge variant="secondary">{t('integrations.entra.settings.badges.pro')}</Badge>

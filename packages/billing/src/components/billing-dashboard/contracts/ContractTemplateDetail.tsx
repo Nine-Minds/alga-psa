@@ -878,13 +878,13 @@ const ContractTemplateDetail: React.FC = () => {
 
   if (error || !contract) {
     return (
-      <div className="p-6 space-y-4">
+      <div className="flex items-start gap-3 p-6">
         <BackNav
           id="back-to-contracts-error"
           href="/msp/billing?tab=contract-templates"
           backTo="contractTemplates"
         />
-        <Alert variant="destructive">
+        <Alert variant="destructive" className="min-w-0 flex-1">
           <AlertDescription>
             {error ||
               t("templateDetail.templateNotFound", {
@@ -900,73 +900,74 @@ const ContractTemplateDetail: React.FC = () => {
     <div className="p-6 space-y-6">
       <div className="space-y-4">
         <div className="space-y-3">
-          <div className="flex items-center gap-2 flex-wrap">
+          <div className="flex items-start gap-3">
             <BackNav
               id="back-to-contracts"
               href="/msp/billing?tab=contract-templates"
               backTo="contractTemplates"
+              className="mt-0.5"
             />
-            <Badge
-              variant={(() => {
-                const normalized = contract.status?.toLowerCase() ?? "draft";
-                const map: Record<
-                  string,
-                  "success" | "default-muted" | "warning" | "error"
-                > = {
-                  active: "success",
-                  draft: "default-muted",
-                  terminated: "warning",
-                  expired: "error",
-                  published: "success",
-                  archived: "default-muted",
-                };
-                return map[normalized] ?? map.draft;
-              })()}
-            >
-              {humanize(contract.status)}
-            </Badge>
-            <Badge variant="secondary">
-              {t("templateDetail.templateBadge", { defaultValue: "Template" })}
-            </Badge>
-            <Badge variant="outline">{templateCurrency}</Badge>
-          </div>
-          <div className="flex flex-wrap items-center gap-3">
-            <h2 className="text-3xl font-bold text-[rgb(var(--color-text-900))]">
-              {contract.contract_name}
-            </h2>
-            <Button
-              id="toggle-basics-editor"
-              size="sm"
-              variant={isEditingBasics ? "default" : "ghost"}
-              onClick={() => {
-                if (isEditingBasics) {
-                  handleCancelBasics();
-                } else {
-                  resetBasicsForm();
-                  setIsEditingBasics(true);
-                }
-              }}
-              className="h-8 px-2 text-xs gap-1.5"
-            >
-              <Pencil className="h-3.5 w-3.5" />
-              {isEditingBasics
-                ? t("common.actions.close", { defaultValue: "Close" })
-                : t("common.actions.edit", { defaultValue: "Edit" })}
-            </Button>
-            <Button
-              id="toggle-template-simulator"
-              size="sm"
-              variant={showSimulator ? "default" : "outline"}
-              onClick={() => setShowSimulator((value) => !value)}
-              className="h-8 gap-1.5 px-2 text-xs"
-            >
-              <Play className="h-3.5 w-3.5" />
-              {showSimulator
-                ? t("common.actions.close", { defaultValue: "Close" })
-                : t("templateDetail.simulation.open", {
-                    defaultValue: "Simulate",
-                  })}
-            </Button>
+            <div className="flex min-w-0 flex-1 flex-wrap items-center gap-3">
+              <h2 className="text-3xl font-bold text-[rgb(var(--color-text-900))]">
+                {contract.contract_name}
+              </h2>
+              <Badge
+                variant={(() => {
+                  const normalized = contract.status?.toLowerCase() ?? "draft";
+                  const map: Record<
+                    string,
+                    "success" | "default-muted" | "warning" | "error"
+                  > = {
+                    active: "success",
+                    draft: "default-muted",
+                    terminated: "warning",
+                    expired: "error",
+                    published: "success",
+                    archived: "default-muted",
+                  };
+                  return map[normalized] ?? map.draft;
+                })()}
+              >
+                {humanize(contract.status)}
+              </Badge>
+              <Badge variant="secondary">
+                {t("templateDetail.templateBadge", { defaultValue: "Template" })}
+              </Badge>
+              <Badge variant="outline">{templateCurrency}</Badge>
+              <Button
+                id="toggle-basics-editor"
+                size="sm"
+                variant={isEditingBasics ? "default" : "ghost"}
+                onClick={() => {
+                  if (isEditingBasics) {
+                    handleCancelBasics();
+                  } else {
+                    resetBasicsForm();
+                    setIsEditingBasics(true);
+                  }
+                }}
+                className="h-8 px-2 text-xs gap-1.5"
+              >
+                <Pencil className="h-3.5 w-3.5" />
+                {isEditingBasics
+                  ? t("common.actions.close", { defaultValue: "Close" })
+                  : t("common.actions.edit", { defaultValue: "Edit" })}
+              </Button>
+              <Button
+                id="toggle-template-simulator"
+                size="sm"
+                variant={showSimulator ? "default" : "outline"}
+                onClick={() => setShowSimulator((value) => !value)}
+                className="h-8 gap-1.5 px-2 text-xs"
+              >
+                <Play className="h-3.5 w-3.5" />
+                {showSimulator
+                  ? t("common.actions.close", { defaultValue: "Close" })
+                  : t("templateDetail.simulation.open", {
+                      defaultValue: "Simulate",
+                    })}
+              </Button>
+            </div>
           </div>
           {contract.contract_description && (
             <p className="text-sm text-[rgb(var(--color-text-700))] max-w-2xl">

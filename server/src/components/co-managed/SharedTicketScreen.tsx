@@ -80,7 +80,7 @@ export default function SharedTicketScreen({ resource, initialDetails, backHref 
   }, [initialDetails, session, state, conversation]);
 
   if (!initialDetails || !dataSource || !ticketData) {
-    return <div id="co-managed-shared-ticket-unavailable" role="alert" className="space-y-2 p-6 text-sm">
+    return <div id="co-managed-shared-ticket-unavailable" role="alert" className="flex items-center gap-3 p-6 text-sm">
       <BackNav id="co-managed-shared-ticket-back" href={backHref} backTo="customerTickets" />
       <p>{t('conversation.shared.unavailable', 'This ticket is not available.')}</p>
     </div>;

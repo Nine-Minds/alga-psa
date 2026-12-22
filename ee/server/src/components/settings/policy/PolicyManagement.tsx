@@ -1238,45 +1238,46 @@ export default function PolicyManagement() {
         <Card className="overflow-hidden rounded-2xl border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] shadow-[0_12px_28px_rgb(var(--color-primary-500)/0.08)]">
           <CardHeader className="gap-6 border-b border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] pb-6">
             <div className="flex flex-col gap-4">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <BackNav
-                  id="authorization-bundle-close-workspace-button"
-                  onBack={() => closeWorkspace()}
-                  backTo="authorizationBundles"
-                />
-                <div className="text-xs text-[rgb(var(--color-text-500))]">
-                  {selectedBundleEntry ? (
-                    <>{t('policyManagement.workspace.updatedWithAssignments', { date: formatDate(selectedBundleEntry.updatedAt), count: selectedBundleEntry.assignmentCount })}</>
-                  ) : null}
-                </div>
-              </div>
-
               <div className="flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
                 <div className="space-y-2">
                   <div className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[rgb(var(--color-text-500))]">
                     {t('policyManagement.workspace.eyebrow')}
                   </div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <CardTitle>{selectedBundleEntry?.name ?? editorData?.bundle.name ?? t('policyManagement.workspace.fallbackBundleName')}</CardTitle>
-                    {selectedBundleEntry ? (
-                      <Badge variant={selectedBundleEntry.status === 'active' ? 'default' : 'secondary'}>
-                        {selectedBundleEntry.status === 'active'
-                          ? t('policyManagement.library.statusLabels.active')
-                          : t('policyManagement.library.statusLabels.archived')}
-                      </Badge>
-                    ) : null}
-                    {selectedBundleEntry?.isSystem ? <Badge variant="outline">{t('policyManagement.library.badges.starter')}</Badge> : null}
+                  <div className="flex items-start gap-3">
+                    <BackNav
+                      id="authorization-bundle-close-workspace-button"
+                      onBack={() => closeWorkspace()}
+                      backTo="authorizationBundles"
+                    />
+                    <div className="flex min-h-8 min-w-0 flex-1 flex-wrap items-center gap-2">
+                      <CardTitle>{selectedBundleEntry?.name ?? editorData?.bundle.name ?? t('policyManagement.workspace.fallbackBundleName')}</CardTitle>
+                      {selectedBundleEntry ? (
+                        <Badge variant={selectedBundleEntry.status === 'active' ? 'default' : 'secondary'}>
+                          {selectedBundleEntry.status === 'active'
+                            ? t('policyManagement.library.statusLabels.active')
+                            : t('policyManagement.library.statusLabels.archived')}
+                        </Badge>
+                      ) : null}
+                      {selectedBundleEntry?.isSystem ? <Badge variant="outline">{t('policyManagement.library.badges.starter')}</Badge> : null}
+                    </div>
                   </div>
                   <CardDescription>
                     {selectedBundleEntry?.description || t('policyManagement.workspace.fallbackDescription')}
                   </CardDescription>
                 </div>
-                <ViewSwitcher
-                  currentView={activeWorkspacePanel ?? 'editor'}
-                  options={workspaceViewOptions}
-                  onChange={(view) => openWorkspace(selectedBundleId, view)}
-                  aria-label={t('policyManagement.workspace.eyebrow')}
-                />
+                <div className="flex flex-col items-start gap-2 xl:items-end">
+                  {selectedBundleEntry ? (
+                    <div className="text-xs text-[rgb(var(--color-text-500))]">
+                      {t('policyManagement.workspace.updatedWithAssignments', { date: formatDate(selectedBundleEntry.updatedAt), count: selectedBundleEntry.assignmentCount })}
+                    </div>
+                  ) : null}
+                  <ViewSwitcher
+                    currentView={activeWorkspacePanel ?? 'editor'}
+                    options={workspaceViewOptions}
+                    onChange={(view) => openWorkspace(selectedBundleId, view)}
+                    aria-label={t('policyManagement.workspace.eyebrow')}
+                  />
+                </div>
               </div>
             </div>
           </CardHeader>
