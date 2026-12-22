@@ -43,6 +43,8 @@ import {
 
 export type CreditActionError = ActionMessageError | ActionPermissionError;
 
+const positiveCreditRequestError = 'Credit application amount must be positive.';
+const creditDrawPrecisionError = 'Credit applications require whole minor units.';
 const refundCreditPrecisionError = 'Refund credit applications require whole minor units.';
 
 type DbRow = Record<string, any>;
@@ -186,6 +188,8 @@ function creditActionErrorFrom(error: unknown): CreditActionError | null {
             'Cannot expire a credit with no remaining amount',
             'Transfer amount must be greater than zero',
             'Cannot transfer from an expired credit',
+            positiveCreditRequestError,
+            creditDrawPrecisionError,
             refundCreditPrecisionError,
             'Refund credits do not expire',
             'Refund credits cannot be transferred',
@@ -949,6 +953,9 @@ export async function applyCreditToInvoiceInternal(
         if (String(invoice.client_id).toLowerCase() !== String(clientId).toLowerCase()) {
             throw new Error('Credit client does not own the invoice');
         }
+        if (requestedAmount <= 0) {
+            throw Object.assign(new Error(positiveCreditRequestError), { statusCode: 400, code: 'BAD_REQUEST' });
+        }
         const invoiceClientId = String(invoice.client_id);
 
         const invoiceCurrency = invoice.currency_code || 'USD';
@@ -999,14 +1006,6 @@ export async function applyCreditToInvoiceInternal(
             requestedAmount = adjustedRequestedAmount;
         }
         
-        // A non-positive request is the only safe early exit. Even when the
-        // invoice-currency balance is zero, inspect tracking rows below so a
-        // client with credit in another currency gets the explicit mismatch
-        // error instead of a silent no-op.
-        if (requestedAmount <= 0) {
-            return;
-        }
-
         // Resolve eligibility and ordering, and recheck the automatic policy
         // for protected credits under the invoice lock. The eligible-amount
         // clamp itself is deferred until after the cross-currency validation
@@ -1095,7 +1094,10 @@ export async function applyCreditToInvoiceInternal(
             return;
         }
 
-        const availableCredit = creditEntries.reduce((balance, credit) => balance + Number(credit.remaining_amount), 0);
+        // balance_after stores whole spendable units. Fractional ordinary
+        // remainders stay on their own tracking rows.
+        const availableCredit = creditEntries.reduce(
+            (balance, credit) => balance + Math.floor(Number(credit.remaining_amount)), 0);
 
         const invoiceProjectId = invoice.project_id ?? null;
         if (invoiceProjectId) {
@@ -1163,23 +1165,31 @@ export async function applyCreditToInvoiceInternal(
             return;
         }
 
-        let plannedRemaining = requestedAmount;
-        const draws: Array<{ credit: CreditTrackingRow; amount: number; available: number }> = [];
+        const hasRefundCredit = creditEntries.some((credit) => Boolean(credit.refund_origin_leg_id));
+        if (hasRefundCredit && !isWholeMinorUnitRequest) {
+            throw Object.assign(new Error(refundCreditPrecisionError), { statusCode: 400, code: 'BAD_REQUEST' });
+        }
+
+        // The request has already passed the protected credit precision check.
+        // Round down derived headroom and cap each ordinary row independently.
+        let plannedRemaining = hasRefundCredit || options.systemPolicy ? Math.floor(requestedAmount) : requestedAmount;
+        const draws: Array<{ credit: CreditTrackingRow; amount: number }> = [];
         for (const credit of creditEntries) {
             if (plannedRemaining <= 0) break;
             const available = Number(credit.remaining_amount);
-            const amount = Math.min(plannedRemaining, available);
+            const spendable = credit.refund_origin_leg_id ? available : Math.floor(available);
+            const amount = Math.min(plannedRemaining, spendable);
             if (amount <= 0) continue;
-            if (credit.refund_origin_leg_id && (!isWholeMinorUnitRequest || !Number.isSafeInteger(amount))) {
-                throw Object.assign(new Error(refundCreditPrecisionError), {
-                    statusCode: 400,
-                    code: 'BAD_REQUEST',
-                });
-            }
-            draws.push({ credit, amount, available });
+            draws.push({ credit, amount });
             plannedRemaining -= amount;
         }
         const plannedAppliedAmount = draws.reduce((total, draw) => total + draw.amount, 0);
+        if (!Number.isSafeInteger(plannedAppliedAmount) || draws.some(({ amount }) => !Number.isSafeInteger(amount))) {
+            throw Object.assign(new Error(hasRefundCredit ? refundCreditPrecisionError : creditDrawPrecisionError), {
+                statusCode: 400,
+                code: 'BAD_REQUEST',
+            });
+        }
         if (plannedAppliedAmount <= 0) {
             appliedAmountResult = 0;
             console.log(`No credits were applied for client ${invoiceClientId}`);
@@ -1202,7 +1212,7 @@ export async function applyCreditToInvoiceInternal(
         const refundEffects: Array<Pick<
             AlgapayAdjustmentEffectRow, 'adjustment_id' | 'leg_id' | 'attempt_id' | 'amount_minor'
         >> = [];
-        for (const { credit, amount, available } of draws) {
+        for (const { credit, amount } of draws) {
             if (credit.refund_origin_leg_id) {
                 const issuance = await requireRefundCreditIssuance(trx, tenant, credit);
                 refundEffects.push({
@@ -1214,7 +1224,7 @@ export async function applyCreditToInvoiceInternal(
             }
             await tenantScopedTable(trx, tenant, 'credit_tracking')
                 .where({ credit_id: credit.credit_id })
-                .update({ remaining_amount: available - amount, updated_at: now });
+                .update({ remaining_amount: trx.raw('remaining_amount - ?', [amount]), updated_at: now });
         }
         const appliedCredits = draws.map(({ credit, amount }) => ({
             creditId: credit.credit_id,

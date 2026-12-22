@@ -136,7 +136,7 @@ export async function getAvailableCredit(
     return Number(row?.total ?? 0);
 }
 
-/** Available tracking balance for an invoice before invoice-specific headroom and policy checks. */
+/** Spendable whole units for an invoice before headroom and policy checks. */
 export async function getInvoiceAvailableCredit(
     conn: Knex | Knex.Transaction,
     tenant: string,
@@ -145,7 +145,7 @@ export async function getInvoiceAvailableCredit(
 ): Promise<number> {
     const query = tenantDb(conn, tenant).table('credit_tracking').where('credit_tracking.client_id', clientId);
     scopeCreditsToInvoice(query, conn, tenant, invoice);
-    const row = await query.sum({ total: 'credit_tracking.remaining_amount' }).first();
+    const row = await query.sum({ total: conn.raw('FLOOR(??)', ['credit_tracking.remaining_amount']) }).first();
     return Number(row?.total ?? 0);
 }
 

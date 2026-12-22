@@ -1599,7 +1599,7 @@ export async function finalizeInvoiceWithKnex(
         creditApplied: Number(updatedInvoice.credit_applied ?? 0),
         totalPaid: netPaid,
       });
-      const creditToApply = Math.min(availableCredit, unapplied);
+      const creditToApply = Math.floor(Math.min(availableCredit, unapplied));
       if (creditToApply > 0) {
         await applyCreditToInvoiceInternal(
           tenant,
@@ -2906,6 +2906,20 @@ export async function deleteInvoiceWithKnex(
     ) {
       throw expectedInvoiceActionError(
         `Cannot delete invoice ${invoiceId}: canonical recurring detail periods already exist. Cancel the invoice instead of deleting it.`
+      );
+    }
+
+    // The invoice lock serializes this check with new credit applications.
+    // Follow the required transaction link because Citus may lack the allocation FK.
+    const refundCreditHistory = await tenantScopedTable(trx, tenant, 'algapay_adjustment_effects')
+      .where({ effect_kind: 'credit_application' })
+      .whereIn('transaction_id', tenantScopedTable(trx, tenant, 'transactions')
+        .where({ invoice_id: invoiceId })
+        .select('transaction_id'))
+      .first('effect_id');
+    if (refundCreditHistory) {
+      throw expectedInvoiceActionError(
+        'This invoice has refund credit application history. Keep the invoice for your accounting records.'
       );
     }
 
