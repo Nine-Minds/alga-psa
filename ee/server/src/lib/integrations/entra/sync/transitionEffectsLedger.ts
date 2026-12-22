@@ -1444,6 +1444,9 @@ export async function listIncompleteEntraTransitionReconciliationsWithDb(
   knex: Knex,
   input: ListIncompleteEntraTransitionReconciliationsInput
 ): Promise<IncompleteEntraTransitionReconciliationSummary[]> {
+  if (input.limit !== undefined && input.limit <= 0) {
+    return [];
+  }
   const db = tenantDb(knex, input.tenantId);
   const statuses =
     input.statuses && input.statuses.length > 0
@@ -2063,9 +2066,10 @@ export async function listIncompleteEntraTransitionReconciliationsWithDb(
     return reviewSummaries.slice(0, limit);
   }
 
-  // Reserve guaranteed slots for manual-review items so a large or newer
-  // automated effect backlog cannot starve unresolved legacy seat reviews.
-  const minReviewSlots = Math.min(reviewSummaries.length, Math.max(1, Math.ceil(limit / 2)));
+  // Reserve guaranteed slots for manual-review items when `limit >= 2` so a
+  // large automated effect backlog cannot starve unresolved legacy seat reviews,
+  // while `limit === 1` still surfaces an automated effect instead of hiding it.
+  const minReviewSlots = Math.min(reviewSummaries.length, Math.floor(limit / 2));
   const effectTake = Math.min(effectSummaries.length, limit - minReviewSlots);
   const reviewTake = Math.min(reviewSummaries.length, limit - effectTake);
 

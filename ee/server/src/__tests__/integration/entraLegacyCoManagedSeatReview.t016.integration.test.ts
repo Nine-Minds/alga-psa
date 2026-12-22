@@ -63,6 +63,10 @@ import {
   markDisabledEntraUsersInactive,
   markExcludedEntraUsersInactive,
 } from '@ee/lib/integrations/entra/sync/disableHandler';
+import { applyEntraContactDepartureWithDb } from '@ee/lib/integrations/entra/sync/contactLifecycleTransitions';
+import { previewEntraContactTransferDestinationWithDb } from '@ee/lib/integrations/entra/sync/contactTransferCommand';
+import { executeEntraSync } from '@ee/lib/integrations/entra/sync/syncEngine';
+import { EntraContactLinkGuardError } from '@ee/lib/integrations/entra/sync/transitionCommitGuards';
 import { runManagedDirectorySyncWithDb } from '@ee/lib/integrations/entra/sync/directorySyncOrchestrator';
 import { runEntraPreflight } from '@ee/lib/integrations/entra/sync/preflightService';
 import type {
@@ -2010,7 +2014,7 @@ describe('Entra legacy unlinked co-managed seat manual review (S12 — F038 / T0
     });
   });
 
-  it('T016 (F038): a full backlog of strictly newer pending/failed effects at limit never hides open legacy manual reviews (limit=1 and limit=2)', async () => {
+  it('T016 (F038): incomplete-reconciliation ledger respects limit<=0, surfaces automated effects at limit=1 without starvation, returns reviews at limit=1 when only reviews exist, and reserves review slots at limit>=2', async () => {
     const env = await seedSharedDirectoryWithSeats();
     const reviewObjId = `obj-backlog-rev-${randomUUID().slice(0, 6)}`;
     const reviewEmail = `backlog.rev.${randomUUID().slice(0, 6)}@shared.test`;
@@ -2075,6 +2079,23 @@ describe('Entra legacy unlinked co-managed seat manual review (S12 — F038 / T0
       });
     }
 
+    // limit: 0 and negative limits return []
+    expect(
+      await listIncompleteEntraTransitionReconciliationsWithDb(db, {
+        tenantId: env.tenantId,
+        managedTenantId: env.managedTenantId,
+        limit: 0,
+      })
+    ).toEqual([]);
+    expect(
+      await listIncompleteEntraTransitionReconciliationsWithDb(db, {
+        tenantId: env.tenantId,
+        managedTenantId: env.managedTenantId,
+        limit: -1,
+      })
+    ).toEqual([]);
+
+    // limit: 1 with both effects and reviews surfaces the automated effect (not starved by reviews)
     const atLimit1 = await listIncompleteEntraTransitionReconciliationsWithDb(db, {
       tenantId: env.tenantId,
       managedTenantId: env.managedTenantId,
@@ -2082,6 +2103,19 @@ describe('Entra legacy unlinked co-managed seat manual review (S12 — F038 / T0
     });
     expect(atLimit1).toHaveLength(1);
     expect(atLimit1[0]).toMatchObject({
+      manualReviewRequired: false,
+      effectType: 'co_managed_seat_reconciliation',
+    });
+
+    // limit: 1 when only reviews match still surfaces the open review
+    const atLimit1ReviewOnly = await listIncompleteEntraTransitionReconciliationsWithDb(db, {
+      tenantId: env.tenantId,
+      managedTenantId: env.managedTenantId,
+      entraObjectId: reviewObjId,
+      limit: 1,
+    });
+    expect(atLimit1ReviewOnly).toHaveLength(1);
+    expect(atLimit1ReviewOnly[0]).toMatchObject({
       effectType: ENTRA_LEGACY_CO_MANAGED_SEAT_REVIEW_EFFECT_TYPE,
       manualReviewRequired: true,
       entraObjectId: reviewObjId,
@@ -2090,6 +2124,7 @@ describe('Entra legacy unlinked co-managed seat manual review (S12 — F038 / T0
       }),
     });
 
+    // limit: 2 still guarantees review slot visibility despite newer effect backlog
     const atLimit2 = await listIncompleteEntraTransitionReconciliationsWithDb(db, {
       tenantId: env.tenantId,
       managedTenantId: env.managedTenantId,
@@ -2105,5 +2140,398 @@ describe('Entra legacy unlinked co-managed seat manual review (S12 — F038 / T0
       )
     ).toBe(true);
     expect(atLimit2.some((item) => item.manualReviewRequired === false)).toBe(true);
+  });
+
+  it('T016 (F038 — S12 audit fix #1): dry-run departures on client A skip foreign-owned identities linked to sibling client B even when a matching legacy seat exists on client A', async () => {
+    const env = await seedSharedDirectoryWithSeats();
+    const foreignObjId = `obj-foreign-b-${randomUUID().slice(0, 6)}`;
+    const foreignEmail = `foreign.b.${randomUUID().slice(0, 6)}@shared.test`;
+    const unlinkedObjId = `obj-unlinked-a-${randomUUID().slice(0, 6)}`;
+    const unlinkedEmail = `unlinked.a.${randomUUID().slice(0, 6)}@shared.test`;
+
+    // Seed canonical contact + link owned by sibling Client B
+    const foreignContactBId = randomUUID();
+    await db('contacts').insert({
+      tenant: env.tenantId,
+      contact_name_id: foreignContactBId,
+      client_id: env.clientB,
+      full_name: 'Foreign Owned Tech',
+      email: foreignEmail,
+      entra_user_principal_name: foreignEmail,
+      is_inactive: false,
+    });
+    await db('entra_contact_links').insert({
+      tenant: env.tenantId,
+      link_id: randomUUID(),
+      contact_name_id: foreignContactBId,
+      client_id: env.clientB,
+      entra_tenant_id: env.entraTenantId,
+      entra_object_id: foreignObjId,
+      is_active: true,
+      link_status: 'active',
+      metadata: JSON.stringify({}),
+    });
+
+    // Seed legacy contact_id IS NULL seats on Client A matching BOTH emails
+    await seedLegacyActiveSeat({
+      tenantId: env.tenantId,
+      arrangementId: env.arrangementAId,
+      userEmail: foreignEmail,
+    });
+    const unlinkedSeatA = await seedLegacyActiveSeat({
+      tenantId: env.tenantId,
+      arrangementId: env.arrangementAId,
+      userEmail: unlinkedEmail,
+    });
+
+    // 1. Planned departureTransitions dry-run on Client A
+    const plannedDry = await executeEntraSync({
+      tenantId: env.tenantId,
+      clientId: env.clientA,
+      managedTenantId: env.managedTenantId,
+      dryRun: true,
+      users: [],
+      departureTransitions: [
+        {
+          kind: 'departure',
+          identity: { entraTenantId: env.entraTenantId, entraObjectId: foreignObjId },
+          departureReason: 'disabled',
+          targetClientId: env.clientA,
+          targetMappingId: env.mappingA,
+          targetMappingRevision: 1,
+          priorOwner: null,
+          user: {
+            entraTenantId: env.entraTenantId,
+            entraObjectId: foreignObjId,
+            userPrincipalName: foreignEmail,
+            email: foreignEmail,
+            displayName: 'Foreign Owned Tech',
+            givenName: 'Foreign',
+            surname: 'Tech',
+            accountEnabled: false,
+            jobTitle: null,
+            mobilePhone: null,
+            businessPhones: [],
+            raw: {},
+          },
+        },
+        {
+          kind: 'departure',
+          identity: { entraTenantId: env.entraTenantId, entraObjectId: unlinkedObjId },
+          departureReason: 'disabled',
+          targetClientId: env.clientA,
+          targetMappingId: env.mappingA,
+          targetMappingRevision: 1,
+          priorOwner: null,
+          user: {
+            entraTenantId: env.entraTenantId,
+            entraObjectId: unlinkedObjId,
+            userPrincipalName: unlinkedEmail,
+            email: unlinkedEmail,
+            displayName: 'Truly Unlinked Tech',
+            givenName: 'Unlinked',
+            surname: 'Tech',
+            accountEnabled: false,
+            jobTitle: null,
+            mobilePhone: null,
+            businessPhones: [],
+            raw: {},
+          },
+        },
+      ],
+    });
+
+    expect(plannedDry.legacyCoManagedSeatReviews?.count).toBe(1);
+    expect(plannedDry.legacyCoManagedSeatReviews?.items).toEqual([
+      expect.objectContaining({
+        assignmentId: unlinkedSeatA.assignmentId,
+        clientId: env.clientA,
+        entraObjectId: unlinkedObjId,
+        matchedEmail: unlinkedEmail,
+      }),
+    ]);
+
+    // 2. Legacy disabledIdentities + deletedIdentities dry-run on Client A for foreign-owned identity
+    const legacyDry = await executeEntraSync({
+      tenantId: env.tenantId,
+      clientId: env.clientA,
+      managedTenantId: env.managedTenantId,
+      dryRun: true,
+      users: [],
+      disabledIdentities: [
+        {
+          entraTenantId: env.entraTenantId,
+          entraObjectId: foreignObjId,
+          displayName: 'Foreign Owned Tech',
+          email: foreignEmail,
+          userPrincipalName: foreignEmail,
+        },
+      ],
+      deletedIdentities: [
+        {
+          entraTenantId: env.entraTenantId,
+          entraObjectId: foreignObjId,
+          displayName: 'Foreign Owned Tech',
+          email: foreignEmail,
+          userPrincipalName: foreignEmail,
+        },
+      ],
+    });
+
+    expect(legacyDry.legacyCoManagedSeatReviews).toEqual({ count: 0, items: [] });
+
+    // Dry run must persist zero review rows
+    const storedReviews = await listLegacyCoManagedSeatReviewsWithDb(db, {
+      tenantId: env.tenantId,
+      managedTenantId: env.managedTenantId,
+    });
+    expect(storedReviews).toEqual([]);
+  });
+
+  it('T016 (F038 — S12 audit fix #2): live unlinked departure rejects incomplete or stale snapshots with STALE_SNAPSHOT and persists zero review rows', async () => {
+    const env = await seedSharedDirectoryWithSeats();
+    const unlinkedObjId = `obj-stale-unlinked-${randomUUID().slice(0, 6)}`;
+    const unlinkedEmail = `stale.unlinked.${randomUUID().slice(0, 6)}@shared.test`;
+
+    await seedLegacyActiveSeat({
+      tenantId: env.tenantId,
+      arrangementId: env.arrangementAId,
+      userEmail: unlinkedEmail,
+    });
+
+    const transition = {
+      kind: 'departure' as const,
+      identity: { entraTenantId: env.entraTenantId, entraObjectId: unlinkedObjId },
+      departureReason: 'disabled' as const,
+      targetClientId: env.clientA,
+      targetMappingId: env.mappingA,
+      targetMappingRevision: 1,
+      priorOwner: null,
+      user: {
+        entraTenantId: env.entraTenantId,
+        entraObjectId: unlinkedObjId,
+        userPrincipalName: unlinkedEmail,
+        email: unlinkedEmail,
+        displayName: 'Unlinked Stale Tech',
+        givenName: 'Unlinked',
+        surname: 'Stale',
+        accountEnabled: false,
+        jobTitle: null,
+        mobilePhone: null,
+        businessPhones: [],
+        raw: {},
+      },
+    };
+
+    // 1. Incomplete snapshot MUST throw STALE_SNAPSHOT and persist zero rows
+    await expect(
+      applyEntraContactDepartureWithDb(db, {
+        tenantId: env.tenantId,
+        managedTenantId: env.managedTenantId,
+        clientId: env.clientA,
+        transition,
+        snapshotId: 'snap-incomplete',
+        snapshotRevision: 'rev-incomplete',
+        snapshotCollectedAt: nextMonotonicSnapshotIso(),
+        snapshotComplete: false,
+      })
+    ).rejects.toMatchObject({
+      name: EntraContactLinkGuardError.name,
+      code: 'STALE_SNAPSHOT',
+    });
+
+    // 2. Stale snapshot (age > maxSnapshotAgeMs) MUST throw STALE_SNAPSHOT and persist zero rows
+    const oldCollectedAt = new Date(Date.now() - 10 * 60_000).toISOString();
+    await expect(
+      applyEntraContactDepartureWithDb(db, {
+        tenantId: env.tenantId,
+        managedTenantId: env.managedTenantId,
+        clientId: env.clientA,
+        transition,
+        snapshotId: 'snap-expired',
+        snapshotRevision: 'rev-expired',
+        snapshotCollectedAt: oldCollectedAt,
+        snapshotComplete: true,
+        maxSnapshotAgeMs: 60_000,
+        nowMs: Date.now(),
+      })
+    ).rejects.toMatchObject({
+      name: EntraContactLinkGuardError.name,
+      code: 'STALE_SNAPSHOT',
+    });
+
+    const storedReviews = await listLegacyCoManagedSeatReviewsWithDb(db, {
+      tenantId: env.tenantId,
+      managedTenantId: env.managedTenantId,
+      entraObjectId: unlinkedObjId,
+    });
+    expect(storedReviews).toEqual([]);
+  });
+
+  it('T016 (F038 — S12 audit fix #4): both incoming and outgoing dry-run transfer previews catch destination-only stored UPN legacy seats with zero writes', async () => {
+    const env = await seedSharedDirectoryWithSeats();
+    const txObjId = `obj-dest-upn-prev-${randomUUID().slice(0, 6)}`;
+    const sourceEmail = `source.only.${randomUUID().slice(0, 6)}@shared.test`;
+    const currentEntraEmail = `current.entra.${randomUUID().slice(0, 6)}@shared.test`;
+    const destStoredUpn = `dest.legacy.upn.${randomUUID().slice(0, 6)}@shared.test`;
+
+    // Source contact on Client A (linked to txObjId) with unrelated email/UPN
+    const sourceContactAId = randomUUID();
+    const sourceLinkId = randomUUID();
+    await db('contacts').insert({
+      tenant: env.tenantId,
+      contact_name_id: sourceContactAId,
+      client_id: env.clientA,
+      full_name: 'Source Alpha Tech',
+      email: sourceEmail,
+      entra_user_principal_name: sourceEmail,
+      is_inactive: false,
+    });
+    await db('entra_contact_links').insert({
+      tenant: env.tenantId,
+      link_id: sourceLinkId,
+      contact_name_id: sourceContactAId,
+      client_id: env.clientA,
+      entra_tenant_id: env.entraTenantId,
+      entra_object_id: txObjId,
+      is_active: true,
+      link_status: 'active',
+      metadata: JSON.stringify({}),
+    });
+
+    // Existing destination contact on Client B matched by currentEntraEmail, whose stored
+    // entra_user_principal_name is destStoredUpn (distinct from Entra user & source contact)
+    const destContactBId = randomUUID();
+    await db('contacts').insert({
+      tenant: env.tenantId,
+      contact_name_id: destContactBId,
+      client_id: env.clientB,
+      full_name: 'Destination Beta Tech',
+      email: currentEntraEmail,
+      entra_user_principal_name: destStoredUpn,
+      is_inactive: false,
+    });
+
+    // Legacy contact_id IS NULL seat on Client B matching ONLY destStoredUpn
+    const destUpnSeat = await seedLegacyActiveSeat({
+      tenantId: env.tenantId,
+      arrangementId: env.arrangementBId,
+      userEmail: destStoredUpn,
+    });
+
+    const transferUser = {
+      entraTenantId: env.entraTenantId,
+      entraObjectId: txObjId,
+      userPrincipalName: currentEntraEmail,
+      email: currentEntraEmail,
+      displayName: 'Transferred Tech',
+      givenName: 'Transferred',
+      surname: 'Tech',
+      accountEnabled: true,
+      jobTitle: null,
+      mobilePhone: null,
+      businessPhones: [],
+      raw: {},
+    };
+
+    // Direct destination preview helper exposes destinationContactNameId
+    const directDestPreview = await previewEntraContactTransferDestinationWithDb(db, {
+      tenantId: env.tenantId,
+      toClientId: env.clientB,
+      user: transferUser,
+      actualLinkId: sourceLinkId,
+    });
+    expect(directDestPreview).toMatchObject({
+      bucket: 'link',
+      destinationContactNameId: destContactBId,
+    });
+
+    const transferTransition = {
+      kind: 'transfer' as const,
+      identity: { entraTenantId: env.entraTenantId, entraObjectId: txObjId },
+      fromClientId: env.clientA,
+      fromContactNameId: sourceContactAId,
+      fromLinkId: sourceLinkId,
+      fromMappingId: env.mappingA,
+      fromMappingRevision: 1,
+      deactivateSourceContact: true,
+      toClientId: env.clientB,
+      toMappingId: env.mappingB,
+      toMappingRevision: 1,
+      targetClientId: env.clientB,
+      targetMappingId: env.mappingB,
+      owner: {
+        clientId: env.clientB,
+        mappingId: env.mappingB,
+        matchedCriteria: {
+          legacyUnrestricted: false,
+          groupIds: ['grp-b'],
+          mailDomains: [],
+          upnSuffixes: [],
+          departments: [],
+          companyNames: [],
+        },
+      },
+      priorOwner: {
+        linkId: sourceLinkId,
+        contactNameId: sourceContactAId,
+        clientId: env.clientA,
+        entraTenantId: env.entraTenantId,
+        entraObjectId: txObjId,
+        isActive: true,
+        linkStatus: 'active' as const,
+      },
+      user: transferUser,
+    };
+
+    // 1. Incoming transfer dry-run preview (evaluated for destination Client B)
+    const incomingDry = await executeEntraSync({
+      tenantId: env.tenantId,
+      clientId: env.clientB,
+      managedTenantId: env.managedTenantId,
+      dryRun: true,
+      users: [],
+      transfersIn: [transferTransition],
+    });
+    expect(incomingDry.legacyCoManagedSeatReviews?.count).toBe(1);
+    expect(incomingDry.legacyCoManagedSeatReviews?.items).toEqual([
+      expect.objectContaining({
+        triggerKind: 'transfer',
+        assignmentId: destUpnSeat.assignmentId,
+        clientId: env.clientB,
+        entraObjectId: txObjId,
+        matchedEmail: destStoredUpn,
+        matchedSignal: 'user_email',
+      }),
+    ]);
+
+    // 2. Outgoing transfer dry-run preview (evaluated for source Client A)
+    const outgoingDry = await executeEntraSync({
+      tenantId: env.tenantId,
+      clientId: env.clientA,
+      managedTenantId: env.managedTenantId,
+      dryRun: true,
+      users: [],
+      transfersOut: [transferTransition],
+    });
+    expect(outgoingDry.legacyCoManagedSeatReviews?.count).toBe(1);
+    expect(outgoingDry.legacyCoManagedSeatReviews?.items).toEqual([
+      expect.objectContaining({
+        triggerKind: 'transfer',
+        assignmentId: destUpnSeat.assignmentId,
+        clientId: env.clientB,
+        entraObjectId: txObjId,
+        matchedEmail: destStoredUpn,
+        matchedSignal: 'user_email',
+      }),
+    ]);
+
+    // Dry runs must persist zero review rows
+    const storedReviews = await listLegacyCoManagedSeatReviewsWithDb(db, {
+      tenantId: env.tenantId,
+      managedTenantId: env.managedTenantId,
+      entraObjectId: txObjId,
+    });
+    expect(storedReviews).toEqual([]);
   });
 });

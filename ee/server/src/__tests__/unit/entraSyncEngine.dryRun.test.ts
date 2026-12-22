@@ -50,6 +50,9 @@ vi.mock('@ee/lib/integrations/entra/sync/contactReconciler', () => ({
 }));
 
 vi.mock('@ee/lib/integrations/entra/sync/disableHandler', () => ({
+  excludeForeignOwnedEntraIdentities: vi.fn(
+    async (_tenantId: string, _clientId: string, refs: unknown[]) => refs
+  ),
   excludeSharedMailboxEntraIdentities: vi.fn(
     async (_tenantId: string, _clientId: string, refs: unknown[]) => refs
   ),

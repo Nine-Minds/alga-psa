@@ -20,6 +20,7 @@ import {
 } from './clientPortalProvisioning';
 import { publishWorkflowManagedPortalProvisioningEvent } from './workflowManagedProvisioning';
 import {
+  excludeForeignOwnedEntraIdentities,
   excludeSharedMailboxEntraIdentities,
   markDeletedEntraUsersInactive,
   markDisabledEntraUsersInactive,
@@ -906,6 +907,14 @@ export async function executeEntraSync(
 
       let seatActions: EntraCoManagedSeatConsequenceAction[] = [];
       if (destPreview.bucket !== 'needs_decision') {
+        const transferContactNameIds = [incoming.fromContactNameId];
+        if (
+          destPreview.bucket === 'link' &&
+          destPreview.destinationContactNameId &&
+          destPreview.destinationContactNameId !== incoming.fromContactNameId
+        ) {
+          transferContactNameIds.push(destPreview.destinationContactNameId);
+        }
         legacyPreviewCandidates.push({
           triggerKind: 'transfer',
           entraObjectId: incoming.user.entraObjectId,
@@ -913,7 +922,7 @@ export async function executeEntraSync(
           email: incoming.user.email ?? null,
           userPrincipalName: incoming.user.userPrincipalName ?? null,
           clientIds: [incoming.fromClientId, incoming.toClientId],
-          contactNameIds: [incoming.fromContactNameId],
+          contactNameIds: transferContactNameIds,
         });
         const sourceSeatMap = incomingSourceSeatsByClient.get(incoming.fromClientId);
         if (sourceSeatMap) {
@@ -956,7 +965,10 @@ export async function executeEntraSync(
     }
 
     const emittedOutgoingKeys = new Set<string>();
-    const nonAmbiguousOutgoing: EntraSyncTransferTransition[] = [];
+    const nonAmbiguousOutgoing: Array<{
+      outgoing: EntraSyncTransferTransition;
+      destPreview: Awaited<ReturnType<typeof previewEntraContactTransferDestination>>;
+    }> = [];
     for (const outgoing of uniqueOutgoingTransfers) {
       const outgoingKey = normalizeTransferIdentityKey(outgoing.identity);
       const destPreview = await previewEntraContactTransferDestination({
@@ -993,10 +1005,18 @@ export async function executeEntraSync(
         preview?.push(describeUser(outgoing.user, 'needs_decision'));
         continue;
       }
-      nonAmbiguousOutgoing.push(outgoing);
+      nonAmbiguousOutgoing.push({ outgoing, destPreview });
     }
 
-    for (const outgoing of nonAmbiguousOutgoing) {
+    for (const { outgoing, destPreview } of nonAmbiguousOutgoing) {
+      const transferContactNameIds = [outgoing.fromContactNameId];
+      if (
+        destPreview.bucket === 'link' &&
+        destPreview.destinationContactNameId &&
+        destPreview.destinationContactNameId !== outgoing.fromContactNameId
+      ) {
+        transferContactNameIds.push(destPreview.destinationContactNameId);
+      }
       legacyPreviewCandidates.push({
         triggerKind: 'transfer',
         entraObjectId: outgoing.user.entraObjectId,
@@ -1004,7 +1024,7 @@ export async function executeEntraSync(
         email: outgoing.user.email ?? null,
         userPrincipalName: outgoing.user.userPrincipalName ?? null,
         clientIds: [outgoing.fromClientId, outgoing.toClientId],
-        contactNameIds: [outgoing.fromContactNameId],
+        contactNameIds: transferContactNameIds,
       });
     }
 
@@ -1013,13 +1033,13 @@ export async function executeEntraSync(
         ? await previewLiveCoManagedSeatAssignmentsForContacts(
             input.tenantId,
             input.clientId,
-            nonAmbiguousOutgoing.map((outgoing) => outgoing.fromContactNameId)
+            nonAmbiguousOutgoing.map(({ outgoing }) => outgoing.fromContactNameId)
           )
         : new Map<string, LiveCoManagedSeatAssignmentForContact[]>();
 
-    const deactivatingOutgoing = nonAmbiguousOutgoing.filter(
-      (outgoing) => outgoing.deactivateSourceContact && outgoing.priorOwner.isActive
-    );
+    const deactivatingOutgoing = nonAmbiguousOutgoing
+      .filter(({ outgoing }) => outgoing.deactivateSourceContact && outgoing.priorOwner.isActive)
+      .map(({ outgoing }) => outgoing);
     if (deactivatingOutgoing.length > 0) {
       const linkedOutgoing = await selectLinkedEntraIdentities(
         input.tenantId,
@@ -1078,7 +1098,7 @@ export async function executeEntraSync(
     // any identity skipped by `selectLinkedEntraIdentities` that real transfer
     // reconciliation will still transfer) still ends source-client co-managed
     // authority (F036, F037).
-    for (const outgoing of nonAmbiguousOutgoing) {
+    for (const { outgoing } of nonAmbiguousOutgoing) {
       const outgoingKey = normalizeTransferIdentityKey(outgoing.identity);
       if (emittedOutgoingKeys.has(outgoingKey)) {
         continue;
@@ -1308,10 +1328,21 @@ export async function executeEntraSync(
     if (unlinkedRefs.length === 0) {
       return;
     }
-    const eligibleUnlinked = await excludeSharedMailboxEntraIdentities(
+    // Match live disableHandler/contactLifecycleTransitions foreign-owner checks:
+    // skip any identity that already has a canonical entra_contact_links row
+    // owned by a sibling client in the same Alga tenant.
+    const nonForeignUnlinked = await excludeForeignOwnedEntraIdentities(
       input.tenantId,
       input.clientId,
       unlinkedRefs
+    );
+    if (nonForeignUnlinked.length === 0) {
+      return;
+    }
+    const eligibleUnlinked = await excludeSharedMailboxEntraIdentities(
+      input.tenantId,
+      input.clientId,
+      nonForeignUnlinked
     );
     for (const ref of eligibleUnlinked) {
       legacyPreviewCandidates.push({

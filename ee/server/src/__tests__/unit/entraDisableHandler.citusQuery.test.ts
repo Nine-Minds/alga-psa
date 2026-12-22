@@ -10,6 +10,8 @@ vi.mock('@/lib/db', () => ({
 }));
 
 import {
+  excludeForeignOwnedEntraIdentities,
+  excludeForeignOwnedEntraIdentitiesWithDb,
   excludeSharedMailboxEntraIdentities,
   selectDeactivatableExcludedEntraIdentities,
   selectLinkedEntraIdentities,
@@ -114,5 +116,49 @@ describe('disableHandler Citus-safe query shapes', () => {
       expect(query.sql).toMatch(/"contact"\."client_id" = \?/i);
       expect(query.bindings).toContain('client-1');
     }
+  });
+
+  it('excludeForeignOwnedEntraIdentities queries canonical entra_contact_links tenant-scoped without row locks and filters only foreign-owned identities', async () => {
+    const captured = await run(excludeForeignOwnedEntraIdentities as any);
+    expect(captured).toHaveLength(1);
+    expect(captured[0].sql).toMatch(/from "entra_contact_links"/i);
+    expect(captured[0].sql).toMatch(/where "entra_contact_links"\."tenant" = \?/i);
+    expect(captured[0].sql).toMatch(/"entra_tenant_id" = \?/i);
+    expect(captured[0].sql).toMatch(/"entra_object_id" in \(\?\)/i);
+    expect(captured[0].sql).not.toMatch(/for update|for share/i);
+    expect(captured[0].bindings).toEqual(['tenant-1', identity.entraTenantId, identity.entraObjectId]);
+
+    const rows = [
+      {
+        entra_tenant_id: 'entra-tenant-1',
+        entra_object_id: 'obj-foreign-b',
+        link_id: 'link-b',
+        client_id: 'client-b',
+      },
+      {
+        entra_tenant_id: 'entra-tenant-1',
+        entra_object_id: 'obj-same-a',
+        link_id: 'link-a',
+        client_id: 'client-a',
+      },
+    ];
+    const knexDouble = vi.fn((table: string) => {
+      expect(table).toBe('entra_contact_links');
+      const builder: any = sqlKnex(table);
+      builder.then = (resolve: (v: unknown) => unknown) => Promise.resolve(rows).then(resolve);
+      return builder;
+    }) as any;
+
+    const filtered = await excludeForeignOwnedEntraIdentitiesWithDb(
+      knexDouble,
+      'tenant-1',
+      'client-a',
+      [
+        { entraTenantId: 'entra-tenant-1', entraObjectId: 'obj-foreign-b' },
+        { entraTenantId: 'entra-tenant-1', entraObjectId: 'obj-same-a' },
+        { entraTenantId: 'entra-tenant-1', entraObjectId: 'obj-unlinked' },
+      ]
+    );
+    expect(filtered.map((item) => item.entraObjectId)).toEqual(['obj-same-a', 'obj-unlinked']);
   });
 });

@@ -825,6 +825,22 @@ export async function applyEntraContactDepartureWithDb(
       existingLink: linkRow,
     });
 
+    const snapshotFreshness: EntraSnapshotFreshnessGuard | undefined =
+      input.snapshotId !== undefined ||
+      input.snapshotRevision !== undefined ||
+      input.snapshotCollectedAt !== undefined ||
+      input.snapshotComplete !== undefined ||
+      input.maxSnapshotAgeMs !== undefined
+        ? {
+            snapshotId: input.snapshotId,
+            snapshotRevision: input.snapshotRevision,
+            snapshotCollectedAt: input.snapshotCollectedAt,
+            snapshotComplete: input.snapshotComplete,
+            maxSnapshotAgeMs: input.maxSnapshotAgeMs,
+            nowMs: input.nowMs,
+          }
+        : undefined;
+
     if (!linkRow?.link_id) {
       if (input.expectedSiblingMappings !== undefined && transition.priorOwner) {
         throw new EntraContactLinkGuardError(
@@ -836,6 +852,12 @@ export async function applyEntraContactDepartureWithDb(
           }
         );
       }
+      assertSnapshotFreshness({
+        existingMetadata: null,
+        freshness: snapshotFreshness,
+        entraTenantId: transition.identity.entraTenantId,
+        entraObjectId: transition.identity.entraObjectId,
+      });
       if (!(protectSharedMailboxes && transition.user.mailboxKind === 'shared')) {
         await recordSuspectLegacyCoManagedSeatReviewsInTrx(trx, {
           tenantId: input.tenantId,
@@ -886,22 +908,6 @@ export async function applyEntraContactDepartureWithDb(
         }
       );
     }
-
-    const snapshotFreshness: EntraSnapshotFreshnessGuard | undefined =
-      input.snapshotId !== undefined ||
-      input.snapshotRevision !== undefined ||
-      input.snapshotCollectedAt !== undefined ||
-      input.snapshotComplete !== undefined ||
-      input.maxSnapshotAgeMs !== undefined
-        ? {
-            snapshotId: input.snapshotId,
-            snapshotRevision: input.snapshotRevision,
-            snapshotCollectedAt: input.snapshotCollectedAt,
-            snapshotComplete: input.snapshotComplete,
-            maxSnapshotAgeMs: input.maxSnapshotAgeMs,
-            nowMs: input.nowMs,
-          }
-        : undefined;
 
     assertSnapshotFreshness({
       existingMetadata: linkRow.metadata,

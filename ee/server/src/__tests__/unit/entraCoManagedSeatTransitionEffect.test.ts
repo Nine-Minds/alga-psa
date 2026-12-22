@@ -36,6 +36,9 @@ const dryRunMocks = vi.hoisted(() => ({
   markExcludedEntraUsersInactiveMock: vi.fn().mockResolvedValue(1),
   selectLinkedEntraIdentitiesMock: vi.fn().mockResolvedValue([]),
   selectDeactivatableExcludedEntraIdentitiesMock: vi.fn().mockResolvedValue([]),
+  excludeForeignOwnedEntraIdentitiesMock: vi.fn(
+    async (_tenantId: string, _clientId: string, refs: unknown[]) => refs
+  ),
   excludeSharedMailboxEntraIdentitiesMock: vi.fn(
     async (_tenantId: string, _clientId: string, refs: unknown[]) => refs
   ),
@@ -65,6 +68,7 @@ vi.mock('@ee/lib/integrations/entra/sync/contactReconciler', () => ({
 }));
 
 vi.mock('@ee/lib/integrations/entra/sync/disableHandler', () => ({
+  excludeForeignOwnedEntraIdentities: dryRunMocks.excludeForeignOwnedEntraIdentitiesMock,
   excludeSharedMailboxEntraIdentities: dryRunMocks.excludeSharedMailboxEntraIdentitiesMock,
   markDisabledEntraUsersInactive: dryRunMocks.markDisabledEntraUsersInactiveMock,
   markDeletedEntraUsersInactive: dryRunMocks.markDeletedEntraUsersInactiveMock,
@@ -2295,5 +2299,195 @@ describe('S11 dry-run co-managed seat consequence reporting in executeEntraSync 
     } finally {
       registerEntraCoManagedContactAuthorityGuard();
     }
+  });
+
+  it('S12 audit fix #1: dry-run departures skip foreign-owned identities across departureTransitions, disabledIdentities, and deletedIdentities', async () => {
+    dryRunMocks.selectLinkedEntraIdentitiesMock.mockReset().mockResolvedValue([]);
+    dryRunMocks.excludeForeignOwnedEntraIdentitiesMock.mockReset().mockImplementation(
+      async (_tenantId: string, _clientId: string, refs: Array<{ entraObjectId: string }>) =>
+        refs.filter((ref) => !ref.entraObjectId.startsWith('obj-foreign-'))
+    );
+    dryRunMocks.excludeSharedMailboxEntraIdentitiesMock.mockReset().mockImplementation(
+      async (_tenantId: string, _clientId: string, refs: unknown[]) => refs
+    );
+    dryRunMocks.previewSuspectLegacyCoManagedSeatReviewsForCandidatesMock
+      .mockReset()
+      .mockResolvedValue({ count: 0, items: [] });
+
+    const { executeEntraSync } = await import('@ee/lib/integrations/entra/sync/syncEngine');
+
+    // 1. Planned departureTransitions
+    await executeEntraSync({
+      tenantId: 'tenant-s12-fix1',
+      clientId: 'client-a',
+      managedTenantId: 'mt-1',
+      dryRun: true,
+      users: [],
+      departureTransitions: [
+        {
+          kind: 'departure',
+          identity: { entraTenantId: 'entra-dir-1', entraObjectId: 'obj-foreign-dis' },
+          departureReason: 'disabled',
+          targetClientId: 'client-a',
+          targetMappingId: 'map-a',
+          targetMappingRevision: 1,
+          priorOwner: null,
+          user: { ...makeSyncUser('foreign-dis'), entraObjectId: 'obj-foreign-dis', accountEnabled: false },
+        },
+        {
+          kind: 'departure',
+          identity: { entraTenantId: 'entra-dir-1', entraObjectId: 'obj-truly-unlinked-dis' },
+          departureReason: 'disabled',
+          targetClientId: 'client-a',
+          targetMappingId: 'map-a',
+          targetMappingRevision: 1,
+          priorOwner: null,
+          user: {
+            ...makeSyncUser('truly-unlinked-dis'),
+            entraObjectId: 'obj-truly-unlinked-dis',
+            accountEnabled: false,
+          },
+        },
+      ],
+    });
+
+    expect(
+      dryRunMocks.previewSuspectLegacyCoManagedSeatReviewsForCandidatesMock
+    ).toHaveBeenCalledTimes(1);
+    expect(
+      dryRunMocks.previewSuspectLegacyCoManagedSeatReviewsForCandidatesMock
+    ).toHaveBeenLastCalledWith('tenant-s12-fix1', [
+      expect.objectContaining({
+        triggerKind: 'departure',
+        entraObjectId: 'obj-truly-unlinked-dis',
+        clientIds: ['client-a'],
+        contactNameIds: [],
+      }),
+    ]);
+
+    // 2. Legacy disabledIdentities + deletedIdentities (only foreign-owned -> preview helper not even called with candidates)
+    dryRunMocks.previewSuspectLegacyCoManagedSeatReviewsForCandidatesMock.mockClear();
+    const legacyForeignOnly = await executeEntraSync({
+      tenantId: 'tenant-s12-fix1',
+      clientId: 'client-a',
+      managedTenantId: 'mt-1',
+      dryRun: true,
+      users: [],
+      disabledIdentities: [
+        {
+          entraTenantId: 'entra-dir-1',
+          entraObjectId: 'obj-foreign-leg-dis',
+          email: 'foreign.dis@shared.test',
+          userPrincipalName: 'foreign.dis@shared.test',
+        },
+      ],
+      deletedIdentities: [
+        {
+          entraTenantId: 'entra-dir-1',
+          entraObjectId: 'obj-foreign-leg-del',
+          email: 'foreign.del@shared.test',
+          userPrincipalName: 'foreign.del@shared.test',
+        },
+      ],
+    });
+    expect(legacyForeignOnly.legacyCoManagedSeatReviews).toEqual({ count: 0, items: [] });
+    expect(
+      dryRunMocks.previewSuspectLegacyCoManagedSeatReviewsForCandidatesMock
+    ).not.toHaveBeenCalled();
+
+    // Restore passthrough default
+    dryRunMocks.excludeForeignOwnedEntraIdentitiesMock.mockImplementation(
+      async (_tenantId: string, _clientId: string, refs: unknown[]) => refs
+    );
+  });
+
+  it('S12 audit fix #4: both incoming and outgoing dry-run transfer previews forward destinationContactNameId alongside fromContactNameId for legacy seat review matching', async () => {
+    dryRunMocks.selectLinkedEntraIdentitiesMock.mockReset().mockResolvedValue([]);
+    dryRunMocks.previewLiveCoManagedSeatAssignmentsForContactsMock
+      .mockReset()
+      .mockResolvedValue(new Map());
+    dryRunMocks.previewEntraContactTransferDestinationMock.mockReset().mockResolvedValue({
+      bucket: 'link',
+      willReactivate: false,
+      destinationContactNameId: 'contact-dest-b',
+    });
+    dryRunMocks.previewSuspectLegacyCoManagedSeatReviewsForCandidatesMock
+      .mockReset()
+      .mockResolvedValue({ count: 0, items: [] });
+
+    const transfer = {
+      kind: 'transfer' as const,
+      identity: { entraTenantId: 'entra-dir-1', entraObjectId: 'obj-dest-upn-tx' },
+      fromClientId: 'client-a',
+      fromContactNameId: 'contact-src-a',
+      fromLinkId: 'link-src-a',
+      fromMappingId: 'map-a',
+      fromMappingRevision: 1,
+      deactivateSourceContact: true,
+      toClientId: 'client-b',
+      toMappingId: 'map-b',
+      toMappingRevision: 1,
+      targetClientId: 'client-b',
+      targetMappingId: 'map-b',
+      owner: { clientId: 'client-b', mappingId: 'map-b', matchedCriteria: EMPTY_MATCHED_CRITERIA },
+      priorOwner: {
+        linkId: 'link-src-a',
+        contactNameId: 'contact-src-a',
+        clientId: 'client-a',
+        entraTenantId: 'entra-dir-1',
+        entraObjectId: 'obj-dest-upn-tx',
+        isActive: true,
+        linkStatus: 'active' as const,
+      },
+      user: {
+        ...makeSyncUser('dest-upn-tx'),
+        entraObjectId: 'obj-dest-upn-tx',
+        email: 'current.mail@shared.test',
+        userPrincipalName: 'current.upn@shared.test',
+      },
+    };
+
+    const { executeEntraSync } = await import('@ee/lib/integrations/entra/sync/syncEngine');
+
+    // Incoming transfer preview (evaluated on client B)
+    await executeEntraSync({
+      tenantId: 'tenant-s12-fix4',
+      clientId: 'client-b',
+      managedTenantId: 'mt-1',
+      dryRun: true,
+      users: [],
+      transfersIn: [transfer],
+    });
+    expect(
+      dryRunMocks.previewSuspectLegacyCoManagedSeatReviewsForCandidatesMock
+    ).toHaveBeenLastCalledWith('tenant-s12-fix4', [
+      expect.objectContaining({
+        triggerKind: 'transfer',
+        entraObjectId: 'obj-dest-upn-tx',
+        clientIds: ['client-a', 'client-b'],
+        contactNameIds: ['contact-src-a', 'contact-dest-b'],
+      }),
+    ]);
+
+    // Outgoing transfer preview (evaluated on client A)
+    dryRunMocks.previewSuspectLegacyCoManagedSeatReviewsForCandidatesMock.mockClear();
+    await executeEntraSync({
+      tenantId: 'tenant-s12-fix4',
+      clientId: 'client-a',
+      managedTenantId: 'mt-1',
+      dryRun: true,
+      users: [],
+      transfersOut: [transfer],
+    });
+    expect(
+      dryRunMocks.previewSuspectLegacyCoManagedSeatReviewsForCandidatesMock
+    ).toHaveBeenLastCalledWith('tenant-s12-fix4', [
+      expect.objectContaining({
+        triggerKind: 'transfer',
+        entraObjectId: 'obj-dest-upn-tx',
+        clientIds: ['client-a', 'client-b'],
+        contactNameIds: ['contact-src-a', 'contact-dest-b'],
+      }),
+    ]);
   });
 });

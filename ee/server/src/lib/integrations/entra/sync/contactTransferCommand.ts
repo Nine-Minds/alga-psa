@@ -1368,6 +1368,7 @@ export type EntraTransferDestinationPreviewResult =
       bucket: 'create' | 'link' | 'needs_decision';
       willReactivate: boolean;
       blocked?: false;
+      destinationContactNameId?: string | null;
     }
   | {
       bucket: 'no_change';
@@ -1421,6 +1422,7 @@ export async function previewEntraContactTransferDestinationWithDb(
         },
         params.user
       ),
+      destinationContactNameId: preflight.destinationContactId,
     };
   } catch (error) {
     if (

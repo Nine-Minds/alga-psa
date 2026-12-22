@@ -713,6 +713,89 @@ export async function excludeSharedMailboxEntraIdentities<T extends EntraIdentit
   });
 }
 
+/**
+ * Remove identities that already have a canonical `entra_contact_links` row owned
+ * by a different client in the same Alga tenant.
+ *
+ * Strictly read-only, tenant-scoped via `tenantDb`, and lock-free. Matches the
+ * live foreign-owner guard (`String(existingLink.client_id ?? '') !== scopedClientId`)
+ * so dry-run departure previews never emit legacy co-managed seat review
+ * candidates for identities canonically owned by another client.
+ */
+export async function excludeForeignOwnedEntraIdentitiesWithDb<T extends EntraIdentityRef>(
+  knex: Knex,
+  tenantId: string,
+  clientId: string,
+  identities: T[]
+): Promise<T[]> {
+  const scopedClientId = requireClientId(clientId);
+  if (identities.length === 0) return [];
+
+  const objectIdsByTenant = new Map<string, Set<string>>();
+  for (const identity of identities) {
+    let objectIds = objectIdsByTenant.get(identity.entraTenantId);
+    if (!objectIds) {
+      objectIds = new Set<string>();
+      objectIdsByTenant.set(identity.entraTenantId, objectIds);
+    }
+    objectIds.add(identity.entraObjectId);
+  }
+
+  const db = tenantDb(knex, tenantId);
+  const foreignOwnedKeys = new Set<string>();
+  for (const [entraTenantId, objectIdSet] of objectIdsByTenant.entries()) {
+    const rows = (await db
+      .table('entra_contact_links')
+      .where({ entra_tenant_id: entraTenantId })
+      .whereIn('entra_object_id', Array.from(objectIdSet))
+      .select(['entra_tenant_id', 'entra_object_id', 'link_id', 'client_id'])) as Array<{
+      entra_tenant_id?: unknown;
+      entra_object_id?: unknown;
+      link_id?: unknown;
+      client_id?: unknown;
+    }>;
+
+    for (const row of Array.isArray(rows) ? rows : []) {
+      if (row?.link_id && String(row.client_id ?? '') !== scopedClientId) {
+        const rowTenant = String(row.entra_tenant_id ?? entraTenantId);
+        const rowObject = String(row.entra_object_id ?? '');
+        if (!rowObject) continue;
+        foreignOwnedKeys.add(`${rowTenant}\0${rowObject}`);
+        const normalizedTenant = normalizeEntraId(rowTenant) ?? rowTenant.trim().toLowerCase();
+        const normalizedObject = normalizeEntraId(rowObject) ?? rowObject.trim().toLowerCase();
+        foreignOwnedKeys.add(`${normalizedTenant}\0${normalizedObject}`);
+      }
+    }
+  }
+
+  return identities.filter((identity) => {
+    if (foreignOwnedKeys.has(`${identity.entraTenantId}\0${identity.entraObjectId}`)) {
+      return false;
+    }
+    const normalizedTenant =
+      normalizeEntraId(identity.entraTenantId) ?? identity.entraTenantId.trim().toLowerCase();
+    const normalizedObject =
+      normalizeEntraId(identity.entraObjectId) ?? identity.entraObjectId.trim().toLowerCase();
+    return !foreignOwnedKeys.has(`${normalizedTenant}\0${normalizedObject}`);
+  });
+}
+
+/**
+ * Tenant-scoped wrapper around `excludeForeignOwnedEntraIdentitiesWithDb`.
+ */
+export async function excludeForeignOwnedEntraIdentities<T extends EntraIdentityRef>(
+  tenantId: string,
+  clientId: string,
+  identities: T[]
+): Promise<T[]> {
+  const scopedClientId = requireClientId(clientId);
+  if (identities.length === 0) return [];
+  return runWithTenant(tenantId, async () => {
+    const { knex } = await createTenantKnex();
+    return excludeForeignOwnedEntraIdentitiesWithDb(knex, tenantId, scopedClientId, identities);
+  });
+}
+
 /** Contacts an exclusion can actually deactivate; keep preview aligned with the write guard. */
 export async function selectDeactivatableExcludedEntraIdentities<T extends EntraIdentityRef>(
   tenantId: string,

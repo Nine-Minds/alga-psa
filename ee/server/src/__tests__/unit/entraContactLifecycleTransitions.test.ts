@@ -2132,4 +2132,215 @@ describe('S7 lifecycle transition helpers and planner contracts (F025–F028)', 
       'legacy.only.upn@corp.test',
     ]);
   });
+
+  it('S12 audit fix #2: unlinked applyEntraContactDepartureWithDb enforces snapshot completeness, metadata, and maxSnapshotAgeMs before recording legacy reviews while preserving PRIOR_OWNER_MISMATCH precedence and non-snapshot no-op', async () => {
+    const { EntraContactLinkGuardError } = await import(
+      '@ee/lib/integrations/entra/sync/transitionCommitGuards'
+    );
+
+    const buildUnlinkedDepartureKnex = () => {
+      let legacySeatQueryCount = 0;
+      let legacyInsertCount = 0;
+
+      const trx = Object.assign(
+        vi.fn((table: string) => {
+          if (table === 'entra_managed_tenants') {
+            const chain: any = {
+              forShare: vi.fn(() => chain),
+              first: vi.fn(async () => ({
+                managed_tenant_id: 'managed-1',
+                entra_tenant_id: 'entra-dir-1',
+              })),
+            };
+            return withTenantScope({ where: vi.fn(() => chain) });
+          }
+          if (table === 'entra_client_tenant_mappings') {
+            const chain: any = {
+              orderBy: vi.fn(() => chain),
+              forShare: vi.fn(() => chain),
+              select: vi.fn(async () => [
+                {
+                  mapping_id: 'map-a',
+                  managed_tenant_id: 'managed-1',
+                  client_id: 'client-a',
+                  revision: 1,
+                  deactivate_excluded_contacts: true,
+                },
+              ]),
+            };
+            return withTenantScope({ where: vi.fn(() => chain) });
+          }
+          if (table === 'entra_contact_links') {
+            const chain: any = {
+              forUpdate: vi.fn(() => chain),
+              first: vi.fn(async () => undefined),
+            };
+            return withTenantScope({ where: vi.fn(() => chain) });
+          }
+          if (table === 'entra_transition_pending_effects') {
+            const chain: any = {
+              whereIn: vi.fn(() => chain),
+              first: vi.fn(async () => undefined),
+            };
+            return withTenantScope({ where: vi.fn(() => chain) });
+          }
+          if (table === 'co_managed_seat_assignments as a') {
+            legacySeatQueryCount += 1;
+            const chain: any = {
+              where: vi.fn(() => chain),
+              whereNot: vi.fn(() => chain),
+              whereNull: vi.fn(() => chain),
+              whereIn: vi.fn(() => chain),
+              andWhere: vi.fn(() => chain),
+              whereRaw: vi.fn(() => chain),
+              orWhereRaw: vi.fn(() => chain),
+              join: vi.fn(() => chain),
+              leftJoin: vi.fn(() => chain),
+              select: vi.fn(() => chain),
+              orderBy: vi.fn(() => chain),
+              then: (resolve: (v: unknown) => unknown) => Promise.resolve([]).then(resolve),
+            };
+            return withTenantScope(chain);
+          }
+          throw new Error(`Unexpected table ${table}`);
+        }),
+        {
+          isTransaction: true,
+          commit: vi.fn(async () => undefined),
+          rollback: vi.fn(async () => undefined),
+          fn: { now: vi.fn(() => 'db-now') },
+          raw: vi.fn(async (sql: string) => {
+            if (sql.includes('INSERT INTO entra_legacy_co_managed_seat_reviews')) {
+              legacyInsertCount += 1;
+            }
+            return { rows: [] };
+          }),
+        }
+      ) as any;
+
+      const knex = {
+        transaction: vi.fn(async (cb: (t: typeof trx) => Promise<unknown>) => cb(trx)),
+      } as any;
+
+      return {
+        knex,
+        getLegacySeatQueryCount: () => legacySeatQueryCount,
+        getLegacyInsertCount: () => legacyInsertCount,
+      };
+    };
+
+    const unlinkedTransition = {
+      kind: 'departure' as const,
+      identity: { entraTenantId: 'entra-dir-1', entraObjectId: 'u-unlinked-dep' },
+      departureReason: 'disabled' as const,
+      targetClientId: 'client-a',
+      targetMappingId: 'map-a',
+      targetMappingRevision: 1,
+      priorOwner: null,
+      user: makeUser('u-unlinked-dep', {
+        email: 'unlinked.dep@shared.test',
+        accountEnabled: false,
+      }),
+    };
+
+    // 1. Incomplete snapshot MUST throw STALE_SNAPSHOT before querying or inserting legacy reviews
+    const incompleteCase = buildUnlinkedDepartureKnex();
+    await expect(
+      applyEntraContactDepartureWithDb(incompleteCase.knex, {
+        tenantId: 'tenant-1',
+        managedTenantId: 'managed-1',
+        clientId: 'client-a',
+        transition: unlinkedTransition,
+        snapshotId: 'snap-inc',
+        snapshotRevision: 'rev-inc',
+        snapshotCollectedAt: '2026-12-22T12:00:00.000Z',
+        snapshotComplete: false,
+      })
+    ).rejects.toMatchObject({
+      name: EntraContactLinkGuardError.name,
+      code: 'STALE_SNAPSHOT',
+    });
+    expect(incompleteCase.getLegacySeatQueryCount()).toBe(0);
+    expect(incompleteCase.getLegacyInsertCount()).toBe(0);
+
+    // 2. Stale snapshot (age > maxSnapshotAgeMs) MUST throw STALE_SNAPSHOT before querying or inserting legacy reviews
+    const staleCase = buildUnlinkedDepartureKnex();
+    await expect(
+      applyEntraContactDepartureWithDb(staleCase.knex, {
+        tenantId: 'tenant-1',
+        managedTenantId: 'managed-1',
+        clientId: 'client-a',
+        transition: unlinkedTransition,
+        snapshotId: 'snap-old',
+        snapshotRevision: 'rev-old',
+        snapshotCollectedAt: '2026-12-22T10:00:00.000Z',
+        snapshotComplete: true,
+        maxSnapshotAgeMs: 60_000,
+        nowMs: Date.parse('2026-12-22T10:05:00.000Z'),
+      })
+    ).rejects.toMatchObject({
+      name: EntraContactLinkGuardError.name,
+      code: 'STALE_SNAPSHOT',
+    });
+    expect(staleCase.getLegacySeatQueryCount()).toBe(0);
+    expect(staleCase.getLegacyInsertCount()).toBe(0);
+
+    // 3. Missing snapshot metadata when snapshot fields are partially supplied MUST throw STALE_SNAPSHOT
+    const missingMetaCase = buildUnlinkedDepartureKnex();
+    await expect(
+      applyEntraContactDepartureWithDb(missingMetaCase.knex, {
+        tenantId: 'tenant-1',
+        managedTenantId: 'managed-1',
+        clientId: 'client-a',
+        transition: unlinkedTransition,
+        snapshotId: 'snap-partial',
+      })
+    ).rejects.toMatchObject({
+      name: EntraContactLinkGuardError.name,
+      code: 'STALE_SNAPSHOT',
+    });
+    expect(missingMetaCase.getLegacySeatQueryCount()).toBe(0);
+
+    // 4. PRIOR_OWNER_MISMATCH retains precedence over STALE_SNAPSHOT when expectedSiblingMappings + priorOwner are set
+    const priorMismatchCase = buildUnlinkedDepartureKnex();
+    await expect(
+      applyEntraContactDepartureWithDb(priorMismatchCase.knex, {
+        tenantId: 'tenant-1',
+        managedTenantId: 'managed-1',
+        clientId: 'client-a',
+        expectedSiblingMappings: [{ mappingId: 'map-a', clientId: 'client-a', revision: 1 }],
+        transition: {
+          ...unlinkedTransition,
+          priorOwner: {
+            linkId: 'link-gone',
+            contactNameId: 'contact-gone',
+            clientId: 'client-a',
+            entraTenantId: 'entra-dir-1',
+            entraObjectId: 'u-unlinked-dep',
+            isActive: true,
+            linkStatus: 'active',
+          },
+        },
+        snapshotId: 'snap-inc-2',
+        snapshotRevision: 'rev-inc-2',
+        snapshotCollectedAt: '2026-12-22T12:00:00.000Z',
+        snapshotComplete: false,
+      })
+    ).rejects.toMatchObject({
+      name: EntraContactLinkGuardError.name,
+      code: 'PRIOR_OWNER_MISMATCH',
+    });
+    expect(priorMismatchCase.getLegacySeatQueryCount()).toBe(0);
+
+    // 5. Non-snapshot caller (all snapshot fields omitted) still proceeds normally
+    const nonSnapshotCase = buildUnlinkedDepartureKnex();
+    const nonSnapshotOutcome = await applyEntraContactDepartureWithDb(nonSnapshotCase.knex, {
+      tenantId: 'tenant-1',
+      managedTenantId: 'managed-1',
+      clientId: 'client-a',
+      transition: unlinkedTransition,
+    });
+    expect(nonSnapshotOutcome).toEqual({ action: 'noop', deactivated: false });
+    expect(nonSnapshotCase.getLegacySeatQueryCount()).toBe(1);
+  });
 });
