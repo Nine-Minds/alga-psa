@@ -349,7 +349,7 @@ const InvoiceTemplateEditor: React.FC<InvoiceTemplateEditorProps> = ({ templateI
              </Button>
              <Button id="save-template-button" onClick={handleSave} disabled={isLoading}>
                {isLoading
-                 ? t('templateEditor.actions.saving', { defaultValue: 'Saving...' })
+                 ? t('common:actions.saving')
                  : t('templateEditor.actions.save', { defaultValue: 'Save Template' })}
              </Button>
            </div>

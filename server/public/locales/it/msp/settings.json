@@ -143,8 +143,6 @@
       }
     },
     "actions": {
-      "save": "Salva",
-      "saving": "Salvataggio in corso...",
       "retry": "Riprova"
     },
     "loading": "Caricamento funzionalità sperimentali...",
@@ -411,9 +409,7 @@
       "addRole": "Aggiungi ruolo",
       "selectRoleToAdd": "Seleziona ruolo da aggiungere",
       "removeRole": "Rimuovi",
-      "setPassword": "Imposta password",
-      "cancel": "Annulla",
-      "saveChanges": "Salva modifiche"
+      "setPassword": "Imposta password"
     },
     "dialog": {
       "setPassword": {
@@ -484,7 +480,6 @@
       },
       "actions": {
         "discard": "Annulla modifiche",
-        "saveChanges": "Salva modifiche",
         "saveName": "Salva nome",
         "saveDescription": "Salva descrizione",
         "cancel": "Annulla",
@@ -556,10 +551,6 @@
           "label": "Anteprima prossimo numero ticket",
           "help": "Questo è il numero che verrà assegnato al prossimo ticket"
         }
-      },
-      "actions": {
-        "saveChanges": "Salva modifiche",
-        "cancel": "Annulla"
       },
       "dialog": {
         "title": "Aggiorna impostazioni numerazione ticket",
@@ -987,7 +978,6 @@
           "notificationsChatChannelOpenIntegrationSettings": "Impostazioni → Integrazioni → Comunicazione",
           "notificationsChatChannelsPrivacyNote": "Le notifiche di canale pubblicano il riepilogo del ticket in un canale condiviso i cui membri sono gestiti nella piattaforma di chat."
         },
-        "saveChanges": "Salva modifiche",
         "unsaved": "Non salvato",
         "unsavedShort": "Modifiche non salvate",
         "unsavedBanner": "Hai modifiche non salvate. Fai clic su «Salva modifiche» per applicarle.",
@@ -1348,8 +1338,7 @@
       "actions": {
         "edit": "Modifica",
         "delete": "Elimina",
-        "cancel": "Annulla",
-        "save": "Salva"
+        "cancel": "Annulla"
       },
       "fields": {
         "key": "Chiave",
@@ -1872,7 +1861,6 @@
         "cardTitle": "Stampante offline alla reception",
         "cardBody": "Assegnato a Dana Reyes",
         "cardMuted": "Aggiornato 2 ore fa",
-        "primaryAction": "Salva",
         "secondaryAction": "Assegna",
         "ghostAction": "Annulla",
         "surface": "Attività recente"
@@ -2005,8 +1993,6 @@
       },
       "loading": "Caricamento impostazioni di notifica...",
       "loadError": "Impossibile caricare le impostazioni",
-      "save": "Salva modifiche",
-      "saving": "Salvataggio...",
       "saveError": "Impossibile salvare le impostazioni di notifica"
     },
     "emailTemplatesUi": {
@@ -2046,9 +2032,6 @@
         "sending": "Invio in corso...",
         "sendTest": "Invia email di prova",
         "close": "Chiudi",
-        "cancel": "Annulla",
-        "saving": "Salvataggio...",
-        "save": "Salva",
         "variableReference": "Guida alle variabili"
       },
       "description": "Ogni tipo di evento ha un modello standard che può essere personalizzato. Puoi usare il modello standard o creare una versione personalizzata.",
@@ -2116,7 +2099,6 @@
       },
       "actions": {
         "save": "Salva la palette",
-        "saving": "Salvataggio...",
         "useSuggested": "Usa i colori suggeriti",
         "adjust": "Regola i colori derivati",
         "apply": "Applica ai modelli",
@@ -2227,8 +2209,6 @@
         "disableDefault": "Disabilita predefinito",
         "enableDefault": "Abilita predefinito",
         "discardChanges": "Annulla modifiche",
-        "saving": "Salvataggio...",
-        "saveChanges": "Salva modifiche",
         "cancel": "Annulla"
       },
       "help": {
@@ -2271,8 +2251,6 @@
         "disableDefault": "Disabilita predefinito",
         "enableDefault": "Abilita predefinito",
         "discardChanges": "Annulla modifiche",
-        "saving": "Salvataggio...",
-        "saveChanges": "Salva modifiche",
         "cancel": "Annulla",
         "resetToDefault": "Ripristina predefinito"
       },
@@ -2551,7 +2529,6 @@
         "create": "Crea segreto",
         "update": "Aggiorna segreto",
         "delete": "Elimina segreto",
-        "saving": "Salvataggio in corso...",
         "deleting": "Eliminazione in corso..."
       }
     },
@@ -2625,7 +2602,6 @@
         "startingImport": "Avvio importazione...",
         "refresh": "Aggiorna",
         "refreshing": "Aggiornamento...",
-        "cancel": "Annulla",
         "importSelected": "Importa selezionati"
       },
       "preview": {
@@ -3282,7 +3258,6 @@
           "clearDefaultClient": "Cancella"
         },
         "saved": "Configurazione salvata. Esegui la verifica preliminare per convalidarla rispetto ai record preparati.",
-        "saving": "Salvataggio…",
         "save": "Salva configurazione",
         "assetStatusMapping": {
           "title": "Mappatura stati asset",
@@ -4486,9 +4461,6 @@
         "label": "Fuso orario"
       }
     },
-    "actions": {
-      "saveChanges": "Salva modifiche"
-    },
     "notifications": {
       "title": "Preferenze di notifica",
       "viewSwitcher": {
@@ -4777,14 +4749,11 @@
       "specialActions": "Azioni speciali"
     },
     "actions": {
-      "cancel": "Annulla",
-      "saveChanges": "Salva modifiche",
-      "saving": "Salvataggio..."
+      "cancel": "Annulla"
     },
     "confirm": {
       "title": "Conferma modifiche ai permessi",
-      "message": "Vuoi davvero salvare queste modifiche ai permessi?",
-      "confirmLabel": "Salva modifiche"
+      "message": "Vuoi davvero salvare queste modifiche ai permessi?"
     },
     "stats": {
       "empty": "Seleziona un ruolo o una risorsa per visualizzare i permessi",
@@ -4917,8 +4886,6 @@
         "modifiedCount_other": "{{count}} stati modificati",
         "noUnsavedChanges": "Nessuna modifica non salvata",
         "resetChanges": "Reimposta modifiche",
-        "saveChanges": "Salva modifiche",
-        "saving": "Salvataggio...",
         "title": "Configurazione della pausa per stato",
         "modifiedCount_few": "{{count}} stati modificati",
         "modifiedCount_many": "{{count}} stati modificati"
@@ -4928,9 +4895,7 @@
     "policyForm": {
       "actions": {
         "cancel": "Annulla",
-        "create": "Crea politica",
-        "saveChanges": "Salva modifiche",
-        "saving": "Salvataggio..."
+        "create": "Crea politica"
       },
       "basics": {
         "assignBoards": "Assegna alle bacheche",
@@ -5140,7 +5105,6 @@
         "close": "Chiudi",
         "create": "Crea",
         "update": "Aggiorna",
-        "saving": "Salvataggio...",
         "adding": "Aggiunta in corso...",
         "createDefault": "Crea pianificazione predefinita",
         "createCustom": "Crea pianificazione personalizzata",
@@ -5219,7 +5183,6 @@
         "edit": "Modifica",
         "delete": "Elimina",
         "cancel": "Annulla",
-        "save": "Salva",
         "create": "Crea",
         "confirmDelete": "Elimina"
       },
@@ -5698,7 +5661,6 @@
     }
   },
   "common": {
-    "saving": "Salvataggio…",
     "cancel": "Annulla"
   },
   "loginPolicy": {
@@ -5961,7 +5923,6 @@
       "editTitle": "Modifica principal di servizio",
       "createTitle": "Nuovo principal di servizio",
       "cancel": "Annulla",
-      "save": "Salva",
       "name": "Nome",
       "description": "Descrizione",
       "roles": "Ruoli",

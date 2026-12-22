@@ -95,7 +95,6 @@
         "noKindOptions": "Nenhum registro utilizável desse tipo foi encontrado na organização conectada.",
         "realmIdLabel": "ID do reino",
         "saveMapping": "Salvar mapeamento",
-        "saving": "A guardar…",
         "selectPlaceholder": "Selecione {{field}}..."
       },
       "manager": {
@@ -748,7 +747,6 @@
           "saveFailed": "Não foi possível salvar o agendamento.",
           "saved": "Agendamento salvo.",
           "savedPending": "Configuração salva. O agendamento será atualizado na próxima reconciliação do worker.",
-          "saving": "Salvando…",
           "title": "Sincronização automática"
         },
         "sideRail": {
@@ -873,7 +871,6 @@
           "runInitialSync": "Execute a sincronização inicial",
           "runInitialSyncRunning": "Iniciando a sincronização inicial…",
           "saveFieldSync": "Salvar controles de sincronização de campo",
-          "savingFieldSync": "Salvando…",
           "syncAll": "Sincronize todos os locatários agora",
           "syncAllStarting": "Começando…"
         },
@@ -1001,7 +998,6 @@
           "save": "Salvar regras",
           "saveFailed": "Não foi possível salvar as regras de campo.",
           "saved": "Regras de campo salvas.",
-          "saving": "Salvando…",
           "title": "Regras de campos"
         },
         "guidedStep": {
@@ -1260,7 +1256,6 @@
       },
       "tenantMapping": {
         "actions": {
-          "cancel": "Cancelar",
           "confirmSelected": "Confirmar mapeamentos selecionados",
           "confirming": "Confirmando…",
           "import": "Importar como novo cliente",
@@ -1351,7 +1346,6 @@
         "invalidPattern": "Expressão regular inválida.",
         "addPattern": "Adicionar padrão",
         "remove": "Remover",
-        "saving": "A guardar…",
         "saveFailed": "Não foi possível guardar o filtro de importação.",
         "broadGroupWarning": "Este filtro inclui ou exclui um grupo abrangente, como Todos os usuários. Verifique o impacto antes de salvar.",
         "deactivateExcludedContacts": "Desativar contatos vinculados excluídos por este filtro",
@@ -1382,9 +1376,7 @@
           "disconnectProviders": "Desconectar provedores do Google",
           "refresh": "Atualizar",
           "resetProviders": "Redefinir provedores do Google",
-          "resetting": "Redefinindo…",
-          "save": "Salvar",
-          "saving": "Salvando…"
+          "resetting": "Redefinindo…"
         },
         "afterSaveNotice": "Depois de salvar, vá para Integrações de e-mail de entrada e calendário e autorize novamente os provedores. Os provedores existentes do Google não são migrados.",
         "consoleLink": "Console do Google Cloud",
@@ -1499,7 +1491,6 @@
           "import": "Importar",
           "importing": "Importando...",
           "save": "Salvar mapeamentos",
-          "saving": "Salvando...",
           "discard": "Descartar"
         },
         "counters": {
@@ -1600,7 +1591,6 @@
           "refresh": "Atualizar empresas",
           "refreshing": "Refrescante...",
           "save": "Salvar mapeamentos",
-          "saving": "Salvando...",
           "discard": "Descartar"
         },
         "counters": {
@@ -1676,8 +1666,7 @@
         },
         "excludeOption": "Não importe",
         "buttons": {
-          "save": "Salvar mapa de layout",
-          "saving": "Salvando..."
+          "save": "Salvar mapa de layout"
         },
         "success": {
           "saved": "Mapa de layout de ativos salvo."
@@ -1812,7 +1801,6 @@
           "suggest": "Sugerir a partir do layout",
           "suggesting": "Sugerindo...",
           "save": "Salvar sincronização de contatos",
-          "saving": "Salvando...",
           "run": "Sincronizar contatos agora",
           "running": "Sincronizando...",
           "clear": "Desvincular",
@@ -1870,7 +1858,6 @@
         },
         "buttons": {
           "save": "Salvar sincronização da base de conhecimento",
-          "saving": "Salvando...",
           "run": "Sincronizar a base de conhecimento agora",
           "running": "Sincronizando...",
           "clear": "Desvincular",
@@ -2031,7 +2018,6 @@
           "boundProfileLabel": "Perfil vinculado",
           "createFirst": "Crie um perfil primeiro",
           "needsAttention": "Precisa de atenção",
-          "saving": "Salvando…",
           "selectProfile": "Selecione um perfil",
           "unbound": "Não vinculado",
           "noCapablePlaceholder": "Nenhum aplicativo ativado"
@@ -2099,8 +2085,6 @@
           "displayName": "Nome de exibição",
           "displayNamePlaceholder": "Inquilino de produção Acme",
           "editTitle": "Editar perfil da Microsoft",
-          "saveChanges": "Salvar alterações",
-          "saving": "Salvando…",
           "setDefault": "Defina este perfil como o perfil padrão da Microsoft",
           "setDefaultHelp": "Os perfis padrão permanecem disponíveis para fluxos de trabalho de gerenciamento de perfis e metadados seguros para migração, e não para roteamento do consumidor.",
           "storedSecretHint": "Segredo armazenado: {{secret}}. Deixe este campo vazio para mantê-lo inalterado.",
@@ -2255,7 +2239,6 @@
           "reconnect": "Reconectar QuickBooks",
           "refresh": "Atualizar",
           "saveCredentials": "Salvar credenciais do QuickBooks",
-          "saving": "Salvando…",
           "retryDisconnect": "Tentar desconectar novamente",
           "forceFinalizeDisconnect": "Finalizar à força"
         },
@@ -2420,7 +2403,6 @@
         "depositAccount": "Conta de Depósito",
         "makeDefault": "Tornar padrão",
         "noDefault": "Sem padrão",
-        "saving": "Salvando…",
         "undepositedFunds": "Fundos não depositados (padrão)",
         "catalogLoadError": "Falha ao carregar as opções de configuração da sincronização com o QuickBooks.",
         "healthCardTitleProvider": "Status de sincronização do {{provider}}",
@@ -2548,8 +2530,7 @@
           "moveUp": "Mover para cima",
           "savePolling": "Salvar configurações de consulta",
           "saveRule": "Salvar regra",
-          "saveWindow": "Salvar janela",
-          "saving": "Salvando…"
+          "saveWindow": "Salvar janela"
         },
         "days": {
           "sun": "Dom",
@@ -2772,7 +2753,6 @@
           "clientSecretPlaceholder": "Insira o segredo do seu cliente NinjaOne",
           "clientSecretUpdatePlaceholder": "Insira o novo segredo para atualizar",
           "secretMaskedLabel": "Segredo",
-          "saving": "Salvando...",
           "save": "Salvar credenciais"
         },
         "region": {
@@ -2883,8 +2863,6 @@
           "ingestSoftware": "Ingerir software",
           "ingesting": "Ingerindo...",
           "refresh": "Atualizar",
-          "save": "Salvar",
-          "saving": "Salvando...",
           "syncAlerts": "Alertas de sincronização",
           "syncClients": "Sincronizar clientes",
           "syncDevices": "Sincronizar dispositivos",
@@ -3129,8 +3107,6 @@
         "actions": {
           "disconnect": "Desconectar",
           "refresh": "Atualizar",
-          "saving": "Salvando...",
-          "save": "Salvar",
           "testing": "Testando...",
           "testConnection": "Testar conexão",
           "disconnecting": "Desconectando...",
@@ -3597,8 +3573,7 @@
           "ingestEscalationsHelp": "As escalações usam as mesmas configurações de quadro, categoria, mapeamento de prioridades e fechamento automático dos incidentes. Uma escalação que abrange várias organizações cria um ticket por organização.",
           "closedStatus": "Status de encerramento",
           "selectStatus": "Selecionar status",
-          "save": "Salvar configuração de roteamento",
-          "saving": "Salvando…"
+          "save": "Salvar configuração de roteamento"
         },
         "messages": {
           "connected": "Conectado à conta da Huntress \"{{account}}\". Conclua a configuração de roteamento abaixo para iniciar a criação de tickets.",
@@ -3664,8 +3639,7 @@
         "lastAnySyncNever": "Nenhuma sincronização de dispositivos de qualquer tipo foi executada ainda.",
         "lastSyncError": "A última sincronização falhou: {{error}}",
         "actions": {
-          "save": "Salvar programação de sincronização",
-          "saving": "Salvando..."
+          "save": "Salvar programação de sincronização"
         },
         "success": {
           "saved": "Programação de sincronização de dispositivos salva. O agendador a aplica em alguns minutos."
@@ -3966,7 +3940,6 @@
           "resetChallenge": "Redefinir desafio",
           "revoke": "Revogar",
           "saveDomains": "Salvar domínios",
-          "saving": "Salvando…",
           "verify": "Verificar"
         },
         "addDomainLabel": "Adicionar domínio de login",
@@ -4054,9 +4027,7 @@
             "description": "Permita ações rápidas de resposta visíveis ao cliente.",
             "label": "Responder ao contato"
           },
-          "saveChanges": "Salvar alterações",
           "saveDraft": "Salvar rascunho",
-          "saving": "Salvando...",
           "teamsActive": "Equipes ativas",
           "changeStatus": {
             "label": "Alterar status",
@@ -4697,7 +4668,6 @@
           "reconnect": "Reconectar o Xero",
           "refresh": "Atualizar",
           "saveCredentials": "Salvar credenciais Xero",
-          "saving": "Salvando…",
           "retryDisconnect": "Tentar desconectar novamente",
           "forceFinalizeDisconnect": "Finalizar à força",
           "replaceCredentials": "Substituir credenciais"

@@ -88,7 +88,7 @@ export function CustomThemeMock({ tokens, highlight, onHighlight }: CustomThemeM
                 className="rounded px-2 py-1 text-xs font-medium text-white"
                 {...paint('primary', { backgroundColor: tokens.primary })}
               >
-                {t('appearance.custom.mock.primaryAction', { defaultValue: 'Save' })}
+                {t('common:actions.save')}
               </span>
               <span
                 className="rounded px-2 py-1 text-xs font-medium text-white"

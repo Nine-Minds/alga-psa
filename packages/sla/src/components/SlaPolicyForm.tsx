@@ -1265,9 +1265,9 @@ export function SlaPolicyForm({ policyId, boards, onSave, onCancel }: SlaPolicyF
           disabled={isSaving}
         >
           {isSaving
-            ? t('sla.policyForm.actions.saving', { defaultValue: 'Saving...' })
+            ? t('common:actions.saving')
             : isEditMode
-              ? t('sla.policyForm.actions.saveChanges', { defaultValue: 'Save Changes' })
+              ? t('common:actions.saveChanges')
               : t('sla.policyForm.actions.create', { defaultValue: 'Create Policy' })}
         </Button>
       </div>

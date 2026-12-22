@@ -511,7 +511,7 @@ export function ImapProviderForm({
         </Button>
         <Button id="imap-provider-submit-btn" type="submit" disabled={loading}>
           {loading
-            ? t('forms.common.actions.saving', { defaultValue: 'Saving...' })
+            ? t('common:actions.saving')
             : isEditing
             ? t('forms.common.actions.updateProvider', { defaultValue: 'Update Provider' })
             : t('forms.common.actions.createProvider', { defaultValue: 'Create Provider' })}

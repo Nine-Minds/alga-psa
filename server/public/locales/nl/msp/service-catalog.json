@@ -264,7 +264,6 @@
     },
     "actions": {
       "cancel": "Annuleren",
-      "saving": "Opslaan...",
       "save": "Configuratie opslaan"
     },
     "title": "Serviceconfiguratie",
@@ -393,7 +392,6 @@
       "unlimited": "Onbeperkt"
     },
     "actions": {
-      "saving": "Opslaan...",
       "addTier": "Niveau toevoegen",
       "save": "Tariefniveaus opslaan"
     },
@@ -428,7 +426,6 @@
       "save": "Kan belastinginstellingen niet opslaan"
     },
     "actions": {
-      "saving": "Opslaan...",
       "save": "Belastinginstellingen opslaan"
     },
     "title": "Belastinginstellingen",

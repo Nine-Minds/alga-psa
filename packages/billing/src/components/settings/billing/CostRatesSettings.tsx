@@ -4,6 +4,7 @@ import React from 'react';
 import { AlertTriangle, Pencil, Plus, Trash2 } from 'lucide-react';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 import { Dialog, DialogContent, DialogDescription, DialogFooter } from '@alga-psa/ui/components/Dialog';
@@ -432,14 +433,16 @@ export default function CostRatesSettings(): React.JSX.Element {
         draggable={false}
         footer={(
           <DialogFooter className="mt-0">
-            <Button id="cancel-cost-rate" variant="outline" onClick={() => setIsRateDialogOpen(false)}>
-              {t('costRates.actions.cancel', { defaultValue: 'Cancel' })}
-            </Button>
-            <Button id="save-cost-rate" onClick={submitRate} disabled={saving || !form.costRate || !form.effectiveFrom}>
-              {saving
-                ? t('costRates.actions.saving', { defaultValue: 'Saving...' })
-                : t('costRates.actions.save', { defaultValue: 'Save' })}
-            </Button>
+            <FormActions
+              id="cost-rate"
+              cancelId="cancel-cost-rate"
+              saveId="save-cost-rate"
+              mode={form.rateId ? 'edit' : 'create'}
+              isSaving={saving}
+              saveDisabled={!form.costRate || !form.effectiveFrom}
+              onCancel={() => setIsRateDialogOpen(false)}
+              onSave={submitRate}
+            />
           </DialogFooter>
         )}
       >

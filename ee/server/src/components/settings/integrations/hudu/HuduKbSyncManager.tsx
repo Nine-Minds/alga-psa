@@ -453,7 +453,7 @@ export default function HuduKbSyncManager() {
           <Button id="hudu-kb-sync-save-btn" size="sm" onClick={handleSave} disabled={busy}>
             <Save className="mr-2 h-4 w-4" />
             {isSaving
-              ? t('integrations.hudu.kbSync.buttons.saving', { defaultValue: 'Saving...' })
+              ? t('common:actions.saving')
               : t('integrations.hudu.kbSync.buttons.save', { defaultValue: 'Save knowledge base sync' })}
           </Button>
         </div>

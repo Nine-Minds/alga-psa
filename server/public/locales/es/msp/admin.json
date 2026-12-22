@@ -1,8 +1,6 @@
 {
   "common": {
     "actions": {
-      "save": "Guardar configuración",
-      "saving": "Guardando...",
       "reset": "Restablecer",
       "refresh": "Actualizar",
       "close": "Cerrar",
@@ -561,8 +559,7 @@
       "groupEmpty": "No hay asignaciones de {{target}}.",
       "statusActions": {
         "disable": "Deshabilitar",
-        "enable": "Habilitar",
-        "saving": "Guardando..."
+        "enable": "Habilitar"
       },
       "statusLabels": {
         "active": "activa",
@@ -676,7 +673,6 @@
       "empty": "Sin clientes. A un usuario con la cartera vacía se le deniega todo lo que cubre una regla de cartera de clientes.",
       "removeClient": "Quitar {{client}}",
       "save": "Guardar cartera",
-      "saving": "Guardando...",
       "saved": "Cartera de clientes guardada.",
       "errors": {
         "load": "No se pudo cargar la cartera de clientes.",

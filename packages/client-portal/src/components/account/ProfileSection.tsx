@@ -3,7 +3,7 @@
 import { Card } from "@alga-psa/ui/components/Card";
 import { Input } from "@alga-psa/ui/components/Input";
 import { TextArea } from "@alga-psa/ui/components/TextArea";
-import { Button } from "@alga-psa/ui/components/Button";
+import { FormActions } from "@alga-psa/ui/components/FormActions";
 import { useState, useEffect } from 'react';
 import { getClientProfile, updateClientProfile, type IClientProfile } from "@alga-psa/client-portal/actions";
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -23,7 +23,6 @@ const isReturnedActionError = (
 
 export default function ProfileSection() {
   const { t: tProfile } = useTranslation('client-portal');
-  const { t: tCommon } = useTranslation('common');
   const [profile, setProfile] = useState<IClientProfile>({
     name: '',
     email: '',
@@ -260,17 +259,7 @@ export default function ProfileSection() {
             <p className="text-sm text-green-500">{successMessage}</p>
           )}
 
-          <div className="flex justify-end">
-            <Button
-              id="save-profile-button"
-              type="submit"
-              disabled={isSaving}
-            >
-              {isSaving
-                ? tCommon('status.saving', 'Saving...')
-                : tProfile('profile.actions.save', 'Save Changes')}
-            </Button>
-          </div>
+          <FormActions id="profile" saveId="save-profile-button" mode="edit" isSaving={isSaving} />
         </div>
       </Card>
     </form>

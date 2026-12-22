@@ -92,7 +92,6 @@
       },
       "actions": {
         "create": "Vorlage erstellen",
-        "save": "Änderungen speichern",
         "delete": "Vorlage löschen"
       },
       "delete": {
@@ -176,7 +175,6 @@
       },
       "actions": {
         "create": "Auslöser erstellen",
-        "save": "Änderungen speichern",
         "delete": "Auslöser löschen"
       },
       "noTemplates": "Erstellen Sie eine Umfragevorlage, bevor Sie Auslöser hinzufügen.",

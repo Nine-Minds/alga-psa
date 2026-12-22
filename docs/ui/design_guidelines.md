@@ -126,11 +126,73 @@ purchase, platform notices, the equipment sheet. Without `href` or `onBack` it
 goes one step back in the browser history.
 
 **Page header.** Title on the left, optional subtitle under it, actions
-right-aligned in the same row with the primary action last.
+right-aligned in the same row with the primary action last. On a narrow screen the
+actions drop under the title.
+
+Use `PageHeader` from `@alga-psa/ui/components/PageHeader`. It renders the page's
+only `<h1>`, in one size on every screen.
+
+```tsx
+<PageHeader
+  className="mb-6"
+  back={<BackNav href="/msp/assets/licenses" backTo="licenses" />}
+  title={license.name}
+  badges={<Badge variant="success">{t('status.active')}</Badge>}
+  subtitle={license.client_name}
+  actions={<Button id="license-edit" variant="outline">{t('actions.edit')}</Button>}
+/>
+```
+
+| Prop | Meaning |
+|---|---|
+| `back` | The `BackNav` of the page, shown above the title. |
+| `title` | The text of the `<h1>`. No icon beside it. |
+| `badges` | Status badges beside the title. They stay outside the `<h1>`, so they are not part of the page's name. |
+| `subtitle` | One grey line under the title. Rendered inside a `<p>`, so pass text and inline elements only. |
+| `actions` | Buttons and view controls, in reading order: destructive action, controls, secondary buttons, primary button. |
+| `id`, `titleId`, `className` | Stable ids for the header and the `<h1>`, and spacing. The look is not configurable. |
+
+`ListPageHeading` is a `PageHeader` with the spacing of the ticket list.
 
 **Save actions.** "Save" when creating an entry, "Save changes" when editing one,
 "Saving…" (the single ellipsis character) while pending. Sentence case. Cancel
 sits to the left of the primary button.
+
+Use `FormActions` from `@alga-psa/ui/components/FormActions`. It holds the Cancel
+and primary buttons of a form, a dialog or a settings card, right-aligned, and
+takes the labels from `common:actions.*`.
+
+```tsx
+<FormActions
+  id="tax-rate-dialog"
+  mode={taxRate ? 'edit' : 'create'}
+  isSaving={isSaving}
+  saveDisabled={!name.trim()}
+  onCancel={onClose}
+/>
+```
+
+| Prop | Meaning |
+|---|---|
+| `mode` | `create` reads "Save", `edit` reads "Save changes". |
+| `id` | Gives the buttons the ids `${id}-cancel` and `${id}-save`. `cancelId` and `saveId` keep an id that tests or automation already use. |
+| `isSaving` | The primary button reads "Saving…" and both buttons are disabled. |
+| `saveDisabled` | Any other reason the entry cannot be saved yet. |
+| `onCancel` | Without it the row holds only the primary button. |
+| `onSave` | Runs a callback. Without it the primary button submits the surrounding form, or the one whose id is in `form`. |
+| `children` | Extra buttons, placed before Cancel: "Delete", "Save as draft". |
+| `size`, `className` | `sm` for compact panels, and spacing. The look is not configurable. |
+
+- **In-place editors say "Save".** A field, comment or table row that turns into an
+  input where it stands keeps the short label, even though it edits an existing
+  value. It is the one exception to "Save changes". Such editors may keep their own
+  small buttons, with `common:actions.save`. The order does not change: Cancel sits
+  left of Save.
+- **Buttons that name the action keep their text:** "Create ticket", "Add charge",
+  "Save as draft". Use one when a plain "Save" would not say what happens. Their
+  pending text is still `common:actions.saving`.
+- **A row `FormActions` cannot hold** (icons, a "\*" for unsaved changes, more than one
+  primary action) keeps its own buttons and uses `common:actions.*` for the labels.
 
 **Breadcrumbs.** Every crumb except the current page is a link. A nav group with
 no page of its own links to the group's first page.
@@ -144,7 +206,7 @@ ratchets' own tests.
 | Check | Counts | Use instead | Baseline |
 |---|---|---|---|
 | `custom-rules/ui-back-nav` | A button or link holding an `ArrowLeft` icon, a typed "←", a `common:backTo.*` label, or a `ChevronLeft` whose text or id says "back"; any `<BackButton>` | `BackNav` | per file, `eslint-plugin-custom-rules/ui-chrome-baseline.json` |
-| `custom-rules/ui-page-heading` | `<h1>` | `ListPageHeading` | same file |
+| `custom-rules/ui-page-heading` | `<h1>` | `PageHeader` | same file |
 | `custom-rules/ui-raw-button` | `<button>` | `Button` | same file |
 | `tools/i18n/check-chrome-labels.cjs` | English values outside `common.json` that read "Save", "Save changes", "Saving…" or "Cancel", start with the word "Back", or contain "←" (any letter case) | `common:actions.*` | per namespace, `tools/i18n/chrome-labels-baseline.json` |
 
@@ -165,10 +227,8 @@ rules skip `packages/ui`, `packages/ui-kit`, tests and stories.
 
 The shared controls do not meet every rule yet. The series in
 [the consolidation plan](../plans/2026-12-19-page-chrome-consolidation.md) closes
-these gaps:
+this gap:
 
-- `common:actions.saving` is "Saving..." and `common:actions.saveChanges` is
-  "Save Changes". Use the keys anyway; their values change in card 4.
 - The header renders nav-group breadcrumbs as plain text. Card 5.
 
 ## Voice and microcopy

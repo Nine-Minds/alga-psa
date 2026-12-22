@@ -494,7 +494,6 @@
   "marketing": {
     "dialogs": {
       "cancel": "Cancelar",
-      "save": "Guardar",
       "create": "Crear"
     },
     "actions": {
@@ -967,7 +966,6 @@
       "assignedTo": "Asignado a",
       "timeMinutes": "Tiempo a registrar (minutos)",
       "timeFromCall": "Rellenado a partir de la llamada. Indique 0 para no registrar tiempo.",
-      "save": "Guardar",
       "saveAndClose": "Guardar y cerrar",
       "saveFailed": "No se ha podido guardar la llamada.",
       "ticketExists": "El ticket {{number}} está guardado: pulse Guardar para completar el resto.",

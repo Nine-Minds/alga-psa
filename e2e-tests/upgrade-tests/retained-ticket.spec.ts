@@ -32,7 +32,7 @@ test('upgraded tenants retain ticket writes and reject other-tenant record acces
           const [request] = await Promise.all([
             page.waitForRequest(request => request.method() === 'POST' && Boolean(request.headers()['next-action'])
               && Boolean(request.postData()?.includes(ticket.ticket_id)) && Boolean(request.postData()?.includes(title))),
-            page.getByRole('button', { name: /^Save Changes/ }).click(),
+            page.getByRole('button', { name: /^Save changes/i }).click(),
           ]);
           await expect.poll(async () => (await db('tickets').where({ tenant: actor.tenant, ticket_id: ticket.ticket_id }).first()).title).toBe(title);
           await page.reload();

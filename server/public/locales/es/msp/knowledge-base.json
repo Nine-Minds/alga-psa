@@ -142,9 +142,7 @@
       "publish": "Publicar",
       "archive": "Archivar",
       "saveMetadata": "Guardar metadatos",
-      "saving": "Guardando...",
-      "delete": "Eliminar permanentemente",
-      "saveContent": "Guardar"
+      "delete": "Eliminar permanentemente"
     },
     "feedback": {
       "permissionDenied": "Permiso denegado",

@@ -53,9 +53,7 @@
     "rename": {
       "dialogTitle": "Hernoem gesprek",
       "inputLabel": "Gesprekstitel",
-      "inputPlaceholder": "Voer die gesprekstitel in",
-      "cancel": "Kanselleer",
-      "save": "Stoor"
+      "inputPlaceholder": "Voer die gesprekstitel in"
     }
   },
   "chat": {

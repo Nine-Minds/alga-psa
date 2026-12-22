@@ -726,7 +726,7 @@ const TicketProperties: React.FC<TicketPropertiesProps> = ({
                       }}
                       disabled={isFieldFrozen('contact_name_id')}
                     >
-                      {t('actions.save', 'Save')}
+                      {t('common:actions.save')}
                     </Button>
                   </div>
                 </div>
@@ -874,7 +874,7 @@ const TicketProperties: React.FC<TicketPropertiesProps> = ({
                       }}
                       disabled={isFieldFrozen('client_id')}
                     >
-                      {t('actions.save', 'Save')}
+                      {t('common:actions.save')}
                     </Button>
                   </div>
                 </div>
@@ -978,7 +978,7 @@ const TicketProperties: React.FC<TicketPropertiesProps> = ({
                         }}
                         disabled={isFieldFrozen('location_id')}
                       >
-                        {t('actions.save', 'Save')}
+                        {t('common:actions.save')}
                       </Button>
                     </div>
                   </div>

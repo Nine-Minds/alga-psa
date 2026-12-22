@@ -411,8 +411,7 @@
       },
       "actions": {
         "save": "Enregistrer les heures des utilisateurs",
-        "retry": "Réessayer",
-        "saving": "Enregistrement..."
+        "retry": "Réessayer"
       },
       "feedback": {
         "selectUserError": "Veuillez sélectionner un utilisateur",
@@ -572,8 +571,6 @@
         "placeholder": "00000000-0000-0000-0000-000000000000"
       },
       "actions": {
-        "save": "Enregistrer",
-        "saving": "Enregistrement...",
         "verify": "Vérifier",
         "verifying": "Vérification...",
         "openRunbook": "Ouvrir le runbook de configuration"
@@ -639,7 +636,6 @@
     "actions": {
       "cancel": "Annuler",
       "close": "Fermer",
-      "save": "Sauvegarder",
       "delete": "Supprimer l'entrée"
     },
     "workItem": {
@@ -840,9 +836,7 @@
       "description": "Disponibilité indique seulement quand vous êtes occupé. Voir les détails affiche vos entrées, sauf les entrées privées. Modifier permet en plus d'ajouter et de modifier des entrées pour vous."
     },
     "actions": {
-      "cancel": "Annuler",
-      "saving": "Enregistrement...",
-      "save": "Enregistrer"
+      "cancel": "Annuler"
     },
     "settings": {
       "title": "Partage du calendrier",

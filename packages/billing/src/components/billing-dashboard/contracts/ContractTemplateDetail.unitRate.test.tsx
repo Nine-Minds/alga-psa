@@ -253,7 +253,7 @@ describe('ContractTemplateDetail per-seat unit rate (template currency)', () => 
     expect(wrapper.textContent).toContain('€');
 
     fireEvent.change(input, { target: { value: '200.00' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
 
     await vi.waitFor(() => expect(updateContractLineRateMock).toHaveBeenCalled());
     expect(updateContractLineRateMock).toHaveBeenCalledWith('template-1', 'line-1', 20000, 'arrears', null);
@@ -276,7 +276,7 @@ describe('ContractTemplateDetail per-seat unit rate (template currency)', () => 
     const input = document.getElementById('contract-line-rate') as HTMLInputElement;
     expect(input.value).toBe('10000');
     fireEvent.change(input, { target: { value: '300' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
     await vi.waitFor(() => expect(updateContractLineRateMock).toHaveBeenCalled());
     expect(updateContractLineRateMock).toHaveBeenCalledWith('template-1', 'line-1', 300, 'arrears', null);
   });
@@ -367,7 +367,7 @@ describe('ContractTemplateDetail per-seat unit rate (template currency)', () => 
     fireEvent.click(prorationSwitch);
     expect(prorationSwitch).toHaveAttribute('aria-checked', 'true');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
 
     await vi.waitFor(() => expect(updateContractLineMock).toHaveBeenCalled());
     expect(updateContractLineMock).toHaveBeenCalledWith('line-1', {

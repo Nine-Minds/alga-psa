@@ -197,8 +197,7 @@
       "commentPlaceholder": "Indiquez à votre prestataire pourquoi vous refusez (facultatif)",
       "confirmAccept": "Accepter l'équipement",
       "confirmDecline": "Refuser l'équipement",
-      "cancel": "Annuler",
-      "saving": "Enregistrement…"
+      "cancel": "Annuler"
     },
     "toast": {
       "accepted": "Merci, vous avez accepté cet équipement.",
@@ -839,8 +838,6 @@
       "unreadCount_many": "{{count}} notifications non lues"
     },
     "actions": {
-      "save": "Enregistrer les modifications",
-      "cancel": "Annuler",
       "edit": "Modifier le profil",
       "uploadPhoto": "Téléverser une photo",
       "removePhoto": "Retirer la photo"
@@ -1017,7 +1014,6 @@
       }
     },
     "messages": {
-      "saveChanges": "Enregistrer les modifications",
       "failedToLoad": "Échec du chargement des informations du compte",
       "updateSuccess": "Paramètres de l'entreprise mis à jour avec succès",
       "userAdded": "Utilisateur ajouté avec succès",

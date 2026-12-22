@@ -386,7 +386,6 @@
     "uploadFile": "Subir archivo",
     "changeStatus": "Cambiar estado",
     "confirmStatusChange": "¿Seguro que deseas cambiar el estado de este ticket?",
-    "save": "Guardar",
     "cancel": "Cancelar",
     "delete": "Eliminar",
     "confirm": "Confirmar",
@@ -544,7 +543,6 @@
     "typeComment": "Escriba su comentario aquí...",
     "submit": "Enviar",
     "cancel": "Cancelar",
-    "save": "Guardar",
     "edit": "Editar",
     "delete": "Eliminar",
     "reply": "Responder",
@@ -595,6 +593,7 @@
     "ccBcc": "Cc/Cco",
     "cc": "Cc",
     "bcc": "Cco",
+    "sentTo": "Enviado a",
     "ccBccInvalid": "Corrige las direcciones resaltadas antes de enviar.",
     "ccBccTooMany": "Como máximo se pueden copiar {{max}} destinatarios Cc y Cco en un comentario.",
     "ccBccNotSentOnInternal": "Cc y Cco no se envían con una nota interna. Desactiva Interna para usarlos.",
@@ -1312,8 +1311,6 @@
   "info": {
     "saveTitle": "Guardar título",
     "editTitle": "Editar título",
-    "saveChanges": "Guardar cambios",
-    "saving": "Guardando...",
     "unsavedChanges": "Tiene cambios sin guardar. Haga clic en \"Guardar cambios\" para aplicarlos.",
     "saveSuccess": "¡Cambios guardados correctamente!",
     "discardChangesTitle": "Descartar cambios",
@@ -1542,7 +1539,6 @@
       "displayInSeparateColumn": "Mostrar en una columna independiente",
       "saveSuccess": "Configuración de visualización del ticket guardada",
       "saveFailed": "No se pudo guardar la configuración de visualización",
-      "saving": "Guardando…",
       "preferencesTitle": "Preferencias de visualización de tickets",
       "preferencesDescription": "Configure cómo el panel de tickets muestra las columnas y las marcas de tiempo para su equipo.",
       "columnsTitle": "Columnas de la lista de tickets",
@@ -2414,7 +2410,6 @@
       "selectOrChangeContact": "Seleccionar o cambiar contacto",
       "clearContact": "Quitar contacto",
       "cancel": "Cancelar",
-      "save": "Guardar",
       "addContact": "Agregar contacto",
       "setClientToAddContact": "Primero seleccione un cliente para agregar un contacto",
       "logInteraction": "Registrar llamada o correo",
@@ -2564,7 +2559,6 @@
       "edit": "Editar",
       "remove": "Eliminar",
       "cancel": "Cancelar",
-      "save": "Guardar",
       "menu": "Acciones del vínculo",
       "openRecord": "Abrir registro externo"
     },
@@ -2667,8 +2661,6 @@
     "actions": {
       "done": "Listo",
       "cancel": "Cancelar",
-      "saving": "Guardando…",
-      "save": "Guardar",
       "pause": "Pausar",
       "resume": "Reanudar",
       "archive": "Archivar"
@@ -3118,8 +3110,6 @@
       "newTitle": "Nueva plantilla de ticket",
       "created": "Plantilla creada",
       "saved": "Plantilla guardada",
-      "saving": "Guardando…",
-      "save": "Guardar",
       "fromTicket": "Rellenado desde el ticket #{{number}}. No se guarda nada hasta que haga clic en Guardar.",
       "inlineImages": "La descripción contiene imágenes que pertenecen al ticket de origen. Pueden dejar de mostrarse si ese ticket se elimina. Quítelas o vuelva a subirlas si la plantilla debe sobrevivir al ticket.",
       "viewOnly": "Puede ver esta plantilla pero no modificarla.",
@@ -3266,8 +3256,6 @@
     "loading": "Cargando…",
     "editor": {
       "newTitle": "Nueva respuesta predefinida",
-      "save": "Guardar",
-      "saving": "Guardando…",
       "saved": "Respuesta predefinida guardada",
       "created": "Respuesta predefinida creada",
       "viewOnly": "Puede ver esta respuesta predefinida, pero no modificarla."
@@ -3643,7 +3631,6 @@
   },
   "chargeEdit": {
     "title": "Editar cargo del ticket",
-    "save": "Guardar cambios",
     "edit": "Editar cargo",
     "errors": {
       "save": "No se pudo guardar este cargo. Inténtelo de nuevo.",

@@ -114,7 +114,7 @@ export default function CoManagedTicketHandbackComposer({ targets, idPrefix = 'c
         <div className="flex gap-2">
           {!outcome ? (
             <Button id={`${idPrefix}-submit`} type="submit" disabled={busy || !targets.length || (!uncertain && !note.trim())}>
-              {busy ? t('coManaged.ticket.saving', 'Saving…') : uncertain ? t('coManaged.ticket.retry', 'Retry') : t('coManaged.ticket.handback', 'Return to customer IT')}
+              {busy ? t('common:actions.saving') : uncertain ? t('coManaged.ticket.retry', 'Retry') : t('coManaged.ticket.handback', 'Return to customer IT')}
             </Button>
           ) : (
             <Button id={`${idPrefix}-done`} type="button" onClick={onDone}>{t('coManaged.queue.bulkHandback.done', 'Done')}</Button>

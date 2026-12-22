@@ -3,9 +3,7 @@
     "back": "Retour",
     "cancel": "Annuler",
     "delete": "Supprimer",
-    "edit": "Modifier",
-    "save": "Enregistrer",
-    "saveChanges": "Enregistrer les modifications"
+    "edit": "Modifier"
   },
   "opportunities": {
     "board": {
@@ -585,7 +583,6 @@
       "sourcesLoading": "Chargement des sources…",
       "addSource": "Ajouter une source",
       "noSourcesAvailable": "Aucune autre interaction ni aucun autre document sur cette affaire",
-      "save": "Enregistrer",
       "editEvidence": "Modifier les preuves",
       "addEvidence": "Ajouter une preuve"
     }

@@ -724,7 +724,6 @@
     "toolbar": {
       "newWorkflow": "Nouveau workflow",
       "saveDraft": "Enregistrer le brouillon",
-      "saving": "Enregistrement...",
       "publish": "Publier",
       "publishing": "Publication...",
       "run": "Exécuter",
@@ -838,7 +837,6 @@
       "statusAgeRepeatEvery": "Répéter tous les (jours)",
       "statusAgeNoActivity": "Uniquement s'il n'y a eu aucune activité (commentaires ou modifications par des personnes) pendant cette durée",
       "statusAgeSummary": "S'exécute chaque jour à {{time}} ({{timezone}}) pour chaque ticket resté dans le statut choisi pendant le nombre de jours défini",
-      "saving": "Enregistrement...",
       "saveSettings": "Enregistrer les paramètres"
     },
     "stepPanel": {
@@ -2364,7 +2362,6 @@
     },
     "actions": {
       "replay": "Rejouer",
-      "cancel": "Annuler",
       "refresh": "Actualiser"
     },
     "status": {
@@ -2561,8 +2558,6 @@
       "resume": "Reprendre",
       "delete": "Supprimer",
       "cancel": "Annuler",
-      "saving": "Enregistrement…",
-      "saveChanges": "Enregistrer les modifications",
       "create": "Créer une planification",
       "rowMenu": "Actions de planification pour {{name}}"
     },
