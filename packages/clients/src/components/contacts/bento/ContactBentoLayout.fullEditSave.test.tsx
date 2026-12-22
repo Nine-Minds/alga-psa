@@ -41,6 +41,9 @@ vi.mock('@alga-psa/clients/actions', () => ({
   getContactPortalSummary: hoisted.getContactPortalSummary,
   getInteractionsForEntity: vi.fn().mockResolvedValue([]),
 }));
+vi.mock('@alga-psa/auth/actions', () => ({
+  checkCurrentUserPermission: vi.fn().mockResolvedValue(true),
+}));
 vi.mock('@alga-psa/tags/components', () => ({ TagManager: () => null }));
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), back: vi.fn() }),
@@ -61,6 +64,7 @@ vi.mock('../ContactPortalTab', () => ({
   ),
 }));
 vi.mock('../ContactCredentialsSection', () => ({ ContactCredentialsSection: () => null }));
+vi.mock('../ContactAvatarUpload', () => ({ default: () => null }));
 vi.mock('../ContactDetailsEdit', () => ({ default: () => null }));
 
 const contact: any = {
@@ -88,6 +92,7 @@ describe('ContactBentoLayout full edit save', () => {
         contact={contact}
         clientName="Triage Co"
         quickView
+        canUpdateContact
         onChangesSaved={onChangesSaved}
         onContactUpdated={onContactUpdated}
       />,
@@ -151,7 +156,7 @@ describe('ContactBentoLayout full edit save', () => {
   });
 
   it('shows the supplied client name without a lookup', () => {
-    render(<ContactBentoLayout contact={contact} clientName="Triage Co" quickView />);
+    render(<ContactBentoLayout contact={contact} clientName="Triage Co" quickView canUpdateContact />);
     expect(screen.getByText('Triage Co')).toBeInTheDocument();
     expect(hoisted.getClientById).not.toHaveBeenCalled();
   });
@@ -164,7 +169,7 @@ describe('ContactBentoLayout full edit save', () => {
   });
 
   it('re-resolves the name when a save moves the contact to another client', async () => {
-    render(<ContactBentoLayout contact={contact} clientName="Triage Co" quickView />);
+    render(<ContactBentoLayout contact={contact} clientName="Triage Co" quickView canUpdateContact />);
     fireEvent.click(screen.getAllByRole('button', { name: /edit contact/i })[0]);
     const drawerElement = hoisted.openDrawer.mock.calls[0][0] as React.ReactElement<any>;
     hoisted.getClientById.mockResolvedValue({ client_id: 'life-id', client_name: 'Life Landscaping' });
