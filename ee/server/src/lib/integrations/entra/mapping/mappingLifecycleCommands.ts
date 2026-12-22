@@ -16,6 +16,7 @@ import { normalizeSnapshotId } from '../snapshot/helpers';
 import { applyEntraMappingRetirementLinkExclusionInTrx } from '../sync/contactLifecycleTransitions';
 import {
   executeEntraContactTransferWithDb,
+  preflightEntraContactTransferDestinationInTrx,
   type EntraContactTransferAmbiguousResult,
   type EntraContactTransferAppliedResult,
 } from '../sync/contactTransferCommand';
@@ -28,9 +29,11 @@ import { isEntraSharedDirectoryWritesEnabled } from './sharedDirectoryCapability
 import {
   EntraMappingReconciliationRequiredError,
   EntraMappingRevisionConflictError,
+  EntraMappingTransferAmbiguousError,
   EntraMappingValidationError,
   hasPositivePartitionSelector,
   type EntraMappingAffectedLink,
+  type EntraMappingAmbiguousTransferItem,
 } from './validation';
 
 export type EntraUnmapLinkReconciliation =
@@ -788,20 +791,27 @@ export async function unmapEntraMappingWithDb(
       );
     }
 
-    // 2. Re-load all active mapping rows under lock and locate target mappingId.
-    const existingActiveRows = (await db
+    // 2. Re-load and lock all active mapping rows under lock in canonical mapping_id ASC order.
+    const existingActiveQuery = db
       .table('entra_client_tenant_mappings')
       .where({
         managed_tenant_id: targetManagedTenantId,
         is_active: true,
-      })
-      .select([
-        'mapping_id',
-        'managed_tenant_id',
-        'client_id',
-        'mapping_state',
-        'revision',
-      ])) as ActiveMappingDbRow[];
+      });
+    if (typeof existingActiveQuery.orderBy === 'function') {
+      existingActiveQuery.orderBy('mapping_id', 'asc');
+    }
+    const existingActiveRows = (await (
+      typeof existingActiveQuery.forUpdate === 'function'
+        ? existingActiveQuery.forUpdate()
+        : existingActiveQuery
+    ).select([
+      'mapping_id',
+      'managed_tenant_id',
+      'client_id',
+      'mapping_state',
+      'revision',
+    ])) as ActiveMappingDbRow[];
 
     const sourceMapping = existingActiveRows.find(
       (row) =>
@@ -1188,29 +1198,36 @@ export async function remapEntraMappingWithDb(
       );
     }
 
-    // 3. Re-load all active mapping rows under lock and validate sibling invariants.
-    const existingActiveRows = (await db
+    // 3. Re-load and lock all active mapping rows in canonical mapping_id ASC order and validate sibling invariants.
+    const existingActiveQuery = db
       .table('entra_client_tenant_mappings')
       .where({
         managed_tenant_id: targetManagedTenantId,
         is_active: true,
-      })
-      .select([
-        'mapping_id',
-        'managed_tenant_id',
-        'client_id',
-        'mapping_state',
-        'confidence_score',
-        'partition_criteria',
-        'deactivate_excluded_contacts',
-        'revision',
-        'client_portal_entra_provisioning_mode',
-        'client_portal_entitlement_group_id',
-        'client_portal_entitlement_membership_mode',
-        'client_portal_default_role_name',
-        'client_portal_workflow_target',
-        'client_portal_workflow_config',
-      ])) as ActiveMappingDbRow[];
+      });
+    if (typeof existingActiveQuery.orderBy === 'function') {
+      existingActiveQuery.orderBy('mapping_id', 'asc');
+    }
+    const existingActiveRows = (await (
+      typeof existingActiveQuery.forUpdate === 'function'
+        ? existingActiveQuery.forUpdate()
+        : existingActiveQuery
+    ).select([
+      'mapping_id',
+      'managed_tenant_id',
+      'client_id',
+      'mapping_state',
+      'confidence_score',
+      'partition_criteria',
+      'deactivate_excluded_contacts',
+      'revision',
+      'client_portal_entra_provisioning_mode',
+      'client_portal_entitlement_group_id',
+      'client_portal_entitlement_membership_mode',
+      'client_portal_default_role_name',
+      'client_portal_workflow_target',
+      'client_portal_workflow_config',
+    ])) as ActiveMappingDbRow[];
 
     const sourceMapping = existingActiveRows.find(
       (row) =>
@@ -1339,6 +1356,52 @@ export async function remapEntraMappingWithDb(
       });
     }
 
+    // 4b. When transferring links to targetClientId, preflight EVERY link read-only under
+    //     the directory + link locks BEFORE retiring mappingId, inserting newMappingId, or
+    //     mutating clients. Ambiguous matches (2+ local email matches in targetClientId with
+    //     no prior verified history), FOREIGN_OWNER destination conflicts, or missing email
+    //     reject the entire remap atomically so zero active links are ever left on a retired
+    //     mapping.
+    const hydratedTransfers: Array<{ linkRow: ActiveContactLinkDbRow; hydratedUser: EntraSyncUser }> =
+      [];
+    if (linkRows.length > 0 && linkReconciliation === 'transfer_to_target') {
+      const ambiguousLinks: EntraMappingAmbiguousTransferItem[] = [];
+      for (const linkRow of linkRows) {
+        const contact = contactById.get(String(linkRow.contact_name_id));
+        const hydratedUser = hydrateSyncUserFromLinkAndContact(linkRow, contact);
+        hydratedTransfers.push({ linkRow, hydratedUser });
+
+        const preflight = await preflightEntraContactTransferDestinationInTrx(trx, {
+          tenantId: params.tenant,
+          toClientId: targetClientId,
+          user: hydratedUser,
+          actualLinkId: String(linkRow.link_id),
+        });
+
+        if (preflight.status === 'ambiguous') {
+          ambiguousLinks.push({
+            linkId: String(linkRow.link_id),
+            contactNameId: String(linkRow.contact_name_id),
+            entraTenantId: String(linkRow.entra_tenant_id),
+            entraObjectId: String(linkRow.entra_object_id),
+            fullName: contact?.full_name ? String(contact.full_name) : hydratedUser.displayName,
+            email: contact?.email ? String(contact.email) : hydratedUser.email,
+            candidates: preflight.candidates,
+          });
+        }
+      }
+
+      if (ambiguousLinks.length > 0) {
+        throw new EntraMappingTransferAmbiguousError({
+          mappingId,
+          managedTenantId: targetManagedTenantId,
+          sourceClientId,
+          targetClientId,
+          ambiguousLinks,
+        });
+      }
+    }
+
     // 5. Retire old mapping_id and insert a fresh active mapping_id for targetClientId.
     const maxExistingRevision = existingActiveRows.reduce(
       (max, row) => Math.max(max, normalizeRowRevision(row.revision)),
@@ -1425,9 +1488,8 @@ export async function remapEntraMappingWithDb(
 
     if (linkRows.length > 0 && linkReconciliation) {
       if (linkReconciliation === 'transfer_to_target') {
-        for (const linkRow of linkRows) {
+        for (const { linkRow, hydratedUser } of hydratedTransfers) {
           const contact = contactById.get(String(linkRow.contact_name_id));
-          const hydratedUser = hydrateSyncUserFromLinkAndContact(linkRow, contact);
           const transferResult = await executeEntraContactTransferWithDb(trx, {
             tenantId: params.tenant,
             managedTenantId: targetManagedTenantId,
@@ -1441,16 +1503,34 @@ export async function remapEntraMappingWithDb(
             user: hydratedUser,
           });
 
-          if (transferResult.action === 'transferred') {
-            transferredItems.push(transferResult);
-            transitionIds.push(transferResult.transitionId);
-            if (transferResult.sourceDeactivated) {
-              deactivatedContacts += 1;
-            } else {
-              retainedContacts += 1;
-            }
+          if (transferResult.action !== 'transferred') {
+            // Belt-and-suspenders guard: abort the remap transaction so an active link
+            // can never be left stranded on a retired mapping client.
+            throw new EntraMappingTransferAmbiguousError({
+              mappingId,
+              managedTenantId: targetManagedTenantId,
+              sourceClientId,
+              targetClientId,
+              ambiguousLinks: [
+                {
+                  linkId: String(linkRow.link_id),
+                  contactNameId: String(linkRow.contact_name_id),
+                  entraTenantId: String(linkRow.entra_tenant_id),
+                  entraObjectId: String(linkRow.entra_object_id),
+                  fullName: contact?.full_name ? String(contact.full_name) : hydratedUser.displayName,
+                  email: contact?.email ? String(contact.email) : hydratedUser.email,
+                  candidates: transferResult.candidates,
+                },
+              ],
+            });
+          }
+
+          transferredItems.push(transferResult);
+          transitionIds.push(transferResult.transitionId);
+          if (transferResult.sourceDeactivated) {
+            deactivatedContacts += 1;
           } else {
-            ambiguousItems.push(transferResult);
+            retainedContacts += 1;
           }
         }
       } else {

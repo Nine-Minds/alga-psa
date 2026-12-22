@@ -8,6 +8,8 @@ const hoisted = vi.hoisted(() => ({
   createTenantKnexMock: vi.fn(),
   runWithTenantMock: vi.fn(),
   activeMappingsRows: [] as Array<Record<string, unknown>>,
+  managedTenantForUpdateMock: vi.fn(),
+  mappingsWhereInMock: vi.fn(),
   mappingsUpdateMock: vi.fn(async () => 1),
   mappingsInsertMock: vi.fn(async () => [1]),
   clientsUpdateMock: vi.fn(async () => 1),
@@ -48,11 +50,13 @@ import {
   ENTRA_SHARED_DIRECTORY_WRITES_ENABLED,
   EntraMappingConflictError,
   EntraMappingReconciliationRequiredError,
+  EntraMappingTransferAmbiguousError,
   EntraMappingValidationError,
   inspectEntraMappingAffectedLinks,
   inspectEntraMappingAffectedLinksWithDb,
   isEntraMappingConflictError,
   isEntraMappingReconciliationRequiredError,
+  isEntraMappingTransferAmbiguousError,
   isEntraSharedDirectoryWritesEnabled,
   remapEntraMapping,
   remapEntraMappingWithDb,
@@ -62,6 +66,8 @@ import {
 import {
   ENTRA_OWNERSHIP_CONFLICT_REASON,
   dismissEntraQueueItemWithDb,
+  resolveEntraQueueToExistingContactWithDb,
+  resolveEntraQueueToNewContactWithDb,
 } from '@ee/lib/integrations/entra/reconciliationQueueService';
 
 const AUTH_GATE = {
@@ -71,14 +77,33 @@ const AUTH_GATE = {
 };
 
 function makeLegacyUnmapKnex() {
-  const knex = Object.assign(
+  const trx = Object.assign(
     vi.fn((table: string) => {
-      if (table === 'entra_client_tenant_mappings') {
+      if (table === 'entra_managed_tenants') {
+        const chain: any = {
+          forUpdate: vi.fn(() => {
+            hoisted.managedTenantForUpdateMock();
+            return chain;
+          }),
+          first: vi.fn(async () => ({ managed_tenant_id: 'mt-1' })),
+        };
         return withTenantScope({
-          where: vi.fn(() => ({
-            select: vi.fn(async () => hoisted.activeMappingsRows),
-            update: hoisted.mappingsUpdateMock,
-          })),
+          where: vi.fn(() => chain),
+        });
+      }
+      if (table === 'entra_client_tenant_mappings') {
+        const chain: any = {
+          orderBy: vi.fn(() => chain),
+          forUpdate: vi.fn(() => chain),
+          whereIn: vi.fn((col: string, vals: unknown[]) => {
+            hoisted.mappingsWhereInMock(col, vals);
+            return chain;
+          }),
+          select: vi.fn(async () => hoisted.activeMappingsRows),
+          update: hoisted.mappingsUpdateMock,
+        };
+        return withTenantScope({
+          where: vi.fn(() => chain),
           insert: hoisted.mappingsInsertMock,
         });
       }
@@ -96,7 +121,9 @@ function makeLegacyUnmapKnex() {
     }
   ) as any;
 
-  return knex;
+  return Object.assign(trx, {
+    transaction: vi.fn(async (cb: (t: typeof trx) => Promise<unknown>) => cb(trx)),
+  });
 }
 
 describe('S14: Mapping lifecycle commands, validation contracts, obsolete conflict dismissal, and legacy route parity', () => {
@@ -149,6 +176,51 @@ describe('S14: Mapping lifecycle commands, validation contracts, obsolete confli
       expect(isEntraMappingConflictError(error)).toBe(true);
       expect(isEntraMappingReconciliationRequiredError(error)).toBe(true);
       expect(isEntraMappingReconciliationRequiredError(new Error('other'))).toBe(false);
+    });
+
+    it('constructs EntraMappingTransferAmbiguousError as a 409 conflict with structured ambiguousLinks payload', () => {
+      const error = new EntraMappingTransferAmbiguousError({
+        mappingId: 'map-c',
+        managedTenantId: 'mt-1',
+        sourceClientId: 'client-c',
+        targetClientId: 'client-d',
+        ambiguousLinks: [
+          {
+            linkId: 'link-ambig',
+            contactNameId: 'contact-c',
+            entraTenantId: 'entra-1',
+            entraObjectId: 'obj-ambig',
+            fullName: 'Dup Person',
+            email: 'dup@example.test',
+            candidates: [
+              {
+                contactNameId: 'cand-1',
+                clientId: 'client-d',
+                email: 'dup@example.test',
+                fullName: 'Dup One',
+                isInactive: false,
+              },
+              {
+                contactNameId: 'cand-2',
+                clientId: 'client-d',
+                email: 'DUP@example.test',
+                fullName: 'Dup Two',
+                isInactive: false,
+              },
+            ],
+          },
+        ],
+      });
+
+      expect(error).toBeInstanceOf(EntraMappingConflictError);
+      expect(error.status).toBe(409);
+      expect(error.code).toBe('REMAP_TRANSFER_AMBIGUOUS_DESTINATION');
+      expect(error.ambiguousCount).toBe(1);
+      expect(error.ambiguousLinks).toHaveLength(1);
+      expect(error.ambiguousLinks[0].candidates).toHaveLength(2);
+      expect(isEntraMappingConflictError(error)).toBe(true);
+      expect(isEntraMappingTransferAmbiguousError(error)).toBe(true);
+      expect(isEntraMappingTransferAmbiguousError(new Error('other'))).toBe(false);
     });
   });
 
@@ -324,10 +396,11 @@ describe('S14: Mapping lifecycle commands, validation contracts, obsolete confli
       return { knex, queueUpdateMock };
     }
 
-    it('rejects dismissing an ownership_conflict item with 409 OBSOLETE_MAPPING when a competing mappingId was retired', async () => {
+    it('rejects dismissing, resolve-existing, and resolve-new on an ownership_conflict item with 409 OBSOLETE_MAPPING when a competing mappingId was retired', async () => {
       const { knex, queueUpdateMock } = buildOwnershipConflictDismissDb([
         { mapping_id: 'map-b', client_id: 'client-b' },
       ]);
+      const actor = { user_id: 'user-1', user_type: 'internal', tenant: 'tenant-1' } as any;
 
       await expect(
         dismissEntraQueueItemWithDb(knex, {
@@ -340,14 +413,63 @@ describe('S14: Mapping lifecycle commands, validation contracts, obsolete confli
         httpStatus: 409,
       });
 
+      await expect(
+        resolveEntraQueueToExistingContactWithDb(knex, {
+          tenantId: 'tenant-1',
+          queueItemId: 'q-conflict-1',
+          contactNameId: 'contact-b',
+          resolvedBy: 'user-1',
+        })
+      ).rejects.toMatchObject({
+        code: 'OBSOLETE_MAPPING',
+        httpStatus: 409,
+      });
+
+      await expect(
+        resolveEntraQueueToNewContactWithDb(knex, {
+          tenantId: 'tenant-1',
+          queueItemId: 'q-conflict-1',
+          actor,
+          resolvedBy: 'user-1',
+        })
+      ).rejects.toMatchObject({
+        code: 'OBSOLETE_MAPPING',
+        httpStatus: 409,
+      });
+
       expect(queueUpdateMock).not.toHaveBeenCalled();
     });
 
-    it('permits dismissing an ownership_conflict item when all competing mappings remain active', async () => {
+    it('permits dismissing an ownership_conflict item and rejects resolve-existing/resolve-new with 409 UNSUPPORTED_QUEUE_ITEM_REASON when all competing mappings remain active', async () => {
       const { knex, queueUpdateMock } = buildOwnershipConflictDismissDb([
         { mapping_id: 'map-a', client_id: 'client-a' },
         { mapping_id: 'map-b', client_id: 'client-b' },
       ]);
+      const actor = { user_id: 'user-1', user_type: 'internal', tenant: 'tenant-1' } as any;
+
+      await expect(
+        resolveEntraQueueToExistingContactWithDb(knex, {
+          tenantId: 'tenant-1',
+          queueItemId: 'q-conflict-1',
+          contactNameId: 'contact-b',
+          resolvedBy: 'user-1',
+        })
+      ).rejects.toMatchObject({
+        code: 'UNSUPPORTED_QUEUE_ITEM_REASON',
+        httpStatus: 409,
+      });
+
+      await expect(
+        resolveEntraQueueToNewContactWithDb(knex, {
+          tenantId: 'tenant-1',
+          queueItemId: 'q-conflict-1',
+          actor,
+          resolvedBy: 'user-1',
+        })
+      ).rejects.toMatchObject({
+        code: 'UNSUPPORTED_QUEUE_ITEM_REASON',
+        httpStatus: 409,
+      });
 
       const result = await dismissEntraQueueItemWithDb(knex, {
         tenantId: 'tenant-1',
@@ -381,6 +503,8 @@ describe('S14: Mapping lifecycle commands, validation contracts, obsolete confli
         success: true,
         data: { managedTenantId: 'mt-1', status: 'unmapped' },
       });
+      expect(hoisted.managedTenantForUpdateMock).toHaveBeenCalledTimes(1);
+      expect(hoisted.mappingsWhereInMock).toHaveBeenCalledWith('mapping_id', ['map-single']);
       expect(hoisted.mappingsUpdateMock).toHaveBeenCalledWith(
         expect.objectContaining({ is_active: false })
       );
@@ -457,6 +581,60 @@ describe('S14: Mapping lifecycle commands, validation contracts, obsolete confli
             mappingState: 'mapped',
           },
         ],
+      });
+    });
+
+    it('legacy remap route maps shared-directory refusals and mapping conflicts to explicit 409 JSON responses', async () => {
+      const { POST } = await import('../../app/api/integrations/entra/mappings/remap/route');
+
+      hoisted.confirmEntraMappingsMock.mockRejectedValueOnce(
+        new EntraMappingValidationError(
+          'Shared multi-client Entra directory mappings are not enabled.',
+          'SHARED_DIRECTORY_WRITES_DISABLED'
+        )
+      );
+      const sharedRefusedRes = await POST(
+        new Request('http://localhost/api/integrations/entra/mappings/remap', {
+          method: 'POST',
+          body: JSON.stringify({ managedTenantId: 'mt-shared', targetClientId: 'client-3' }),
+        })
+      );
+      expect(sharedRefusedRes.status).toBe(409);
+      expect(await sharedRefusedRes.json()).toEqual({
+        success: false,
+        error: 'Shared multi-client Entra directory mappings are not enabled.',
+        code: 'SHARED_DIRECTORY_WRITES_DISABLED',
+      });
+
+      hoisted.confirmEntraMappingsMock.mockRejectedValueOnce(
+        new EntraMappingConflictError('Stale mapping revision.', 'STALE_REVISION')
+      );
+      const conflictRes = await POST(
+        new Request('http://localhost/api/integrations/entra/mappings/remap', {
+          method: 'POST',
+          body: JSON.stringify({ managedTenantId: 'mt-1', targetClientId: 'client-2' }),
+        })
+      );
+      expect(conflictRes.status).toBe(409);
+      expect(await conflictRes.json()).toEqual({
+        success: false,
+        error: 'Stale mapping revision.',
+        code: 'STALE_REVISION',
+      });
+
+      hoisted.confirmEntraMappingsMock.mockRejectedValueOnce(
+        new EntraMappingValidationError('Selected client was not found.', 'CLIENT_NOT_FOUND')
+      );
+      const validationRes = await POST(
+        new Request('http://localhost/api/integrations/entra/mappings/remap', {
+          method: 'POST',
+          body: JSON.stringify({ managedTenantId: 'mt-1', targetClientId: 'client-missing' }),
+        })
+      );
+      expect(validationRes.status).toBe(400);
+      expect(await validationRes.json()).toEqual({
+        success: false,
+        error: 'Selected client was not found.',
       });
     });
   });

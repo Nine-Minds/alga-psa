@@ -77,6 +77,56 @@ export class EntraMappingReconciliationRequiredError extends EntraMappingConflic
   }
 }
 
+export interface EntraMappingAmbiguousTransferCandidate {
+  contactNameId: string;
+  clientId: string | null;
+  email: string | null;
+  fullName: string | null;
+  isInactive: boolean;
+}
+
+export interface EntraMappingAmbiguousTransferItem {
+  linkId: string;
+  contactNameId: string;
+  entraTenantId: string;
+  entraObjectId: string;
+  fullName: string | null;
+  email: string | null;
+  candidates: EntraMappingAmbiguousTransferCandidate[];
+}
+
+export class EntraMappingTransferAmbiguousError extends EntraMappingConflictError {
+  public readonly mappingId: string;
+  public readonly managedTenantId: string;
+  public readonly sourceClientId: string;
+  public readonly targetClientId: string;
+  public readonly ambiguousCount: number;
+  public readonly ambiguousLinks: EntraMappingAmbiguousTransferItem[];
+
+  constructor(params: {
+    mappingId: string;
+    managedTenantId: string;
+    sourceClientId: string;
+    targetClientId: string;
+    ambiguousLinks: EntraMappingAmbiguousTransferItem[];
+    message?: string;
+  }) {
+    const count = params.ambiguousLinks.length;
+    super(
+      params.message ??
+        `Cannot remap mapping "${params.mappingId}" with transfer_to_target because ${count} Entra contact link${count === 1 ? '' : 's'} matched multiple local contacts in target client "${params.targetClientId}". Resolve the duplicate target contacts or choose an exclusion linkReconciliation strategy.`,
+      'REMAP_TRANSFER_AMBIGUOUS_DESTINATION'
+    );
+    this.name = 'EntraMappingTransferAmbiguousError';
+    this.mappingId = params.mappingId;
+    this.managedTenantId = params.managedTenantId;
+    this.sourceClientId = params.sourceClientId;
+    this.targetClientId = params.targetClientId;
+    this.ambiguousCount = count;
+    this.ambiguousLinks = params.ambiguousLinks;
+  }
+}
+
 export function isEntraMappingValidationError(
   error: unknown
 ): error is EntraMappingValidationError {
@@ -93,6 +143,12 @@ export function isEntraMappingReconciliationRequiredError(
   error: unknown
 ): error is EntraMappingReconciliationRequiredError {
   return error instanceof EntraMappingReconciliationRequiredError;
+}
+
+export function isEntraMappingTransferAmbiguousError(
+  error: unknown
+): error is EntraMappingTransferAmbiguousError {
+  return error instanceof EntraMappingTransferAmbiguousError;
 }
 
 /**

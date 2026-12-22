@@ -773,7 +773,123 @@ export async function applyEntraContactReturnWithDb(
   return withTransaction(knex, async (trx) => {
     const db = tenantDb(trx, input.tenantId);
 
-    // 1. Lock canonical link row and verify inactive prior ownership in clientId.
+    // 1. Canonical lock order step 1: resolve managed_tenant_id (unlocked if omitted)
+    //    and lock entra_managed_tenants FOR UPDATE before mappings and contact links.
+    const mappingIdInput = typeof input.mappingId === 'string' ? input.mappingId.trim() : '';
+    const requestedManagedTenantId =
+      typeof input.managedTenantId === 'string' ? input.managedTenantId.trim() : '';
+
+    let candidateManagedTenantId = requestedManagedTenantId;
+    if (!candidateManagedTenantId) {
+      const lookupQuery = db
+        .table('entra_client_tenant_mappings as m')
+        .where({
+          'm.client_id': clientId,
+          'm.is_active': true,
+          'm.mapping_state': 'mapped',
+          't.entra_tenant_id': input.user.entraTenantId,
+        })
+        .select({ managed_tenant_id: 'm.managed_tenant_id' });
+      db.tenantJoin(
+        lookupQuery,
+        'entra_managed_tenants as t',
+        'm.managed_tenant_id',
+        't.managed_tenant_id'
+      );
+      if (mappingIdInput) {
+        lookupQuery.andWhere('m.mapping_id', mappingIdInput);
+      }
+      const lookupRow = (await lookupQuery.first()) as
+        | { managed_tenant_id?: string }
+        | undefined;
+      candidateManagedTenantId = lookupRow?.managed_tenant_id
+        ? String(lookupRow.managed_tenant_id)
+        : '';
+    }
+
+    if (!candidateManagedTenantId) {
+      throw new EntraContactLinkGuardError(
+        'INACTIVE_MAPPING',
+        `No active confirmed Entra mapping exists for client ${clientId}.`,
+        { clientId, mappingId: mappingIdInput || null }
+      );
+    }
+
+    const managedTenantQuery = db
+      .table('entra_managed_tenants')
+      .where({ managed_tenant_id: candidateManagedTenantId });
+    const managedTenantRow = (await (
+      typeof managedTenantQuery.forUpdate === 'function'
+        ? managedTenantQuery.forUpdate()
+        : managedTenantQuery
+    ).first(['managed_tenant_id', 'entra_tenant_id'])) as
+      | { managed_tenant_id?: string; entra_tenant_id?: string }
+      | undefined;
+
+    if (
+      !managedTenantRow?.managed_tenant_id ||
+      normalizeEntraId(String(managedTenantRow.entra_tenant_id ?? '')) !==
+        normalizeEntraId(input.user.entraTenantId)
+    ) {
+      throw new EntraContactLinkGuardError(
+        'INACTIVE_MAPPING',
+        `No active confirmed Entra mapping exists for client ${clientId}.`,
+        { clientId, mappingId: mappingIdInput || null }
+      );
+    }
+
+    const resolvedManagedTenantId = String(managedTenantRow.managed_tenant_id);
+
+    // 2. Canonical lock order step 2: lock active confirmed mapping row in mapping_id ASC order.
+    const mappingQuery = db
+      .table('entra_client_tenant_mappings')
+      .where({
+        managed_tenant_id: resolvedManagedTenantId,
+        client_id: clientId,
+        is_active: true,
+        mapping_state: 'mapped',
+      });
+    if (mappingIdInput) {
+      mappingQuery.andWhere('mapping_id', mappingIdInput);
+    }
+    if (typeof mappingQuery.orderBy === 'function') {
+      mappingQuery.orderBy('mapping_id', 'asc');
+    }
+
+    const mappingRow = await (
+      typeof (mappingQuery as { forUpdate?: unknown }).forUpdate === 'function'
+        ? (mappingQuery as Knex.QueryBuilder).forUpdate()
+        : mappingQuery
+    ).first(['mapping_id', 'managed_tenant_id', 'revision']);
+
+    if (!mappingRow?.mapping_id) {
+      throw new EntraContactLinkGuardError(
+        'INACTIVE_MAPPING',
+        `No active confirmed Entra mapping exists for client ${clientId}.`,
+        { clientId, mappingId: mappingIdInput || null }
+      );
+    }
+
+    const actualRevision = Number(mappingRow.revision);
+    if (
+      input.expectedMappingRevision !== undefined &&
+      (!Number.isInteger(actualRevision) || actualRevision !== input.expectedMappingRevision)
+    ) {
+      throw new EntraContactLinkGuardError(
+        'STALE_MAPPING_REVISION',
+        `Entra mapping revision ${actualRevision} does not match expected revision ${input.expectedMappingRevision}.`,
+        {
+          clientId,
+          mappingId: String(mappingRow.mapping_id),
+          expectedMappingRevision: input.expectedMappingRevision,
+          actualMappingRevision: actualRevision,
+        }
+      );
+    }
+
+    const resolvedMappingId = String(mappingRow.mapping_id);
+
+    // 3. Canonical lock order step 3: lock canonical link row and verify inactive prior ownership.
     const linkQuery = db.table('entra_contact_links').where({
       entra_tenant_id: input.user.entraTenantId,
       entra_object_id: input.user.entraObjectId,
@@ -818,67 +934,6 @@ export async function applyEntraContactReturnWithDb(
       );
     }
 
-    // 2. Lock and validate active confirmed destination mapping.
-    const mappingIdInput = typeof input.mappingId === 'string' ? input.mappingId.trim() : '';
-    const mappingQuery = db
-      .table('entra_client_tenant_mappings as m')
-      .where({
-        'm.client_id': clientId,
-        'm.is_active': true,
-        'm.mapping_state': 'mapped',
-        't.entra_tenant_id': input.user.entraTenantId,
-      })
-      .select({
-        mapping_id: 'm.mapping_id',
-        managed_tenant_id: 'm.managed_tenant_id',
-        revision: 'm.revision',
-      });
-    db.tenantJoin(
-      mappingQuery,
-      'entra_managed_tenants as t',
-      'm.managed_tenant_id',
-      't.managed_tenant_id'
-    );
-    if (mappingIdInput) {
-      mappingQuery.andWhere('m.mapping_id', mappingIdInput);
-    }
-    if (input.managedTenantId) {
-      mappingQuery.andWhere('m.managed_tenant_id', input.managedTenantId);
-    }
-
-    const mappingRow = await (
-      typeof (mappingQuery as { forUpdate?: unknown }).forUpdate === 'function'
-        ? (mappingQuery as Knex.QueryBuilder).forUpdate()
-        : mappingQuery
-    ).first();
-
-    if (!mappingRow?.mapping_id) {
-      throw new EntraContactLinkGuardError(
-        'INACTIVE_MAPPING',
-        `No active confirmed Entra mapping exists for client ${clientId}.`,
-        { clientId, mappingId: mappingIdInput || null }
-      );
-    }
-
-    const actualRevision = Number(mappingRow.revision);
-    if (
-      input.expectedMappingRevision !== undefined &&
-      (!Number.isInteger(actualRevision) || actualRevision !== input.expectedMappingRevision)
-    ) {
-      throw new EntraContactLinkGuardError(
-        'STALE_MAPPING_REVISION',
-        `Entra mapping revision ${actualRevision} does not match expected revision ${input.expectedMappingRevision}.`,
-        {
-          clientId,
-          mappingId: String(mappingRow.mapping_id),
-          expectedMappingRevision: input.expectedMappingRevision,
-          actualMappingRevision: actualRevision,
-        }
-      );
-    }
-
-    const resolvedManagedTenantId = String(mappingRow.managed_tenant_id);
-    const resolvedMappingId = String(mappingRow.mapping_id);
     const linkId = String(existingLink.link_id);
     const contactNameId = actualContactNameId;
 

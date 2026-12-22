@@ -23,13 +23,17 @@ export {
   EntraMappingConflictError,
   EntraMappingRevisionConflictError,
   EntraMappingReconciliationRequiredError,
+  EntraMappingTransferAmbiguousError,
   isEntraMappingValidationError,
   isEntraMappingConflictError,
   isEntraMappingReconciliationRequiredError,
+  isEntraMappingTransferAmbiguousError,
   hasPositivePartitionSelector,
 } from './mapping/validation';
 export type {
   EntraMappingAffectedLink,
+  EntraMappingAmbiguousTransferCandidate,
+  EntraMappingAmbiguousTransferItem,
   EntraMappingConflict,
 } from './mapping/validation';
 export {

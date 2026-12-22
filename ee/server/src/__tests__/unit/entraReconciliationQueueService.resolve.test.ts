@@ -24,6 +24,7 @@ const actor = { user_id: 'resolver-117', user_type: 'internal', tenant: 'tenant-
 interface QueueHarnessConfig {
   queueRow: Record<string, unknown> | null;
   mappingRow?: Record<string, unknown> | null;
+  activeMappingRows?: Array<Record<string, unknown>>;
   managedTenantRow?: Record<string, unknown> | null;
   identityLinkRow?: Record<string, unknown> | null;
   contactRow?: Record<string, unknown> | null;
@@ -32,6 +33,7 @@ interface QueueHarnessConfig {
 
 function buildQueueTrxHarness(config: QueueHarnessConfig) {
   const queueUpdateMock = vi.fn(async () => 1);
+  const lockOrder: string[] = [];
   const mappingRow =
     config.mappingRow === undefined && config.queueRow
       ? {
@@ -53,7 +55,10 @@ function buildQueueTrxHarness(config: QueueHarnessConfig) {
     vi.fn((table: string) => {
       if (table === 'entra_contact_reconciliation_queue') {
         const chain: any = {
-          forUpdate: vi.fn(() => chain),
+          forUpdate: vi.fn(() => {
+            lockOrder.push('entra_contact_reconciliation_queue');
+            return chain;
+          }),
           first: vi.fn(async () => config.queueRow),
           update: queueUpdateMock,
         };
@@ -64,9 +69,15 @@ function buildQueueTrxHarness(config: QueueHarnessConfig) {
 
       if (table.startsWith('entra_client_tenant_mappings')) {
         const query: any = {
-          select: vi.fn(() => query),
+          select: vi.fn(async () => config.activeMappingRows ?? (mappingRow ? [mappingRow] : [])),
           join: vi.fn(() => query),
           andWhere: vi.fn(() => query),
+          whereIn: vi.fn(() => query),
+          orderBy: vi.fn(() => query),
+          forUpdate: vi.fn(() => {
+            lockOrder.push('entra_client_tenant_mappings');
+            return query;
+          }),
           first: vi.fn(async () => mappingRow ?? undefined),
         };
         return withTenantScope({
@@ -76,8 +87,13 @@ function buildQueueTrxHarness(config: QueueHarnessConfig) {
 
       if (table === 'entra_managed_tenants') {
         const query: any = {
-          forUpdate: vi.fn(() => query),
+          orderBy: vi.fn(() => query),
+          forUpdate: vi.fn(() => {
+            lockOrder.push('entra_managed_tenants');
+            return query;
+          }),
           first: vi.fn(async () => managedTenantRow ?? undefined),
+          select: vi.fn(async () => (managedTenantRow ? [managedTenantRow] : [])),
         };
         return withTenantScope({
           where: vi.fn(() => query),
@@ -88,7 +104,10 @@ function buildQueueTrxHarness(config: QueueHarnessConfig) {
         return withTenantScope({
           where: vi.fn((filter: Record<string, unknown>) => {
             const chain: any = {
-              forUpdate: vi.fn(() => chain),
+              forUpdate: vi.fn(() => {
+                lockOrder.push('entra_contact_links');
+                return chain;
+              }),
               first: vi.fn(async () => {
                 if ('contact_name_id' in filter) {
                   return config.contactActiveLinkRow ?? undefined;
@@ -123,7 +142,7 @@ function buildQueueTrxHarness(config: QueueHarnessConfig) {
     },
   });
 
-  return { trxMock, queueUpdateMock };
+  return { trxMock, queueUpdateMock, lockOrder };
 }
 
 describe('reconciliationQueueService resolve flows', () => {
@@ -753,5 +772,118 @@ describe('reconciliationQueueService resolve flows', () => {
       httpStatus: 400,
     });
     expect(missingClientHarness.queueUpdateMock).not.toHaveBeenCalled();
+  });
+
+  it('checks obsolete mapping retirement before UNSUPPORTED_QUEUE_ITEM_REASON across dismiss, resolve-existing, and resolve-new and enforces canonical lock order', async () => {
+    const {
+      ENTRA_EXCLUDED_CONTACT_RETAINED_REASON,
+      ENTRA_OWNERSHIP_CONFLICT_REASON,
+      dismissEntraQueueItem,
+      resolveEntraQueueToExistingContact,
+      resolveEntraQueueToNewContact,
+    } = await import('@ee/lib/integrations/entra/reconciliationQueueService');
+
+    const retiredConflictRow = {
+      queue_item_id: 'queue-conflict-retired',
+      managed_tenant_id: 'managed-1',
+      client_id: null,
+      entra_tenant_id: 'entra-1',
+      entra_object_id: 'obj-conflict-retired',
+      status: 'open',
+      payload: {
+        reason: ENTRA_OWNERSHIP_CONFLICT_REASON,
+        competingOwners: [
+          { mappingId: 'map-a', clientId: 'client-a' },
+          { mappingId: 'map-b', clientId: 'client-b' },
+        ],
+      },
+    };
+
+    // Only map-b remains active (map-a was retired) -> ALL THREE actions must fail with 409 OBSOLETE_MAPPING.
+    for (const action of ['dismiss', 'resolve-existing', 'resolve-new'] as const) {
+      const harness = buildQueueTrxHarness({
+        queueRow: retiredConflictRow,
+        activeMappingRows: [{ mapping_id: 'map-b', client_id: 'client-b' }],
+      });
+      const call =
+        action === 'dismiss'
+          ? dismissEntraQueueItem({ tenantId: 'tenant-1', queueItemId: 'queue-conflict-retired', userId: 'op-1' })
+          : action === 'resolve-existing'
+            ? resolveEntraQueueToExistingContact({
+                tenantId: 'tenant-1',
+                queueItemId: 'queue-conflict-retired',
+                contactNameId: 'contact-b',
+              })
+            : resolveEntraQueueToNewContact({
+                tenantId: 'tenant-1',
+                queueItemId: 'queue-conflict-retired',
+                actor,
+              });
+      await expect(call).rejects.toMatchObject({ code: 'OBSOLETE_MAPPING', httpStatus: 409 });
+      expect(harness.queueUpdateMock).not.toHaveBeenCalled();
+      expect(harness.lockOrder).toEqual(['entra_managed_tenants', 'entra_client_tenant_mappings']);
+    }
+
+    // Client-scoped excluded_contact_retained with retired mappingId -> ALL THREE fail with 409 OBSOLETE_MAPPING.
+    const retiredExcludedRow = {
+      queue_item_id: 'queue-excluded-retired',
+      managed_tenant_id: 'managed-1',
+      client_id: 'client-a',
+      entra_tenant_id: 'entra-1',
+      entra_object_id: 'obj-excluded-retired',
+      status: 'open',
+      payload: {
+        reason: ENTRA_EXCLUDED_CONTACT_RETAINED_REASON,
+        mappingId: 'map-a-retired',
+        mappingRevision: 1,
+      },
+    };
+    for (const action of ['dismiss', 'resolve-existing', 'resolve-new'] as const) {
+      const harness = buildQueueTrxHarness({
+        queueRow: retiredExcludedRow,
+        mappingRow: null,
+      });
+      const call =
+        action === 'dismiss'
+          ? dismissEntraQueueItem({ tenantId: 'tenant-1', queueItemId: 'queue-excluded-retired', userId: 'op-1' })
+          : action === 'resolve-existing'
+            ? resolveEntraQueueToExistingContact({
+                tenantId: 'tenant-1',
+                queueItemId: 'queue-excluded-retired',
+                contactNameId: 'contact-a',
+              })
+            : resolveEntraQueueToNewContact({
+                tenantId: 'tenant-1',
+                queueItemId: 'queue-excluded-retired',
+                actor,
+              });
+      await expect(call).rejects.toMatchObject({ code: 'OBSOLETE_MAPPING', httpStatus: 409 });
+      expect(harness.queueUpdateMock).not.toHaveBeenCalled();
+      expect(harness.lockOrder).toEqual(['entra_managed_tenants', 'entra_client_tenant_mappings']);
+    }
+
+    // Valid client-scoped dismiss locks in strict canonical order (queue row locked LAST).
+    const validHarness = buildQueueTrxHarness({
+      queueRow: {
+        queue_item_id: 'queue-order-check',
+        managed_tenant_id: 'managed-1',
+        client_id: 'client-a',
+        entra_tenant_id: 'entra-1',
+        entra_object_id: 'obj-order-check',
+        status: 'open',
+        payload: { reason: 'multiple_email_matches', mappingRevision: 1 },
+      },
+    });
+    await dismissEntraQueueItem({
+      tenantId: 'tenant-1',
+      queueItemId: 'queue-order-check',
+      userId: 'op-1',
+    });
+    expect(validHarness.lockOrder).toEqual([
+      'entra_managed_tenants',
+      'entra_client_tenant_mappings',
+      'entra_contact_links',
+      'entra_contact_reconciliation_queue',
+    ]);
   });
 });
