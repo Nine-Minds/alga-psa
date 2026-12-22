@@ -1726,6 +1726,41 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
       };
     }
 
+    it.each(['ownership lookup failure', 'ordinary pending expiration'])('keeps ordinary flag-off webhook failures acknowledged (%s)', async (scenario) => {
+      vi.stubEnv('EDITION', 'enterprise');
+      featureFlags.setOverride(ALGAPAY_FEATURE_FLAG, false);
+      const tenant = await createTenant(db, 'Ordinary Stripe expiration');
+      const { invoiceId } = await seedCreditInvoice(tenant);
+      const pending = scenario === 'ordinary pending expiration';
+      const { externalLinkId, link } = await seedCheckout(tenant, invoiceId, pending ? 'expire_pending' : 'active');
+      if (pending) {
+        await db('invoice_payment_links').where({ tenant, external_link_id: externalLinkId })
+          .update({ metadata: { expire_state: 'awaiting_checkout_outcome', payment_intent: 'pi_ordinary' } });
+      }
+      expect(await db('algapay_invoice_delegations').where({ tenant, invoice_id: invoiceId })).toHaveLength(0);
+      directPayment.linkStatus.mockRejectedValue(new Error('Synthetic Stripe lookup failure'));
+      const { PaymentService } = await import('../../../../ee/server/src/lib/payments/PaymentService');
+      const service = await PaymentService.create(tenant);
+      const event = {
+        eventId: 'evt_ordinary_expiration', eventType: 'checkout.session.expired', provider: 'stripe' as const,
+        externalLinkId, invoiceId, paymentIntentId: 'pi_ordinary', status: 'cancelled' as const,
+        amount: 45_000, currency: 'USD', payload: { data: { object: {
+          id: externalLinkId, status: 'expired', payment_status: 'unpaid', payment_intent: 'pi_ordinary',
+        } } },
+      };
+      ownershipFault.enabled = !pending;
+      try {
+        const result = await service.processWebhookEvent(event);
+        expect(result.success).toBe(false);
+        expect(result.retryDelivery).toBeUndefined();
+      } finally {
+        ownershipFault.enabled = false;
+      }
+      expect(await link()).toMatchObject({ status: pending ? 'expire_pending' : 'active' });
+      expect(await db('payment_webhook_events').where({ tenant, external_event_id: event.eventId }).first())
+        .toMatchObject({ processed: false, processing_status: 'failed' });
+    });
+
     it.each(['create', 'reuse'])('T022 verifies the provider net amount on recovered Checkout %s after rollback', async (operation) => {
       const { tenant, invoiceId, service } = await recoveredCheckoutFixture();
       const links = () => db('invoice_payment_links').where({ tenant, invoice_id: invoiceId });
@@ -1980,6 +2015,7 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
         provider: 'stripe' as const, payload: { data: { object: session } },
         invoiceId, externalLinkId: sessionId, paymentIntentId: intentId, amount, currency: 'USD', status: 'cancelled' as const,
       };
+      const eventRows = () => db('payment_webhook_events').where({ tenant, external_event_id: expiration.eventId });
       const providerEvidence = {
         ...openCheckout(tenant, invoiceId, sessionId, amount, ''),
         paymentId: intentId, status: 'processing' as const,
@@ -1999,7 +2035,13 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
         return providerEvidence;
       });
       if (fromWebhook) {
-        await service.processWebhookEvent(expiration);
+        expect(await service.processWebhookEvent(expiration)).toMatchObject({ success: false, retryDelivery: true });
+        expect(await eventRows().first()).toMatchObject({ processed: false, processing_status: 'failed' });
+        if (enabled) {
+          featureFlags.setOverride(ALGAPAY_FEATURE_FLAG, false);
+          expect(await service.processWebhookEvent(expiration)).toMatchObject({ success: false, retryDelivery: true });
+          expect(await eventRows()).toHaveLength(1);
+        }
       } else {
         directPayment.reserveLink.mockResolvedValueOnce(session);
         if (held) await syncDueCredit();
@@ -2045,7 +2087,9 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
       expect.soft(directPayment.linkStatus).toHaveBeenCalledWith(sessionId);
       expect.soft(acquiredInvoiceLock).toBe(true);
       directPayment.linkStatus.mockReset().mockRejectedValue(new Error('Synthetic Stripe lookup failure'));
-      if (!held) await service.processWebhookEvent(expiration);
+      if (fromWebhook || !held) {
+        expect(await service.processWebhookEvent(expiration)).toMatchObject({ success: false, retryDelivery: true });
+      }
       await assertBlocked();
       expect.soft(directPayment.linkStatus).toHaveBeenCalledWith(sessionId);
       expect.soft(await links().first()).toMatchObject({ status: 'expire_pending' });
@@ -2067,6 +2111,35 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
         await assertBlocked();
         await postCheckout(tenant, invoiceId, sessionId, intentId, posted);
       } else {
+        if (fromWebhook) {
+          const other = await seedCheckout(tenant, invoiceId);
+          expect(await service.processWebhookEvent({
+            ...expiration, eventId: 'evt_t022_other_expiration', externalLinkId: other.externalLinkId,
+            paymentIntentId: undefined,
+            payload: { data: { object: {
+              ...session, id: other.externalLinkId, payment_intent: null,
+            } } },
+          })).toMatchObject({ success: true });
+          expect(await other.link()).toMatchObject({ status: 'expired' });
+          expect(await links().where({ external_link_id: sessionId }).first()).toMatchObject({
+            status: 'expire_pending', metadata: { payment_intent: intentId },
+          });
+          expect(await service.processWebhookEvent(expiration)).toMatchObject({ success: false, retryDelivery: true });
+          const cancelledEvidence = {
+            ...providerEvidence, status: 'cancelled' as const,
+            checkout: { ...providerEvidence.checkout, intentStatus: 'canceled' },
+          };
+          for (const evidence of [
+            { ...cancelledEvidence, checkout: { ...cancelledEvidence.checkout, sessionId: other.externalLinkId } },
+            { ...cancelledEvidence, checkout: {
+              ...cancelledEvidence.checkout, metadata: { ...session.metadata, tenant_id: randomUUID() },
+            } },
+            { ...cancelledEvidence, paymentId: 'pi_other' },
+          ]) {
+            directPayment.linkStatus.mockResolvedValue(evidence);
+            expect(await service.processWebhookEvent(expiration)).toMatchObject({ success: false, retryDelivery: true });
+          }
+        }
         directPayment.linkStatus.mockResolvedValue({
           ...providerEvidence, status: 'cancelled', paymentId: 'pi_other',
           checkout: { ...providerEvidence.checkout, intentStatus: 'canceled' },
@@ -2085,7 +2158,12 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
           await service.processWebhookEvent(expiration);
           await service.expireActiveLinksForInvoice(invoiceId, 'stale_balance');
         }
-        expect(await links().first()).toMatchObject({ status: 'expired' });
+        expect(await links().where({ external_link_id: sessionId }).first()).toMatchObject({ status: 'expired' });
+      }
+      if (fromWebhook || !held) {
+        expect(await service.processWebhookEvent(expiration)).toMatchObject({ success: true, paymentRecorded: false });
+        expect(await service.processWebhookEvent(expiration)).toMatchObject({ success: true, paymentRecorded: false });
+        expect(await eventRows()).toMatchObject([{ processed: true, processing_status: 'completed' }]);
       }
       host.clock.advance(120_000);
       await engine.runTenantSync(tenant);

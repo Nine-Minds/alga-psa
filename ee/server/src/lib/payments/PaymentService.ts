@@ -952,9 +952,9 @@ export class PaymentService {
       if (ownership.reason === 'provider-error') {
         throw new Error('Unable to establish invoice collection ownership', { cause: ownership.providerError });
       }
-      const protectedCheckout = ownership.initialCreditResolved || ownership.reason === 'credit-held'
-        || link.metadata?.expire_state === 'awaiting_checkout_outcome';
-      if (!protectedCheckout) {
+      const creditProtected = ownership.initialCreditResolved || ownership.reason === 'credit-held';
+      const awaitingOutcome = link.metadata?.expire_state === 'awaiting_checkout_outcome';
+      if (!creditProtected && !awaitingOutcome) {
         await this.checkoutLinkRow(link).whereIn('status', ['active', 'expire_pending'])
           .whereRaw("metadata->>'expire_state' IS DISTINCT FROM 'awaiting_checkout_outcome'")
           .update({ status: 'expired' });
@@ -963,14 +963,24 @@ export class PaymentService {
         if (intent && storedIntent && intent !== storedIntent) {
           throw new Error('Checkout expiration refers to a different payment intent');
         }
-        if (noPayment && !storedIntent && link.metadata?.expire_state !== 'awaiting_checkout_outcome') {
+        if (noPayment && !storedIntent && !awaitingOutcome) {
           await this.checkoutLinkRow(link).whereIn('status', ['active', 'expire_pending'])
             .whereRaw("metadata->>'payment_intent' IS NULL AND metadata->>'expire_state' IS DISTINCT FROM 'awaiting_checkout_outcome'")
             .update({ status: 'expired' });
         } else {
           if (!await this.holdAndReconcileCheckoutExpiration(link, intent)) {
-            // Leave the event retryable while the exact session can still settle.
-            throw new Error('Checkout payment outcome is still uncertain');
+            // A worker or settlement webhook may have resolved this session
+            // while reconciliation was checking the provider.
+            const unresolved = await this.checkoutLinkRow(link)
+              .whereIn('status', ['active', 'expire_pending']).first('link_id');
+            if (unresolved) {
+              return {
+                success: false,
+                error: 'Checkout payment outcome is still uncertain',
+                // Ordinary Stripe cleanup can also set awaiting_checkout_outcome.
+                retryDelivery: creditProtected || undefined,
+              };
+            }
           }
         }
       }

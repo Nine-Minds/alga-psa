@@ -201,6 +201,8 @@ export interface WebhookProcessingResult {
   success: boolean;
   /** Error message if processing failed */
   error?: string;
+  /** Whether a failed delivery should be retried by the webhook sender */
+  retryDelivery?: true;
   /** Whether a payment was recorded */
   paymentRecorded?: boolean;
   /** The recorded payment ID if applicable */
