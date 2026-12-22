@@ -445,9 +445,8 @@ describe('MSP contract-lines sub-batch i18n wiring contract', () => {
       'forms.editQuantity.helperText',
       'forms.editQuantity.errors.quantityGreaterThanZero',
       'forms.editQuantity.errors.updateFailed',
-      'common.actions.cancel',
-      'common.actions.save',
     ]);
+    expect(source).toMatch(/<FormActions[^>]*mode="edit"/);
   });
 
   it('T045: ContractLineTypeSelector label/descriptions/placeholder are translated', () => {

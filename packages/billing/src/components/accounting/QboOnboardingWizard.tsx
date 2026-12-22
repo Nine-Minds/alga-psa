@@ -339,6 +339,7 @@ interface StepGoLiveProps {
 }
 
 function StepGoLive({ onDone }: StepGoLiveProps) {
+  const { t: tCommon } = useTranslation('common');
   const [autoSyncStartDate, setAutoSyncStartDate] = React.useState(todayISO);
   // Default OFF (plan F004): going live with automatic sync must be an explicit
   // opt-in, here or on the settings health panel — never a wizard side effect.
@@ -416,7 +417,7 @@ function StepGoLive({ onDone }: StepGoLiveProps) {
           disabled={saving || !autoSyncStartDate}
           onClick={() => void handleFinish()}
         >
-          {saving ? 'Saving…' : 'Complete setup'}
+          {saving ? tCommon('actions.saving') : 'Complete setup'}
         </Button>
       </div>
     </div>

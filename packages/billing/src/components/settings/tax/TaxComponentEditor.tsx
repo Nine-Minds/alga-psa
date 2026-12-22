@@ -15,6 +15,7 @@ import {
 import { MoreVertical, PlusCircle, Info } from 'lucide-react';
 
 import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { Input } from '@alga-psa/ui/components/Input';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
@@ -599,16 +600,15 @@ export function TaxComponentEditor({ taxRateId, isReadOnly = false }: TaxCompone
             </div>
           </div>
 
-          <div className="flex justify-end space-x-2 pt-4">
-            <Button type="button" variant="outline" onClick={handleCloseDialog} id="tax-component-dialog-cancel-button">
-              {t('tax.components.actions.cancel', { defaultValue: 'Cancel' })}
-            </Button>
-            <Button type="submit" disabled={isSubmitting} id="tax-component-dialog-save-button">
-              {isSubmitting
-                ? t('tax.components.actions.saving', { defaultValue: 'Saving...' })
-                : t('tax.components.actions.save', { defaultValue: 'Save' })}
-            </Button>
-          </div>
+          <FormActions
+            id="tax-component-dialog"
+            cancelId="tax-component-dialog-cancel-button"
+            saveId="tax-component-dialog-save-button"
+            mode={editingComponent ? 'edit' : 'create'}
+            isSaving={isSubmitting}
+            onCancel={handleCloseDialog}
+            className="pt-4"
+          />
         </form>
       </GenericDialog>
 

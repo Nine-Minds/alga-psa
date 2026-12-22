@@ -215,7 +215,7 @@ export function ContractDiscountsPanel({
       <div className="flex gap-2">
         <Button id="add-wizard-discount-button" type="button" onClick={save}>
           {editingKey
-            ? t('contractDiscounts.actions.save', { defaultValue: 'Save' })
+            ? t('common:actions.saveChanges')
             : t('contractDiscounts.actions.add', { defaultValue: 'Add Discount' })}
         </Button>
         {editingKey && (

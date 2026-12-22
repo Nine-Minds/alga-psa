@@ -12,7 +12,8 @@ vi.mock('@alga-psa/billing/actions/contractLineServiceActions', () => ({
   getTemplateLineServicesWithConfigurations: vi.fn(async () => []),
 }));
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
-  useTranslation: () => ({ t: (_: string, options: { defaultValue: string }) => options.defaultValue }),
+  useTranslation: () => ({ t: (key: string, options?: string | { defaultValue: string }) =>
+    (typeof options === 'string' ? options : options?.defaultValue ?? key) }),
 }));
 vi.mock('@alga-psa/ui/components/Button', () => ({
   Button: ({ variant, children, ...props }: any) => <button {...props}>{children}</button>,
@@ -61,7 +62,7 @@ it('edits a template term in place, preserving identity, priority, peers and unr
   fireEvent.click(screen.getAllByRole('button', { name: 'Edit' })[0]);
   expect(screen.getByLabelText('Value')).toHaveValue(10);
   fireEvent.change(screen.getByLabelText('Value'), { target: { value: '15' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+  fireEvent.click(screen.getByRole('button', { name: 'common:actions.saveChanges' }));
   await waitFor(() => expect(saved).toHaveBeenCalledOnce());
   expect(actions.update).toHaveBeenCalledWith('template', {
     template_metadata: {
@@ -83,7 +84,7 @@ it('cancels an edit without writing and keeps the form open when the server reje
   fireEvent.click(screen.getAllByRole('button', { name: 'Edit' })[0]);
   actions.update.mockResolvedValue({ actionError: 'Percentage must not exceed 100.' });
   fireEvent.change(screen.getByLabelText('Value'), { target: { value: '101' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+  fireEvent.click(screen.getByRole('button', { name: 'common:actions.saveChanges' }));
   expect(await screen.findByText('Percentage must not exceed 100.')).toBeInTheDocument();
   expect(screen.getByLabelText('Value')).toHaveValue(101);
   expect(screen.getByRole('button', { name: 'Cancel' })).toBeInTheDocument();

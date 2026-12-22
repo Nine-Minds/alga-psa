@@ -144,7 +144,7 @@ export default function TemplateDefaultDiscountsPanel({
         </div>
         {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
         <div className="flex gap-2">
-          <Button id="add-template-default-discount-button" type="button" disabled={saving} onClick={() => void add()}>{editingIndex === null ? t('templateDetail.discounts.add', { defaultValue: 'Add default discount' }) : t('contractDiscounts.actions.save', { defaultValue: 'Save changes' })}</Button>
+          <Button id="add-template-default-discount-button" type="button" disabled={saving} onClick={() => void add()}>{editingIndex === null ? t('templateDetail.discounts.add', { defaultValue: 'Add default discount' }) : t('common:actions.saveChanges')}</Button>
           {editingIndex !== null && <Button id="cancel-template-default-discount-edit-button" type="button" variant="outline" disabled={saving} onClick={resetForm}>{t('contractDiscounts.actions.cancel', { defaultValue: 'Cancel' })}</Button>}
         </div>
       </CardContent>

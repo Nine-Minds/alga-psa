@@ -1835,12 +1835,12 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                                     {isSavingLine ? (
                                       <>
                                         <Loader2 className="h-4 w-4 animate-spin" />
-                                        {t('common.actions.saving', { defaultValue: 'Saving...' })}
+                                        {t('common:actions.saving')}
                                       </>
                                     ) : (
                                       <>
                                         <Check className="h-4 w-4" />
-                                        {t('common.actions.save', { defaultValue: 'Save' })}
+                                        {t('common:actions.save')}
                                       </>
                                     )}
                                   </Button>

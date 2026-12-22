@@ -414,7 +414,7 @@ export function ServiceRateTiers({ service, onUpdate }: ServiceRateTiersProps) {
           disabled={isSaving}
         >
           {isSaving
-            ? t('rateTiers.actions.saving', { defaultValue: 'Saving...' })
+            ? t('common:actions.saving')
             : t('rateTiers.actions.save', { defaultValue: 'Save Rate Tiers' })}
         </Button>
       </CardFooter>

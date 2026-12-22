@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { ArrowDown, ArrowUp } from 'lucide-react';
 import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
@@ -141,10 +142,16 @@ export function PaymentTermEditor({ catalog, onChange }: {
             value={dateFromString(date)} onChange={value => setDate(dateToString(value))} />
         </div>
         {rule.success && date && <p>{t('namedTerms.calculated')} {dueDateForPaymentTerms(date, rule.data)}</p>}
-        <div className="flex gap-2">
-          <Button id="save-payment-term" disabled={busy} onClick={() => save()}>{t('namedTerms.save')}</Button>
-          <Button id="cancel-payment-term" variant="outline" disabled={busy} onClick={() => { setEditing(null); setError(''); }}>{t('namedTerms.cancel')}</Button>
-        </div>
+        <FormActions
+          id="payment-term"
+          cancelId="cancel-payment-term"
+          saveId="save-payment-term"
+          mode={editing ? 'edit' : 'create'}
+          isSaving={busy}
+          onCancel={() => { setEditing(null); setError(''); }}
+          onSave={() => save()}
+          className="justify-start"
+        />
       </div>}
     {error && <p role="alert" className="text-destructive">{error}</p>}
   </div>;

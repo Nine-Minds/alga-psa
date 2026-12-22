@@ -296,7 +296,7 @@ describe('ContractLines save actionError handling', () => {
     actionMocks.getDetailedContractLines.mockClear();
     actionMocks.getContractLineServicesWithConfigurations.mockClear();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    fireEvent.click(screen.getByRole('button', { name: 'common:actions.save' }));
 
     await waitFor(() => {
       expect(actionMocks.saveContractLineEdit).toHaveBeenCalledTimes(1);
@@ -305,7 +305,7 @@ describe('ContractLines save actionError handling', () => {
     const errorMessage = await screen.findByText(CONFLICT_MESSAGE);
     expect(errorMessage.closest('[role="alert"]')).toBeTruthy();
     // Editor stays open with the user's draft intact.
-    expect(screen.getByRole('button', { name: 'Save' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'common:actions.save' })).toBeTruthy();
     expect(screen.getByDisplayValue('Unsaved draft description')).toBeTruthy();
     // No auto-reload occurred on failure.
     expect(actionMocks.getDetailedContractLines).not.toHaveBeenCalled();

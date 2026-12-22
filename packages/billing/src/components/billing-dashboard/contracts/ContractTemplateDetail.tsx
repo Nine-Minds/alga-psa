@@ -20,6 +20,7 @@ import {
 import { Badge } from "@alga-psa/ui/components/Badge";
 import BackNav from '@alga-psa/ui/components/BackNav';
 import { Button } from "@alga-psa/ui/components/Button";
+import { FormActions } from "@alga-psa/ui/components/FormActions";
 import { Alert, AlertDescription } from "@alga-psa/ui/components/Alert";
 import {
   Layers3,
@@ -1140,31 +1141,15 @@ const ContractTemplateDetail: React.FC = () => {
                   </div>
                 </div>
 
-                <div className="flex justify-end gap-2 pt-2">
-                  <Button
-                    id="cancel-template-basics-edit"
-                    type="button"
-                    variant="outline"
-                    onClick={handleCancelBasics}
-                    disabled={isSavingBasics}
-                  >
-                    {t("common.actions.cancel", { defaultValue: "Cancel" })}
-                  </Button>
-                  <Button
-                    id="save-template-basics"
-                    type="submit"
-                    disabled={isSavingBasics}
-                    className="gap-2"
-                  >
-                    {isSavingBasics
-                      ? t("common.actions.saving", {
-                          defaultValue: "Saving...",
-                        })
-                      : t("common.actions.saveChanges", {
-                          defaultValue: "Save Changes",
-                        })}
-                  </Button>
-                </div>
+                <FormActions
+                  id="template-basics"
+                  cancelId="cancel-template-basics-edit"
+                  saveId="save-template-basics"
+                  mode="edit"
+                  isSaving={isSavingBasics}
+                  onCancel={handleCancelBasics}
+                  className="pt-2"
+                />
               </form>
             </CardContent>
           </Card>
@@ -1272,31 +1257,15 @@ const ContractTemplateDetail: React.FC = () => {
                   </p>
                 </div>
 
-                <div className="flex justify-end gap-2 pt-2">
-                  <Button
-                    id="cancel-template-guidance-edit"
-                    type="button"
-                    variant="outline"
-                    onClick={handleCancelGuidance}
-                    disabled={isSavingGuidance}
-                  >
-                    {t("common.actions.cancel", { defaultValue: "Cancel" })}
-                  </Button>
-                  <Button
-                    id="save-template-guidance"
-                    type="submit"
-                    disabled={isSavingGuidance}
-                    className="gap-2"
-                  >
-                    {isSavingGuidance
-                      ? t("common.actions.saving", {
-                          defaultValue: "Saving...",
-                        })
-                      : t("common.actions.saveChanges", {
-                          defaultValue: "Save Changes",
-                        })}
-                  </Button>
-                </div>
+                <FormActions
+                  id="template-guidance"
+                  cancelId="cancel-template-guidance-edit"
+                  saveId="save-template-guidance"
+                  mode="edit"
+                  isSaving={isSavingGuidance}
+                  onCancel={handleCancelGuidance}
+                  className="pt-2"
+                />
               </form>
             </CardContent>
           </Card>

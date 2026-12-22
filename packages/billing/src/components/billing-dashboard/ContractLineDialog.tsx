@@ -1317,7 +1317,7 @@ export function ContractLineDialog({ onPlanAdded, editingPlan, onClose, triggerB
               className={!planName.trim() || !planType || !billingFrequency ? 'opacity-50' : ''}
             >
               {isSaving
-                ? t('dialog.actions.saving', { defaultValue: 'Saving...' })
+                ? t('common:actions.saving')
                 : editingPlan
                   ? t('dialog.actions.updatePreset', { defaultValue: 'Update Contract Line Preset' })
                   : t('dialog.actions.createPreset', { defaultValue: 'Create Contract Line Preset' })}
