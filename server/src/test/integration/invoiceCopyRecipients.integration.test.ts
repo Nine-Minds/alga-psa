@@ -43,6 +43,7 @@ import {
 } from '@alga-psa/shared/billingClients/invoiceCopyRecipients';
 import { resolveExportCopyEmails } from '../../../../packages/billing/src/adapters/accounting/exportRecipientEmails';
 import { executeClientMerge } from '../../../../packages/clients/src/lib/clientMergeEngine';
+import { ClientService } from '../../lib/api/services/ClientService';
 import { deleteClient } from '../../../../packages/clients/src/actions/clientActions';
 import {
   getInvoiceCopyRecipients,
@@ -267,6 +268,46 @@ describe('the settings actions', () => {
       vi.mocked(hasPermission).mockResolvedValue(true);
     }
     expect(await cc()).toEqual([]);
+  });
+});
+
+describe('the REST service', () => {
+  const service = () => {
+    const instance = new ClientService();
+    vi.spyOn(instance as any, 'getKnex').mockResolvedValue({ knex: db, tenant: state.tenant });
+    return instance;
+  };
+  const context = () => ({ tenant: state.tenant, userId: state.userId }) as any;
+
+  it('reads and replaces both lists, and shows the switch on the profile', async () => {
+    const api = service();
+    const profile = await insertProfile(clientId, 'North');
+    const contact = await insertContact(clientId, 'Ana');
+
+    const saved = await api.setInvoiceCopyRecipients(clientId, [{ contact_name_id: contact.id }, { email: 'books@example.com', name: 'Books' }], context());
+    expect(saved.recipients).toEqual([
+      expect.objectContaining({ contact_name_id: contact.id, contact_email_address: null, name: 'Ana', email: contact.email, status: 'send', skip_reason: null }),
+      expect.objectContaining({ contact_name_id: null, name: 'Books', email: 'books@example.com', status: 'send', skip_reason: null }),
+    ]);
+    expect(await api.getInvoiceCopyRecipients(clientId, context())).toEqual(saved);
+    expect(await api.getBillingProfileInvoiceCopyRecipients(clientId, profile, context())).toEqual({ recipients: [], no_copies: false });
+
+    expect(await api.setBillingProfileInvoiceCopyRecipients(clientId, profile, { recipients: [], no_copies: true }, context()))
+      .toEqual({ recipients: [], no_copies: true });
+    expect(await api.getBillingProfile(clientId, profile, context())).toMatchObject({ no_invoice_copies: true });
+    expect(await cc({ profile })).toEqual([]);
+  });
+
+  it('answers 404 for a client or profile that is not there, and 400 with a code for a refused list', async () => {
+    const api = service();
+    const foreignProfile = await insertProfile(await insertClient('Other'), 'Theirs');
+
+    await expect(api.getInvoiceCopyRecipients(uuidv4(), context())).rejects.toMatchObject({ statusCode: 404 });
+    await expect(api.setBillingProfileInvoiceCopyRecipients(clientId, foreignProfile, { recipients: [] }, context()))
+      .rejects.toMatchObject({ statusCode: 404 });
+    await expect(api.setInvoiceCopyRecipients(clientId, [{ email: 'a@example.com' }, { email: 'A@example.com' }], context()))
+      .rejects.toMatchObject({ statusCode: 400, details: { code: 'duplicate' } });
+    expect(await rowsWhere({ client_id: clientId })).toEqual([]);
   });
 });
 

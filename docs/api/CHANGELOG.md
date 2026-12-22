@@ -2,6 +2,21 @@
 
 Notable, externally visible changes to the Alga PSA REST API, newest first.
 
+## 2026-12-22 — Invoice copy recipients
+
+**New endpoints:** `GET` and `PUT /api/v1/clients/{id}/invoice-copy-recipients`, `GET` and `PUT /api/v1/clients/{id}/billing-profiles/{profileId}/invoice-copy-recipients`
+
+A client can now have people who get a copy (Cc) of its invoice emails and payment receipts. The invoice is still addressed to the billing recipient.
+
+**Changes:**
+
+- `PUT` replaces the whole list, up to 10 recipients. Each entry is either a contact of the client (`contact_name_id`, optionally `contact_email_address` for one of the contact's additional addresses) or a plain address (`email`, optional `name`).
+- A billing profile without its own list uses the client's list. `no_copies: true` with an empty list turns copies off for the profile. Omitting `no_copies` means `false`.
+- A repeated or invalid address, a contact of another client, or an address the contact does not have returns `400` with a `code` in `details`, and the stored list is unchanged. The checks compare the address each entry resolves to, ignoring case.
+- `GET` returns the current address of each recipient, and `status: "skipped"` with a `skip_reason` for one that cannot be sent to at the moment, such as an inactive contact.
+- Reading requires `client:read`, changing requires `client:update`. A profile of another client returns `404`.
+- Billing profile responses include `no_invoice_copies`.
+
 ## 2026-12-19 — `POST /api/v1/invoices/manual` returns the full invoice, billed to the selected billing profile
 
 **Affected endpoint:** `POST /api/v1/invoices/manual`

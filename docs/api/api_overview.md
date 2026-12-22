@@ -333,6 +333,19 @@ After a merge, a target client may carry multiple billing profiles — one per a
 
 A contact designated as a profile manager with `can_view_profile_tickets: true` gains read access to tickets attributed to that billing profile. Clients that have only one billing profile do not require profile contact management and behave exactly as before.
 
+#### Invoice Copy Recipients
+
+People who get a copy (Cc) of invoice emails and payment receipts, besides the billing recipient the invoice is addressed to. The client has one list; a billing profile can have its own, or ask for no copies.
+
+| Method | Path | Purpose |
+|--------|------|-------|
+| `GET` | `/clients/{id}/invoice-copy-recipients` | The client's own list |
+| `PUT` | `/clients/{id}/invoice-copy-recipients` | Replace the client's whole list |
+| `GET` | `/clients/{id}/billing-profiles/{profileId}/invoice-copy-recipients` | The profile's own list and its `no_copies` switch |
+| `PUT` | `/clients/{id}/billing-profiles/{profileId}/invoice-copy-recipients` | Replace the profile's whole list and its `no_copies` switch |
+
+A profile with an empty list and `no_copies: false` uses the client's list. Reading requires `client:read`, changing requires `client:update`.
+
 #### Asset Procurement Fields
 
 Assets carry `manufacturer`, `model`, `vendor_id`, `purchase_cost`, `purchase_cost_currency`, and `order_number`. `purchase_cost` is an integer in minor units (cents) paired with a 3-letter `purchase_cost_currency`. Existing RMM-managed assets were backfilled from their hardware data when the fields were introduced.
