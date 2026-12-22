@@ -20,6 +20,7 @@ import {
 } from './clientPortalProvisioning';
 import { publishWorkflowManagedPortalProvisioningEvent } from './workflowManagedProvisioning';
 import {
+  markDeletedEntraUsersInactive,
   markDisabledEntraUsersInactive,
   markExcludedEntraUsersInactive,
   selectDeactivatableExcludedEntraIdentities,
@@ -37,7 +38,11 @@ export type EntraSyncPreviewBucket =
 
 export interface EntraSyncPreviewIdentity {
   bucket: EntraSyncPreviewBucket;
-  reason?: 'excluded_by_filter' | 'disabled_upstream';
+  reason?:
+    | 'excluded_by_filter'
+    | 'disabled_upstream'
+    | 'deleted_upstream'
+    | 'ownership_conflict';
   entraObjectId: string;
   displayName: string | null;
   email: string | null;
@@ -52,6 +57,18 @@ export interface EntraDisabledIdentityInput extends EntraIdentityRef {
 
 export interface EntraExcludedIdentityInput extends EntraDisabledIdentityInput {
   reason: string;
+}
+
+export interface EntraHeldConflictInput extends EntraDisabledIdentityInput {
+  competingClientIds?: readonly string[];
+  competingMappingIds?: readonly string[];
+  priorClientId?: string | null;
+}
+
+export interface EntraDeferredIdentityInput extends EntraIdentityRef {
+  reason: string;
+  reasons?: readonly string[];
+  missingFacts?: readonly string[];
 }
 
 export interface ExecuteEntraSyncInput {
@@ -80,9 +97,27 @@ export interface ExecuteEntraSyncInput {
    * function and outside the flag.
    */
   disabledIdentities?: EntraDisabledIdentityInput[];
+  deletedIdentities?: EntraDisabledIdentityInput[];
   excludedIdentities?: EntraExcludedIdentityInput[];
   deactivateExcludedContacts?: boolean;
+  /**
+   * Directory-level overlapping-ownership conflicts affecting this client.
+   * Held with zero link/contact/portal writes; counted as ambiguous and surfaced
+   * in `needs_decision` on dry run.
+   */
+  heldConflicts?: EntraHeldConflictInput[];
+  /**
+   * Identities deferred due to incomplete directory facts.
+   * Zero link/contact/portal/queue writes and zero inferred departures.
+   */
+  deferredIdentities?: EntraDeferredIdentityInput[];
   enabledSourceUserCount?: number;
+  /**
+   * Eligible user count across the whole directory so the mass-exclusion safety
+   * brake reflects directory-wide eligibility rather than a legitimately empty
+   * sibling partition. Falls back to `users.length` when omitted.
+   */
+  directoryEligibleUserCount?: number;
   entraTenantId?: string;
 }
 
@@ -450,6 +485,29 @@ export async function executeEntraSync(
     }
   }
 
+  // Held overlapping-ownership conflicts: never mutate links, contacts, or portal
+  // access. Counted consistently across dry-run and real runs; real-run queue
+  // persistence/deduplication happens once per directory outside this per-client loop.
+  for (const conflict of input.heldConflicts || []) {
+    counters.increment('ambiguous');
+    preview?.push({
+      bucket: 'needs_decision',
+      reason: 'ownership_conflict',
+      entraObjectId: conflict.entraObjectId,
+      displayName: conflict.displayName ?? null,
+      email: conflict.email ?? null,
+      userPrincipalName: conflict.userPrincipalName ?? null,
+    });
+  }
+
+  // Deferred incomplete-fact identities: zero link changes, zero inferred
+  // departures, zero provisioning, and zero queue mutations.
+  if ((input.deferredIdentities?.length ?? 0) > 0) {
+    warnings.push(
+      `${input.deferredIdentities!.length} Entra identity decision(s) were deferred due to incomplete directory facts.`
+    );
+  }
+
   // The inactivation rule is a field-sync rule like any other: an operator who
   // turned it off must not have contacts deactivated behind their back.
   const inactivationEnabled = isInactivationEnabled(input.fieldSyncConfig);
@@ -488,8 +546,46 @@ export async function executeEntraSync(
     }
   }
 
+  const deletedIdentities = inactivationEnabled ? input.deletedIdentities || [] : [];
+  if (deletedIdentities.length > 0) {
+    if (dryRun) {
+      const linked = await selectLinkedEntraIdentities(input.tenantId, input.clientId, deletedIdentities);
+      for (const entry of linked) {
+        for (let index = 0; index < entry.linkedContactCount; index += 1) {
+          counters.increment('inactivated');
+        }
+        preview?.push({
+          bucket: 'mark_inactive',
+          reason: 'deleted_upstream',
+          entraObjectId: entry.identity.entraObjectId,
+          displayName: entry.identity.displayName ?? null,
+          email: entry.identity.email ?? null,
+          userPrincipalName: entry.identity.userPrincipalName ?? null,
+        });
+      }
+    } else {
+      const inactivated = await markDeletedEntraUsersInactive(
+        input.tenantId,
+        input.clientId,
+        deletedIdentities.map((identity) => ({
+          entraTenantId: identity.entraTenantId,
+          entraObjectId: identity.entraObjectId,
+        }))
+      );
+      for (let index = 0; index < inactivated; index += 1) {
+        counters.increment('inactivated');
+      }
+    }
+  }
+
   const allowedExcludedIdentities = input.deactivateExcludedContacts
-    ? (input.excludedIdentities || []).filter((item) => DEACTIVATABLE_EXCLUSION_REASONS.includes(item.reason as typeof DEACTIVATABLE_EXCLUSION_REASONS[number]))
+    ? (input.excludedIdentities || []).filter(
+        (item) =>
+          item.reason === 'no_matching_rule' ||
+          DEACTIVATABLE_EXCLUSION_REASONS.includes(
+            item.reason as (typeof DEACTIVATABLE_EXCLUSION_REASONS)[number]
+          )
+      )
     : [];
   if (allowedExcludedIdentities.length > 0) {
     const linked = await selectDeactivatableExcludedEntraIdentities(
@@ -498,7 +594,10 @@ export async function executeEntraSync(
       allowedExcludedIdentities
     );
     const linkedCount = linked.reduce((total, entry) => total + entry.linkedContactCount, 0);
-    const everyUserExcluded = (input.enabledSourceUserCount ?? 0) > 0 && input.users.length === 0;
+    const everyUserExcluded =
+      input.directoryEligibleUserCount !== undefined
+        ? (input.enabledSourceUserCount ?? 0) > 0 && input.directoryEligibleUserCount === 0
+        : (input.enabledSourceUserCount ?? 0) > 0 && input.users.length === 0;
     if (everyUserExcluded && linkedCount > 0) {
       warnings.push('Excluded contacts were left active because the filter excludes every enabled user and linked contacts exist.');
     } else if (dryRun) {
