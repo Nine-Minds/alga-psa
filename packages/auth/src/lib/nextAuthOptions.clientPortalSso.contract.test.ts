@@ -26,4 +26,13 @@ describe('NextAuth client portal SSO contract', () => {
     expect(source).toContain('store.delete(CLIENT_PORTAL_SSO_RESOLUTION_COOKIE);');
     expect(source).toContain('await clearClientPortalSsoStateCookies();');
   });
+
+  it('F033/F035: ensureOAuthAccountLink blocks overwriting an existing user link and preserves clientId/contactId through signIn and jwt', () => {
+    expect(source).toContain("typeof registry.listOAuthAccountLinksForUser === 'function'");
+    expect(source).toContain("console.warn('[oauth] user already linked to a different provider account'");
+    expect(source).toContain('clientId: user.clientId,');
+    expect(source).toContain('contactId: user.contactId,');
+    expect(source).toContain('token.clientId = extendedUser.clientId;');
+    expect(source).toContain('token.contactId = extendedUser.contactId;');
+  });
 });

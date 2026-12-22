@@ -21,9 +21,10 @@ import {
 } from '@ee/lib/integrations/entra/sync/syncPlanner';
 import { capEntraSyncUserIssues } from '@ee/lib/integrations/entra/sync/types';
 import {
+  normalizeEntitlementMembershipMode,
   normalizeWorkspaceProvisioningMode,
   resolveEffectiveDefaultRoleName,
-  resolveEffectiveProvisioningMode,
+  resolveMappingClientPortalPolicy,
 } from '@ee/lib/integrations/entra/sync/clientPortalEntitlementResolution';
 import { handleIneligibleClientPortalLifecycle } from '@ee/lib/integrations/entra/sync/clientPortalProvisioning';
 import { publishWorkflowManagedPortalProvisioningEvent } from '@ee/lib/integrations/entra/sync/workflowManagedProvisioning';
@@ -240,6 +241,20 @@ export async function loadMappedTenantsActivity(
       row.deactivate_excluded_contacts,
       'deactivate_excluded_contacts'
     );
+    const portalPolicy = resolveMappingClientPortalPolicy(
+      {
+        provisioningModeOverride: row.client_portal_entra_provisioning_mode,
+        entitlementGroupId: row.client_portal_entitlement_group_id,
+        entitlementMembershipMode: row.client_portal_entitlement_membership_mode,
+        defaultRoleNameOverride: row.client_portal_default_role_name,
+        workflowTarget: row.client_portal_workflow_target,
+        workflowConfig: row.client_portal_workflow_config,
+      },
+      {
+        defaultProvisioningMode: workspaceSsoDefaults.defaultProvisioningMode,
+        defaultRoleName: workspaceSsoDefaults.defaultRoleName,
+      }
+    );
     return {
       managedTenantId: String(row.managed_tenant_id),
       entraTenantId: String(row.entra_tenant_id),
@@ -253,37 +268,14 @@ export async function loadMappedTenantsActivity(
       deactivateExcludedContacts,
       displayName: row.display_name ? String(row.display_name) : null,
       primaryDomain: row.primary_domain ? String(row.primary_domain) : null,
-      clientPortalEntraProvisioningMode:
-        resolveEffectiveProvisioningMode(
-          row.client_portal_entra_provisioning_mode,
-          workspaceSsoDefaults.defaultProvisioningMode
-        ),
-      clientPortalEntraProvisioningModeOverride:
-        row.client_portal_entra_provisioning_mode === 'built_in' ||
-        row.client_portal_entra_provisioning_mode === 'workflow_managed' ||
-        row.client_portal_entra_provisioning_mode === 'disabled'
-          ? row.client_portal_entra_provisioning_mode
-          : 'inherit',
-      clientPortalEntitlementGroupId: row.client_portal_entitlement_group_id
-        ? String(row.client_portal_entitlement_group_id)
-        : null,
-      clientPortalEntitlementMembershipMode: 'transitive',
-      clientPortalDefaultRoleName: resolveEffectiveDefaultRoleName(
-        row.client_portal_default_role_name,
-        workspaceSsoDefaults.defaultRoleName
-      ),
-      clientPortalDefaultRoleNameOverride: row.client_portal_default_role_name
-        ? String(row.client_portal_default_role_name)
-        : null,
-      clientPortalWorkflowTarget: row.client_portal_workflow_target
-        ? String(row.client_portal_workflow_target)
-        : null,
-      clientPortalWorkflowConfig:
-        row.client_portal_workflow_config &&
-        typeof row.client_portal_workflow_config === 'object' &&
-        !Array.isArray(row.client_portal_workflow_config)
-          ? row.client_portal_workflow_config
-          : null,
+      clientPortalEntraProvisioningMode: portalPolicy.provisioningMode,
+      clientPortalEntraProvisioningModeOverride: portalPolicy.provisioningModeOverride,
+      clientPortalEntitlementGroupId: portalPolicy.entitlementGroupId,
+      clientPortalEntitlementMembershipMode: portalPolicy.entitlementMembershipMode,
+      clientPortalDefaultRoleName: portalPolicy.defaultRoleName,
+      clientPortalDefaultRoleNameOverride: portalPolicy.defaultRoleNameOverride,
+      clientPortalWorkflowTarget: portalPolicy.workflowTarget,
+      clientPortalWorkflowConfig: portalPolicy.workflowConfig,
     };
   });
 
@@ -399,34 +391,45 @@ async function executePlannedClientSyncSlice(params: {
 }): Promise<EntraTenantSyncResult> {
   const { slice, callerRef } = params;
   const clientId = slice.mapping.clientId;
-  const mappingId = callerRef?.mappingId ?? slice.mapping.mappingId ?? null;
+  // `slice.mapping` comes from the freshly loaded managed-directory context for this
+  // owning mapping row and is authoritative for portal policy. Only consult `callerRef`
+  // when it names the exact same owning `(mappingId, clientId)` so stale or cross-sibling
+  // refs can never leak policy across rows.
+  const matchingCallerRef =
+    callerRef &&
+    callerRef.clientId === clientId &&
+    Boolean(callerRef.mappingId) &&
+    callerRef.mappingId === slice.mapping.mappingId
+      ? callerRef
+      : undefined;
+  const mappingId = slice.mapping.mappingId ?? matchingCallerRef?.mappingId ?? null;
   const expectedMappingRevision =
-    callerRef?.expectedMappingRevision ?? slice.mapping.revision;
+    matchingCallerRef?.expectedMappingRevision ?? slice.mapping.revision;
 
   const provisioningMode =
-    callerRef?.clientPortalEntraProvisioningMode ??
     slice.mapping.clientPortalEntraProvisioningMode ??
+    matchingCallerRef?.clientPortalEntraProvisioningMode ??
     'disabled';
   const portalEntitlementGroupId =
-    callerRef?.clientPortalEntitlementGroupId ??
-    slice.mapping.clientPortalEntitlementGroupId ??
-    null;
-  const portalEntitlementMode =
-    callerRef?.clientPortalEntitlementMembershipMode ??
+    slice.mapping.clientPortalEntitlementGroupId !== undefined
+      ? slice.mapping.clientPortalEntitlementGroupId
+      : (matchingCallerRef?.clientPortalEntitlementGroupId ?? null);
+  const portalEntitlementMode = normalizeEntitlementMembershipMode(
     slice.mapping.clientPortalEntitlementMembershipMode ??
-    'transitive';
+      matchingCallerRef?.clientPortalEntitlementMembershipMode
+  );
   const defaultRoleName =
-    callerRef?.clientPortalDefaultRoleName ??
     slice.mapping.clientPortalDefaultRoleName ??
+    matchingCallerRef?.clientPortalDefaultRoleName ??
     'User';
   const workflowTarget =
-    callerRef?.clientPortalWorkflowTarget ??
-    slice.mapping.clientPortalWorkflowTarget ??
-    null;
+    slice.mapping.clientPortalWorkflowTarget !== undefined
+      ? slice.mapping.clientPortalWorkflowTarget
+      : (matchingCallerRef?.clientPortalWorkflowTarget ?? null);
   const workflowConfig =
-    callerRef?.clientPortalWorkflowConfig ??
-    slice.mapping.clientPortalWorkflowConfig ??
-    null;
+    slice.mapping.clientPortalWorkflowConfig !== undefined
+      ? slice.mapping.clientPortalWorkflowConfig
+      : (matchingCallerRef?.clientPortalWorkflowConfig ?? null);
 
   let usersWithEntitlement = slice.users.map((user) => ({
     ...user,
@@ -439,9 +442,17 @@ async function executePlannedClientSyncSlice(params: {
 
   if (portalEntitlementGroupId) {
     const normalizedGroupId = normalizeEntraId(portalEntitlementGroupId);
-    const snapshotFact = normalizedGroupId
+    let snapshotFact = normalizedGroupId
       ? params.snapshotGroupMemberships[normalizedGroupId]
       : undefined;
+    if (!snapshotFact && normalizedGroupId) {
+      for (const [rawKey, fact] of Object.entries(params.snapshotGroupMemberships)) {
+        if (normalizeEntraId(rawKey) === normalizedGroupId) {
+          snapshotFact = fact;
+          break;
+        }
+      }
+    }
 
     if (snapshotFact?.status === 'known') {
       const knownMembers = new Set<string>();
@@ -557,6 +568,7 @@ async function executePlannedClientSyncSlice(params: {
               tenantId: params.tenantId,
               clientId,
               managedTenantId: params.managedTenantId,
+              mappingId,
               contactNameId,
               defaultRoleName,
               syncRunId: params.runId,
@@ -572,6 +584,7 @@ async function executePlannedClientSyncSlice(params: {
             tenantId: params.tenantId,
             clientId,
             managedTenantId: params.managedTenantId,
+            mappingId,
             contactNameId,
             defaultRoleName,
           },

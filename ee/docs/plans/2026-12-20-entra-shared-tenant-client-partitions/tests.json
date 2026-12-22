@@ -167,7 +167,7 @@
       "F039"
     ],
     "description": "Exercise portal invitation and automatic provisioning with an existing internal technician email and conflicting OAuth link. Expect a visible conflict, unchanged internal roles and no misdirected sign-in.",
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "T015",

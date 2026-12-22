@@ -14,8 +14,10 @@ vi.mock('@alga-psa/core/logger', () => ({
   },
 }));
 
-function buildKnexHarness(conflictingUserId?: string | null) {
-  let excludedUserId: string | null = null;
+function buildKnexHarness(
+  conflictingUserId?: string | null,
+  existingUserProviderAccountId?: string | null
+) {
   const rawMock = vi.fn(async () => undefined);
   const insertMock = vi.fn(() => ({
     onConflict: vi.fn(() => ({
@@ -24,17 +26,27 @@ function buildKnexHarness(conflictingUserId?: string | null) {
   }));
 
   const tableMock: any = vi.fn(() => {
+    let whereFilter: Record<string, unknown> = {};
+    let excludedUserId: string | null = null;
     const chain: any = {
-      where: vi.fn(() => chain),
+      where: vi.fn((filter: Record<string, unknown>) => {
+        whereFilter = { ...whereFilter, ...filter };
+        return chain;
+      }),
       whereNot: vi.fn((_field: string, value: string) => {
         excludedUserId = value;
         return chain;
       }),
-      first: vi.fn(async () =>
-        conflictingUserId && conflictingUserId !== excludedUserId
+      first: vi.fn(async () => {
+        if ('user_id' in whereFilter) {
+          return existingUserProviderAccountId
+            ? { provider_account_id: existingUserProviderAccountId }
+            : undefined;
+        }
+        return conflictingUserId && conflictingUserId !== excludedUserId
           ? { user_id: conflictingUserId }
-          : undefined
-      ),
+          : undefined;
+      }),
       insert: insertMock,
     };
     return chain;
@@ -124,6 +136,26 @@ describe('upsertOAuthAccountLink conflict detection', () => {
         provider_account_id: 'entra-object-1',
       })
     );
+  });
+
+  it('F035: rejects silently overwriting a user already linked to a different Microsoft provider_account_id', async () => {
+    const harness = buildKnexHarness(null, 'existing-other-oid');
+    getAdminConnectionMock.mockResolvedValue(harness.knex);
+
+    const { upsertOAuthAccountLink, OAuthAccountLinkConflictError } = await import(
+      '@ee/lib/auth/oauthAccountLinks'
+    );
+
+    await expect(
+      upsertOAuthAccountLink({
+        tenant: 'tenant-1',
+        userId: 'target-user',
+        provider: 'microsoft',
+        providerAccountId: 'incoming-new-oid',
+      })
+    ).rejects.toBeInstanceOf(OAuthAccountLinkConflictError);
+
+    expect(harness.insertMock).not.toHaveBeenCalled();
   });
 
   it('finds provider account links within the requested tenant', async () => {

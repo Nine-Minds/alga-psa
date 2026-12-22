@@ -33,10 +33,9 @@ import type {
   EntraSnapshotIncompleteReason,
 } from '../snapshot/types';
 import {
-  normalizeProvisioningModeOverride,
   normalizeWorkspaceProvisioningMode,
   resolveEffectiveDefaultRoleName,
-  resolveEffectiveProvisioningMode,
+  resolveMappingClientPortalPolicy,
   type ClientPortalProvisioningMode,
   type ClientPortalProvisioningModeOverride,
 } from './clientPortalEntitlementResolution';
@@ -1043,7 +1042,20 @@ export async function loadManagedDirectorySyncContextWithDb(
     );
     const parsedRevision = Number(row.revision ?? 1);
     const revision = Number.isInteger(parsedRevision) && parsedRevision >= 1 ? parsedRevision : 1;
-    const rawWorkflowConfig = row.client_portal_workflow_config;
+    const portalPolicy = resolveMappingClientPortalPolicy(
+      {
+        provisioningModeOverride: row.client_portal_entra_provisioning_mode,
+        entitlementGroupId: row.client_portal_entitlement_group_id,
+        entitlementMembershipMode: row.client_portal_entitlement_membership_mode,
+        defaultRoleNameOverride: row.client_portal_default_role_name,
+        workflowTarget: row.client_portal_workflow_target,
+        workflowConfig: row.client_portal_workflow_config,
+      },
+      {
+        defaultProvisioningMode: ssoDefaults.defaultProvisioningMode,
+        defaultRoleName: ssoDefaults.defaultRoleName,
+      }
+    );
 
     return {
       mappingId: row.mapping_id ? String(row.mapping_id) : `legacy-${String(row.client_id)}`,
@@ -1060,33 +1072,14 @@ export async function loadManagedDirectorySyncContextWithDb(
           : effectiveFilterConfig.deactivateExcludedContacts,
       displayName,
       primaryDomain,
-      clientPortalEntraProvisioningMode: resolveEffectiveProvisioningMode(
-        row.client_portal_entra_provisioning_mode,
-        ssoDefaults.defaultProvisioningMode
-      ),
-      clientPortalEntraProvisioningModeOverride: normalizeProvisioningModeOverride(
-        row.client_portal_entra_provisioning_mode
-      ),
-      clientPortalEntitlementGroupId: row.client_portal_entitlement_group_id
-        ? String(row.client_portal_entitlement_group_id)
-        : null,
-      clientPortalEntitlementMembershipMode: 'transitive',
-      clientPortalDefaultRoleName: resolveEffectiveDefaultRoleName(
-        row.client_portal_default_role_name,
-        ssoDefaults.defaultRoleName
-      ),
-      clientPortalDefaultRoleNameOverride: row.client_portal_default_role_name
-        ? String(row.client_portal_default_role_name)
-        : null,
-      clientPortalWorkflowTarget: row.client_portal_workflow_target
-        ? String(row.client_portal_workflow_target)
-        : null,
-      clientPortalWorkflowConfig:
-        rawWorkflowConfig &&
-        typeof rawWorkflowConfig === 'object' &&
-        !Array.isArray(rawWorkflowConfig)
-          ? (rawWorkflowConfig as Record<string, unknown>)
-          : null,
+      clientPortalEntraProvisioningMode: portalPolicy.provisioningMode,
+      clientPortalEntraProvisioningModeOverride: portalPolicy.provisioningModeOverride,
+      clientPortalEntitlementGroupId: portalPolicy.entitlementGroupId,
+      clientPortalEntitlementMembershipMode: portalPolicy.entitlementMembershipMode,
+      clientPortalDefaultRoleName: portalPolicy.defaultRoleName,
+      clientPortalDefaultRoleNameOverride: portalPolicy.defaultRoleNameOverride,
+      clientPortalWorkflowTarget: portalPolicy.workflowTarget,
+      clientPortalWorkflowConfig: portalPolicy.workflowConfig,
     };
   });
 

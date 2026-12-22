@@ -10,6 +10,7 @@ const evaluateClientPortalProvisioningEligibilityMock = vi.fn();
 const handleEligibleClientPortalProvisioningMock = vi.fn();
 const handleIneligibleClientPortalLifecycleMock = vi.fn();
 const publishWorkflowManagedPortalProvisioningEventMock = vi.fn();
+const queueEntraPortalConflictMock = vi.fn();
 const previewLinkedContactChangeMock = vi.fn();
 const markDisabledEntraUsersInactiveMock = vi.fn();
 const markExcludedEntraUsersInactiveMock = vi.fn();
@@ -27,6 +28,8 @@ function resetPortalProvisioningMocks(): void {
   handleEligibleClientPortalProvisioningMock.mockReset();
   handleIneligibleClientPortalLifecycleMock.mockReset();
   publishWorkflowManagedPortalProvisioningEventMock.mockReset();
+  queueEntraPortalConflictMock.mockReset();
+  queueEntraPortalConflictMock.mockResolvedValue({ queueItemId: 'portal-conflict-1', action: 'inserted' });
   evaluateClientPortalProvisioningEligibilityMock.mockReturnValue({
     eligible: false,
     reason: 'mode_disabled',
@@ -64,6 +67,10 @@ vi.mock('@ee/lib/integrations/entra/sync/clientPortalProvisioning', () => ({
 vi.mock('@ee/lib/integrations/entra/sync/workflowManagedProvisioning', () => ({
   publishWorkflowManagedPortalProvisioningEvent:
     publishWorkflowManagedPortalProvisioningEventMock,
+}));
+
+vi.mock('@ee/lib/integrations/entra/reconciliationQueueService', () => ({
+  queueEntraPortalConflict: queueEntraPortalConflictMock,
 }));
 
 function buildUser(seed: string): EntraSyncUser {
@@ -416,6 +423,8 @@ describe('executeEntraSync dry-run behavior', () => {
     evaluateClientPortalProvisioningEligibilityMock.mockReset();
     handleEligibleClientPortalProvisioningMock.mockReset();
     handleIneligibleClientPortalLifecycleMock.mockReset();
+    queueEntraPortalConflictMock.mockReset();
+    queueEntraPortalConflictMock.mockResolvedValue({ queueItemId: 'portal-conflict-131', action: 'inserted' });
     handleIneligibleClientPortalLifecycleMock.mockResolvedValue({ outcome: 'none' });
 
     findContactMatchesByEmailMock.mockResolvedValueOnce([
@@ -442,6 +451,7 @@ describe('executeEntraSync dry-run behavior', () => {
       tenantId: 'tenant-131',
       clientId: 'client-131',
       managedTenantId: 'managed-131',
+      mappingId: 'mapping-131',
       dryRun: false,
       users: [buildUser('linked131')],
       portalEntitlement: {
@@ -456,7 +466,29 @@ describe('executeEntraSync dry-run behavior', () => {
       skipped: 1,
       created: 0,
       ambiguous: 0,
+      failed: 0,
     });
+    expect(result.userIssues).toEqual([
+      expect.objectContaining({
+        severity: 'notice',
+        stage: 'link',
+        entraObjectId: 'entra-object-linked131',
+        contactNameId: 'contact-131',
+        message: expect.stringContaining('email conflict'),
+      }),
+    ]);
+    expect(queueEntraPortalConflictMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        tenantId: 'tenant-131',
+        managedTenantId: 'managed-131',
+        clientId: 'client-131',
+        mappingId: 'mapping-131',
+        contactNameId: 'contact-131',
+        entraObjectId: 'entra-object-linked131',
+        conflictType: 'email_conflict',
+        source: 'entra_sync',
+      })
+    );
   });
 
   it('T132/T015: increments inactivated count when entitlement removal deactivates an Entra-managed portal user', async () => {
@@ -1170,6 +1202,86 @@ describe('executeEntraSync production mapping guard propagation', () => {
       expect.objectContaining({ entraObjectId: 'entra-object-dup' }),
       expect.any(Array),
       { mappingId: 'mapping-guard', mappingRevision: 7 }
+    );
+  });
+
+  it('F032: never carries over clientPortalEntitlement.isMember evaluated for a different groupId', async () => {
+    resetGuardMocks();
+    findContactMatchesByEmailMock.mockResolvedValueOnce([
+      { contactNameId: 'contact-bleed', clientId: 'client-guard', email: 'bleed@example.com', fullName: 'Bleed User', isInactive: false },
+    ]);
+    linkExistingMatchedContactMock.mockResolvedValueOnce({ contactNameId: 'contact-bleed', fieldsUpdated: false, recovered: false });
+
+    const { executeEntraSync } = await import('@ee/lib/integrations/entra/sync/syncEngine');
+    await executeEntraSync({
+      ...guardBase,
+      portalEntitlement: {
+        provisioningMode: 'built_in',
+        groupId: 'group-client-b',
+        membershipMode: 'transitive',
+        defaultRoleName: 'User',
+      },
+      users: [
+        {
+          ...buildUser('bleed'),
+          clientPortalEntitlement: {
+            groupId: 'group-client-a',
+            membershipMode: 'transitive',
+            isMember: true,
+          },
+        },
+      ],
+    });
+
+    expect(evaluateClientPortalProvisioningEligibilityMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        clientPortalEntitlement: {
+          groupId: 'group-client-b',
+          membershipMode: 'transitive',
+          isMember: null,
+        },
+      }),
+      expect.objectContaining({ groupId: 'group-client-b' })
+    );
+  });
+
+  it('F032: preserves clientPortalEntitlement.isMember when normalized groupId and membershipMode match', async () => {
+    resetGuardMocks();
+    findContactMatchesByEmailMock.mockResolvedValueOnce([
+      { contactNameId: 'contact-match', clientId: 'client-guard', email: 'match@example.com', fullName: 'Match User', isInactive: false },
+    ]);
+    linkExistingMatchedContactMock.mockResolvedValueOnce({ contactNameId: 'contact-match', fieldsUpdated: false, recovered: false });
+
+    const { executeEntraSync } = await import('@ee/lib/integrations/entra/sync/syncEngine');
+    await executeEntraSync({
+      ...guardBase,
+      portalEntitlement: {
+        provisioningMode: 'built_in',
+        groupId: 'GROUP-CLIENT-B',
+        membershipMode: 'transitive',
+        defaultRoleName: 'User',
+      },
+      users: [
+        {
+          ...buildUser('match'),
+          clientPortalEntitlement: {
+            groupId: 'group-client-b',
+            membershipMode: 'transitive',
+            isMember: true,
+          },
+        },
+      ],
+    });
+
+    expect(evaluateClientPortalProvisioningEligibilityMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        clientPortalEntitlement: {
+          groupId: 'GROUP-CLIENT-B',
+          membershipMode: 'transitive',
+          isMember: true,
+        },
+      }),
+      expect.objectContaining({ groupId: 'GROUP-CLIENT-B' })
     );
   });
 });

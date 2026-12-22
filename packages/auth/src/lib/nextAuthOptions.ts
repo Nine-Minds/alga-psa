@@ -1348,7 +1348,8 @@ async function ensureOAuthAccountLink(
         toOptionalString(metadata.linkNonceSignature),
     );
 
-    const existingLink = await getSSORegistry().findOAuthAccountLink(
+    const registry = getSSORegistry();
+    const existingLink = await registry.findOAuthAccountLink(
         normalizedProvider,
         providerAccountId,
         user.tenant,
@@ -1366,9 +1367,39 @@ async function ensureOAuthAccountLink(
         });
         return false;
     }
+
+    // Also guard the reverse direction: never allow sign-in or auto-linking to
+    // silently overwrite a user's existing link to a different provider account.
+    if (typeof registry.listOAuthAccountLinksForUser === 'function') {
+        const existingUserLinks = await registry.listOAuthAccountLinksForUser(
+            user.tenant,
+            linkUserId,
+        );
+        const conflictingUserLink = existingUserLinks.find((link) => {
+            if (link.provider !== normalizedProvider) {
+                return false;
+            }
+            const storedId = toOptionalString(link.provider_account_id);
+            if (!storedId) {
+                return false;
+            }
+            return normalizedProvider === 'microsoft'
+                ? storedId.toLowerCase() !== providerAccountId.toLowerCase()
+                : storedId !== providerAccountId;
+        });
+        if (conflictingUserLink) {
+            console.warn('[oauth] user already linked to a different provider account', {
+                providerId,
+                providerAccountId,
+                userId: linkUserId,
+            });
+            return false;
+        }
+    }
+
     let autoLinkAuthorized = false;
     if (!linkingAuthorized && !existingLinkMatchesUser) {
-        autoLinkAuthorized = await getSSORegistry().isAutoLinkEnabledForTenant(
+        autoLinkAuthorized = await registry.isAutoLinkEnabledForTenant(
             typeof user.tenant === "string" ? user.tenant : undefined,
             (user.user_type as "internal" | "client") || "internal",
         );

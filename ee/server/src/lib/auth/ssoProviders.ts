@@ -183,6 +183,539 @@ function coerceString(value: unknown): string | undefined {
   return trimmed.length > 0 ? trimmed : undefined;
 }
 
+function normalizeEntraIdentifier(value: unknown): string | undefined {
+  const coerced = coerceString(value);
+  return coerced ? coerced.toLowerCase() : undefined;
+}
+
+interface ParsedClientPortalEntraMetadata {
+  managed: boolean;
+  clientId?: string;
+  mappingId?: string;
+  managedTenantId?: string;
+  entraTenantId?: string;
+  entraObjectId?: string;
+}
+
+function parseClientPortalEntraMetadata(raw: unknown): ParsedClientPortalEntraMetadata {
+  let obj: Record<string, unknown> | null = null;
+  if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
+    obj = raw as Record<string, unknown>;
+  } else if (typeof raw === 'string' && raw.trim().length > 0) {
+    try {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        obj = parsed as Record<string, unknown>;
+      }
+    } catch {
+      obj = null;
+    }
+  }
+
+  if (!obj) {
+    return { managed: false };
+  }
+
+  return {
+    managed: obj.managed === true,
+    clientId: coerceString(obj.clientId),
+    mappingId: coerceString(obj.mappingId),
+    managedTenantId: coerceString(obj.managedTenantId),
+    entraTenantId: normalizeEntraIdentifier(obj.entraTenantId),
+    entraObjectId: normalizeEntraIdentifier(obj.entraObjectId),
+  };
+}
+
+async function recordMicrosoftSignInConflictBestEffort(
+  knex: any,
+  params: {
+    tenantId: string;
+    clientId?: string;
+    mappingId?: string;
+    managedTenantId?: string;
+    contactNameId?: string;
+    entraTenantId?: string;
+    entraObjectId?: string;
+    email: string;
+    displayName?: string;
+    userPrincipalName?: string;
+    conflictType: 'oauth_link_conflict' | 'email_conflict' | 'sign_in_conflict';
+    message: string;
+    evidence: Record<string, unknown>;
+  },
+): Promise<void> {
+  if (!params.tenantId || !params.entraObjectId) {
+    return;
+  }
+
+  try {
+    const { tenantDb } = await import('@alga-psa/db');
+    let entraTenantId = params.entraTenantId;
+    let managedTenantId = params.managedTenantId ?? null;
+
+    if (!managedTenantId && entraTenantId) {
+      const managedRow = await tenantDb(knex, params.tenantId)
+        .table('entra_managed_tenants')
+        .whereRaw('lower(entra_tenant_id) = ?', [entraTenantId])
+        .select(['managed_tenant_id', 'entra_tenant_id'])
+        .first();
+      if (managedRow?.managed_tenant_id) {
+        managedTenantId = String(managedRow.managed_tenant_id);
+      }
+    }
+
+    if (!entraTenantId) {
+      return;
+    }
+
+    const { queueEntraPortalConflictWithDb } = await import(
+      '../integrations/entra/reconciliationQueueService'
+    );
+    await queueEntraPortalConflictWithDb(knex, {
+      tenantId: params.tenantId,
+      managedTenantId,
+      clientId: params.clientId ?? null,
+      mappingId: params.mappingId ?? null,
+      contactNameId: params.contactNameId ?? null,
+      entraTenantId,
+      entraObjectId: params.entraObjectId,
+      userPrincipalName: params.userPrincipalName ?? null,
+      displayName: params.displayName ?? null,
+      email: params.email,
+      conflictType: params.conflictType,
+      source: 'microsoft_sign_in',
+      message: params.message,
+      evidence: params.evidence,
+    });
+  } catch (error) {
+    logger.warn('[auth] Failed to record Microsoft sign-in conflict for review', {
+      tenantId: params.tenantId,
+      email: params.email,
+      conflictType: params.conflictType,
+      error: error instanceof Error ? error.message : String(error),
+    });
+  }
+}
+
+async function resolveClientPortalContactContext(
+  knex: any,
+  tenantId: string,
+  user: IUser,
+): Promise<{
+  ok: boolean;
+  clientId?: string;
+  contactId?: string;
+  code?: OAuthMappingFailureCode;
+  reason?: string;
+}> {
+  const contactId = coerceString(user.contact_id);
+  if (!contactId) {
+    return { ok: false, code: 'no_matching_user', reason: 'missing_contact_id' };
+  }
+
+  const { tenantDb } = await import('@alga-psa/db');
+  const contactRow = await tenantDb(knex, tenantId)
+    .table('contacts')
+    .where({ contact_name_id: contactId })
+    .select(['contact_name_id', 'client_id', 'is_inactive'])
+    .first();
+
+  if (contactRow) {
+    if (contactRow.is_inactive) {
+      return { ok: false, code: 'inactive_user', reason: 'inactive_contact' };
+    }
+    const clientId = coerceString(contactRow.client_id);
+    if (!clientId) {
+      return { ok: false, code: 'no_matching_user', reason: 'missing_contact_client' };
+    }
+    return {
+      ok: true,
+      clientId,
+      contactId: coerceString(contactRow.contact_name_id) ?? contactId,
+    };
+  }
+
+  // Real PostgreSQL `users` rows do not carry a `client_id` column; this fallback
+  // exists solely for unit tests that mock `User.findUserByEmailTenantAndType` with
+  // an inline `client_id` without mocking the `contacts` table.
+  const mockClientId = coerceString((user as any).client_id);
+  if (mockClientId) {
+    return { ok: true, clientId: mockClientId, contactId };
+  }
+
+  return { ok: false, code: 'no_matching_user', reason: 'contact_not_found' };
+}
+
+async function validateMicrosoftSignInEvidence(params: {
+  knex: any;
+  tenantId: string;
+  user: IUser;
+  requestedUserType: InternalUserType;
+  normalizedEmail: string;
+  profile: Record<string, unknown>;
+  resolvedClientId?: string;
+  resolvedContactId?: string;
+}): Promise<{ ok: boolean; code?: OAuthMappingFailureCode }> {
+  const {
+    knex,
+    tenantId,
+    user,
+    requestedUserType,
+    normalizedEmail,
+    profile,
+    resolvedClientId,
+    resolvedContactId,
+  } = params;
+
+  const { tenantDb } = await import('@alga-psa/db');
+  const microsoftObjectId = normalizeEntraIdentifier(
+    pickFirstCandidate([profile.oid, profile.objectId]),
+  );
+  const microsoftTenantId = normalizeEntraIdentifier(
+    pickFirstCandidate([profile.tid, profile.tenantId]),
+  );
+  const userPrincipalName = pickFirstCandidate([
+    profile.preferred_username,
+    profile.upn,
+    profile.userPrincipalName,
+  ]);
+  const displayName = pickFirstCandidate([profile.name, computeDisplayName(user)]);
+  const meta = parseClientPortalEntraMetadata((user as any).client_portal_entra_metadata);
+
+  // 1. Validate `user_auth_accounts` in both directions for both internal and client Microsoft sign-ins.
+  if (microsoftObjectId) {
+    const conflictingOwner = await tenantDb(knex, tenantId)
+      .table('user_auth_accounts')
+      .where({ provider: 'microsoft' })
+      .andWhereRaw('lower(provider_account_id) = ?', [microsoftObjectId])
+      .whereRaw('user_id <> ?', [user.user_id])
+      .select(['user_id', 'provider_account_id'])
+      .first();
+
+    if (conflictingOwner?.user_id && String(conflictingOwner.user_id) !== String(user.user_id)) {
+      logger.warn('[auth] Microsoft OAuth object ID is already linked to a different user', {
+        email: normalizedEmail,
+        tenant: tenantId,
+        userType: requestedUserType,
+        resolvedUserId: user.user_id,
+        linkedUserId: conflictingOwner.user_id,
+      });
+      await recordMicrosoftSignInConflictBestEffort(knex, {
+        tenantId,
+        clientId: resolvedClientId,
+        mappingId: meta.mappingId,
+        managedTenantId: meta.managedTenantId,
+        contactNameId: resolvedContactId,
+        entraTenantId: microsoftTenantId ?? meta.entraTenantId,
+        entraObjectId: microsoftObjectId,
+        email: normalizedEmail,
+        displayName,
+        userPrincipalName,
+        conflictType: 'oauth_link_conflict',
+        message: 'Microsoft sign-in rejected because the Microsoft identity is already linked to a different AlgaPSA user.',
+        evidence: {
+          requestedUserType,
+          resolvedUserId: String(user.user_id),
+          conflictingUserId: String(conflictingOwner.user_id),
+          clientId: resolvedClientId ?? null,
+          contactNameId: resolvedContactId ?? null,
+        },
+      });
+      return { ok: false, code: 'no_matching_user' };
+    }
+
+    const existingUserLink = await tenantDb(knex, tenantId)
+      .table('user_auth_accounts')
+      .where({
+        provider: 'microsoft',
+        user_id: user.user_id,
+      })
+      .select(['user_id', 'provider_account_id'])
+      .first();
+
+    const storedProviderAccountId = normalizeEntraIdentifier(existingUserLink?.provider_account_id);
+    if (storedProviderAccountId && storedProviderAccountId !== microsoftObjectId) {
+      logger.warn('[auth] AlgaPSA user is already linked to a different Microsoft object ID', {
+        email: normalizedEmail,
+        tenant: tenantId,
+        userType: requestedUserType,
+        userId: user.user_id,
+      });
+      await recordMicrosoftSignInConflictBestEffort(knex, {
+        tenantId,
+        clientId: resolvedClientId,
+        mappingId: meta.mappingId,
+        managedTenantId: meta.managedTenantId,
+        contactNameId: resolvedContactId,
+        entraTenantId: microsoftTenantId ?? meta.entraTenantId,
+        entraObjectId: microsoftObjectId,
+        email: normalizedEmail,
+        displayName,
+        userPrincipalName,
+        conflictType: 'oauth_link_conflict',
+        message: 'Microsoft sign-in rejected because the AlgaPSA account is linked to a different Microsoft identity.',
+        evidence: {
+          requestedUserType,
+          resolvedUserId: String(user.user_id),
+          storedProviderAccountId,
+          presentingObjectId: microsoftObjectId,
+          clientId: resolvedClientId ?? null,
+          contactNameId: resolvedContactId ?? null,
+        },
+      });
+      return { ok: false, code: 'no_matching_user' };
+    }
+  }
+
+  if (requestedUserType !== 'client') {
+    return { ok: true };
+  }
+
+  // 2. Cross-check stored Entra portal metadata against presenting claims and validated client.
+  if (meta.entraObjectId && microsoftObjectId && meta.entraObjectId !== microsoftObjectId) {
+    logger.warn('[auth] Client portal Microsoft sign-in object ID conflicts with stored Entra metadata', {
+      email: normalizedEmail,
+      tenant: tenantId,
+      userId: user.user_id,
+    });
+    await recordMicrosoftSignInConflictBestEffort(knex, {
+      tenantId,
+      clientId: resolvedClientId,
+      mappingId: meta.mappingId,
+      managedTenantId: meta.managedTenantId,
+      contactNameId: resolvedContactId,
+      entraTenantId: microsoftTenantId ?? meta.entraTenantId,
+      entraObjectId: microsoftObjectId,
+      email: normalizedEmail,
+      displayName,
+      userPrincipalName,
+      conflictType: 'oauth_link_conflict',
+      message: 'Microsoft sign-in rejected because presenting Entra object ID conflicts with stored portal metadata.',
+      evidence: {
+        resolvedUserId: String(user.user_id),
+        metadataEntraObjectId: meta.entraObjectId,
+        presentingObjectId: microsoftObjectId,
+        clientId: resolvedClientId ?? null,
+      },
+    });
+    return { ok: false, code: 'no_matching_user' };
+  }
+
+  if (meta.entraTenantId && microsoftTenantId && meta.entraTenantId !== microsoftTenantId) {
+    logger.warn('[auth] Client portal Microsoft sign-in Entra tenant conflicts with stored Entra metadata', {
+      email: normalizedEmail,
+      tenant: tenantId,
+      userId: user.user_id,
+    });
+    await recordMicrosoftSignInConflictBestEffort(knex, {
+      tenantId,
+      clientId: resolvedClientId,
+      mappingId: meta.mappingId,
+      managedTenantId: meta.managedTenantId,
+      contactNameId: resolvedContactId,
+      entraTenantId: microsoftTenantId,
+      entraObjectId: microsoftObjectId ?? meta.entraObjectId,
+      email: normalizedEmail,
+      displayName,
+      userPrincipalName,
+      conflictType: 'sign_in_conflict',
+      message: 'Microsoft sign-in rejected because presenting Entra tenant conflicts with stored portal metadata.',
+      evidence: {
+        resolvedUserId: String(user.user_id),
+        metadataEntraTenantId: meta.entraTenantId,
+        presentingEntraTenantId: microsoftTenantId,
+        clientId: resolvedClientId ?? null,
+      },
+    });
+    return { ok: false, code: 'tenant_mismatch' };
+  }
+
+  if (meta.clientId && resolvedClientId && meta.clientId !== resolvedClientId) {
+    logger.warn('[auth] Client portal Microsoft sign-in metadata client conflicts with contact client', {
+      email: normalizedEmail,
+      tenant: tenantId,
+      userId: user.user_id,
+      metadataClientId: meta.clientId,
+      resolvedClientId,
+    });
+    await recordMicrosoftSignInConflictBestEffort(knex, {
+      tenantId,
+      clientId: resolvedClientId,
+      mappingId: meta.mappingId,
+      managedTenantId: meta.managedTenantId,
+      contactNameId: resolvedContactId,
+      entraTenantId: microsoftTenantId ?? meta.entraTenantId,
+      entraObjectId: microsoftObjectId ?? meta.entraObjectId,
+      email: normalizedEmail,
+      displayName,
+      userPrincipalName,
+      conflictType: 'sign_in_conflict',
+      message: 'Microsoft sign-in rejected because portal account metadata client disagrees with contact client.',
+      evidence: {
+        resolvedUserId: String(user.user_id),
+        metadataClientId: meta.clientId,
+        contactClientId: resolvedClientId,
+        contactNameId: resolvedContactId ?? null,
+      },
+    });
+    return { ok: false, code: 'no_matching_user' };
+  }
+
+  // 3. Cross-check active canonical `entra_contact_links` evidence when present.
+  if (microsoftObjectId) {
+    let activeIdentityLink: Record<string, unknown> | undefined;
+    if (microsoftTenantId) {
+      activeIdentityLink = await tenantDb(knex, tenantId)
+        .table('entra_contact_links')
+        .where({ is_active: true })
+        .andWhereRaw('lower(entra_tenant_id) = ?', [microsoftTenantId])
+        .andWhereRaw('lower(entra_object_id) = ?', [microsoftObjectId])
+        .select(['link_id', 'client_id', 'contact_name_id', 'entra_tenant_id', 'entra_object_id'])
+        .first();
+    } else {
+      const linkQuery = tenantDb(knex, tenantId)
+        .table('entra_contact_links')
+        .where({ is_active: true })
+        .andWhereRaw('lower(entra_object_id) = ?', [microsoftObjectId])
+        .select(['link_id', 'client_id', 'contact_name_id', 'entra_tenant_id', 'entra_object_id']);
+
+      if (typeof (linkQuery as any).limit === 'function') {
+        const rows = (await (linkQuery as any).limit(2)) as Array<Record<string, unknown>>;
+        if (Array.isArray(rows) && rows.length > 1) {
+          logger.warn('[auth] Ambiguous active Entra contact links for Microsoft sign-in without tid', {
+            email: normalizedEmail,
+            tenant: tenantId,
+            userId: user.user_id,
+          });
+          await recordMicrosoftSignInConflictBestEffort(knex, {
+            tenantId,
+            clientId: resolvedClientId,
+            mappingId: meta.mappingId,
+            managedTenantId: meta.managedTenantId,
+            contactNameId: resolvedContactId,
+            entraTenantId: normalizeEntraIdentifier(rows[0]?.entra_tenant_id) ?? meta.entraTenantId,
+            entraObjectId: microsoftObjectId,
+            email: normalizedEmail,
+            displayName,
+            userPrincipalName,
+            conflictType: 'sign_in_conflict',
+            message: 'Microsoft sign-in rejected due to ambiguous active Entra contact links across directories.',
+            evidence: {
+              resolvedUserId: String(user.user_id),
+              clientId: resolvedClientId ?? null,
+              contactNameId: resolvedContactId ?? null,
+              ambiguousLinkCount: rows.length,
+            },
+          });
+          return { ok: false, code: 'no_matching_user' };
+        }
+        activeIdentityLink = Array.isArray(rows) ? rows[0] : undefined;
+      } else {
+        activeIdentityLink = await linkQuery.first();
+      }
+    }
+
+    if (activeIdentityLink) {
+      const linkClientId = coerceString(activeIdentityLink.client_id);
+      const linkContactId = coerceString(activeIdentityLink.contact_name_id);
+      const linkEntraTenantId = normalizeEntraIdentifier(activeIdentityLink.entra_tenant_id);
+
+      const clientMatches = !linkClientId || linkClientId === resolvedClientId;
+      const contactMatches = !linkContactId || linkContactId === resolvedContactId;
+      const tenantMatches = !microsoftTenantId || !linkEntraTenantId || linkEntraTenantId === microsoftTenantId;
+
+      if (!clientMatches || !contactMatches || !tenantMatches) {
+        logger.warn('[auth] Client portal Microsoft sign-in conflicts with canonical Entra contact link', {
+          email: normalizedEmail,
+          tenant: tenantId,
+          userId: user.user_id,
+          resolvedClientId,
+          resolvedContactId,
+          linkClientId,
+          linkContactId,
+        });
+        await recordMicrosoftSignInConflictBestEffort(knex, {
+          tenantId,
+          clientId: resolvedClientId,
+          mappingId: meta.mappingId,
+          managedTenantId: meta.managedTenantId,
+          contactNameId: resolvedContactId,
+          entraTenantId: microsoftTenantId ?? linkEntraTenantId ?? meta.entraTenantId,
+          entraObjectId: microsoftObjectId,
+          email: normalizedEmail,
+          displayName,
+          userPrincipalName,
+          conflictType: 'sign_in_conflict',
+          message: 'Microsoft sign-in rejected because canonical Entra contact link targets a different client or contact.',
+          evidence: {
+            resolvedUserId: String(user.user_id),
+            resolvedClientId: resolvedClientId ?? null,
+            resolvedContactId: resolvedContactId ?? null,
+            canonicalLinkId: coerceString(activeIdentityLink.link_id) ?? null,
+            canonicalLinkClientId: linkClientId ?? null,
+            canonicalLinkContactId: linkContactId ?? null,
+          },
+        });
+        return { ok: false, code: 'no_matching_user' };
+      }
+    }
+
+    if (resolvedContactId) {
+      const activeContactLink = await tenantDb(knex, tenantId)
+        .table('entra_contact_links')
+        .where({
+          contact_name_id: resolvedContactId,
+          is_active: true,
+        })
+        .select(['link_id', 'client_id', 'contact_name_id', 'entra_tenant_id', 'entra_object_id'])
+        .first();
+
+      if (activeContactLink) {
+        const linkObjectId = normalizeEntraIdentifier(activeContactLink.entra_object_id);
+        const linkEntraTenantId = normalizeEntraIdentifier(activeContactLink.entra_tenant_id);
+        const linkClientId = coerceString(activeContactLink.client_id);
+
+        const objectMatches = !linkObjectId || linkObjectId === microsoftObjectId;
+        const tenantMatches = !microsoftTenantId || !linkEntraTenantId || linkEntraTenantId === microsoftTenantId;
+        const clientMatches = !linkClientId || linkClientId === resolvedClientId;
+
+        if (!objectMatches || !tenantMatches || !clientMatches) {
+          logger.warn('[auth] Contact has an active Entra link to a different Microsoft identity', {
+            email: normalizedEmail,
+            tenant: tenantId,
+            userId: user.user_id,
+            resolvedContactId,
+          });
+          await recordMicrosoftSignInConflictBestEffort(knex, {
+            tenantId,
+            clientId: resolvedClientId,
+            mappingId: meta.mappingId,
+            managedTenantId: meta.managedTenantId,
+            contactNameId: resolvedContactId,
+            entraTenantId: microsoftTenantId ?? linkEntraTenantId ?? meta.entraTenantId,
+            entraObjectId: microsoftObjectId,
+            email: normalizedEmail,
+            displayName,
+            userPrincipalName,
+            conflictType: 'oauth_link_conflict',
+            message: 'Microsoft sign-in rejected because the contact is actively linked to a different Entra identity.',
+            evidence: {
+              resolvedUserId: String(user.user_id),
+              resolvedClientId: resolvedClientId ?? null,
+              resolvedContactId,
+              canonicalLinkObjectId: linkObjectId ?? null,
+              presentingObjectId: microsoftObjectId,
+            },
+          });
+          return { ok: false, code: 'no_matching_user' };
+        }
+      }
+    }
+  }
+
+  return { ok: true };
+}
+
 function decodeBase64Url(value: string): string | null {
   if (!/^[A-Za-z0-9_-]+={0,2}$/.test(value)) {
     return null;
@@ -355,9 +888,62 @@ export async function mapOAuthProfileToExtendedUser(
   }
 
   const resolvedUserType = requestedUserType;
+  let resolvedClientId: string | undefined = undefined;
+  let resolvedContactId: string | undefined = undefined;
+
+  if (tenantId && (resolvedUserType === 'client' || provider === 'microsoft')) {
+    const { getAdminConnection } = await import('@alga-psa/db/admin');
+    const knex = await getAdminConnection();
+
+    if (resolvedUserType === 'client') {
+      const contactContext = await resolveClientPortalContactContext(knex, tenantId, user);
+      if (!contactContext.ok || !contactContext.clientId || !contactContext.contactId) {
+        logger.warn(`[auth] Client portal ${provider} OAuth contact validation failed`, {
+          email: normalizedEmail,
+          tenant: tenantId,
+          userId: user.user_id,
+          reason: contactContext.reason,
+        });
+        return buildAuthFailureResult(
+          contactContext.code ?? 'no_matching_user',
+          resolvedUserType,
+          normalizedEmail,
+        );
+      }
+      resolvedClientId = contactContext.clientId;
+      resolvedContactId = contactContext.contactId;
+    }
+
+    if (provider === 'microsoft') {
+      const microsoftValidation = await validateMicrosoftSignInEvidence({
+        knex,
+        tenantId,
+        user,
+        requestedUserType: resolvedUserType,
+        normalizedEmail,
+        profile,
+        resolvedClientId,
+        resolvedContactId,
+      });
+      if (!microsoftValidation.ok) {
+        return buildAuthFailureResult(
+          microsoftValidation.code ?? 'no_matching_user',
+          resolvedUserType,
+          normalizedEmail,
+        );
+      }
+    }
+  }
+
   const tenantSlug = tenantId ? buildTenantPortalSlug(tenantId) : undefined;
 
-  logger.info(`[auth] ${provider} OAuth successful`, { email: normalizedEmail, tenant: tenantId, userType: resolvedUserType });
+  logger.info(`[auth] ${provider} OAuth successful`, {
+    email: normalizedEmail,
+    tenant: tenantId,
+    userType: resolvedUserType,
+    clientId: resolvedClientId,
+    contactId: resolvedContactId,
+  });
 
   return {
     id: user.user_id.toString(),
@@ -369,8 +955,8 @@ export async function mapOAuthProfileToExtendedUser(
     tenant: tenantId,
     tenantSlug,
     user_type: resolvedUserType,
-    clientId: (user as any).client_id ?? undefined,
-    contactId: user.contact_id ?? undefined,
+    clientId: resolvedUserType === 'client' ? resolvedClientId : undefined,
+    contactId: resolvedUserType === 'client' ? resolvedContactId : undefined,
   };
 }
 

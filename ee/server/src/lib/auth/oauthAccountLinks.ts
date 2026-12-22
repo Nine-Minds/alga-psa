@@ -64,6 +64,30 @@ async function assertProviderAccountAvailableForUser(
       `Provider account ${input.provider}:${input.providerAccountId} is already linked.`,
     );
   }
+
+  const existingUserLink = await tenantDb(knex, input.tenant)
+    .table<OAuthAccountLinkRecord>(TABLE_NAME)
+    .where({
+      provider: input.provider,
+      user_id: input.userId,
+    })
+    .first(['provider_account_id']);
+
+  const storedProviderAccountId =
+    typeof existingUserLink?.provider_account_id === 'string'
+      ? existingUserLink.provider_account_id.trim()
+      : '';
+  const incomingProviderAccountId = input.providerAccountId.trim();
+  const matchesExisting =
+    input.provider === 'microsoft'
+      ? storedProviderAccountId.toLowerCase() === incomingProviderAccountId.toLowerCase()
+      : storedProviderAccountId === incomingProviderAccountId;
+
+  if (storedProviderAccountId && !matchesExisting) {
+    throw new OAuthAccountLinkConflictError(
+      `User ${input.userId} is already linked to a different ${input.provider} account.`,
+    );
+  }
 }
 
 async function withProviderAccountLock<T>(
