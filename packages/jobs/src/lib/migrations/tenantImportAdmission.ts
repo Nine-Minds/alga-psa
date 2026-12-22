@@ -181,7 +181,7 @@ export async function admitTenantImport(knex: Knex, input: {
 
 /**
  * The last check before the first write, under the tenant's lock. From here until the admin
- * confirms, the tenant is held: no email, scheduled job, API key or webhook runs for it.
+ * confirms, the tenant is held: no email, scheduled job, API key, webhook, push or workflow action runs for it.
  * All the apply needs is stored with the hold, so a held tenant can always be resumed.
  * Returns false when the tenant was put to use, on hold or already given this source since the admin started the import.
  */
@@ -255,6 +255,15 @@ export async function restoreActiveAssignments(trx: Knex.Transaction, tenant: st
   await own.table('client_contracts').whereIn('client_contract_id', assignments).update({ is_active: true });
 }
 
+/** A one-time workflow start that came due during the hold was skipped and never fires again, so it says so instead of staying scheduled. */
+async function endMissedWorkflowStarts(trx: Knex.Transaction, tenant: string): Promise<void> {
+  // Only the Enterprise migrations create this table.
+  if (!await trx.schema.hasTable('tenant_workflow_schedule')) return;
+  await tenantDb(trx, tenant).table('tenant_workflow_schedule').where({ trigger_type: 'schedule', status: 'scheduled' }).where('run_at', '<=', trx.fn.now()).update({
+    enabled: false, status: 'failed', next_fire_at: null, last_run_status: 'skipped', last_error: 'A full import held this workspace at the scheduled time', updated_at: trx.fn.now(),
+  });
+}
+
 /**
  * The admin confirms the result. Everything the package carried is compared once more; only
  * then is the tenant released. Imported people stay inactive and imported workflows paused.
@@ -283,6 +292,7 @@ export async function confirmTenantImport(knex: Knex, input: { tenant: string; u
       throw error;
     }
     await restoreActiveAssignments(trx, tenant, migrationJobId);
+    await endMissedWorkflowStarts(trx, tenant);
     await own.table('tenants').where({ suspended_reason: 'amp_tenant_import' }).update({ suspended_at: null, suspended_reason: null });
     await saveReport(trx, tenant, migrationJobId, CONFIRMATION_REPORT, { digest: scope.digest, confirmedBy: userId, confirmedAt: new Date().toISOString() });
     return report;

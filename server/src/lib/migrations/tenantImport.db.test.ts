@@ -1187,6 +1187,14 @@ describe('what a tenant admin cannot import, and who cannot', () => {
     expect(await confirmTenantImport(migrationJobId)).toEqual({ ok: false, code: 'NOT_RECONCILED', difference: { entity: 'invoices', name: 'INV-000412' } });
     expect(await only('tenants', target.tenant)).toMatchObject({ suspended_reason: 'amp_tenant_import' });
     await rows('invoices', target.tenant).update({ total_amount: 10500 });
+    // One-time workflow starts: the hold skipped the first, the second is still to come.
+    const starts = await db.schema.hasTable('tenant_workflow_schedule');
+    const schedule = (name: string, minutes: number) => ({ tenant: target.tenant, workflow_id: randomUUID(), workflow_version: 1, name, trigger_type: 'schedule', run_at: new Date(Date.now() + minutes * 60_000) });
+    if (starts) await db('tenant_workflow_schedule').insert([schedule('due', -1), schedule('later', 60)]);
     expect(await confirmTenantImport(migrationJobId)).toEqual({ ok: true });
+    if (starts) {
+      expect(await only('tenant_workflow_schedule', target.tenant, { name: 'due' })).toMatchObject({ enabled: false, status: 'failed', last_run_status: 'skipped', last_error: expect.stringContaining('full import') });
+      expect(await only('tenant_workflow_schedule', target.tenant, { name: 'later' })).toMatchObject({ enabled: true, status: 'scheduled' });
+    }
   });
 });

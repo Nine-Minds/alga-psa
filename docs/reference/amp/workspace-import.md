@@ -479,7 +479,8 @@ skip them and the result could never match the package. The review says so (`SOU
 is checked again under the lock before the tenant is held. Use another new tenant.
 
 **While it runs** the tenant is suspended with reason `amp_tenant_import`: no email, scheduled job, API key
-or webhook runs for it, and only the admitted `migration_apply` passes the dispatch gates. Everyone signed
+or webhook runs for it, and only the admitted `migration_apply` passes the dispatch gates (see
+[What the hold stops](#what-the-hold-stops)). Everyone signed
 in sees a banner. Records somebody makes meanwhile are kept and listed in the result; they do not prevent
 the confirmation. No other import can be started until this one is confirmed,
 including price books and CSV imports of clients or contacts. Imports that were waiting to be prepared when
@@ -490,6 +491,25 @@ The same goes for connecting to Snipe-IT, for counting, starting or retrying a p
 A pull that was under way when the hold began ends as failed and can be tried again afterwards; an export that
 had not started ends as failed and names the import. A new action that schedules a background job for the tenant
 writes its row through `unlessHeld` (`tenantHold.ts`).
+
+<a id="what-the-hold-stops"></a>**What the hold stops.** Rows marked * apply to every suspended tenant, the others to a full import only.
+
+| Path | During the hold | Afterwards |
+| --- | --- | --- |
+| Outbound webhooks * | Dropped, without a delivery record. The **Send test** button is refused. | Not sent later. |
+| Inbound webhooks * | Answered `503` with `Retry-After: 3600`; nothing is stored. A replay or test is recorded as failed. | The sender's retry is accepted. |
+| Email sent for the tenant *, including appointment mail that falls back to the platform's provider | Dropped. | Not sent later. |
+| Mobile push, Teams activity notices, ticket cards in chat channels * | Not sent. The notification in the app stays. | Not sent later. |
+| Pushes to Google and Outlook calendars * | Skipped; the link to the external event is kept. | Sent with the next change of the entry, or with **Sync** on the calendar connection. An event whose entry was deleted meanwhile stays in the external calendar. |
+| Resetting an RMM alert when its ticket closes * | Skipped; the alert stays open here. | Reset it in the RMM. |
+| Auto-pay | No charge and no payment request; the run fails. | The hourly reconcile starts it again. |
+| Workflow actions | The step fails before anything is claimed or done. | Start the run again. |
+| A workflow scheduled for one time | Skipped. | The confirmation marks a start that came due as failed and says why. Later ones run. |
+| Jobs a person starts (invoice email or ZIP, article import, sending a report now) | Refused, not reported as done. | Start it again. |
+| Recurring schedules | Each run is skipped. | The next run is on time. |
+
+Password resets, invitations and the platform's own mail are still sent. Email that arrives still becomes
+tickets, payment callbacks are still recorded, and SLA timers go on: these stay inside the tenant.
 
 **Confirming** compares every record the package carried once more (counts, amounts, links, file hashes).
 A difference refuses the confirmation and names the first record that differs. Then the suspension is lifted, contract assignments that were active
