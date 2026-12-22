@@ -271,7 +271,7 @@ describe('the tenant switch', () => {
     const capabilities = { tools: {}, events: {}, extensions: { 'io.modelcontextprotocol/events': {} } };
     expect((await rpc(client, 'initialize', {})).result.capabilities).toEqual(capabilities);
     expect((await rpc(client, 'server/discover')).result).toMatchObject({ resultType: 'complete', capabilities });
-    expect((await rpc(client, 'events/list')).result.events).toHaveLength(7);
+    expect((await rpc(client, 'events/list')).result.events).toHaveLength(11);
     const { result: { id } } = await rpc(client, 'events/subscribe', params);
     const { result: { id: failing } } = await rpc(client, 'events/subscribe', subscribeParams());
     await scoped().table('webhooks').where({ subscription_key: failing }).update({ is_active: false, auto_disabled_at: new Date() });
@@ -619,6 +619,31 @@ it('narrows events by the arguments', async () => {
   await emit('TICKET_UPDATED', { ticketId: await insertTicket(await insertBoard()) });
   expect(events()).toHaveLength(0);
   await emit('TICKET_UPDATED', { ticketId });
+  expect(events()).toHaveLength(1);
+});
+
+it('sends ids only for an SLA breach', async () => {
+  await rpc(await oauthClient(), 'events/subscribe', subscribeParams({ name: 'ticket.sla_stage_breached' }));
+  const ticketId = await insertTicket();
+  await emit('TICKET_SLA_STAGE_BREACHED', {
+    ticketId, slaPolicyId: crypto.randomUUID(), stage: 'resolution',
+    targetAt: '2026-05-07T10:00:00.000Z', breachedAt: '2026-05-07T11:30:00.000Z', overdueBySeconds: 5400,
+  });
+  expect(events()).toHaveLength(1);
+  const body = JSON.parse(events()[0].body);
+  expect(body.name).toBe('ticket.sla_stage_breached');
+  expect(body.data).toEqual({ ticket_id: ticketId, board_id: harness().ticket.boardId });
+});
+
+it('narrows ticket.unassigned to the removed user', async () => {
+  const [removed, other] = [await createHuman(), await createHuman()];
+  await rpc(await oauthClient(), 'events/subscribe', subscribeParams({
+    name: 'ticket.unassigned', arguments: { board_id: harness().ticket.boardId, assigned_to: removed },
+  }));
+  const ticketId = await insertTicket();
+  await emit('TICKET_UNASSIGNED', { ticketId, previousAssigneeId: other, previousAssigneeType: 'user' });
+  expect(events()).toHaveLength(0);
+  await emit('TICKET_UNASSIGNED', { ticketId, previousAssigneeId: removed, previousAssigneeType: 'user' });
   expect(events()).toHaveLength(1);
 });
 

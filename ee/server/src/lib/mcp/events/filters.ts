@@ -1,5 +1,5 @@
 import type { EventFilterCondition, WebhookEventFilter } from '@/lib/webhooks/eventFilter';
-import { COMMENT_EVENT, type EventArguments } from './protocol';
+import { COMMENT_EVENT, UNASSIGNED_EVENT, type EventArguments } from './protocol';
 
 const PAYLOAD_FIELDS: Record<Exclude<keyof EventArguments, 'ticket_id'>, string> = {
   board_id: 'board_id',
@@ -18,7 +18,11 @@ const PUBLIC_CUSTOMER_REPLY: EventFilterCondition[] = [
 ];
 
 export function toEventFilter(eventName: string, args: EventArguments): WebhookEventFilter {
-  const conditions: EventFilterCondition[] = Object.entries(PAYLOAD_FIELDS)
+  // Nobody is assigned after an unassignment, so there the argument means the removed user.
+  const fields = eventName === UNASSIGNED_EVENT
+    ? { ...PAYLOAD_FIELDS, assigned_to: 'previous_assigned_to' }
+    : PAYLOAD_FIELDS;
+  const conditions: EventFilterCondition[] = Object.entries(fields)
     .filter(([argument]) => args[argument as keyof EventArguments] !== undefined)
     .map(([argument, field]) => ({ field, operator: 'equals', value: args[argument as keyof EventArguments] }));
 

@@ -93,7 +93,8 @@ describe('events/list', () => {
     const events = listEventDefinitions();
     expect(events.map((event) => event.name).sort()).toEqual([
       'ticket.assigned', 'ticket.closed', 'ticket.comment.added', 'ticket.created',
-      'ticket.response_state_changed', 'ticket.status_changed', 'ticket.updated',
+      'ticket.priority_changed', 'ticket.reopened', 'ticket.response_state_changed', 'ticket.sla_stage_breached',
+      'ticket.status_changed', 'ticket.unassigned', 'ticket.updated',
     ]);
     for (const event of events) {
       expect(event.delivery).toEqual(['webhook']);
@@ -122,6 +123,13 @@ describe('argument translation', () => {
       ],
     });
     expect(toEventFilter('ticket.updated', { board_id: BOARD })).not.toHaveProperty('entity_ids');
+  });
+
+  it('reads assigned_to as the removed user on ticket.unassigned', () => {
+    const fieldsFor = (name: string) =>
+      toEventFilter(name, { board_id: BOARD, assigned_to: CLIENT }).conditions?.map(({ field }) => field);
+    expect(fieldsFor('ticket.unassigned')).toEqual(['board_id', 'previous_assigned_to']);
+    expect(fieldsFor('ticket.assigned')).toEqual(['board_id', 'assigned_to']);
   });
 
   it('defaults comment events to public customer replies', () => {

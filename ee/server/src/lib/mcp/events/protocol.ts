@@ -13,6 +13,7 @@ const RPC_RESOURCE_EXHAUSTED = -32025;
 const RPC_UNSUPPORTED = -32026;
 
 export const COMMENT_EVENT = 'ticket.comment.added';
+export const UNASSIGNED_EVENT = 'ticket.unassigned';
 const TTL_MIN_MS = 60_000;
 const MAX_URL_LENGTH = 2048;
 
@@ -61,6 +62,12 @@ const DESCRIPTIONS: Record<string, string> = {
   [COMMENT_EVENT]:
     'A comment was added to a ticket on the board. Without a comment argument only public customer replies are sent.',
   'ticket.response_state_changed': 'A ticket on the board changed who it is waiting for.',
+  'ticket.priority_changed': 'A ticket on the board changed priority.',
+  [UNASSIGNED_EVENT]: 'The assigned user was removed from a ticket on the board and nobody replaced them.',
+  'ticket.reopened':
+    'A closed ticket on the board was reopened. A reopen by an email reply may send only ticket.status_changed.',
+  'ticket.sla_stage_breached':
+    'A ticket on the board was closed after its SLA resolution deadline. Not sent while the ticket is still open.',
 };
 
 const TICKET_EVENTS: WebhookEventDefinition[] = WEBHOOK_EVENT_REGISTRY.filter((event) => event.entity === 'ticket');
@@ -83,7 +90,9 @@ export function listEventDefinitions() {
           client_id: uuidSchema('Only tickets of this client.'),
           status_id: uuidSchema('Only tickets in this status.'),
           priority_id: uuidSchema('Only tickets with this priority.'),
-          assigned_to: uuidSchema('Only tickets assigned to this user.'),
+          assigned_to: uuidSchema(name === UNASSIGNED_EVENT
+            ? 'Only tickets this user was removed from.'
+            : 'Only tickets assigned to this user.'),
           ...(isComment ? {
             comment_author_type: {
               type: 'string',
