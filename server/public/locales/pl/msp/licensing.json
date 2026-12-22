@@ -924,7 +924,6 @@
       "role": "Rola",
       "saved": "Zapisano.",
       "saveError": "Nie udało się zapisać. Wczytaj ponownie i spróbuj jeszcze raz.",
-      "save": "Zapisz",
       "search": "Szukaj",
       "shareTitle": "Co udostępniasz",
       "team": "zespół",
@@ -991,7 +990,6 @@
       "reloadLatest": "Wczytaj najnowszą wersję",
       "rejected": "Nie udało się zapisać tego zadania.",
       "saved": "Zapisano.",
-      "save": "Zapisz",
       "projectNotFound": "Ten projekt jest niedostępny. Możliwe, że nie jest już Ci udostępniany."
     },
     "sla": {
@@ -1028,7 +1026,6 @@
       "note": "Notatka przekazania",
       "noteAudience": "Widoczna dla uprawnionego personelu IT obu organizacji. Ta notatka nie jest wysyłana do zgłaszających.",
       "uncertain": "Nie udało się potwierdzić wyniku. Ponów to samo żądanie lub wczytaj aktualny stan przed kolejną zmianą.",
-      "saving": "Zapisywanie…",
       "retry": "Ponów",
       "reload": "Wczytaj aktualny stan",
       "cancel": "Anuluj",
@@ -1355,8 +1352,7 @@
     "trialSeatsNote": "Stanowisko z bezpłatnego okresu próbnego jest dodatkowe i nie jest tu liczone."
   },
   "common": {
-    "cancel": "Anuluj",
-    "save": "Zapisz"
+    "cancel": "Anuluj"
   },
   "billingErrors": {
     "customerUnverified": "Nie udało się zweryfikować konta rozliczeniowego tego obszaru roboczego, dlatego zmiany w rozliczeniach są wstrzymane. Ponowna próba nie pomoże: nasz zespół wsparcia musi zweryfikować i połączyć konto.",

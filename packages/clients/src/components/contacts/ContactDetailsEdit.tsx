@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import type { ContactEmailAddressInput, ContactLocationInput, ContactPhoneNumberInput, ContactWorkArrangement, CreateContactInput, IClient, IContact, ITag } from '@alga-psa/types';
 import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Input } from '@alga-psa/ui/components/Input';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import { updateContact, getContactsByClient, getContactLocationCount, listInboundTicketDestinationOptions, getAllCountries, getTenantDefaultCountry, type ICountry, listContactPhoneTypeSuggestions, getCustomPhoneTypeUsageCount, deleteOrphanedPhoneTypes } from '@alga-psa/clients/actions';
@@ -607,20 +608,14 @@ const ContactDetailsEdit: React.FC<ContactDetailsEditProps> = ({
           cancelLabel={t('common.actions.cancel', { defaultValue: 'Cancel' })}
         />
         <DrawerFooter className="gap-4">
-          <Button
-            id={`${id}-cancel-button`}
-            variant="soft"
-            onClick={onCancel}
-          >
-            {t('common.actions.cancel', { defaultValue: 'Cancel' })}
-          </Button>
-          <Button
-            id={`${id}-save-button`}
-            variant="default"
-            onClick={handleSave}
-          >
-            {t('common.actions.save', { defaultValue: 'Save' })}
-          </Button>
+          <FormActions
+            id={id}
+            cancelId={`${id}-cancel-button`}
+            saveId={`${id}-save-button`}
+            mode="edit"
+            onCancel={onCancel}
+            onSave={handleSave}
+          />
         </DrawerFooter>
       </div>
     </ReflectionContainer>

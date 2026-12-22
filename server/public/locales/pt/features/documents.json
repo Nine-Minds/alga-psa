@@ -175,7 +175,6 @@
     "searchPlaceholder": "Pesquisar documentos...",
     "foldersLabel": "Pastas",
     "folderHint": "na pasta \"{{folder}}\"",
-    "saving": "Salvando...",
     "selectDocument": "Selecione o documento",
     "associateSelected": "Associado selecionado",
     "errors": {
@@ -309,8 +308,6 @@
     "edit": "Editar",
     "upload": "Enviar",
     "closePreview": "Fechar prévia",
-    "save": "Salvar",
-    "saving": "Salvando...",
     "cancel": "Cancelar"
   },
   "card": {

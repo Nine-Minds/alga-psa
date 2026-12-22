@@ -40,6 +40,7 @@ import CustomTabs from '@alga-psa/ui/components/CustomTabs';
 import { useClientCrossFeature } from '../../context/ClientCrossFeatureContext';
 import type { ClientCoManagedSlots } from '../../context/ClientCrossFeatureContext';
 import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { PrintButton } from '@alga-psa/ui/components/PrintButton';
 import { PrintableDetailHeader, type PrintableDetailField } from '@alga-psa/ui/components/PrintableDetailHeader';
 import { ClipboardPlus, ExternalLink, Merge, Pencil, RefreshCw, Trash2 } from 'lucide-react';
@@ -1983,15 +1984,13 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
                 {t('clientDetails.requiredFields', { defaultValue: 'Please fill in all required fields' })}
               </span>
             )}
-            <Button
-              id="save-additional-info-btn"
-              onClick={handleSave}
-              disabled={isSaving}
-            >
-              {isSaving
-                ? t('common.actions.saving', { defaultValue: 'Saving...' })
-                : t('clientDetails.saveChanges', { defaultValue: 'Save' })}
-            </Button>
+            <FormActions
+              id="client-additional-info"
+              saveId="save-additional-info-btn"
+              mode="edit"
+              isSaving={isSaving}
+              onSave={handleSave}
+            />
           </DrawerFooter>
         </div>
       )

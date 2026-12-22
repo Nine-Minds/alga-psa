@@ -16,7 +16,7 @@ decisions behind each control are in the [leverage ledger](./leverage-ledger.md)
 | 1 | Lint rules, label check, baselines, guidelines, ledger | Merged (#4908) |
 | 2 | Revise `BackNav`: it owns the arrow, takes `href` or `onBack` plus a `backTo` key, and drops `variant` and `size`. Migrate back navigation package by package, billing first. | In review |
 | 3 | `PageHeader` with back slot, title, subtitle and actions; `ListPageHeading` becomes a caller. Migrate list pages, then detail pages. | In review |
-| 4 | `FormActions`, where `mode="create" \| "edit"` picks the label. Consolidate labels across the 10 locales. | Not started |
+| 4 | `FormActions`, where `mode="create" \| "edit"` picks the label. Consolidate labels across the 10 locales. | In review |
 | 5 | Render the header breadcrumb through the shared `Breadcrumbs`. | Not started |
 
 Every later card updates this table and lowers the baselines it affects:
@@ -135,3 +135,51 @@ This replaces the first rule, "top-left, above the page title".
 About 50 MSP screens write their page title as an `<h2>`, which `ui-page-heading`
 does not count. Card 3 moved one of them, the knowledge base article editor. The
 burn-down card migrates the rest and widens the rule.
+
+## After card 4
+
+| Measure | Start | After card 4 |
+|---|---|---|
+| Labels that read "Save" | 78 | 1 |
+| Labels that read "Save changes" | 41 | 0 |
+| Labels that read "Saving…" or "Saving..." | 124 | 0 |
+| Labels that read "Cancel" | 203 | 181 |
+| `ui-raw-button` | 646 | 644 |
+
+The label baseline lists 43 namespaces. 107 Save rows in 103 files use
+`FormActions`. The other forms keep their own buttons and read the labels from
+`common:actions.*`.
+
+### Save labels left, and why
+
+| Label | Why it stays |
+|---|---|
+| "Save" in `AccountingMappingBulkGrid` | A column title, not a button. |
+| "Save" in in-place editors: comments, notes, ticket description and properties, contract line rows, project phases, credit settings, work item picker | They edit one value where it stands. The guidelines name this as the one exception to "Save changes". |
+| "Create…", "Add…" and "Update…" with an object | They name the action. |
+| "Save settings", "Save configuration", "Save template" and similar | They name what is saved. About 100 labels, in mixed case. |
+| "Save changes *" on boards, tickets, contracts and contract line presets | The mark shows unsaved changes. The text comes from `common:actions.saveChanges`. |
+| 181 "Cancel" labels | Their buttons are outside `FormActions`: confirmation dialogs, wizards and the forms above. |
+
+### Forms left outside `FormActions`
+
+| Forms | Why |
+|---|---|
+| `DraftInvoiceDetailsCard` | Cancel is also disabled when nothing changed. |
+| Datto RMM and Tactical RMM settings, `PermissionsMatrix`, `KBArticleEditor`, team details | The row mixes in icons or other actions. |
+| Boards, tickets, contract details, preset services | The "*" for unsaved changes. |
+| Dialogs whose create label is "Create…" or "Add…" | `FormActions` has one create label, "Save". |
+
+### Rows that still put Cancel on the right
+
+Card 4 did not change the wording of these primary buttons, so their order is
+unchanged too. The dialogs-and-forms cards move them.
+
+| Row | Primary button |
+|---|---|
+| `VisibilityGroupsSettings` | "Save group" / "Create group" |
+| `ContactBentoLayout` notes | "Save notes" |
+| `UniFiCredentialsPanel` add key | "Save Configuration" / "Add key" |
+| `AnswerMappingSection` rule form | "Save rule" |
+| `ClientPortalDomainSettings` | "Save Domain" / "Update Domain" |
+| `AddStatusColumnControls` | "Add Status" |

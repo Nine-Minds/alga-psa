@@ -3,9 +3,7 @@
     "back": "Atrás",
     "cancel": "Cancelar",
     "delete": "Eliminar",
-    "edit": "Editar",
-    "save": "Guardar",
-    "saveChanges": "Guardar cambios"
+    "edit": "Editar"
   },
   "opportunities": {
     "board": {
@@ -585,7 +583,6 @@
       "sourcesLoading": "Cargando fuentes…",
       "addSource": "Añadir una fuente",
       "noSourcesAvailable": "No hay más interacciones ni documentos en esta oportunidad",
-      "save": "Guardar",
       "editEvidence": "Editar evidencia",
       "addEvidence": "Añadir evidencia"
     }

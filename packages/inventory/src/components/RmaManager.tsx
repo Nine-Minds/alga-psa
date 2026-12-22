@@ -634,7 +634,7 @@ export function RmaManager({
               {t('common.cancel', 'Cancel')}
             </Button>
             <Button id="rma-save" onClick={save} disabled={saving}>
-              {saving ? t('common.saving', 'Saving…') : t('rma.openRma', 'Open RMA')}
+              {saving ? t('common:actions.saving') : t('rma.openRma', 'Open RMA')}
             </Button>
           </div>
         </div>

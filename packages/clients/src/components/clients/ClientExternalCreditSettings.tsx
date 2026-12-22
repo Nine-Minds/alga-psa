@@ -120,7 +120,7 @@ const ClientExternalCreditSettings: React.FC<ClientExternalCreditSettingsProps> 
                   className="max-w-md"
                 />
                 <Button onClick={saveNote} id="save-external-credit-note">
-                  {t('clientExternalCreditSettings.save', { defaultValue: 'Save' })}
+                  {t('common:actions.save')}
                 </Button>
               </div>
             </div>

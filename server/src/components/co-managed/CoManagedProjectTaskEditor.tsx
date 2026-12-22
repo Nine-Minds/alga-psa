@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 import { Input } from '@alga-psa/ui/components/Input';
@@ -113,8 +114,14 @@ export default function CoManagedProjectTaskEditor({ customerTenant, relationshi
         {status === 'rejected' && <Alert variant="destructive"><AlertDescription id="co-managed-task-rejected">
           {t('coManaged.sharedTasks.rejected', { defaultValue: 'This task could not be saved.' })}</AlertDescription></Alert>}
         {status === 'saved' && <p id="co-managed-task-saved" role="status">{t('coManaged.sharedTasks.saved', { defaultValue: 'Saved.' })}</p>}
-        <Button id="co-managed-task-save" disabled={!dirty || status === 'saving' || status === 'conflict'} onClick={() => void save()}>
-          {t('coManaged.sharedTasks.save', { defaultValue: 'Save' })}</Button>
+        <FormActions
+          id="co-managed-task"
+          mode="edit"
+          isSaving={status === 'saving'}
+          saveDisabled={!dirty || status === 'conflict'}
+          onSave={() => void save()}
+          className="justify-start"
+        />
       </section>
       {assignment}
       <CoManagedProjectTaskConversation resource={{ kind: 'project_task', tenant: customerTenant, relationshipId, id: taskId }} />

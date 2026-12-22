@@ -3,6 +3,7 @@
 import React, { useState, useCallback } from 'react';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { Badge } from '@alga-psa/ui/components/Badge';
@@ -259,14 +260,14 @@ export function VendorsManager({
             value={form.account_number}
             onChange={(e) => setForm({ ...form, account_number: e.target.value })}
           />
-          <div className="flex justify-end gap-2 pt-2">
-            <Button id="vendor-cancel" variant="outline" onClick={() => setDialogOpen(false)}>
-              {t('common.cancel', 'Cancel')}
-            </Button>
-            <Button id="vendor-save" onClick={save} disabled={saving}>
-              {saving ? t('common.saving', 'Saving…') : t('common.save', 'Save')}
-            </Button>
-          </div>
+          <FormActions
+            id="vendor"
+            mode={editing ? 'edit' : 'create'}
+            isSaving={saving}
+            onCancel={() => setDialogOpen(false)}
+            onSave={save}
+            className="pt-2"
+          />
         </div>
       </Dialog>
 

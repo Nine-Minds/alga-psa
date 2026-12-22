@@ -14,6 +14,7 @@ import { RmaBadge, useRmaBadges } from './warranty/RmaBadge';
 import { AssetAgentCell, AssetCoverageCell, AssetIdentityMeta, AssetPatchingCell } from './assetListCells';
 import ClientNameCell from '@alga-psa/ui/components/ClientNameCell';
 import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { usePrintAction } from '@alga-psa/ui/components/PrintButton';
@@ -2518,18 +2519,16 @@ export default function AssetDashboardClient({ initialAssets }: AssetDashboardCl
         title={t('assetDashboardClient.bulk.groupDialog.title', { defaultValue: 'Add to group' })}
         className="max-w-lg"
         footer={(
-          <div className="flex justify-end gap-2">
-            <Button id="bulk-group-cancel" variant="secondary" onClick={() => setIsBulkGroupOpen(false)}>
-              {t('common.actions.cancel', { defaultValue: 'Cancel' })}
-            </Button>
-            <Button
-              id="bulk-group-apply"
-              disabled={bulkActionLoading || (!bulkGroupId && !newGroupName.trim())}
-              onClick={() => { void handleBulkAddToGroup(); }}
-            >
-              {t('common.actions.save', { defaultValue: 'Save' })}
-            </Button>
-          </div>
+          <FormActions
+            id="bulk-group"
+            cancelId="bulk-group-cancel"
+            saveId="bulk-group-apply"
+            mode="create"
+            isSaving={bulkActionLoading}
+            saveDisabled={!bulkGroupId && !newGroupName.trim()}
+            onCancel={() => setIsBulkGroupOpen(false)}
+            onSave={() => { void handleBulkAddToGroup(); }}
+          />
         )}
       >
         <DialogContent>

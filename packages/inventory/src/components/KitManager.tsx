@@ -629,7 +629,7 @@ export function KitManager({ initialKits, serviceTypes, componentCandidates: ini
                     />
                     <Button id="kit-add-component-button" onClick={handleAddComponent} disabled={savingComponent || !detail}>
                       {savingComponent
-                        ? t('common.saving', { defaultValue: 'Saving…' })
+                        ? t('common:actions.saving')
                         : selectedComponentAlreadyExists
                           ? t('kits.actions.updateQuantity', { defaultValue: 'Update quantity' })
                           : t('kits.actions.addComponent', { defaultValue: 'Add component' })}
@@ -760,7 +760,7 @@ export function KitManager({ initialKits, serviceTypes, componentCandidates: ini
                       </p>
                     )}
                     <Button id="kit-save-pricing-button" onClick={handleSavePricing} disabled={savingPricing || !pricingDirty}>
-                      {savingPricing ? t('common.saving', { defaultValue: 'Saving…' }) : t('kits.pricing.save', { defaultValue: 'Save pricing' })}
+                      {savingPricing ? t('common:actions.saving') : t('kits.pricing.save', { defaultValue: 'Save pricing' })}
                     </Button>
                   </div>
                 </Panel>
@@ -856,7 +856,7 @@ export function KitManager({ initialKits, serviceTypes, componentCandidates: ini
               {t('common.cancel', { defaultValue: 'Cancel' })}
             </Button>
             <Button id="kit-create-submit" onClick={handleCreate} disabled={creating || serviceTypes.length === 0}>
-              {creating ? t('common.saving', { defaultValue: 'Saving…' }) : t('kits.actions.createKit', { defaultValue: 'Create kit' })}
+              {creating ? t('common:actions.saving') : t('kits.actions.createKit', { defaultValue: 'Create kit' })}
             </Button>
           </div>
         )}

@@ -19,7 +19,6 @@
       "requestChanges": "Wijzigingen aanvragen",
       "resend": "Opnieuw verzenden",
       "revise": "Herzien",
-      "save": "Redden",
       "saveQuote": "Offerte opslaan",
       "saveTemplate": "Sjabloon opslaan",
       "send": "Versturen",
@@ -71,7 +70,6 @@
     "states": {
       "generating": "Genereren...",
       "loading": "Laden...",
-      "saving": "Opslaan...",
       "sending": "Verzenden..."
     }
   },
@@ -140,7 +138,6 @@
       "convertToInvoice": "Converteren naar factuur",
       "createNewRevision": "Nieuwe revisie maken",
       "sendQuote": "Offerte verzenden",
-      "saving": "Opslaan…",
       "saveTemplate": "Sjabloon opslaan",
       "saveQuote": "Offerte opslaan",
       "requestApproval": "Goedkeuring aanvragen",
@@ -362,7 +359,6 @@
     },
     "footer": {
       "savedAgo": "Wijzigingen opgeslagen · {{ago}}",
-      "saving": "Opslaan…",
       "unsaved": "Niet-opgeslagen wijzigingen"
     },
     "sidebar": {

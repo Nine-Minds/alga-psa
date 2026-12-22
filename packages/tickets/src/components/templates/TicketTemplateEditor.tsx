@@ -14,6 +14,7 @@ import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import BackNav from '@alga-psa/ui/components/BackNav';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { ClientPicker } from '@alga-psa/ui/components/ClientPicker';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
@@ -484,9 +485,13 @@ function TicketTemplateEditorBody({ templateId, fromTicketId }: TicketTemplateEd
           </Badge>
         )}
         actions={!readOnly && (
-          <Button id={`${ID}-save`} type="button" disabled={saving || reference.loading} onClick={() => void save()}>
-            {saving ? t('templates.editor.saving', 'Saving…') : t('templates.editor.save', 'Save')}
-          </Button>
+          <FormActions
+            id={ID}
+            mode={isNew ? 'create' : 'edit'}
+            isSaving={saving}
+            saveDisabled={reference.loading}
+            onSave={() => void save()}
+          />
         )}
       />
 

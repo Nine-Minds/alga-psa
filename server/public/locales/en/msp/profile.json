@@ -34,9 +34,6 @@
         "label": "Time Zone"
       }
     },
-    "actions": {
-      "saveChanges": "Save Changes"
-    },
     "notifications": {
       "title": "Notification Preferences",
       "viewSwitcher": {
@@ -335,7 +332,6 @@
           "editTitle": "Edit Inbound Webhook",
           "cancel": "Cancel",
           "create": "Create Webhook",
-          "save": "Save Changes",
           "saveUnavailable": "Continue"
         },
         "identity": {
@@ -665,8 +661,6 @@
         "retryConfig": "Retry Config JSON",
         "verifySsl": "Verify SSL certificates",
         "webhookActive": "Webhook is active",
-        "save": "Save Changes",
-        "saving": "Saving…",
         "create": "Create Webhook",
         "clear": "Clear",
         "delete": "Delete",
@@ -830,7 +824,6 @@
         "actions": {
           "edit": "Edit",
           "override": "Override",
-          "save": "Save",
           "cancel": "Cancel",
           "reset": "Reset"
         },

@@ -724,7 +724,6 @@
     "toolbar": {
       "newWorkflow": "Nuevo flujo de trabajo",
       "saveDraft": "Guardar borrador",
-      "saving": "Guardando...",
       "publish": "Publicar",
       "publishing": "Publicando...",
       "run": "Ejecutar",
@@ -838,7 +837,6 @@
       "statusAgeRepeatEvery": "Repetir cada (días)",
       "statusAgeNoActivity": "Solo si no ha habido actividad (comentarios o cambios de personas) durante ese tiempo",
       "statusAgeSummary": "Se ejecuta a diario a las {{time}} ({{timezone}}) para cada ticket que lleve el número de días indicado en el estado elegido",
-      "saving": "Guardando...",
       "saveSettings": "Guardar configuración"
     },
     "stepPanel": {
@@ -2364,7 +2362,6 @@
     },
     "actions": {
       "replay": "Repetir",
-      "cancel": "Cancelar",
       "refresh": "Actualizar"
     },
     "status": {
@@ -2561,8 +2558,6 @@
       "resume": "Reanudar",
       "delete": "Eliminar",
       "cancel": "Cancelar",
-      "saving": "Guardando…",
-      "saveChanges": "Guardar cambios",
       "create": "Crear programación",
       "rowMenu": "Acciones de programación para {{name}}"
     },

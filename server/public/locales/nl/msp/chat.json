@@ -53,9 +53,7 @@
     "rename": {
       "dialogTitle": "Chat hernoemen",
       "inputLabel": "Chattitel",
-      "inputPlaceholder": "Voer chattitel in",
-      "cancel": "Annuleren",
-      "save": "Opslaan"
+      "inputPlaceholder": "Voer chattitel in"
     }
   },
   "chat": {

@@ -143,8 +143,6 @@
       }
     },
     "actions": {
-      "save": "Speichern",
-      "saving": "Wird gespeichert...",
       "retry": "Erneut versuchen"
     },
     "loading": "Experimentelle Funktionen werden geladen...",
@@ -411,9 +409,7 @@
       "addRole": "Rolle hinzufügen",
       "selectRoleToAdd": "Rolle zum Hinzufügen auswählen",
       "removeRole": "Entfernen",
-      "setPassword": "Passwort festlegen",
-      "cancel": "Abbrechen",
-      "saveChanges": "Änderungen speichern"
+      "setPassword": "Passwort festlegen"
     },
     "dialog": {
       "setPassword": {
@@ -484,7 +480,6 @@
       },
       "actions": {
         "discard": "Verwerfen",
-        "saveChanges": "Änderungen speichern",
         "saveName": "Name speichern",
         "saveDescription": "Beschreibung speichern",
         "cancel": "Abbrechen",
@@ -556,10 +551,6 @@
           "label": "Vorschau der nächsten Ticketnummer",
           "help": "Dies ist die Nummer, die dem nächsten Ticket zugewiesen wird"
         }
-      },
-      "actions": {
-        "saveChanges": "Änderungen speichern",
-        "cancel": "Abbrechen"
       },
       "dialog": {
         "title": "Ticketnummer-Einstellungen aktualisieren",
@@ -987,7 +978,6 @@
           "notificationsChatChannelOpenIntegrationSettings": "Einstellungen → Integrationen → Kommunikation",
           "notificationsChatChannelsPrivacyNote": "Kanalbenachrichtigungen veröffentlichen Ticket-Zusammenfassungen in einem geteilten Kanal, dessen Mitgliedschaft in der Chat-Plattform verwaltet wird."
         },
-        "saveChanges": "Änderungen speichern",
         "unsaved": "Ungespeichert",
         "unsavedShort": "Ungespeicherte Änderungen",
         "unsavedBanner": "Sie haben ungespeicherte Änderungen. Klicken Sie auf „Änderungen speichern“, um sie zu übernehmen.",
@@ -1348,8 +1338,7 @@
       "actions": {
         "edit": "Bearbeiten",
         "delete": "Löschen",
-        "cancel": "Abbrechen",
-        "save": "Speichern"
+        "cancel": "Abbrechen"
       },
       "fields": {
         "key": "Schlüssel",
@@ -1872,7 +1861,6 @@
         "cardTitle": "Drucker am Empfang offline",
         "cardBody": "Zugewiesen an Dana Reyes",
         "cardMuted": "Vor 2 Stunden aktualisiert",
-        "primaryAction": "Speichern",
         "secondaryAction": "Zuweisen",
         "ghostAction": "Abbrechen",
         "surface": "Letzte Aktivität"
@@ -2005,8 +1993,6 @@
       },
       "loading": "Benachrichtigungseinstellungen werden geladen...",
       "loadError": "Einstellungen konnten nicht geladen werden",
-      "save": "Änderungen speichern",
-      "saving": "Wird gespeichert...",
       "saveError": "Benachrichtigungseinstellungen konnten nicht gespeichert werden"
     },
     "emailTemplatesUi": {
@@ -2046,9 +2032,6 @@
         "sending": "Wird gesendet...",
         "sendTest": "Test-E-Mail senden",
         "close": "Schließen",
-        "cancel": "Abbrechen",
-        "saving": "Wird gespeichert...",
-        "save": "Speichern",
         "variableReference": "Variablenreferenz"
       },
       "description": "Jeder Ereignistyp verfügt über eine Standardvorlage, die angepasst werden kann. Sie können die Standardvorlage verwenden oder eine benutzerdefinierte Version erstellen.",
@@ -2116,7 +2099,6 @@
       },
       "actions": {
         "save": "Palette speichern",
-        "saving": "Wird gespeichert...",
         "useSuggested": "Vorgeschlagene Farben übernehmen",
         "adjust": "Abgeleitete Farben anpassen",
         "apply": "Auf Vorlagen anwenden",
@@ -2227,8 +2209,6 @@
         "disableDefault": "Standard deaktivieren",
         "enableDefault": "Standard aktivieren",
         "discardChanges": "Änderungen verwerfen",
-        "saving": "Wird gespeichert...",
-        "saveChanges": "Änderungen speichern",
         "cancel": "Abbrechen"
       },
       "help": {
@@ -2271,8 +2251,6 @@
         "disableDefault": "Standard deaktivieren",
         "enableDefault": "Standard aktivieren",
         "discardChanges": "Änderungen verwerfen",
-        "saving": "Wird gespeichert...",
-        "saveChanges": "Änderungen speichern",
         "cancel": "Abbrechen",
         "resetToDefault": "Auf Standard zurücksetzen"
       },
@@ -2551,7 +2529,6 @@
         "create": "Geheimnis erstellen",
         "update": "Geheimnis aktualisieren",
         "delete": "Geheimnis löschen",
-        "saving": "Wird gespeichert...",
         "deleting": "Wird gelöscht..."
       }
     },
@@ -2625,7 +2602,6 @@
         "startingImport": "Import wird gestartet...",
         "refresh": "Aktualisieren",
         "refreshing": "Wird aktualisiert...",
-        "cancel": "Abbrechen",
         "importSelected": "Ausgewählte importieren"
       },
       "preview": {
@@ -3282,7 +3258,6 @@
           "clearDefaultClient": "Leeren"
         },
         "saved": "Konfiguration gespeichert. Führen Sie die Vorprüfung aus, um sie anhand der bereitgestellten Datensätze zu validieren.",
-        "saving": "Wird gespeichert…",
         "save": "Konfiguration speichern",
         "assetStatusMapping": {
           "title": "Asset-Statuszuordnung",
@@ -4486,9 +4461,6 @@
         "label": "Zeitzone"
       }
     },
-    "actions": {
-      "saveChanges": "Änderungen speichern"
-    },
     "notifications": {
       "title": "Benachrichtigungspräferenzen",
       "viewSwitcher": {
@@ -4777,14 +4749,11 @@
       "specialActions": "Spezielle Aktionen"
     },
     "actions": {
-      "cancel": "Abbrechen",
-      "saveChanges": "Änderungen speichern",
-      "saving": "Wird gespeichert..."
+      "cancel": "Abbrechen"
     },
     "confirm": {
       "title": "Berechtigungsänderungen bestätigen",
-      "message": "Möchten Sie diese Berechtigungsänderungen wirklich speichern?",
-      "confirmLabel": "Änderungen speichern"
+      "message": "Möchten Sie diese Berechtigungsänderungen wirklich speichern?"
     },
     "stats": {
       "empty": "Wählen Sie eine Rolle oder Ressource aus, um Berechtigungen anzuzeigen",
@@ -4917,8 +4886,6 @@
         "modifiedCount_other": "{{count}} Status geändert",
         "noUnsavedChanges": "Keine ungespeicherten Änderungen",
         "resetChanges": "Änderungen zurücksetzen",
-        "saveChanges": "Änderungen speichern",
-        "saving": "Wird gespeichert...",
         "title": "Pausenkonfiguration nach Status",
         "modifiedCount_few": "{{count}} Status geändert",
         "modifiedCount_many": "{{count}} Status geändert"
@@ -4928,9 +4895,7 @@
     "policyForm": {
       "actions": {
         "cancel": "Abbrechen",
-        "create": "Richtlinie erstellen",
-        "saveChanges": "Änderungen speichern",
-        "saving": "Wird gespeichert..."
+        "create": "Richtlinie erstellen"
       },
       "basics": {
         "assignBoards": "Boards zuweisen",
@@ -5140,7 +5105,6 @@
         "close": "Schließen",
         "create": "Erstellen",
         "update": "Aktualisieren",
-        "saving": "Wird gespeichert...",
         "adding": "Wird hinzugefügt...",
         "createDefault": "Standardzeitplan erstellen",
         "createCustom": "Benutzerdefinierten Zeitplan erstellen",
@@ -5219,7 +5183,6 @@
         "edit": "Bearbeiten",
         "delete": "Löschen",
         "cancel": "Abbrechen",
-        "save": "Speichern",
         "create": "Erstellen",
         "confirmDelete": "Löschen"
       },
@@ -5698,7 +5661,6 @@
     }
   },
   "common": {
-    "saving": "Wird gespeichert…",
     "cancel": "Abbrechen"
   },
   "loginPolicy": {
@@ -5961,7 +5923,6 @@
       "editTitle": "Dienstprinzipal bearbeiten",
       "createTitle": "Neuer Dienstprinzipal",
       "cancel": "Abbrechen",
-      "save": "Speichern",
       "name": "Name",
       "description": "Beschreibung",
       "roles": "Rollen",

@@ -11,10 +11,6 @@
       "refresh": "Rafraîchir",
       "remove": "Retirer",
       "retry": "Réessayer",
-      "save": "Sauvegarder",
-      "saveChanges": "Enregistrer les modifications",
-      "saveChangesDirty": "Enregistrer les modifications *",
-      "saving": "Économie...",
       "view": "Voir",
       "openMenu": "Ouvrir le menu"
     },
@@ -212,7 +208,6 @@
     },
     "dialogs": {
       "delete": {
-        "cancel": "Annuler",
         "confirm": "Supprimer le contrat",
         "deleting": "Suppression…",
         "description": "Êtes-vous sûr de vouloir supprimer ce contrat ? Cette action ne peut pas être annulée.",
@@ -572,10 +567,6 @@
     }
   },
   "contractForm": {
-    "actions": {
-      "saveChanges": "Enregistrer les modifications",
-      "saving": "Enregistrement..."
-    },
     "errors": {
       "failedToUpdateContract": "Échec de la mise à jour du contrat"
     },
@@ -813,11 +804,6 @@
     }
   },
   "contractLineEdit": {
-    "actions": {
-      "cancel": "Annuler",
-      "saveChanges": "Enregistrer les modifications",
-      "saving": "Enregistrement..."
-    },
     "errors": {
       "failedToSaveChanges": "Échec de l'enregistrement des modifications"
     },
@@ -1085,7 +1071,6 @@
       "actions": {
         "addSchedule": "Ajouter un barème",
         "cancel": "Annuler",
-        "saving": "Enregistrement...",
         "updateSchedule": "Mettre à jour le barème"
       },
       "durationUnits": {
@@ -1714,7 +1699,6 @@
       "skip": "Passer",
       "finish": "Terminer la configuration",
       "saveDraft": "Enregistrer en brouillon",
-      "saving": "Enregistrement...",
       "completing": "Finalisation..."
     },
     "simulation": {
@@ -3072,9 +3056,7 @@
       "detach": "Dissocier de ce contrat",
       "toggleActive": "Modifier le statut de la remise",
       "add": "Ajouter une remise",
-      "cancel": "Annuler",
-      "save": "Enregistrer",
-      "saving": "Enregistrement…"
+      "cancel": "Annuler"
     },
     "attachment": {
       "shared": "Association au contrat",
@@ -3155,8 +3137,6 @@
     "actions": {
       "edit": "Modifier",
       "remove": "Supprimer la configuration du bloc",
-      "cancel": "Annuler",
-      "save": "Enregistrer",
       "issueNext": "Émettre le bloc suivant"
     },
     "warnings": {

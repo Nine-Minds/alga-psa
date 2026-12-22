@@ -13,8 +13,6 @@
       "reactivate": "Heraktiveer",
       "remove": "Verwyder",
       "retry": "Probeer weer",
-      "save": "Stoor",
-      "saving": "Word gestoor...",
       "search": "Soek",
       "select": "Kies",
       "update": "Werk by",
@@ -100,8 +98,7 @@
     "description": "Aansig van die kontakpersoon se besonderhede met oortjies, direkte redigering, portaaltoegang, etikette en notas",
     "inactiveBadge": "onaktief",
     "actions": {
-      "goToContact": "Gaan na kontakpersoon",
-      "saveChanges": "Stoor wysigings"
+      "goToContact": "Gaan na kontakpersoon"
     },
     "tabs": {
       "details": "Besonderhede",

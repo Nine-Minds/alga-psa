@@ -820,7 +820,7 @@ export const ManagedEmailSettings: React.FC<EmailSettingsProps> = () => {
                         onClick={handleSaveSmtp}
                         disabled={outboundBusy}
                       >
-                        {savingSmtp ? t('managed.outbound.smtp.savingButton') : t('managed.outbound.smtp.saveButton')}
+                        {savingSmtp ? t('common:actions.saving') : t('managed.outbound.smtp.saveButton')}
                       </Button>
                     </div>
 

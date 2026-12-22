@@ -425,7 +425,7 @@ export function CycleCountsManager({
                           disabled={busy !== null}
                           onClick={() => saveLine(line)}
                         >
-                          {busy === `line:${line.service_id}` ? t('common.saving', 'Saving…') : t('counts.saveCount', 'Save count')}
+                          {busy === `line:${line.service_id}` ? t('common:actions.saving') : t('counts.saveCount', 'Save count')}
                         </Button>
                       )}
 

@@ -2109,8 +2109,8 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
               disabled={saving}
             >
               {saving
-                ? t('common.actions.saving', { defaultValue: 'Saving...' })
-                : (createMode ? t('assetForm.create.submit', { defaultValue: 'Create asset' }) : t('assetForm.actions.saveChanges', { defaultValue: 'Save Changes' }))}
+                ? t('common:actions.saving')
+                : (createMode ? t('assetForm.create.submit', { defaultValue: 'Create asset' }) : t('common:actions.saveChanges'))}
             </Button>
           </div>
         )}

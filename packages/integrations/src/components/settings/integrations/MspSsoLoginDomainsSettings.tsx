@@ -493,7 +493,7 @@ export function MspSsoLoginDomainsSettings() {
                 disabled={saving}
               >
                 {saving
-                  ? t('integrations.sso.msp.actions.saving', { defaultValue: 'Saving…' })
+                  ? t('common:actions.saving')
                   : t('integrations.sso.msp.actions.saveDomains', { defaultValue: 'Save Domains' })}
               </Button>
             </div>

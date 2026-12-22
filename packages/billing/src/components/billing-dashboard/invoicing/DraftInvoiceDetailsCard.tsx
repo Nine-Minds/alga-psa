@@ -418,8 +418,8 @@ const DraftInvoiceDetailsCard: React.FC<DraftInvoiceDetailsCardProps> = ({
           disabled={!hasChanges || isSaving}
         >
           {isSaving
-            ? t('draftInvoiceDetails.actions.saving', { defaultValue: 'Saving...' })
-            : t('common.actions.save', { defaultValue: 'Save' })}
+            ? t('common:actions.saving')
+            : t('common:actions.saveChanges')}
         </Button>
       </CardFooter>
     </Card>

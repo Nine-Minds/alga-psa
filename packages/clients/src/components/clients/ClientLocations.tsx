@@ -1007,7 +1007,7 @@ export default function ClientLocations({ clientId, isEditing, showContacts = tr
               className={!formData.address_line1 || !formData.city || !formData.country_name ? 'opacity-50' : ''}
             >
               {isLoading
-                ? t('status.saving', 'Saving...')
+                ? t('common:actions.saving')
                 : t('clients.locations.buttons.save', 'Save Location')}
             </Button>
           </div>

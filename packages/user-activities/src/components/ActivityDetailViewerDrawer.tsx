@@ -13,6 +13,7 @@ import { useTenant } from "@alga-psa/ui/components/providers/TenantProvider";
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import BackNav from '@alga-psa/ui/components/BackNav';
 import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import Spinner from '@alga-psa/ui/components/Spinner';
 import { getCurrentUser, getAllUsersBasic } from "@alga-psa/user-composition/actions/userQueryActions";
 import { toast } from 'react-hot-toast';
@@ -154,25 +155,18 @@ function DocumentViewerEditor({
       </div>
       {isEditMode && (
         <div className="flex-shrink-0 border-t border-gray-200 px-6 py-4">
-          <div className="flex justify-end gap-2">
-            <button
-              onClick={() => {
-                setIsEditMode(false);
-                setCurrentContent(initialContent);
-                setHasContentChanged(false);
-              }}
-              className="px-4 py-2 text-sm font-medium border border-gray-300 rounded-md hover:bg-gray-50 transition-colors"
-            >
-              {t('drawer.actions.cancel', { defaultValue: 'Cancel' })}
-            </button>
-            <button
-              onClick={handleSave}
-              disabled={isSaving || !hasContentChanged}
-              className="px-4 py-2 text-sm font-medium rounded-md bg-[rgb(var(--color-primary-500))] text-white hover:bg-[rgb(var(--color-primary-600))] disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-            >
-              {isSaving ? t('drawer.actions.saving', { defaultValue: 'Saving...' }) : t('drawer.actions.save', { defaultValue: 'Save' })}
-            </button>
-          </div>
+          <FormActions
+            id="activity-document"
+            mode="edit"
+            isSaving={isSaving}
+            saveDisabled={!hasContentChanged}
+            onCancel={() => {
+              setIsEditMode(false);
+              setCurrentContent(initialContent);
+              setHasContentChanged(false);
+            }}
+            onSave={handleSave}
+          />
         </div>
       )}
     </div>

@@ -724,7 +724,6 @@
     "toolbar": {
       "newWorkflow": "Nuovo workflow",
       "saveDraft": "Salva bozza",
-      "saving": "Salvataggio...",
       "publish": "Pubblica",
       "publishing": "Pubblicazione...",
       "run": "Esegui",
@@ -838,7 +837,6 @@
       "statusAgeRepeatEvery": "Ripeti ogni (giorni)",
       "statusAgeNoActivity": "Solo se non c'è stata alcuna attività (commenti o modifiche da parte di persone) per quel periodo",
       "statusAgeSummary": "Viene eseguito ogni giorno alle {{time}} ({{timezone}}) per ogni ticket che è rimasto nello stato scelto per il numero di giorni impostato",
-      "saving": "Salvataggio...",
       "saveSettings": "Salva impostazioni"
     },
     "stepPanel": {
@@ -2364,7 +2362,6 @@
     },
     "actions": {
       "replay": "Ripeti",
-      "cancel": "Annulla",
       "refresh": "Aggiorna"
     },
     "status": {
@@ -2561,8 +2558,6 @@
       "resume": "Riprendi",
       "delete": "Elimina",
       "cancel": "Annulla",
-      "saving": "Salvataggio…",
-      "saveChanges": "Salva modifiche",
       "create": "Crea pianificazione",
       "rowMenu": "Azioni di pianificazione per {{name}}"
     },

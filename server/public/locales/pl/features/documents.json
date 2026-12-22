@@ -189,7 +189,6 @@
     "searchPlaceholder": "Szukaj dokumentów...",
     "foldersLabel": "Foldery",
     "folderHint": "w folderze \"{{folder}}\"",
-    "saving": "Zapisywanie...",
     "selectDocument": "Wybierz dokument",
     "associateSelected": "Powiąż zaznaczone",
     "errors": {
@@ -323,8 +322,6 @@
     "edit": "Edytuj",
     "upload": "Prześlij",
     "closePreview": "Zamknij podgląd",
-    "save": "Zapisz",
-    "saving": "Zapisywanie...",
     "cancel": "Anuluj"
   },
   "card": {

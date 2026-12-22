@@ -197,8 +197,7 @@
       "commentPlaceholder": "Indique a su proveedor por qué lo rechaza (opcional)",
       "confirmAccept": "Aceptar equipo",
       "confirmDecline": "Rechazar equipo",
-      "cancel": "Cancelar",
-      "saving": "Guardando…"
+      "cancel": "Cancelar"
     },
     "toast": {
       "accepted": "Gracias, ha aceptado este equipo.",
@@ -839,8 +838,6 @@
       "unreadCount_many": "{{count}} notificaciones no leídas"
     },
     "actions": {
-      "save": "Guardar cambios",
-      "cancel": "Cancelar",
       "edit": "Editar perfil",
       "uploadPhoto": "Subir foto",
       "removePhoto": "Eliminar foto"
@@ -1017,7 +1014,6 @@
       }
     },
     "messages": {
-      "saveChanges": "Guardar cambios",
       "failedToLoad": "No se pudo cargar la información de la cuenta",
       "updateSuccess": "Configuración de la empresa actualizada correctamente",
       "userAdded": "Usuario agregado correctamente",

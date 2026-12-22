@@ -884,7 +884,7 @@
     "ui-raw-button": 1
   },
   "packages/user-activities/src/components/ActivityDetailViewerDrawer.tsx": {
-    "ui-raw-button": 3
+    "ui-raw-button": 1
   },
   "packages/user-activities/src/components/GroupedActivitiesView.tsx": {
     "ui-raw-button": 5

@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useCallback } from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import {
@@ -13,7 +14,6 @@ import {
   ChevronRight,
   ChevronDown,
   Download,
-  Save,
   Info,
 } from 'lucide-react';
 import { toast } from 'react-hot-toast';
@@ -394,17 +394,15 @@ export default function DocumentTemplatesSettings() {
 
                   {/* Save button */}
                   {section.isDirty && (
-                    <div className="mt-3 flex justify-end">
-                      <Button
-                        id={`default-folders-save-${section.entityType}`}
-                        size="sm"
-                        onClick={() => handleSave(section.entityType)}
-                        disabled={section.isSaving}
-                      >
-                        <Save className="w-3 h-3 mr-1" />
-                        {section.isSaving ? 'Saving...' : 'Save'}
-                      </Button>
-                    </div>
+                    <FormActions
+                      id={`default-folders-${section.entityType}`}
+                      saveId={`default-folders-save-${section.entityType}`}
+                      mode="edit"
+                      size="sm"
+                      isSaving={section.isSaving}
+                      onSave={() => handleSave(section.entityType)}
+                      className="mt-3"
+                    />
                   )}
                 </div>
               )}

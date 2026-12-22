@@ -466,8 +466,8 @@ export default function KBArticleEditor({
                 >
                   <Save className="w-4 h-4 mr-2" />
                   {isSavingContent
-                    ? t('editor.actions.saving', { defaultValue: 'Saving...' })
-                    : t('editor.actions.saveContent', { defaultValue: 'Save' })}
+                    ? t('common:actions.saving')
+                    : t('common:actions.saveChanges')}
                 </Button>
               )}
               {article.status === 'draft' && (
@@ -753,7 +753,7 @@ export default function KBArticleEditor({
             >
               <Save className="w-4 h-4 mr-2" />
               {isSaving
-                ? t('editor.actions.saving', { defaultValue: 'Saving...' })
+                ? t('common:actions.saving')
                 : t('editor.actions.saveMetadata', { defaultValue: 'Save Metadata' })}
             </Button>
           </CardContent>

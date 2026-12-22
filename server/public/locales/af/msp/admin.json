@@ -1,8 +1,6 @@
 {
   "common": {
     "actions": {
-      "save": "Stoor instellings",
-      "saving": "Stoor tans...",
       "reset": "Stel terug",
       "refresh": "Verfris",
       "close": "Sluit",
@@ -561,8 +559,7 @@
       "groupEmpty": "Geen toewysings vir die teikentipe “{{target}}” nie.",
       "statusActions": {
         "disable": "Deaktiveer",
-        "enable": "Aktiveer",
-        "saving": "Stoor tans..."
+        "enable": "Aktiveer"
       },
       "statusLabels": {
         "active": "aktief",
@@ -676,7 +673,6 @@
       "empty": "Geen kliënte nie. ’n Gebruiker met ’n leë portefeulje kry geen toegang tot enigiets wat onder ’n kliënteportefeuljereël val nie.",
       "removeClient": "Verwyder {{client}}",
       "save": "Stoor portefeulje",
-      "saving": "Stoor tans...",
       "saved": "Kliënteportefeulje gestoor.",
       "errors": {
         "load": "Die kliënteportefeulje kon nie gelaai word nie.",

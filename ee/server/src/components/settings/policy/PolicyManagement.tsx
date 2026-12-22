@@ -1870,7 +1870,7 @@ export default function PolicyManagement() {
                                             onClick={() => void handleSetAssignmentStatus(assignment.assignmentId, nextStatus)}
                                           >
                                             {assignmentStatusBusyId === assignment.assignmentId
-                                              ? t('policyManagement.assignments.statusActions.saving')
+                                              ? t('common:actions.saving')
                                               : nextStatus === 'disabled'
                                                 ? t('policyManagement.assignments.statusActions.disable')
                                                 : t('policyManagement.assignments.statusActions.enable')}

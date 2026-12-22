@@ -632,7 +632,7 @@ const QuoteDocumentTemplateEditor: React.FC<QuoteDocumentTemplateEditorProps> = 
             </Button>
             <Button id="quote-template-editor-save" onClick={() => void handleSave()} disabled={isSaving || isLoading}>
               {isSaving
-                ? t('common.states.saving', { defaultValue: 'Saving...' })
+                ? t('common:actions.saving')
                 : t('templateEditor.actions.saveLayout', { defaultValue: 'Save Layout' })}
             </Button>
           </div>

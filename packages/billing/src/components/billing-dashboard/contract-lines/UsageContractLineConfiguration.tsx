@@ -4,6 +4,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { AlertCircle, ChevronDown } from 'lucide-react';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Label } from '@alga-psa/ui/components/Label';
@@ -650,25 +651,24 @@ export function UsagePlanConfiguration({
                           </div>
                       </section>
 
-                      <div className="flex justify-end gap-2 pt-4 border-t">
-                          <Button
-                              id="reset-usage-plan-basics"
-                              variant="outline"
-                              onClick={handleResetPlanBasics}
-                              disabled={isSavingBasics || !isBasicsDirty}
-                          >
-                              {t('common.actions.reset', { defaultValue: 'Reset' })}
-                          </Button>
-                          <Button
-                              id="save-usage-plan-basics"
-                              onClick={handleSavePlanBasics}
-                              disabled={isSavingBasics || !isBasicsDirty}
-                          >
-                              {isSavingBasics
-                                ? t('common.actions.saving', { defaultValue: 'Saving...' })
-                                : t('common.actions.saveChanges', { defaultValue: 'Save Changes' })}
-                          </Button>
-                      </div>
+                      <FormActions
+                        id="usage-plan-basics"
+                        saveId="save-usage-plan-basics"
+                        mode="edit"
+                        isSaving={isSavingBasics}
+                        saveDisabled={!isBasicsDirty}
+                        onSave={handleSavePlanBasics}
+                        className="pt-4 border-t"
+                      >
+                        <Button
+                            id="reset-usage-plan-basics"
+                            variant="outline"
+                            onClick={handleResetPlanBasics}
+                            disabled={isSavingBasics || !isBasicsDirty}
+                        >
+                            {t('common.actions.reset', { defaultValue: 'Reset' })}
+                        </Button>
+                      </FormActions>
                   </CardContent>
               </Card>
 
@@ -780,7 +780,15 @@ export function UsagePlanConfiguration({
             </div>
           </section>
 
-          <div className="flex justify-end gap-2 pt-4 border-t">
+          <FormActions
+            id="usage-plan-basics"
+            saveId="save-usage-plan-basics"
+            mode="edit"
+            isSaving={isSavingBasics}
+            saveDisabled={!isBasicsDirty}
+            onSave={handleSavePlanBasics}
+            className="pt-4 border-t"
+          >
             <Button
               id="reset-usage-plan-basics"
               variant="outline"
@@ -789,16 +797,7 @@ export function UsagePlanConfiguration({
             >
               {t('common.actions.reset', { defaultValue: 'Reset' })}
             </Button>
-            <Button
-              id="save-usage-plan-basics"
-              onClick={handleSavePlanBasics}
-              disabled={isSavingBasics || !isBasicsDirty}
-            >
-              {isSavingBasics
-                ? t('common.actions.saving', { defaultValue: 'Saving...' })
-                : t('common.actions.saveChanges', { defaultValue: 'Save Changes' })}
-            </Button>
-          </div>
+          </FormActions>
         </CardContent>
       </Card>
 
