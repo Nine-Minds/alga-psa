@@ -1220,7 +1220,6 @@
         "title": "Skonfiguruj Microsoft Entra"
       },
       "summary": {
-        "backToIntegrations": "Wróć do integracji",
         "description": "Wykryj zarządzane organizacje, przypisz je do klientów i utrzymuj kontakty w zgodzie.",
         "open": "Otwórz",
         "title": "Microsoft Entra"
@@ -2853,7 +2852,6 @@
         "configure": "Konfiguruj integrację",
         "selected": "Wybrano {{title}}",
         "title": "Integracje RMM",
-        "backToList": "Wszystkie integracje RMM",
         "loadingProvider": "Ładowanie ustawień integracji {{title}}...",
         "status": {
           "connected": "Połączono",
@@ -4905,6 +4903,28 @@
           "prerequisite": "Najpierw skonfiguruj integrację z Microsoft Teams — Teams Phone korzysta z jej profilu Microsoft.",
           "label": "Teams Phone"
         },
+        "zoomPhone": {
+          "label": "Zoom Phone",
+          "description": "Rejestruje połączenia Zoom Phone, rozpoznaje dzwoniących i tworzy zgłoszenia z wiadomości głosowych.",
+          "accountId": "Identyfikator konta",
+          "clientId": "Identyfikator klienta",
+          "clientSecret": "Klucz tajny klienta",
+          "webhookSecret": "Tajny token webhooka",
+          "eventUrl": "Adres URL powiadomień o zdarzeniach",
+          "copy": "Kopiuj",
+          "copied": "Skopiowano adres URL",
+          "scopes": "Wymagane zakresy",
+          "test": "Testuj",
+          "connect": "Połącz",
+          "disconnect": "Rozłącz",
+          "passed": "Połączono z Zoom Phone.",
+          "voicemail": "Twórz zgłoszenia dla dopasowanych wiadomości głosowych",
+          "badCredentials": "Sprawdź identyfikatory konta i klienta oraz tajne klucze.",
+          "missingScopes": "Przyznaj wymagane zakresy Zoom Phone.",
+          "requestFailed": "Żądanie nie powiodło się. Spróbuj ponownie.",
+          "permission": "Potrzebujesz uprawnień do zarządzania ustawieniami systemu.",
+          "heading": "Zoom Phone · OAuth między serwerami"
+        },
         "threecx": {
           "label": "3CX",
           "description": "Zapisuje połączenia 3CX jako interakcje i rozpoznaje dzwoniących w kliencie 3CX za pomocą szablonu CRM.",
@@ -5051,11 +5071,25 @@
         "resolved": "Rozstrzygnięta"
       },
       "callsPanel": {
-        "title": "Rozmowy"
+        "title": "Rozmowy",
+        "errors": {
+          "chooseClient": "Ten kontakt nie jest przypisany do klienta. Wybierz klienta.",
+          "assignToLink": "Przed powiązaniem zgłoszenia przypisz połączenie do klienta.",
+          "ticketClient": "Wybierz zgłoszenie klienta, do którego przypisano połączenie.",
+          "actionDenied": "Nie masz uprawnień do wykonania tej czynności.",
+          "changed": "Ten wpis nie jest już dostępny. Odśwież listę i spróbuj ponownie.",
+          "partyMismatch": "Klient lub kontakt w interakcji nie odpowiada temu połączeniu. Popraw interakcję i spróbuj ponownie.",
+          "alreadyLinked": "Interakcja tego połączenia jest już powiązana ze zgłoszeniem.",
+          "failed": "Żądanie nie powiodło się. Spróbuj ponownie.",
+          "permission": "Nie masz uprawnień do tworzenia zgłoszeń.",
+          "assign": "Przed utworzeniem zgłoszenia przypisz połączenie do klienta.",
+          "board": "Ustaw domyślną tablicę i status otwarty dla zgłoszeń.",
+          "priority": "Ustaw domyślny priorytet dla domyślnej tablicy."
+        }
       },
       "recentCalls": {
         "title": "Ostatnie rozmowy",
-        "description": "Rejestrowane po zakończeniu rozmowy — Microsoft Graph publikuje rekordy połączeń dopiero potem, więc to historia, a nie podgląd na żywo.",
+        "description": "Połączenia pojawiają się tutaj po zakończeniu.",
         "empty": "Nie zarejestrowano jeszcze żadnej rozmowy.",
         "createTicket": "Utwórz zgłoszenie",
         "openTicket": "Otwórz zgłoszenie",
@@ -5067,6 +5101,7 @@
         "title": "Rozmowy wymagające przypisania",
         "description": "Numery, których nie udało się dopasować, oraz numery używane przez kilka kontaktów. Rozstrzygnięcie rozmowy umieszcza ją na właściwej osi czasu.",
         "empty": "Każda zarejestrowana rozmowa jest przypisana.",
+        "restricted": "Nie masz uprawnień do wyświetlania rozmów wymagających przypisania.",
         "assignTo": "Przypisz do",
         "searchPlaceholder": "Szukaj kontaktów i klientów…",
         "noTargets": "Brak pasujących kontaktów lub klientów.",

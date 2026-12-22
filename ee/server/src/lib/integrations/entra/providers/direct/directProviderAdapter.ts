@@ -863,6 +863,67 @@ export class DirectProviderAdapter implements EntraProviderAdapter {
     return groups;
   }
 
+  public async listDirectoryGroupsForTenant(
+    input: EntraListUsersForTenantInput
+  ): Promise<EntraDirectoryGroupMetadata[]> {
+    const groups: EntraDirectoryGroupMetadata[] = [];
+    const seen = new Set<string>();
+    const visitedUrls = new Set<string>();
+    const baseUrl = graphBaseUrl();
+    let nextUrl: string | null =
+      `${baseUrl}/groups?$select=id,displayName,securityEnabled,groupTypes&$top=200`;
+
+    while (nextUrl) {
+      visitedUrls.add(nextUrl);
+      const pageUrl = nextUrl;
+      const payload = await this.managedTenantGraphRequest(
+        input.tenant,
+        input.managedTenantId,
+        (accessToken) =>
+          axios.get(pageUrl, {
+            headers: { Authorization: `Bearer ${accessToken}` },
+            timeout: GRAPH_REQUEST_TIMEOUT_MS,
+          })
+      );
+      const rows = Array.isArray(payload.value) ? payload.value : [];
+      for (const row of rows) {
+        const raw = toObject(row);
+        const id = getNullableString(raw.id);
+        const normalizedId = normalizeSnapshotId(id);
+        if (!id || !normalizedId || seen.has(normalizedId)) continue;
+
+        const groupTypes = getStringArray(raw.groupTypes);
+        const securityEnabled = getBoolean(raw.securityEnabled, false);
+        const kind = classifyDirectoryGroup(securityEnabled, groupTypes);
+        if (!kind) continue;
+
+        seen.add(normalizedId);
+        groups.push({
+          id,
+          displayName: getNullableString(raw.displayName),
+          securityEnabled,
+          groupTypes,
+          kind,
+        });
+      }
+
+      const candidateNextLink = getNullableString(payload['@odata.nextLink']);
+      if (!candidateNextLink) {
+        nextUrl = null;
+        continue;
+      }
+      if (!isSameOriginGraphUrl(candidateNextLink, baseUrl)) {
+        throw new Error('Microsoft Graph returned an unexpected groups @odata.nextLink origin.');
+      }
+      if (visitedUrls.has(candidateNextLink)) {
+        throw new Error('Microsoft Graph returned a looping groups @odata.nextLink.');
+      }
+      nextUrl = candidateNextLink;
+    }
+
+    return groups;
+  }
+
   public async isUserInSecurityGroup(input: {
     tenant: string;
     managedTenantId: string;

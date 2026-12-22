@@ -67,7 +67,8 @@ import {
   Tags,
   BadgeCheck,
   Wrench,
-  PackageOpen
+  PackageOpen,
+  AlertTriangle
 } from 'lucide-react';
 
 // Navigation modes for the unified sidebar
@@ -561,6 +562,14 @@ export const billingNavigationSections: NavigationSection[] = [
         icon: FileOutput,
         href: '/msp/billing?tab=accounting-exports',
         requiredPermission: 'accounting_integrations:exports_execute',
+      },
+      {
+        name: 'Issue Queue',
+        translationKey: 'nav.billing.marketplaceIssues',
+        icon: AlertTriangle,
+        href: '/msp/billing?tab=marketplace-issues',
+        availableEditions: ['enterprise'],
+        requiredAnyPermission: ['billing:read', 'invoice:read'],
       },
     ]
   }

@@ -65,6 +65,7 @@ type CreditTransactionRow = Omit<ITransaction, 'expiration_date' | 'invoice_id' 
     metadata?: Record<string, any> | null;
 };
 type CreditTrackingRow = Omit<ICreditTracking, 'expiration_date'> & DbRow & {
+    refund_origin_leg_id?: string | null;
     expiration_date?: string | null;
     transaction_metadata?: Record<string, any> | null;
 };
@@ -188,6 +189,8 @@ function creditActionErrorFrom(error: unknown): CreditActionError | null {
             'Cannot expire a credit with no remaining amount',
             'Transfer amount must be greater than zero',
             'Cannot transfer from an expired credit',
+            'Refund credits do not expire',
+            'Refund credits cannot be transferred',
         ]);
         if (expectedMessages.has(error.message)) {
             return actionError(error.message);
@@ -1893,10 +1896,15 @@ export const updateCreditExpiration = withAuth(async (
                 credit_id: creditId,
                 tenant
             })
+            .forUpdate()
             .first();
 
         if (!credit) {
             throw new Error(`Credit with ID ${creditId} not found`);
+        }
+
+        if (credit.refund_origin_leg_id) {
+            throw new Error('Refund credits do not expire');
         }
 
         // Don't allow updating expired credits
@@ -1995,10 +2003,15 @@ export const manuallyExpireCredit = withAuth(async (
                 credit_id: creditId,
                 tenant
             })
+            .forUpdate()
             .first();
 
         if (!credit) {
             throw new Error(`Credit with ID ${creditId} not found`);
+        }
+
+        if (credit.refund_origin_leg_id) {
+            throw new Error('Refund credits do not expire');
         }
 
         // Don't allow expiring already expired credits
@@ -2105,10 +2118,15 @@ export const transferCredit = withAuth(async (
                 credit_id: sourceCreditId,
                 tenant
             })
+            .forUpdate()
             .first();
 
         if (!sourceCredit) {
             throw new Error(`Source credit with ID ${sourceCreditId} not found`);
+        }
+
+        if (sourceCredit.refund_origin_leg_id) {
+            throw new Error('Refund credits cannot be transferred');
         }
 
         // Verify the source credit is valid for transfer

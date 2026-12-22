@@ -32,7 +32,6 @@
       "description": "Nuestro sistema de facturación renovado se encuentra actualmente en versión beta. Es posible que encuentre problemas o funciones incompletas. Agradecemos su paciencia mientras continuamos mejorando la experiencia."
     },
     "errorPrefix": "Error:",
-    "backToPresets": "Volver a la lista de ajustes preestablecidos de líneas de contrato",
     "quoteTemplatesHeading": "Plantillas de cotización",
     "tabs": {
       "quotes": "Cotizaciones",
@@ -53,7 +52,8 @@
       "serviceCategories": "Categorías de servicio",
       "serviceCatalog": "Servicios",
       "products": "Productos",
-      "payments": "Pagos"
+      "payments": "Pagos",
+      "marketplaceIssues": "Cola de incidencias"
     }
   },
   "overview": {
@@ -1235,5 +1235,34 @@
       "queued": "Solicitud de reembolso enviada a AlgaPay.",
       "error": "No se pudo enviar la solicitud de reembolso."
     }
+  },
+  "marketplaceIssues": {
+    "accessDeniedDescription": "No tiene permiso para ver la cola de incidencias de facturación del Marketplace.",
+    "actions": {
+      "refresh": "Actualizar"
+    },
+    "description": "Compara cantidades de adquisición, asignación/uso y facturación contractual en períodos compatibles, corrige elementos sin asignar y resuelve retenciones sin afectar a otros clientes.",
+    "errors": {
+      "loadFailed": "No se pudo cargar la cola de incidencias de facturación del Marketplace."
+    },
+    "loading": "Cargando cola de incidencias de facturación...",
+    "notices": {
+      "acknowledged": "Incidencia reconocida. Cualquier retención de facturación activa seguirá vigente hasta corregir la evidencia subyacente.",
+      "mapped": "Asignación actualizada. Se reevaluaron {{evaluated}} vínculo(s) afectado(s) y se resolvieron {{resolved}} incidencia(s); no se modificaron otros clientes ni borradores.",
+      "resolved": "Incidencia resuelta y registrada en el historial de auditoría.",
+      "retryCleared": "Reintento completado: {{count}} incidencia(s) resuelta(s) tras la reevaluación.",
+      "retryRefreshed": "Reintento completado: se reevaluó la evidencia de la incidencia."
+    },
+    "proFeature": {
+      "description": "La cola de incidencias de facturación del Marketplace requiere Alga PSA Pro.",
+      "title": "Función de Enterprise Edition"
+    },
+    "readOnlyNotice": "Vista de solo lectura: puede inspeccionar incidencias, enlaces a evidencias e historial de auditoría, pero se requieren permisos de actualización de facturación para asignar, reintentar, reconocer o resolver excepciones.",
+    "sections": {
+      "actionable": "Excepciones de facturación accionables",
+      "expectedVariances": "Variaciones esperadas y capacidad normal no utilizada del grupo",
+      "mappingReviews": "Elementos sin asignar y ambiguos"
+    },
+    "title": "Cola de incidencias de facturación del Marketplace"
   }
 }

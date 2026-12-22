@@ -32,6 +32,10 @@ export function telephonyAutoTicketDeps(tenantId: string, provider: string): Tel
   const teamsPsa = async () => (await import('@alga-psa/ee-microsoft-teams/lib')) as EeTeamsPsaModule;
 
   const providerState = async (): Promise<ProviderPolicyState> => {
+    if (provider === 'zoom-phone') {
+      const active = await (await import('./zoomPhoneArtifacts')).activeZoomProvider(tenantId);
+      return { autoCreateTickets: Boolean(active?.row.auto_create_tickets), autoTicketDirections: active?.row.auto_ticket_directions };
+    }
     if (provider === 'yeastar') {
       const yeastar = (await import('@alga-psa/ee-yeastar/lib')) as EeYeastarModule;
       return yeastar.getYeastarProviderState(tenantId);
@@ -47,6 +51,7 @@ export function telephonyAutoTicketDeps(tenantId: string, provider: string): Tel
   };
 
   return {
+    retryMatched: provider === 'zoom-phone',
     getAutoCreateTickets: async () => (await providerState()).autoCreateTickets,
     getAutoTicketCallKinds: async () => (await providerState()).autoTicketDirections ?? null,
     getTicketDefaults: async () => (await teamsPsa()).getTeamsTicketCreationDefaults({ tenantId }),

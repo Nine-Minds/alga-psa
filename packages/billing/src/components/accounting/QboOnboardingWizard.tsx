@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
+import BackNav from '@alga-psa/ui/components/BackNav';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
@@ -551,15 +552,11 @@ export function QboOnboardingWizardEntry() {
   if (showWizard) {
     return (
       <div className="space-y-3">
-        <Button
+        <BackNav
           id="qbo-wizard-entry-back"
-          type="button"
-          variant="ghost"
-          size="sm"
-          onClick={() => { setShowWizard(false); void load(); }}
-        >
-          ← Back to settings
-        </Button>
+          onBack={() => { setShowWizard(false); void load(); }}
+          backTo="quickBooksSettings"
+        />
         <QboOnboardingWizard />
       </div>
     );

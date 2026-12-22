@@ -19,6 +19,8 @@ export interface EntraDiscoveryWorkflowResult {
 export interface EntraManagedTenantRef {
   managedTenantId: string;
   entraTenantId: string;
+  mappingId?: string | null;
+  expectedMappingRevision?: number;
   clientId?: string | null;
   mappingState?: 'mapped' | 'create_new';
   displayName?: string | null;

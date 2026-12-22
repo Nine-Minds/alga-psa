@@ -44,6 +44,10 @@ export type DraftQuoteItem = {
   tax_region?: string | null;
   tax_rate?: number | null;
   location_id?: string | null;
+  /** Unsaved line only: the product's picture document, for the editor's thumbnail. */
+  image_document_id?: string | null;
+  /** What the user asked for since the last save; undefined leaves the picture alone. */
+  image_choice?: 'none' | 'product';
 };
 
 export interface DraftQuoteTotals {
@@ -97,6 +101,7 @@ export function createDraftQuoteItemFromQuoteItem(item: IQuoteItem): DraftQuoteI
     tax_region: item.tax_region ?? null,
     tax_rate: item.tax_rate ?? null,
     location_id: item.location_id ?? null,
+    image_choice: undefined,
   };
 }
 
@@ -140,6 +145,7 @@ export function createDraftQuoteItemFromService(item: CatalogPickerItem, quoteCu
     tax_region: null,
     tax_rate: null,
     location_id: null,
+    image_document_id: item.image_document_id ?? null,
   };
 }
 

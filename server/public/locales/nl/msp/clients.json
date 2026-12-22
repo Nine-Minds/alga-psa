@@ -203,7 +203,6 @@
     "clientSinceHelper": "Begin van de relatie. Als dit veld leeg blijft, wordt de datum gebruikt waarop deze klant hier is toegevoegd.",
     "clientSincePlaceholder": "Datum waarop deze klant is toegevoegd",
     "title": "Klantgegevens",
-    "backToClients": "Terug naar Klanten",
     "openInNewTab": "Openen in nieuw tabblad",
     "addTicket": "Ticket toevoegen",
     "details": "Details",
@@ -1707,13 +1706,26 @@
       "title": "Recente interacties",
       "statusesLoadFailed": "Interactiestatussen konden niet worden geladen. Probeer het opnieuw."
     },
+    "callJournal": {
+      "unknownNumber": "Onbekend nummer",
+      "inbound": "Inkomend gesprek van {{number}}",
+      "outbound": "Uitgaand gesprek naar {{number}}",
+      "missed": "Gemist gesprek van {{number}}",
+      "voicemailTitle": "Voicemailbericht van {{number}}",
+      "from": "Van",
+      "to": "Aan",
+      "duration": "Duur"
+    },
     "callArtifacts": {
-      "sectionTitle": "Gespreksopname en transcript",
+      "sectionTitle": "Gespreksaudio en transcripties",
       "viewTranscript": "Transcript bekijken",
       "downloadRecording": "Opname downloaden",
       "transcriptTitle": "Gesprekstranscript",
       "loading": "Transcript wordt geladen…",
-      "loadFailed": "Het transcript kon niet worden geladen."
+      "loadFailed": "Het transcript kon niet worden geladen.",
+      "voicemail": "Voicemailbericht",
+      "downloadVoicemail": "Voicemailbericht downloaden",
+      "withheld": "Dit gesprek heeft opnamen of transcripties, maar was met een andere klant dan die van deze interactie. Stel de oorspronkelijke klant weer in om ze te bekijken."
     },
     "details": {
       "title": "Interactiedetails",
@@ -1745,10 +1757,6 @@
         "delete": {
           "label": "Interactie verwijderen",
           "helper": "Deze interactie definitief verwijderen"
-        },
-        "back": {
-          "label": "Terug",
-          "helper": "Terug naar de vorige weergave"
         },
         "addTicket": {
           "label": "Ticket toevoegen",
@@ -2174,6 +2182,7 @@
     "pinGrantsHelp": "Een portaalgebruiker zonder segmentbeperking ziet nu alle profielen van zijn klant. Na het samenvoegen zouden dat alle profielen van de doelklant zijn. Laat u dit aan staan, dan worden de segmenten die hij vandaag heeft expliciet vastgelegd.",
     "pinGrantsCount": "{{count}} portaalgebruiker(s) betrokken",
     "groupRenames": "Zichtbaarheidsgroepen hernoemd om een naamconflict te voorkomen",
+    "callRecords": "Gespreksgegevens",
     "previewHeading": "Wat er wordt overgezet",
     "profilesHeading": "Facturatieprofielen na het samenvoegen",
     "confirmLabel": "Typ ‘{{name}}’ om te bevestigen",

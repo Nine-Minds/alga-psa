@@ -203,7 +203,6 @@
     "clientSinceHelper": "När kundrelationen inleddes. Lämna fältet tomt för att använda datumet då kunden lades till här.",
     "clientSincePlaceholder": "Datum då kunden lades till",
     "title": "Kunduppgifter",
-    "backToClients": "Tillbaka till kunder",
     "openInNewTab": "Öppna i ny flik",
     "addTicket": "Lägg till ärende",
     "details": "Detaljer",
@@ -1698,13 +1697,26 @@
       "title": "Senaste interaktioner",
       "statusesLoadFailed": "Det gick inte att läsa in interaktionsstatusarna. Försök igen."
     },
+    "callJournal": {
+      "unknownNumber": "Okänt nummer",
+      "inbound": "Inkommande samtal från {{number}}",
+      "outbound": "Utgående samtal till {{number}}",
+      "missed": "Missat samtal från {{number}}",
+      "voicemailTitle": "Röstmeddelande från {{number}}",
+      "from": "Från",
+      "to": "Till",
+      "duration": "Längd"
+    },
     "callArtifacts": {
-      "sectionTitle": "Samtalsinspelning och transkription",
+      "sectionTitle": "Samtalsljud och transkriptioner",
       "viewTranscript": "Visa transkription",
       "downloadRecording": "Ladda ner inspelning",
       "transcriptTitle": "Samtalstranskription",
       "loading": "Läser in transkription…",
-      "loadFailed": "Det gick inte att läsa in transkriptionen."
+      "loadFailed": "Det gick inte att läsa in transkriptionen.",
+      "voicemail": "Röstmeddelande",
+      "downloadVoicemail": "Ladda ner röstmeddelande",
+      "withheld": "Samtalet har inspelningar eller transkriptioner, men det var med en annan kund än den här interaktionen. Ställ tillbaka interaktionen till den ursprungliga kunden för att se dem."
     },
     "details": {
       "title": "Interaktionsdetaljer",
@@ -1736,10 +1748,6 @@
         "delete": {
           "label": "Radera interaktion",
           "helper": "Radera interaktionen permanent"
-        },
-        "back": {
-          "label": "Tillbaka",
-          "helper": "Gå tillbaka till föregående vy"
         },
         "addTicket": {
           "label": "Lägg till ärende",
@@ -2174,6 +2182,7 @@
     "pinGrantsHelp": "En portalanvändare utan begränsning till faktureringssegment ser i dag alla profiler hos sin kund. Efter sammanslagningen skulle det bli alla profiler hos målkunden. Om du lämnar detta påslaget registreras de segment användaren har i dag.",
     "pinGrantsCount": "{{count}} portalanvändare berörs",
     "groupRenames": "Synlighetsgrupper har bytt namn för att undvika namnkrock",
+    "callRecords": "Samtalsloggar",
     "previewHeading": "Detta flyttas",
     "profilesHeading": "Faktureringsprofiler efter sammanslagningen",
     "confirmLabel": "Skriv ”{{name}}” för att bekräfta",

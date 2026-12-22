@@ -228,6 +228,8 @@ export interface CheckoutHolderRef {
 }
 
 export interface CheckOutOptions {
+  /** Restore a historical assignment without publishing live checkout events. */
+  workspaceRestore?: boolean;
   actorUserId?: string | null;
   source?: CheckoutSource;
   note?: string | null;
@@ -2981,6 +2983,9 @@ export async function checkOut(
       });
     }
 
+    if (options?.workspaceRestore && options.source === 'import' && !previousCheckout && !loanerUnit) {
+      return { checkout, previousCheckout };
+    }
     // Build all event payloads before registering after-commit hooks so any
     // payload construction error rolls back the transaction instead of failing
     // silently post-commit.

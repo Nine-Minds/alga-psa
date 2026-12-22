@@ -3,8 +3,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { Archive, ArrowLeft, Ticket } from 'lucide-react';
+import { Archive, Ticket } from 'lucide-react';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
+import BackNav from '@alga-psa/ui/components/BackNav';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Card, CardContent } from '@alga-psa/ui/components/Card';
@@ -146,12 +147,8 @@ export default function CoManagedArchive() {
   const showingRecord = Boolean(recordId);
   const header = <header className="space-y-1">
     {showingRecord
-      ? <Link id="co-managed-archive-back" href={listHref} className="inline-flex items-center gap-1 text-sm text-[rgb(var(--color-text-500))] hover:text-[rgb(var(--color-text-900))]">
-          <ArrowLeft className="h-4 w-4" aria-hidden />{t('archive.backToList', { defaultValue: 'All archives' })}
-        </Link>
-      : <Link id="co-managed-archive-overview" href="/msp/co-managed" className="inline-flex items-center gap-1 text-sm text-[rgb(var(--color-text-500))] hover:text-[rgb(var(--color-text-900))]">
-          <ArrowLeft className="h-4 w-4" aria-hidden />{t('archive.backToOverview', { defaultValue: 'Co-managed IT' })}
-        </Link>}
+      ? <BackNav id="co-managed-archive-back" href={listHref} backTo="archives" />
+      : <BackNav id="co-managed-archive-overview" href="/msp/co-managed" backTo="coManaged" />}
     {showingRecord && !open
       ? <div aria-hidden className="space-y-2 pt-1"><div className="h-8 w-64 animate-pulse rounded bg-[rgb(var(--color-border-200))]" />
           <div className="h-4 w-80 animate-pulse rounded bg-[rgb(var(--color-border-100))]" /></div>

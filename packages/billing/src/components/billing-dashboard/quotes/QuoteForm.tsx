@@ -5,6 +5,7 @@ import { toast } from 'react-hot-toast';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { Card } from '@alga-psa/ui/components/Card';
 import { Alert, AlertDescription, AlertTitle } from '@alga-psa/ui/components/Alert';
+import BackNav, { type BackToKey } from '@alga-psa/ui/components/BackNav';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Input } from '@alga-psa/ui/components/Input';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
@@ -23,7 +24,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@alga-psa/ui/components/DropdownMenu';
-import { ArrowLeft, ChevronDown, ChevronRight, MoreVertical } from 'lucide-react';
+import { ChevronDown, ChevronRight, MoreVertical } from 'lucide-react';
 import type { IClient, IContact, IQuote, IQuoteDocumentTemplate, IQuoteListItem, QuoteConversionPreview, QuoteStatus } from '@alga-psa/types';
 import { isActionMessageError, isActionPermissionError, getErrorMessage } from '@alga-psa/ui/lib/errorHandling';
 import { getDefaultBillingSettings } from '@alga-psa/billing/actions/billingSettingsActions';
@@ -35,7 +36,7 @@ import { getActiveClientLocationsForBilling, type BillingLocationSummary } from 
 import { QuoteDecisionLine } from './QuoteDecisionLine';
 import { QuoteExternalSourceLine } from './QuoteExternalSourceLine';
 import { getSalesOrderForQuote, type SalesOrderQuoteLink } from '@alga-psa/inventory/actions/salesOrderLinkActions';
-import { addQuoteItem, approveQuote, convertQuoteToContract, convertQuoteToInvoice, convertQuoteToSalesOrder, createQuote, createQuoteFromTemplate, createQuoteRevision, downloadQuotePdf, duplicateQuote, getQuote, getQuoteApprovalSettings, getQuoteConversionPreview, listQuotes, markQuoteAccepted, removeQuoteItem, reorderQuoteItems, requestQuoteApprovalChanges, resendQuote, sendQuote, sendQuoteReminder, submitQuoteForApproval, updateQuote, updateQuoteItem } from '../../../actions/quoteActions';
+import { addQuoteItem, approveQuote, convertQuoteToContract, convertQuoteToInvoice, convertQuoteToSalesOrder, createQuote, createQuoteFromTemplate, createQuoteRevision, downloadQuotePdf, duplicateQuote, getQuote, getQuoteApprovalSettings, getQuoteConversionPreview, getQuoteLineImages, listQuotes, markQuoteAccepted, removeQuoteItem, reorderQuoteItems, requestQuoteApprovalChanges, resendQuote, sendQuote, sendQuoteReminder, submitQuoteForApproval, updateQuote, updateQuoteItem } from '../../../actions/quoteActions';
 import { getQuoteDocumentTemplates } from '../../../actions/quoteDocumentTemplates';
 import { getContactsForPicker } from '@alga-psa/user-composition/actions/contactQueryActions';
 import QuoteLineItemsEditor from './QuoteLineItemsEditor';
@@ -49,6 +50,7 @@ import { QuoteSendRecipientsField, type QuoteRecipient } from './QuoteSendRecipi
 import QuoteMarkAcceptedDialog from './QuoteMarkAcceptedDialog';
 import QuoteSoleApproverNotice from './QuoteSoleApproverNotice';
 import QuoteStatusBadge from './QuoteStatusBadge';
+import { warnAboutImagesLeftOut } from './quoteImagesLeftOut';
 import { buildDraftLocalId, calculateDraftCadenceSummary, calculateDraftMonthlyRecurringNet, calculateDraftQuoteTotals, createDraftQuoteItemFromQuoteItem, formatDraftQuoteMoney, type DraftQuoteItem } from './quoteLineItemDraft';
 import { QuoteTermsContent, TextEditor } from '@alga-psa/ui/editor';
 import type { PartialBlock } from '@blocknote/core';
@@ -83,6 +85,8 @@ interface QuoteFormProps {
     sourceTemplateId?: string;
   };
   onCancel: () => void;
+  /** Where `onCancel` leads; defaults to the quote or quote template list. */
+  backTo?: BackToKey;
   onSaved: (quoteId: string) => void;
   /**
    * Notifies the owning list that a successful in-form workflow action changed
@@ -207,6 +211,7 @@ const buildQuoteItemWritePayload = (item: DraftQuoteItem, appliesToItemId: strin
   location_id: item.location_id ?? null,
   cost: item.cost ?? null,
   cost_currency: item.cost_currency ?? null,
+  image_choice: item.image_choice,
 });
 
 /**
@@ -222,6 +227,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
   initialIsTemplate = false,
   initialContext,
   onCancel,
+  backTo,
   onSaved,
   onQuoteStatusChanged,
 }) => {
@@ -287,6 +293,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
   // and never re-clobbers edits on subsequent renders.
   const hasSeededSourceTemplateRef = useRef(false);
   const [lineItems, setLineItems] = useState<DraftQuoteItem[]>([]);
+  const [lineImages, setLineImages] = useState<Record<string, string>>({});
   const [persistedQuoteItemIds, setPersistedQuoteItemIds] = useState<string[]>([]);
   const [clientFilterState, setClientFilterState] = useState<'all' | 'active' | 'inactive'>('active');
   const [clientTypeFilter, setClientTypeFilter] = useState<'all' | 'company' | 'individual'>('all');
@@ -751,6 +758,8 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
           ...createDraftQuoteItemFromQuoteItem(item),
           local_id: localIdByTemplateItemId.get(item.quote_item_id) ?? buildDraftLocalId(),
           quote_item_id: undefined,
+          // A new line follows its product, so only the choice to show no picture is passed on.
+          image_choice: item.image_hidden ? 'none' as const : undefined,
           // An unmatched target keeps its original id so the discount stays
           // item-scoped (resolving to zero) rather than widening to the quote.
           applies_to_item_id: item.applies_to_item_id
@@ -960,6 +969,21 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
     }
   };
 
+  // Pictures of the saved lines, again after each save. The editor works without them.
+  useEffect(() => {
+    if (!isEditMode || !quoteId || !lastSavedAt) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const images = await getQuoteLineImages(quoteId);
+        if (!cancelled && !isReturnedActionError(images)) setLineImages(images as Record<string, string>);
+      } catch (imageError) {
+        console.error('Error loading quote line images:', imageError);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [isEditMode, quoteId, lastSavedAt]);
+
   // ---------------------------------------------------------------------------
   // Workflow action helpers (ported from QuoteDetail)
   // ---------------------------------------------------------------------------
@@ -1044,6 +1068,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
       setNotice(
         t('quoteForm.notices.sent', { defaultValue: 'Quote sent to the client.' }),
       );
+      warnAboutImagesLeftOut(result as IQuote, t);
     }
   };
 
@@ -1690,18 +1715,11 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
   return (
     <Card>
       <div className="p-4 space-y-6">
-        <Button
+        <BackNav
           id="quote-form-back-to-list"
-          variant="soft"
-          size="sm"
-          onClick={onCancel}
-          className="gap-2"
-        >
-          <ArrowLeft className="h-4 w-4" />
-          {isTemplate
-            ? t('quoteForm.actions.backToTemplates', { defaultValue: 'Back to Quote Templates' })
-            : t('quoteForm.actions.backToQuotes', { defaultValue: 'Back to Quotes' })}
-        </Button>
+          onBack={onCancel}
+          backTo={backTo ?? (isTemplate ? 'quoteTemplates' : 'quotes')}
+        />
 
         {/* ============ TOP HEADER BAR ============ */}
         <header className="flex flex-col gap-3 border-b border-border pb-4 md:flex-row md:items-start md:justify-between">
@@ -2075,6 +2093,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
                 items={lineItems}
                 currencyCode={form.currency_code}
                 onChange={setLineItems}
+                lineImages={lineImages}
                 disabled={isSaving || isReadOnly}
                 locations={clientLocations}
                 showLocationGroups={showLocationGroups}

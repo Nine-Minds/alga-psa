@@ -1102,6 +1102,7 @@
       "summary": "Åtgärda följande fel:",
       "serviceNameRequired": "Tjänstenamn krävs",
       "serviceTypeRequired": "Tjänstetyp krävs",
+      "currencyRequired": "Välj en valuta eller vänta tills standardvalutan har lästs in.",
       "priceRequired": "Minst ett pris krävs",
       "billingMethodRequired": "Debiteringsmetod krävs",
       "skuRequiredForHardware": "SKU krävs för maskinvara",
@@ -1223,6 +1224,11 @@
       },
       "barcode": {
         "label": "Streckkod (UPC/EAN)"
+      },
+      "documents": {
+        "label": "Bilder och filer",
+        "help": "Endast internt. Använd JPEG eller PNG som produktbild; HEIC-filer kan inte visas.",
+        "saveFirst": "Om du vill lägga till bilder och filer skapar du först produkten och redigerar den sedan."
       }
     },
     "options": {

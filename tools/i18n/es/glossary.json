@@ -2287,6 +2287,7 @@
       "Datto",
       "Huntress",
       "Teams",
+      "Zoom Phone",
       "Outlook",
       "Gmail",
       "IMAP",
@@ -2449,6 +2450,7 @@
       "{{devices}}; {{contacts}}.",
       "Action1",
       "{{kilobytes}} KB",
+      "SHA-256",
       "{{value}} h"
     ],
     "caseInsensitive": [

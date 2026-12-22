@@ -197,7 +197,6 @@
       }
     },
     "detail": {
-      "back": "← Zurück zur Liste",
       "title": "Details anfordern",
       "section": {
         "requestInformation": "Informationen anfordern"

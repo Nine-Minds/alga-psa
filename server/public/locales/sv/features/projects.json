@@ -1474,7 +1474,6 @@
     "errorWithMessage": "Fel: {{message}}",
     "notFoundOrNoAccess": "Projektet hittades inte eller så saknar du åtkomst till det."
   },
-  "backToProjects": "Tillbaka till projekt",
   "invalidProjectData": "Ogiltiga projektdata",
   "viewDetails": "Visa detaljer →",
   "details": "Detaljer",
@@ -2113,7 +2112,6 @@
     "actionFailed": "Det gick inte. Försök igen.",
     "installed": "{{count}} artikel(ar) installerad(e). De är nu projektmaterial.",
     "installFailed": "Installationen misslyckades.",
-    "backToProject": "← Tillbaka till projektet",
     "title": "Förberedelse",
     "heading": "Förberedelse",
     "intro": "Reservera och förbered utrustning inför installationen, packa den i märkta lådor och installera den sedan. Lagret används, och blir fakturerbart, först när en artikel installeras.",
@@ -2276,6 +2274,5 @@
         "inventoryStock": "Du behöver lagertillgång för att se lagernivåer."
       }
     }
-  },
-  "backToSharedTasks": "← Tillbaka till delade uppgifter"
+  }
 }

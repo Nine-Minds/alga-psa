@@ -1022,7 +1022,6 @@
   },
   "templateEditor": {
     "actions": {
-      "back": "Voltar para Layouts de fatura",
       "cancel": "Cancelar",
       "save": "Salvar modelo",
       "saving": "Salvando...",
@@ -3066,7 +3065,6 @@
         "templateName": "Modelo de {{type}}"
       },
       "actions": {
-        "back": "Voltar para Layouts de {{type}}",
         "labelSettings": "Configurações de etiqueta",
         "save": "Salvar layout"
       },

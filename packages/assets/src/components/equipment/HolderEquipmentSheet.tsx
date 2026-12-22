@@ -1,8 +1,6 @@
 'use client';
 
 import React, { useMemo } from 'react';
-import Link from 'next/link';
-import { ArrowLeft } from 'lucide-react';
 import type {
   HolderEquipmentResult,
   HolderHeldAccessory,
@@ -10,7 +8,7 @@ import type {
   HolderHeldComponent,
   HolderHeldLicenseSeat,
 } from '@alga-psa/types';
-import { Button } from '@alga-psa/ui/components/Button';
+import BackNav from '@alga-psa/ui/components/BackNav';
 import { PrintButton } from '@alga-psa/ui/components/PrintButton';
 import { PrintableDetailHeader, type PrintableDetailField } from '@alga-psa/ui/components/PrintableDetailHeader';
 import { PrintableSummary, type PrintableSummaryMetric } from '@alga-psa/ui/components/PrintableSummary';
@@ -257,12 +255,7 @@ export function HolderEquipmentSheet({ equipment, backHref }: HolderEquipmentShe
       >
         <div className="flex items-center gap-3">
           {backHref && (
-            <Button id="equipment-sheet-back-button" variant="outline" size="sm" asChild>
-              <Link href={backHref} id="equipment-sheet-back-link">
-                <ArrowLeft className="h-4 w-4 mr-1.5" />
-                {t('holderEquipment.sheet.back', { defaultValue: 'Back' })}
-              </Link>
-            </Button>
+            <BackNav id="equipment-sheet-back-link" href={backHref} backTo="previous" />
           )}
           <span className="text-sm text-[rgb(var(--color-text-500))]">
             {t('holderEquipment.sheet.previewCaption', {

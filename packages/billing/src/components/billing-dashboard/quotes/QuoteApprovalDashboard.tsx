@@ -4,7 +4,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Card } from '@alga-psa/ui/components/Card';
 import { Alert, AlertDescription, AlertTitle } from '@alga-psa/ui/components/Alert';
-import { Button } from '@alga-psa/ui/components/Button';
+import BackNav from '@alga-psa/ui/components/BackNav';
 import { Switch } from '@alga-psa/ui/components/Switch';
 import { Input } from '@alga-psa/ui/components/Input';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
@@ -178,6 +178,7 @@ const QuoteApprovalDashboard: React.FC<QuoteApprovalDashboardProps> = ({ embedde
       <QuoteDetail
         quoteId={selectedQuoteId}
         onBack={() => router.push('/msp/quote-approvals')}
+        backTo="quoteApprovals"
         onSelectVersion={(quoteVersionId) => router.push(`/msp/quote-approvals?quoteId=${quoteVersionId}`)}
       />
     );
@@ -193,6 +194,9 @@ const QuoteApprovalDashboard: React.FC<QuoteApprovalDashboardProps> = ({ embedde
 
   const content = (
     <div className="space-y-4">
+      {!embedded && (
+        <BackNav id="quote-approvals-back-billing" href="/msp/billing?tab=quotes" backTo="quotes" />
+      )}
       <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
         <div>
           {!embedded && (
@@ -293,11 +297,6 @@ const QuoteApprovalDashboard: React.FC<QuoteApprovalDashboardProps> = ({ embedde
               />
             </div>
           </div>
-          {!embedded && (
-            <Button id="quote-approvals-back-billing" variant="outline" onClick={() => router.push('/msp/billing?tab=quotes')}>
-              {t('quoteApproval.actions.backToQuotes', { defaultValue: 'Back to Quotes' })}
-            </Button>
-          )}
         </div>
       </div>
 

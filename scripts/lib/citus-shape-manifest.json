@@ -28,6 +28,12 @@
     "agent_idp_providers": "local",
     "agent_roles": "local",
     "agents": "local",
+    "algapay_adjustment_attempts": "distributed",
+    "algapay_adjustment_component_allocations": "distributed",
+    "algapay_adjustment_components": "distributed",
+    "algapay_adjustment_effects": "distributed",
+    "algapay_adjustment_legs": "distributed",
+    "algapay_adjustments": "distributed",
     "algapay_allocation_identities": "distributed",
     "algapay_attempt_reservations": "distributed",
     "algapay_billing_profile_authorizations": "distributed",
@@ -43,6 +49,7 @@
     "algapay_merchant_mappings": "distributed",
     "algapay_payouts": "distributed",
     "algapay_reconciliation_discrepancies": "distributed",
+    "algapay_refund_credit_origins": "distributed",
     "algapay_transaction_identities": "distributed",
     "api_keys": "local",
     "api_rate_limit_settings": "distributed",
@@ -672,6 +679,8 @@
     "tenant_companies": "reference",
     "tenant_email_settings": "local",
     "tenant_email_templates": "distributed",
+    "tenant_export_downloads": "distributed",
+    "tenant_export_jobs": "distributed",
     "tenant_extension_install": "local",
     "tenant_extension_install_config": "local",
     "tenant_extension_install_secrets": "local",
@@ -774,6 +783,7 @@
     "workflow_task_definitions": "distributed",
     "workflow_task_history": "distributed",
     "workflow_tasks": "distributed",
-    "workstation_assets": "distributed"
+    "workstation_assets": "distributed",
+    "zoom_phone_pending_media": "distributed"
   }
 }

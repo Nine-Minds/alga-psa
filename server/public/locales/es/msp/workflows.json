@@ -570,8 +570,7 @@
       "exportCsv": "Exportar CSV",
       "exportJson": "Exportar JSON",
       "close": "Cerrar",
-      "viewRunDetails": "Ver detalles de la ejecución",
-      "backToEvents": "Volver a eventos"
+      "viewRunDetails": "Ver detalles de la ejecución"
     },
     "table": {
       "schemaConflict": "catálogo ≠ envío",
@@ -633,8 +632,7 @@
     },
     "actions": {
       "refresh": "Actualizar",
-      "loadMore": "Cargar más",
-      "backToList": "Volver a mensajes fallidos"
+      "loadMore": "Cargar más"
     },
     "table": {
       "columns": {
@@ -724,7 +722,6 @@
       }
     },
     "toolbar": {
-      "backToList": "Volver a flujos de trabajo",
       "newWorkflow": "Nuevo flujo de trabajo",
       "saveDraft": "Guardar borrador",
       "saving": "Guardando...",
@@ -1842,7 +1839,6 @@
   },
   "taskInbox": {
     "title": "Bandeja de tareas",
-    "backToList": "← Volver a la lista",
     "tabs": {
       "pending": "Pendiente",
       "claimed": "Reclamado",
@@ -1937,8 +1933,7 @@
   },
   "embeddedTaskInbox": {
     "title": "Mis tareas",
-    "viewAll": "Ver todo",
-    "backToTasks": "← Volver a las tareas"
+    "viewAll": "Ver todo"
   },
   "actionButton": {
     "processing": "Procesando...",
@@ -2540,8 +2535,7 @@
       "workflows": "Flujos de trabajo",
       "runs": "Ejecuciones",
       "currentRunOf": "Ejecución de {{workflow}}",
-      "currentRun": "Ejecución {{id}}",
-      "backToWorkflow": "Volver al flujo de trabajo"
+      "currentRun": "Ejecución {{id}}"
     },
     "title": "Estudio de ejecuciones de flujo de trabajo",
     "communityEdition": {

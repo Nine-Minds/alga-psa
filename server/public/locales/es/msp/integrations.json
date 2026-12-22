@@ -1214,7 +1214,6 @@
         "title": "Configurar Microsoft Entra"
       },
       "summary": {
-        "backToIntegrations": "Volver a integraciones",
         "description": "Detecte los inquilinos que gestiona, asígnelos a clientes y mantenga los contactos al día.",
         "open": "Abrir",
         "title": "Microsoft Entra"
@@ -2845,7 +2844,6 @@
         "configure": "Configurar integración",
         "selected": "{{title}} seleccionado",
         "title": "Integraciones RMM",
-        "backToList": "Todas las integraciones RMM",
         "loadingProvider": "Cargando la configuración de la integración de {{title}}...",
         "status": {
           "connected": "Conectado",
@@ -4883,6 +4881,28 @@
           "prerequisite": "Configure primero la integración de Microsoft Teams: Teams Phone reutiliza su perfil de Microsoft.",
           "label": "Teams Phone"
         },
+        "zoomPhone": {
+          "label": "Zoom Phone",
+          "description": "Registra las llamadas de Zoom Phone, identifica a quienes llaman y crea tickets a partir de los mensajes de voz.",
+          "accountId": "ID de cuenta",
+          "clientId": "ID de cliente",
+          "clientSecret": "Secreto de cliente",
+          "webhookSecret": "Token secreto del webhook",
+          "eventUrl": "URL de notificación de eventos",
+          "copy": "Copiar",
+          "copied": "URL copiada",
+          "scopes": "Permisos necesarios",
+          "test": "Probar",
+          "connect": "Conectar",
+          "disconnect": "Desconectar",
+          "passed": "Conexión con Zoom Phone correcta.",
+          "voicemail": "Crear tickets para mensajes de voz identificados",
+          "badCredentials": "Compruebe el ID de cuenta, el ID de cliente y los secretos.",
+          "missingScopes": "Conceda los permisos necesarios de Zoom Phone.",
+          "requestFailed": "La solicitud falló. Inténtelo de nuevo.",
+          "permission": "Necesita permiso para administrar la configuración del sistema.",
+          "heading": "Zoom Phone · OAuth de servidor a servidor"
+        },
         "threecx": {
           "label": "3CX",
           "description": "Registra las llamadas de 3CX como interacciones y reconoce a los llamantes en el cliente de 3CX mediante la plantilla CRM.",
@@ -5029,11 +5049,25 @@
         "resolved": "Resuelta"
       },
       "callsPanel": {
-        "title": "Llamadas"
+        "title": "Llamadas",
+        "errors": {
+          "chooseClient": "Este contacto no tiene un cliente asociado. Seleccione un cliente en su lugar.",
+          "assignToLink": "Asigne la llamada a un cliente antes de vincular un ticket.",
+          "ticketClient": "Elija un ticket del mismo cliente que la llamada.",
+          "actionDenied": "No tiene permiso para realizar esta acción.",
+          "changed": "El registro ya no está disponible. Actualice la lista y vuelva a intentarlo.",
+          "partyMismatch": "El cliente o el contacto de la interacción no coincide con la llamada. Corrija la interacción y vuelva a intentarlo.",
+          "alreadyLinked": "La interacción de esta llamada ya está vinculada a un ticket.",
+          "failed": "La solicitud falló. Inténtelo de nuevo.",
+          "permission": "No tiene permiso para crear tickets.",
+          "assign": "Asigne la llamada a un cliente antes de crear un ticket.",
+          "board": "Configure un tablero predeterminado y un estado abierto para los tickets.",
+          "priority": "Configure una prioridad predeterminada para el tablero predeterminado."
+        }
       },
       "recentCalls": {
         "title": "Llamadas recientes",
-        "description": "Se capturan al terminar cada llamada: Microsoft Graph publica los registros después de la llamada, por lo que esto es un historial y no un flujo en vivo.",
+        "description": "Las llamadas aparecen aquí cuando finalizan.",
         "empty": "Todavía no se ha capturado ninguna llamada.",
         "createTicket": "Crear ticket",
         "openTicket": "Abrir ticket",
@@ -5045,6 +5079,7 @@
         "title": "Llamadas pendientes de atribución",
         "description": "Números que no pudimos identificar y números compartidos por más de un contacto. Resolver una llamada la archiva en la cronología correcta.",
         "empty": "Todas las llamadas capturadas están atribuidas.",
+        "restricted": "No tiene permiso para ver las llamadas pendientes de atribución.",
         "assignTo": "Asignar a",
         "searchPlaceholder": "Buscar contactos y clientes…",
         "noTargets": "No hay contactos ni clientes coincidentes.",

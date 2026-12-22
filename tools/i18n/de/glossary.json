@@ -2654,6 +2654,7 @@
       "Xero CSV",
       "XML",
       "Zoom",
+      "Zoom Phone",
       "{{destination}} in AlgaPSA",
       "| null",
       "×",
@@ -2687,7 +2688,8 @@
       "Segment",
       "Action1",
       "Region: {{region}}",
-      "{{kilobytes}} KB"
+      "{{kilobytes}} KB",
+      "SHA-256"
     ],
     "caseInsensitive": [
       "api",

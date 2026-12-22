@@ -32,7 +32,6 @@
       "description": "Nasz ulepszony system rozliczeniowy jest obecnie w fazie beta. Mogą wystąpić problemy lub niekompletne funkcje. Dziękujemy za cierpliwość w dalszym ulepszaniu naszej usługi."
     },
     "errorPrefix": "Błąd:",
-    "backToPresets": "Powrót do listy ustawień linii kontraktowej",
     "quoteTemplatesHeading": "Szablony ofert",
     "tabs": {
       "quotes": "Oferty",
@@ -53,7 +52,8 @@
       "serviceCategories": "Kategorie usług",
       "serviceCatalog": "Usługi",
       "products": "Produkty",
-      "payments": "Płatności"
+      "payments": "Płatności",
+      "marketplaceIssues": "Kolejka problemów"
     }
   },
   "overview": {
@@ -1235,5 +1235,34 @@
       "queued": "Żądanie zwrotu przesłano do AlgaPay.",
       "error": "Nie udało się przesłać żądania zwrotu."
     }
+  },
+  "marketplaceIssues": {
+    "accessDeniedDescription": "Nie masz uprawnień do przeglądania kolejki problemów rozliczeniowych Marketplace.",
+    "actions": {
+      "refresh": "Odśwież"
+    },
+    "description": "Porównuj ilości zakupione, przypisane/zużyte i rozliczone w umowie w zgodnych okresach, naprawiaj niezmapowane pozycje i rozwiązuj blokady bez wpływu na pozostałych klientów.",
+    "errors": {
+      "loadFailed": "Nie udało się wczytać kolejki problemów rozliczeniowych Marketplace."
+    },
+    "loading": "Ładowanie kolejki problemów rozliczeniowych...",
+    "notices": {
+      "acknowledged": "Problem potwierdzony. Aktywna blokada rozliczeń pozostaje w mocy do czasu naprawienia danych źródłowych.",
+      "mapped": "Mapowanie zaktualizowane. Ponownie oceniono {{evaluated}} powiązań i rozwiązano {{resolved}} problem(ów); pozostali klienci i szkice nie zostały zmienione.",
+      "resolved": "Problem rozwiązany i zapisany w historii audytu.",
+      "retryCleared": "Ponowienie zakończone: usunięto {{count}} problem(ów) po ponownej ocenie.",
+      "retryRefreshed": "Ponowienie zakończone: dane problemu zostały ponownie ocenione."
+    },
+    "proFeature": {
+      "description": "Kolejka problemów rozliczeniowych Marketplace wymaga Alga PSA Pro.",
+      "title": "Funkcja Enterprise Edition"
+    },
+    "readOnlyNotice": "Widok tylko do odczytu: możesz przeglądać problemy, linki do dowodów i historię audytu, ale do mapowania, ponawiania, potwierdzania i rozwiązywania wyjątków wymagane są uprawnienia edycji rozliczeń.",
+    "sections": {
+      "actionable": "Wyjątki rozliczeniowe wymagające działania",
+      "expectedVariances": "Oczekiwane rozbieżności i zwykła niewykorzystana pojemność puli",
+      "mappingReviews": "Niezmapowane i niejednoznaczne pozycje"
+    },
+    "title": "Kolejka problemów rozliczeniowych Marketplace"
   }
 }

@@ -65,4 +65,36 @@ describe('ServiceCatalogPicker Label display', () => {
     expect(await screen.findByText('Grandstream IP Phone (RTR-1)')).toBeTruthy();
     expect(screen.getByText('Grandstream GRP2614')).toBeTruthy();
   });
+
+  it('asks for and shows pictures only when told to, and leaves rows without one unchanged', async () => {
+    const product = { item_kind: 'product', billing_method: 'usage', unit_of_measure: 'each', default_rate: 100 };
+    searchServiceCatalogForPicker.mockResolvedValue({
+      items: [
+        { ...product, service_id: 'with-image', service_name: 'With image', image_document_id: 'doc-1' },
+        { ...product, service_id: 'plain', service_name: 'Plain', image_document_id: null },
+      ],
+      totalCount: 2,
+    });
+    render(<ServiceCatalogPicker value="" onSelect={vi.fn()} currencyCode="EUR" showProductImages debounceMs={0} />);
+    fireEvent.click(screen.getByRole('combobox'));
+
+    const row = (await screen.findByText('With image')).closest('[cmdk-item]')!;
+    expect(searchServiceCatalogForPicker).toHaveBeenCalledWith(expect.objectContaining({ include_images: true }));
+    const image = row.querySelector('img')!;
+    expect(image.getAttribute('src')).toBe('/api/documents/doc-1/thumbnail');
+    expect(screen.getByText('Plain').closest('[cmdk-item]')!.querySelector('img')).toBeNull();
+
+    // A thumbnail the viewer may not open disappears; its slot stays, so the row does not move.
+    const slot = image.parentElement!;
+    fireEvent.error(image);
+    expect(row.querySelector('img')).toBeNull();
+    expect(row.contains(slot)).toBe(true);
+  });
+
+  it('does not ask for pictures by default', async () => {
+    render(<ServiceCatalogPicker value="" onSelect={vi.fn()} currencyCode="SEK" debounceMs={0} />);
+    fireEvent.click(screen.getByRole('combobox'));
+    await screen.findByText('Grandstream IP Phone (RTR-1)');
+    expect(searchServiceCatalogForPicker.mock.calls[0][0]).not.toHaveProperty('include_images');
+  });
 });

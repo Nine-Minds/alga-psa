@@ -1214,7 +1214,6 @@
         "title": "Stel Microsoft Entra op"
       },
       "summary": {
-        "backToIntegrations": "Terug na integrasies",
         "description": "Spoor die huurders op wat u bestuur, karteer hulle na kliënte en hou kontakpersone gesinchroniseer.",
         "open": "Maak oop",
         "title": "Microsoft Entra"
@@ -2868,7 +2867,6 @@
         "configure": "Stel integrasie op",
         "selected": "{{title}} gekies",
         "title": "RMM-integrasies",
-        "backToList": "Alle RMM-integrasies",
         "loadingProvider": "Laai integrasie-instellings vir {{title}}...",
         "status": {
           "connected": "Gekoppel",
@@ -5012,6 +5010,28 @@
             "unmapped": "Ongekarteer",
             "auto": "volgens e-posadres gepas"
           }
+        },
+        "zoomPhone": {
+          "label": "Zoom Phone",
+          "description": "Teken Zoom Phone-oproepe aan, identifiseer bellers en skep ondersteuningskaartjies uit stemboodskappe.",
+          "accountId": "Rekening-ID",
+          "clientId": "Kliënt-ID",
+          "clientSecret": "Kliëntgeheim",
+          "webhookSecret": "Geheime webhaakteken",
+          "eventUrl": "URL vir gebeurteniskennisgewings",
+          "copy": "Kopieer",
+          "copied": "URL gekopieer",
+          "scopes": "Vereiste toegangsbestekke",
+          "test": "Toets",
+          "connect": "Koppel",
+          "disconnect": "Ontkoppel",
+          "passed": "Aan Zoom Phone gekoppel.",
+          "voicemail": "Skep ondersteuningskaartjies vir stemboodskappe met ’n passing",
+          "badCredentials": "Kontroleer die rekening-ID, kliënt-ID en geheime.",
+          "missingScopes": "Verleen die vereiste Zoom Phone-toegangsbestekke.",
+          "requestFailed": "Die versoek het misluk. Probeer weer.",
+          "permission": "U het toestemming nodig om stelselinstellings te bestuur.",
+          "heading": "Zoom Phone · Bediener-na-bediener-OAuth"
         }
       },
       "subscriptionExpires": "Intekening word hernu voor",
@@ -5029,11 +5049,25 @@
         "resolved": "Opgelos"
       },
       "callsPanel": {
-        "title": "Oproepe"
+        "title": "Oproepe",
+        "errors": {
+          "chooseClient": "Hierdie kontakpersoon het geen kliënt nie. Kies eerder ’n kliënt.",
+          "assignToLink": "Wys die oproep aan ’n kliënt toe voordat u ’n ondersteuningskaartjie koppel.",
+          "ticketClient": "Kies ’n ondersteuningskaartjie wat aan dieselfde kliënt as die oproep behoort.",
+          "actionDenied": "U het nie toestemming om hierdie handeling uit te voer nie.",
+          "changed": "Die rekord is nie meer beskikbaar nie. Verfris die lys en probeer weer.",
+          "partyMismatch": "Die kliënt of kontak op die interaksie stem nie met die oproep ooreen nie. Korrigeer die interaksie en probeer weer.",
+          "alreadyLinked": "Hierdie oproep se interaksie is reeds aan ’n ondersteuningskaartjie gekoppel.",
+          "failed": "Die versoek het misluk. Probeer weer.",
+          "permission": "U het nie toestemming om ondersteuningskaartjies te skep nie.",
+          "assign": "Wys die oproep aan ’n kliënt toe voordat u ’n ondersteuningskaartjie skep.",
+          "board": "Stel ’n verstekbord en ’n oop status vir ondersteuningskaartjies in.",
+          "priority": "Stel ’n verstekprioriteit vir die verstekbord in."
+        }
       },
       "recentCalls": {
         "title": "Onlangse oproepe",
-        "description": "Microsoft Graph stel oproeprekords eers ná elke oproep beskikbaar. U sien dus die oproepgeskiedenis. Oproepe verskyn nie intyds hier nie.",
+        "description": "Oproepe verskyn hier sodra hulle eindig.",
         "empty": "Geen oproepe is nog aangeteken nie.",
         "createTicket": "Skep ondersteuningskaartjie",
         "openTicket": "Maak ondersteuningskaartjie oop",
@@ -5049,7 +5083,8 @@
         "searchPlaceholder": "Soek kontakpersone en kliënte…",
         "noTargets": "Geen ooreenstemmende kontakpersone of kliënte nie.",
         "chooseTarget": "Wys aan kliënt toe…",
-        "chatBadge": "Klets"
+        "chatBadge": "Klets",
+        "restricted": "U het nie toestemming om oproepe te sien wat nog toegewys moet word nie."
       },
       "forbidden": "U het nie toestemming om die telefonie-instellings vir hierdie huurder te bekyk nie.",
       "paywall": {

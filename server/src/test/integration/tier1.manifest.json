@@ -14,6 +14,8 @@
     "src/test/integration/contractAssignmentLookup.postDrop.integration.test.ts",
     "src/test/integration/pricingScheduleIntegration.test.ts",
     "src/test/integration/orderedQuoteImport.integration.test.ts",
+    "src/test/integration/productDocuments.integration.test.ts",
+    "src/test/integration/quoteLineImages.integration.test.ts",
     "src/test/integration/multiCurrencyGaps.integration.test.ts",
     "src/test/integration/itilBoardDeletionCleanup.integration.test.ts",
     "src/test/integration/ticketCreateBoardStatusValidation.integration.test.ts",

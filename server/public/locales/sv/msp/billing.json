@@ -32,7 +32,6 @@
       "description": "Vårt omarbetade faktureringssystem är för närvarande i beta. Du kan stöta på problem eller ofullständiga funktioner. Tack för ditt tålamod medan vi fortsätter att förbättra upplevelsen."
     },
     "errorPrefix": "Fel:",
-    "backToPresets": "Tillbaka till listan över förinställningar för avtalsrader",
     "quoteTemplatesHeading": "Offertmallar",
     "tabs": {
       "quotes": "Offerter",
@@ -53,7 +52,8 @@
       "serviceCategories": "Tjänstekategorier",
       "serviceCatalog": "Tjänster",
       "products": "Produkter",
-      "payments": "Betalningar"
+      "payments": "Betalningar",
+      "marketplaceIssues": "Ärendekö för fakturering"
     }
   },
   "overview": {
@@ -1235,5 +1235,34 @@
       "queued": "Begäran om återbetalning skickad till AlgaPay.",
       "error": "Kunde inte skicka begäran om återbetalning."
     }
+  },
+  "marketplaceIssues": {
+    "accessDeniedDescription": "Du har inte behörighet att visa ärendekön för Marketplace-fakturering.",
+    "actions": {
+      "refresh": "Uppdatera"
+    },
+    "description": "Jämför inköpta, tilldelade/förbrukade och avtalsfakturerade kvantiteter över kompatibla perioder, åtgärda omappade objekt och lös faktureringsspärrar utan att påverka andra kunder.",
+    "errors": {
+      "loadFailed": "Kunde inte läsa in ärendekön för Marketplace-fakturering."
+    },
+    "loading": "Läser in ärendekön för fakturering...",
+    "notices": {
+      "acknowledged": "Ärendet har bekräftats. Eventuella aktiva faktureringsspärrar gäller tills underliggande underlag har åtgärdats.",
+      "mapped": "Mappning uppdaterad. Omvärderade {{evaluated}} berörda bindningar och löste {{resolved}} ärenden; orelaterade kunder och utkast ändrades inte.",
+      "resolved": "Ärendet har lösts och registrerats i granskningshistoriken.",
+      "retryCleared": "Omförsök slutfört: {{count}} ärenden löstes efter omvärdering.",
+      "retryRefreshed": "Omförsök slutfört: ärendeunderlaget har omvärderats."
+    },
+    "proFeature": {
+      "description": "Ärendekön för Marketplace-fakturering kräver Alga PSA Pro.",
+      "title": "Enterprise Edition-funktion"
+    },
+    "readOnlyNotice": "Skrivskyddad vy: du kan granska ärenden, underlagslänkar och granskningshistorik, men behörighet för faktureringsändringar krävs för att mappa, försöka igen, bekräfta eller lösa avvikelser.",
+    "sections": {
+      "actionable": "Åtgärdbara faktureringsavvikelser",
+      "expectedVariances": "Förväntade avvikelser och normal outnyttjad poolkapacitet",
+      "mappingReviews": "Omappade och tvetydiga objekt"
+    },
+    "title": "Ärendekö för Marketplace-fakturering"
   }
 }
