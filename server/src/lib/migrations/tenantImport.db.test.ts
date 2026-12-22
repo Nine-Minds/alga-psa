@@ -19,10 +19,16 @@ const session = vi.hoisted(() => ({ tenant: '', userId: '' }));
 const scheduled = vi.hoisted(() => [] as Array<{ name: string; data: Record<string, any> }>);
 let db: Knex, directory: string, storage: LocalStorageProvider;
 
-const runner = vi.hoisted(() => ({ scheduleJob: async (name: string, data: Record<string, any>) => {
-  scheduled.push({ name, data });
-  return { jobId: data.runnerId ?? globalThis.crypto.randomUUID() };
-} }));
+const runner = vi.hoisted(() => {
+  const scheduleJob = async (name: string, data: Record<string, any>) => {
+    scheduled.push({ name, data });
+    return { jobId: data.runnerId ?? globalThis.crypto.randomUUID() };
+  };
+  // A preparation deferred for want of a conversion slot comes back through here.
+  return { scheduleJob, scheduleJobAt: (name: string, data: Record<string, any>, _runAt: Date) => scheduleJob(name, data) };
+});
+// Most cases export, import and reconcile whole tenants: well over the default 20 s on a CI runner.
+const WHOLE_IMPORT_TIMEOUT_MS = 120_000;
 vi.mock('@alga-psa/storage/StorageProviderFactory', async original => ({
   ...await original<typeof import('@alga-psa/storage/StorageProviderFactory')>(), StorageProviderFactory: { createProvider: async () => storage },
 }));
@@ -392,7 +398,7 @@ const accountOf = async (tenant: string, user: string) => ({
   user: await only('users', tenant, { user_id: user }), roles: (await rows('user_roles', tenant, { user_id: user })).map(row => row.role_id).sort(),
 });
 
-describe('a tenant admin restores a full export into their own new tenant', () => {
+describe('a tenant admin restores a full export into their own new tenant', { timeout: WHOLE_IMPORT_TIMEOUT_MS }, () => {
   it.each<Edition>(['community', 'enterprise'])('imports, stops, resumes, reconciles and is confirmed in a tenant created by the %s edition', async edition => {
     const shared = `kim-${randomUUID()}@example.test`;
     const source = await createWorkspace(edition, 'Moving MSP');
@@ -593,7 +599,7 @@ async function rewritten(bytes: Buffer, change: (records: Record<string, Array<R
 }
 const identity = (id: string) => ({ package_record_id: id, source_record_id: id, external_identifier_namespace: 'alga:elsewhere' });
 
-describe('what a tenant admin cannot import, and who cannot', () => {
+describe('what a tenant admin cannot import, and who cannot', { timeout: WHOLE_IMPORT_TIMEOUT_MS }, () => {
   let source: Workspace, bytes: Buffer;
   beforeAll(async () => {
     source = await createWorkspace('community', 'Source MSP');
