@@ -69,6 +69,17 @@ function addRefundReferenceMatches(
   }
 }
 
+function requireAbsentRefundReferences(
+  query: Knex.QueryBuilder,
+  column: string,
+  fields: readonly string[] = REFUND_REFERENCE_FIELDS,
+) {
+  for (const field of fields) {
+    // ->> yields SQL NULL for missing keys and JSON null. Non-string JSON values retain nonblank text.
+    query.whereRaw("NULLIF(btrim(??->>?, ?), '') IS NULL", [column, field, REFUND_REFERENCE_WHITESPACE]);
+  }
+}
+
 function addRefundId(byConnection: Map<string, string[]>, connectionId: string, refundId: string) {
   const ids = byConnection.get(connectionId) ?? [];
   ids.push(refundId);
@@ -173,10 +184,9 @@ async function hasRefundPostingConflict(
     .whereRaw("allocation.amount_minor = refund.amount_minor AND payment.amount = -refund.amount_minor")
     // A matching stored identity was already checked above. A command cannot replace one.
     .andWhere(query => {
-      for (const field of REFUND_REFERENCE_FIELDS) {
-        query.whereRaw('refund.metadata->>? IS NULL AND payment.metadata->>? IS NULL', [field, field]);
-      }
-      query.whereRaw("billing.metadata->>'algapay_refund_id' IS NULL");
+      requireAbsentRefundReferences(query, 'refund.metadata');
+      requireAbsentRefundReferences(query, 'payment.metadata');
+      requireAbsentRefundReferences(query, 'billing.metadata', ['algapay_refund_id']);
     })
     .first('refund.transaction_id');
   return Boolean(commandAlias);
@@ -201,11 +211,8 @@ async function hasRefundFailureConflict(
   const commandConflict = await matchRefundOutcomeCommands(db, failures, idsByConnection)
     .whereRaw("(refund.metadata->'status' IS NULL OR refund.metadata->>'status' = 'failed')")
     .whereRaw("COALESCE(NULLIF(refund.metadata->>'payment_id', ''), original.metadata->>'payment_id') = original.metadata->>'payment_id'")
-    .andWhere(query => {
-      for (const field of REFUND_REFERENCE_FIELDS) {
-        query.whereRaw('refund.metadata->>? IS NULL', [field]);
-      }
-    }).first('refund.transaction_id');
+    .andWhere(query => requireAbsentRefundReferences(query, 'refund.metadata'))
+    .first('refund.transaction_id');
   return Boolean(commandConflict);
 }
 
