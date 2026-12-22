@@ -202,16 +202,46 @@ describe('ticket webhook subscriber: event_filter gating', () => {
   });
 });
 
+const emit = async (eventType: string, extra: Record<string, unknown> = {}) => {
+  const [handler] = Array.from(state.handlers.get(eventType)!);
+  await handler({
+    id: '44444444-4444-4444-8444-444444444444',
+    timestamp: '2026-11-30T09:05:00.000Z',
+    eventType,
+    payload: { tenantId: TENANT, ticketId: TICKET, ...extra },
+  });
+};
+
+describe('ticket webhook subscriber: conditions on transition fields', () => {
+  it.each([
+    ['TICKET_PRIORITY_CHANGED', 'ticket.priority_changed', { new_priority_id: 'p-high' },
+      { field: 'new_priority_id', operator: 'equals', value: 'p-high' },
+      { field: 'new_priority_id', operator: 'equals', value: 'p-low' }],
+    ['TICKET_UNASSIGNED', 'ticket.unassigned', { previous_assigned_to: 'u-1' },
+      { field: 'previous_assigned_to', operator: 'in', value: ['u-1', 'u-2'] },
+      { field: 'previous_assigned_to', operator: 'in', value: ['u-2'] }],
+    ['TICKET_REOPENED', 'ticket.reopened', { previous_status_id: 's-closed' },
+      { field: 'previous_status_id', operator: 'equals', value: 's-closed' },
+      { field: 'previous_status_id', operator: 'equals', value: 's-other' }],
+    ['TICKET_SLA_STAGE_BREACHED', 'ticket.sla_stage_breached', { sla_stage: 'resolution', sla_overdue_seconds: 5400 },
+      { field: 'sla_overdue_seconds', operator: 'greater_than', value: 3600 },
+      { field: 'sla_stage', operator: 'equals', value: 'response' }],
+  ])('%s is delivered only to rows whose condition matches', async (source, name, fields, hit, miss) => {
+    state.buildTicketWebhookPayload.mockResolvedValue({ ticket_id: TICKET, tags: [], ...fields });
+    state.listForEventType.mockResolvedValue([
+      sub({ webhookId: 'hit', eventFilter: { conditions: [hit] } }),
+      sub({ webhookId: 'miss', eventFilter: { conditions: [miss] } }),
+    ]);
+
+    await emit(source);
+
+    expect(state.listForEventType).toHaveBeenCalledWith(TENANT, name);
+    expect(state.enqueue.mock.calls.map(([job]) => [job.webhookId, job.eventType])).toEqual([['hit', name]]);
+    expect(state.enqueue.mock.calls[0][0].payload).toMatchObject(fields);
+  });
+});
+
 describe('ticket webhook subscriber: ids_only rows', () => {
-  const emit = async (eventType: string, extra: Record<string, unknown> = {}) => {
-    const [handler] = Array.from(state.handlers.get(eventType)!);
-    await handler({
-      id: '44444444-4444-4444-8444-444444444444',
-      timestamp: '2026-11-30T09:05:00.000Z',
-      eventType,
-      payload: { tenantId: TENANT, ticketId: TICKET, ...extra },
-    });
-  };
   const payloads = () =>
     Object.fromEntries(state.enqueue.mock.calls.map(([job]) => [job.webhookId, job.payload]));
 

@@ -1,5 +1,5 @@
 /**
- * End-to-end: client / contact / client_location webhook events reach the webhook-sink emulator
+ * End-to-end: client / contact / client_location and ticket transition webhook events reach the webhook-sink emulator
  * as signed deliveries, driven WITHOUT the app server.
  *
  * Real: dev database writes, the UI-action publishers (packages/clients actions), the REST-service
@@ -84,10 +84,13 @@ vi.mock('@alga-psa/formatting/avatarUtils', async (orig) => ({
 
 import { getCurrentUser } from '@alga-psa/auth';
 import { runWithTenant } from '@alga-psa/db';
+import { publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
+import { builtWorkflowPayload, type WorkflowCatalogEventType } from '@alga-psa/event-schemas';
 import { WebhookDeliveryQueue } from '@/lib/webhooks/WebhookDeliveryQueue';
 import { processWebhookDeliveryJob } from '@/lib/webhooks/processWebhookDeliveryJob';
 import { verifyWebhookSignature, WEBHOOK_SIGNATURE_HEADER } from '@/lib/webhooks/sign';
 import { ENTITY_WEBHOOK_SUBSCRIBERS } from '@/lib/eventBus/subscribers/entityWebhookSubscribers';
+import { registerWebhookSubscriber, unregisterWebhookSubscriber } from '@/lib/eventBus/subscribers/webhookSubscriber';
 import { WEBHOOK_EVENT_REGISTRY } from '@/lib/webhooks/eventRegistry';
 
 import {
@@ -658,6 +661,83 @@ describe('entity webhooks → signed delivery at the webhook-sink (no app server
       expect(locEv?.body.data.changed_fields).toContain('client_id');
       expect(names(reqs)).toContain('client.deleted');
       reqs.forEach(expectSigned);
+    });
+  });
+
+  describe('ticket transition events', () => {
+    let ticketId: string;
+    let priorities: Array<{ priority_id: string; priority_name: string }>;
+    let status: { status_id: string; name: string; board_id: string };
+
+    const publish = <T extends WorkflowCatalogEventType>(eventType: T, payload: Record<string, unknown>) =>
+      publishWorkflowEvent({
+        eventType,
+        payload: builtWorkflowPayload(eventType, { ticketId, ...payload } as any),
+        ctx: { tenantId: tenant, actor: { actorType: 'USER', actorUserId: userId }, occurredAt: new Date().toISOString() },
+      });
+
+    beforeEach(async () => {
+      await registerWebhookSubscriber();
+      model.subs = [{
+        ...model.subs[0],
+        webhookId: 'wh-ticket',
+        eventTypes: ['ticket.priority_changed', 'ticket.unassigned', 'ticket.reopened', 'ticket.sla_stage_breached'],
+      }];
+      priorities = await knex('priorities').where({ tenant }).orderBy('priority_id').limit(2).select('priority_id', 'priority_name');
+      expect(priorities).toHaveLength(2);
+      status = await knex('statuses').where({ tenant, status_type: 'ticket' }).whereNotNull('board_id').first('status_id', 'name', 'board_id');
+      ticketId = uuidv4();
+      await knex('tickets').insert({
+        tenant, ticket_id: ticketId, ticket_number: `WH-${ticketId.slice(0, 8)}`, title: 'Printer offline', client_id: clientId,
+        board_id: status.board_id, status_id: status.status_id, priority_id: priorities[1].priority_id, entered_at: new Date(),
+      });
+    });
+
+    afterEach(async () => {
+      await unregisterWebhookSubscriber();
+      await knex('tickets').where({ tenant, ticket_id: ticketId }).del();
+    });
+
+    async function expectDelivered(name: string, data: Record<string, unknown>) {
+      const reqs = await drain();
+      expect(names(reqs)).toEqual([name]);
+      expect(reqs[0].body).toMatchObject({ tenant_id: tenant, data: { ticket_id: ticketId, title: 'Printer offline', ...data } });
+      expectSigned(reqs[0]);
+    }
+
+    it('priority_changed carries both priorities', async () => {
+      const [before, after] = priorities;
+      await publish('TICKET_PRIORITY_CHANGED', { previousPriorityId: before.priority_id, newPriorityId: after.priority_id });
+      await expectDelivered('ticket.priority_changed', {
+        previous_priority_id: before.priority_id, previous_priority_name: before.priority_name,
+        new_priority_id: after.priority_id, new_priority_name: after.priority_name, priority_id: after.priority_id,
+      });
+    });
+
+    it('unassigned names the removed user', async () => {
+      const user = await knex('users').where({ tenant, user_id: userId }).first('first_name', 'last_name');
+      await publish('TICKET_UNASSIGNED', { previousAssigneeId: userId, previousAssigneeType: 'user' });
+      await expectDelivered('ticket.unassigned', {
+        assigned_to: null, previous_assigned_to: userId, previous_assigned_to_name: `${user.first_name} ${user.last_name}`,
+      });
+    });
+
+    it('reopened carries the previous status', async () => {
+      await publish('TICKET_REOPENED', { previousStatusId: status.status_id, newStatusId: status.status_id });
+      await expectDelivered('ticket.reopened', { previous_status_id: status.status_id, previous_status_name: status.name });
+    });
+
+    it('sla_stage_breached carries the policy and the overrun', async () => {
+      const slaPolicyId = uuidv4();
+      await knex('sla_policies').insert({ tenant, sla_policy_id: slaPolicyId, policy_name: 'Webhook e2e SLA' });
+      await publish('TICKET_SLA_STAGE_BREACHED', {
+        slaPolicyId, stage: 'resolution', targetAt: '2026-05-07T10:00:00.000Z',
+        breachedAt: '2026-05-07T11:30:00.000Z', overdueBySeconds: 5400,
+      });
+      await expectDelivered('ticket.sla_stage_breached', {
+        sla_policy_id: slaPolicyId, sla_policy_name: 'Webhook e2e SLA', sla_stage: 'resolution',
+        sla_target_at: '2026-05-07T10:00:00.000Z', sla_breached_at: '2026-05-07T11:30:00.000Z', sla_overdue_seconds: 5400,
+      });
     });
   });
 

@@ -662,12 +662,12 @@ export function registerWebhookRoutes(registry: ApiOpenApiRegistry) {
         .uuid()
         .nullable()
         .optional()
-        .describe('Only populated on ticket.status_changed.'),
+        .describe('Only populated on ticket.status_changed and ticket.reopened.'),
       previous_status_name: zOpenApi
         .string()
         .nullable()
         .optional()
-        .describe('Only populated on ticket.status_changed.'),
+        .describe('Only populated on ticket.status_changed and ticket.reopened.'),
       previous_response_state: zOpenApi
         .enum(['awaiting_client', 'awaiting_internal'])
         .nullable()
@@ -680,6 +680,28 @@ export function registerWebhookRoutes(registry: ApiOpenApiRegistry) {
         .describe('Only populated on ticket.response_state_changed. null when the state was cleared (e.g. ticket closed).'),
       priority_id: zOpenApi.string().guid().nullable().optional(),
       priority_name: zOpenApi.string().nullable().optional(),
+      previous_priority_id: zOpenApi
+        .string()
+        .guid()
+        .nullable()
+        .optional()
+        .describe('Only populated on ticket.priority_changed.'),
+      previous_priority_name: zOpenApi
+        .string()
+        .nullable()
+        .optional()
+        .describe('Only populated on ticket.priority_changed.'),
+      new_priority_id: zOpenApi
+        .string()
+        .guid()
+        .nullable()
+        .optional()
+        .describe('Only populated on ticket.priority_changed.'),
+      new_priority_name: zOpenApi
+        .string()
+        .nullable()
+        .optional()
+        .describe('Only populated on ticket.priority_changed.'),
       client_id: zOpenApi.string().guid().nullable().optional(),
       client_name: zOpenApi.string().nullable().optional(),
       contact_name_id: zOpenApi.string().guid().nullable().optional(),
@@ -687,7 +709,52 @@ export function registerWebhookRoutes(registry: ApiOpenApiRegistry) {
       contact_email: zOpenApi.string().nullable().optional(),
       assigned_to: zOpenApi.string().guid().nullable().optional(),
       assigned_to_name: zOpenApi.string().nullable().optional(),
+      previous_assigned_to: zOpenApi
+        .string()
+        .guid()
+        .nullable()
+        .optional()
+        .describe('Only populated on ticket.unassigned. The user who was removed.'),
+      previous_assigned_to_name: zOpenApi
+        .string()
+        .nullable()
+        .optional()
+        .describe('Only populated on ticket.unassigned.'),
       assigned_team_id: zOpenApi.string().guid().nullable().optional(),
+      sla_policy_id: zOpenApi
+        .string()
+        .guid()
+        .nullable()
+        .optional()
+        .describe('Only populated on ticket.sla_stage_breached.'),
+      sla_policy_name: zOpenApi
+        .string()
+        .nullable()
+        .optional()
+        .describe('Only populated on ticket.sla_stage_breached.'),
+      sla_stage: zOpenApi
+        .enum(['response', 'resolution', 'custom'])
+        .nullable()
+        .optional()
+        .describe('Only populated on ticket.sla_stage_breached. Currently always resolution.'),
+      sla_target_at: zOpenApi
+        .string()
+        .datetime()
+        .nullable()
+        .optional()
+        .describe('Only populated on ticket.sla_stage_breached. The deadline that was missed.'),
+      sla_breached_at: zOpenApi
+        .string()
+        .datetime()
+        .nullable()
+        .optional()
+        .describe('Only populated on ticket.sla_stage_breached. When the ticket was closed.'),
+      sla_overdue_seconds: zOpenApi
+        .number()
+        .int()
+        .nullable()
+        .optional()
+        .describe('Only populated on ticket.sla_stage_breached. Seconds between the deadline and the close.'),
       board_id: zOpenApi.string().guid().nullable().optional(),
       board_name: zOpenApi.string().nullable().optional(),
       category_id: zOpenApi.string().guid().nullable().optional(),
@@ -768,6 +835,22 @@ export function registerWebhookRoutes(registry: ApiOpenApiRegistry) {
     'TicketResponseStateChangedDeliveryV1',
     envelopeFor('ticket.response_state_changed', TicketWebhookData),
   );
+  const TicketPriorityChangedEnvelope = registry.registerSchema(
+    'TicketPriorityChangedDeliveryV1',
+    envelopeFor('ticket.priority_changed', TicketWebhookData),
+  );
+  const TicketUnassignedEnvelope = registry.registerSchema(
+    'TicketUnassignedDeliveryV1',
+    envelopeFor('ticket.unassigned', TicketWebhookData),
+  );
+  const TicketReopenedEnvelope = registry.registerSchema(
+    'TicketReopenedDeliveryV1',
+    envelopeFor('ticket.reopened', TicketWebhookData),
+  );
+  const TicketSlaStageBreachedEnvelope = registry.registerSchema(
+    'TicketSlaStageBreachedDeliveryV1',
+    envelopeFor('ticket.sla_stage_breached', TicketWebhookData),
+  );
 
   const outboundDefs: Array<{ event: string; envelope: ZodTypeAny; description: string }> = [
     {
@@ -811,6 +894,30 @@ export function registerWebhookRoutes(registry: ApiOpenApiRegistry) {
       envelope: TicketResponseStateChangedEnvelope,
       description:
         'Emitted when whose turn it is on a ticket changes. `data.previous_response_state` and `data.new_response_state` are `awaiting_client`, `awaiting_internal` or null (null when cleared, e.g. on close).',
+    },
+    {
+      event: 'ticket.priority_changed',
+      envelope: TicketPriorityChangedEnvelope,
+      description:
+        'Emitted when a ticket moves from one priority to another. `data.previous_priority_id` / `previous_priority_name` and `data.new_priority_id` / `new_priority_name` are populated. A change made in the app or through the API also sends `ticket.updated`.',
+    },
+    {
+      event: 'ticket.unassigned',
+      envelope: TicketUnassignedEnvelope,
+      description:
+        'Emitted when the assigned user is removed and nobody replaces them; a reassignment is `ticket.assigned` only. `data.previous_assigned_to` / `previous_assigned_to_name` name the removed user.',
+    },
+    {
+      event: 'ticket.reopened',
+      envelope: TicketReopenedEnvelope,
+      description:
+        'Emitted when a closed ticket moves to an open status. `data.previous_status_id` / `previous_status_name` hold the closed status. The change also sends `ticket.status_changed`; a reopen by an email reply may send only that event.',
+    },
+    {
+      event: 'ticket.sla_stage_breached',
+      envelope: TicketSlaStageBreachedEnvelope,
+      description:
+        'Emitted when a ticket is closed after its SLA resolution deadline. It is not sent while the ticket is open, and not for a missed first response. `data.sla_stage` is `resolution`; the `sla_*` fields name the policy, the deadline and by how much it was missed.',
     },
   ];
 
