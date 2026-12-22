@@ -233,6 +233,7 @@
     "email_providers",
     "email_reply_tokens",
     "entra_client_tenant_mappings",
+    "entra_contact_link_transitions",
     "entra_contact_links",
     "entra_contact_reconciliation_queue",
     "entra_managed_tenant_user_filters",

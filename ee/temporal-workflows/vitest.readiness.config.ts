@@ -81,6 +81,7 @@ export default defineConfig({
       'src/activities/__tests__/threecx-call-control-session.test.ts',
       'src/workflows/__tests__/marketing-fanout-workflow.test.ts',
       'src/workflows/__tests__/ninjaone-token-refresh-workflow.test.ts',
+      'src/workflows/__tests__/entra-directory-sync-workflows.test.ts',
       'src/workflows/__tests__/tenant-deletion-workflow.behavior.test.ts',
       'src/workflows/__tests__/threecx-call-control-workflow.test.ts',
       'src/db/__tests__/product-bootstrap-resolver.test.ts',

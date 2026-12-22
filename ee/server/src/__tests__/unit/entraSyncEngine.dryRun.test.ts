@@ -1173,3 +1173,150 @@ describe('executeEntraSync production mapping guard propagation', () => {
     );
   });
 });
+
+describe('executeEntraSync excluded-contact reactivation forwarding', () => {
+  const base = {
+    tenantId: 'tenant-excl-fwd',
+    clientId: 'client-excl-fwd',
+    managedTenantId: 'managed-excl-fwd',
+  };
+
+  function resetForwardingMocks(): void {
+    findExistingLinkedContactForClientMock.mockReset().mockResolvedValue(null);
+    findContactMatchesByEmailMock.mockReset().mockResolvedValue([]);
+    queueAmbiguousContactMatchMock.mockReset();
+    linkExistingMatchedContactMock.mockReset().mockResolvedValue({
+      action: 'linked',
+      fieldsUpdated: false,
+      recovered: false,
+      contactNameId: 'contact-linked-excl',
+    });
+    createContactForEntraUserMock.mockReset().mockResolvedValue({
+      action: 'linked',
+      fieldsUpdated: false,
+      recovered: false,
+      contactNameId: 'contact-created-linked-excl',
+    });
+    previewLinkedContactChangeMock.mockReset().mockResolvedValue({
+      alreadyLinked: true,
+      fieldsWouldChange: false,
+    });
+    reactivateExcludedEntraContactMock.mockReset().mockResolvedValue(false);
+    reactivateDisabledSharedMailboxContactMock.mockReset().mockResolvedValue(false);
+    resetPortalProvisioningMocks();
+  }
+
+  it('forwards userWithEntitlement (accountEnabled, mailboxKind) to reactivateExcludedEntraContact across dry-run, live link, and create-returned-linked paths', async () => {
+    const disabledSharedUser: EntraSyncUser = {
+      ...buildUser('disabled-shared-excl'),
+      accountEnabled: false,
+      mailboxKind: 'shared',
+    };
+    const matchedContact = {
+      contactNameId: 'contact-linked-excl',
+      clientId: base.clientId,
+      email: disabledSharedUser.email,
+      fullName: 'Disabled Shared Excl',
+      isInactive: true,
+    };
+    const { executeEntraSync } = await import('@ee/lib/integrations/entra/sync/syncEngine');
+
+    // 1. Dry-run matched contact path
+    resetForwardingMocks();
+    findExistingLinkedContactForClientMock.mockResolvedValueOnce(matchedContact);
+    const dryRunResult = await executeEntraSync({
+      ...base,
+      dryRun: true,
+      users: [disabledSharedUser],
+      portalEntitlement: {
+        provisioningMode: 'built_in',
+        groupId: 'grp-entitle',
+        membershipMode: 'transitive',
+      },
+    });
+    expect(dryRunResult.counters).toMatchObject({ linked: 1, updated: 0, failed: 0 });
+    expect(dryRunResult.preview).toEqual([
+      expect.objectContaining({ bucket: 'no_change', entraObjectId: disabledSharedUser.entraObjectId }),
+    ]);
+    expect(reactivateExcludedEntraContactMock).toHaveBeenCalledTimes(1);
+    expect(reactivateExcludedEntraContactMock).toHaveBeenCalledWith(
+      base.tenantId,
+      base.clientId,
+      'contact-linked-excl',
+      true,
+      expect.objectContaining({
+        entraObjectId: disabledSharedUser.entraObjectId,
+        accountEnabled: false,
+        mailboxKind: 'shared',
+        clientPortalEntitlement: {
+          groupId: 'grp-entitle',
+          membershipMode: 'transitive',
+          isMember: null,
+        },
+      })
+    );
+
+    // 2. Live matched/same-owner link path
+    resetForwardingMocks();
+    findExistingLinkedContactForClientMock.mockResolvedValueOnce(matchedContact);
+    const liveLinkResult = await executeEntraSync({
+      ...base,
+      dryRun: false,
+      users: [disabledSharedUser],
+      portalEntitlement: {
+        provisioningMode: 'built_in',
+        groupId: 'grp-entitle',
+        membershipMode: 'transitive',
+      },
+    });
+    expect(liveLinkResult.counters).toMatchObject({ linked: 1, updated: 0, failed: 0 });
+    expect(reactivateExcludedEntraContactMock).toHaveBeenCalledTimes(1);
+    expect(reactivateExcludedEntraContactMock).toHaveBeenCalledWith(
+      base.tenantId,
+      base.clientId,
+      'contact-linked-excl',
+      false,
+      expect.objectContaining({
+        entraObjectId: disabledSharedUser.entraObjectId,
+        accountEnabled: false,
+        mailboxKind: 'shared',
+        clientPortalEntitlement: {
+          groupId: 'grp-entitle',
+          membershipMode: 'transitive',
+          isMember: null,
+        },
+      })
+    );
+
+    // 3. Live createContactForEntraUser action === 'linked' path
+    resetForwardingMocks();
+    const liveCreateLinkedResult = await executeEntraSync({
+      ...base,
+      dryRun: false,
+      users: [disabledSharedUser],
+      portalEntitlement: {
+        provisioningMode: 'built_in',
+        groupId: 'grp-entitle',
+        membershipMode: 'transitive',
+      },
+    });
+    expect(liveCreateLinkedResult.counters).toMatchObject({ linked: 1, created: 0, updated: 0, failed: 0 });
+    expect(reactivateExcludedEntraContactMock).toHaveBeenCalledTimes(1);
+    expect(reactivateExcludedEntraContactMock).toHaveBeenCalledWith(
+      base.tenantId,
+      base.clientId,
+      'contact-created-linked-excl',
+      false,
+      expect.objectContaining({
+        entraObjectId: disabledSharedUser.entraObjectId,
+        accountEnabled: false,
+        mailboxKind: 'shared',
+        clientPortalEntitlement: {
+          groupId: 'grp-entitle',
+          membershipMode: 'transitive',
+          isMember: null,
+        },
+      })
+    );
+  });
+});
