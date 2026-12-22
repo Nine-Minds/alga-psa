@@ -98,7 +98,6 @@
   "contactDetails": {
     "title": "Kontakpersoon se besonderhede",
     "description": "Aansig van die kontakpersoon se besonderhede met oortjies, direkte redigering, portaaltoegang, etikette en notas",
-    "backToContacts": "Terug na kontakpersone",
     "inactiveBadge": "onaktief",
     "actions": {
       "goToContact": "Gaan na kontakpersoon",

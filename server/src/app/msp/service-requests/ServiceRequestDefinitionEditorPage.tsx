@@ -925,7 +925,7 @@ export default function ServiceRequestDefinitionEditorPage() {
     <div className="p-6 space-y-4">
       <div>
         <div className="mb-3">
-          <BackNav href="/msp/service-requests">{t('editor.backNav')}</BackNav>
+          <BackNav href="/msp/service-requests" backTo="serviceRequests" />
         </div>
         <h1 className="text-2xl font-semibold">{data.basics.name}</h1>
         <p className="text-sm text-[rgb(var(--color-text-600))]">

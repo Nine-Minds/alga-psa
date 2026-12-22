@@ -62,7 +62,6 @@
     "retentionFailed": "Adjunto no conservado: {{reason}}",
     "title": "Archivo de TI cogestionada",
     "description": "Un registro de solo lectura de las relaciones de cogestión finalizadas: lo que se compartió con cada cliente, conservado tras cerrar el acceso.",
-    "backToOverview": "TI cogestionada",
     "backToList": "Todos los archivos",
     "opening": "Abriendo…",
     "loadingMore": "Cargando…",

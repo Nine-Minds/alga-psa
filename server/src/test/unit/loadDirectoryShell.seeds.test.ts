@@ -104,3 +104,12 @@ it('includes MSP_SUBMIT_PERMISSION_KEYS in shell permissions so QuickCreateMenu 
   await expect(shell.permissions.granted).resolves.toEqual(['ticket:create', 'workflow:admin']);
   await expect(shell.coManagedPurchase).resolves.toBe(false);
 });
+
+it('streams the shell seed across non-onboarding MSP routes', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { join } = await import('node:path');
+  const layoutSource = readFileSync(join(process.cwd(), 'src/app/msp/layout.tsx'), 'utf8');
+
+  expect(layoutSource).toContain("pathname !== '/msp/onboarding' && (pathname === '/msp' || pathname.startsWith('/msp/'))");
+  expect(layoutSource).toContain("productCode !== 'algadesk' && productCode !== 'co_managed'");
+});

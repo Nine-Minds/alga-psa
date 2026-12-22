@@ -229,7 +229,6 @@
     "clientSinceHelper": "Data rozpoczęcia współpracy. Jeśli pole pozostanie puste, używana jest data dodania tego klienta.",
     "clientSincePlaceholder": "Data dodania tego klienta",
     "title": "Dane Klienta",
-    "backToClients": "Powrót do Klientów",
     "openInNewTab": "Otwórz w nowej karcie",
     "addTicket": "Dodaj zgłoszenie",
     "details": "Szczegóły",
@@ -1801,10 +1800,6 @@
         "delete": {
           "label": "Usuń interakcję",
           "helper": "Usuń trwale tę interakcję"
-        },
-        "back": {
-          "label": "Wstecz",
-          "helper": "Wróć do poprzedniego widoku"
         },
         "addTicket": {
           "label": "Dodaj zgłoszenie",

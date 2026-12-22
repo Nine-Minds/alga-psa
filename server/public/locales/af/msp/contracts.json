@@ -291,7 +291,6 @@
     "loadFailed": "Die kontrak kon nie gelaai word nie.",
     "invoicesLoadFailed": "Die fakture vir hierdie kontraktoewysing kon nie gelaai word nie.",
     "deleteFailed": "Die kontrak kon nie geskrap word nie.",
-    "backToContracts": "Terug na kontrakte",
     "viewSourceQuote": "Bekyk oorspronklike kwotasie",
     "clientDrawer": {
       "loading": "Laai tans…",
@@ -1408,8 +1407,6 @@
     }
   },
   "templateDetail": {
-    "backToTemplates": "Terug na sjablone",
-    "backToTemplatesArrow": "← Terug na sjablone",
     "composition": {
       "addContractLinesBeforeManaging": "Voeg kontrakreëls by hierdie sjabloon voordat u dienste bestuur.",
       "additionalPlans": "Bykomende planne",

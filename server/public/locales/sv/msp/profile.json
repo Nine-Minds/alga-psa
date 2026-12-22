@@ -703,8 +703,7 @@
         "rotateSecret": "Rotera hemlighet",
         "rotating": "Roterar…",
         "retryFailed": "Försök misslyckade leveranser igen",
-        "retryingFailed": "Försöker igen…",
-        "back": "Tillbaka till webhookar"
+        "retryingFailed": "Försöker igen…"
       },
       "deliveries": {
         "title": "Leveranshistorik",
@@ -849,7 +848,6 @@
   },
   "platformUpdates": {
     "detail": {
-      "back": "Tillbaka",
       "labels": {
         "info": "Info",
         "warning": "Varning",

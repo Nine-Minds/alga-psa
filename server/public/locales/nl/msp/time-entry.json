@@ -7,7 +7,6 @@
   "common": {
     "actions": {
       "view": "Bekijken",
-      "back": "Terug",
       "save": "Invoer opslaan",
       "saveGeneric": "Opslaan",
       "saving": "Bezig met opslaan...",

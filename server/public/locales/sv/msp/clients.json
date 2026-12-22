@@ -203,7 +203,6 @@
     "clientSinceHelper": "När kundrelationen inleddes. Lämna fältet tomt för att använda datumet då kunden lades till här.",
     "clientSincePlaceholder": "Datum då kunden lades till",
     "title": "Kunduppgifter",
-    "backToClients": "Tillbaka till kunder",
     "openInNewTab": "Öppna i ny flik",
     "addTicket": "Lägg till ärende",
     "details": "Detaljer",
@@ -1759,10 +1758,6 @@
         "delete": {
           "label": "Radera interaktion",
           "helper": "Radera interaktionen permanent"
-        },
-        "back": {
-          "label": "Tillbaka",
-          "helper": "Gå tillbaka till föregående vy"
         },
         "addTicket": {
           "label": "Lägg till ärende",

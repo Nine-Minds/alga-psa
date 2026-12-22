@@ -1214,7 +1214,6 @@
         "title": "Configurar Microsoft Entra"
       },
       "summary": {
-        "backToIntegrations": "Volver a integraciones",
         "description": "Detecte los inquilinos que gestiona, asígnelos a clientes y mantenga los contactos al día.",
         "open": "Abrir",
         "title": "Microsoft Entra"
@@ -2845,7 +2844,6 @@
         "configure": "Configurar integración",
         "selected": "{{title}} seleccionado",
         "title": "Integraciones RMM",
-        "backToList": "Todas las integraciones RMM",
         "loadingProvider": "Cargando la configuración de la integración de {{title}}...",
         "status": {
           "connected": "Conectado",

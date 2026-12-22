@@ -98,7 +98,6 @@
   "contactDetails": {
     "title": "Contactdetails",
     "description": "Detailweergave van contact met tabbladen, inline bewerken, portaaltoegang, tags en notities",
-    "backToContacts": "Terug naar contacten",
     "inactiveBadge": "inactief",
     "actions": {
       "goToContact": "Ga naar contact",

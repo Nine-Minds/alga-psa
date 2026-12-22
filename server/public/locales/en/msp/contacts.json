@@ -100,7 +100,6 @@
   "contactDetails": {
     "title": "Contact Details",
     "description": "Contact detail view with tabs, inline editing, portal access, tags, and notes",
-    "backToContacts": "Back to Contacts",
     "inactiveBadge": "inactive",
     "actions": {
       "goToContact": "Go to contact",

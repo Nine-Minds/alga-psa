@@ -207,7 +207,6 @@
       "internalHelper": "Hulle ontvang ook geen e-posboodskappe of kennisgewings in die toepassing nie."
     }
   },
-  "backToTickets": "Terug na ondersteuningskaartjies",
   "createNew": "Skep nuwe ondersteuningskaartjie",
   "createButton": "Skep ondersteuningskaartjie",
   "viewAll": "Bekyk alle ondersteuningskaartjies",
@@ -619,8 +618,7 @@
         "audienceUnresolved": "Kies wie hierdie opmerking kan sien voordat u dit plaas.",
         "unknownOutcome": "Ons kon nie bevestig dat die opmerking geplaas is nie. Gaan die gesprek na voordat u dit weer stuur."
       },
-      "unavailable": "Hierdie ondersteuningskaartjie is nie beskikbaar nie.",
-      "back": "Terug na kliënte se ondersteuningskaartjies"
+      "unavailable": "Hierdie ondersteuningskaartjie is nie beskikbaar nie."
     },
     "opener": {
       "openedBy": "Geopen deur ’n e-posboodskap van {{sender}}",
@@ -1765,8 +1763,7 @@
   "navigation": {
     "previousTicket": "Vorige ondersteuningskaartjie",
     "nextTicket": "Volgende ondersteuningskaartjie",
-    "backTo": "Terug na",
-    "tickets": "Ondersteuningskaartjies"
+    "backTo": "Terug na"
   },
   "debug": {
     "commentMetadata": "Metadata van opmerking",
@@ -2793,7 +2790,6 @@
     "editor": {
       "created": "Die herhalende ondersteuningskaartjie is geskep. Voeg die kliënte by vir wie dit moet geld.",
       "saved": "Die herhalende ondersteuningskaartjie is gestoor.",
-      "back": "Herhalende ondersteuningskaartjies",
       "newTitle": "Nuwe herhalende ondersteuningskaartjie",
       "archivedNotice": "Hierdie herhalende ondersteuningskaartjie is geargiveer en kan nie meer verander word nie.",
       "clientsAfterSave": "Stoor eers die herhalende ondersteuningskaartjie en voeg dan die kliënte by vir wie dit moet geld.",
@@ -3119,7 +3115,6 @@
       "add": "Voeg veld by"
     },
     "editor": {
-      "back": "Sjablone vir ondersteuningskaartjies",
       "newTitle": "Nuwe sjabloon vir ondersteuningskaartjies",
       "created": "Die sjabloon is geskep.",
       "saved": "Die sjabloon is gestoor.",
@@ -3270,7 +3265,6 @@
     },
     "loading": "Laai tans…",
     "editor": {
-      "back": "Standaardantwoorde",
       "newTitle": "Nuwe standaardantwoord",
       "save": "Stoor",
       "saving": "Stoor tans…",

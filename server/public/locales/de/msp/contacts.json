@@ -98,7 +98,6 @@
   "contactDetails": {
     "title": "Kontaktdetails",
     "description": "Kontakt-Detailansicht mit Tabs, Inline-Bearbeitung, Portalzugriff, Tags und Notizen",
-    "backToContacts": "Zurück zu Kontakten",
     "inactiveBadge": "inaktiv",
     "actions": {
       "goToContact": "Zum Kontakt",

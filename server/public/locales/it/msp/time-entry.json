@@ -7,7 +7,6 @@
   "common": {
     "actions": {
       "view": "Visualizza",
-      "back": "Indietro",
       "save": "Salva voce",
       "saveGeneric": "Salva",
       "saving": "Salvataggio in corso...",

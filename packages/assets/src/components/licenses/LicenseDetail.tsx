@@ -1,12 +1,12 @@
 'use client';
 
 import React, { useState } from 'react';
-import Link from 'next/link';
 import useSWR, { useSWRConfig } from 'swr';
 import { toast } from 'react-hot-toast';
-import { ArrowLeft, KeyRound, Pencil } from 'lucide-react';
+import { KeyRound, Pencil } from 'lucide-react';
 import type { ColumnDefinition, SoftwareLicenseSeat } from '@alga-psa/types';
 import { Badge } from '@alga-psa/ui/components/Badge';
+import BackNav from '@alga-psa/ui/components/BackNav';
 import { Button } from '@alga-psa/ui/components/Button';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { Tooltip } from '@alga-psa/ui/components/Tooltip';
@@ -195,14 +195,7 @@ export function LicenseDetail({ licenseId }: { licenseId: string }) {
 
   return (
     <div id="license-detail" className="space-y-6 p-6">
-      <Link
-        id="license-detail-back"
-        href="/msp/assets/licenses"
-        className="inline-flex items-center gap-1 text-sm text-[rgb(var(--color-primary-600))] hover:underline"
-      >
-        <ArrowLeft className="h-4 w-4" />
-        {t('licenses.backToList', { defaultValue: 'All licenses' })}
-      </Link>
+      <BackNav id="license-detail-back" href="/msp/assets/licenses" backTo="licenses" />
 
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>

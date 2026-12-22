@@ -207,9 +207,9 @@ export default function ProjectInfo({
       <div className="flex items-center justify-between">
         <div className="flex items-center space-x-5">
           {sharedMode ? (
-            backHref ? <BackNav href={backHref}>{t('backToSharedTasks', '← Back to Shared Tasks')}</BackNav> : null
+            backHref ? <BackNav href={backHref} backTo="sharedTasks" /> : null
           ) : (
-            <BackNav href="/msp/projects">{t('backToProjects', '← Back to Projects')}</BackNav>
+            <BackNav href="/msp/projects" backTo="projects" />
           )}
 
           {/* Project number */}

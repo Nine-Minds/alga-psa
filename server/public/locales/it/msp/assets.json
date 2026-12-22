@@ -516,7 +516,6 @@
   "assetDetailHeader": {
     "title": "Intestazione dei dettagli dell'asset",
     "description": "Intestazione per i dettagli degli asset, comprensiva di identità, badge e azioni di aggiornamento",
-    "backToAssets": "Torna agli asset",
     "assetTag": "Tag asset: {{tag}}",
     "actions": {
       "createTicket": "Crea ticket",
@@ -2609,8 +2608,7 @@
   },
   "fullIntake": {
     "title": "Aggiungi asset",
-    "description": "Scegli un numero del tenant o mantieni un tag già stampato.",
-    "back": "Torna agli asset"
+    "description": "Scegli un numero del tenant o mantieni un tag già stampato."
   },
   "labelFirstIntake": {
     "start": "Acquisizione con etichetta preliminare",
@@ -2830,7 +2828,6 @@
     "sheet": {
       "title": "Dotazione in uso — {{name}}",
       "fallbackTitle": "Dotazione in uso",
-      "back": "Indietro",
       "previewCaption": "Riepilogo stampabile della dotazione in uso",
       "direct": "Diretta",
       "holderKinds": {
@@ -2880,7 +2877,6 @@
     "title": "Licenze",
     "mspInternal": "Interna MSP",
     "loading": "Caricamento della licenza...",
-    "backToList": "Tutte le licenze",
     "search": "Cerca licenze",
     "empty": "Nessuna licenza trovata.",
     "noExpiry": "Nessuna scadenza",

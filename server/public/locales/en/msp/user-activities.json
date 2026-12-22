@@ -109,7 +109,6 @@
     "saveDocumentError": "Failed to save document",
     "timeEntryUpdatedSuccess": "Time entry updated successfully",
     "timeEntryUpdatedError": "Failed to update time entry",
-    "backToNotification": "Back to Notification",
     "documentTitleEdit": "Edit Document",
     "documentTitleViewer": "Document Viewer",
     "actions": {

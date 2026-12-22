@@ -1,9 +1,10 @@
 'use client';
 
 import Link from 'next/link';
-import { ArrowLeft, Gauge } from 'lucide-react';
+import { Gauge } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
+import BackNav from '@alga-psa/ui/components/BackNav';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Card, CardContent, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
@@ -69,9 +70,7 @@ export default function CoManagedSlaPolicyPanel({ initialRelationshipId }: { ini
   const loadingWorkspaces = workspaces === null && !error;
   return <div id="co-sla-panel" className="min-w-0 space-y-5">
     <header className="space-y-1">
-      <Link id="co-sla-back" href="/msp/co-managed" className="inline-flex items-center gap-1 text-sm text-[rgb(var(--color-text-500))] hover:text-[rgb(var(--color-text-900))]">
-        <ArrowLeft className="h-4 w-4" aria-hidden />{t('coManaged.backToOverview', { defaultValue: 'Co-managed IT' })}
-      </Link>
+      <BackNav id="co-sla-back" href="/msp/co-managed" backTo="coManaged" />
       <h1 className="text-3xl font-bold text-[rgb(var(--color-text-900))]">{t('coManaged.sla.title', { defaultValue: 'SLA priority mappings' })}</h1>
       <p className="max-w-3xl text-sm text-[rgb(var(--color-text-500))]">{t('coManaged.sla.description', { defaultValue: 'When a client\'s IT team escalates a ticket to you, choose which of your priorities it gets, and so which of your SLA targets applies.' })}</p>
     </header>

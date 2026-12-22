@@ -60,13 +60,15 @@ describe('disableHandler Citus-safe query shapes', () => {
     runWithTenantMock.mockImplementation(async (_tenant: string, fn: () => Promise<unknown>) => fn());
   });
 
-  function run(handler: (tenantId: string, identities: typeof identity[]) => Promise<unknown>) {
+  function run(
+    handler: (tenantId: string, clientId: string, identities: typeof identity[]) => Promise<unknown>
+  ) {
     const captured: CapturedQuery[] = [];
     createTenantKnexMock.mockResolvedValue({ knex: recordingKnex(captured), tenant: 'tenant-1' });
-    return handler('tenant-1', [identity]).then(() => captured);
+    return handler('tenant-1', 'client-1', [identity]).then(() => captured);
   }
 
-  it('scopes the deactivatable-exclusion contact join by tenant', async () => {
+  it('scopes the deactivatable-exclusion contact join by tenant and client_id', async () => {
     const [query, ...rest] = await run(selectDeactivatableExcludedEntraIdentities);
 
     expect(rest).toEqual([]);
@@ -77,8 +79,10 @@ describe('disableHandler Citus-safe query shapes', () => {
     expect(query.sql.match(/join "contacts"/gi)).toHaveLength(1);
     expect(query.sql.match(/"contact"\."tenant" = "link"\."tenant"/g)).toHaveLength(1);
 
-    // The root scope and the eligibility predicates are unchanged.
+    // Root tenant scope, client scoping on both tables, and eligibility predicates.
     expect(query.sql).toMatch(/where "link"\."tenant" = \?/i);
+    expect(query.sql).toMatch(/"link"\."client_id" = \?/i);
+    expect(query.sql).toMatch(/"contact"\."client_id" = \?/i);
     expect(query.bindings[0]).toBe('tenant-1');
     expect(query.sql).toMatch(/"link"\."is_active" = \?/i);
     expect(query.sql).toMatch(/"contact"\."is_inactive" = \?/i);
@@ -86,6 +90,8 @@ describe('disableHandler Citus-safe query shapes', () => {
     expect(query.sql).toMatch(/select "link"\."contact_name_id"/i);
     expect(query.bindings).toEqual([
       'tenant-1',
+      'client-1',
+      'client-1',
       identity.entraTenantId,
       identity.entraObjectId,
       true,
@@ -97,13 +103,16 @@ describe('disableHandler Citus-safe query shapes', () => {
     ['selectLinkedEntraIdentities', selectLinkedEntraIdentities],
     ['excludeSharedMailboxEntraIdentities', excludeSharedMailboxEntraIdentities],
     ['selectDeactivatableExcludedEntraIdentities', selectDeactivatableExcludedEntraIdentities],
-  ] as const)('%s joins contacts through the tenant facade', async (_name, handler) => {
+  ] as const)('%s joins contacts through the tenant facade and filters both tables by client_id', async (_name, handler) => {
     const captured = await run(handler as any);
 
     expect(captured).not.toHaveLength(0);
     for (const query of captured) {
       expect(query.sql).toMatch(/join "contacts" as "contact" on /i);
       expect(query.sql).toMatch(/and "contact"\."tenant" = "link"\."tenant"/i);
+      expect(query.sql).toMatch(/"link"\."client_id" = \?/i);
+      expect(query.sql).toMatch(/"contact"\."client_id" = \?/i);
+      expect(query.bindings).toContain('client-1');
     }
   });
 });

@@ -957,7 +957,6 @@
       "due": "Échéance",
       "unassigned": "Non attribuée",
       "projectHeading": "Tâches du projet partagé",
-      "back": "Retour aux tâches partagées",
       "search": "Rechercher des projets partagés",
       "searchSubmit": "Rechercher",
       "resultCount": "{{count}} résultats",
@@ -1332,7 +1331,6 @@
       "label": "Qui a besoin d'un poste ?",
       "answer": "Uniquement les techniciens de vos clients. Les personnes qui ne font que soumettre des tickets sont gratuites, et vos propres techniciens sont couverts par vos licences AlgaPSA."
     },
-    "backToOverview": "IT cogérée",
     "trialSeatsNote": "Votre poste d’essai gratuit s’ajoute et n’est pas compté ici."
   },
   "common": {

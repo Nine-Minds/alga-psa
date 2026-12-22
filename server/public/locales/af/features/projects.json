@@ -1474,8 +1474,6 @@
     "errorWithMessage": "Fout: {{message}}",
     "notFoundOrNoAccess": "Die projek is nie gevind nie of u het nie toegang daartoe nie."
   },
-  "backToProjects": "Terug na projekte",
-  "backToSharedTasks": "← Terug na gedeelde take",
   "invalidProjectData": "Ongeldige projekdata",
   "viewDetails": "Bekyk besonderhede →",
   "details": "Besonderhede",
@@ -2114,7 +2112,6 @@
     "actionFailed": "Dit het nie gewerk nie. Probeer weer.",
     "installed": "Items geïnstalleer: {{count}}. Dit is nou deel van die projekmateriaal.",
     "installFailed": "Installasie het misluk.",
-    "backToProject": "← Terug na projek",
     "title": "Voorbereiding",
     "heading": "Voorbereiding",
     "intro": "Reserveer toerusting en sit dit gereed vir installasie. Pak dit in gemerkte bokse en installeer dit dan. Voorraad word eers gebruik en kan eers gefaktureer word wanneer u die item installeer.",

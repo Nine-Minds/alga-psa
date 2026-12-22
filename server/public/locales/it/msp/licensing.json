@@ -957,7 +957,6 @@
       "due": "Scadenza",
       "unassigned": "Non assegnata",
       "projectHeading": "Attività del progetto condiviso",
-      "back": "Torna ad Attività condivise",
       "search": "Cerca progetti condivisi",
       "searchSubmit": "Cerca",
       "resultCount": "{{count}} risultati",
@@ -1332,7 +1331,6 @@
       "label": "Chi ha bisogno di una postazione?",
       "answer": "Solo i tecnici dei tuoi clienti. Chi si limita a inviare ticket è gratuito e i tuoi tecnici sono coperti dalle tue licenze AlgaPSA."
     },
-    "backToOverview": "IT in co-gestione",
     "trialSeatsNote": "La postazione della prova gratuita è aggiuntiva e non viene conteggiata qui."
   },
   "common": {

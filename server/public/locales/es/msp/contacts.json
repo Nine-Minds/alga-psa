@@ -100,7 +100,6 @@
   "contactDetails": {
     "title": "Detalles del contacto",
     "description": "Vista detallada del contacto con pestañas, edición en línea, acceso al portal, etiquetas y notas",
-    "backToContacts": "Volver a contactos",
     "inactiveBadge": "inactivo",
     "actions": {
       "goToContact": "Ir al contacto",

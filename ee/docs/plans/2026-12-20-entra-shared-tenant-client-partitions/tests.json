@@ -121,7 +121,7 @@
       "F030"
     ],
     "description": "Seed matching emails in siblings and ambiguous local contacts. Verify local-only matching, rejection of a foreign queue target and an email rename that preserves the verified link and manual fields.",
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "T011",

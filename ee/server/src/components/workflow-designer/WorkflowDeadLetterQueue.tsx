@@ -104,7 +104,7 @@ const WorkflowDeadLetterQueue: React.FC<WorkflowDeadLetterQueueProps> = ({ isAct
     <ListDetailLayout
       id="workflow-dead-letter-layout"
       onBack={handleRunDetailsClose}
-      backLabel={t('deadLetter.actions.backToList', { defaultValue: 'Back to dead letter' })}
+      backTo="deadLetter"
       list={
       <div className="flex-1 min-w-0 space-y-3 overflow-hidden">
         <Card className="p-4 space-y-3">

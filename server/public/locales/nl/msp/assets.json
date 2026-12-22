@@ -516,7 +516,6 @@
   "assetDetailHeader": {
     "title": "Koptekst itemdetails",
     "description": "Header chroom voor de itemdetailervaring, inclusief identiteit, badges en vernieuwingsacties",
-    "backToAssets": "Terug naar assets",
     "assetTag": "Itemtag: {{tag}}",
     "actions": {
       "createTicket": "Ticket aanmaken",
@@ -2609,8 +2608,7 @@
   },
   "fullIntake": {
     "title": "Asset toevoegen",
-    "description": "Kies een tenantnummer of behoud een bestaand afgedrukt label.",
-    "back": "Terug naar assets"
+    "description": "Kies een tenantnummer of behoud een bestaand afgedrukt label."
   },
   "labelFirstIntake": {
     "start": "Inname met vooraf gedrukt label",
@@ -2830,7 +2828,6 @@
     "sheet": {
       "title": "Uitrusting in gebruik — {{name}}",
       "fallbackTitle": "Uitrusting in gebruik",
-      "back": "Terug",
       "previewCaption": "Afdrukbaar overzicht van uitrusting in gebruik",
       "direct": "Rechtstreeks",
       "holderKinds": {
@@ -2880,7 +2877,6 @@
     "title": "Licenties",
     "mspInternal": "MSP-intern",
     "loading": "Licentie laden...",
-    "backToList": "Alle licenties",
     "search": "Licenties zoeken",
     "empty": "Geen licenties gevonden.",
     "noExpiry": "Geen vervaldatum",

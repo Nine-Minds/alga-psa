@@ -220,9 +220,7 @@ function CannedResponseEditorBody({ cannedResponseId }: CannedResponseEditorProp
   return (
     <div id={`${ID}-editor`} className="space-y-6 p-6">
       <div className="space-y-3">
-        <BackNav id={`${ID}-back`} href="/msp/tickets/canned-responses">
-          ← {t('cannedResponses.editor.back', 'Canned responses')}
-        </BackNav>
+        <BackNav id={`${ID}-back`} href="/msp/tickets/canned-responses" backTo="cannedResponses" />
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex min-w-0 flex-wrap items-center gap-3">
             <h1 className="text-2xl font-bold">

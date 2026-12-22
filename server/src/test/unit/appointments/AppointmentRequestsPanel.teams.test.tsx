@@ -33,6 +33,11 @@ const {
   toastMock: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }),
 }));
 
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), back: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(),
+}));
+
 vi.mock('@alga-psa/scheduling/actions', () => ({
   getAppointmentRequests,
   getTeamsMeetingCapability,
