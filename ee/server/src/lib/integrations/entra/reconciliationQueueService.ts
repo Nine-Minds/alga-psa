@@ -5,7 +5,12 @@ import { tenantDb, withTransaction } from '@alga-psa/db';
 import type { Knex } from 'knex';
 import type { EntraSyncUser } from './sync/types';
 import type { EntraContactMatchCandidate } from './sync/contactMatcher';
+import type { EntraMatchedPartitionCriteria } from './ownership/types';
+import { normalizeEntraId } from './ownership/criteria';
 import { upsertEntraContactLinkActive } from './sync/contactLinkRepository';
+
+export const ENTRA_OWNERSHIP_CONFLICT_REASON = 'ownership_conflict' as const;
+export const ENTRA_OWNERSHIP_RESOLVED_ACTION = 'ownership_resolved' as const;
 
 export type EntraReconciliationQueueErrorCode =
   | 'QUEUE_ITEM_NOT_FOUND'
@@ -67,8 +72,71 @@ export interface EntraReconciliationQueueItem {
   displayName: string | null;
   email: string | null;
   candidateContacts: Array<Record<string, unknown>>;
+  payload?: Record<string, unknown>;
   status: string;
   createdAt: string;
+}
+
+export interface EntraOwnershipConflictCompetingOwner {
+  mappingId: string;
+  clientId: string;
+  matchedCriteria: EntraMatchedPartitionCriteria;
+}
+
+export interface EntraOwnershipConflictPriorOwner {
+  linkId: string;
+  clientId: string;
+  contactNameId: string;
+  isActive: boolean;
+}
+
+export interface QueueEntraOwnershipConflictInput {
+  tenantId: string;
+  managedTenantId: string;
+  entraTenantId: string;
+  entraObjectId: string;
+  userPrincipalName?: string | null;
+  displayName?: string | null;
+  email?: string | null;
+  competingOwners: readonly EntraOwnershipConflictCompetingOwner[];
+  priorOwner?: EntraOwnershipConflictPriorOwner | null;
+  snapshotId?: string | null;
+  snapshotRevision?: string | null;
+}
+
+export interface ClearResolvedEntraOwnershipConflictsInput {
+  tenantId: string;
+  managedTenantId: string;
+  entraTenantId: string;
+  resolvedIdentities: ReadonlyArray<{
+    entraObjectId: string;
+    outcome: 'owned' | 'unassigned' | 'departed';
+  }>;
+  snapshotId?: string | null;
+  snapshotRevision?: string | null;
+}
+
+export interface ReconcileEntraOwnershipConflictQueueInput {
+  tenantId: string;
+  managedTenantId: string;
+  entraTenantId: string;
+  conflicts: ReadonlyArray<
+    Omit<QueueEntraOwnershipConflictInput, 'tenantId' | 'managedTenantId' | 'entraTenantId'>
+  >;
+  resolvedIdentities: ReadonlyArray<{
+    entraObjectId: string;
+    outcome: 'owned' | 'unassigned' | 'departed';
+  }>;
+  snapshotId?: string | null;
+  snapshotRevision?: string | null;
+  dryRun?: boolean;
+}
+
+export interface ReconcileEntraOwnershipConflictQueueResult {
+  inserted: number;
+  updated: number;
+  resolved: number;
+  queueItemIds: string[];
 }
 
 interface QueueRow {
@@ -467,6 +535,7 @@ export async function listOpenEntraReconciliationQueue(
       candidateContacts: Array.isArray(row.candidate_contacts)
         ? row.candidate_contacts
         : [],
+      payload: parsePayloadObject(row.payload),
       status: String(row.status),
       createdAt:
         row.created_at instanceof Date ? row.created_at.toISOString() : String(row.created_at),
@@ -710,5 +779,284 @@ export async function resolveEntraQueueToNewContact(input: {
         contactNameId: String(created.contact_name_id),
       };
     });
+  });
+}
+
+function buildOwnershipConflictPayload(
+  input: QueueEntraOwnershipConflictInput
+): Record<string, unknown> {
+  return {
+    reason: ENTRA_OWNERSHIP_CONFLICT_REASON,
+    competingOwners: input.competingOwners.map((owner) => ({
+      mappingId: owner.mappingId,
+      clientId: owner.clientId,
+      matchedCriteria: {
+        legacyUnrestricted: owner.matchedCriteria.legacyUnrestricted,
+        groupIds: [...owner.matchedCriteria.groupIds],
+        mailDomains: [...owner.matchedCriteria.mailDomains],
+        upnSuffixes: [...owner.matchedCriteria.upnSuffixes],
+        departments: [...owner.matchedCriteria.departments],
+        companyNames: [...owner.matchedCriteria.companyNames],
+      },
+    })),
+    priorOwner: input.priorOwner
+      ? {
+          linkId: input.priorOwner.linkId,
+          clientId: input.priorOwner.clientId,
+          contactNameId: input.priorOwner.contactNameId,
+          isActive: input.priorOwner.isActive,
+        }
+      : null,
+    ...(input.snapshotId ? { snapshotId: input.snapshotId } : {}),
+    ...(input.snapshotRevision ? { snapshotRevision: input.snapshotRevision } : {}),
+  };
+}
+
+/**
+ * Persists or updates a single open directory-scoped ownership-conflict queue entry
+ * for `(tenant, managed_tenant_id, entra_tenant_id, entra_object_id)`.
+ *
+ * Uses `client_id: null` and `payload.reason = 'ownership_conflict'` so ownership
+ * conflicts never collide with client-scoped `multiple_email_matches` rows and
+ * repeated sync runs deduplicate into the same open item.
+ */
+export async function queueEntraOwnershipConflictWithDb(
+  knex: Knex,
+  input: QueueEntraOwnershipConflictInput
+): Promise<{ queueItemId: string; action: 'inserted' | 'updated' }> {
+  const db = tenantDb(knex, input.tenantId);
+  const now = knex.fn.now();
+  const payload = buildOwnershipConflictPayload(input);
+
+  const openQuery = db
+    .table('entra_contact_reconciliation_queue')
+    .where({
+      managed_tenant_id: input.managedTenantId,
+      entra_tenant_id: input.entraTenantId,
+      entra_object_id: input.entraObjectId,
+      status: 'open',
+    });
+  if (typeof openQuery.whereNull === 'function') {
+    openQuery.whereNull('client_id');
+  }
+  if (typeof openQuery.orderBy === 'function') {
+    openQuery.orderBy('created_at', 'asc');
+  }
+  const openRows = (await openQuery.select(['queue_item_id', 'payload'])) as Array<{
+    queue_item_id: string;
+    payload?: unknown;
+  }>;
+
+  const existingConflict = openRows.find(
+    (row) => parsePayloadObject(row.payload).reason === ENTRA_OWNERSHIP_CONFLICT_REASON
+  );
+
+  if (existingConflict?.queue_item_id) {
+    await db
+      .table('entra_contact_reconciliation_queue')
+      .where({ queue_item_id: existingConflict.queue_item_id })
+      .update({
+        user_principal_name: input.userPrincipalName ?? null,
+        display_name: input.displayName ?? null,
+        email: input.email ?? null,
+        candidate_contacts: knex.raw('?::jsonb', ['[]']),
+        payload: knex.raw('?::jsonb', [JSON.stringify(payload)]),
+        updated_at: now,
+      });
+
+    return { queueItemId: String(existingConflict.queue_item_id), action: 'updated' };
+  }
+
+  const queueItemId = randomUUID();
+  await db.table('entra_contact_reconciliation_queue').insert({
+    tenant: input.tenantId,
+    queue_item_id: queueItemId,
+    managed_tenant_id: input.managedTenantId,
+    client_id: null,
+    entra_tenant_id: input.entraTenantId,
+    entra_object_id: input.entraObjectId,
+    user_principal_name: input.userPrincipalName ?? null,
+    display_name: input.displayName ?? null,
+    email: input.email ?? null,
+    candidate_contacts: knex.raw('?::jsonb', ['[]']),
+    status: 'open',
+    payload: knex.raw('?::jsonb', [JSON.stringify(payload)]),
+    created_at: now,
+    updated_at: now,
+  });
+
+  return { queueItemId, action: 'inserted' };
+}
+
+export async function queueEntraOwnershipConflict(
+  input: QueueEntraOwnershipConflictInput
+): Promise<{ queueItemId: string; action: 'inserted' | 'updated' }> {
+  return runWithTenant(input.tenantId, async () => {
+    const { knex } = await createTenantKnex();
+    return queueEntraOwnershipConflictWithDb(knex, input);
+  });
+}
+
+/**
+ * Automatically marks open directory-scoped ownership-conflict queue entries resolved
+ * ONLY for identities whose latest complete evaluation resolved out of conflict
+ * (`owned`, `unassigned`, or `departed`). Deferred/incomplete identities must never
+ * be passed here and are never cleared.
+ */
+export async function clearResolvedEntraOwnershipConflictsWithDb(
+  knex: Knex,
+  input: ClearResolvedEntraOwnershipConflictsInput
+): Promise<{ resolved: number; queueItemIds: string[] }> {
+  if (input.resolvedIdentities.length === 0) {
+    return { resolved: 0, queueItemIds: [] };
+  }
+
+  const outcomeByNormalizedObjectId = new Map<string, 'owned' | 'unassigned' | 'departed'>();
+  for (const item of input.resolvedIdentities) {
+    const normalizedId = normalizeEntraId(item.entraObjectId);
+    if (normalizedId) {
+      outcomeByNormalizedObjectId.set(normalizedId, item.outcome);
+    }
+  }
+  if (outcomeByNormalizedObjectId.size === 0) {
+    return { resolved: 0, queueItemIds: [] };
+  }
+
+  const db = tenantDb(knex, input.tenantId);
+  const openQuery = db
+    .table('entra_contact_reconciliation_queue')
+    .where({
+      managed_tenant_id: input.managedTenantId,
+      entra_tenant_id: input.entraTenantId,
+      status: 'open',
+    });
+  if (typeof openQuery.whereNull === 'function') {
+    openQuery.whereNull('client_id');
+  }
+  const openRows = (await openQuery.select([
+    'queue_item_id',
+    'entra_object_id',
+    'payload',
+  ])) as Array<{
+    queue_item_id: string;
+    entra_object_id: string;
+    payload?: unknown;
+  }>;
+
+  const now = knex.fn.now();
+  const resolvedQueueItemIds: string[] = [];
+
+  for (const row of openRows) {
+    const existingPayload = parsePayloadObject(row.payload);
+    if (existingPayload.reason !== ENTRA_OWNERSHIP_CONFLICT_REASON) {
+      continue;
+    }
+
+    const normalizedObjectId = normalizeEntraId(row.entra_object_id);
+    if (!normalizedObjectId) {
+      continue;
+    }
+
+    const resolvedOutcome = outcomeByNormalizedObjectId.get(normalizedObjectId);
+    if (!resolvedOutcome) {
+      continue;
+    }
+
+    const updatedPayload = {
+      ...existingPayload,
+      resolvedOutcome,
+      ...(input.snapshotId ? { resolvedSnapshotId: input.snapshotId } : {}),
+      ...(input.snapshotRevision ? { resolvedSnapshotRevision: input.snapshotRevision } : {}),
+    };
+
+    await db
+      .table('entra_contact_reconciliation_queue')
+      .where({ queue_item_id: row.queue_item_id })
+      .update({
+        status: 'resolved',
+        resolution_action: ENTRA_OWNERSHIP_RESOLVED_ACTION,
+        resolved_at: now,
+        payload: knex.raw('?::jsonb', [JSON.stringify(updatedPayload)]),
+        updated_at: now,
+      });
+
+    resolvedQueueItemIds.push(String(row.queue_item_id));
+  }
+
+  return {
+    resolved: resolvedQueueItemIds.length,
+    queueItemIds: resolvedQueueItemIds,
+  };
+}
+
+export async function clearResolvedEntraOwnershipConflicts(
+  input: ClearResolvedEntraOwnershipConflictsInput
+): Promise<{ resolved: number; queueItemIds: string[] }> {
+  return runWithTenant(input.tenantId, async () => {
+    const { knex } = await createTenantKnex();
+    return clearResolvedEntraOwnershipConflictsWithDb(knex, input);
+  });
+}
+
+/**
+ * Directory-level ownership conflict queue reconciliation.
+ * Strict dry-run guard: when `dryRun: true`, performs zero database reads or writes.
+ */
+export async function reconcileEntraOwnershipConflictQueueWithDb(
+  knex: Knex,
+  input: ReconcileEntraOwnershipConflictQueueInput
+): Promise<ReconcileEntraOwnershipConflictQueueResult> {
+  if (input.dryRun) {
+    return { inserted: 0, updated: 0, resolved: 0, queueItemIds: [] };
+  }
+
+  let inserted = 0;
+  let updated = 0;
+  const queueItemIds: string[] = [];
+
+  for (const conflict of input.conflicts) {
+    const res = await queueEntraOwnershipConflictWithDb(knex, {
+      tenantId: input.tenantId,
+      managedTenantId: input.managedTenantId,
+      entraTenantId: input.entraTenantId,
+      ...conflict,
+      snapshotId: conflict.snapshotId ?? input.snapshotId,
+      snapshotRevision: conflict.snapshotRevision ?? input.snapshotRevision,
+    });
+    if (res.action === 'inserted') {
+      inserted += 1;
+    } else {
+      updated += 1;
+    }
+    queueItemIds.push(res.queueItemId);
+  }
+
+  const cleared = await clearResolvedEntraOwnershipConflictsWithDb(knex, {
+    tenantId: input.tenantId,
+    managedTenantId: input.managedTenantId,
+    entraTenantId: input.entraTenantId,
+    resolvedIdentities: input.resolvedIdentities,
+    snapshotId: input.snapshotId,
+    snapshotRevision: input.snapshotRevision,
+  });
+
+  return {
+    inserted,
+    updated,
+    resolved: cleared.resolved,
+    queueItemIds,
+  };
+}
+
+export async function reconcileEntraOwnershipConflictQueue(
+  input: ReconcileEntraOwnershipConflictQueueInput
+): Promise<ReconcileEntraOwnershipConflictQueueResult> {
+  if (input.dryRun) {
+    return { inserted: 0, updated: 0, resolved: 0, queueItemIds: [] };
+  }
+
+  return runWithTenant(input.tenantId, async () => {
+    const { knex } = await createTenantKnex();
+    return reconcileEntraOwnershipConflictQueueWithDb(knex, input);
   });
 }

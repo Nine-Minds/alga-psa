@@ -1,8 +1,9 @@
-import type {
-  EntraAllTenantsSyncWorkflowInput,
-  EntraDiscoveryWorkflowInput,
-  EntraInitialSyncWorkflowInput,
-  EntraTenantSyncWorkflowInput,
+import {
+  ENTRA_SYNC_WORKFLOW_INPUT_VERSION,
+  type EntraAllTenantsSyncWorkflowInput,
+  type EntraDiscoveryWorkflowInput,
+  type EntraInitialSyncWorkflowInput,
+  type EntraTenantSyncWorkflowInput,
 } from '../../../../../temporal-workflows/src/types/entra-sync';
 import { createTenantKnex, runWithTenant } from '@/lib/db';
 import { tenantDb } from '@alga-psa/db';
@@ -191,7 +192,10 @@ export async function startEntraInitialSyncWorkflow(
   input: EntraInitialSyncWorkflowInput
 ): Promise<EntraWorkflowStartResult> {
   const workflowId = generateWorkflowId(['entra-initial-sync', input.tenantId], input.requestedAt);
-  return startWorkflow('entraInitialSyncWorkflow', workflowId, input);
+  return startWorkflow('entraInitialSyncWorkflow', workflowId, {
+    ...input,
+    inputVersion: input.inputVersion ?? ENTRA_SYNC_WORKFLOW_INPUT_VERSION,
+  });
 }
 
 export async function startEntraAllTenantsSyncWorkflow(
@@ -201,7 +205,10 @@ export async function startEntraAllTenantsSyncWorkflow(
     ['entra-all-tenants-sync', input.tenantId, input.trigger],
     input.requestedAt
   );
-  return startWorkflow('entraAllTenantsSyncWorkflow', workflowId, input);
+  return startWorkflow('entraAllTenantsSyncWorkflow', workflowId, {
+    ...input,
+    inputVersion: input.inputVersion ?? ENTRA_SYNC_WORKFLOW_INPUT_VERSION,
+  });
 }
 
 export async function startEntraTenantSyncWorkflow(
@@ -211,7 +218,10 @@ export async function startEntraTenantSyncWorkflow(
     ['entra-tenant-sync', input.tenantId, input.managedTenantId, input.clientId || ''],
     input.requestedAt
   );
-  return startWorkflow('entraTenantSyncWorkflow', workflowId, input);
+  return startWorkflow('entraTenantSyncWorkflow', workflowId, {
+    ...input,
+    inputVersion: input.inputVersion ?? ENTRA_SYNC_WORKFLOW_INPUT_VERSION,
+  });
 }
 
 /** Must match ENTRA_SCHEDULE_ID_PREFIX in ee/temporal-workflows/src/schedules/setupSchedules.ts. */

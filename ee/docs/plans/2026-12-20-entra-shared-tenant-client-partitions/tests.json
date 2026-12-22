@@ -110,7 +110,7 @@
       "F042"
     ],
     "description": "Preview overlap with a prior owner. Compare database state before and after preview. Run twice to produce one queue item and no link changes. Correct the rules and verify the case clears.",
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "T010",
