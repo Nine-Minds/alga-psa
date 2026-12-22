@@ -1419,7 +1419,7 @@ describe('Entra stale-worker re-evaluation and failed-transition recovery (S8 â€
       user: buildSnapshotUser(env1.entraTenantId, crashObjId, crashEmail),
       snapshotId: 'snap-crash',
       snapshotRevision: 'rev-crash',
-      snapshotCollectedAt: '2026-12-22T14:00:00.000Z',
+      snapshotCollectedAt: nextMonotonicSnapshotIso(),
       snapshotComplete: true,
       effectRegistry: registry,
     });
