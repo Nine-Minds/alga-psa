@@ -236,6 +236,8 @@ type ProcessInboundEmailInAppBaseResult =
       outcome: 'skipped';
       reason: 'missing_defaults' | 'invalid_email_data' | 'self_notification' | 'notification_loop' | 'rule_skip';
       rule?: { ruleId: string; ruleName: string };
+      /** A mailbox owner's reply that matched no ticket yet; the caller may look again (`nextTicketWaitMs`). */
+      ticketMayFollow?: true;
     }
   | {
       outcome: 'deduped';
@@ -1394,7 +1396,11 @@ export async function processInboundEmailInApp(
       diagnostics.ownerReply = { eligible: false, failedGate };
       diagnostics.threading.failureReason = 'self_notification';
     }
-    return withDiagnostics({ outcome: 'skipped', reason: 'self_notification' }, diagnostics);
+    return withDiagnostics({
+      outcome: 'skipped',
+      reason: 'self_notification',
+      ...(failedGate === 'no_ticket_match' ? { ticketMayFollow: true as const } : {}),
+    }, diagnostics);
   };
 
   // A message from the connected mailbox's own address is one of our notifications, another

@@ -44,6 +44,7 @@ import {
   readStagedSourceMime,
 } from './inboundEmailSourceStager';
 import { processInboundEmailInApp } from './processInboundEmailInApp';
+import { nextTicketWaitMs } from './ownerReplyTicketWait';
 import { resolveInboundAuthTrust } from './inboundAuthTrust';
 import { withContactDkimEvidence } from '../../lib/email/contactDkimEvidence';
 import { readMailboxOriginEvidence } from '../../lib/email/mailboxOrigin';
@@ -303,6 +304,9 @@ export async function processInboundInbox(
   if (commitResult.terminalReplay === true) {
     return storedOutcomeDisposition(commitResult.inbox);
   }
+  if (commitResult.kind === 'waiting') {
+    return { disposition: 'defer', untilIso: commitResult.untilIso, reason: 'waiting_for_ticket' };
+  }
   // Recorded only after the durable transaction committed, so a rollback can
   // never over-count. Terminal replays were already counted on first commit.
   // LEVERAGE: pattern inbound-message-outcome-metric — same shape in unifiedInboundEmailQueueJobProcessor.ts
@@ -338,9 +342,15 @@ interface CommitResult {
   error?: string;
 }
 
+/** A mailbox owner's reply was put aside because its ticket may still be on its way. */
+interface WaitingResult {
+  kind: 'waiting';
+  untilIso: string;
+}
+
 type CoreCommitResult =
   | { terminalReplay: true; inbox: InboundEmailInboxRecord }
-  | { terminalReplay: false; kind: CommitResult['kind']; ticketId?: string; commentId?: string; reason?: string; error?: string };
+  | ({ terminalReplay: false } & (CommitResult | WaitingResult));
 
 async function runCommitPhase(params: {
   tenantId: string;
@@ -351,7 +361,7 @@ async function runCommitPhase(params: {
   inbox: InboundEmailInboxRecord;
   emailData: Parameters<typeof processInboundEmailInApp>[0]['emailData'];
   inboundAuthTrust: Parameters<typeof processInboundEmailInApp>[0]['inboundAuthTrust'];
-}): Promise<CommitResult> {
+}): Promise<CommitResult | WaitingResult> {
   const { trx, inbox, emailData } = params;
   const tenantId = params.tenantId;
   const providerId = inbox.provider_id;
@@ -453,6 +463,26 @@ async function runCommitPhase(params: {
       return { kind: 'replied', ticketId: result.ticketId, commentId: result.commentId };
     }
     case 'skipped': {
+      // Every claim counts as an attempt, so earlier attempts use up the waits. A row at the cap
+      // could never be claimed again: it ends as a skip instead of being dead-lettered.
+      const waitMs = result.ticketMayFollow && inbox.attempt_count < getDurableMaxAttempts()
+        ? nextTicketWaitMs(inbox.attempt_count - 1)
+        : null;
+      if (waitMs !== null) {
+        const until = new Date(Date.now() + waitMs);
+        const waiting = await transitionInbox(trx, {
+          tenant: tenantId,
+          inbox_id: params.inboxId,
+          token: String(inbox.lease_token),
+          version: Number(inbox.lease_version),
+          owner: params.owner,
+          status: 'retryable_failed',
+          nextAttemptAt: until,
+          errorDetails: { phase: 'commit', waitingForTicket: true },
+        });
+        if (!waiting) throw new Error('inbox_terminal_write_fence_lost');
+        return { kind: 'waiting', untilIso: until.toISOString() };
+      }
       const written = await transitionInbox(trx, {
         tenant: tenantId,
         inbox_id: params.inboxId,

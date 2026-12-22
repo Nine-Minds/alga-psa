@@ -894,7 +894,11 @@ describe('processInboundEmailInApp', () => {
 
     it('skips a reply that matches no ticket', async () => {
       findTicketByEmailThreadMock.mockResolvedValue(null);
-      expectSkipped(await run(ownerReply()), 'no_ticket_match');
+      const result = await run(ownerReply());
+      expectSkipped(result, 'no_ticket_match');
+      // The only skip the queue looks at again: the ticket may still be on its way.
+      expect(result).toMatchObject({ ticketMayFollow: true });
+      expect(await run(ownerReply({ subject: 'Fwd: Printer is down' }))).not.toHaveProperty('ticketMayFollow');
     });
 
     it.each([
