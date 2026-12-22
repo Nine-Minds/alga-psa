@@ -77,7 +77,7 @@ export const UNCARRIED_DETAILS: Partial<Record<AmpEntityType, { table: string; d
     start_date: ['start_date'], team: ['assigned_team_id'], additional_fields: ['task_type_key', 'description_rich_text'],
   } },
   time_sheets: { table: 'time_sheets', details: { additional_fields: ['approved_by'] } },
-  calendar_entries: { table: 'schedule_entries', details: { additional_fields: ['is_all_day', 'calendar_id'] } },
+  calendar_entries: { table: 'schedule_entries', details: { work_link: ['work_item_type'], additional_fields: ['is_all_day', 'calendar_id'] } },
   interactions: { table: 'interactions', details: { additional_fields: ['duration', 'status_id', 'tags', 'opportunity_id'] } },
   appointments: { table: 'appointment_requests', details: { additional_fields: [
     'approved_by_user_id', 'approved_at', 'declined_reason', 'requester_phone', 'preferred_assigned_user_id', 'company_name'] } },
@@ -112,6 +112,8 @@ export const UNCARRIED_DETAILS: Partial<Record<AmpEntityType, { table: string; d
 const REMAINDERS: Readonly<Record<string, string>> = {
   'comments.publish_state': "publish_state = 'scheduled'",
   'clients.properties': "jsonb_strip_nulls(properties::jsonb - 'phone') not in ('{}'::jsonb, 'null'::jsonb)",
+  // Tickets and project tasks are linked by an AMP reference; an ad-hoc entry has nothing to link.
+  'schedule_entries.work_item_type': "work_item_id is not null and lower(work_item_type) not in ('ticket', 'project_task', 'project task', 'ad_hoc')",
   'tickets.attributes': "jsonb_strip_nulls(attributes::jsonb - 'description' - 'source_category') not in ('{}'::jsonb, 'null'::jsonb)",
 };
 

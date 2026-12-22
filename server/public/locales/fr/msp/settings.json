@@ -2846,7 +2846,8 @@
         "custom_field_values": "valeurs des champs personnalisés",
         "line_images": "images",
         "catalog_information": "informations de fabricant, de fournisseur, de code-barres et de licence",
-        "record_links": "certains liens vers d’autres enregistrements"
+        "record_links": "certains liens vers d’autres enregistrements",
+        "work_link": "lien vers l’interaction, la demande de rendez-vous ou l’étape d’opportunité correspondante"
       },
       "limits": {
         "packageBytes": "Les fichiers de ce locataire totalisent {{actual}} octets, plus que les {{value}} octets qu’un paquet peut contenir.",

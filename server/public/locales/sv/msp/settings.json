@@ -2846,7 +2846,8 @@
         "custom_field_values": "värden i anpassade fält",
         "line_images": "bilder",
         "catalog_information": "uppgifter om tillverkare, leverantör, streckkod och licens",
-        "record_links": "vissa länkar till andra poster"
+        "record_links": "vissa länkar till andra poster",
+        "work_link": "koppling till den interaktion, mötesförfrågan eller det affärsmöjlighetssteg de hör till"
       },
       "limits": {
         "packageBytes": "Filerna i organisationen uppgår till {{actual}} byte, mer än de {{value}} byte ett paket får innehålla.",

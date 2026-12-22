@@ -2856,7 +2856,8 @@
         "custom_field_values": "wartości pól niestandardowych",
         "line_images": "obrazy",
         "catalog_information": "informacje o producencie, dostawcy, kodzie kreskowym i licencji",
-        "record_links": "niektóre powiązania z innymi rekordami"
+        "record_links": "niektóre powiązania z innymi rekordami",
+        "work_link": "powiązanie z interakcją, prośbą o spotkanie lub krokiem szansy sprzedaży, do których należą"
       },
       "limits": {
         "packageBytes": "Pliki tej organizacji zajmują {{actual}} bajtów, więcej niż {{value}} bajtów, które może pomieścić jeden pakiet.",

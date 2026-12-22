@@ -2846,7 +2846,8 @@
         "custom_field_values": "waarden van aangepaste velden",
         "line_images": "afbeeldingen",
         "catalog_information": "gegevens over fabrikant, leverancier, barcode en licentie",
-        "record_links": "enkele koppelingen met andere records"
+        "record_links": "enkele koppelingen met andere records",
+        "work_link": "koppeling met de interactie, afspraakaanvraag of verkoopkansstap waar ze bij horen"
       },
       "limits": {
         "packageBytes": "De bestanden van deze tenant zijn samen {{actual}} bytes, meer dan de {{value}} bytes die één pakket mag bevatten.",

@@ -2846,7 +2846,8 @@
         "custom_field_values": "Werte benutzerdefinierter Felder",
         "line_images": "Bilder",
         "catalog_information": "Angaben zu Hersteller, Lieferant, Barcode und Lizenz",
-        "record_links": "einige Verknüpfungen mit anderen Datensätzen"
+        "record_links": "einige Verknüpfungen mit anderen Datensätzen",
+        "work_link": "Verknüpfung mit der zugehörigen Interaktion, Terminanfrage oder dem Verkaufschancen-Schritt"
       },
       "limits": {
         "packageBytes": "Die Dateien dieses Mandanten umfassen {{actual}} Bytes, mehr als die {{value}} Bytes, die ein Paket aufnehmen kann.",

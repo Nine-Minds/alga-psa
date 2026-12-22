@@ -2846,7 +2846,8 @@
         "custom_field_values": "valori dei campi personalizzati",
         "line_images": "immagini",
         "catalog_information": "informazioni su produttore, fornitore, codice a barre e licenza",
-        "record_links": "alcuni collegamenti ad altri record"
+        "record_links": "alcuni collegamenti ad altri record",
+        "work_link": "collegamento all’interazione, alla richiesta di appuntamento o al passaggio dell’opportunità a cui appartengono"
       },
       "limits": {
         "packageBytes": "I file di questo tenant ammontano a {{actual}} byte, più dei {{value}} byte che un pacchetto può contenere.",

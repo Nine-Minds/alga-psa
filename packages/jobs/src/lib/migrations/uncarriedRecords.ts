@@ -170,6 +170,7 @@ export const UNCARRIED_DETAIL_LABELS = {
   settings: 'display settings and defaults',
   conditions: 'conditions',
   opportunity: 'linked opportunity',
+  work_link: 'link to the interaction, appointment request or opportunity step they belong to',
   additional_fields: 'additional fields',
 } as const;
 export type UncarriedDetail = keyof typeof UNCARRIED_DETAIL_LABELS;

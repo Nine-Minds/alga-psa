@@ -2846,7 +2846,8 @@
         "custom_field_values": "valores de campos personalizados",
         "line_images": "imagens",
         "catalog_information": "informações de fabricante, fornecedor, código de barras e licença",
-        "record_links": "alguns vínculos com outros registros"
+        "record_links": "alguns vínculos com outros registros",
+        "work_link": "vínculo com a interação, a solicitação de agendamento ou a etapa da oportunidade a que pertencem"
       },
       "limits": {
         "packageBytes": "Os arquivos deste inquilino somam {{actual}} bytes, mais do que os {{value}} bytes que um pacote pode conter.",

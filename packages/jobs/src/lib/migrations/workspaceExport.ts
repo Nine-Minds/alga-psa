@@ -573,10 +573,14 @@ export async function exportWorkspaceRecords(
     }
     output[entity] = [...(output[entity] ?? []), restored];
   }
-  const sheets = new Set((output.time_records ?? []).map(row => row.sheet_package_record_id).filter(Boolean));
-  output.time_sheets = (output.time_sheets ?? []).filter(row => sheets.has(row.package_record_id));
-  const periods = new Set(output.time_sheets.map(row => row.period_package_record_id));
-  output.time_periods = (output.time_periods ?? []).filter(row => periods.has(row.package_record_id));
+  // The co-managed package only has the sheets and periods its time records need. A tenant's own
+  // export has all of them: a period set up ahead, or a sheet without time, is its data too.
+  if (!profile.includeBilling) {
+    const sheets = new Set((output.time_records ?? []).map(row => row.sheet_package_record_id).filter(Boolean));
+    output.time_sheets = (output.time_sheets ?? []).filter(row => sheets.has(row.package_record_id));
+    const periods = new Set(output.time_sheets.map(row => row.period_package_record_id));
+    output.time_periods = (output.time_periods ?? []).filter(row => periods.has(row.package_record_id));
+  }
 
   // A filed invoice, quote or contract travels with its record. Without the billing
   // domain it stays behind, and so do private, draft and unclassified files.

@@ -2846,7 +2846,8 @@
         "custom_field_values": "custom field values",
         "line_images": "pictures",
         "catalog_information": "manufacturer, vendor, barcode and license information",
-        "record_links": "some links to other records"
+        "record_links": "some links to other records",
+        "work_link": "link to the interaction, appointment request or opportunity step they belong to"
       },
       "limits": {
         "packageBytes": "The files in this tenant total {{actual}} bytes, more than the {{value}} bytes one package may hold.",

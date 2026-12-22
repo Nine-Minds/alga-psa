@@ -2846,7 +2846,8 @@
         "custom_field_values": "waardes van pasgemaakte velde",
         "line_images": "prente",
         "catalog_information": "vervaardiger-, verskaffer-, strepieskode- en lisensie-inligting",
-        "record_links": "sommige skakels na ander rekords"
+        "record_links": "sommige skakels na ander rekords",
+        "work_link": "skakel na die interaksie, afspraakversoek of geleentheidstap waaraan hulle behoort"
       },
       "limits": {
         "packageBytes": "Die lêers in hierdie huurder kom op {{actual}} grepe te staan, meer as die {{value}} grepe wat een pakket mag hou.",
