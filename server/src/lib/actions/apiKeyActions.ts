@@ -65,12 +65,26 @@ async function isTenantAdmin(userId: string): Promise<boolean> {
   return userRoles.some((role: IRole) => role.role_name.toLowerCase() === 'admin');
 }
 
-async function requireTenantAdmin(userId: string): Promise<ActionPermissionError | null> {
+async function requireTenantAdminPermission(userId: string): Promise<ActionPermissionError | null> {
   if (await isTenantAdmin(userId)) {
     return null;
   }
 
   return permissionError('Permission denied: Admin access required', 'msp/profile:errors.permissions.adminRequired');
+}
+
+/** Users may only deactivate keys they own; another user's key reads as not found. */
+async function requireOwnApiKeyPermission(
+  userId: string,
+  tenant: string,
+  apiKeyId: string,
+): Promise<ActionMessageError | null> {
+  const apiKeys = await ApiKeyService.listUserApiKeys(userId, tenant);
+  if (apiKeys.some(key => key.api_key_id === apiKeyId)) {
+    return null;
+  }
+
+  return actionError('API key not found.', 'msp/profile:errors.apiKeys.notFound');
 }
 
 /**
@@ -161,12 +175,9 @@ export const deactivateApiKey = withAuth(async (
     return clientError;
   }
 
-  // Verify the API key exists and belongs to the user
-  const apiKeys = await ApiKeyService.listUserApiKeys(user.user_id, tenant);
-  const keyExists = apiKeys.some(key => key.api_key_id === apiKeyId);
-
-  if (!keyExists) {
-    return actionError('API key not found.', 'msp/profile:errors.apiKeys.notFound');
+  const ownershipError = await requireOwnApiKeyPermission(user.user_id, tenant, apiKeyId);
+  if (ownershipError) {
+    return ownershipError;
   }
 
   await ApiKeyService.deactivateApiKey(apiKeyId, tenant);
@@ -189,7 +200,7 @@ export const adminListApiKeys = withAuth(async (
   }
 
   // Check if user has admin role
-  const adminError = await requireTenantAdmin(user.user_id);
+  const adminError = await requireTenantAdminPermission(user.user_id);
   if (adminError) {
     return adminError;
   }
@@ -229,7 +240,7 @@ export const adminDeactivateApiKey = withAuth(async (
   }
 
   // Check if user has admin role
-  const adminError = await requireTenantAdmin(user.user_id);
+  const adminError = await requireTenantAdminPermission(user.user_id);
   if (adminError) {
     return adminError;
   }
