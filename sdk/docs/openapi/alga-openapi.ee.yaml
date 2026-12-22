@@ -52981,7 +52981,8 @@ paths:
         besides the billing recipient. email is the address the copy goes to
         now. status is "skipped", with a skip_reason, for a recipient that
         cannot be sent to at the moment, such as an inactive contact. Billing
-        profiles without a list of their own use this one.
+        profiles without a list of their own use this one. Requires client:read
+        and billing:read.
       tags:
         - Clients
       security:
@@ -53045,8 +53046,8 @@ paths:
               schema:
                 $ref: "#/components/schemas/InvoiceCopyRecipientsApiError"
         "403":
-          description: "Permission denied for client read. ACT_AS_NOT_ALLOWED: the service
-            principal is not allowed to act as users."
+          description: "client:read or billing:read permission denied. ACT_AS_NOT_ALLOWED:
+            the service principal is not allowed to act as users."
           content:
             application/json:
               schema:
@@ -53090,7 +53091,8 @@ paths:
         besides the billing recipient. Replaces the whole list. Refused with
         400: more than 10 recipients, an invalid or repeated address, a contact
         of another client, or an address the contact does not have. Billing
-        profiles without a list of their own use this one."
+        profiles without a list of their own use this one. Requires
+        client:update and billing:update."
       tags:
         - Clients
       security:
@@ -53161,8 +53163,9 @@ paths:
               schema:
                 $ref: "#/components/schemas/InvoiceCopyRecipientsApiError"
         "403":
-          description: "Permission denied for client update. ACT_AS_NOT_ALLOWED: the
-            service principal is not allowed to act as users."
+          description: "client:update or billing:update permission denied.
+            ACT_AS_NOT_ALLOWED: the service principal is not allowed to act as
+            users."
           content:
             application/json:
               schema:
@@ -53210,6 +53213,7 @@ paths:
         now. status is "skipped", with a skip_reason, for a recipient that
         cannot be sent to at the moment, such as an inactive contact. An empty
         list with no_copies false means the profile uses the client's list.
+        Requires client:read and billing:read.
       tags:
         - Clients
       security:
@@ -53285,8 +53289,8 @@ paths:
               schema:
                 $ref: "#/components/schemas/InvoiceCopyRecipientsApiError"
         "403":
-          description: "Permission denied for client read. ACT_AS_NOT_ALLOWED: the service
-            principal is not allowed to act as users."
+          description: "client:read or billing:read permission denied. ACT_AS_NOT_ALLOWED:
+            the service principal is not allowed to act as users."
           content:
             application/json:
               schema:
@@ -53330,7 +53334,8 @@ paths:
         besides the billing recipient. Replaces the whole list. Refused with
         400: more than 10 recipients, an invalid or repeated address, a contact
         of another client, or an address the contact does not have. An empty
-        list with no_copies false means the profile uses the client's list."
+        list with no_copies false means the profile uses the client's list.
+        Requires client:update and billing:update."
       tags:
         - Clients
       security:
@@ -53413,8 +53418,9 @@ paths:
               schema:
                 $ref: "#/components/schemas/InvoiceCopyRecipientsApiError"
         "403":
-          description: "Permission denied for client update. ACT_AS_NOT_ALLOWED: the
-            service principal is not allowed to act as users."
+          description: "client:update or billing:update permission denied.
+            ACT_AS_NOT_ALLOWED: the service principal is not allowed to act as
+            users."
           content:
             application/json:
               schema:

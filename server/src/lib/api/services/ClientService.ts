@@ -1602,7 +1602,7 @@ export class ClientService extends BaseService<IClient> {
 
   /** Who gets a copy of the client's invoices: the client's own list, as stored. */
   async getInvoiceCopyRecipients(clientId: string, context: ServiceContext): Promise<InvoiceCopyRecipientsResponse> {
-    return this.withCopyRecipientList(clientId, null, context, async (trx) =>
+    return this.withCopyRecipientList('read', clientId, null, context, async (trx) =>
       listInvoiceCopyRecipients(trx, context.tenant, { clientId }));
   }
 
@@ -1612,7 +1612,7 @@ export class ClientService extends BaseService<IClient> {
     recipients: InvoiceCopyRecipientInput[],
     context: ServiceContext
   ): Promise<InvoiceCopyRecipientsResponse> {
-    return this.withCopyRecipientList(clientId, null, context, async (trx) =>
+    return this.withCopyRecipientList('update', clientId, null, context, async (trx) =>
       replaceInvoiceCopyRecipients(trx, context.tenant, {
         clientId, rows: recipients, actorUserId: context.userId,
       }));
@@ -1625,7 +1625,7 @@ export class ClientService extends BaseService<IClient> {
     context: ServiceContext
   ): Promise<BillingProfileInvoiceCopyRecipientsResponse> {
     let noCopies = false;
-    const list = await this.withCopyRecipientList(clientId, billingProfileId, context, async (trx) => {
+    const list = await this.withCopyRecipientList('read', clientId, billingProfileId, context, async (trx) => {
       const profile = await tenantDb(trx, context.tenant).table('client_billing_profiles')
         .where({ billing_profile_id: billingProfileId, client_id: clientId })
         .first('no_invoice_copies');
@@ -1643,15 +1643,20 @@ export class ClientService extends BaseService<IClient> {
     context: ServiceContext
   ): Promise<BillingProfileInvoiceCopyRecipientsResponse> {
     const noCopies = input.no_copies ?? false;
-    const list = await this.withCopyRecipientList(clientId, billingProfileId, context, async (trx) =>
+    const list = await this.withCopyRecipientList('update', clientId, billingProfileId, context, async (trx) =>
       replaceInvoiceCopyRecipients(trx, context.tenant, {
         clientId, billingProfileId, rows: input.recipients, noCopies, actorUserId: context.userId,
       }));
     return { ...list, no_copies: noCopies };
   }
 
-  /** Scope and ownership checks, one transaction, and the shared model's refusals as API errors. */
+  /**
+   * Billing permission, scope and ownership checks, one transaction, and the shared model's refusals as
+   * API errors. The lists are billing data like `billing_contact_id` and `billing_email`, so they need
+   * the same billing permission on top of the client permission the controller checks.
+   */
   private async withCopyRecipientList(
+    access: 'read' | 'update',
     clientId: string,
     billingProfileId: string | null,
     context: ServiceContext,
@@ -1660,6 +1665,12 @@ export class ClientService extends BaseService<IClient> {
     const { knex } = await this.getKnex();
     try {
       const rows = await withTransaction(knex, async (trx) => {
+        const allowed = access === 'read'
+          ? await this.clientBillingVisible(context, trx)
+          : await this.clientBillingWritable(context, trx);
+        if (!allowed) {
+          throw new ForbiddenError(`Permission denied: Cannot ${access} invoice copy recipients without billing:${access}`);
+        }
         if (billingProfileId) {
           await this.assertProfileBelongsToClient(trx, clientId, billingProfileId, context);
         } else {

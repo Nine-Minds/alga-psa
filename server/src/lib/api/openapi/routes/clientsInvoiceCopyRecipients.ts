@@ -84,12 +84,13 @@ export function registerClientInvoiceCopyRecipientRoutes(registry: ApiOpenApiReg
   for (const scope of scopes) {
     for (const method of ['get', 'put'] as const) {
       const isRead = method === 'get';
+      const action = isRead ? 'read' : 'update';
       registry.registerRoute({
         method,
         path: scope.path,
         summary: `${isRead ? 'List' : 'Replace'} ${scope.whose} invoice copy recipients`,
         description:
-          `People who get a copy (Cc) of invoice emails and payment receipts, besides the billing recipient. ${isRead ? rowHelp : writeHelp} ${scope.note}`,
+          `People who get a copy (Cc) of invoice emails and payment receipts, besides the billing recipient. ${isRead ? rowHelp : writeHelp} ${scope.note} Requires client:${action} and billing:${action}.`,
         tags: ['Clients'],
         security: [{ ApiKeyAuth: [] }],
         request: { params: scope.params, ...(isRead ? {} : { body: { schema: scope.body } }) },
@@ -97,11 +98,11 @@ export function registerClientInvoiceCopyRecipientRoutes(registry: ApiOpenApiReg
           200: { description: `Invoice copy recipients ${isRead ? 'returned' : 'replaced'}.`, schema: scope.envelope },
           400: { description: isRead ? 'Invalid id format.' : 'Invalid id format, or a list that is refused.', schema: ApiError },
           401: { description: 'API key missing/invalid or key user not found.', schema: ApiError },
-          403: { description: `Permission denied for client ${isRead ? 'read' : 'update'}.`, schema: ApiError },
+          403: { description: `client:${action} or billing:${action} permission denied.`, schema: ApiError },
           404: { description: scope.missing, schema: ApiError },
           500: { description: 'Unexpected invoice copy recipient failure.', schema: ApiError },
         },
-        extensions: { 'x-tenant-scoped': true, 'x-rbac-resource': 'client', 'x-rbac-action': isRead ? 'read' : 'update' },
+        extensions: { 'x-tenant-scoped': true, 'x-rbac-resource': 'client', 'x-rbac-action': action },
         edition: 'both',
       });
     }

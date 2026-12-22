@@ -14,7 +14,7 @@ A client can now have people who get a copy (Cc) of its invoice emails and payme
 - A billing profile without its own list uses the client's list. `no_copies: true` with an empty list turns copies off for the profile. Omitting `no_copies` means `false`.
 - A repeated or invalid address, a contact of another client, or an address the contact does not have returns `400` with a `code` in `details`, and the stored list is unchanged. The checks compare the address each entry resolves to, ignoring case.
 - `GET` returns the current address of each recipient, and `status: "skipped"` with a `skip_reason` for one that cannot be sent to at the moment, such as an inactive contact.
-- Reading requires `client:read`, changing requires `client:update`. A profile of another client returns `404`.
+- The lists are client billing data. Reading requires `client:read` and `billing:read`, changing requires `client:update` and `billing:update`; otherwise the request is refused with `403 FORBIDDEN`. A profile of another client returns `404`.
 - Billing profile responses include `no_invoice_copies`.
 
 ## 2026-12-19 — `POST /api/v1/invoices/manual` returns the full invoice, billed to the selected billing profile

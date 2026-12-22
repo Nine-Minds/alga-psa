@@ -17602,7 +17602,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/clients/{id}/invoice-copy-recipients",
     "displayName": "List client invoice copy recipients",
     "summary": "List client invoice copy recipients",
-    "description": "People who get a copy (Cc) of invoice emails and payment receipts, besides the billing recipient. email is the address the copy goes to now. status is \"skipped\", with a skip_reason, for a recipient that cannot be sent to at the moment, such as an inactive contact. Billing profiles without a list of their own use this one.",
+    "description": "People who get a copy (Cc) of invoice emails and payment receipts, besides the billing recipient. email is the address the copy goes to now. status is \"skipped\", with a skip_reason, for a recipient that cannot be sent to at the moment, such as an inactive contact. Billing profiles without a list of their own use this one. Requires client:read and billing:read.",
     "tags": [
       "Clients"
     ],
@@ -17642,7 +17642,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/clients/{id}/invoice-copy-recipients",
     "displayName": "Replace client invoice copy recipients",
     "summary": "Replace client invoice copy recipients",
-    "description": "People who get a copy (Cc) of invoice emails and payment receipts, besides the billing recipient. Replaces the whole list. Refused with 400: more than 10 recipients, an invalid or repeated address, a contact of another client, or an address the contact does not have. Billing profiles without a list of their own use this one.",
+    "description": "People who get a copy (Cc) of invoice emails and payment receipts, besides the billing recipient. Replaces the whole list. Refused with 400: more than 10 recipients, an invalid or repeated address, a contact of another client, or an address the contact does not have. Billing profiles without a list of their own use this one. Requires client:update and billing:update.",
     "tags": [
       "Clients"
     ],
@@ -17725,7 +17725,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/clients/{id}/billing-profiles/{profileId}/invoice-copy-recipients",
     "displayName": "List billing profile invoice copy recipients",
     "summary": "List billing profile invoice copy recipients",
-    "description": "People who get a copy (Cc) of invoice emails and payment receipts, besides the billing recipient. email is the address the copy goes to now. status is \"skipped\", with a skip_reason, for a recipient that cannot be sent to at the moment, such as an inactive contact. An empty list with no_copies false means the profile uses the client's list.",
+    "description": "People who get a copy (Cc) of invoice emails and payment receipts, besides the billing recipient. email is the address the copy goes to now. status is \"skipped\", with a skip_reason, for a recipient that cannot be sent to at the moment, such as an inactive contact. An empty list with no_copies false means the profile uses the client's list. Requires client:read and billing:read.",
     "tags": [
       "Clients"
     ],
@@ -17776,7 +17776,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/clients/{id}/billing-profiles/{profileId}/invoice-copy-recipients",
     "displayName": "Replace billing profile invoice copy recipients",
     "summary": "Replace billing profile invoice copy recipients",
-    "description": "People who get a copy (Cc) of invoice emails and payment receipts, besides the billing recipient. Replaces the whole list. Refused with 400: more than 10 recipients, an invalid or repeated address, a contact of another client, or an address the contact does not have. An empty list with no_copies false means the profile uses the client's list.",
+    "description": "People who get a copy (Cc) of invoice emails and payment receipts, besides the billing recipient. Replaces the whole list. Refused with 400: more than 10 recipients, an invalid or repeated address, a contact of another client, or an address the contact does not have. An empty list with no_copies false means the profile uses the client's list. Requires client:update and billing:update.",
     "tags": [
       "Clients"
     ],

@@ -169,7 +169,8 @@ const BillingConfiguration: React.FC<BillingConfigurationProps> = ({ client, onS
                     ?? await getInvoiceCopyRecipients({ clientId: client.client_id });
                 if (cancelled) return;
                 if (isReturnedActionError(loaded)) {
-                    handleError(loaded);
+                    // Without billing:read the list is left out, like the client's other billing fields.
+                    if (!isActionPermissionError(loaded)) handleError(loaded);
                     return;
                 }
                 setCopyRecipients(loaded);

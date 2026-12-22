@@ -2,6 +2,7 @@
 
 import type { Knex } from 'knex';
 import { withAuth } from '@alga-psa/auth';
+import { CLIENT_BILLING_PERMISSION } from '@alga-psa/auth/lib/clientBillingProjection';
 import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
 import { createTenantKnex, withTransaction } from '@alga-psa/db';
 import {
@@ -63,7 +64,10 @@ async function assertClientInScope(knex: Knex, tenant: string, user: IUserWithRo
   }
 }
 
-/** The client's list, or one billing profile's own list. Nothing here is inherited. */
+/**
+ * The client's list, or one billing profile's own list. Nothing here is inherited. Needs `billing:read`
+ * besides `client:read`, like the billing contact and billing email of a client.
+ */
 export const getInvoiceCopyRecipients = withAuth(async (
   user,
   { tenant },
@@ -71,6 +75,10 @@ export const getInvoiceCopyRecipients = withAuth(async (
 ): Promise<InvoiceCopyRecipientsState | InvoiceCopyRecipientActionError> => {
   try {
     await assertMspPermission(user, 'client', 'read', 'Permission denied: Cannot read invoice copy recipients');
+    await assertMspPermission(
+      user, CLIENT_BILLING_PERMISSION.resource, CLIENT_BILLING_PERMISSION.action,
+      'Permission denied: Cannot read invoice copy recipients',
+    );
     const { knex } = await createTenantKnex();
     await assertClientInScope(knex, tenant, user as IUserWithRoles, input.clientId);
     return await withTransaction(knex, async (trx: Knex.Transaction) => {

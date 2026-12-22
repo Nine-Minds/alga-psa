@@ -1,6 +1,6 @@
 /**
- * REST invoice copy recipients: the controller's permission, id and body checks, and the OpenAPI routes.
- * What the lists do against a real schema is covered in invoiceCopyRecipients.integration.test.ts.
+ * REST invoice copy recipients: the controller's client permission, id and body checks, and the OpenAPI
+ * routes. The service's billing permission and what the lists do against a real schema are covered in invoiceCopyRecipients.integration.test.ts.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
@@ -95,7 +95,7 @@ describe('invoice copy recipients controller', () => {
 });
 
 describe('invoice copy recipients OpenAPI', () => {
-  it('documents GET and PUT for both scopes under the client permission', () => {
+  it('documents GET and PUT for both scopes with the client and billing permissions they need', () => {
     const doc = buildBaseRegistry().buildDocument({ title: 't', version: 'test', edition: 'ee' }) as any;
     for (const path of [
       '/api/v1/clients/{id}/invoice-copy-recipients',
@@ -105,6 +105,9 @@ describe('invoice copy recipients OpenAPI', () => {
       expect(doc.paths[path].get.extensions['x-rbac-resource']).toBe('client');
       expect(doc.paths[path].get.extensions['x-rbac-action']).toBe('read');
       expect(doc.paths[path].put.extensions['x-rbac-action']).toBe('update');
+      for (const [method, action] of [['get', 'read'], ['put', 'update']]) {
+        expect(doc.paths[path][method].description).toContain(`Requires client:${action} and billing:${action}.`);
+      }
       expect(doc.paths[path].put.requestBody).toBeTruthy();
       expect(Object.keys(doc.paths[path].put.responses)).toEqual(expect.arrayContaining(['200', '400', '401', '403', '404']));
     }
