@@ -2846,7 +2846,8 @@
         "line_images": "pictures",
         "catalog_information": "manufacturer, vendor, barcode and license information",
         "record_links": "some links to other records",
-        "work_link": "link to the interaction, appointment request or opportunity step they belong to"
+        "work_link": "link to the interaction, appointment request or opportunity step they belong to",
+        "check_out": "link to the asset check-out or custody record"
       },
       "limits": {
         "packageBytes": "The files in this tenant total {{actual}} bytes, more than the {{value}} bytes one package may hold.",
@@ -3616,7 +3617,40 @@
         "project_billing_entries": "Project billing milestones",
         "project_billing_caps": "Project billing caps",
         "project_phase_rates": "Project phase rates",
-        "ticket_fixed_fees": "Fixed-fee ticket services"
+        "ticket_fixed_fees": "Fixed-fee ticket services",
+        "suppliers": "Vendors",
+        "supplier_items": "Vendor price list entries",
+        "inventory_locations": "Stock locations",
+        "inventory_settings": "Product stock settings",
+        "kit_components": "Kit components",
+        "inventory_levels": "Stock levels",
+        "inventory_units": "Serialized stock items",
+        "inventory_movements": "Stock movements",
+        "inventory_transfers": "Stock transfers",
+        "inventory_transfer_lines": "Stock transfer lines",
+        "inventory_counts": "Stock counts",
+        "inventory_count_lines": "Stock count lines",
+        "returns": "Vendor returns (RMA)",
+        "return_events": "Vendor return history",
+        "staging_lines": "Project staging items",
+        "staging_containers": "Project staging boxes",
+        "staging_container_items": "Contents of staging boxes",
+        "purchase_orders": "Purchase orders",
+        "purchase_order_lines": "Purchase order lines",
+        "purchase_order_costs": "Freight and other purchase costs",
+        "supplier_bills": "Vendor bills",
+        "supplier_bill_lines": "Vendor bill lines",
+        "sales_orders": "Sales orders",
+        "sales_order_lines": "Sales order lines",
+        "ticket_materials": "Ticket materials",
+        "project_materials": "Project materials",
+        "invoice_layouts": "Invoice layouts",
+        "invoice_layout_assignments": "Default invoice layouts",
+        "invoice_layout_sections": "Invoice layout sections",
+        "invoice_layout_blocks": "Invoice layout blocks",
+        "invoice_layout_rules": "Invoice layout rules",
+        "quote_layouts": "Quote layouts",
+        "quote_layout_assignments": "Default quote layouts"
       },
       "states": {
         "uploaded": "Uploaded",
@@ -3677,6 +3711,7 @@
         "ATTACHMENT_FILES_EXCLUDED": "Ticket attachment files are unavailable. Download the exclusion list for file names, sizes and tickets.",
         "AMP_23_REQUIRED": "This table requires AMP 2.3.0 or later.",
         "AMP_27_REQUIRED": "This table requires AMP 2.7.0 or later.",
+        "AMP_28_REQUIRED": "This table requires AMP 2.8.0 or later.",
         "CONTRACT_DATE_INVALID": "Use valid contract dates in YYYY-MM-DD format.",
         "CONTRACT_DATE_ORDER": "The contract ends before it starts.",
         "TIME_ENTRY_DURATION_INVALID": "The time entry duration must be a whole number of minutes from 0 to 2147483647.",
@@ -4057,6 +4092,19 @@
         "title": "Invoice totals, equal to the package",
         "currency": "Currency"
       },
+      "commerce": {
+        "title": "Stock, orders and materials, equal to the package",
+        "stock": "Items in stock: {{onHand}}. Reserved for orders: {{reserved}}. Set aside: {{held}}.",
+        "levelsOff": "Stock quantities that did not match their movement history in the exported workspace: {{number}}. They were copied as they were. To correct them, open Inventory > Stock and select “Rebuild stock caches”.",
+        "ordered": "Purchase orders",
+        "received": "Of which received",
+        "landedCosts": "Freight and other costs",
+        "billed": "Vendor bills",
+        "sold": "Sales orders",
+        "soldInvoiced": "Of which invoiced",
+        "materialsBilled": "Materials billed",
+        "materialsUnbilled": "Materials not billed"
+      },
       "adjustments": {
         "title": "Changed to fit this workspace",
         "clients": "Clients whose name is taken here were imported with “(imported)” after it: {{names}}.",
@@ -4104,6 +4152,7 @@
         "TRANSFER_ENTITY_UNSUPPORTED": "{{entity}}: a full import cannot take these records. Export the workspace again with this version.",
         "TRANSFER_DOMAIN_MISSING": "{{entity}}: this installation does not have this record type. Import into an installation of the same edition and version.",
         "TRANSFER_FIELDS_MISSING": "This installation is older than the package. Update it, then check again.",
+        "TRANSFER_LAYOUT_MISSING": "{{entity}}: some use a standard document layout that this installation does not have. Update this installation, or choose another layout in the exported workspace and export again.",
         "TRANSFER_STATEMENTS_UNREADABLE": "The package was changed after it was exported. Upload it exactly as it was downloaded."
       },
       "errors": {

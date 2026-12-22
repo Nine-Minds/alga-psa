@@ -236,6 +236,7 @@ const TenantImportPanel = ({ details, onStateChanged }: TenantImportPanelProps):
             </Section>
           )}
           <Money report={report} />
+          <Commerce report={report} />
           <GapList gaps={report.gaps} title={t('importExport.tenantImport.confirm.gaps', { defaultValue: 'What did not come across as it was' })}
             text={view.started ? t('importExport.tenantImport.confirm.acceptedBy', { defaultValue: 'Accepted by {{name}} on {{date}}.', name: view.started.by, date: when(view.started.at) }) : undefined} />
           <Adjustments report={report} />
@@ -439,39 +440,79 @@ const StopFindings = ({ stop }: { stop: TenantImportStop }): React.JSX.Element =
   );
 };
 
-const Money = ({ report }: { report: TenantImportReport }): React.JSX.Element | null => {
+const AmountsByCurrency = ({ amounts, columns }: { amounts: Record<string, Record<string, string>>; columns: ReadonlyArray<readonly [string, string]> }): React.JSX.Element => {
   const { t, i18n } = useTranslation('msp/settings');
-  const currencies = Object.entries(report.currencies);
-  if (!currencies.length) return null;
-  const columns = [
-    ['total', t('importExport.tenantImport.money.total', { defaultValue: 'Invoiced' })],
-    ['tax', t('importExport.tenantImport.money.tax', { defaultValue: 'Of which tax' })],
-    ['paid', t('importExport.tenantImport.money.paid', { defaultValue: 'Paid' })],
-    ['appliedCredit', t('importExport.tenantImport.money.credit', { defaultValue: 'Credit applied' })],
-    ['outstanding', t('importExport.tenantImport.money.outstanding', { defaultValue: 'Outstanding' })],
-  ] as const;
+  return (
+    <div className="overflow-x-auto rounded-md border border-border">
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead>{t('importExport.tenantImport.money.currency', { defaultValue: 'Currency' })}</TableHead>
+            {columns.map(([column, label]) => <TableHead key={column} className="text-right">{label}</TableHead>)}
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {Object.entries(amounts).map(([currency, totals]) => (
+            <TableRow key={currency}>
+              <TableCell>{currency}</TableCell>
+              {columns.map(([column]) => (
+                <TableCell key={column} className="text-right tabular-nums">{formatCurrencyFromMinorUnits(Number(totals[column]), i18n.language, currency)}</TableCell>
+              ))}
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </div>
+  );
+};
+
+const Money = ({ report }: { report: TenantImportReport }): React.JSX.Element | null => {
+  const { t } = useTranslation('msp/settings');
+  if (!Object.keys(report.currencies).length) return null;
   return (
     <Section title={t('importExport.tenantImport.money.title', { defaultValue: 'Invoice totals, equal to the package' })}>
-      <div className="overflow-x-auto rounded-md border border-border">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>{t('importExport.tenantImport.money.currency', { defaultValue: 'Currency' })}</TableHead>
-              {columns.map(([column, label]) => <TableHead key={column} className="text-right">{label}</TableHead>)}
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {currencies.map(([currency, totals]) => (
-              <TableRow key={currency}>
-                <TableCell>{currency}</TableCell>
-                {columns.map(([column]) => (
-                  <TableCell key={column} className="text-right tabular-nums">{formatCurrencyFromMinorUnits(Number(totals[column]), i18n.language, currency)}</TableCell>
-                ))}
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </div>
+      <AmountsByCurrency amounts={report.currencies} columns={[
+        ['total', t('importExport.tenantImport.money.total', { defaultValue: 'Invoiced' })],
+        ['tax', t('importExport.tenantImport.money.tax', { defaultValue: 'Of which tax' })],
+        ['paid', t('importExport.tenantImport.money.paid', { defaultValue: 'Paid' })],
+        ['appliedCredit', t('importExport.tenantImport.money.credit', { defaultValue: 'Credit applied' })],
+        ['outstanding', t('importExport.tenantImport.money.outstanding', { defaultValue: 'Outstanding' })],
+      ]} />
+    </Section>
+  );
+};
+
+/** What stock, orders, vendor bills and materials add up to. A level its own history does not explain is copied and said. */
+const Commerce = ({ report }: { report: TenantImportReport }): React.JSX.Element | null => {
+  const { t, i18n } = useTranslation('msp/settings');
+  if (!report.commerce) return null;
+  const { stock, money } = report.commerce, off = stock.levelsOffLedger.restored;
+  const quantity = (value: string) => formatMigrationCount(Number(value), i18n.language);
+  const stocked = [stock.onHand, stock.reserved, stock.held].some(value => value !== '0');
+  if (!stocked && !off && !Object.keys(money).length) return null;
+  return (
+    <Section title={t('importExport.tenantImport.commerce.title', { defaultValue: 'Stock, orders and materials, equal to the package' })}>
+      {stocked && (
+        <p className="text-sm">{t('importExport.tenantImport.commerce.stock', { defaultValue: 'Items in stock: {{onHand}}. Reserved for orders: {{reserved}}. Set aside: {{held}}.',
+          onHand: quantity(stock.onHand), reserved: quantity(stock.reserved), held: quantity(stock.held) })}</p>
+      )}
+      {off > 0 && (
+        <p className="text-sm">{t('importExport.tenantImport.commerce.levelsOff', {
+          defaultValue: 'Stock quantities that did not match their movement history in the exported workspace: {{number}}. They were copied as they were. To correct them, open Inventory > Stock and select “Rebuild stock caches”.',
+          number: formatMigrationCount(off, i18n.language) })}</p>
+      )}
+      {Object.keys(money).length > 0 && (
+        <AmountsByCurrency amounts={money} columns={[
+          ['ordered', t('importExport.tenantImport.commerce.ordered', { defaultValue: 'Purchase orders' })],
+          ['received', t('importExport.tenantImport.commerce.received', { defaultValue: 'Of which received' })],
+          ['landedCosts', t('importExport.tenantImport.commerce.landedCosts', { defaultValue: 'Freight and other costs' })],
+          ['billed', t('importExport.tenantImport.commerce.billed', { defaultValue: 'Vendor bills' })],
+          ['sold', t('importExport.tenantImport.commerce.sold', { defaultValue: 'Sales orders' })],
+          ['soldInvoiced', t('importExport.tenantImport.commerce.soldInvoiced', { defaultValue: 'Of which invoiced' })],
+          ['materialsBilled', t('importExport.tenantImport.commerce.materialsBilled', { defaultValue: 'Materials billed' })],
+          ['materialsUnbilled', t('importExport.tenantImport.commerce.materialsUnbilled', { defaultValue: 'Materials not billed' })],
+        ]} />
+      )}
     </Section>
   );
 };

@@ -2856,7 +2856,8 @@
         "line_images": "obrazy",
         "catalog_information": "informacje o producencie, dostawcy, kodzie kreskowym i licencji",
         "record_links": "niektóre powiązania z innymi rekordami",
-        "work_link": "powiązanie z interakcją, prośbą o spotkanie lub krokiem szansy sprzedaży, do których należą"
+        "work_link": "powiązanie z interakcją, prośbą o spotkanie lub krokiem szansy sprzedaży, do których należą",
+        "check_out": "powiązanie z wydaniem lub przechowaniem zasobu"
       },
       "limits": {
         "packageBytes": "Pliki tej organizacji zajmują {{actual}} bajtów, więcej niż {{value}} bajtów, które może pomieścić jeden pakiet.",
@@ -3634,7 +3635,40 @@
         "project_billing_entries": "Kamienie milowe rozliczeń projektów",
         "project_billing_caps": "Limity rozliczeń projektów",
         "project_phase_rates": "Stawki faz projektu",
-        "ticket_fixed_fees": "Usługi o stałej opłacie w zgłoszeniach"
+        "ticket_fixed_fees": "Usługi o stałej opłacie w zgłoszeniach",
+        "suppliers": "Dostawcy",
+        "supplier_items": "Pozycje cennika dostawców",
+        "inventory_locations": "Lokalizacje magazynowe",
+        "inventory_settings": "Ustawienia magazynowe produktów",
+        "kit_components": "Składniki zestawów",
+        "inventory_levels": "Stany magazynowe",
+        "inventory_units": "Pozycje magazynowe z numerem seryjnym",
+        "inventory_movements": "Ruchy magazynowe",
+        "inventory_transfers": "Transfery magazynowe",
+        "inventory_transfer_lines": "Pozycje transferów magazynowych",
+        "inventory_counts": "Inwentaryzacje",
+        "inventory_count_lines": "Pozycje inwentaryzacji",
+        "returns": "Zwroty do dostawców (RMA)",
+        "return_events": "Historia zwrotów do dostawców",
+        "staging_lines": "Pozycje przygotowane dla projektów",
+        "staging_containers": "Pudełka przygotowane dla projektów",
+        "staging_container_items": "Zawartość pudełek",
+        "purchase_orders": "Zamówienia zakupu",
+        "purchase_order_lines": "Pozycje zamówień zakupu",
+        "purchase_order_costs": "Transport i inne koszty zakupu",
+        "supplier_bills": "Faktury dostawców",
+        "supplier_bill_lines": "Pozycje faktur dostawców",
+        "sales_orders": "Zamówienia sprzedaży",
+        "sales_order_lines": "Pozycje zamówień sprzedaży",
+        "ticket_materials": "Materiały zgłoszeń",
+        "project_materials": "Materiały projektów",
+        "invoice_layouts": "Układy faktur",
+        "invoice_layout_assignments": "Domyślne układy faktur",
+        "invoice_layout_sections": "Sekcje układów faktur",
+        "invoice_layout_blocks": "Bloki układów faktur",
+        "invoice_layout_rules": "Reguły układów faktur",
+        "quote_layouts": "Układy ofert",
+        "quote_layout_assignments": "Domyślne układy ofert"
       },
       "states": {
         "uploaded": "Przesłano",
@@ -3695,6 +3729,7 @@
         "ATTACHMENT_FILES_EXCLUDED": "Pliki załączników do zgłoszeń są niedostępne. Pobierz listę wykluczeń z nazwami plików, rozmiarami i zgłoszeniami.",
         "AMP_23_REQUIRED": "Ta tabela wymaga AMP w wersji 2.3.0 lub nowszej.",
         "AMP_27_REQUIRED": "Ta tabela wymaga AMP w wersji 2.7.0 lub nowszej.",
+        "AMP_28_REQUIRED": "Ta tabela wymaga AMP w wersji 2.8.0 lub nowszej.",
         "CONTRACT_DATE_INVALID": "Użyj prawidłowych dat umowy w formacie YYYY-MM-DD.",
         "CONTRACT_DATE_ORDER": "Data zakończenia umowy jest wcześniejsza niż data jej rozpoczęcia.",
         "TIME_ENTRY_DURATION_INVALID": "Czas trwania wpisu musi być całkowitą liczbą minut od 0 do 2147483647.",
@@ -4075,6 +4110,19 @@
         "title": "Sumy faktur, zgodne z pakietem",
         "currency": "Waluta"
       },
+      "commerce": {
+        "title": "Zapasy, zamówienia i materiały, zgodne z pakietem",
+        "stock": "Pozycje w magazynie: {{onHand}}. Zarezerwowane dla zamówień: {{reserved}}. Odłożone: {{held}}.",
+        "levelsOff": "Ilości magazynowe, które w eksportowanym obszarze roboczym nie zgadzały się z historią ruchów: {{number}}. Skopiowano je bez zmian. Aby je poprawić, otwórz zapas w module magazynowym i wybierz „Przebuduj pamięci podręczne zapasu”.",
+        "ordered": "Zamówienia zakupu",
+        "received": "W tym przyjęte",
+        "landedCosts": "Transport i inne koszty",
+        "billed": "Faktury dostawców",
+        "sold": "Zamówienia sprzedaży",
+        "soldInvoiced": "W tym zafakturowane",
+        "materialsBilled": "Materiały zafakturowane",
+        "materialsUnbilled": "Materiały niezafakturowane"
+      },
       "adjustments": {
         "title": "Zmienione, aby pasowało do tego obszaru roboczego",
         "clients": "Klienci, których nazwa jest tu już zajęta, zostali zaimportowani z dopiskiem „(imported)”: {{names}}.",
@@ -4122,6 +4170,7 @@
         "TRANSFER_ENTITY_UNSUPPORTED": "{{entity}}: pełny import nie obejmuje tych rekordów. Wyeksportuj obszar roboczy ponownie w tej wersji.",
         "TRANSFER_DOMAIN_MISSING": "{{entity}}: ta instalacja nie ma tego typu rekordu. Zaimportuj do instalacji o tej samej edycji i wersji.",
         "TRANSFER_FIELDS_MISSING": "Ta instalacja jest starsza niż pakiet. Zaktualizuj ją, a potem sprawdź ponownie.",
+        "TRANSFER_LAYOUT_MISSING": "{{entity}}: niektóre używają standardowego układu dokumentu, którego ta instalacja nie ma. Zaktualizuj tę instalację albo wybierz inny układ w eksportowanym obszarze roboczym i wyeksportuj ponownie.",
         "TRANSFER_STATEMENTS_UNREADABLE": "Pakiet zmieniono po eksporcie. Prześlij go dokładnie w takiej postaci, w jakiej został pobrany."
       },
       "errors": {

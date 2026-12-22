@@ -2846,7 +2846,8 @@
         "line_images": "imagens",
         "catalog_information": "informações de fabricante, fornecedor, código de barras e licença",
         "record_links": "alguns vínculos com outros registros",
-        "work_link": "vínculo com a interação, a solicitação de agendamento ou a etapa da oportunidade a que pertencem"
+        "work_link": "vínculo com a interação, a solicitação de agendamento ou a etapa da oportunidade a que pertencem",
+        "check_out": "vínculo com o empréstimo ou a custódia do ativo"
       },
       "limits": {
         "packageBytes": "Os arquivos deste inquilino somam {{actual}} bytes, mais do que os {{value}} bytes que um pacote pode conter.",
@@ -3616,7 +3617,40 @@
         "project_billing_entries": "Marcos de faturamento de projetos",
         "project_billing_caps": "Limites de faturamento de projetos",
         "project_phase_rates": "Taxas por fase do projeto",
-        "ticket_fixed_fees": "Serviços de valor fixo em tickets"
+        "ticket_fixed_fees": "Serviços de valor fixo em tickets",
+        "suppliers": "Fornecedores",
+        "supplier_items": "Itens da lista de preços de fornecedores",
+        "inventory_locations": "Locais de estoque",
+        "inventory_settings": "Configurações de estoque dos produtos",
+        "kit_components": "Componentes de kits",
+        "inventory_levels": "Níveis de estoque",
+        "inventory_units": "Itens em estoque com número de série",
+        "inventory_movements": "Movimentações de estoque",
+        "inventory_transfers": "Transferências de estoque",
+        "inventory_transfer_lines": "Linhas de transferências de estoque",
+        "inventory_counts": "Contagens de estoque",
+        "inventory_count_lines": "Linhas de contagens de estoque",
+        "returns": "Devoluções a fornecedores (RMA)",
+        "return_events": "Histórico de devoluções a fornecedores",
+        "staging_lines": "Itens preparados para projetos",
+        "staging_containers": "Caixas preparadas para projetos",
+        "staging_container_items": "Conteúdo das caixas",
+        "purchase_orders": "Pedidos de compra",
+        "purchase_order_lines": "Linhas de pedidos de compra",
+        "purchase_order_costs": "Frete e outros custos de compra",
+        "supplier_bills": "Faturas de fornecedores",
+        "supplier_bill_lines": "Linhas de faturas de fornecedores",
+        "sales_orders": "Pedidos de venda",
+        "sales_order_lines": "Linhas de pedidos de venda",
+        "ticket_materials": "Materiais de tickets",
+        "project_materials": "Materiais de projetos",
+        "invoice_layouts": "Layouts de faturas",
+        "invoice_layout_assignments": "Layouts padrão de faturas",
+        "invoice_layout_sections": "Seções de layouts de faturas",
+        "invoice_layout_blocks": "Blocos de layouts de faturas",
+        "invoice_layout_rules": "Regras de layouts de faturas",
+        "quote_layouts": "Layouts de orçamentos",
+        "quote_layout_assignments": "Layouts padrão de orçamentos"
       },
       "states": {
         "uploaded": "Enviado",
@@ -3677,6 +3711,7 @@
         "ATTACHMENT_FILES_EXCLUDED": "Os anexos dos chamados não estão disponíveis. Baixe a lista de exclusões para conferir nomes, tamanhos e chamados.",
         "AMP_23_REQUIRED": "Esta tabela requer AMP 2.3.0 ou posterior.",
         "AMP_27_REQUIRED": "Esta tabela requer AMP 2.7.0 ou posterior.",
+        "AMP_28_REQUIRED": "Esta tabela requer AMP 2.8.0 ou posterior.",
         "CONTRACT_DATE_INVALID": "Use datas de contrato válidas no formato YYYY-MM-DD.",
         "CONTRACT_DATE_ORDER": "O contrato termina antes da data de início.",
         "TIME_ENTRY_DURATION_INVALID": "A duração do lançamento de horas deve ser um número inteiro de minutos entre 0 e 2147483647.",
@@ -4057,6 +4092,19 @@
         "title": "Totais das faturas, iguais aos do pacote",
         "currency": "Moeda"
       },
+      "commerce": {
+        "title": "Estoque, pedidos e materiais, iguais aos do pacote",
+        "stock": "Itens em estoque: {{onHand}}. Reservados para pedidos: {{reserved}}. Separados: {{held}}.",
+        "levelsOff": "Quantidades em estoque que não correspondiam ao histórico de movimentações no espaço de trabalho exportado: {{number}}. Elas foram copiadas como estavam. Para corrigi-las, abra o estoque no inventário e selecione “Reconstruir caches de estoque”.",
+        "ordered": "Pedidos de compra",
+        "received": "Dos quais, recebidos",
+        "landedCosts": "Frete e outros custos",
+        "billed": "Faturas de fornecedores",
+        "sold": "Pedidos de venda",
+        "soldInvoiced": "Dos quais, faturados",
+        "materialsBilled": "Materiais faturados",
+        "materialsUnbilled": "Materiais não faturados"
+      },
       "adjustments": {
         "title": "Alterado para se ajustar a este espaço de trabalho",
         "clients": "Clientes cujo nome já está em uso aqui foram importados com “(imported)” após o nome: {{names}}.",
@@ -4104,6 +4152,7 @@
         "TRANSFER_ENTITY_UNSUPPORTED": "{{entity}}: uma importação completa não pode receber estes registros. Exporte o espaço de trabalho novamente com esta versão.",
         "TRANSFER_DOMAIN_MISSING": "{{entity}}: esta instalação não tem este tipo de registro. Importe em uma instalação da mesma edição e versão.",
         "TRANSFER_FIELDS_MISSING": "Esta instalação é mais antiga que o pacote. Atualize-a e verifique novamente.",
+        "TRANSFER_LAYOUT_MISSING": "{{entity}}: alguns usam um layout de documento padrão que esta instalação não tem. Atualize esta instalação ou escolha outro layout no espaço de trabalho exportado e exporte novamente.",
         "TRANSFER_STATEMENTS_UNREADABLE": "O pacote foi alterado depois de exportado. Envie-o exatamente como foi baixado."
       },
       "errors": {

@@ -2846,7 +2846,8 @@
         "line_images": "Bilder",
         "catalog_information": "Angaben zu Hersteller, Lieferant, Barcode und Lizenz",
         "record_links": "einige Verknüpfungen mit anderen Datensätzen",
-        "work_link": "Verknüpfung mit der zugehörigen Interaktion, Terminanfrage oder dem Verkaufschancen-Schritt"
+        "work_link": "Verknüpfung mit der zugehörigen Interaktion, Terminanfrage oder dem Verkaufschancen-Schritt",
+        "check_out": "Verknüpfung mit der Ausgabe oder Verwahrung des Assets"
       },
       "limits": {
         "packageBytes": "Die Dateien dieses Mandanten umfassen {{actual}} Bytes, mehr als die {{value}} Bytes, die ein Paket aufnehmen kann.",
@@ -3616,7 +3617,40 @@
         "project_billing_entries": "Abrechnungsmeilensteine für Projekte",
         "project_billing_caps": "Abrechnungsobergrenzen für Projekte",
         "project_phase_rates": "Sätze für Projektphasen",
-        "ticket_fixed_fees": "Pauschaldienste auf Tickets"
+        "ticket_fixed_fees": "Pauschaldienste auf Tickets",
+        "suppliers": "Lieferanten",
+        "supplier_items": "Einträge der Lieferantenpreisliste",
+        "inventory_locations": "Lagerorte",
+        "inventory_settings": "Lagereinstellungen für Produkte",
+        "kit_components": "Bestandteile von Paketen",
+        "inventory_levels": "Lagerbestände",
+        "inventory_units": "Lagerartikel mit Seriennummer",
+        "inventory_movements": "Lagerbewegungen",
+        "inventory_transfers": "Umlagerungen",
+        "inventory_transfer_lines": "Umlagerungspositionen",
+        "inventory_counts": "Bestandszählungen",
+        "inventory_count_lines": "Zählpositionen",
+        "returns": "Rücksendungen an Lieferanten (RMA)",
+        "return_events": "Verlauf der Rücksendungen",
+        "staging_lines": "Für Projekte bereitgestellte Artikel",
+        "staging_containers": "Kisten für Projekte",
+        "staging_container_items": "Inhalt der Kisten",
+        "purchase_orders": "Bestellungen",
+        "purchase_order_lines": "Bestellpositionen",
+        "purchase_order_costs": "Fracht und weitere Einkaufskosten",
+        "supplier_bills": "Lieferantenrechnungen",
+        "supplier_bill_lines": "Positionen der Lieferantenrechnungen",
+        "sales_orders": "Verkaufsaufträge",
+        "sales_order_lines": "Positionen der Verkaufsaufträge",
+        "ticket_materials": "Ticketmaterial",
+        "project_materials": "Projektmaterial",
+        "invoice_layouts": "Rechnungslayouts",
+        "invoice_layout_assignments": "Standardlayouts für Rechnungen",
+        "invoice_layout_sections": "Abschnitte der Rechnungslayouts",
+        "invoice_layout_blocks": "Blöcke der Rechnungslayouts",
+        "invoice_layout_rules": "Regeln der Rechnungslayouts",
+        "quote_layouts": "Angebotslayouts",
+        "quote_layout_assignments": "Standardlayouts für Angebote"
       },
       "states": {
         "uploaded": "Hochgeladen",
@@ -3677,6 +3711,7 @@
         "ATTACHMENT_FILES_EXCLUDED": "Ticketanhänge sind nicht verfügbar. Laden Sie die Ausschlussliste mit Dateinamen, Größen und Tickets herunter.",
         "AMP_23_REQUIRED": "Diese Tabelle erfordert AMP 2.3.0 oder höher.",
         "AMP_27_REQUIRED": "Diese Tabelle erfordert AMP 2.7.0 oder höher.",
+        "AMP_28_REQUIRED": "Diese Tabelle erfordert AMP 2.8.0 oder höher.",
         "CONTRACT_DATE_INVALID": "Verwenden Sie gültige Vertragsdaten im Format YYYY-MM-DD.",
         "CONTRACT_DATE_ORDER": "Der Vertrag endet vor seinem Beginn.",
         "TIME_ENTRY_DURATION_INVALID": "Die Dauer des Zeiteintrags muss eine ganze Zahl zwischen 0 und 2147483647 Minuten sein.",
@@ -4057,6 +4092,19 @@
         "title": "Rechnungssummen, identisch mit dem Paket",
         "currency": "Währung"
       },
+      "commerce": {
+        "title": "Lagerbestand, Aufträge und Material, identisch mit dem Paket",
+        "stock": "Artikel auf Lager: {{onHand}}. Für Aufträge reserviert: {{reserved}}. Zurückgelegt: {{held}}.",
+        "levelsOff": "Lagermengen, die im exportierten Arbeitsbereich nicht zum Verlauf der Lagerbewegungen passten: {{number}}. Sie wurden unverändert übernommen. Um sie zu korrigieren, öffnen Sie die Bestandsübersicht im Inventar und wählen Sie „Bestands-Caches neu aufbauen“.",
+        "ordered": "Bestellungen",
+        "received": "Davon eingegangen",
+        "landedCosts": "Fracht und weitere Kosten",
+        "billed": "Lieferantenrechnungen",
+        "sold": "Verkaufsaufträge",
+        "soldInvoiced": "Davon in Rechnung gestellt",
+        "materialsBilled": "Abgerechnetes Material",
+        "materialsUnbilled": "Nicht abgerechnetes Material"
+      },
       "adjustments": {
         "title": "An diesen Arbeitsbereich angepasst",
         "clients": "Kunden, deren Name hier vergeben ist, wurden mit dem Zusatz „(imported)“ importiert: {{names}}.",
@@ -4104,6 +4152,7 @@
         "TRANSFER_ENTITY_UNSUPPORTED": "{{entity}}: Ein vollständiger Import kann diese Datensätze nicht aufnehmen. Exportieren Sie den Arbeitsbereich erneut mit dieser Version.",
         "TRANSFER_DOMAIN_MISSING": "{{entity}}: Diese Installation kennt diesen Datensatztyp nicht. Importieren Sie in eine Installation derselben Edition und Version.",
         "TRANSFER_FIELDS_MISSING": "Diese Installation ist älter als das Paket. Aktualisieren Sie sie und prüfen Sie dann erneut.",
+        "TRANSFER_LAYOUT_MISSING": "{{entity}}: Einige verwenden ein Standardlayout für Dokumente, das diese Installation nicht hat. Aktualisieren Sie diese Installation oder wählen Sie im exportierten Arbeitsbereich ein anderes Layout und exportieren Sie erneut.",
         "TRANSFER_STATEMENTS_UNREADABLE": "Das Paket wurde nach dem Export verändert. Laden Sie es genau so hoch, wie es heruntergeladen wurde."
       },
       "errors": {

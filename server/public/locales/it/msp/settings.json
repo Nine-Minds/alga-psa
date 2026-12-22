@@ -2846,7 +2846,8 @@
         "line_images": "immagini",
         "catalog_information": "informazioni su produttore, fornitore, codice a barre e licenza",
         "record_links": "alcuni collegamenti ad altri record",
-        "work_link": "collegamento all’interazione, alla richiesta di appuntamento o al passaggio dell’opportunità a cui appartengono"
+        "work_link": "collegamento all’interazione, alla richiesta di appuntamento o al passaggio dell’opportunità a cui appartengono",
+        "check_out": "collegamento al prestito o alla custodia dell’asset"
       },
       "limits": {
         "packageBytes": "I file di questo tenant ammontano a {{actual}} byte, più dei {{value}} byte che un pacchetto può contenere.",
@@ -3616,7 +3617,40 @@
         "project_billing_entries": "Traguardi di fatturazione dei progetti",
         "project_billing_caps": "Limiti di fatturazione dei progetti",
         "project_phase_rates": "Tariffe per fase del progetto",
-        "ticket_fixed_fees": "Servizi a tariffa fissa sui ticket"
+        "ticket_fixed_fees": "Servizi a tariffa fissa sui ticket",
+        "suppliers": "Fornitori",
+        "supplier_items": "Voci del listino prezzi dei fornitori",
+        "inventory_locations": "Ubicazioni di magazzino",
+        "inventory_settings": "Impostazioni di magazzino dei prodotti",
+        "kit_components": "Componenti dei kit",
+        "inventory_levels": "Livelli di giacenza",
+        "inventory_units": "Articoli a magazzino con numero di serie",
+        "inventory_movements": "Movimenti di magazzino",
+        "inventory_transfers": "Trasferimenti di magazzino",
+        "inventory_transfer_lines": "Righe dei trasferimenti di magazzino",
+        "inventory_counts": "Conteggi di magazzino",
+        "inventory_count_lines": "Righe dei conteggi di magazzino",
+        "returns": "Resi ai fornitori (RMA)",
+        "return_events": "Cronologia dei resi ai fornitori",
+        "staging_lines": "Articoli preparati per i progetti",
+        "staging_containers": "Scatole preparate per i progetti",
+        "staging_container_items": "Contenuto delle scatole",
+        "purchase_orders": "Ordini di acquisto",
+        "purchase_order_lines": "Righe degli ordini di acquisto",
+        "purchase_order_costs": "Trasporto e altri costi di acquisto",
+        "supplier_bills": "Fatture dei fornitori",
+        "supplier_bill_lines": "Righe delle fatture dei fornitori",
+        "sales_orders": "Ordini di vendita",
+        "sales_order_lines": "Righe degli ordini di vendita",
+        "ticket_materials": "Materiali dei ticket",
+        "project_materials": "Materiali dei progetti",
+        "invoice_layouts": "Layout delle fatture",
+        "invoice_layout_assignments": "Layout predefiniti delle fatture",
+        "invoice_layout_sections": "Sezioni dei layout delle fatture",
+        "invoice_layout_blocks": "Blocchi dei layout delle fatture",
+        "invoice_layout_rules": "Regole dei layout delle fatture",
+        "quote_layouts": "Layout dei preventivi",
+        "quote_layout_assignments": "Layout predefiniti dei preventivi"
       },
       "states": {
         "uploaded": "Caricato",
@@ -3677,6 +3711,7 @@
         "ATTACHMENT_FILES_EXCLUDED": "Gli allegati dei ticket non sono disponibili. Scarica l’elenco delle esclusioni per consultare nomi, dimensioni e ticket.",
         "AMP_23_REQUIRED": "Questa tabella richiede AMP 2.3.0 o una versione successiva.",
         "AMP_27_REQUIRED": "Questa tabella richiede AMP 2.7.0 o una versione successiva.",
+        "AMP_28_REQUIRED": "Questa tabella richiede AMP 2.8.0 o una versione successiva.",
         "CONTRACT_DATE_INVALID": "Usa date valide per il contratto nel formato YYYY-MM-DD.",
         "CONTRACT_DATE_ORDER": "Il contratto termina prima della data di inizio.",
         "TIME_ENTRY_DURATION_INVALID": "La durata dell’inserimento ore deve essere un numero intero di minuti compreso tra 0 e 2147483647.",
@@ -4057,6 +4092,19 @@
         "title": "Totali delle fatture, uguali al pacchetto",
         "currency": "Valuta"
       },
+      "commerce": {
+        "title": "Giacenze, ordini e materiali, uguali al pacchetto",
+        "stock": "Articoli a magazzino: {{onHand}}. Riservati per ordini: {{reserved}}. Messi da parte: {{held}}.",
+        "levelsOff": "Quantità a magazzino che non corrispondevano alla cronologia dei movimenti nell’area di lavoro esportata: {{number}}. Sono state copiate così com’erano. Per correggerle, apra la giacenza nell’inventario e selezioni “Ricostruisci le cache della giacenza”.",
+        "ordered": "Ordini di acquisto",
+        "received": "Di cui ricevuto",
+        "landedCosts": "Trasporto e altri costi",
+        "billed": "Fatture dei fornitori",
+        "sold": "Ordini di vendita",
+        "soldInvoiced": "Di cui fatturato",
+        "materialsBilled": "Materiali fatturati",
+        "materialsUnbilled": "Materiali non fatturati"
+      },
       "adjustments": {
         "title": "Modificato per adattarsi a questo spazio di lavoro",
         "clients": "I clienti il cui nome è già in uso qui sono stati importati con «(imported)» dopo il nome: {{names}}.",
@@ -4104,6 +4152,7 @@
         "TRANSFER_ENTITY_UNSUPPORTED": "{{entity}}: un’importazione completa non può accogliere questi record. Esporti di nuovo lo spazio di lavoro con questa versione.",
         "TRANSFER_DOMAIN_MISSING": "{{entity}}: questa installazione non ha questo tipo di record. Importi in un’installazione della stessa edizione e versione.",
         "TRANSFER_FIELDS_MISSING": "Questa installazione è meno recente del pacchetto. La aggiorni, poi verifichi di nuovo.",
+        "TRANSFER_LAYOUT_MISSING": "{{entity}}: alcuni elementi usano un layout di documento standard che questa installazione non ha. Aggiorni questa installazione, oppure scelga un altro layout nell’area di lavoro esportata ed esporti di nuovo.",
         "TRANSFER_STATEMENTS_UNREADABLE": "Il pacchetto è stato modificato dopo l’esportazione. Lo carichi esattamente come è stato scaricato."
       },
       "errors": {

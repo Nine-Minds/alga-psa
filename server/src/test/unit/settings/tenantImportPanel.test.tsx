@@ -170,6 +170,20 @@ describe('the screens of a full tenant import', () => {
     expect(button('tenant-import-confirm-button')).toBeNull();
   });
 
+  it('shows what stock, orders and materials add up to, and says when levels were off at the source', async () => {
+    const amounts = { ordered: '320000', received: '300000', landedCosts: '1200', billed: '301200', sold: '41700', soldInvoiced: '9900', materialsBilled: '9900', materialsUnbilled: '2800' };
+    const commerce = { stock: { onHand: '1095', reserved: '2', held: '0', levelsOffLedger: { source: 3, restored: 3 } }, money: { USD: amounts } };
+    await show('confirm', { review: review(), report: { ...report, commerce }, held: true }, { state: 'completed' });
+    for (const text of ['Items in stock: 1,095. Reserved for orders: 2.', 'in the exported workspace: 3.', '“Rebuild stock caches”', '$3,200.00', '$3,012.00', '$28.00']) expect(said()).toContain(text);
+    cleanup();
+    await show('confirm', { review: review(), report: { ...report, commerce: { ...commerce, stock: { ...commerce.stock, levelsOffLedger: { source: 0, restored: 0 } } } }, held: true }, { state: 'completed' });
+    expect(said()).not.toContain('Rebuild stock caches');
+    cleanup();
+    // A tenant without any of it sees the screen it always had.
+    await show('confirm', { review: review(), report, held: true }, { state: 'completed' });
+    expect(said()).not.toContain('Stock, orders and materials');
+  });
+
   it('names the record that keeps the import from being confirmed', async () => {
     actions.confirmTenantImport.mockResolvedValue({ ok: false, code: 'NOT_RECONCILED', difference: { entity: 'invoices', name: 'INV-7' } });
     await show('confirm', { review: review(), report, held: true }, { state: 'completed' });
