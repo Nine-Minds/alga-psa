@@ -132,7 +132,7 @@
       "F031"
     ],
     "description": "Race A and B sync workers with an outdated mapping revision. Replay after a simulated mid-transfer failure. Verify one current link, no concurrent access, preserved ticket history and idempotent recovery.",
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "T012",

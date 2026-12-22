@@ -15,7 +15,6 @@ import { normalizeEntraId } from '@ee/lib/integrations/entra/ownership';
 import { executeEntraSync } from '@ee/lib/integrations/entra/sync/syncEngine';
 import {
   loadManagedDirectorySyncContextWithDb,
-  planDirectorySyncTransitions,
   reconcilePlannedDirectoryConflictsWithDb,
   type EntraClientSyncPlanSlice,
 } from '@ee/lib/integrations/entra/sync/syncPlanner';
@@ -24,6 +23,16 @@ import {
   reconcilePlannedDirectoryTransfersWithDb,
   type DirectoryClientTransferContribution,
 } from '@ee/lib/integrations/entra/sync/contactLifecycleTransitions';
+import {
+  type EntraExpectedSiblingMapping,
+  isEntraStaleTransitionError,
+} from '@ee/lib/integrations/entra/sync/transitionCommitGuards';
+import {
+  drainPendingEntraTransitionEffectsWithDb,
+} from '@ee/lib/integrations/entra/sync/transitionEffectsLedger';
+import {
+  executeManagedDirectorySyncWithReevaluation,
+} from '@ee/lib/integrations/entra/sync/directorySyncOrchestrator';
 import { capEntraSyncUserIssues } from '@ee/lib/integrations/entra/sync/types';
 import {
   normalizeWorkspaceProvisioningMode,
@@ -393,6 +402,9 @@ async function executePlannedClientSyncSlice(params: {
   snapshotComplete: boolean;
   snapshotId: string;
   snapshotRevision: string;
+  snapshotCollectedAt: string;
+  expectedSiblingMappings: readonly EntraExpectedSiblingMapping[];
+  expectedMappingRevisionOverride?: number;
   enabledSourceUserCount: number;
   directoryEligibleUserCount: number;
   transferContribution?: DirectoryClientTransferContribution;
@@ -409,7 +421,7 @@ async function executePlannedClientSyncSlice(params: {
   const clientId = slice.mapping.clientId;
   const mappingId = callerRef?.mappingId ?? slice.mapping.mappingId ?? null;
   const expectedMappingRevision =
-    callerRef?.expectedMappingRevision ?? slice.mapping.revision;
+    params.expectedMappingRevisionOverride ?? slice.mapping.revision;
 
   const provisioningMode =
     callerRef?.clientPortalEntraProvisioningMode ??
@@ -505,13 +517,19 @@ async function executePlannedClientSyncSlice(params: {
       allowedDisabledIds.has(transition.identity.entraObjectId)
   );
 
+  const userTransitions = slice.transitions.filter(
+    (t) => t.kind === 'join' || t.kind === 'same_owner'
+  );
+
   const syncResult = await executeEntraSync({
     tenantId: params.tenantId,
     clientId,
     managedTenantId: params.managedTenantId,
     mappingId,
     expectedMappingRevision,
+    expectedSiblingMappings: params.expectedSiblingMappings,
     users: usersWithEntitlement,
+    userTransitions,
     returnTransitions: slice.returnTransitions,
     exclusionTransitions: slice.exclusionTransitions,
     departureTransitions: filteredDepartureTransitions,
@@ -519,6 +537,8 @@ async function executePlannedClientSyncSlice(params: {
     transfersOut: params.dryRun ? slice.transfersOut : [],
     snapshotId: params.snapshotId,
     snapshotRevision: params.snapshotRevision,
+    snapshotCollectedAt: params.snapshotCollectedAt,
+    snapshotComplete: params.snapshotComplete,
     fieldSyncConfig: params.fieldSyncConfig,
     dryRun: params.dryRun,
     disabledIdentities,
@@ -540,6 +560,7 @@ async function executePlannedClientSyncSlice(params: {
       deactivateOnEntitlementRemoval: params.deactivateOnEntitlementRemoval,
     },
     syncRunId: params.runId,
+    throwOnStaleTransitionError: !params.dryRun,
   });
 
   // Portal-user lifecycle for verified prior-owned upstream departures. Contact
@@ -667,51 +688,13 @@ export async function syncManagedDirectoryActivity(
   const connectionType = await getActiveConnectionType(input.tenantId);
   const adapter = getEntraProviderAdapter(connectionType);
 
-  const context = await runWithTenant(input.tenantId, async () => {
-    const { knex } = await createTenantKnex();
-    return loadManagedDirectorySyncContextWithDb(knex, {
-      tenantId: input.tenantId,
-      managedTenantId: input.managedTenantId,
-    });
-  });
-
-  if (!context) {
-    return { managedTenantId: input.managedTenantId, tenantResults: [] };
-  }
-
-  const snapshot = await adapter.collectDirectorySnapshot({
-    tenant: input.tenantId,
-    managedTenantId: context.managedTenantId,
-    entraTenantId: context.entraTenantId,
-    siblingMappings: context.mappings.map((mapping) => ({
-      mappingId: mapping.mappingId,
-      clientId: mapping.clientId,
-      partitionCriteria: mapping.resolverPartitionCriteria,
-    })),
-    includeGroupIds: context.effectiveFilterConfig.includeGroupIds,
-    excludeGroupIds: context.effectiveFilterConfig.excludeGroupIds,
-    includeGroupCatalog: false,
-    includeSharedMailboxes: true,
-  });
-
-  const plan = planDirectorySyncTransitions({
-    tenantId: context.tenantId,
-    managedTenantId: context.managedTenantId,
-    entraTenantId: context.entraTenantId,
-    snapshot,
-    mappings: context.mappings,
-    effectiveFilterConfig: context.effectiveFilterConfig,
-    priorLinks: context.priorLinks,
-    openConflictObjectIds: context.openConflictObjectIds,
-  });
-
   const callerRefByClientId = new Map<string, EntraManagedTenantRef>();
-  const mappingRevisionByClientId: Record<string, number> = {};
+  const initialCallerRevisionByClientId: Record<string, number> = {};
   for (const ref of input.mappings) {
     if (ref.clientId) {
       callerRefByClientId.set(ref.clientId, ref);
       if (ref.expectedMappingRevision !== undefined) {
-        mappingRevisionByClientId[ref.clientId] = ref.expectedMappingRevision;
+        initialCallerRevisionByClientId[ref.clientId] = ref.expectedMappingRevision;
       }
     }
   }
@@ -721,90 +704,187 @@ export async function syncManagedDirectoryActivity(
       ? input.targetClientId.trim()
       : null;
 
-  let transferContributionsByClientId: Record<string, DirectoryClientTransferContribution> = {};
-  if (!dryRun) {
-    await runWithTenant(input.tenantId, async () => {
-      const { knex } = await createTenantKnex();
-      await reconcilePlannedDirectoryConflictsWithDb(knex, plan, { dryRun: false });
-      const transferOutcome = await reconcilePlannedDirectoryTransfersWithDb(knex, plan, {
-        dryRun: false,
-        targetClientId,
-        fieldSyncConfig: context.fieldSyncConfig,
-        syncRunId: input.runId,
-        mappingRevisionByClientId,
-      });
-      transferContributionsByClientId = transferOutcome.contributionsByClientId;
-      await clearResolvedExcludedDiscrepanciesForPlanWithDb(knex, plan, {
-        dryRun: false,
-        targetClientId,
-      });
-    });
-  }
-
-  const targetSlices = targetClientId
-    ? plan.clientSlices.filter((slice) => slice.mapping.clientId === targetClientId)
-    : plan.clientSlices;
-
-  const groupMembershipResolver = new GroupMembershipResolver({
-    tenant: input.tenantId,
-    entraTenantId: context.entraTenantId,
-    adapter,
-    users: snapshot.users.items.map((u) => ({ ...u, businessPhones: [...u.businessPhones] })),
-  });
-
-  const tenantResults: EntraTenantSyncResult[] = [];
-  for (const slice of targetSlices) {
-    try {
-      const result = await executePlannedClientSyncSlice({
-        tenantId: input.tenantId,
-        runId: input.runId,
+  const orchestrated = await executeManagedDirectorySyncWithReevaluation<EntraTenantSyncResult[]>({
+    tenantId: input.tenantId,
+    managedTenantId: input.managedTenantId,
+    dryRun,
+    loadContext: async () =>
+      runWithTenant(input.tenantId, async () => {
+        const { knex } = await createTenantKnex();
+        return loadManagedDirectorySyncContextWithDb(knex, {
+          tenantId: input.tenantId,
+          managedTenantId: input.managedTenantId,
+        });
+      }),
+    collectSnapshot: async (context) =>
+      adapter.collectDirectorySnapshot({
+        tenant: input.tenantId,
         managedTenantId: context.managedTenantId,
         entraTenantId: context.entraTenantId,
-        dryRun,
-        slice,
-        callerRef: callerRefByClientId.get(slice.mapping.clientId),
-        fieldSyncConfig: context.fieldSyncConfig,
-        deactivateOnEntitlementRemoval: context.deactivateOnEntitlementRemoval,
-        sharedMailboxDetectionKnown: plan.sharedMailboxDetectionKnown,
-        snapshotComplete: plan.snapshotComplete,
-        snapshotId: plan.snapshotId,
-        snapshotRevision: plan.snapshotRevision,
-        enabledSourceUserCount: plan.enabledSourceUserCount,
-        directoryEligibleUserCount: plan.directoryEligibleUserCount,
-        transferContribution: transferContributionsByClientId[slice.mapping.clientId],
-        snapshotGroupMemberships: snapshot.groupMemberships,
-        groupMembershipResolver,
-      });
-      tenantResults.push(result);
-    } catch (error: unknown) {
-      const message = error instanceof Error ? error.message : 'Tenant sync failed.';
-      logger.warn('Entra directory sync: client slice failed, isolating sibling clients', {
+        siblingMappings: context.mappings.map((mapping) => ({
+          mappingId: mapping.mappingId,
+          clientId: mapping.clientId,
+          partitionCriteria: mapping.resolverPartitionCriteria,
+        })),
+        includeGroupIds: context.effectiveFilterConfig.includeGroupIds,
+        excludeGroupIds: context.effectiveFilterConfig.excludeGroupIds,
+        includeGroupCatalog: false,
+        includeSharedMailboxes: true,
+      }),
+    drainPendingEffects: async (stage, attempt) =>
+      runWithTenant(input.tenantId, async () => {
+        const { knex } = await createTenantKnex();
+        const drained = await drainPendingEntraTransitionEffectsWithDb(knex, {
+          tenantId: input.tenantId,
+          managedTenantId: input.managedTenantId,
+        });
+        if (drained.processed > 0 || drained.linksPromoted > 0 || drained.failed > 0) {
+          logger.info('Entra directory sync drained pending transition effects', {
+            tenantId: input.tenantId,
+            runId: input.runId,
+            managedTenantId: input.managedTenantId,
+            stage,
+            attempt,
+            processed: drained.processed,
+            completed: drained.completed,
+            failed: drained.failed,
+            linksPromoted: drained.linksPromoted,
+            blockedByIncompleteBlockPhase: drained.blockedByIncompleteBlockPhase,
+          });
+        }
+        return drained;
+      }),
+    onStaleReevaluation: ({ attempt, error, refreshSnapshot }) => {
+      logger.warn('Entra directory sync hit stale guard error, re-evaluating live directory state', {
         tenantId: input.tenantId,
         runId: input.runId,
-        managedTenantId: context.managedTenantId,
-        clientId: slice.mapping.clientId,
-        error: message,
+        managedTenantId: input.managedTenantId,
+        attempt,
+        errorCode: error.code,
+        refreshSnapshot,
+        error: error.message,
       });
-      tenantResults.push({
-        managedTenantId: context.managedTenantId,
-        clientId: slice.mapping.clientId,
-        status: 'failed',
-        isDryRun: dryRun,
-        created: 0,
-        linked: 0,
-        updated: 0,
-        ambiguous: 0,
-        inactivated: 0,
-        skipped: 0,
-        failed: 0,
-        errorMessage: message,
+    },
+    applyPlan: async (context, plan, attempt) => {
+      // On attempt 0, honor caller-supplied mapping revisions from loadMappedTenantsActivity
+      // so stale workflow-start revisions trigger re-evaluation. On re-evaluations (attempt >= 1),
+      // use the freshly reloaded live revisions from `plan.expectedSiblingMappings`.
+      const expectedSiblingMappings =
+        attempt === 0
+          ? plan.expectedSiblingMappings.map((mapping) => ({
+              ...mapping,
+              revision: initialCallerRevisionByClientId[mapping.clientId] ?? mapping.revision,
+            }))
+          : plan.expectedSiblingMappings;
+
+      const mappingRevisionByClientId: Record<string, number> = {};
+      for (const mapping of expectedSiblingMappings) {
+        mappingRevisionByClientId[mapping.clientId] = mapping.revision;
+      }
+
+      let transferContributionsByClientId: Record<string, DirectoryClientTransferContribution> = {};
+      if (!dryRun) {
+        await runWithTenant(input.tenantId, async () => {
+          const { knex } = await createTenantKnex();
+          await reconcilePlannedDirectoryConflictsWithDb(knex, plan, { dryRun: false });
+          const transferOutcome = await reconcilePlannedDirectoryTransfersWithDb(knex, plan, {
+            dryRun: false,
+            targetClientId,
+            fieldSyncConfig: context.fieldSyncConfig,
+            syncRunId: input.runId,
+            mappingRevisionByClientId,
+            expectedSiblingMappings,
+            throwOnStaleTransitionError: true,
+          });
+          transferContributionsByClientId = transferOutcome.contributionsByClientId;
+          await clearResolvedExcludedDiscrepanciesForPlanWithDb(knex, plan, {
+            dryRun: false,
+            targetClientId,
+          });
+        });
+      }
+
+      const targetSlices = targetClientId
+        ? plan.clientSlices.filter((slice) => slice.mapping.clientId === targetClientId)
+        : plan.clientSlices;
+
+      const groupMembershipResolver = new GroupMembershipResolver({
+        tenant: input.tenantId,
+        entraTenantId: context.entraTenantId,
+        adapter,
+        users: plan.snapshot.users.items.map((u) => ({
+          ...u,
+          businessPhones: [...u.businessPhones],
+        })),
       });
-    }
+
+      const tenantResults: EntraTenantSyncResult[] = [];
+      for (const slice of targetSlices) {
+        try {
+          const result = await executePlannedClientSyncSlice({
+            tenantId: input.tenantId,
+            runId: input.runId,
+            managedTenantId: context.managedTenantId,
+            entraTenantId: context.entraTenantId,
+            dryRun,
+            slice,
+            callerRef: callerRefByClientId.get(slice.mapping.clientId),
+            fieldSyncConfig: context.fieldSyncConfig,
+            deactivateOnEntitlementRemoval: context.deactivateOnEntitlementRemoval,
+            sharedMailboxDetectionKnown: plan.sharedMailboxDetectionKnown,
+            snapshotComplete: plan.snapshotComplete,
+            snapshotId: plan.snapshotId,
+            snapshotRevision: plan.snapshotRevision,
+            snapshotCollectedAt: plan.snapshotCollectedAt,
+            expectedSiblingMappings,
+            expectedMappingRevisionOverride: mappingRevisionByClientId[slice.mapping.clientId],
+            enabledSourceUserCount: plan.enabledSourceUserCount,
+            directoryEligibleUserCount: plan.directoryEligibleUserCount,
+            transferContribution: transferContributionsByClientId[slice.mapping.clientId],
+            snapshotGroupMemberships: plan.snapshot.groupMemberships,
+            groupMembershipResolver,
+          });
+          tenantResults.push(result);
+        } catch (error: unknown) {
+          if (!dryRun && isEntraStaleTransitionError(error)) {
+            throw error;
+          }
+          const message = error instanceof Error ? error.message : 'Tenant sync failed.';
+          logger.warn('Entra directory sync: client slice failed, isolating sibling clients', {
+            tenantId: input.tenantId,
+            runId: input.runId,
+            managedTenantId: context.managedTenantId,
+            clientId: slice.mapping.clientId,
+            error: message,
+          });
+          tenantResults.push({
+            managedTenantId: context.managedTenantId,
+            clientId: slice.mapping.clientId,
+            status: 'failed',
+            isDryRun: dryRun,
+            created: 0,
+            linked: 0,
+            updated: 0,
+            ambiguous: 0,
+            inactivated: 0,
+            skipped: 0,
+            failed: 0,
+            errorMessage: message,
+          });
+        }
+      }
+
+      return tenantResults;
+    },
+  });
+
+  if (!orchestrated.context) {
+    return { managedTenantId: input.managedTenantId, tenantResults: [] };
   }
 
   return {
-    managedTenantId: context.managedTenantId,
-    tenantResults,
+    managedTenantId: orchestrated.context.managedTenantId,
+    tenantResults: orchestrated.result ?? [],
   };
 }
 

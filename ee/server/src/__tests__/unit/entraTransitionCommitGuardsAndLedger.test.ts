@@ -1,0 +1,1173 @@
+import { describe, expect, it, vi } from 'vitest';
+import type { EntraDirectorySnapshot } from '@ee/lib/integrations/entra/snapshot/types';
+import { EMPTY_ENTRA_USER_FILTER_CONFIG } from '@ee/lib/integrations/entra/sync/userFilterConfig';
+import {
+  ENTRA_IDENTITY_TRANSITION_LOCK_PREFIX,
+  ENTRA_PENDING_RECONCILIATION_LINK_STATUS,
+  ENTRA_STALE_TRANSITION_ERROR_CODES,
+  EntraContactLinkGuardError,
+  acquireEntraIdentityTransitionLock,
+  assertNotPendingReconciliation,
+  assertSnapshotFreshness,
+  buildExpectedSiblingMappings,
+  doesStaleErrorRequireFreshSnapshot,
+  extractSnapshotWatermarkFromLinkMetadata,
+  isEntraStaleTransitionError,
+  lockAndValidateManagedDirectoryMappings,
+  mergeSnapshotWatermarkIntoLinkMetadata,
+} from '@ee/lib/integrations/entra/sync/transitionCommitGuards';
+import {
+  EntraTransitionEffectRegistry,
+  defaultEntraTransitionEffectRegistry,
+  drainPendingEntraTransitionEffectsWithDb,
+  listIncompleteEntraTransitionReconciliationsWithDb,
+  persistPlannedEntraTransitionEffectsInTrx,
+  type EntraTransitionEffectPlanContext,
+} from '@ee/lib/integrations/entra/sync/transitionEffectsLedger';
+import {
+  EntraStaleDirectorySyncExhaustedError,
+  executeManagedDirectorySyncWithReevaluation,
+  isEntraStaleDirectorySyncExhaustedError,
+} from '@ee/lib/integrations/entra/sync/directorySyncOrchestrator';
+import { upsertEntraContactLinkActive } from '@ee/lib/integrations/entra/sync/contactLinkRepository';
+import { withTenantScope } from '../utils/tenantScopedBuilderDouble';
+
+function makeSnapshot(overrides: Partial<EntraDirectorySnapshot> = {}): EntraDirectorySnapshot {
+  return {
+    snapshotId: 'snap-1',
+    revision: 'rev-1',
+    collectedAt: '2026-12-22T10:00:00.000Z',
+    entraTenantId: 'entra-dir-1',
+    managedTenantId: 'mt-1',
+    connectionType: 'direct',
+    readMode: 'full',
+    membershipMode: 'transitive',
+    deltaLink: null,
+    priorSnapshotRevision: null,
+    requestedGroupIds: [],
+    users: {
+      status: 'complete',
+      pages: 1,
+      reasons: [],
+      items: [],
+    },
+    groups: { status: 'not_requested', groups: [], pages: 0 },
+    groupMemberships: {},
+    sharedMailboxes: { status: 'known', mailboxObjectIds: [] },
+    complete: true,
+    incompleteReasons: [],
+    freshReadIdentityIds: [],
+    ...overrides,
+  };
+}
+
+describe('S8 Commit Guards (F024, F031)', () => {
+  it('acquires a deterministic two-key transaction-scoped advisory lock per (tenant, entraTenantId, entraObjectId)', async () => {
+    const rawSpy = vi.fn(async () => ({ rows: [] }));
+    const trx = { raw: rawSpy } as any;
+
+    await acquireEntraIdentityTransitionLock(trx, {
+      tenantId: 'tenant-abc',
+      entraTenantId: '  ENTRA-DIR-1 ',
+      entraObjectId: ' OBJ-UPPER-42 ',
+    });
+
+    expect(rawSpy).toHaveBeenCalledTimes(1);
+    expect(rawSpy).toHaveBeenCalledWith(
+      'SELECT pg_advisory_xact_lock(hashtext(?), hashtext(?))',
+      [`${ENTRA_IDENTITY_TRANSITION_LOCK_PREFIX}tenant-abc`, 'entra-dir-1:obj-upper-42']
+    );
+  });
+
+  it('classifies stale transition errors accurately and excludes PENDING_RECONCILIATION and validation errors', () => {
+    for (const code of ENTRA_STALE_TRANSITION_ERROR_CODES) {
+      const err = new EntraContactLinkGuardError(code, `err-${code}`);
+      expect(isEntraStaleTransitionError(err)).toBe(true);
+    }
+
+    expect(
+      isEntraStaleTransitionError(
+        new EntraContactLinkGuardError('PENDING_RECONCILIATION', 'pending')
+      )
+    ).toBe(false);
+    expect(
+      isEntraStaleTransitionError(new EntraContactLinkGuardError('MISSING_CLIENT_ID', 'missing'))
+    ).toBe(false);
+    expect(
+      isEntraStaleTransitionError(
+        new EntraContactLinkGuardError('CONTACT_CLIENT_MISMATCH', 'mismatch')
+      )
+    ).toBe(false);
+    expect(isEntraStaleTransitionError(new Error('plain error'))).toBe(false);
+
+    expect(
+      doesStaleErrorRequireFreshSnapshot(new EntraContactLinkGuardError('STALE_SNAPSHOT', 'old'))
+    ).toBe(true);
+    expect(
+      doesStaleErrorRequireFreshSnapshot(
+        new EntraContactLinkGuardError('STALE_SIBLING_MAPPINGS', 'siblings changed')
+      )
+    ).toBe(true);
+    expect(
+      doesStaleErrorRequireFreshSnapshot(
+        new EntraContactLinkGuardError('PRIOR_OWNER_MISMATCH', 'owner changed')
+      )
+    ).toBe(false);
+  });
+
+  it('enforces full sibling mapping set revision check with FOR SHARE locking on managed_tenant before mappings', async () => {
+    const lockOrder: string[] = [];
+    const liveMappings = [
+      {
+        mapping_id: 'map-a',
+        managed_tenant_id: 'mt-1',
+        client_id: 'client-a',
+        revision: 2,
+        deactivate_excluded_contacts: true,
+      },
+      {
+        mapping_id: 'map-b',
+        managed_tenant_id: 'mt-1',
+        client_id: 'client-b',
+        revision: 3,
+        deactivate_excluded_contacts: false,
+      },
+    ];
+
+    const makeTrx = (rows: typeof liveMappings) =>
+      vi.fn((table: string) => {
+        if (table === 'entra_managed_tenants') {
+          const chain: any = {
+            forShare: vi.fn(() => {
+              lockOrder.push('entra_managed_tenants:FOR_SHARE');
+              return chain;
+            }),
+            first: vi.fn(async () => ({ managed_tenant_id: 'mt-1', entra_tenant_id: 'dir-1' })),
+          };
+          return withTenantScope({ where: vi.fn(() => chain) });
+        }
+        if (table === 'entra_client_tenant_mappings') {
+          const chain: any = {
+            whereNotNull: vi.fn(() => chain),
+            orderBy: vi.fn((col: string, dir: string) => {
+              lockOrder.push(`entra_client_tenant_mappings:ORDER_BY_${col}_${dir}`);
+              return chain;
+            }),
+            forShare: vi.fn(() => {
+              lockOrder.push('entra_client_tenant_mappings:FOR_SHARE');
+              return chain;
+            }),
+            select: vi.fn(async () => rows),
+          };
+          return withTenantScope({ where: vi.fn(() => chain) });
+        }
+        throw new Error(`Unexpected table ${table}`);
+      }) as any;
+
+    const expected = buildExpectedSiblingMappings([
+      { mappingId: 'map-b', clientId: 'client-b', revision: 3 },
+      { mappingId: 'map-a', clientId: 'client-a', revision: 2 },
+    ]);
+
+    // Exact match passes regardless of input order and locks managed_tenant before mappings.
+    const valid = await lockAndValidateManagedDirectoryMappings(makeTrx(liveMappings), {
+      tenantId: 'tenant-1',
+      managedTenantId: 'mt-1',
+      entraTenantId: 'dir-1',
+      expectedSiblingMappings: expected,
+    });
+    expect(valid.managedTenantId).toBe('mt-1');
+    expect(valid.activeMappings).toHaveLength(2);
+    expect(lockOrder).toEqual([
+      'entra_managed_tenants:FOR_SHARE',
+      'entra_client_tenant_mappings:ORDER_BY_mapping_id_asc',
+      'entra_client_tenant_mappings:FOR_SHARE',
+    ]);
+
+    // Revision bumped on sibling B -> STALE_SIBLING_MAPPINGS
+    await expect(
+      lockAndValidateManagedDirectoryMappings(
+        makeTrx([liveMappings[0], { ...liveMappings[1], revision: 4 }]),
+        {
+          tenantId: 'tenant-1',
+          managedTenantId: 'mt-1',
+          entraTenantId: 'dir-1',
+          expectedSiblingMappings: expected,
+        }
+      )
+    ).rejects.toMatchObject({ code: 'STALE_SIBLING_MAPPINGS' });
+
+    // Sibling added (client-c) -> STALE_SIBLING_MAPPINGS
+    await expect(
+      lockAndValidateManagedDirectoryMappings(
+        makeTrx([
+          ...liveMappings,
+          {
+            mapping_id: 'map-c',
+            managed_tenant_id: 'mt-1',
+            client_id: 'client-c',
+            revision: 1,
+            deactivate_excluded_contacts: null,
+          },
+        ]),
+        {
+          tenantId: 'tenant-1',
+          managedTenantId: 'mt-1',
+          entraTenantId: 'dir-1',
+          expectedSiblingMappings: expected,
+        }
+      )
+    ).rejects.toMatchObject({ code: 'STALE_SIBLING_MAPPINGS' });
+
+    // Sibling removed/deactivated -> STALE_SIBLING_MAPPINGS
+    await expect(
+      lockAndValidateManagedDirectoryMappings(makeTrx([liveMappings[0]]), {
+        tenantId: 'tenant-1',
+        managedTenantId: 'mt-1',
+        entraTenantId: 'dir-1',
+        expectedSiblingMappings: expected,
+      })
+    ).rejects.toMatchObject({ code: 'STALE_SIBLING_MAPPINGS' });
+
+    // Sibling retargeted to different client -> STALE_SIBLING_MAPPINGS
+    await expect(
+      lockAndValidateManagedDirectoryMappings(
+        makeTrx([liveMappings[0], { ...liveMappings[1], client_id: 'client-z' }]),
+        {
+          tenantId: 'tenant-1',
+          managedTenantId: 'mt-1',
+          entraTenantId: 'dir-1',
+          expectedSiblingMappings: expected,
+        }
+      )
+    ).rejects.toMatchObject({ code: 'STALE_SIBLING_MAPPINGS' });
+  });
+
+  it('enforces snapshot freshness watermark, idempotent same-snapshot replay, maxSnapshotAgeMs, and completeness', () => {
+    const committedMeta = mergeSnapshotWatermarkIntoLinkMetadata(
+      { customKey: 'keep' },
+      {
+        snapshotId: 'snap-2',
+        snapshotRevision: 'rev-2',
+        snapshotCollectedAt: '2026-12-22T12:00:00.000Z',
+      }
+    );
+    expect(committedMeta).toEqual({
+      customKey: 'keep',
+      lastSnapshotId: 'snap-2',
+      lastSnapshotRevision: 'rev-2',
+      lastSnapshotCollectedAt: '2026-12-22T12:00:00.000Z',
+    });
+    expect(extractSnapshotWatermarkFromLinkMetadata(committedMeta)).toEqual({
+      lastSnapshotId: 'snap-2',
+      lastSnapshotRevision: 'rev-2',
+      lastSnapshotCollectedAt: '2026-12-22T12:00:00.000Z',
+    });
+
+    // Older snapshot with different (snapshotId, snapshotRevision) -> rejected
+    expect(() =>
+      assertSnapshotFreshness({
+        existingMetadata: committedMeta,
+        freshness: {
+          snapshotId: 'snap-1',
+          snapshotRevision: 'rev-1',
+          snapshotCollectedAt: '2026-12-22T11:59:00.000Z',
+        },
+      })
+    ).toThrowError(EntraContactLinkGuardError);
+    try {
+      assertSnapshotFreshness({
+        existingMetadata: committedMeta,
+        freshness: {
+          snapshotId: 'snap-1',
+          snapshotRevision: 'rev-1',
+          snapshotCollectedAt: '2026-12-22T11:59:00.000Z',
+        },
+      });
+    } catch (err) {
+      expect((err as EntraContactLinkGuardError).code).toBe('STALE_SNAPSHOT');
+    }
+
+    // Same (snapshotId, snapshotRevision) replay -> accepted
+    expect(() =>
+      assertSnapshotFreshness({
+        existingMetadata: committedMeta,
+        freshness: {
+          snapshotId: 'snap-2',
+          snapshotRevision: 'rev-2',
+          snapshotCollectedAt: '2026-12-22T12:00:00.000Z',
+        },
+      })
+    ).not.toThrow();
+
+    // Strictly newer snapshot -> accepted
+    expect(() =>
+      assertSnapshotFreshness({
+        existingMetadata: committedMeta,
+        freshness: {
+          snapshotId: 'snap-3',
+          snapshotRevision: 'rev-3',
+          snapshotCollectedAt: '2026-12-22T12:05:00.000Z',
+        },
+      })
+    ).not.toThrow();
+
+    // Exceeding maxSnapshotAgeMs -> rejected
+    try {
+      assertSnapshotFreshness({
+        existingMetadata: {},
+        freshness: {
+          snapshotId: 'snap-old',
+          snapshotRevision: 'rev-old',
+          snapshotCollectedAt: '2026-12-22T10:00:00.000Z',
+          maxSnapshotAgeMs: 60_000,
+          nowMs: Date.parse('2026-12-22T10:05:00.000Z'),
+        },
+      });
+      expect.unreachable('should have thrown STALE_SNAPSHOT');
+    } catch (err) {
+      expect((err as EntraContactLinkGuardError).code).toBe('STALE_SNAPSHOT');
+    }
+
+    // Incomplete snapshot -> rejected
+    try {
+      assertSnapshotFreshness({
+        existingMetadata: {},
+        freshness: {
+          snapshotId: 'snap-inc',
+          snapshotRevision: 'rev-inc',
+          snapshotCollectedAt: '2026-12-22T12:00:00.000Z',
+          snapshotComplete: false,
+        },
+      });
+      expect.unreachable('should have thrown STALE_SNAPSHOT');
+    } catch (err) {
+      expect((err as EntraContactLinkGuardError).code).toBe('STALE_SNAPSHOT');
+    }
+  });
+
+  it('refuses normal transitions when link_status is pending_reconciliation or unfinished effects exist', async () => {
+    const trxNoTable = vi.fn(() => {
+      throw new Error('should not query table when link_status already rejects');
+    }) as any;
+
+    await expect(
+      assertNotPendingReconciliation(trxNoTable, {
+        tenantId: 'tenant-1',
+        entraTenantId: 'dir-1',
+        entraObjectId: 'obj-1',
+        existingLink: {
+          link_id: 'link-1',
+          client_id: 'client-b',
+          contact_name_id: 'contact-b',
+          is_active: false,
+          link_status: ENTRA_PENDING_RECONCILIATION_LINK_STATUS,
+        },
+      })
+    ).rejects.toMatchObject({ code: 'PENDING_RECONCILIATION' });
+
+    const trxWithPendingEffect = vi.fn((table: string) => {
+      if (table === 'entra_transition_pending_effects') {
+        const chain: any = {
+          whereIn: vi.fn(() => chain),
+          first: vi.fn(async () => ({
+            effect_id: 'eff-1',
+            effect_type: 'portal_revoke',
+            phase: 'block',
+            status: 'failed',
+            transition_id: 'tr-1',
+          })),
+        };
+        return withTenantScope({ where: vi.fn(() => chain) });
+      }
+      throw new Error(`Unexpected table ${table}`);
+    }) as any;
+
+    await expect(
+      assertNotPendingReconciliation(trxWithPendingEffect, {
+        tenantId: 'tenant-1',
+        entraTenantId: 'dir-1',
+        entraObjectId: 'obj-1',
+        existingLink: {
+          link_id: 'link-1',
+          client_id: 'client-b',
+          contact_name_id: 'contact-b',
+          is_active: true,
+          link_status: 'active',
+        },
+        checkPendingEffectsTable: true,
+      })
+    ).rejects.toMatchObject({ code: 'PENDING_RECONCILIATION' });
+  });
+
+  it('enforces expectedPriorLinkId, expectedPriorIsActive, expectedPriorLinkStatus, and PENDING_RECONCILIATION in upsertEntraContactLinkActive', async () => {
+    const makeTrx = (existingRow: Record<string, unknown>) =>
+      Object.assign(
+        vi.fn((table: string) => {
+          if (table === 'entra_contact_links') {
+            const chain: any = {
+              forUpdate: vi.fn(() => chain),
+              first: vi.fn(async () => existingRow),
+              update: vi.fn(async () => 1),
+            };
+            return withTenantScope({ where: vi.fn(() => chain) });
+          }
+          if (table === 'entra_managed_tenants') {
+            const chain: any = {
+              forShare: vi.fn(() => chain),
+              first: vi.fn(async () => ({ managed_tenant_id: 'mt-1', entra_tenant_id: 'dir-1' })),
+            };
+            return withTenantScope({ where: vi.fn(() => chain) });
+          }
+          if (table === 'entra_client_tenant_mappings') {
+            const chain: any = {
+              whereNotNull: vi.fn(() => chain),
+              orderBy: vi.fn(() => chain),
+              forShare: vi.fn(() => chain),
+              select: vi.fn(async () => [
+                {
+                  mapping_id: 'map-a',
+                  managed_tenant_id: 'mt-1',
+                  client_id: 'client-a',
+                  revision: 1,
+                  deactivate_excluded_contacts: null,
+                },
+              ]),
+            };
+            return withTenantScope({ where: vi.fn(() => chain) });
+          }
+          if (table === 'contacts') {
+            return withTenantScope({
+              where: vi.fn(() => ({
+                first: vi.fn(async () => ({ contact_name_id: 'c-a', client_id: 'client-a' })),
+              })),
+            });
+          }
+          if (table === 'entra_transition_pending_effects') {
+            const chain: any = {
+              whereIn: vi.fn(() => chain),
+              first: vi.fn(async () => undefined),
+            };
+            return withTenantScope({ where: vi.fn(() => chain) });
+          }
+          throw new Error(`Unexpected table ${table}`);
+        }),
+        {
+          isTransaction: true,
+          fn: { now: vi.fn(() => 'db-now') },
+          raw: vi.fn(async () => ({ rows: [] })),
+        }
+      ) as any;
+
+    const user = {
+      entraTenantId: 'dir-1',
+      entraObjectId: 'obj-1',
+      userPrincipalName: 'u@test.com',
+      email: 'u@test.com',
+      displayName: 'User',
+      givenName: 'U',
+      surname: 'Ser',
+      accountEnabled: true,
+      jobTitle: null,
+      mobilePhone: null,
+      businessPhones: [],
+      raw: {},
+    };
+
+    // Pending reconciliation link is locked out
+    await expect(
+      upsertEntraContactLinkActive(
+        makeTrx({
+          link_id: 'link-1',
+          client_id: 'client-a',
+          contact_name_id: 'c-a',
+          is_active: false,
+          link_status: 'pending_reconciliation',
+          metadata: {},
+        }),
+        {
+          tenantId: 'tenant-1',
+          clientId: 'client-a',
+          contactNameId: 'c-a',
+          user,
+          expectedSiblingMappings: [{ mappingId: 'map-a', clientId: 'client-a', revision: 1 }],
+        }
+      )
+    ).rejects.toMatchObject({ code: 'PENDING_RECONCILIATION' });
+
+    // Prior link ID mismatch rejected
+    await expect(
+      upsertEntraContactLinkActive(
+        makeTrx({
+          link_id: 'link-actual',
+          client_id: 'client-a',
+          contact_name_id: 'c-a',
+          is_active: true,
+          link_status: 'active',
+          metadata: {},
+        }),
+        {
+          tenantId: 'tenant-1',
+          clientId: 'client-a',
+          contactNameId: 'c-a',
+          user,
+          expectedPriorLinkId: 'link-expected',
+          expectedSiblingMappings: [{ mappingId: 'map-a', clientId: 'client-a', revision: 1 }],
+        }
+      )
+    ).rejects.toMatchObject({ code: 'PRIOR_OWNER_MISMATCH' });
+
+    // Prior active state mismatch rejected
+    await expect(
+      upsertEntraContactLinkActive(
+        makeTrx({
+          link_id: 'link-1',
+          client_id: 'client-a',
+          contact_name_id: 'c-a',
+          is_active: false,
+          link_status: 'inactive',
+          metadata: {},
+        }),
+        {
+          tenantId: 'tenant-1',
+          clientId: 'client-a',
+          contactNameId: 'c-a',
+          user,
+          expectedPriorIsActive: true,
+          expectedSiblingMappings: [{ mappingId: 'map-a', clientId: 'client-a', revision: 1 }],
+        }
+      )
+    ).rejects.toMatchObject({ code: 'PRIOR_OWNER_MISMATCH' });
+  });
+});
+
+describe('S8 Effect Registry, Ledger, Drainage, and Incomplete Reconciliation Reader (F031)', () => {
+  it('keeps defaultEntraTransitionEffectRegistry empty by default (dark S8 posture) and validates registration', () => {
+    expect(defaultEntraTransitionEffectRegistry.size).toBe(0);
+    expect(defaultEntraTransitionEffectRegistry.listEffectTypes()).toEqual([]);
+
+    const registry = new EntraTransitionEffectRegistry();
+    expect(() =>
+      registry.register({
+        effectType: '   ',
+        plan: () => [],
+        execute: async () => {},
+      })
+    ).toThrow(/non-empty effectType/);
+
+    registry.register({
+      effectType: 'b_enable',
+      plan: () => [
+        { effectType: 'b_enable', phase: 'enable', dedupeKey: 'k-enable', payload: { x: 1 } },
+      ],
+      execute: async () => {},
+    });
+    expect(() =>
+      registry.register({
+        effectType: 'b_enable',
+        plan: () => [],
+        execute: async () => {},
+      })
+    ).toThrow(/already registered/);
+
+    registry.register({
+      effectType: 'a_block',
+      plan: () => [
+        { effectType: 'a_block', phase: 'block', dedupeKey: 'k-block-1' },
+        // Duplicate dedupeKey is collapsed once
+        { effectType: 'a_block', phase: 'block', dedupeKey: 'k-block-1' },
+      ],
+      execute: async () => {},
+    });
+
+    const planned = registry.planEffects({
+      tenantId: 'tenant-1',
+      entraTenantId: 'dir-1',
+      entraObjectId: 'obj-1',
+      transitionKind: 'transfer',
+    });
+    // Strictly block before enable, deduplicated
+    expect(planned.map((p) => `${p.phase}:${p.effectType}:${p.dedupeKey}`)).toEqual([
+      'block:a_block:k-block-1',
+      'enable:b_enable:k-enable',
+    ]);
+
+    expect(registry.unregister('a_block')).toBe(true);
+    expect(registry.unregister('missing')).toBe(false);
+    expect(registry.listEffectTypes()).toEqual(['b_enable']);
+    registry.clear();
+    expect(registry.size).toBe(0);
+  });
+
+  it('persists planned effects atomically with ON CONFLICT (tenant, dedupe_key) DO NOTHING and is a zero-DB no-op when empty', async () => {
+    const trxEmpty = vi.fn(() => {
+      throw new Error('should not touch DB when no effects planned');
+    }) as any;
+
+    const ctx: EntraTransitionEffectPlanContext = {
+      tenantId: 'tenant-1',
+      managedTenantId: 'mt-1',
+      entraTenantId: 'dir-1',
+      entraObjectId: 'obj-1',
+      transitionKind: 'transfer',
+      transitionId: 'tr-1',
+      linkId: 'link-1',
+      sourceClientId: 'client-a',
+      destinationClientId: 'client-b',
+    };
+
+    const emptyRes = await persistPlannedEntraTransitionEffectsInTrx(trxEmpty, {
+      context: ctx,
+      plannedEffects: [],
+    });
+    expect(emptyRes).toEqual({
+      plannedCount: 0,
+      insertedCount: 0,
+      insertedEffectIds: [],
+      hasBlockEffects: false,
+    });
+
+    const onConflictSpy = vi.fn();
+    const seenKeys = new Set<string>();
+    const trx = Object.assign(
+      vi.fn((table: string) => {
+        if (table !== 'entra_transition_pending_effects') {
+          throw new Error(`Unexpected table ${table}`);
+        }
+        return withTenantScope({
+          insert: vi.fn((row: Record<string, unknown>) => ({
+            onConflict: vi.fn((cols: string[]) => {
+              onConflictSpy(cols);
+              return {
+                ignore: vi.fn(() => ({
+                  returning: vi.fn(async () => {
+                    const key = `${row.tenant}|${row.dedupe_key}`;
+                    if (seenKeys.has(key)) return [];
+                    seenKeys.add(key);
+                    return [{ effect_id: row.effect_id }];
+                  }),
+                })),
+              };
+            }),
+          })),
+        });
+      }),
+      {
+        fn: { now: vi.fn(() => 'now') },
+        raw: vi.fn((_sql: string, args: unknown[]) => args[0]),
+      }
+    ) as any;
+
+    const first = await persistPlannedEntraTransitionEffectsInTrx(trx, {
+      context: ctx,
+      plannedEffects: [
+        { effectType: 'block_portal', phase: 'block', dedupeKey: 'tr-1:block_portal' },
+        { effectType: 'enable_portal', phase: 'enable', dedupeKey: 'tr-1:enable_portal' },
+      ],
+    });
+    expect(first.plannedCount).toBe(2);
+    expect(first.insertedCount).toBe(2);
+    expect(first.hasBlockEffects).toBe(true);
+    expect(onConflictSpy).toHaveBeenCalledWith(['tenant', 'dedupe_key']);
+
+    // Replay of the exact same dedupe keys inserts 0 duplicates.
+    const replay = await persistPlannedEntraTransitionEffectsInTrx(trx, {
+      context: ctx,
+      plannedEffects: [
+        { effectType: 'block_portal', phase: 'block', dedupeKey: 'tr-1:block_portal' },
+        { effectType: 'enable_portal', phase: 'enable', dedupeKey: 'tr-1:enable_portal' },
+      ],
+    });
+    expect(replay.insertedCount).toBe(0);
+    expect(replay.insertedEffectIds).toEqual([]);
+  });
+
+  it('enforces strict block-before-enable ordering, never holds DB trx across handler.execute, and deduplicates retries', async () => {
+    let activeTrxCount = 0;
+    const handlerObservedOpenTrx: number[] = [];
+    const executionOrder: string[] = [];
+
+    const effects: Array<Record<string, unknown>> = [
+      {
+        effect_id: 'eff-block-1',
+        tenant: 'tenant-1',
+        transition_id: 'tr-1',
+        link_id: 'link-1',
+        managed_tenant_id: 'mt-1',
+        entra_tenant_id: 'dir-1',
+        entra_object_id: 'obj-1',
+        transition_kind: 'transfer',
+        effect_type: 'block_one',
+        phase: 'block',
+        dedupe_key: 'k-b1',
+        payload: {},
+        status: 'pending',
+        attempt_count: 0,
+        max_attempts: 5,
+        next_attempt_at: null,
+        created_at: '2026-12-22T00:00:00.000Z',
+        updated_at: '2026-12-22T00:00:00.000Z',
+      },
+      {
+        effect_id: 'eff-block-2',
+        tenant: 'tenant-1',
+        transition_id: 'tr-1',
+        link_id: 'link-1',
+        managed_tenant_id: 'mt-1',
+        entra_tenant_id: 'dir-1',
+        entra_object_id: 'obj-1',
+        transition_kind: 'transfer',
+        effect_type: 'block_two',
+        phase: 'block',
+        dedupe_key: 'k-b2',
+        payload: {},
+        status: 'pending',
+        attempt_count: 0,
+        max_attempts: 5,
+        next_attempt_at: null,
+        created_at: '2026-12-22T00:00:01.000Z',
+        updated_at: '2026-12-22T00:00:01.000Z',
+      },
+      {
+        effect_id: 'eff-enable-1',
+        tenant: 'tenant-1',
+        transition_id: 'tr-1',
+        link_id: 'link-1',
+        managed_tenant_id: 'mt-1',
+        entra_tenant_id: 'dir-1',
+        entra_object_id: 'obj-1',
+        transition_kind: 'transfer',
+        effect_type: 'enable_one',
+        phase: 'enable',
+        dedupe_key: 'k-e1',
+        payload: {},
+        status: 'pending',
+        attempt_count: 0,
+        max_attempts: 5,
+        next_attempt_at: null,
+        created_at: '2026-12-22T00:00:02.000Z',
+        updated_at: '2026-12-22T00:00:02.000Z',
+      },
+    ];
+
+    const link = {
+      link_id: 'link-1',
+      tenant: 'tenant-1',
+      client_id: 'client-b',
+      contact_name_id: 'contact-b',
+      entra_tenant_id: 'dir-1',
+      entra_object_id: 'obj-1',
+      is_active: false,
+      link_status: 'pending_reconciliation',
+      metadata: { pendingReconciliationTransitionId: 'tr-1' },
+    };
+
+    const makeQueryRunner = () => {
+      const fn = vi.fn((table: string) => {
+        if (table === 'entra_transition_pending_effects') {
+          let filters: Record<string, unknown> = {};
+          let inFilter: { col: string; vals: unknown[] } | null = null;
+          const matches = (row: Record<string, unknown>) => {
+            for (const [k, v] of Object.entries(filters)) {
+              if (k === 'tenant') continue;
+              if (row[k] !== v) return false;
+            }
+            if (inFilter && !inFilter.vals.includes(row[inFilter.col])) {
+              return false;
+            }
+            return true;
+          };
+          const chain: any = {
+            where: vi.fn((f: Record<string, unknown>) => {
+              filters = { ...filters, ...f };
+              return chain;
+            }),
+            andWhere: vi.fn((col: string, val: unknown) => {
+              filters[col] = val;
+              return chain;
+            }),
+            whereIn: vi.fn((col: string, vals: unknown[]) => {
+              inFilter = { col, vals };
+              return chain;
+            }),
+            orderBy: vi.fn(() => chain),
+            limit: vi.fn(() => chain),
+            forUpdate: vi.fn(() => chain),
+            select: vi.fn(async () => effects.filter(matches).map((r) => ({ ...r }))),
+            first: vi.fn(async () => {
+              const found = effects.find(matches);
+              return found ? { ...found } : undefined;
+            }),
+            update: vi.fn(async (patch: Record<string, unknown>) => {
+              const found = effects.find(matches);
+              if (found) {
+                Object.assign(found, patch);
+                return 1;
+              }
+              return 0;
+            }),
+          };
+          return withTenantScope(chain);
+        }
+        if (table === 'entra_contact_links') {
+          let filters: Record<string, unknown> = {};
+          const matches = () => {
+            for (const [k, v] of Object.entries(filters)) {
+              if (k === 'tenant') continue;
+              if ((link as Record<string, unknown>)[k] !== v) return false;
+            }
+            return true;
+          };
+          const chain: any = {
+            where: vi.fn((f: Record<string, unknown>) => {
+              filters = { ...filters, ...f };
+              return chain;
+            }),
+            andWhere: vi.fn((col: string, val: unknown) => {
+              filters[col] = val;
+              return chain;
+            }),
+            forUpdate: vi.fn(() => chain),
+            select: vi.fn(async () => (matches() ? [{ ...link }] : [])),
+            first: vi.fn(async () => (matches() ? { ...link } : undefined)),
+            update: vi.fn(async (patch: Record<string, unknown>) => {
+              if (matches()) {
+                Object.assign(link, patch);
+                return 1;
+              }
+              return 0;
+            }),
+          };
+          return withTenantScope(chain);
+        }
+        throw new Error(`Unexpected table ${table}`);
+      }) as any;
+      fn.raw = vi.fn(async () => ({ rows: [] }));
+      fn.fn = { now: vi.fn(() => 'now') };
+      fn.transaction = vi.fn(async (cb: (trx: any) => Promise<unknown>) => {
+        activeTrxCount += 1;
+        try {
+          return await cb(fn);
+        } finally {
+          activeTrxCount -= 1;
+        }
+      });
+      return fn;
+    };
+
+    const knexMock = makeQueryRunner();
+    let failBlockTwo = true;
+    const registry = new EntraTransitionEffectRegistry();
+    registry.register({
+      effectType: 'block_one',
+      plan: () => [],
+      execute: async () => {
+        handlerObservedOpenTrx.push(activeTrxCount);
+        executionOrder.push('block_one');
+      },
+    });
+    registry.register({
+      effectType: 'block_two',
+      plan: () => [],
+      execute: async () => {
+        handlerObservedOpenTrx.push(activeTrxCount);
+        executionOrder.push('block_two');
+        if (failBlockTwo) {
+          throw Object.assign(new Error('upstream timeout'), { code: 'UPSTREAM_TIMEOUT' });
+        }
+      },
+    });
+    registry.register({
+      effectType: 'enable_one',
+      plan: () => [],
+      execute: async () => {
+        handlerObservedOpenTrx.push(activeTrxCount);
+        executionOrder.push('enable_one');
+      },
+    });
+
+    // Pass 1: block_one completes, block_two fails -> link stays pending_reconciliation, enable_one is blocked!
+    const pass1 = await drainPendingEntraTransitionEffectsWithDb(knexMock, {
+      tenantId: 'tenant-1',
+      registry,
+      nowMs: Date.parse('2026-12-22T12:00:00.000Z'),
+    });
+    expect(pass1.completed).toBe(1);
+    expect(pass1.failed).toBe(1);
+    expect(pass1.linksPromoted).toBe(0);
+    expect(pass1.blockedByIncompleteBlockPhase).toBe(1);
+    expect(executionOrder).toEqual(['block_one', 'block_two']);
+    expect(handlerObservedOpenTrx).toEqual([0, 0]); // NEVER holds DB transaction during handler.execute
+    expect(link.is_active).toBe(false);
+    expect(link.link_status).toBe('pending_reconciliation');
+    expect(effects[1].last_error).toBe('upstream timeout');
+    expect(effects[1].last_error_code).toBe('UPSTREAM_TIMEOUT');
+
+    // Pass 2 immediately (within backoff, ignoreBackoff=false): block_two skipped due to backoff, enable still blocked
+    failBlockTwo = false;
+    const pass2Backoff = await drainPendingEntraTransitionEffectsWithDb(knexMock, {
+      tenantId: 'tenant-1',
+      registry,
+      nowMs: Date.parse('2026-12-22T12:00:05.000Z'),
+    });
+    expect(pass2Backoff.processed).toBe(0);
+    expect(pass2Backoff.skipped).toBe(1);
+    expect(pass2Backoff.linksPromoted).toBe(0);
+    expect(pass2Backoff.blockedByIncompleteBlockPhase).toBe(1);
+
+    // Pass 3 (explicit recovery with ignoreBackoff=true): block_one NEVER re-runs, block_two completes,
+    // link promotes to active, enable_one executes once!
+    const pass3 = await drainPendingEntraTransitionEffectsWithDb(knexMock, {
+      tenantId: 'tenant-1',
+      registry,
+      ignoreBackoff: true,
+      nowMs: Date.parse('2026-12-22T12:00:10.000Z'),
+    });
+    expect(pass3.completed).toBe(2);
+    expect(pass3.failed).toBe(0);
+    expect(pass3.linksPromoted).toBe(1);
+    expect(pass3.blockedByIncompleteBlockPhase).toBe(0);
+    expect(executionOrder).toEqual(['block_one', 'block_two', 'block_two', 'enable_one']);
+    expect(handlerObservedOpenTrx).toEqual([0, 0, 0, 0]);
+    expect(link.is_active).toBe(true);
+    expect(link.link_status).toBe('active');
+  });
+
+  it('projects readable incomplete reconciliations with client names and blockedByIncompleteBlockPhase flag', async () => {
+    const joinedRows = [
+      {
+        effect_id: 'eff-b',
+        transition_id: 'tr-1',
+        transition_kind: 'transfer',
+        link_id: 'link-1',
+        managed_tenant_id: 'mt-1',
+        entra_tenant_id: 'dir-1',
+        entra_object_id: 'obj-1',
+        phase: 'block',
+        effect_type: 'portal_revoke',
+        status: 'failed',
+        attempt_count: 2,
+        max_attempts: 5,
+        last_error: 'session store unreachable',
+        last_error_code: 'SESSION_STORE_ERR',
+        source_client_id: 'client-a',
+        source_client_name: 'Alpha Corp',
+        destination_client_id: 'client-b',
+        destination_client_name: 'Beta LLC',
+        source_contact_name_id: 'c-a',
+        destination_contact_name_id: 'c-b',
+        snapshot_id: 'snap-1',
+        snapshot_revision: 'rev-1',
+        sync_run_id: 'run-1',
+        payload: { reason: 'transfer' },
+        next_attempt_at: '2026-12-22T12:05:00.000Z',
+        last_attempted_at: '2026-12-22T12:00:00.000Z',
+        created_at: '2026-12-22T11:59:00.000Z',
+        updated_at: '2026-12-22T12:00:00.000Z',
+        link_status: 'pending_reconciliation',
+        link_is_active: false,
+      },
+      {
+        effect_id: 'eff-e',
+        transition_id: 'tr-1',
+        transition_kind: 'transfer',
+        link_id: 'link-1',
+        managed_tenant_id: 'mt-1',
+        entra_tenant_id: 'dir-1',
+        entra_object_id: 'obj-1',
+        phase: 'enable',
+        effect_type: 'portal_enable',
+        status: 'pending',
+        attempt_count: 0,
+        max_attempts: 5,
+        last_error: null,
+        last_error_code: null,
+        source_client_id: 'client-a',
+        source_client_name: 'Alpha Corp',
+        destination_client_id: 'client-b',
+        destination_client_name: 'Beta LLC',
+        source_contact_name_id: 'c-a',
+        destination_contact_name_id: 'c-b',
+        snapshot_id: 'snap-1',
+        snapshot_revision: 'rev-1',
+        sync_run_id: 'run-1',
+        payload: {},
+        next_attempt_at: null,
+        last_attempted_at: null,
+        created_at: '2026-12-22T11:59:00.000Z',
+        updated_at: '2026-12-22T11:59:00.000Z',
+        link_status: 'pending_reconciliation',
+        link_is_active: false,
+      },
+    ];
+
+    const knexMock = Object.assign(
+      vi.fn((table: string) => {
+        if (table.startsWith('entra_transition_pending_effects')) {
+          const chain: any = {
+            where: vi.fn(() => chain),
+            whereIn: vi.fn(() => chain),
+            andWhere: vi.fn(() => chain),
+            leftJoin: vi.fn(() => chain),
+            join: vi.fn(() => chain),
+            select: vi.fn(() => chain),
+            orderBy: vi.fn(() => chain),
+            limit: vi.fn(() => chain),
+            then: (resolve: (v: unknown) => unknown) =>
+              Promise.resolve(
+                table.includes(' as ')
+                  ? joinedRows
+                  : [{ entra_tenant_id: 'dir-1', entra_object_id: 'obj-1' }]
+              ).then(resolve),
+          };
+          return withTenantScope(chain);
+        }
+        throw new Error(`Unexpected table ${table}`);
+      }),
+      { raw: vi.fn() }
+    ) as any;
+
+    const list = await listIncompleteEntraTransitionReconciliationsWithDb(knexMock, {
+      tenantId: 'tenant-1',
+      managedTenantId: 'mt-1',
+    });
+
+    expect(list).toHaveLength(2);
+    expect(list[0]).toMatchObject({
+      effectId: 'eff-b',
+      phase: 'block',
+      status: 'failed',
+      sourceClientName: 'Alpha Corp',
+      destinationClientName: 'Beta LLC',
+      linkStatus: 'pending_reconciliation',
+      linkIsActive: false,
+      blockedByIncompleteBlockPhase: false,
+    });
+    expect(list[1]).toMatchObject({
+      effectId: 'eff-e',
+      phase: 'enable',
+      status: 'pending',
+      sourceClientName: 'Alpha Corp',
+      destinationClientName: 'Beta LLC',
+      blockedByIncompleteBlockPhase: true,
+    });
+  });
+
+  it('re-evaluates on stale errors with fresh snapshot reload and throws EntraStaleDirectorySyncExhaustedError when bounded retries exhaust', async () => {
+    const loadContext = vi.fn(async (attempt: number) => ({
+      tenantId: 'tenant-1',
+      managedTenantId: 'mt-1',
+      entraTenantId: 'dir-1',
+      displayName: 'Shared Dir',
+      primaryDomain: 'shared.test',
+      mappings: [
+        {
+          mappingId: 'map-a',
+          managedTenantId: 'mt-1',
+          entraTenantId: 'dir-1',
+          clientId: 'client-a',
+          revision: attempt + 1,
+          partitionCriteria: null,
+          resolverPartitionCriteria: null,
+          deactivateExcludedContactsOverride: null,
+          effectiveDeactivateExcludedContacts: true,
+        },
+      ],
+      effectiveFilterConfig: EMPTY_ENTRA_USER_FILTER_CONFIG,
+      fieldSyncConfig: {},
+      deactivateOnEntitlementRemoval: true,
+      priorLinks: [],
+      openConflictObjectIds: [],
+    }));
+
+    const collectSnapshot = vi.fn(async (_ctx, attempt: number) =>
+      makeSnapshot({ snapshotId: `snap-${attempt}`, revision: `rev-${attempt}` })
+    );
+    const drainPendingEffects = vi.fn(async () => ({
+      processed: 0,
+      completed: 0,
+      failed: 0,
+      skipped: 0,
+      linksPromoted: 0,
+      blockedByIncompleteBlockPhase: 0,
+      outcomes: [],
+    }));
+
+    // Converges on attempt 1 after STALE_SIBLING_MAPPINGS on attempt 0
+    const applyConverge = vi.fn(async (_ctx, _plan, attempt: number) => {
+      if (attempt === 0) {
+        throw new EntraContactLinkGuardError('STALE_SIBLING_MAPPINGS', 'sibling changed');
+      }
+      return { ok: true, attempt };
+    });
+
+    const ok = await executeManagedDirectorySyncWithReevaluation({
+      tenantId: 'tenant-1',
+      managedTenantId: 'mt-1',
+      maxReevaluations: 2,
+      loadContext,
+      collectSnapshot,
+      drainPendingEffects,
+      applyPlan: applyConverge,
+    });
+
+    expect(ok.attempts).toBe(2);
+    expect(ok.reevaluations).toBe(1);
+    expect(ok.staleErrorCodesEncountered).toEqual(['STALE_SIBLING_MAPPINGS']);
+    expect(ok.result).toEqual({ ok: true, attempt: 1 });
+    expect(collectSnapshot).toHaveBeenCalledTimes(2);
+    expect(drainPendingEffects).toHaveBeenCalledTimes(2); // before_plan + after_apply
+
+    // Bounded exhaustion surfaces retryable EntraStaleDirectorySyncExhaustedError
+    const alwaysStale = vi.fn(async () => {
+      throw new EntraContactLinkGuardError('STALE_SNAPSHOT', 'too old');
+    });
+    try {
+      await executeManagedDirectorySyncWithReevaluation({
+        tenantId: 'tenant-1',
+        managedTenantId: 'mt-1',
+        maxReevaluations: 2,
+        loadContext,
+        collectSnapshot,
+        applyPlan: alwaysStale,
+      });
+      expect.unreachable('should have thrown EntraStaleDirectorySyncExhaustedError');
+    } catch (error) {
+      expect(isEntraStaleDirectorySyncExhaustedError(error)).toBe(true);
+      expect(error).toBeInstanceOf(EntraStaleDirectorySyncExhaustedError);
+      expect((error as EntraStaleDirectorySyncExhaustedError).attempts).toBe(3);
+      expect((error as EntraStaleDirectorySyncExhaustedError).lastStaleErrorCode).toBe(
+        'STALE_SNAPSHOT'
+      );
+    }
+
+    // dryRun=true never drains pending effects
+    const dryDrain = vi.fn();
+    await executeManagedDirectorySyncWithReevaluation({
+      tenantId: 'tenant-1',
+      managedTenantId: 'mt-1',
+      dryRun: true,
+      loadContext,
+      collectSnapshot,
+      drainPendingEffects: dryDrain,
+      applyPlan: async () => 'dry-ok',
+    });
+    expect(dryDrain).not.toHaveBeenCalled();
+
+    // PENDING_RECONCILIATION is NOT re-evaluated as stale
+    const pendingApply = vi.fn(async () => {
+      throw new EntraContactLinkGuardError('PENDING_RECONCILIATION', 'recovery pending');
+    });
+    await expect(
+      executeManagedDirectorySyncWithReevaluation({
+        tenantId: 'tenant-1',
+        managedTenantId: 'mt-1',
+        maxReevaluations: 2,
+        loadContext,
+        collectSnapshot,
+        applyPlan: pendingApply,
+      })
+    ).rejects.toMatchObject({ code: 'PENDING_RECONCILIATION' });
+    expect(pendingApply).toHaveBeenCalledTimes(1);
+  });
+});

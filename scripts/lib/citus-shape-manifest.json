@@ -306,6 +306,7 @@
     "entra_sync_run_tenants": "distributed",
     "entra_sync_runs": "distributed",
     "entra_sync_settings": "distributed",
+    "entra_transition_pending_effects": "distributed",
     "escalation_managers": "distributed",
     "event_catalog": "distributed",
     "ext_storage_records": "distributed",

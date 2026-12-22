@@ -166,10 +166,12 @@ describe('tenant table manifest golden order', () => {
     expect(tenantDeletionOrder(TENANT_TABLE_MANIFEST)).toEqual(literal);
   });
 
-  it('has 726 unique ordered names, including tenant exports, invoice evidence snapshots & segments, comment time entry links, report schedules, assignment-scoped recurring-unit revisions, multi-segment recurring-unit adjustments, marketplace workflow occurrences, marketplace renewal window rules, marketplace quantity applications, marketplace reconciliation issues & history, marketplace contract bindings, marketplace pricing publication/review issues, pricing policies, pool allocation, coverage/temporal state, ingestion runtime, catalog mapping & evidence core, catalog price books, call ticket claims, pending Zoom Phone media, board notification rule escalations, KB article client restrictions, the acceptance engine tables, asset checkout settings, the AlgaPay persistence tables, the close-delivery ledger, saved source connections, conversation file tables, tenant payment terms, task description image tables and Entra contact link transitions', () => {
+  it('has 727 unique ordered names, including tenant exports, invoice evidence snapshots & segments, comment time entry links, report schedules, assignment-scoped recurring-unit revisions, multi-segment recurring-unit adjustments, marketplace workflow occurrences, marketplace renewal window rules, marketplace quantity applications, marketplace reconciliation issues & history, marketplace contract bindings, marketplace pricing publication/review issues, pricing policies, pool allocation, coverage/temporal state, ingestion runtime, catalog mapping & evidence core, catalog price books, call ticket claims, pending Zoom Phone media, board notification rule escalations, KB article client restrictions, the acceptance engine tables, asset checkout settings, the AlgaPay persistence tables, the close-delivery ledger, saved source connections, conversation file tables, tenant payment terms, task description image tables, Entra contact link transitions and Entra transition pending effects', () => {
     const order = tenantDeletionOrder(TENANT_TABLE_MANIFEST);
-    expect(order).toHaveLength(726);
-    expect(new Set(order).size).toBe(726);
+    expect(order).toHaveLength(727);
+    expect(new Set(order).size).toBe(727);
+    expect(order).toContain('entra_transition_pending_effects');
+    expect(order.indexOf('entra_transition_pending_effects')).toBeLessThan(order.indexOf('entra_contact_link_transitions'));
     expect(order).toContain('entra_contact_link_transitions');
     expect(order.indexOf('entra_contact_link_transitions')).toBeLessThan(order.indexOf('entra_contact_links'));
     expect(order).toContain('marketplace_invoice_evidence_snapshots');

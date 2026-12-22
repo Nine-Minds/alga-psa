@@ -242,6 +242,7 @@
     "entra_sync_run_tenants",
     "entra_sync_runs",
     "entra_sync_settings",
+    "entra_transition_pending_effects",
     "ext_storage_schemas",
     "extension_event_subscription",
     "extension_permissions",

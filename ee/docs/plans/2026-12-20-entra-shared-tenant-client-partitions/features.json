@@ -245,7 +245,7 @@
     "prdRefs": [
       "6. Lifecycle and isolated mutations"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F032",

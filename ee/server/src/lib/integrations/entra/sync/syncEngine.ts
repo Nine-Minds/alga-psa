@@ -35,10 +35,19 @@ import {
 } from './contactLifecycleTransitions';
 import { previewEntraContactTransferDestination } from './contactTransferCommand';
 import { isExclusionReasonDeactivatable } from './contactTransitionHistory';
+import { normalizeEntraId } from '../ownership/criteria';
+import {
+  type EntraExpectedSiblingMapping,
+  type EntraSnapshotFreshnessGuard,
+  isEntraStaleTransitionError,
+} from './transitionCommitGuards';
+import type { EntraTransitionEffectRegistry } from './transitionEffectsLedger';
 import type {
   EntraSyncDepartureTransition,
   EntraSyncExclusionTransition,
+  EntraSyncJoinTransition,
   EntraSyncReturnTransition,
+  EntraSyncSameOwnerTransition,
   EntraSyncTransferTransition,
 } from './syncPlanner';
 
@@ -135,14 +144,27 @@ export interface ExecuteEntraSyncInput {
   directoryEligibleUserCount?: number;
   entraTenantId?: string;
   /** S7 typed lifecycle transitions from `planDirectorySyncTransitions`. */
+  userTransitions?: readonly (EntraSyncJoinTransition | EntraSyncSameOwnerTransition)[];
   returnTransitions?: readonly EntraSyncReturnTransition[];
   exclusionTransitions?: readonly EntraSyncExclusionTransition[];
   departureTransitions?: readonly EntraSyncDepartureTransition[];
   /** Dry-run-only transfer preview inputs (real transfers run once at directory scope). */
   transfersIn?: readonly EntraSyncTransferTransition[];
   transfersOut?: readonly EntraSyncTransferTransition[];
+  expectedSiblingMappings?: readonly EntraExpectedSiblingMapping[];
   snapshotId?: string | null;
   snapshotRevision?: string | null;
+  snapshotCollectedAt?: string | null;
+  snapshotComplete?: boolean;
+  maxSnapshotAgeMs?: number | null;
+  nowMs?: number;
+  effectRegistry?: EntraTransitionEffectRegistry;
+  /**
+   * When true (directory-sync re-evaluation orchestrator), immediately rethrows
+   * stale transition guard errors instead of recording them as per-user failures
+   * so the caller can reload live context/snapshot and re-evaluate.
+   */
+  throwOnStaleTransitionError?: boolean;
 }
 
 export interface ExecuteEntraSyncResult {
@@ -211,9 +233,11 @@ async function syncOneEntraUser(
     progress: { stage: EntraSyncUserIssueStage; contactNameId: string | null };
     /** Owned by the caller so notices survive a later throw. */
     issues: EntraSyncUserIssue[];
+    userTransition?: EntraSyncJoinTransition | EntraSyncSameOwnerTransition;
+    snapshotFreshness?: EntraSnapshotFreshnessGuard;
   }
 ): Promise<void> {
-  const { dryRun, counters, preview, issues } = ctx;
+  const { dryRun, counters, preview, issues, userTransition, snapshotFreshness } = ctx;
   const userWithEntitlement: EntraSyncUser = input.portalEntitlement
     ? {
         ...user,
@@ -229,6 +253,29 @@ async function syncOneEntraUser(
     managedTenantId: input.managedTenantId,
     mappingId: input.mappingId,
     expectedMappingRevision: input.expectedMappingRevision,
+    ...(input.expectedSiblingMappings !== undefined
+      ? { expectedSiblingMappings: input.expectedSiblingMappings }
+      : {}),
+    ...(snapshotFreshness ? { snapshotFreshness } : {}),
+    ...(input.effectRegistry ? { effectRegistry: input.effectRegistry } : {}),
+    ...(input.syncRunId ? { syncRunId: input.syncRunId } : {}),
+    ...(userTransition?.kind === 'join'
+      ? {
+          transitionKind: 'join' as const,
+          expectedPriorClientId: null,
+          expectedPriorContactNameId: null,
+          expectedPriorLinkId: null,
+        }
+      : userTransition?.kind === 'same_owner'
+        ? {
+            transitionKind: 'same_owner' as const,
+            expectedPriorClientId: userTransition.priorOwner.clientId,
+            expectedPriorContactNameId: userTransition.priorOwner.contactNameId,
+            expectedPriorLinkId: userTransition.priorOwner.linkId,
+            expectedPriorIsActive: userTransition.priorOwner.isActive,
+            expectedPriorLinkStatus: userTransition.priorOwner.linkStatus,
+          }
+        : {}),
   };
   const existingLinked = await findExistingLinkedContactForClient(
     input.tenantId,
@@ -480,16 +527,56 @@ export async function executeEntraSync(
   const userIssues: EntraSyncUserIssue[] = [];
   let excludedContactsOutOfScope = 0;
 
+  const userTransitionByObjectKey = new Map<
+    string,
+    EntraSyncJoinTransition | EntraSyncSameOwnerTransition
+  >();
+  for (const transition of input.userTransitions || []) {
+    const key = normalizeEntraId(transition.identity.entraObjectId);
+    if (key) {
+      userTransitionByObjectKey.set(key, transition);
+    }
+  }
+
+  const snapshotFreshness: EntraSnapshotFreshnessGuard | undefined =
+    input.snapshotId !== undefined ||
+    input.snapshotRevision !== undefined ||
+    input.snapshotCollectedAt !== undefined ||
+    input.snapshotComplete !== undefined ||
+    input.maxSnapshotAgeMs !== undefined
+      ? {
+          snapshotId: input.snapshotId,
+          snapshotRevision: input.snapshotRevision,
+          snapshotCollectedAt: input.snapshotCollectedAt,
+          snapshotComplete: input.snapshotComplete,
+          maxSnapshotAgeMs: input.maxSnapshotAgeMs,
+          nowMs: input.nowMs,
+        }
+      : undefined;
+
   for (const user of input.users) {
     const progress: { stage: EntraSyncUserIssueStage; contactNameId: string | null } = {
       stage: 'match',
       contactNameId: null,
     };
     const issues: EntraSyncUserIssue[] = [];
+    const objectKey = normalizeEntraId(user.entraObjectId);
+    const userTransition = objectKey ? userTransitionByObjectKey.get(objectKey) : undefined;
     try {
-      await syncOneEntraUser(input, user, { dryRun, counters, preview, progress, issues });
+      await syncOneEntraUser(input, user, {
+        dryRun,
+        counters,
+        preview,
+        progress,
+        issues,
+        userTransition,
+        snapshotFreshness,
+      });
       userIssues.push(...issues);
     } catch (error) {
+      if (input.throwOnStaleTransitionError && isEntraStaleTransitionError(error)) {
+        throw error;
+      }
       userIssues.push(...issues);
       counters.increment('failed');
       const message = error instanceof Error ? error.message : String(error);
@@ -538,12 +625,18 @@ export async function executeEntraSync(
           mappingId: input.mappingId ?? returnTransition.targetMappingId,
           expectedMappingRevision:
             input.expectedMappingRevision ?? returnTransition.targetMappingRevision,
+          expectedSiblingMappings: input.expectedSiblingMappings,
           priorLink: returnTransition.priorLink,
           user,
           fieldSyncConfig: input.fieldSyncConfig,
           snapshotId: input.snapshotId,
           snapshotRevision: input.snapshotRevision,
+          snapshotCollectedAt: input.snapshotCollectedAt,
+          snapshotComplete: input.snapshotComplete,
+          maxSnapshotAgeMs: input.maxSnapshotAgeMs,
+          nowMs: input.nowMs,
           syncRunId: input.syncRunId ?? null,
+          effectRegistry: input.effectRegistry,
         });
         counters.increment('linked');
         if (applied.reactivated || applied.fieldsUpdated) {
@@ -551,6 +644,9 @@ export async function executeEntraSync(
         }
       }
     } catch (error) {
+      if (input.throwOnStaleTransitionError && isEntraStaleTransitionError(error)) {
+        throw error;
+      }
       counters.increment('failed');
       const message = error instanceof Error ? error.message : String(error);
       userIssues.push({
@@ -698,10 +794,16 @@ export async function executeEntraSync(
             managedTenantId: input.managedTenantId,
             clientId: input.clientId,
             transition: departureTransition,
+            expectedSiblingMappings: input.expectedSiblingMappings,
             markInactiveWhenDisabled: inactivationEnabled,
             snapshotId: input.snapshotId,
             snapshotRevision: input.snapshotRevision,
+            snapshotCollectedAt: input.snapshotCollectedAt,
+            snapshotComplete: input.snapshotComplete,
+            maxSnapshotAgeMs: input.maxSnapshotAgeMs,
+            nowMs: input.nowMs,
             syncRunId: input.syncRunId ?? null,
+            effectRegistry: input.effectRegistry,
           });
           if (outcome.deactivated) {
             counters.increment('inactivated');
@@ -833,9 +935,15 @@ export async function executeEntraSync(
             tenantId: input.tenantId,
             managedTenantId: input.managedTenantId,
             transition,
+            expectedSiblingMappings: input.expectedSiblingMappings,
             snapshotId: input.snapshotId,
             snapshotRevision: input.snapshotRevision,
+            snapshotCollectedAt: input.snapshotCollectedAt,
+            snapshotComplete: input.snapshotComplete,
+            maxSnapshotAgeMs: input.maxSnapshotAgeMs,
+            nowMs: input.nowMs,
             syncRunId: input.syncRunId ?? null,
+            effectRegistry: input.effectRegistry,
           });
           if (outcome.deactivated) {
             counters.increment('inactivated');
@@ -856,9 +964,15 @@ export async function executeEntraSync(
             tenantId: input.tenantId,
             managedTenantId: input.managedTenantId,
             transition,
+            expectedSiblingMappings: input.expectedSiblingMappings,
             snapshotId: input.snapshotId,
             snapshotRevision: input.snapshotRevision,
+            snapshotCollectedAt: input.snapshotCollectedAt,
+            snapshotComplete: input.snapshotComplete,
+            maxSnapshotAgeMs: input.maxSnapshotAgeMs,
+            nowMs: input.nowMs,
             syncRunId: input.syncRunId ?? null,
+            effectRegistry: input.effectRegistry,
           });
           if (outcome.discrepancySurfaced) {
             retainedSurfacedCount += 1;
