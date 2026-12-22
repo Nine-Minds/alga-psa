@@ -77,7 +77,7 @@ describe('client portal entitlement resolution', () => {
       provisioningMode: 'workflow_managed',
       provisioningModeOverride: 'workflow_managed',
       entitlementGroupId: 'group-beta',
-      entitlementMembershipMode: 'transitive',
+      entitlementMembershipMode: 'direct',
       defaultRoleName: 'Client Admin',
       defaultRoleNameOverride: 'Client Admin',
       workflowTarget: 'wf-portal-beta',
@@ -95,7 +95,11 @@ describe('client portal entitlement resolution', () => {
       workflowConfig: { ignored: true },
     });
 
+    expect(normalizeEntitlementMembershipMode('direct')).toBe('direct');
+    expect(normalizeEntitlementMembershipMode('  DIRECT  ')).toBe('direct');
+    expect(normalizeEntitlementMembershipMode('transitive')).toBe('transitive');
     expect(normalizeEntitlementMembershipMode('anything')).toBe('transitive');
+    expect(normalizeEntitlementMembershipMode(null)).toBe('transitive');
   });
 
   it('F032: clones workflowConfig objects so sibling mutations never bleed across mappings', () => {

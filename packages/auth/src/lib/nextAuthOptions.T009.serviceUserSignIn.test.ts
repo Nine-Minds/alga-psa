@@ -37,7 +37,16 @@ vi.mock('./sso/registry', () => ({
     applyOAuthAccountHints: (...args: unknown[]) => applyOAuthAccountHintsMock(...args),
     mapOAuthProfileToExtendedUser: vi.fn(),
     decodeOAuthJwtPayload: vi.fn(() => null),
-    findOAuthAccountLink: vi.fn(async () => undefined),
+    findOAuthAccountLink: vi.fn(async (provider: string, providerAccountId: string, tenant?: string) =>
+      provider === 'microsoft'
+        ? {
+            tenant: tenant ?? 'tenant-1',
+            user_id: providerAccountId,
+            provider: 'microsoft',
+            provider_account_id: providerAccountId,
+          }
+        : undefined
+    ),
     isAutoLinkEnabledForTenant: vi.fn(async () => false),
     upsertOAuthAccountLink: vi.fn(),
   }),

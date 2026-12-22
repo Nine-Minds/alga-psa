@@ -54,10 +54,42 @@ function normalizeProviderAccountIdForLookup(
   return provider === 'microsoft' ? trimmed.toLowerCase() : trimmed;
 }
 
+function parseMetadataRecord(raw: unknown): Record<string, unknown> {
+  if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
+    return { ...(raw as Record<string, unknown>) };
+  }
+  if (typeof raw === 'string' && raw.trim().length > 0) {
+    try {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        return { ...(parsed as Record<string, unknown>) };
+      }
+    } catch {
+      return {};
+    }
+  }
+  return {};
+}
+
+function mergeOAuthAccountMetadata(
+  existingRaw: unknown,
+  incoming?: Record<string, unknown> | null,
+): Record<string, unknown> {
+  const merged = parseMetadataRecord(existingRaw);
+  if (incoming && typeof incoming === 'object' && !Array.isArray(incoming)) {
+    for (const [key, value] of Object.entries(incoming)) {
+      if (value !== undefined) {
+        merged[key] = value;
+      }
+    }
+  }
+  return merged;
+}
+
 async function assertProviderAccountAvailableForUser(
   knex: KnexLike,
   input: OAuthAccountLinkInput,
-): Promise<void> {
+): Promise<Record<string, unknown> | undefined> {
   const normalizedAccountId = normalizeProviderAccountIdForLookup(
     input.provider,
     input.providerAccountId,
@@ -88,23 +120,25 @@ async function assertProviderAccountAvailableForUser(
       provider: input.provider,
       user_id: input.userId,
     })
-    .first(['provider_account_id']);
+    .first(['provider_account_id', 'metadata']);
 
-  const storedProviderAccountId =
-    typeof existingUserLink?.provider_account_id === 'string'
-      ? existingUserLink.provider_account_id.trim()
-      : '';
-  const incomingProviderAccountId = input.providerAccountId.trim();
-  const matchesExisting =
-    input.provider === 'microsoft'
-      ? storedProviderAccountId.toLowerCase() === incomingProviderAccountId.toLowerCase()
-      : storedProviderAccountId === incomingProviderAccountId;
+  if (input.provider === 'microsoft') {
+    const storedProviderAccountId =
+      typeof existingUserLink?.provider_account_id === 'string'
+        ? existingUserLink.provider_account_id.trim()
+        : '';
+    const incomingProviderAccountId = input.providerAccountId.trim();
+    const matchesExisting =
+      storedProviderAccountId.toLowerCase() === incomingProviderAccountId.toLowerCase();
 
-  if (storedProviderAccountId && !matchesExisting) {
-    throw new OAuthAccountLinkConflictError(
-      `User ${input.userId} is already linked to a different ${input.provider} account.`,
-    );
+    if (storedProviderAccountId && !matchesExisting) {
+      throw new OAuthAccountLinkConflictError(
+        `User ${input.userId} is already linked to a different ${input.provider} account.`,
+      );
+    }
   }
+
+  return existingUserLink ? parseMetadataRecord(existingUserLink.metadata) : undefined;
 }
 
 async function withProviderAccountLock<T>(
@@ -141,12 +175,12 @@ export async function upsertOAuthAccountLink(
   connection?: KnexLike
 ): Promise<void> {
   const knex = connection ?? (await getAdminConnection());
-  const metadataPayload = input.metadata ?? {};
   const providerEmail = normalizeEmail(input.providerEmail);
 
   try {
     const writeLink = async (trx: KnexLike) => {
-      await assertProviderAccountAvailableForUser(trx, input);
+      const existingMetadata = await assertProviderAccountAvailableForUser(trx, input);
+      const mergedMetadata = mergeOAuthAccountMetadata(existingMetadata, input.metadata);
 
       await tenantDb(trx, input.tenant)
         .table(TABLE_NAME)
@@ -156,14 +190,14 @@ export async function upsertOAuthAccountLink(
           provider: input.provider,
           provider_account_id: input.providerAccountId,
           provider_email: providerEmail,
-          metadata: metadataPayload,
+          metadata: mergedMetadata,
           last_used_at: input.lastUsedAt ?? trx.fn.now(),
         })
         .onConflict(['tenant', 'user_id', 'provider'])
         .merge({
           provider_account_id: input.providerAccountId,
           provider_email: providerEmail,
-          metadata: metadataPayload,
+          metadata: mergedMetadata,
           last_used_at: input.lastUsedAt ?? new Date().toISOString(),
           updated_at: new Date().toISOString(),
         });

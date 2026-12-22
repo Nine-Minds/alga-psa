@@ -27,7 +27,7 @@ export interface ClientPortalProvisioningContext {
 export interface ClientPortalProvisioningConfig {
   provisioningMode: 'disabled' | 'built_in' | 'workflow_managed';
   groupId: string | null;
-  membershipMode: 'transitive';
+  membershipMode: 'direct' | 'transitive';
 }
 
 export interface ClientPortalProvisioningEligibility {

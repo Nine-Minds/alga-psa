@@ -625,4 +625,140 @@ describe('Entra sync activity mapping guard propagation and directory planning',
       isMember: null,
     });
   });
+
+  it('S9: direct-only portal entitlement mapping never reuses transitive snapshot group membership and excludes nested-only members', async () => {
+    hoisted.mappingRows = [
+      {
+        managed_tenant_id: 'managed-1',
+        mapping_id: 'map-direct',
+        revision: 1,
+        entra_tenant_id: 'entra-tenant-1',
+        client_id: 'client-direct',
+        mapping_state: 'mapped',
+        partition_criteria: null,
+        deactivate_excluded_contacts: false,
+        display_name: 'Direct Corp',
+        primary_domain: 'direct.test',
+        client_portal_entra_provisioning_mode: 'built_in',
+        client_portal_entitlement_group_id: 'grp-portal-direct',
+        client_portal_entitlement_membership_mode: 'direct',
+        client_portal_default_role_name: 'User',
+        client_portal_workflow_target: null,
+        client_portal_workflow_config: null,
+      },
+    ];
+
+    const transitiveSnapshot: EntraDirectorySnapshot = {
+      ...makeSnapshot([
+        {
+          entraTenantId: 'entra-tenant-1',
+          entraObjectId: 'obj-direct-member',
+          userPrincipalName: 'direct@direct.test',
+          email: 'direct@direct.test',
+          displayName: 'Direct Member',
+          givenName: 'Direct',
+          surname: 'Member',
+          accountEnabled: true,
+          userType: 'Member',
+          assignedLicenseCount: 1,
+          jobTitle: null,
+          mobilePhone: null,
+          businessPhones: [],
+          department: null,
+          companyName: null,
+          assignedLicenseSkuIds: ['sku-1'],
+          directoryStatus: 'active',
+          completeness: { status: 'complete' },
+          raw: {},
+        },
+        {
+          entraTenantId: 'entra-tenant-1',
+          entraObjectId: 'obj-nested-only',
+          userPrincipalName: 'nested@direct.test',
+          email: 'nested@direct.test',
+          displayName: 'Nested Only Member',
+          givenName: 'Nested',
+          surname: 'Only',
+          accountEnabled: true,
+          userType: 'Member',
+          assignedLicenseCount: 1,
+          jobTitle: null,
+          mobilePhone: null,
+          businessPhones: [],
+          department: null,
+          companyName: null,
+          assignedLicenseSkuIds: ['sku-1'],
+          directoryStatus: 'active',
+          completeness: { status: 'complete' },
+          raw: {},
+        },
+      ]),
+      membershipMode: 'transitive',
+      groupMemberships: {
+        'grp-portal-direct': {
+          status: 'known',
+          groupId: 'grp-portal-direct',
+          memberObjectIds: ['obj-direct-member', 'obj-nested-only'],
+          pages: 1,
+        },
+      },
+    };
+    hoisted.collectDirectorySnapshotMock.mockResolvedValue(transitiveSnapshot);
+
+    hoisted.listSecurityGroupMemberIdsMock.mockImplementation(
+      async ({ membershipMode }: { membershipMode: 'direct' | 'transitive' }) => {
+        if (membershipMode === 'direct') {
+          return new Set(['obj-direct-member']);
+        }
+        return new Set(['obj-direct-member', 'obj-nested-only']);
+      }
+    );
+
+    const { syncManagedDirectoryActivity } = await import('../entra-sync-activities');
+    await syncManagedDirectoryActivity({
+      tenantId: 'tenant-1',
+      runId: 'run-direct-entitlement',
+      managedTenantId: 'managed-1',
+      entraTenantId: 'entra-tenant-1',
+      mappings: [
+        {
+          managedTenantId: 'managed-1',
+          entraTenantId: 'entra-tenant-1',
+          mappingId: 'map-direct',
+          expectedMappingRevision: 1,
+          clientId: 'client-direct',
+        },
+      ],
+    });
+
+    expect(hoisted.listSecurityGroupMemberIdsMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        groupId: 'grp-portal-direct',
+        membershipMode: 'direct',
+      })
+    );
+    expect(hoisted.executeInputs).toHaveLength(1);
+    const execInput = hoisted.executeInputs[0];
+    expect(execInput.portalEntitlement).toMatchObject({
+      groupId: 'grp-portal-direct',
+      membershipMode: 'direct',
+    });
+
+    const users = execInput.users as Array<{
+      entraObjectId: string;
+      clientPortalEntitlement: { groupId: string | null; membershipMode: string; isMember: boolean | null };
+    }>;
+    const directUser = users.find((u) => u.entraObjectId === 'obj-direct-member');
+    const nestedUser = users.find((u) => u.entraObjectId === 'obj-nested-only');
+    expect(directUser?.clientPortalEntitlement).toEqual({
+      groupId: 'grp-portal-direct',
+      membershipMode: 'direct',
+      isMember: true,
+    });
+    expect(nestedUser?.clientPortalEntitlement).toEqual({
+      groupId: 'grp-portal-direct',
+      membershipMode: 'direct',
+      isMember: false,
+    });
+  });
 });

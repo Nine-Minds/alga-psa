@@ -641,6 +641,33 @@ describe('Entra portal policy, Microsoft sign-in validation, and conflict isolat
       mappingId: mappingA,
     });
 
+    // S9 regression (Issue 2): subsequent sign-in callback upsert must preserve provisioning ownership metadata.
+    await upsertOAuthAccountLink(
+      {
+        tenant: tenantId,
+        userId: aliceUser.user_id,
+        provider: 'microsoft',
+        providerAccountId: oidAlice,
+        providerEmail: 'alice@alpha.test',
+        metadata: {
+          linkMode: 'login',
+          provider: 'azure-ad',
+        },
+      },
+      db
+    );
+    const aliceAuthLinkAfterSignIn = await db('user_auth_accounts')
+      .where({ tenant: tenantId, user_id: aliceUser.user_id, provider: 'microsoft' })
+      .first();
+    expect(aliceAuthLinkAfterSignIn?.metadata).toMatchObject({
+      source: 'entra_sync',
+      clientId: clientA,
+      mappingId: mappingA,
+      managedTenantId,
+      entraTenantId,
+      linkMode: 'login',
+    });
+
     const aaronUser = await db('users')
       .where({ tenant: tenantId, email: 'aaron@alpha.test', user_type: 'client' })
       .first();
@@ -1358,5 +1385,55 @@ describe('Entra portal policy, Microsoft sign-in validation, and conflict isolat
       conflictType: 'email_conflict',
       source: 'microsoft_sign_in',
     });
+
+    // 9. S9/SECURITY (Issue 1): unbound client-portal user (no user_auth_accounts, no entra_contact_links, no metadata)
+    // with autoLinkClient disabled is rejected on Microsoft sign-in, and missing `oid` is rejected.
+    const unboundEmail = 'unbound-client@conflict.test';
+    const unboundContactId = randomUUID();
+    const unboundUserId = randomUUID();
+    await db('contacts').insert({
+      tenant: tenantId,
+      contact_name_id: unboundContactId,
+      client_id: clientA,
+      full_name: 'Unbound Portal Contact',
+      email: unboundEmail,
+      is_inactive: false,
+    });
+    await db('users').insert({
+      tenant: tenantId,
+      user_id: unboundUserId,
+      username: unboundEmail,
+      email: unboundEmail,
+      hashed_password: 'hashed-password',
+      first_name: 'Unbound',
+      last_name: 'Client',
+      user_type: 'client',
+      contact_id: unboundContactId,
+      is_inactive: false,
+    });
+
+    const unboundMicrosoftSignIn = await mapOAuthProfileToExtendedUser({
+      provider: 'microsoft',
+      email: unboundEmail,
+      profile: { oid: randomUUID(), tid: entraTenantId },
+      tenantHint: tenantId,
+      userTypeHint: 'client',
+    });
+    expect(isOAuthMappingFailure(unboundMicrosoftSignIn)).toBe(true);
+    expect(unboundMicrosoftSignIn.authFailure).toEqual({
+      code: 'no_matching_user',
+      providerEmail: unboundEmail,
+      userType: 'client',
+    });
+
+    const missingOidSignIn = await mapOAuthProfileToExtendedUser({
+      provider: 'microsoft',
+      email: unboundEmail,
+      profile: { tid: entraTenantId },
+      tenantHint: tenantId,
+      userTypeHint: 'client',
+    });
+    expect(isOAuthMappingFailure(missingOidSignIn)).toBe(true);
+    expect(missingOidSignIn.authFailure?.code).toBe('no_matching_user');
   }, 60_000);
 });

@@ -1,5 +1,29 @@
 import { describe, expect, it, vi } from 'vitest';
-import { GroupMembershipResolver } from '@ee/lib/integrations/entra/settingsService';
+import {
+  GroupMembershipResolver,
+  resolveEntraUserFilterPolicy,
+} from '@ee/lib/integrations/entra/settingsService';
+
+vi.mock('@/lib/db', () => ({
+  createTenantKnex: vi.fn(async () => ({
+    knex: () => ({
+      where: () => ({
+        first: async () => undefined,
+      }),
+    }),
+  })),
+  runWithTenant: vi.fn(async (_tenant: string, fn: () => Promise<unknown>) => fn()),
+}));
+
+vi.mock('@alga-psa/db', () => ({
+  tenantDb: () => ({
+    table: () => ({
+      where: () => ({
+        first: async () => undefined,
+      }),
+    }),
+  }),
+}));
 
 describe('GroupMembershipResolver', () => {
   it('preserves direct and transitive results, caches by mode, and represents no group as null at the caller', async () => {
@@ -37,5 +61,53 @@ describe('GroupMembershipResolver', () => {
     expect(await resolver.isMember('group-beta', 'user-alpha-1', 'transitive')).toBe(false);
     // Only 2 adapter calls despite mixed-case/whitespace repeated lookups across both sibling groups.
     expect(listSecurityGroupMemberIds).toHaveBeenCalledTimes(2);
+  });
+
+  it('S9: failed group read through members() or resolveEntraUserFilterPolicy rejects cleanly with zero unhandled rejections', async () => {
+    const unhandled: unknown[] = [];
+    const onUnhandledRejection = (reason: unknown) => {
+      unhandled.push(reason);
+    };
+    process.on('unhandledRejection', onUnhandledRejection);
+
+    try {
+      const boom = new Error('Graph group read 503');
+      const listSecurityGroupMemberIds = vi.fn(async () => {
+        throw boom;
+      });
+      const resolver = new GroupMembershipResolver({
+        tenant: 'tenant',
+        entraTenantId: 'entra-tenant',
+        adapter: { listSecurityGroupMemberIds } as any,
+      });
+
+      await expect(resolver.members('group-failing', 'transitive')).rejects.toThrow('Graph group read 503');
+
+      await expect(
+        resolveEntraUserFilterPolicy({
+          tenant: 'tenant',
+          managedTenantId: 'managed-1',
+          entraTenantId: 'entra-tenant',
+          adapter: { listSecurityGroupMemberIds } as any,
+          sharedMailboxIds: null,
+          configOverride: {
+            exclusionPatterns: [],
+            memberUsersOnly: false,
+            licensedUsersOnly: false,
+            importSharedMailboxes: true,
+            includeGroupIds: ['group-filter-failing'],
+            excludeGroupIds: [],
+            deactivateExcludedContacts: false,
+          },
+        })
+      ).rejects.toThrow('Graph group read 503');
+
+      // Give Node a full macrotask turn to surface any unawaited derived promise rejections.
+      await new Promise((resolve) => setTimeout(resolve, 25));
+
+      expect(unhandled).toEqual([]);
+    } finally {
+      process.off('unhandledRejection', onUnhandledRejection);
+    }
   });
 });

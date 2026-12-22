@@ -87,7 +87,7 @@ export interface ExecuteEntraSyncInput {
   portalEntitlement?: {
     provisioningMode: 'disabled' | 'built_in' | 'workflow_managed';
     groupId: string | null;
-    membershipMode: 'transitive';
+    membershipMode: 'direct' | 'transitive';
     defaultRoleName?: string | null;
     workflowTarget?: string | null;
     workflowConfig?: Record<string, unknown> | null;

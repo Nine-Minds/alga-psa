@@ -16,13 +16,15 @@ vi.mock('@alga-psa/core/logger', () => ({
 
 function buildKnexHarness(
   conflictingUserId?: string | null,
-  existingUserProviderAccountId?: string | null
+  existingUserProviderAccountId?: string | null,
+  existingUserMetadata?: unknown
 ) {
   const rawMock = vi.fn(async () => undefined);
   const reverseRawFilters: Array<{ sql: string; bindings: unknown[] }> = [];
+  const mergeMock = vi.fn(async () => undefined);
   const insertMock = vi.fn(() => ({
     onConflict: vi.fn(() => ({
-      merge: vi.fn(async () => undefined),
+      merge: mergeMock,
     })),
   }));
 
@@ -44,8 +46,11 @@ function buildKnexHarness(
       }),
       first: vi.fn(async () => {
         if ('user_id' in whereFilter) {
-          return existingUserProviderAccountId
-            ? { provider_account_id: existingUserProviderAccountId }
+          return existingUserProviderAccountId || existingUserMetadata !== undefined
+            ? {
+                provider_account_id: existingUserProviderAccountId ?? undefined,
+                metadata: existingUserMetadata,
+              }
             : undefined;
         }
         return conflictingUserId && conflictingUserId !== excludedUserId
@@ -59,7 +64,7 @@ function buildKnexHarness(
   tableMock.fn = { now: vi.fn(() => 'db-now') };
   tableMock.raw = rawMock;
   tableMock.transaction = vi.fn(async (callback: (trx: any) => Promise<unknown>) => callback(tableMock));
-  return { knex: tableMock, insertMock, rawMock, reverseRawFilters };
+  return { knex: tableMock, insertMock, mergeMock, rawMock, reverseRawFilters };
 }
 
 function buildFindHarness(records: Array<Record<string, unknown>>) {
@@ -245,5 +250,112 @@ describe('upsertOAuthAccountLink conflict detection', () => {
         user_id: 'current-tenant-user',
       })
     );
+  });
+
+  it('S9: preserves existing OAuth ownership metadata on subsequent sign-in upsert (object and JSON-string)', async () => {
+    const existingMetadata = {
+      source: 'entra_sync',
+      clientId: 'client-alpha',
+      mappingId: 'mapping-alpha',
+      managedTenantId: 'managed-tenant-1',
+      entraTenantId: 'entra-tid-1',
+      entitlementGroupId: 'grp-alpha',
+      entitlementMembershipMode: 'direct',
+    };
+    const harness = buildKnexHarness(null, 'entra-object-1', existingMetadata);
+    getAdminConnectionMock.mockResolvedValue(harness.knex);
+
+    const { upsertOAuthAccountLink } = await import('@ee/lib/auth/oauthAccountLinks');
+
+    await upsertOAuthAccountLink({
+      tenant: 'tenant-1',
+      userId: 'target-user',
+      provider: 'microsoft',
+      providerAccountId: 'entra-object-1',
+      providerEmail: 'alice@alpha.test',
+      metadata: {
+        linkMode: 'login',
+        linkNonce: undefined,
+        clientId: undefined,
+      },
+    });
+
+    expect(harness.mergeMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        metadata: expect.objectContaining({
+          source: 'entra_sync',
+          clientId: 'client-alpha',
+          mappingId: 'mapping-alpha',
+          managedTenantId: 'managed-tenant-1',
+          entraTenantId: 'entra-tid-1',
+          entitlementGroupId: 'grp-alpha',
+          entitlementMembershipMode: 'direct',
+          linkMode: 'login',
+        }),
+      })
+    );
+
+    // JSON-string metadata stored in DB is also parsed and preserved, while explicit incoming fields update.
+    const stringHarness = buildKnexHarness(
+      null,
+      'entra-object-1',
+      JSON.stringify({ clientId: 'client-alpha', mappingId: 'mapping-old', source: 'entra_sync' })
+    );
+    getAdminConnectionMock.mockResolvedValue(stringHarness.knex);
+
+    await upsertOAuthAccountLink({
+      tenant: 'tenant-1',
+      userId: 'target-user',
+      provider: 'microsoft',
+      providerAccountId: 'entra-object-1',
+      metadata: {
+        mappingId: 'mapping-new',
+        linkMode: 'login',
+      },
+    });
+
+    expect(stringHarness.mergeMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        metadata: expect.objectContaining({
+          source: 'entra_sync',
+          clientId: 'client-alpha',
+          mappingId: 'mapping-new',
+          linkMode: 'login',
+        }),
+      })
+    );
+  });
+
+  it('S9/scope: scopes forward-direction link guard to Microsoft so Google link updates remain unaffected while reverse conflicts stay blocked', async () => {
+    const googleForwardHarness = buildKnexHarness(null, 'google-sub-old');
+    getAdminConnectionMock.mockResolvedValue(googleForwardHarness.knex);
+
+    const { upsertOAuthAccountLink, OAuthAccountLinkConflictError } = await import(
+      '@ee/lib/auth/oauthAccountLinks'
+    );
+
+    await expect(
+      upsertOAuthAccountLink({
+        tenant: 'tenant-1',
+        userId: 'target-user',
+        provider: 'google',
+        providerAccountId: 'google-sub-new',
+      })
+    ).resolves.toBeUndefined();
+    expect(googleForwardHarness.insertMock).toHaveBeenCalledTimes(1);
+
+    // Reverse conflict (another user already owns the Google providerAccountId) remains blocked.
+    const googleReverseHarness = buildKnexHarness('other-user', null);
+    getAdminConnectionMock.mockResolvedValue(googleReverseHarness.knex);
+
+    await expect(
+      upsertOAuthAccountLink({
+        tenant: 'tenant-1',
+        userId: 'target-user',
+        provider: 'google',
+        providerAccountId: 'google-sub-owned-by-other',
+      })
+    ).rejects.toBeInstanceOf(OAuthAccountLinkConflictError);
+    expect(googleReverseHarness.insertMock).not.toHaveBeenCalled();
   });
 });

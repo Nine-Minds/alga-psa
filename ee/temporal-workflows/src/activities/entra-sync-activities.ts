@@ -380,10 +380,15 @@ async function executePlannedClientSyncSlice(params: {
   snapshotComplete: boolean;
   enabledSourceUserCount: number;
   directoryEligibleUserCount: number;
+  snapshotMembershipMode: 'direct' | 'transitive';
   snapshotGroupMemberships: Readonly<
     Record<
       string,
-      | { readonly status: 'known'; readonly memberObjectIds: readonly string[] }
+      | {
+          readonly status: 'known';
+          readonly memberObjectIds: readonly string[];
+          readonly membershipMode?: 'direct' | 'transitive';
+        }
       | { readonly status: 'unknown' }
     >
   >;
@@ -454,7 +459,12 @@ async function executePlannedClientSyncSlice(params: {
       }
     }
 
-    if (snapshotFact?.status === 'known') {
+    const snapshotFactMode =
+      snapshotFact?.status === 'known'
+        ? (snapshotFact.membershipMode ?? params.snapshotMembershipMode)
+        : undefined;
+
+    if (snapshotFact?.status === 'known' && snapshotFactMode === portalEntitlementMode) {
       const knownMembers = new Set<string>();
       for (const memberId of snapshotFact.memberObjectIds) {
         const key = normalizeEntraId(memberId);
@@ -737,6 +747,7 @@ export async function syncManagedDirectoryActivity(
         snapshotComplete: plan.snapshotComplete,
         enabledSourceUserCount: plan.enabledSourceUserCount,
         directoryEligibleUserCount: plan.directoryEligibleUserCount,
+        snapshotMembershipMode: snapshot.membershipMode,
         snapshotGroupMemberships: snapshot.groupMemberships,
         groupMembershipResolver,
       });

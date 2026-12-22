@@ -13,6 +13,7 @@ const dbState = vi.hoisted(() => ({
   entraLinkByIdentityRows: [] as Array<Record<string, unknown>>,
   entraLinkByContactRow: undefined as Record<string, unknown> | undefined,
   managedTenantRow: undefined as Record<string, unknown> | undefined,
+  tenantSettingsRow: undefined as Record<string, unknown> | undefined,
 }));
 
 vi.mock('@ee/lib/integrations/entra/reconciliationQueueService', () => ({
@@ -68,6 +69,9 @@ vi.mock('@alga-psa/db/admin', () => ({
           if (table === 'entra_managed_tenants') {
             return dbState.managedTenantRow;
           }
+          if (table === 'tenant_settings') {
+            return dbState.tenantSettingsRow;
+          }
           return undefined;
         },
       };
@@ -95,6 +99,7 @@ describe('OAuth profile mapping user boundaries', () => {
     dbState.entraLinkByIdentityRows = [];
     dbState.entraLinkByContactRow = undefined;
     dbState.managedTenantRow = undefined;
+    dbState.tenantSettingsRow = undefined;
   });
 
   it('T005: authenticates only active tenant-scoped client users when user_type=client is requested', async () => {
@@ -609,5 +614,140 @@ describe('OAuth profile mapping user boundaries', () => {
         source: 'microsoft_sign_in',
       })
     );
+  });
+
+  it('S9/SECURITY: rejects unbound Microsoft client-portal sign-in when all Microsoft binding evidence is absent and autoLinkClient is disabled, and rejects missing oid', async () => {
+    const { isOAuthMappingFailure, mapOAuthProfileToExtendedUser } = await import(
+      '../../../lib/auth/ssoProviders'
+    );
+
+    // 1. Matching email + valid active contact, but zero Microsoft binding evidence and autoLinkClient disabled.
+    findUserByEmailTenantAndTypeMock.mockResolvedValueOnce({
+      user_id: 'portal-unbound-1',
+      email: 'unbound@alpha.test',
+      username: 'unbound@alpha.test',
+      first_name: 'Unbound',
+      last_name: 'User',
+      user_type: 'client',
+      tenant: tenantId,
+      is_inactive: false,
+      contact_id: 'contact-unbound-1',
+    });
+    dbState.contactsRow = {
+      contact_name_id: 'contact-unbound-1',
+      client_id: 'client-alpha',
+      is_inactive: false,
+    };
+    dbState.tenantSettingsRow = {
+      settings: { sso: { autoLinkClient: false } },
+    };
+
+    const unboundResult = await mapOAuthProfileToExtendedUser({
+      provider: 'microsoft',
+      email: 'unbound@alpha.test',
+      profile: { oid: 'oid-unbound', tid: 'entra-tid-shared' },
+      tenantHint: tenantId,
+      userTypeHint: 'client',
+    });
+
+    expect(isOAuthMappingFailure(unboundResult)).toBe(true);
+    expect(unboundResult.authFailure).toEqual({
+      code: 'no_matching_user',
+      providerEmail: 'unbound@alpha.test',
+      userType: 'client',
+    });
+
+    // 2. Microsoft client-portal profile missing `oid` must fail closed even if autoLinkClient is enabled.
+    findUserByEmailTenantAndTypeMock.mockResolvedValueOnce({
+      user_id: 'portal-no-oid',
+      email: 'nooid@alpha.test',
+      username: 'nooid@alpha.test',
+      user_type: 'client',
+      tenant: tenantId,
+      is_inactive: false,
+      contact_id: 'contact-unbound-1',
+    });
+    dbState.tenantSettingsRow = {
+      settings: { sso: { autoLinkClient: true } },
+    };
+
+    const missingOidResult = await mapOAuthProfileToExtendedUser({
+      provider: 'microsoft',
+      email: 'nooid@alpha.test',
+      profile: { tid: 'entra-tid-shared' },
+      tenantHint: tenantId,
+      userTypeHint: 'client',
+    });
+
+    expect(isOAuthMappingFailure(missingOidResult)).toBe(true);
+    expect(missingOidResult.authFailure?.code).toBe('no_matching_user');
+
+    // 3. When autoLinkClient is explicitly enabled and no conflicts exist, sign-in is permitted.
+    findUserByEmailTenantAndTypeMock.mockResolvedValueOnce({
+      user_id: 'portal-autolink-1',
+      email: 'autolink@alpha.test',
+      username: 'autolink@alpha.test',
+      user_type: 'client',
+      tenant: tenantId,
+      is_inactive: false,
+      contact_id: 'contact-unbound-1',
+    });
+    dbState.tenantSettingsRow = {
+      settings: { sso: { autoLinkClient: true } },
+    };
+
+    const autoLinkAllowed = await mapOAuthProfileToExtendedUser({
+      provider: 'microsoft',
+      email: 'autolink@alpha.test',
+      profile: { oid: 'oid-autolink', tid: 'entra-tid-shared' },
+      tenantHint: tenantId,
+      userTypeHint: 'client',
+    });
+
+    expect(isOAuthMappingFailure(autoLinkAllowed)).toBe(false);
+    expect(autoLinkAllowed).toMatchObject({
+      id: 'portal-autolink-1',
+      clientId: 'client-alpha',
+      contactId: 'contact-unbound-1',
+    });
+
+    // 4. Verified canonical entra_contact_links alone (consistent with resolved client/contact) permits sign-in even with autoLinkClient disabled.
+    findUserByEmailTenantAndTypeMock.mockResolvedValueOnce({
+      user_id: 'portal-canonical-1',
+      email: 'canonical@alpha.test',
+      username: 'canonical@alpha.test',
+      user_type: 'client',
+      tenant: tenantId,
+      is_inactive: false,
+      contact_id: 'contact-unbound-1',
+    });
+    dbState.tenantSettingsRow = {
+      settings: { sso: { autoLinkClient: false } },
+    };
+    dbState.entraLinkByIdentityRows = [
+      {
+        link_id: 'link-canonical-1',
+        client_id: 'client-alpha',
+        contact_name_id: 'contact-unbound-1',
+        entra_tenant_id: 'entra-tid-shared',
+        entra_object_id: 'oid-canonical',
+      },
+    ];
+    dbState.entraLinkByContactRow = dbState.entraLinkByIdentityRows[0];
+
+    const canonicalAllowed = await mapOAuthProfileToExtendedUser({
+      provider: 'microsoft',
+      email: 'canonical@alpha.test',
+      profile: { oid: 'OID-CANONICAL', tid: 'ENTRA-TID-SHARED' },
+      tenantHint: tenantId,
+      userTypeHint: 'client',
+    });
+
+    expect(isOAuthMappingFailure(canonicalAllowed)).toBe(false);
+    expect(canonicalAllowed).toMatchObject({
+      id: 'portal-canonical-1',
+      clientId: 'client-alpha',
+      contactId: 'contact-unbound-1',
+    });
   });
 });

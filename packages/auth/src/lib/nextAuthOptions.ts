@@ -1294,6 +1294,23 @@ function extractProviderAccountId(
     return undefined;
 }
 
+function parseOAuthAccountMetadataRecord(raw: unknown): Record<string, unknown> {
+    if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
+        return { ...(raw as Record<string, unknown>) };
+    }
+    if (typeof raw === 'string' && raw.trim().length > 0) {
+        try {
+            const parsed = JSON.parse(raw);
+            if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+                return { ...(parsed as Record<string, unknown>) };
+            }
+        } catch {
+            return {};
+        }
+    }
+    return {};
+}
+
 async function ensureOAuthAccountLink(
     user: ExtendedUser | undefined,
     account: Record<string, unknown> | null | undefined,
@@ -1321,6 +1338,9 @@ async function ensureOAuthAccountLink(
             accountKeys: account ? Object.keys(account) : null,
             accountSnapshot: account,
         });
+        if (normalizedProvider === 'microsoft' && user.user_type === 'client') {
+            return false;
+        }
         return true;
     }
 
@@ -1368,24 +1388,26 @@ async function ensureOAuthAccountLink(
         return false;
     }
 
-    // Also guard the reverse direction: never allow sign-in or auto-linking to
-    // silently overwrite a user's existing link to a different provider account.
-    if (typeof registry.listOAuthAccountLinksForUser === 'function') {
+    // Guard the forward direction strictly for Microsoft: never allow sign-in or
+    // auto-linking to silently overwrite a user's existing Microsoft link to a
+    // different Entra object ID. Non-Microsoft providers keep existing behavior.
+    if (
+        normalizedProvider === 'microsoft' &&
+        typeof registry.listOAuthAccountLinksForUser === 'function'
+    ) {
         const existingUserLinks = await registry.listOAuthAccountLinksForUser(
             user.tenant,
             linkUserId,
         );
         const conflictingUserLink = existingUserLinks.find((link) => {
-            if (link.provider !== normalizedProvider) {
+            if (link.provider !== 'microsoft') {
                 return false;
             }
             const storedId = toOptionalString(link.provider_account_id);
             if (!storedId) {
                 return false;
             }
-            return normalizedProvider === 'microsoft'
-                ? storedId.toLowerCase() !== providerAccountId.toLowerCase()
-                : storedId !== providerAccountId;
+            return storedId.toLowerCase() !== providerAccountId.toLowerCase();
         });
         if (conflictingUserLink) {
             console.warn('[oauth] user already linked to a different provider account', {
@@ -1405,20 +1427,39 @@ async function ensureOAuthAccountLink(
         );
     }
     if (!linkingAuthorized && !existingLinkMatchesUser && !autoLinkAuthorized) {
+        if (normalizedProvider === 'microsoft' && user.user_type === 'client') {
+            console.warn('[oauth] denying unbound Microsoft client portal sign-in because client auto-linking is disabled', {
+                providerId,
+                providerAccountId,
+                userId: user.id,
+                tenant: user.tenant,
+            });
+            return false;
+        }
         // Skip linking when not authorized and auto-linking is disabled.
         return true;
     }
 
     const { linkNonceIssuedAt, linkNonceSignature, ...metadataForStorage } = metadata;
 
-    const finalMetadata = {
-        ...metadataForStorage,
+    const existingOwnershipMetadata = existingLinkMatchesUser
+        ? parseOAuthAccountMetadataRecord(existingLink?.metadata)
+        : {};
+    const mergedMetadata: Record<string, unknown> = { ...existingOwnershipMetadata };
+    for (const [key, value] of Object.entries(metadataForStorage)) {
+        if (value !== undefined) {
+            mergedMetadata[key] = value;
+        }
+    }
+
+    const finalMetadata: Record<string, unknown> = {
+        ...mergedMetadata,
         linkMode: linkingAuthorized
             ? linkMode ?? 'link'
             : autoLinkAuthorized
             ? 'auto-link'
             : linkMode ?? 'login',
-        linkNonce: linkingAuthorized ? linkNonce : undefined,
+        ...(linkingAuthorized && linkNonce !== undefined ? { linkNonce } : {}),
     };
 
     try {

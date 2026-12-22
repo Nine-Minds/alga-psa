@@ -4,7 +4,7 @@ export type ClientPortalProvisioningModeOverride =
   | 'disabled'
   | 'built_in'
   | 'workflow_managed';
-export type ClientPortalEntitlementMembershipMode = 'transitive';
+export type ClientPortalEntitlementMembershipMode = 'direct' | 'transitive';
 
 export interface MappingClientPortalPolicyInput {
   provisioningModeOverride?: unknown;
@@ -47,8 +47,11 @@ export function normalizeProvisioningModeOverride(
 }
 
 export function normalizeEntitlementMembershipMode(
-  _mode: unknown
+  mode: unknown
 ): ClientPortalEntitlementMembershipMode {
+  if (typeof mode === 'string' && mode.trim().toLowerCase() === 'direct') {
+    return 'direct';
+  }
   return 'transitive';
 }
 

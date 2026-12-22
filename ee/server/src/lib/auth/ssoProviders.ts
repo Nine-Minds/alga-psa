@@ -383,6 +383,7 @@ async function validateMicrosoftSignInEvidence(params: {
   const meta = parseClientPortalEntraMetadata((user as any).client_portal_entra_metadata);
 
   // 1. Validate `user_auth_accounts` in both directions for both internal and client Microsoft sign-ins.
+  let hasVerifiedAuthAccountLink = false;
   if (microsoftObjectId) {
     const conflictingOwner = await tenantDb(knex, tenantId)
       .table('user_auth_accounts')
@@ -465,10 +466,22 @@ async function validateMicrosoftSignInEvidence(params: {
       });
       return { ok: false, code: 'no_matching_user' };
     }
+    if (storedProviderAccountId && storedProviderAccountId === microsoftObjectId) {
+      hasVerifiedAuthAccountLink = true;
+    }
   }
 
   if (requestedUserType !== 'client') {
     return { ok: true };
+  }
+
+  if (!microsoftObjectId) {
+    logger.warn('[auth] Client portal Microsoft sign-in missing Entra object ID (oid)', {
+      email: normalizedEmail,
+      tenant: tenantId,
+      userId: user.user_id,
+    });
+    return { ok: false, code: 'no_matching_user' };
   }
 
   // 2. Cross-check stored Entra portal metadata against presenting claims and validated client.
@@ -562,6 +575,7 @@ async function validateMicrosoftSignInEvidence(params: {
   }
 
   // 3. Cross-check active canonical `entra_contact_links` evidence when present.
+  let hasVerifiedCanonicalContactLink = false;
   if (microsoftObjectId) {
     let activeIdentityLink: Record<string, unknown> | undefined;
     if (microsoftTenantId) {
@@ -616,6 +630,7 @@ async function validateMicrosoftSignInEvidence(params: {
     }
 
     if (activeIdentityLink) {
+      const linkObjectId = normalizeEntraIdentifier(activeIdentityLink.entra_object_id);
       const linkClientId = coerceString(activeIdentityLink.client_id);
       const linkContactId = coerceString(activeIdentityLink.contact_name_id);
       const linkEntraTenantId = normalizeEntraIdentifier(activeIdentityLink.entra_tenant_id);
@@ -623,8 +638,9 @@ async function validateMicrosoftSignInEvidence(params: {
       const clientMatches = !linkClientId || linkClientId === resolvedClientId;
       const contactMatches = !linkContactId || linkContactId === resolvedContactId;
       const tenantMatches = !microsoftTenantId || !linkEntraTenantId || linkEntraTenantId === microsoftTenantId;
+      const metaTenantMatches = !meta.entraTenantId || !linkEntraTenantId || linkEntraTenantId === meta.entraTenantId;
 
-      if (!clientMatches || !contactMatches || !tenantMatches) {
+      if (!clientMatches || !contactMatches || !tenantMatches || !metaTenantMatches) {
         logger.warn('[auth] Client portal Microsoft sign-in conflicts with canonical Entra contact link', {
           email: normalizedEmail,
           tenant: tenantId,
@@ -658,6 +674,17 @@ async function validateMicrosoftSignInEvidence(params: {
         });
         return { ok: false, code: 'no_matching_user' };
       }
+
+      if (
+        linkObjectId === microsoftObjectId &&
+        Boolean(resolvedClientId) &&
+        linkClientId === resolvedClientId &&
+        Boolean(resolvedContactId) &&
+        linkContactId === resolvedContactId &&
+        (!microsoftTenantId || linkEntraTenantId === microsoftTenantId)
+      ) {
+        hasVerifiedCanonicalContactLink = true;
+      }
     }
 
     if (resolvedContactId) {
@@ -677,9 +704,10 @@ async function validateMicrosoftSignInEvidence(params: {
 
         const objectMatches = !linkObjectId || linkObjectId === microsoftObjectId;
         const tenantMatches = !microsoftTenantId || !linkEntraTenantId || linkEntraTenantId === microsoftTenantId;
+        const metaTenantMatches = !meta.entraTenantId || !linkEntraTenantId || linkEntraTenantId === meta.entraTenantId;
         const clientMatches = !linkClientId || linkClientId === resolvedClientId;
 
-        if (!objectMatches || !tenantMatches || !clientMatches) {
+        if (!objectMatches || !tenantMatches || !metaTenantMatches || !clientMatches) {
           logger.warn('[auth] Contact has an active Entra link to a different Microsoft identity', {
             email: normalizedEmail,
             tenant: tenantId,
@@ -709,11 +737,64 @@ async function validateMicrosoftSignInEvidence(params: {
           });
           return { ok: false, code: 'no_matching_user' };
         }
+
+        if (
+          linkObjectId === microsoftObjectId &&
+          Boolean(resolvedClientId) &&
+          linkClientId === resolvedClientId &&
+          (!microsoftTenantId || linkEntraTenantId === microsoftTenantId)
+        ) {
+          hasVerifiedCanonicalContactLink = true;
+        }
       }
     }
   }
 
-  return { ok: true };
+  // 4. Require positive verified Microsoft binding evidence or explicit tenant client auto-link policy.
+  if (hasVerifiedAuthAccountLink || hasVerifiedCanonicalContactLink) {
+    return { ok: true };
+  }
+
+  const { isAutoLinkEnabledForTenant } = await import('./ssoAutoLink');
+  const autoLinkClientEnabled = await isAutoLinkEnabledForTenant(tenantId, 'client');
+  if (autoLinkClientEnabled) {
+    return { ok: true };
+  }
+
+  logger.warn(
+    '[auth] Client portal Microsoft sign-in rejected: no verified Microsoft binding evidence and client auto-linking is disabled',
+    {
+      email: normalizedEmail,
+      tenant: tenantId,
+      userId: user.user_id,
+      clientId: resolvedClientId,
+      contactId: resolvedContactId,
+    },
+  );
+  await recordMicrosoftSignInConflictBestEffort(knex, {
+    tenantId,
+    clientId: resolvedClientId,
+    mappingId: meta.mappingId,
+    managedTenantId: meta.managedTenantId,
+    contactNameId: resolvedContactId,
+    entraTenantId: microsoftTenantId ?? meta.entraTenantId,
+    entraObjectId: microsoftObjectId,
+    email: normalizedEmail,
+    displayName,
+    userPrincipalName,
+    conflictType: 'sign_in_conflict',
+    message:
+      'Microsoft sign-in rejected because the client portal account has no verified Microsoft identity link and client auto-linking is disabled.',
+    evidence: {
+      resolvedUserId: String(user.user_id),
+      resolvedClientId: resolvedClientId ?? null,
+      resolvedContactId: resolvedContactId ?? null,
+      presentingObjectId: microsoftObjectId,
+      presentingEntraTenantId: microsoftTenantId ?? null,
+      autoLinkClientEnabled: false,
+    },
+  });
+  return { ok: false, code: 'no_matching_user' };
 }
 
 function decodeBase64Url(value: string): string | null {

@@ -36,6 +36,7 @@ import {
   normalizeWorkspaceProvisioningMode,
   resolveEffectiveDefaultRoleName,
   resolveMappingClientPortalPolicy,
+  type ClientPortalEntitlementMembershipMode,
   type ClientPortalProvisioningMode,
   type ClientPortalProvisioningModeOverride,
 } from './clientPortalEntitlementResolution';
@@ -74,7 +75,7 @@ export interface EntraSyncPlannedMapping {
   readonly clientPortalEntraProvisioningMode?: ClientPortalProvisioningMode;
   readonly clientPortalEntraProvisioningModeOverride?: ClientPortalProvisioningModeOverride;
   readonly clientPortalEntitlementGroupId?: string | null;
-  readonly clientPortalEntitlementMembershipMode?: 'transitive';
+  readonly clientPortalEntitlementMembershipMode?: ClientPortalEntitlementMembershipMode;
   readonly clientPortalDefaultRoleName?: string | null;
   readonly clientPortalDefaultRoleNameOverride?: string | null;
   readonly clientPortalWorkflowTarget?: string | null;

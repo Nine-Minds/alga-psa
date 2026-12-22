@@ -21,19 +21,6 @@ export class GroupMembershipResolver {
     if (!result) {
       result = this.input.adapter.listSecurityGroupMemberIds({ tenant: this.input.tenant, managedTenantId: this.input.entraTenantId, groupId: groupId.trim(), membershipMode, users: this.input.users });
       this.groups.set(key, result);
-      this.normalizedGroups.set(
-        key,
-        result.then((memberIds) => {
-          const normalized = new Set<string>();
-          for (const memberId of memberIds) {
-            const normalizedMemberId = normalizeEntraId(memberId);
-            if (normalizedMemberId) {
-              normalized.add(normalizedMemberId);
-            }
-          }
-          return normalized;
-        })
-      );
     }
     return result;
   }
@@ -44,10 +31,21 @@ export class GroupMembershipResolver {
     }
     const normalizedGroupId = normalizeEntraId(groupId) ?? groupId.trim();
     const key = `${normalizedGroupId}:${membershipMode}`;
-    if (!this.normalizedGroups.has(key)) {
-      await this.members(groupId, membershipMode);
+    let normalizedPromise = this.normalizedGroups.get(key);
+    if (!normalizedPromise) {
+      normalizedPromise = this.members(groupId, membershipMode).then((memberIds) => {
+        const normalized = new Set<string>();
+        for (const memberId of memberIds) {
+          const normalizedMemberId = normalizeEntraId(memberId);
+          if (normalizedMemberId) {
+            normalized.add(normalizedMemberId);
+          }
+        }
+        return normalized;
+      });
+      this.normalizedGroups.set(key, normalizedPromise);
     }
-    const normalizedMembers = await this.normalizedGroups.get(key)!;
+    const normalizedMembers = await normalizedPromise;
     return normalizedMembers.has(normalizedUserId);
   }
 }
