@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { cleanup, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { AMP_ENTITY_TABLES } from '@alga-psa/migration-spec';
+import { AMP_AUXILIARY_TABLES, AMP_ENTITY_TABLES } from '@alga-psa/migration-spec';
 import type { MigrationJobDetails, MigrationJobState } from '../../../lib/migrations/types';
 import {
   MIGRATION_FIELD_KINDS, MIGRATION_FIELD_OWNERSHIP_LABELS, MIGRATION_FIELD_RESOLUTION_LABELS,
@@ -147,7 +147,7 @@ describe.each(locales)('AMP in %s with English fallback disabled', language => {
 
   it('translates every state, lifecycle step, entity, target type and custom field kind', () => {
     const t = translator(), pack = copy();
-    expect(Object.keys(pack.entities).sort()).toEqual([...AMP_ENTITY_TABLES].sort());
+    expect(Object.keys(pack.entities).sort()).toEqual([...AMP_ENTITY_TABLES, ...AMP_AUXILIARY_TABLES].sort());
     for (const state of Object.keys(MIGRATION_STATE_BADGES) as MigrationJobState[]) {
       expect(migrationStateBadge(state, t)).toEqual({ label: pack.states[state], variant: MIGRATION_STATE_BADGES[state].variant });
       expect(migrationOutcomeBadge(state, {}, t)).toEqual(migrationStateBadge(state, t));
@@ -158,7 +158,7 @@ describe.each(locales)('AMP in %s with English fallback disabled', language => {
       .toEqual(['default-muted', 'info', 'success', 'error']);
     for (const step of MIGRATION_STEPS) expect(migrationStepLabel(step, t)).toBe(pack.steps[step]);
     expect(pack.entities.time_entries).not.toBe(pack.entities.time_records);
-    for (const entity of AMP_ENTITY_TABLES) expect(migrationEntityLabel(entity, t)).toBe(pack.entities[entity]);
+    for (const entity of [...AMP_ENTITY_TABLES, ...AMP_AUXILIARY_TABLES]) expect(migrationEntityLabel(entity, t)).toBe(pack.entities[entity]);
     for (const [target, entity] of Object.entries(MIGRATION_TARGET_ENTITIES)) expect(migrationTargetEntityLabel(target, t)).toBe(pack.entities[entity]);
     for (const target of Object.keys(pack.targetEntities)) expect(migrationTargetEntityLabel(target, t)).toBe(pack.targetEntities[target]);
     for (const kind of Object.keys(MIGRATION_FIELD_KINDS) as (keyof typeof MIGRATION_FIELD_KINDS)[]) expect(migrationFieldKindLabel(kind, t)).toBe(pack.customFields.kinds[kind]);

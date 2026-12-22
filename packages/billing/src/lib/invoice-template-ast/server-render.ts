@@ -15,6 +15,7 @@ import {
 import { buildPreviewSheetCss, wrapInPreviewSheet } from './previewSheet';
 import { PDF_FONT_FACE_CSS } from '../pdf-fonts';
 import { StorageProviderFactory, FileStoreModel } from '@alga-psa/storage';
+import { isProductArtifact } from '@alga-psa/storage/productArtifacts';
 import type { FileStore } from '@alga-psa/storage';
 
 const escapeHtml = (value: string): string =>
@@ -227,7 +228,7 @@ async function readDocumentImage(
         .where({ file_id: fileId, is_deleted: false })
         .first()
     : await FileStoreModel.findById(knex, fileId);
-  if (!file?.storage_path) return { reason: 'file not found' };
+  if (!file?.storage_path || isProductArtifact(file)) return { reason: 'file not found' };
   if (tenant && file.tenant !== tenant) return { reason: 'file not found' };
 
   const mime = (file.mime_type || '').toLowerCase();

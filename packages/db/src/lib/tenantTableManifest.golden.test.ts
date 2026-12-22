@@ -54,10 +54,10 @@ describe('tenant table manifest golden order', () => {
     }));
   });
 
-  it('has 691 unique ordered names, including report schedules, assignment-scoped recurring-unit revisions, multi-segment recurring-unit adjustments, catalog price books, call ticket claims, pending Zoom Phone media, comment attachment drafts, comment time entry links, board notification rule escalations, knowledge base article client restrictions, asset checkout settings, the AlgaPay persistence tables, the close-delivery ledger, saved source connections, conversation file tables, tenant payment terms, task description upload sessions and template task images', () => {
+  it('has 693 unique ordered names, including tenant exports, report schedules, assignment-scoped recurring-unit revisions, multi-segment recurring-unit adjustments, catalog price books, call ticket claims, pending Zoom Phone media, comment attachment drafts, comment time entry links, board notification rule escalations, knowledge base article client restrictions, asset checkout settings, the AlgaPay persistence tables, the close-delivery ledger, saved source connections, conversation file tables, tenant payment terms, task description upload sessions and template task images', () => {
     const order = tenantDeletionOrder();
-    expect(order).toHaveLength(691);
-    expect(new Set(order).size).toBe(691);
+    expect(order).toHaveLength(693);
+    expect(new Set(order).size).toBe(693);
     expect(order).toContain('contract_assignment_unit_pricing_revisions');
     expect(order).toContain('contract_recurring_unit_adjustment_segments');
     expect(order).toContain('comment_time_entries');
@@ -77,6 +77,9 @@ describe('tenant table manifest golden order', () => {
     expect(order).toContain('telephony_call_ticket_claims');
     expect(order).toContain('zoom_phone_pending_media');
     expect(order).toContain('catalog_price_book_staged_prices');
+    // An export's download audit rows go before the export they belong to.
+    expect(order).toContain('tenant_export_jobs');
+    expect(order.indexOf('tenant_export_downloads')).toBeLessThan(order.indexOf('tenant_export_jobs'));
     expect(order).toContain('comment_attachment_drafts');
     expect(order).toContain('board_notification_rule_escalations');
     expect(order.indexOf('board_notification_rule_escalations')).toBeLessThan(order.indexOf('board_notification_rules'));

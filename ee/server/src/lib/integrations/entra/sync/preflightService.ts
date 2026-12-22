@@ -218,7 +218,7 @@ export async function runEntraPreflight(params: {
       userPrincipalName: entry.user.userPrincipalName,
     }));
   const disabledIdentities = filtered.sharedMailboxIds === null
-    ? await excludeSharedMailboxEntraIdentities(params.tenantId, disabledCandidates)
+    ? await excludeSharedMailboxEntraIdentities(params.tenantId, mapping.clientId, disabledCandidates)
     : disabledCandidates;
   const excludedIdentities = filtered.deactivateExcludedContacts ? filtered.excluded
     .filter((entry) => DEACTIVATABLE_EXCLUSION_REASONS.includes(entry.reason as typeof DEACTIVATABLE_EXCLUSION_REASONS[number]))

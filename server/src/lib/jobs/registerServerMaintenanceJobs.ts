@@ -4,6 +4,7 @@ import {
   cleanupOrphanedMigrationUploads,
 } from '../migrations/cleanupAmpStaging';
 import { reclaimAbandonedPreparations } from '../migrations/migrationRunnerRecovery';
+import { expireTenantExports } from '@alga-psa/jobs/lib/migrations/tenantExportJob';
 import { createTenantKnex } from '@alga-psa/db';
 import { recoverFileUploads } from '@alga-psa/storage/fileUploadTransaction';
 import { expireUploadSessions } from '@alga-psa/documents/lib/documentUploadSessions';
@@ -144,6 +145,16 @@ export function registerServerMaintenanceJobs(): void {
   registerMaintenanceJob(SERVER_MAINTENANCE_JOBS.recoverCommentPublications, {
     scope: 'system',
     run: () => reconcileScheduledCommentPublications(false),
+  });
+  // Export artifacts are a copy of the whole book of business: they stop being
+  // downloadable, and stop existing in storage, once the retention window ends.
+  registerMaintenanceJob(SERVER_MAINTENANCE_JOBS.tenantExportRetention, {
+    scope: 'tenant',
+    includeSuspended: true,
+    run: async tenant => {
+      const { knex } = await createTenantKnex(tenant);
+      await expireTenantExports(knex, tenant);
+    },
   });
   registerMaintenanceJob(SERVER_MAINTENANCE_JOBS.createNextTimePeriods, {
     scope: 'tenant',

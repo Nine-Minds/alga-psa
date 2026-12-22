@@ -43,7 +43,7 @@ function timed<T>(label: string, promise: Promise<T>, t0: number): Promise<T> {
 
 /** The shell seed (inbox, stopwatch, identity, ...) is loaded for every MSP route so mount-time actions are skipped. */
 function isMspShellSeedRoute(pathname: string): boolean {
-  return pathname === '/msp' || pathname.startsWith('/msp/');
+  return pathname !== '/msp/onboarding' && (pathname === '/msp' || pathname.startsWith('/msp/'));
 }
 
 /**

@@ -2437,6 +2437,7 @@
     "webhooks": "Retour aux webhooks",
     "inboundWebhooks": "Retour aux webhooks entrants",
     "migrations": "Retour aux migrations",
+    "exports": "Retour aux exportations",
     "coManaged": "Retour à l'IT cogérée",
     "archives": "Retour aux archives",
     "workflows": "Retour aux workflows",

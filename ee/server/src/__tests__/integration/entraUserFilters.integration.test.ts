@@ -70,6 +70,7 @@ describe('Entra user filter PostgreSQL integration', () => {
     await state.trx('tenants').insert({ tenant: state.tenant, client_name: `Filter integration ${state.tenant}`, email: `${state.tenant}@example.test` });
     await state.trx('clients').insert({ tenant: state.tenant, client_id: clientId, client_name: 'Filter integration client' });
     await state.trx('entra_managed_tenants').insert({ tenant: state.tenant, managed_tenant_id: managedTenantId, entra_tenant_id: entraTenantId, display_name: 'Filter directory' });
+    await state.trx('entra_client_tenant_mappings').insert({ tenant: state.tenant, mapping_id: randomUUID(), managed_tenant_id: managedTenantId, client_id: clientId, mapping_state: 'mapped', is_active: true, revision: 1 });
     await state.trx('entra_sync_settings').insert({ tenant: state.tenant, sync_enabled: true, user_filter_config: JSON.stringify({ version: 1, memberUsersOnly: false, licensedUsersOnly: false, includeGroupIds: [], excludeGroupIds: [], exclusionPatterns: [], deactivateExcludedContacts: false }) });
   });
 
@@ -159,7 +160,7 @@ describe('Entra user filter PostgreSQL integration', () => {
       await state.trx('entra_contact_links').insert({ tenant: state.tenant, contact_name_id: contact.contact_name_id, client_id: clientId, entra_tenant_id: entraTenantId, entra_object_id: objectId, link_status: 'active', is_active: true });
     }
     await state.trx('contacts').where({ tenant: state.tenant, contact_name_id: manualContact.contact_name_id }).update({ entra_sync_status_reason: null });
-    const excluded = await markExcludedEntraUsersInactive(state.tenant, [{ entraTenantId, entraObjectId: 'filtered' }, { entraTenantId, entraObjectId: 'manual' }, { entraTenantId, entraObjectId: 'upstream' }]);
+    const excluded = await markExcludedEntraUsersInactive(state.tenant, clientId, [{ entraTenantId, entraObjectId: 'filtered' }, { entraTenantId, entraObjectId: 'manual' }, { entraTenantId, entraObjectId: 'upstream' }]);
     expect(excluded).toBe(1);
     await executeEntraSync({ tenantId: state.tenant, clientId, managedTenantId, users: [buildUser('filtered') ] });
     const filteredAfter = await state.trx('contacts').where({ tenant: state.tenant, contact_name_id: filteredContact.contact_name_id }).first();
@@ -194,12 +195,12 @@ describe('Entra user filter PostgreSQL integration', () => {
     expect(unavailable.sharedMailboxIds).toBeNull();
     expect(unavailable.warnings.join(' ')).toMatch(/unavailable/i);
     const disabledCandidates = unavailable.excluded.filter((entry) => entry.reason === 'account_disabled').map(({ user }) => ({ entraTenantId, entraObjectId: user.entraObjectId }));
-    const protectedCandidates = await excludeSharedMailboxEntraIdentities(state.tenant, disabledCandidates);
+    const protectedCandidates = await excludeSharedMailboxEntraIdentities(state.tenant, clientId, disabledCandidates);
     expect(protectedCandidates.map((entry) => entry.entraObjectId)).toEqual([person.entraObjectId]);
 
     const preview = await executeEntraSync({ tenantId: state.tenant, clientId, managedTenantId, users: [], disabledIdentities: disabledCandidates, dryRun: true });
     expect(preview.preview?.filter((entry) => entry.reason === 'disabled_upstream').map((entry) => entry.entraObjectId)).toEqual([person.entraObjectId]);
-    await markDisabledEntraUsersInactive(state.tenant, disabledCandidates);
+    await markDisabledEntraUsersInactive(state.tenant, clientId, disabledCandidates);
     expect((await state.trx('contacts').where({ tenant: state.tenant, contact_name_id: sharedContact.contact_name_id }).first()).is_inactive).toBe(false);
     expect((await state.trx('contacts').where({ tenant: state.tenant, contact_name_id: personContact.contact_name_id }).first()).entra_sync_status_reason).toBe('disabled_upstream');
 
@@ -251,13 +252,13 @@ describe('Entra user filter PostgreSQL integration', () => {
     const localPerson = await ContactModel.createContact({ full_name: 'Local person', email: 'join-local-person@example.test', client_id: clientId }, state.tenant, state.trx);
     await state.trx('contacts').insert({ tenant: foreignTenant, contact_name_id: localPerson.contact_name_id, full_name: 'Foreign shared', email: 'join-foreign-shared@example.test', client_id: foreignClient, contact_kind: 'shared_mailbox' });
     await state.trx('entra_contact_links').insert({ tenant: state.tenant, contact_name_id: localPerson.contact_name_id, client_id: clientId, entra_tenant_id: entraTenantId, entra_object_id: 'tenant-join-person', link_status: 'active', is_active: true });
-    expect((await excludeSharedMailboxEntraIdentities(state.tenant, [{ entraTenantId, entraObjectId: 'tenant-join-person' }])).map((entry) => entry.entraObjectId)).toEqual(['tenant-join-person']);
+    expect((await excludeSharedMailboxEntraIdentities(state.tenant, clientId, [{ entraTenantId, entraObjectId: 'tenant-join-person' }])).map((entry) => entry.entraObjectId)).toEqual(['tenant-join-person']);
 
     const localShared = await ContactModel.createContact({ full_name: 'Local shared', email: 'join-local-shared@example.test', client_id: clientId }, state.tenant, state.trx);
     await state.trx('contacts').where({ tenant: state.tenant, contact_name_id: localShared.contact_name_id }).update({ contact_kind: 'shared_mailbox' });
     await state.trx('contacts').insert({ tenant: foreignTenant, contact_name_id: localShared.contact_name_id, full_name: 'Foreign person', email: 'join-foreign-person@example.test', client_id: foreignClient, contact_kind: 'person' });
     await state.trx('entra_contact_links').insert({ tenant: state.tenant, contact_name_id: localShared.contact_name_id, client_id: clientId, entra_tenant_id: entraTenantId, entra_object_id: 'tenant-join-shared', link_status: 'active', is_active: true });
-    expect(await selectLinkedEntraIdentities(state.tenant, [{ entraTenantId, entraObjectId: 'tenant-join-shared' }])).toEqual([]);
+    expect(await selectLinkedEntraIdentities(state.tenant, clientId, [{ entraTenantId, entraObjectId: 'tenant-join-shared' }])).toEqual([]);
 
     // Third leg: the exclusion-deactivation query. Its contact join was the one
     // left tenant-less, which made Citus plan a re-partition join (the
@@ -269,7 +270,7 @@ describe('Entra user filter PostgreSQL integration', () => {
     await state.trx('contacts').where({ tenant: state.tenant, contact_name_id: localIneligible.contact_name_id }).update({ entra_sync_status_reason: 'disabled_upstream' });
     await state.trx('contacts').insert({ tenant: foreignTenant, contact_name_id: localIneligible.contact_name_id, full_name: 'Foreign eligible', email: 'join-foreign-eligible@example.test', client_id: foreignClient, contact_kind: 'person', is_inactive: false });
     await state.trx('entra_contact_links').insert({ tenant: state.tenant, contact_name_id: localIneligible.contact_name_id, client_id: clientId, entra_tenant_id: entraTenantId, entra_object_id: 'tenant-join-excluded', link_status: 'active', is_active: true });
-    expect(await selectDeactivatableExcludedEntraIdentities(state.tenant, [{ entraTenantId, entraObjectId: 'tenant-join-excluded' }])).toEqual([]);
+    expect(await selectDeactivatableExcludedEntraIdentities(state.tenant, clientId, [{ entraTenantId, entraObjectId: 'tenant-join-excluded' }])).toEqual([]);
   });
 
   it('deactivates an excluded, linked, active contact through the exclusion step', async () => {
@@ -277,7 +278,7 @@ describe('Entra user filter PostgreSQL integration', () => {
     await state.trx('entra_contact_links').insert({ tenant: state.tenant, contact_name_id: contact.contact_name_id, client_id: clientId, entra_tenant_id: entraTenantId, entra_object_id: 'excluded-active', link_status: 'active', is_active: true });
 
     const identity = { entraTenantId, entraObjectId: 'excluded-active' };
-    expect(await selectDeactivatableExcludedEntraIdentities(state.tenant, [identity])).toEqual([{ identity, linkedContactCount: 1 }]);
+    expect(await selectDeactivatableExcludedEntraIdentities(state.tenant, clientId, [identity])).toEqual([{ identity, linkedContactCount: 1 }]);
 
     const result = await executeEntraSync({
       tenantId: state.tenant, clientId, managedTenantId,

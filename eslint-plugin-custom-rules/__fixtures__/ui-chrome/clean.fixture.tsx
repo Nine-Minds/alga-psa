@@ -11,6 +11,7 @@ export function Clean({ t, dateNavigator }) {
         <ArrowLeft className="h-4 w-4" /> ← {t('backToTickets')}
       </BackNav>
       <ArrowLeft />
+      <p>{t('common:backTo.exports')}</p>
       <ListPageHeading title="Tickets" />
       <PageHeader title="Tickets" />
       <Button id="previous-page" aria-label="Previous page"><ChevronLeft /></Button>

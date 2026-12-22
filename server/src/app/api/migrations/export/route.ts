@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { createTenantKnex } from '@alga-psa/db';
 import { getCurrentUser } from '@alga-psa/user-composition/actions';
 import { hasPermission } from '@alga-psa/auth';
-import { AmpExportService } from '@/lib/migrations/AmpExportService';
+import { AmpExportService } from '@alga-psa/jobs/lib/migrations/AmpExportService';
 import { packageDownloadStream } from '@/lib/migrations/packageDownload';
 
 export const runtime = 'nodejs';

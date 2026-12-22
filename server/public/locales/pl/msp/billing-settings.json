@@ -1104,6 +1104,7 @@
       "summary": "Proszę naprawić następujące błędy:",
       "serviceNameRequired": "Nazwa usługi jest wymagana",
       "serviceTypeRequired": "Typ usługi jest wymagany",
+      "currencyRequired": "Wybierz walutę lub poczekaj na załadowanie domyślnej waluty.",
       "priceRequired": "Wymagana jest co najmniej jedna cena",
       "billingMethodRequired": "Metoda rozliczeniowa jest wymagana",
       "skuRequiredForHardware": "W przypadku sprzętu wymagana jest jednostka SKU",

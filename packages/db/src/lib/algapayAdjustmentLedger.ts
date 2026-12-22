@@ -209,6 +209,12 @@ export function algapayAdjustmentTables(conn: Knex | Knex.Transaction, tenant: s
   function fulfillmentTable<Row extends FulfillmentRecord, Fields extends keyof Row>(table: string) {
     return {
       ...ledgerTable<Row>(table),
+      async lockOne(match: Partial<Row>) {
+        if (!conn.isTransaction) {
+          throw new Error('AlgaPay fulfillment locks require an open transaction');
+        }
+        return db.table<Row>(table).where(match).forUpdate().first();
+      },
       async update(match: Partial<Row>, patch: Partial<Pick<Row, Fields>>) {
         if (Object.hasOwn(patch, 'tenant')) {
           throw new Error('AlgaPay ledger updates cannot change the bound tenant');
