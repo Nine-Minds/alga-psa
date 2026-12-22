@@ -1094,6 +1094,7 @@ describe('T012/T013 AlgaPay refund credit application and restoration', () => {
     expect(await listing()).toMatchObject({
       total: 2,
       remainingInvoiceAmount: 10000,
+      spendableTotal: 6000,
       credits: [
         expect.objectContaining({ credit_id: issued.creditTrackingId, remaining_amount: '5000.00' }),
         expect.objectContaining({ credit_id: ordinary, remaining_amount: '1000.50' }),
@@ -1120,6 +1121,7 @@ describe('T012/T013 AlgaPay refund credit application and restoration', () => {
     expect(await listing()).toMatchObject({
       total: 1,
       remainingInvoiceAmount: 5000,
+      spendableTotal: 1000,
       credits: [expect.objectContaining({ credit_id: issued.creditTrackingId, remaining_amount: '1000.00' })],
     });
     expect(await f.apply(invoiceId, 0.5)).toMatchObject({ actionError: expect.stringContaining('whole minor units') });
@@ -1129,7 +1131,26 @@ describe('T012/T013 AlgaPay refund credit application and restoration', () => {
     expect(await tracking()).toMatchObject({ remaining_amount: '0.00', refund_origin_leg_id: f.request.legId });
     expect(await ordinaryRows().first()).toEqual(ordinaryResidual);
     expect((await effects()).map(row => Number(row.amount_minor)).sort((a, b) => a - b)).toEqual([1000, 4000]);
-    expect(await listing()).toMatchObject({ total: 0, credits: [] });
+    expect(await listing()).toMatchObject({ total: 0, spendableTotal: 0, credits: [] });
+  });
+
+  it('returns the invoice-scoped whole-unit total on every credit page', async () => {
+    const f = await setupDrawdown();
+    const invoiceId = await f.newInvoice(10000, false);
+    const eligible = await Promise.all(Array.from({ length: 11 }, () => addLegacyCredit(f, 101)));
+    await f.db.table('credit_tracking').whereIn('credit_id', eligible).update({ remaining_amount: 100.75 });
+    const wrongCurrency = await addLegacyCredit(f, 8000);
+    const fractionalOnly = await addLegacyCredit(f, 1);
+    await f.db.table('credit_tracking').where({ credit_id: wrongCurrency }).update({ currency_code: 'USD' });
+    await f.db.table('credit_tracking').where({ credit_id: fractionalOnly }).update({ remaining_amount: 0.75 });
+
+    for (const [page, length] of [[1, 10], [2, 1]]) {
+      const result = await listClientCredits(f.client.client_id, false, page, 10, undefined, invoiceId, true);
+      expect(result).toMatchObject({ total: 11, totalPages: 2, spendableTotal: 1100 });
+      if (!('credits' in result)) throw new Error('Missing credit listing');
+      expect(result.credits).toHaveLength(length);
+      expect(result.credits.every(credit => eligible.includes(credit.credit_id))).toBe(true);
+    }
   });
 
   it('T012 keeps separate fractional residuals below one spendable unit per row', async () => {

@@ -1588,6 +1588,7 @@ export const listClientCredits = withAuth(async (
     page: number,
     pageSize: number,
     totalPages: number,
+    spendableTotal?: number,
     remainingInvoiceAmount?: number
 } | CreditActionError> => {
     return withCreditActionErrors(async () => {
@@ -1675,9 +1676,15 @@ export const listClientCredits = withAuth(async (
             baseQuery.where('credit_tracking.remaining_amount', '>=', 1);
         }
 
-        // Get total count for pagination
-        const [{ count }] = await baseQuery.clone().count('credit_id as count');
-        const total = parseInt(count as string);
+        // Count and sum the same eligible rows before applying pagination.
+        const totalsQuery = baseQuery.clone().count('credit_id as count');
+        if (spendableOnly) {
+            totalsQuery.select(trx.raw('COALESCE(SUM(FLOOR(??)), 0) AS ??', [
+                'credit_tracking.remaining_amount', 'spendable_total',
+            ]));
+        }
+        const [totals] = await totalsQuery;
+        const total = Number(totals.count);
         const totalPages = Math.ceil(total / pageSize);
 
         // Get paginated credits with transaction details
@@ -1745,6 +1752,7 @@ export const listClientCredits = withAuth(async (
             page,
             pageSize,
             totalPages,
+            ...(spendableOnly ? { spendableTotal: Number(totals.spendable_total) } : {}),
             ...(remainingInvoiceAmount === undefined ? {} : { remainingInvoiceAmount })
         };
     });

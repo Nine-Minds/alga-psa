@@ -62,6 +62,7 @@ const CreditApplicationUI: React.FC<CreditApplicationUIProps> = ({
   const [page, setPage] = useState<number>(1);
   const [pageSize, setPageSize] = useState<number>(10);
   const [remainingInvoiceAmount, setRemainingInvoiceAmount] = useState<number>();
+  const [totalAvailableCredit, setTotalAvailableCredit] = useState(0);
   const [totalCredits, setTotalCredits] = useState<number>(0);
   const [creditOrder, setCreditOrder] = useState<'expiration_first' | 'oldest_first' | 'newest_first'>('expiration_first');
 
@@ -98,6 +99,7 @@ const CreditApplicationUI: React.FC<CreditApplicationUIProps> = ({
           setError(getReturnedActionError(result));
           setAvailableCredits([]);
           setTotalCredits(0);
+          setTotalAvailableCredit(0);
           return;
         }
 
@@ -108,6 +110,7 @@ const CreditApplicationUI: React.FC<CreditApplicationUIProps> = ({
           .filter(credit => credit.spendableAmount > 0);
         setAvailableCredits(spendableCredits);
         setTotalCredits(result.total);
+        setTotalAvailableCredit(result.spendableTotal ?? 0);
         setRemainingInvoiceAmount(result.remainingInvoiceAmount);
 
         const firstCredit = spendableCredits[0];
@@ -120,6 +123,7 @@ const CreditApplicationUI: React.FC<CreditApplicationUIProps> = ({
         console.error('Error fetching credits:', error);
         setAvailableCredits([]);
         setTotalCredits(0);
+        setTotalAvailableCredit(0);
         setError(failedToLoadCredits);
       } finally {
         if (!cancelled) setLoading(false);
@@ -175,8 +179,6 @@ const CreditApplicationUI: React.FC<CreditApplicationUIProps> = ({
       setApplying(false);
     }
   };
-
-  const totalAvailableCredit = availableCredits.reduce((sum, credit) => sum + credit.spendableAmount, 0);
 
   // Define columns for the DataTable
   const columns = [

@@ -28,8 +28,8 @@ function credit(id: string, amount: string | number) {
   } as ICreditTracking;
 }
 
-function listing(credits: ReturnType<typeof credit>[]) {
-  return { credits, total: credits.length, page: 1, pageSize: 10, totalPages: 1 };
+function listing(credits: ReturnType<typeof credit>[], spendableTotal: number) {
+  return { credits, spendableTotal, total: credits.length, page: 1, pageSize: 10, totalPages: 1 };
 }
 
 function openDialog(invoiceAmount: number, onApplyCredit = vi.fn().mockResolvedValue(undefined)) {
@@ -63,12 +63,12 @@ describe('Apply Credit spendability', () => {
     listCredits.mockResolvedValue(listing([
       credit('protected', amount('5000.00')),
       credit('ordinary', amount('1000.50')),
-    ]));
+    ], 6000));
     const onApplied = vi.fn().mockImplementation(async () => {
       listCredits.mockResolvedValue(listing([
         credit('ordinary', amount('0.50')),
         credit('protected', amount('1000.00')),
-      ]));
+      ], 1000));
     });
     const initial = openDialog(10000, onApplied);
     await screen.findByText('Total Available Credit:');
@@ -90,8 +90,25 @@ describe('Apply Credit spendability', () => {
     expect(applyCredit).toHaveBeenLastCalledWith('client-1', 'invoice-1', 1000);
   });
 
+  it('shows the full spendable total on both pages of fractional tracking balances', async () => {
+    const credits = Array.from({ length: 11 }, (_, index) => credit(`credit-${index}`, '100.75'));
+    listCredits.mockImplementation(async (_client, _expired, page = 1) => ({
+      ...listing(credits.slice((page - 1) * 10, page * 10), 1100),
+      page,
+      total: 11,
+      totalPages: 2,
+    }));
+
+    openDialog(10000);
+    expect(await screen.findByText('C$11.00')).toBeTruthy();
+    expect(screen.getAllByText('C$1.00')).toHaveLength(10);
+    fireEvent.click(screen.getByRole('button', { name: '2' }));
+    await waitFor(() => expect(screen.getAllByText('C$1.00')).toHaveLength(1));
+    expect(screen.getByText('C$11.00')).toBeTruthy();
+  });
+
   it('offers no application when two fractional rows sum to more than one unit', async () => {
-    listCredits.mockResolvedValue(listing([credit('one', '0.75'), credit('two', '0.75')]));
+    listCredits.mockResolvedValue(listing([credit('one', '0.75'), credit('two', '0.75')], 0));
     openDialog(5000);
     await screen.findByText('No credits available for this client');
     expect(submit().disabled).toBe(true);
@@ -101,7 +118,7 @@ describe('Apply Credit spendability', () => {
 
   it('caps defaults and reselection at invoice headroom and blocks invalid input', async () => {
     listCredits.mockResolvedValue({
-      ...listing([credit('first', '1000.50'), credit('second', 900)]),
+      ...listing([credit('first', '1000.50'), credit('second', 900)], 1900),
       remainingInvoiceAmount: 625,
     });
     openDialog(5000);
