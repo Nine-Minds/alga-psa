@@ -54,6 +54,7 @@ export async function readAdjustmentCommitments(
   const corrections: PriorAdjustmentLine[] = [];
   const commands = new Map<string, RefundCommandEntitlement>();
   const linkedReversals = new Set<string>();
+  const billingRefundIds = new Map<string, unknown>();
   let availableFutureCredit = 0;
   let consumedCredit = 0;
   const adjustments = await ledger.adjustments().findMany({ source_invoice_id: invoiceId }, { column: 'adjustment_id' });
@@ -122,6 +123,7 @@ export async function readAdjustmentCommitments(
           && minor(reversalTxn.amount, 'cash posting', -amount) === -amount,
         'Reconcile the cash effect with its posted billing transaction.');
         linkedReversals.add(reversal.paymentId);
+        billingRefundIds.set(reversal.paymentId, reversalTxn.metadata?.algapay_refund_id);
 
         requireEvidence(mode === 'repayment' ? !offset : offset && amountOf(offset) === amount,
           'Reconcile a cash reversal with its immediate price correction.');
@@ -225,5 +227,5 @@ export async function readAdjustmentCommitments(
       });
     }
   }
-  return { commitments, corrections, commands, linkedReversals, consumedCredit, availableFutureCredit };
+  return { commitments, corrections, commands, linkedReversals, billingRefundIds, consumedCredit, availableFutureCredit };
 }
