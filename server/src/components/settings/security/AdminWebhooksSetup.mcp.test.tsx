@@ -23,6 +23,7 @@ const actions = vi.hoisted(() => ({
 
 vi.mock('next/navigation', async (importOriginal) => ({
   ...(await importOriginal<any>()),
+  useRouter: () => ({ push: vi.fn(), back: vi.fn() }),
   useSearchParams: () => new URLSearchParams(nav.query),
 }));
 vi.mock('@alga-psa/core/features', async (importOriginal) => ({ ...(await importOriginal<any>()), isEnterprise: true }));
