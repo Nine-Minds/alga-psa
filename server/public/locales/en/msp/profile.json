@@ -931,6 +931,7 @@
       "signingSecretMissing": "Webhook signing secret is missing. Rotate the signing secret and try again.",
       "deliveryNotFound": "Delivery not found.",
       "testNotRetryable": "Test deliveries cannot be retried.",
+      "managedByMcp": "This webhook is managed by an MCP client. You can only pause, resume or delete it.",
       "tenantImportActive": "No webhook is sent until the full import into this workspace is confirmed.",
       "payloadInvalid": "This delivery cannot be retried because the stored payload is invalid.",
       "unsupportedEventType": "Unsupported event type: {{eventTypes}}",

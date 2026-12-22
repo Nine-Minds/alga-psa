@@ -931,6 +931,7 @@
       "signingSecretMissing": "O segredo de assinatura do webhook está ausente. Faça a rotação do segredo de assinatura e tente novamente.",
       "deliveryNotFound": "Entrega não encontrada.",
       "testNotRetryable": "Entregas de teste não podem ser repetidas.",
+      "managedByMcp": "Este webhook é gerenciado por um cliente MCP. Você só pode pausá-lo, retomá-lo ou excluí-lo.",
       "tenantImportActive": "Nenhum webhook é enviado até que a importação completa neste espaço de trabalho seja confirmada.",
       "unsupportedEventType": "Tipo de evento não suportado: {{eventTypes}}",
       "payloadInvalid": "Esta entrega não pode ser repetida porque o payload armazenado é inválido.",

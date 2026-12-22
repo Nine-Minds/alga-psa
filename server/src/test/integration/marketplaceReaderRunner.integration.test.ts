@@ -162,7 +162,8 @@ describeDb('Marketplace reader runner S2 (T002, real PostgreSQL)', () => {
       // exercising S2's isolated down -> up -> down -> up roundtrip, then restore to latest.
       const newerEeMigrations = fs
         .readdirSync(path.join(repoRoot, 'ee/server/migrations'))
-        .filter((name) => /^\d+_/.test(name) && name > S2_MIGRATION_FILENAME)
+        // Only marketplace migrations can depend on S2; unrelated ones may be irreversible.
+        .filter((name) => /^\d+_.*marketplace/.test(name) && name > S2_MIGRATION_FILENAME)
         .sort()
         .reverse();
       for (const newer of newerEeMigrations) {

@@ -37,6 +37,7 @@ import { randomBytes } from 'node:crypto';
 import { webhookModel, type ListWebhooksFilters, type WebhookDeliveryRecord, type WebhookRecord } from '../../webhooks/webhookModel';
 import { enqueueDeliveryRetry, retryFailedDeliveriesForWebhook } from '../../webhooks/deliveryRetry';
 import { performWebhookDeliveryRequest } from '../../webhooks/delivery';
+import { assertWebhookOperationAllowed } from '../../webhooks/ownerGuard';
 import { computeBackoff } from '../../webhooks/backoff';
 import {
   ConflictError,
@@ -495,6 +496,8 @@ export class WebhookService {
       if (!webhook) {
         throw new NotFoundError('Webhook not found');
       }
+
+      assertWebhookOperationAllowed(webhook, 'test');
 
       testUrl = testUrl || webhook.url;
     }
