@@ -819,12 +819,18 @@ export async function executeEntraContactTransferWithDb(
 
       // 3. Apply A's effective deactivateExcludedContacts policy.
       //    Always preserve A's contact row, tickets, history, and billing records untouched.
+      //    Lock the source contact row FOR NO KEY UPDATE at Entra lock-order Step 5 (after
+      //    entra_contact_links FOR UPDATE and before planEffectsInTrx) even when
+      //    effectiveDeactivateSource is false so we serialize against concurrent
+      //    inviteCoManagedSeatTechnician (which locks contacts FOR SHARE before inserting
+      //    co_managed_seat_assignments) without blocking FK FOR KEY SHARE checks.
       const sourceContact = await db
         .table('contacts')
         .where({
           contact_name_id: fromContactNameId,
           client_id: fromClientId,
         })
+        .forNoKeyUpdate()
         .first(['contact_name_id', 'email', 'is_inactive', 'entra_sync_status_reason']);
 
       let sourceDeactivated = false;

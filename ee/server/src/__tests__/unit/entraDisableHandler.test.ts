@@ -931,9 +931,14 @@ describe('disableHandler', () => {
         'update_contact',
       ]);
       expect(seatMocks.insertedPendingEffects).toHaveLength(1);
+      const firstTransitionId = String(seatMocks.insertedPendingEffects[0].transition_id ?? '');
+      expect(firstTransitionId).toMatch(
+        /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+      );
       expect(seatMocks.insertedPendingEffects[0]).toMatchObject({
         tenant: 'tenant-1',
-        transition_id: null,
+        transition_id: firstTransitionId,
+        dedupe_key: `${ENTRA_CO_MANAGED_SEAT_RECONCILIATION_EFFECT_TYPE}:transition:${firstTransitionId}`,
         link_id: 'link-103',
         managed_tenant_id: 'managed-1',
         entra_tenant_id: 'entra-tenant-1',
@@ -947,6 +952,43 @@ describe('disableHandler', () => {
         sync_run_id: `run-${tc.name}`,
         status: 'pending',
       });
+
+      // Repeat occurrence for the same identity gets a distinct UUID transition_id and dedupe_key
+      // so a later departure/exclusion after return + re-invite is never suppressed by ON CONFLICT.
+      const repeatSeatMocks = buildDbMocks('client-seat', {
+        liveSeatAssignments: [
+          {
+            assignment_id: `asgn-${tc.name}-2`,
+            arrangement_id: 'arr-seat',
+            client_id: 'client-seat',
+            contact_id: 'contact-103',
+            state: tc.state,
+            user_id: tc.state === 'active' ? 'user-seat-2' : null,
+            invitation_id: 'inv-seat-2',
+          },
+        ],
+      });
+      createTenantKnexMock.mockResolvedValue(repeatSeatMocks.createTenantKnexValue);
+      await tc.fn(
+        'tenant-1',
+        'client-seat',
+        [{ entraTenantId: 'entra-tenant-1', entraObjectId: `obj-${tc.name}` }],
+        { syncRunId: `run-${tc.name}-2` }
+      );
+      expect(repeatSeatMocks.insertedPendingEffects).toHaveLength(1);
+      const secondTransitionId = String(
+        repeatSeatMocks.insertedPendingEffects[0].transition_id ?? ''
+      );
+      expect(secondTransitionId).toMatch(
+        /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+      );
+      expect(secondTransitionId).not.toBe(firstTransitionId);
+      expect(repeatSeatMocks.insertedPendingEffects[0].dedupe_key).toBe(
+        `${ENTRA_CO_MANAGED_SEAT_RECONCILIATION_EFFECT_TYPE}:transition:${secondTransitionId}`
+      );
+      expect(repeatSeatMocks.insertedPendingEffects[0].dedupe_key).not.toBe(
+        seatMocks.insertedPendingEffects[0].dedupe_key
+      );
       expect(
         JSON.parse(
           String(

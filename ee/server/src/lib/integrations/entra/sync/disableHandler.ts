@@ -1,3 +1,4 @@
+import { randomUUID } from 'crypto';
 import type { Knex } from 'knex';
 import logger from '@alga-psa/core/logger';
 import { createTenantKnex, runWithTenant } from '@/lib/db';
@@ -276,6 +277,7 @@ async function markIdentityInactive(
           })
       );
 
+      const transitionId = randomUUID();
       const effectRegistry = options?.effectRegistry ?? defaultEntraTransitionEffectRegistry;
       const effectPlanContext = {
         tenantId,
@@ -283,7 +285,7 @@ async function markIdentityInactive(
         entraTenantId: identity.entraTenantId,
         entraObjectId: identity.entraObjectId,
         transitionKind: 'departure' as const,
-        transitionId: null,
+        transitionId,
         linkId: String(existingLink.link_id),
         sourceClientId: scopedClientId,
         sourceContactNameId: contactNameId,
@@ -599,6 +601,7 @@ export async function markExcludedEntraUsersInactive(
                 })
             );
 
+            const transitionId = randomUUID();
             const effectRegistry = options?.effectRegistry ?? defaultEntraTransitionEffectRegistry;
             const effectPlanContext = {
               tenantId,
@@ -606,7 +609,7 @@ export async function markExcludedEntraUsersInactive(
               entraTenantId: identity.entraTenantId,
               entraObjectId: identity.entraObjectId,
               transitionKind: 'exclusion' as const,
-              transitionId: null,
+              transitionId,
               linkId: String(existingLink.link_id),
               sourceClientId: scopedClientId,
               sourceContactNameId: contactNameId,

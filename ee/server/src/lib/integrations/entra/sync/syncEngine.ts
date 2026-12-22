@@ -752,12 +752,72 @@ export async function executeEntraSync(
 
   // Dry-run classification of incoming and outgoing transfers (strictly zero writes).
   if (dryRun) {
+    const normalizeTransferIdentityKey = (identity: {
+      entraTenantId?: string | null;
+      entraObjectId: string;
+    }): string => {
+      const tenantPart =
+        typeof identity.entraTenantId === 'string' && identity.entraTenantId.trim().length > 0
+          ? normalizeEntraId(identity.entraTenantId) ?? identity.entraTenantId.trim().toLowerCase()
+          : '';
+      const objectPart =
+        normalizeEntraId(identity.entraObjectId) ?? identity.entraObjectId.trim().toLowerCase();
+      return `${tenantPart}:${objectPart}`;
+    };
+
+    const uniqueIncomingTransfers: EntraSyncTransferTransition[] = [];
+    const seenIncomingKeys = new Set<string>();
     for (const incoming of input.transfersIn || []) {
+      const incomingKey = normalizeTransferIdentityKey(incoming.identity);
+      if (seenIncomingKeys.has(incomingKey)) {
+        continue;
+      }
+      seenIncomingKeys.add(incomingKey);
+      uniqueIncomingTransfers.push(incoming);
+    }
+
+    const evaluatedIncoming: Array<{
+      incoming: EntraSyncTransferTransition;
+      destPreview: Awaited<ReturnType<typeof previewEntraContactTransferDestination>>;
+    }> = [];
+    const incomingSourceContactsByClient = new Map<string, string[]>();
+    for (const incoming of uniqueIncomingTransfers) {
       const destPreview = await previewEntraContactTransferDestination({
         tenantId: input.tenantId,
         toClientId: input.clientId,
         user: incoming.user,
       });
+      evaluatedIncoming.push({ incoming, destPreview });
+      if (
+        destPreview.bucket !== 'needs_decision' &&
+        incoming.fromClientId &&
+        incoming.fromContactNameId
+      ) {
+        const list = incomingSourceContactsByClient.get(incoming.fromClientId);
+        if (list) {
+          list.push(incoming.fromContactNameId);
+        } else {
+          incomingSourceContactsByClient.set(incoming.fromClientId, [incoming.fromContactNameId]);
+        }
+      }
+    }
+
+    const incomingSourceSeatsByClient = new Map<
+      string,
+      Map<string, LiveCoManagedSeatAssignmentForContact[]>
+    >();
+    for (const [fromClientId, fromContactNameIds] of incomingSourceContactsByClient.entries()) {
+      incomingSourceSeatsByClient.set(
+        fromClientId,
+        await previewLiveCoManagedSeatAssignmentsForContacts(
+          input.tenantId,
+          fromClientId,
+          fromContactNameIds
+        )
+      );
+    }
+
+    for (const { incoming, destPreview } of evaluatedIncoming) {
       if (destPreview.bucket === 'create') {
         counters.increment('created');
       } else if (destPreview.bucket === 'needs_decision') {
@@ -768,31 +828,77 @@ export async function executeEntraSync(
           counters.increment('updated');
         }
       }
-      preview?.push(describeUser(incoming.user, destPreview.bucket));
+
+      let seatActions: EntraCoManagedSeatConsequenceAction[] = [];
+      if (destPreview.bucket !== 'needs_decision') {
+        const sourceSeatMap = incomingSourceSeatsByClient.get(incoming.fromClientId);
+        if (sourceSeatMap) {
+          const seatAssignments = collectAssignmentsForContactIds(sourceSeatMap, [
+            incoming.fromContactNameId,
+          ]);
+          if (seatAssignments.length > 0) {
+            seatActions = recordCoManagedConsequences({
+              assignments: seatAssignments,
+              transitionKind: 'transfer',
+              reason: 'transferred_out',
+              entraObjectId: incoming.user.entraObjectId,
+              displayName: incoming.user.displayName ?? null,
+              email: incoming.user.email ?? null,
+              userPrincipalName: incoming.user.userPrincipalName ?? null,
+            });
+          }
+        }
+      }
+
+      const previewEntry = describeUser(incoming.user, destPreview.bucket);
+      preview?.push(
+        seatActions.length > 0
+          ? { ...previewEntry, coManagedSeatConsequences: seatActions }
+          : previewEntry
+      );
     }
 
     const outgoingTransfersForClient = (input.transfersOut || []).filter(
       (outgoing) => outgoing.fromClientId === input.clientId
     );
-    const outgoingByObjectKey = new Map<string, EntraSyncTransferTransition>();
+    const uniqueOutgoingTransfers: EntraSyncTransferTransition[] = [];
+    const outgoingByKey = new Map<string, EntraSyncTransferTransition>();
     for (const outgoing of outgoingTransfersForClient) {
-      const key =
-        normalizeEntraId(outgoing.identity.entraObjectId) ??
-        outgoing.identity.entraObjectId.trim().toLowerCase();
-      outgoingByObjectKey.set(key, outgoing);
+      const key = normalizeTransferIdentityKey(outgoing.identity);
+      if (!outgoingByKey.has(key)) {
+        outgoingByKey.set(key, outgoing);
+        uniqueOutgoingTransfers.push(outgoing);
+      }
+    }
+
+    const emittedOutgoingKeys = new Set<string>();
+    const nonAmbiguousOutgoing: EntraSyncTransferTransition[] = [];
+    for (const outgoing of uniqueOutgoingTransfers) {
+      const outgoingKey = normalizeTransferIdentityKey(outgoing.identity);
+      const destPreview = await previewEntraContactTransferDestination({
+        tenantId: input.tenantId,
+        toClientId: outgoing.toClientId,
+        user: outgoing.user,
+      });
+      if (destPreview.bucket === 'needs_decision') {
+        emittedOutgoingKeys.add(outgoingKey);
+        counters.increment('ambiguous');
+        preview?.push(describeUser(outgoing.user, 'needs_decision'));
+        continue;
+      }
+      nonAmbiguousOutgoing.push(outgoing);
     }
 
     const outgoingSeatAssignmentsByContact =
-      outgoingTransfersForClient.length > 0
+      nonAmbiguousOutgoing.length > 0
         ? await previewLiveCoManagedSeatAssignmentsForContacts(
             input.tenantId,
             input.clientId,
-            outgoingTransfersForClient.map((outgoing) => outgoing.fromContactNameId)
+            nonAmbiguousOutgoing.map((outgoing) => outgoing.fromContactNameId)
           )
         : new Map<string, LiveCoManagedSeatAssignmentForContact[]>();
 
-    const emittedOutgoingKeys = new Set<string>();
-    const deactivatingOutgoing = outgoingTransfersForClient.filter(
+    const deactivatingOutgoing = nonAmbiguousOutgoing.filter(
       (outgoing) => outgoing.deactivateSourceContact && outgoing.priorOwner.isActive
     );
     if (deactivatingOutgoing.length > 0) {
@@ -808,14 +914,15 @@ export async function executeEntraSync(
         }))
       );
       for (const entry of linkedOutgoing) {
+        const entryKey = normalizeTransferIdentityKey(entry.identity);
+        if (emittedOutgoingKeys.has(entryKey)) {
+          continue;
+        }
+        emittedOutgoingKeys.add(entryKey);
         for (let index = 0; index < entry.linkedContactCount; index += 1) {
           counters.increment('inactivated');
         }
-        const entryKey =
-          normalizeEntraId(entry.identity.entraObjectId) ??
-          entry.identity.entraObjectId.trim().toLowerCase();
-        emittedOutgoingKeys.add(entryKey);
-        const matchingOutgoing = outgoingByObjectKey.get(entryKey);
+        const matchingOutgoing = outgoingByKey.get(entryKey);
         const contactIds =
           entry.contactNameIds && entry.contactNameIds.length > 0
             ? entry.contactNameIds
@@ -847,18 +954,17 @@ export async function executeEntraSync(
       }
     }
 
-    // Any remaining outgoing transfer not emitted as `mark_inactive` above
-    // (including `deactivateSourceContact: false`, inactive prior links, or any
-    // identity skipped by `selectLinkedEntraIdentities` that real transfer
+    // Any remaining non-ambiguous outgoing transfer not emitted as `mark_inactive`
+    // above (including `deactivateSourceContact: false`, inactive prior links, or
+    // any identity skipped by `selectLinkedEntraIdentities` that real transfer
     // reconciliation will still transfer) still ends source-client co-managed
     // authority (F036, F037).
-    for (const outgoing of outgoingTransfersForClient) {
-      const outgoingKey =
-        normalizeEntraId(outgoing.identity.entraObjectId) ??
-        outgoing.identity.entraObjectId.trim().toLowerCase();
+    for (const outgoing of nonAmbiguousOutgoing) {
+      const outgoingKey = normalizeTransferIdentityKey(outgoing.identity);
       if (emittedOutgoingKeys.has(outgoingKey)) {
         continue;
       }
+      emittedOutgoingKeys.add(outgoingKey);
       const seatAssignments = collectAssignmentsForContactIds(
         outgoingSeatAssignmentsByContact,
         [outgoing.fromContactNameId]

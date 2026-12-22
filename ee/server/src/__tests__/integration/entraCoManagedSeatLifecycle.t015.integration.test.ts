@@ -11,7 +11,7 @@ import knexFactory, { type Knex } from 'knex';
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
-import { randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { config as loadDotEnv } from 'dotenv';
 
@@ -72,8 +72,13 @@ import {
   drainPendingEntraTransitionEffectsWithDb,
 } from '@ee/lib/integrations/entra/sync/transitionEffectsLedger';
 import { executeEntraContactTransferWithDb } from '@ee/lib/integrations/entra/sync/contactTransferCommand';
+import {
+  markDisabledEntraUsersInactive,
+  markExcludedEntraUsersInactive,
+} from '@ee/lib/integrations/entra/sync/disableHandler';
 import { runManagedDirectorySyncWithDb } from '@ee/lib/integrations/entra/sync/directorySyncOrchestrator';
 import { runEntraPreflight } from '@ee/lib/integrations/entra/sync/preflightService';
+import { executeEntraSync } from '@ee/lib/integrations/entra/sync/syncEngine';
 import type {
   EntraDirectorySnapshot,
   EntraDirectorySnapshotUser,
@@ -751,12 +756,24 @@ describe('Entra co-managed invitation and seat lifecycle reconciliation (S11 —
       reason: 'transferred_out',
       coManagedSeatConsequences: ['withdraw_invitation'],
     });
-    // Incoming side (Client B) NEVER reports seat creation/assignment
-    expect(txDry.result?.clientResultsById[envTx.clientB]?.coManagedSeatConsequences).toEqual({
-      withdrawInvitationCount: 0,
+    // Incoming side (Client B) reports the source Client A invitation withdrawal
+    // that a Client B-scoped transfer will execute, while never creating/assigning a Client B seat
+    expect(txDry.result?.clientResultsById[envTx.clientB]?.coManagedSeatConsequences).toMatchObject({
+      withdrawInvitationCount: 1,
       revokeSeatCount: 0,
-      total: 0,
-      items: [],
+      total: 1,
+      items: [
+        expect.objectContaining({
+          action: 'withdraw_invitation',
+          assignmentId: txInvite.assignment_id,
+          arrangementId: envTx.arrangementAId,
+          clientId: envTx.clientA,
+          contactNameId: txContactAId,
+          transitionKind: 'transfer',
+          reason: 'transferred_out',
+          entraObjectId: txObjId,
+        }),
+      ],
     });
 
     // Apply real transfer
@@ -1899,5 +1916,870 @@ describe('Entra co-managed invitation and seat lifecycle reconciliation (S11 —
         )
       ).allowed
     ).toBe(true);
+  }, HOOK_TIMEOUT);
+
+  it('S11 Repair Defect 1 (legacy repeat departure & exclusion): repeat legacy inactivation after return and new seat persists a distinct ledger row, revokes the new assignment, and never double-releases capacity on replay', async () => {
+    // ------------------------------------------------------------------------
+    // Part A: Repeat legacy departure (markDisabledEntraUsersInactive)
+    // ------------------------------------------------------------------------
+    const envDep = await seedSharedDirectoryWithSeats({
+      poolCapacity: 1,
+      clientASeats: 1,
+    });
+    const depObjId = `obj-leg-dep-${randomUUID().slice(0, 6)}`;
+    const depEmail = `leg.dep.${randomUUID().slice(0, 6)}@shared.test`;
+
+    await runManagedDirectorySyncWithDb(db, {
+      tenantId: envDep.tenantId,
+      managedTenantId: envDep.managedTenantId,
+      collectSnapshot: async () =>
+        buildSnapshot(
+          envDep.managedTenantId,
+          envDep.entraTenantId,
+          [buildSnapshotUser(envDep.entraTenantId, depObjId, depEmail, { displayName: 'Legacy Dep Repeat' })],
+          {
+            groupMemberships: {
+              'grp-a': { status: 'known', groupId: 'grp-a', memberObjectIds: [depObjId], pages: 1 },
+              'grp-b': { status: 'known', groupId: 'grp-b', memberObjectIds: [], pages: 1 },
+            },
+          }
+        ),
+    });
+
+    const depLink = await db('entra_contact_links')
+      .where({ tenant: envDep.tenantId, entra_object_id: depObjId })
+      .first();
+    const depContactId = String(depLink.contact_name_id);
+
+    // First active seat -> first legacy departure -> drain & verify revoked
+    const firstDepInvite = await inviteCoManagedSeatTechnician(db, {
+      sponsorTenant: envDep.tenantId,
+      arrangementId: envDep.arrangementAId,
+      contactId: depContactId,
+    });
+    const firstDepAccepted = await acceptCoManagedSeatInvitation(db, {
+      token: firstDepInvite.token,
+      password: 'StrongPassword!123',
+    });
+
+    expect(
+      await markDisabledEntraUsersInactive(envDep.tenantId, envDep.clientA, [
+        { entraTenantId: envDep.entraTenantId, entraObjectId: depObjId },
+      ])
+    ).toBe(1);
+
+    const depDrain1 = await drainPendingEntraTransitionEffectsWithDb(db, {
+      tenantId: envDep.tenantId,
+      managedTenantId: envDep.managedTenantId,
+    });
+    expect(depDrain1).toMatchObject({ processed: 1, completed: 1, failed: 0 });
+    expect(
+      (
+        await db('co_managed_seat_assignments')
+          .where({ tenant: envDep.tenantId, assignment_id: firstDepAccepted.assignment_id })
+          .first()
+      ).state
+    ).toBe('revoked');
+
+    // Contact returns/reactivates -> receives a brand-new co-managed invitation (use fresh email since revoked user claimed old internal email)
+    await runManagedDirectorySyncWithDb(db, {
+      tenantId: envDep.tenantId,
+      managedTenantId: envDep.managedTenantId,
+      collectSnapshot: async () =>
+        buildSnapshot(
+          envDep.managedTenantId,
+          envDep.entraTenantId,
+          [
+            buildSnapshotUser(envDep.entraTenantId, depObjId, `leg.dep.ret.${randomUUID().slice(0, 6)}@shared.test`, {
+              displayName: 'Legacy Dep Repeat',
+              accountEnabled: true,
+            }),
+          ],
+          {
+            groupMemberships: {
+              'grp-a': { status: 'known', groupId: 'grp-a', memberObjectIds: [depObjId], pages: 1 },
+              'grp-b': { status: 'known', groupId: 'grp-b', memberObjectIds: [], pages: 1 },
+            },
+          }
+        ),
+    });
+
+    const secondDepInvite = await inviteCoManagedSeatTechnician(db, {
+      sponsorTenant: envDep.tenantId,
+      arrangementId: envDep.arrangementAId,
+      contactId: depContactId,
+    });
+    expect(secondDepInvite.state).toBe('invited');
+
+    // Second legacy departure of the SAME kind on the SAME identity
+    expect(
+      await markDisabledEntraUsersInactive(envDep.tenantId, envDep.clientA, [
+        { entraTenantId: envDep.entraTenantId, entraObjectId: depObjId },
+      ])
+    ).toBe(1);
+
+    const depEffects = await db('entra_transition_pending_effects')
+      .where({
+        tenant: envDep.tenantId,
+        entra_tenant_id: envDep.entraTenantId,
+        entra_object_id: depObjId,
+      })
+      .orderBy('created_at', 'asc');
+    expect(depEffects).toHaveLength(2);
+    expect(depEffects[0].transition_id).toBeTruthy();
+    expect(depEffects[1].transition_id).toBeTruthy();
+    expect(depEffects[1].transition_id).not.toBe(depEffects[0].transition_id);
+    expect(depEffects[1].dedupe_key).not.toBe(depEffects[0].dedupe_key);
+    expect(depEffects[1].status).toBe('pending');
+
+    const depDrain2 = await drainPendingEntraTransitionEffectsWithDb(db, {
+      tenantId: envDep.tenantId,
+      managedTenantId: envDep.managedTenantId,
+    });
+    expect(depDrain2).toMatchObject({ processed: 1, completed: 1, failed: 0 });
+
+    const secondDepAssignment = await db('co_managed_seat_assignments')
+      .where({ tenant: envDep.tenantId, assignment_id: secondDepInvite.assignment_id })
+      .first();
+    expect(secondDepAssignment.state).toBe('revoked');
+
+    await expect(
+      acceptCoManagedSeatInvitation(db, {
+        token: secondDepInvite.token,
+        password: 'StrongPassword!123',
+      })
+    ).rejects.toMatchObject({ code: 'INVITATION_REVOKED' });
+
+    // Tight capacity=1: replacement succeeds once; replaying drain must not release capacity twice
+    const depRep1 = await seedReplacementContact(
+      envDep.tenantId,
+      envDep.clientA,
+      `rep1.legdep.${randomUUID().slice(0, 6)}@shared.test`,
+      'Rep One'
+    );
+    const depRep2 = await seedReplacementContact(
+      envDep.tenantId,
+      envDep.clientA,
+      `rep2.legdep.${randomUUID().slice(0, 6)}@shared.test`,
+      'Rep Two'
+    );
+    await inviteCoManagedSeatTechnician(db, {
+      sponsorTenant: envDep.tenantId,
+      arrangementId: envDep.arrangementAId,
+      contactId: depRep1,
+    });
+    const depRedrain = await drainPendingEntraTransitionEffectsWithDb(db, {
+      tenantId: envDep.tenantId,
+      managedTenantId: envDep.managedTenantId,
+    });
+    expect(depRedrain.processed).toBe(0);
+    await expect(
+      inviteCoManagedSeatTechnician(db, {
+        sponsorTenant: envDep.tenantId,
+        arrangementId: envDep.arrangementAId,
+        contactId: depRep2,
+      })
+    ).rejects.toMatchObject({ code: 'SEAT_LIMIT' });
+
+    // ------------------------------------------------------------------------
+    // Part B: Repeat legacy exclusion (markExcludedEntraUsersInactive)
+    // ------------------------------------------------------------------------
+    const envExcl = await seedSharedDirectoryWithSeats({
+      poolCapacity: 1,
+      clientASeats: 1,
+      clientADeactivateExcluded: true,
+    });
+    const exclObjId = `obj-leg-excl-${randomUUID().slice(0, 6)}`;
+    const exclEmail1 = `leg.excl.1.${randomUUID().slice(0, 6)}@shared.test`;
+    const exclEmail2 = `leg.excl.2.${randomUUID().slice(0, 6)}@shared.test`;
+
+    await runManagedDirectorySyncWithDb(db, {
+      tenantId: envExcl.tenantId,
+      managedTenantId: envExcl.managedTenantId,
+      collectSnapshot: async () =>
+        buildSnapshot(
+          envExcl.managedTenantId,
+          envExcl.entraTenantId,
+          [buildSnapshotUser(envExcl.entraTenantId, exclObjId, exclEmail1, { displayName: 'Legacy Excl Repeat' })],
+          {
+            groupMemberships: {
+              'grp-a': { status: 'known', groupId: 'grp-a', memberObjectIds: [exclObjId], pages: 1 },
+              'grp-b': { status: 'known', groupId: 'grp-b', memberObjectIds: [], pages: 1 },
+            },
+          }
+        ),
+    });
+
+    const exclLink = await db('entra_contact_links')
+      .where({ tenant: envExcl.tenantId, entra_object_id: exclObjId })
+      .first();
+    const exclContactId = String(exclLink.contact_name_id);
+
+    const firstExclInvite = await inviteCoManagedSeatTechnician(db, {
+      sponsorTenant: envExcl.tenantId,
+      arrangementId: envExcl.arrangementAId,
+      contactId: exclContactId,
+    });
+    const firstExclAccepted = await acceptCoManagedSeatInvitation(db, {
+      token: firstExclInvite.token,
+      password: 'StrongPassword!123',
+    });
+
+    expect(
+      await markExcludedEntraUsersInactive(envExcl.tenantId, envExcl.clientA, [
+        { entraTenantId: envExcl.entraTenantId, entraObjectId: exclObjId },
+      ])
+    ).toBe(1);
+    const exclDrain1 = await drainPendingEntraTransitionEffectsWithDb(db, {
+      tenantId: envExcl.tenantId,
+      managedTenantId: envExcl.managedTenantId,
+    });
+    expect(exclDrain1).toMatchObject({ processed: 1, completed: 1, failed: 0 });
+    expect(
+      (
+        await db('co_managed_seat_assignments')
+          .where({ tenant: envExcl.tenantId, assignment_id: firstExclAccepted.assignment_id })
+          .first()
+      ).state
+    ).toBe('revoked');
+
+    // Contact returns/reactivates -> receives a second ACTIVE seat
+    await runManagedDirectorySyncWithDb(db, {
+      tenantId: envExcl.tenantId,
+      managedTenantId: envExcl.managedTenantId,
+      collectSnapshot: async () =>
+        buildSnapshot(
+          envExcl.managedTenantId,
+          envExcl.entraTenantId,
+          [buildSnapshotUser(envExcl.entraTenantId, exclObjId, exclEmail2, { displayName: 'Legacy Excl Repeat' })],
+          {
+            groupMemberships: {
+              'grp-a': { status: 'known', groupId: 'grp-a', memberObjectIds: [exclObjId], pages: 1 },
+              'grp-b': { status: 'known', groupId: 'grp-b', memberObjectIds: [], pages: 1 },
+            },
+          }
+        ),
+    });
+
+    const secondExclInvite = await inviteCoManagedSeatTechnician(db, {
+      sponsorTenant: envExcl.tenantId,
+      arrangementId: envExcl.arrangementAId,
+      contactId: exclContactId,
+    });
+    const secondExclAccepted = await acceptCoManagedSeatInvitation(db, {
+      token: secondExclInvite.token,
+      password: 'StrongPassword!123',
+    });
+
+    // Repeat legacy exclusion -> must persist 2nd distinct ledger row and revoke 2nd active seat!
+    expect(
+      await markExcludedEntraUsersInactive(envExcl.tenantId, envExcl.clientA, [
+        { entraTenantId: envExcl.entraTenantId, entraObjectId: exclObjId },
+      ])
+    ).toBe(1);
+
+    const exclEffects = await db('entra_transition_pending_effects')
+      .where({
+        tenant: envExcl.tenantId,
+        entra_tenant_id: envExcl.entraTenantId,
+        entra_object_id: exclObjId,
+      })
+      .orderBy('created_at', 'asc');
+    expect(exclEffects).toHaveLength(2);
+    expect(exclEffects[1].transition_id).toBeTruthy();
+    expect(exclEffects[1].transition_id).not.toBe(exclEffects[0].transition_id);
+    expect(exclEffects[1].dedupe_key).not.toBe(exclEffects[0].dedupe_key);
+
+    const exclDrain2 = await drainPendingEntraTransitionEffectsWithDb(db, {
+      tenantId: envExcl.tenantId,
+      managedTenantId: envExcl.managedTenantId,
+    });
+    expect(exclDrain2).toMatchObject({ processed: 1, completed: 1, failed: 0 });
+
+    const secondExclAssignment = await db('co_managed_seat_assignments')
+      .where({ tenant: envExcl.tenantId, assignment_id: secondExclAccepted.assignment_id })
+      .first();
+    expect(secondExclAssignment.state).toBe('revoked');
+
+    const exclNextAuth = await authorizeFreshRequest(envExcl.tenantId, secondExclAccepted.user_id);
+    const exclDenied = await exclNextAuth.decide('ticket', 'read', {
+      id: randomUUID(),
+      clientId: envExcl.clientA,
+      boardId: envExcl.boardA,
+    });
+    expect(exclDenied.allowed).toBe(false);
+    expect(closedBySeatResolver(exclDenied)).toBe(true);
+  }, HOOK_TIMEOUT);
+
+  it('S11 Repair Defect 2 (concurrent invite vs retained-source transfer): FOR NO KEY UPDATE on source contact serializes against invite contacts FOR SHARE so transfer observes the committed invitation without deadlock', async () => {
+    const env = await seedSharedDirectoryWithSeats({
+      poolCapacity: 1,
+      clientASeats: 1,
+      clientADeactivateExcluded: false, // retains source contact locally!
+    });
+    const raceObjId = `obj-conc-inv-${randomUUID().slice(0, 6)}`;
+    const raceEmail = `conc.inv.${randomUUID().slice(0, 6)}@shared.test`;
+
+    await runManagedDirectorySyncWithDb(db, {
+      tenantId: env.tenantId,
+      managedTenantId: env.managedTenantId,
+      collectSnapshot: async () =>
+        buildSnapshot(
+          env.managedTenantId,
+          env.entraTenantId,
+          [buildSnapshotUser(env.entraTenantId, raceObjId, raceEmail, { displayName: 'Concurrent Tech' })],
+          {
+            groupMemberships: {
+              'grp-a': { status: 'known', groupId: 'grp-a', memberObjectIds: [raceObjId], pages: 1 },
+              'grp-b': { status: 'known', groupId: 'grp-b', memberObjectIds: [], pages: 1 },
+            },
+          }
+        ),
+    });
+
+    const linkBefore = await db('entra_contact_links')
+      .where({ tenant: env.tenantId, entra_object_id: raceObjId })
+      .first();
+    const contactAId = String(linkBefore.contact_name_id);
+
+    const conn1 = connectTo(dbName, 2);
+    const conn2 = connectTo(dbName, 2);
+    try {
+      let releaseInviteCommit!: () => void;
+      const inviteReadyToCommit = new Promise<void>((resolve) => {
+        releaseInviteCommit = resolve;
+      });
+      let signalContactShareLocked!: () => void;
+      const contactShareLocked = new Promise<void>((resolve) => {
+        signalContactShareLocked = resolve;
+      });
+
+      const assignmentId = randomUUID();
+      const inviteToken = randomBytes(32).toString('hex');
+
+      // Connection 1: mimics inviteCoManagedSeatTechnician holding stages 1–5
+      // (including contacts FOR SHARE) before inserting the invited assignment & committing.
+      const invitePromise = conn1.transaction(async (trx1) => {
+        await trx1.raw('SELECT pg_advisory_xact_lock(hashtext(?), hashtext(?))', [
+          'internal_user_seats',
+          env.tenantId,
+        ]);
+        await trx1('co_managed_seat_arrangements')
+          .where({ tenant: env.tenantId, arrangement_id: env.arrangementAId })
+          .forUpdate()
+          .first('arrangement_id');
+        const lockedContact = await trx1('contacts')
+          .where({ tenant: env.tenantId, contact_name_id: contactAId })
+          .forShare()
+          .first('contact_name_id', 'client_id', 'email', 'is_inactive');
+        expect(lockedContact).toMatchObject({
+          contact_name_id: contactAId,
+          client_id: env.clientA,
+          is_inactive: false,
+        });
+
+        signalContactShareLocked();
+        await inviteReadyToCommit;
+
+        const [invitation] = await trx1('user_invitations')
+          .insert({
+            tenant: env.tenantId,
+            email: raceEmail,
+            email_normalized: raceEmail,
+            invited_user_id: null,
+            first_name: 'Concurrent',
+            last_name: 'Tech',
+            role_id: null,
+            token: inviteToken,
+            expires_at: trx1.raw("now() + interval '24 hours'"),
+            metadata: {
+              co_managed_seat_assignment_id: assignmentId,
+              co_managed_seat_arrangement_id: env.arrangementAId,
+            },
+          })
+          .returning(['invitation_id']);
+
+        await trx1('co_managed_seat_assignments').insert({
+          tenant: env.tenantId,
+          assignment_id: assignmentId,
+          arrangement_id: env.arrangementAId,
+          invitation_id: invitation.invitation_id,
+          contact_id: contactAId,
+          state: 'invited',
+        });
+      });
+
+      await contactShareLocked;
+
+      // Connection 2: start retained-source transfer (deactivateSourceContact: false) while
+      // Connection 1 still holds contacts FOR SHARE and has NOT committed the invite yet.
+      let transferSettled = false;
+      const transferPromise = executeEntraContactTransferWithDb(conn2, {
+        tenantId: env.tenantId,
+        managedTenantId: env.managedTenantId,
+        fromClientId: env.clientA,
+        fromContactNameId: contactAId,
+        fromLinkId: String(linkBefore.link_id),
+        fromMappingId: env.mappingA,
+        expectedFromMappingRevision: 1,
+        deactivateSourceContact: false,
+        toClientId: env.clientB,
+        toMappingId: env.mappingB,
+        expectedToMappingRevision: 1,
+        expectedSiblingMappings: buildExpectedSiblingMappings([
+          { mappingId: env.mappingA, clientId: env.clientA, revision: 1 },
+          { mappingId: env.mappingB, clientId: env.clientB, revision: 1 },
+        ]),
+        user: {
+          entraTenantId: env.entraTenantId,
+          entraObjectId: raceObjId,
+          userPrincipalName: raceEmail,
+          email: raceEmail,
+          displayName: 'Concurrent Tech',
+          givenName: 'Concurrent',
+          surname: 'Tech',
+          accountEnabled: true,
+          jobTitle: 'IT Technician',
+          mobilePhone: null,
+          businessPhones: [],
+          raw: {},
+        },
+        snapshotId: 'snap-conc-1',
+        snapshotRevision: 'rev-conc-1',
+        snapshotCollectedAt: nextMonotonicSnapshotIso(),
+        snapshotComplete: true,
+      }).finally(() => {
+        transferSettled = true;
+      });
+
+      // Wait deterministically until PostgreSQL confirms Connection 2 is blocked waiting on
+      // Connection 1's contacts row lock (FOR NO KEY UPDATE vs FOR SHARE).
+      const deadline = Date.now() + 5_000;
+      let sawContactsLockWait = false;
+      while (Date.now() < deadline) {
+        const waiters = await db('pg_stat_activity')
+          .where({ datname: dbName, state: 'active', wait_event_type: 'Lock' })
+          .whereRaw('query ILIKE ?', ['%contacts%for no key update%'])
+          .select('pid', 'wait_event', 'query');
+        if (waiters.length > 0) {
+          sawContactsLockWait = true;
+          break;
+        }
+        await new Promise((resolve) => setTimeout(resolve, 25));
+      }
+      expect(sawContactsLockWait).toBe(true);
+      expect(transferSettled).toBe(false);
+
+      // Now let Connection 1 insert the invitation and commit; Connection 2 must unblock cleanly
+      // (zero deadlock) and observe the newly committed invited assignment in planInTrx!
+      releaseInviteCommit();
+      await invitePromise;
+      const transferResult = await transferPromise;
+
+      expect(transferResult.action).toBe('transferred');
+      if (transferResult.action !== 'transferred') throw new Error('expected transferred');
+      expect(transferResult.sourceDeactivated).toBe(false);
+      expect(transferResult.linkStatus).toBe(ENTRA_PENDING_RECONCILIATION_LINK_STATUS);
+      expect(transferResult.pendingEffectIds).toHaveLength(1);
+
+      const drained = await drainPendingEntraTransitionEffectsWithDb(db, {
+        tenantId: env.tenantId,
+        managedTenantId: env.managedTenantId,
+      });
+      expect(drained).toMatchObject({
+        processed: 1,
+        completed: 1,
+        failed: 0,
+        linksPromoted: 1,
+      });
+
+      const assignmentAfter = await db('co_managed_seat_assignments')
+        .where({ tenant: env.tenantId, assignment_id: assignmentId })
+        .first();
+      expect(assignmentAfter.state).toBe('revoked');
+
+      await expect(
+        acceptCoManagedSeatInvitation(db, {
+          token: inviteToken,
+          password: 'StrongPassword!123',
+        })
+      ).rejects.toMatchObject({ code: 'INVITATION_REVOKED' });
+
+      // Source contact stayed active locally, link promoted to Client B, capacity freed once.
+      const sourceContactAfter = await db('contacts')
+        .where({ tenant: env.tenantId, contact_name_id: contactAId })
+        .first();
+      expect(sourceContactAfter.is_inactive).toBe(false);
+
+      const rep1 = await seedReplacementContact(
+        env.tenantId,
+        env.clientA,
+        `rep1.conc.${randomUUID().slice(0, 6)}@shared.test`,
+        'Conc Rep 1'
+      );
+      const rep2 = await seedReplacementContact(
+        env.tenantId,
+        env.clientA,
+        `rep2.conc.${randomUUID().slice(0, 6)}@shared.test`,
+        'Conc Rep 2'
+      );
+      const repInvite = await inviteCoManagedSeatTechnician(db, {
+        sponsorTenant: env.tenantId,
+        arrangementId: env.arrangementAId,
+        contactId: rep1,
+      });
+      expect(repInvite.created).toBe(true);
+      await expect(
+        inviteCoManagedSeatTechnician(db, {
+          sponsorTenant: env.tenantId,
+          arrangementId: env.arrangementAId,
+          contactId: rep2,
+        })
+      ).rejects.toMatchObject({ code: 'SEAT_LIMIT' });
+    } finally {
+      await conn1.destroy().catch(() => undefined);
+      await conn2.destroy().catch(() => undefined);
+    }
+  }, HOOK_TIMEOUT);
+
+  it('S11 Repair Defects 3 & 4 (transfer preview parity): suppresses outgoing/incoming revocation on ambiguous destinations, deduplicates repeated transfersOut, and reports source-client revocation on destination-scoped Client B previews with zero DB writes', async () => {
+    const env = await seedSharedDirectoryWithSeats({
+      poolCapacity: 4,
+      clientASeats: 4,
+      clientADeactivateExcluded: true,
+    });
+
+    const invObjId = `obj-prev-inv-${randomUUID().slice(0, 6)}`;
+    const actObjId = `obj-prev-act-${randomUUID().slice(0, 6)}`;
+    const ambigObjId = `obj-prev-ambig-${randomUUID().slice(0, 6)}`;
+    const invEmail = `prev.inv.${randomUUID().slice(0, 6)}@shared.test`;
+    const actEmail = `prev.act.${randomUUID().slice(0, 6)}@shared.test`;
+    const ambigSlug = `prev.ambig.${randomUUID().slice(0, 6)}`;
+    const ambigEmail = `${ambigSlug}@shared.test`;
+
+    // 1. Join all three into Client A
+    await runManagedDirectorySyncWithDb(db, {
+      tenantId: env.tenantId,
+      managedTenantId: env.managedTenantId,
+      collectSnapshot: async () =>
+        buildSnapshot(
+          env.managedTenantId,
+          env.entraTenantId,
+          [
+            buildSnapshotUser(env.entraTenantId, invObjId, invEmail, { displayName: 'Preview Invited' }),
+            buildSnapshotUser(env.entraTenantId, actObjId, actEmail, { displayName: 'Preview Active' }),
+            buildSnapshotUser(env.entraTenantId, ambigObjId, ambigEmail, { displayName: 'Preview Ambig' }),
+          ],
+          {
+            groupMemberships: {
+              'grp-a': {
+                status: 'known',
+                groupId: 'grp-a',
+                memberObjectIds: [invObjId, actObjId, ambigObjId],
+                pages: 1,
+              },
+              'grp-b': { status: 'known', groupId: 'grp-b', memberObjectIds: [], pages: 1 },
+            },
+          }
+        ),
+    });
+
+    const getLinkRow = async (objId: string) =>
+      db('entra_contact_links')
+        .where({ tenant: env.tenantId, entra_object_id: objId })
+        .first();
+
+    const invLink = await getLinkRow(invObjId);
+    const actLink = await getLinkRow(actObjId);
+    const ambigLink = await getLinkRow(ambigObjId);
+    const invContactA = String(invLink.contact_name_id);
+    const actContactA = String(actLink.contact_name_id);
+    const ambigContactA = String(ambigLink.contact_name_id);
+
+    // 2. Grant invited seat to invContactA, active seat to actContactA, active seat to ambigContactA
+    const invInvite = await inviteCoManagedSeatTechnician(db, {
+      sponsorTenant: env.tenantId,
+      arrangementId: env.arrangementAId,
+      contactId: invContactA,
+    });
+    const actAccepted = await acceptCoManagedSeatInvitation(db, {
+      token: (
+        await inviteCoManagedSeatTechnician(db, {
+          sponsorTenant: env.tenantId,
+          arrangementId: env.arrangementAId,
+          contactId: actContactA,
+        })
+      ).token,
+      password: 'StrongPassword!123',
+    });
+    const ambigAccepted = await acceptCoManagedSeatInvitation(db, {
+      token: (
+        await inviteCoManagedSeatTechnician(db, {
+          sponsorTenant: env.tenantId,
+          arrangementId: env.arrangementAId,
+          contactId: ambigContactA,
+        })
+      ).token,
+      password: 'StrongPassword!123',
+    });
+
+    // 3. Seed TWO local email-matching contacts in Client B for ambigEmail (distinct casing to
+    //    satisfy contacts_tenant_email_unique, matching T012) so destination resolution in B is ambiguous.
+    await db('contacts').insert([
+      {
+        tenant: env.tenantId,
+        contact_name_id: randomUUID(),
+        client_id: env.clientB,
+        full_name: 'Ambig Dest 1',
+        email: `${ambigSlug.toUpperCase()}@shared.test`,
+        is_inactive: false,
+      },
+      {
+        tenant: env.tenantId,
+        contact_name_id: randomUUID(),
+        client_id: env.clientB,
+        full_name: 'Ambig Dest 2',
+        email: `${ambigSlug.slice(0, 1).toUpperCase()}${ambigSlug.slice(1)}@shared.test`,
+        is_inactive: false,
+      },
+    ]);
+
+    // 4. Snapshot moving all three from grp-a -> grp-b
+    const moveSnapshot = buildSnapshot(
+      env.managedTenantId,
+      env.entraTenantId,
+      [
+        buildSnapshotUser(env.entraTenantId, invObjId, invEmail, { displayName: 'Preview Invited' }),
+        buildSnapshotUser(env.entraTenantId, actObjId, actEmail, { displayName: 'Preview Active' }),
+        buildSnapshotUser(env.entraTenantId, ambigObjId, ambigEmail, { displayName: 'Preview Ambig' }),
+      ],
+      {
+        groupMemberships: {
+          'grp-a': { status: 'known', groupId: 'grp-a', memberObjectIds: [], pages: 1 },
+          'grp-b': {
+            status: 'known',
+            groupId: 'grp-b',
+            memberObjectIds: [invObjId, actObjId, ambigObjId],
+            pages: 1,
+          },
+        },
+      }
+    );
+
+    const beforePreviews = await snapshotTenantState(env.tenantId);
+
+    // 5. Defect 3: Source-scoped preflight for Client A
+    //    - invObjId & actObjId -> mark_inactive + withdraw_invitation / revoke_seat
+    //    - ambigObjId -> needs_decision, NOT inactivated, ZERO coManagedSeatConsequences!
+    const preflightA = await runEntraPreflight({
+      tenantId: env.tenantId,
+      managedTenantId: env.managedTenantId,
+      clientId: env.clientA,
+      snapshotOverride: moveSnapshot,
+    });
+    expect(preflightA.counters.inactivated).toBe(2);
+    expect(preflightA.counters.ambiguous).toBe(1);
+    expect(preflightA.coManagedSeatConsequences).toMatchObject({
+      withdrawInvitationCount: 1,
+      revokeSeatCount: 1,
+      total: 2,
+    });
+    expect(
+      preflightA.coManagedSeatConsequences.items.map((item) => item.entraObjectId).sort()
+    ).toEqual([actObjId, invObjId].sort());
+    const preflightAAmbigSample = preflightA.buckets
+      .find((b) => b.bucket === 'needs_decision')
+      ?.samples.find((s) => s.entraObjectId === ambigObjId);
+    expect(preflightAAmbigSample).toBeDefined();
+    expect('coManagedSeatConsequences' in preflightAAmbigSample!).toBe(false);
+
+    // Also verify repeated entries in transfersOut passed directly to executeEntraSync never double-count
+    const repeatedTx = {
+      kind: 'transfer' as const,
+      identity: { entraTenantId: env.entraTenantId, entraObjectId: invObjId },
+      fromClientId: env.clientA,
+      fromContactNameId: invContactA,
+      fromLinkId: String(invLink.link_id),
+      fromMappingId: env.mappingA,
+      fromMappingRevision: 1,
+      deactivateSourceContact: false,
+      toClientId: env.clientB,
+      toMappingId: env.mappingB,
+      toMappingRevision: 1,
+      targetClientId: env.clientB,
+      targetMappingId: env.mappingB,
+      owner: {
+        clientId: env.clientB,
+        mappingId: env.mappingB,
+        matchedCriteria: {
+          legacyUnrestricted: false,
+          groupIds: ['grp-b'],
+          mailDomains: [],
+          upnSuffixes: [],
+          departments: [],
+          companyNames: [],
+        },
+      },
+      priorOwner: {
+        linkId: String(invLink.link_id),
+        contactNameId: invContactA,
+        clientId: env.clientA,
+        entraTenantId: env.entraTenantId,
+        entraObjectId: invObjId,
+        isActive: true,
+        linkStatus: 'active' as const,
+      },
+      user: {
+        entraTenantId: env.entraTenantId,
+        entraObjectId: invObjId,
+        userPrincipalName: invEmail,
+        email: invEmail,
+        displayName: 'Preview Invited',
+        givenName: 'Preview',
+        surname: 'Invited',
+        accountEnabled: true,
+        jobTitle: 'IT Technician',
+        mobilePhone: null,
+        businessPhones: [],
+        raw: {},
+      },
+    };
+    const dedupedOutDry = await executeEntraSync({
+      tenantId: env.tenantId,
+      clientId: env.clientA,
+      managedTenantId: env.managedTenantId,
+      dryRun: true,
+      users: [],
+      transfersOut: [repeatedTx, repeatedTx],
+    });
+    expect(dedupedOutDry.preview).toHaveLength(1);
+    expect(dedupedOutDry.coManagedSeatConsequences).toMatchObject({
+      withdrawInvitationCount: 1,
+      revokeSeatCount: 0,
+      total: 1,
+    });
+
+    // 6. Defect 4: Destination-scoped preview for Client B (via BOTH runEntraPreflight AND
+    //    runManagedDirectorySyncWithDb({ targetClientId: clientB, dryRun: true })) reports
+    //    source Client A's withdraw_invitation & revoke_seat consequences, omits ambiguous
+    //    destination consequences, and performs ZERO DB writes!
+    const preflightB = await runEntraPreflight({
+      tenantId: env.tenantId,
+      managedTenantId: env.managedTenantId,
+      clientId: env.clientB,
+      snapshotOverride: moveSnapshot,
+    });
+    expect(preflightB.counters.created).toBe(2);
+    expect(preflightB.counters.ambiguous).toBe(1);
+    expect(preflightB.coManagedSeatConsequences).toMatchObject({
+      withdrawInvitationCount: 1,
+      revokeSeatCount: 1,
+      total: 2,
+    });
+    expect(preflightB.coManagedSeatConsequences.items).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          action: 'withdraw_invitation',
+          assignmentId: invInvite.assignment_id,
+          arrangementId: env.arrangementAId,
+          clientId: env.clientA,
+          contactNameId: invContactA,
+          transitionKind: 'transfer',
+          reason: 'transferred_out',
+          entraObjectId: invObjId,
+        }),
+        expect.objectContaining({
+          action: 'revoke_seat',
+          assignmentId: actAccepted.assignment_id,
+          arrangementId: env.arrangementAId,
+          clientId: env.clientA,
+          contactNameId: actContactA,
+          transitionKind: 'transfer',
+          reason: 'transferred_out',
+          entraObjectId: actObjId,
+        }),
+      ])
+    );
+    const preflightBCreateBucket = preflightB.buckets.find((b) => b.bucket === 'create');
+    expect(
+      preflightBCreateBucket?.samples.find((s) => s.entraObjectId === invObjId)
+        ?.coManagedSeatConsequences
+    ).toEqual(['withdraw_invitation']);
+    expect(
+      preflightBCreateBucket?.samples.find((s) => s.entraObjectId === actObjId)
+        ?.coManagedSeatConsequences
+    ).toEqual(['revoke_seat']);
+    const preflightBAmbigSample = preflightB.buckets
+      .find((b) => b.bucket === 'needs_decision')
+      ?.samples.find((s) => s.entraObjectId === ambigObjId);
+    expect(preflightBAmbigSample).toBeDefined();
+    expect('coManagedSeatConsequences' in preflightBAmbigSample!).toBe(false);
+
+    const destScopedDry = await runManagedDirectorySyncWithDb(db, {
+      tenantId: env.tenantId,
+      managedTenantId: env.managedTenantId,
+      targetClientId: env.clientB,
+      dryRun: true,
+      collectSnapshot: async () => moveSnapshot,
+    });
+    const destDryResult = destScopedDry.result?.clientResultsById[env.clientB];
+    expect(destDryResult?.coManagedSeatConsequences).toMatchObject({
+      withdrawInvitationCount: 1,
+      revokeSeatCount: 1,
+      total: 2,
+    });
+
+    // Zero writes to domain tables across all previews
+    expect(await snapshotTenantState(env.tenantId)).toEqual(beforePreviews);
+
+    // 7. Apply real destination-scoped sync for Client B -> matches preview 1:1!
+    //    - invInvite & actAccepted on Client A are revoked
+    //    - ambigAccepted and ambigContactA on Client A remain completely untouched!
+    const destApplied = await runManagedDirectorySyncWithDb(db, {
+      tenantId: env.tenantId,
+      managedTenantId: env.managedTenantId,
+      targetClientId: env.clientB,
+      dryRun: false,
+      collectSnapshot: async () => moveSnapshot,
+    });
+    expect(destApplied.postDrainResult?.completed).toBe(2);
+
+    expect(
+      (
+        await db('co_managed_seat_assignments')
+          .where({ tenant: env.tenantId, assignment_id: invInvite.assignment_id })
+          .first()
+      ).state
+    ).toBe('revoked');
+    expect(
+      (
+        await db('co_managed_seat_assignments')
+          .where({ tenant: env.tenantId, assignment_id: actAccepted.assignment_id })
+          .first()
+      ).state
+    ).toBe('revoked');
+
+    // Ambiguous destination left Client A's contact, link, and active seat 100% untouched!
+    expect(
+      (
+        await db('co_managed_seat_assignments')
+          .where({ tenant: env.tenantId, assignment_id: ambigAccepted.assignment_id })
+          .first()
+      ).state
+    ).toBe('active');
+    expect(
+      (
+        await db('contacts')
+          .where({ tenant: env.tenantId, contact_name_id: ambigContactA })
+          .first()
+      ).is_inactive
+    ).toBe(false);
+    expect(
+      (
+        await db('entra_contact_links')
+          .where({ tenant: env.tenantId, entra_object_id: ambigObjId })
+          .first()
+      ).client_id
+    ).toBe(env.clientA);
   }, HOOK_TIMEOUT);
 });

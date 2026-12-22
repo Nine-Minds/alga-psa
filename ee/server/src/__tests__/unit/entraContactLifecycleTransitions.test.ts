@@ -1189,6 +1189,10 @@ describe('S7 lifecycle transition helpers and planner contracts (F025–F028)', 
             const chain: any = {
               whereRaw: vi.fn(() => chain),
               andWhereRaw: vi.fn(() => chain),
+              forNoKeyUpdate: vi.fn(() => {
+                lockOrder.push('contacts:forNoKeyUpdate');
+                return chain;
+              }),
               orderBy: vi.fn(() => Promise.resolve(emailMatches)),
               select: vi.fn(() => chain),
               first: vi.fn(async () => {
@@ -1312,6 +1316,7 @@ describe('S7 lifecycle transition helpers and planner contracts (F025–F028)', 
       'entra_client_tenant_mappings',
       'pg_advisory_xact_lock:entra:contact_identity:tenant-1:entra-dir-1:u-1',
       'entra_contact_links',
+      'contacts:forNoKeyUpdate',
       'entra_contact_reconciliation_queue',
     ]);
 

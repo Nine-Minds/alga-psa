@@ -1218,4 +1218,355 @@ describe('S11 dry-run co-managed seat consequence reporting in executeEntraSync 
       })
     );
   });
+
+  it('deduplicates repeated transfersOut entries (both deactivateSourceContact true and false) without duplicate preview rows or double-counted coManagedSeatConsequences', async () => {
+    const clientA = 'client-a';
+    const clientB = 'client-b';
+
+    const keepAssignment: LiveCoManagedSeatAssignmentForContact = {
+      assignmentId: 'asgn-dup-keep',
+      arrangementId: 'arr-a',
+      clientId: clientA,
+      contactId: 'contact-dup-keep',
+      state: 'invited',
+      userId: null,
+      invitationId: 'inv-dup-keep',
+    };
+    const deactAssignment: LiveCoManagedSeatAssignmentForContact = {
+      assignmentId: 'asgn-dup-deact',
+      arrangementId: 'arr-a',
+      clientId: clientA,
+      contactId: 'contact-dup-deact',
+      state: 'active',
+      userId: 'usr-dup-deact',
+      invitationId: 'inv-dup-deact',
+    };
+
+    dryRunMocks.previewLiveCoManagedSeatAssignmentsForContactsMock.mockResolvedValueOnce(
+      new Map([
+        [keepAssignment.contactId, [keepAssignment]],
+        [deactAssignment.contactId, [deactAssignment]],
+      ])
+    );
+    dryRunMocks.selectLinkedEntraIdentitiesMock.mockImplementationOnce(
+      async (_t: string, _c: string, refs: Array<{ entraObjectId: string }>) =>
+        refs.map((ref) => ({
+          identity: ref,
+          linkedContactCount: 1,
+          contactNameIds: ['contact-dup-deact'],
+        }))
+    );
+
+    const makeOutTransfer = (seed: string, contactId: string, deactivateSourceContact: boolean) => ({
+      kind: 'transfer' as const,
+      identity: { entraTenantId: 'entra-dir-1', entraObjectId: `obj-${seed}` },
+      fromClientId: clientA,
+      fromContactNameId: contactId,
+      fromLinkId: `link-${seed}`,
+      fromMappingId: 'map-a',
+      fromMappingRevision: 1,
+      deactivateSourceContact,
+      toClientId: clientB,
+      toMappingId: 'map-b',
+      toMappingRevision: 1,
+      targetClientId: clientB,
+      targetMappingId: 'map-b',
+      owner: { clientId: clientB, mappingId: 'map-b', matchedCriteria: EMPTY_MATCHED_CRITERIA },
+      priorOwner: {
+        linkId: `link-${seed}`,
+        contactNameId: contactId,
+        clientId: clientA,
+        entraTenantId: 'entra-dir-1',
+        entraObjectId: `obj-${seed}`,
+        isActive: true,
+        linkStatus: 'active' as const,
+      },
+      user: makeSyncUser(seed),
+    });
+
+    const keepTx = makeOutTransfer('dup-keep', 'contact-dup-keep', false);
+    const deactTx = makeOutTransfer('dup-deact', 'contact-dup-deact', true);
+
+    const { executeEntraSync } = await import('@ee/lib/integrations/entra/sync/syncEngine');
+    const result = await executeEntraSync({
+      tenantId: 'tenant-dedupe-out',
+      clientId: clientA,
+      managedTenantId: 'mt-1',
+      dryRun: true,
+      users: [],
+      // Intentionally duplicate both outgoing transfers (mixed casing too)
+      transfersOut: [
+        keepTx,
+        {
+          ...keepTx,
+          identity: { entraTenantId: 'ENTRA-DIR-1', entraObjectId: 'OBJ-DUP-KEEP' },
+        },
+        deactTx,
+        {
+          ...deactTx,
+          identity: { entraTenantId: 'ENTRA-DIR-1', entraObjectId: 'OBJ-DUP-DEACT' },
+        },
+      ],
+    });
+
+    expect(dryRunMocks.previewEntraContactTransferDestinationMock).toHaveBeenCalledTimes(2);
+    expect(result.counters.inactivated).toBe(1);
+    expect(result.preview).toHaveLength(2);
+    expect(result.preview?.filter((p) => p.entraObjectId === 'obj-dup-keep')).toHaveLength(1);
+    expect(result.preview?.filter((p) => p.entraObjectId === 'obj-dup-deact')).toHaveLength(1);
+    expect(result.coManagedSeatConsequences).toMatchObject({
+      withdrawInvitationCount: 1,
+      revokeSeatCount: 1,
+      total: 2,
+    });
+  });
+
+  it('suppresses mark_inactive, inactivated count, and coManagedSeatConsequences for outgoing transfers whose destination is ambiguous (needs_decision)', async () => {
+    const clientA = 'client-a';
+    const clientB = 'client-b';
+
+    dryRunMocks.previewEntraContactTransferDestinationMock.mockResolvedValue({
+      bucket: 'needs_decision',
+      willReactivate: false,
+    });
+    dryRunMocks.previewLiveCoManagedSeatAssignmentsForContactsMock.mockResolvedValue(
+      new Map([
+        [
+          'contact-ambig-deact',
+          [
+            {
+              assignmentId: 'asgn-ambig-1',
+              arrangementId: 'arr-a',
+              clientId: clientA,
+              contactId: 'contact-ambig-deact',
+              state: 'active',
+              userId: 'usr-ambig-1',
+              invitationId: 'inv-ambig-1',
+            },
+          ],
+        ],
+        [
+          'contact-ambig-keep',
+          [
+            {
+              assignmentId: 'asgn-ambig-2',
+              arrangementId: 'arr-a',
+              clientId: clientA,
+              contactId: 'contact-ambig-keep',
+              state: 'invited',
+              userId: null,
+              invitationId: 'inv-ambig-2',
+            },
+          ],
+        ],
+      ])
+    );
+
+    const makeAmbigOut = (seed: string, contactId: string, deactivateSourceContact: boolean) => ({
+      kind: 'transfer' as const,
+      identity: { entraTenantId: 'entra-dir-1', entraObjectId: `obj-${seed}` },
+      fromClientId: clientA,
+      fromContactNameId: contactId,
+      fromLinkId: `link-${seed}`,
+      fromMappingId: 'map-a',
+      fromMappingRevision: 1,
+      deactivateSourceContact,
+      toClientId: clientB,
+      toMappingId: 'map-b',
+      toMappingRevision: 1,
+      targetClientId: clientB,
+      targetMappingId: 'map-b',
+      owner: { clientId: clientB, mappingId: 'map-b', matchedCriteria: EMPTY_MATCHED_CRITERIA },
+      priorOwner: {
+        linkId: `link-${seed}`,
+        contactNameId: contactId,
+        clientId: clientA,
+        entraTenantId: 'entra-dir-1',
+        entraObjectId: `obj-${seed}`,
+        isActive: true,
+        linkStatus: 'active' as const,
+      },
+      user: makeSyncUser(seed),
+    });
+
+    const { executeEntraSync } = await import('@ee/lib/integrations/entra/sync/syncEngine');
+    const result = await executeEntraSync({
+      tenantId: 'tenant-ambig-out',
+      clientId: clientA,
+      managedTenantId: 'mt-1',
+      dryRun: true,
+      users: [],
+      transfersOut: [
+        makeAmbigOut('ambig-deact', 'contact-ambig-deact', true),
+        makeAmbigOut('ambig-keep', 'contact-ambig-keep', false),
+      ],
+    });
+
+    expect(dryRunMocks.selectLinkedEntraIdentitiesMock).not.toHaveBeenCalled();
+    expect(dryRunMocks.previewLiveCoManagedSeatAssignmentsForContactsMock).not.toHaveBeenCalled();
+    expect(result.counters.inactivated).toBe(0);
+    expect(result.counters.ambiguous).toBe(2);
+    expect(result.coManagedSeatConsequences).toEqual({
+      withdrawInvitationCount: 0,
+      revokeSeatCount: 0,
+      total: 0,
+      items: [],
+    });
+    expect(result.preview).toHaveLength(2);
+    for (const item of result.preview ?? []) {
+      expect(item.bucket).toBe('needs_decision');
+      expect('coManagedSeatConsequences' in item).toBe(false);
+    }
+  });
+
+  it('reports source-client co-managed revocation/withdrawal consequences on destination-scoped transfersIn dry runs, deduplicates repeats, and suppresses consequences when destination is ambiguous', async () => {
+    const tenantId = 'tenant-dest-preview';
+    const clientA = 'client-a';
+    const clientB = 'client-b';
+
+    const invitedFromA: LiveCoManagedSeatAssignmentForContact = {
+      assignmentId: 'asgn-in-inv',
+      arrangementId: 'arr-a',
+      clientId: clientA,
+      contactId: 'contact-a-inv',
+      state: 'invited',
+      userId: null,
+      invitationId: 'inv-in-1',
+    };
+    const activeFromA: LiveCoManagedSeatAssignmentForContact = {
+      assignmentId: 'asgn-in-act',
+      arrangementId: 'arr-a',
+      clientId: clientA,
+      contactId: 'contact-a-act',
+      state: 'active',
+      userId: 'usr-in-act',
+      invitationId: 'inv-in-2',
+    };
+    const ambigFromA: LiveCoManagedSeatAssignmentForContact = {
+      assignmentId: 'asgn-in-ambig',
+      arrangementId: 'arr-a',
+      clientId: clientA,
+      contactId: 'contact-a-ambig',
+      state: 'active',
+      userId: 'usr-in-ambig',
+      invitationId: 'inv-in-3',
+    };
+
+    dryRunMocks.previewEntraContactTransferDestinationMock.mockImplementation(
+      async ({ user }: { user: EntraSyncUser }) => {
+        if (user.entraObjectId === 'obj-in-ambig') {
+          return { bucket: 'needs_decision', willReactivate: false };
+        }
+        return { bucket: 'create', willReactivate: false };
+      }
+    );
+
+    const byContact = new Map<string, LiveCoManagedSeatAssignmentForContact[]>([
+      [invitedFromA.contactId, [invitedFromA]],
+      [activeFromA.contactId, [activeFromA]],
+      [ambigFromA.contactId, [ambigFromA]],
+    ]);
+    dryRunMocks.previewLiveCoManagedSeatAssignmentsForContactsMock.mockImplementation(
+      async (_t: string, c: string, contactIds: readonly string[]) => {
+        expect(c).toBe(clientA);
+        const subset = new Map<string, LiveCoManagedSeatAssignmentForContact[]>();
+        for (const id of contactIds) {
+          const found = byContact.get(id);
+          if (found) subset.set(id, found);
+        }
+        return subset;
+      }
+    );
+
+    const makeInTransfer = (seed: string, fromContactId: string) => ({
+      kind: 'transfer' as const,
+      identity: { entraTenantId: 'entra-dir-1', entraObjectId: `obj-${seed}` },
+      fromClientId: clientA,
+      fromContactNameId: fromContactId,
+      fromLinkId: `link-${seed}`,
+      fromMappingId: 'map-a',
+      fromMappingRevision: 1,
+      deactivateSourceContact: false,
+      toClientId: clientB,
+      toMappingId: 'map-b',
+      toMappingRevision: 1,
+      targetClientId: clientB,
+      targetMappingId: 'map-b',
+      owner: { clientId: clientB, mappingId: 'map-b', matchedCriteria: EMPTY_MATCHED_CRITERIA },
+      priorOwner: {
+        linkId: `link-${seed}`,
+        contactNameId: fromContactId,
+        clientId: clientA,
+        entraTenantId: 'entra-dir-1',
+        entraObjectId: `obj-${seed}`,
+        isActive: true,
+        linkStatus: 'active' as const,
+      },
+      user: makeSyncUser(seed),
+    });
+
+    const invTransfer = makeInTransfer('in-inv', 'contact-a-inv');
+    const actTransfer = makeInTransfer('in-act', 'contact-a-act');
+    const ambigTransfer = makeInTransfer('in-ambig', 'contact-a-ambig');
+
+    const { executeEntraSync } = await import('@ee/lib/integrations/entra/sync/syncEngine');
+    const result = await executeEntraSync({
+      tenantId,
+      clientId: clientB,
+      managedTenantId: 'mt-1',
+      dryRun: true,
+      users: [],
+      transfersOut: [],
+      transfersIn: [
+        invTransfer,
+        // Duplicate of invTransfer should be deduplicated
+        { ...invTransfer, identity: { entraTenantId: 'ENTRA-DIR-1', entraObjectId: 'OBJ-IN-INV' } },
+        actTransfer,
+        ambigTransfer,
+      ],
+    });
+
+    expect(result.counters.created).toBe(2);
+    expect(result.counters.ambiguous).toBe(1);
+    expect(result.coManagedSeatConsequences).toMatchObject({
+      withdrawInvitationCount: 1,
+      revokeSeatCount: 1,
+      total: 2,
+      items: [
+        expect.objectContaining({
+          action: 'withdraw_invitation',
+          assignmentId: 'asgn-in-inv',
+          clientId: clientA,
+          contactNameId: 'contact-a-inv',
+          transitionKind: 'transfer',
+          reason: 'transferred_out',
+          entraObjectId: 'obj-in-inv',
+        }),
+        expect.objectContaining({
+          action: 'revoke_seat',
+          assignmentId: 'asgn-in-act',
+          clientId: clientA,
+          contactNameId: 'contact-a-act',
+          transitionKind: 'transfer',
+          reason: 'transferred_out',
+          entraObjectId: 'obj-in-act',
+        }),
+      ],
+    });
+
+    const invPreview = result.preview?.find((p) => p.entraObjectId === 'obj-in-inv');
+    expect(invPreview).toMatchObject({
+      bucket: 'create',
+      coManagedSeatConsequences: ['withdraw_invitation'],
+    });
+    const actPreview = result.preview?.find((p) => p.entraObjectId === 'obj-in-act');
+    expect(actPreview).toMatchObject({
+      bucket: 'create',
+      coManagedSeatConsequences: ['revoke_seat'],
+    });
+    const ambigPreview = result.preview?.find((p) => p.entraObjectId === 'obj-in-ambig');
+    expect(ambigPreview).toBeDefined();
+    expect(ambigPreview?.bucket).toBe('needs_decision');
+    expect('coManagedSeatConsequences' in ambigPreview!).toBe(false);
+  });
 });
