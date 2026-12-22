@@ -17,6 +17,10 @@
  *           full catalog; an impostor created through the UI starts with none),
  *        b. then the oldest created_at (NULLs last),
  *        c. then the lowest role_id.
+ *      CAVEAT: the grant count is only a stand-in for "the genuine seeded admin". A tenant whose
+ *      look-alike Admin was later given more grants than the real one would get the wrong pick.
+ *      The pick order is not changed, but the migration logs a warning for every tenant that had
+ *      more than one candidate so operators can audit it.
  *      A tenant with no such role gets no key and the floor does not apply there (unchanged
  *      behaviour: there was no admin role to protect).
  *
@@ -25,7 +29,9 @@
  * whose WHERE names tenant and role_id. The stale-local-heap trap does not apply: the new column
  * is NULL in any leftover parent-heap row and the index is partial on NOT NULL.
  * `transaction: false` because CREATE INDEX CONCURRENTLY cannot run in a transaction; every step
- * is idempotent so a partial run can simply be re-run.
+ * is idempotent so a partial run can simply be re-run. A failed CREATE INDEX CONCURRENTLY leaves
+ * an INVALID index behind and `IF NOT EXISTS` would skip it on retry, so an invalid
+ * roles_system_role_key_unique is dropped (DROP INDEX CONCURRENTLY) before the create.
  */
 
 const KEY = 'msp_admin';
@@ -57,7 +63,34 @@ exports.up = async function up(knex) {
       [KEY, tenant, roleId]
     );
   }
+  const ambiguous = await knex.raw(`
+    SELECT tenant, count(*) AS candidates
+    FROM roles
+    WHERE msp = true AND client = false AND lower(role_name) = 'admin'
+    GROUP BY tenant
+    HAVING count(*) > 1
+  `);
+  for (const row of ambiguous.rows) {
+    console.warn(
+      `[system-role-key] WARNING tenant ${row.tenant} has ${row.candidates} candidate MSP Admin roles; ` +
+      'picked by grant count, then created_at, then role_id. Please audit.'
+    );
+  }
   console.log(`[system-role-key] marked ${picks.rows.length} tenants' MSP Admin role`);
+
+  const invalid = await knex.raw(`
+    SELECT 1
+    FROM pg_index i
+    JOIN pg_class c ON c.oid = i.indexrelid
+    JOIN pg_namespace n ON n.oid = c.relnamespace
+    WHERE c.relname = 'roles_system_role_key_unique'
+      AND n.nspname = current_schema()
+      AND i.indisvalid = false
+  `);
+  if (invalid.rows.length > 0) {
+    console.warn('[system-role-key] dropping invalid roles_system_role_key_unique left by a failed run');
+    await knex.raw('DROP INDEX CONCURRENTLY IF EXISTS roles_system_role_key_unique');
+  }
 
   await knex.raw(`
     CREATE UNIQUE INDEX CONCURRENTLY IF NOT EXISTS roles_system_role_key_unique

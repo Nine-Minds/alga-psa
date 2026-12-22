@@ -1,0 +1,136 @@
+/**
+ * alga-2026-0003730: migration 20261222120000_add_roles_system_role_key against real Postgres.
+ *
+ * The migration runs with transaction:false (CREATE INDEX CONCURRENTLY), so it cannot run inside
+ * the usual rolled-back transaction. It runs in a scratch database with minimal roles /
+ * role_permissions tables, dropped afterwards, and never touches the shared `server` database.
+ * Admin connection: ADMIN_DB_HOST/PORT/USER, password from DB_PASSWORD_ADMIN (file path or value)
+ * or ./secrets/postgres_password. The suite skips when Postgres is unreachable.
+ */
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import knexFactory, { type Knex } from 'knex';
+import { createRequire } from 'node:module';
+import { existsSync, readFileSync } from 'node:fs';
+import path from 'node:path';
+import { v4 as uuidv4 } from 'uuid';
+
+const require = createRequire(import.meta.url);
+const migration = require('../../../migrations/20261222120000_add_roles_system_role_key.cjs') as {
+  up: (knex: Knex) => Promise<void>;
+  config: { transaction: boolean };
+};
+
+function adminPassword(): string {
+  const candidates = [process.env.DB_PASSWORD_ADMIN, path.resolve(__dirname, '../../../../secrets/postgres_password')];
+  for (const c of candidates) {
+    if (!c) continue;
+    if (existsSync(c)) return readFileSync(c, 'utf8').trim();
+    if (c === process.env.DB_PASSWORD_ADMIN && !c.startsWith('/')) return c;
+  }
+  return '';
+}
+
+const conn = (database: string): Knex.Config => ({
+  client: 'pg',
+  connection: {
+    host: process.env.ADMIN_DB_HOST || '127.0.0.1',
+    port: Number(process.env.ADMIN_DB_PORT || 5432),
+    user: process.env.ADMIN_DB_USER || 'postgres',
+    password: adminPassword(),
+    database,
+  },
+  pool: { min: 0, max: 2 },
+});
+
+const SCRATCH = `roles_skey_mig_${Date.now()}`;
+let admin: Knex | undefined;
+let db: Knex;
+let available = false;
+
+const indexState = async () =>
+  (await db.raw(
+    `SELECT i.indisvalid AS valid FROM pg_index i JOIN pg_class c ON c.oid = i.indexrelid
+     WHERE c.relname = 'roles_system_role_key_unique'`
+  )).rows as Array<{ valid: boolean }>;
+
+describe('roles.system_role_key migration (real Postgres)', () => {
+  const tenantA = uuidv4();
+  const tenantB = uuidv4();
+  const realA = uuidv4();
+  const fakeA = uuidv4();
+  const realB = uuidv4();
+
+  beforeAll(async () => {
+    try {
+      admin = knexFactory(conn('postgres'));
+      await admin.raw('SELECT 1');
+      available = true;
+    } catch {
+      await admin?.destroy();
+      admin = undefined;
+      return;
+    }
+    await admin.raw(`CREATE DATABASE ${SCRATCH}`);
+    db = knexFactory(conn(SCRATCH));
+    await db.raw(`CREATE TABLE roles (
+      tenant uuid NOT NULL, role_id uuid NOT NULL, role_name text NOT NULL,
+      msp boolean NOT NULL DEFAULT true, client boolean NOT NULL DEFAULT false,
+      created_at timestamptz DEFAULT now(), PRIMARY KEY (tenant, role_id))`);
+    await db.raw(`CREATE TABLE role_permissions (
+      tenant uuid NOT NULL, role_id uuid NOT NULL, permission_id uuid NOT NULL,
+      PRIMARY KEY (tenant, role_id, permission_id))`);
+    await db('roles').insert([
+      { tenant: tenantA, role_id: fakeA, role_name: 'admin', created_at: '2026-01-01' },
+      { tenant: tenantA, role_id: realA, role_name: 'Admin', created_at: '2026-02-01' },
+      { tenant: tenantB, role_id: realB, role_name: 'Admin' },
+    ]);
+    await db('role_permissions').insert([
+      { tenant: tenantA, role_id: realA, permission_id: uuidv4() },
+      { tenant: tenantA, role_id: realA, permission_id: uuidv4() },
+      { tenant: tenantA, role_id: fakeA, permission_id: uuidv4() },
+    ]);
+  });
+
+  afterAll(async () => {
+    await db?.destroy();
+    if (admin) {
+      await admin.raw(`DROP DATABASE IF EXISTS ${SCRATCH} WITH (FORCE)`);
+      await admin.destroy();
+    }
+  });
+
+  const keyed = async () =>
+    (await db('roles').where({ system_role_key: 'msp_admin' }).select('tenant', 'role_id')) as Array<{ tenant: string; role_id: string }>;
+
+  it('runs outside a transaction', () => {
+    expect(migration.config.transaction).toBe(false);
+  });
+
+  // One ordered scenario: the suite shuffles test order, and these steps build on each other.
+  it('up is valid and idempotent, and recovers from an invalid leftover index', async (ctx) => {
+    if (!available) return ctx.skip();
+    const indexOid = async () =>
+      (await db.raw(`SELECT oid FROM pg_class WHERE relname = 'roles_system_role_key_unique'`)).rows;
+
+    // 1. first up: valid unique index, one msp_admin per tenant (most grants wins in tenant A)
+    await migration.up(db);
+    expect(await indexState()).toEqual([{ valid: true }]);
+    const rows = await keyed();
+    expect(rows).toHaveLength(2);
+    expect(rows.find((r) => r.tenant === tenantA)?.role_id).toBe(realA);
+    expect(rows.find((r) => r.tenant === tenantB)?.role_id).toBe(realB);
+
+    // 2. second up is a no-op: same index object, same keys
+    const before = await indexOid();
+    await migration.up(db);
+    expect(await indexOid()).toEqual(before);
+    expect(await keyed()).toEqual(rows);
+
+    // 3. an invalid leftover (failed CONCURRENTLY build) is replaced by a valid index
+    await db.raw(`UPDATE pg_index SET indisvalid = false WHERE indexrelid = 'roles_system_role_key_unique'::regclass`);
+    expect(await indexState()).toEqual([{ valid: false }]);
+    await migration.up(db);
+    expect(await indexState()).toEqual([{ valid: true }]);
+    expect(await keyed()).toHaveLength(2);
+  });
+});

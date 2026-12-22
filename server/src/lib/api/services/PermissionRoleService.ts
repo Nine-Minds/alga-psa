@@ -697,7 +697,7 @@ export class PermissionRoleService extends BaseService<IRole> {
           throw new ConflictError(`Role name '${data.role_name}' is reserved for a built-in role`);
         }
         const duplicate = await tenantDb(trx, context.tenant).table('roles')
-          .where('role_name', data.role_name)
+          .whereRaw('LOWER(role_name) = ?', [String(data.role_name).trim().toLowerCase()])
           .whereNot('role_id', roleId)
           .first();
         

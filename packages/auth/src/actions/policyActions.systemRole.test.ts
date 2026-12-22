@@ -114,6 +114,18 @@ describe('system role protection', () => {
     expect(updated).toEqual([]);
   });
 
+  it.each(['Dispatcher', 'Manager', 'Agent', 'agent', ' AGENT '])(
+    'refuses to rename a custom role to reserved name %s even when no role uses it',
+    async (name) => {
+      roleRow = CUSTOM;
+      duplicateRow = undefined;
+      await expect(updateRole('custom', { role_name: name })).resolves.toMatchObject({
+        messageKey: 'msp/settings:errors.roles.builtInReserved',
+      });
+      expect(updated).toEqual([]);
+    }
+  );
+
   it('never writes system_role_key through updateRole', async () => {
     roleRow = CUSTOM;
     await updateRole('custom', { role_name: 'Helpers 2', description: 'x', system_role_key: 'msp_admin' } as any);

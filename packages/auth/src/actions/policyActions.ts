@@ -288,6 +288,10 @@ export const updateRole = withAuth(async (
             if (existing.system_role_key || isBuiltInRoleName(existing.role_name)) {
                 return actionError('Built-in roles cannot be renamed.', 'msp/settings:errors.roles.builtInRename');
             }
+            // The new name must not be a reserved built-in name either (no look-alike via rename).
+            if (isBuiltInRoleName(roleName)) {
+                return actionError('Built-in role names are reserved.', 'msp/settings:errors.roles.builtInReserved');
+            }
             // Names are unique per portal: MSP "Admin" and client-portal "Admin" coexist.
             const duplicate = await tenantScopedTable(trx, 'roles', tenant)
                 .whereNot({ role_id: roleId })
