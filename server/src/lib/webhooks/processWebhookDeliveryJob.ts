@@ -3,6 +3,7 @@ import { getConnection } from '@/lib/db/db';
 import crypto from 'node:crypto';
 
 import { TokenBucketRateLimiter } from '@alga-psa/core/rateLimit';
+import { isTenantSuspended } from '@alga-psa/db';
 
 import {
   WebhookDeliveryJob,
@@ -20,7 +21,11 @@ export { buildSignedWebhookRequestHeaders, buildWebhookEnvelope, type WebhookEnv
 export async function processWebhookDeliveryJob(
   job: WebhookDeliveryJob,
 ): Promise<WebhookDeliveryProcessResult> {
-  return withWebhookDeliveryReceipt(await getConnection(job.tenantId), job, () => deliverWebhookJob(job));
+  const knex = await getConnection(job.tenantId);
+  if (await isTenantSuspended(knex, job.tenantId)) {
+    return { outcome: 'abandoned', errorMessage: 'Tenant is suspended; the delivery is dropped' };
+  }
+  return withWebhookDeliveryReceipt(knex, job, () => deliverWebhookJob(job));
 }
 
 async function deliverWebhookJob(job: WebhookDeliveryJob): Promise<WebhookDeliveryProcessResult> {

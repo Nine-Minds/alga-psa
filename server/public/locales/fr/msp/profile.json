@@ -932,6 +932,7 @@
       "deliveryNotFound": "Livraison introuvable.",
       "testNotRetryable": "Les livraisons de test ne peuvent pas être relancées.",
       "managedByMcp": "Ce webhook est géré par un client MCP. Vous pouvez uniquement le mettre en pause, le réactiver ou le supprimer.",
+      "tenantImportActive": "Aucun webhook n'est envoyé tant que l'importation complète dans cet espace de travail n'est pas confirmée.",
       "payloadInvalid": "Cette livraison ne peut pas être relancée car la charge utile enregistrée n'est pas valide.",
       "unsupportedEventType": "Type d'événement non pris en charge : {{eventTypes}}",
       "validation": {

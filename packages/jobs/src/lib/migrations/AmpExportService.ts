@@ -14,6 +14,7 @@ import {
   type WorkspaceExportSignals,
 } from './workspaceExport';
 import { exportWorkspaceFiles } from './workspaceFiles';
+import { statedId } from './transferBlockers';
 import type { AmpAttachmentInput } from '@alga-psa/migration-sdk';
 import { randomUUID } from 'node:crypto';
 import { rm, stat } from 'node:fs/promises';
@@ -159,7 +160,8 @@ export class AmpExportService {
         const records = await this.exportSnapshot(db, namespace, signals, includeBilling);
         files = await contribute(trx, records);
         const exclude = (prefix: string): WorkspaceExclude => (reason, detail, note) => {
-          const packageRecordId = `${prefix}-${records.exclusions?.length}`;
+          const position = `${prefix}-${records.exclusions?.length}`;
+          const packageRecordId = includeBilling ? statedId(note, position) : position;
           appendRow(records, 'exclusions', { package_record_id: packageRecordId, reason, detail });
           signals?.onExclusion?.({ packageRecordId, reason, detail, ...note });
         };

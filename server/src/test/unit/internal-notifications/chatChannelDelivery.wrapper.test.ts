@@ -17,6 +17,12 @@ const CHAT_CHANNEL_DELIVERY_MODULE = path.resolve(
 const hoisted = vi.hoisted(() => ({
   isEnterprise: { value: true },
   loggerWarnMock: vi.fn(),
+  suspended: { value: false },
+}));
+
+vi.mock('@alga-psa/db', () => ({
+  getConnection: async () => ({}),
+  isTenantSuspended: async () => hoisted.suspended.value,
 }));
 
 vi.mock('@alga-psa/core/features', () => ({
@@ -69,6 +75,7 @@ describe('chatChannelDelivery CE-safe delegator (F006 / T002)', () => {
     vi.doUnmock('@alga-psa/ee-stubs/lib/notifications/chatChannelProviders');
     clearChatChannelProvidersForTest();
     hoisted.isEnterprise.value = true;
+    hoisted.suspended.value = false;
     hoisted.loggerWarnMock.mockReset();
   });
 
@@ -101,6 +108,16 @@ describe('chatChannelDelivery CE-safe delegator (F006 / T002)', () => {
     expect(delivery).toEqual({ status: 'skipped', reason: 'ce_unavailable' });
     expect(seamImportCount).toBe(0);
     expect(listProvidersImpl).not.toHaveBeenCalled();
+    expect(deliverCardImpl).not.toHaveBeenCalled();
+  });
+
+  it('posts no ticket card while the tenant is suspended', async () => {
+    hoisted.suspended.value = true;
+    const deliverCardImpl = vi.fn();
+    vi.doMock('@alga-psa/ee-stubs/lib/notifications/chatChannelProviders', () => ({ deliverChatTicketCardImpl: deliverCardImpl }));
+
+    const { deliverChatTicketCard } = await import(CHAT_CHANNEL_DELIVERY_MODULE);
+    expect(await deliverChatTicketCard(makePayload())).toEqual({ status: 'skipped', reason: 'tenant_suspended' });
     expect(deliverCardImpl).not.toHaveBeenCalled();
   });
 
