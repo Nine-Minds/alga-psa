@@ -12,6 +12,7 @@ import {
 } from '../reconciliationQueueService';
 import { buildContactFieldSyncPatch, buildEntraContactPhoneNumbers } from './contactFieldSync';
 import { EntraContactLinkGuardError } from './contactLinkRepository';
+import { lockEntraIdentityAdvisoryInTrx } from './identityLock';
 import {
   canAutoLinkEntraUserByEmail,
   type EntraContactMatchCandidate,
@@ -447,8 +448,9 @@ export async function preflightEntraContactTransferDestinationInTrx(
  * transaction otherwise), acquiring locks in canonical order:
  *   1. `entra_managed_tenants` (`FOR UPDATE`)
  *   2. `entra_client_tenant_mappings` (`FOR UPDATE`, `mapping_id ASC`)
- *   3. `entra_contact_links` (`FOR UPDATE`)
- *   4. `entra_contact_reconciliation_queue` (`queue_item_id ASC`)
+ *   3. Per-identity `pg_advisory_xact_lock`
+ *   4. `entra_contact_links` (`FOR UPDATE`)
+ *   5. `entra_contact_reconciliation_queue` (`queue_item_id ASC`)
  *
  * Destination eligibility (history, email match, ambiguity, `CONTACT_CLIENT_MISMATCH`,
  * `FOREIGN_OWNER`, missing email) is preflighted read-only before touching client A.
@@ -695,8 +697,15 @@ export async function executeEntraContactTransferWithDb(
           .first(['mapping_id', 'deactivate_excluded_contacts']);
       }
 
-      // 1c. Lock canonical entra_contact_links row and verify expected source ownership
-      //     (canonical lock order step 3).
+      // 1c. Acquire per-identity advisory lock (canonical lock order step 3).
+      await lockEntraIdentityAdvisoryInTrx(trx, {
+        tenantId: input.tenantId,
+        entraTenantId: input.user.entraTenantId,
+        entraObjectId: input.user.entraObjectId,
+      });
+
+      // 1d. Lock canonical entra_contact_links row and verify expected source ownership
+      //     (canonical lock order step 4).
       const linkQuery = db.table('entra_contact_links').where({
         entra_tenant_id: input.user.entraTenantId,
         entra_object_id: input.user.entraObjectId,

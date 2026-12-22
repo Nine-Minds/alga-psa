@@ -6,6 +6,10 @@ import {
   EntraContactLinkGuardError,
   upsertEntraContactLinkActive,
 } from '@ee/lib/integrations/entra/sync/contactLinkRepository';
+import {
+  ENTRA_CONTACT_IDENTITY_ADVISORY_LOCK_SQL,
+  buildEntraIdentityAdvisoryLockKey,
+} from '@ee/lib/integrations/entra/sync/identityLock';
 
 function buildUser(seed: string) {
   return {
@@ -58,6 +62,7 @@ function createLinkRepoTrxHarness(options: HarnessOptions = {}) {
   const forUpdateSpy = vi.fn();
   const mappingForUpdateSpy = vi.fn();
   const managedTenantForUpdateSpy = vi.fn();
+  const advisoryLockCalls: Array<{ sql: string; bindings: unknown[] }> = [];
   const lockOrder: string[] = [];
 
   const trxMock = Object.assign(
@@ -283,7 +288,14 @@ function createLinkRepoTrxHarness(options: HarnessOptions = {}) {
     }),
     {
       fn: { now: vi.fn(() => 'db-now') },
-      raw: vi.fn(() => 'raw-empty-json'),
+      raw: vi.fn((sql: string, bindings: unknown[] = []) => {
+        if (typeof sql === 'string' && sql.includes('pg_advisory_xact_lock')) {
+          advisoryLockCalls.push({ sql, bindings });
+          lockOrder.push('pg_advisory_xact_lock');
+          return Promise.resolve({ rows: [] });
+        }
+        return 'raw-empty-json';
+      }),
     }
   ) as any;
 
@@ -296,6 +308,7 @@ function createLinkRepoTrxHarness(options: HarnessOptions = {}) {
     forUpdateSpy,
     mappingForUpdateSpy,
     managedTenantForUpdateSpy,
+    advisoryLockCalls,
     lockOrder,
   };
 }
@@ -331,7 +344,14 @@ describe('upsertEntraContactLinkActive', () => {
     expect(harness.lockOrder).toEqual([
       'entra_managed_tenants',
       'entra_client_tenant_mappings',
+      'pg_advisory_xact_lock',
       'entra_contact_links',
+    ]);
+    expect(harness.advisoryLockCalls).toEqual([
+      {
+        sql: ENTRA_CONTACT_IDENTITY_ADVISORY_LOCK_SQL,
+        bindings: ['entra:contact_identity:tenant-107:entra-tenant-107:entra-object-107'],
+      },
     ]);
     expect(harness.insertSpy).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -690,5 +710,56 @@ describe('upsertEntraContactLinkActive', () => {
       client_id: 'client-a',
       contact_name_id: 'contact-a',
     });
+  });
+
+  it('normalizes per-identity advisory lock keys and acquires stage 3 lock before missing-row insert', async () => {
+    expect(
+      buildEntraIdentityAdvisoryLockKey({
+        tenantId: '  Tenant-ABC ',
+        entraTenantId: ' ENTRA-DIR-1 ',
+        entraObjectId: ' OBJ-XYZ ',
+      })
+    ).toBe('entra:contact_identity:tenant-abc:entra-dir-1:obj-xyz');
+
+    const harness = createLinkRepoTrxHarness({
+      contacts: [{ tenant: 'Tenant-ABC', contact_name_id: 'contact-1', client_id: 'client-a' }],
+      mappings: [
+        {
+          tenant: 'Tenant-ABC',
+          mapping_id: 'map-1',
+          managed_tenant_id: 'mt-1',
+          client_id: 'client-a',
+          entra_tenant_id: 'ENTRA-DIR-1',
+          is_active: true,
+          mapping_state: 'mapped',
+          revision: 1,
+        },
+      ],
+    });
+
+    await upsertEntraContactLinkActive(harness.trxMock, {
+      tenantId: 'Tenant-ABC',
+      clientId: 'client-a',
+      contactNameId: 'contact-1',
+      user: {
+        ...buildUser('1'),
+        entraTenantId: 'ENTRA-DIR-1',
+        entraObjectId: 'OBJ-XYZ',
+      },
+    });
+
+    expect(harness.lockOrder).toEqual([
+      'entra_managed_tenants',
+      'entra_client_tenant_mappings',
+      'pg_advisory_xact_lock',
+      'entra_contact_links',
+    ]);
+    expect(harness.advisoryLockCalls).toEqual([
+      {
+        sql: ENTRA_CONTACT_IDENTITY_ADVISORY_LOCK_SQL,
+        bindings: ['entra:contact_identity:tenant-abc:entra-dir-1:obj-xyz'],
+      },
+    ]);
+    expect(harness.insertSpy).toHaveBeenCalledTimes(1);
   });
 });

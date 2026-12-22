@@ -4,13 +4,15 @@ import { createTenantKnex, runWithTenant } from '@/lib/db';
 import { tenantDb, withTransaction } from '@alga-psa/db';
 import { ContactModel } from '@alga-psa/shared/models/contactModel';
 import { trackContactUpdates } from '@alga-psa/shared/lib/contacts/contactEvents';
-import { normalizeEntraId } from '../ownership/criteria';
+import { compareCanonical, normalizeEntraId } from '../ownership/criteria';
 import {
+  clearExcludedContactRetainedDiscrepanciesBatchWithDb,
   clearExcludedContactRetainedDiscrepanciesWithDb,
   queueExcludedContactRetainedDiscrepancyWithDb,
 } from '../reconciliationQueueService';
 import { buildContactFieldSyncPatch, buildEntraContactPhoneNumbers } from './contactFieldSync';
 import { EntraContactLinkGuardError } from './contactLinkRepository';
+import { lockEntraIdentityAdvisoryInTrx } from './identityLock';
 import {
   executeEntraContactTransferWithDb,
   type ExecuteEntraContactTransferResult,
@@ -149,6 +151,14 @@ export async function applyEntraContactExclusionWithDb(
 
   return withTransaction(knex, async (trx) => {
     const db = tenantDb(trx, input.tenantId);
+
+    // Canonical lock order step 3: acquire per-identity advisory lock before
+    // locking entra_contact_links (step 4) and reconciliation queue rows (step 5).
+    await lockEntraIdentityAdvisoryInTrx(trx, {
+      tenantId: input.tenantId,
+      entraTenantId: transition.identity.entraTenantId,
+      entraObjectId: transition.identity.entraObjectId,
+    });
 
     // Lock the canonical link scoped strictly to priorOwner.clientId.
     const linkQuery = db.table('entra_contact_links').where({
@@ -579,6 +589,14 @@ export async function applyEntraContactDepartureWithDb(
   return withTransaction(knex, async (trx) => {
     const db = tenantDb(trx, input.tenantId);
 
+    // Canonical lock order step 3: acquire per-identity advisory lock before
+    // locking entra_contact_links (step 4) and reconciliation queue rows (step 5).
+    await lockEntraIdentityAdvisoryInTrx(trx, {
+      tenantId: input.tenantId,
+      entraTenantId: transition.identity.entraTenantId,
+      entraObjectId: transition.identity.entraObjectId,
+    });
+
     const linkQuery = db.table('entra_contact_links').where({
       client_id: clientId,
       entra_tenant_id: transition.identity.entraTenantId,
@@ -895,7 +913,14 @@ export async function applyEntraContactReturnWithDb(
 
     const resolvedMappingId = String(mappingRow.mapping_id);
 
-    // 3. Canonical lock order step 3: lock canonical link row and verify inactive prior ownership.
+    // 3. Canonical lock order step 3: acquire per-identity advisory lock.
+    await lockEntraIdentityAdvisoryInTrx(trx, {
+      tenantId: input.tenantId,
+      entraTenantId: input.user.entraTenantId,
+      entraObjectId: input.user.entraObjectId,
+    });
+
+    // 4. Canonical lock order step 4: lock canonical link row and verify inactive prior ownership.
     const linkQuery = db.table('entra_contact_links').where({
       entra_tenant_id: input.user.entraTenantId,
       entra_object_id: input.user.entraObjectId,
@@ -1393,7 +1418,7 @@ export async function reconcilePlannedDirectoryTransfers(
  * when `dryRun: true`.
  */
 export async function clearResolvedExcludedDiscrepanciesForPlanWithDb(
-  knex: Knex,
+  knex: Knex | Knex.Transaction,
   plan: EntraDirectorySyncPlan,
   options?: { dryRun?: boolean; targetClientId?: string | null }
 ): Promise<{ resolved: number; queueItemIds: string[] }> {
@@ -1406,7 +1431,11 @@ export async function clearResolvedExcludedDiscrepanciesForPlanWithDb(
       ? options.targetClientId.trim()
       : null;
 
-  const resolvedIds: string[] = [];
+  const targetsByEntraTenantId = new Map<
+    string,
+    Array<{ clientId: string; entraObjectId: string }>
+  >();
+
   for (const transition of plan.transitions) {
     if (transition.kind !== 'same_owner') {
       continue;
@@ -1414,17 +1443,44 @@ export async function clearResolvedExcludedDiscrepanciesForPlanWithDb(
     if (targetClientId && transition.targetClientId !== targetClientId) {
       continue;
     }
-    const cleared = await clearExcludedContactRetainedDiscrepanciesWithDb(knex, {
-      tenantId: plan.tenantId,
-      clientId: transition.targetClientId,
-      entraTenantId: transition.identity.entraTenantId,
-      entraObjectId: transition.identity.entraObjectId,
-      clearedReason: 'matched_again',
-      snapshotId: plan.snapshotId,
-      snapshotRevision: plan.snapshotRevision,
-    });
-    resolvedIds.push(...cleared.queueItemIds);
+    const normalizedEntraTenantId = normalizeEntraId(transition.identity.entraTenantId);
+    const scopedClientId =
+      typeof transition.targetClientId === 'string' ? transition.targetClientId.trim() : '';
+    const normalizedEntraObjectId = normalizeEntraId(transition.identity.entraObjectId);
+    if (!normalizedEntraTenantId || !scopedClientId || !normalizedEntraObjectId) {
+      continue;
+    }
+    const existing = targetsByEntraTenantId.get(normalizedEntraTenantId);
+    if (existing) {
+      existing.push({ clientId: scopedClientId, entraObjectId: normalizedEntraObjectId });
+    } else {
+      targetsByEntraTenantId.set(normalizedEntraTenantId, [
+        { clientId: scopedClientId, entraObjectId: normalizedEntraObjectId },
+      ]);
+    }
   }
 
-  return { resolved: resolvedIds.length, queueItemIds: resolvedIds };
+  if (targetsByEntraTenantId.size === 0) {
+    return { resolved: 0, queueItemIds: [] };
+  }
+
+  const sortedEntraTenantIds = Array.from(targetsByEntraTenantId.keys()).sort(compareCanonical);
+
+  return withTransaction(knex, async (trx) => {
+    const resolvedIds: string[] = [];
+    for (const entraTenantId of sortedEntraTenantIds) {
+      const targets = targetsByEntraTenantId.get(entraTenantId)!;
+      const cleared = await clearExcludedContactRetainedDiscrepanciesBatchWithDb(trx, {
+        tenantId: plan.tenantId,
+        entraTenantId,
+        targets,
+        clearedReason: 'matched_again',
+        snapshotId: plan.snapshotId,
+        snapshotRevision: plan.snapshotRevision,
+      });
+      resolvedIds.push(...cleared.queueItemIds);
+    }
+
+    return { resolved: resolvedIds.length, queueItemIds: resolvedIds };
+  });
 }

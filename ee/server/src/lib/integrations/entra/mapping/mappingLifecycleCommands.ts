@@ -21,6 +21,7 @@ import {
   type EntraContactTransferAmbiguousResult,
   type EntraContactTransferAppliedResult,
 } from '../sync/contactTransferCommand';
+import { lockEntraIdentitiesAdvisoryInTrx } from '../sync/identityLock';
 import type { EntraSyncUser } from '../sync/types';
 import type {
   EntraPortalProvisioningMode,
@@ -479,6 +480,36 @@ function hydrateSyncUserFromLinkAndContact(
   };
 }
 
+async function loadActiveLinkIdentitiesUnlocked(
+  trx: Knex.Transaction,
+  params: {
+    tenant: string;
+    entraTenantId: string;
+    clientId: string;
+  }
+): Promise<Array<{ entraTenantId: string; entraObjectId: string }>> {
+  const db = tenantDb(trx, params.tenant);
+  const linkQuery = db.table('entra_contact_links').where({
+    entra_tenant_id: params.entraTenantId,
+    client_id: params.clientId,
+    is_active: true,
+  });
+  if (typeof linkQuery.orderBy === 'function') {
+    linkQuery.orderBy('entra_object_id', 'asc').orderBy('link_id', 'asc');
+  }
+  const rows = (await linkQuery.select(['entra_tenant_id', 'entra_object_id'])) as Array<{
+    entra_tenant_id?: unknown;
+    entra_object_id?: unknown;
+  }>;
+
+  return rows
+    .filter((row) => row?.entra_tenant_id && row?.entra_object_id)
+    .map((row) => ({
+      entraTenantId: String(row.entra_tenant_id),
+      entraObjectId: String(row.entra_object_id),
+    }));
+}
+
 async function loadActiveLinksAndContacts(
   conn: Knex | Knex.Transaction,
   params: {
@@ -858,7 +889,24 @@ export async function unmapEntraMappingWithDb(
       );
     }
 
-    // 3. Lock active links for (tenant, entra_tenant_id, sourceClientId) and enforce gate.
+    // 3. Discover active link identities unlocked, acquire per-identity advisory locks
+    //    in deterministic sorted key order (stage 3), then lock entra_contact_links (stage 4).
+    const activeLinkIdentities = await loadActiveLinkIdentitiesUnlocked(trx, {
+      tenant: params.tenant,
+      entraTenantId: managedTenant.entra_tenant_id,
+      clientId: sourceClientId,
+    });
+    if (activeLinkIdentities.length > 0) {
+      await lockEntraIdentitiesAdvisoryInTrx(
+        trx,
+        activeLinkIdentities.map((identity) => ({
+          tenantId: params.tenant,
+          entraTenantId: identity.entraTenantId,
+          entraObjectId: identity.entraObjectId,
+        }))
+      );
+    }
+
     const { linkRows, affectedLinks } = await loadActiveLinksAndContacts(trx, {
       tenant: params.tenant,
       entraTenantId: managedTenant.entra_tenant_id,
@@ -981,7 +1029,7 @@ export async function unmapEntraMappingWithDb(
     });
 
     // 7. Acquire and clear open retained-exclusion queue rows ONCE across the
-    //    transaction in strictly ascending queue_item_id order (canonical lock order step 4).
+    //    transaction in strictly ascending queue_item_id order (canonical lock order step 5).
     if (deactivateContact && deactivatedLinkObjectIds.length > 0) {
       await clearExcludedContactRetainedDiscrepanciesBatchWithDb(trx, {
         tenantId: params.tenant,
@@ -1368,7 +1416,24 @@ export async function remapEntraMappingWithDb(
       }
     }
 
-    // 4. Lock active links for sourceClientId and enforce explicit reconciliation gate.
+    // 4. Discover active link identities unlocked, acquire per-identity advisory locks
+    //    in deterministic sorted key order (stage 3), then lock entra_contact_links (stage 4).
+    const activeLinkIdentities = await loadActiveLinkIdentitiesUnlocked(trx, {
+      tenant: params.tenant,
+      entraTenantId: managedTenant.entra_tenant_id,
+      clientId: sourceClientId,
+    });
+    if (activeLinkIdentities.length > 0) {
+      await lockEntraIdentitiesAdvisoryInTrx(
+        trx,
+        activeLinkIdentities.map((identity) => ({
+          tenantId: params.tenant,
+          entraTenantId: identity.entraTenantId,
+          entraObjectId: identity.entraObjectId,
+        }))
+      );
+    }
+
     const { linkRows, contactById, affectedLinks } = await loadActiveLinksAndContacts(trx, {
       tenant: params.tenant,
       entraTenantId: managedTenant.entra_tenant_id,
@@ -1615,7 +1680,7 @@ export async function remapEntraMappingWithDb(
         }
 
         // Lock and clear open retained-exclusion queue rows ONCE across all deactivated
-        // links in strictly ascending queue_item_id order (canonical lock order step 4).
+        // links in strictly ascending queue_item_id order (canonical lock order step 5).
         if (deactivateContact && deactivatedLinkObjectIds.length > 0) {
           await clearExcludedContactRetainedDiscrepanciesBatchWithDb(trx, {
             tenantId: params.tenant,

@@ -1,5 +1,6 @@
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
+import { lockEntraIdentityAdvisoryInTrx } from './identityLock';
 import type { EntraSyncUser } from './types';
 
 export type EntraContactLinkGuardErrorCode =
@@ -275,6 +276,15 @@ export async function upsertEntraContactLinkActive(
     );
   }
 
+  // Canonical lock order step 3: acquire per-identity advisory lock before
+  // inspecting, locking, or inserting entra_contact_links (step 4).
+  await lockEntraIdentityAdvisoryInTrx(trx, {
+    tenantId: input.tenantId,
+    entraTenantId: input.user.entraTenantId,
+    entraObjectId: input.user.entraObjectId,
+  });
+
+  // Canonical lock order step 4: lock/insert/update entra_contact_links.
   const now = new Date().toISOString();
   let existing = await selectLinkForUpdate(db, input.user);
   assertExistingOwnerAllowed(existing, clientId, input);

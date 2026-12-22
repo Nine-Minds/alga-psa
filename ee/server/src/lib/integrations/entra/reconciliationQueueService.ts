@@ -8,6 +8,7 @@ import type { EntraContactMatchCandidate } from './sync/contactMatcher';
 import type { EntraMatchedPartitionCriteria } from './ownership/types';
 import { compareCanonical, normalizeEntraId } from './ownership/criteria';
 import { upsertEntraContactLinkActive } from './sync/contactLinkRepository';
+import { lockEntraIdentityAdvisoryInTrx } from './sync/identityLock';
 
 export const ENTRA_OWNERSHIP_CONFLICT_REASON = 'ownership_conflict' as const;
 export const ENTRA_OWNERSHIP_RESOLVED_ACTION = 'ownership_resolved' as const;
@@ -455,12 +456,13 @@ async function lockQueueItemForUpdate(
 /**
  * Validates mapping liveness, revision, and link ownership for ANY queue item
  * (both directory-scoped `ownership_conflict` and client-scoped items) while
- * acquiring locks strictly in canonical order:
+ * acquiring locks strictly in 5-stage canonical order:
  *   1. `entra_managed_tenants` (`managed_tenant_id ASC`)
  *   2. `entra_client_tenant_mappings` (`mapping_id ASC`)
- *   3. `entra_contact_links` (client-scoped items only)
+ *   3. Per-identity `pg_advisory_xact_lock`
+ *   4. `entra_contact_links` (client-scoped items only)
  *
- * Callers acquire the `entra_contact_reconciliation_queue FOR UPDATE` lock LAST.
+ * Callers acquire stage 5 (`entra_contact_reconciliation_queue FOR UPDATE`) LAST.
  */
 async function validateAndLockQueueItemScope(
   trx: Knex.Transaction,
@@ -642,7 +644,15 @@ async function validateQueueItemMappingAndOwnership(
     );
   }
 
-  // Canonical lock order step 3: lock entra_contact_links FOR UPDATE.
+  // Canonical lock order step 3: acquire per-identity advisory lock before
+  // locking entra_contact_links (step 4) and entra_contact_reconciliation_queue (step 5).
+  await lockEntraIdentityAdvisoryInTrx(trx, {
+    tenantId: params.tenantId,
+    entraTenantId: params.queueRow.entra_tenant_id,
+    entraObjectId: params.queueRow.entra_object_id,
+  });
+
+  // Canonical lock order step 4: lock entra_contact_links FOR UPDATE.
   const linkQuery = db.table('entra_contact_links').where({
     entra_tenant_id: params.queueRow.entra_tenant_id,
     entra_object_id: params.queueRow.entra_object_id,
@@ -783,6 +793,14 @@ async function validateDirectoryScopedOwnershipConflict(
       );
     }
   }
+
+  // Canonical lock order step 3: acquire per-identity advisory lock strictly after
+  // stages 1–2 and before the caller locks entra_contact_reconciliation_queue (step 5).
+  await lockEntraIdentityAdvisoryInTrx(trx, {
+    tenantId: params.tenantId,
+    entraTenantId: params.queueRow.entra_tenant_id,
+    entraObjectId: params.queueRow.entra_object_id,
+  });
 
   return managedTenantId;
 }
@@ -962,7 +980,7 @@ export async function dismissEntraQueueItemWithDb(
       expectedMappingRevision: input.expectedMappingRevision,
     });
 
-    // 3. Canonical lock order step 4: lock the queue row FOR UPDATE, re-check status,
+    // 3. Canonical lock order step 5: lock the queue row FOR UPDATE, re-check status,
     //    and verify its scope/payload snapshot did not change since the unlocked read.
     const lockedRow = await lockQueueItemForUpdate(trx, input.tenantId, input.queueItemId);
     if (!lockedRow?.queue_item_id) {
@@ -1166,8 +1184,11 @@ export async function resolveEntraQueueToExistingContactWithDb(
     }
     const validated = validatedScope;
 
-    // 3. Canonical lock order step 4: lock the queue row FOR UPDATE, verify still open,
+    // 3. Canonical lock order step 5: lock the queue row FOR UPDATE, verify still open,
     //    and confirm its scope/payload snapshot did not change since the unlocked read.
+    //    Because stages 1–3 (directory, mapping, and per-identity advisory lock) are
+    //    already held, subsequent link insertion/upsert cannot invert lock order even
+    //    when no entra_contact_links row existed at step 2.
     const queueRow = await lockOpenQueueItemForUpdate(trx, input.tenantId, input.queueItemId);
     if (
       !queueRowValidationSnapshotsEqual(initialSnapshot, buildQueueRowValidationSnapshot(queueRow))
@@ -1302,8 +1323,11 @@ export async function resolveEntraQueueToNewContactWithDb(
     }
     const validated = validatedScope;
 
-    // 3. Canonical lock order step 4: lock the queue row FOR UPDATE, verify still open,
+    // 3. Canonical lock order step 5: lock the queue row FOR UPDATE, verify still open,
     //    and confirm its scope/payload snapshot did not change since the unlocked read.
+    //    Because stages 1–3 (directory, mapping, and per-identity advisory lock) are
+    //    already held, subsequent link insertion/upsert cannot invert lock order even
+    //    when no entra_contact_links row existed at step 2.
     const queueRow = await lockOpenQueueItemForUpdate(trx, input.tenantId, input.queueItemId);
     if (
       !queueRowValidationSnapshotsEqual(initialSnapshot, buildQueueRowValidationSnapshot(queueRow))
@@ -1892,99 +1916,101 @@ export async function clearExcludedContactRetainedDiscrepanciesBatchWithDb(
   const clientIds = Array.from(clientIdSet).sort(compareCanonical);
   const normalizedObjectIds = Array.from(objectIdSet).sort(compareCanonical);
 
-  const db = tenantDb(knex, input.tenantId);
-  const query =
-    clientIds.length === 1
-      ? db.table('entra_contact_reconciliation_queue').where({
-          status: 'open',
-          client_id: clientIds[0],
-        })
-      : db.table('entra_contact_reconciliation_queue').where({
-          status: 'open',
+  return withTransaction(knex, async (trx) => {
+    const db = tenantDb(trx, input.tenantId);
+    const query =
+      clientIds.length === 1
+        ? db.table('entra_contact_reconciliation_queue').where({
+            status: 'open',
+            client_id: clientIds[0],
+          })
+        : db.table('entra_contact_reconciliation_queue').where({
+            status: 'open',
+          });
+
+    if (clientIds.length > 1 && typeof query.whereIn === 'function') {
+      query.whereIn('client_id', clientIds);
+    }
+    if (typeof query.whereRaw === 'function') {
+      query.whereRaw("(payload->>'reason') = ?", [ENTRA_EXCLUDED_CONTACT_RETAINED_REASON]);
+      const placeholders = normalizedObjectIds.map(() => '?').join(', ');
+      query.whereRaw(
+        `LOWER(BTRIM(entra_tenant_id)) = ? AND LOWER(BTRIM(entra_object_id)) IN (${placeholders})`,
+        [normalizedEntraTenantId, ...normalizedObjectIds]
+      );
+    }
+    if (typeof query.orderBy === 'function') {
+      query.orderBy('queue_item_id', 'asc');
+    }
+
+    const lockedQuery = typeof query.forUpdate === 'function' ? query.forUpdate() : query;
+    const openRows = (await lockedQuery.select([
+      'queue_item_id',
+      'client_id',
+      'entra_tenant_id',
+      'entra_object_id',
+      'payload',
+    ])) as Array<{
+      queue_item_id: string;
+      client_id?: string | null;
+      entra_tenant_id?: string | null;
+      entra_object_id?: string | null;
+      payload?: unknown;
+    }>;
+
+    const matchingRows = openRows
+      .filter((row) => {
+        const rowClientId = String(row.client_id ?? '').trim();
+        if (!rowClientId) {
+          return false;
+        }
+        const existingPayload = parsePayloadObject(row.payload);
+        if (existingPayload.reason !== ENTRA_EXCLUDED_CONTACT_RETAINED_REASON) {
+          return false;
+        }
+        const rowEntraTenantId = normalizeEntraId(row.entra_tenant_id);
+        const rowEntraObjectId = normalizeEntraId(row.entra_object_id);
+        if (rowEntraTenantId !== normalizedEntraTenantId || !rowEntraObjectId) {
+          return false;
+        }
+        return targetKeySet.has(`${rowClientId}\0${rowEntraObjectId}`);
+      })
+      .sort((a, b) => compareCanonical(String(a.queue_item_id), String(b.queue_item_id)));
+
+    const now = trx.fn.now();
+    const resolvedQueueItemIds: string[] = [];
+
+    for (const row of matchingRows) {
+      const rowClientId = String(row.client_id ?? '').trim();
+      const existingPayload = parsePayloadObject(row.payload);
+      const updatedPayload = {
+        ...existingPayload,
+        ...(input.clearedReason ? { clearedReason: input.clearedReason } : {}),
+        ...(input.snapshotId ? { resolvedSnapshotId: input.snapshotId } : {}),
+        ...(input.snapshotRevision ? { resolvedSnapshotRevision: input.snapshotRevision } : {}),
+      };
+
+      const updatedCount = await db
+        .table('entra_contact_reconciliation_queue')
+        .where({ queue_item_id: row.queue_item_id, client_id: rowClientId, status: 'open' })
+        .update({
+          status: 'resolved',
+          resolution_action: ENTRA_EXCLUDED_CONTACT_DISCREPANCY_RESOLVED_ACTION,
+          resolved_at: now,
+          payload: trx.raw('?::jsonb', [JSON.stringify(updatedPayload)]),
+          updated_at: now,
         });
 
-  if (clientIds.length > 1 && typeof query.whereIn === 'function') {
-    query.whereIn('client_id', clientIds);
-  }
-  if (typeof query.whereRaw === 'function') {
-    query.whereRaw("(payload->>'reason') = ?", [ENTRA_EXCLUDED_CONTACT_RETAINED_REASON]);
-    const placeholders = normalizedObjectIds.map(() => '?').join(', ');
-    query.whereRaw(
-      `LOWER(BTRIM(entra_tenant_id)) = ? AND LOWER(BTRIM(entra_object_id)) IN (${placeholders})`,
-      [normalizedEntraTenantId, ...normalizedObjectIds]
-    );
-  }
-  if (typeof query.orderBy === 'function') {
-    query.orderBy('queue_item_id', 'asc');
-  }
-
-  const lockedQuery = typeof query.forUpdate === 'function' ? query.forUpdate() : query;
-  const openRows = (await lockedQuery.select([
-    'queue_item_id',
-    'client_id',
-    'entra_tenant_id',
-    'entra_object_id',
-    'payload',
-  ])) as Array<{
-    queue_item_id: string;
-    client_id?: string | null;
-    entra_tenant_id?: string | null;
-    entra_object_id?: string | null;
-    payload?: unknown;
-  }>;
-
-  const matchingRows = openRows
-    .filter((row) => {
-      const rowClientId = String(row.client_id ?? '').trim();
-      if (!rowClientId) {
-        return false;
+      if (Number(updatedCount) > 0) {
+        resolvedQueueItemIds.push(String(row.queue_item_id));
       }
-      const existingPayload = parsePayloadObject(row.payload);
-      if (existingPayload.reason !== ENTRA_EXCLUDED_CONTACT_RETAINED_REASON) {
-        return false;
-      }
-      const rowEntraTenantId = normalizeEntraId(row.entra_tenant_id);
-      const rowEntraObjectId = normalizeEntraId(row.entra_object_id);
-      if (rowEntraTenantId !== normalizedEntraTenantId || !rowEntraObjectId) {
-        return false;
-      }
-      return targetKeySet.has(`${rowClientId}\0${rowEntraObjectId}`);
-    })
-    .sort((a, b) => compareCanonical(String(a.queue_item_id), String(b.queue_item_id)));
-
-  const now = knex.fn.now();
-  const resolvedQueueItemIds: string[] = [];
-
-  for (const row of matchingRows) {
-    const rowClientId = String(row.client_id ?? '').trim();
-    const existingPayload = parsePayloadObject(row.payload);
-    const updatedPayload = {
-      ...existingPayload,
-      ...(input.clearedReason ? { clearedReason: input.clearedReason } : {}),
-      ...(input.snapshotId ? { resolvedSnapshotId: input.snapshotId } : {}),
-      ...(input.snapshotRevision ? { resolvedSnapshotRevision: input.snapshotRevision } : {}),
-    };
-
-    const updatedCount = await db
-      .table('entra_contact_reconciliation_queue')
-      .where({ queue_item_id: row.queue_item_id, client_id: rowClientId, status: 'open' })
-      .update({
-        status: 'resolved',
-        resolution_action: ENTRA_EXCLUDED_CONTACT_DISCREPANCY_RESOLVED_ACTION,
-        resolved_at: now,
-        payload: knex.raw('?::jsonb', [JSON.stringify(updatedPayload)]),
-        updated_at: now,
-      });
-
-    if (Number(updatedCount) > 0) {
-      resolvedQueueItemIds.push(String(row.queue_item_id));
     }
-  }
 
-  return {
-    resolved: resolvedQueueItemIds.length,
-    queueItemIds: resolvedQueueItemIds,
-  };
+    return {
+      resolved: resolvedQueueItemIds.length,
+      queueItemIds: resolvedQueueItemIds,
+    };
+  });
 }
 
 /**

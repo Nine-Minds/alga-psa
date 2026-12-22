@@ -638,4 +638,244 @@ describe('S14: Mapping lifecycle commands, validation contracts, obsolete confli
       });
     });
   });
+
+  describe('Canonical 5-stage lock ordering on unmap and remap', () => {
+    function buildLifecycleLockOrderHarness() {
+      const lockEvents: string[] = [];
+      const activeLinks = [
+        {
+          link_id: 'link-z',
+          contact_name_id: 'contact-z',
+          client_id: 'client-a',
+          entra_tenant_id: 'ENTRA-DIR-1',
+          entra_object_id: 'OBJ-Z',
+          link_status: 'active',
+          is_active: true,
+          metadata: {},
+        },
+        {
+          link_id: 'link-a',
+          contact_name_id: 'contact-a',
+          client_id: 'client-a',
+          entra_tenant_id: 'ENTRA-DIR-1',
+          entra_object_id: 'obj-a',
+          link_status: 'active',
+          is_active: true,
+          metadata: {},
+        },
+      ];
+
+      const trx = Object.assign(
+        vi.fn((table: string) => {
+          if (table === 'entra_managed_tenants') {
+            const chain: any = {
+              forUpdate: vi.fn(() => {
+                lockEvents.push('entra_managed_tenants');
+                return chain;
+              }),
+              first: vi.fn(async () => ({
+                managed_tenant_id: 'mt-1',
+                entra_tenant_id: 'ENTRA-DIR-1',
+                primary_domain: 'example.test',
+              })),
+            };
+            return withTenantScope({ where: vi.fn(() => chain) });
+          }
+
+          if (table.startsWith('entra_client_tenant_mappings')) {
+            let isFirstLookup = false;
+            const chain: any = {
+              whereNotNull: vi.fn(() => {
+                isFirstLookup = true;
+                return chain;
+              }),
+              select: vi.fn((cols: unknown) => {
+                if (cols && !Array.isArray(cols)) {
+                  return chain;
+                }
+                return Promise.resolve([
+                  {
+                    mapping_id: 'map-a',
+                    managed_tenant_id: 'mt-1',
+                    client_id: 'client-a',
+                    mapping_state: 'mapped',
+                    confidence_score: null,
+                    partition_criteria: null,
+                    deactivate_excluded_contacts: null,
+                    revision: 1,
+                  },
+                ]);
+              }),
+              join: vi.fn(() => chain),
+              whereIn: vi.fn(() => chain),
+              orderBy: vi.fn(() => chain),
+              forUpdate: vi.fn(() => {
+                lockEvents.push('entra_client_tenant_mappings');
+                return chain;
+              }),
+              first: vi.fn(async () =>
+                isFirstLookup
+                  ? { mapping_id: 'map-a', managed_tenant_id: 'mt-1', client_id: 'client-a' }
+                  : undefined
+              ),
+              update: vi.fn(async () => 1),
+            };
+            return withTenantScope({
+              where: vi.fn(() => chain),
+              insert: vi.fn(async () => [1]),
+            });
+          }
+
+          if (table === 'entra_contact_links') {
+            let locked = false;
+            const chain: any = {
+              orderBy: vi.fn(() => chain),
+              forUpdate: vi.fn(() => {
+                locked = true;
+                lockEvents.push('entra_contact_links');
+                return chain;
+              }),
+              select: vi.fn(async () => {
+                if (!locked) {
+                  lockEvents.push('entra_contact_links:discover_unlocked');
+                }
+                return activeLinks;
+              }),
+              first: vi.fn(async () => activeLinks[0]),
+              update: vi.fn(async () => 1),
+            };
+            return withTenantScope({ where: vi.fn(() => chain) });
+          }
+
+          if (table === 'contacts') {
+            const chain: any = {
+              whereIn: vi.fn(() => chain),
+              whereNull: vi.fn(() => chain),
+              select: vi.fn(async () => [
+                {
+                  contact_name_id: 'contact-z',
+                  client_id: 'client-a',
+                  full_name: 'Z User',
+                  email: 'z@example.test',
+                  is_inactive: true,
+                  entra_sync_status_reason: null,
+                },
+                {
+                  contact_name_id: 'contact-a',
+                  client_id: 'client-a',
+                  full_name: 'A User',
+                  email: 'a@example.test',
+                  is_inactive: true,
+                  entra_sync_status_reason: null,
+                },
+              ]),
+              first: vi.fn(async () => ({
+                contact_name_id: 'contact-a',
+                client_id: 'client-a',
+                is_inactive: true,
+                entra_sync_status_reason: null,
+              })),
+              update: vi.fn(async () => 1),
+            };
+            return withTenantScope({ where: vi.fn(() => chain) });
+          }
+
+          if (table === 'clients') {
+            const chain: any = {
+              first: vi.fn(async () => ({ client_id: 'client-b' })),
+              update: vi.fn(async () => 1),
+            };
+            return withTenantScope({ where: vi.fn(() => chain) });
+          }
+
+          if (table === 'entra_contact_link_transitions') {
+            return withTenantScope({
+              insert: vi.fn(async () => [1]),
+            });
+          }
+
+          if (table === 'entra_contact_reconciliation_queue') {
+            const chain: any = {
+              whereIn: vi.fn(() => chain),
+              whereRaw: vi.fn(() => chain),
+              orderBy: vi.fn(() => chain),
+              forUpdate: vi.fn(() => {
+                lockEvents.push('entra_contact_reconciliation_queue');
+                return chain;
+              }),
+              select: vi.fn(async () => []),
+              update: vi.fn(async () => 1),
+            };
+            return withTenantScope({ where: vi.fn(() => chain) });
+          }
+
+          throw new Error(`Unexpected table ${table}`);
+        }),
+        {
+          isTransaction: true,
+          commit: vi.fn(async () => undefined),
+          rollback: vi.fn(async () => undefined),
+          fn: { now: vi.fn(() => 'db-now') },
+          raw: vi.fn((sql: string, args: unknown[] = []) => {
+            if (typeof sql === 'string' && sql.includes('pg_advisory_xact_lock')) {
+              lockEvents.push(`pg_advisory_xact_lock:${String(args[0] ?? '')}`);
+              return Promise.resolve({ rows: [] });
+            }
+            return { sql, args };
+          }),
+        }
+      ) as any;
+
+      const knex = {
+        transaction: vi.fn(async (cb: (t: typeof trx) => Promise<unknown>) => cb(trx)),
+      } as any;
+
+      return { knex, lockEvents };
+    }
+
+    it('acquires stage-3 per-identity advisory locks in deterministic sorted key order before entra_contact_links FOR UPDATE on unmap', async () => {
+      const { knex, lockEvents } = buildLifecycleLockOrderHarness();
+
+      await unmapEntraMappingWithDb(knex, {
+        tenant: 'Tenant-1',
+        userId: 'user-1',
+        mappingId: 'map-a',
+        expectedRevision: 1,
+        linkReconciliation: 'deactivate_links_and_contacts',
+      });
+
+      expect(lockEvents).toEqual([
+        'entra_managed_tenants',
+        'entra_client_tenant_mappings',
+        'entra_contact_links:discover_unlocked',
+        'pg_advisory_xact_lock:entra:contact_identity:tenant-1:entra-dir-1:obj-a',
+        'pg_advisory_xact_lock:entra:contact_identity:tenant-1:entra-dir-1:obj-z',
+        'entra_contact_links',
+        'entra_contact_reconciliation_queue',
+      ]);
+    });
+
+    it('acquires stage-3 per-identity advisory locks in deterministic sorted key order before entra_contact_links FOR UPDATE on remap', async () => {
+      const { knex, lockEvents } = buildLifecycleLockOrderHarness();
+
+      await remapEntraMappingWithDb(knex, {
+        tenant: 'Tenant-1',
+        userId: 'user-1',
+        mappingId: 'map-a',
+        targetClientId: 'client-b',
+        expectedRevision: 1,
+        linkReconciliation: 'deactivate_links_and_contacts',
+      });
+
+      expect(lockEvents).toEqual([
+        'entra_managed_tenants',
+        'entra_client_tenant_mappings',
+        'entra_contact_links:discover_unlocked',
+        'pg_advisory_xact_lock:entra:contact_identity:tenant-1:entra-dir-1:obj-a',
+        'pg_advisory_xact_lock:entra:contact_identity:tenant-1:entra-dir-1:obj-z',
+        'entra_contact_links',
+        'entra_contact_reconciliation_queue',
+      ]);
+    });
+  });
 });

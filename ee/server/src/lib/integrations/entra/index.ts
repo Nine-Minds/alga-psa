@@ -114,6 +114,16 @@ export type {
 } from './reconciliationQueueService';
 
 export {
+  ENTRA_CONTACT_IDENTITY_ADVISORY_LOCK_PREFIX,
+  ENTRA_CONTACT_IDENTITY_ADVISORY_LOCK_SQL,
+  buildEntraIdentityAdvisoryLockKey,
+  lockEntraIdentityAdvisoryInTrx,
+  lockEntraIdentitiesAdvisoryInTrx,
+} from './sync/identityLock';
+
+export type { EntraIdentityAdvisoryLockTarget } from './sync/identityLock';
+
+export {
   ENTRA_SYNC_MANAGED_INACTIVE_REASONS,
   isEntraSyncManagedInactiveReason,
   isExclusionReasonDeactivatable,

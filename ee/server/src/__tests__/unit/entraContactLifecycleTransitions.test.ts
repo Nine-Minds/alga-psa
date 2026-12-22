@@ -28,6 +28,7 @@ import {
   applyEntraContactDepartureWithDb,
   applyEntraContactExclusionWithDb,
   applyEntraContactReturnWithDb,
+  clearResolvedExcludedDiscrepanciesForPlanWithDb,
   reconcilePlannedDirectoryTransfersWithDb,
 } from '@ee/lib/integrations/entra/sync/contactLifecycleTransitions';
 import { withTenantScope } from '../utils/tenantScopedBuilderDouble';
@@ -363,6 +364,8 @@ describe('S7 lifecycle transition helpers and planner contracts (F025–F028)', 
       }),
       {
         fn: { now: vi.fn(() => 'db-now') },
+        commit: vi.fn(async () => undefined),
+        rollback: vi.fn(async () => undefined),
         raw: vi.fn((sql: string, args: unknown[] = []) => {
           rawSqls.push(sql);
           if (/INSERT INTO entra_contact_reconciliation_queue/i.test(sql) && /ON CONFLICT/i.test(sql)) {
@@ -782,6 +785,8 @@ describe('S7 lifecycle transition helpers and planner contracts (F025–F028)', 
     });
     const knexMock = Object.assign(tableSpy, {
       fn: { now: vi.fn(() => 'db-now') },
+      commit: vi.fn(async () => undefined),
+      rollback: vi.fn(async () => undefined),
       raw: vi.fn((sql: string, args: unknown[] = []) => ({ sql, args })),
     }) as any;
 
@@ -897,6 +902,8 @@ describe('S7 lifecycle transition helpers and planner contracts (F025–F028)', 
 
     const knexMock = Object.assign(tableSpy, {
       fn: { now: vi.fn(() => 'db-now') },
+      commit: vi.fn(async () => undefined),
+      rollback: vi.fn(async () => undefined),
       raw: vi.fn((sql: string, args: unknown[] = []) => ({ sql, args })),
     }) as any;
 
@@ -919,5 +926,396 @@ describe('S7 lifecycle transition helpers and planner contracts (F025–F028)', 
       queueItemIds: ['0000-lower-uuid', 'ffff-higher-uuid'],
     });
     expect(rows.find((r) => r.queue_item_id === '5555-untargeted-cross-pair')?.status).toBe('open');
+  });
+
+  it('clearExcludedContactRetainedDiscrepanciesBatchWithDb and clearResolvedExcludedDiscrepanciesForPlanWithDb open an owning transaction on pool knex handles and run SELECT FOR UPDATE + UPDATE on the same trx', async () => {
+    const rows: Array<Record<string, unknown>> = [
+      {
+        tenant: 'tenant-1',
+        queue_item_id: 'ffff-pool-high',
+        client_id: 'client-a',
+        entra_tenant_id: 'entra-dir-1',
+        entra_object_id: 'u-same-1',
+        status: 'open',
+        payload: { reason: ENTRA_EXCLUDED_CONTACT_RETAINED_REASON, marker: 'keep-1' },
+      },
+      {
+        tenant: 'tenant-1',
+        queue_item_id: '0000-pool-low',
+        client_id: 'client-b',
+        entra_tenant_id: 'entra-dir-1',
+        entra_object_id: 'u-same-2',
+        status: 'open',
+        payload: { reason: ENTRA_EXCLUDED_CONTACT_RETAINED_REASON, marker: 'keep-2' },
+      },
+    ];
+
+    const trxOps: Array<{ op: 'select' | 'update'; trxId: number; id?: string }> = [];
+    let nextTrxId = 0;
+
+    const createTrx = (trxId: number) => {
+      const trxFn = vi.fn((table: string) => {
+        if (table !== 'entra_contact_reconciliation_queue') {
+          throw new Error(`Unexpected table ${table}`);
+        }
+        let whereFilter: Record<string, unknown> = {};
+        let whereInClientIds: string[] | null = null;
+        const chain: any = {
+          where: vi.fn((filter: Record<string, unknown>) => {
+            whereFilter = { ...whereFilter, ...filter };
+            return chain;
+          }),
+          whereIn: vi.fn((col: string, vals: string[]) => {
+            if (col === 'client_id') whereInClientIds = vals;
+            return chain;
+          }),
+          whereRaw: vi.fn(() => chain),
+          orderBy: vi.fn(() => chain),
+          forUpdate: vi.fn(() => chain),
+          select: vi.fn(async () => {
+            trxOps.push({ op: 'select', trxId });
+            return rows.filter((r) => {
+              if (r.status !== whereFilter.status) return false;
+              if (whereFilter.client_id && r.client_id !== whereFilter.client_id) return false;
+              if (whereInClientIds && !whereInClientIds.includes(String(r.client_id))) return false;
+              return true;
+            });
+          }),
+          update: vi.fn(async (patch: Record<string, unknown>) => {
+            const id = String(whereFilter.queue_item_id ?? '');
+            trxOps.push({ op: 'update', trxId, id });
+            const target = rows.find(
+              (r) => r.queue_item_id === id && r.client_id === whereFilter.client_id && r.status === 'open'
+            );
+            if (target) {
+              Object.assign(target, patch);
+              return 1;
+            }
+            return 0;
+          }),
+        };
+        return withTenantScope(chain);
+      });
+
+      return Object.assign(trxFn, {
+        isTransaction: true,
+        commit: vi.fn(async () => undefined),
+        rollback: vi.fn(async () => undefined),
+        fn: { now: vi.fn(() => 'db-now') },
+        raw: vi.fn((sql: string, args: unknown[] = []) => ({ sql, args })),
+      });
+    };
+
+    // Pool knex intentionally rejects direct table queries outside a transaction!
+    const poolKnex = Object.assign(
+      vi.fn(() => {
+        throw new Error('Pool knex must not be queried directly outside knex.transaction()');
+      }),
+      {
+        transaction: vi.fn(async (cb: (trx: any) => Promise<unknown>) => {
+          nextTrxId += 1;
+          return cb(createTrx(nextTrxId));
+        }),
+      }
+    ) as any;
+
+    // 1. Direct batch call with pool knex opens ONE transaction for SELECT FOR UPDATE + UPDATE.
+    const batchResult = await clearExcludedContactRetainedDiscrepanciesBatchWithDb(poolKnex, {
+      tenantId: 'tenant-1',
+      entraTenantId: 'entra-dir-1',
+      targets: [{ clientId: 'client-a', entraObjectId: 'u-same-1' }],
+      clearedReason: 'matched_again',
+    });
+    expect(batchResult).toEqual({ resolved: 1, queueItemIds: ['ffff-pool-high'] });
+    expect(poolKnex.transaction).toHaveBeenCalledTimes(1);
+    expect(trxOps).toEqual([
+      { op: 'select', trxId: 1 },
+      { op: 'update', trxId: 1, id: 'ffff-pool-high' },
+    ]);
+
+    // Reset rows open and verify plan-level cleanup batches multiple same_owner transitions
+    // into ONE owning transaction with ONE ascending FOR UPDATE select + ordered updates.
+    rows[0].status = 'open';
+    rows[0].payload = { reason: ENTRA_EXCLUDED_CONTACT_RETAINED_REASON, marker: 'keep-1' };
+    rows[1].status = 'open';
+    rows[1].payload = { reason: ENTRA_EXCLUDED_CONTACT_RETAINED_REASON, marker: 'keep-2' };
+    trxOps.length = 0;
+
+    const plan = {
+      tenantId: 'tenant-1',
+      managedTenantId: 'managed-1',
+      entraTenantId: 'entra-dir-1',
+      snapshotId: 'snap-1',
+      snapshotRevision: 'rev-1',
+      transitions: [
+        {
+          kind: 'same_owner',
+          targetClientId: 'client-a',
+          identity: { entraTenantId: 'entra-dir-1', entraObjectId: 'u-same-1' },
+        },
+        {
+          kind: 'same_owner',
+          targetClientId: 'client-b',
+          identity: { entraTenantId: 'entra-dir-1', entraObjectId: 'u-same-2' },
+        },
+      ],
+    } as any;
+
+    const planResult = await clearResolvedExcludedDiscrepanciesForPlanWithDb(poolKnex, plan);
+    expect(planResult).toEqual({
+      resolved: 2,
+      queueItemIds: ['0000-pool-low', 'ffff-pool-high'],
+    });
+    expect(poolKnex.transaction).toHaveBeenCalledTimes(2);
+    expect(trxOps).toEqual([
+      { op: 'select', trxId: 2 },
+      { op: 'update', trxId: 2, id: '0000-pool-low' },
+      { op: 'update', trxId: 2, id: 'ffff-pool-high' },
+    ]);
+  });
+
+  it('enforces 5-stage canonical lock order (including stage-3 per-identity advisory lock) in executeEntraContactTransferWithDb and applyEntraContactReturnWithDb', async () => {
+    const buildStage5Harness = (mode: 'transfer' | 'return') => {
+      const lockOrder: string[] = [];
+      const trx = Object.assign(
+        vi.fn((table: string) => {
+          if (table === 'entra_managed_tenants') {
+            const chain: any = {
+              forUpdate: vi.fn(() => {
+                lockOrder.push('entra_managed_tenants');
+                return chain;
+              }),
+              first: vi.fn(async () => ({
+                managed_tenant_id: 'managed-1',
+                entra_tenant_id: 'entra-dir-1',
+              })),
+            };
+            return withTenantScope({ where: vi.fn(() => chain) });
+          }
+
+          if (table === 'entra_client_tenant_mappings') {
+            const chain: any = {
+              andWhere: vi.fn(() => chain),
+              whereIn: vi.fn(() => chain),
+              orderBy: vi.fn(() => chain),
+              forUpdate: vi.fn(() => {
+                lockOrder.push('entra_client_tenant_mappings');
+                return chain;
+              }),
+              select: vi.fn(async () => [
+                {
+                  mapping_id: 'map-a',
+                  managed_tenant_id: 'managed-1',
+                  client_id: 'client-a',
+                  revision: 1,
+                  deactivate_excluded_contacts: false,
+                },
+                {
+                  mapping_id: 'map-b',
+                  managed_tenant_id: 'managed-1',
+                  client_id: 'client-b',
+                  revision: 1,
+                  deactivate_excluded_contacts: false,
+                },
+              ]),
+              first: vi.fn(async () => ({
+                mapping_id: 'map-a',
+                managed_tenant_id: 'managed-1',
+                client_id: 'client-a',
+                revision: 1,
+              })),
+            };
+            return withTenantScope({ where: vi.fn(() => chain) });
+          }
+
+          if (table === 'entra_contact_links') {
+            let filter: Record<string, unknown> = {};
+            const chain: any = {
+              forUpdate: vi.fn(() => {
+                lockOrder.push('entra_contact_links');
+                return chain;
+              }),
+              first: vi.fn(async () => {
+                if ('contact_name_id' in filter) {
+                  return undefined;
+                }
+                return {
+                  link_id: 'link-1',
+                  client_id: 'client-a',
+                  contact_name_id: 'contact-a',
+                  is_active: mode === 'transfer',
+                  link_status: mode === 'transfer' ? 'active' : 'inactive',
+                };
+              }),
+              update: vi.fn(async () => 1),
+            };
+            return withTenantScope({
+              where: vi.fn((f: Record<string, unknown>) => {
+                filter = f;
+                return chain;
+              }),
+            });
+          }
+
+          if (table === 'entra_contact_link_transitions') {
+            const chain: any = {
+              andWhere: vi.fn(() => chain),
+              whereNotNull: vi.fn(() => chain),
+              whereIn: vi.fn(() => chain),
+              orderBy: vi.fn(() => chain),
+              limit: vi.fn(() => chain),
+              select: vi.fn(async () => []),
+              first: vi.fn(async () => undefined),
+            };
+            return withTenantScope({
+              where: vi.fn(() => chain),
+              insert: vi.fn(async () => [1]),
+            });
+          }
+
+          if (table === 'contacts') {
+            let filter: Record<string, unknown> = {};
+            const emailMatches = [
+              {
+                contact_name_id: 'contact-b',
+                client_id: 'client-b',
+                full_name: 'User One',
+                email: 'u-1@shared.test',
+                is_inactive: false,
+                entra_sync_status_reason: null,
+                contact_kind: 'person',
+              },
+            ];
+            const chain: any = {
+              whereRaw: vi.fn(() => chain),
+              andWhereRaw: vi.fn(() => chain),
+              orderBy: vi.fn(() => Promise.resolve(emailMatches)),
+              select: vi.fn(() => chain),
+              first: vi.fn(async () => {
+                if (filter.client_id === 'client-b') {
+                  return emailMatches[0];
+                }
+                return {
+                  contact_name_id: 'contact-a',
+                  client_id: 'client-a',
+                  full_name: 'User One',
+                  email: 'u-1@shared.test',
+                  is_inactive: false,
+                  entra_sync_status_reason: null,
+                  contact_kind: 'person',
+                };
+              }),
+              update: vi.fn(async () => 1),
+            };
+            return withTenantScope({
+              where: vi.fn((f: Record<string, unknown>) => {
+                filter = f;
+                return chain;
+              }),
+            });
+          }
+
+          if (
+            table.startsWith('contact_phone_numbers') ||
+            table.startsWith('contact_additional_email_addresses')
+          ) {
+            const chain: any = {
+              join: vi.fn(() => chain),
+              leftJoin: vi.fn(() => chain),
+              where: vi.fn(() => chain),
+              whereIn: vi.fn(() => chain),
+              orderBy: vi.fn(() => chain),
+              select: vi.fn(() => chain),
+              then: (resolve: (v: unknown[]) => unknown, reject?: (e: unknown) => unknown) =>
+                Promise.resolve([]).then(resolve, reject),
+            };
+            return withTenantScope(chain);
+          }
+
+          if (table === 'entra_contact_reconciliation_queue') {
+            const chain: any = {
+              whereIn: vi.fn(() => chain),
+              whereRaw: vi.fn(() => chain),
+              orderBy: vi.fn(() => chain),
+              forUpdate: vi.fn(() => {
+                lockOrder.push('entra_contact_reconciliation_queue');
+                return chain;
+              }),
+              select: vi.fn(async () => []),
+              update: vi.fn(async () => 1),
+            };
+            return withTenantScope({ where: vi.fn(() => chain) });
+          }
+
+          throw new Error(`Unexpected table ${table}`);
+        }),
+        {
+          isTransaction: true,
+          commit: vi.fn(async () => undefined),
+          rollback: vi.fn(async () => undefined),
+          fn: { now: vi.fn(() => 'db-now') },
+          raw: vi.fn((sql: string, args: unknown[] = []) => {
+            if (typeof sql === 'string' && sql.includes('pg_advisory_xact_lock')) {
+              lockOrder.push(`pg_advisory_xact_lock:${String(args[0] ?? '')}`);
+              return Promise.resolve({ rows: [] });
+            }
+            return { sql, args };
+          }),
+        }
+      ) as any;
+
+      const knex = {
+        transaction: vi.fn(async (cb: (t: typeof trx) => Promise<unknown>) => cb(trx)),
+      } as any;
+      return { knex, lockOrder };
+    };
+
+    const transferHarness = buildStage5Harness('transfer');
+    await executeEntraContactTransferWithDb(transferHarness.knex, {
+      tenantId: 'Tenant-1',
+      managedTenantId: 'managed-1',
+      fromClientId: 'client-a',
+      fromContactNameId: 'contact-a',
+      fromLinkId: 'link-1',
+      fromMappingId: 'map-a',
+      expectedFromMappingRevision: 1,
+      toClientId: 'client-b',
+      toMappingId: 'map-b',
+      expectedToMappingRevision: 1,
+      user: makeUser('U-1'),
+    });
+    expect(transferHarness.lockOrder).toEqual([
+      'entra_managed_tenants',
+      'entra_client_tenant_mappings',
+      'pg_advisory_xact_lock:entra:contact_identity:tenant-1:entra-dir-1:u-1',
+      'entra_contact_links',
+      'entra_contact_reconciliation_queue',
+    ]);
+
+    const returnHarness = buildStage5Harness('return');
+    await applyEntraContactReturnWithDb(returnHarness.knex, {
+      tenantId: 'Tenant-1',
+      managedTenantId: 'managed-1',
+      clientId: 'client-a',
+      mappingId: 'map-a',
+      expectedMappingRevision: 1,
+      priorLink: {
+        linkId: 'link-1',
+        contactNameId: 'contact-a',
+        clientId: 'client-a',
+        entraTenantId: 'entra-dir-1',
+        entraObjectId: 'U-1',
+        isActive: false,
+        linkStatus: 'inactive',
+      },
+      user: makeUser('U-1'),
+    });
+    expect(returnHarness.lockOrder).toEqual([
+      'entra_managed_tenants',
+      'entra_client_tenant_mappings',
+      'pg_advisory_xact_lock:entra:contact_identity:tenant-1:entra-dir-1:u-1',
+      'entra_contact_links',
+      'entra_contact_reconciliation_queue',
+    ]);
   });
 });

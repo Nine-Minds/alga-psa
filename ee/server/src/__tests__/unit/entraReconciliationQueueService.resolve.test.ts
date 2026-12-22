@@ -34,6 +34,7 @@ interface QueueHarnessConfig {
 function buildQueueTrxHarness(config: QueueHarnessConfig) {
   const queueUpdateMock = vi.fn(async () => 1);
   const lockOrder: string[] = [];
+  const advisoryLockKeys: string[] = [];
   const mappingRow =
     config.mappingRow === undefined && config.queueRow
       ? {
@@ -132,7 +133,16 @@ function buildQueueTrxHarness(config: QueueHarnessConfig) {
     }),
     {
       fn: { now: vi.fn(() => 'db-now') },
-      raw: vi.fn((sql: string, args: unknown[]) => ({ sql, args })),
+      raw: vi.fn((sql: string, args: unknown[] = []) => {
+        if (typeof sql === 'string' && sql.includes('pg_advisory_xact_lock')) {
+          lockOrder.push('pg_advisory_xact_lock');
+          if (typeof args[0] === 'string') {
+            advisoryLockKeys.push(args[0]);
+          }
+          return Promise.resolve({ rows: [] });
+        }
+        return { sql, args };
+      }),
     }
   ) as any;
 
@@ -142,7 +152,7 @@ function buildQueueTrxHarness(config: QueueHarnessConfig) {
     },
   });
 
-  return { trxMock, queueUpdateMock, lockOrder };
+  return { trxMock, queueUpdateMock, lockOrder, advisoryLockKeys };
 }
 
 describe('reconciliationQueueService resolve flows', () => {
@@ -882,8 +892,81 @@ describe('reconciliationQueueService resolve flows', () => {
     expect(validHarness.lockOrder).toEqual([
       'entra_managed_tenants',
       'entra_client_tenant_mappings',
+      'pg_advisory_xact_lock',
       'entra_contact_links',
       'entra_contact_reconciliation_queue',
+    ]);
+    expect(validHarness.advisoryLockKeys).toEqual([
+      'entra:contact_identity:tenant-1:entra-1:obj-order-check',
+    ]);
+
+    // Missing-link resolution (no entra_contact_links row exists) acquires per-identity
+    // advisory lock at stage 3 strictly BEFORE locking entra_contact_reconciliation_queue.
+    const resolveExistingHarness = buildQueueTrxHarness({
+      queueRow: {
+        queue_item_id: 'queue-missing-link-existing',
+        managed_tenant_id: 'managed-1',
+        client_id: 'client-a',
+        entra_tenant_id: 'entra-1',
+        entra_object_id: 'OBJ-MISSING-EXISTING',
+        email: 'missing@example.test',
+        display_name: 'Missing Link',
+        status: 'open',
+        payload: { reason: 'multiple_email_matches', mappingRevision: 1 },
+      },
+      identityLinkRow: null,
+      contactRow: {
+        contact_name_id: 'contact-a',
+        client_id: 'client-a',
+      },
+    });
+    await resolveEntraQueueToExistingContact({
+      tenantId: 'tenant-1',
+      queueItemId: 'queue-missing-link-existing',
+      contactNameId: 'contact-a',
+      resolvedBy: 'op-1',
+    });
+    expect(resolveExistingHarness.lockOrder).toEqual([
+      'entra_managed_tenants',
+      'entra_client_tenant_mappings',
+      'pg_advisory_xact_lock',
+      'entra_contact_links',
+      'entra_contact_reconciliation_queue',
+    ]);
+    expect(resolveExistingHarness.advisoryLockKeys).toEqual([
+      'entra:contact_identity:tenant-1:entra-1:obj-missing-existing',
+    ]);
+
+    createContactMock.mockResolvedValueOnce({ contact_name_id: 'contact-new-missing' });
+    const resolveNewHarness = buildQueueTrxHarness({
+      queueRow: {
+        queue_item_id: 'queue-missing-link-new',
+        managed_tenant_id: 'managed-1',
+        client_id: 'client-a',
+        entra_tenant_id: 'entra-1',
+        entra_object_id: 'OBJ-MISSING-NEW',
+        email: 'missing-new@example.test',
+        display_name: 'Missing Link New',
+        status: 'open',
+        payload: { reason: 'multiple_email_matches', mappingRevision: 1 },
+      },
+      identityLinkRow: null,
+    });
+    await resolveEntraQueueToNewContact({
+      tenantId: 'tenant-1',
+      queueItemId: 'queue-missing-link-new',
+      actor,
+      resolvedBy: 'op-1',
+    });
+    expect(resolveNewHarness.lockOrder).toEqual([
+      'entra_managed_tenants',
+      'entra_client_tenant_mappings',
+      'pg_advisory_xact_lock',
+      'entra_contact_links',
+      'entra_contact_reconciliation_queue',
+    ]);
+    expect(resolveNewHarness.advisoryLockKeys).toEqual([
+      'entra:contact_identity:tenant-1:entra-1:obj-missing-new',
     ]);
   });
 
@@ -990,7 +1073,13 @@ describe('reconciliationQueueService resolve flows', () => {
           }),
           {
             fn: { now: vi.fn(() => 'db-now') },
-            raw: vi.fn((sql: string, args: unknown[]) => ({ sql, args })),
+            raw: vi.fn((sql: string, args: unknown[] = []) => {
+              if (typeof sql === 'string' && sql.includes('pg_advisory_xact_lock')) {
+                attemptLocks.push('pg_advisory_xact_lock');
+                return Promise.resolve({ rows: [] });
+              }
+              return { sql, args };
+            }),
             ...(params.callerOwned
               ? { isTransaction: true, commit: vi.fn(), rollback: vi.fn() }
               : {}),
@@ -1065,7 +1154,12 @@ describe('reconciliationQueueService resolve flows', () => {
     expect(ownedConflict.transactionSpy).toHaveBeenCalledTimes(2);
     expect(ownedConflict.queueUpdateMock).not.toHaveBeenCalled();
     expect(ownedConflict.lockOrdersByAttempt).toEqual([
-      ['entra_managed_tenants', 'entra_client_tenant_mappings', 'entra_contact_reconciliation_queue'],
+      [
+        'entra_managed_tenants',
+        'entra_client_tenant_mappings',
+        'pg_advisory_xact_lock',
+        'entra_contact_reconciliation_queue',
+      ],
       ['entra_managed_tenants', 'entra_client_tenant_mappings'],
     ]);
 
@@ -1089,7 +1183,12 @@ describe('reconciliationQueueService resolve flows', () => {
     ).rejects.toMatchObject({ code: 'QUEUE_ITEM_CONCURRENTLY_MODIFIED', httpStatus: 409 });
     expect(callerConflict.queueUpdateMock).not.toHaveBeenCalled();
     expect(callerConflict.lockOrdersByAttempt).toEqual([
-      ['entra_managed_tenants', 'entra_client_tenant_mappings', 'entra_contact_reconciliation_queue'],
+      [
+        'entra_managed_tenants',
+        'entra_client_tenant_mappings',
+        'pg_advisory_xact_lock',
+        'entra_contact_reconciliation_queue',
+      ],
     ]);
 
     // 3. Client-scoped resolve-existing & resolve-new TOCTOU when payload.mappingId changes before FOR UPDATE.
