@@ -18,12 +18,14 @@ decisions behind each control are in the [leverage ledger](./leverage-ledger.md)
 | 3 | `PageHeader` with back slot, title, subtitle and actions; `ListPageHeading` becomes a caller. Migrate list pages, then detail pages. | In review |
 | 4 | `FormActions`, where `mode="create" \| "edit"` picks the label. Consolidate labels across the 10 locales. | In review |
 | 5 | Render the header breadcrumb through the shared `Breadcrumbs`. | In review |
+| 8 | Sentence case, part 1: the written rule, `tools/i18n/sentence-case.cjs` with a CI check, and the most-used screens converted. | In review |
 
 Every later card updates this table and lowers the baselines it affects:
 
 ```sh
 npm run lint:ui-chrome:baseline
 node tools/i18n/check-chrome-labels.cjs --write-baseline
+node tools/i18n/sentence-case.cjs --write-baseline
 ```
 
 ## Starting totals
@@ -185,3 +187,103 @@ Some pages match no menu entry, so the top bar calls them "Dashboard": `/msp/bil
 
 At 390 px a trail of four crumbs leaves no room for the last one. Only an open
 co-managed archive record has such a trail, and it was the same before card 5.
+
+## After card 8
+
+The rule is in [Capitalisation](../ui/design_guidelines.md#capitalisation). Only
+letter case changed: no wording, key or layout.
+
+| Measure | Start | After card 8 |
+|---|---|---|
+| English values in title case | 6,950 in 51 namespaces | 5,258 in 42 namespaces |
+| In-code defaults that differ from the English value | 416 | 385 |
+
+The check in CI holds both counts per namespace and lets them only go down.
+
+### Namespaces converted
+
+| Namespace | Title case before | Defaults still worded differently |
+|---|---|---|
+| `common` | 325 | 23 |
+| `features/tickets` | 402 | 19 |
+| `features/projects` | 373 | 23 |
+| `msp/clients` | 330 | 20 |
+| `msp/contacts` | 87 | 7 |
+| `msp/core` | 84 | 2 |
+| `msp/time-entry` | 64 | 0 |
+| `msp/dashboard` | 24 | 2 |
+| `projects` | 3 | 0 |
+
+The defaults in the last column differ in wording, not only in case, so a person
+has to choose the text. Users see the English value, not the default.
+
+### Namespaces left for part 2
+
+| Namespace | Title case |
+|---|---|
+| `msp/integrations` | 654 |
+| `msp/settings` | 570 |
+| `msp/contracts` | 466 |
+| `msp/invoicing` | 320 |
+| `msp/assets` | 254 |
+| `msp/workflows` | 239 |
+| `msp/billing-settings` | 229 |
+| `msp/email-providers` | 211 |
+| `client-portal` | 193 |
+| `msp/contract-lines` | 191 |
+| `msp/onboarding` | 183 |
+| `metadata` | 133 |
+| `msp/quotes` | 133 |
+| `msp/billing` | 126 |
+| `msp/schedule` | 125 |
+| `msp/service-catalog` | 95 |
+| `msp/admin` | 89 |
+| `msp/profile` | 89 |
+| `msp/service-requests` | 83 |
+| `msp/account` | 81 |
+| `features/billing` | 80 |
+| `features/inventory` | 73 |
+| `msp/reports` | 63 |
+| `features/documents` | 61 |
+| `msp/extensions` | 57 |
+| `msp/surveys` | 55 |
+| `msp/licensing` | 54 |
+| `msp/calendar` | 50 |
+| `msp/user-activities` | 48 |
+| `msp/knowledge-base` | 41 |
+| `msp/credits` | 40 |
+| `documents` | 34 |
+| `msp/auth` | 34 |
+| `features/appointments` | 31 |
+| `msp/dispatch` | 21 |
+| `msp/jobs` | 19 |
+| `msp/chat` | 9 |
+| `msp/opportunities` | 8 |
+| `client-portal/service-requests` | 7 |
+| `msp/credentials` | 5 |
+| `msp/hour-blocks` | 2 |
+| `msp/keyboard-shortcuts` | 2 |
+
+Browser tab titles come from `metadata`, so a converted screen still has a
+title-case tab name until part 2.
+
+### Things part 2 should know
+
+- `Windows` is on the list of names, so the tool misses "Maintenance Windows" in
+  `msp/integrations`.
+- 'Mark as Inactive' in `deletionValidation.ts` is a token that
+  `DeleteEntityDialog` compares; the screen shows the translated text.
+- Names saved as data keep their case: ticket and task statuses, interaction types,
+  the "Main Office" location, CSV column headers and the "New Task" template name.
+
+### Other languages
+
+These translations copy English title case, counted against the English text before
+this card. They were not changed.
+
+| Language | Values |
+|---|---|
+| Portuguese | 1,186 |
+| Italian | 774 |
+| Spanish | 753 |
+| French | 744 |
