@@ -83,17 +83,26 @@ function readPendingRefunds(
     'Reconcile a refund command whose payment, invoice or currency conflicts with its source.');
     const amount = minor(payload.amount, 'refund command', 1);
     requireEvidence(!entitlement || entitlement.amount === amount, 'Reconcile the refund command with its reserved entitlement.');
-    const remoteTxn = payload.remote_transaction_id;
+    const transactionReference = payload.remote_transaction_id;
     const refundReference = payload.remote_refund_id;
-    requireEvidence((remoteTxn == null || typeof remoteTxn === 'string' && remoteTxn.trim())
+    requireEvidence((transactionReference == null || typeof transactionReference === 'string' && transactionReference.trim())
       && (refundReference == null || typeof refundReference === 'string' && refundReference.trim()),
     'Resolve malformed remote references on an outstanding refund command.');
+    const remoteTxn = transactionReference?.trim();
     const remoteRefund = refundReference?.trim();
 
     const outcomes = transactions.filter(txn => txn.connection_id === source.connectionId
       && (remoteTxn && txn.transaction_id === remoteTxn || remoteRefund && referencesFor(txn).includes(remoteRefund)));
     requireEvidence(outcomes.length <= 1, 'Reconcile conflicting refund command and posting evidence.');
     const [outcome] = outcomes;
+    const outcomeRefundIds = outcome ? referencesFor(outcome) : [];
+    // A transaction-only command can learn its refund ID from the posting.
+    // Check that identity before treating either outcome as definitive.
+    const discoveredRefundIds = outcomeRefundIds.filter(reference => reference !== remoteRefund);
+    requireEvidence(!discoveredRefundIds.length || !transactions.some(txn => txn !== outcome
+      && txn.connection_id === source.connectionId
+      && referencesFor(txn).some(reference => discoveredRefundIds.includes(reference))),
+    'Reconcile conflicting refund command and posting evidence.');
 
     // Retain aliases from both the command and any matching posting. A command
     // that already matched a posting can still connect another command to it.
@@ -104,7 +113,7 @@ function readPendingRefunds(
     if (remoteTxn) aliases.push(alias('transaction', remoteTxn));
     if (outcome) {
       aliases.push(alias('transaction', outcome.transaction_id));
-      aliases.push(...referencesFor(outcome).map(reference => alias('refund', reference)));
+      aliases.push(...outcomeRefundIds.map(reference => alias('refund', reference)));
     }
     const commitment: SettlementCommitment = { id: commandAlias, source, kind: 'legacy_command', amount, repayment: false };
     const entry: RefundGroup = { commitment, aliases, outcome, entitlements: entitlement ? [entitlement] : [] };
@@ -255,7 +264,10 @@ async function loadQuoteState(trx: Knex.Transaction, tenant: string, ids: Adjust
     const reversalPayment = paymentRows.get(allocation?.alga_payment_id);
     const amount = minor(txn.amount_minor, 'reversal', 1);
     const originalLocalPaymentId = txn.metadata?.original_alga_payment_id;
+    const paymentDelegationId = reversalPayment?.metadata?.algapay_delegation_id;
     requireEvidence(original && REVERSALS.has(txn.transaction_kind) && txn.applied_at && allocation?.applied_at
+      && (txn.delegation_id == null || txn.delegation_id === original.delegationId)
+      && (paymentDelegationId == null || paymentDelegationId === original.delegationId)
       && txn.currency_code === currency && allocation.currency_code === currency
       && minor(allocation.amount_minor, 'reversal allocation', 1) === amount
       && reversalPayment?.payment_method === ALGAPAY_PROVIDER && reversalPayment.status === 'reversed'
