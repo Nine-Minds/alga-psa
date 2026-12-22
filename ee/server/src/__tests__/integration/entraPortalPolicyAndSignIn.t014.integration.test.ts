@@ -10,9 +10,11 @@ import knexFactory, { type Knex } from 'knex';
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
-import { randomUUID } from 'node:crypto';
+import { randomUUID, createHmac } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { config as loadDotEnv } from 'dotenv';
+
+const T014_NEXTAUTH_SECRET = 't014-integration-nextauth-secret';
 
 const state = vi.hoisted(() => ({
   conn: null as unknown as Knex,
@@ -20,6 +22,65 @@ const state = vi.hoisted(() => ({
   activeActor: null as any,
   publishedWorkflowEvents: [] as Array<{ eventType: string; payload: Record<string, unknown> }>,
   sentInvitationEmails: [] as Array<Record<string, unknown>>,
+  cookies: new Map<string, string>(),
+  nextUpsertError: null as Error | null,
+}));
+
+vi.mock('next-auth/providers/credentials', () => ({ default: (config: unknown) => config }));
+vi.mock('next-auth/providers/keycloak', () => ({ default: (config: unknown) => config }));
+vi.mock('next-auth/providers/google', () => ({ default: (config: unknown) => config }));
+vi.mock('next-auth/providers/azure-ad', () => ({ default: (config: unknown) => config }));
+
+vi.mock('next/headers.js', () => ({
+  cookies: async () => ({
+    get: (name: string) => {
+      const value = state.cookies.get(name);
+      return value !== undefined ? { name, value } : undefined;
+    },
+    set: (nameOrObj: string | { name: string; value: string }, value?: string) => {
+      if (typeof nameOrObj === 'string') {
+        state.cookies.set(nameOrObj, value ?? '');
+      } else if (nameOrObj && typeof nameOrObj.name === 'string') {
+        state.cookies.set(nameOrObj.name, nameOrObj.value ?? '');
+      }
+    },
+    delete: (name: string) => {
+      state.cookies.delete(name);
+    },
+  }),
+  headers: async () => new Headers(),
+}));
+
+vi.mock('@alga-psa/core/features', async (importOriginal) => {
+  const actual = (await importOriginal()) as Record<string, unknown>;
+  return {
+    ...actual,
+    isEnterprise: true,
+  };
+});
+
+vi.mock('@alga-psa/core/secrets', async (importOriginal) => {
+  const actual = (await importOriginal()) as Record<string, unknown>;
+  return {
+    ...actual,
+    getSecretProviderInstance: async () => ({
+      getAppSecret: async () => undefined,
+      getTenantSecret: async () => undefined,
+    }),
+  };
+});
+
+vi.mock('@alga-psa/auth/session', () => ({
+  getNextAuthSecret: async () => T014_NEXTAUTH_SECRET,
+  getNextAuthSecretSync: () => T014_NEXTAUTH_SECRET,
+  getSessionCookieConfig: () => ({ name: 'authjs.session-token', options: {} }),
+  getSessionMaxAge: () => 60 * 60,
+  isSecureCookieEnvironment: () => false,
+  withDevPortSuffix: (value: string) => value,
+}));
+
+vi.mock('@alga-psa/auth/lib/sso/enterpriseRegistryEntry', () => ({
+  loadEnterpriseSsoProviderRegistryImpl: async () => null,
 }));
 
 vi.mock('@/lib/db', () => ({
@@ -40,6 +101,7 @@ vi.mock('@alga-psa/db', async (importOriginal) => {
   const actual = (await importOriginal()) as typeof import('@alga-psa/db');
   return {
     ...actual,
+    getConnection: async () => state.conn,
     createTenantKnex: async () => ({ knex: state.conn, tenant: state.activeTenantId }),
     runWithTenant: async (_tenant: string, fn: () => Promise<unknown>) => fn(),
     getTenantSlugForTenant: async (tenantId: string) => {
@@ -107,12 +169,21 @@ import {
 import {
   OAuthAccountLinkConflictError,
   findOAuthAccountLink,
+  listOAuthAccountLinksForUser,
   upsertOAuthAccountLink,
 } from '@ee/lib/auth/oauthAccountLinks';
 import {
+  applyOAuthAccountHints,
+  decodeOAuthJwtPayload,
+  hasVerifiedCanonicalEntraContactLink,
   isOAuthMappingFailure,
   mapOAuthProfileToExtendedUser,
 } from '@ee/lib/auth/ssoProviders';
+import { isAutoLinkEnabledForTenant } from '@ee/lib/auth/ssoAutoLink';
+import { confirmEntraMappingsWithDb } from '@ee/lib/integrations/entra/mapping/confirmMappingsService';
+import { registerSSOProvider, resetSSORegistry } from '@alga-psa/auth/lib/sso/registry';
+import { SSO_LINK_STATE_COOKIE } from '@alga-psa/auth/lib/sso/linkStateCookie';
+import { getAuthOptions } from '@alga-psa/auth/nextAuthOptions';
 import {
   createClientPortalUser,
   sendPortalInvitation,
@@ -289,7 +360,110 @@ describe('Entra portal policy, Microsoft sign-in validation, and conflict isolat
       path.join(repoRoot, 'ee', 'server', 'migrations'),
     ]);
     await db.migrate.latest({ migrationSource: migrationSource as any });
+
+    resetSSORegistry();
+    registerSSOProvider({
+      mapOAuthProfileToExtendedUser,
+      applyOAuthAccountHints,
+      decodeOAuthJwtPayload,
+      findOAuthAccountLink,
+      listOAuthAccountLinksForUser,
+      isAutoLinkEnabledForTenant,
+      hasVerifiedCanonicalEntraContactLink,
+      upsertOAuthAccountLink: async (input) => {
+        if (state.nextUpsertError) {
+          const err = state.nextUpsertError;
+          state.nextUpsertError = null;
+          throw err;
+        }
+        await upsertOAuthAccountLink(input, db);
+      },
+    });
   }, HOOK_TIMEOUT);
+
+  function buildUnsignedJwt(payload: Record<string, unknown>): string {
+    const header = Buffer.from(JSON.stringify({ alg: 'none', typ: 'JWT' }), 'utf8').toString('base64url');
+    const body = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
+    return `${header}.${body}.sig`;
+  }
+
+  function buildSignedLinkState(userId: string, nonce = `nonce-${randomUUID().slice(0, 8)}`): string {
+    const issuedAt = Date.now();
+    const signature = createHmac('sha256', T014_NEXTAUTH_SECRET)
+      .update(`${userId}:${nonce}:${issuedAt}`)
+      .digest('hex');
+    return Buffer.from(
+      JSON.stringify({
+        mode: 'link',
+        nonce,
+        nonceIssuedAt: issuedAt,
+        nonceSignature: signature,
+      }),
+      'utf8'
+    ).toString('base64url');
+  }
+
+  function setSignedLinkCookie(userId: string, nonce = `cookie-nonce-${randomUUID().slice(0, 8)}`): void {
+    const issuedAt = Date.now();
+    const signature = createHmac('sha256', T014_NEXTAUTH_SECRET)
+      .update(`${userId}:${nonce}:${issuedAt}`)
+      .digest('hex');
+    const encoded = Buffer.from(
+      JSON.stringify({ userId, nonce, issuedAt, signature }),
+      'utf8'
+    ).toString('base64url');
+    state.cookies.set(SSO_LINK_STATE_COOKIE, encoded);
+  }
+
+  async function runMicrosoftClientSignInEndToEnd(params: {
+    email: string;
+    tenantId: string;
+    oid?: string;
+    tid?: string;
+    signedState?: string;
+    setLinkCookieForUserId?: string;
+  }) {
+    state.cookies.clear();
+    if (params.setLinkCookieForUserId) {
+      setSignedLinkCookie(params.setLinkCookieForUserId);
+    }
+
+    const profile: Record<string, unknown> = {};
+    if (params.oid) profile.oid = params.oid;
+    if (params.tid) profile.tid = params.tid;
+
+    const mapped = await mapOAuthProfileToExtendedUser({
+      provider: 'microsoft',
+      email: params.email,
+      profile,
+      tenantHint: params.tenantId,
+      userTypeHint: 'client',
+    });
+
+    const authOptions = await getAuthOptions();
+    const signInCallback = authOptions.callbacks?.signIn;
+    if (!signInCallback) {
+      throw new Error('Expected signIn callback to be defined');
+    }
+
+    const idTokenClaims: Record<string, unknown> = { email: params.email };
+    if (params.oid) idTokenClaims.oid = params.oid;
+    if (params.tid) idTokenClaims.tid = params.tid;
+
+    const signInResult = await signInCallback({
+      user: { ...mapped } as any,
+      account: {
+        provider: 'azure-ad',
+        providerAccountId: mapped.id || undefined,
+        id_token: buildUnsignedJwt(idTokenClaims),
+        ...(params.signedState ? { state: params.signedState } : {}),
+      } as any,
+      credentials: undefined,
+      profile: undefined,
+    } as any);
+
+    return { mapped, signInResult };
+  }
 
   afterAll(async () => {
     if (db) {
@@ -1386,11 +1560,15 @@ describe('Entra portal policy, Microsoft sign-in validation, and conflict isolat
       source: 'microsoft_sign_in',
     });
 
-    // 9. S9/SECURITY (Issue 1): unbound client-portal user (no user_auth_accounts, no entra_contact_links, no metadata)
-    // with autoLinkClient disabled is rejected on Microsoft sign-in, and missing `oid` is rejected.
+    // 9. S9/SECURITY: end-to-end mapper + final signIn callback consistency for:
+    //    (a) unbound mapped-client user with autoLinkClient: false (denied without signed link; allowed with signed link),
+    //    (b) missing oid (rejected fail-closed in both mapper and callback),
+    //    (c) canonical active entra_contact_links with autoLinkClient: false and no user_auth_accounts row (accepted without creating OAuth row),
+    //    (d) autoLinkClient: true + non-conflict upsert failure (fails closed).
     const unboundEmail = 'unbound-client@conflict.test';
     const unboundContactId = randomUUID();
     const unboundUserId = randomUUID();
+    const unboundOid = randomUUID();
     await db('contacts').insert({
       tenant: tenantId,
       contact_name_id: unboundContactId,
@@ -1412,28 +1590,285 @@ describe('Entra portal policy, Microsoft sign-in validation, and conflict isolat
       is_inactive: false,
     });
 
-    const unboundMicrosoftSignIn = await mapOAuthProfileToExtendedUser({
-      provider: 'microsoft',
+    // 9a. Without signed link authorization and autoLinkClient: false -> mapper passes (no conflicts), final callback denies (false).
+    const unboundDenied = await runMicrosoftClientSignInEndToEnd({
       email: unboundEmail,
-      profile: { oid: randomUUID(), tid: entraTenantId },
-      tenantHint: tenantId,
-      userTypeHint: 'client',
+      tenantId,
+      oid: unboundOid,
+      tid: entraTenantId,
     });
-    expect(isOAuthMappingFailure(unboundMicrosoftSignIn)).toBe(true);
-    expect(unboundMicrosoftSignIn.authFailure).toEqual({
-      code: 'no_matching_user',
-      providerEmail: unboundEmail,
-      userType: 'client',
+    expect(isOAuthMappingFailure(unboundDenied.mapped)).toBe(false);
+    expect(unboundDenied.signInResult).toBe(false);
+    const unboundLinksAfterDenial = await db('user_auth_accounts').where({
+      tenant: tenantId,
+      user_id: unboundUserId,
+      provider: 'microsoft',
+    });
+    expect(unboundLinksAfterDenial).toHaveLength(0);
+
+    // 9b. Missing `oid` fails closed in the mapper (and callback redirects to failure, never returns true).
+    const missingOidE2e = await runMicrosoftClientSignInEndToEnd({
+      email: unboundEmail,
+      tenantId,
+      tid: entraTenantId,
+    });
+    expect(isOAuthMappingFailure(missingOidE2e.mapped)).toBe(true);
+    expect(missingOidE2e.mapped.authFailure?.code).toBe('no_matching_user');
+    expect(missingOidE2e.signInResult).not.toBe(true);
+
+    // 9c. Explicit signed link authorization via LINK_STATE_COOKIE under autoLinkClient: false -> passes mapper AND callback, persists link.
+    const unboundSignedLink = await runMicrosoftClientSignInEndToEnd({
+      email: unboundEmail,
+      tenantId,
+      oid: unboundOid,
+      tid: entraTenantId,
+      setLinkCookieForUserId: unboundUserId,
+    });
+    expect(isOAuthMappingFailure(unboundSignedLink.mapped)).toBe(false);
+    expect(unboundSignedLink.signInResult).toBe(true);
+    const unboundLinkAfterSigned = await db('user_auth_accounts')
+      .where({ tenant: tenantId, user_id: unboundUserId, provider: 'microsoft' })
+      .first();
+    expect(unboundLinkAfterSigned?.provider_account_id).toBe(unboundOid);
+
+    // 9d. Canonical active entra_contact_links with autoLinkClient: false and NO user_auth_accounts row ->
+    //     accepted end-to-end by both mapper and final signIn callback without silently creating a user_auth_accounts row.
+    const canonicalEmail = 'canonical-only@conflict.test';
+    const canonicalContactId = randomUUID();
+    const canonicalUserId = randomUUID();
+    const canonicalOid = randomUUID();
+    await db('contacts').insert({
+      tenant: tenantId,
+      contact_name_id: canonicalContactId,
+      client_id: clientA,
+      full_name: 'Canonical Only Contact',
+      email: canonicalEmail,
+      is_inactive: false,
+    });
+    await db('users').insert({
+      tenant: tenantId,
+      user_id: canonicalUserId,
+      username: canonicalEmail,
+      email: canonicalEmail,
+      hashed_password: 'hashed-password',
+      first_name: 'Canonical',
+      last_name: 'Only',
+      user_type: 'client',
+      contact_id: canonicalContactId,
+      is_inactive: false,
+    });
+    await db('entra_contact_links').insert({
+      tenant: tenantId,
+      link_id: randomUUID(),
+      contact_name_id: canonicalContactId,
+      client_id: clientA,
+      entra_tenant_id: entraTenantId,
+      entra_object_id: canonicalOid,
+      link_status: 'active',
+      is_active: true,
     });
 
-    const missingOidSignIn = await mapOAuthProfileToExtendedUser({
-      provider: 'microsoft',
-      email: unboundEmail,
-      profile: { tid: entraTenantId },
-      tenantHint: tenantId,
-      userTypeHint: 'client',
+    const canonicalE2e = await runMicrosoftClientSignInEndToEnd({
+      email: canonicalEmail,
+      tenantId,
+      oid: canonicalOid.toUpperCase(),
+      tid: entraTenantId.toUpperCase(),
     });
-    expect(isOAuthMappingFailure(missingOidSignIn)).toBe(true);
-    expect(missingOidSignIn.authFailure?.code).toBe('no_matching_user');
+    expect(isOAuthMappingFailure(canonicalE2e.mapped)).toBe(false);
+    expect(canonicalE2e.signInResult).toBe(true);
+    const canonicalAuthRows = await db('user_auth_accounts').where({
+      tenant: tenantId,
+      user_id: canonicalUserId,
+      provider: 'microsoft',
+    });
+    expect(canonicalAuthRows).toHaveLength(0);
+
+    // 10. Explicit fixture: unlinked Microsoft client-portal user whose client has NO Entra mapping at all.
+    const unmappedClient = await seedClient(tenantId, 'Unmapped Standalone Client');
+    const unmappedClientMappings = await db('entra_client_tenant_mappings').where({
+      tenant: tenantId,
+      client_id: unmappedClient,
+    });
+    expect(unmappedClientMappings).toHaveLength(0);
+
+    const unmappedEmail = 'portal-user@unmapped-client.test';
+    const unmappedContactId = randomUUID();
+    const unmappedUserId = randomUUID();
+    const unmappedOid = randomUUID();
+    const externalEntraTid = randomUUID();
+    await db('contacts').insert({
+      tenant: tenantId,
+      contact_name_id: unmappedContactId,
+      client_id: unmappedClient,
+      full_name: 'Unmapped Client Contact',
+      email: unmappedEmail,
+      is_inactive: false,
+    });
+    await db('users').insert({
+      tenant: tenantId,
+      user_id: unmappedUserId,
+      username: unmappedEmail,
+      email: unmappedEmail,
+      hashed_password: 'hashed-password',
+      first_name: 'Unmapped',
+      last_name: 'User',
+      user_type: 'client',
+      contact_id: unmappedContactId,
+      is_inactive: false,
+    });
+
+    // 10a. Unmapped client + autoLinkClient: false + no signed link -> denied by final callback, zero OAuth rows created.
+    const unmappedDenied = await runMicrosoftClientSignInEndToEnd({
+      email: unmappedEmail,
+      tenantId,
+      oid: unmappedOid,
+      tid: externalEntraTid,
+    });
+    expect(isOAuthMappingFailure(unmappedDenied.mapped)).toBe(false);
+    expect(unmappedDenied.mapped).toMatchObject({
+      id: unmappedUserId,
+      clientId: unmappedClient,
+      contactId: unmappedContactId,
+    });
+    expect(unmappedDenied.signInResult).toBe(false);
+    expect(
+      await db('user_auth_accounts').where({
+        tenant: tenantId,
+        user_id: unmappedUserId,
+        provider: 'microsoft',
+      })
+    ).toHaveLength(0);
+
+    // 10b. Unmapped client + autoLinkClient: false + valid signed state link authorization -> allowed and linked.
+    const unmappedSignedAllowed = await runMicrosoftClientSignInEndToEnd({
+      email: unmappedEmail,
+      tenantId,
+      oid: unmappedOid,
+      tid: externalEntraTid,
+      signedState: buildSignedLinkState(unmappedUserId),
+    });
+    expect(isOAuthMappingFailure(unmappedSignedAllowed.mapped)).toBe(false);
+    expect(unmappedSignedAllowed.signInResult).toBe(true);
+    const unmappedSignedLinkRow = await db('user_auth_accounts')
+      .where({ tenant: tenantId, user_id: unmappedUserId, provider: 'microsoft' })
+      .first();
+    expect(unmappedSignedLinkRow?.provider_account_id).toBe(unmappedOid);
+
+    // 10c. Unmapped client + autoLinkClient: true:
+    //      First verify non-conflict upsert failure fails closed (false), then verify normal upsert succeeds and links.
+    const unmappedAutoEmail = 'autolink-user@unmapped-client.test';
+    const unmappedAutoContactId = randomUUID();
+    const unmappedAutoUserId = randomUUID();
+    const unmappedAutoOid = randomUUID();
+    await db('contacts').insert({
+      tenant: tenantId,
+      contact_name_id: unmappedAutoContactId,
+      client_id: unmappedClient,
+      full_name: 'Unmapped AutoLink Contact',
+      email: unmappedAutoEmail,
+      is_inactive: false,
+    });
+    await db('users').insert({
+      tenant: tenantId,
+      user_id: unmappedAutoUserId,
+      username: unmappedAutoEmail,
+      email: unmappedAutoEmail,
+      hashed_password: 'hashed-password',
+      first_name: 'Unmapped',
+      last_name: 'AutoLink',
+      user_type: 'client',
+      contact_id: unmappedAutoContactId,
+      is_inactive: false,
+    });
+
+    await db('tenant_settings')
+      .where({ tenant: tenantId })
+      .update({
+        settings: JSON.stringify({
+          supportEmail: 'support@s9-msp.test',
+          supportPhone: '+15550100',
+          sso: {
+            autoLinkClient: true,
+            clientPortalEntraProvisioningMode: 'built_in',
+            clientPortalDefaultRoleName: 'User',
+            deactivateEntraManagedPortalUsersOnEntitlementRemoval: true,
+          },
+        }),
+      });
+
+    state.nextUpsertError = new Error('simulated non-conflict postgres write failure');
+    const autoLinkWriteFailure = await runMicrosoftClientSignInEndToEnd({
+      email: unmappedAutoEmail,
+      tenantId,
+      oid: unmappedAutoOid,
+      tid: externalEntraTid,
+    });
+    expect(isOAuthMappingFailure(autoLinkWriteFailure.mapped)).toBe(false);
+    expect(autoLinkWriteFailure.signInResult).toBe(false);
+    expect(
+      await db('user_auth_accounts').where({
+        tenant: tenantId,
+        user_id: unmappedAutoUserId,
+        provider: 'microsoft',
+      })
+    ).toHaveLength(0);
+
+    const unmappedAutoAllowed = await runMicrosoftClientSignInEndToEnd({
+      email: unmappedAutoEmail,
+      tenantId,
+      oid: unmappedAutoOid,
+      tid: externalEntraTid,
+    });
+    expect(isOAuthMappingFailure(unmappedAutoAllowed.mapped)).toBe(false);
+    expect(unmappedAutoAllowed.signInResult).toBe(true);
+    const unmappedAutoLinkRow = await db('user_auth_accounts')
+      .where({ tenant: tenantId, user_id: unmappedAutoUserId, provider: 'microsoft' })
+      .first();
+    expect(unmappedAutoLinkRow?.provider_account_id).toBe(unmappedAutoOid);
+    expect(unmappedAutoLinkRow?.metadata).toMatchObject({ linkMode: 'auto-link' });
+
+    // 11. Confirming a mapping with clientPortalEntitlementMembershipMode='direct' persists 'direct' in Postgres
+    //     and preserves it when omitted on re-confirmation.
+    const directClient = await seedClient(tenantId, 'Direct Mode Client');
+    const directManagedTenantId = await seedManagedDirectory(tenantId, randomUUID(), 'Direct Mode Dir');
+    const directConfirm1 = await confirmEntraMappingsWithDb(db, {
+      tenant: tenantId,
+      userId: fixture.adminUserId,
+      mappings: [
+        {
+          managedTenantId: directManagedTenantId,
+          clientId: directClient,
+          mappingState: 'mapped',
+          clientPortalEntraProvisioningMode: 'built_in',
+          clientPortalEntitlementGroupId: 'grp-direct-pg',
+          clientPortalEntitlementMembershipMode: 'direct',
+        },
+      ],
+    });
+    const directMappingId = directConfirm1.mappings?.[0]?.mappingId;
+    expect(directMappingId).toBeTruthy();
+
+    const directRow1 = await db('entra_client_tenant_mappings')
+      .where({ tenant: tenantId, mapping_id: directMappingId })
+      .first();
+    expect(directRow1?.client_portal_entitlement_membership_mode).toBe('direct');
+
+    await confirmEntraMappingsWithDb(db, {
+      tenant: tenantId,
+      userId: fixture.adminUserId,
+      mappings: [
+        {
+          mappingId: directMappingId,
+          managedTenantId: directManagedTenantId,
+          clientId: directClient,
+          mappingState: 'mapped',
+          expectedRevision: 1,
+        },
+      ],
+    });
+    const directRow2 = await db('entra_client_tenant_mappings')
+      .where({ tenant: tenantId, mapping_id: directMappingId })
+      .first();
+    expect(directRow2?.client_portal_entitlement_membership_mode).toBe('direct');
   }, 60_000);
 });

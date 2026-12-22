@@ -1330,6 +1330,20 @@ async function ensureOAuthAccountLink(
     }
 
     const metadata = extractOAuthAccountMetadata(account);
+    const hasIdToken = Boolean(toOptionalString(account?.id_token));
+    if (
+        normalizedProvider === 'microsoft' &&
+        user.user_type === 'client' &&
+        hasIdToken &&
+        !toOptionalString(metadata.idTokenClaims?.oid)
+    ) {
+        console.warn('[oauth] Missing Microsoft oid claim in client portal ID token', {
+            providerId,
+            userId: user.id,
+        });
+        return false;
+    }
+
     const providerAccountId = extractProviderAccountId(account, metadata);
     if (!providerAccountId) {
         console.warn('[oauth] Missing provider account identifier', {
@@ -1428,6 +1442,18 @@ async function ensureOAuthAccountLink(
     }
     if (!linkingAuthorized && !existingLinkMatchesUser && !autoLinkAuthorized) {
         if (normalizedProvider === 'microsoft' && user.user_type === 'client') {
+            const hasVerifiedCanonicalContactLink =
+                typeof registry.hasVerifiedCanonicalEntraContactLink === 'function'
+                    ? await registry.hasVerifiedCanonicalEntraContactLink({
+                          tenant: user.tenant,
+                          userId: user.id,
+                          microsoftObjectId: providerAccountId,
+                          microsoftTenantId: toOptionalString(metadata.idTokenClaims?.tid),
+                      })
+                    : false;
+            if (hasVerifiedCanonicalContactLink) {
+                return true;
+            }
             console.warn('[oauth] denying unbound Microsoft client portal sign-in because client auto-linking is disabled', {
                 providerId,
                 providerAccountId,
@@ -1487,6 +1513,15 @@ async function ensureOAuthAccountLink(
             userId: user.id,
             error,
         });
+
+        if (
+            normalizedProvider === 'microsoft' &&
+            user.user_type === 'client' &&
+            !existingLinkMatchesUser &&
+            (autoLinkAuthorized || linkingAuthorized)
+        ) {
+            return false;
+        }
     }
 
     return true;

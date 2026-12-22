@@ -33,6 +33,7 @@ export async function loadEnterpriseSsoProviderRegistryImpl(): Promise<
       findOAuthAccountLink: (oauthAccountLinks as any).findOAuthAccountLink,
       listOAuthAccountLinksForUser: (oauthAccountLinks as any).listOAuthAccountLinksForUser,
       isAutoLinkEnabledForTenant: (ssoAutoLink as any).isAutoLinkEnabledForTenant,
+      hasVerifiedCanonicalEntraContactLink: (ssoProviders as any).hasVerifiedCanonicalEntraContactLink,
     };
   } catch {
     return null;

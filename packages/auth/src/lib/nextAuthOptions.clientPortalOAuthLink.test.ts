@@ -1,11 +1,16 @@
+import { createHmac } from 'node:crypto';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const findOAuthAccountLinkMock = vi.fn();
 const listOAuthAccountLinksForUserMock = vi.fn();
 const isAutoLinkEnabledForTenantMock = vi.fn();
+const hasVerifiedCanonicalEntraContactLinkMock = vi.fn();
 const upsertOAuthAccountLinkMock = vi.fn();
 const decodeOAuthJwtPayloadMock = vi.fn();
 const applyOAuthAccountHintsMock = vi.fn(async (user: unknown) => user);
+const cookieGetMock = vi.fn();
+const cookieSetMock = vi.fn();
+const cookieDeleteMock = vi.fn();
 
 vi.mock('next-auth/providers/credentials', () => ({ default: (config: unknown) => config }));
 vi.mock('next-auth/providers/keycloak', () => ({ default: (config: unknown) => config }));
@@ -38,6 +43,8 @@ vi.mock('./sso/registry', () => ({
     findOAuthAccountLink: (...args: unknown[]) => findOAuthAccountLinkMock(...args),
     listOAuthAccountLinksForUser: (...args: unknown[]) => listOAuthAccountLinksForUserMock(...args),
     isAutoLinkEnabledForTenant: (...args: unknown[]) => isAutoLinkEnabledForTenantMock(...args),
+    hasVerifiedCanonicalEntraContactLink: (...args: unknown[]) =>
+      hasVerifiedCanonicalEntraContactLinkMock(...args),
     upsertOAuthAccountLink: (...args: unknown[]) => upsertOAuthAccountLinkMock(...args),
   }),
   registerSSOProvider: vi.fn(),
@@ -53,9 +60,9 @@ vi.mock('./sso/ceOAuthProfileMapper', () => ({
 
 vi.mock('next/headers.js', () => ({
   cookies: async () => ({
-    get: vi.fn(() => undefined),
-    set: vi.fn(),
-    delete: vi.fn(),
+    get: (...args: unknown[]) => cookieGetMock(...args),
+    set: (...args: unknown[]) => cookieSetMock(...args),
+    delete: (...args: unknown[]) => cookieDeleteMock(...args),
   }),
 }));
 
@@ -122,12 +129,15 @@ async function invokeSignIn(user: Record<string, unknown>, account: Record<strin
 
 describe('NextAuth S9 Microsoft client-portal OAuth linking guards and scope', () => {
   beforeEach(() => {
-    vi.clearAllMocks();
+    vi.resetAllMocks();
+    applyOAuthAccountHintsMock.mockImplementation(async (user: unknown) => user);
     decodeOAuthJwtPayloadMock.mockReturnValue(undefined);
     findOAuthAccountLinkMock.mockResolvedValue(undefined);
     listOAuthAccountLinksForUserMock.mockResolvedValue([]);
     isAutoLinkEnabledForTenantMock.mockResolvedValue(false);
+    hasVerifiedCanonicalEntraContactLinkMock.mockResolvedValue(false);
     upsertOAuthAccountLinkMock.mockResolvedValue(undefined);
+    cookieGetMock.mockReturnValue(undefined);
   });
 
   it('S9/SECURITY: denies unbound Microsoft client-portal sign-in when client auto-linking is disabled', async () => {
@@ -302,6 +312,7 @@ describe('NextAuth S9 Microsoft client-portal OAuth linking guards and scope', (
 
     // Microsoft: user already linked to a different Microsoft OID -> blocked.
     upsertOAuthAccountLinkMock.mockClear();
+    listOAuthAccountLinksForUserMock.mockReset();
     decodeOAuthJwtPayloadMock.mockReturnValue({ oid: 'oid-different', tid: 'entra-tid-1' });
     listOAuthAccountLinksForUserMock.mockResolvedValueOnce([
       {
@@ -329,5 +340,143 @@ describe('NextAuth S9 Microsoft client-portal OAuth linking guards and scope', (
     expect(microsoftConflict).toBe(false);
     expect(listOAuthAccountLinksForUserMock).toHaveBeenCalledWith('tenant-1', 'user-1');
     expect(upsertOAuthAccountLinkMock).not.toHaveBeenCalled();
+  });
+
+  it('S9: accepts canonical active entra_contact_links with autoLinkClient disabled without silently creating an OAuth link', async () => {
+    decodeOAuthJwtPayloadMock.mockReturnValue({ oid: 'oid-canonical', tid: 'entra-tid-1' });
+    hasVerifiedCanonicalEntraContactLinkMock.mockResolvedValueOnce(true);
+
+    const result = await invokeSignIn(
+      {
+        id: 'portal-user-canonical',
+        email: 'canonical@alpha.test',
+        tenant: 'tenant-1',
+        user_type: 'client',
+        clientId: 'client-alpha',
+        contactId: 'contact-alpha',
+      },
+      {
+        provider: 'azure-ad',
+        providerAccountId: 'portal-user-canonical',
+        id_token: 'mock-id-token',
+      }
+    );
+
+    expect(result).toBe(true);
+    expect(hasVerifiedCanonicalEntraContactLinkMock).toHaveBeenCalledWith({
+      tenant: 'tenant-1',
+      userId: 'portal-user-canonical',
+      microsoftObjectId: 'oid-canonical',
+      microsoftTenantId: 'entra-tid-1',
+    });
+    expect(upsertOAuthAccountLinkMock).not.toHaveBeenCalled();
+  });
+
+  it('S9: allows unbound Microsoft client-portal user when explicit signed link authorization is present even with autoLinkClient disabled', async () => {
+    decodeOAuthJwtPayloadMock.mockReturnValue({ oid: 'oid-signed-link', tid: 'entra-tid-1' });
+    const issuedAt = Date.now();
+    const nonce = 'signed-nonce-123';
+    const signature = createHmac('sha256', 'unit-test-secret')
+      .update(`portal-user-signed:${nonce}:${issuedAt}`)
+      .digest('hex');
+
+    const signedState = Buffer.from(
+      JSON.stringify({
+        mode: 'link',
+        nonce,
+        nonceIssuedAt: issuedAt,
+        nonceSignature: signature,
+      }),
+      'utf8'
+    ).toString('base64url');
+
+    const result = await invokeSignIn(
+      {
+        id: 'portal-user-signed',
+        email: 'signed@alpha.test',
+        tenant: 'tenant-1',
+        user_type: 'client',
+        clientId: 'client-alpha',
+        contactId: 'contact-alpha',
+      },
+      {
+        provider: 'azure-ad',
+        providerAccountId: 'portal-user-signed',
+        id_token: 'mock-id-token',
+        state: signedState,
+      }
+    );
+
+    expect(result).toBe(true);
+    expect(upsertOAuthAccountLinkMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        tenant: 'tenant-1',
+        userId: 'portal-user-signed',
+        provider: 'microsoft',
+        providerAccountId: 'oid-signed-link',
+        metadata: expect.objectContaining({
+          linkMode: 'link',
+          linkNonce: nonce,
+        }),
+      })
+    );
+  });
+
+  it('S9/SECURITY: fails closed when autoLinkClient is enabled and writing the first Microsoft OAuth link throws a non-conflict error', async () => {
+    decodeOAuthJwtPayloadMock.mockReturnValue({ oid: 'oid-db-failure', tid: 'entra-tid-1' });
+    isAutoLinkEnabledForTenantMock.mockResolvedValueOnce(true);
+    upsertOAuthAccountLinkMock.mockRejectedValueOnce(new Error('transient postgres write error'));
+
+    const result = await invokeSignIn(
+      {
+        id: 'portal-user-first-link',
+        email: 'first-link@alpha.test',
+        tenant: 'tenant-1',
+        user_type: 'client',
+      },
+      {
+        provider: 'azure-ad',
+        providerAccountId: 'portal-user-first-link',
+        id_token: 'mock-id-token',
+      }
+    );
+
+    expect(result).toBe(false);
+    expect(upsertOAuthAccountLinkMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('S9/SECURITY: fails closed when Microsoft client-portal id_token is missing oid even when sub and providerAccountId are present', async () => {
+    decodeOAuthJwtPayloadMock.mockReturnValue({ sub: 'pairwise-sub-only', tid: 'entra-tid-1' });
+    isAutoLinkEnabledForTenantMock.mockResolvedValueOnce(true);
+
+    const result = await invokeSignIn(
+      {
+        id: 'portal-user-no-oid',
+        email: 'no-oid@alpha.test',
+        tenant: 'tenant-1',
+        user_type: 'client',
+      },
+      {
+        provider: 'azure-ad',
+        providerAccountId: 'portal-user-no-oid',
+        id_token: 'mock-id-token-without-oid',
+      }
+    );
+
+    expect(result).toBe(false);
+    expect(upsertOAuthAccountLinkMock).not.toHaveBeenCalled();
+  });
+
+  it('CE boundary: default SSO registry hasVerifiedCanonicalEntraContactLink fails closed to false', async () => {
+    const actualRegistry = await vi.importActual<typeof import('./sso/registry')>('./sso/registry');
+    actualRegistry.resetSSORegistry();
+    await expect(
+      actualRegistry.getSSORegistry().hasVerifiedCanonicalEntraContactLink({
+        tenant: 'tenant-1',
+        userId: 'portal-user-1',
+        microsoftObjectId: 'oid-1',
+        microsoftTenantId: 'tid-1',
+      })
+    ).resolves.toBe(false);
   });
 });

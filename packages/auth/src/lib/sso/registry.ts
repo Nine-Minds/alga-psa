@@ -14,6 +14,7 @@ import type {
   OAuthAccountLinkInput,
   OAuthAccountLinkRecord,
   OAuthLinkProvider,
+  VerifyCanonicalEntraContactLinkInput,
 } from './types';
 
 export interface SSOProviderRegistry {
@@ -68,6 +69,15 @@ export interface SSOProviderRegistry {
     tenantId: string | undefined,
     userType: 'internal' | 'client'
   ) => Promise<boolean>;
+
+  /**
+   * Verify whether a Microsoft client-portal user has an active canonical
+   * `entra_contact_links` binding matching the presenting Entra identity and
+   * validated contact/client context. Defaults to false in CE.
+   */
+  hasVerifiedCanonicalEntraContactLink: (
+    input: VerifyCanonicalEntraContactLinkInput
+  ) => Promise<boolean>;
 }
 
 /**
@@ -99,6 +109,10 @@ const defaultRegistry: SSOProviderRegistry = {
   },
 
   isAutoLinkEnabledForTenant: async () => {
+    return false;
+  },
+
+  hasVerifiedCanonicalEntraContactLink: async () => {
     return false;
   },
 };

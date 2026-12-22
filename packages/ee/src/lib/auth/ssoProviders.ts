@@ -50,3 +50,12 @@ export async function applyOAuthAccountHints(
 export function decodeOAuthJwtPayload(_token: string | undefined): Record<string, unknown> | undefined {
   return undefined;
 }
+
+export async function hasVerifiedCanonicalEntraContactLink(_input: {
+  tenant: string;
+  userId: string;
+  microsoftObjectId: string;
+  microsoftTenantId?: string;
+}): Promise<boolean> {
+  return false;
+}
