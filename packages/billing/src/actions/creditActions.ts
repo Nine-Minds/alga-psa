@@ -271,7 +271,8 @@ function getDepositProjectId(metadata: CreditTransactionRow['metadata'] | string
         ? (() => {
             try { return JSON.parse(metadata); } catch { return {}; }
         })()
-        : metadata ?? {};
+        : metadata;
+    if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
     return parsed.project_billing_credit_kind === projectDepositKind ? parsed.project_id ?? null : null;
 }
 

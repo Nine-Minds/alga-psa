@@ -1167,6 +1167,31 @@ describe('T012/T013 AlgaPay refund credit application and restoration', () => {
     return { f, projectA, projectB, invoiceId };
   }
 
+  it('keeps ordinary credits with non-object metadata spendable on project invoices', async () => {
+    const { f, invoiceId } = await setupProjectCreditListing();
+    const creditId = await addLegacyCredit(f, 1200);
+    const { transaction_id } = await f.db.table('credit_tracking').where({ credit_id: creditId }).first();
+    const transaction = () => f.db.table('transactions').where({ transaction_id });
+    const expectedCredits = [{ creditId, amount: 1200 }];
+
+    for (const metadata of ['"null"', '"[]"', '"123"', 'null', '[]', '123', 'true', null]) {
+      await transaction().update({ metadata: context.db.raw('?::jsonb', [metadata]) });
+      // PostgreSQL's text cast preserves JSON string quotes and distinguishes JSON null from SQL NULL.
+      const stored = await transaction().first(context.db.raw('metadata::text AS metadata_text'));
+      expect(stored.metadata_text).toBe(metadata);
+
+      const regular = await listClientCredits(f.client.client_id);
+      const spendable = await listClientCredits(f.client.client_id, false, 1, 20, undefined, invoiceId, true);
+      expect(regular).toMatchObject({ total: 1 });
+      expect(spendable).toMatchObject({ total: 1, totalPages: 1, spendableTotal: 1200 });
+      if (!('credits' in regular) || !('credits' in spendable)) throw new Error('Missing credit listing');
+      for (const { credits } of [regular, spendable]) {
+        expect(credits.map(credit => ({ creditId: credit.credit_id, amount: Number(credit.remaining_amount) })))
+          .toEqual(expectedCredits);
+      }
+    }
+  });
+
   it('excludes deposits for another project before counting, summing, and paging spendable credits', async () => {
     const { f, projectA, projectB, invoiceId } = await setupProjectCreditListing();
     const matching = await addLegacyCredit(f, 1200, {
