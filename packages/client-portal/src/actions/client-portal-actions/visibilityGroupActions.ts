@@ -72,6 +72,8 @@ type VisibilityContact = {
 export type VisibilityGroupDeleteImpact = {
   limitsPortalVisibility: boolean;
   members: Array<{ contact_name_id: string; full_name: string }>;
+  /** Members outside a staff user's contact scope; always 0 for a client portal admin. */
+  hiddenMemberCount: number;
   serviceRequestCount: number;
 };
 
@@ -308,6 +310,7 @@ export const getClientPortalVisibilityGroups = withAuth(async (
 
       const assignmentCounts = groups.length
         ? await tenantDb(trx, tenant).table('contacts')
+          .where({ client_id: clientId })
           .whereIn('portal_visibility_group_id', groups.map((group) => group.group_id))
           .select('portal_visibility_group_id')
           .count('contact_name_id as assigned_contact_count')
@@ -391,7 +394,8 @@ export const getClientPortalVisibilityGroup = withAuth(async (
 
       const assignmentCountRows = await tenantDb(trx, tenant).table('contacts')
         .where({
-          portal_visibility_group_id: groupId
+          portal_visibility_group_id: groupId,
+          client_id: clientId
         })
         .count('* as assigned_contact_count')
         .first();
@@ -619,12 +623,17 @@ async function findManagedGroup(
 async function readDeleteImpact(
   trx: Knex.Transaction,
   tenant: string,
+  user: IUserWithRoles,
   groupId: string
 ): Promise<VisibilityGroupDeleteImpact | null> {
-  const usage = await readContactGroupUsage(trx, { tenant, groupId });
+  const narrowMembers = user.user_type === 'client'
+    ? undefined
+    : (await (await createClientScopeContext(trx, tenant, user)).narrowing('contact')).apply;
+  const usage = await readContactGroupUsage(trx, { tenant, groupId, narrowMembers });
   return usage && {
     limitsPortalVisibility: usage.limitsPortalVisibility,
     members: usage.members.map(({ contact_name_id, full_name }) => ({ contact_name_id, full_name })),
+    hiddenMemberCount: usage.hiddenMemberCount,
     serviceRequestCount: usage.serviceRequests.length,
   };
 }
@@ -639,7 +648,7 @@ export const getClientPortalVisibilityGroupDeleteImpact = withAuth(async (
     const { knex } = await createTenantKnex();
 
     return await withTransaction(knex, async (trx: Knex.Transaction) =>
-      await findManagedGroup(trx, tenant, currentUser, groupId) ? readDeleteImpact(trx, tenant, groupId) : null);
+      await findManagedGroup(trx, tenant, currentUser, groupId) ? readDeleteImpact(trx, tenant, currentUser, groupId) : null);
   } catch (error) {
     const expected = visibilityGroupActionErrorFrom(error);
     if (expected) {
@@ -666,8 +675,8 @@ export const deleteClientPortalVisibilityGroup = withAuth(async (
       }
 
       if (options.confirmed !== true) {
-        const impact = await readDeleteImpact(trx, tenant, groupId);
-        if (impact && (impact.members.length > 0 || impact.serviceRequestCount > 0)) {
+        const impact = await readDeleteImpact(trx, tenant, currentUser, groupId);
+        if (impact && (impact.members.length > 0 || impact.hiddenMemberCount > 0 || impact.serviceRequestCount > 0)) {
           return { ok: false, code: 'CONFIRMATION_REQUIRED', impact };
         }
       }

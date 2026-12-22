@@ -298,15 +298,22 @@ export const updateClientContactGroup = withAuth(async (
   return { group_id: groupId };
 }));
 
+/** Names only the members the tab shows this user; the rest are counted. */
+async function readDeleteUsage({ trx, tenant, user }: Access, groupId: string): Promise<ContactGroupUsage> {
+  const { apply } = await (await createClientScopeContext(trx, tenant, user)).narrowing('contact');
+  const usage = await readContactGroupUsage(trx, { tenant, groupId, narrowMembers: apply });
+  if (!usage) throw groupNotFound();
+  return usage;
+}
+
 export const getContactGroupDeleteImpact = withAuth(async (
   user,
   { tenant },
   groupId: string
 ): Promise<ContactGroupUsage | ContactGroupActionError> => run(async (trx) => {
-  await loadGroupForUpdate({ trx, tenant, user }, groupId);
-  const usage = await readContactGroupUsage(trx, { tenant, groupId });
-  if (!usage) throw groupNotFound();
-  return usage;
+  const access = { trx, tenant, user };
+  await loadGroupForUpdate(access, groupId);
+  return readDeleteUsage(access, groupId);
 }));
 
 export const deleteClientContactGroup = withAuth(async (
@@ -315,11 +322,11 @@ export const deleteClientContactGroup = withAuth(async (
   groupId: string,
   options: { confirmed?: boolean } = {}
 ): Promise<DeleteContactGroupResult | ContactGroupActionError> => run<DeleteContactGroupResult>(async (trx) => {
-  const group = await loadGroupForUpdate({ trx, tenant, user }, groupId);
+  const access = { trx, tenant, user };
+  const group = await loadGroupForUpdate(access, groupId);
   if (options.confirmed !== true) {
-    const usage = await readContactGroupUsage(trx, { tenant, groupId });
-    if (!usage) throw groupNotFound();
-    if (usage.members.length > 0 || usage.serviceRequests.length > 0) {
+    const usage = await readDeleteUsage(access, groupId);
+    if (usage.members.length > 0 || usage.hiddenMemberCount > 0 || usage.serviceRequests.length > 0) {
       return { ok: false, code: 'CONFIRMATION_REQUIRED', usage };
     }
   }

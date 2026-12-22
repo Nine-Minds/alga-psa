@@ -46,6 +46,7 @@ import { getContactByContactNameId, getContactByEmail, getContactsEligibleForInv
   from '../../../../../packages/clients/src/actions/contact-actions/contactActions';
 
 import * as contactGroups from '../../../../../packages/clients/src/actions/contactGroupActions';
+import * as portalGroups from '../../../../../packages/client-portal/src/actions/client-portal-actions/visibilityGroupActions';
 import * as ticketLookups from '../../../../../packages/tickets/src/actions/clientLookupActions';
 import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
 import { getClientById as getClientByIdModel } from '@alga-psa/shared/ticketClients/clients';
@@ -198,6 +199,30 @@ describe('client and contact reads narrowed by a client-scoped bundle (real kern
       expect(await db('client_portal_visibility_groups').where({ tenant, client_id: clients.c }).select('name')).toEqual([{ name: 'Out of scope' }]);
       asUser(unrestrictedId);
       expect(await contactGroups.listClientContactGroups(clients.c)).toMatchObject({ groups: [{ group_id: groupC }] });
+    }, HOOK_TIMEOUT);
+
+    it('deleting a group counts the members outside the contact scope without naming them', async () => {
+      const contactOnlyId = await createUser(db, tenant, { user_type: 'internal', first_name: 'Cora', last_name: 'Contacts' });
+      const bundle = await createAuthorizationBundle(db, { tenant, name: `contacts-of-a-${mark}`, actorUserId: adminId });
+      await upsertBundleRule(db, {
+        tenant, bundleId: bundle.bundleId, revisionId: bundle.revisionId,
+        resourceType: 'contact', action: 'read', templateKey: 'selected_clients',
+        config: { selectedClientIds: [clients.a] }, actorUserId: adminId,
+      });
+      await publishBundleRevision(db as any, { tenant, bundleId: bundle.bundleId, revisionId: bundle.revisionId, actorUserId: adminId });
+      await createBundleAssignment(db, { tenant, bundleId: bundle.bundleId, targetType: 'user', targetId: contactOnlyId, actorUserId: adminId });
+      const group = uuidv4();
+      await db('client_portal_visibility_groups').insert({ tenant, group_id: group, client_id: clients.b, name: 'Bravo group' });
+      await db('contacts').where({ tenant, contact_name_id: contacts.b1 }).update({ portal_visibility_group_id: group });
+
+      const hidden = { members: [], hiddenMemberCount: 1 };
+      asUser(contactOnlyId);
+      expect(await contactGroups.getContactGroupDeleteImpact(group)).toMatchObject(hidden);
+      expect(await contactGroups.deleteClientContactGroup(group)).toMatchObject({ ok: false, code: 'CONFIRMATION_REQUIRED', usage: hidden });
+      expect(await portalGroups.getClientPortalVisibilityGroupDeleteImpact(group)).toMatchObject(hidden);
+      asUser(restrictedId);
+      expect(await contactGroups.getContactGroupDeleteImpact(group)).toMatchObject({ members: [{ contact_name_id: contacts.b1 }], hiddenMemberCount: 0 });
+      expect(await contactGroups.deleteClientContactGroup(group, { confirmed: true })).toEqual({ ok: true });
     }, HOOK_TIMEOUT);
 
     it('picker returns only the two clients, including the lookup-by-id path', async () => {

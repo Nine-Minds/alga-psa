@@ -62,9 +62,10 @@ export default function ContactGroupDeleteDialog({ group, onClose, onDeleted }: 
     }
   };
 
+  const memberCount = usage ? usage.members.length + usage.hiddenMemberCount : 0;
   const message = !usage ? t('clientDetails.contactGroups.loading') : (
     <div className="space-y-3 text-sm">
-      {usage.members.length === 0 && usage.serviceRequests.length === 0 && (
+      {memberCount === 0 && usage.serviceRequests.length === 0 && (
         <p>{t('clientDetails.contactGroups.deleteUnused')}</p>
       )}
       {usage.members.length > 0 && (
@@ -73,12 +74,17 @@ export default function ContactGroupDeleteDialog({ group, onClose, onDeleted }: 
           <ul id="client-contact-groups-delete-members" className="list-disc pl-5 max-h-40 overflow-y-auto">
             {usage.members.map((member) => <li key={member.contact_name_id}>{member.full_name}</li>)}
           </ul>
-          {usage.limitsPortalVisibility && (
-            <p id="client-contact-groups-delete-portal-note" className="font-medium">
-              {t('clientDetails.contactGroups.deletePortalNote')}
-            </p>
-          )}
         </div>
+      )}
+      {usage.hiddenMemberCount > 0 && (
+        <p id="client-contact-groups-delete-hidden-members">
+          {t('clientDetails.contactGroups.deleteHiddenMembers', { count: usage.hiddenMemberCount })}
+        </p>
+      )}
+      {memberCount > 0 && usage.limitsPortalVisibility && (
+        <p id="client-contact-groups-delete-portal-note" className="font-medium">
+          {t('clientDetails.contactGroups.deletePortalNote')}
+        </p>
       )}
       {usage.serviceRequests.length > 0 && (
         <div className="space-y-1">

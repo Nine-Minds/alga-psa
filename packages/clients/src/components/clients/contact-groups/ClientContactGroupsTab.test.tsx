@@ -225,6 +225,7 @@ describe('ClientContactGroupsTab', () => {
     actions.getContactGroupDeleteImpact.mockResolvedValue({
       limitsPortalVisibility: true,
       members: [{ contact_name_id: 'c-tin', full_name: 'Tin Man', email: null }],
+      hiddenMemberCount: 0,
       serviceRequests: [
         { definition_id: 'd-1', name: 'New laptop', leftWithoutAudience: true },
         { definition_id: 'd-2', name: 'Password reset', leftWithoutAudience: false },
@@ -244,8 +245,20 @@ describe('ClientContactGroupsTab', () => {
     await waitFor(() => expect(actions.listClientContactGroups).toHaveBeenCalledTimes(2));
   });
 
+  it('counts the members the user may not see instead of calling the group unused', async () => {
+    actions.getContactGroupDeleteImpact.mockResolvedValue({ limitsPortalVisibility: true, members: [], hiddenMemberCount: 2, serviceRequests: [] });
+    await renderTab();
+    click('client-contact-groups-delete-g-limited');
+
+    await waitFor(() => expect(byId('client-contact-groups-delete-hidden-members'))
+      .toHaveTextContent('2 contacts you don’t have access to are removed from the group.'));
+    expect(byId('client-contact-groups-delete-members')).toBeNull();
+    expect(byId('client-contact-groups-delete-portal-note')).toBeInTheDocument();
+    expect(screen.queryByText('Nothing uses this group.')).toBeNull();
+  });
+
   it('does not mention the portal when deleting a group that never limited it', async () => {
-    actions.getContactGroupDeleteImpact.mockResolvedValue({ limitsPortalVisibility: false, members: named.members, serviceRequests: [] });
+    actions.getContactGroupDeleteImpact.mockResolvedValue({ limitsPortalVisibility: false, members: named.members, hiddenMemberCount: 0, serviceRequests: [] });
     await renderTab();
     click('client-contact-groups-delete-g-named');
     await waitFor(() => expect(byId('client-contact-groups-delete-members')).toBeInTheDocument());

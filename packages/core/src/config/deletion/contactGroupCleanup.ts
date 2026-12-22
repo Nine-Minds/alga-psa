@@ -13,7 +13,10 @@ const TAG_PATHS = ['client.tags', 'contact.tags'];
 
 export interface ContactGroupUsage {
   limitsPortalVisibility: boolean;
+  /** Members that belong to the group's client. A contact moved away before moves cleared the group is not named. */
   members: Array<{ contact_name_id: string; full_name: string; email: string | null }>;
+  /** Members of the group's client that `narrowMembers` kept out of `members`. */
+  hiddenMemberCount: number;
   /** Forms whose audience names the group; `leftWithoutAudience` ones are offered to nobody once it is gone. */
   serviceRequests: Array<{ definition_id: string; name: string; leftWithoutAudience: boolean }>;
 }
@@ -39,25 +42,40 @@ async function definitionsReferencingGroup(
   return rows.filter((row) => row.audience && predicateReferencesValue(row.audience, GROUP_PATH, groupId));
 }
 
-/** What a delete of the group would touch, or null when the group does not exist. */
+/**
+ * What a delete of the group would touch, or null when the group does not exist. `narrowMembers` limits
+ * the named members to the contacts the caller may see; the rest are only counted.
+ */
 export async function readContactGroupUsage(
   trx: Knex | Knex.Transaction,
-  { tenant, groupId }: { tenant: string; groupId: string }
+  { tenant, groupId, narrowMembers }: {
+    tenant: string;
+    groupId: string;
+    narrowMembers?: <T extends Knex.QueryBuilder>(query: T) => T;
+  }
 ): Promise<ContactGroupUsage | null> {
   const group = await table(trx, tenant, 'client_portal_visibility_groups')
     .where({ group_id: groupId })
-    .first('limits_portal_visibility');
+    .first('client_id', 'limits_portal_visibility');
   if (!group) return null;
 
-  const members = await table(trx, tenant, 'contacts')
-    .where({ portal_visibility_group_id: groupId })
+  const clientMembers: ContactGroupUsage['members'] = await table(trx, tenant, 'contacts')
+    .where({ portal_visibility_group_id: groupId, client_id: group.client_id })
     .select('contact_name_id', 'full_name', 'email')
     .orderBy('full_name');
+  let members = clientMembers;
+  if (narrowMembers && clientMembers.length > 0) {
+    const visible = new Set<string>(await narrowMembers(
+      table(trx, tenant, 'contacts').where({ portal_visibility_group_id: groupId, client_id: group.client_id })
+    ).pluck('contact_name_id'));
+    members = clientMembers.filter((member) => visible.has(member.contact_name_id));
+  }
   const definitions = await definitionsReferencingGroup(trx, tenant, groupId);
 
   return {
     limitsPortalVisibility: group.limits_portal_visibility !== false,
     members,
+    hiddenMemberCount: clientMembers.length - members.length,
     serviceRequests: definitions.map(({ definition_id, name, audience }) => ({
       definition_id,
       name,

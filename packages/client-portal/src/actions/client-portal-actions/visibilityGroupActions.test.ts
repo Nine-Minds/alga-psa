@@ -82,16 +82,16 @@ describe('client portal visibility group actions', () => {
                   is_client_admin: true,
                 }),
               })),
-            })),
-            whereIn: vi.fn(() => ({
-              select: vi.fn(() => ({
-                count: vi.fn(() => ({
-                  groupBy: vi.fn().mockResolvedValue([
-                    {
-                      portal_visibility_group_id: groupId,
-                      assigned_contact_count: 3,
-                    },
-                  ]),
+              whereIn: vi.fn(() => ({
+                select: vi.fn(() => ({
+                  count: vi.fn(() => ({
+                    groupBy: vi.fn().mockResolvedValue([
+                      {
+                        portal_visibility_group_id: groupId,
+                        assigned_contact_count: 3,
+                      },
+                    ]),
+                  })),
                 })),
               })),
             })),
@@ -742,6 +742,7 @@ describe('client portal visibility group actions', () => {
     const usage = {
       limitsPortalVisibility: true,
       members: [{ contact_name_id: targetContactId, full_name: 'Dorothy Gale', email: 'dorothy@example.com' }],
+      hiddenMemberCount: 0,
       serviceRequests: [{ definition_id: 'definition-1', name: 'New laptop', leftWithoutAudience: true }],
     };
 
@@ -777,6 +778,7 @@ describe('client portal visibility group actions', () => {
         impact: {
           limitsPortalVisibility: true,
           members: [{ contact_name_id: targetContactId, full_name: 'Dorothy Gale' }],
+          hiddenMemberCount: 0,
           serviceRequestCount: 1,
         },
       });
