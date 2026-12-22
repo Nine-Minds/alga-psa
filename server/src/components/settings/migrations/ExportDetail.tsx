@@ -11,6 +11,7 @@ import Spinner from '@alga-psa/ui/components/Spinner';
 import { cancelTenantExport, getTenantExportDetails } from '@/lib/migrations/tenantExportActions';
 import { useExportDownload } from './useExportDownload';
 import { useExportExpiry } from './useExportExpiry';
+import { exportRestoreVerdict } from '@alga-psa/jobs/lib/migrations/transferBlockers';
 import type { TenantExportDetails } from '@/lib/migrations/types';
 import {
   exportArtifactLabel,
@@ -20,6 +21,7 @@ import {
   exportExclusionDetailMessage,
   exportExclusionReasonLabel,
   exportFailureMessage,
+  exportRestoreBadge,
   exportStateBadge,
   formatMigrationBytes,
   formatMigrationCount,
@@ -198,6 +200,8 @@ const ExportDetail = ({ exportJobId, onBack, onRunAgain }: ExportDetailProps): R
             </CardContent>
           </Card>
 
+          {record.state === 'completed' && <RestoreVerdict record={record} />}
+
           {exportArtifactsAreContent(record) && (
             <Card>
               <CardHeader>
@@ -315,6 +319,47 @@ const ExportDetail = ({ exportJobId, onBack, onRunAgain }: ExportDetailProps): R
         </>
       )}
     </div>
+  );
+};
+
+/** Said on the export itself, before anyone deletes a workspace because of it. */
+const RestoreVerdict = ({ record }: { record: TenantExportDetails['export'] }): React.JSX.Element => {
+  const { t } = useTranslation('msp/settings');
+  const { verdict, reasons } = exportRestoreVerdict(record);
+  const badge = exportRestoreBadge(verdict, t);
+  const money = reasons.filter(reason => reason.category === 'money'), others = reasons.filter(reason => reason.category !== 'money');
+  const list = (items: typeof reasons) => (
+    <ul className="list-disc space-y-1 pl-5">
+      {[...new Set(items.map(item => exportExclusionDetailMessage(item, t)))].map(message => <li key={message}>{message}</li>)}
+    </ul>
+  );
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex flex-wrap items-center gap-3">
+          {t('importExport.export.restore.title', { defaultValue: 'Import into another workspace' })}
+          <Badge variant={badge.variant}>{badge.label}</Badge>
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-3 text-sm">
+        <p>
+          {verdict === 'none'
+            ? t('importExport.export.restore.noneText', { defaultValue: 'This export has no AMP package, so it cannot be imported back. Run an export with an AMP package for that.' })
+            : verdict === 'full'
+              ? t('importExport.export.restore.fullText', { defaultValue: 'An administrator can import the AMP package into a new workspace and get everything back except credentials and connections.' })
+              : t('importExport.export.restore.partialText', { defaultValue: 'An administrator can import the AMP package into a new workspace, but the following would stay behind. Keep this workspace for as long as you need it.' })}
+        </p>
+        {money.length > 0 && (
+          <Alert variant="warning">
+            <AlertDescription>
+              <p className="font-medium">{t('importExport.tenantImport.gaps.money', { defaultValue: 'Billing and money: check these before you send the next invoice' })}</p>
+              {list(money)}
+            </AlertDescription>
+          </Alert>
+        )}
+        {others.length > 0 && list(others)}
+      </CardContent>
+    </Card>
   );
 };
 

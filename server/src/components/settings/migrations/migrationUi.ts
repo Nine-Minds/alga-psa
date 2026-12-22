@@ -25,8 +25,12 @@ import type {
   TenantExportFailureCode,
   TenantExportLimitOverage,
   TenantExportState,
+  TenantImportBlocker,
+  TenantImportStage,
 } from '@/lib/migrations/types';
 import { FULL_TRANSFER_MINIMUM_MINOR } from '@/lib/migrations/types';
+import type { ExportRestoreVerdict } from '@alga-psa/jobs/lib/migrations/transferBlockers';
+import type { TenantImportErrorCode } from '@/lib/migrations/tenantImportActions';
 import { UNCARRIED_DETAIL_LABELS, uncarriedArea } from '@alga-psa/jobs/lib/migrations/uncarriedRecords';
 
 /** AMP minor version a full tenant transfer reads, for product copy. */
@@ -45,6 +49,7 @@ export const MIGRATION_STATE_BADGES: Record<MigrationJobState, MigrationStateBad
   uploaded: { label: 'Uploaded', variant: 'default-muted' },
   converting: { label: 'Converting', variant: 'info' },
   inspecting: { label: 'Inspecting', variant: 'info' },
+  transfer_review: { label: 'Ready to review', variant: 'warning' },
   needs_configuration: { label: 'Needs configuration', variant: 'warning' },
   rejected: { label: 'Rejected', variant: 'error' },
   preflighting: { label: 'Preflight running', variant: 'info' },
@@ -96,6 +101,29 @@ export function migrationCreatedNothing(
 ): boolean {
   const totals = migrationProgressTotals(entityCounts);
   return state === 'completed' && totals.applied === 0 && totals.skipped > 0;
+}
+
+const TENANT_IMPORT_BADGES: Record<TenantImportStage, MigrationStateBadge> = {
+  checking: { label: 'Checking', variant: 'info' },
+  review: { label: 'Ready to review', variant: 'warning' },
+  not_fresh: { label: 'Workspace in use', variant: 'warning' },
+  blocked: { label: 'Cannot be imported', variant: 'error' },
+  failed: { label: 'Failed', variant: 'error' },
+  running: { label: 'Importing', variant: 'info' },
+  stopped: { label: 'Stopped', variant: 'warning' },
+  confirm: { label: 'Waiting for you to confirm', variant: 'warning' },
+  partial: { label: 'Imported in part', variant: 'warning' },
+  complete: { label: 'Imported', variant: 'success' },
+};
+
+/** The badge of a job in the list and on its page. A whole-tenant import has stages of its own. */
+export function migrationJobBadge(
+  job: { state: MigrationJobState; entityCounts: Partial<Record<AmpEntityType, MigrationEntityProgress>>; tenantImport?: TenantImportStage },
+  translate: MigrationTranslate
+): MigrationStateBadge {
+  if (!job.tenantImport) return migrationOutcomeBadge(job.state, job.entityCounts, translate);
+  const badge = TENANT_IMPORT_BADGES[job.tenantImport];
+  return { ...badge, label: translate(`importExport.tenantImport.stages.${job.tenantImport}`, { defaultValue: badge.label }) };
 }
 
 /** The badge to show for a finished job, downgrading a create-nothing run. */
@@ -404,6 +432,7 @@ export function migrationStepForState(state: MigrationJobState): MigrationStep |
     case 'connecting':
     case 'pull_review':
     case 'pulling':
+    case 'transfer_review':
       return null;
     case 'uploaded':
     case 'converting':
@@ -434,6 +463,7 @@ export function migrationStepsAvailable(state: MigrationJobState): MigrationStep
     case 'connecting':
     case 'pull_review':
     case 'pulling':
+    case 'transfer_review':
       return [];
     case 'uploaded':
     case 'converting':
@@ -826,6 +856,10 @@ const MIGRATION_UPLOAD_ERROR_COPY: Record<MigrationUploadErrorCode, MigrationUpl
     key: 'importExport.migration.errors.priceBookPermissionDenied',
     defaultValue: 'You need permission to view billing to import a price book.',
   },
+  TENANT_IMPORT_ACTIVE: {
+    key: 'importExport.migration.errors.tenantImportActive',
+    defaultValue: 'A full import into this workspace is not finished. Open it in the list to resume or confirm it, then start another import.',
+  },
   AMP_NOT_SQLITE: {
     key: 'importExport.migration.errors.notAmpPackage',
     defaultValue: 'That file is not an AMP package. Upload a .amp file.',
@@ -1011,7 +1045,7 @@ const MIGRATION_FAILURE_COPY: Record<MigrationFailureCode, MigrationUploadErrorC
   },
   transfer_handoff: {
     key: 'importExport.migration.failures.transferHandoff',
-    defaultValue: 'This package needs a fresh destination. Give the import job ID and package SHA-256 to your installation operator. This tenant was left unchanged.',
+    defaultValue: 'This package holds a whole workspace and was uploaded before such packages could be imported here. Upload it again to review and import it. This workspace was left unchanged.',
   },
   staging_failed: {
     key: 'importExport.migration.failures.stagingFailed',
@@ -1636,15 +1670,15 @@ export const EXPORT_EXCLUSION_COPY = {
   CONVERSATION_FILE_UNLINKED: 'A conversation attachment whose message is not in this export was left out.',
   CONVERSATION_FILE_UNREADABLE: 'A conversation attachment could not be read or was over a size limit.',
   DOMAIN_NOT_PROVISIONED: '{{entity}}: this installation does not have this record type.',
-  FINANCIAL_HISTORY_UNSUPPORTED: '{{entity}}: the format does not carry these billing records or details. They prevent a complete transfer.',
+  FINANCIAL_HISTORY_UNSUPPORTED: '{{entity}}: the format does not carry these billing records or details. They stay in the exported workspace.',
   FIELDS_NOT_PROVISIONED: '{{entity}}: this installation does not store some details of this record type, so they were left out.',
   COMMERCIAL_TIME: '{{count}} commercial time record(s) were left out.',
   ASSET_ATTRIBUTE_UNDECLARED: 'An inventory attribute with no declared field was left out.',
   DOCUMENTS_COMMERCIAL: '{{count}} billing-generated or commercially linked document(s), and the content that depends on them, were left out.',
   DOCUMENTS_RESTRICTED: '{{count}} private, draft, commercial or unclassified document(s), and the content that depends on them, were left out.',
   CREDIT_HISTORY_MISSING: 'Credit allocation history is missing. Repair it at the source and export again.',
-  USAGE_HISTORY_UNSUPPORTED: '{{entity}}: the format does not carry this usage or recurring billing history. It prevents a complete transfer.',
-  RECORDS_NOT_CARRIED: '{{entity}}: not part of this export. These records stay in this workspace.',
+  USAGE_HISTORY_UNSUPPORTED: '{{entity}}: the format does not carry this usage or recurring billing history. It stays in the exported workspace.',
+  RECORDS_NOT_CARRIED: '{{entity}}: not part of this export. These records stay in the exported workspace.',
   DETAILS_NOT_CARRIED: '{{entity}}: the records travel without these details: {{fields}}.',
   PRODUCT_ARTIFACTS: 'Excluded {{count}} export or migration files.',
   MANAGED_ROLES: '{{count}} role(s) managed by the system were left out. The destination creates them when the feature that uses them is set up.',
@@ -1663,6 +1697,61 @@ const ENTITY_EXCLUSIONS = new Set(['FINANCIAL_HISTORY_UNSUPPORTED', 'USAGE_HISTO
 function exclusionSubject(name: string, translate: MigrationTranslate): string {
   const area = uncarriedArea(name);
   return area ? translate(`importExport.export.uncarriedAreas.${area.key}`, { defaultValue: area.label }) : migrationEntityLabel(name, translate);
+}
+
+/** The same name on the import's screens: a record type, or an area the format has no record type for. */
+export const tenantImportAreaLabel = exclusionSubject;
+
+/** Why a whole workspace cannot be imported, and what to do about it. */
+export const TENANT_IMPORT_BLOCKER_COPY = {
+  TENANT_SUSPENDED: 'This workspace is on hold, or another full import into it is not finished. Open that import in the list to resume or confirm it.',
+  TENANT_PRODUCT_UNSUPPORTED: 'This workspace uses AlgaDesk. A full import needs a workspace with AlgaPSA.',
+  TRANSFER_SOURCE_UNSUPPORTED: 'The package was not made by the export of an Alga workspace. Export the workspace again under Settings > Import/Export > Exports.',
+  TRANSFER_SOURCE_EQUALS_TARGET: 'The package was exported from this same workspace. Sign in to the new workspace and upload it there.',
+  TRANSFER_CAPABILITY_MISSING: 'The package was made by an older version and lacks what a full import needs. Update the exported installation, then export again.',
+  TRANSFER_DEFAULTS_MISSING: 'Billing settings of clients, locations or contacts are missing or damaged in the package. Export the workspace again.',
+  TRANSFER_PRINCIPAL_UNSUPPORTED: 'A person in the package has no supported user type, no active or inactive state, or no contact for their portal account. Correct that user in the exported workspace, then export again.',
+  TRANSFER_TAX_OWNER: 'A tax setting belongs to a billing profile or a location of another client. Correct the tax settings in the exported workspace, then export again.',
+  TRANSFER_PERIOD_INVOICE: 'Recurring billing periods and the invoices they point to do not agree. Correct them in the exported workspace, then export again.',
+  TRANSFER_PERIOD_UNSUPPORTED: 'A recurring billing period has a form this version cannot read. Update both installations to the same version, then export again.',
+  TRANSFER_USAGE_QUANTITY: 'A usage record has no valid quantity. Correct it in the exported workspace, then export again.',
+  TRANSFER_CREDIT_HISTORY: 'Credits and the invoices they were applied to do not add up. Correct the credit history in the exported workspace, then export again.',
+  TRANSFER_PRICING_MISSING: 'Prices of services on a contract are missing or damaged in the package. Export the workspace again.',
+  TRANSFER_OWNER_MISSING: '{{entity}}: some records have no client, and here every one needs one. Assign them to a client in the exported workspace, then export again.',
+  TRANSFER_ROLE_RESERVED: 'A role in the package uses a name that is reserved for the system. Rename it in the exported workspace, then export again.',
+  TRANSFER_ENTITY_UNSUPPORTED: '{{entity}}: a full import cannot take these records. Export the workspace again with this version.',
+  TRANSFER_DOMAIN_MISSING: '{{entity}}: this installation does not have this record type. Import into an installation of the same edition and version.',
+  TRANSFER_FIELDS_MISSING: 'This installation is older than the package. Update it, then check again.',
+  TRANSFER_STATEMENTS_UNREADABLE: 'The package was changed after it was exported. Upload it exactly as it was downloaded.',
+};
+
+export function tenantImportBlockerMessage(blocker: TenantImportBlocker, translate: MigrationTranslate): string {
+  // One cause, two findings: an old package is also one whose billing cannot be restored.
+  const code = blocker.code === 'TRANSFER_BILLING_NOT_APPLIED' ? 'TRANSFER_CAPABILITY_MISSING' : blocker.code;
+  if (!Object.hasOwn(TENANT_IMPORT_BLOCKER_COPY, code)) {
+    return translate('importExport.tenantImport.blockers.unknown', {
+      defaultValue: 'The package does not fit this workspace ({{code}}). Export the workspace again, and contact support if this stays.', code,
+    });
+  }
+  return translate(`importExport.tenantImport.blockers.${code}`, {
+    defaultValue: TENANT_IMPORT_BLOCKER_COPY[code as keyof typeof TENANT_IMPORT_BLOCKER_COPY],
+    entity: blocker.entity ? exclusionSubject(blocker.entity, translate) : undefined,
+  });
+}
+
+export const TENANT_IMPORT_ERROR_COPY: Record<TenantImportErrorCode, string> = {
+  PERMISSION_DENIED: 'You need permission to manage imports, users, roles and security settings to import a whole workspace.',
+  NOT_FOUND: 'This import was not found.',
+  CHANGED: 'The review changed since you opened it. Read it again, then start the import.',
+  NOT_ACCEPTED: 'Accept what will not come across before you start the import.',
+  NOT_FRESH: 'Records were made in this workspace since the review. They are listed below.',
+  NOT_READY: 'The import moved on in the meantime. Its current state is shown below.',
+  NOT_RECONCILED: 'Imported records no longer match the package, so the import cannot be confirmed. Undo the changes made to imported records since the import, then confirm again.',
+  FAILED: 'Something went wrong. Check the state shown below, then try again.',
+};
+
+export function tenantImportErrorMessage(code: TenantImportErrorCode, translate: MigrationTranslate): string {
+  return translate(`importExport.tenantImport.errors.${code}`, { defaultValue: TENANT_IMPORT_ERROR_COPY[code] });
 }
 
 function detailNames(fields: string, translate: MigrationTranslate): string {
@@ -1706,6 +1795,13 @@ export function exportExclusionDetailMessage(exclusion: TenantExportExclusion, t
   });
   // A bare count needs no copy of its own: the statement already reads as one line.
   return (exclusion.occurrences ?? 1) > 1 ? `${message} (${exclusion.occurrences})` : message;
+}
+
+/** Whether a finished export can be imported into another workspace, stated before anyone relies on it. */
+export function exportRestoreBadge(verdict: ExportRestoreVerdict['verdict'], translate: MigrationTranslate): MigrationStateBadge {
+  if (verdict === 'full') return { label: translate('importExport.export.restore.full', { defaultValue: 'Can be restored' }), variant: 'success' };
+  if (verdict === 'partial') return { label: translate('importExport.export.restore.partial', { defaultValue: 'Can be restored in part' }), variant: 'warning' };
+  return { label: translate('importExport.export.restore.none', { defaultValue: 'Cannot be restored' }), variant: 'default-muted' };
 }
 
 /** Which AMP limit an export would exceed, as a sentence the admin can act on. */

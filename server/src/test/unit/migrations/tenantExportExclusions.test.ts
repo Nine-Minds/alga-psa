@@ -105,7 +105,7 @@ describe('the sentence an admin reads', () => {
 
   it('names the area or the details left behind, never a table or a column', () => {
     const say = (code: string, entity: string, fields?: string) => exportExclusionDetailMessage({ reason: 'deferred', detail: 'server prose', code, entity, fields }, translate);
-    expect(say('RECORDS_NOT_CARRIED', 'tags')).toBe('Tags: not part of this export. These records stay in this workspace.');
+    expect(say('RECORDS_NOT_CARRIED', 'tags')).toBe('Tags: not part of this export. These records stay in the exported workspace.');
     expect(say('DETAILS_NOT_CARRIED', 'tickets', 'due_date,team')).toBe('Tickets: the records travel without these details: due date, assigned team.');
     expect(say('REFERENCE_CLEARED', 'invoice_charges', 'service_package_record_id'))
       .toBe('Invoice charges: the link to “Services” was cleared because its target is not in this export. The records themselves travel.');

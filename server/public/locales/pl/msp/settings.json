@@ -2659,12 +2659,12 @@
     "export": {
       "home": {
         "title": "Eksporty",
-        "description": "Wyeksportuj rekordy i pliki tej organizacji jako pakiet AMP, ZIP z plikami CSV lub oba formaty. Pobieranie wygasa po siedmiu dniach. Sekrety są wykluczone. Aby odtworzyć rozliczenia, dołącz pliki i poproś operatora o sprawdzenie zgodności z AMP {{version}} oraz wykluczeń przed przeniesieniem.",
+        "description": "Wyeksportuj rekordy i pliki tego obszaru roboczego jako pakiet AMP, plik ZIP z CSV lub oba. Pobieranie wygasa po siedmiu dniach. Dane poufne są wykluczone. Aby przenieść się do nowego obszaru roboczego, dołącz pliki, a potem prześlij tam pakiet AMP {{version}} w sekcji Ustawienia > Import/Eksport.",
         "activeExplanation": "Jednocześnie działa jeden eksport. Poczekaj, aż obecny się zakończy, albo go anuluj.",
         "progress": "{{entity}} · {{rows}} rekordów · {{files}} plików",
         "empty": {
           "title": "Brak eksportów",
-          "amp": "AMP to zweryfikowane archiwum rekordów i plików. Import obszaru roboczego wymaga operatora instalacji i nowego miejsca docelowego. Aby odtworzyć rozliczenia, dołącz pliki i poproś operatora o sprawdzenie zgodności z AMP {{version}} oraz wykluczeń przed przeniesieniem.",
+          "amp": "AMP to zweryfikowane archiwum rekordów i plików. Administrator może zaimportować pakiet AMP {{version}} z plikami do nowego obszaru roboczego. Eksport informuje, co zostałoby pominięte.",
           "csv": "Pakiet CSV to archiwum ZIP z jednym arkuszem kalkulacyjnym na typ rekordu, do czytania tych samych danych poza Algą.",
           "docsLink": "Przeczytaj dokumentację pakietu AMP"
         }
@@ -2706,7 +2706,7 @@
         "recordsOnlyOffer": "Wyeksportuj tylko rekordy i eksport zmieści się w limitach. Pliki zostaną wymienione jako wykluczenie, aby nic nie przepadło bez śladu.",
         "formatLabel": "Format",
         "formatBoth": "Pakiet AMP i pakiet CSV",
-        "formatHelp": "Import obszaru roboczego AMP wymaga operatora instalacji i nowego miejsca docelowego. Aby odtworzyć rozliczenia, dołącz pliki i poproś operatora o sprawdzenie zgodności z AMP {{version}} oraz wykluczeń przed przeniesieniem. CSV zawiera jeden arkusz kalkulacyjny na typ rekordu.",
+        "formatHelp": "Wybierz AMP {{version}} z plikami, aby zaimportować dane do nowego obszaru roboczego. CSV zawiera jeden arkusz na typ rekordu i nie można go ponownie zaimportować.",
         "includeFilesLabel": "Dołącz pliki",
         "includeFilesHelp": "Treść dokumentów i załączników wędruje razem z rekordami. Wyłącz tę opcję, aby wyeksportować tylko rekordy.",
         "start": "Rozpocznij eksport",
@@ -2745,14 +2745,14 @@
         "CONVERSATION_FILE_UNLINKED": "Pominięto załącznik rozmowy, którego wiadomości nie ma w tym eksporcie.",
         "CONVERSATION_FILE_UNREADABLE": "Nie udało się odczytać załącznika rozmowy albo przekroczył on limit rozmiaru.",
         "DOMAIN_NOT_PROVISIONED": "{{entity}}: ta instalacja nie ma tego typu rekordu.",
-        "FINANCIAL_HISTORY_UNSUPPORTED": "{{entity}}: format nie obejmuje tych rekordów lub danych rozliczeniowych. Uniemożliwiają one pełne przeniesienie.",
+        "FINANCIAL_HISTORY_UNSUPPORTED": "{{entity}}: format nie obejmuje tych rekordów lub danych rozliczeniowych. Pozostają w wyeksportowanym obszarze roboczym.",
         "FIELDS_NOT_PROVISIONED": "{{entity}}: ta instalacja nie przechowuje niektórych szczegółów tego typu rekordów, więc zostały pominięte.",
         "COMMERCIAL_TIME": "Pominięto {{count}} komercyjnych wpisów czasu.",
         "ASSET_ATTRIBUTE_UNDECLARED": "Pominięto atrybut inwentarza bez zadeklarowanego pola.",
         "DOCUMENTS_COMMERCIAL": "Pominięto {{count}} dokumentów wygenerowanych przez rozliczenia lub z nimi powiązanych oraz zależną od nich treść.",
         "DOCUMENTS_RESTRICTED": "Pominięto {{count}} dokumentów prywatnych, roboczych, komercyjnych lub niesklasyfikowanych oraz zależną od nich treść.",
         "CREDIT_HISTORY_MISSING": "Brakuje historii przypisania środków. Popraw dane źródłowe i ponów eksport.",
-        "USAGE_HISTORY_UNSUPPORTED": "{{entity}}: format nie obejmuje tej historii zużycia lub rozliczeń cyklicznych. Uniemożliwia ona pełne przeniesienie.",
+        "USAGE_HISTORY_UNSUPPORTED": "{{entity}}: format nie obejmuje tej historii zużycia lub rozliczeń cyklicznych. Pozostaje ona w wyeksportowanym obszarze roboczym.",
         "PRODUCT_ARTIFACTS": "Liczba wykluczonych plików eksportu lub migracji wynosi {{count}}.",
         "MANAGED_ROLES": "Liczba pominiętych ról zarządzanych przez system: {{count}}. System docelowy utworzy je po skonfigurowaniu funkcji, która ich używa.",
         "FOLDER_RULE_UNCLASSIFIED": "Pominięto regułę porządkowania treści komercyjnych lub niesklasyfikowanych.",
@@ -2761,7 +2761,7 @@
         "TEXT_SHORTENED": "{{entity}}: skrócono {{count}} wartości, które były dłuższe, niż pozwala format. Same rekordy są w eksporcie.",
         "PARENT_UNAVAILABLE": "{{entity}}: pominięto rekordy, których wymaganego rekordu nadrzędnego nie ma w tym eksporcie.",
         "REFERENCE_CLEARED": "{{entity}}: powiązanie z „{{target}}” zostało wyczyszczone, ponieważ jego celu nie ma w tym eksporcie. Same rekordy są przenoszone.",
-        "RECORDS_NOT_CARRIED": "{{entity}}: poza zakresem tego eksportu. Te rekordy pozostają w tym obszarze roboczym.",
+        "RECORDS_NOT_CARRIED": "{{entity}}: poza zakresem tego eksportu. Te rekordy pozostają w wyeksportowanym obszarze roboczym.",
         "DETAILS_NOT_CARRIED": "{{entity}}: rekordy są przenoszone bez tych danych: {{fields}}.",
         "unknown": "Ten pakiet zgłasza wykluczenie, którego ta wersja nie opisuje: {{detail}}"
       },
@@ -2872,6 +2872,15 @@
         "downloadNotReady": "Ten eksport nie jest jeszcze gotowy. Poczekaj na jego zakończenie i spróbuj ponownie.",
         "downloadUnavailable": "Ten plik nie jest już dostępny do pobrania. Uruchom nowy eksport.",
         "downloadFailed": "Nie udało się rozpocząć pobierania. Spróbuj ponownie. Jeśli problem będzie się powtarzał, skontaktuj się z administratorem."
+      },
+      "restore": {
+        "title": "Import do innego obszaru roboczego",
+        "noneText": "Ten eksport nie zawiera pakietu AMP, więc nie można go zaimportować. W tym celu uruchom eksport z pakietem AMP.",
+        "fullText": "Administrator może zaimportować pakiet AMP do nowego obszaru roboczego i odzyskać wszystko oprócz danych logowania i połączeń.",
+        "partialText": "Administrator może zaimportować pakiet AMP do nowego obszaru roboczego, ale poniższe dane zostałyby pominięte. Zachowaj ten obszar roboczy tak długo, jak go potrzebujesz.",
+        "full": "Można przywrócić",
+        "partial": "Można przywrócić częściowo",
+        "none": "Nie można przywrócić"
       }
     },
     "templates": {
@@ -2974,7 +2983,8 @@
         "snipeItRateLimited": "Snipe-IT ograniczył liczbę żądań. Poczekaj chwilę i spróbuj ponownie.",
         "snipeItPullFailed": "Nie udało się pobrać danych ze Snipe-IT. Sprawdź bazowy adres URL, połączenie i token API.",
         "recordTypeInvalid": "Wybierz typy rekordów dostępne dla tego źródła.",
-        "recordTypeRequired": "Nie można wykluczyć wymaganego typu rekordu."
+        "recordTypeRequired": "Nie można wykluczyć wymaganego typu rekordu.",
+        "tenantImportActive": "Pełny import do tego obszaru roboczego nie został zakończony. Otwórz go na liście, aby go wznowić lub potwierdzić, a potem rozpocznij inny import."
       },
       "carried": {
         "title": "Zachowana historia",
@@ -3624,7 +3634,8 @@
         "pending": "Oczekujące",
         "connecting": "Łączenie",
         "pull_review": "Gotowe do pobrania",
-        "pulling": "Pobieranie"
+        "pulling": "Pobieranie",
+        "transfer_review": "Gotowy do przeglądu"
       },
       "steps": {
         "inspect": "Sprawdź",
@@ -3692,7 +3703,7 @@
         "unsupportedFormat": "Ten pakiet używa starszego formatu AMP (zwykłego pliku SQLite, AMP 1.x), który nie jest już obsługiwany. Wyeksportuj go ponownie jako pakiet AMP 2.",
         "noImportableRecords": "Ten import nie zawierał rekordów, które można przygotować.",
         "checksumMismatch": "Zapisany pakiet zmienił się po walidacji, więc nic nie zostało przygotowane. Prześlij go ponownie.",
-        "transferHandoff": "Ten pakiet wymaga nowego miejsca docelowego. Przekaż operatorowi instalacji identyfikator zadania importu i sumę SHA-256 pakietu. Dane organizacji pozostały bez zmian.",
+        "transferHandoff": "Ten pakiet zawiera cały obszar roboczy i został przesłany, zanim można było tu importować takie pakiety. Prześlij go ponownie, aby go przejrzeć i zaimportować. Ten obszar roboczy pozostał bez zmian.",
         "stagingFailed": "Nie udało się przygotować zwalidowanego pakietu. Spróbuj ponownie.",
         "unknown": "Nie udało się przygotować tego importu.",
         "sourceAuthFailed": "System źródłowy odrzucił te dane uwierzytelniające. Sprawdź je w źródle i zapisz połączenie ponownie.",
@@ -3945,7 +3956,149 @@
         "refreshHistory": "Nie udało się odświeżyć historii importu"
       }
     },
-    "selectJobHint": "Wybierz zadanie importu, aby sprawdzić jego wyniki."
+    "selectJobHint": "Wybierz zadanie importu, aby sprawdzić jego wyniki.",
+    "tenantImport": {
+      "actions": {
+        "recheck": "Sprawdź ponownie",
+        "start": "Rozpocznij import",
+        "pause": "Wstrzymaj",
+        "resume": "Wznów import",
+        "confirm": "Potwierdź import"
+      },
+      "checking": "Pakiet jest porównywany z tym obszarem roboczym. Nic jeszcze nie zostało zaimportowane.",
+      "blocked": {
+        "title": "Tego pakietu nie można zaimportować",
+        "description": "Nic nie zostało zaimportowane, a ten obszar roboczy pozostał bez zmian."
+      },
+      "notFresh": {
+        "title": "Ten obszar roboczy zawiera już własną pracę",
+        "description": "Pełny import wykonuje się do nowego obszaru roboczego. Użytkownicy, zespoły, klienci, kontakty i usługi dodane podczas konfiguracji mogą zostać. Usuń to, co wymieniono poniżej, i sprawdź ponownie albo użyj innego nowego obszaru roboczego."
+      },
+      "review": {
+        "intro": "Ten pakiet zawiera cały obszar roboczy, wyeksportowany {{date}}. Przeczytaj, co zawiera i co w nim pominięto, a potem rozpocznij import.",
+        "gaps": "Co nie zostanie przeniesione",
+        "counts": "Co zostanie zaimportowane",
+        "people": "Osoby i dostęp",
+        "arriving": "Osoby, które pozostaną nieaktywne, dopóki ich nie aktywujesz: {{number}}.",
+        "matched": "Mają tu już konto, które pozostaje bez zmian i przejmuje ich zaimportowaną pracę: {{names}}.",
+        "activeElsewhere": "Nadal aktywne w innym obszarze roboczym. Dezaktywuj je tam, zanim aktywujesz je tutaj: {{names}}.",
+        "roles": "Te role otrzymają uprawnienia z wyeksportowanego obszaru roboczego, więc dostęp osób, które mają je tutaj, może się zmienić: {{names}}. Rola Admin może tylko zyskać uprawnienia.",
+        "duplicates": "Możliwe duplikaty",
+        "duplicatesText": "Te nazwy już tu istnieją. Oba rekordy zostaną zachowane; nic nie jest scalane na podstawie nazwy.",
+        "before": "Zanim zaczniesz",
+        "noUndo": "Importu nie można cofnąć. Jeśli się zatrzyma, możesz go wznowić i nic nie zostanie zaimportowane dwa razy.",
+        "hold": "Od rozpoczęcia do potwierdzenia wyniku ten obszar roboczy nie wysyła wiadomości e-mail i nie uruchamia zaplanowanych zadań, kluczy API ani webhooków. Wszystkie zalogowane osoby widzą komunikat.",
+        "ownCompany": "Firma, do której należy wyeksportowany obszar roboczy, pojawi się jako zwykły klient. Rekord Twojej firmy pozostanie.",
+        "accept": "Wiem, co nie zostanie przeniesione, i akceptuję to. Import pozostanie oznaczony jako częściowy."
+      },
+      "running": "Trwa importowanie rekordów. Możesz opuścić tę stronę; import będzie trwał. Nie twórz ani nie zmieniaj rekordów, dopóki nie zostanie potwierdzony.",
+      "stopped": "Import zatrzymał się przed zakończeniem. To, co już zaimportowano, zostało zachowane. Wznów go: będzie kontynuowany od miejsca zatrzymania i nic nie zostanie zaimportowane dwa razy.",
+      "confirm": {
+        "intro": "Rekordy z pakietu porównano z tym obszarem roboczym; ich liczba, kwoty i powiązania są zgodne. Przejrzyj wynik, a potem go potwierdź, aby otworzyć obszar roboczy do normalnego użytku.",
+        "made": "Utworzone tutaj w trakcie importu",
+        "madeText": "Te rekordy nie pochodzą z pakietu. Zostają zachowane.",
+        "gaps": "Czego nie przeniesiono",
+        "acceptedBy": "Zaakceptowane przez {{name}} dnia {{date}}.",
+        "counts": "Co zaimportowano",
+        "kept": "Zachowane sprzed importu"
+      },
+      "finished": {
+        "partial": "Ten obszar roboczy zaimportowano częściowo. Poniżej wymieniono to, co pominięto.",
+        "complete": "Zaimportowano wszystko z wyeksportowanego obszaru roboczego.",
+        "confirmedBy": "Potwierdzone przez {{name}} dnia {{date}}."
+      },
+      "startDialog": {
+        "title": "Zaimportować ten obszar roboczy?",
+        "message": "Rekordy zostaną dodane do obszaru roboczego, w którym jesteś zalogowany. Tej operacji nie można cofnąć."
+      },
+      "pauseDialog": {
+        "title": "Wstrzymać import?",
+        "message": "Zatrzyma się po bieżących rekordach. Obszar roboczy pozostanie wstrzymany, dopóki nie wznowisz i nie potwierdzisz importu."
+      },
+      "gaps": {
+        "money": "Rozliczenia i pieniądze: sprawdź to przed wysłaniem następnej faktury",
+        "files": "Pliki",
+        "records": "Inne rekordy i szczegóły",
+        "unknown": "Podane także przez pakiet, jego własnymi słowami"
+      },
+      "progress": {
+        "records": "Rekordy",
+        "done": "Gotowe",
+        "total": "W pakiecie"
+      },
+      "money": {
+        "total": "Zafakturowano",
+        "tax": "W tym podatek",
+        "paid": "Zapłacono",
+        "credit": "Zastosowane środki kredytowe",
+        "outstanding": "Do zapłaty",
+        "title": "Sumy faktur, zgodne z pakietem",
+        "currency": "Waluta"
+      },
+      "adjustments": {
+        "title": "Zmienione, aby pasowało do tego obszaru roboczego",
+        "clients": "Klienci, których nazwa jest tu już zajęta, zostali zaimportowani z dopiskiem „(imported)”: {{names}}.",
+        "emails": "Adresy e-mail używane tu już przez inny kontakt pominięto w zaimportowanym kontakcie: {{names}}.",
+        "access": "Uprawnienia i przypisania ról, które nie mają tu zastosowania lub zmieniłyby istniejące konto, nie zostały przejęte: {{number}}."
+      },
+      "next": {
+        "title": "Co dalej",
+        "users": "Aktywuj potrzebne osoby",
+        "usersText": "({{number}} dodano jako nieaktywne; aktywny użytkownik zajmuje licencję)",
+        "usersElsewhere": "Najpierw dezaktywuj te osoby w ich drugim obszarze roboczym: {{names}}.",
+        "integrations": "Połącz ponownie pocztę e-mail, kalendarz i inne integracje",
+        "workflows": "Sprawdź zaimportowane workflow i wznów te, których potrzebujesz",
+        "billing": "Sprawdź rozliczenia, a potem włącz ponownie automatyczne fakturowanie dla każdego klienta"
+      },
+      "banner": {
+        "message": "Trwa tu import danych z innego obszaru roboczego. Dopóki administrator go nie potwierdzi, nie twórz ani nie zmieniaj rekordów. Wiadomości e-mail, zaplanowane zadania, klucze API i webhooki są wyłączone.",
+        "open": "Otwórz import"
+      },
+      "blockers": {
+        "unknown": "Pakiet nie pasuje do tego obszaru roboczego ({{code}}). Wyeksportuj obszar roboczy ponownie, a jeśli problem nie zniknie, skontaktuj się z pomocą techniczną.",
+        "TENANT_SUSPENDED": "Ten obszar roboczy jest wstrzymany lub inny pełny import nie został zakończony. Otwórz ten import na liście, aby go wznowić lub potwierdzić.",
+        "TENANT_PRODUCT_UNSUPPORTED": "Ten obszar roboczy używa AlgaDesk. Pełny import wymaga obszaru roboczego z AlgaPSA.",
+        "TRANSFER_SOURCE_UNSUPPORTED": "Pakiet nie pochodzi z eksportu obszaru roboczego Alga. Wyeksportuj obszar roboczy ponownie w sekcji Ustawienia > Import/Eksport > Eksporty.",
+        "TRANSFER_SOURCE_EQUALS_TARGET": "Pakiet wyeksportowano z tego samego obszaru roboczego. Zaloguj się do nowego obszaru roboczego i prześlij go tam.",
+        "TRANSFER_CAPABILITY_MISSING": "Pakiet utworzono w starszej wersji i brakuje w nim danych potrzebnych do pełnego importu. Zaktualizuj eksportowaną instalację, a potem wyeksportuj ponownie.",
+        "TRANSFER_DEFAULTS_MISSING": "W pakiecie brakuje ustawień rozliczeń klientów, lokalizacji lub kontaktów albo są one uszkodzone. Wyeksportuj obszar roboczy ponownie.",
+        "TRANSFER_PRINCIPAL_UNSUPPORTED": "Osoba w pakiecie nie ma obsługiwanego typu użytkownika, stanu aktywności lub kontaktu dla konta w portalu. Popraw tego użytkownika w wyeksportowanym obszarze roboczym, a potem wyeksportuj ponownie.",
+        "TRANSFER_TAX_OWNER": "Ustawienie podatkowe należy do profilu rozliczeniowego lub lokalizacji innego klienta. Popraw ustawienia podatkowe w wyeksportowanym obszarze roboczym, a potem wyeksportuj ponownie.",
+        "TRANSFER_PERIOD_INVOICE": "Cykliczne okresy rozliczeniowe i powiązane z nimi faktury nie są zgodne. Popraw je w wyeksportowanym obszarze roboczym, a potem wyeksportuj ponownie.",
+        "TRANSFER_PERIOD_UNSUPPORTED": "Cykliczny okres rozliczeniowy ma postać, której ta wersja nie odczytuje. Zaktualizuj obie instalacje do tej samej wersji, a potem wyeksportuj ponownie.",
+        "TRANSFER_USAGE_QUANTITY": "Rekord zużycia nie ma prawidłowej ilości. Popraw go w wyeksportowanym obszarze roboczym, a potem wyeksportuj ponownie.",
+        "TRANSFER_CREDIT_HISTORY": "Środki kredytowe i faktury, do których je zastosowano, nie zgadzają się. Popraw historię środków kredytowych w wyeksportowanym obszarze roboczym, a potem wyeksportuj ponownie.",
+        "TRANSFER_PRICING_MISSING": "W pakiecie brakuje cen usług z umowy albo są one uszkodzone. Wyeksportuj obszar roboczy ponownie.",
+        "TRANSFER_OWNER_MISSING": "{{entity}}: niektóre rekordy nie mają klienta, a tutaj każdy musi go mieć. Przypisz je do klienta w wyeksportowanym obszarze roboczym, a potem wyeksportuj ponownie.",
+        "TRANSFER_ROLE_RESERVED": "Rola w pakiecie używa nazwy zastrzeżonej dla systemu. Zmień jej nazwę w wyeksportowanym obszarze roboczym, a potem wyeksportuj ponownie.",
+        "TRANSFER_ENTITY_UNSUPPORTED": "{{entity}}: pełny import nie obejmuje tych rekordów. Wyeksportuj obszar roboczy ponownie w tej wersji.",
+        "TRANSFER_DOMAIN_MISSING": "{{entity}}: ta instalacja nie ma tego typu rekordu. Zaimportuj do instalacji o tej samej edycji i wersji.",
+        "TRANSFER_FIELDS_MISSING": "Ta instalacja jest starsza niż pakiet. Zaktualizuj ją, a potem sprawdź ponownie.",
+        "TRANSFER_STATEMENTS_UNREADABLE": "Pakiet zmieniono po eksporcie. Prześlij go dokładnie w takiej postaci, w jakiej został pobrany."
+      },
+      "errors": {
+        "PERMISSION_DENIED": "Aby zaimportować cały obszar roboczy, potrzebujesz uprawnień do zarządzania importami, użytkownikami, rolami i ustawieniami zabezpieczeń.",
+        "NOT_FOUND": "Nie znaleziono tego importu.",
+        "CHANGED": "Przegląd zmienił się od czasu jego otwarcia. Przeczytaj go ponownie, a potem rozpocznij import.",
+        "NOT_ACCEPTED": "Zanim rozpoczniesz import, zaakceptuj to, co nie zostanie przeniesione.",
+        "NOT_FRESH": "Od czasu przeglądu w tym obszarze roboczym utworzono rekordy. Wymieniono je poniżej.",
+        "NOT_READY": "Import w międzyczasie postąpił. Jego bieżący stan widać poniżej.",
+        "NOT_RECONCILED": "Zaimportowane rekordy nie są już zgodne z pakietem, więc importu nie można potwierdzić. Cofnij zmiany wprowadzone w zaimportowanych rekordach, a potem potwierdź ponownie.",
+        "FAILED": "Coś poszło nie tak. Sprawdź stan poniżej, a potem spróbuj ponownie."
+      },
+      "stages": {
+        "checking": "Sprawdzanie",
+        "review": "Gotowy do przeglądu",
+        "not_fresh": "Obszar roboczy w użyciu",
+        "blocked": "Nie można zaimportować",
+        "failed": "Niepowodzenie",
+        "running": "Importowanie",
+        "stopped": "Zatrzymany",
+        "confirm": "Czeka na Twoje potwierdzenie",
+        "partial": "Zaimportowany częściowo",
+        "complete": "Zaimportowany"
+      }
+    }
   },
   "email": {
     "title": "Konfiguracja e-mail",

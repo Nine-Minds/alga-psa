@@ -2649,12 +2649,12 @@
     "export": {
       "home": {
         "title": "Exportations",
-        "description": "Exportez les enregistrements et fichiers de ce locataire sous forme de paquet AMP, de ZIP CSV ou des deux. Les téléchargements expirent après sept jours. Les secrets sont exclus. Pour restaurer la facturation, incluez les fichiers et demandez à l’opérateur de vérifier la compatibilité AMP {{version}} et les exclusions avant le transfert.",
+        "description": "Exportez les enregistrements et les fichiers de cet espace de travail sous forme de paquet AMP, de ZIP CSV ou des deux. Les téléchargements expirent après sept jours. Les secrets sont exclus. Pour passer à un nouvel espace de travail, incluez les fichiers, puis importez-y le paquet AMP {{version}} sous Paramètres > Importation/Exportation.",
         "activeExplanation": "Une seule exportation s’exécute à la fois. Attendez la fin de l’actuelle ou annulez-la.",
         "progress": "{{entity}} · {{rows}} enregistrements · {{files}} fichiers",
         "empty": {
           "title": "Aucune exportation pour le moment",
-          "amp": "AMP est une archive validée des enregistrements et fichiers. L’import d’un espace de travail nécessite un opérateur de l’installation et une nouvelle destination. Pour restaurer la facturation, incluez les fichiers et demandez à l’opérateur de vérifier la compatibilité AMP {{version}} et les exclusions avant le transfert.",
+          "amp": "AMP est une archive validée d’enregistrements et de fichiers. Un administrateur peut importer un paquet AMP {{version}} avec fichiers dans un nouvel espace de travail. L’export indique ce qui resterait derrière.",
           "csv": "Un paquet CSV est un ZIP contenant un tableur par type d’enregistrement, pour lire les mêmes données hors d’Alga.",
           "docsLink": "Lire la référence du paquet AMP"
         }
@@ -2696,7 +2696,7 @@
         "recordsOnlyOffer": "Exportez uniquement les enregistrements et l’exportation tiendra. Les fichiers sont énumérés comme exclusion afin que rien ne soit perdu en silence.",
         "formatLabel": "Format",
         "formatBoth": "Paquet AMP et paquet CSV",
-        "formatHelp": "L’import d’un espace de travail AMP nécessite un opérateur de l’installation et une nouvelle destination. Pour restaurer la facturation, incluez les fichiers et demandez à l’opérateur de vérifier la compatibilité AMP {{version}} et les exclusions avant le transfert. CSV fournit un tableur par type d’enregistrement.",
+        "formatHelp": "Choisissez AMP {{version}} avec fichiers pour importer les données dans un nouvel espace de travail. CSV fournit une feuille de calcul par type d’enregistrement et ne peut pas être réimporté.",
         "includeFilesLabel": "Inclure les fichiers",
         "includeFilesHelp": "Le contenu des documents et des pièces jointes accompagne les enregistrements. Désactivez cette option pour une exportation limitée aux enregistrements.",
         "start": "Lancer l’exportation",
@@ -2735,14 +2735,14 @@
         "CONVERSATION_FILE_UNLINKED": "Une pièce jointe de conversation dont le message ne figure pas dans cet export a été laissée de côté.",
         "CONVERSATION_FILE_UNREADABLE": "Une pièce jointe de conversation était illisible ou dépassait une limite de taille.",
         "DOMAIN_NOT_PROVISIONED": "{{entity}} : cette installation ne dispose pas de ce type d’enregistrement.",
-        "FINANCIAL_HISTORY_UNSUPPORTED": "{{entity}} : le format ne transporte pas ces enregistrements ou informations de facturation. Ils empêchent un transfert complet.",
+        "FINANCIAL_HISTORY_UNSUPPORTED": "{{entity}} : le format ne transporte pas ces enregistrements ou informations de facturation. Ils restent dans l’espace de travail exporté.",
         "FIELDS_NOT_PROVISIONED": "{{entity}} : cette installation n’enregistre pas certains détails de ce type d’enregistrement ; ils ont été omis.",
         "COMMERCIAL_TIME": "{{count}} entrées de temps commerciales ont été laissées de côté.",
         "ASSET_ATTRIBUTE_UNDECLARED": "Un attribut d’inventaire sans champ déclaré a été laissé de côté.",
         "DOCUMENTS_COMMERCIAL": "{{count}} documents issus de la facturation ou liés au commerce, ainsi que le contenu qui en dépend, ont été laissés de côté.",
         "DOCUMENTS_RESTRICTED": "{{count}} documents privés, en brouillon, commerciaux ou non classés, ainsi que le contenu qui en dépend, ont été laissés de côté.",
         "CREDIT_HISTORY_MISSING": "L’historique d’affectation des avoirs est absent. Corrigez les données sources et relancez l’exportation.",
-        "USAGE_HISTORY_UNSUPPORTED": "{{entity}} : le format ne transporte pas cet historique de consommation ou de facturation récurrente. Il empêche un transfert complet.",
+        "USAGE_HISTORY_UNSUPPORTED": "{{entity}} : le format ne transporte pas cet historique de consommation ou de facturation récurrente. Il reste dans l’espace de travail exporté.",
         "PRODUCT_ARTIFACTS": "{{count}} fichiers d’exportation ou de migration exclus.",
         "MANAGED_ROLES": "{{count}} rôle(s) géré(s) par le système ont été omis. La destination les crée lorsque la fonction qui les utilise est configurée.",
         "FOLDER_RULE_UNCLASSIFIED": "Une règle de classement pour du contenu commercial ou non classé a été laissée de côté.",
@@ -2751,7 +2751,7 @@
         "TEXT_SHORTENED": "{{entity}} : {{count}} valeur(s) dépassaient la longueur admise par le format et ont été raccourcies. Les enregistrements eux-mêmes sont inclus.",
         "PARENT_UNAVAILABLE": "{{entity}} : les enregistrements dont l’enregistrement parent obligatoire ne figure pas dans cet export ont été laissés de côté.",
         "REFERENCE_CLEARED": "{{entity}} : le lien vers « {{target}} » a été effacé car sa cible ne figure pas dans cet export. Les enregistrements eux-mêmes voyagent.",
-        "RECORDS_NOT_CARRIED": "{{entity}} : ne fait pas partie de cet export. Ces enregistrements restent dans cet espace de travail.",
+        "RECORDS_NOT_CARRIED": "{{entity}} : ne fait pas partie de cet export. Ces enregistrements restent dans l’espace de travail exporté.",
         "DETAILS_NOT_CARRIED": "{{entity}} : les enregistrements sont exportés sans ces informations : {{fields}}.",
         "unknown": "Ce paquet signale une exclusion que cette version ne décrit pas : {{detail}}"
       },
@@ -2862,6 +2862,15 @@
         "downloadNotReady": "Cette exportation n’est pas encore prête. Attendez qu’elle se termine, puis réessayez.",
         "downloadUnavailable": "Ce téléchargement n’est plus disponible. Lancez une nouvelle exportation.",
         "downloadFailed": "Le téléchargement n’a pas pu démarrer. Réessayez. Si le problème persiste, contactez votre administrateur."
+      },
+      "restore": {
+        "title": "Importer dans un autre espace de travail",
+        "noneText": "Cet export ne contient pas de paquet AMP et ne peut donc pas être réimporté. Lancez pour cela un export avec un paquet AMP.",
+        "fullText": "Un administrateur peut importer le paquet AMP dans un nouvel espace de travail et tout récupérer, sauf les identifiants et les connexions.",
+        "partialText": "Un administrateur peut importer le paquet AMP dans un nouvel espace de travail, mais les éléments suivants resteraient derrière. Conservez cet espace de travail aussi longtemps que vous en avez besoin.",
+        "full": "Peut être restauré",
+        "partial": "Peut être restauré en partie",
+        "none": "Ne peut pas être restauré"
       }
     },
     "templates": {
@@ -2964,7 +2973,8 @@
         "snipeItRateLimited": "Snipe-IT a limité la fréquence des requêtes. Patientez un instant puis réessayez.",
         "snipeItPullFailed": "Impossible de récupérer les données depuis Snipe-IT. Vérifiez l'URL de base, la connectivité et le jeton API.",
         "recordTypeInvalid": "Sélectionnez les types d’enregistrements disponibles pour cette source.",
-        "recordTypeRequired": "Un type d’enregistrement obligatoire ne peut pas être exclu."
+        "recordTypeRequired": "Un type d’enregistrement obligatoire ne peut pas être exclu.",
+        "tenantImportActive": "Une importation complète dans cet espace de travail n’est pas terminée. Ouvrez-la dans la liste pour la reprendre ou la confirmer, puis lancez une autre importation."
       },
       "carried": {
         "title": "Historique conservé",
@@ -3606,7 +3616,8 @@
         "pending": "En attente",
         "connecting": "Connexion en cours",
         "pull_review": "Prêt à récupérer",
-        "pulling": "Récupération en cours"
+        "pulling": "Récupération en cours",
+        "transfer_review": "Prêt à vérifier"
       },
       "steps": {
         "inspect": "Inspecter",
@@ -3674,7 +3685,7 @@
         "unsupportedFormat": "Ce paquet utilise un ancien format AMP (un simple fichier SQLite, AMP 1.x) qui n’est plus pris en charge. Exportez-le à nouveau au format AMP 2.",
         "noImportableRecords": "Cet import ne contenait aucun enregistrement exploitable.",
         "checksumMismatch": "Le paquet stocké a changé après sa validation ; rien n’a été préparé. Renvoyez-le.",
-        "transferHandoff": "Ce paquet nécessite une nouvelle destination. Transmettez à l’opérateur de l’installation l’identifiant de la tâche d’importation et le SHA-256 du paquet. Ce locataire reste inchangé.",
+        "transferHandoff": "Ce paquet contient un espace de travail entier et a été téléversé avant que de tels paquets puissent être importés ici. Téléversez-le à nouveau pour le vérifier et l’importer. Cet espace de travail reste inchangé.",
         "stagingFailed": "Le paquet validé n’a pas pu être préparé. Veuillez réessayer.",
         "unknown": "Cet import n’a pas pu être préparé.",
         "sourceAuthFailed": "Le système source a refusé ces identifiants. Vérifiez-les dans la source, puis enregistrez à nouveau la connexion.",
@@ -3927,7 +3938,149 @@
         "refreshHistory": "Échec de l'actualisation de l'historique d'importation"
       }
     },
-    "selectJobHint": "Sélectionnez une tâche en arrière-plan d'importation pour examiner ses résultats."
+    "selectJobHint": "Sélectionnez une tâche en arrière-plan d'importation pour examiner ses résultats.",
+    "tenantImport": {
+      "actions": {
+        "recheck": "Vérifier à nouveau",
+        "start": "Lancer l’importation",
+        "pause": "Suspendre",
+        "resume": "Reprendre l’importation",
+        "confirm": "Confirmer l’importation"
+      },
+      "checking": "Le paquet est comparé à cet espace de travail. Rien n’est encore importé.",
+      "blocked": {
+        "title": "Ce paquet ne peut pas être importé",
+        "description": "Rien n’a été importé et cet espace de travail est inchangé."
+      },
+      "notFresh": {
+        "title": "Cet espace de travail contient déjà son propre travail",
+        "description": "Une importation complète se fait dans un nouvel espace de travail. Les utilisateurs, équipes, clients, contacts et services créés pendant la configuration peuvent rester. Supprimez ce qui est indiqué ici et vérifiez à nouveau, ou utilisez un autre nouvel espace de travail."
+      },
+      "review": {
+        "intro": "Ce paquet contient un espace de travail entier, exporté le {{date}}. Lisez ce qu’il contient et ce qui reste derrière, puis lancez l’importation.",
+        "gaps": "Ce qui ne sera pas repris",
+        "counts": "Ce qui sera importé",
+        "people": "Personnes et accès",
+        "arriving": "Personnes qui arrivent inactives, jusqu’à ce que vous les activiez : {{number}}.",
+        "matched": "Ont déjà un compte ici, qui reste tel quel et reprend leur travail importé : {{names}}.",
+        "activeElsewhere": "Encore actives dans un autre espace de travail. Désactivez-les là-bas avant de les activer ici : {{names}}.",
+        "roles": "Ces rôles prennent les autorisations qu’ils avaient dans l’espace de travail exporté ; l’accès des personnes qui les ont ici peut donc changer : {{names}}. Le rôle Admin ne fait que gagner des autorisations.",
+        "duplicates": "Doublons possibles",
+        "duplicatesText": "Ces noms existent déjà ici. Les deux enregistrements sont conservés ; rien n’est fusionné d’après le nom.",
+        "before": "Avant de commencer",
+        "noUndo": "Une importation ne peut pas être annulée. Si elle s’arrête, vous la reprenez et rien n’est importé deux fois.",
+        "hold": "Du lancement jusqu’à votre confirmation du résultat, aucun e-mail n’est envoyé d’ici, et les tâches planifiées, clés API et webhooks ne fonctionnent pas. Toutes les personnes connectées voient un avis.",
+        "ownCompany": "L’entreprise propriétaire de l’espace de travail exporté arrive comme un client ordinaire. La fiche de votre propre entreprise reste.",
+        "accept": "J’ai lu ce qui ne sera pas repris et j’accepte de m’en passer. L’importation restera marquée comme partielle."
+      },
+      "running": "Les enregistrements sont en cours d’importation. Vous pouvez quitter cette page ; l’importation continue. Veuillez ne pas créer ni modifier d’enregistrements avant sa confirmation.",
+      "stopped": "L’importation s’est arrêtée avant la fin. Ce qui a été importé est conservé. Reprenez-la : elle continue là où elle s’est arrêtée et rien n’est importé deux fois.",
+      "confirm": {
+        "intro": "Les enregistrements du paquet ont été comparés à cet espace de travail ; leurs nombres, montants et liens concordent. Parcourez le résultat, puis confirmez-le pour ouvrir l’espace de travail à l’utilisation normale.",
+        "made": "Créé ici pendant l’importation",
+        "madeText": "Ces enregistrements ne viennent pas du paquet. Ils sont conservés.",
+        "gaps": "Ce qui n’a pas été repris",
+        "acceptedBy": "Accepté par {{name}} le {{date}}.",
+        "counts": "Ce qui a été importé",
+        "kept": "Conservé d’avant l’importation"
+      },
+      "finished": {
+        "partial": "Cet espace de travail a été importé en partie. Ce qui est resté derrière est indiqué ci-dessous.",
+        "complete": "Tout le contenu de l’espace de travail exporté a été importé.",
+        "confirmedBy": "Confirmé par {{name}} le {{date}}."
+      },
+      "startDialog": {
+        "title": "Importer cet espace de travail ?",
+        "message": "Les enregistrements sont ajoutés à l’espace de travail auquel vous êtes connecté. Cette action est irréversible."
+      },
+      "pauseDialog": {
+        "title": "Suspendre l’importation ?",
+        "message": "Elle s’arrête après les enregistrements en cours. L’espace de travail reste en attente jusqu’à ce que vous repreniez et confirmiez l’importation."
+      },
+      "gaps": {
+        "money": "Facturation et argent : vérifiez ces points avant d’envoyer la prochaine facture",
+        "files": "Fichiers",
+        "records": "Autres enregistrements et détails",
+        "unknown": "Également indiqué par le paquet, dans ses propres termes"
+      },
+      "progress": {
+        "records": "Enregistrements",
+        "done": "Terminé",
+        "total": "Dans le paquet"
+      },
+      "money": {
+        "total": "Facturé",
+        "tax": "Dont taxes",
+        "paid": "Payé",
+        "credit": "Crédit appliqué",
+        "outstanding": "Restant dû",
+        "title": "Totaux des factures, égaux à ceux du paquet",
+        "currency": "Devise"
+      },
+      "adjustments": {
+        "title": "Modifié pour s’adapter à cet espace de travail",
+        "clients": "Les clients dont le nom est déjà pris ici ont été importés avec « (imported) » à la suite : {{names}}.",
+        "emails": "Les adresses e-mail déjà utilisées ici par un autre contact ont été omises du contact importé : {{names}}.",
+        "access": "Les autorisations et attributions de rôles qui ne s’appliquent pas ici, ou qui auraient modifié un compte existant, n’ont pas été reprises : {{number}}."
+      },
+      "next": {
+        "title": "Étapes suivantes",
+        "users": "Activez les personnes dont vous avez besoin",
+        "usersText": "({{number}} sont arrivées inactives ; un utilisateur actif occupe une licence)",
+        "usersElsewhere": "Désactivez d’abord ces personnes dans leur autre espace de travail : {{names}}.",
+        "integrations": "Reconnectez l’e-mail, le calendrier et les autres intégrations",
+        "workflows": "Vérifiez les workflows importés et reprenez ceux dont vous avez besoin",
+        "billing": "Vérifiez la facturation, puis réactivez la facturation automatique pour chaque client"
+      },
+      "banner": {
+        "message": "Des données venues d’ailleurs sont en cours d’importation ici. Veuillez ne pas créer ni modifier d’enregistrements avant qu’un administrateur ne confirme l’importation. Les e-mails, les tâches planifiées, les clés API et les webhooks sont désactivés.",
+        "open": "Ouvrir l’importation"
+      },
+      "blockers": {
+        "unknown": "Le paquet ne convient pas à cet espace de travail ({{code}}). Exportez à nouveau l’espace de travail et contactez le support si le problème persiste.",
+        "TENANT_SUSPENDED": "Cet espace de travail est en attente, ou une autre importation complète n’y est pas terminée. Ouvrez cette importation dans la liste pour la reprendre ou la confirmer.",
+        "TENANT_PRODUCT_UNSUPPORTED": "Cet espace de travail utilise AlgaDesk. Une importation complète nécessite un espace de travail avec AlgaPSA.",
+        "TRANSFER_SOURCE_UNSUPPORTED": "Le paquet ne provient pas de l’export d’un espace de travail Alga. Exportez à nouveau l’espace de travail sous Paramètres > Importation/Exportation > Exports.",
+        "TRANSFER_SOURCE_EQUALS_TARGET": "Le paquet a été exporté depuis ce même espace de travail. Connectez-vous au nouvel espace de travail et importez-le là-bas.",
+        "TRANSFER_CAPABILITY_MISSING": "Le paquet a été créé par une version plus ancienne et il lui manque ce dont une importation complète a besoin. Mettez à jour l’installation exportée, puis exportez à nouveau.",
+        "TRANSFER_DEFAULTS_MISSING": "Des paramètres de facturation de clients, de sites ou de contacts manquent dans le paquet ou sont endommagés. Exportez à nouveau l’espace de travail.",
+        "TRANSFER_PRINCIPAL_UNSUPPORTED": "Une personne du paquet n’a pas de type d’utilisateur pris en charge, pas d’état d’activité ou pas de contact pour son compte de portail. Corrigez cet utilisateur dans l’espace de travail exporté, puis exportez à nouveau.",
+        "TRANSFER_TAX_OWNER": "Un paramètre de taxe appartient au profil de facturation ou au site d’un autre client. Corrigez les paramètres de taxe dans l’espace de travail exporté, puis exportez à nouveau.",
+        "TRANSFER_PERIOD_INVOICE": "Les périodes de facturation récurrente et leurs factures ne concordent pas. Corrigez-les dans l’espace de travail exporté, puis exportez à nouveau.",
+        "TRANSFER_PERIOD_UNSUPPORTED": "Une période de facturation récurrente a une forme que cette version ne peut pas lire. Mettez les deux installations à la même version, puis exportez à nouveau.",
+        "TRANSFER_USAGE_QUANTITY": "Un enregistrement de consommation n’a pas de quantité valide. Corrigez-le dans l’espace de travail exporté, puis exportez à nouveau.",
+        "TRANSFER_CREDIT_HISTORY": "Les crédits et les factures auxquelles ils ont été appliqués ne concordent pas. Corrigez l’historique des crédits dans l’espace de travail exporté, puis exportez à nouveau.",
+        "TRANSFER_PRICING_MISSING": "Des prix de services d’un contrat manquent dans le paquet ou sont endommagés. Exportez à nouveau l’espace de travail.",
+        "TRANSFER_OWNER_MISSING": "{{entity}} : certains enregistrements n’ont pas de client, or chacun en a besoin ici. Attribuez-les à un client dans l’espace de travail exporté, puis exportez à nouveau.",
+        "TRANSFER_ROLE_RESERVED": "Un rôle du paquet utilise un nom réservé au système. Renommez-le dans l’espace de travail exporté, puis exportez à nouveau.",
+        "TRANSFER_ENTITY_UNSUPPORTED": "{{entity}} : une importation complète ne peut pas reprendre ces enregistrements. Exportez à nouveau l’espace de travail avec cette version.",
+        "TRANSFER_DOMAIN_MISSING": "{{entity}} : cette installation n’a pas ce type d’enregistrement. Importez dans une installation de la même édition et de la même version.",
+        "TRANSFER_FIELDS_MISSING": "Cette installation est plus ancienne que le paquet. Mettez-la à jour, puis vérifiez à nouveau.",
+        "TRANSFER_STATEMENTS_UNREADABLE": "Le paquet a été modifié après son export. Importez-le exactement tel qu’il a été téléchargé."
+      },
+      "errors": {
+        "PERMISSION_DENIED": "Vous devez avoir l’autorisation de gérer les importations, les utilisateurs, les rôles et les paramètres de sécurité pour importer un espace de travail entier.",
+        "NOT_FOUND": "Cette importation est introuvable.",
+        "CHANGED": "La vérification a changé depuis que vous l’avez ouverte. Relisez-la, puis lancez l’importation.",
+        "NOT_ACCEPTED": "Acceptez ce qui ne sera pas repris avant de lancer l’importation.",
+        "NOT_FRESH": "Des enregistrements ont été créés dans cet espace de travail depuis la vérification. Ils sont indiqués ci-dessous.",
+        "NOT_READY": "L’importation a avancé entre-temps. Son état actuel est indiqué ci-dessous.",
+        "NOT_RECONCILED": "Des enregistrements importés ne correspondent plus au paquet ; l’importation ne peut donc pas être confirmée. Annulez les modifications apportées aux enregistrements importés, puis confirmez à nouveau.",
+        "FAILED": "Une erreur s’est produite. Vérifiez l’état indiqué ci-dessous, puis réessayez."
+      },
+      "stages": {
+        "checking": "Vérification",
+        "review": "Prêt à vérifier",
+        "not_fresh": "Espace de travail utilisé",
+        "blocked": "Ne peut pas être importé",
+        "failed": "Échec",
+        "running": "Importation en cours",
+        "stopped": "Arrêté",
+        "confirm": "En attente de votre confirmation",
+        "partial": "Importé en partie",
+        "complete": "Importé"
+      }
+    }
   },
   "email": {
     "title": "Configuration des courriels",

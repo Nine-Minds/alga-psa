@@ -1,0 +1,126 @@
+/** @vitest-environment jsdom */
+import React from 'react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { MigrationJobDetails, TenantImportReport, TenantImportReview, TenantImportStage, TransferGap } from '@/lib/migrations/types';
+import type { TenantImportView } from '@/lib/migrations/tenantImportActions';
+
+const actions = vi.hoisted(() => ({
+  getTenantImport: vi.fn(), startTenantImport: vi.fn(), recheckTenantImport: vi.fn(), resumeTenantImport: vi.fn(), confirmTenantImport: vi.fn(), getTenantImportMode: vi.fn(),
+}));
+vi.mock('@/lib/migrations/tenantImportActions', () => actions);
+vi.mock('@/lib/migrations/tenantImportMode', () => ({ getTenantImportMode: actions.getTenantImportMode }));
+vi.mock('@/lib/migrations/migrationActions', () => ({ cancelMigrationJob: vi.fn() }));
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
+vi.mock('next/link', () => ({ default: ({ children, ...props }: React.AnchorHTMLAttributes<HTMLAnchorElement>) => <a {...props}>{children}</a> }));
+const t = (key: string, options?: { defaultValue: string; [name: string]: unknown }) =>
+  (options?.defaultValue ?? key).replace(/\{\{(\w+)\}\}/g, (_match, name) => String(options?.[name] ?? ''));
+const translation = { t, i18n: { language: 'en' } };
+vi.mock('@alga-psa/ui/lib/i18n/client', () => ({ useTranslation: () => translation }));
+
+import TenantImportPanel from '@/components/settings/migrations/TenantImportPanel';
+import TenantImportBanner from '@/components/settings/migrations/TenantImportBanner';
+import { TENANT_IMPORT_BLOCKER_COPY, tenantImportBlockerMessage } from '@/components/settings/migrations/migrationUi';
+
+const gaps: TransferGap[] = [
+  { category: 'money', code: 'FINANCIAL_HISTORY_UNSUPPORTED', entity: 'purchasing', reason: 'deferred', detail: 'server prose' },
+  { category: 'files', code: 'FILE_UNREADABLE', reason: 'attachment_unreadable', detail: 'server prose', occurrences: 2, names: ['photo.png', 'scan.pdf'] },
+  { category: 'unknown', reason: 'deferred', detail: 'In the words of the package' },
+];
+const review = (over: Partial<TenantImportReview> = {}): TenantImportReview => ({
+  state: 'ready', digest: 'a', packageId: 'p', exportedAt: '2026-12-20T10:00:00.000Z', fingerprint: 'print', counts: { tickets: 12 }, gaps, blockers: [], found: [],
+  people: { arriving: 4, matched: ['kim@example.test'], activeElsewhere: ['robin@example.test'] },
+  duplicates: [{ area: 'organizations', count: 1, names: ['Acme'] }], rolesChanging: ['Technician'], ...over,
+});
+const report: TenantImportReport = {
+  sha256: 'a', packageId: 'p', counts: { tickets: 12 }, currencies: { USD: { total: '10500', tax: '500', paid: '3500', appliedCredit: '1000', outstanding: '6000' } },
+  partial: true, gaps, acceptedBy: 'u', acceptedAt: '2026-12-21T10:00:00.000Z', adjustments: { CLIENT_RENAMED: ['Acme'] }, kept: [],
+  made: [{ area: 'tickets', count: 1, names: ['Called in meanwhile'] }],
+};
+const changed = vi.fn();
+async function show(stage: TenantImportStage, view: Partial<TenantImportView>, details: Partial<MigrationJobDetails> = {}) {
+  actions.getTenantImport.mockResolvedValue({ review: null, started: null, held: false, canManage: true, report: null, confirmed: null, ...view });
+  render(<TenantImportPanel onStateChanged={changed} details={{ migrationJobId: 'job', state: 'transfer_review', updatedAt: 'now', tenantImport: stage, entityCounts: {}, failureCode: null, error: null, ...details } as MigrationJobDetails} />);
+  await screen.findByTestId('tenant-import-panel');
+}
+const button = (id: string) => document.getElementById(id) as HTMLButtonElement | null;
+const said = () => document.body.textContent ?? '';
+
+describe('the screens of a full tenant import', () => {
+  beforeEach(() => { vi.clearAllMocks(); actions.startTenantImport.mockResolvedValue({ ok: true }); });
+  afterEach(cleanup);
+
+  it('lists everything that stays behind, money first, and starts only once it is accepted', async () => {
+    await show('review', { review: review() });
+    expect(said()).toContain('Purchase orders and vendor bills: the format does not carry these billing records');
+    expect(said()).toContain('photo.png, scan.pdf');
+    expect(said()).toContain('In the words of the package');
+    expect(said()).not.toContain('server prose');
+    expect(said().indexOf('Billing and money')).toBeLessThan(said().indexOf('photo.png'));
+    for (const text of ['kim@example.test', 'robin@example.test', 'Technician', 'Acme']) expect(said()).toContain(text);
+
+    expect(button('tenant-import-start-button')!.disabled).toBe(true);
+    fireEvent.click(document.getElementById('tenant-import-accept-checkbox')!);
+    expect(button('tenant-import-start-button')!.disabled).toBe(false);
+    fireEvent.click(button('tenant-import-start-button')!);
+    expect(actions.startTenantImport).not.toHaveBeenCalled();
+    fireEvent.click(await waitFor(() => button('tenant-import-start-dialog-confirm')!));
+    await waitFor(() => expect(actions.startTenantImport).toHaveBeenCalledWith('job', { fingerprint: 'print', acceptGaps: true }));
+    await waitFor(() => expect(changed).toHaveBeenCalled());
+  });
+
+  it('offers no action to somebody who may only read', async () => {
+    await show('review', { review: review(), canManage: false });
+    expect(button('tenant-import-start-button')).toBeNull();
+  });
+
+  it('names the work in the way, or what is wrong with the package, and never calls it a failure', async () => {
+    await show('not_fresh', { review: review({ state: 'not_fresh', found: [{ area: 'tickets', count: 7, names: ['One', 'Two'] }] }) });
+    expect(said()).toContain('Tickets: 7 (One, Two, …)');
+    expect(said()).not.toMatch(/fail/i);
+    expect(button('tenant-import-recheck-button')).not.toBeNull();
+    cleanup();
+    await show('blocked', { review: review({ state: 'blocked', blockers: [{ code: 'TRANSFER_ROLE_RESERVED', entity: 'roles' }, { code: 'TRANSFER_OWNER_MISSING', entity: 'tickets' }] }) });
+    expect(said()).toContain('A role in the package uses a name that is reserved');
+    expect(said()).toContain('Tickets: some records have no client');
+    expect(said()).not.toMatch(/fail/i);
+  });
+
+  it('offers to resume an import that stopped', async () => {
+    actions.resumeTenantImport.mockResolvedValue({ ok: false, code: 'NOT_READY' });
+    await show('stopped', { review: review(), held: true }, { state: 'failed', error: 'worker lost' });
+    expect(said()).toContain('nothing is imported twice');
+    fireEvent.click(button('tenant-import-resume-button')!);
+    await waitFor(() => expect(said()).toContain('The import moved on in the meantime'));
+  });
+
+  it('shows the reconciled totals and what was made meanwhile, and calls a partial import partial', async () => {
+    actions.confirmTenantImport.mockResolvedValue({ ok: true });
+    await show('confirm', { review: review(), report, held: true, started: { by: 'Dana', at: '2026-12-21T10:00:00.000Z' } }, { state: 'completed' });
+    for (const text of ['$105.00', '$60.00', 'Called in meanwhile', 'Accepted by Dana', '(imported)']) expect(said()).toContain(text);
+    fireEvent.click(button('tenant-import-confirm-button')!);
+    await waitFor(() => expect(actions.confirmTenantImport).toHaveBeenCalledWith('job'));
+    cleanup();
+    await show('partial', { review: review(), report, confirmed: { by: 'Dana', at: '2026-12-21T11:00:00.000Z' } }, { state: 'completed' });
+    expect(said()).toContain('This workspace was imported in part');
+    expect(said()).toContain('photo.png, scan.pdf');
+    expect(button('tenant-import-next-users-link')).not.toBeNull();
+    expect(button('tenant-import-confirm-button')).toBeNull();
+  });
+
+  it('has a sentence for a blocker it does not know', () => {
+    expect(tenantImportBlockerMessage({ code: 'SOMETHING_NEW' }, t)).toContain('SOMETHING_NEW');
+    expect(tenantImportBlockerMessage({ code: 'TRANSFER_BILLING_NOT_APPLIED', entity: 'invoices' }, t)).toBe(TENANT_IMPORT_BLOCKER_COPY.TRANSFER_CAPABILITY_MISSING);
+  });
+
+  it('tells everybody signed in while the workspace is held, and links only those who may open the import', async () => {
+    const { rerender } = render(<TenantImportBanner initialMode={{ active: true, migrationJobId: null }} />);
+    expect(said()).toContain('Data from another workspace is being imported here');
+    expect(button('tenant-import-banner-open-button')).toBeNull();
+    rerender(<TenantImportBanner key="admin" initialMode={{ active: true, migrationJobId: 'job' }} />);
+    expect(button('tenant-import-banner-open-button')).not.toBeNull();
+    actions.getTenantImportMode.mockResolvedValue({ active: false, migrationJobId: null });
+    window.dispatchEvent(new Event('tenant-import-changed'));
+    await waitFor(() => expect(said()).toBe(''));
+  });
+});

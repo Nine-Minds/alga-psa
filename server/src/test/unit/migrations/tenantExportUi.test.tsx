@@ -119,7 +119,7 @@ describe('the exports history (T050, T053, T055, T057, T059)', () => {
 
     expect(await screen.findByText('No exports yet')).toBeTruthy();
     expect(screen.getByText(/AMP is a validated archive/)).toBeTruthy();
-    expect(screen.getByText(/Workspace import requires an installation operator and a fresh destination/)).toBeTruthy();
+    expect(screen.getByText(/can import an AMP 2\.7 package with files into a new workspace/)).toBeTruthy();
     expect(screen.getByText(/A CSV bundle is a ZIP/)).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Read the AMP package reference' })).toBeTruthy();
   });
@@ -264,7 +264,7 @@ describe('the new export dialog (T051, T052)', () => {
     render(<NewExportDialog isOpen onClose={vi.fn()} onStarted={onStarted} />);
 
     expect(await screen.findByText(/4,630 records · 18 files/)).toBeTruthy();
-    expect(screen.getByText(/For billing restoration, include files/)).toBeTruthy();
+    expect(screen.getByText(/to import the data into a new workspace/)).toBeTruthy();
     expect(screen.getByText('Tickets')).toBeTruthy();
     // Billing travels with a tenant's own export, so the estimate names it (T078).
     expect(screen.getByText('Invoices')).toBeTruthy();

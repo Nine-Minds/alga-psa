@@ -14,6 +14,7 @@ import MigrationPreflightPanel from './MigrationPreflightPanel';
 import MigrationRunPanel from './MigrationRunPanel';
 import MigrationResultsPanel from './MigrationResultsPanel';
 import MigrationPullPanel from './MigrationPullPanel';
+import TenantImportPanel from './TenantImportPanel';
 import { translateConversionDiagnostic } from './migrationConversionMessages';
 import { translateMigrationMessage } from './migrationMessages';
 import {
@@ -26,7 +27,7 @@ import {
   migrationDisplayErrorMessage,
   type MigrationDisplayError,
   migrationFailureMessage,
-  migrationOutcomeBadge,
+  migrationJobBadge,
   migrationStepForState,
   migrationStepsAvailable,
   type MigrationStep,
@@ -86,7 +87,10 @@ const MigrationJobDetail = ({ migrationJobId, onBack }: MigrationJobDetailProps)
   // Poll while the job is in a state that changes on its own (inspecting,
   // preflighting, queued, applying).
   useEffect(() => {
-    if (!details || !isMigrationStateTransient(details.state)) {
+    const moving = details?.tenantImport
+      ? ['checking', 'running'].includes(details.tenantImport)
+      : Boolean(details && isMigrationStateTransient(details.state));
+    if (!moving) {
       return;
     }
     const interval = setInterval(() => {
@@ -148,7 +152,7 @@ const MigrationJobDetail = ({ migrationJobId, onBack }: MigrationJobDetailProps)
     );
   }
 
-  const badge = migrationOutcomeBadge(details.state, details.entityCounts, t);
+  const badge = migrationJobBadge(details, t);
   const isPullStage = isMigrationPullStage(details);
   const showPullRecord = details.sourceOrigin === 'pull' && !isPullStage && Boolean(details.pullProgress);
 
@@ -194,6 +198,8 @@ const MigrationJobDetail = ({ migrationJobId, onBack }: MigrationJobDetailProps)
           {isPullStage && <MigrationPullPanel details={details} onStateChanged={handleStateChanged} />}
           {isPullStage ? null : details.state === 'rejected' ? (
             <RejectionPanel details={details} />
+          ) : details.tenantImport ? (
+            <TenantImportPanel details={details} onStateChanged={handleStateChanged} />
           ) : details.state === 'failed' && details.failureCode ? (
             // A preparation failure is not a run that went wrong: there is no
             // staged data to configure or report on, only a reason.
