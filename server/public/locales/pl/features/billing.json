@@ -91,6 +91,8 @@
     "partial": "Częściowa",
     "draft": "Wersja robocza",
     "finalized": "Sfinalizowana",
+    "voided": "Anulowana",
+    "voidedNotPayable": "Anulowana – nie podlega płatności",
     "sendEmail": "Wyślij e-mailem",
     "sendEmailFailed": "Nie udało się wysłać faktury e-mailem. Spróbuj ponownie.",
     "loadFailed": "Nie udało się wczytać szczegółów faktury. Spróbuj ponownie.",
@@ -243,7 +245,6 @@
       "acceptQuote": "Zaakceptuj ofertę",
       "acceptedBanner": "Oferta zaakceptowana.",
       "acceptedBannerOptional": "Oferta zaakceptowana. Wybrane pozycje opcjonalne zostały przekazane usługodawcy.",
-      "backToQuotes": "Powrót do ofert",
       "cancel": "Anuluj",
       "columns": {
         "amount": "Kwota",

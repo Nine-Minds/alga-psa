@@ -570,8 +570,7 @@
       "exportCsv": "Eksportuj CSV",
       "exportJson": "Eksportuj JSON",
       "close": "Zamknij",
-      "viewRunDetails": "Zobacz szczegóły uruchomienia",
-      "backToEvents": "Wróć do zdarzeń"
+      "viewRunDetails": "Zobacz szczegóły uruchomienia"
     },
     "table": {
       "schemaConflict": "katalog ≠ zgłoszenie",
@@ -633,8 +632,7 @@
     },
     "actions": {
       "refresh": "Odśwież",
-      "loadMore": "Załaduj więcej",
-      "backToList": "Wróć do kolejki martwych komunikatów"
+      "loadMore": "Załaduj więcej"
     },
     "table": {
       "columns": {
@@ -724,7 +722,6 @@
       }
     },
     "toolbar": {
-      "backToList": "Wróć do workflow",
       "newWorkflow": "Nowy workflow",
       "saveDraft": "Zapisz wersję roboczą",
       "saving": "Zapisywanie...",
@@ -1842,7 +1839,6 @@
   },
   "taskInbox": {
     "title": "Skrzynka zadań",
-    "backToList": "← Wróć do listy zadań",
     "tabs": {
       "pending": "Oczekujący",
       "claimed": "Przypisane",
@@ -1937,8 +1933,7 @@
   },
   "embeddedTaskInbox": {
     "title": "Moje zadania",
-    "viewAll": "Zobacz wszystko",
-    "backToTasks": "← Wróć do zadań"
+    "viewAll": "Zobacz wszystko"
   },
   "actionButton": {
     "processing": "Przetwarzanie...",
@@ -2540,8 +2535,7 @@
       "workflows": "Workflow",
       "runs": "Uruchomienia",
       "currentRunOf": "Uruchomienie: {{workflow}}",
-      "currentRun": "Uruchomienie {{id}}",
-      "backToWorkflow": "Wróć do workflow"
+      "currentRun": "Uruchomienie {{id}}"
     },
     "title": "Studio uruchamiania workflow",
     "communityEdition": {

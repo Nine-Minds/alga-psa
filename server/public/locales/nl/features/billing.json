@@ -91,6 +91,8 @@
     "partial": "Gedeeltelijk",
     "draft": "Voorlopig",
     "finalized": "Afgerond",
+    "voided": "Geannuleerd",
+    "voidedNotPayable": "Geannuleerd – niet betaalbaar",
     "sendEmail": "Als e-mail verzenden",
     "sendEmailFailed": "Het verzenden van de factuur per e-mail is mislukt. Probeer het opnieuw.",
     "loadFailed": "Kan factuurdetails niet laden. Probeer het opnieuw.",
@@ -243,7 +245,6 @@
       "acceptQuote": "Offerte accepteren",
       "acceptedBanner": "Offerte geaccepteerd.",
       "acceptedBannerOptional": "Offerte geaccepteerd. Uw geselecteerde optionele regels zijn gedeeld met uw serviceprovider.",
-      "backToQuotes": "Terug naar offertes",
       "cancel": "Annuleren",
       "columns": {
         "amount": "Bedrag",

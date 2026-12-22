@@ -1,13 +1,19 @@
 // @vitest-environment jsdom
 
 import React from 'react';
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('@alga-psa/ui/lib/i18n/client', async () => {
   const { createLocaleTranslationMock } = await import('@ee/__tests__/utils/localeTranslationMock');
   return createLocaleTranslationMock('msp/workflows');
 });
+
+const pushMock = vi.hoisted(() => vi.fn());
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: pushMock }),
+  useSearchParams: () => new URLSearchParams(),
+}));
 
 vi.mock('next/link', () => ({
   default: ({ href, children, ...props }: any) => <a href={href} {...props}>{children}</a>,
@@ -55,8 +61,9 @@ describe('RunStudioShell navigation', () => {
       expect(link).not.toBeNull();
       return link!;
     });
-    expect(back).toHaveAttribute('href', '/msp/workflow-editor/wf%2F1');
-    expect(back).toHaveTextContent('Back to workflow');
+    fireEvent.click(back);
+    expect(pushMock).toHaveBeenCalledWith('/msp/workflow-editor/wf%2F1');
+    expect(back).toHaveTextContent('backTo.workflow');
 
     const breadcrumb = document.getElementById('workflow-run-studio-breadcrumb')!;
     expect(document.getElementById('workflow-run-studio-breadcrumb-workflows')).toHaveAttribute('href', '/msp/workflow-editor');

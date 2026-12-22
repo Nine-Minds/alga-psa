@@ -475,9 +475,7 @@ function TicketTemplateEditorBody({ templateId, fromTicketId }: TicketTemplateEd
     <div id={`${ID}-editor`} className="space-y-6 p-6">
       <div className="space-y-3">
         {/* BackNav routes through UnsavedChangesContext, so an in-app back click respects a dirty form. */}
-        <BackNav id={`${ID}-back`} href="/msp/tickets/templates">
-          ← {t('templates.editor.back', 'Ticket templates')}
-        </BackNav>
+        <BackNav id={`${ID}-back`} href="/msp/tickets/templates" backTo="ticketTemplates" />
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex min-w-0 flex-wrap items-center gap-3">
             <h1 className="text-2xl font-bold">

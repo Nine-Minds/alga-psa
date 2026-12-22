@@ -159,6 +159,5 @@
     "cellWithCount": "{{date}}, {{count}} citas",
     "moreAria": "Mostrar {{count}} más el {{date}}",
     "requestOnDate": "Solicitar cita el {{date}}"
-  },
-  "backToAppointments": "Volver a citas"
+  }
 }

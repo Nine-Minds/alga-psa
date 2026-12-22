@@ -630,8 +630,7 @@
         "rotateSecret": "Ruota segreto",
         "rotating": "Rotazione…",
         "retryFailed": "Riprova le consegne fallite",
-        "retryingFailed": "Nuovo tentativo…",
-        "back": "Torna ai webhook"
+        "retryingFailed": "Nuovo tentativo…"
       },
       "deliveries": {
         "title": "Cronologia consegne",
@@ -899,7 +898,6 @@
   },
   "platformUpdates": {
     "detail": {
-      "back": "Indietro",
       "labels": {
         "info": "Informazioni",
         "warning": "Avviso",

@@ -516,7 +516,6 @@
   "assetDetailHeader": {
     "title": "Sidhuvud för tillgångsdetaljer",
     "description": "Sidhuvud för tillgångsvyn med identitet, statusmärken och åtgärder för uppdatering",
-    "backToAssets": "Tillbaka till tillgångar",
     "assetTag": "Inventarienummer: {{tag}}",
     "actions": {
       "createTicket": "Skapa ärende",
@@ -2609,8 +2608,7 @@
   },
   "fullIntake": {
     "title": "Lägg till tillgång",
-    "description": "Välj ett nummer för klientorganisationen eller behåll en befintlig utskriven etikett.",
-    "back": "Tillbaka till tillgångar"
+    "description": "Välj ett nummer för klientorganisationen eller behåll en befintlig utskriven etikett."
   },
   "labelFirstIntake": {
     "start": "Mottagning med etikett först",
@@ -2830,7 +2828,6 @@
     "sheet": {
       "title": "Innehavd utrustning — {{name}}",
       "fallbackTitle": "Innehavd utrustning",
-      "back": "Tillbaka",
       "previewCaption": "Utskriftsvänlig sammanställning av innehavd utrustning",
       "direct": "Direkt",
       "holderKinds": {
@@ -2880,7 +2877,6 @@
     "title": "Licenser",
     "mspInternal": "Intern för MSP",
     "loading": "Läser in licens...",
-    "backToList": "Alla licenser",
     "search": "Sök licenser",
     "empty": "Inga licenser hittades.",
     "noExpiry": "Inget utgångsdatum",

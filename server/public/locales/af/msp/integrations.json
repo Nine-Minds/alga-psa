@@ -1214,7 +1214,6 @@
         "title": "Stel Microsoft Entra op"
       },
       "summary": {
-        "backToIntegrations": "Terug na integrasies",
         "description": "Spoor die huurders op wat u bestuur, karteer hulle na kliënte en hou kontakpersone gesinchroniseer.",
         "open": "Maak oop",
         "title": "Microsoft Entra"
@@ -2868,7 +2867,6 @@
         "configure": "Stel integrasie op",
         "selected": "{{title}} gekies",
         "title": "RMM-integrasies",
-        "backToList": "Alle RMM-integrasies",
         "loadingProvider": "Laai integrasie-instellings vir {{title}}...",
         "status": {
           "connected": "Gekoppel",

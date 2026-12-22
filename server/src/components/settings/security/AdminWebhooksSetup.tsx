@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
+import BackNav from '@alga-psa/ui/components/BackNav';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Card } from '@alga-psa/ui/components/Card';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
@@ -25,7 +26,7 @@ import {
   DropdownMenuTrigger,
 } from '@alga-psa/ui/components/DropdownMenu';
 import ViewSwitcher, { type ViewSwitcherOption } from '@alga-psa/ui/components/ViewSwitcher';
-import { ArrowLeft, MoreVertical } from 'lucide-react';
+import { MoreVertical } from 'lucide-react';
 import type { ColumnDefinition } from '@alga-psa/types';
 import { buildTenantPortalSlug } from '@alga-psa/validation';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -1263,27 +1264,18 @@ function InboundWebhooksListView() {
         </>
       ) : (
         <Card className="p-6">
+          <BackNav id="inbound-webhook-deliveries-back" onBack={handleBackToInboundList} backTo="inboundWebhooks" className="mb-2" />
           <div className="mb-4 flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
-            <div className="flex items-start gap-3">
-              <Button
-                id="inbound-webhook-deliveries-back"
-                variant="ghost"
-                onClick={handleBackToInboundList}
-                className="h-9 w-9 p-0"
-              >
-                <ArrowLeft className="h-4 w-4" />
-              </Button>
-              <div>
-                <h2 className="text-xl font-semibold">
-                  {t('security.webhooks.inbound.deliveryLog.title')}
-                </h2>
-                <p className="mt-1 text-sm text-gray-600">
-                  {viewingWebhook?.name ?? ''}
-                </p>
-                {viewingWebhook ? (
-                  <p className="mt-1 font-mono text-xs text-gray-500">{viewingWebhook.slug}</p>
-                ) : null}
-              </div>
+            <div>
+              <h2 className="text-xl font-semibold">
+                {t('security.webhooks.inbound.deliveryLog.title')}
+              </h2>
+              <p className="mt-1 text-sm text-gray-600">
+                {viewingWebhook?.name ?? ''}
+              </p>
+              {viewingWebhook ? (
+                <p className="mt-1 font-mono text-xs text-gray-500">{viewingWebhook.slug}</p>
+              ) : null}
             </div>
             <div className="max-w-xs">
               <CustomSelect
@@ -2819,16 +2811,7 @@ function OutboundWebhooksSetup() {
       </>
       ) : (
         <Card className="p-6">
-          <Button
-            id="webhook-back-to-list"
-            variant="ghost"
-            size="sm"
-            onClick={handleBackToList}
-            className="mb-4 inline-flex items-center gap-1"
-          >
-            <ArrowLeft className="h-4 w-4" />
-            {t('security.webhooks.detail.back')}
-          </Button>
+          <BackNav id="webhook-back-to-list" onBack={handleBackToList} backTo="webhooks" className="mb-4" />
 
           {statusMessage ? (
             <div className="mb-4 rounded-lg border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-900">

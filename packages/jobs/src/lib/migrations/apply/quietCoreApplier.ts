@@ -1,7 +1,9 @@
+import { contactInactive, locationTaxRegion, locationBillingDetails, clientBillingDefaults } from '../workspaceBillingSupport';
 import { randomUUID } from 'node:crypto';
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import type { AmpEntityType } from '@alga-psa/migration-spec';
+import { carriedSourceNumber, carriedTicketDates, carriedTimestamp, recordSourceTicketNumber } from './carriedHistory';
 import { setAssetAssignee } from '@alga-psa/shared/models/assetAssignmentModel';
 import type { ApplierContext } from './context';
 import type { AppliedTarget } from './entityAppliers';
@@ -23,23 +25,35 @@ export async function applyQuietCore(trx: Knex.Transaction, context: ApplierCont
   let assigneeContactId: string | null = null;
   let table: string, key: string, values: Record<string, unknown>;
   if (entity === 'organizations') {
-    table = 'clients'; key = 'client_id'; values = { ...base, client_name: row.name, url: row.website, properties: { phone: row.phone ?? null } };
+    table = 'clients'; key = 'client_id'; values = { ...base, client_name: row.name, url: row.website,
+      ...(context.targetPolicies?.transfer ? { ...clientBillingDefaults(row.extension_json), auto_invoice: false } : {}), properties: { phone: row.phone ?? null } };
   } else if (entity === 'locations') {
     table = 'client_locations'; key = 'location_id'; values = { ...base, client_id: await ref('organization_package_record_id', 'organizations'), location_name: row.name,
       address_line1: row.address_line1, address_line2: row.address_line2, city: row.city, state_province: row.region, postal_code: row.postal_code,
+      ...(context.targetPolicies?.transfer
+        ? { region_code: locationTaxRegion(row.extension_json), ...locationBillingDetails(row.extension_json) }
+        : {}),
       country_code: row.country_code, country_name: row.country_code, phone: row.phone };
   } else if (entity === 'contacts') {
     table = 'contacts'; key = 'contact_name_id'; values = { ...base, client_id: await ref('organization_package_record_id', 'organizations'),
-      full_name: [row.first_name, row.last_name].filter(Boolean).join(' '), email: row.email, role: row.title, is_inactive: true };
+      full_name: [row.first_name, row.last_name].filter(Boolean).join(' '), email: row.email, role: row.title,
+      is_inactive: context.targetPolicies?.transfer ? contactInactive(row.extension_json) : true };
   } else if (entity === 'tickets') {
     const config = context.configuration.tickets;
     if (!config) throw new Error('Ticket reference configuration required');
+    // The source's own opening (and closure) instants, so a restored ticket
+    // does not claim it was raised at import time. A record whose dates break
+    // the model's invariants is still imported, with the warning the ordinary
+    // applier raises for the same case.
+    const dates = carriedTicketDates(row);
+    if (!dates && carriedTimestamp(row.created_at)) warnings.push('TICKET_SOURCE_DATES_UNUSABLE');
     table = 'tickets'; key = 'ticket_id'; values = { ...base, ticket_number: `AMP-${id}`, title: row.title,
+      ...(dates ? { entered_at: dates.entered_at } : {}),
       client_id: await ref('organization_package_record_id', 'organizations') ?? config.defaultRequesterClientId,
       contact_name_id: await ref('requester_package_record_id', 'contacts'), location_id: await ref('location_package_record_id', 'locations'),
       board_id: await ref('board_package_record_id', 'work_boards') ?? config.boardId, status_id: await ref('status_package_record_id', 'work_statuses') ?? config.statusMapping[String(row.status_name)] ?? null,
       priority_id: await ref('priority_package_record_id', 'work_priorities') ?? config.priorityMapping[String(row.priority_name)] ?? null, category_id: await ref('category_package_record_id', 'work_categories'), assigned_to: await ref('assignee_package_record_id', 'people'), entered_by: context.actorUserId,
-      closed_at: row.closed_at, is_closed: Boolean(row.closed_at), source: 'migration', attributes: { description: row.description ?? null, source_category: row.category_name ?? null } };
+      closed_at: dates ? dates.closed_at : row.closed_at, is_closed: Boolean(row.closed_at), source: 'migration', attributes: { description: row.description ?? null, source_category: row.category_name ?? null } };
   } else if (entity === 'ticket_comments') {
     const ticketId = await ref('ticket_package_record_id', 'tickets');
     const parentId = await ref('parent_package_record_id', 'ticket_comments');
@@ -88,10 +102,19 @@ export async function applyQuietCore(trx: Knex.Transaction, context: ApplierCont
   }
   values[key] = id;
   await own.table(table).insert(values);
+  if (entity === 'tickets') {
+    // Alga's own numbering is reallocated on the destination, so the number the
+    // source showed a human travels beside it as the ticket's origin identity.
+    const sourceNumber = carriedSourceNumber(row.source_ticket_number);
+    if (sourceNumber) {
+      warnings.push(...(await recordSourceTicketNumber(trx, context, id, sourceNumber, String(row.external_identifier_namespace ?? ''))));
+    }
+  }
   if (entity === 'assets' && assigneeContactId) {
     await setAssetAssignee(trx, context.tenant, id, assigneeContactId, {
       actorUserId: context.actorUserId,
       source: 'import',
+      workspaceRestore: true,
     });
   }
   if (entity === 'contacts' && row.phone) {

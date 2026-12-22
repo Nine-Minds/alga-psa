@@ -703,8 +703,7 @@
         "rotateSecret": "Vervang geheim",
         "rotating": "Geheim word vervang…",
         "retryFailed": "Herhaal mislukte aflewerings",
-        "retryingFailed": "Probeer tans weer…",
-        "back": "Terug na webhooks"
+        "retryingFailed": "Probeer tans weer…"
       },
       "deliveries": {
         "title": "Afleweringsgeskiedenis",
@@ -899,7 +898,6 @@
   },
   "platformUpdates": {
     "detail": {
-      "back": "Terug",
       "labels": {
         "info": "Inligting",
         "warning": "Waarskuwing",

@@ -113,7 +113,6 @@
     "loadFailed": "Impossibile caricare il contratto",
     "invoicesLoadFailed": "Impossibile caricare le fatture per questa assegnazione del contratto.",
     "deleteFailed": "Impossibile eliminare il contratto",
-    "backToContracts": "Torna ai contratti",
     "viewSourceQuote": "Visualizza preventivo di origine",
     "clientDrawer": {
       "loading": "Caricamento…",
@@ -1408,8 +1407,6 @@
     }
   },
   "templateDetail": {
-    "backToTemplates": "Torna ai modelli",
-    "backToTemplatesArrow": "← Torna ai modelli",
     "composition": {
       "addContractLinesBeforeManaging": "Aggiungi linee contrattuali a questo modello prima di gestire i servizi.",
       "additionalPlans": "Piani aggiuntivi",

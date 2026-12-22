@@ -653,7 +653,6 @@
         "down": "Bajar",
         "remove": "Eliminar",
         "addStatus": "Agregar estado",
-        "back": "Volver a Tableros",
         "changeBoardType": "Cambiar el tipo de tablero"
       },
       "fields": {
@@ -2576,7 +2575,7 @@
   },
   "importExport": {
     "title": "Importar y exportar espacio de trabajo",
-    "description": "Configure importaciones, exportaciones y flujos de datos automatizados desde un único centro de control.",
+    "description": "Configure importaciones y exportaciones de los datos de este inquilino desde un único centro de control.",
     "history": {
       "title": "Historial de importación y exportación",
       "description": "Revise cada trabajo de importación o exportación en un solo lugar.",
@@ -2594,7 +2593,9 @@
     "tabs": {
       "assetImport": "Importar activos",
       "assetExport": "Exportar activos",
-      "templatesAutomation": "Plantillas y automatización"
+      "templatesAutomation": "Plantillas y automatización",
+      "imports": "Importaciones",
+      "exports": "Exportaciones"
     },
     "import": {
       "fields": {
@@ -2645,7 +2646,222 @@
       }
     },
     "export": {
-      "comingSoon": "Las herramientas de exportación de activos estarán disponibles próximamente. Las capacidades previstas incluyen la exportación de listas de activos filtradas, datos de auditoría y plantillas de mapeo directamente a CSV/XLSX."
+      "home": {
+        "title": "Exportaciones",
+        "description": "Exporte los registros y archivos de este inquilino como paquete AMP, ZIP de CSV o ambos. Las descargas vencen después de siete días. Se excluyen los secretos. Para restaurar la facturación, incluya los archivos y solicite al operador que revise la compatibilidad con AMP {{version}} y las exclusiones antes de la transferencia.",
+        "activeExplanation": "Solo se ejecuta una exportación a la vez. Espere a que termine la actual o cancélela.",
+        "progress": "{{entity}} · {{rows}} registros · {{files}} archivos",
+        "empty": {
+          "title": "Aún no hay exportaciones",
+          "amp": "AMP es un archivo validado de registros y archivos. La importación del espacio de trabajo requiere un operador de la instalación y un destino nuevo. Para restaurar la facturación, incluya los archivos y solicite al operador que revise la compatibilidad con AMP {{version}} y las exclusiones antes de la transferencia.",
+          "csv": "Un paquete CSV es un ZIP con una hoja de cálculo por tipo de registro, para leer los mismos datos fuera de Alga.",
+          "docsLink": "Leer la referencia del paquete AMP"
+        }
+      },
+      "columns": {
+        "started": "Iniciado",
+        "startedBy": "Iniciado por",
+        "formats": "Formatos",
+        "state": "Estado",
+        "size": "Tamaño",
+        "expires": "Vence",
+        "actions": "Acciones",
+        "sha256": "SHA-256",
+        "downloadedAt": "Descargado",
+        "downloadedBy": "Por"
+      },
+      "states": {
+        "queued": "En cola",
+        "running": "En ejecución",
+        "completed": "Completado",
+        "failed": "Fallido",
+        "cancelled": "Cancelado",
+        "expired": "Vencido"
+      },
+      "formats": {
+        "amp": "Paquete AMP",
+        "csv": "Paquete CSV"
+      },
+      "actions": {
+        "new": "Nueva exportación",
+        "download": "Descargar {{format}}",
+        "runAgain": "Ejecutar de nuevo"
+      },
+      "dialog": {
+        "title": "Nueva exportación",
+        "scope": "Esta exportación incluye todo el libro de negocio de este inquilino: clientes, contactos, tickets con sus comentarios, activos, proyectos, documentos, artículos de conocimiento, contratos, facturas, cotizaciones y tiempo facturable. Las credenciales, las sesiones, las conexiones con otros sistemas, los registros de actividad y las preferencias personales de visualización nunca se incluyen. Cualquier otro registro o dato comercial omitido aparece en la exportación terminada.",
+        "estimateTotals": "{{records}} registros · {{files}} archivos · {{bytes}}",
+        "estimateMore": "y {{types}} tipos de registro más",
+        "recordsOnlyOffer": "Exporte solo registros y la exportación cabrá. Los archivos se enumeran como exclusión para que nada se pierda en silencio.",
+        "formatLabel": "Formato",
+        "formatBoth": "Paquete AMP y paquete CSV",
+        "formatHelp": "La importación de un espacio de trabajo AMP requiere un operador de la instalación y un destino nuevo. Para restaurar la facturación, incluya los archivos y solicite al operador que revise la compatibilidad con AMP {{version}} y las exclusiones antes de la transferencia. CSV incluye una hoja de cálculo por tipo de registro.",
+        "includeFilesLabel": "Incluir archivos",
+        "includeFilesHelp": "El contenido de los documentos y adjuntos viaja con los registros. Desactive esta opción para exportar solo registros.",
+        "start": "Iniciar exportación",
+        "starting": "Iniciando…"
+      },
+      "detail": {
+        "title": "Exportación del {{started}}",
+        "startedBy": "Iniciada por {{name}}",
+        "formats": "Formatos: {{formats}}",
+        "withFiles": "con archivos",
+        "recordsOnly": "solo registros",
+        "expires": "Las descargas vencen el {{expires}}",
+        "expired": "Los artefactos de esta exportación se eliminaron; se conserva el registro de lo que se exportó.",
+        "artifacts": "Artefactos",
+        "counts": "Registros exportados",
+        "exclusions": "Excluido de esta exportación",
+        "downloads": "Historial de descargas",
+        "noDownloads": "Nadie ha descargado esta exportación todavía."
+      },
+      "exclusionReasons": {
+        "secret": "Secretos, nunca se exportan",
+        "commercial": "Contenido comercial y generado por facturación",
+        "msp_private": "Privado del MSP que administra",
+        "deferred": "No forma parte de esta exportación",
+        "attachment_unreadable": "No se pudo leer el archivo"
+      },
+      "exclusionDetails": {
+        "CREDENTIALS": "El contenido del almacén de credenciales y los secretos de conexión nunca se exportan.",
+        "PRODUCT_CATALOG": "El catálogo de productos y las listas de precios de proveedores no forman parte de esta exportación.",
+        "PROVIDER_STATE": "Las credenciales, las vinculaciones y las grabaciones que solo existen en el proveedor nunca se exportan; las conexiones deben autorizarse de nuevo.",
+        "MSP_PRIVATE_STORES": "Los almacenes de conversaciones privadas y las autorizaciones del MSP que gestiona este inquilino no forman parte de esta exportación.",
+        "CROSS_TENANT_STORES": "Los almacenes de conversaciones, las autorizaciones y el estado del proveedor que pertenecen a otro inquilino no forman parte de esta exportación; el contenido de los hilos privados de este inquilino sí viaja con ella.",
+        "FILES_NOT_REQUESTED": "Esta exportación incluyó solo registros, por lo que no viaja ningún contenido de archivos.",
+        "FILE_UNREADABLE": "No se pudo leer un archivo, había cambiado o superaba un límite de tamaño.",
+        "CONVERSATION_FILE_PRIVATE": "Se omitió un adjunto de conversación privado del MSP que gestiona este inquilino.",
+        "CONVERSATION_FILE_UNLINKED": "Se omitió un adjunto de conversación cuyo mensaje no está en esta exportación.",
+        "CONVERSATION_FILE_UNREADABLE": "No se pudo leer un adjunto de conversación o superaba un límite de tamaño.",
+        "DOMAIN_NOT_PROVISIONED": "{{entity}}: esta instalación no dispone de este tipo de registro.",
+        "FINANCIAL_HISTORY_UNSUPPORTED": "{{entity}}: el formato no transporta estos registros o datos de facturación. Impiden una transferencia completa.",
+        "FIELDS_NOT_PROVISIONED": "{{entity}}: esta instalación no guarda algunos detalles de este tipo de registro, por lo que se omitieron.",
+        "COMMERCIAL_TIME": "Se omitieron {{count}} entradas de tiempo comerciales.",
+        "ASSET_ATTRIBUTE_UNDECLARED": "Se omitió un atributo de inventario sin un campo declarado.",
+        "DOCUMENTS_COMMERCIAL": "Se omitieron {{count}} documentos generados por la facturación o vinculados a ella, junto con el contenido que depende de ellos.",
+        "DOCUMENTS_RESTRICTED": "Se omitieron {{count}} documentos privados, en borrador, comerciales o sin clasificar, junto con el contenido que depende de ellos.",
+        "CREDIT_HISTORY_MISSING": "Falta el historial de asignación de créditos. Corríjalo en el origen y vuelva a exportar.",
+        "USAGE_HISTORY_UNSUPPORTED": "{{entity}}: el formato no transporta este historial de consumo o facturación recurrente. Impide una transferencia completa.",
+        "PRODUCT_ARTIFACTS": "Se excluyeron {{count}} archivos de exportación o migración.",
+        "MANAGED_ROLES": "Se omitieron {{count}} roles administrados por el sistema. El destino los crea cuando se configura la función que los usa.",
+        "FOLDER_RULE_UNCLASSIFIED": "Se omitió una regla de archivado para contenido comercial o sin clasificar.",
+        "THREAD_WITHOUT_ROOT": "Se omitieron los datos de conversaciones sin un primer mensaje exportado; los mensajes en sí viajan en la exportación.",
+        "CONTENT_TOO_LARGE": "{{entity}}: se omitieron {{count}} campo(s) de contenido que superan el tamaño transferible. Los registros en sí viajan en la exportación.",
+        "TEXT_SHORTENED": "{{entity}}: {{count}} valor(es) superaban la longitud que admite el formato y se acortaron. Los registros en sí viajan en la exportación.",
+        "PARENT_UNAVAILABLE": "{{entity}}: se omitieron los registros cuyo registro superior obligatorio no está en esta exportación.",
+        "REFERENCE_CLEARED": "{{entity}}: se borró el vínculo con «{{target}}» porque su destino no está en esta exportación. Los registros en sí viajan.",
+        "RECORDS_NOT_CARRIED": "{{entity}}: no forma parte de esta exportación. Estos registros permanecen en este espacio de trabajo.",
+        "DETAILS_NOT_CARRIED": "{{entity}}: los registros viajan sin estos datos: {{fields}}.",
+        "unknown": "Este paquete informa de una exclusión que esta versión no describe: {{detail}}"
+      },
+      "uncarriedAreas": {
+        "contract_pricing": "Bolsas de contrato, calendarios de bloques y precios por unidad",
+        "marketplace_pricing": "Reglas de precios del marketplace y vínculos de cantidades de contratos",
+        "discounts": "Descuentos",
+        "contract_templates": "Plantillas y preajustes de contrato",
+        "materials": "Materiales de tickets y proyectos",
+        "sales_orders": "Pedidos de venta",
+        "billing_layouts": "Diseños de facturas y cotizaciones",
+        "billing_access": "Acceso del portal a perfiles de facturación",
+        "external_tax": "Registros de impuestos externos importados",
+        "special_tax_rules": "Exenciones temporales, umbrales y tasas de impuesto compuestas",
+        "usage_totals": "Totales de consumo y uso de bolsas",
+        "purchasing": "Órdenes de compra y facturas de proveedores",
+        "stock": "Existencias, movimientos de existencias y devoluciones",
+        "tags": "Etiquetas",
+        "opportunities": "Oportunidades",
+        "project_templates": "Plantillas de proyecto y tipos de tarea",
+        "ticket_templates": "Plantillas de tickets",
+        "recurring_tickets": "Tickets recurrentes",
+        "ticket_followers": "Observadores, vínculos y agrupaciones de tickets",
+        "comment_time": "Vínculos entre comentarios de tickets y entradas de tiempo",
+        "board_rules": "Reglas de cierre, notificación y escalamiento de tickets",
+        "canned_responses": "Respuestas predefinidas",
+        "surveys": "Encuestas y respuestas",
+        "service_requests": "Formularios y envíos de solicitudes de servicio",
+        "client_relationships": "Ubicaciones de contactos, carteras de cuentas y alias de clientes",
+        "portal_content": "Grupos de visibilidad y avisos del portal de clientes",
+        "asset_tracking": "Asignaciones, préstamos, grupos y auditorías de activos",
+        "software_licenses": "Licencias de software",
+        "custom_fields": "Definiciones de campos personalizados",
+        "suppliers": "Proveedores y ubicaciones de existencias",
+        "marketing": "Campañas de marketing y publicaciones en redes sociales",
+        "call_records": "Registros de llamadas y chats",
+        "assistant_chats": "Conversaciones con el asistente de IA",
+        "saved_views": "Informes personalizados y vistas guardadas",
+        "report_schedules": "Informes programados",
+        "email_setup": "Plantillas de correo electrónico y reglas de correo entrante",
+        "notification_settings": "Configuración de notificaciones",
+        "document_templates": "Plantillas de documentos",
+        "access_policies": "Políticas de acceso y niveles de aprobación",
+        "time_sheet_notes": "Notas de hojas de tiempo",
+        "shared_calendars": "Calendarios y calendarios compartidos",
+        "technician_capacity": "Habilidades y capacidad de los técnicos",
+        "workflow_data": "Programaciones de flujos de trabajo y datos almacenados",
+        "extensions": "Extensiones instaladas y sus datos",
+        "monitoring_alerts": "Alertas de supervisión y reglas de alerta",
+        "marketplace_renewals": "Reglas de plazos de renovación del marketplace",
+        "webhooks": "Webhooks"
+      },
+      "uncarriedDetails": {
+        "notes": "notas",
+        "account_manager": "responsable de la cuenta",
+        "profile": "datos del perfil",
+        "automatic_invoicing": "facturación automática",
+        "routing": "política de servicio y valores predeterminados de tickets entrantes",
+        "due_date": "fecha de vencimiento",
+        "start_date": "fecha de inicio",
+        "team": "equipo asignado",
+        "classification": "subcategoría, gravedad, urgencia e impacto",
+        "escalation": "escalamiento",
+        "service_timers": "tiempos del nivel de servicio",
+        "bundle": "tickets agrupados y duplicados",
+        "response_state": "estado de respuesta",
+        "opened_closed_by": "quién lo abrió y lo cerró",
+        "resolution": "marca de resolución",
+        "purchase": "costo y orden de compra",
+        "holder": "propiedad, titular y fechas de auditoría",
+        "number": "número de proyecto",
+        "portal": "configuración del portal de clientes",
+        "settings": "opciones de visualización y valores predeterminados",
+        "conditions": "condiciones",
+        "opportunity": "oportunidad vinculada",
+        "additional_fields": "campos adicionales"
+      },
+      "limits": {
+        "packageBytes": "Los archivos de este inquilino suman {{actual}} bytes, más de los {{value}} bytes que puede contener un paquete.",
+        "attachmentBytes": "{{actual}} archivo(s) superan el límite de {{value}} bytes por archivo y se enumerarán como exclusiones.",
+        "zipEntries": "Este inquilino tiene {{actual}} archivos, más de los {{value}} que puede contener un solo paquete.",
+        "rowsPerEntity": "{{entity}} tiene {{actual}} registros, más de los {{value}} que una entidad puede tener en un paquete.",
+        "rowsPerPackage": "Este inquilino tiene {{actual}} registros, más de los {{value}} que puede contener un solo paquete."
+      },
+      "failures": {
+        "limitRecords": "{{entity}} tiene más registros de los {{value}} que puede contener un solo paquete, por lo que se detuvo esta exportación.",
+        "limitBytes": "Los archivos de esta exportación superaron los {{value}} que puede contener un solo paquete. Exporte solo los registros e inténtelo de nuevo.",
+        "limitFiles": "Esta exportación tiene más archivos de los {{value}} que puede contener un solo paquete.",
+        "artifactTooLarge": "El {{format}} de esta exportación alcanzó {{size}}, más de los {{limit}} que esta instalación guarda en un solo archivo. Exporte solo los registros o pida a su administrador que aumente el límite de tamaño de archivo del almacenamiento.",
+        "tooLarge": "Esta exportación necesita unos {{required}} de memoria, más de los {{available}} que esta instalación asigna a las exportaciones. {{entity}} es la parte más grande. Pida a su administrador que aumente el límite de memoria para exportaciones.",
+        "runnerLost": "El worker que ejecutaba esta exportación informó un error. No se guardó nada; vuelva a ejecutar la exportación.",
+        "noProgress": "Esta exportación dejó de informar progreso durante más de {{minutes}} minutos y se marcó como fallida. Vuelva a ejecutarla.",
+        "unknown": "La exportación falló antes de poder escribirse. Inténtelo de nuevo; si sigue fallando, contacte con el soporte."
+      },
+      "errors": {
+        "load": "No se pudieron cargar las exportaciones.",
+        "cancel": "No se pudo cancelar la exportación.",
+        "estimate": "No se pudo cargar la estimación de la exportación.",
+        "start": "No se pudo iniciar la exportación.",
+        "notFound": "Exportación no encontrada.",
+        "slotTaken": "Ya hay una exportación en ejecución para este inquilino. Espere a que termine o cancélela primero.",
+        "noFormat": "Elija al menos un formato de exportación.",
+        "schedulingFailed": "La programación de la exportación terminó sin devolver un identificador de trabajo.",
+        "cancelState": "Una exportación en estado {{state}} no se puede cancelar.",
+        "downloadExpired": "Esta exportación ha caducado. Inicie una nueva exportación para descargar sus datos.",
+        "downloadPermission": "Ya no tiene permiso para descargar esta exportación. Inicie sesión con una cuenta autorizada.",
+        "downloadSameOrigin": "Descargue esta exportación desde Configuración en esta instalación.",
+        "downloadNotReady": "Esta exportación aún no está lista. Espere a que termine e inténtelo de nuevo.",
+        "downloadUnavailable": "Esta descarga ya no está disponible. Inicie una nueva exportación.",
+        "downloadFailed": "No se pudo iniciar la descarga. Inténtelo de nuevo. Si el problema persiste, póngase en contacto con su administrador."
+      }
     },
     "templates": {
       "comingSoon": "Las plantillas de mapeo y las importaciones programadas se ubicarán aquí. Guarde mapeos de columnas, compártalos con el equipo y configure trabajos recurrentes."
@@ -2674,7 +2890,6 @@
         }
       },
       "actions": {
-        "back": "Volver a migraciones",
         "upload": "Subir paquete",
         "close": "Cerrar",
         "cancel": "Cancelar"
@@ -2790,7 +3005,8 @@
           "matched": "Coincidencias",
           "toSkip": "Por omitir",
           "conflicts": "Conflictos",
-          "blocked": "Bloqueados"
+          "blocked": "Bloqueados",
+          "carried": "Incluidos, no creados"
         },
         "noStagedRecords": "No se prepararon registros del paquete.",
         "blockingIssues": "Problemas bloqueantes ({{count}})",
@@ -3162,7 +3378,8 @@
         "CATALOG_PRICES_DEFERRED": "Los precios quedaron pendientes de revisión por separado en Libros de precios.",
         "MIGRATION_DIRECT_DATABASE_REQUIRED": "La aplicación de la migración requiere una conexión directa a PostgreSQL. Pida a su administrador que configure DB_HOST_ADMIN y DB_PORT_ADMIN apuntando a PostgreSQL y no a PgBouncer.",
         "COMMENT_AUTHOR_CONTACT_UNRESOLVED": "El contacto de origen no se importó. El comentario conserva el nombre del autor de origen como texto.",
-        "COMMENT_AUTHOR_UNAVAILABLE": "El contacto de origen no se importó y el origen no incluye un nombre de autor. El comentario queda sin atribución de autor."
+        "COMMENT_AUTHOR_UNAVAILABLE": "El contacto de origen no se importó y el origen no incluye un nombre de autor. El comentario queda sin atribución de autor.",
+        "RECORD_CARRIED_NOT_APPLIED": "Los registros de facturación se incluyen como referencia y no se crean. Esta es una importación parcial, no una transferencia completa del inquilino. Mantenga disponible la instalación de origen; utilice un destino que admita la restauración de la facturación antes de transferir el inquilino."
       },
       "sourceHistory": {
         "title": "Historial del paquete de origen",
@@ -3316,7 +3533,58 @@
         "checkouts": "Asignaciones",
         "licenses": "Licencias",
         "stock_locations": "Ubicaciones de inventario",
-        "product_stock": "Existencias de productos"
+        "product_stock": "Existencias de productos",
+        "billing_contracts": "Contratos de facturación",
+        "client_contracts": "Contratos de cliente",
+        "contract_lines": "Líneas de contrato",
+        "contract_line_services": "Servicios de la línea de contrato",
+        "contract_line_service_configs": "Configuración de servicios de la línea de contrato",
+        "tax_regions": "Regiones fiscales",
+        "tax_rates": "Tasas de impuesto",
+        "tax_rate_components": "Componentes de la tasa de impuesto",
+        "price_books": "Libros de precios",
+        "service_prices": "Precios de servicios",
+        "client_billing_cycles": "Ciclos de facturación de clientes",
+        "client_billing_settings": "Configuración de facturación de clientes",
+        "invoices": "Facturas",
+        "invoice_charges": "Cargos de factura",
+        "invoice_charge_details": "Detalles de los cargos de factura",
+        "quotes": "Cotizaciones",
+        "quote_items": "Partidas de cotización",
+        "external_identifiers": "Identificadores de origen",
+        "custom_field_values": "Valores de campos personalizados",
+        "package_diagnostics": "Notas del paquete",
+        "attachments": "Adjuntos",
+        "exclusions": "Exclusiones",
+        "billing_profiles": "Perfiles de facturación",
+        "invoice_payments": "Pagos de facturas",
+        "financial_transactions": "Transacciones financieras",
+        "credits": "Créditos",
+        "credit_allocations": "Asignaciones de créditos",
+        "client_tax_settings": "Configuración fiscal de clientes",
+        "client_tax_rates": "Tipos impositivos de clientes",
+        "recurring_periods": "Períodos de servicio recurrentes",
+        "usage_records": "Registros de consumo",
+        "invoice_usage_links": "Vínculos entre facturas y consumos",
+        "invoice_time_links": "Vínculos de facturas con registros de tiempo",
+        "payment_terms": "Condiciones de pago",
+        "units_of_measure": "Unidades de medida",
+        "service_mode_prices": "Precios de servicios por modo de facturación",
+        "labor_cost_rates": "Tarifas de costo laboral",
+        "contract_price_schedules": "Horarios de precios de contratos",
+        "invoice_charge_fixed_details": "Detalles de tarifa fija en facturas",
+        "invoice_notes": "Notas de factura",
+        "quote_activities": "Actividad de cotizaciones",
+        "quote_decisions": "Decisiones sobre cotizaciones",
+        "hour_blocks": "Bloques de horas prepagadas",
+        "hour_block_allocations": "Horas prepagadas utilizadas",
+        "hour_block_services": "Servicios cubiertos por horas prepagadas",
+        "hour_block_history": "Historial de bloques de horas prepagadas",
+        "project_billing_configs": "Configuración de facturación de proyectos",
+        "project_billing_entries": "Hitos de facturación de proyectos",
+        "project_billing_caps": "Límites de facturación de proyectos",
+        "project_phase_rates": "Tarifas por fase de proyecto",
+        "ticket_fixed_fees": "Servicios de tarifa fija en tickets"
       },
       "states": {
         "uploaded": "Cargado",
@@ -3375,6 +3643,7 @@
         "CATALOG_PRICES_DEFERRED": "Descargue los precios e impórtelos mediante Libros de precios para revisar la fecha de vigencia. Esta migración omite los cambios de precios.",
         "ATTACHMENT_FILES_EXCLUDED": "Los archivos adjuntos de los tickets no están disponibles. Descargue la lista de exclusiones para consultar los nombres, tamaños y tickets.",
         "AMP_23_REQUIRED": "Esta tabla requiere AMP 2.3.0 o una versión posterior.",
+        "AMP_27_REQUIRED": "Esta tabla requiere AMP 2.7.0 o una versión posterior.",
         "CONTRACT_DATE_INVALID": "Utilice fechas de contrato válidas con el formato YYYY-MM-DD.",
         "CONTRACT_DATE_ORDER": "El contrato finaliza antes de su fecha de inicio.",
         "TIME_ENTRY_DURATION_INVALID": "La duración de la entrada de tiempo debe ser un número entero de minutos entre 0 y 2147483647.",
@@ -3385,7 +3654,8 @@
         "CONTRACTS_IMPORTED_AS_DRAFTS": "Los contratos se importan como borradores inactivos. Debe activarlos manualmente.",
         "AMP_UNKNOWN_TABLE": "No se reconoce la tabla «{{table}}» en AMP.",
         "RECONCILIATION_CONFLICT": "Registros con conflictos de conciliación ({{entity}}): {{count}}. Resuélvalos abajo antes de aplicar.",
-        "ASSET_TAG_CONFLICT": "Registros con etiquetas de activo en conflicto ({{entity}}): {{count}}. Resuélvalos abajo antes de aplicar."
+        "ASSET_TAG_CONFLICT": "Registros con etiquetas de activo en conflicto ({{entity}}): {{count}}. Resuélvalos abajo antes de aplicar.",
+        "BILLING_CARRIED_NOT_APPLIED": "Registros de facturación incluidos como referencia y no creados: {{count}}. Esta es una importación parcial, no una transferencia completa del inquilino. Mantenga disponible la instalación de origen; utilice un destino que admita la restauración de la facturación antes de transferir el inquilino."
       },
       "failures": {
         "memoryLimit": "Esta importación necesitó más memoria de la que puede usar una conversión. Divida la exportación en archivos más pequeños y vuelva a intentarlo.",
@@ -3402,6 +3672,7 @@
         "unsupportedFormat": "Este paquete usa un formato AMP antiguo (un archivo SQLite simple, AMP 1.x) que ya no es compatible. Expórtelo de nuevo como paquete AMP 2.",
         "noImportableRecords": "Esta importación no contenía registros que se pudieran preparar.",
         "checksumMismatch": "El paquete almacenado cambió después de validarse, por lo que no se preparó nada. Vuelva a subirlo.",
+        "transferHandoff": "Este paquete requiere un destino nuevo. Proporcione al responsable de la instalación el ID del trabajo de importación y el SHA-256 del paquete. Este inquilino no se ha modificado.",
         "stagingFailed": "No se pudo preparar el paquete validado. Inténtelo de nuevo.",
         "unknown": "No se pudo preparar esta importación.",
         "sourceAuthFailed": "El sistema de origen rechazó estas credenciales. Verifíquelas en el origen y vuelva a guardar la conexión.",
@@ -5128,6 +5399,7 @@
       "missingFieldNamed": "Falta un campo obligatorio del rol de usuario: {{field}}.",
       "nameRequired": "El nombre del rol es obligatorio.",
       "builtInRename": "Los roles integrados no se pueden renombrar.",
+      "builtInReserved": "Los nombres de roles integrados están reservados.",
       "duplicateName": "Ya existe un rol llamado «{{name}}» para este portal.",
       "lastMspAdmin": "Un inquilino debe conservar al menos un usuario MSP Admin activo.",
       "lastRole": "Un usuario debe conservar al menos un rol. Asigne primero otro rol y luego quite este.",
@@ -5587,7 +5859,6 @@
   },
   "coManaged": {
     "providers": {
-      "backToEmail": "Volver a la configuración de correo electrónico",
       "title": "Proveedores de correo electrónico e identidad",
       "description": "Registre su propia aplicación de Google o Microsoft para el correo electrónico entrante y el inicio de sesión del personal. Estas credenciales pertenecen a su espacio de trabajo."
     }

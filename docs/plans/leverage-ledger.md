@@ -225,7 +225,9 @@ Inline markers are the per-site ledger; `grep -rn "LEVERAGE:"` is the count.
 - **Axis-2 (how to land):** **staged-migration.** Revise `BackNav` (owns the arrow, takes `href` or
   `onBack` plus a `backTo` key), then migrate package by package, billing first. The baselines stop
   new sites meanwhile.
-- **Status:** extracting. Card 2 of `docs/plans/2026-12-19-page-chrome-consolidation.md`.
+- **Status:** landed in card 2. `BackNav` owns the arrow and the label. 13 controls in 11 files
+  remain, each listed with its reason in `docs/plans/2026-12-19-page-chrome-consolidation.md`
+  ("Back controls left, and why"). `BackButton.tsx` still serves the two legal pages.
 
 ---
 

@@ -630,8 +630,7 @@
         "rotateSecret": "Geheim roteren",
         "rotating": "Roteren…",
         "retryFailed": "Mislukte leveringen opnieuw proberen",
-        "retryingFailed": "Opnieuw proberen…",
-        "back": "Terug naar webhooks"
+        "retryingFailed": "Opnieuw proberen…"
       },
       "deliveries": {
         "title": "Afleverhistorie",
@@ -899,7 +898,6 @@
   },
   "platformUpdates": {
     "detail": {
-      "back": "Terug",
       "labels": {
         "info": "Info",
         "warning": "Waarschuwing",

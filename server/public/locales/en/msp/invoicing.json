@@ -624,7 +624,8 @@
       "viewPayments": "Payments"
     },
     "status": {
-      "finalized": "Finalized"
+      "finalized": "Finalized",
+      "voided": "Voided"
     },
     "empty": {
       "title": "No Finalized Invoices",
@@ -1022,7 +1023,6 @@
   },
   "templateEditor": {
     "actions": {
-      "back": "Back to Invoice Layouts",
       "cancel": "Cancel",
       "save": "Save Template",
       "saving": "Saving...",
@@ -3066,7 +3066,6 @@
         "templateName": "{{type}} Template"
       },
       "actions": {
-        "back": "Back to {{type}} Layouts",
         "labelSettings": "Label settings",
         "save": "Save Layout"
       },

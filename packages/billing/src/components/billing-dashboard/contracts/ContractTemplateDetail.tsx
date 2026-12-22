@@ -10,7 +10,7 @@ import React, {
   useState,
 } from "react";
 import dynamic from "next/dynamic";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import {
   Card,
   CardContent,
@@ -18,11 +18,11 @@ import {
   CardTitle,
 } from "@alga-psa/ui/components/Card";
 import { Badge } from "@alga-psa/ui/components/Badge";
+import BackNav from '@alga-psa/ui/components/BackNav';
 import { Button } from "@alga-psa/ui/components/Button";
 import { Alert, AlertDescription } from "@alga-psa/ui/components/Alert";
 import {
   Layers3,
-  ArrowLeft,
   Package,
   ListChecks,
   Pencil,
@@ -293,7 +293,6 @@ const ContractTemplateDetail: React.FC = () => {
   const translateRef = useRef(t);
   translateRef.current = t;
   const billingFrequencyOptions = useBillingFrequencyOptions();
-  const router = useRouter();
   const searchParams = useSearchParams();
   const contractId = searchParams?.get("contractId") ?? undefined;
 
@@ -880,18 +879,11 @@ const ContractTemplateDetail: React.FC = () => {
   if (error || !contract) {
     return (
       <div className="p-6 space-y-4">
-        <Button
+        <BackNav
           id="back-to-contracts-error"
-          variant="soft"
-          size="sm"
-          onClick={() => router.push("/msp/billing?tab=contract-templates")}
-          className="gap-2"
-        >
-          <ArrowLeft className="h-4 w-4" />
-          {t("templateDetail.backToTemplatesArrow", {
-            defaultValue: "← Back to Templates",
-          })}
-        </Button>
+          href="/msp/billing?tab=contract-templates"
+          backTo="contractTemplates"
+        />
         <Alert variant="destructive">
           <AlertDescription>
             {error ||
@@ -909,18 +901,11 @@ const ContractTemplateDetail: React.FC = () => {
       <div className="space-y-4">
         <div className="space-y-3">
           <div className="flex items-center gap-2 flex-wrap">
-            <Button
+            <BackNav
               id="back-to-contracts"
-              variant="ghost"
-              size="sm"
-              onClick={() => router.push("/msp/billing?tab=contract-templates")}
-              className="gap-2"
-            >
-              <ArrowLeft className="h-4 w-4" />
-              {t("templateDetail.backToTemplates", {
-                defaultValue: "Back to Templates",
-              })}
-            </Button>
+              href="/msp/billing?tab=contract-templates"
+              backTo="contractTemplates"
+            />
             <Badge
               variant={(() => {
                 const normalized = contract.status?.toLowerCase() ?? "draft";

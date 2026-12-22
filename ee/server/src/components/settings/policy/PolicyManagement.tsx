@@ -2,8 +2,9 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
-import { Archive, ArrowLeft, FlaskConical, Layers3, type LucideIcon, MoreVertical, Shield, Sparkles, Users } from 'lucide-react';
+import { Archive, FlaskConical, Layers3, type LucideIcon, MoreVertical, Shield, Sparkles, Users } from 'lucide-react';
 import { Badge } from '@alga-psa/ui/components/Badge';
+import BackNav from '@alga-psa/ui/components/BackNav';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import ViewSwitcher, { type ViewSwitcherOption } from '@alga-psa/ui/components/ViewSwitcher';
@@ -1238,16 +1239,11 @@ export default function PolicyManagement() {
           <CardHeader className="gap-6 border-b border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] pb-6">
             <div className="flex flex-col gap-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <Button
+                <BackNav
                   id="authorization-bundle-close-workspace-button"
-                  size="sm"
-                  variant="outline"
-                  className="gap-2"
-                  onClick={() => closeWorkspace()}
-                >
-                  <ArrowLeft className="h-4 w-4" />
-                  {t('policyManagement.workspace.backToLibrary')}
-                </Button>
+                  onBack={() => closeWorkspace()}
+                  backTo="authorizationBundles"
+                />
                 <div className="text-xs text-[rgb(var(--color-text-500))]">
                   {selectedBundleEntry ? (
                     <>{t('policyManagement.workspace.updatedWithAssignments', { date: formatDate(selectedBundleEntry.updatedAt), count: selectedBundleEntry.assignmentCount })}</>

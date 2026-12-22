@@ -12,6 +12,9 @@
     ],
     "baseUrl": ".",
     "paths": {
+      "@alga-psa/migration-spec": ["../packages/migration-spec/src/index.ts"],
+      "@alga-psa/migration-sdk": ["../packages/migration-sdk/src/index.ts"],
+      "@alga-psa/migration-sources": ["../packages/migration-sources/src/index.ts"],
       "@/empty": [
         "../packages/ee/src"
       ],

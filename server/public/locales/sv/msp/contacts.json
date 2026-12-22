@@ -100,7 +100,6 @@
   "contactDetails": {
     "title": "Kontaktuppgifter",
     "description": "Detaljvy för kontakter med flikar, direktredigering, portalåtkomst, taggar och anteckningar",
-    "backToContacts": "Tillbaka till kontakter",
     "inactiveBadge": "inaktiv",
     "actions": {
       "goToContact": "Gå till kontakt",

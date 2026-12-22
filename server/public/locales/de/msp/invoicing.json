@@ -624,7 +624,8 @@
       "viewPayments": "Zahlungen"
     },
     "status": {
-      "finalized": "Finalisiert"
+      "finalized": "Finalisiert",
+      "voided": "Storniert"
     },
     "empty": {
       "title": "Keine abgeschlossenen Rechnungen",
@@ -1022,7 +1023,6 @@
   },
   "templateEditor": {
     "actions": {
-      "back": "Zurück zu Rechnungslayouts",
       "cancel": "Abbrechen",
       "save": "Vorlage speichern",
       "saving": "Wird gespeichert...",
@@ -3066,7 +3066,6 @@
         "templateName": "Vorlage für {{type}}"
       },
       "actions": {
-        "back": "Zurück zu {{type}}-Layouts",
         "labelSettings": "Etiketteneinstellungen",
         "save": "Layout speichern"
       },

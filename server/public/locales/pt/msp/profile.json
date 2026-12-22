@@ -630,8 +630,7 @@
         "rotateSecret": "Girar segredo",
         "rotating": "Girando…",
         "retryFailed": "Tentar novamente entregas com falha",
-        "retryingFailed": "Tentando novamente…",
-        "back": "Voltar aos webhooks"
+        "retryingFailed": "Tentando novamente…"
       },
       "deliveries": {
         "title": "Histórico de entrega",
@@ -899,7 +898,6 @@
   },
   "platformUpdates": {
     "detail": {
-      "back": "Voltar",
       "labels": {
         "info": "Informações",
         "warning": "Aviso",

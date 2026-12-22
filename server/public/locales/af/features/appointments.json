@@ -159,6 +159,5 @@
     "on": "op",
     "declined": "Afgewys:",
     "invalidDateTime": "Ongeldige datum/tyd"
-  },
-  "backToAppointments": "Terug na afsprake"
+  }
 }

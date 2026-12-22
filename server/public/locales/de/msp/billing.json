@@ -32,7 +32,6 @@
       "description": "Unser überarbeitetes Abrechnungssystem befindet sich derzeit in der Betaphase. Möglicherweise stoßen Sie auf Probleme oder unvollständige Funktionen. Wir bedanken uns für Ihre Geduld, während wir das Erlebnis weiter verbessern."
     },
     "errorPrefix": "Fehler:",
-    "backToPresets": "Zurück zur Liste der Vertragszeilenvoreinstellungen",
     "quoteTemplatesHeading": "Angebotsvorlagen",
     "tabs": {
       "quotes": "Angebote",

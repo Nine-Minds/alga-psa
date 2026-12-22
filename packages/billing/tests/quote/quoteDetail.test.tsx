@@ -27,6 +27,7 @@ const approveQuoteMock = vi.fn();
 
 vi.mock('next/navigation', () => ({
   useRouter: () => mockRouter,
+  useSearchParams: () => new URLSearchParams(),
 }));
 
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({

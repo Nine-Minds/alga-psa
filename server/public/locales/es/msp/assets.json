@@ -516,7 +516,6 @@
   "assetDetailHeader": {
     "title": "Encabezado de detalle de activo",
     "description": "Encabezado cromado para la experiencia detallada de los activos, incluidas identidades, insignias y acciones de actualización",
-    "backToAssets": "Volver a Activos",
     "assetTag": "Etiqueta de activo: {{tag}}",
     "actions": {
       "createTicket": "Crear ticket",
@@ -2609,8 +2608,7 @@
   },
   "fullIntake": {
     "title": "Añadir activo",
-    "description": "Elija un número del inquilino o conserve una etiqueta ya impresa.",
-    "back": "Volver a activos"
+    "description": "Elija un número del inquilino o conserve una etiqueta ya impresa."
   },
   "labelFirstIntake": {
     "start": "Recepción con etiqueta previa",
@@ -2830,7 +2828,6 @@
     "sheet": {
       "title": "Equipamiento en posesión — {{name}}",
       "fallbackTitle": "Equipamiento en posesión",
-      "back": "Volver",
       "previewCaption": "Resumen imprimible de equipamiento en posesión",
       "direct": "Directo",
       "holderKinds": {
@@ -2880,7 +2877,6 @@
     "title": "Licencias",
     "mspInternal": "Interna del MSP",
     "loading": "Cargando licencia...",
-    "backToList": "Todas las licencias",
     "search": "Buscar licencias",
     "empty": "No se encontraron licencias.",
     "noExpiry": "Sin caducidad",
