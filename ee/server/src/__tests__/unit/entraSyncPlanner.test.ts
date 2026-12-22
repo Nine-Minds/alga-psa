@@ -423,6 +423,7 @@ describe('ownership conflict queue deduplication, clearing, and dry-run purity (
     const rows = [...initialOpenRows];
     const inserts: Array<Record<string, unknown>> = [];
     const updates: Array<{ id: string; patch: Record<string, unknown> }> = [];
+    const rawQueries: Array<{ sql: string; args: unknown[] }> = [];
 
     const knexMock = Object.assign(
       vi.fn((table: string) => {
@@ -478,16 +479,92 @@ describe('ownership conflict queue deduplication, clearing, and dry-run purity (
       }),
       {
         fn: { now: vi.fn(() => 'db-now') },
-        raw: vi.fn((sql: string, args: unknown[]) => ({ sql, args })),
+        raw: vi.fn((sql: string, args: unknown[] = []) => {
+          rawQueries.push({ sql, args });
+          if (
+            /INSERT INTO entra_contact_reconciliation_queue/i.test(sql) &&
+            /ON CONFLICT/i.test(sql)
+          ) {
+            const [
+              tenant,
+              queueItemId,
+              managedTenantId,
+              entraTenantId,
+              entraObjectId,
+              userPrincipalName,
+              displayName,
+              email,
+              payloadJson,
+              createdAt,
+              updatedAt,
+            ] = args;
+            const payload =
+              typeof payloadJson === 'string' ? JSON.parse(payloadJson) : payloadJson;
+
+            // Simulate ux_entra_reconciliation_queue_open_ownership_conflict
+            const existing = rows.find(
+              (row) =>
+                (row.tenant === undefined || row.tenant === tenant) &&
+                row.managed_tenant_id === managedTenantId &&
+                row.entra_tenant_id === entraTenantId &&
+                row.entra_object_id === entraObjectId &&
+                row.status === 'open' &&
+                row.client_id === null &&
+                row.managed_tenant_id !== null &&
+                (row.payload as Record<string, unknown>)?.reason ===
+                  ENTRA_OWNERSHIP_CONFLICT_REASON
+            );
+
+            if (existing) {
+              const patch = {
+                user_principal_name: userPrincipalName ?? null,
+                display_name: displayName ?? null,
+                email: email ?? null,
+                candidate_contacts: [],
+                payload,
+                updated_at: updatedAt,
+              };
+              Object.assign(existing, patch);
+              updates.push({ id: String(existing.queue_item_id), patch });
+              return Promise.resolve({
+                rows: [{ queue_item_id: existing.queue_item_id, inserted: false }],
+              });
+            }
+
+            const stored = {
+              tenant,
+              queue_item_id: queueItemId,
+              managed_tenant_id: managedTenantId,
+              client_id: null,
+              entra_tenant_id: entraTenantId,
+              entra_object_id: entraObjectId,
+              user_principal_name: userPrincipalName ?? null,
+              display_name: displayName ?? null,
+              email: email ?? null,
+              candidate_contacts: [],
+              status: 'open',
+              payload,
+              created_at: createdAt,
+              updated_at: updatedAt,
+            };
+            rows.push(stored);
+            inserts.push(stored);
+            return Promise.resolve({
+              rows: [{ queue_item_id: queueItemId, inserted: true }],
+            });
+          }
+          return { sql, args };
+        }),
       }
     ) as any;
 
-    return { knexMock, rows, inserts, updates };
+    return { knexMock, rows, inserts, updates, rawQueries };
   }
 
-  it('deduplicates repeated ownership conflicts into a single open row and ignores client-scoped multiple_email_matches rows', async () => {
-    const { knexMock, rows, inserts, updates } = buildQueueKnexDouble([
+  it('deduplicates repeated ownership conflicts atomically via ON CONFLICT and ignores client-scoped multiple_email_matches rows', async () => {
+    const { knexMock, rows, inserts, updates, rawQueries } = buildQueueKnexDouble([
       {
+        tenant: 'tenant-1',
         queue_item_id: 'client-email-ambig',
         managed_tenant_id: 'managed-1',
         client_id: 'client-a',
@@ -530,15 +607,19 @@ describe('ownership conflict queue deduplication, clearing, and dry-run purity (
       managedTenantId: 'managed-1',
       entraTenantId: 'entra-1',
       entraObjectId: 'obj-1',
+      displayName: 'Alice Initial',
       email: 'alice@shared.test',
       competingOwners,
       priorOwner: { linkId: 'link-1', clientId: 'client-a', contactNameId: 'contact-a', isActive: true },
     });
+    const createdAtAfterFirst = rows.find((r) => r.queue_item_id === first.queueItemId)?.created_at;
+
     const second = await queueEntraOwnershipConflictWithDb(knexMock, {
       tenantId: 'tenant-1',
       managedTenantId: 'managed-1',
       entraTenantId: 'entra-1',
       entraObjectId: 'obj-1',
+      displayName: 'Alice Refreshed',
       email: 'alice@shared.test',
       competingOwners,
       priorOwner: { linkId: 'link-1', clientId: 'client-a', contactNameId: 'contact-a', isActive: true },
@@ -550,11 +631,27 @@ describe('ownership conflict queue deduplication, clearing, and dry-run purity (
     expect(inserts).toHaveLength(1);
     expect(updates).toHaveLength(1);
     expect(updates[0].patch).not.toHaveProperty('tenant');
+    // Atomic upsert uses knex.raw directly (no separate SELECT-then-INSERT via table builder)
+    expect(knexMock).not.toHaveBeenCalled();
+    expect(rawQueries).toHaveLength(2);
+    const normalizedSql = rawQueries[0].sql.replace(/\s+/g, ' ').trim();
+    expect(normalizedSql).toContain(
+      "ON CONFLICT (tenant, managed_tenant_id, entra_tenant_id, entra_object_id) WHERE status = 'open' AND client_id IS NULL AND managed_tenant_id IS NOT NULL AND (payload->>'reason') = 'ownership_conflict' DO UPDATE SET"
+    );
+    expect(normalizedSql).toContain('RETURNING queue_item_id, (xmax = 0) AS inserted');
+    // Citus safety: DO UPDATE SET must never update tenant, queue_item_id, or created_at, and must not call NOW()
+    const doUpdateSegment = normalizedSql.split('DO UPDATE SET')[1].split('RETURNING')[0];
+    expect(doUpdateSegment).not.toMatch(/\btenant\s*=/i);
+    expect(doUpdateSegment).not.toMatch(/\bqueue_item_id\s*=/i);
+    expect(doUpdateSegment).not.toMatch(/\bcreated_at\s*=/i);
+    expect(doUpdateSegment).not.toMatch(/\bNOW\s*\(/i);
 
     const conflictRows = rows.filter(
       (r) => r.client_id === null && (r.payload as Record<string, unknown>)?.reason === ENTRA_OWNERSHIP_CONFLICT_REASON
     );
     expect(conflictRows).toHaveLength(1);
+    expect(conflictRows[0].created_at).toBe(createdAtAfterFirst);
+    expect(conflictRows[0].display_name).toBe('Alice Refreshed');
     expect(conflictRows[0].payload).toMatchObject({
       reason: ENTRA_OWNERSHIP_CONFLICT_REASON,
       priorOwner: { clientId: 'client-a', contactNameId: 'contact-a', linkId: 'link-1', isActive: true },
@@ -564,6 +661,7 @@ describe('ownership conflict queue deduplication, clearing, and dry-run purity (
   it('clears open ownership conflict on complete non-conflict resolution and never touches DB on dryRun=true', async () => {
     const { knexMock, rows, updates } = buildQueueKnexDouble([
       {
+        tenant: 'tenant-1',
         queue_item_id: 'conflict-1',
         managed_tenant_id: 'managed-1',
         client_id: null,
@@ -574,7 +672,7 @@ describe('ownership conflict queue deduplication, clearing, and dry-run purity (
       },
     ]);
 
-    // Dry run must touch zero tables
+    // Dry run must touch zero tables and zero raw queries
     const dryRes = await reconcileEntraOwnershipConflictQueueWithDb(knexMock, {
       tenantId: 'tenant-1',
       managedTenantId: 'managed-1',
@@ -585,6 +683,7 @@ describe('ownership conflict queue deduplication, clearing, and dry-run purity (
     });
     expect(dryRes).toEqual({ inserted: 0, updated: 0, resolved: 0, queueItemIds: [] });
     expect(knexMock).not.toHaveBeenCalled();
+    expect(knexMock.raw).not.toHaveBeenCalled();
 
     // Real resolution clears the open conflict
     const cleared = await clearResolvedEntraOwnershipConflictsWithDb(knexMock, {

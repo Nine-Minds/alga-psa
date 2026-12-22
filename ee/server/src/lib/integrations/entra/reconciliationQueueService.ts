@@ -813,79 +813,112 @@ function buildOwnershipConflictPayload(
 }
 
 /**
- * Persists or updates a single open directory-scoped ownership-conflict queue entry
- * for `(tenant, managed_tenant_id, entra_tenant_id, entra_object_id)`.
+ * Atomically persists or updates a single open directory-scoped ownership-conflict
+ * queue entry for `(tenant, managed_tenant_id, entra_tenant_id, entra_object_id)`.
  *
- * Uses `client_id: null` and `payload.reason = 'ownership_conflict'` so ownership
- * conflicts never collide with client-scoped `multiple_email_matches` rows and
- * repeated sync runs deduplicate into the same open item.
+ * Backed by the partial unique index `ux_entra_reconciliation_queue_open_ownership_conflict`
+ * (`client_id IS NULL`, `managed_tenant_id IS NOT NULL`, `status = 'open'`,
+ * `(payload->>'reason') = 'ownership_conflict'`) so overlapping/concurrent sync runs
+ * deduplicate atomically into the same open item without colliding with client-scoped
+ * `multiple_email_matches` rows or historical resolved/dismissed conflict rows.
  */
 export async function queueEntraOwnershipConflictWithDb(
   knex: Knex,
   input: QueueEntraOwnershipConflictInput
 ): Promise<{ queueItemId: string; action: 'inserted' | 'updated' }> {
-  const db = tenantDb(knex, input.tenantId);
-  const now = knex.fn.now();
+  // Validate tenant scope upfront even though the atomic upsert executes via raw SQL.
+  tenantDb(knex, input.tenantId);
+  if (!input.managedTenantId) {
+    throw new Error('managedTenantId is required to queue a directory-scoped Entra ownership conflict');
+  }
+
+  // Bind a literal Date rather than NOW(): Citus requires IMMUTABLE expressions in
+  // ON CONFLICT DO UPDATE SET on distributed tables.
+  const now = new Date();
   const payload = buildOwnershipConflictPayload(input);
+  const queueItemId = randomUUID();
 
-  const openQuery = db
-    .table('entra_contact_reconciliation_queue')
-    .where({
-      managed_tenant_id: input.managedTenantId,
-      entra_tenant_id: input.entraTenantId,
-      entra_object_id: input.entraObjectId,
-      status: 'open',
-    });
-  if (typeof openQuery.whereNull === 'function') {
-    openQuery.whereNull('client_id');
-  }
-  if (typeof openQuery.orderBy === 'function') {
-    openQuery.orderBy('created_at', 'asc');
-  }
-  const openRows = (await openQuery.select(['queue_item_id', 'payload'])) as Array<{
-    queue_item_id: string;
-    payload?: unknown;
-  }>;
-
-  const existingConflict = openRows.find(
-    (row) => parsePayloadObject(row.payload).reason === ENTRA_OWNERSHIP_CONFLICT_REASON
+  const upsertResult = await knex.raw(
+    `
+      INSERT INTO entra_contact_reconciliation_queue (
+        tenant,
+        queue_item_id,
+        managed_tenant_id,
+        client_id,
+        entra_tenant_id,
+        entra_object_id,
+        user_principal_name,
+        display_name,
+        email,
+        candidate_contacts,
+        status,
+        payload,
+        created_at,
+        updated_at
+      )
+      VALUES (
+        ?,
+        ?,
+        ?,
+        NULL,
+        ?,
+        ?,
+        ?,
+        ?,
+        ?,
+        '[]'::jsonb,
+        'open',
+        ?::jsonb,
+        ?,
+        ?
+      )
+      ON CONFLICT (tenant, managed_tenant_id, entra_tenant_id, entra_object_id)
+      WHERE status = 'open'
+        AND client_id IS NULL
+        AND managed_tenant_id IS NOT NULL
+        AND (payload->>'reason') = '${ENTRA_OWNERSHIP_CONFLICT_REASON}'
+      DO UPDATE SET
+        user_principal_name = EXCLUDED.user_principal_name,
+        display_name = EXCLUDED.display_name,
+        email = EXCLUDED.email,
+        candidate_contacts = EXCLUDED.candidate_contacts,
+        payload = EXCLUDED.payload,
+        updated_at = EXCLUDED.updated_at
+      RETURNING queue_item_id, (xmax = 0) AS inserted
+    `,
+    [
+      input.tenantId,
+      queueItemId,
+      input.managedTenantId,
+      input.entraTenantId,
+      input.entraObjectId,
+      input.userPrincipalName ?? null,
+      input.displayName ?? null,
+      input.email ?? null,
+      JSON.stringify(payload),
+      now,
+      now,
+    ]
   );
 
-  if (existingConflict?.queue_item_id) {
-    await db
-      .table('entra_contact_reconciliation_queue')
-      .where({ queue_item_id: existingConflict.queue_item_id })
-      .update({
-        user_principal_name: input.userPrincipalName ?? null,
-        display_name: input.displayName ?? null,
-        email: input.email ?? null,
-        candidate_contacts: knex.raw('?::jsonb', ['[]']),
-        payload: knex.raw('?::jsonb', [JSON.stringify(payload)]),
-        updated_at: now,
-      });
-
-    return { queueItemId: String(existingConflict.queue_item_id), action: 'updated' };
+  const row = (
+    upsertResult as { rows?: Array<{ queue_item_id?: string; inserted?: boolean }> }
+  ).rows?.[0];
+  if (!row?.queue_item_id) {
+    throw new Error(
+      `Failed to upsert Entra ownership conflict queue item for ${input.entraTenantId}/${input.entraObjectId}`
+    );
   }
 
-  const queueItemId = randomUUID();
-  await db.table('entra_contact_reconciliation_queue').insert({
-    tenant: input.tenantId,
-    queue_item_id: queueItemId,
-    managed_tenant_id: input.managedTenantId,
-    client_id: null,
-    entra_tenant_id: input.entraTenantId,
-    entra_object_id: input.entraObjectId,
-    user_principal_name: input.userPrincipalName ?? null,
-    display_name: input.displayName ?? null,
-    email: input.email ?? null,
-    candidate_contacts: knex.raw('?::jsonb', ['[]']),
-    status: 'open',
-    payload: knex.raw('?::jsonb', [JSON.stringify(payload)]),
-    created_at: now,
-    updated_at: now,
-  });
+  const inserted =
+    typeof row.inserted === 'boolean'
+      ? row.inserted
+      : String(row.queue_item_id) === queueItemId;
 
-  return { queueItemId, action: 'inserted' };
+  return {
+    queueItemId: String(row.queue_item_id),
+    action: inserted ? 'inserted' : 'updated',
+  };
 }
 
 export async function queueEntraOwnershipConflict(
