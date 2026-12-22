@@ -123,7 +123,7 @@ describe('the exports history (T050, T053, T055, T057, T059)', () => {
 
     expect(await screen.findByText('No exports yet')).toBeTruthy();
     expect(screen.getByText(/AMP is a validated archive/)).toBeTruthy();
-    expect(screen.getByText(/Workspace import requires an installation operator and a fresh destination/)).toBeTruthy();
+    expect(screen.getByText(/can import an AMP 2\.7 package with files into a new workspace/)).toBeTruthy();
     expect(screen.getByText(/A CSV bundle is a ZIP/)).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Read the AMP package reference' })).toBeTruthy();
   });
@@ -278,7 +278,7 @@ describe('the new export dialog (T051, T052)', () => {
     render(<NewExportDialog isOpen onClose={vi.fn()} onStarted={onStarted} />);
 
     expect(await screen.findByText(/4,630 records · 18 files/)).toBeTruthy();
-    expect(screen.getByText(/For billing restoration, include files/)).toBeTruthy();
+    expect(screen.getByText(/to import the data into a new workspace/)).toBeTruthy();
     expect(screen.getByText('Tickets')).toBeTruthy();
     // Billing travels with a tenant's own export, so the estimate names it (T078).
     expect(screen.getByText('Invoices')).toBeTruthy();
@@ -475,6 +475,16 @@ describe('estimate admission and unknown action failures (T099, T100)', () => {
     await act(async () => { finishOld(estimate()); });
     expect(screen.queryByText(/4,630 records/)).toBeNull();
     expect(screen.getByRole('button', { name: 'Start export' }).hasAttribute('disabled')).toBe(true);
+  });
+
+  it('says that a full import is in the way instead of opening an export that cannot run', async () => {
+    actions.startTenantExport.mockResolvedValue({ error: 'TENANT_IMPORT_ACTIVE' });
+    const onStarted = vi.fn();
+    render(<NewExportDialog isOpen onClose={vi.fn()} onStarted={onStarted} />);
+    await screen.findByText(/4,630 records/);
+    await userEvent.click(screen.getByRole('button', { name: 'Start export' }));
+    expect(await screen.findByText(/A full import into this workspace is not finished, so no export can run/)).toBeTruthy();
+    expect(onStarted).not.toHaveBeenCalled();
   });
 
   it('localizes an unknown Start failure', async () => {

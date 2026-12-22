@@ -399,6 +399,8 @@ export const WORKSPACE_MAPPING = {
     name: 'folder_name',
     parent_package_record_id: 'parent_folder_id',
     client_visible: 'is_client_visible',
+    target_type: 'entity_type',
+    target_id: 'entity_id',
   } },
   knowledge_reviewers: { table: 'kb_article_reviewers', key: 'reviewer_id', columns: {
     article_package_record_id: 'article_id',

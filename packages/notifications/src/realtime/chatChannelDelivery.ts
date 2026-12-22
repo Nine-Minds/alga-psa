@@ -1,5 +1,6 @@
 import logger from '@alga-psa/core/logger';
 import { isEnterprise } from '@alga-psa/core/features';
+import { getConnection, isTenantSuspended } from '@alga-psa/db';
 import {
   getChatChannelProvider,
   listChatChannelProviders,
@@ -104,6 +105,10 @@ export async function deliverChatTicketCard(
 ): Promise<ChatChannelDeliveryResult> {
   if (!isEnterprise) {
     return { status: 'skipped', reason: 'ce_unavailable' };
+  }
+
+  if (await isTenantSuspended(await getConnection(payload.tenantId), payload.tenantId)) {
+    return { status: 'skipped', reason: 'tenant_suspended' };
   }
 
   const seam = await loadChatChannelSeamModule();

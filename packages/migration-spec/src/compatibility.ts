@@ -32,6 +32,7 @@ export const AMP_ADDITIVE_COLUMNS: Readonly<Record<string, readonly string[]>> =
   project_phases: ['service_package_record_id'],
   work_items: ['service_package_record_id'],
   project_ticket_links: ['bill_under_project'],
+  document_folders: ['target_type', 'target_id'],
   tickets: ['source_ticket_number'],
   assets: ['asset_tag'],
   checkouts: ['stock_location_package_record_id'],
