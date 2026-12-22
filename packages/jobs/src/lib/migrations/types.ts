@@ -481,6 +481,8 @@ export interface TenantImportReview {
   };
   /** Records that will exist twice under one name. */
   duplicates: NamedRecords[];
+  /** Products of this tenant that become one of the package, with everything set up for them. */
+  replacedProducts?: NamedRecords;
   /** Roles of this tenant whose permissions become the source's. Reviews stored earlier hold them as text. */
   rolesChanging: Array<ReviewedRole | string>;
 }

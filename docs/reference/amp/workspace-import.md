@@ -465,8 +465,8 @@ command keeps its stricter rule, below.
 | Tickets | Keep their number. When a ticket made here during the import has it, the restored one gets the next free number. |
 | Document folders | Belong to the same record as at the source. A folder whose record is not in the package is left out. In a package that does not name the records, folders with the same path become one, hidden from clients unless all of them were visible. |
 | Vendors, stock locations | Matched by name. The row takes the packaged values, because restored orders and stock hang on it. |
-| Products | Matched by SKU or barcode, of which a tenant has one each. The row takes the packaged values, and so do its stock settings, vendor prices, kit components and empty stock levels. |
-| Default stock location, preferred vendor of a product, default invoice layout | The source's wins. The one that was here stays as an ordinary one. |
+| Products | Matched by SKU or barcode, of which a tenant has one each. The row takes the packaged values, also the empty ones. Its prices, default rates, vendor prices, stock settings, kit components and empty stock levels are replaced by the source's: a price typed during setup is dated that day and would otherwise be the one that is billed. The review names these products. Another product here that has one of the two codes stays without it. |
+| Default stock location, default invoice and quote layout | The source's wins. The one that was here stays as an ordinary one. |
 | Invoice and quote layouts | Kept beside the ones that are here. The layout the workspace uses, and the one a client uses, become the source's. |
 | Clients, contacts, teams, services | Never matched. The review warns about equal names. A client whose name is taken gets "(imported)" after it; a contact email that is taken here is left off the imported contact. |
 

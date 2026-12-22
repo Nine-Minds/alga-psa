@@ -58,6 +58,8 @@ import { admittedApplyDelivery, admittedTransferDelivery } from '@alga-psa/jobs/
 import { createRecordsImport } from '@alga-psa/jobs/lib/migrations/recordsImport/service';
 import { TenantExportJobRepository } from '@alga-psa/jobs/lib/migrations/tenantExportJob';
 import { exportRestoreVerdict } from '@alga-psa/jobs/lib/migrations/transferBlockers';
+import { latestEffectivePriceRowsByCurrency } from '@alga-psa/billing/lib/catalog/publishedPriceBookRows';
+import { todayCalendarDate, writeServiceCatalogPricing } from '@alga-psa/billing/lib/catalog/serviceCatalogPricing';
 import { findOwnWork } from '@alga-psa/jobs/lib/migrations/tenantImportFreshness';
 import { seedCommerce } from '../../../test-utils/commerceFixture';
 import { completeUploadSession, createUploadSession, receiveChunk } from '@alga-psa/documents/lib/documentUploadSessions';
@@ -579,12 +581,19 @@ describe('the products, stock and orders of a tenant admin', () => {
     await put('stock_locations', { location_id: here.main, name: 'Main' });
     await put('stock_locations', { location_id: here.warehouse, name: 'Warehouse', is_default: true });
     await db('service_types').insert({ tenant: target.tenant, id: here.type, name: `Products ${here.type}`, is_active: true });
-    await put('service_catalog', { service_id: here.firewall, service_name: 'Firewall', item_kind: 'product', sku: 'FW-9000', custom_service_type_id: here.type, billing_method: 'usage' });
+    await put('service_catalog', { service_id: here.firewall, service_name: 'Firewall', item_kind: 'product', sku: 'FW-9000', custom_service_type_id: here.type, billing_method: 'usage', description: 'Typed here', unit_of_measure: 'box' });
     await put('service_catalog', { service_id: here.cable, service_name: 'Patch cable', item_kind: 'product', sku: 'OTHER-1', custom_service_type_id: here.type, billing_method: 'usage' });
     await put('product_inventory_settings', { service_id: here.firewall, track_stock: false, cost_currency: 'EUR' });
     await put('vendor_products', { service_id: here.firewall, vendor_id: here.vendor, unit_cost: 1 });
     await put('vendor_products', { service_id: here.firewall, vendor_id: here.otherVendor, unit_cost: 2, is_preferred: true });
     await put('stock_levels', { service_id: here.firewall, location_id: here.main });
+    await put('stock_levels', { service_id: here.firewall, location_id: here.warehouse, reorder_point: 5 });
+    await put('kit_components', { kit_service_id: here.firewall, component_service_id: here.cable, quantity: 2 });
+    await put('kit_components', { kit_service_id: here.cable, component_service_id: here.firewall, quantity: 1 });
+    await put('service_catalog_mode_defaults', { service_id: here.firewall, billing_mode: 'fixed', currency_code: 'USD', rate: 4000 });
+    // A price is dated the day it is typed, which is later than any of the source's.
+    await db.transaction(trx => writeServiceCatalogPricing(trx, target.tenant, here.firewall, { current: [{ currency_code: 'USD', rate: 5000 }, { currency_code: 'EUR', rate: 4500 }], actorUserId: target.admin }));
+    await db.transaction(trx => writeServiceCatalogPricing(trx, target.tenant, here.cable, { current: [{ currency_code: 'USD', rate: 700 }], actorUserId: target.admin }));
     await put('invoice_templates', { template_id: here.layout, name: 'House style', version: 1, is_default: true, templateAst: JSON.stringify({ kind: 'invoice-template-ast' }) });
     // Sign-up may have chosen a layout for the workspace.
     await own('invoice_template_assignments').where({ scope_type: 'tenant' }).delete();
@@ -597,6 +606,7 @@ describe('the products, stock and orders of a tenant admin', () => {
     expect(review!.gaps.filter(gap => gap.category === 'money')).toEqual([]);
     // The product with the same SKU becomes one; the cable is another product with the same name.
     expect(review!.duplicates.find(entry => entry.area === 'services')).toEqual({ area: 'services', count: 1, names: ['Patch cable'] });
+    expect(review!.replacedProducts).toEqual({ area: 'products', count: 1, names: ['Firewall'] });
     expect(await start(migrationJobId)).toEqual({ ok: true });
     await work();
     expect(await failedOutcomes(target)).toEqual([]);
@@ -614,10 +624,19 @@ describe('the products, stock and orders of a tenant admin', () => {
     expect(await own('vendors').whereRaw("lower(vendor_name) = 'distributor'")).toHaveLength(1);
     expect(await only('stock_locations', target.tenant, { location_id: here.main })).toMatchObject({ is_default: true, address_line1: '9 Dock Rd' });
     expect(await only('stock_locations', target.tenant, { location_id: here.warehouse })).toMatchObject({ is_default: false, is_active: true });
-    expect(await only('service_catalog', target.tenant, { service_id: here.firewall })).toMatchObject({ service_name: 'Firewall 9000', manufacturer: 'Acme' });
+    expect(await only('service_catalog', target.tenant, { service_id: here.firewall })).toMatchObject({ service_name: 'Firewall 9000', manufacturer: 'Acme', default_rate: '9900', description: null, unit_of_measure: null });
     expect(await own('service_catalog').where({ service_name: 'Patch cable' })).toHaveLength(2);
     expect(await only('product_inventory_settings', target.tenant, { service_id: here.firewall })).toMatchObject({ track_stock: true, cost_currency: 'USD', average_cost: '5120', default_location_id: here.main });
-    expect(await own('vendor_products').where({ service_id: here.firewall, is_preferred: true })).toEqual([expect.objectContaining({ vendor_id: here.vendor, unit_cost: '5000' })]);
+    expect(await own('vendor_products').where({ service_id: here.firewall }).orderBy('unit_cost')).toEqual([expect.objectContaining({ vendor_id: here.vendor, unit_cost: '5000', is_preferred: true }),
+      expect.objectContaining({ unit_cost: '5600', is_preferred: false })]);
+    // What was typed here for the merged product is gone, so its price is the source's. The other product keeps its own.
+    const effective = async (service_id: string) => [...latestEffectivePriceRowsByCurrency((await own('service_prices').where({ service_id })) as any[], todayCalendarDate()).values()].map(price => [price.currency_code, Number(price.rate)]);
+    expect(await effective(here.firewall)).toEqual([['USD', 9900]]);
+    expect(await effective(here.cable)).toEqual([['USD', 700]]);
+    expect(await own('service_catalog_mode_defaults').where({ service_id: here.firewall })).toEqual([expect.objectContaining({ billing_mode: 'usage', rate: 9900 })]);
+    expect(await own('kit_components').where({ kit_service_id: here.firewall })).toEqual([]);
+    expect(await own('kit_components').where({ kit_service_id: here.cable })).toEqual([expect.objectContaining({ component_service_id: here.firewall })]);
+    expect(await own('stock_levels').where({ service_id: here.firewall })).toHaveLength((await rows('stock_levels', source.tenant, { service_id: id.firewall })).length);
     expect(await only('stock_levels', target.tenant, { service_id: here.firewall, location_id: here.main })).toMatchObject({ quantity_on_hand: 2, reserved_quantity: 2 });
     expect(await only('invoice_templates', target.tenant, { template_id: here.layout })).toMatchObject({ name: 'House style', is_default: false });
     const layout = await only('invoice_templates', target.tenant, { is_default: true });
@@ -632,6 +651,40 @@ describe('the products, stock and orders of a tenant admin', () => {
     expect(await own('stock_movements').where({ source_doc_id: id.salesOrder })).toEqual([]);
     expect(publishEvent).not.toHaveBeenCalled();
     expect(publishWorkflowEvent).not.toHaveBeenCalled();
+    expect(await confirmTenantImport(migrationJobId)).toEqual({ ok: true });
+  });
+
+  it('gives the SKU and the barcode of a restored product to that product, however they are spread here', async () => {
+    const types: Record<string, string> = {};
+    const product = async (tenant: string, service_name: string, codes: Record<string, unknown>) => {
+      const service_id = randomUUID();
+      await insert('service_catalog', tenant, { service_id, service_name, item_kind: 'product', custom_service_type_id: types[tenant], billing_method: 'usage', ...codes });
+      return service_id;
+    };
+    const source = await createWorkspace('community', 'Codes MSP'), target = await createWorkspace('community', 'Codes MSP, new');
+    for (const { tenant } of [source, target]) await db('service_types').insert({ tenant, id: types[tenant] = randomUUID(), name: 'Hardware', is_active: true });
+    // The first two share one product here; the third is two products here.
+    await product(source.tenant, 'Switch', { sku: 'SW-1' });
+    await product(source.tenant, 'Switch, boxed', { barcode: '0400' });
+    await product(source.tenant, 'Router', { sku: 'RT-1', barcode: '0500' });
+    const both = await product(target.tenant, 'Some switch', { sku: 'SW-1', barcode: '0400' });
+    const bySku = await product(target.tenant, 'Some router', { sku: 'RT-1' }), byBarcode = await product(target.tenant, 'Scanned router', { sku: 'OWN-1', barcode: '0500' });
+
+    const migrationJobId = await uploadPackage(target, (await exportPackage(source)).bytes);
+    const { review } = (await getTenantImport(migrationJobId))!;
+    expect(review!.replacedProducts).toEqual({ area: 'products', count: 3, names: ['Scanned router', 'Some router', 'Some switch'] });
+    expect(await start(migrationJobId)).toEqual({ ok: true });
+    await work();
+    expect(await failedOutcomes(target)).toEqual([]);
+    expect((await jobOf(target, migrationJobId)).state).toBe('completed');
+    const products = await rows('service_catalog', target.tenant, { item_kind: 'product' });
+    const named = (service_name: string) => products.filter(row => row.service_name === service_name).map(({ sku, barcode }) => ({ sku, barcode }));
+    expect(named('Switch')).toEqual([{ sku: 'SW-1', barcode: null }]);
+    expect(named('Switch, boxed')).toEqual([{ sku: null, barcode: '0400' }]);
+    expect(named('Router')).toEqual([{ sku: 'RT-1', barcode: '0500' }]);
+    // One switch and one router became the package's; the router that did not is still here under its own name.
+    expect(products).toHaveLength(4);
+    expect(products.map(row => row.service_id)).toEqual(expect.arrayContaining([both, bySku, byBarcode]));
     expect(await confirmTenantImport(migrationJobId)).toEqual({ ok: true });
   });
 

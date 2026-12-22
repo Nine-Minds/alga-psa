@@ -77,14 +77,9 @@ const RULES: Partial<Record<AmpWorkspaceEntity, MatchRule>> = {
   // except a product with the same SKU or barcode: a tenant has one of each.
   services: { name: 'service_name', aligned: true, same: (existing, packaged) => (text(existing.service_name) === text(packaged.service_name)
     && text(existing.service_name) === text(MISCELLANEOUS_SERVICE)) || sameProduct(existing, packaged) },
-  service_prices: { aligned: true, same: (existing, packaged) => existing.service_id === packaged.service_id
-    && existing.currency_code === packaged.currency_code && day(existing.effective_date) === day(packaged.effective_date) },
-  service_mode_prices: { aligned: true, same: (existing, packaged) => existing.service_id === packaged.service_id
-    && existing.billing_mode === packaged.billing_mode && existing.currency_code === packaged.currency_code },
   // Vendor and location names are unique, and the restored orders and stock hang on them.
   suppliers: { ...byName('vendor_name'), aligned: true },
   inventory_locations: { ...byName('name'), aligned: true },
-  inventory_settings: { aligned: true, same: (existing, packaged) => existing.service_id === packaged.service_id },
   invoice_layout_assignments: { aligned: true, same: sameScope },
   quote_layout_assignments: { aligned: true, same: sameScope },
   units_of_measure: { aligned: true, same: (existing, packaged) => existing.label === packaged.label },
@@ -107,19 +102,30 @@ const RULES: Partial<Record<AmpWorkspaceEntity, MatchRule>> = {
 };
 const MISCELLANEOUS_SERVICE = 'Miscellaneous / One-time charge';
 
+/**
+ * What is set up with a catalog item, and the column that names the item. A matched item takes the source's
+ * whole: a price typed here is dated the day it was typed, so beside the source's it would be the one that is
+ * billed, and a kit would keep a part it does not have.
+ */
+const SET_UP_WITH_ITEM: Readonly<Record<string, string>> = {
+  service_prices: 'service_id', service_catalog_mode_defaults: 'service_id', vendor_products: 'service_id',
+  product_inventory_settings: 'service_id', kit_components: 'kit_service_id', stock_levels: 'service_id',
+};
+
 /** Records that decide what somebody may do, and folders without their record: an import may leave them out, never guess. */
 export const MAY_BE_SET_ASIDE: ReadonlySet<string> = new Set<AmpWorkspaceEntity>(
   ['permissions', 'role_grants', 'person_roles', 'contact_emails', 'workflow_versions', 'labor_cost_rates', 'document_folders']);
 
 /** Whether a matched row takes the packaged values instead of keeping its own. */
-export const isAligned = (entity: string): boolean => Boolean(RULES[entity as AmpWorkspaceEntity]?.aligned) || entity === 'service_policy_settings';
+export const isAligned = (entity: string): boolean => Boolean(RULES[entity as AmpWorkspaceEntity]?.aligned)
+  // The stock settings of a matched product are written anew under its own id, which was here before.
+  || entity === 'service_policy_settings' || entity === 'inventory_settings';
 
-/** A flag only one row of its group may carry. The packaged row that has it takes it from the row that was here before. */
-const ONE_OF_A_KIND: Partial<Record<AmpWorkspaceEntity, { flag: string; within?: string }>> = {
-  inventory_locations: { flag: 'is_default' },
-  invoice_layouts: { flag: 'is_default' },
-  quote_layouts: { flag: 'is_default' },
-  supplier_items: { flag: 'is_preferred', within: 'service_id' },
+/** A flag only one row of its table may carry. The packaged row that has it takes it from the row that was here before. */
+const ONE_OF_A_KIND: Partial<Record<AmpWorkspaceEntity, string>> = {
+  inventory_locations: 'is_default',
+  invoice_layouts: 'is_default',
+  quote_layouts: 'is_default',
 };
 
 const setAside = (id: string, subject: string): AppliedTarget =>
@@ -138,22 +144,12 @@ export async function matchSeededRow(
   const matched = (target: string): AppliedTarget => ({ targetEntityType: table, targetEntityId: target, matchedExisting: true });
 
   const single = ONE_OF_A_KIND[entity];
-  if (single && native[single.flag]) {
-    const flagged = own.table(table).where({ [single.flag]: true });
-    if (single.within) flagged.where({ [single.within]: native[single.within] });
-    else flagged.whereIn(key, (await context.rowsFromBefore(trx, table, key)).map(row => row[key]));
-    await flagged.update({ [single.flag]: false });
+  if (single && native[single]) {
+    await own.table(table).where({ [single]: true })
+      .whereIn(key, (await context.rowsFromBefore(trx, table, key)).map(row => row[key])).update({ [single]: false });
   }
 
   switch (entity) {
-    case 'supplier_items':
-    case 'kit_components':
-    case 'inventory_levels': {
-      // Two identities make the row, and both are known here: the vendor, product or location was matched before.
-      const where = Object.fromEntries((WORKSPACE_MAPPING[entity].identity as readonly string[]).map(column => [column, native[column]]));
-      const { tenant: _tenant, created_at: _created, ...values } = native;
-      return await own.table(table).where(where).update(values) ? matched(native[key]) : null;
-    }
     case 'people': {
       if (!native.email) return null;
       const existing: Row[] = await own.table('users').whereRaw('lower(email) = ?', [text(native.email)]).where({ user_type: native.user_type }).select('user_id');
@@ -215,10 +211,14 @@ export async function matchSeededRow(
     for (const existing of candidates) {
       const target = String(existing[key]);
       // A region is named by its code; the ledger keeps a surrogate for it.
-      if (entity === 'tax_regions') { await align(own, table, key, target, native); return matched(id); }
+      if (entity === 'tax_regions') { await align(trx, context, entity, target, native, payload); return matched(id); }
       if (!rule.shared && await claimed(trx, context, entity, target)) continue;
       if (!spelledSame(existing) && await spelledSameElsewhere(trx, context, entity, rule, existing, native, payload)) continue;
-      if (rule.aligned) await align(own, table, key, target, native);
+      if (entity === 'services') {
+        await freeProductCodes(own, native, target);
+        for (const [setUp, item] of Object.entries(SET_UP_WITH_ITEM)) await own.table(setUp).where({ [item]: target }).delete();
+      }
+      if (rule.aligned) await align(trx, context, entity, target, native, payload);
       if (entity === 'work_statuses' && flag(existing.is_closed) !== flag(native.is_closed) && !(existing.is_default && native.is_closed)) {
         // No ticket uses this status yet, and the restored ones rely on what it means.
         await own.table(table).where({ [key]: target }).update({ is_closed: flag(native.is_closed) });
@@ -230,6 +230,7 @@ export async function matchSeededRow(
       return matched(target);
     }
   }
+  if (entity === 'services') await freeProductCodes(own, native);
   if (entity === 'permissions') return setAside(id, `permissions:${native.resource}:${native.action}`);
   if (entity === 'work_statuses') await placeStatus(own, native);
   return null;
@@ -241,10 +242,28 @@ async function sheetName(own: ReturnType<typeof tenantDb>, sheet: Row): Promise<
   return `${[person?.first_name, person?.last_name].filter(Boolean).join(' ') || person?.email} ${day(period?.start_date)}`;
 }
 
-/** What `matchSeededRow` writes over an aligned row: everything the package carries but its identity. */
-async function align(own: ReturnType<typeof tenantDb>, table: string, key: string, target: string, native: Row): Promise<void> {
+/** What `matchSeededRow` writes over an aligned row: everything the package carries but its identity, and nothing where the source had nothing. */
+async function align(trx: Knex.Transaction, context: ApplierContext, entity: AmpWorkspaceEntity, target: string, native: Row, payload: Row): Promise<void> {
+  const { table, key, columns } = WORKSPACE_MAPPING[entity];
   const { tenant: _tenant, [key]: _key, created_at: _created, ...values } = native;
-  if (Object.keys(values).length) await own.table(table).where({ [key]: target }).update(values);
+  const info = await trx(table).columnInfo();
+  for (const [column, nativeColumn] of Object.entries(columns)) {
+    if (payload[column] === null && info[nativeColumn]?.nullable) values[nativeColumn] ??= null;
+  }
+  if (Object.keys(values).length) await tenantDb(trx, context.tenant).table(table).where({ [key]: target }).update(values);
+}
+
+/**
+ * A tenant has one product per SKU and per barcode, and the restored one has them. Two products here can share
+ * them with one of the package, or one here with two: whichever is not `target` gives its own up.
+ */
+async function freeProductCodes(own: ReturnType<typeof tenantDb>, native: Row, target?: string): Promise<void> {
+  if (native.item_kind !== 'product') return;
+  for (const code of ['sku', 'barcode']) {
+    if (native[code] == null) continue;
+    await own.table('service_catalog').where({ item_kind: 'product', [code]: native[code] })
+      .modify(query => { if (target) query.whereNot({ service_id: target }); }).update({ [code]: null });
+  }
 }
 
 const mappedTargets = (trx: Knex.Transaction, context: ApplierContext, entity: string) =>

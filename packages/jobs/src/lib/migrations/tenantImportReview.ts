@@ -71,7 +71,7 @@ async function comesFromReceivedSource(knex: Knex, tenant: string, packagePath: 
 }
 
 async function comparePeopleAndNames(knex: Knex, tenant: string, packagePath: string):
-Promise<Pick<TenantImportReview, 'people' | 'duplicates' | 'rolesChanging'>> {
+Promise<Pick<TenantImportReview, 'people' | 'duplicates' | 'replacedProducts' | 'rolesChanging'>> {
   const own = tenantDb(knex, tenant);
   const reader = new AmpSqliteReader(packagePath);
   try {
@@ -88,10 +88,12 @@ Promise<Pick<TenantImportReview, 'people' | 'duplicates' | 'rolesChanging'>> {
       if (email && person.principal_type === 'internal' && person.inactive !== 1) internal.push(email);
     }
 
-    // A product with the SKU or barcode of one that is here is restored into it (`seededRowMatching`).
-    const products = await own.table('service_catalog').where({ item_kind: 'product' }).select('sku', 'barcode');
+    // A product with the SKU or barcode of one that is here is restored into it and replaces what was set up with it (`seededRowMatching`).
+    const products = await own.table('service_catalog').where({ item_kind: 'product' }).orderBy('service_name').select('service_name', 'sku', 'barcode');
     const skus = new Set(products.map(product => product.sku).filter(Boolean)), barcodes = new Set(products.map(product => product.barcode).filter(Boolean));
     const becomesOneProduct = (row: Record<string, unknown>) => row.item_kind === 'product' && (skus.has(row.sku) || barcodes.has(row.barcode));
+    const incoming = products.length ? [...rows('services')].filter(becomesOneProduct) : [];
+    const replaced = products.filter(product => incoming.some(row => (product.sku && product.sku === row.sku) || (product.barcode && product.barcode === row.barcode)));
     const duplicates: NamedRecords[] = [];
     for (const [entity, table, column, name] of [
       ['organizations', 'clients', 'client_name', (row: Record<string, unknown>) => row.name],
@@ -119,6 +121,7 @@ Promise<Pick<TenantImportReview, 'people' | 'duplicates' | 'rolesChanging'>> {
     return {
       people: { arriving, matched, activeElsewhere: await activeInAnotherTenant(knex, tenant, internal) },
       duplicates,
+      ...(replaced.length ? { replacedProducts: { area: 'products', count: replaced.length, names: replaced.slice(0, NAMED).map(product => String(product.service_name)) } } : {}),
       rolesChanging: await rolesChanging(knex, tenant, rows),
     };
   } finally {
