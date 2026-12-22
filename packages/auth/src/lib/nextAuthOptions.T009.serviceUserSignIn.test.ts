@@ -36,12 +36,14 @@ vi.mock('./sso/registry', () => ({
   getSSORegistry: () => ({
     applyOAuthAccountHints: (...args: unknown[]) => applyOAuthAccountHintsMock(...args),
     mapOAuthProfileToExtendedUser: vi.fn(),
-    decodeOAuthJwtPayload: vi.fn(() => null),
+    decodeOAuthJwtPayload: vi.fn((token?: unknown) =>
+      token === 'mock-id-token' ? { oid: 'oid-1' } : null
+    ),
     findOAuthAccountLink: vi.fn(async (provider: string, providerAccountId: string, tenant?: string) =>
-      provider === 'microsoft'
+      provider === 'microsoft' && providerAccountId === 'oid-1'
         ? {
             tenant: tenant ?? 'tenant-1',
-            user_id: providerAccountId,
+            user_id: 'user-1',
             provider: 'microsoft',
             provider_account_id: providerAccountId,
           }
@@ -130,7 +132,7 @@ async function invokeSignIn(user: unknown, account: unknown) {
 const candidate = { id: 'user-1', tenant: 'tenant-1', email: 'svc@example.test', name: 'svc', username: 'svc', proToken: '' };
 const providers = [
   ['credentials', { provider: 'credentials', type: 'credentials' }],
-  ['azure-ad', { provider: 'azure-ad', providerAccountId: 'oid-1' }],
+  ['azure-ad', { provider: 'azure-ad', providerAccountId: 'user-1', id_token: 'mock-id-token' }],
   ['google', { provider: 'google', providerAccountId: 'g-1' }],
 ] as const;
 
