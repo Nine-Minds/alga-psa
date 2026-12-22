@@ -162,6 +162,10 @@ export async function createMigrationJob(
 ): Promise<CreatedMigrationJob> {
   if (!isMigrationSourceType(input.sourceType)) throw new MspManagerUploadError('AMP_SPREADSHEET_INVALID');
   const sourceType = input.sourceType;
+  // Every other background job of the tenant waits until that import is confirmed.
+  if (await tenantDb(knex, tenant).table('tenants').where({ suspended_reason: 'amp_tenant_import' }).first('tenant')) {
+    throw new MspManagerUploadError('TENANT_IMPORT_ACTIVE');
+  }
   // A job starts from files or from a connection, never both (FR20): the two
   // answer the same question — where the records come from — and a request
   // carrying both has no defensible interpretation.

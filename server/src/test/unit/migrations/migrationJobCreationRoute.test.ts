@@ -12,6 +12,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const hoisted = vi.hoisted(() => ({
+  heldFor: null as string | null,
   /** Rows the upload-session lookup will find, keyed by file id. */
   sessions: new Map<string, { file_id: string; file_name: string; declared_size: number; purpose?: string; status?: string }>(),
   inserted: [] as Record<string, unknown>[],
@@ -51,6 +52,9 @@ vi.mock('@alga-psa/db', () => ({
             }),
           };
           return builder;
+        }
+        if (name === 'tenants') {
+          return { where: (criteria: Record<string, unknown>) => ({ first: async () => (hoisted.heldFor === criteria.suspended_reason ? { tenant: 'tenant-1' } : undefined) }) };
         }
         let where: Record<string, unknown> = {};
         return {
@@ -201,6 +205,16 @@ describe('migration job creation endpoint', () => {
     expect(await response.json()).toEqual({ error: 'AMP_SOURCE_FILES_UNKNOWN', files: [fileIds[2], fileIds[3]] });
     expect(hoisted.inserted).toHaveLength(0);
     expect(hoisted.scheduleJob).not.toHaveBeenCalled();
+  });
+
+  it('starts nothing beside a full import that holds the tenant', async () => {
+    const { POST } = await import('@/app/api/migrations/jobs/route');
+    hoisted.heldFor = 'amp_tenant_import';
+    try {
+      const response = await POST(post({ sourceType: 'amp', fileIds: [FILE_IDS[0]] }));
+      expect(response.status).toBe(400);
+      expect(await response.json()).toEqual({ error: 'TENANT_IMPORT_ACTIVE' });
+    } finally { hoisted.heldFor = null; }
   });
 
   it('rejects a file id that is not a completed migration-source upload in this tenant', async () => {

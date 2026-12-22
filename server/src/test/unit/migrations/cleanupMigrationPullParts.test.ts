@@ -334,6 +334,22 @@ describe('a refused whole-tenant handoff', () => {
     expect(handoff).toBeDefined();
   });
 
+  it('removes the archive of a full tenant import only after its window, and never under one that runs', async () => {
+    const month = 31 * 24 * 60 * 60 * 1000;
+    const archive = (id: string, state: string, age: number) => {
+      hoisted.jobs.push({ migration_job_id: id, owner_user_id: 'user-1', failure_code: null, source_type: 'amp', entity_type: 'workspaces',
+        state, updated_at: new Date(Date.now() - age), source_file_id: `file-${id}`, source_file_ids: JSON.stringify([`file-${id}`]), pull_progress: null });
+      hoisted.files.set(`file-${id}`, { file_id: `file-${id}`, storage_path: `tenant/${id}.amp` });
+    };
+    archive('reviewed', 'transfer_review', 1000);
+    archive('abandoned', 'transfer_review', month);
+    archive('finished', 'completed', month);
+    archive('running', 'applying', month);
+    expect(await sweep()).toBe(2);
+    expect(hoisted.deletedPaths.sort()).toEqual(['tenant/abandoned.amp', 'tenant/finished.amp']);
+    expect(hoisted.updates.every(({ update }) => update.source_file_id === null)).toBe(true);
+  });
+
   it('still keeps the package of an ordinary failed import', async () => {
     hoisted.jobs.push({
       migration_job_id: 'job-h2',

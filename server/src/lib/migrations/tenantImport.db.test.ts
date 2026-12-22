@@ -1,0 +1,644 @@
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Knex } from 'knex';
+import { randomUUID } from 'node:crypto';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { Readable } from 'node:stream';
+import { MockActivityEnvironment } from '@temporalio/testing';
+import { LocalStorageProvider } from '@alga-psa/storage/providers/LocalStorageProvider';
+import { AmpPackageBuilder, AmpSqliteReader } from '@alga-psa/migration-sdk';
+import type { AmpTable } from '@alga-psa/migration-spec';
+
+/**
+ * A tenant admin's own import, from the export screen of tenant A to the confirmed result in
+ * tenant B, through the actions and jobs the screens use. B is created the way each edition
+ * creates a tenant and then taken through the onboarding wizard; it is never a bare row.
+ */
+const session = vi.hoisted(() => ({ tenant: '', userId: '' }));
+const scheduled = vi.hoisted(() => [] as Array<{ name: string; data: Record<string, any> }>);
+let db: Knex, directory: string, storage: LocalStorageProvider;
+
+const runner = vi.hoisted(() => ({ scheduleJob: async (name: string, data: Record<string, any>) => {
+  scheduled.push({ name, data });
+  return { jobId: data.runnerId ?? globalThis.crypto.randomUUID() };
+} }));
+vi.mock('@alga-psa/storage/StorageProviderFactory', async original => ({
+  ...await original<typeof import('@alga-psa/storage/StorageProviderFactory')>(), StorageProviderFactory: { createProvider: async () => storage },
+}));
+vi.mock('@alga-psa/event-bus/publishers', async original => ({
+  ...await original<typeof import('@alga-psa/event-bus/publishers')>(), publishWorkflowEvent: vi.fn(), publishEvent: vi.fn(),
+}));
+vi.mock('@alga-psa/db', async original => ({
+  ...await original<typeof import('@alga-psa/db')>(), getConnection: async () => db,
+  createTenantKnex: async (tenant = session.tenant) => ({ knex: db, tenant }),
+}));
+vi.mock('@alga-psa/db/admin', async original => ({ ...await original<typeof import('@alga-psa/db/admin')>(), getAdminConnection: async () => db }));
+vi.mock('@alga-psa/db/admin.js', async original => ({ ...await original<any>(), getAdminConnection: async () => db,
+  withAdminTransactionRetryReadOnly: (work: (trx: Knex.Transaction) => Promise<unknown>) => db.transaction(work) }));
+vi.mock('@alga-psa/user-composition/actions', async original => ({ ...await original<any>(), getCurrentUser: async () => signedIn() }));
+vi.mock('@alga-psa/auth', async original => ({ ...await original<any>(),
+  withAuth: (action: any) => async (...args: any[]) => action(await signedIn(), { tenant: session.tenant }, ...args) }));
+vi.mock('@/lib/jobs/initializeJobRunner', () => ({ initializeJobRunner: async () => undefined }));
+vi.mock('@/lib/jobs/JobRunnerFactory', () => ({ getJobRunner: async () => runner }));
+vi.mock('@alga-psa/jobs/lib/jobRunnerAccessor', () => ({ getJobRunner: async () => runner }));
+vi.mock('@alga-psa/jobs/runner', () => ({ getJobRunner: async () => runner }));
+vi.mock('next/cache', () => ({ revalidatePath: vi.fn(), revalidateTag: vi.fn(), unstable_noStore: vi.fn() }));
+
+import { getUserWithRoles, isTenantSuspended, runWithTenant } from '@alga-psa/db';
+import { publishEvent, publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
+import { ampTestDatabaseName, openAmpTestDatabase } from '../../../test-utils/ampTestDatabase';
+import { createTenantComplete } from '../../../../ee/server/src/lib/testing/tenant-creation';
+import * as wizard from '@alga-psa/onboarding/actions/onboarding-actions/onboardingActions';
+import { handleTenantExportJob } from '@alga-psa/jobs/handlers/tenantExportHandler';
+import { handleMigrationPrepareJob } from '@alga-psa/jobs/handlers/migrationPrepareHandler';
+import { handleMigrationApplyJob } from '@alga-psa/jobs/handlers/migrationApplyHandler';
+import { admittedApplyDelivery, admittedTransferDelivery } from '@alga-psa/jobs/lib/migrations/transferDispatch';
+import { TenantExportJobRepository } from '@alga-psa/jobs/lib/migrations/tenantExportJob';
+import { exportRestoreVerdict } from '@alga-psa/jobs/lib/migrations/transferBlockers';
+import { completeUploadSession, createUploadSession, receiveChunk } from '@alga-psa/documents/lib/documentUploadSessions';
+import { createMigrationJob } from './migrationJobCreation';
+import { cancelMigrationJob, executeMigrationJob, saveMigrationConfiguration } from './migrationActions';
+import { confirmTenantImport, getTenantImport, recheckTenantImport, resumeTenantImport, startTenantImport } from './tenantImportActions';
+import { getTenantImportMode } from './tenantImportMode';
+
+const signedIn = () => getUserWithRoles(session.userId, session.tenant);
+const signIn = (who: { tenant: string; admin: string }) => { session.tenant = who.tenant; session.userId = who.admin; };
+const rows = (table: string, tenant: string, where: Record<string, unknown> = {}) => db(table).where({ tenant, ...where });
+const insert = (table: string, tenant: string, row: Record<string, unknown>) => db(table).insert({ ...row, tenant });
+const only = async (table: string, tenant: string, where: Record<string, unknown> = {}) => (await rows(table, tenant, where))[0];
+
+beforeAll(async () => {
+  db = openAmpTestDatabase(ampTestDatabaseName(), 16);
+  if (!await db.schema.hasTable('tenant_workflow_schedule')) include = seed => !seed.startsWith('10_');
+  directory = await mkdtemp(join(tmpdir(), 'tenant-import-test-'));
+  storage = new LocalStorageProvider({ type: 'local', basePath: join(directory, 'storage'), maxFileSize: 100_000_000, allowedMimeTypes: ['*/*'], retentionDays: 7 });
+  vi.stubEnv('STORAGE_DEFAULT_PROVIDER', 'local');
+  vi.stubEnv('NEXTAUTH_SECRET', 'tenant-import-test-secret-tenant-import');
+  vi.stubEnv('DB_HOST_ADMIN', String(db.client.connectionSettings.host));
+  vi.stubEnv('DB_PORT_ADMIN', String(db.client.connectionSettings.port));
+});
+afterAll(async () => {
+  vi.unstubAllEnvs();
+  await db?.destroy();
+  if (directory) await rm(directory, { recursive: true, force: true });
+});
+beforeEach(() => { scheduled.length = 0; });
+
+type Edition = 'community' | 'enterprise';
+interface Workspace { tenant: string; admin: string; email: string }
+
+/** The opportunity workflows need a table only the Enterprise migrations create; this lane may run on either schema. */
+let include: (seed: string) => boolean = () => true;
+
+/** The hosted signup's own steps. Named at run time: the worker compiles under its own module settings. */
+const hosted = (file: string) => import(/* @vite-ignore */ resolve(__dirname, '../../../../ee/temporal-workflows/src/db', file));
+
+/** What each edition runs when somebody signs up, and nothing else. */
+async function createWorkspace(edition: Edition, name: string): Promise<Workspace> {
+  const email = `admin-${randomUUID()}@example.test`;
+  const { runOnboardingSeeds } = await hosted('onboarding-seeds-operations.ts');
+  if (edition === 'community') {
+    const created = await createTenantComplete(db, { tenantName: name, clientName: name, companyName: name,
+      adminUser: { firstName: 'Dana', lastName: 'Admin', email, password: 'Passw0rd!test' } });
+    await runOnboardingSeeds(created.tenantId, 'psa', { include, log: { info: () => undefined, error: console.error } });
+    return { tenant: created.tenantId, admin: created.adminUserId, email };
+  }
+  const activity = new MockActivityEnvironment();
+  const { createTenantInDB, setupTenantDataInDB } = await hosted('tenant-operations.ts'), { createAdminUserInDB } = await hosted('user-operations.ts');
+  const created = await activity.run(createTenantInDB as any, { tenantName: name, companyName: name, email, productCode: 'psa' }) as { tenantId: string; clientId: string };
+  await activity.run(runOnboardingSeeds as any, created.tenantId, 'psa', { include });
+  const user = await activity.run(createAdminUserInDB as any, { tenantId: created.tenantId, email, firstName: 'Dana', lastName: 'Admin', clientId: created.clientId }) as { userId: string };
+  await activity.run(setupTenantDataInDB as any, { tenantId: created.tenantId, adminUserId: user.userId, clientId: created.clientId });
+  return { tenant: created.tenantId, admin: user.userId, email };
+}
+
+/** The wizard step every tenant has to finish. */
+async function finishTicketing(workspace: Workspace, boardName: string): Promise<void> {
+  signIn(workspace);
+  const result = await runWithTenant(workspace.tenant, () => wizard.configureTicketing({
+    boardName, supportEmail: '', isDefaultBoard: true, ticketPrefix: 'TIC', ticketStartNumber: 1, ticketPaddingLength: 4,
+    categories: [{ category_id: 'manual-1', category_name: 'Hardware', display_order: 1 }], priorities: ['High', 'Low'],
+    statuses: [{ status_id: 'manual-1', name: 'Open', is_closed: false, is_default: true, order_number: 1 },
+      { status_id: 'manual-2', name: 'Closed', is_closed: true, is_default: false, order_number: 2 }],
+  } as any));
+  expect(result.success, JSON.stringify(result)).toBe(true);
+}
+
+/** The optional wizard steps: two colleagues, a client, a contact and a service, and a team beside them. */
+async function finishOptionalSteps(workspace: Workspace, colleague: string) {
+  signIn(workspace);
+  return runWithTenant(workspace.tenant, async () => {
+    const here = `here-${randomUUID()}@example.test`;
+    for (const email of [here, `second-${randomUUID()}@example.test`]) {
+      const added = await wizard.addSingleTeamMember({ firstName: 'Kim', lastName: 'Colleague', email, role: 'Technician', password: 'Passw0rd!test' } as any);
+      expect(added.success, JSON.stringify(added)).toBe(true);
+    }
+    // On one installation the wizard refuses an address A uses; on two, as in a move, it cannot know.
+    await rows('users', workspace.tenant, { email: here }).update({ email: colleague, username: colleague });
+    const client = await wizard.createClient({ clientName: 'Customer organization', clientEmail: 'client@here.test', clientPhone: '5551234567', clientUrl: 'https://here.test' });
+    expect(client.success, JSON.stringify(client)).toBe(true);
+    const contact = await wizard.addClientContact({ contactName: 'Customer Contact', contactEmail: 'primary@example.invalid', contactRole: 'Owner', clientId: client.data.clientId } as any);
+    expect(contact.success, JSON.stringify(contact)).toBe(true);
+    let type = await only('service_types', workspace.tenant);
+    if (!type) [type] = await db('service_types').insert({ tenant: workspace.tenant, name: 'Managed services', is_active: true }).returning('*');
+    const billing = await wizard.setupBilling({ serviceName: 'Support hour', serviceDescription: '', servicePrice: '90', serviceBillingMode: 'hourly', serviceTypeId: type.id, currencyCode: 'USD', contractLineName: '' } as any);
+    expect(billing.success, JSON.stringify(billing)).toBe(true);
+    const team = randomUUID();
+    await insert('teams', workspace.tenant, { team_id: team, team_name: 'Service desk', manager_id: workspace.admin });
+    await insert('team_members', workspace.tenant, { team_id: team, user_id: workspace.admin });
+  });
+}
+
+/** A working tenant: one of everything a transfer is compared on, and one of everything it has to leave behind. */
+async function fillSource(source: Workspace, sharedEmail: string, options: { gaps: boolean }) {
+  const id = new Proxy({} as Record<string, string>, { get: (known, key: string) => known[key] ??= randomUUID() });
+  const put = (table: string, row: Record<string, unknown>) => insert(table, source.tenant, row);
+  await finishTicketing(source, 'support');
+  const board = await only('boards', source.tenant), open = await only('statuses', source.tenant, { status_type: 'ticket', name: 'Open' });
+  const high = await only('priorities', source.tenant, { priority_name: 'High' }), hardware = await only('categories', source.tenant);
+  const technician = await only('roles', source.tenant, { role_name: 'Technician', msp: true });
+
+  await put('users', { user_id: id.colleague, username: sharedEmail, email: sharedEmail, first_name: 'Kim', last_name: 'Source', hashed_password: 'x', user_type: 'internal', is_inactive: false, phone: '555-0100' });
+  await put('users', { user_id: id.engineer, username: id.engineer, email: `engineer-${id.engineer}@example.test`, first_name: 'Robin', last_name: 'Engineer', hashed_password: 'x', user_type: 'internal', is_inactive: false });
+  const finance = await only('roles', source.tenant, { role_name: 'Finance', msp: true });
+  await put('user_roles', { user_id: id.colleague, role_id: finance.role_id });
+  await put('user_roles', { user_id: id.engineer, role_id: technician.role_id });
+  // The source changed what a standard role may do, and made a role of its own.
+  const dropped = await rows('role_permissions', source.tenant, { role_id: technician.role_id }).first();
+  await rows('role_permissions', source.tenant, { role_id: technician.role_id, permission_id: dropped.permission_id }).delete();
+  await put('roles', { role_id: id.role, role_name: 'Night shift', msp: true, client: false });
+  await put('role_permissions', { role_id: id.role, permission_id: dropped.permission_id });
+  await put('teams', { team_id: id.team, team_name: 'Service desk', manager_id: id.colleague });
+  await put('team_members', { team_id: id.team, user_id: id.colleague });
+
+  await put('clients', { client_id: id.client, client_name: 'Customer organization', default_currency_code: 'USD' });
+  await put('contacts', { contact_name_id: id.contact, client_id: id.client, full_name: 'Customer Contact', email: 'primary@example.invalid' });
+  await put('users', { user_id: id.portal, username: id.portal, email: `portal-${id.portal}@example.test`, hashed_password: 'x', user_type: 'client', contact_id: id.contact, is_inactive: false });
+  await put('boards', { board_id: id.projectsBoard, board_name: 'Projects desk' });
+  await put('statuses', { status_id: id.waiting, name: 'Waiting', status_type: 'ticket', item_type: 'ticket', order_number: 1, board_id: id.projectsBoard });
+  await put('statuses', { status_id: id.parked, name: 'Parked', status_type: 'ticket', item_type: 'ticket', order_number: 7, board_id: board.board_id });
+  await put('tickets', { ticket_id: id.ticket, ticket_number: 'TIC0077', title: 'Transferred request', client_id: id.client, contact_name_id: id.contact,
+    board_id: board.board_id, status_id: open.status_id, priority_id: high.priority_id, category_id: hardware.category_id, assigned_to: id.colleague,
+    entered_by: source.admin, entered_at: '2025-02-03T08:30:00.000Z' });
+  await put('tickets', { ticket_id: id.second, ticket_number: 'TIC0078', title: 'Second request', client_id: id.client,
+    board_id: id.projectsBoard, status_id: id.waiting, entered_by: source.admin, assigned_to: id.engineer });
+  await put('comment_threads', { thread_id: id.thread, root_comment_id: id.comment, ticket_id: id.ticket, is_internal: false, collaboration_audience: 'requester', created_by: source.admin });
+  await put('comments', { comment_id: id.comment, ticket_id: id.ticket, thread_id: id.thread, user_id: source.admin, note: 'Customer message', is_internal: false, is_resolution: false });
+  await put('assets', { asset_id: id.asset, asset_tag: `asset-${id.asset}`, name: 'Customer laptop', status: 'active', client_id: id.client, asset_type: 'workstation' });
+  await put('statuses', { status_id: id.projectStatus, name: 'Active', status_type: 'project', item_type: 'project', order_number: 1 });
+  await put('projects', { project_id: id.project, project_name: 'Deployment', client_id: id.client, status: id.projectStatus, project_number: 'P-9', wbs_code: '1' });
+  await put('project_phases', { phase_id: id.phase, project_id: id.project, phase_name: 'Build', status: 'pending', order_number: 0, wbs_code: '1.1' });
+  await put('project_tasks', { task_id: id.task, phase_id: id.phase, task_name: 'Configure', wbs_code: '1.1.1' });
+
+  const content = Buffer.from(`runbook of ${source.tenant}`), path = `${source.tenant}/uploads/${id.file}`;
+  await storage.upload(Readable.from([content]), path, { size: content.length, mime_type: 'text/plain' });
+  await put('external_files', { file_id: id.file, file_name: id.file, original_name: 'runbook.txt', mime_type: 'text/plain', file_size: content.length, storage_path: path, uploaded_by_id: source.admin });
+  await put('documents', { document_id: id.document, document_name: 'Runbook', user_id: source.admin, created_by: source.admin, file_id: id.file, content: 'Runbook body' });
+
+  await put('default_billing_settings', { default_currency_code: 'USD', credit_expiration_days: 365 });
+  await put('client_billing_profiles', { billing_profile_id: id.profile, client_id: id.client, name: 'Main', is_default: true });
+  await put('tax_regions', { region_code: 'US-NY', region_name: 'New York' });
+  await put('tax_rates', { tax_rate_id: id.rate, region_code: 'US-NY', tax_percentage: 5, description: 'State', start_date: '2026-01-01' });
+  await db('service_types').insert({ tenant: source.tenant, id: id.type, name: 'Support', is_active: true });
+  await put('service_catalog', { service_id: id.service, service_name: 'Support hour', custom_service_type_id: id.type, billing_method: 'hourly', tax_rate_id: id.rate });
+  await put('service_prices', { service_id: id.service, rate: 10000, currency_code: 'USD', effective_date: '2026-01-01' });
+  await put('contracts', { contract_id: id.contract, contract_name: 'Support', currency_code: 'USD', owner_client_id: id.client });
+  await put('client_contracts', { client_contract_id: id.assignment, contract_id: id.contract, client_id: id.client, billing_profile_id: id.profile, start_date: '2026-01-01', is_active: true });
+  await put('contract_lines', { contract_line_id: id.line, contract_id: id.contract, contract_line_name: 'Hourly', contract_line_type: 'Hourly', billing_timing: 'arrears' });
+  await put('contract_line_services', { contract_line_id: id.line, service_id: id.service, quantity: 1 });
+  await put('contract_line_service_configuration', { config_id: id.config, contract_line_id: id.line, service_id: id.service, configuration_type: 'Hourly' });
+  await put('invoices', { invoice_id: id.invoice, client_contract_id: id.assignment, invoice_number: 'INV-000412', client_id: id.client, billing_profile_id: id.profile,
+    invoice_date: '2026-11-01', due_date: '2026-12-01', subtotal: 10000, tax: 500, total_amount: 10500, credit_applied: 1000, status: 'partially_paid', currency_code: 'USD' });
+  await put('invoice_charges', { invoice_id: id.invoice, item_id: id.charge, service_id: id.service, description: 'Support', quantity: 1, unit_price: 10000, net_amount: 10000, tax_amount: 500, total_price: 10500 });
+  await put('invoice_payments', { payment_id: id.payment, invoice_id: id.invoice, amount: 3500, status: 'completed', payment_method: 'check' });
+  await put('transactions', { transaction_id: id.deposit, invoice_id: id.invoice, client_id: id.client, billing_profile_id: id.profile, type: 'credit_issuance', amount: 2500, balance_after: 2500, currency_code: 'USD' });
+  await put('credit_tracking', { credit_id: id.credit, client_id: id.client, transaction_id: id.deposit, billing_profile_id: id.profile, amount: '2500.00', remaining_amount: '1500.00', currency_code: 'USD', is_expired: false });
+  await put('next_number', { entity_type: 'INVOICE', prefix: 'INV-', padding_length: 6, initial_value: 1, last_number: 412 });
+
+  if (options.gaps) {
+    await put('ticket_materials', { ticket_material_id: id.material, ticket_id: id.ticket, client_id: id.client, service_id: id.service, quantity: 2, rate: 500, currency_code: 'USD' });
+    await put('stock_locations', { location_id: id.store, name: 'Store room' });
+    await put('stock_levels', { service_id: id.service, location_id: id.store, quantity_on_hand: 3 });
+    await put('vendors', { vendor_id: id.vendor, vendor_name: 'Supplier' });
+    await put('purchase_orders', { po_id: id.order, po_number: 'PO-1', vendor_id: id.vendor, status: 'draft' });
+    await put('invoice_templates', { template_id: id.layout, name: 'Our own layout', version: 1, templateAst: JSON.stringify({}) });
+    await rows('clients', source.tenant, { client_id: id.client }).update({ invoice_template_id: id.layout });
+    for (const name of ['photo.png', 'contract scan.pdf']) {
+      const file = randomUUID();
+      await put('external_files', { file_id: file, file_name: file, original_name: name, mime_type: 'image/png', file_size: 10, storage_path: `${source.tenant}/uploads/${file}`, uploaded_by_id: source.admin });
+      await put('documents', { document_id: randomUUID(), document_name: name, user_id: source.admin, created_by: source.admin, file_id: file });
+    }
+  }
+  return id;
+}
+
+/** Settings > Import/Export > Exports, run by its worker. */
+async function exportPackage(source: Workspace, includeFiles = true) {
+  signIn(source);
+  const repository = new TenantExportJobRepository(db, source.tenant);
+  const { exportJobId } = await repository.create({ requestedBy: source.admin, formats: ['amp'], includeFiles });
+  await handleTenantExportJob({ id: randomUUID(), data: { tenantId: source.tenant, userId: source.admin, exportJobId } } as any);
+  const record = await repository.get(exportJobId);
+  expect(record?.state, record?.error ?? undefined).toBe('completed');
+  const file = await only('external_files', source.tenant, { file_id: record!.artifacts[0].fileId });
+  const chunks: Buffer[] = [];
+  for await (const chunk of await storage.getReadStream(file.storage_path)) chunks.push(Buffer.from(chunk));
+  return { record: record!, bytes: Buffer.concat(chunks) };
+}
+
+/** Settings > Import/Export > Imports: the upload and the job it creates, checked in the background. */
+async function uploadPackage(target: Workspace, bytes: Buffer): Promise<string> {
+  signIn(target);
+  const user = await only('users', target.tenant, { user_id: target.admin });
+  const uploader = { knex: db, tenant: target.tenant, user };
+  const { sessionId } = await createUploadSession({ ...uploader, purpose: 'migration-source', fileName: 'export.amp', mimeType: null, size: bytes.length, entityType: null, entityId: null } as any);
+  await receiveChunk({ knex: db, tenant: target.tenant, userId: target.admin, sessionId, contentLength: String(bytes.length),
+    contentRange: `bytes 0-${bytes.length - 1}/${bytes.length}`, body: new Response(bytes as any).body } as any);
+  const { file } = await runWithTenant(target.tenant, () => completeUploadSession({ ...uploader, sessionId } as any));
+  const { migrationJobId } = await createMigrationJob(db, target.tenant, target.admin, { fileIds: [file!.file_id], sourceType: 'amp', sourceAccountKey: null, entityType: null } as any);
+  await work();
+  return migrationJobId;
+}
+
+/** Runs what the actions and jobs queued, the way the runners do: a held tenant only gets its own admitted apply. */
+async function work(options: { signal?: AbortSignal } = {}): Promise<void> {
+  while (scheduled.length) {
+    const { name, data } = scheduled.shift()!;
+    if (await isTenantSuspended(db, data.tenantId) && !(name === 'migration_apply' && await admittedApplyDelivery(db, data.tenantId, data))) continue;
+    const id = (await db('migration_jobs').where({ migration_job_id: data.migrationJobId }).first('job_id')).job_id ?? randomUUID();
+    if (name === 'migration_prepare') await handleMigrationPrepareJob(id, data as any);
+    else await handleMigrationApplyJob({ id, data } as any, options).catch(error => { if (!options.signal) lastApplyError = error; });
+  }
+}
+let lastApplyError: unknown;
+const jobOf = (target: Workspace, migrationJobId: string) => only('migration_jobs', target.tenant, { migration_job_id: migrationJobId });
+async function start(migrationJobId: string) {
+  const { review } = (await getTenantImport(migrationJobId))!;
+  return startTenantImport(migrationJobId, { fingerprint: review!.fingerprint, acceptGaps: true });
+}
+const failedOutcomes = async (target: Workspace) => (await rows('migration_record_outcomes', target.tenant, { action: 'failed' })).map(row => row.errors);
+
+/** Two rows a person would call the same thing. */
+async function repeated(tenant: string, table: string, columns: string[]): Promise<unknown[]> {
+  return rows(table, tenant).groupByRaw(columns.map(column => `lower(${column}::text)`).join(', ')).havingRaw('count(*) > 1')
+    .select(columns.map(column => db.raw(`lower(${column}::text) as ??`, [column])));
+}
+
+/** The book of business both tenants must answer for in the same way. */
+async function book(tenant: string) {
+  const invoice = await only('invoices', tenant), credit = await only('credit_tracking', tenant);
+  const ticket = await only('tickets', tenant, { title: 'Transferred request' });
+  const name = async (table: string, key: string, value: unknown, column: string) => value ? (await only(table, tenant, { [key]: value }))?.[column] : null;
+  return {
+    counts: Object.fromEntries(await Promise.all(['tickets', 'comments', 'assets', 'projects', 'project_phases', 'project_tasks', 'contracts', 'client_contracts',
+      'contract_lines', 'contract_line_services', 'invoices', 'invoice_charges', 'invoice_payments', 'transactions', 'credit_tracking']
+      .map(async table => [table, (await rows(table, tenant)).length]))),
+    ticket: { opened: ticket.entered_at.toISOString(), board: String(await name('boards', 'board_id', ticket.board_id, 'board_name')).toLowerCase(),
+      status: await name('statuses', 'status_id', ticket.status_id, 'name'), priority: await name('priorities', 'priority_id', ticket.priority_id, 'priority_name'),
+      category: await name('categories', 'category_id', ticket.category_id, 'category_name'), assignee: await name('users', 'user_id', ticket.assigned_to, 'email') },
+    invoice: [invoice.invoice_number, invoice.currency_code, Number(invoice.total_amount), Number(invoice.tax), Number(invoice.credit_applied)],
+    paid: Number((await rows('invoice_payments', tenant).sum({ value: 'amount' }))[0].value), remainingCredit: Number(credit.remaining_amount),
+    numbering: (await rows('next_number', tenant).orderBy('entity_type')).map(row => [row.entity_type, row.prefix, Number(row.last_number)]),
+    region: (await rows('tax_regions', tenant).orderBy('region_code')).map(row => row.region_code),
+  };
+}
+const accountOf = async (tenant: string, user: string) => ({
+  user: await only('users', tenant, { user_id: user }), roles: (await rows('user_roles', tenant, { user_id: user })).map(row => row.role_id).sort(),
+});
+
+describe('a tenant admin restores a full export into their own new tenant', () => {
+  it.each<Edition>(['community', 'enterprise'])('imports, stops, resumes, reconciles and is confirmed in a tenant created by the %s edition', async edition => {
+    const shared = `kim-${randomUUID()}@example.test`;
+    const source = await createWorkspace(edition, 'Moving MSP');
+    const seeded = await fillSource(source, shared, { gaps: true });
+    const { record, bytes } = await exportPackage(source);
+
+    // The export says it itself, before anyone relies on it: money first, then the files by name.
+    const verdict = exportRestoreVerdict(record);
+    expect(verdict.verdict).toBe('partial');
+    expect(verdict.reasons[0].category).toBe('money');
+
+    // The same company moving house: B has its name, a colleague's account, and a first client, contact and service.
+    const target = await createWorkspace(edition, 'Moving MSP');
+    await finishTicketing(target, 'Support');
+    await finishOptionalSteps(target, shared);
+    const colleague = await only('users', target.tenant, { email: shared });
+    const accounts = await rows('users', target.tenant);
+    expect(accounts).toHaveLength(3);
+    const before = await Promise.all(accounts.map(user => accountOf(target.tenant, user.user_id)));
+    const setup = { client: await only('clients', target.tenant, { client_name: 'Customer organization' }), contact: await only('contacts', target.tenant),
+      service: await only('service_catalog', target.tenant, { service_name: 'Support hour' }), team: await only('teams', target.tenant) };
+    const adminRole = await only('roles', target.tenant, { role_name: 'Admin', msp: true });
+    const adminGrants = (await rows('role_permissions', target.tenant, { role_id: adminRole.role_id })).length;
+
+    vi.mocked(publishEvent).mockClear(); vi.mocked(publishWorkflowEvent).mockClear();
+    const migrationJobId = await uploadPackage(target, bytes);
+
+    // The review: nothing is staged, nothing is called failed, and everything that stays behind is listed.
+    expect(await jobOf(target, migrationJobId)).toMatchObject({ state: 'transfer_review', failure_code: null, created_target: false });
+    expect(await rows('migration_staged_records', target.tenant)).toHaveLength(0);
+    const { review } = (await getTenantImport(migrationJobId))!;
+    expect(review!.blockers).toEqual([]);
+    expect(review!.state, JSON.stringify(review!.found)).toBe('ready');
+    const money = review!.gaps.filter(gap => gap.category === 'money').map(gap => gap.entity);
+    expect(money).toEqual(expect.arrayContaining(['materials', 'purchasing', 'stock', 'billing_layouts', 'organizations']));
+    expect(review!.gaps.slice(0, money.length).every(gap => gap.category === 'money')).toBe(true);
+    expect(review!.gaps.find(gap => gap.code === 'FILE_UNREADABLE')!.names).toEqual(expect.arrayContaining(['contract scan.pdf', 'photo.png']));
+    expect(review!.gaps.filter(gap => gap.category === 'unknown')).toEqual([]);
+    expect(review!.people.matched).toEqual([shared]);
+    // A's own people are still signed in to A.
+    expect(review!.people.activeElsewhere).toEqual(expect.arrayContaining([source.email, `engineer-${seeded.engineer}@example.test`]));
+    expect(review!.duplicates).toEqual(expect.arrayContaining([
+      { area: 'organizations', count: 2, names: expect.arrayContaining(['Customer organization', 'Moving MSP']) },
+      { area: 'contacts', count: 1, names: ['Customer Contact'] }, { area: 'services', count: 1, names: ['Support hour'] }, { area: 'teams', count: 1, names: ['Service desk'] }]));
+    expect(review!.rolesChanging).toEqual(['Technician']);
+
+    // The steps of an ordinary import do not start this one, and the start needs the admin's word.
+    await expect(executeMigrationJob(migrationJobId)).rejects.toThrow();
+    await expect(saveMigrationConfiguration(migrationJobId, {})).rejects.toThrow();
+    expect(await startTenantImport(migrationJobId, { fingerprint: review!.fingerprint, acceptGaps: false })).toEqual({ ok: false, code: 'NOT_ACCEPTED' });
+    expect(await startTenantImport(migrationJobId, { fingerprint: 'another review', acceptGaps: true })).toEqual({ ok: false, code: 'CHANGED' });
+    expect(await getTenantImportMode()).toEqual({ active: false, migrationJobId: null });
+
+    // The worker is lost in the middle of a record type.
+    expect(await start(migrationJobId)).toEqual({ ok: true });
+    await prepareOnly();
+    expect(await getTenantImportMode()).toEqual({ active: true, migrationJobId });
+    expect(await only('tenants', target.tenant)).toMatchObject({ suspended_reason: 'amp_tenant_import' });
+    // The operator's exception does not cover an admin's import.
+    expect(await admittedTransferDelivery(db, target.tenant, scheduled[0].data)).toBe(false);
+    await breakAfter(target.tenant, 'tickets', 1, () => work());
+    expect(await jobOf(target, migrationJobId)).toMatchObject({ state: 'failed' });
+    expect(await rows('tickets', target.tenant)).toHaveLength(1);
+    expect(await confirmTenantImport(migrationJobId)).toEqual({ ok: false, code: 'NOT_READY' });
+
+    // Somebody who is signed in makes a record meanwhile.
+    await insert('interactions', target.tenant, { interaction_id: randomUUID(), title: 'Called the customer', user_id: colleague.user_id,
+      client_id: setup.client.client_id, type_id: (await db('system_interaction_types').first()).type_id });
+
+    expect(await resumeTenantImport(migrationJobId)).toEqual({ ok: true });
+    await work();
+    expect((await rows('migration_record_outcomes', target.tenant, { action: 'failed' }).orderBy('attempt', 'desc')).filter(row => row.attempt > 1).map(row => row.errors)).toEqual([]);
+    const applied = await jobOf(target, migrationJobId);
+    expect(applied.state, applied.error).toBe('completed');
+
+    // Held until the admin confirms; the result is partial, with everything that is missing still listed.
+    const finished = (await getTenantImport(migrationJobId))!;
+    expect(finished).toMatchObject({ held: true, confirmed: null, report: { partial: true, gaps: review!.gaps } });
+    expect(finished.report!.currencies.USD).toEqual({ total: '10500', tax: '500', paid: '3500', appliedCredit: '1000', outstanding: '6000' });
+    expect(finished.report!.made).toEqual([{ area: 'interactions', count: 1, names: ['Called the customer'] }]);
+    expect(finished.report!.adjustments.CLIENT_RENAMED!.sort()).toEqual(['Customer organization', 'Moving MSP']);
+    expect(finished.report!.adjustments.CONTACT_EMAIL_TAKEN).toEqual(['primary@example.invalid']);
+    expect(finished.report!.kept.find(entry => entry.area === 'teams')).toEqual({ area: 'teams', count: 1, names: ['Service desk'] });
+    expect(await only('client_contracts', target.tenant)).toMatchObject({ is_active: false });
+    expect(await confirmTenantImport(migrationJobId)).toEqual({ ok: true });
+    expect((await getTenantImport(migrationJobId))!).toMatchObject({ held: false, confirmed: { by: 'Dana Admin' }, report: { partial: true, gaps: review!.gaps } });
+    expect(await only('tenants', target.tenant)).toMatchObject({ suspended_at: null, suspended_reason: null });
+    expect(await confirmTenantImport(migrationJobId)).toEqual({ ok: false, code: 'NOT_READY' });
+
+    // B answers for the same book of business as A, and has one of each setting.
+    expect(await book(target.tenant)).toEqual(await book(source.tenant));
+    expect(await only('client_contracts', target.tenant)).toMatchObject({ is_active: true });
+    for (const [table, columns] of [['boards', ['board_name']], ['priorities', ['priority_name', 'item_type']], ['roles', ['role_name', 'msp', 'client']],
+      ['permissions', ['resource', 'action', 'msp', 'client']], ['statuses', ['name', 'status_type', "coalesce(board_id::text, '')"]], ['tax_regions', ['region_code']],
+      ['tax_rates', ['region_code', 'description']], ['next_number', ['entity_type']], ['service_types', ['name']], ['asset_type_registry', ['slug']],
+      ['document_default_folders', ['entity_type', 'folder_path']], ['workflow_definitions', ['name']]] as Array<[string, string[]]>) {
+      expect(await repeated(target.tenant, table, columns.filter(column => !column.includes('(')).concat(columns.some(column => column.includes('(')) ? ['board_id'] : [])), table).toEqual([]);
+    }
+    expect((await only('statuses', target.tenant, { name: 'Parked' })).order_number).toBe(7);
+
+    // Standard roles do what they did at the source; Admin lost nothing.
+    const technician = await only('roles', target.tenant, { role_name: 'Technician', msp: true });
+    expect(await rows('role_permissions', target.tenant, { role_id: technician.role_id }))
+      .toHaveLength((await rows('role_permissions', source.tenant, { role_id: (await only('roles', source.tenant, { role_name: 'Technician', msp: true })).role_id })).length);
+    expect(await rows('role_permissions', target.tenant, { role_id: adminRole.role_id })).toHaveLength(adminGrants);
+
+    // The accounts, client, contact, service and team that were there are as they were.
+    expect(await Promise.all(accounts.map(user => accountOf(target.tenant, user.user_id)))).toEqual(before);
+    expect(await only('clients', target.tenant, { client_id: setup.client.client_id })).toEqual(setup.client);
+    expect(await only('contacts', target.tenant, { contact_name_id: setup.contact.contact_name_id })).toEqual(setup.contact);
+    expect(await only('service_catalog', target.tenant, { service_id: setup.service.service_id })).toEqual(setup.service);
+    expect(await only('teams', target.tenant, { team_id: setup.team.team_id })).toEqual(setup.team);
+    expect(await rows('users', target.tenant, { is_inactive: false })).toHaveLength(3);
+    // Nothing went out.
+    expect(publishEvent).not.toHaveBeenCalled();
+    expect(publishWorkflowEvent).not.toHaveBeenCalled();
+    expect(await rows('workflow_definitions', target.tenant, { is_paused: false }).whereNot({ is_system: true })).toEqual([]);
+
+    // An imported colleague whose address is in use in A cannot be switched on here yet.
+    const { updateUser } = await import('@alga-psa/users/actions/user-actions/userActions');
+    const engineer = await only('users', target.tenant, { email: `engineer-${seeded.engineer}@example.test` });
+    const activate = () => runWithTenant(target.tenant, () => updateUser(engineer.user_id, { is_inactive: false } as any));
+    expect(await activate()).toMatchObject({ success: false, code: 'EMAIL_ALREADY_EXISTS' });
+    await rows('users', source.tenant, { user_id: seeded.engineer }).update({ is_inactive: true });
+    expect(await activate()).toMatchObject({ success: true });
+  });
+});
+
+/** The background check and staging of a started import, up to the apply it queues. */
+async function prepareOnly(): Promise<void> {
+  const { data } = scheduled.shift()!;
+  await handleMigrationPrepareJob(randomUUID(), data as any);
+  expect(scheduled.map(job => job.name)).toEqual(['migration_apply']);
+}
+
+/** Makes the database refuse the next rows of a table while `run` is under way. */
+async function breakAfter(tenant: string, table: string, allowed: number, run: () => Promise<void>): Promise<void> {
+  const name = `break_${tenant.slice(0, 8)}`;
+  await db.raw(`CREATE FUNCTION ${name}() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN
+    IF NEW.tenant = '${tenant}' AND (SELECT count(*) FROM ${table} WHERE tenant = '${tenant}') >= ${allowed} THEN RAISE EXCEPTION 'worker lost'; END IF;
+    RETURN NEW; END $$`);
+  await db.raw(`CREATE TRIGGER ${name} BEFORE INSERT ON ${table} FOR EACH ROW EXECUTE FUNCTION ${name}()`);
+  try { await run(); } finally {
+    await db.raw(`DROP TRIGGER ${name} ON ${table}`);
+    await db.raw(`DROP FUNCTION ${name}()`);
+  }
+}
+
+/** The same package, changed by hand after the export and sealed again: valid as a container, hostile inside. */
+async function rewritten(bytes: Buffer, change: (records: Record<string, Array<Record<string, any>>>, manifest: Record<string, any>) => void): Promise<Buffer> {
+  const from = join(directory, `${randomUUID()}.amp`), to = join(directory, `${randomUUID()}.amp`);
+  await writeFile(from, bytes);
+  const reader = new AmpSqliteReader(from);
+  try {
+    const records = Object.fromEntries(reader.tableNames().filter(table => table !== 'amp_manifest').map(table => [table, reader.allRows(table as AmpTable).map(row => ({ ...row }))]));
+    const manifest = { ...reader.manifestRows()[0], package_id: randomUUID() } as Record<string, any>;
+    change(records, manifest);
+    new AmpPackageBuilder(to).write(manifest as any, records as any,
+      reader.attachmentDigests().map(sha256 => ({ sha256, size: reader.attachmentSize(sha256)!, filePath: reader.attachmentPath(sha256)! })));
+  } finally { reader.close(); }
+  return readFile(to);
+}
+const identity = (id: string) => ({ package_record_id: id, source_record_id: id, external_identifier_namespace: 'alga:elsewhere' });
+
+describe('what a tenant admin cannot import, and who cannot', () => {
+  let source: Workspace, bytes: Buffer;
+  beforeAll(async () => {
+    source = await createWorkspace('community', 'Source MSP');
+    await fillSource(source, `kim-${randomUUID()}@example.test`, { gaps: false });
+    bytes = (await exportPackage(source)).bytes;
+  });
+  const freshTarget = async () => {
+    const target = await createWorkspace('community', `Target ${randomUUID().slice(0, 8)}`);
+    await finishTicketing(target, 'Support');
+    return target;
+  };
+  const ownTicket = async (target: Workspace, title: string) => {
+    const board = await only('boards', target.tenant);
+    await insert('tickets', target.tenant, { ticket_id: randomUUID(), ticket_number: `T-${title}`, title, board_id: board.board_id, client_id: (await only('clients', target.tenant)).client_id,
+      status_id: (await only('statuses', target.tenant, { board_id: board.board_id })).status_id, entered_by: target.admin });
+  };
+
+  it('names the work a tenant already holds, and imports once it is gone', async () => {
+    const target = await freshTarget();
+    await ownTicket(target, 'My first ticket');
+    const migrationJobId = await uploadPackage(target, bytes);
+    const { review } = (await getTenantImport(migrationJobId))!;
+    expect(review).toMatchObject({ state: 'not_fresh', blockers: [], found: [{ area: 'tickets', count: 1, names: ['My first ticket'] }] });
+    expect(await jobOf(target, migrationJobId)).toMatchObject({ state: 'transfer_review' });
+    expect(await start(migrationJobId)).toEqual({ ok: false, code: 'CHANGED' });
+
+    await rows('tickets', target.tenant).delete();
+    expect(await recheckTenantImport(migrationJobId)).toEqual({ ok: true });
+    await work();
+    expect((await getTenantImport(migrationJobId))!.review!.state).toBe('ready');
+
+    // Work that appears after the review is found when the import is started, and again before its first write.
+    await ownTicket(target, 'Made in between');
+    expect(await start(migrationJobId)).toEqual({ ok: false, code: 'NOT_FRESH' });
+    expect((await getTenantImport(migrationJobId))!.review!.found).toEqual([{ area: 'tickets', count: 1, names: ['Made in between'] }]);
+    await rows('tickets', target.tenant).delete();
+    await recheckTenantImport(migrationJobId);
+    await work();
+    expect(await start(migrationJobId)).toEqual({ ok: true });
+    await ownTicket(target, 'Made while staging');
+    await work();
+    expect((await getTenantImport(migrationJobId))!).toMatchObject({ started: null, held: false, review: { state: 'not_fresh', found: [{ names: ['Made while staging'] }] } });
+    expect(await only('tenants', target.tenant)).toMatchObject({ suspended_at: null });
+    expect(await rows('invoices', target.tenant)).toHaveLength(0);
+  });
+
+  it('is for an internal user who may manage imports, people and roles', async () => {
+    const target = await freshTarget();
+    const migrationJobId = await uploadPackage(target, bytes);
+    const { fingerprint } = (await getTenantImport(migrationJobId))!.review!;
+    const technician = randomUUID(), portal = randomUUID(), importer = randomUUID(), role = randomUUID();
+    const person = (user_id: string, user_type: string) => insert('users', target.tenant, { user_id, username: user_id, email: `${user_id}@example.test`, hashed_password: 'x', user_type, is_inactive: false });
+    await person(technician, 'internal'); await person(portal, 'client'); await person(importer, 'internal');
+    await insert('user_roles', target.tenant, { user_id: technician, role_id: (await only('roles', target.tenant, { role_name: 'Technician', msp: true })).role_id });
+    // Holds the import permission, on either side, but not the ones the package would use.
+    await insert('roles', target.tenant, { role_id: role, role_name: 'Importer', msp: true, client: true });
+    for (const permission of await rows('permissions', target.tenant, { resource: 'import_export' })) await insert('role_permissions', target.tenant, { role_id: role, permission_id: permission.permission_id });
+    for (const user_id of [portal, importer]) await insert('user_roles', target.tenant, { user_id, role_id: role });
+    for (const user of [technician, portal, importer]) {
+      signIn({ tenant: target.tenant, admin: user });
+      expect(await startTenantImport(migrationJobId, { fingerprint, acceptGaps: true }), user).toEqual({ ok: false, code: 'PERMISSION_DENIED' });
+    }
+    signIn({ tenant: target.tenant, admin: portal });
+    await expect(getTenantImport(migrationJobId)).rejects.toThrow();
+    // Another tenant's admin does not find the job at all.
+    signIn(source);
+    expect(await getTenantImport(migrationJobId)).toBeNull();
+    expect(await startTenantImport(migrationJobId, { fingerprint, acceptGaps: true })).toEqual({ ok: false, code: 'NOT_FOUND' });
+    expect(await jobOf(target, migrationJobId)).toMatchObject({ state: 'transfer_review' });
+  });
+
+  it('refuses a package that names a role of the platform or that does not add up, and says which', async () => {
+    const target = await freshTarget();
+    for (const [code, change] of [
+      ['TRANSFER_ROLE_RESERVED', (records: any) => { records.roles.push({ ...identity('seat'), name: 'Seat Technician', internal: 1, external: 0 }); }],
+      ['TRANSFER_CREDIT_HISTORY', (records: any) => { records.financial_transactions[0] = { ...records.financial_transactions[0], kind: 'credit_application' }; }],
+      ['TRANSFER_PRINCIPAL_UNSUPPORTED', (records: any) => { records.people[0].principal_type = 'service'; }],
+      ['TRANSFER_SOURCE_EQUALS_TARGET', (_records: any, manifest: any) => { manifest.source_instance_id = target.tenant; }],
+    ] as const) {
+      const migrationJobId = await uploadPackage(target, await rewritten(bytes, change));
+      const job = await jobOf(target, migrationJobId);
+      expect(job.state, job.error).toBe('blocked');
+      expect((await getTenantImport(migrationJobId))!.review!.blockers.map(blocker => blocker.code)).toContain(code);
+      expect(await startTenantImport(migrationJobId, { fingerprint: (await getTenantImport(migrationJobId))!.review!.fingerprint, acceptGaps: true })).toMatchObject({ ok: false });
+    }
+    // Same package, a product that has no screens for most of it.
+    await rows('tenants', target.tenant).update({ product_code: 'algadesk' });
+    const desk = await uploadPackage(target, bytes);
+    expect((await getTenantImport(desk))!.review).toMatchObject({ state: 'blocked', blockers: [{ code: 'TENANT_PRODUCT_UNSUPPORTED' }] });
+  });
+
+  it('gives a hand-made package no more than the admin could do by hand', async () => {
+    const target = await freshTarget(), bystander = await freshTarget();
+    signIn(target);
+    const portalUser = await only('roles', target.tenant, { role_name: 'User', client: true });
+    const inBystander = async () => ({ settings: await rows('default_billing_settings', bystander.tenant), users: await rows('users', bystander.tenant), roles: await rows('user_roles', bystander.tenant) });
+    const untouched = await inBystander();
+    const hostile = await rewritten(bytes, records => {
+      const portalRole = records.roles.find(role => role.name === 'User' && role.external === 1)!;
+      const staffPermission = records.permissions.find(permission => permission.resource === 'user' && permission.action === 'create' && permission.internal === 1 && permission.external !== 1)!;
+      const adminRole = records.roles.find(role => role.name === 'Admin' && role.internal === 1)!;
+      // A permission this installation does not know, staff rights for the portal, and a portal user made an admin.
+      records.permissions.push({ ...identity('everything'), resource: 'everything', action: 'manage', internal: 1, external: 1 });
+      records.role_grants.push({ ...identity('g1'), role_package_record_id: adminRole.package_record_id, permission_package_record_id: 'everything' },
+        { ...identity('g2'), role_package_record_id: portalRole.package_record_id, permission_package_record_id: staffPermission.package_record_id });
+      const portalPerson = records.people.find(person => person.principal_type === 'client')!;
+      records.person_roles.push({ ...identity('p1'), person_package_record_id: portalPerson.package_record_id, role_package_record_id: adminRole.package_record_id });
+      // The importing admin's own account, with another name and as somebody who is active.
+      records.people.push({ ...identity('me'), principal_type: 'internal', inactive: 0, username: 'taken-over', first_name: 'Taken', last_name: 'Over', email: target.email.toUpperCase() });
+      const extension = JSON.parse(records.workspaces[0].extension_json);
+      extension.defaults.tenant = bystander.tenant;
+      extension.suspended_reason = null; extension.plan = 'enterprise'; extension.licensed_user_count = 999;
+      records.workspaces[0].extension_json = JSON.stringify(extension);
+      // Grants of the main Admin role taken away.
+      records.role_grants = records.role_grants.filter(grant => grant.role_package_record_id !== adminRole.package_record_id || grant.package_record_id === 'g1');
+    });
+    const admin = await accountOf(target.tenant, target.admin), plan = await only('tenants', target.tenant);
+    const adminGrants = (await rows('role_permissions', target.tenant, { role_id: admin.roles[0] })).length;
+    const migrationJobId = await uploadPackage(target, hostile);
+    const { review } = (await getTenantImport(migrationJobId))!;
+    expect(review!.state, JSON.stringify(review!.blockers)).toBe('ready');
+    // A configuration cannot claim an admission.
+    await rows('migration_jobs', target.tenant, { migration_job_id: migrationJobId }).update({ configuration: JSON.stringify({ existingTarget: true, target_policies: { createTargetTenant: true } }) });
+    expect(await start(migrationJobId)).toEqual({ ok: true });
+    await work();
+    const job = await jobOf(target, migrationJobId);
+    expect(job.state, `${job.error} ${JSON.stringify(await failedOutcomes(target))}`).toBe('completed');
+    expect(await confirmTenantImport(migrationJobId)).toEqual({ ok: true });
+
+    expect(await inBystander()).toEqual(untouched);
+    expect(await accountOf(target.tenant, target.admin)).toEqual(admin);
+    expect(await rows('role_permissions', target.tenant, { role_id: admin.roles[0] })).toHaveLength(adminGrants);
+    expect(await rows('permissions', target.tenant, { resource: 'everything' })).toHaveLength(0);
+    const portalGrants = await db('role_permissions as g').join('permissions as p', join => { join.on('p.tenant', 'g.tenant').andOn('p.permission_id', 'g.permission_id'); })
+      .where({ 'g.tenant': target.tenant, 'g.role_id': portalUser.role_id, 'p.client': false });
+    expect(portalGrants).toEqual([]);
+    const portalAccounts = (await rows('users', target.tenant, { user_type: 'client' })).map(user => user.user_id);
+    expect(portalAccounts).toHaveLength(1);
+    expect(await rows('user_roles', target.tenant, { role_id: admin.roles[0] }).whereIn('user_id', portalAccounts)).toEqual([]);
+    expect(await rows('users', target.tenant, { is_inactive: false })).toHaveLength(1);
+    const after = await only('tenants', target.tenant);
+    expect([after.plan, after.licensed_user_count, after.product_code, after.client_name]).toEqual([plan.plan, plan.licensed_user_count, plan.product_code, plan.client_name]);
+  });
+
+  it('can be paused and taken up again, and is not confirmed when a carried amount changed', async () => {
+    const target = await freshTarget();
+    const { record, bytes: withoutFiles } = await exportPackage(source, false);
+    expect(exportRestoreVerdict(record).reasons.some(reason => reason.code === 'FILES_NOT_REQUESTED')).toBe(true);
+    const migrationJobId = await uploadPackage(target, withoutFiles);
+    // An export without files is one more thing to accept, not a refusal.
+    expect((await getTenantImport(migrationJobId))!.review).toMatchObject({ state: 'ready', gaps: expect.arrayContaining([expect.objectContaining({ code: 'FILES_NOT_REQUESTED', category: 'files' })]) });
+    expect(await start(migrationJobId)).toEqual({ ok: true });
+    await prepareOnly();
+    await cancelMigrationJob(migrationJobId);
+    await work();
+    expect(await jobOf(target, migrationJobId)).toMatchObject({ state: 'cancelled' });
+    // The tenant stays held for it, so nothing else can be imported beside it.
+    await expect(uploadPackage(target, withoutFiles)).rejects.toMatchObject({ code: 'TENANT_IMPORT_ACTIVE' });
+    expect(await resumeTenantImport(migrationJobId)).toEqual({ ok: true });
+    await work();
+    expect((await jobOf(target, migrationJobId)).state).toBe('completed');
+
+    await rows('invoices', target.tenant).update({ total_amount: 1 });
+    expect(await confirmTenantImport(migrationJobId)).toEqual({ ok: false, code: 'NOT_RECONCILED' });
+    expect(await only('tenants', target.tenant)).toMatchObject({ suspended_reason: 'amp_tenant_import' });
+    await rows('invoices', target.tenant).update({ total_amount: 10500 });
+    expect(await confirmTenantImport(migrationJobId)).toEqual({ ok: true });
+  });
+});

@@ -16,6 +16,7 @@ vi.mock('@alga-psa/db', () => ({
       const builder = {
         whereIn: () => builder,
         andWhere: () => builder,
+        where: () => ({ first: async () => undefined }),
         select: async () => (name === 'migration_jobs' ? [] : uploadRows),
         insert: (row: Record<string, unknown>) => {
           inserted.push(row);
