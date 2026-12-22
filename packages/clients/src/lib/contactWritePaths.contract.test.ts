@@ -96,8 +96,8 @@ function insertersOfContacts(): string[] {
  * scope-projected duplicate check, insert, `contact.created`) and never inserts contacts itself.
  */
 const ACTOR_CREATE_PATHS: Record<string, { call: string; min: number }> = {
-  'packages/clients/src/actions/contact-actions/contactActions.tsx': { call: 'createContactAs(trx', min: 3 },
-  // Records import: the actor is the user who started it, loaded again by the worker for every batch.
+  'packages/clients/src/actions/contact-actions/contactActions.tsx': { call: 'createContactAs(trx', min: 2 },
+  // Background CSV import: the actor is the user who started it, loaded again by the worker for every batch.
   'packages/clients/src/lib/recordsImport/contactRowImporter.ts': { call: 'createContactAs(trx', min: 1 },
   'packages/clients/src/actions/queryActions.ts': { call: 'findOrCreateContactAs(trx', min: 1 },
   'packages/integrations/src/actions/clientLookupActions.ts': { call: 'findOrCreateContactAs(trx', min: 1 },
@@ -163,7 +163,8 @@ describe('contacts writer classification', () => {
 
   it('addContact, createClientContact and the CSV import create through the create command, which publishes contact.created after commit', () => {
     const src = read('packages/clients/src/actions/contact-actions/contactActions.tsx');
-    expect(src.match(/createContactAs\(trx/g)).toHaveLength(3);
+    expect(src.match(/createContactAs\(trx/g)).toHaveLength(2);
+    expect(read('packages/clients/src/lib/recordsImport/contactRowImporter.ts')).not.toMatch(/ContactModel\.createContact\(/);
     expect(src).not.toMatch(/ContactModel\.createContact\(/);
     expect(read('shared/models/contactCreateCommand.ts')).toContain('queueContactCreated(trx');
   });

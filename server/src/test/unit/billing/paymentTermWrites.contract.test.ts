@@ -11,7 +11,8 @@ it('checks new assignments at the shared client insert, including clones and CSV
   expect(creation.indexOf('await assertPaymentTermAssignment')).toBeGreaterThan(0);
   expect(creation.indexOf('await assertPaymentTermAssignment')).toBeLessThan(creation.indexOf('.insert('));
   for (const [file, inserts] of [
-    ['packages/clients/src/actions/clientActions.ts', 2],
+    ['packages/clients/src/actions/clientActions.ts', 1],
+    ['packages/clients/src/lib/recordsImport/clientRowImporter.ts', 1],
     ['shared/models/clientModel.ts', 1],
     ['shared/workflow/runtime/actions/businessOperations/clients.ts', 2],
     ['server/src/lib/api/services/ClientService.ts', 1],
@@ -20,7 +21,7 @@ it('checks new assignments at the shared client insert, including clones and CSV
     expect(code.match(/createClientWithDefaults\(/g), file).toHaveLength(inserts);
     expect(code, file).toContain('await assertPaymentTermAssignment(');
   }
-  expect(source('packages/clients/src/actions/clientActions.ts')).toContain('await assertPaymentTermAssignment(trx, tenant, termId)');
+  expect(source('packages/clients/src/lib/recordsImport/clientRowImporter.ts')).toContain('await assertPaymentTermAssignment(trx, tenant, termId)');
   expect(source('shared/workflow/runtime/actions/businessOperations/clients.ts')).toContain('payment_terms: source.payment_terms');
 });
 

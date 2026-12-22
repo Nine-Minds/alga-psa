@@ -75,11 +75,14 @@ const ABANDONED_PULL_STATES = ['pull_review'];
 export async function cleanupMigrationSources(knex: Knex, tenant: string): Promise<number> {
   if (!await knex.schema.hasColumn('migration_jobs', 'source_file_ids')) return 0;
   const pulls = await knex.schema.hasColumn('migration_jobs', 'pull_progress');
+  const recordsImports = await knex.schema.hasColumn('migration_jobs', 'records_import');
   const handoffs = await knex.schema.hasColumn('migration_jobs', 'failure_code');
   const expiry = new Date(Date.now() - AMP_RETENTION.sourcePackageDays * 24 * 60 * 60 * 1000);
   const storedParts = `jsonb_array_length(coalesce(pull_progress -> 'storedParts', '[]'::jsonb)) > 0`;
-  const jobs = await tenantDb(knex, tenant)
-    .table('migration_jobs')
+  const ordinary = tenantDb(knex, tenant).table('migration_jobs');
+  // A records import keeps its file for 7 days after it ended; purgeRecordsImports deletes it.
+  if (recordsImports) ordinary.whereNull('records_import');
+  const jobs = await ordinary
     .where((builder) => {
       builder.whereRaw(`jsonb_array_length(coalesce(source_file_ids, '[]'::jsonb)) > 0`);
       // A handoff row may already have had its upload parts swept and still
@@ -216,6 +219,9 @@ const ORPHANED_UPLOAD_BATCH = 100;
  * past `expireUploadSessions`, which only touches `active` and `completing`.
  * Six abandoned ConnectWise files are up to 3 GiB of invisible tenant storage.
  *
+ * The CSV of a records import is left behind the same way, when its import was
+ * refused or never started, and is swept by the same rule.
+ *
  * A grace window (`AMP_RETENTION.abandonedPackageHours`) keeps the sweep away
  * from an upload whose job is still being created: the first of six files
  * completes well before the sixth, and the job row appears after that.
@@ -228,7 +234,8 @@ export async function cleanupOrphanedMigrationUploads(knex: Knex, tenant: string
   const expiry = new Date(Date.now() - AMP_RETENTION.abandonedPackageHours * 60 * 60 * 1000);
   const candidates = await tenantDb(knex, tenant)
     .table('document_upload_sessions')
-    .where({ purpose: 'migration-source', status: 'completed' })
+    .whereIn('purpose', ['migration-source', 'records-import'])
+    .where({ status: 'completed' })
     .whereNotNull('file_id')
     .where('updated_at', '<=', expiry)
     .orderBy('updated_at')

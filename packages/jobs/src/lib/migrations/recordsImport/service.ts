@@ -21,8 +21,7 @@ import { recoverRecordsImports } from './maintenance';
 import { scheduleRecordsImportPreparation } from './prepare';
 import { parseRecordsImportProfile, recordsImportDefinition } from './registry';
 
-/** Stored with the uploaded file. Only a file uploaded for this purpose can be imported, and deleted afterwards. */
-export const RECORDS_IMPORT_FILE_METADATA = { recordsImport: true } as const;
+export { RECORDS_IMPORT_FILE_METADATA } from '@alga-psa/shared/lib/recordsImport/types';
 
 const ACTIVE_STATES = ['uploaded', 'converting', 'inspecting', 'ready', 'queued', 'applying'];
 /** Active states in which no worker can be writing rows. */

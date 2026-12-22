@@ -10,7 +10,7 @@ import { createClientWithDefaults, type CreateClientWithDefaultsData } from '@al
 import { writeTagCell } from '@alga-psa/tags/lib/tagWriteCore';
 import { resolveTenantDefaultCountry } from '@alga-psa/tenancy/lib/tenantDefaultCountry';
 import type { IClient } from '@alga-psa/types';
-import { clientCoreFieldsSchema, normalizePhone, parseSubmittedFields } from '@alga-psa/validation';
+import { CLIENT_CONTACT_FIELD_LIMITS, clientCoreFieldsSchema, normalizePhone, parseSubmittedFields } from '@alga-psa/validation';
 import { buildClientArchivedPayload, buildClientCreatedPayload, buildClientUpdatedPayload } from '@alga-psa/workflow-streams';
 import { randomUUID } from 'node:crypto';
 import type { Knex } from 'knex';
@@ -73,6 +73,28 @@ function resolveCountry(row: Row, lookups: Lookups): Country {
   return country ?? fail('unknownCountry', `Unknown country: ${code || name}`, { value: code || name });
 }
 
+/** The structural schema answers in English only, so its refusals are named again here, with a key. */
+function structuralProblem(field: string | undefined, value: unknown): RecordsImportMessage {
+  const tooLong = (key: string, label: string, max: number) => (String(value ?? '').trim().length > max
+    ? message(key, `${label} must be ${max} characters or less`, { max })
+    : null);
+  switch (field) {
+    case 'client_name':
+      return tooLong('nameTooLong', 'Client name', CLIENT_CONTACT_FIELD_LIMITS.clientName)
+        ?? message('nameRequired', 'Client name is required');
+    case 'url':
+      return tooLong('websiteTooLong', 'Website URL', CLIENT_CONTACT_FIELD_LIMITS.url)
+        ?? { text: 'Please enter a valid website URL (e.g., apple.com)', key: 'common:clients.validation.url.structural' };
+    case 'email':
+      return tooLong('emailTooLong', 'Email address', CLIENT_CONTACT_FIELD_LIMITS.email)
+        ?? { text: 'Please enter a valid email address', key: 'common:clients.validation.email.structural' };
+    case 'phone_no':
+      return message('phoneInvalid', 'Please enter a valid phone number');
+    default:
+      return message('invalidData', 'This row contains a value that cannot be saved');
+  }
+}
+
 /** The row with the values the database will store instead of the raw cells. */
 function normalizeRow(payload: Row, country: Country): Row {
   const row = { ...payload };
@@ -83,13 +105,17 @@ function normalizeRow(payload: Row, country: Country): Row {
   row.phone_extension = phone.extension;
 
   // The same structural rules as the server actions and the REST API.
-  const structural = parseSubmittedFields(clientCoreFieldsSchema, {
+  const submitted: Row = {
     client_name: row.client_name,
     url: row.website || row.url,
     email: row.email,
     phone_no: row.phone_number,
-  });
-  if (!structural.success) throw new RecordsImportRowError({ text: structural.error ?? 'Invalid client data' });
+  };
+  const structural = parseSubmittedFields(clientCoreFieldsSchema, submitted);
+  if (!structural.success) {
+    const [field] = Object.keys(structural.fieldErrors ?? {});
+    throw new RecordsImportRowError(structuralProblem(field, submitted[field]));
+  }
   const normalized = structural.data ?? {};
   row.client_name = normalized.client_name ?? row.client_name;
   if (normalized.url !== undefined) row.url = row.website = normalized.url;
