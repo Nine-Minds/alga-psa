@@ -622,21 +622,25 @@ describeDb('AlgaPay Slice S10 / F010 (T004 & T005) — automatic debit confirmat
 
     // 1. Stale revision: credit bumps revision to 2, simulator asks confirmation for stale revision 1 -> deferred, never charged, reconciled
     const invStale = await seedAndPublishDelegatedInvoice(tenant, connectionId, { totalAmount: 15_000 });
-    await seedClientCredit(tenant, invStale.clientId, 3_000);
+    await seedClientCredit(tenant, invStale.clientId, 5_000);
     await applyCreditToInvoiceInternal(
       tenant,
       { user_id: authContext.userId } as any,
       invStale.clientId,
       invStale.invoiceId,
-      3_000,
+      5_000,
     );
     await engine.dispatchOutbox(tenant, connectionId, { limit: 10 });
     await engine.pollEvents(tenant, connectionId);
+    expect(await findRemoteRequest(invStale.remoteRequestId)).toMatchObject({
+      revision: invStale.revision + 1,
+      amount_remaining: 10_000,
+    });
 
     const { attempt: staleAtt } = await control('algapay/actions/request-confirmation', {
       connectionId: remoteConnectionId,
       requestId: invStale.remoteRequestId,
-      revision: 1, // stale!
+      revision: invStale.revision,
       amount: 15_000,
     });
     await engine.pollEvents(tenant, connectionId);

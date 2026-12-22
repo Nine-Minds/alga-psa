@@ -945,82 +945,104 @@ describe('journey: invoice email payment links against the Stripe emulator', () 
     const { creditId } = await seedClientCredit(db, tenantId, clientId, 15_000);
     await rows('credit_tracking').where({ credit_id: creditId }).update({ billing_profile_id: profileId });
     const contact = await rows('contacts').where({ client_id: clientId }).first();
-    setActiveActor({ user_id: PORTAL_OWNER_USER_ID, tenant: tenantId, contact_id: contact.contact_name_id, roles: [] });
-
-    const boundary = Promise.withResolvers<void>();
-    const resume = Promise.withResolvers<void>();
-    const create = StripePaymentProvider.prototype.createPaymentLink;
-    const serialized = vi.spyOn(StripePaymentProvider.prototype, 'createPaymentLink').mockImplementationOnce(function (this: InstanceType<typeof StripePaymentProvider>, request) {
-      const reserve = request.reserveCheckout;
-      return create.call(this, {
-        ...request,
-        reserveCheckout: reserve && (async () => {
-          const id = await reserve();
-          boundary.resolve();
-          await resume.promise;
-          return id;
-        }),
-      });
-    });
-    featureFlags.setOverride('alga-pay', true);
+    const portalActor = { user_id: PORTAL_OWNER_USER_ID, tenant: tenantId, contact_id: contact.contact_name_id, roles: [] };
+    const staffActor = { user_id: MSP_ACTOR_USER_ID, tenant: tenantId, roles: [{ role_name: 'Admin' }] };
     const { token } = issuePaymentLinkToken({ tenantId, invoiceId, lifetimeHours: 24 });
     const authenticated = () => getClientPortalInvoicePaymentLink(invoiceId);
     const signed = () => resolvePayLink(token);
-    const pay = firstRoute === 'authenticated' ? authenticated() : signed();
-    try {
-      await Promise.race([boundary.promise, pay.then(() => { throw new Error('Checkout never reached Stripe submission'); })]);
-      if (firstRoute === 'authenticated') {
-        expect(await signed()).toMatchObject({ kind: 'fallback' });
-      } else {
-        expect(await authenticated()).toMatchObject({ success: false });
-      }
-      expect(await emulatorState('checkout-sessions')).toHaveLength(0);
-      const claim = rows('invoice_payment_links').where({ invoice_id: invoiceId });
-      expect(await claim.clone().first()).toMatchObject({ status: 'checkout_creating' });
-      // Both entries must honor an older writer's persisted creation state.
-      // Restore the original writer's state before it attaches its session.
-      await claim.clone().update({ status: 'creating' });
-      expect(await signed()).toMatchObject({ kind: 'fallback' });
-      expect(await authenticated()).toMatchObject({ success: false });
-      setActiveActor({ user_id: MSP_ACTOR_USER_ID, tenant: tenantId, roles: [{ role_name: 'Admin' }] });
-      const autopay = await AutopayService.create(tenantId);
-      for (const status of ['creating', 'checkout_creating']) {
-        await claim.clone().update({ status });
-        expect(await autopay.prepareInvoiceAutopay(invoiceId)).toMatchObject({ status: 'skip' });
-        for (const amount of [5_000, 15_000]) {
-          expect(await applyCreditToInvoice(clientId, invoiceId, amount))
-            .toMatchObject({ actionError: expect.stringMatching(/direct payment/i) });
-        }
-      }
-      resume.resolve();
-      expect(await pay).toMatchObject(firstRoute === 'authenticated' ? { success: true } : { kind: 'redirect' });
-      const [first] = await emulatorState('checkout-sessions');
-      expect(first).toMatchObject({ status: 'open', amount_total: 15_000 });
-      const [link] = await rows('invoice_payment_links').where({ invoice_id: invoiceId });
-      expect(link.link_id).not.toBe(first.id);
-      expect(link.external_link_id).toBe(first.id);
+    const links = rows('invoice_payment_links').where({ invoice_id: invoiceId });
 
-      setActiveActor({ user_id: MSP_ACTOR_USER_ID, tenant: tenantId, roles: [{ role_name: 'Admin' }] });
+    async function raceCheckout(amount: number, checkHistoricalClaim: boolean) {
+      setActiveActor(portalActor);
+      const boundary = Promise.withResolvers<void>();
+      const resume = Promise.withResolvers<void>();
+      const create = StripePaymentProvider.prototype.createPaymentLink;
+      const serialized = vi.spyOn(StripePaymentProvider.prototype, 'createPaymentLink').mockImplementationOnce(function (this: InstanceType<typeof StripePaymentProvider>, request) {
+        const reserve = request.reserveCheckout;
+        return create.call(this, {
+          ...request,
+          reserveCheckout: reserve && (async () => {
+            const id = await reserve();
+            boundary.resolve();
+            await resume.promise;
+            return id;
+          }),
+        });
+      });
+      const pay = firstRoute === 'authenticated' ? authenticated() : signed();
+      try {
+        await Promise.race([boundary.promise, pay.then(() => { throw new Error('Checkout never reached Stripe submission'); })]);
+        if (firstRoute === 'authenticated') {
+          expect(await signed()).toMatchObject({ kind: 'fallback' });
+        } else {
+          expect(await authenticated()).toMatchObject({ success: false });
+        }
+        expect((await emulatorState('checkout-sessions')).filter((session) => session.status === 'open')).toHaveLength(0);
+        const claims = await links.clone().where({ status: 'checkout_creating' });
+        expect(claims).toHaveLength(1);
+        const claim = links.clone().where({ link_id: claims[0].link_id });
+        expect(Number(claims[0].amount)).toBe(amount);
+
+        if (checkHistoricalClaim) {
+          // Both entry points must honor the historical creation state.
+          await claim.clone().update({ status: 'creating' });
+          expect(await signed()).toMatchObject({ kind: 'fallback' });
+          expect(await authenticated()).toMatchObject({ success: false });
+          setActiveActor(staffActor);
+          const autopay = await AutopayService.create(tenantId);
+          for (const status of ['creating', 'checkout_creating']) {
+            await claim.clone().update({ status });
+            expect(await autopay.prepareInvoiceAutopay(invoiceId)).toMatchObject({ status: 'skip' });
+            for (const credit of [5_000, 15_000]) {
+              expect(await applyCreditToInvoice(clientId, invoiceId, credit))
+                .toMatchObject({ actionError: expect.stringMatching(/direct payment/i) });
+            }
+          }
+        }
+
+        resume.resolve();
+        const result = await pay;
+        const active = (await emulatorState('checkout-sessions')).filter((session) => session.status === 'open');
+        expect(active).toEqual([expect.objectContaining({ amount_total: amount })]);
+        const [session] = active;
+        expect(session.url).toBeTruthy();
+        expect(result).toMatchObject(firstRoute === 'authenticated'
+          ? { success: true, data: { paymentUrl: session.url } }
+          : { kind: 'redirect', url: session.url });
+        expect(await claim.first()).toMatchObject({ external_link_id: session.id, url: session.url, status: 'active' });
+        return session;
+      } finally {
+        resume.resolve();
+        await pay.catch(() => undefined);
+        serialized.mockRestore();
+      }
+    }
+
+    featureFlags.setOverride('alga-pay', true);
+    try {
+      const first = await raceCheckout(15_000, true);
+      setActiveActor(staffActor);
       expect(await applyCreditToInvoice(clientId, invoiceId, 5_000)).toBeUndefined();
       expect(stripeCore.getCheckoutSession(first.id).status).toBe('expired');
       expect(await resolvePayLink(token)).toMatchObject({ kind: 'fallback' });
       // Simulate the accepted AlgaPay amendment. Until this acknowledgement
       // both the signed link and direct checkout are blocked by the guard.
       await acknowledgeFixtureAmendment(delegationId, 10_000);
-      const reopened = await resolvePayLink(token);
-      expect(reopened).toMatchObject({ kind: 'redirect' });
-      expect((await emulatorState('checkout-sessions')).filter((session) => session.status === 'open'))
-        .toEqual([expect.objectContaining({ amount_total: 10_000 })]);
+      await raceCheckout(10_000, false);
+      setActiveActor(staffActor);
       expect(await applyCreditToInvoice(clientId, invoiceId, 10_000)).toBeUndefined();
-      expect((await emulatorState('checkout-sessions')).every((session) => session.status === 'expired')).toBe(true);
+      setActiveActor(portalActor);
+      const [portal, signedLink] = await Promise.all([authenticated(), signed()]);
+      expect(portal).toMatchObject({ success: false });
+      expect(signedLink).toMatchObject({ kind: 'fallback' });
+      const sessions = await emulatorState('checkout-sessions');
+      expect(sessions).toHaveLength(2);
+      expect(sessions.every((session) => session.status === 'expired')).toBe(true);
       const paid = await rows('invoices').where({ invoice_id: invoiceId }).first();
       expect(paid.status).toBe('paid');
       expect(Number(paid.credit_applied)).toBe(15_000);
       expect(await (await PaymentService.create(tenantId)).getOrCreatePaymentLink(invoiceId)).toBeNull();
     } finally {
-      resume.resolve();
-      await pay.catch(() => undefined);
-      serialized.mockRestore();
       featureFlags.clearOverride('alga-pay');
     }
   }, HOOK_TIMEOUT);
