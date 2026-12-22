@@ -118,6 +118,8 @@ export interface AlgaPayDelegationMutationGuardInput {
   creditApplied?: number;
   /** Post-mutation (or current) net paid amount in integer minor units. */
   totalPaid?: number;
+  /** Verified balance before applying the proposed credit, under the invoice lock. */
+  currentBalanceDue?: number;
   /** Target status for `status_change` mutations (e.g. 'cancelled', 'paid', 'overdue', 'draft'). */
   targetStatus?: string | null;
   /** Non-PII metadata for real outside settlements (`outside_payment`). */
@@ -1614,6 +1616,20 @@ export async function guardAlgaPayDelegatedInvoiceMutationInTx(
           'This invoice has already been settled in AlgaPay. Reconcile the payment before applying credit.',
       };
     }
+
+    // Request status can report a settlement before either payment event arrives.
+    const reportedBalanceDue = parseMinorAmount(prevCoord.remote_amount_remaining_minor);
+    if (reportedBalanceDue !== null && reportedBalanceDue !== input.currentBalanceDue) {
+      return {
+        delegated: true,
+        allowed: false,
+        delegationId,
+        connectionId,
+        code: 'delegation_state_conflict',
+        message: 'Cannot apply credit until the local and AlgaPay balances are reconciled.',
+      };
+    }
+
     if (isUnsentPrePublish) {
       if (newBalanceDue === 0) {
         await cancelUnsentCommandsInTx(
