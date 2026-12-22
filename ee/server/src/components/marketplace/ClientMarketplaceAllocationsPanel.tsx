@@ -173,7 +173,7 @@ export default function ClientMarketplaceAllocationsPanel({
         <div>
           <CardTitle>
             {t('marketplaceAllocations.title', {
-              defaultValue: 'Subscriptions & Shared-Pool Allocations',
+              defaultValue: 'Subscriptions & shared-pool allocations',
             })}
           </CardTitle>
           <CardDescription>
@@ -231,7 +231,7 @@ export default function ClientMarketplaceAllocationsPanel({
             <div className="space-y-2">
               <h4 className="text-sm font-semibold text-[rgb(var(--color-text-900))]">
                 {t('marketplaceAllocations.sharedPoolsHeading', {
-                  defaultValue: 'Shared-Pool Allocations',
+                  defaultValue: 'Shared-pool allocations',
                 })}
               </h4>
               {data.poolAllocations.length === 0 ? (
@@ -253,7 +253,7 @@ export default function ClientMarketplaceAllocationsPanel({
             <div className="space-y-2 border-t border-[rgb(var(--color-border-200))] pt-4">
               <h4 className="text-sm font-semibold text-[rgb(var(--color-text-900))]">
                 {t('marketplaceAllocations.subscriptionsHeading', {
-                  defaultValue: 'Attributed Subscriptions',
+                  defaultValue: 'Attributed subscriptions',
                 })}
               </h4>
               {data.attributedSubscriptions.length === 0 ? (

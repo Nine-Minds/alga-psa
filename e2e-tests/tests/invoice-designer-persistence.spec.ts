@@ -343,10 +343,10 @@ test('an administrator authors a billed-time date sort and reopens its persisted
       await page.goto(`/msp/time-entry/timesheet/${block.sheetId}`);
       for (const [index, hours] of [1, 3].entries()) {
         await page.locator('#add-work-item-button').click();
-        const picker = page.getByRole('dialog', { name: 'Add Work Item', exact: true });
+        const picker = page.getByRole('dialog', { name: 'Add work item', exact: true });
         await picker.getByPlaceholder('Search work items...').fill(block.tickets[index].ticket_number);
         await picker.getByRole('listitem').filter({ hasText: block.tickets[index].ticket_number }).click();
-        const editor = page.getByRole('dialog', { name: /Time Entry/ });
+        const editor = page.getByRole('dialog', { name: /time entry/i });
         await editor.getByRole('combobox').filter({ hasText: 'Select a service' }).click();
         await page.getByRole('option', { name: block.serviceName, exact: true }).click();
         await page.locator('#time-entry-dialog-duration-hours-0').fill(String(hours));

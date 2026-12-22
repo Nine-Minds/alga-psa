@@ -378,6 +378,6 @@ test('T035: client portal billing summary is hidden by default and shown only wh
   await page.reload({ waitUntil: 'domcontentloaded' });
   const summary = page.locator('#client-portal-project-billing');
   await expect(summary).toBeVisible({ timeout: 60_000 });
-  await expect(summary).toContainText('Payment Schedule');
+  await expect(summary).toContainText('Payment schedule');
   await expect(summary).toContainText('Portal-visible milestone');
 });

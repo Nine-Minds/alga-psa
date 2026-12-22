@@ -1,15 +1,15 @@
 {
   "client-portal": {
     "titleCase": 193,
-    "defaults": 22
+    "defaults": 24
   },
   "client-portal/service-requests": {
     "titleCase": 7,
     "defaults": 0
   },
   "common": {
-    "titleCase": 325,
-    "defaults": 24
+    "titleCase": 0,
+    "defaults": 23
   },
   "documents": {
     "titleCase": 34,
@@ -21,7 +21,7 @@
   },
   "features/billing": {
     "titleCase": 80,
-    "defaults": 7
+    "defaults": 5
   },
   "features/documents": {
     "titleCase": 61,
@@ -32,12 +32,12 @@
     "defaults": 5
   },
   "features/projects": {
-    "titleCase": 373,
-    "defaults": 32
+    "titleCase": 0,
+    "defaults": 23
   },
   "features/tickets": {
-    "titleCase": 402,
-    "defaults": 38
+    "titleCase": 0,
+    "defaults": 19
   },
   "metadata": {
     "titleCase": 133,
@@ -53,7 +53,7 @@
   },
   "msp/assets": {
     "titleCase": 254,
-    "defaults": 17
+    "defaults": 14
   },
   "msp/auth": {
     "titleCase": 34,
@@ -61,11 +61,11 @@
   },
   "msp/billing": {
     "titleCase": 126,
-    "defaults": 5
+    "defaults": 0
   },
   "msp/billing-settings": {
     "titleCase": 229,
-    "defaults": 30
+    "defaults": 28
   },
   "msp/calendar": {
     "titleCase": 50,
@@ -76,24 +76,24 @@
     "defaults": 0
   },
   "msp/clients": {
-    "titleCase": 330,
-    "defaults": 26
+    "titleCase": 0,
+    "defaults": 20
   },
   "msp/contacts": {
-    "titleCase": 87,
-    "defaults": 8
+    "titleCase": 0,
+    "defaults": 7
   },
   "msp/contract-lines": {
     "titleCase": 191,
-    "defaults": 5
+    "defaults": 2
   },
   "msp/contracts": {
     "titleCase": 466,
     "defaults": 29
   },
   "msp/core": {
-    "titleCase": 84,
-    "defaults": 13
+    "titleCase": 0,
+    "defaults": 2
   },
   "msp/credentials": {
     "titleCase": 5,
@@ -104,7 +104,7 @@
     "defaults": 3
   },
   "msp/dashboard": {
-    "titleCase": 24,
+    "titleCase": 0,
     "defaults": 2
   },
   "msp/dispatch": {
@@ -125,7 +125,7 @@
   },
   "msp/integrations": {
     "titleCase": 654,
-    "defaults": 22
+    "defaults": 17
   },
   "msp/invoicing": {
     "titleCase": 320,
@@ -165,7 +165,7 @@
   },
   "msp/reports": {
     "titleCase": 63,
-    "defaults": 7
+    "defaults": 3
   },
   "msp/schedule": {
     "titleCase": 125,
@@ -181,15 +181,11 @@
   },
   "msp/settings": {
     "titleCase": 570,
-    "defaults": 42
+    "defaults": 12
   },
   "msp/surveys": {
     "titleCase": 55,
     "defaults": 1
-  },
-  "msp/time-entry": {
-    "titleCase": 64,
-    "defaults": 0
   },
   "msp/user-activities": {
     "titleCase": 48,
@@ -197,10 +193,6 @@
   },
   "msp/workflows": {
     "titleCase": 239,
-    "defaults": 10
-  },
-  "projects": {
-    "titleCase": 3,
-    "defaults": 0
+    "defaults": 18
   }
 }

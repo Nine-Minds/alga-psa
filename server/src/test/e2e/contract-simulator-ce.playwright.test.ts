@@ -75,7 +75,7 @@ test("CE contract and wizard simulator entries render the upgrade placeholder", 
     await expect(
       page.getByRole("heading", { name: "Contract Simulator requires Pro" }),
     ).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByRole("link", { name: "View Plans" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "View plans" })).toBeVisible();
 
     await page.goto(
       `${getBaseUrl()}/msp/billing?tab=contracts&tenantId=${tenantId}`,

@@ -25,7 +25,7 @@ test('real sign-in renders the dashboard and preserves the tenant session after 
     ? 'Welcome to Your MSP Command Center'
     : 'Welcome back';
   await expect(page.getByRole('heading', { level: 1, name: title, exact: true })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Platform Features', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Platform features', exact: true })).toBeVisible();
 
   const identity = await readSession(page.request);
   expect(identity).toMatchObject({ email: credentials.email, user_type: 'internal' });

@@ -47,10 +47,10 @@ test('ticket time requires submission and approval before invoicing and cannot b
   await signIn(page, { email: tenant.technician.email, password: credentials.password });
   await page.goto(`/msp/time-entry/timesheet/${sheet.id}`);
   await page.locator('#add-work-item-button').click();
-  const picker = page.getByRole('dialog', { name: 'Add Work Item', exact: true });
+  const picker = page.getByRole('dialog', { name: 'Add work item', exact: true });
   await picker.getByPlaceholder('Search work items...').fill(ticket.title);
   await picker.getByRole('listitem').filter({ hasText: ticket.title }).click();
-  const editor = page.getByRole('dialog', { name: /Time Entry/ });
+  const editor = page.getByRole('dialog', { name: /time entry/i });
   await editor.getByRole('combobox').filter({ hasText: 'Select a service' }).click();
   await page.getByRole('option', { name: service.name, exact: true }).click();
   await page.locator('#time-entry-dialog-duration-hours-0').fill('2');
