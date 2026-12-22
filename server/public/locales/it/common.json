@@ -142,9 +142,6 @@
     "clearSearch": "Cancella ricerca",
     "exportCsv": "Esporta CSV"
   },
-  "backTo": {
-    "exports": "Torna alle esportazioni"
-  },
   "upgradePrompt": {
     "editionLabel": "Pro",
     "defaultCta": "Scopri Pro"
@@ -2437,6 +2434,7 @@
     }
   },
   "backTo": {
+    "exports": "Torna alle esportazioni",
     "previous": "Indietro",
     "tickets": "Torna ai ticket",
     "cannedResponses": "Torna alle risposte predefinite",

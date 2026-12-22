@@ -142,9 +142,6 @@
     "clearSearch": "Clear search",
     "exportCsv": "Export CSV"
   },
-  "backTo": {
-    "exports": "Back to exports"
-  },
   "upgradePrompt": {
     "editionLabel": "Pro",
     "defaultCta": "Explore Pro"
@@ -2437,6 +2434,7 @@
     }
   },
   "backTo": {
+    "exports": "Back to exports",
     "previous": "Back",
     "tickets": "Back to Tickets",
     "cannedResponses": "Back to Canned responses",

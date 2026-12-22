@@ -142,9 +142,6 @@
     "clearSearch": "Vee soektog uit",
     "exportCsv": "Voer CSV uit"
   },
-  "backTo": {
-    "exports": "Terug na uitvoere"
-  },
   "upgradePrompt": {
     "editionLabel": "Pro",
     "defaultCta": "Verken Pro"
@@ -2437,6 +2434,7 @@
     }
   },
   "backTo": {
+    "exports": "Terug na uitvoere",
     "previous": "Terug",
     "tickets": "Terug na ondersteuningskaartjies",
     "cannedResponses": "Terug na standaardantwoorde",
