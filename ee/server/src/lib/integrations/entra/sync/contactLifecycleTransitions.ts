@@ -350,6 +350,177 @@ export async function applyEntraContactExclusion(
 }
 
 // ============================================================================
+// F008: Mapping-Retirement Orphaned Link Exclusion / Release
+// ============================================================================
+
+export interface ApplyEntraMappingRetirementLinkExclusionInput {
+  tenantId: string;
+  managedTenantId: string;
+  clientId: string;
+  mappingId: string;
+  linkId: string;
+  contactNameId: string;
+  entraTenantId: string;
+  entraObjectId: string;
+  reason: 'mapping_unmapped' | 'mapping_remapped';
+  deactivateContact: boolean;
+}
+
+export interface ApplyEntraMappingRetirementLinkExclusionResult {
+  linkId: string;
+  contactNameId: string;
+  entraObjectId: string;
+  linkDeactivated: boolean;
+  contactDeactivated: boolean;
+  preservedManualInactivity: boolean;
+  transitionId: string | null;
+}
+
+/**
+ * Reconciles a single active `entra_contact_links` row orphaned by unmapping or
+ * retargeting its owning mapping row inside the caller's transaction (F008).
+ *
+ * Always records an `exclusion` transition (never a `departure` transition and
+ * never `disabled_upstream`/`deleted_upstream`). When `deactivateContact` is
+ * `true`, deactivates sync-eligible active contacts with `excluded_by_filter`
+ * via `trackContactUpdates` while preserving manual-inactivity protection. When
+ * `deactivateContact` is `false`, leaves the local contact record untouched and
+ * releases only the orphaned link.
+ */
+export async function applyEntraMappingRetirementLinkExclusionInTrx(
+  trx: Knex.Transaction,
+  input: ApplyEntraMappingRetirementLinkExclusionInput
+): Promise<ApplyEntraMappingRetirementLinkExclusionResult> {
+  const db = tenantDb(trx, input.tenantId);
+  const now = trx.fn.now();
+
+  const linkRow = await db
+    .table('entra_contact_links')
+    .where({
+      link_id: input.linkId,
+      client_id: input.clientId,
+      entra_tenant_id: input.entraTenantId,
+      entra_object_id: input.entraObjectId,
+      is_active: true,
+    })
+    .first(['link_id', 'contact_name_id', 'client_id', 'is_active']);
+
+  if (!linkRow?.link_id) {
+    return {
+      linkId: input.linkId,
+      contactNameId: input.contactNameId,
+      entraObjectId: input.entraObjectId,
+      linkDeactivated: false,
+      contactDeactivated: false,
+      preservedManualInactivity: false,
+      transitionId: null,
+    };
+  }
+
+  const linkId = String(linkRow.link_id);
+  const contactNameId = String(linkRow.contact_name_id);
+
+  let contactDeactivated = false;
+  let preservedManualInactivity = false;
+
+  if (input.deactivateContact) {
+    const contactRow = await db
+      .table('contacts')
+      .where({
+        contact_name_id: contactNameId,
+        client_id: input.clientId,
+      })
+      .first(['contact_name_id', 'is_inactive', 'entra_sync_status_reason']);
+
+    if (contactRow?.contact_name_id) {
+      if (!contactRow.is_inactive && contactRow.entra_sync_status_reason === null) {
+        await trackContactUpdates(trx, input.tenantId, [contactNameId], ['is_inactive'], () =>
+          db
+            .table('contacts')
+            .where({
+              contact_name_id: contactNameId,
+              client_id: input.clientId,
+              is_inactive: false,
+            })
+            .whereNull('entra_sync_status_reason')
+            .update({
+              is_inactive: true,
+              entra_account_enabled: true,
+              entra_sync_status: 'inactive',
+              entra_sync_status_reason: 'excluded_by_filter',
+              last_entra_sync_at: now,
+              updated_at: now,
+            })
+        );
+        contactDeactivated = true;
+      } else if (contactRow.is_inactive && contactRow.entra_sync_status_reason === null) {
+        // Preserve manual inactivity: never stamp a sync status reason onto a
+        // contact an operator deactivated manually.
+        preservedManualInactivity = true;
+      }
+    }
+  }
+
+  await db
+    .table('entra_contact_links')
+    .where({
+      link_id: linkId,
+      client_id: input.clientId,
+      is_active: true,
+    })
+    .update({
+      is_active: false,
+      link_status: 'inactive',
+      last_synced_at: now,
+      updated_at: now,
+    });
+
+  if (input.deactivateContact) {
+    await clearExcludedContactRetainedDiscrepanciesWithDb(trx, {
+      tenantId: input.tenantId,
+      clientId: input.clientId,
+      entraTenantId: input.entraTenantId,
+      entraObjectId: input.entraObjectId,
+      clearedReason: input.reason,
+    });
+  }
+
+  const { transitionId } = await recordEntraContactLinkTransition(trx, {
+    tenantId: input.tenantId,
+    linkId,
+    managedTenantId: input.managedTenantId,
+    entraTenantId: input.entraTenantId,
+    entraObjectId: input.entraObjectId,
+    transitionKind: 'exclusion',
+    reason: input.reason,
+    fromClientId: input.clientId,
+    fromContactNameId: contactNameId,
+    fromMappingId: input.mappingId,
+    toClientId: null,
+    toContactNameId: null,
+    toMappingId: null,
+    sourceDeactivated: contactDeactivated,
+    discrepancySurfaced: false,
+    metadata: {
+      reconciliationAction: input.deactivateContact
+        ? 'deactivate_links_and_contacts'
+        : 'retain_contacts_release_links',
+      preservedManualInactivity,
+    },
+  });
+
+  return {
+    linkId,
+    contactNameId,
+    entraObjectId: input.entraObjectId,
+    linkDeactivated: true,
+    contactDeactivated,
+    preservedManualInactivity,
+    transitionId,
+  };
+}
+
+// ============================================================================
 // F027: Confirmed Departure (Disabled / Deleted) Reconciliation
 // ============================================================================
 

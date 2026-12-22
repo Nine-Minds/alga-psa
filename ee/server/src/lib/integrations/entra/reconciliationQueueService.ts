@@ -416,6 +416,174 @@ async function validateDirectoryScopedOwnershipConflictDismissal(
       409
     );
   }
+
+  const payload = parsePayloadObject(params.queueRow.payload);
+  const rawCompetingOwners = Array.isArray(payload.competingOwners)
+    ? payload.competingOwners
+    : [];
+  const referencedOwners: Array<{ mappingId: string; clientId: string | null }> = [];
+  const seenMappingIds = new Set<string>();
+  for (const entry of rawCompetingOwners) {
+    if (!entry || typeof entry !== 'object') {
+      continue;
+    }
+    const record = entry as Record<string, unknown>;
+    const mappingId = typeof record.mappingId === 'string' ? record.mappingId.trim() : '';
+    if (!mappingId || seenMappingIds.has(mappingId)) {
+      continue;
+    }
+    seenMappingIds.add(mappingId);
+    const clientId = typeof record.clientId === 'string' ? record.clientId.trim() || null : null;
+    referencedOwners.push({ mappingId, clientId });
+  }
+
+  if (referencedOwners.length > 0) {
+    const competingMappingIds = referencedOwners.map((owner) => owner.mappingId);
+    const activeRows = (await db
+      .table('entra_client_tenant_mappings')
+      .where({
+        managed_tenant_id: managedTenantId,
+        is_active: true,
+        mapping_state: 'mapped',
+      })
+      .whereIn('mapping_id', competingMappingIds)
+      .select(['mapping_id', 'client_id'])) as Array<{
+      mapping_id?: unknown;
+      client_id?: unknown;
+    }>;
+
+    const activeClientByMappingId = new Map<string, string | null>();
+    for (const row of activeRows) {
+      if (row.mapping_id) {
+        activeClientByMappingId.set(
+          String(row.mapping_id),
+          row.client_id ? String(row.client_id) : null
+        );
+      }
+    }
+
+    const obsoleteOwner = referencedOwners.find((owner) => {
+      if (!activeClientByMappingId.has(owner.mappingId)) {
+        return true;
+      }
+      if (owner.clientId && activeClientByMappingId.get(owner.mappingId) !== owner.clientId) {
+        return true;
+      }
+      return false;
+    });
+
+    if (obsoleteOwner) {
+      throw new EntraReconciliationQueueError(
+        'OBSOLETE_MAPPING',
+        'Directory-scoped ownership conflict queue item is obsolete because one or more competing Entra mappings are no longer active.',
+        409
+      );
+    }
+  }
+}
+
+export async function queueAmbiguousEntraMatchWithDb(
+  knex: Knex | Knex.Transaction,
+  input: QueueAmbiguousEntraMatchInput
+): Promise<{ queueItemId: string }> {
+  const scopedClientId = typeof input.clientId === 'string' ? input.clientId.trim() : '';
+  if (scopedClientId) {
+    const foreignCandidate = input.candidates.find(
+      (candidate) => candidate.clientId !== scopedClientId
+    );
+    if (foreignCandidate) {
+      throw new EntraReconciliationQueueError(
+        'FOREIGN_CANDIDATE',
+        `Ambiguous match candidate ${foreignCandidate.contactNameId} does not belong to client ${scopedClientId}.`,
+        400
+      );
+    }
+  }
+
+  const db = tenantDb(knex, input.tenantId);
+  const now = knex.fn.now();
+  const payload: Record<string, unknown> = {
+    reason: 'multiple_email_matches',
+    candidateCount: input.candidates.length,
+    ...(input.mappingId ? { mappingId: input.mappingId } : {}),
+    ...(input.mappingRevision !== undefined ? { mappingRevision: input.mappingRevision } : {}),
+  };
+  const serializedCandidates = serializeCandidates(input.candidates);
+
+  const buildScopeQuery = (status: 'open' | 'dismissed') => {
+    const filter: Record<string, unknown> = {
+      entra_tenant_id: input.user.entraTenantId,
+      entra_object_id: input.user.entraObjectId,
+      status,
+    };
+    if (scopedClientId) {
+      filter.client_id = scopedClientId;
+    }
+    if (input.managedTenantId) {
+      filter.managed_tenant_id = input.managedTenantId;
+    }
+    const query = db.table('entra_contact_reconciliation_queue').where(filter);
+    if (!scopedClientId && typeof query.whereNull === 'function') {
+      query.whereNull('client_id');
+    }
+    if (typeof query.whereRaw === 'function') {
+      query.whereRaw("coalesce(payload->>'reason', 'multiple_email_matches') = ?", [
+        'multiple_email_matches',
+      ]);
+    }
+    return query;
+  };
+
+  const existing = await buildScopeQuery('open').first(['queue_item_id']);
+
+  if (existing?.queue_item_id) {
+    await db
+      .table('entra_contact_reconciliation_queue')
+      .where({
+        queue_item_id: existing.queue_item_id,
+      })
+      .update({
+        managed_tenant_id: input.managedTenantId || null,
+        client_id: scopedClientId || null,
+        user_principal_name: input.user.userPrincipalName,
+        display_name: input.user.displayName,
+        email: input.user.email,
+        candidate_contacts: knex.raw('?::jsonb', [JSON.stringify(serializedCandidates)]),
+        payload: knex.raw('?::jsonb', [JSON.stringify(payload)]),
+        updated_at: now,
+      });
+
+    return { queueItemId: String(existing.queue_item_id) };
+  }
+
+  // A dismissed identity stays dismissed: the operator has already said this
+  // ambiguity is not worth their attention, and re-queueing it every sync is
+  // how a review queue becomes a screen nobody opens.
+  const dismissed = await buildScopeQuery('dismissed').first(['queue_item_id']);
+
+  if (dismissed?.queue_item_id) {
+    return { queueItemId: String(dismissed.queue_item_id) };
+  }
+
+  const queueItemId = randomUUID();
+  await db.table('entra_contact_reconciliation_queue').insert({
+    tenant: input.tenantId,
+    queue_item_id: queueItemId,
+    managed_tenant_id: input.managedTenantId || null,
+    client_id: scopedClientId || null,
+    entra_tenant_id: input.user.entraTenantId,
+    entra_object_id: input.user.entraObjectId,
+    user_principal_name: input.user.userPrincipalName,
+    display_name: input.user.displayName,
+    email: input.user.email,
+    candidate_contacts: knex.raw('?::jsonb', [JSON.stringify(serializedCandidates)]),
+    status: 'open',
+    payload: knex.raw('?::jsonb', [JSON.stringify(payload)]),
+    created_at: now,
+    updated_at: now,
+  });
+
+  return { queueItemId };
 }
 
 export async function queueAmbiguousEntraMatch(
@@ -437,89 +605,7 @@ export async function queueAmbiguousEntraMatch(
 
   return runWithTenant(input.tenantId, async () => {
     const { knex } = await createTenantKnex();
-    const db = tenantDb(knex, input.tenantId);
-    const now = knex.fn.now();
-    const payload: Record<string, unknown> = {
-      reason: 'multiple_email_matches',
-      candidateCount: input.candidates.length,
-      ...(input.mappingId ? { mappingId: input.mappingId } : {}),
-      ...(input.mappingRevision !== undefined ? { mappingRevision: input.mappingRevision } : {}),
-    };
-    const serializedCandidates = serializeCandidates(input.candidates);
-
-    const buildScopeQuery = (status: 'open' | 'dismissed') => {
-      const filter: Record<string, unknown> = {
-        entra_tenant_id: input.user.entraTenantId,
-        entra_object_id: input.user.entraObjectId,
-        status,
-      };
-      if (scopedClientId) {
-        filter.client_id = scopedClientId;
-      }
-      if (input.managedTenantId) {
-        filter.managed_tenant_id = input.managedTenantId;
-      }
-      const query = db.table('entra_contact_reconciliation_queue').where(filter);
-      if (!scopedClientId && typeof query.whereNull === 'function') {
-        query.whereNull('client_id');
-      }
-      if (typeof query.whereRaw === 'function') {
-        query.whereRaw("coalesce(payload->>'reason', 'multiple_email_matches') = ?", [
-          'multiple_email_matches',
-        ]);
-      }
-      return query;
-    };
-
-    const existing = await buildScopeQuery('open').first(['queue_item_id']);
-
-    if (existing?.queue_item_id) {
-      await db.table('entra_contact_reconciliation_queue')
-        .where({
-          queue_item_id: existing.queue_item_id,
-        })
-        .update({
-          managed_tenant_id: input.managedTenantId || null,
-          client_id: scopedClientId || null,
-          user_principal_name: input.user.userPrincipalName,
-          display_name: input.user.displayName,
-          email: input.user.email,
-          candidate_contacts: knex.raw('?::jsonb', [JSON.stringify(serializedCandidates)]),
-          payload: knex.raw('?::jsonb', [JSON.stringify(payload)]),
-          updated_at: now,
-        });
-
-      return { queueItemId: String(existing.queue_item_id) };
-    }
-
-    // A dismissed identity stays dismissed: the operator has already said this
-    // ambiguity is not worth their attention, and re-queueing it every sync is
-    // how a review queue becomes a screen nobody opens.
-    const dismissed = await buildScopeQuery('dismissed').first(['queue_item_id']);
-
-    if (dismissed?.queue_item_id) {
-      return { queueItemId: String(dismissed.queue_item_id) };
-    }
-
-    const queueItemId = randomUUID();
-    await db.table('entra_contact_reconciliation_queue').insert({
-      tenant: input.tenantId,
-      queue_item_id: queueItemId,
-      managed_tenant_id: input.managedTenantId || null,
-      client_id: scopedClientId || null,
-      entra_tenant_id: input.user.entraTenantId,
-      entra_object_id: input.user.entraObjectId,
-      user_principal_name: input.user.userPrincipalName,
-      display_name: input.user.displayName,
-      email: input.user.email,
-      candidate_contacts: knex.raw('?::jsonb', [JSON.stringify(serializedCandidates)]),
-      status: 'open',
-      payload: knex.raw('?::jsonb', [JSON.stringify(payload)]),
-      created_at: now,
-      updated_at: now,
-    });
-
-    return { queueItemId };
+    return queueAmbiguousEntraMatchWithDb(knex, input);
   });
 }
 
@@ -538,82 +624,88 @@ export interface DismissEntraQueueItemInput {
  * recorded on the row — who dismissed it, when, and why — so a dismissal is
  * auditable rather than a disappearance.
  */
+export async function dismissEntraQueueItemWithDb(
+  knex: Knex | Knex.Transaction,
+  input: DismissEntraQueueItemInput
+): Promise<{ queueItemId: string; status: string }> {
+  return withTransaction(knex, async (trx) => {
+    const db = tenantDb(trx, input.tenantId);
+    const now = trx.fn.now();
+
+    const existingQuery = db
+      .table('entra_contact_reconciliation_queue')
+      .where({ queue_item_id: input.queueItemId });
+    const existing = await (
+      typeof existingQuery.forUpdate === 'function' ? existingQuery.forUpdate() : existingQuery
+    ).first([
+      'queue_item_id',
+      'managed_tenant_id',
+      'client_id',
+      'entra_tenant_id',
+      'entra_object_id',
+      'status',
+      'payload',
+    ]);
+
+    if (!existing?.queue_item_id) {
+      throw new EntraReconciliationQueueError(
+        'QUEUE_ITEM_NOT_FOUND',
+        'Queue item does not exist for this tenant.',
+        400
+      );
+    }
+
+    if (String(existing.status) !== 'open') {
+      return { queueItemId: input.queueItemId, status: String(existing.status) };
+    }
+
+    const existingRow = existing as QueueRow;
+    const existingClientId =
+      typeof existingRow.client_id === 'string' ? existingRow.client_id.trim() : '';
+    const existingPayloadReason = parsePayloadObject(existingRow.payload).reason;
+
+    if (!existingClientId && existingPayloadReason === ENTRA_OWNERSHIP_CONFLICT_REASON) {
+      await validateDirectoryScopedOwnershipConflictDismissal(trx, {
+        tenantId: input.tenantId,
+        queueRow: existingRow,
+        expectedClientId: input.clientId,
+      });
+    } else {
+      await validateQueueItemMappingAndOwnership(trx, {
+        tenantId: input.tenantId,
+        queueRow: existingRow,
+        expectedClientId: input.clientId,
+        expectedMappingRevision: input.expectedMappingRevision,
+      });
+    }
+
+    await db
+      .table('entra_contact_reconciliation_queue')
+      .where({ queue_item_id: input.queueItemId })
+      .update({
+        status: 'dismissed',
+        resolution_action: 'dismissed',
+        resolved_by: input.userId || null,
+        resolved_at: now,
+        payload: trx.raw('?::jsonb', [
+          JSON.stringify({
+            reason: 'dismissed_by_operator',
+            note: input.reason || null,
+          }),
+        ]),
+        updated_at: now,
+      });
+
+    return { queueItemId: input.queueItemId, status: 'dismissed' };
+  });
+}
+
 export async function dismissEntraQueueItem(
   input: DismissEntraQueueItemInput
 ): Promise<{ queueItemId: string; status: string }> {
   return runWithTenant(input.tenantId, async () => {
     const { knex } = await createTenantKnex();
-
-    return withTransaction(knex, async (trx) => {
-      const db = tenantDb(trx, input.tenantId);
-      const now = trx.fn.now();
-
-      const existingQuery = db
-        .table('entra_contact_reconciliation_queue')
-        .where({ queue_item_id: input.queueItemId });
-      const existing = await (
-        typeof existingQuery.forUpdate === 'function' ? existingQuery.forUpdate() : existingQuery
-      ).first([
-        'queue_item_id',
-        'managed_tenant_id',
-        'client_id',
-        'entra_tenant_id',
-        'entra_object_id',
-        'status',
-        'payload',
-      ]);
-
-      if (!existing?.queue_item_id) {
-        throw new EntraReconciliationQueueError(
-          'QUEUE_ITEM_NOT_FOUND',
-          'Queue item does not exist for this tenant.',
-          400
-        );
-      }
-
-      if (String(existing.status) !== 'open') {
-        return { queueItemId: input.queueItemId, status: String(existing.status) };
-      }
-
-      const existingRow = existing as QueueRow;
-      const existingClientId =
-        typeof existingRow.client_id === 'string' ? existingRow.client_id.trim() : '';
-      const existingPayloadReason = parsePayloadObject(existingRow.payload).reason;
-
-      if (!existingClientId && existingPayloadReason === ENTRA_OWNERSHIP_CONFLICT_REASON) {
-        await validateDirectoryScopedOwnershipConflictDismissal(trx, {
-          tenantId: input.tenantId,
-          queueRow: existingRow,
-          expectedClientId: input.clientId,
-        });
-      } else {
-        await validateQueueItemMappingAndOwnership(trx, {
-          tenantId: input.tenantId,
-          queueRow: existingRow,
-          expectedClientId: input.clientId,
-          expectedMappingRevision: input.expectedMappingRevision,
-        });
-      }
-
-      await db
-        .table('entra_contact_reconciliation_queue')
-        .where({ queue_item_id: input.queueItemId })
-        .update({
-          status: 'dismissed',
-          resolution_action: 'dismissed',
-          resolved_by: input.userId || null,
-          resolved_at: now,
-          payload: trx.raw('?::jsonb', [
-            JSON.stringify({
-              reason: 'dismissed_by_operator',
-              note: input.reason || null,
-            }),
-          ]),
-          updated_at: now,
-        });
-
-      return { queueItemId: input.queueItemId, status: 'dismissed' };
-    });
+    return dismissEntraQueueItemWithDb(knex, input);
   });
 }
 
@@ -730,6 +822,97 @@ function assertManualContactResolutionAllowed(queueRow: QueueRow): void {
   }
 }
 
+export async function resolveEntraQueueToExistingContactWithDb(
+  knex: Knex | Knex.Transaction,
+  input: {
+    tenantId: string;
+    queueItemId: string;
+    contactNameId: string;
+    resolvedBy?: string;
+    expectedMappingRevision?: number;
+  }
+): Promise<{ queueItemId: string; contactNameId: string }> {
+  return withTransaction(knex, async (trx) => {
+    const queueRow = await loadOpenQueueItem(trx, input.tenantId, input.queueItemId);
+    assertManualContactResolutionAllowed(queueRow);
+    const validated = await validateQueueItemMappingAndOwnership(trx, {
+      tenantId: input.tenantId,
+      queueRow,
+      expectedMappingRevision: input.expectedMappingRevision,
+    });
+
+    const db = tenantDb(trx, input.tenantId);
+    const contactRow = await db
+      .table('contacts')
+      .where({
+        contact_name_id: input.contactNameId,
+      })
+      .first(['contact_name_id', 'client_id']);
+
+    if (!contactRow?.contact_name_id) {
+      throw new EntraReconciliationQueueError(
+        'CONTACT_NOT_FOUND',
+        'Contact does not exist for this tenant.',
+        400
+      );
+    }
+
+    if (!contactRow.client_id || String(contactRow.client_id) !== validated.clientId) {
+      throw new EntraReconciliationQueueError(
+        'CONTACT_CLIENT_MISMATCH',
+        'Queue item and contact belong to different clients.',
+        409
+      );
+    }
+
+    const existingContactLink = await db
+      .table('entra_contact_links')
+      .where({
+        contact_name_id: String(contactRow.contact_name_id),
+        is_active: true,
+      })
+      .first(['link_id', 'entra_tenant_id', 'entra_object_id']);
+
+    if (
+      existingContactLink &&
+      (String(existingContactLink.entra_tenant_id) !== queueRow.entra_tenant_id ||
+        String(existingContactLink.entra_object_id) !== queueRow.entra_object_id)
+    ) {
+      throw new EntraReconciliationQueueError(
+        'CONTACT_ALREADY_LINKED',
+        'Target contact is already actively linked to a different Entra identity.',
+        409
+      );
+    }
+
+    const syncUser = queueRowToSyncUser(queueRow);
+    await upsertEntraContactLinkActive(trx, {
+      tenantId: input.tenantId,
+      clientId: validated.clientId,
+      contactNameId: String(contactRow.contact_name_id),
+      user: syncUser,
+      managedTenantId: validated.managedTenantId,
+      mappingId: validated.mappingId,
+      expectedMappingRevision: validated.mappingRevision,
+      expectedPriorClientId: validated.existingLink?.clientId ?? null,
+    });
+
+    await resolveQueueItem(
+      trx,
+      input.tenantId,
+      input.queueItemId,
+      String(contactRow.contact_name_id),
+      'link_existing',
+      input.resolvedBy
+    );
+
+    return {
+      queueItemId: input.queueItemId,
+      contactNameId: String(contactRow.contact_name_id),
+    };
+  });
+}
+
 export async function resolveEntraQueueToExistingContact(input: {
   tenantId: string;
   queueItemId: string;
@@ -739,85 +922,7 @@ export async function resolveEntraQueueToExistingContact(input: {
 }): Promise<{ queueItemId: string; contactNameId: string }> {
   return runWithTenant(input.tenantId, async () => {
     const { knex } = await createTenantKnex();
-
-    return withTransaction(knex, async (trx) => {
-      const queueRow = await loadOpenQueueItem(trx, input.tenantId, input.queueItemId);
-      assertManualContactResolutionAllowed(queueRow);
-      const validated = await validateQueueItemMappingAndOwnership(trx, {
-        tenantId: input.tenantId,
-        queueRow,
-        expectedMappingRevision: input.expectedMappingRevision,
-      });
-
-      const db = tenantDb(trx, input.tenantId);
-      const contactRow = await db.table('contacts')
-        .where({
-          contact_name_id: input.contactNameId,
-        })
-        .first(['contact_name_id', 'client_id']);
-
-      if (!contactRow?.contact_name_id) {
-        throw new EntraReconciliationQueueError(
-          'CONTACT_NOT_FOUND',
-          'Contact does not exist for this tenant.',
-          400
-        );
-      }
-
-      if (!contactRow.client_id || String(contactRow.client_id) !== validated.clientId) {
-        throw new EntraReconciliationQueueError(
-          'CONTACT_CLIENT_MISMATCH',
-          'Queue item and contact belong to different clients.',
-          409
-        );
-      }
-
-      const existingContactLink = await db
-        .table('entra_contact_links')
-        .where({
-          contact_name_id: String(contactRow.contact_name_id),
-          is_active: true,
-        })
-        .first(['link_id', 'entra_tenant_id', 'entra_object_id']);
-
-      if (
-        existingContactLink &&
-        (String(existingContactLink.entra_tenant_id) !== queueRow.entra_tenant_id ||
-          String(existingContactLink.entra_object_id) !== queueRow.entra_object_id)
-      ) {
-        throw new EntraReconciliationQueueError(
-          'CONTACT_ALREADY_LINKED',
-          'Target contact is already actively linked to a different Entra identity.',
-          409
-        );
-      }
-
-      const syncUser = queueRowToSyncUser(queueRow);
-      await upsertEntraContactLinkActive(trx, {
-        tenantId: input.tenantId,
-        clientId: validated.clientId,
-        contactNameId: String(contactRow.contact_name_id),
-        user: syncUser,
-        managedTenantId: validated.managedTenantId,
-        mappingId: validated.mappingId,
-        expectedMappingRevision: validated.mappingRevision,
-        expectedPriorClientId: validated.existingLink?.clientId ?? null,
-      });
-
-      await resolveQueueItem(
-        trx,
-        input.tenantId,
-        input.queueItemId,
-        String(contactRow.contact_name_id),
-        'link_existing',
-        input.resolvedBy
-      );
-
-      return {
-        queueItemId: input.queueItemId,
-        contactNameId: String(contactRow.contact_name_id),
-      };
-    });
+    return resolveEntraQueueToExistingContactWithDb(knex, input);
   });
 }
 
@@ -828,6 +933,81 @@ export async function resolveEntraQueueToExistingContact(input: {
  * scope-projected duplicate check), which also queues the single `contact.created` event. A refusal throws
  * before the link or the queue resolution is written, and the transaction rolls back.
  */
+export async function resolveEntraQueueToNewContactWithDb(
+  knex: Knex | Knex.Transaction,
+  input: {
+    tenantId: string;
+    queueItemId: string;
+    actor: ContactCreateActor;
+    resolvedBy?: string;
+    expectedMappingRevision?: number;
+  }
+): Promise<{ queueItemId: string; contactNameId: string }> {
+  return withTransaction(knex, async (trx) => {
+    const queueRow = await loadOpenQueueItem(trx, input.tenantId, input.queueItemId);
+    assertManualContactResolutionAllowed(queueRow);
+    const validated = await validateQueueItemMappingAndOwnership(trx, {
+      tenantId: input.tenantId,
+      queueRow,
+      expectedMappingRevision: input.expectedMappingRevision,
+      missingClientMessage: 'Queue item does not have an associated client for contact creation.',
+    });
+
+    if (validated.existingLink?.isActive) {
+      throw new EntraReconciliationQueueError(
+        'IDENTITY_ALREADY_LINKED',
+        'Entra identity is already actively linked to an existing contact.',
+        409
+      );
+    }
+
+    const email = (queueRow.email || queueRow.user_principal_name || '').trim().toLowerCase();
+    if (!email) {
+      throw new EntraReconciliationQueueError(
+        'MISSING_EMAIL',
+        'Queue item does not include a valid email identity for contact creation.',
+        400
+      );
+    }
+
+    const created = await createContactAs(trx, {
+      tenant: input.tenantId,
+      actor: input.actor,
+      input: {
+        full_name: queueRow.display_name || email.split('@')[0] || 'Entra Contact',
+        email,
+        client_id: validated.clientId,
+        is_inactive: false,
+      },
+    });
+
+    await upsertEntraContactLinkActive(trx, {
+      tenantId: input.tenantId,
+      clientId: validated.clientId,
+      contactNameId: String(created.contact_name_id),
+      user: queueRowToSyncUser(queueRow),
+      managedTenantId: validated.managedTenantId,
+      mappingId: validated.mappingId,
+      expectedMappingRevision: validated.mappingRevision,
+      expectedPriorClientId: validated.existingLink?.clientId ?? null,
+    });
+
+    await resolveQueueItem(
+      trx,
+      input.tenantId,
+      input.queueItemId,
+      String(created.contact_name_id),
+      'create_new',
+      input.resolvedBy
+    );
+
+    return {
+      queueItemId: input.queueItemId,
+      contactNameId: String(created.contact_name_id),
+    };
+  });
+}
+
 export async function resolveEntraQueueToNewContact(input: {
   tenantId: string;
   queueItemId: string;
@@ -837,70 +1017,7 @@ export async function resolveEntraQueueToNewContact(input: {
 }): Promise<{ queueItemId: string; contactNameId: string }> {
   return runWithTenant(input.tenantId, async () => {
     const { knex } = await createTenantKnex();
-
-    return withTransaction(knex, async (trx) => {
-      const queueRow = await loadOpenQueueItem(trx, input.tenantId, input.queueItemId);
-      assertManualContactResolutionAllowed(queueRow);
-      const validated = await validateQueueItemMappingAndOwnership(trx, {
-        tenantId: input.tenantId,
-        queueRow,
-        expectedMappingRevision: input.expectedMappingRevision,
-        missingClientMessage: 'Queue item does not have an associated client for contact creation.',
-      });
-
-      if (validated.existingLink?.isActive) {
-        throw new EntraReconciliationQueueError(
-          'IDENTITY_ALREADY_LINKED',
-          'Entra identity is already actively linked to an existing contact.',
-          409
-        );
-      }
-
-      const email = (queueRow.email || queueRow.user_principal_name || '').trim().toLowerCase();
-      if (!email) {
-        throw new EntraReconciliationQueueError(
-          'MISSING_EMAIL',
-          'Queue item does not include a valid email identity for contact creation.',
-          400
-        );
-      }
-
-      const created = await createContactAs(trx, {
-        tenant: input.tenantId,
-        actor: input.actor,
-        input: {
-          full_name: queueRow.display_name || email.split('@')[0] || 'Entra Contact',
-          email,
-          client_id: validated.clientId,
-          is_inactive: false,
-        },
-      });
-
-      await upsertEntraContactLinkActive(trx, {
-        tenantId: input.tenantId,
-        clientId: validated.clientId,
-        contactNameId: String(created.contact_name_id),
-        user: queueRowToSyncUser(queueRow),
-        managedTenantId: validated.managedTenantId,
-        mappingId: validated.mappingId,
-        expectedMappingRevision: validated.mappingRevision,
-        expectedPriorClientId: validated.existingLink?.clientId ?? null,
-      });
-
-      await resolveQueueItem(
-        trx,
-        input.tenantId,
-        input.queueItemId,
-        String(created.contact_name_id),
-        'create_new',
-        input.resolvedBy
-      );
-
-      return {
-        queueItemId: input.queueItemId,
-        contactNameId: String(created.contact_name_id),
-      };
-    });
+    return resolveEntraQueueToNewContactWithDb(knex, input);
   });
 }
 

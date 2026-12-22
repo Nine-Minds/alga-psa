@@ -18,6 +18,38 @@ export {
   ENTRA_SHARED_DIRECTORY_WRITES_ENABLED,
   isEntraSharedDirectoryWritesEnabled,
 } from './mapping/sharedDirectoryCapability';
+export {
+  EntraMappingValidationError,
+  EntraMappingConflictError,
+  EntraMappingRevisionConflictError,
+  EntraMappingReconciliationRequiredError,
+  isEntraMappingValidationError,
+  isEntraMappingConflictError,
+  isEntraMappingReconciliationRequiredError,
+  hasPositivePartitionSelector,
+} from './mapping/validation';
+export type {
+  EntraMappingAffectedLink,
+  EntraMappingConflict,
+} from './mapping/validation';
+export {
+  inspectEntraMappingAffectedLinks,
+  inspectEntraMappingAffectedLinksWithDb,
+  unmapEntraMapping,
+  unmapEntraMappingWithDb,
+  remapEntraMapping,
+  remapEntraMappingWithDb,
+} from './mapping/mappingLifecycleCommands';
+export type {
+  EntraUnmapLinkReconciliation,
+  EntraRemapLinkReconciliation,
+  InspectEntraMappingAffectedLinksParams,
+  InspectEntraMappingAffectedLinksResult,
+  UnmapEntraMappingParams,
+  UnmapEntraMappingResult,
+  RemapEntraMappingParams,
+  RemapEntraMappingResult,
+} from './mapping/mappingLifecycleCommands';
 export type {
   EntraClientTenantMappingRow,
   EntraMappingPartitionCriteria,
@@ -107,6 +139,7 @@ export type {
 export {
   applyEntraContactExclusion,
   applyEntraContactExclusionWithDb,
+  applyEntraMappingRetirementLinkExclusionInTrx,
   applyEntraContactDeparture,
   applyEntraContactDepartureWithDb,
   applyEntraContactReturn,
@@ -121,6 +154,8 @@ export {
 export type {
   ApplyEntraContactExclusionInput,
   ApplyEntraContactExclusionResult,
+  ApplyEntraMappingRetirementLinkExclusionInput,
+  ApplyEntraMappingRetirementLinkExclusionResult,
   ApplyEntraContactDepartureInput,
   ApplyEntraContactDepartureResult,
   ApplyEntraContactReturnInput,

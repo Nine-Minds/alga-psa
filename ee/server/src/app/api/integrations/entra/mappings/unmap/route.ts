@@ -1,6 +1,6 @@
-import { badRequest, dynamic, ok, parseJsonBody, runtime } from '../../_responses';
+import { badRequest, conflict, dynamic, ok, parseJsonBody, runtime } from '../../_responses';
 import { requireEntraAccess } from '../../_guards';
-import { createTenantKnex, runWithTenant } from '@enterprise/lib/db';
+import { createTenantKnex, runWithTenant } from '@ee/lib/db';
 import { tenantDb } from '@alga-psa/db';
 
 export { dynamic, runtime };
@@ -18,20 +18,32 @@ export async function POST(request: Request): Promise<Response> {
     return badRequest('managedTenantId is required.');
   }
 
-  await runWithTenant(accessGate.tenantId, async () => {
+  const multiSiblingRefused = await runWithTenant(accessGate.tenantId, async () => {
     const { knex } = await createTenantKnex();
     const db = tenantDb(knex, accessGate.tenantId);
     const now = knex.fn.now();
 
-    const activeMapping = await db.table('entra_client_tenant_mappings')
+    const activeMappings = (await db.table('entra_client_tenant_mappings')
       .where({
         managed_tenant_id: managedTenantId,
         is_active: true,
       })
-      .first(['mapping_id', 'client_id']);
+      .select(['mapping_id', 'client_id', 'mapping_state'])) as Array<{
+      mapping_id?: string;
+      client_id?: string | null;
+      mapping_state?: string | null;
+    }>;
 
+    const activeMappedRows = activeMappings.filter(
+      (row) => row.client_id && row.mapping_state === 'mapped'
+    );
+    if (activeMappedRows.length > 1) {
+      return true;
+    }
+
+    const activeMapping = activeMappings[0];
     if (!activeMapping) {
-      return;
+      return false;
     }
 
     await db.table('entra_client_tenant_mappings')
@@ -68,7 +80,16 @@ export async function POST(request: Request): Promise<Response> {
           updated_at: now,
         });
     }
+
+    return false;
   });
+
+  if (multiSiblingRefused) {
+    return conflict(
+      'Directory has multiple active client mappings; unmap must target a specific mappingId.',
+      'MULTIPLE_ACTIVE_MAPPINGS'
+    );
+  }
 
   return ok({
     managedTenantId,

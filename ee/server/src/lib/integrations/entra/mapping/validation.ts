@@ -29,10 +29,51 @@ export class EntraMappingConflictError extends Error {
   }
 }
 
+export interface EntraMappingAffectedLink {
+  linkId: string;
+  contactNameId: string;
+  clientId: string;
+  entraTenantId: string;
+  entraObjectId: string;
+  fullName: string | null;
+  email: string | null;
+  linkStatus: string;
+}
+
 export class EntraMappingRevisionConflictError extends EntraMappingConflictError {
   constructor(message = 'Mapping was modified by another request. Reload and try again.') {
     super(message, 'STALE_REVISION');
     this.name = 'EntraMappingRevisionConflictError';
+  }
+}
+
+export class EntraMappingReconciliationRequiredError extends EntraMappingConflictError {
+  public readonly mappingId: string;
+  public readonly managedTenantId: string;
+  public readonly clientId: string;
+  public readonly affectedLinkCount: number;
+  public readonly affectedLinks: EntraMappingAffectedLink[];
+
+  constructor(params: {
+    mappingId: string;
+    managedTenantId: string;
+    clientId: string;
+    affectedLinks: EntraMappingAffectedLink[];
+    message?: string;
+  }) {
+    const count = params.affectedLinks.length;
+    super(
+      params.message ??
+        `Mapping "${params.mappingId}" has ${count} active Entra contact link${count === 1 ? '' : 's'}. ` +
+          'Specify an explicit linkReconciliation strategy before removing or retargeting this mapping.',
+      'ORPHANED_LINKS_RECONCILIATION_REQUIRED'
+    );
+    this.name = 'EntraMappingReconciliationRequiredError';
+    this.mappingId = params.mappingId;
+    this.managedTenantId = params.managedTenantId;
+    this.clientId = params.clientId;
+    this.affectedLinkCount = count;
+    this.affectedLinks = params.affectedLinks;
   }
 }
 
@@ -46,6 +87,12 @@ export function isEntraMappingConflictError(
   error: unknown
 ): error is EntraMappingConflictError {
   return error instanceof EntraMappingConflictError;
+}
+
+export function isEntraMappingReconciliationRequiredError(
+  error: unknown
+): error is EntraMappingReconciliationRequiredError {
+  return error instanceof EntraMappingReconciliationRequiredError;
 }
 
 /**
