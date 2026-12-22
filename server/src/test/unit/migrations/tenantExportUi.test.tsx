@@ -23,6 +23,10 @@ vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
     i18n: { language: 'en' },
   }),
 }));
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), back: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(),
+}));
 vi.mock('@/lib/migrations/tenantExportActions', () => actions);
 vi.mock('@alga-psa/ui/components/CustomSelect', () => ({
   default: ({ options, value, onValueChange, id }: any) => (
@@ -242,6 +246,16 @@ describe('localized streaming download failures on both export screens (T098)', 
     expect(document.querySelector('iframe')).toBeTruthy();
     mounted.unmount();
     expect(document.querySelector('iframe')).toBeNull();
+  });
+
+  it('goes back to the exports list through the shared back control', async () => {
+    actions.getTenantExportDetails.mockResolvedValue({
+      export: exportRecord(), downloads: [], userNames: {}, canManage: true,
+    });
+    const onBack = vi.fn();
+    render(<ExportDetail exportJobId="export-1" onBack={onBack} onRunAgain={vi.fn()} />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Back to Exports' }));
+    expect(onBack).toHaveBeenCalledOnce();
   });
 
   it('keeps an expired detail inventory without claiming retention already deleted it', async () => {
