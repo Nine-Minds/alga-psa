@@ -97,7 +97,7 @@ every screen.
 
 **Back control.** Top-left, above the page title, with one look. The arrow icon
 belongs to the control; callers never add one or type "←". The label is "Back to
-\<destination\>": "Back to Tickets", "Back to Contracts". Each destination is one
+\<destination\>": "Back to tickets", "Back to contracts". Each destination is one
 full string under `common:backTo.*`. Never interpolate "Back to {{name}}":
 Polish and German decline the noun.
 
@@ -112,7 +112,7 @@ button in the `soft` variant (tinted fill, neutral text) on every screen.
 
 | Prop | Meaning |
 |---|---|
-| `backTo` | The destination, a key of `common:backTo`. The label is the destination page's own title with only the first word capitalised: "Back to Quote templates". |
+| `backTo` | The destination, a key of `common:backTo`. The label names the destination page in lower case, except for names and acronyms: "Back to quote templates", "Back to SLA policies". |
 | `href` | Goes to this address. Asks first when the screen has unsaved changes. |
 | `onBack` | Runs a callback, for a panel that goes back without changing the page. The callback does its own unsaved-changes check. |
 | `id`, `className` | A stable id, and spacing. The look is not configurable. |
@@ -155,7 +155,7 @@ only `<h1>`, in one size on every screen.
 `ListPageHeading` is a `PageHeader` with the spacing of the ticket list.
 
 **Save actions.** "Save" when creating an entry, "Save changes" when editing one,
-"Saving…" (the single ellipsis character) while pending. Sentence case. Cancel
+"Saving…" (the single ellipsis character) while pending. Cancel
 sits to the left of the primary button.
 
 Use `FormActions` from `@alga-psa/ui/components/FormActions`. It holds the Cancel
@@ -208,7 +208,7 @@ AlgaPSA) stays plain text. Render the trail with `Breadcrumbs`
 
 ### How the rules are enforced
 
-Two ratchets run in the required check "Run ext-v2 guard and ESLint". Each holds
+Three ratchets run in the required check "Run ext-v2 guard and ESLint". Each holds
 today's count as a ceiling that may fall but never rise. The same check runs the
 ratchets' own tests.
 
@@ -218,13 +218,15 @@ ratchets' own tests.
 | `custom-rules/ui-page-heading` | `<h1>` | `PageHeader` | same file |
 | `custom-rules/ui-raw-button` | `<button>` | `Button` | same file |
 | `tools/i18n/check-chrome-labels.cjs` | English values outside `common.json` that read "Save", "Save changes", "Saving…" or "Cancel", start with the word "Back", or contain "←" (any letter case) | `common:actions.*` | per namespace, `tools/i18n/chrome-labels-baseline.json` |
+| `tools/i18n/sentence-case.cjs --check` | English values in title case, and `t()` defaults that differ from the English value of their key | See [Capitalisation](#capitalisation) | per namespace, `tools/i18n/sentence-case-baseline.json` |
 
 A file or namespace that is not in its baseline has a ceiling of zero. The lint
 rules skip `packages/ui`, `packages/ui-kit`, tests and stories.
 
 - **You removed one.** The check asks for a lower ceiling. Run
-  `npm run lint:ui-chrome:baseline` or
-  `node tools/i18n/check-chrome-labels.cjs --write-baseline` and commit the result.
+  `npm run lint:ui-chrome:baseline`,
+  `node tools/i18n/check-chrome-labels.cjs --write-baseline` or
+  `node tools/i18n/sentence-case.cjs --write-baseline` and commit the result.
 - **You moved or renamed a listed file.** Run
   `npm run lint:ui-chrome:baseline -- --allow-raise` in the same change.
 - **You have a justified exception**, such as a sign-in page that needs its own
@@ -232,10 +234,48 @@ rules skip `packages/ui`, `packages/ui-kit`, tests and stories.
   request, where the reviewer sees it. Comments that switch these rules off are
   rejected by `npm run lint:ui-chrome:check`.
 
+## Capitalisation
+
+English UI text uses sentence case: the first word starts with a capital, the rest
+is lower case. "Create ticket", "Print page", "Save changes", not "Create Ticket".
+
+The rule covers every kind of text: buttons, menu items, links, tabs, page and dialog
+titles, column headers, field labels, badges, built-in statuses, empty states. The
+names of the app's own areas follow it too, as a page title, a tab or a menu entry:
+"Service requests", "User activities", "Time entry".
+
+These keep their capitals:
+
+| What | Example |
+|---|---|
+| Product, company and plan names | "Connect Microsoft Teams", "Sync with QuickBooks", "Upgrade to Pro" |
+| Acronyms | "SLA policy", "Import CSV", "API keys" |
+| Keyboard keys | "Type a tag and press Enter" |
+| Other proper nouns: weekdays, months, languages, Kanban, Markdown, ITIL | "Every second Monday", "Kanban board" |
+| Names a tenant typed in: boards, statuses, categories, locations | A board named "Service Desk" stays "Service Desk" |
+| A screen, button or status that a sentence mentions by name: its first word only | "Go to Settings → Time entry", "press Save", "back to Changes requested" |
+
+A new sentence, a separator (`→`, `·`, `—`, ` - `, `+`) and an opening quote start
+again with a capital: `Create + View ticket`, `Click "Add status" to start`.
+
+Only English follows this rule. Other languages keep their own grammar.
+
+`tools/i18n/sentence-case.cjs --check` enforces the rule. Names that keep their
+capitals are listed in `tools/i18n/sentence-case-names.json`: `names` applies
+everywhere, `keep` to one key. The `t('key', 'Default')` text in code must read like
+the English value of its key.
+
+```sh
+node tools/i18n/sentence-case.cjs --report msp/settings   # what would change
+node tools/i18n/sentence-case.cjs --write msp/settings    # change it, then read the review list
+npm run generate:pseudo-locales
+node tools/i18n/sentence-case.cjs --write-baseline
+```
+
 ## Voice and microcopy
 
 - Sentence case everywhere: "Customer feedback", "Team and watchers",
-  "Time logged" — not Title Case.
+  "Time logged". See [Capitalisation](#capitalisation).
 - Empty states are short human sentences with a next step: "Nothing scheduled"
   + "Schedule a visit"; "No documents yet" + "Add a document"; "Nothing yet.
   The ticket was opened {date}."
