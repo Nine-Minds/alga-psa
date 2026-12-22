@@ -1102,6 +1102,7 @@ describeDb('AlgaPay Slice S10 / F010 (T004 & T005) — automatic debit confirmat
           url text NOT NULL,
           amount integer NOT NULL,
           currency text NOT NULL,
+          credit_recovery_checkout jsonb,
           metadata jsonb
         );
       `);

@@ -670,7 +670,9 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
       vi.stubEnv('EDITION', 'enterprise');
       try {
         const migration = await import('../../../../ee/server/migrations/20251124120000_create_payment_provider_tables.cjs');
+        const recoveryMigration = await import('../../../../ee/server/migrations/20261222150000_track_legacy_checkout_credit_recovery.cjs');
         await migration.up(db);
+        await recoveryMigration.up(db);
         const { PaymentService } = await import('../../../../ee/server/src/lib/payments/PaymentService');
         await db('payment_provider_configs').insert({ tenant, provider_type: 'stripe', is_enabled: true });
         const sessionId = `cs_${randomUUID()}`;
@@ -694,6 +696,14 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
         stripe.lookup.mockReset().mockResolvedValue({
           paymentId: sessionId, amount: paid || 50_000, currency: 'USD', status: 'pending', createdAt: host.clock.now(),
           checkout: { sessionId, status: 'open', paymentStatus: 'unpaid', metadata: checkoutMetadata },
+        }).mockImplementationOnce(async () => {
+          await db('invoice_payment_links').where({ tenant, link_id: linkId })
+            .update({ metadata: { replaced: false } });
+          return {
+            paymentId: sessionId, amount: paid || 50_000, currency: 'USD',
+            status: 'cancelled', createdAt: host.clock.now(),
+            checkout: { sessionId, status: 'expired', paymentStatus: 'unpaid', metadata: checkoutMetadata },
+          };
         });
         const expectDelayed = async () => {
           await expect(InvoiceEmailHandler.handle('pg-t022-batch', job)).rejects.toThrow(delayText);
@@ -705,7 +715,13 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
           expect(await db('credit_allocations').where({ tenant, invoice_id: invoiceId })).toEqual([]);
         };
         await syncDue();
+        expect(await link()).toMatchObject({ status: 'cancelled', metadata: { replaced: false } });
         await expectDelayed();
+        stripe.lookup.mockClear();
+        await syncDue();
+        expect(stripe.lookup).toHaveBeenCalledExactlyOnceWith(sessionId);
+        await expectDelayed();
+
         stripe.lookup.mockResolvedValue({
           paymentId: paid ? intentId : sessionId, amount: paid || 50_000,
           currency: 'USD', status: paid ? 'succeeded' : 'cancelled', createdAt: host.clock.now(),

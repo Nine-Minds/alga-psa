@@ -187,6 +187,7 @@ export function listOutstandingInvoicePaymentLinks(knex: Knex, tenantId: string,
       .orWhere((legacy) => legacy
         .where({ 'link.status': 'cancelled', 'link.provider_type': 'stripe' })
         .whereRaw("link.metadata->>'replaced' = 'true'"))
+      .orWhere((recovery) => recovery.where('link.provider_type', 'stripe').whereNotNull('link.credit_recovery_checkout'))
       .orWhere((completed) => completed
         .where({ 'link.status': 'completed', 'link.provider_type': 'stripe' })
         .whereRaw("link.metadata->>'expire_state' = 'confirmed'")

@@ -87,6 +87,15 @@ type CheckoutCreation = Omit<IInvoicePaymentLink, 'status' | 'metadata'> & {
   metadata: { request?: Stripe.Checkout.SessionCreateParams } | null;
 };
 
+type CreditRecoveryCheckout = {
+  session_id: string;
+  payment_intent: string | null;
+};
+
+type CreditRecoveryLink = IInvoicePaymentLink & {
+  credit_recovery_checkout: CreditRecoveryCheckout | null;
+};
+
 export class PaymentService {
   private tenantId: string;
   private knex!: Knex;
@@ -526,27 +535,71 @@ export class PaymentService {
 
   /** Reconcile existing Stripe evidence before scheduled credit recovery takes the invoice lock. */
   async reconcileCheckoutBeforeCreditRecovery(invoiceId: string): Promise<void> {
-    const links = await this.tenantTable<IInvoicePaymentLink>('invoice_payment_links')
-      .where({ invoice_id: invoiceId, provider_type: 'stripe' })
-      .where((query) => query
-        .whereIn('status', ['active', 'expire_pending'])
-        .orWhere((legacy) => legacy.where({ status: 'cancelled' })
-          .whereRaw("metadata->>'replaced' = 'true'")));
+    const stripeLinks = this.tenantTable<CreditRecoveryLink>('invoice_payment_links')
+      .where({ invoice_id: invoiceId, provider_type: 'stripe' });
 
-    let unresolvedLegacyCheckout = false;
+    // Register the exact legacy session before calling Stripe. The replacement
+    // marker can change during a read, including just before a worker exits.
+    await stripeLinks.clone().where({ status: 'cancelled' })
+      .whereRaw("metadata->>'replaced' = 'true'")
+      .whereNull('credit_recovery_checkout')
+      .update({
+        credit_recovery_checkout: this.knex.raw(
+          "jsonb_build_object('session_id', external_link_id, 'payment_intent', metadata->>'payment_intent')",
+        ),
+      });
+
+    const links = await stripeLinks.where((query) => query
+      .whereIn('status', ['active', 'expire_pending'])
+      .orWhereNotNull('credit_recovery_checkout'));
+
     for (const link of links) {
-      const reconciled = await this.reconcileCheckoutExpiration(link);
-      if (link.status === 'cancelled' && !reconciled) unresolvedLegacyCheckout = true;
+      if (link.credit_recovery_checkout) {
+        await this.reconcileLegacyCheckoutForCredit(link, link.credit_recovery_checkout);
+      } else {
+        await this.reconcileCheckoutExpiration(link);
+      }
     }
     await this.recoverCompletedCheckoutReferences(invoiceId);
 
     // Recover lost creation responses by their original reservation after its
     // provider expiry. A newly discovered session is verified by the recovery call.
     await this.recoverExpiredCheckoutCreations(invoiceId);
+  }
 
-    // A concurrent marker change can remove a legacy row from the outstanding
-    // query. Retry credit recovery if this attempt could not confirm its outcome.
-    if (unresolvedLegacyCheckout) throw new Error('Legacy replaced Checkout outcome is still uncertain');
+  private async reconcileLegacyCheckoutForCredit(
+    link: CreditRecoveryLink,
+    obligation: CreditRecoveryCheckout,
+  ): Promise<void> {
+    const sameSession = link.external_link_id === obligation.session_id;
+    const canUpdateLink = sameSession && ['cancelled', 'active', 'expire_pending'].includes(link.status);
+    const sessionLink = {
+      ...link,
+      external_link_id: obligation.session_id,
+      metadata: {
+        payment_intent: (sameSession ? link.metadata?.payment_intent : null) ?? obligation.payment_intent,
+      },
+    };
+    const payment = await this.verifiedStripeCheckout(sessionLink);
+    if (!payment) return;
+
+    const row = this.checkoutLinkSnapshot(link)
+      .whereRaw('credit_recovery_checkout = ?::jsonb', [JSON.stringify(obligation)]);
+    const paid = this.isPaidCheckout(payment);
+    if (paid && canUpdateLink) {
+      await this.completeCheckoutLink(row, payment.paymentId, { credit_recovery_checkout: null });
+    } else if (this.isUnpaidExpiredCheckout(sessionLink, payment)) {
+      await row.update({
+        credit_recovery_checkout: null,
+        ...(canUpdateLink ? { status: 'expired' } : {}),
+      });
+    } else if (paid && await this.tenantTable('invoice_payments').where({
+      invoice_id: link.invoice_id, payment_method: 'stripe', status: 'completed', reference_number: payment.paymentId,
+    }).where('amount', '>', 0).first('payment_id')) {
+      // The original session settled while the link held newer evidence.
+      // Retire only its obligation and leave the newer evidence intact.
+      await row.update({ credit_recovery_checkout: null });
+    }
   }
 
   /** A crashed Checkout creator can be reconciled after its fixed provider expiry. */
@@ -1560,7 +1613,7 @@ export class PaymentService {
   }
 
   private checkoutLinkRow(link: Pick<IInvoicePaymentLink, 'invoice_id' | 'link_id' | 'provider_type' | 'external_link_id'>) {
-    return this.tenantTable<IInvoicePaymentLink>('invoice_payment_links').where({
+    return this.tenantTable<CreditRecoveryLink>('invoice_payment_links').where({
       invoice_id: link.invoice_id, link_id: link.link_id,
       provider_type: link.provider_type, external_link_id: link.external_link_id,
     });
@@ -1619,19 +1672,25 @@ export class PaymentService {
   ): Promise<boolean> {
     const payment = await this.verifiedStripeCheckout(link, evidence);
     if (!payment) return false;
-    const session = payment.checkout;
     const row = this.checkoutLinkSnapshot(link);
     if (this.isPaidCheckout(payment)) {
       return Number(await this.completeCheckoutLink(row, payment.paymentId)) > 0;
     }
+    if (!this.isUnpaidExpiredCheckout(link, payment)) return false;
+    return Number(await row.update({ status: 'expired' })) > 0;
+  }
 
+  private isUnpaidExpiredCheckout(
+    link: IInvoicePaymentLink,
+    payment: PaymentDetails & { checkout: NonNullable<PaymentDetails['checkout']> },
+  ): boolean {
+    const session = payment.checkout;
     const noIntent = !link.metadata?.payment_intent && session.intentStatus === undefined &&
       payment.paymentId === link.external_link_id;
     const cancelledIntent = session.intentStatus === 'canceled' &&
       Boolean(payment.paymentId) && payment.paymentId !== link.external_link_id;
-    if (session.status !== 'expired' || session.paymentStatus !== 'unpaid' || payment.status !== 'cancelled' ||
-        !(noIntent || cancelledIntent)) return false;
-    return Number(await row.update({ status: 'expired' })) > 0;
+    return session.status === 'expired' && session.paymentStatus === 'unpaid' &&
+      payment.status === 'cancelled' && (noIntent || cancelledIntent);
   }
 
   /**
@@ -1647,8 +1706,13 @@ export class PaymentService {
     await this.completeCheckoutLink(row, paymentIntentId);
   }
 
-  private completeCheckoutLink(row: ReturnType<PaymentService['checkoutLinkRow']>, paymentIntentId: string) {
+  private completeCheckoutLink(
+    row: ReturnType<PaymentService['checkoutLinkRow']>,
+    paymentIntentId: string,
+    recovery?: { credit_recovery_checkout: null },
+  ) {
     return row.update({
+      ...recovery,
       status: 'completed',
       completed_at: this.knex.fn.now(),
       metadata: this.knex.raw(
