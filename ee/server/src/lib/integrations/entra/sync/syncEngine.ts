@@ -26,6 +26,7 @@ import {
   selectDeactivatableExcludedEntraIdentities,
   selectLinkedEntraIdentities,
   type EntraIdentityRef,
+  type EntraLegacyInactivationOptions,
 } from './disableHandler';
 import {
   applyEntraContactDeparture,
@@ -746,6 +747,91 @@ export async function executeEntraSync(
   // turned it off must not have contacts deactivated behind their back.
   const inactivationEnabled = isInactivationEnabled(input.fieldSyncConfig);
 
+  const buildLegacyInactivationOptions = (
+    phase: 'disabled' | 'deleted' | 'excluded',
+    identities: readonly EntraDisabledIdentityInput[]
+  ): EntraLegacyInactivationOptions => {
+    const byIdentity = new Map<string, EntraDisabledIdentityInput>();
+    for (const item of identities) {
+      byIdentity.set(`${item.entraTenantId}:${item.entraObjectId}`, item);
+      const normKey = `${normalizeEntraId(item.entraTenantId) ?? item.entraTenantId.trim().toLowerCase()}:${normalizeEntraId(item.entraObjectId) ?? item.entraObjectId.trim().toLowerCase()}`;
+      byIdentity.set(normKey, item);
+    }
+    return {
+      managedTenantId: input.managedTenantId,
+      ...(input.mappingId !== undefined ? { mappingId: input.mappingId } : {}),
+      ...(input.expectedMappingRevision !== undefined
+        ? { expectedMappingRevision: input.expectedMappingRevision }
+        : {}),
+      ...(input.expectedSiblingMappings !== undefined
+        ? { expectedSiblingMappings: input.expectedSiblingMappings }
+        : {}),
+      onPendingReconciliation: (issue) => {
+        const exactKey = `${issue.identity.entraTenantId}:${issue.identity.entraObjectId}`;
+        const normKey = `${normalizeEntraId(issue.identity.entraTenantId) ?? issue.identity.entraTenantId.trim().toLowerCase()}:${normalizeEntraId(issue.identity.entraObjectId) ?? issue.identity.entraObjectId.trim().toLowerCase()}`;
+        const source = byIdentity.get(exactKey) ?? byIdentity.get(normKey);
+        counters.increment('failed');
+        userIssues.push({
+          severity: 'failure',
+          stage: 'link',
+          entraObjectId: issue.identity.entraObjectId,
+          userPrincipalName: source?.userPrincipalName ?? null,
+          displayName: source?.displayName ?? null,
+          contactNameId: null,
+          message: issue.message,
+        });
+        logger.warn(
+          `Entra sync: legacy ${phase} inactivation skipped pending reconciliation identity, continuing`,
+          {
+            tenantId: input.tenantId,
+            clientId: input.clientId,
+            phase,
+            entraObjectId: issue.identity.entraObjectId,
+            code: issue.code,
+            error: issue.message,
+          }
+        );
+      },
+    };
+  };
+
+  const recordLegacyInactivationError = (
+    phase: 'disabled' | 'deleted' | 'excluded',
+    identities: readonly EntraDisabledIdentityInput[],
+    error: unknown
+  ): void => {
+    counters.increment('failed');
+    const message = error instanceof Error ? error.message : String(error);
+    const errorObjectId =
+      error &&
+      typeof error === 'object' &&
+      'details' in error &&
+      error.details &&
+      typeof (error.details as Record<string, unknown>).entraObjectId === 'string'
+        ? String((error.details as Record<string, unknown>).entraObjectId)
+        : null;
+    const matchedSource =
+      (errorObjectId
+        ? identities.find((item) => item.entraObjectId === errorObjectId)
+        : undefined) ?? identities[0];
+    userIssues.push({
+      severity: 'failure',
+      stage: 'link',
+      entraObjectId: errorObjectId ?? matchedSource?.entraObjectId ?? 'unknown',
+      userPrincipalName: matchedSource?.userPrincipalName ?? null,
+      displayName: matchedSource?.displayName ?? null,
+      contactNameId: null,
+      message,
+    });
+    logger.warn(`Entra sync: legacy ${phase} inactivation failed, continuing`, {
+      tenantId: input.tenantId,
+      clientId: input.clientId,
+      phase,
+      entraObjectId: errorObjectId ?? matchedSource?.entraObjectId ?? null,
+      error: message,
+    });
+  };
+
   if (input.departureTransitions !== undefined) {
     if (inactivationEnabled && input.departureTransitions.length > 0) {
       if (dryRun) {
@@ -856,16 +942,24 @@ export async function executeEntraSync(
           });
         }
       } else {
-        const inactivated = await markDisabledEntraUsersInactive(
-          input.tenantId,
-          input.clientId,
-          disabledIdentities.map((identity) => ({
-            entraTenantId: identity.entraTenantId,
-            entraObjectId: identity.entraObjectId,
-          }))
-        );
-        for (let index = 0; index < inactivated; index += 1) {
-          counters.increment('inactivated');
+        try {
+          const inactivated = await markDisabledEntraUsersInactive(
+            input.tenantId,
+            input.clientId,
+            disabledIdentities.map((identity) => ({
+              entraTenantId: identity.entraTenantId,
+              entraObjectId: identity.entraObjectId,
+            })),
+            buildLegacyInactivationOptions('disabled', disabledIdentities)
+          );
+          for (let index = 0; index < inactivated; index += 1) {
+            counters.increment('inactivated');
+          }
+        } catch (error) {
+          if (input.throwOnStaleTransitionError && isEntraStaleTransitionError(error)) {
+            throw error;
+          }
+          recordLegacyInactivationError('disabled', disabledIdentities, error);
         }
       }
     }
@@ -888,16 +982,24 @@ export async function executeEntraSync(
           });
         }
       } else {
-        const inactivated = await markDeletedEntraUsersInactive(
-          input.tenantId,
-          input.clientId,
-          deletedIdentities.map((identity) => ({
-            entraTenantId: identity.entraTenantId,
-            entraObjectId: identity.entraObjectId,
-          }))
-        );
-        for (let index = 0; index < inactivated; index += 1) {
-          counters.increment('inactivated');
+        try {
+          const inactivated = await markDeletedEntraUsersInactive(
+            input.tenantId,
+            input.clientId,
+            deletedIdentities.map((identity) => ({
+              entraTenantId: identity.entraTenantId,
+              entraObjectId: identity.entraObjectId,
+            })),
+            buildLegacyInactivationOptions('deleted', deletedIdentities)
+          );
+          for (let index = 0; index < inactivated; index += 1) {
+            counters.increment('inactivated');
+          }
+        } catch (error) {
+          if (input.throwOnStaleTransitionError && isEntraStaleTransitionError(error)) {
+            throw error;
+          }
+          recordLegacyInactivationError('deleted', deletedIdentities, error);
         }
       }
     }
@@ -1085,13 +1187,21 @@ export async function executeEntraSync(
           preview?.push({ bucket: 'mark_inactive', reason: 'excluded_by_filter', entraObjectId: entry.identity.entraObjectId, displayName: entry.identity.displayName ?? null, email: entry.identity.email ?? null, userPrincipalName: entry.identity.userPrincipalName ?? null });
         }
       } else {
-        const inactivated = await markExcludedEntraUsersInactive(
-          input.tenantId,
-          input.clientId,
-          allowedExcludedIdentities
-        );
-        for (let index = 0; index < inactivated; index += 1) counters.increment('inactivated');
-        excludedContactsOutOfScope = inactivated;
+        try {
+          const inactivated = await markExcludedEntraUsersInactive(
+            input.tenantId,
+            input.clientId,
+            allowedExcludedIdentities,
+            buildLegacyInactivationOptions('excluded', allowedExcludedIdentities)
+          );
+          for (let index = 0; index < inactivated; index += 1) counters.increment('inactivated');
+          excludedContactsOutOfScope += inactivated;
+        } catch (error) {
+          if (input.throwOnStaleTransitionError && isEntraStaleTransitionError(error)) {
+            throw error;
+          }
+          recordLegacyInactivationError('excluded', allowedExcludedIdentities, error);
+        }
       }
     }
   }

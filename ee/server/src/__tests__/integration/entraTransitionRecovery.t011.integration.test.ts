@@ -55,7 +55,9 @@ import {
   markDeletedEntraUsersInactive,
   markDisabledEntraUsersInactive,
   markExcludedEntraUsersInactive,
+  type EntraLegacyInactivationPendingIssue,
 } from '@ee/lib/integrations/entra/sync/disableHandler';
+import { confirmEntraMappingsWithDb } from '@ee/lib/integrations/entra/mapping/confirmMappingsService';
 import {
   dismissEntraQueueItem,
   queueAmbiguousEntraMatch,
@@ -2842,15 +2844,22 @@ describe('Entra stale-worker re-evaluation and failed-transition recovery (S8 â€
       is_active: false,
     });
     const guardRef = { entraTenantId: env.entraTenantId, entraObjectId: guardObjId };
-    await expect(
-      markDisabledEntraUsersInactive(env.tenantId, env.clientB, [guardRef])
-    ).rejects.toMatchObject({ code: 'PENDING_RECONCILIATION' });
-    await expect(
-      markExcludedEntraUsersInactive(env.tenantId, env.clientB, [guardRef])
-    ).rejects.toMatchObject({ code: 'PENDING_RECONCILIATION' });
-    await expect(
-      markDeletedEntraUsersInactive(env.tenantId, env.clientB, [guardRef])
-    ).rejects.toMatchObject({ code: 'PENDING_RECONCILIATION' });
+    for (const runGuard of [
+      (issues: EntraLegacyInactivationPendingIssue[]) =>
+        markDisabledEntraUsersInactive(env.tenantId, env.clientB, [guardRef], { issues }),
+      (issues: EntraLegacyInactivationPendingIssue[]) =>
+        markExcludedEntraUsersInactive(env.tenantId, env.clientB, [guardRef], { issues }),
+      (issues: EntraLegacyInactivationPendingIssue[]) =>
+        markDeletedEntraUsersInactive(env.tenantId, env.clientB, [guardRef], { issues }),
+    ]) {
+      const issues: EntraLegacyInactivationPendingIssue[] = [];
+      expect(await runGuard(issues)).toBe(0);
+      expect(issues).toHaveLength(1);
+      expect(issues[0]).toMatchObject({
+        identity: guardRef,
+        code: 'PENDING_RECONCILIATION',
+      });
+    }
 
     const guardLinkAfter = await db('entra_contact_links')
       .where({ tenant: env.tenantId, link_id: guardLinkId })
@@ -2860,5 +2869,549 @@ describe('Entra stale-worker re-evaluation and failed-transition recovery (S8 â€
       .where({ tenant: env.tenantId, contact_name_id: guardContactId })
       .first();
     expect(guardContactAfter.is_inactive).toBe(false);
+  }, HOOK_TIMEOUT);
+
+  it('S8 turn-3 repair #1 (PG): legacy disableHandler fallbacks acquire Steps 1â€“2 locks, serialize cleanly against concurrent confirmEntraMappingsWithDb changes with zero deadlocks, and enforce live client mapping / revision / sibling guards', async () => {
+    const seedActorUser = async (tenantId: string): Promise<string> => {
+      const [user] = await db('users')
+        .insert({
+          tenant: tenantId,
+          username: `s8-actor-${randomUUID().slice(0, 8)}`,
+          email: `s8-actor-${randomUUID().slice(0, 8)}@s8.test`,
+          hashed_password: 'hashed_password_here',
+          is_inactive: false,
+          user_type: 'internal',
+        })
+        .returning('user_id');
+      return String(user.user_id);
+    };
+
+    const seedActiveLinkedContact = async (
+      tenantId: string,
+      clientId: string,
+      entraTenantId: string,
+      entraObjectId: string,
+      email: string
+    ) => {
+      const contactId = randomUUID();
+      const linkId = randomUUID();
+      await db('contacts').insert({
+        tenant: tenantId,
+        contact_name_id: contactId,
+        client_id: clientId,
+        full_name: `User ${entraObjectId}`,
+        email,
+        is_inactive: false,
+      });
+      await db('entra_contact_links').insert({
+        tenant: tenantId,
+        link_id: linkId,
+        contact_name_id: contactId,
+        client_id: clientId,
+        entra_tenant_id: entraTenantId,
+        entra_object_id: entraObjectId,
+        link_status: 'active',
+        is_active: true,
+      });
+      return { contactId, linkId };
+    };
+
+    const handlers = [
+      { name: 'disabled', fn: markDisabledEntraUsersInactive, expectedReason: 'disabled_upstream' },
+      { name: 'deleted', fn: markDeletedEntraUsersInactive, expectedReason: 'deleted_upstream' },
+      { name: 'excluded', fn: markExcludedEntraUsersInactive, expectedReason: 'excluded_by_filter' },
+    ] as const;
+
+    // Part 1: Race each legacy fallback against:
+    //   (a) concurrent retargeting of a single-client directory from clientA -> clientB
+    //       via confirmEntraMappingsWithDb (deactivating clientA's mapping), and
+    //   (b) concurrent revision bump of mappingA on a shared directory via confirmEntraMappingsWithDb.
+    for (const mode of ['retarget_clientA', 'bump_revision'] as const) {
+      for (const handler of handlers) {
+        const env = await seedSharedDirectory();
+        const actorUserId = await seedActorUser(env.tenantId);
+
+        if (mode === 'retarget_clientA') {
+          // Make this directory single-client (only clientA mapped) so confirmEntraMappingsWithDb
+          // legally retargets it from clientA to clientB.
+          await db('entra_client_tenant_mappings')
+            .where({ tenant: env.tenantId, mapping_id: env.mappingB })
+            .delete();
+        }
+
+        const objId = `obj-map-race-${mode}-${handler.name}`;
+        const { contactId, linkId } = await seedActiveLinkedContact(
+          env.tenantId,
+          env.clientA,
+          env.entraTenantId,
+          objId,
+          `${objId}@shared.test`
+        );
+        const expectedSiblingMappings = buildExpectedSiblingMappings(
+          mode === 'retarget_clientA'
+            ? [{ mappingId: env.mappingA, clientId: env.clientA, revision: 1 }]
+            : [
+                { mappingId: env.mappingA, clientId: env.clientA, revision: 1 },
+                { mappingId: env.mappingB, clientId: env.clientB, revision: 1 },
+              ]
+        );
+
+        const confirmPromise =
+          mode === 'retarget_clientA'
+            ? confirmEntraMappingsWithDb(db, {
+                tenant: env.tenantId,
+                userId: actorUserId,
+                allowSharedDirectoryWrites: true,
+                validateDirectoryGroups: async () => {},
+                mappings: [
+                  {
+                    managedTenantId: env.managedTenantId,
+                    clientId: env.clientB,
+                    mappingState: 'mapped',
+                    expectedRevision: 1,
+                  },
+                ],
+              })
+            : confirmEntraMappingsWithDb(db, {
+                tenant: env.tenantId,
+                userId: actorUserId,
+                allowSharedDirectoryWrites: true,
+                validateDirectoryGroups: async () => {},
+                mappings: [
+                  {
+                    mappingId: env.mappingA,
+                    managedTenantId: env.managedTenantId,
+                    clientId: env.clientA,
+                    mappingState: 'mapped',
+                    expectedRevision: 1,
+                    partitionCriteria: {
+                      version: 1,
+                      emailDomains: ['alpha-updated.shared.test'],
+                    },
+                  },
+                  {
+                    mappingId: env.mappingB,
+                    managedTenantId: env.managedTenantId,
+                    clientId: env.clientB,
+                    mappingState: 'mapped',
+                    expectedRevision: 1,
+                    partitionCriteria: {
+                      version: 1,
+                      emailDomains: ['beta-stable.shared.test'],
+                    },
+                  },
+                ],
+              });
+
+        const fallbackPromise = handler.fn(
+          env.tenantId,
+          env.clientA,
+          [{ entraTenantId: env.entraTenantId, entraObjectId: objId }],
+          {
+            managedTenantId: env.managedTenantId,
+            mappingId: env.mappingA,
+            expectedMappingRevision: 1,
+            expectedSiblingMappings,
+          }
+        );
+
+        const [confirmOutcome, fallbackOutcome] = await Promise.allSettled([
+          confirmPromise,
+          fallbackPromise,
+        ]);
+
+        // Zero PostgreSQL deadlocks (40P01) allowed across either competitor.
+        for (const outcome of [confirmOutcome, fallbackOutcome]) {
+          if (outcome.status === 'rejected') {
+            expect((outcome.reason as { code?: string })?.code).not.toBe('40P01');
+          }
+        }
+        if (confirmOutcome.status === 'rejected') {
+          throw confirmOutcome.reason;
+        }
+        expect(confirmOutcome.status).toBe('fulfilled');
+
+        const linkAfter = await db('entra_contact_links')
+          .where({ tenant: env.tenantId, link_id: linkId })
+          .first();
+        const contactAfter = await db('contacts')
+          .where({ tenant: env.tenantId, contact_name_id: contactId })
+          .first();
+
+        if (fallbackOutcome.status === 'rejected') {
+          expect(['INACTIVE_MAPPING', 'STALE_MAPPING_REVISION', 'STALE_SIBLING_MAPPINGS']).toContain(
+            (fallbackOutcome.reason as { code?: string })?.code
+          );
+          expect(linkAfter.is_active).toBe(true);
+          expect(linkAfter.link_status).toBe('active');
+          expect(contactAfter.is_inactive).toBe(false);
+          expect(contactAfter.entra_sync_status_reason).toBeNull();
+        } else {
+          expect(fallbackOutcome.value).toBe(1);
+          expect(linkAfter.is_active).toBe(false);
+          expect(linkAfter.link_status).toBe('inactive');
+          expect(contactAfter.is_inactive).toBe(true);
+          expect(contactAfter.entra_sync_status_reason).toBe(handler.expectedReason);
+        }
+      }
+    }
+
+    // Part 2: Deterministic post-commit guard enforcement after confirmEntraMappingsWithDb wins.
+    const envDet = await seedSharedDirectory();
+    const actorDet = await seedActorUser(envDet.tenantId);
+    const { contactId: detContactId, linkId: detLinkId } = await seedActiveLinkedContact(
+      envDet.tenantId,
+      envDet.clientA,
+      envDet.entraTenantId,
+      'obj-det-guard',
+      'det.guard@shared.test'
+    );
+    const detRef = { entraTenantId: envDet.entraTenantId, entraObjectId: 'obj-det-guard' };
+    const staleSiblings = buildExpectedSiblingMappings([
+      { mappingId: envDet.mappingA, clientId: envDet.clientA, revision: 1 },
+      { mappingId: envDet.mappingB, clientId: envDet.clientB, revision: 1 },
+    ]);
+
+    // Bump mappingA revision from 1 -> 2.
+    await confirmEntraMappingsWithDb(db, {
+      tenant: envDet.tenantId,
+      userId: actorDet,
+      allowSharedDirectoryWrites: true,
+      validateDirectoryGroups: async () => {},
+      mappings: [
+        {
+          mappingId: envDet.mappingA,
+          managedTenantId: envDet.managedTenantId,
+          clientId: envDet.clientA,
+          mappingState: 'mapped',
+          expectedRevision: 1,
+          partitionCriteria: { version: 1, emailDomains: ['alpha-rev2.shared.test'] },
+        },
+        {
+          mappingId: envDet.mappingB,
+          managedTenantId: envDet.managedTenantId,
+          clientId: envDet.clientB,
+          mappingState: 'mapped',
+          expectedRevision: 1,
+          partitionCriteria: { version: 1, emailDomains: ['beta-rev1.shared.test'] },
+        },
+      ],
+    });
+
+    for (const handler of handlers) {
+      await expect(
+        handler.fn(envDet.tenantId, envDet.clientA, [detRef], {
+          managedTenantId: envDet.managedTenantId,
+          mappingId: envDet.mappingA,
+          expectedMappingRevision: 1,
+        })
+      ).rejects.toMatchObject({ code: 'STALE_MAPPING_REVISION' });
+
+      await expect(
+        handler.fn(envDet.tenantId, envDet.clientA, [detRef], {
+          managedTenantId: envDet.managedTenantId,
+          mappingId: envDet.mappingA,
+          expectedMappingRevision: 2,
+          expectedSiblingMappings: staleSiblings,
+        })
+      ).rejects.toMatchObject({ code: 'STALE_SIBLING_MAPPINGS' });
+    }
+
+    // Now unmap a single-client directory for clientA via confirmEntraMappingsWithDb (skip_for_now).
+    const envUnmap = await seedSharedDirectory();
+    const actorUnmap = await seedActorUser(envUnmap.tenantId);
+    await db('entra_client_tenant_mappings')
+      .where({ tenant: envUnmap.tenantId, mapping_id: envUnmap.mappingB })
+      .delete();
+    const { contactId: unmapContactId, linkId: unmapLinkId } = await seedActiveLinkedContact(
+      envUnmap.tenantId,
+      envUnmap.clientA,
+      envUnmap.entraTenantId,
+      'obj-unmap-guard',
+      'unmap.guard@shared.test'
+    );
+    const unmapRef = { entraTenantId: envUnmap.entraTenantId, entraObjectId: 'obj-unmap-guard' };
+
+    await confirmEntraMappingsWithDb(db, {
+      tenant: envUnmap.tenantId,
+      userId: actorUnmap,
+      allowSharedDirectoryWrites: true,
+      validateDirectoryGroups: async () => {},
+      mappings: [
+        {
+          managedTenantId: envUnmap.managedTenantId,
+          clientId: null,
+          mappingState: 'skip_for_now',
+          expectedRevision: 1,
+        },
+      ],
+    });
+
+    for (const handler of handlers) {
+      await expect(
+        handler.fn(envUnmap.tenantId, envUnmap.clientA, [unmapRef], {
+          managedTenantId: envUnmap.managedTenantId,
+        })
+      ).rejects.toMatchObject({ code: 'INACTIVE_MAPPING' });
+    }
+
+    const detLinkAfter = await db('entra_contact_links')
+      .where({ tenant: envDet.tenantId, link_id: detLinkId })
+      .first();
+    const detContactAfter = await db('contacts')
+      .where({ tenant: envDet.tenantId, contact_name_id: detContactId })
+      .first();
+    expect(detLinkAfter.is_active).toBe(true);
+    expect(detLinkAfter.link_status).toBe('active');
+    expect(detContactAfter.is_inactive).toBe(false);
+    expect(detContactAfter.entra_sync_status_reason).toBeNull();
+
+    const unmapLinkAfter = await db('entra_contact_links')
+      .where({ tenant: envUnmap.tenantId, link_id: unmapLinkId })
+      .first();
+    const unmapContactAfter = await db('contacts')
+      .where({ tenant: envUnmap.tenantId, contact_name_id: unmapContactId })
+      .first();
+    expect(unmapLinkAfter.is_active).toBe(true);
+    expect(unmapLinkAfter.link_status).toBe('active');
+    expect(unmapContactAfter.is_inactive).toBe(false);
+    expect(unmapContactAfter.entra_sync_status_reason).toBeNull();
+  }, HOOK_TIMEOUT);
+
+  it('S8 turn-3 repair #2 (PG): PENDING_RECONCILIATION is isolated per identity in legacy fallbacks and executeEntraSync without aborting healthy siblings', async () => {
+    const env = await seedSharedDirectory();
+    const expectedSiblingMappings = buildExpectedSiblingMappings([
+      { mappingId: env.mappingA, clientId: env.clientA, revision: 1 },
+      { mappingId: env.mappingB, clientId: env.clientB, revision: 1 },
+    ]);
+
+    const seedPair = async (prefix: string) => {
+      const pendingObjId = `${prefix}-pending`;
+      const healthyObjId = `${prefix}-healthy`;
+      const pendingContactId = randomUUID();
+      const healthyContactId = randomUUID();
+      const pendingLinkId = randomUUID();
+      const healthyLinkId = randomUUID();
+
+      await db('contacts').insert([
+        {
+          tenant: env.tenantId,
+          contact_name_id: pendingContactId,
+          client_id: env.clientA,
+          full_name: `Pending ${prefix}`,
+          email: `${pendingObjId}@shared.test`,
+          is_inactive: false,
+        },
+        {
+          tenant: env.tenantId,
+          contact_name_id: healthyContactId,
+          client_id: env.clientA,
+          full_name: `Healthy ${prefix}`,
+          email: `${healthyObjId}@shared.test`,
+          is_inactive: false,
+        },
+      ]);
+
+      await db('entra_contact_links').insert([
+        {
+          tenant: env.tenantId,
+          link_id: pendingLinkId,
+          contact_name_id: pendingContactId,
+          client_id: env.clientA,
+          entra_tenant_id: env.entraTenantId,
+          entra_object_id: pendingObjId,
+          link_status: ENTRA_PENDING_RECONCILIATION_LINK_STATUS,
+          is_active: false,
+        },
+        {
+          tenant: env.tenantId,
+          link_id: healthyLinkId,
+          contact_name_id: healthyContactId,
+          client_id: env.clientA,
+          entra_tenant_id: env.entraTenantId,
+          entra_object_id: healthyObjId,
+          link_status: 'active',
+          is_active: true,
+        },
+      ]);
+
+      return {
+        pendingObjId,
+        healthyObjId,
+        pendingContactId,
+        healthyContactId,
+        pendingLinkId,
+        healthyLinkId,
+        pendingRef: { entraTenantId: env.entraTenantId, entraObjectId: pendingObjId },
+        healthyRef: { entraTenantId: env.entraTenantId, entraObjectId: healthyObjId },
+      };
+    };
+
+    // Part 1: Direct legacy fallback entry points with [pendingIdentity, healthySibling]
+    const directCases = [
+      {
+        prefix: 'direct-dis',
+        fn: markDisabledEntraUsersInactive,
+        expectedReason: 'disabled_upstream',
+      },
+      {
+        prefix: 'direct-del',
+        fn: markDeletedEntraUsersInactive,
+        expectedReason: 'deleted_upstream',
+      },
+      {
+        prefix: 'direct-excl',
+        fn: markExcludedEntraUsersInactive,
+        expectedReason: 'excluded_by_filter',
+      },
+    ] as const;
+
+    for (const testCase of directCases) {
+      const pair = await seedPair(testCase.prefix);
+      const issues: EntraLegacyInactivationPendingIssue[] = [];
+      const callbackIssues: EntraLegacyInactivationPendingIssue[] = [];
+
+      const count = await testCase.fn(
+        env.tenantId,
+        env.clientA,
+        [pair.pendingRef, pair.healthyRef],
+        {
+          managedTenantId: env.managedTenantId,
+          mappingId: env.mappingA,
+          expectedMappingRevision: 1,
+          expectedSiblingMappings,
+          issues,
+          onPendingReconciliation: (issue) => callbackIssues.push(issue),
+        }
+      );
+
+      expect(count).toBe(1);
+      expect(issues).toHaveLength(1);
+      expect(issues[0]).toMatchObject({
+        identity: pair.pendingRef,
+        code: 'PENDING_RECONCILIATION',
+      });
+      expect(callbackIssues).toHaveLength(1);
+
+      const pendingLink = await db('entra_contact_links')
+        .where({ tenant: env.tenantId, link_id: pair.pendingLinkId })
+        .first();
+      const pendingContact = await db('contacts')
+        .where({ tenant: env.tenantId, contact_name_id: pair.pendingContactId })
+        .first();
+      expect(pendingLink.link_status).toBe(ENTRA_PENDING_RECONCILIATION_LINK_STATUS);
+      expect(pendingLink.is_active).toBe(false);
+      expect(pendingContact.is_inactive).toBe(false);
+      expect(pendingContact.entra_sync_status_reason).toBeNull();
+
+      const healthyLink = await db('entra_contact_links')
+        .where({ tenant: env.tenantId, link_id: pair.healthyLinkId })
+        .first();
+      const healthyContact = await db('contacts')
+        .where({ tenant: env.tenantId, contact_name_id: pair.healthyContactId })
+        .first();
+      expect(healthyLink.link_status).toBe('inactive');
+      expect(healthyLink.is_active).toBe(false);
+      expect(healthyContact.is_inactive).toBe(true);
+      expect(healthyContact.entra_sync_status_reason).toBe(testCase.expectedReason);
+    }
+
+    // Part 2: executeEntraSync exercising all 3 legacy fallback phases in one run with
+    // [pendingIdentity, healthySibling] per phase and throwOnStaleTransitionError: true.
+    const disPair = await seedPair('sync-dis');
+    const delPair = await seedPair('sync-del');
+    const exclPair = await seedPair('sync-excl');
+
+    const syncResult = await executeEntraSync({
+      tenantId: env.tenantId,
+      clientId: env.clientA,
+      managedTenantId: env.managedTenantId,
+      mappingId: env.mappingA,
+      expectedMappingRevision: 1,
+      expectedSiblingMappings,
+      users: [],
+      dryRun: false,
+      throwOnStaleTransitionError: true,
+      deactivateExcludedContacts: true,
+      disabledIdentities: [
+        {
+          ...disPair.pendingRef,
+          userPrincipalName: `${disPair.pendingObjId}@shared.test`,
+          displayName: 'Pending sync-dis',
+        },
+        {
+          ...disPair.healthyRef,
+          userPrincipalName: `${disPair.healthyObjId}@shared.test`,
+          displayName: 'Healthy sync-dis',
+        },
+      ],
+      deletedIdentities: [
+        {
+          ...delPair.pendingRef,
+          userPrincipalName: `${delPair.pendingObjId}@shared.test`,
+          displayName: 'Pending sync-del',
+        },
+        {
+          ...delPair.healthyRef,
+          userPrincipalName: `${delPair.healthyObjId}@shared.test`,
+          displayName: 'Healthy sync-del',
+        },
+      ],
+      excludedIdentities: [
+        {
+          ...exclPair.pendingRef,
+          userPrincipalName: `${exclPair.pendingObjId}@shared.test`,
+          displayName: 'Pending sync-excl',
+          reason: 'no_matching_rule',
+        },
+        {
+          ...exclPair.healthyRef,
+          userPrincipalName: `${exclPair.healthyObjId}@shared.test`,
+          displayName: 'Healthy sync-excl',
+          reason: 'no_matching_rule',
+        },
+      ],
+    });
+
+    expect(syncResult.counters.failed).toBe(3);
+    expect(syncResult.counters.inactivated).toBe(3);
+    expect(syncResult.excludedContactsOutOfScope).toBe(1);
+    expect(syncResult.userIssues.map((i) => i.entraObjectId)).toEqual([
+      disPair.pendingObjId,
+      delPair.pendingObjId,
+      exclPair.pendingObjId,
+    ]);
+    expect(
+      syncResult.userIssues.every(
+        (i) => i.severity === 'failure' && i.stage === 'link' && i.contactNameId === null
+      )
+    ).toBe(true);
+
+    for (const [pair, expectedReason] of [
+      [disPair, 'disabled_upstream'],
+      [delPair, 'deleted_upstream'],
+      [exclPair, 'excluded_by_filter'],
+    ] as const) {
+      const pendingLink = await db('entra_contact_links')
+        .where({ tenant: env.tenantId, link_id: pair.pendingLinkId })
+        .first();
+      const pendingContact = await db('contacts')
+        .where({ tenant: env.tenantId, contact_name_id: pair.pendingContactId })
+        .first();
+      expect(pendingLink.link_status).toBe(ENTRA_PENDING_RECONCILIATION_LINK_STATUS);
+      expect(pendingLink.is_active).toBe(false);
+      expect(pendingContact.is_inactive).toBe(false);
+
+      const healthyLink = await db('entra_contact_links')
+        .where({ tenant: env.tenantId, link_id: pair.healthyLinkId })
+        .first();
+      const healthyContact = await db('contacts')
+        .where({ tenant: env.tenantId, contact_name_id: pair.healthyContactId })
+        .first();
+      expect(healthyLink.link_status).toBe('inactive');
+      expect(healthyLink.is_active).toBe(false);
+      expect(healthyContact.is_inactive).toBe(true);
+      expect(healthyContact.entra_sync_status_reason).toBe(expectedReason);
+    }
   }, HOOK_TIMEOUT);
 });
