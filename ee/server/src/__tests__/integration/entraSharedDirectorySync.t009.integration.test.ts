@@ -793,15 +793,32 @@ describe('Entra shared directory sync planning & overlap hold (S6 — T009, F021
       },
     ];
 
-    // 2. Fire 6 overlapping concurrent queueEntraOwnershipConflictWithDb calls over the real PG pool.
+    // 2. Fire 6 overlapping concurrent queueEntraOwnershipConflictWithDb calls over the real PG pool,
+    //    mixing casing and surrounding whitespace on entraTenantId / entraObjectId to verify canonicalization.
     const concurrency = 6;
+    const tenantIdVariants = [
+      entraTenantId,
+      entraTenantId.toUpperCase(),
+      `  ${entraTenantId.toUpperCase()}  `,
+      entraTenantId,
+      ` ${entraTenantId} `,
+      entraTenantId.toUpperCase(),
+    ];
+    const objectIdVariants = [
+      'obj-race',
+      'OBJ-RACE',
+      '  Obj-Race  ',
+      'obj-race',
+      '  OBJ-race ',
+      'Obj-RACE',
+    ];
     const directRaceResults = await Promise.all(
       Array.from({ length: concurrency }, (_, idx) =>
         queueEntraOwnershipConflictWithDb(db, {
           tenantId,
           managedTenantId,
-          entraTenantId,
-          entraObjectId: 'obj-race',
+          entraTenantId: tenantIdVariants[idx],
+          entraObjectId: objectIdVariants[idx],
           userPrincipalName: 'race@race.test',
           displayName: `Race User v${idx + 1}`,
           email: 'race@race.test',
@@ -893,12 +910,13 @@ describe('Entra shared directory sync planning & overlap hold (S6 — T009, F021
       .whereNull('client_id');
     expect(openPlanConflictRows).toHaveLength(1);
 
-    // 4. After resolving the open ownership-conflict row, a subsequent conflict cleanly inserts a new open row.
+    // 4. After resolving the open ownership-conflict row (even with mixed-case/padded IDs),
+    //    a subsequent conflict cleanly inserts a new open row.
     const cleared = await clearResolvedEntraOwnershipConflictsWithDb(db, {
       tenantId,
       managedTenantId,
-      entraTenantId,
-      resolvedIdentities: [{ entraObjectId: 'obj-race', outcome: 'owned' }],
+      entraTenantId: `  ${entraTenantId.toUpperCase()}  `,
+      resolvedIdentities: [{ entraObjectId: '  OBJ-RACE  ', outcome: 'owned' }],
       snapshotId: 'snap-resolved',
       snapshotRevision: 'snap_v1_resolved',
     });
@@ -1012,8 +1030,8 @@ describe('Entra shared directory sync planning & overlap hold (S6 — T009, F021
         queue_item_id: middleId,
         managed_tenant_id: managedTenantId,
         client_id: null,
-        entra_tenant_id: entraTenantId,
-        entra_object_id: 'obj-dup',
+        entra_tenant_id: `  ${entraTenantId.toUpperCase()}  `,
+        entra_object_id: '  OBJ-DUP  ',
         status: 'open',
         payload: JSON.stringify({ reason: ENTRA_OWNERSHIP_CONFLICT_REASON, version: 2 }),
         created_at: new Date('2026-12-20T11:00:00.000Z'),
@@ -1024,8 +1042,8 @@ describe('Entra shared directory sync planning & overlap hold (S6 — T009, F021
         queue_item_id: newestId,
         managed_tenant_id: managedTenantId,
         client_id: null,
-        entra_tenant_id: entraTenantId,
-        entra_object_id: 'obj-dup',
+        entra_tenant_id: entraTenantId.toUpperCase(),
+        entra_object_id: 'OBJ-DUP',
         status: 'open',
         payload: JSON.stringify({ reason: ENTRA_OWNERSHIP_CONFLICT_REASON, version: 3 }),
         created_at: new Date('2026-12-20T12:00:00.000Z'),
@@ -1077,12 +1095,15 @@ describe('Entra shared directory sync planning & overlap hold (S6 — T009, F021
     const rowsAfter = await db('entra_contact_reconciliation_queue').where({
       tenant: tenantId,
       managed_tenant_id: managedTenantId,
-      entra_tenant_id: entraTenantId,
-      entra_object_id: 'obj-dup',
     });
     const byId = new Map(rowsAfter.map((r: any) => [r.queue_item_id, r]));
 
-    expect(byId.get(newestId)).toMatchObject({ status: 'open', client_id: null });
+    expect(byId.get(newestId)).toMatchObject({
+      status: 'open',
+      client_id: null,
+      entra_tenant_id: entraTenantId,
+      entra_object_id: 'obj-dup',
+    });
     expect(byId.get(oldestId)).toMatchObject({
       status: 'dismissed',
       resolution_action: 'deduplicated_conflict',

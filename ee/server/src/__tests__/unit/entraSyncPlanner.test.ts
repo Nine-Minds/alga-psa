@@ -605,8 +605,8 @@ describe('ownership conflict queue deduplication, clearing, and dry-run purity (
     const first = await queueEntraOwnershipConflictWithDb(knexMock, {
       tenantId: 'tenant-1',
       managedTenantId: 'managed-1',
-      entraTenantId: 'entra-1',
-      entraObjectId: 'obj-1',
+      entraTenantId: '  ENTRA-1  ',
+      entraObjectId: '  OBJ-1  ',
       displayName: 'Alice Initial',
       email: 'alice@shared.test',
       competingOwners,
@@ -650,6 +650,8 @@ describe('ownership conflict queue deduplication, clearing, and dry-run purity (
       (r) => r.client_id === null && (r.payload as Record<string, unknown>)?.reason === ENTRA_OWNERSHIP_CONFLICT_REASON
     );
     expect(conflictRows).toHaveLength(1);
+    expect(conflictRows[0].entra_tenant_id).toBe('entra-1');
+    expect(conflictRows[0].entra_object_id).toBe('obj-1');
     expect(conflictRows[0].created_at).toBe(createdAtAfterFirst);
     expect(conflictRows[0].display_name).toBe('Alice Refreshed');
     expect(conflictRows[0].payload).toMatchObject({
@@ -685,12 +687,12 @@ describe('ownership conflict queue deduplication, clearing, and dry-run purity (
     expect(knexMock).not.toHaveBeenCalled();
     expect(knexMock.raw).not.toHaveBeenCalled();
 
-    // Real resolution clears the open conflict
+    // Real resolution clears the open conflict even when entraTenantId / entraObjectId casing differs
     const cleared = await clearResolvedEntraOwnershipConflictsWithDb(knexMock, {
       tenantId: 'tenant-1',
       managedTenantId: 'managed-1',
-      entraTenantId: 'entra-1',
-      resolvedIdentities: [{ entraObjectId: 'OBJ-1', outcome: 'owned' }],
+      entraTenantId: '  ENTRA-1  ',
+      resolvedIdentities: [{ entraObjectId: '  OBJ-1  ', outcome: 'owned' }],
       snapshotId: 'snap-2',
       snapshotRevision: 'snap_v1_rev2',
     });
@@ -701,5 +703,27 @@ describe('ownership conflict queue deduplication, clearing, and dry-run purity (
     });
     expect(updates[0].patch).not.toHaveProperty('tenant');
     expect(rows[0].status).toBe('resolved');
+  });
+
+  it('rejects blank or whitespace-only directory identifiers in queueEntraOwnershipConflictWithDb', async () => {
+    const { knexMock } = buildQueueKnexDouble();
+    const base = {
+      tenantId: 'tenant-1',
+      managedTenantId: 'managed-1',
+      entraTenantId: 'entra-1',
+      entraObjectId: 'obj-1',
+      competingOwners: [],
+    };
+
+    await expect(
+      queueEntraOwnershipConflictWithDb(knexMock, { ...base, managedTenantId: '   ' })
+    ).rejects.toThrow('managedTenantId is required');
+    await expect(
+      queueEntraOwnershipConflictWithDb(knexMock, { ...base, entraTenantId: '   ' })
+    ).rejects.toThrow('entraTenantId is required');
+    await expect(
+      queueEntraOwnershipConflictWithDb(knexMock, { ...base, entraObjectId: '   ' })
+    ).rejects.toThrow('entraObjectId is required');
+    expect(knexMock.raw).not.toHaveBeenCalled();
   });
 });

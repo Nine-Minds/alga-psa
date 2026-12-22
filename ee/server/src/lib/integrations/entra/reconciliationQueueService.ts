@@ -828,8 +828,18 @@ export async function queueEntraOwnershipConflictWithDb(
 ): Promise<{ queueItemId: string; action: 'inserted' | 'updated' }> {
   // Validate tenant scope upfront even though the atomic upsert executes via raw SQL.
   tenantDb(knex, input.tenantId);
-  if (!input.managedTenantId) {
+  const managedTenantId =
+    typeof input.managedTenantId === 'string' ? input.managedTenantId.trim() : '';
+  if (!managedTenantId) {
     throw new Error('managedTenantId is required to queue a directory-scoped Entra ownership conflict');
+  }
+  const entraTenantId = normalizeEntraId(input.entraTenantId);
+  if (!entraTenantId) {
+    throw new Error('entraTenantId is required to queue a directory-scoped Entra ownership conflict');
+  }
+  const entraObjectId = normalizeEntraId(input.entraObjectId);
+  if (!entraObjectId) {
+    throw new Error('entraObjectId is required to queue a directory-scoped Entra ownership conflict');
   }
 
   // Bind a literal Date rather than NOW(): Citus requires IMMUTABLE expressions in
@@ -889,9 +899,9 @@ export async function queueEntraOwnershipConflictWithDb(
     [
       input.tenantId,
       queueItemId,
-      input.managedTenantId,
-      input.entraTenantId,
-      input.entraObjectId,
+      managedTenantId,
+      entraTenantId,
+      entraObjectId,
       input.userPrincipalName ?? null,
       input.displayName ?? null,
       input.email ?? null,
@@ -906,7 +916,7 @@ export async function queueEntraOwnershipConflictWithDb(
   ).rows?.[0];
   if (!row?.queue_item_id) {
     throw new Error(
-      `Failed to upsert Entra ownership conflict queue item for ${input.entraTenantId}/${input.entraObjectId}`
+      `Failed to upsert Entra ownership conflict queue item for ${entraTenantId}/${entraObjectId}`
     );
   }
 
@@ -944,6 +954,13 @@ export async function clearResolvedEntraOwnershipConflictsWithDb(
     return { resolved: 0, queueItemIds: [] };
   }
 
+  const managedTenantId =
+    typeof input.managedTenantId === 'string' ? input.managedTenantId.trim() : '';
+  const normalizedEntraTenantId = normalizeEntraId(input.entraTenantId);
+  if (!managedTenantId || !normalizedEntraTenantId) {
+    return { resolved: 0, queueItemIds: [] };
+  }
+
   const outcomeByNormalizedObjectId = new Map<string, 'owned' | 'unassigned' | 'departed'>();
   for (const item of input.resolvedIdentities) {
     const normalizedId = normalizeEntraId(item.entraObjectId);
@@ -959,8 +976,7 @@ export async function clearResolvedEntraOwnershipConflictsWithDb(
   const openQuery = db
     .table('entra_contact_reconciliation_queue')
     .where({
-      managed_tenant_id: input.managedTenantId,
-      entra_tenant_id: input.entraTenantId,
+      managed_tenant_id: managedTenantId,
       status: 'open',
     });
   if (typeof openQuery.whereNull === 'function') {
@@ -968,10 +984,12 @@ export async function clearResolvedEntraOwnershipConflictsWithDb(
   }
   const openRows = (await openQuery.select([
     'queue_item_id',
+    'entra_tenant_id',
     'entra_object_id',
     'payload',
   ])) as Array<{
     queue_item_id: string;
+    entra_tenant_id?: string | null;
     entra_object_id: string;
     payload?: unknown;
   }>;
@@ -982,6 +1000,10 @@ export async function clearResolvedEntraOwnershipConflictsWithDb(
   for (const row of openRows) {
     const existingPayload = parsePayloadObject(row.payload);
     if (existingPayload.reason !== ENTRA_OWNERSHIP_CONFLICT_REASON) {
+      continue;
+    }
+
+    if (normalizeEntraId(row.entra_tenant_id) !== normalizedEntraTenantId) {
       continue;
     }
 
@@ -1002,9 +1024,9 @@ export async function clearResolvedEntraOwnershipConflictsWithDb(
       ...(input.snapshotRevision ? { resolvedSnapshotRevision: input.snapshotRevision } : {}),
     };
 
-    await db
+    const updatedCount = await db
       .table('entra_contact_reconciliation_queue')
-      .where({ queue_item_id: row.queue_item_id })
+      .where({ queue_item_id: row.queue_item_id, status: 'open' })
       .update({
         status: 'resolved',
         resolution_action: ENTRA_OWNERSHIP_RESOLVED_ACTION,
@@ -1013,7 +1035,9 @@ export async function clearResolvedEntraOwnershipConflictsWithDb(
         updated_at: now,
       });
 
-    resolvedQueueItemIds.push(String(row.queue_item_id));
+    if (Number(updatedCount) > 0) {
+      resolvedQueueItemIds.push(String(row.queue_item_id));
+    }
   }
 
   return {

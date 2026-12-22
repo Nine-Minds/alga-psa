@@ -1115,22 +1115,36 @@ export async function loadManagedDirectorySyncContextWithDb(
       linkStatus: String(row.link_status ?? (row.is_active ? 'active' : 'inactive')),
     }));
 
+  const normalizedEntraTenantId = normalizeEntraId(entraTenantId);
   const openConflictQuery = db.table('entra_contact_reconciliation_queue').where({
     managed_tenant_id: managedTenantId,
-    entra_tenant_id: entraTenantId,
     status: 'open',
   });
   if (typeof openConflictQuery.whereNull === 'function') {
     openConflictQuery.whereNull('client_id');
   }
   const openConflictRows = (await Promise.resolve(
-    openConflictQuery.select(['entra_object_id', 'payload'])
-  ).catch(() => [])) as Array<{ entra_object_id?: unknown; payload?: unknown }>;
+    openConflictQuery.select(['entra_tenant_id', 'entra_object_id', 'payload'])
+  ).catch(() => [])) as Array<{
+    entra_tenant_id?: unknown;
+    entra_object_id?: unknown;
+    payload?: unknown;
+  }>;
 
   const openConflictObjectIds = openConflictRows
-    .filter((row) => parseObject(row.payload).reason === ENTRA_OWNERSHIP_CONFLICT_REASON)
-    .map((row) => (typeof row.entra_object_id === 'string' ? row.entra_object_id.trim() : ''))
-    .filter(Boolean);
+    .filter((row) => {
+      if (parseObject(row.payload).reason !== ENTRA_OWNERSHIP_CONFLICT_REASON) {
+        return false;
+      }
+      if (row.entra_tenant_id === undefined || row.entra_tenant_id === null) {
+        return true;
+      }
+      return normalizeEntraId(String(row.entra_tenant_id)) === normalizedEntraTenantId;
+    })
+    .map((row) =>
+      normalizeEntraId(typeof row.entra_object_id === 'string' ? row.entra_object_id : null)
+    )
+    .filter((id): id is string => id !== null);
 
   return {
     tenantId: params.tenantId,
