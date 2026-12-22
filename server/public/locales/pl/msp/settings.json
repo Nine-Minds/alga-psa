@@ -4610,6 +4610,7 @@
     "loading": {
       "payments": "Ładowanie ustawień płatności...",
       "hudu": "Ładowanie ustawień integracji z Hudu...",
+      "salesbuildr": "Wczytywanie ustawień Salesbuildr...",
       "marketplace": "Ładowanie stanu synchronizacji Marketplace..."
     },
     "categories": {
@@ -4647,6 +4648,10 @@
       "payments": {
         "label": "Płatności",
         "description": "Przyjmuj płatności online za faktury"
+      },
+      "salesQuoting": {
+        "label": "Sprzedaż i oferty",
+        "description": "Połącz narzędzia do ofert i sklepu internetowego z klientami, produktami i zapasami."
       },
       "marketplace": {
         "label": "Rynek",
@@ -4705,6 +4710,10 @@
       "telephony": {
         "name": "Telefonia",
         "description": "Zapisuj rozmowy jako interakcje, rozpoznawaj dzwoniących i zamieniaj rozmowę w zgłoszenie"
+      },
+      "salesbuildr": {
+        "name": "Salesbuildr",
+        "description": "Aktualizuj w Salesbuildr firmy, kontakty, produkty i zapasy na podstawie danych z AlgaPSA."
       },
       "marketplace": {
         "name": "Integracje Marketplace",

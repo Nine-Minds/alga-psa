@@ -15,6 +15,11 @@ import {
   upsertEntraContactLinkActive,
   type EntraContactLinkWriteGuard,
 } from './contactLinkRepository';
+import {
+  acquireEntraIdentityTransitionLock,
+  isKnexTransaction,
+  lockAndValidateManagedDirectoryMappings,
+} from './transitionCommitGuards';
 import type { EntraSyncUser } from './types';
 import { buildContactFieldSyncPatch, buildEntraContactPhoneNumbers } from './contactFieldSync';
 import { canReactivateEntraContactOnSync } from './contactTransitionHistory';
@@ -341,8 +346,22 @@ export async function linkExistingMatchedContact(
 
   const result = await runWithTenant(tenantId, async () => {
     const { knex } = await createTenantKnex();
-    return withTransaction(knex, async (trx) =>
-      trackContactUpdates(
+    return withTransaction(knex, async (trx) => {
+      // Strict total lock order: Steps 1 & 2 (directory + sorted mappings) before Step 3 (advisory lock).
+      if (isKnexTransaction(trx) || linkGuard?.expectedSiblingMappings !== undefined) {
+        await lockAndValidateManagedDirectoryMappings(trx, {
+          tenantId,
+          managedTenantId: linkGuard?.managedTenantId,
+          entraTenantId: user.entraTenantId,
+          expectedSiblingMappings: linkGuard?.expectedSiblingMappings,
+        });
+      }
+      await acquireEntraIdentityTransitionLock(trx, {
+        tenantId,
+        entraTenantId: user.entraTenantId,
+        entraObjectId: user.entraObjectId,
+      });
+      return trackContactUpdates(
         trx,
         tenantId,
         [matchedContact.contactNameId],
@@ -367,8 +386,8 @@ export async function linkExistingMatchedContact(
           );
           return { fieldsUpdated: changed, recovered };
         }
-      )
-    );
+      );
+    });
   });
 
   return {
@@ -533,6 +552,20 @@ export async function createContactForEntraUser(
     const normalizedEmail = email.trim().toLowerCase();
 
     return withTransaction(knex, async (trx) => {
+      // Strict total lock order: Steps 1 & 2 (directory + sorted mappings) before Step 3 (advisory lock).
+      if (isKnexTransaction(trx) || linkGuard?.expectedSiblingMappings !== undefined) {
+        await lockAndValidateManagedDirectoryMappings(trx, {
+          tenantId,
+          managedTenantId: linkGuard?.managedTenantId,
+          entraTenantId: user.entraTenantId,
+          expectedSiblingMappings: linkGuard?.expectedSiblingMappings,
+        });
+      }
+      await acquireEntraIdentityTransitionLock(trx, {
+        tenantId,
+        entraTenantId: user.entraTenantId,
+        entraObjectId: user.entraObjectId,
+      });
       const linkedContactId = await findExistingLinkedContactId(trx, tenantId, scopedClientId, user);
       if (linkedContactId) {
         const { fieldsUpdated, recovered } = await trackContactUpdates(
@@ -680,6 +713,15 @@ export async function reconcileEntraUserToContact(
     expectedMappingRevision: input.expectedMappingRevision,
     expectedPriorClientId: input.expectedPriorClientId,
     expectedPriorContactNameId: input.expectedPriorContactNameId,
+    expectedPriorLinkId: input.expectedPriorLinkId,
+    expectedPriorIsActive: input.expectedPriorIsActive,
+    expectedPriorLinkStatus: input.expectedPriorLinkStatus,
+    expectedSiblingMappings: input.expectedSiblingMappings,
+    snapshotFreshness: input.snapshotFreshness,
+    transitionKind: input.transitionKind,
+    effectRegistry: input.effectRegistry,
+    syncRunId: input.syncRunId,
+    checkPendingEffects: input.checkPendingEffects,
   };
 
   const existingLinked = await findExistingLinkedContactForClient(

@@ -4592,6 +4592,7 @@
     "loading": {
       "payments": "Betalingsinstellingen laden...",
       "hudu": "Instellingen voor de Hudu-integratie laden...",
+      "salesbuildr": "Salesbuildr-instellingen laden...",
       "marketplace": "Synchronisatiestatus van Marketplace laden..."
     },
     "categories": {
@@ -4629,6 +4630,10 @@
       "payments": {
         "label": "Betalingen",
         "description": "Accepteer online betalingen voor facturen"
+      },
+      "salesQuoting": {
+        "label": "Verkoop en offertes",
+        "description": "Verbind offerte- en webshoptools met uw klanten, producten en voorraad."
       },
       "marketplace": {
         "label": "Marktplaats",
@@ -4687,6 +4692,10 @@
       "telephony": {
         "name": "Telefonie",
         "description": "Leg gesprekken vast als interacties, herken de beller en maak van een gesprek een ticket"
+      },
+      "salesbuildr": {
+        "name": "Salesbuildr",
+        "description": "Houd bedrijven, contacten, producten en voorraad in Salesbuildr actueel vanuit AlgaPSA."
       },
       "marketplace": {
         "name": "Marketplace-integraties",

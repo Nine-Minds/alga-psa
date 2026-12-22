@@ -23,8 +23,6 @@ type Validation = NonNullable<Parameters<typeof preflightWorkspaceTransfer>[3]>[
 export async function reviewTenantImport(knex: Knex, tenant: string, input: {
   packagePath: string; validation: Validation;
 }): Promise<TenantImportReview> {
-  // Reserves the seat role's name in whichever process reviews a package, so one that uses it is refused.
-  await import('@alga-psa/co-managed/seatRole');
   const report = await preflightWorkspaceTransfer(knex, input.packagePath, tenant, { existingTarget: true, validation: input.validation });
   const own = tenantDb(knex, tenant);
   const target = await own.table('tenants').first('product_code', 'suspended_at', 'suspended_reason');

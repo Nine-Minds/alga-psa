@@ -26,9 +26,11 @@ import type {
   InboundWebhookIdempotencySource,
 } from '@/lib/inboundWebhooks/types';
 import {
+  RESERVED_SLUG_ISSUE,
   inboundWebhookUpsertInputSchema,
   type InboundWebhookUpsertInput,
 } from '@/lib/inboundWebhooks/schemas';
+import { isReservedInboundWebhookIntegrationType } from '@/lib/inboundWebhooks/reservedIntegrationTypes';
 import { bootstrapInboundWebhookActions } from '@/lib/inboundWebhooks/actions/bootstrap';
 import { listActions, type InboundActionTargetField } from '@alga-psa/shared/inboundWebhooks/actions/registry';
 import { createInboundDelivery, updateInboundDeliveryOutcome } from '@/lib/inboundWebhooks/deliveryPersistence';
@@ -637,6 +639,11 @@ export const upsertInboundWebhook = withAuth(
 
     if (parsed.inbound_webhook_id && !existing) {
       return actionError('Inbound webhook not found.', 'msp/profile:errors.inboundWebhooks.notFound');
+    }
+
+    // Create is refused by the schema; an existing webhook keeps a slug reserved after it was made.
+    if (existing && existing.slug !== parsed.slug && isReservedInboundWebhookIntegrationType(parsed.slug)) {
+      return actionError(RESERVED_SLUG_ISSUE.message, RESERVED_SLUG_ISSUE.params.messageKey);
     }
 
     const slugCollision = await db.table<InboundWebhookRow>('inbound_webhooks')

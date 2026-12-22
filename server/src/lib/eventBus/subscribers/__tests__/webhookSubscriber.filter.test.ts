@@ -201,3 +201,53 @@ describe('ticket webhook subscriber: event_filter gating', () => {
     expect(state.fetchTicketCommentsForWebhook).not.toHaveBeenCalled();
   });
 });
+
+describe('ticket webhook subscriber: ids_only rows', () => {
+  const emit = async (eventType: string, extra: Record<string, unknown> = {}) => {
+    const [handler] = Array.from(state.handlers.get(eventType)!);
+    await handler({
+      id: '44444444-4444-4444-8444-444444444444',
+      timestamp: '2026-11-30T09:05:00.000Z',
+      eventType,
+      payload: { tenantId: TENANT, ticketId: TICKET, ...extra },
+    });
+  };
+  const payloads = () =>
+    Object.fromEntries(state.enqueue.mock.calls.map(([job]) => [job.webhookId, job.payload]));
+
+  it('sends ids only, filters on the full payload and leaves full rows unchanged', async () => {
+    state.listForEventType.mockResolvedValue([
+      sub({
+        webhookId: 'ids',
+        payloadMode: 'ids_only',
+        eventFilter: { conditions: [{ field: 'title', operator: 'contains', value: 'vpn' }] },
+      }),
+      sub({ webhookId: 'ids-miss', payloadMode: 'ids_only', eventFilter: { entity_ids: [OTHER_TICKET] } }),
+      sub({ webhookId: 'full', payloadMode: 'full' }),
+    ]);
+
+    await emit('TICKET_UPDATED');
+
+    const sent = payloads();
+    expect(Object.keys(sent).sort()).toEqual(['full', 'ids']);
+    expect(sent.ids).toEqual({ ticket_id: TICKET, board_id: 'board-1' });
+    expect(sent.full).toMatchObject({ title: 'VPN tunnel down at Branch 4', tags: ['Escalated', 'vip'] });
+  });
+
+  it.each([
+    ['commentId', { commentId: 'comment-1' }],
+    ['comment.id', { comment: { id: 'comment-1', content: 'secret text' } }],
+  ])('adds comment_id from %s without loading the thread', async (_label, extra) => {
+    state.buildTicketWebhookPayload.mockResolvedValue({
+      ticket_id: TICKET,
+      board_id: 'board-1',
+      comment: { text: 'secret text', author: 'A' },
+    });
+    state.listForEventType.mockResolvedValue([sub({ webhookId: 'ids', payloadMode: 'ids_only' })]);
+
+    await emit('TICKET_COMMENT_ADDED', extra);
+
+    expect(payloads().ids).toEqual({ ticket_id: TICKET, board_id: 'board-1', comment_id: 'comment-1' });
+    expect(state.fetchTicketCommentsForWebhook).not.toHaveBeenCalled();
+  });
+});

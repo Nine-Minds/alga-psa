@@ -4592,6 +4592,7 @@
     "loading": {
       "payments": "Caricamento impostazioni di pagamento...",
       "hudu": "Caricamento delle impostazioni di integrazione Hudu...",
+      "salesbuildr": "Caricamento delle impostazioni di Salesbuildr...",
       "marketplace": "Caricamento stato sincronizzazione Marketplace..."
     },
     "categories": {
@@ -4629,6 +4630,10 @@
       "payments": {
         "label": "Pagamenti",
         "description": "Accetta pagamenti online per le fatture"
+      },
+      "salesQuoting": {
+        "label": "Vendite e preventivi",
+        "description": "Collega gli strumenti per preventivi e negozio online a clienti, prodotti e giacenze."
       },
       "marketplace": {
         "label": "Mercato",
@@ -4687,6 +4692,10 @@
       "telephony": {
         "name": "Telefonia",
         "description": "Registra le chiamate come interazioni, riconosci il chiamante e trasforma una chiamata in un ticket"
+      },
+      "salesbuildr": {
+        "name": "Salesbuildr",
+        "description": "Mantieni aggiornati in Salesbuildr aziende, contatti, prodotti e giacenze da AlgaPSA."
       },
       "marketplace": {
         "name": "Integrazioni Marketplace",

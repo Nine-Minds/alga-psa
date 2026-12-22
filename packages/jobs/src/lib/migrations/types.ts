@@ -1042,7 +1042,8 @@ export function migrationTargetPolicies(job: { created_target?: unknown; target_
 
 /** The tenant admin's admission of this job, when that is what let it in. */
 export function tenantImportScope(policies: MigrationTargetPolicies | undefined): TenantImportScope | undefined {
-  return policies?.transfer?.admission === 'tenant_admin' ? policies.transfer : undefined;
+  // Narrowed by property: without strictNullChecks (ee/server) `admission` does not discriminate.
+  return policies && 'existingTarget' in policies && policies.transfer.admission === 'tenant_admin' ? policies.transfer : undefined;
 }
 
 /**
