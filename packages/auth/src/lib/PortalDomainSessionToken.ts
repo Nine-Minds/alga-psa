@@ -47,6 +47,11 @@ export interface PortalDomainSessionOttMetadata {
   surface: AppSurface;
   /** How the user signed in on the canonical host; carried into the minted session. */
   loginMethod?: string;
+  /**
+   * The tracked session the user already has on the issuing host. The exchange adopts it
+   * instead of creating a second session record for the same sign-in.
+   */
+  sessionId?: string;
   [key: string]: unknown;
 }
 
@@ -70,6 +75,8 @@ export interface IssuePortalDomainOttParams {
   targetDomain: string;
   surface: AppSurface;
   loginMethod?: string;
+  /** The issuing token's tracked session id, when it has one. */
+  sessionId?: string;
   requestedBy?: string;
   issuedFromHost: string;
   returnPath?: string;
@@ -108,6 +115,9 @@ function mapMetadata(raw: unknown, fallback: PortalDomainSessionOttMetadata): Po
     ? candidate.surface
     : fallback.surface;
   const loginMethod = typeof candidate.loginMethod === 'string' ? candidate.loginMethod : fallback.loginMethod;
+  const sessionId = typeof candidate.sessionId === 'string' && candidate.sessionId.trim().length > 0
+    ? candidate.sessionId
+    : fallback.sessionId;
 
   return {
     ...candidate,
@@ -118,6 +128,7 @@ function mapMetadata(raw: unknown, fallback: PortalDomainSessionOttMetadata): Po
     issuedAt,
     surface,
     loginMethod,
+    sessionId,
   };
 }
 
@@ -166,6 +177,7 @@ export async function issuePortalDomainOtt(params: IssuePortalDomainOttParams): 
     targetDomain,
     surface,
     loginMethod,
+    sessionId,
     requestedBy,
     issuedFromHost,
     returnPath,
@@ -231,6 +243,7 @@ export async function issuePortalDomainOtt(params: IssuePortalDomainOttParams): 
     issuedAt: new Date().toISOString(),
     surface,
     loginMethod,
+    ...(sessionId ? { sessionId } : {}),
   };
 
   const [row] = await tenantDb(knex, tenant).table<PortalDomainSessionOttRow>(TABLE_NAME)

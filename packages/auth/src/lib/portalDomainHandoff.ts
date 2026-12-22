@@ -159,6 +159,10 @@ export async function computeVanityRedirect({
             targetDomain: portalDomain.domain,
             surface,
             loginMethod: typeof token.login_method === 'string' ? token.login_method : undefined,
+            // The user already has a tracked session on this host; the exchange adopts it.
+            sessionId: typeof token.session_id === 'string' && token.session_id.trim().length > 0
+                ? token.session_id
+                : undefined,
             issuedFromHost: base.host,
             returnPath,
         });

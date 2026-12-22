@@ -21,12 +21,26 @@ import {
  * not observable here. What this pins instead is the property that makes the canonical
  * redirect_uri sufficient: every OAuth-related request goes to the canonical host, none to
  * the custom host's own /api/auth/signin or /api/auth/callback.
+ *
+ * HOW TO RUN (dev stack, app already running on the canonical host; this worktree uses :3081):
+ *   1. App started with PLAYWRIGHT_FAKE_GOOGLE_OAUTH=true and NEXT_PUBLIC_PLAYWRIGHT_FAKE_GOOGLE_OAUTH=true.
+ *   2. cd ee/server && \
+ *        PW_WEBSERVER=false NEXTAUTH_URL=http://<canonical-host>:3081 \
+ *        T001_CUSTOM_HOSTNAME=oz-msp.localhost \
+ *        DB_HOST=127.0.0.1 DB_PORT=5474 DB_NAME_SERVER=server \
+ *        npx playwright test src/__tests__/integration/msp-custom-domain-sso-handoff.playwright.test.ts \
+ *        --project=chromium --workers=1
+ *      (PW_WEBSERVER=false stops Playwright starting its own app. DB_* point at the dev-stack
+ *      Postgres directly (not pgbouncer). EE_BASE_URL/PLAYWRIGHT_BASE_URL also select the canonical host. T001_CUSTOM_HOSTNAME defaults to msp.custom-sso.test; any name
+ *      Chromium maps to loopback works, including *.localhost.)
+ * The spec replaces the seed tenant's portal_domains rows with one active 'both' row for the custom
+ * host and restores the original rows afterwards.
  */
 
 applyPlaywrightAuthEnvDefaults();
 
 const CANONICAL_BASE = resolvePlaywrightBaseUrl();
-const CUSTOM_HOSTNAME = 'msp.custom-sso.test';
+const CUSTOM_HOSTNAME = process.env.T001_CUSTOM_HOSTNAME || 'msp.custom-sso.test';
 const canonicalUrl = new URL(CANONICAL_BASE);
 const CUSTOM_BASE = `${canonicalUrl.protocol}//${CUSTOM_HOSTNAME}${canonicalUrl.port ? `:${canonicalUrl.port}` : ''}`;
 
@@ -49,6 +63,7 @@ async function seedCustomDomainAndTechnician(db: ReturnType<typeof createTestDbC
   }
 
   const now = new Date();
+  const originalDomains = await db('portal_domains').where({ tenant: tenant.tenant });
   await db('portal_domains').where({ tenant: tenant.tenant }).del();
   await db('portal_domains').insert({
     tenant: tenant.tenant,
@@ -80,7 +95,7 @@ async function seedCustomDomainAndTechnician(db: ReturnType<typeof createTestDbC
   });
   await db('user_roles').insert({ user_id: userId, tenant: tenant.tenant, role_id: role.role_id, created_at: now });
 
-  return { tenant: tenant.tenant as string, email, password };
+  return { tenant: tenant.tenant as string, email, password, originalDomains };
 }
 
 async function hasSessionCookie(page: Page, base: string): Promise<boolean> {
@@ -92,9 +107,16 @@ test.describe('MSP SSO on a custom domain', () => {
   test('T001: Google on the custom host runs on the canonical host and ends signed in on the custom host; password sign-in stays in place', async ({ page, browser }) => {
     test.setTimeout(300_000);
     const db = createTestDbConnection();
+    let restore: (() => Promise<void>) | undefined;
 
     try {
-      const { email, password } = await seedCustomDomainAndTechnician(db);
+      const { tenant, email, password, originalDomains } = await seedCustomDomainAndTechnician(db);
+      restore = async () => {
+        await db('portal_domains').where({ tenant }).del();
+        if (originalDomains.length > 0) {
+          await db('portal_domains').insert(originalDomains);
+        }
+      };
 
       const requested: string[] = [];
       page.on('request', (request) => {
@@ -137,7 +159,11 @@ test.describe('MSP SSO on a custom domain', () => {
       }
 
     } finally {
-      await db('portal_domains').where({ domain: CUSTOM_HOSTNAME }).del().catch(() => undefined);
+      if (restore) {
+        await restore().catch(() => undefined);
+      } else {
+        await db('portal_domains').where({ domain: CUSTOM_HOSTNAME }).del().catch(() => undefined);
+      }
       await db.destroy().catch(() => undefined);
     }
   });

@@ -14,6 +14,7 @@ const getDeviceInfoMock = vi.fn();
 const loadSessionUserMock = vi.fn();
 const mintSessionTokenMock = vi.fn();
 const enforceMaxSessionsMock = vi.fn();
+const createSessionMock = vi.fn();
 const analyticsCaptureMock = vi.fn();
 
 vi.mock('next/server', () => ({
@@ -44,6 +45,7 @@ vi.mock('@alga-psa/db/admin', () => ({
 vi.mock('@alga-psa/db/models/UserSession', () => ({
   UserSession: {
     enforceMaxSessions: enforceMaxSessionsMock,
+    create: createSessionMock,
   },
 }));
 
@@ -107,7 +109,7 @@ const internalUser = {
   user_type: 'internal',
 };
 
-function ottRecord(overrides: { surface?: string; userId?: string; tenant?: string; returnPath?: string; loginMethod?: string | undefined } = {}) {
+function ottRecord(overrides: { surface?: string; userId?: string; tenant?: string; returnPath?: string; loginMethod?: string | undefined; sessionId?: string } = {}) {
   return {
     tenant: overrides.tenant ?? defaultPortalDomain.tenant,
     userId: overrides.userId ?? 'user-1',
@@ -116,6 +118,7 @@ function ottRecord(overrides: { surface?: string; userId?: string; tenant?: stri
       returnPath: overrides.returnPath ?? '/client-portal/dashboard',
       loginMethod: 'loginMethod' in overrides ? overrides.loginMethod : 'google',
       targetDomain: defaultPortalDomain.domain,
+      ...(overrides.sessionId ? { sessionId: overrides.sessionId } : {}),
     },
   };
 }
@@ -256,6 +259,39 @@ describe('portal domain session exchange (surface-neutral)', () => {
   it('serves the same handler on the legacy client-portal path', async () => {
     const legacy = await import('../../client-portal/domain-session/route');
     expect(legacy.POST).toBe(POST);
+  });
+
+  it('reuses the tracked session carried by a client-portal OTT: no second session record', async () => {
+    consumeOttMock.mockResolvedValue(ottRecord({ sessionId: 'existing-session', loginMethod: 'azure-ad' }));
+
+    const response = await POST(buildRequest({ ott: 'ott-token-123' }));
+
+    expect(response.status).toBe(200);
+    expect(mintSessionTokenMock).toHaveBeenCalledTimes(1);
+    expect(mintSessionTokenMock).toHaveBeenCalledWith(expect.objectContaining({
+      sessionId: 'existing-session',
+      loginMethod: 'azure-ad',
+    }));
+    expect(enforceMaxSessionsMock).not.toHaveBeenCalled();
+    expect(createSessionMock).not.toHaveBeenCalled();
+  });
+
+  it('creates exactly one session for an internal user whose OTT carries no session id', async () => {
+    consumeOttMock.mockResolvedValue(ottRecord({ surface: 'msp', userId: 'tech-1', returnPath: '/msp/tickets' }));
+    // Stand in for the real minting function: it creates the one tracked session when no id is passed.
+    mintSessionTokenMock.mockImplementation(async ({ user, sessionId }: any) => {
+      const id = sessionId ?? (await createSessionMock({ user_id: user.id }));
+      return { id: user.id, session_id: id, login_method: 'google' };
+    });
+    createSessionMock.mockResolvedValue('new-session');
+
+    const response = await POST(buildRequest({ ott: 'ott-token-123' }));
+
+    expect(response.status).toBe(200);
+    expect(enforceMaxSessionsMock).toHaveBeenCalledTimes(1);
+    expect(enforceMaxSessionsMock).toHaveBeenCalledWith(defaultPortalDomain.tenant, 'tech-1', 5);
+    expect(mintSessionTokenMock).toHaveBeenCalledWith(expect.objectContaining({ sessionId: undefined }));
+    expect(createSessionMock).toHaveBeenCalledTimes(1);
   });
 
   it('fails closed when no tracked session could be minted', async () => {

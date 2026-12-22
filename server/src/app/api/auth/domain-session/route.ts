@@ -295,10 +295,20 @@ export async function POST(request: Request): Promise<Response> {
     const userAgent = request.headers.get('user-agent') ?? 'unknown';
     const deviceInfo = getDeviceInfo(userAgent);
 
-    await UserSession.enforceMaxSessions(portalDomain.tenant, user.id, 5);
+    // A handoff continues the sign-in the user already has on the canonical host, so it adopts
+    // that tracked session (any surface); only an OTT without one creates a session, after
+    // enforcing the per-user cap.
+    const existingSessionId = typeof ottRecord.metadata.sessionId === 'string'
+      && ottRecord.metadata.sessionId.trim().length > 0
+      ? ottRecord.metadata.sessionId
+      : undefined;
+    if (!existingSessionId) {
+      await UserSession.enforceMaxSessions(portalDomain.tenant, user.id, 5);
+    }
     // The same function the NextAuth jwt callback mints a direct sign-in with.
     const token = await mintSessionToken({
       token: {},
+      sessionId: existingSessionId,
       user: {
         ...user,
         deviceInfo: {

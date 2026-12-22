@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-// T002 / T003 (alga-2026-0002996): computeVanityRedirect over an in-memory portal_domains /
+// Fast unit coverage (NOT the DB-backed T002/T003, which live in server/src/test/integration/portalDomainHandoff.integration.test.ts): computeVanityRedirect over an in-memory portal_domains /
 // portal_domain_session_otts pair. The real OTT issuer runs against the fake, so a returned
 // handoff URL is only ever backed by a stored OTT row, and "no OTT" is observable as no row.
 

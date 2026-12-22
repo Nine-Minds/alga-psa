@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { decode } from '@auth/core/jwt';
 
-// T004 (alga-2026-0002996): session parity. The exchange mints with the SAME function the
+// Fast unit coverage with a faked database (the DB-backed T004/T005 are in server/src/test/integration/portalDomainHandoff.integration.test.ts): session parity. The exchange mints with the SAME function the
 // NextAuth jwt callback uses on a direct sign-in, so the cookie it sets decodes to exactly
 // what that function produces for the user - subscription/plan claims, tier, tenant, user
 // type, login method and tracked session id included. Nothing about the user is carried in
