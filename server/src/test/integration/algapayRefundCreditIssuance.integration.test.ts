@@ -1330,9 +1330,33 @@ describe('T012/T013 AlgaPay refund credit application and restoration', () => {
     const request = { client_id: f.client.client_id, invoice_id: invoiceId, requested_amount: 0 };
     expect.soft(applyCreditToInvoiceSchema.safeParse(request).success).toBe(true);
     expect.soft(applyCreditToInvoiceSchema.safeParse({ ...request, requested_amount: -1 }).success).toBe(false);
-    await expect.soft(financial.applyCreditToInvoice(request, ctx)).resolves.toMatchObject({
-      data: { success: true, appliedAmount: 0 },
-    });
+    const blocker = await context.db.transaction();
+    let pending: ReturnType<typeof financial.applyCreditToInvoice> | undefined;
+    let deadline: ReturnType<typeof setTimeout> | undefined;
+    try {
+      const locked = await tenantDb(blocker, f.tenant).table('credit_tracking')
+        .where({ credit_id: creditId }).forUpdate().first('credit_id');
+      expect(locked?.credit_id).toBe(creditId);
+
+      // The blocker pins its connection, so the REST application uses a different session.
+      pending = financial.applyCreditToInvoice(request, ctx);
+      const result = await Promise.race([
+        pending,
+        new Promise<undefined>(resolve => { deadline = setTimeout(resolve, 5000); }),
+      ]);
+      if (!result) {
+        const { rows: waiters } = await blocker.raw(`
+          SELECT query FROM pg_stat_activity
+          WHERE datname = current_database() AND pg_backend_pid() = ANY(pg_blocking_pids(pid))
+        `);
+        throw new Error(`REST zero did not complete within 5 seconds while the ordinary credit was locked. PostgreSQL waiters: ${JSON.stringify(waiters)}`);
+      }
+      expect(result).toMatchObject({ data: { success: true, appliedAmount: 0 } });
+    } finally {
+      clearTimeout(deadline);
+      await blocker.rollback();
+      await pending?.catch(() => undefined);
+    }
     await expect.soft(f.applyInternal(invoiceId, -1)).resolves.toEqual({ appliedAmount: 0 });
     await expect(f.applyInternal(invoiceId, 500.5)).rejects.toMatchObject({ code: '22P02' });
     await expectInvoiceCredit(f, invoiceId, 0);

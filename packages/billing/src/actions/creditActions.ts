@@ -1061,6 +1061,21 @@ export async function applyCreditToInvoiceInternal(
             });
         }
 
+        // A manual zero can skip credit locks when no eligible or previously
+        // applied refund credit makes it subject to protected validation.
+        if (!options.systemPolicy && requestedAmount === 0) {
+            if (!refundEligible) return;
+
+            const protectedCredits = eligibleCreditEntries.clone().whereNotNull('refund_origin_leg_id');
+            if (invoice.project_id) {
+                await restrictProjectDepositEligibility(protectedCredits, trx, tenant, invoice.project_id);
+            }
+            if (!(await protectedCredits.first('credit_id')) &&
+                !(alreadyAppliedCredit > 0 && await hasAppliedRefundCredit(trx, tenant, invoiceId))) {
+                return;
+            }
+        }
+
         const lockedCredits = await lockCreditRowsInCanonicalOrder(eligibleCreditEntries.clone()).select('credit_id');
         // A row can become eligible while we wait for another transaction.
         // Use only rows acquired in the canonical lock pass above.
