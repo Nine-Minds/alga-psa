@@ -24,6 +24,7 @@ import {
   DropdownMenuTrigger
 } from '@alga-psa/ui/components/DropdownMenu';
 import { Breadcrumbs, type BreadcrumbItem } from '@alga-psa/ui/components/Breadcrumbs';
+import { usePageCrumb, type PageCrumb } from '@alga-psa/ui/components/RecordCrumb';
 import { Button } from '@alga-psa/ui/components/Button';
 import UserAvatar from '@alga-psa/ui/components/UserAvatar';
 import ContactAvatar from '@alga-psa/ui/components/ContactAvatar';
@@ -31,7 +32,6 @@ import { NotificationBell } from '@alga-psa/notifications/components/Notificatio
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { isLicensedUserType } from '@alga-psa/types';
 import { menuItems, bottomMenuItems, settingsNavigationSections, MenuItem } from '@/config/menuConfig';
-import { usePageBreadcrumbLeaf } from './pageBreadcrumbLeaf';
 import { filterMenuItemsByEdition } from './SidebarWithFeatureFlags';
 import { CO_MANAGED_BREADCRUMB_ONLY_ITEMS, CO_MANAGED_MENU_GROUP } from '@/config/coManagedMenu';
 import { getCurrentUser } from '@alga-psa/user-composition/actions/userQueryActions';
@@ -189,16 +189,18 @@ type HeaderTranslator = (key: string, options?: Record<string, unknown>) => stri
 
 export interface BreadcrumbTrailItem {
   name: string;
-  /** A nav group links to its first reachable page. Absent only when nothing can be linked. */
+  /**
+   * Absent on the current page, on a page the user's product does not include, and on a crumb whose
+   * page a later crumb names too.
+   */
   href?: string;
-  /** The page being shown; every other crumb is a link. */
-  current: boolean;
 }
 
 /**
  * Walks the menu tree for `path` and returns the deepest match preceded by its
  * parent sections, so a collapsed-nav user still reads where they are
- * ("Assets > Equipment in custody" rather than a bare leaf label).
+ * ("Assets > Equipment in custody" rather than a bare leaf label). The record or
+ * page title the open page published (`page`) follows as the current page.
  *
  * `isReachable` says whether the user's product, edition and install include a page,
  * so no crumb links to one they do not have. The open page itself always counts.
@@ -207,10 +209,11 @@ export const getBreadcrumbTrailByPath = (
   path: string | null | undefined,
   t: HeaderTranslator,
   isReachable: (item: MenuItem) => boolean = () => true,
+  page: PageCrumb = {},
 ): BreadcrumbTrailItem[] => {
   const label = (item: MenuItem): string =>
     item.translationKey ? t(item.translationKey, { defaultValue: item.name }) : item.name;
-  const fallback = [{ name: t('header.breadcrumb.dashboard', { defaultValue: 'Dashboard' }), current: true }];
+  const fallback = [{ name: page.record || t('header.breadcrumb.dashboard', { defaultValue: 'Dashboard' }) }];
 
   if (!path) {
     return fallback;
@@ -247,14 +250,21 @@ export const getBreadcrumbTrailByPath = (
     return fallback;
   }
 
-  const linkFor = (item: MenuItem): string | undefined =>
-    [item, ...(item.subItems ?? [])].find((page) => page.href && (page.href === path || isReachable(page)))?.href;
-  const matchHref = linkFor(match.item);
+  // A nav group has no page of its own, so it leads to the first of its pages the user has.
+  const targetOf = (item: MenuItem): string | undefined =>
+    [item, ...(item.subItems ?? [])].find((entry) => entry.href && (entry.href === path || isReachable(entry)))?.href;
+  const crumbs = [...match.parents, match.item].map((item) => ({ name: label(item), target: targetOf(item) }));
 
-  return [
-    ...match.parents.map((parent) => ({ name: label(parent), href: linkFor(parent) ?? matchHref, current: false })),
-    { name: label(match.item), href: matchHref, current: !matchHref || matchHref === path },
-  ];
+  // A page with its own menu entry is named already, so only a page below one adds its title.
+  const titleAddsName = match.item.href !== path && page.title !== label(match.item);
+  const pageName = page.record || (titleAddsName ? page.title : null);
+
+  const trail = crumbs.map(({ name, target }, index): BreadcrumbTrailItem => {
+    const isOpenPage = !pageName && target === path;
+    const isNamedAgain = crumbs.slice(index + 1).some((later) => later.target === target);
+    return { name, href: isOpenPage || isNamedAgain ? undefined : target };
+  });
+  return pageName ? [...trail, { name: pageName }] : trail;
 };
 
 export const getMenuItemNameByPath = (
@@ -656,7 +666,7 @@ export default function Header({
     analytics.capture('ui.workflow_designer.quick_ask.opened', { source: 'header' });
     openQuickAsk();
   };
-  const pageLeaf = usePageBreadcrumbLeaf(pathname);
+  const { record, title } = usePageCrumb();
   const { productCode, surfaceKind, edition } = useProduct();
   const breadcrumbItems = useMemo(() => {
     const items: BreadcrumbItem[] = [{
@@ -671,14 +681,9 @@ export default function Header({
       { productCode, surfaceKind },
       [{ items: filterMenuItemsByEdition([item], edition) }],
     ).length > 0;
-    for (const crumb of getBreadcrumbTrailByPath(pathname, t, isReachable)) {
-      // A page-supplied leaf (e.g. the open record) is then the current page, so the route's own crumb links back.
-      const href = crumb.current ? (pageLeaf ? pathname : undefined) : crumb.href;
-      items.push({ label: crumb.name, href });
-    }
-    if (pageLeaf) items.push({ label: pageLeaf });
-    return items;
-  }, [pathname, t, pageLeaf, productCode, surfaceKind, edition, isOnPrem]);
+    const trail = getBreadcrumbTrailByPath(pathname, t, isReachable, { record, title });
+    return [...items, ...trail.map(({ name, href }) => ({ label: name, href }))];
+  }, [pathname, t, record, title, productCode, surfaceKind, edition, isOnPrem]);
   const tenantBadgeAriaLabel = userData?.tenant
     ? t('header.tenantBadge.ariaLabel', {
         defaultValue: 'Active tenant {{tenant}}',
@@ -688,7 +693,8 @@ export default function Header({
 
   return (
     <header className="flex flex-wrap items-center justify-between gap-y-2 border-b border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-4 py-3 shadow-sm md:flex-nowrap">
-      <div className="flex min-w-0 items-center gap-3">
+      {/* The trail fits the width it is given, so the row and not the trail's text sets that width. */}
+      <div className="min-w-0 basis-full md:grow md:basis-80">
         <Breadcrumbs items={breadcrumbItems} />
       </div>
 

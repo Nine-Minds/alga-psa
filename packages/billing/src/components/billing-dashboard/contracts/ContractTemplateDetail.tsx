@@ -19,6 +19,7 @@ import {
 } from "@alga-psa/ui/components/Card";
 import { Badge } from "@alga-psa/ui/components/Badge";
 import BackNav from '@alga-psa/ui/components/BackNav';
+import { useRecordCrumb } from '@alga-psa/ui/components/RecordCrumb';
 import { Button } from "@alga-psa/ui/components/Button";
 import { FormActions } from "@alga-psa/ui/components/FormActions";
 import { Alert, AlertDescription } from "@alga-psa/ui/components/Alert";
@@ -301,6 +302,7 @@ const ContractTemplateDetail: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
 
   const [contract, setContract] = useState<IContract | null>(null);
+  useRecordCrumb(contract?.contract_name);
   const templateCurrency = contract?.currency_code ?? "USD";
   const formatTemplateAmount = useTemplateMoney(templateCurrency);
   const formatTemplateRate = (minorUnits?: number | null) =>

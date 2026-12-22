@@ -17,7 +17,6 @@ import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import type { ColumnDefinition } from '@alga-psa/types';
 import { getCoManagedArchive, listCoManagedArchiveSummaries } from '@/lib/actions/coManagedArchiveActions';
 import type { CoManagedArchiveEntry, CoManagedArchiveHistory, CoManagedArchiveSummary } from '@alga-psa/co-managed';
-import { useSetPageBreadcrumbLeaf } from '@/components/layout/pageBreadcrumbLeaf';
 
 const RECORD_PARAM = 'record';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -142,7 +141,6 @@ export default function CoManagedArchive() {
   }, [entries]);
 
   const recordName = recordId && open ? clientName(open.archive.clientName) : null;
-  useSetPageBreadcrumbLeaf(pathname, recordName);
   // The tab title follows the record through the page's generateMetadata (it reads `?record=`).
 
   const showingRecord = Boolean(recordId);
@@ -157,7 +155,8 @@ export default function CoManagedArchive() {
       </div>
     : <PageHeader
         back={back}
-        title={showingRecord && open ? clientName(open.archive.clientName) : t('archive.title', { defaultValue: 'Co-managed archive' })}
+        title={recordName ?? t('archive.title', { defaultValue: 'Co-managed archive' })}
+        crumb={recordName}
         subtitle={showingRecord && open
           ? (date(open.archive.sealedAt) === date(open.archive.cutoffAt)
             ? t('archive.recordSubtitleSameDay', { defaultValue: 'Archived {{sealed}} · Read-only', sealed: date(open.archive.sealedAt) })

@@ -189,7 +189,42 @@ unchanged too. The dialogs-and-forms cards move them.
 The lint and label baselines did not change: no lint rule or label class counts
 breadcrumbs. The raw palette class ceiling for `Header.tsx` in
 `themeContract.paletteBaseline.ts` went from 23 to 20. The MSP top bar renders its
-trail through `Breadcrumbs`, and every crumb except the current page is a link.
+trail through `Breadcrumbs`. The last crumb is the open page or record. Each crumb
+before it is a link, unless a later crumb opens the same page or the install does not
+have the page.
+
+### Record pages that name their record
+
+| Page | Label | How |
+|---|---|---|
+| Ticket, also a shared customer ticket | Number, "#TIC001047" | `useRecordCrumb` |
+| Client, contact, project, opportunity | Name or title | `useRecordCrumb` |
+| Contract, contract template | Name | `useRecordCrumb` |
+| Quote, quote template | Number, or the template's title | `useRecordCrumb` |
+| Knowledge base article, contact activity, report, workflow, workflow run, co-managed archive record | Name | `crumb` on `PageHeader` |
+| Asset, license, site audit, service request, recurring ticket, ticket template, canned response, project template, extension | Name | `PageHeader` title, no change on the page |
+
+Contracts and quotes open under `/msp/billing`, which matches no menu entry. Their
+trail is Home > record, without a list to step back to, until Billing has a name
+(see below).
+
+### Record pages without a label yet
+
+Their trail still ends at the list, or at "Dashboard" where the menu names no page.
+
+| Page | Component |
+|---|---|
+| Time sheet | `TimeSheetHeader` |
+| Equipment sheet of a contact or user | `HolderEquipmentSheet` |
+| Service request form builder | `ServiceRequestFormBuilderPage` |
+| Platform update | `PlatformUpdateDetail` |
+| Survey response, survey template form | `/msp/surveys/responses/[id]`, `/msp/surveys/settings/[templateId]/form` |
+| Invoice, tax rate, contract line preset | Billing tabs |
+| Invoice, quote and document layouts | `InvoiceTemplateEditor`, `QuoteDocumentTemplateEditor`, `DocumentTemplateEditor` |
+| Records inside a settings page: boards, webhooks, migrations, exports, policies | Their settings components |
+
+"Edit asset" and project staging show the page's title as the last crumb, not the
+record's name.
 
 ### Trails left outside `Breadcrumbs`
 
@@ -208,5 +243,11 @@ Some pages match no menu entry, so the top bar calls them "Dashboard": `/msp/bil
 
 ### Narrow screens
 
-At 390 px a trail of four crumbs leaves no room for the last one. Only an open
-co-managed archive record has such a trail, and it was the same before card 5.
+The trail follows the width of the top bar, not of the screen. On the ticket page:
+
+| Screen | Sidebar | Trail |
+|---|---|---|
+| 1440 px | Open | Home > Tickets > All Tickets > #TIC001047 |
+| 1280 px | Open | Home > All Tickets > #TIC001047 |
+| 390 px | Collapsed | Home > All Tickets > #TIC001047 |
+| 390 px | Open | #TIC001047 |

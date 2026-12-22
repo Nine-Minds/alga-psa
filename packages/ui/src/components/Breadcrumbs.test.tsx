@@ -39,6 +39,17 @@ describe('Breadcrumbs', () => {
     expect(screen.getByTitle('A very long record name')).toHaveClass('truncate');
   });
 
+  it('gives the last crumb the room when the trail is narrow', () => {
+    render(<Breadcrumbs items={[home, { label: 'Tickets' }, { label: 'All Tickets', href: '/msp/tickets' }, { label: '#TIC001047' }]} />);
+    const [homeCrumb, tickets, allTickets, record] = screen.getAllByRole('listitem');
+    // Container widths, not screen widths: the group goes first, then home and the list, never the record.
+    expect(tickets).toHaveClass('hidden', '@sm:flex');
+    [homeCrumb, allTickets].forEach((crumb) => expect(crumb).toHaveClass('hidden', '@[14rem]:flex'));
+    expect(record).not.toHaveClass('hidden');
+    expect(allTickets).toHaveClass('shrink-[50]');
+    expect(screen.getByRole('link', { name: 'All Tickets' })).toHaveAttribute('title', 'All Tickets');
+  });
+
   it('runs onClick crumbs as buttons', () => {
     const onClick = vi.fn();
     render(<Breadcrumbs items={[{ label: 'Folders', onClick }, { label: 'Invoices' }]} />);

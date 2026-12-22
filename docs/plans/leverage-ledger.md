@@ -285,4 +285,7 @@ Inline markers are the per-site ledger; `grep -rn "LEVERAGE:"` is the count.
   group links, then render the trail through `Breadcrumbs`.
 - **Status:** landed in card 5 of `docs/plans/2026-12-19-page-chrome-consolidation.md`. The trail helper
   links each group to its first page in the user's product and edition, and `Header.tsx` renders the
-  trail through `Breadcrumbs`.
+  trail through `Breadcrumbs`. The open record is the last crumb. `PageHeader` hands its text title to
+  the top bar, and other record pages call `useRecordCrumb`
+  (`packages/ui/src/components/RecordCrumb.tsx`, which replaced the header's own page-leaf store). A
+  crumb is plain text when a later crumb has the same target.

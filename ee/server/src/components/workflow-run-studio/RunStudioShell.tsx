@@ -189,6 +189,9 @@ const RunStudioShell: React.FC<RunStudioShellProps> = ({ runId }) => {
   }, [orderedSteps, selectedStepId]);
 
   const runStatus = run?.status ?? 'UNKNOWN';
+  const runName = workflowName
+    ? t('runStudio.navigation.currentRunOf', { defaultValue: '{{workflow}} run', workflow: workflowName })
+    : t('runStudio.navigation.currentRun', { defaultValue: 'Run {{id}}', id: runId.slice(0, 8) });
 
   return (
     <div className="flex h-screen min-h-0 flex-col overflow-hidden bg-[rgb(var(--color-background))] p-6">
@@ -211,9 +214,7 @@ const RunStudioShell: React.FC<RunStudioShellProps> = ({ runId }) => {
             </li>
             <li aria-hidden="true"><ChevronRight className="h-3.5 w-3.5" /></li>
             <li aria-current="page" className="min-w-0 truncate text-[rgb(var(--color-text-700))]">
-              {workflowName
-                ? t('runStudio.navigation.currentRunOf', { defaultValue: '{{workflow}} run', workflow: workflowName })
-                : t('runStudio.navigation.currentRun', { defaultValue: 'Run {{id}}', id: runId.slice(0, 8) })}
+              {runName}
             </li>
           </ol>
         </nav>
@@ -227,6 +228,7 @@ const RunStudioShell: React.FC<RunStudioShellProps> = ({ runId }) => {
             />
           ) : null}
           title={t('runStudio.title', { defaultValue: 'Workflow Run Studio' })}
+          crumb={runName}
           badges={
             <Badge className={statusBadgeClasses[runStatus] ?? 'bg-gray-100 text-gray-600'}>
               {run?.status ? formatWorkflowRunStatus(run.status) : t('runStudio.status.loading', { defaultValue: 'Loading' })}

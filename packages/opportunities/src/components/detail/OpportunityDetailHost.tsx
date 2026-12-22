@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { toast } from 'react-hot-toast';
 import { Dialog } from '@alga-psa/ui/components/Dialog';
 import BackNav from '@alga-psa/ui/components/BackNav';
+import { useRecordCrumb } from '@alga-psa/ui/components/RecordCrumb';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Input } from '@alga-psa/ui/components/Input';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
@@ -103,6 +104,7 @@ export function OpportunityDetailHost({
   // re-fetches on router.refresh() and the prop effect below re-syncs; in the
   // drawer no server component re-renders, so the host re-fetches for itself.
   const [detail, setDetail] = useState<IOpportunityDetail>(initialDetail);
+  useRecordCrumb(detail.title);
   const [loseOpen, setLoseOpen] = useState(false);
   const [winOpen, setWinOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
