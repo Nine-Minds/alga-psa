@@ -1303,7 +1303,7 @@ describe('processInboundEmailInApp', () => {
   // --- Cross-mailbox notification-loop suppression ------------------------
   //
   // Production incident: tenant with two connected inbound mailboxes A
-  // (`hello@jayscomputers.com.au`) and B (`jamie@jayscomputers.com.au`, also
+  // (`hello@msp.test`) and B (`tech@msp.test`, also
   // the ticket assignee/watcher). Alga's own outbound notifications sent FROM
   // A TO B were delivered into B's own connected inbox and re-ingested as new
   // inbound mail, each becoming a client comment (27 in the incident).
@@ -1312,8 +1312,8 @@ describe('processInboundEmailInApp', () => {
     const token = 'cross-mailbox-loop-token';
     emailSendingLogsState.row = {
       id: 9001,
-      from_address: 'hello@jayscomputers.com.au',
-      to_addresses: ['jamie@jayscomputers.com.au'],
+      from_address: 'hello@msp.test',
+      to_addresses: ['tech@msp.test'],
       cc_addresses: null,
       bcc_addresses: null,
       entity_type: 'ticket',
@@ -1322,9 +1322,9 @@ describe('processInboundEmailInApp', () => {
       created_at: '2026-02-10T00:00:00.000Z',
       reply_token_hash: replyTokenHash(token),
     };
-    findEmailProviderMailboxAddressMock.mockResolvedValue('jamie@jayscomputers.com.au');
+    findEmailProviderMailboxAddressMock.mockResolvedValue('tech@msp.test');
     parseEmailReplyBodyMock.mockResolvedValue({
-      sanitizedText: 'This ticket has been assigned to Jamie. Full notification template body text describing the ticket.',
+      sanitizedText: 'This ticket has been assigned to Alex. Full notification template body text describing the ticket.',
       sanitizedHtml: undefined,
       confidence: 0.95,
       strategy: 'plain',
@@ -1340,11 +1340,11 @@ describe('processInboundEmailInApp', () => {
         providerId: 'provider-mailbox-b',
         emailData: buildEmailData({
           id: 'redelivered-ticket-assigned-1',
-          from: { email: 'hello@jayscomputers.com.au', name: 'Jays Computers' },
-          to: [{ email: 'jamie@jayscomputers.com.au' }],
+          from: { email: 'hello@msp.test', name: 'Example MSP' },
+          to: [{ email: 'tech@msp.test' }],
           subject: 'Ticket Assigned: TK-26014',
           body: {
-            text: 'This ticket has been assigned to Jamie. Full notification template body text describing the ticket.',
+            text: 'This ticket has been assigned to Alex. Full notification template body text describing the ticket.',
             html: undefined,
           },
           headers: LOOPED_NOTIFICATION_HEADERS,
@@ -1372,7 +1372,7 @@ describe('processInboundEmailInApp', () => {
 
   it.each([
     ['Ticket Updated', 'Ticket Updated: TK-100', 'The status of this ticket has changed to In Progress. Full template body describing the update.'],
-    ['Ticket Assigned', 'Ticket Assigned: TK-100', 'This ticket has been assigned to Jamie Support. Full template body describing the assignment.'],
+    ['Ticket Assigned', 'Ticket Assigned: TK-100', 'This ticket has been assigned to Alex Support. Full template body describing the assignment.'],
     ['New Ticket', 'New Ticket Created: TK-100', 'A new ticket has been created and requires triage. Full template body describing the ticket.'],
     ['New Comment', 'New Comment on: TK-100', 'A new comment has been added to your ticket. Full template body containing the comment text.'],
   ])(
@@ -1381,8 +1381,8 @@ describe('processInboundEmailInApp', () => {
       const token = `loop-token-${subject}`;
       emailSendingLogsState.row = {
         id: 9100,
-        from_address: 'hello@jayscomputers.com.au',
-        to_addresses: ['jamie@jayscomputers.com.au'],
+        from_address: 'hello@msp.test',
+        to_addresses: ['tech@msp.test'],
         cc_addresses: null,
         bcc_addresses: null,
         entity_type: 'ticket',
@@ -1391,7 +1391,7 @@ describe('processInboundEmailInApp', () => {
         created_at: '2026-02-10T00:00:00.000Z',
         reply_token_hash: replyTokenHash(token),
       };
-      findEmailProviderMailboxAddressMock.mockResolvedValue('jamie@jayscomputers.com.au');
+      findEmailProviderMailboxAddressMock.mockResolvedValue('tech@msp.test');
       parseEmailReplyBodyMock.mockResolvedValue({
         sanitizedText: bodyText,
         sanitizedHtml: undefined,
@@ -1409,8 +1409,8 @@ describe('processInboundEmailInApp', () => {
           providerId: 'provider-mailbox-b',
           emailData: buildEmailData({
             id: `looped-${subject}`,
-            from: { email: 'hello@jayscomputers.com.au' },
-            to: [{ email: 'jamie@jayscomputers.com.au' }],
+            from: { email: 'hello@msp.test' },
+            to: [{ email: 'tech@msp.test' }],
             subject,
             body: { text: bodyText, html: undefined },
             headers: LOOPED_NOTIFICATION_HEADERS,
@@ -1431,8 +1431,8 @@ describe('processInboundEmailInApp', () => {
     const token = 'loop-token-retry';
     emailSendingLogsState.row = {
       id: 9200,
-      from_address: 'hello@jayscomputers.com.au',
-      to_addresses: ['jamie@jayscomputers.com.au'],
+      from_address: 'hello@msp.test',
+      to_addresses: ['tech@msp.test'],
       cc_addresses: null,
       bcc_addresses: null,
       entity_type: 'ticket',
@@ -1441,7 +1441,7 @@ describe('processInboundEmailInApp', () => {
       created_at: '2026-02-10T00:00:00.000Z',
       reply_token_hash: replyTokenHash(token),
     };
-    findEmailProviderMailboxAddressMock.mockResolvedValue('jamie@jayscomputers.com.au');
+    findEmailProviderMailboxAddressMock.mockResolvedValue('tech@msp.test');
     parseEmailReplyBodyMock.mockResolvedValue({
       sanitizedText: 'Full template body describing the update.',
       sanitizedHtml: undefined,
@@ -1458,8 +1458,8 @@ describe('processInboundEmailInApp', () => {
       providerId: 'provider-mailbox-b',
       emailData: buildEmailData({
         id: 'looped-retry-1',
-        from: { email: 'hello@jayscomputers.com.au' },
-        to: [{ email: 'jamie@jayscomputers.com.au' }],
+        from: { email: 'hello@msp.test' },
+        to: [{ email: 'tech@msp.test' }],
         subject: 'Ticket Updated: TK-200',
         body: { text: 'Full template body describing the update.', html: undefined },
         headers: LOOPED_NOTIFICATION_HEADERS,
@@ -1476,7 +1476,7 @@ describe('processInboundEmailInApp', () => {
   });
 
   it('REGRESSION (code review finding): a genuine human reply sent FROM the shared outbound mailbox address is not suppressed', async () => {
-    // hello@jayscomputers.com.au is BOTH Alga's outbound From address AND a
+    // hello@msp.test is BOTH Alga's outbound From address AND a
     // real staffed mailbox a human reads and replies from — the incident
     // tenant's exact shape. Before the Tier-1 tightening, sender==from_address
     // and recipient-contains-providerMailboxEmail alone were enough to
@@ -1484,8 +1484,8 @@ describe('processInboundEmailInApp', () => {
     const token = 'probe-token-shared-mailbox-reply';
     emailSendingLogsState.row = {
       id: 9400,
-      from_address: 'hello@jayscomputers.com.au',
-      to_addresses: ['jamie@jayscomputers.com.au', 'client@example.com'],
+      from_address: 'hello@msp.test',
+      to_addresses: ['tech@msp.test', 'client@example.com'],
       cc_addresses: null,
       bcc_addresses: null,
       entity_type: 'ticket',
@@ -1494,16 +1494,16 @@ describe('processInboundEmailInApp', () => {
       created_at: '2026-02-10T00:00:00.000Z',
       reply_token_hash: replyTokenHash(token),
     };
-    findEmailProviderMailboxAddressMock.mockResolvedValue('jamie@jayscomputers.com.au');
+    findEmailProviderMailboxAddressMock.mockResolvedValue('tech@msp.test');
     findTicketByReplyTokenMock.mockResolvedValue({ ticketId: 'ticket-probe' });
     findContactByEmailMock.mockResolvedValue({
       user_id: 'internal-user-hello',
       user_type: 'internal',
-      email: 'hello@jayscomputers.com.au',
+      email: 'hello@msp.test',
       name: 'Shared Support Mailbox',
     });
     parseEmailReplyBodyMock.mockResolvedValue({
-      sanitizedText: 'Hi Jamie, I already called the customer, please close it out.',
+      sanitizedText: 'Hi Alex, I already called the customer, please close it out.',
       sanitizedHtml: undefined,
       confidence: 0.95,
       strategy: 'plain',
@@ -1521,11 +1521,11 @@ describe('processInboundEmailInApp', () => {
         // A human composed this from the shared mailbox — no automated
         // headers — and their mail client prepended "Re:", so neither of the
         // Tier-1 discriminators (automated signal, exact subject match) hold.
-        from: { email: 'hello@jayscomputers.com.au', name: 'Jays Computers' },
-        to: [{ email: 'jamie@jayscomputers.com.au' }],
+        from: { email: 'hello@msp.test', name: 'Example MSP' },
+        to: [{ email: 'tech@msp.test' }],
         subject: 'Re: Ticket Updated: TK-PROBE',
-        body: { text: 'Hi Jamie, I already called the customer, please close it out.', html: undefined },
-        headers: { 'authentication-results': 'mx.jayscomputers.com.au; dmarc=pass header.from=jayscomputers.com.au' },
+        body: { text: 'Hi Alex, I already called the customer, please close it out.', html: undefined },
+        headers: { 'authentication-results': 'mx.msp.test; dmarc=pass header.from=msp.test' },
       }),
     }, { collectDiagnostics: true });
 
@@ -1547,8 +1547,8 @@ describe('processInboundEmailInApp', () => {
     const token = 'staff-reply-token-1';
     emailSendingLogsState.row = {
       id: 9300,
-      from_address: 'hello@jayscomputers.com.au',
-      to_addresses: ['jamie@jayscomputers.com.au'],
+      from_address: 'hello@msp.test',
+      to_addresses: ['tech@msp.test'],
       cc_addresses: null,
       bcc_addresses: null,
       entity_type: 'ticket',
@@ -1558,12 +1558,12 @@ describe('processInboundEmailInApp', () => {
       reply_token_hash: replyTokenHash(token),
     };
     // The reply lands back at mailbox A (hello@) — the receiving provider here.
-    findEmailProviderMailboxAddressMock.mockResolvedValue('hello@jayscomputers.com.au');
+    findEmailProviderMailboxAddressMock.mockResolvedValue('hello@msp.test');
     findTicketByReplyTokenMock.mockResolvedValue({ ticketId: 'ticket-99' });
     findContactByEmailMock.mockResolvedValue({
       user_id: 'internal-user-bob',
       user_type: 'internal',
-      email: 'bob@jayscomputers.com.au',
+      email: 'bob@msp.test',
       name: 'Bob Staff',
     });
     parseEmailReplyBodyMock.mockResolvedValue({
@@ -1582,11 +1582,11 @@ describe('processInboundEmailInApp', () => {
       providerId: 'provider-1',
       emailData: buildEmailData({
         id: 'internal-staff-reply-1',
-        from: { email: 'bob@jayscomputers.com.au', name: 'Bob Staff' },
-        to: [{ email: 'hello@jayscomputers.com.au' }],
+        from: { email: 'bob@msp.test', name: 'Bob Staff' },
+        to: [{ email: 'hello@msp.test' }],
         subject: 'Re: Ticket Assigned: TK-99',
         body: { text: 'Looping in the customer on this — please see the details below.', html: undefined },
-        headers: { 'authentication-results': 'mx.jayscomputers.com.au; dmarc=pass header.from=jayscomputers.com.au' },
+        headers: { 'authentication-results': 'mx.msp.test; dmarc=pass header.from=msp.test' },
       }),
     });
 

@@ -5,7 +5,7 @@
  * it before any ticket/comment/watch-list mutation.
  *
  * Production incident this addresses: tenant with two connected inbound
- * mailboxes A (`hello@...`) and B (`jamie@...`). B was also the assignee /
+ * mailboxes A (`hello@...`) and B (`tech@...`). B was also the assignee /
  * watcher on tickets, so Alga's own "Ticket Updated" / "Ticket Assigned" /
  * "New Ticket" / "New Comment" notifications sent FROM A TO B were delivered
  * into B's own connected inbox and re-ingested as new inbound mail, each one
@@ -39,7 +39,7 @@
  *
  *   (a) and (b) together are NOT sufficient either: when the tenant's
  *   outbound "from" address is itself a real staffed mailbox (the incident
- *   tenant's exact shape — `hello@jayscomputers.com.au` is both Alga's
+ *   tenant's exact shape — `hello@msp.test` is both Alga's
  *   outbound From and a mailbox a human reads and replies from), a genuine
  *   human reply sent FROM that shared mailbox TO another connected mailbox,
  *   still quoting the original token, satisfies (a) and (b) too. What
