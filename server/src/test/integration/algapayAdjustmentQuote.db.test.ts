@@ -5,7 +5,12 @@ import { algapayAdjustmentTables, tenantDb } from '@alga-psa/db';
 import {
   quoteAlgaPayAdjustment, type AdjustmentQuoteRequest, type AdjustmentQuoteResult, type AdjustmentQuoteSourceIds,
 } from '@alga-psa/billing/services/algapay/adjustmentQuote';
-import { deriveAlgaPayInvoiceExternalRef } from '@alga-psa/billing/services/algapay/publishPolicy';
+import {
+  buildAlgaPayPublishIdempotencyKey, deriveAlgaPayCustomerRef, deriveAlgaPayInvoiceExternalRef,
+} from '@alga-psa/billing/services/algapay/publishPolicy';
+import {
+  ALGAPAY_OPERATION_PAYMENT_REQUEST_PUBLISH, type PaymentRequestPublishCommandPayload,
+} from '@alga-psa/billing/services/algapay/publishHandlers';
 import { createTestDbConnection, wireLocalTestDbEnv } from '../../../test-utils/dbConfig';
 import { describeWithDb } from '../../../test-utils/requireDb';
 import { createClient, createTenant } from '../../../test-utils/testDataFactory';
@@ -36,7 +41,7 @@ describeDb('AlgaPay adjustment quote (T006)', () => {
   });
   afterAll(async () => { await conn?.destroy(); });
 
-  async function fixture(paid = 50000, taxed = false) {
+  async function fixture(paid = 50000, taxed = false, connectionId = randomUUID()) {
     const tenant = await createTenant(trx, 'Adjustment quote fixture');
     const db = tenantDb(trx, tenant);
     const clientId = await createClient(trx, tenant, 'Adjustment quote client');
@@ -46,7 +51,6 @@ describeDb('AlgaPay adjustment quote (T006)', () => {
     const invoiceId = randomUUID();
     const itemId = randomUUID();
     const secondItemId = randomUUID();
-    const connectionId = randomUUID();
     const delegation = randomUUID();
     const mapping = randomUUID();
     await db.table('invoices').insert({ tenant,
@@ -136,6 +140,52 @@ describeDb('AlgaPay adjustment quote (T006)', () => {
       mapping_id, merchant_ref: 'merchant', provider: 'algapay',
     });
     return { otherInvoice, otherDelegation };
+  }
+
+  const originalPublishConfig = { installationId: 'original-installation', environment: 'sandbox' } as const;
+
+  function stubPublishConfig(installationId: string | undefined, environment = 'sandbox') {
+    vi.stubEnv('ALGAPAY_INSTALLATION_ID', installationId);
+    vi.stubEnv('ALGAPAY_ENVIRONMENT', environment);
+    vi.stubEnv('ALGAPAY_BASE_URL', undefined);
+  }
+
+  async function recordSuccessfulPublication(
+    f: Awaited<ReturnType<typeof fixture>>,
+    config: Parameters<typeof deriveAlgaPayInvoiceExternalRef>[0] = originalPublishConfig,
+    revision = 1,
+    invoiceId = f.ids.invoiceId,
+    delegationId = f.delegation,
+  ) {
+    const externalReference = deriveAlgaPayInvoiceExternalRef(config, f.tenant, invoiceId);
+    const payload: PaymentRequestPublishCommandPayload = {
+      version: 1, invoice_id: invoiceId, client_id: f.clientId, billing_profile_id: f.profile,
+      external_reference: externalReference,
+      customer_reference: deriveAlgaPayCustomerRef(config, f.tenant, { billingProfileId: f.profile, clientId: f.clientId }),
+      display_reference: invoiceId, revision, amount: invoiceId === f.ids.invoiceId ? 50000 : 5000, currency,
+      due_date: '2026-12-20', time_zone: 'UTC', allowed_methods: ['card'], authority_until: date.toISOString(),
+      delivery: { original: 'psa', reminders: 'none', receipts: 'none' },
+      consent: { share_contact: false, share_description: false, share_pdf: false },
+    };
+    await f.db.table('algapay_command_outbox').insert({
+      tenant: f.tenant, connection_id: f.ids.connectionId, delegation_id: delegationId,
+      operation: ALGAPAY_OPERATION_PAYMENT_REQUEST_PUBLISH,
+      idempotency_key: buildAlgaPayPublishIdempotencyKey(delegationId, revision),
+      status: 'succeeded', attempt_count: 1, completed_at: date, payload,
+    });
+    return externalReference;
+  }
+
+  async function quarantineRefund(
+    tenant: string, connectionId: string, externalReference: string, sequence = 1,
+  ) {
+    const eventId = randomUUID();
+    await tenantDb(trx, tenant).table('algapay_event_inbox').insert({
+      tenant, connection_id: connectionId, event_id: eventId, event_type: 'refund.succeeded',
+      status: 'quarantined', sequence, schema_version: 1, occurred_at: date,
+      external_reference: externalReference, payload: {},
+    });
+    return eventId;
   }
 
   async function linkRepayment(
@@ -388,6 +438,96 @@ describeDb('AlgaPay adjustment quote (T006)', () => {
       expect(success(await f.quote(req, source))).toEqual(before);
     },
   );
+
+  it.each([
+    { change: 'removed installation ID', installationId: undefined, environment: 'sandbox' },
+    { change: 'changed installation ID', installationId: 'replacement-installation', environment: 'sandbox' },
+    { change: 'invalid environment', installationId: 'replacement-installation', environment: 'invalid' },
+  ])('blocks historical refund evidence after $change', async ({ installationId, environment }) => {
+    stubPublishConfig(originalPublishConfig.installationId);
+    const f = await fixture();
+    const req = request('credit', 1000, 0, f.itemId);
+    const before = success(await f.quote(req));
+    const firstRef = await recordSuccessfulPublication(f);
+    const secondRef = await recordSuccessfulPublication(f, { ...originalPublishConfig, installationId: 'second-installation' }, 2);
+    expect(firstRef).not.toBe(secondRef);
+    stubPublishConfig(installationId, environment);
+    const source = { ...f.ids, invoiceId: f.ids.invoiceId.toUpperCase() };
+
+    for (const [index, reference] of [firstRef, secondRef].entries()) {
+      const eventId = await quarantineRefund(f.tenant, f.ids.connectionId, reference, index + 1);
+      expect(await f.quote(req, source)).toMatchObject({ kind: 'unavailable', code: 'unresolved_evidence' });
+      await f.db.table('algapay_event_inbox').where({ connection_id: f.ids.connectionId, event_id: eventId })
+        .update({ status: 'applied', applied_at: date });
+      expect(success(await f.quote(req, source))).toEqual(before);
+    }
+  });
+
+  it('preserves the quote with an invalid publish environment and an empty inbox', async () => {
+    stubPublishConfig(originalPublishConfig.installationId);
+    const f = await fixture();
+    const req = request('credit', 1000, 0, f.itemId);
+    const before = success(await f.quote(req));
+    stubPublishConfig(originalPublishConfig.installationId, 'invalid');
+    expect(success(await f.quote(req))).toEqual(before);
+  });
+
+  it('holds unclassified opaque refund evidence on the settlement connection when configuration is absent', async () => {
+    stubPublishConfig(undefined);
+    const f = await fixture();
+    const reference = deriveAlgaPayInvoiceExternalRef(originalPublishConfig, f.tenant, f.ids.invoiceId);
+    await quarantineRefund(f.tenant, f.ids.connectionId, reference);
+    expect(await f.quote(request('credit', 1000, 0, f.itemId)))
+      .toMatchObject({ kind: 'unavailable', code: 'unresolved_evidence' });
+  });
+
+  it('preserves the quote for unrelated references with an invalid publish environment', async () => {
+    stubPublishConfig(originalPublishConfig.installationId);
+    const f = await fixture();
+    const req = request('credit', 1000, 0, f.itemId);
+    const before = success(await f.quote(req));
+    const targetRef = await recordSuccessfulPublication(f);
+    const { otherInvoice, otherDelegation } = await addInvoiceOnConnection(f);
+    const otherRef = await recordSuccessfulPublication(f, originalPublishConfig, 1, otherInvoice, otherDelegation);
+    stubPublishConfig(originalPublishConfig.installationId, 'invalid');
+    for (const [index, reference] of [otherInvoice, otherRef, targetRef.toUpperCase(), ` ${targetRef} `].entries()) {
+      await quarantineRefund(f.tenant, f.ids.connectionId, reference, index + 1);
+      expect(success(await f.quote(req))).toEqual(before);
+    }
+  });
+
+  it.each(['tenant', 'connection'] as const)('ignores a historical reference on another %s', async scope => {
+    stubPublishConfig(originalPublishConfig.installationId);
+    const f = await fixture();
+    const req = request('credit', 1000, 0, f.itemId);
+    const before = success(await f.quote(req));
+    const reference = await recordSuccessfulPublication(f);
+    stubPublishConfig(undefined);
+    if (scope === 'tenant') {
+      const other = await fixture(50000, false, f.ids.connectionId);
+      await quarantineRefund(other.tenant, f.ids.connectionId, reference);
+    } else {
+      const connectionId = randomUUID();
+      await f.db.table('algapay_connections').insert({
+        tenant: f.tenant, connection_id: connectionId, installation_ref: connectionId, tenant_ref: f.tenant,
+      });
+      await quarantineRefund(f.tenant, connectionId, reference);
+      expect(success(await f.quote(req))).toEqual(before);
+
+      // Put both connections in the inbox search scope without adding a settlement.
+      const transactionId = randomUUID();
+      await f.db.table('algapay_transaction_identities').insert({
+        tenant: f.tenant, connection_id: connectionId, transaction_id: transactionId,
+        transaction_kind: 'payment', amount_minor: 1000, currency_code: currency,
+      });
+      await f.db.table('algapay_allocation_identities').insert({
+        tenant: f.tenant, connection_id: connectionId, transaction_id: transactionId,
+        allocation_id: randomUUID(), invoice_id: f.ids.invoiceId, amount_minor: 1000, currency_code: currency,
+      });
+      stubPublishConfig('replacement-installation');
+    }
+    expect(success(await f.quote(req))).toEqual(before);
+  });
 
   it('blocks an opened dispute until a verified win, then preserves full capacity', async () => {
     const f = await fixture();

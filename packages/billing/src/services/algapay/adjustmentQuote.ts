@@ -3,6 +3,7 @@ import {
   algapayTables, tenantDb, type AlgapayCommandOutboxRow, type AlgapayTransactionIdentityRow,
 } from '@alga-psa/db';
 import { isSupportedCurrency } from '@alga-psa/core/formatters';
+import { AlgaPayConfigurationError } from '@alga-psa/shared/lib/algapay';
 import { resolveCreditDrawdownPolicy } from '@shared/billingClients/billingSettings';
 import {
   AdjustmentQuoteError, calculateAdjustmentQuote, minor, quoteError, requireEvidence, sumMinor,
@@ -14,6 +15,7 @@ import {
 } from './adjustmentQuoteLedger';
 import { readFinalizedAdjustmentLines } from './adjustmentQuoteLines';
 import { isAlgaPayConfigured, loadAlgaPayServerConfig } from './connectionConfig';
+import { ALGAPAY_OPERATION_PAYMENT_REQUEST_PUBLISH } from './publishHandlers';
 import { deriveAlgaPayInvoiceExternalRef } from './publishPolicy';
 import { ALGAPAY_OPERATION_REFUND_CREATE } from './refundHandlers';
 import { ALGAPAY_PROVIDER } from './types';
@@ -26,6 +28,16 @@ const DISPUTE_LIFECYCLE = new Set(['dispute_opened', 'dispute_won']);
 const FINANCIAL_EVENTS = [
   'payment.succeeded', 'payment.returned', 'refund.succeeded', 'refund.failed', 'dispute.opened', 'dispute.resolved',
 ];
+
+function currentInvoiceReference(tenant: string, invoiceId: string): string | undefined {
+  if (!isAlgaPayConfigured()) return undefined;
+  try {
+    return deriveAlgaPayInvoiceExternalRef(loadAlgaPayServerConfig(), tenant, invoiceId);
+  } catch (error) {
+    if (!(error instanceof AlgaPayConfigurationError)) throw error;
+    return undefined;
+  }
+}
 
 function refundReferences(metadata: AlgapayTransactionIdentityRow['metadata']) {
   return [metadata?.algapay_refund_id, metadata?.refund_id]
@@ -285,9 +297,13 @@ async function loadQuoteState(trx: Knex.Transaction, tenant: string, ids: Adjust
     || sources.some(row => row.paymentId === payment.payment_id) || reversals.has(payment.payment_id)),
   'Reconcile an AlgaPay invoice payment with no verifiable settlement or reversal.');
 
-  const opaqueInvoiceRef = isAlgaPayConfigured()
-    ? deriveAlgaPayInvoiceExternalRef(loadAlgaPayServerConfig(), tenant, invoiceId)
-    : undefined;
+  const opaqueInvoiceRef = currentInvoiceReference(tenant, invoiceId);
+  const publishedReferences = pay.commandOutbox()
+    .where({ operation: ALGAPAY_OPERATION_PAYMENT_REQUEST_PUBLISH, status: 'succeeded' })
+    .whereIn('connection_id', connectionIds)
+    .whereRaw("payload->>'external_reference' IS NOT NULL")
+    .select('connection_id', trx.raw("payload->>'external_reference'"));
+  const inboxReferenceKey = ['connection_id', 'external_reference'];
   const inboxUuid = "lower(regexp_replace(external_reference, '^[[:space:]]+|[[:space:]]+$', '', 'g'))";
   const [disputes, discrepancies, commands, unresolvedEvents, ledger, lines, policy] = await Promise.all([
     pay.disputes().andWhere(query => query.where({ invoice_id: invoiceId }).orWhereIn('delegation_id', delegationIds)
@@ -307,12 +323,22 @@ async function loadQuoteState(trx: Knex.Transaction, tenant: string, ids: Adjust
       .andWhere(query => {
         query.whereIn('request_id', delegations.flatMap(row => row.remote_request_id ?? []))
           .orWhereRaw(`${inboxUuid} = ?`, [invoiceId])
+          .orWhereIn(inboxReferenceKey, publishedReferences.clone().whereRaw("payload->>'invoice_id' = ?", [invoiceId]))
           .orWhereRaw("payload->>'original_transaction_id' = ANY(?::text[])", [sources.map(row => row.transactionId)])
           .orWhereRaw("payload->>'payment_id' = ANY(?::text[])", [sources.map(row => row.remotePaymentId)]);
         for (const { connection_id, delegation_id } of delegations) {
           query.orWhere(match => match.where({ connection_id }).whereRaw(`${inboxUuid} = ?`, [delegation_id]));
         }
-        if (opaqueInvoiceRef) query.orWhere('external_reference', opaqueInvoiceRef);
+        if (opaqueInvoiceRef) {
+          query.orWhere('external_reference', opaqueInvoiceRef);
+        } else {
+          // With no current reference, hold opaque invoice evidence whose owner
+          // cannot be established from a successful publish on this connection.
+          query.orWhere(match => match
+            .whereRaw('external_reference ~ ?', ['^inv_[0-9a-f]{40}$'])
+            .whereNotIn(inboxReferenceKey, publishedReferences.clone()
+              .whereRaw("payload->>'invoice_id' ~ ?", ['^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$'])));
+        }
       })
       .select('connection_id', 'event_id'),
     readAdjustmentCommitments(trx, tenant, invoiceId, clientId, profileId, currency, sources, reversals),
