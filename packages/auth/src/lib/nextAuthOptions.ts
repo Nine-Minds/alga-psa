@@ -1221,7 +1221,7 @@ async function resolveOAuthFailureRedirect(
         linkMode: Boolean(linkState),
     });
 
-    if (linkState) {
+    if (linkState && userType !== 'client') {
         const linkParams = new URLSearchParams({ linkError: code });
         if (providerEmail) {
             linkParams.set('providerEmail', providerEmail);

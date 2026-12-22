@@ -91,6 +91,7 @@ describe('GroupMembershipResolver', () => {
           adapter: { listSecurityGroupMemberIds } as any,
           sharedMailboxIds: null,
           configOverride: {
+            version: 1,
             exclusionPatterns: [],
             memberUsersOnly: false,
             licensedUsersOnly: false,

@@ -14,9 +14,8 @@ import { randomUUID, createHmac } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { config as loadDotEnv } from 'dotenv';
 
-const T014_NEXTAUTH_SECRET = 't014-integration-nextauth-secret';
-
 const state = vi.hoisted(() => ({
+  nextAuthSecret: 't014-integration-nextauth-secret',
   conn: null as unknown as Knex,
   activeTenantId: '' as string,
   activeActor: null as any,
@@ -25,11 +24,14 @@ const state = vi.hoisted(() => ({
   cookies: new Map<string, string>(),
   nextUpsertError: null as Error | null,
 }));
+const T014_NEXTAUTH_SECRET = state.nextAuthSecret;
 
 vi.mock('next-auth/providers/credentials', () => ({ default: (config: unknown) => config }));
 vi.mock('next-auth/providers/keycloak', () => ({ default: (config: unknown) => config }));
 vi.mock('next-auth/providers/google', () => ({ default: (config: unknown) => config }));
-vi.mock('next-auth/providers/azure-ad', () => ({ default: (config: unknown) => config }));
+vi.mock('next-auth/providers/azure-ad', () => ({
+  default: (config: Record<string, unknown>) => ({ id: 'azure-ad', ...config }),
+}));
 
 vi.mock('next/headers.js', () => ({
   cookies: async () => ({
@@ -37,11 +39,18 @@ vi.mock('next/headers.js', () => ({
       const value = state.cookies.get(name);
       return value !== undefined ? { name, value } : undefined;
     },
-    set: (nameOrObj: string | { name: string; value: string }, value?: string) => {
+    set: (
+      nameOrObj: string | { name: string; value: string; maxAge?: number },
+      value?: string
+    ) => {
       if (typeof nameOrObj === 'string') {
         state.cookies.set(nameOrObj, value ?? '');
       } else if (nameOrObj && typeof nameOrObj.name === 'string') {
-        state.cookies.set(nameOrObj.name, nameOrObj.value ?? '');
+        if (nameOrObj.maxAge === 0) {
+          state.cookies.delete(nameOrObj.name);
+        } else {
+          state.cookies.set(nameOrObj.name, nameOrObj.value ?? '');
+        }
       }
     },
     delete: (name: string) => {
@@ -49,6 +58,36 @@ vi.mock('next/headers.js', () => ({
     },
   }),
   headers: async () => new Headers(),
+}));
+
+vi.mock('server/src/app/api/auth/[...nextauth]/auth', () => ({
+  auth: async () =>
+    state.activeActor
+      ? {
+          user: {
+            id: state.activeActor.user_id,
+            email: state.activeActor.email,
+            tenant: state.activeTenantId,
+            user_type: state.activeActor.user_type,
+          },
+        }
+      : null,
+}));
+
+vi.mock('server/src/lib/tier-gating/assertTierAccess', () => ({
+  assertTierAccess: async () => undefined,
+}));
+
+vi.mock('server/src/lib/auth/sessionCookies', () => ({
+  getNextAuthSecret: async () => state.nextAuthSecret,
+}));
+
+vi.mock('server/src/utils/authenticator/authenticator', () => ({
+  verifyAuthenticator: () => true,
+}));
+
+vi.mock('@alga-psa/auth/lib/authenticateUserForAuth', () => ({
+  authenticateUserForAuth: async () => null,
 }));
 
 vi.mock('@alga-psa/core/features', async (importOriginal) => {
@@ -61,18 +100,24 @@ vi.mock('@alga-psa/core/features', async (importOriginal) => {
 
 vi.mock('@alga-psa/core/secrets', async (importOriginal) => {
   const actual = (await importOriginal()) as Record<string, unknown>;
+  const appSecrets: Record<string, string> = {
+    NEXTAUTH_SECRET: state.nextAuthSecret,
+    MICROSOFT_OAUTH_CLIENT_ID: 't014-microsoft-client-id',
+    MICROSOFT_OAUTH_CLIENT_SECRET: 't014-microsoft-client-secret',
+    MICROSOFT_OAUTH_TENANT_ID: 'common',
+  };
   return {
     ...actual,
     getSecretProviderInstance: async () => ({
-      getAppSecret: async () => undefined,
+      getAppSecret: async (key: string) => appSecrets[key],
       getTenantSecret: async () => undefined,
     }),
   };
 });
 
 vi.mock('@alga-psa/auth/session', () => ({
-  getNextAuthSecret: async () => T014_NEXTAUTH_SECRET,
-  getNextAuthSecretSync: () => T014_NEXTAUTH_SECRET,
+  getNextAuthSecret: async () => state.nextAuthSecret,
+  getNextAuthSecretSync: () => state.nextAuthSecret,
   getSessionCookieConfig: () => ({ name: 'authjs.session-token', options: {} }),
   getSessionMaxAge: () => 60 * 60,
   isSecureCookieEnvironment: () => false,
@@ -181,9 +226,18 @@ import {
 } from '@ee/lib/auth/ssoProviders';
 import { isAutoLinkEnabledForTenant } from '@ee/lib/auth/ssoAutoLink';
 import { confirmEntraMappingsWithDb } from '@ee/lib/integrations/entra/mapping/confirmMappingsService';
+import { prepareSsoLinkResolutionAction } from '@ee/lib/actions/auth/connectSso';
 import { registerSSOProvider, resetSSORegistry } from '@alga-psa/auth/lib/sso/registry';
 import { SSO_LINK_STATE_COOKIE } from '@alga-psa/auth/lib/sso/linkStateCookie';
-import { getAuthOptions } from '@alga-psa/auth/nextAuthOptions';
+import {
+  CLIENT_PORTAL_SSO_RESOLUTION_COOKIE,
+  createSignedClientPortalSsoResolutionCookie,
+} from '@alga-psa/auth/lib/sso/clientPortalSsoResolution';
+import {
+  MSP_SSO_RESOLUTION_COOKIE,
+  createSignedMspSsoResolutionCookie,
+} from '@alga-psa/auth/lib/sso/mspSsoResolution';
+import { buildAuthOptions } from '@alga-psa/auth/nextAuthOptions';
 import {
   createClientPortalUser,
   sendPortalInvitation,
@@ -348,6 +402,7 @@ describe('Entra portal policy, Microsoft sign-in validation, and conflict isolat
   let dbName: string;
 
   beforeAll(async () => {
+    vi.stubEnv('NEXTAUTH_SECRET', T014_NEXTAUTH_SECRET);
     dbName = `alga_entra_s9_${randomUUID().replace(/-/g, '').slice(0, 12)}`;
     admin = connectTo('postgres', 2);
     await admin.raw(`CREATE DATABASE "${dbName}"`);
@@ -422,25 +477,71 @@ describe('Entra portal policy, Microsoft sign-in validation, and conflict isolat
     tid?: string;
     signedState?: string;
     setLinkCookieForUserId?: string;
+    connectSsoClientUserId?: string;
   }) {
     state.cookies.clear();
+
+    if (params.connectSsoClientUserId) {
+      // Seed a stale MSP resolution cookie to verify Connect SSO replaces it with a
+      // signed client-portal resolution cookie rather than routing into the internal path.
+      const staleMspCookie = createSignedMspSsoResolutionCookie({
+        provider: 'azure-ad',
+        source: 'tenant',
+        tenantId: params.tenantId,
+        userId: 'stale-msp-user',
+        secret: T014_NEXTAUTH_SECRET,
+      });
+      state.cookies.set(MSP_SSO_RESOLUTION_COOKIE, staleMspCookie.value);
+
+      const previousActor = state.activeActor;
+      const previousTenantId = state.activeTenantId;
+      state.activeTenantId = params.tenantId;
+      state.activeActor = {
+        user_id: params.connectSsoClientUserId,
+        tenant: params.tenantId,
+        email: params.email,
+        user_type: 'client',
+        roles: [],
+      };
+      try {
+        const resolution = await prepareSsoLinkResolutionAction('azure-ad');
+        expect(resolution).toEqual({ success: true });
+      } finally {
+        state.activeActor = previousActor;
+        state.activeTenantId = previousTenantId;
+      }
+
+      expect(state.cookies.get(CLIENT_PORTAL_SSO_RESOLUTION_COOKIE)).toBeTruthy();
+      expect(state.cookies.get(MSP_SSO_RESOLUTION_COOKIE)).toBeUndefined();
+    } else {
+      const portalCookie = createSignedClientPortalSsoResolutionCookie({
+        tenantId: params.tenantId,
+        provider: 'azure-ad',
+        secret: T014_NEXTAUTH_SECRET,
+      });
+      state.cookies.set(CLIENT_PORTAL_SSO_RESOLUTION_COOKIE, portalCookie.value);
+    }
+
     if (params.setLinkCookieForUserId) {
       setSignedLinkCookie(params.setLinkCookieForUserId);
     }
 
-    const profile: Record<string, unknown> = {};
+    const authOptions = await buildAuthOptions();
+    const azureProvider = (authOptions.providers as any[]).find(
+      (provider) => provider?.id === 'azure-ad'
+    );
+    if (!azureProvider || typeof azureProvider.profile !== 'function') {
+      throw new Error('Expected azure-ad provider with profile() callback to be registered');
+    }
+
+    const profile: Record<string, unknown> = { email: params.email };
     if (params.oid) profile.oid = params.oid;
     if (params.tid) profile.tid = params.tid;
 
-    const mapped = await mapOAuthProfileToExtendedUser({
-      provider: 'microsoft',
-      email: params.email,
-      profile,
-      tenantHint: params.tenantId,
-      userTypeHint: 'client',
-    });
+    // Resolve through the real azure-ad provider profile() callback so
+    // getSsoProfileHints('azure-ad') drives userTypeHint + tenantHint.
+    const mapped = await azureProvider.profile(profile);
 
-    const authOptions = await getAuthOptions();
     const signInCallback = authOptions.callbacks?.signIn;
     if (!signInCallback) {
       throw new Error('Expected signIn callback to be defined');
@@ -466,6 +567,7 @@ describe('Entra portal policy, Microsoft sign-in validation, and conflict isolat
   }
 
   afterAll(async () => {
+    vi.unstubAllEnvs();
     if (db) {
       await db.destroy().catch(() => undefined);
     }
@@ -1606,25 +1708,39 @@ describe('Entra portal policy, Microsoft sign-in validation, and conflict isolat
     });
     expect(unboundLinksAfterDenial).toHaveLength(0);
 
-    // 9b. Missing `oid` fails closed in the mapper (and callback redirects to failure, never returns true).
+    // 9b. Missing `oid` fails closed in the mapper (and callback redirects to client-portal signin, never /msp/profile or true).
     const missingOidE2e = await runMicrosoftClientSignInEndToEnd({
       email: unboundEmail,
       tenantId,
       tid: entraTenantId,
+      connectSsoClientUserId: unboundUserId,
+      setLinkCookieForUserId: unboundUserId,
     });
     expect(isOAuthMappingFailure(missingOidE2e.mapped)).toBe(true);
     expect(missingOidE2e.mapped.authFailure?.code).toBe('no_matching_user');
-    expect(missingOidE2e.signInResult).not.toBe(true);
+    expect(missingOidE2e.mapped.authFailure?.userType).toBe('client');
+    expect(typeof missingOidE2e.signInResult).toBe('string');
+    expect(String(missingOidE2e.signInResult)).toContain('/auth/client-portal/signin?');
+    expect(String(missingOidE2e.signInResult)).not.toContain('/msp/profile');
 
-    // 9c. Explicit signed link authorization via LINK_STATE_COOKIE under autoLinkClient: false -> passes mapper AND callback, persists link.
+    // 9c. Explicit Connect SSO signed link authorization via prepareSsoLinkResolutionAction + LINK_STATE_COOKIE
+    //     under autoLinkClient: false -> resolves through azure-ad profile() as client user, passes callback, persists link.
     const unboundSignedLink = await runMicrosoftClientSignInEndToEnd({
       email: unboundEmail,
       tenantId,
       oid: unboundOid,
       tid: entraTenantId,
+      connectSsoClientUserId: unboundUserId,
       setLinkCookieForUserId: unboundUserId,
     });
     expect(isOAuthMappingFailure(unboundSignedLink.mapped)).toBe(false);
+    expect(unboundSignedLink.mapped).toMatchObject({
+      id: unboundUserId,
+      tenant: tenantId,
+      user_type: 'client',
+      clientId: clientA,
+      contactId: unboundContactId,
+    });
     expect(unboundSignedLink.signInResult).toBe(true);
     const unboundLinkAfterSigned = await db('user_auth_accounts')
       .where({ tenant: tenantId, user_id: unboundUserId, provider: 'microsoft' })
@@ -1739,15 +1855,23 @@ describe('Entra portal policy, Microsoft sign-in validation, and conflict isolat
       })
     ).toHaveLength(0);
 
-    // 10b. Unmapped client + autoLinkClient: false + valid signed state link authorization -> allowed and linked.
+    // 10b. Unmapped client + autoLinkClient: false + Connect SSO prepareSsoLinkResolutionAction + valid signed state -> allowed and linked.
     const unmappedSignedAllowed = await runMicrosoftClientSignInEndToEnd({
       email: unmappedEmail,
       tenantId,
       oid: unmappedOid,
       tid: externalEntraTid,
+      connectSsoClientUserId: unmappedUserId,
       signedState: buildSignedLinkState(unmappedUserId),
     });
     expect(isOAuthMappingFailure(unmappedSignedAllowed.mapped)).toBe(false);
+    expect(unmappedSignedAllowed.mapped).toMatchObject({
+      id: unmappedUserId,
+      tenant: tenantId,
+      user_type: 'client',
+      clientId: unmappedClient,
+      contactId: unmappedContactId,
+    });
     expect(unmappedSignedAllowed.signInResult).toBe(true);
     const unmappedSignedLinkRow = await db('user_auth_accounts')
       .where({ tenant: tenantId, user_id: unmappedUserId, provider: 'microsoft' })
