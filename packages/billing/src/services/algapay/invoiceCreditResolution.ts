@@ -4,6 +4,7 @@ import logger from '@alga-psa/core/logger';
 import { resolveCreditDrawdownPolicy } from '@alga-psa/shared/billingClients/billingSettings';
 import { computeBalanceDue } from '../../lib/balanceDue';
 import { getAvailableCredit } from '../../lib/creditBalance';
+import { listUnresolvedStripeCheckoutLinks } from '../accountingSync/invoiceTerminalStatusHandlers';
 import { loadEnterprisePaymentsModule } from '../enterprisePaymentsBridge';
 import { getDirectCollectionPin } from '../invoiceCollectionOwner';
 import { normalizeCoordinationState } from './delegationMutationGuard';
@@ -46,6 +47,16 @@ export async function resolveAlgaPayInvoiceCredit(
       })
       .forUpdate().first();
     if (!command) return;
+
+    // Even when there is no drawdown, uncertain Checkout evidence must keep
+    // the hold before any resolution or handoff to direct collection.
+    const { rows: [paymentTables] } = await trx.raw(
+      "SELECT to_regclass('public.invoice_payment_links') IS NOT NULL AS has_links",
+    );
+    if (paymentTables.has_links &&
+        await listUnresolvedStripeCheckoutLinks(trx, tenant, intent.invoiceId).first('link.link_id')) {
+      throw new Error('Wait for the Stripe Checkout session to close or its payment to post before resolving initial credit.');
+    }
 
     const syncTx = createKnexAlgaPaySyncTx(trx, () => now);
     const updateCommand = syncTx.updateCommand.bind(syncTx, tenant, intent.connectionId, intent.commandId);

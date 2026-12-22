@@ -20,7 +20,7 @@ const authContext = vi.hoisted(() => ({
   userId: '00000000-0000-4000-8000-000000000001',
 }));
 
-const ownershipFault = vi.hoisted(() => ({ enabled: false, enrollment: false }));
+const ownershipFault = vi.hoisted(() => ({ enabled: false, enrollment: false, checkoutOnce: false }));
 
 vi.mock('@alga-psa/db', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@alga-psa/db')>();
@@ -28,7 +28,7 @@ vi.mock('@alga-psa/db', async (importOriginal) => {
     ...actual,
     tenantDb: (...args: Parameters<typeof actual.tenantDb>) => {
       const scoped = actual.tenantDb(...args);
-      if (!ownershipFault.enabled && !ownershipFault.enrollment) return scoped;
+      if (!ownershipFault.enabled && !ownershipFault.enrollment && !ownershipFault.checkoutOnce) return scoped;
       const table = scoped.table.bind(scoped);
       scoped.table = ((name: string) => {
         const query = table(name);
@@ -38,6 +38,10 @@ vi.mock('@alga-psa/db', async (importOriginal) => {
         }
         if (ownershipFault.enrollment && name === 'billing_profile_autopay') {
           return query.whereRaw('unavailable_enrollment_lookup IS NULL');
+        }
+        if (ownershipFault.checkoutOnce && name === 'invoice_payment_links as link') {
+          ownershipFault.checkoutOnce = false;
+          return query.whereRaw('link.unavailable_checkout_lookup IS NULL');
         }
         return query;
       }) as typeof scoped.table;
@@ -2482,6 +2486,194 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
       expect(await service.getOrCreatePaymentLink(invoiceId)).toBeNull();
       expect(directPayment.reserveLink).not.toHaveBeenCalled();
       await expectCheckoutLedger(tenant, invoiceId, paid ? [15_000] : []);
+    });
+
+    it.each([
+      { scenario: 'no credit', status: 'checkout_creating', collectible: 50_000 },
+      { scenario: 'auto-apply disabled', status: 'creating', collectible: 50_000 },
+      { scenario: 'auto-apply disabled after rollback', status: 'expire_pending', collectible: 50_000 },
+      { scenario: 'zero balance', status: 'expire_pending', collectible: 0 },
+      { scenario: 'withdrawn delegation', status: 'completed', collectible: 0 },
+    ])('T022 retains the scheduled Checkout hold with $scenario', async ({ scenario, status, collectible }) => {
+      const { PaymentService } = await import('../../../../ee/server/src/lib/payments/PaymentService');
+      const tenant = await createTenant(db, `T022 ${scenario}`);
+      authContext.tenant = tenant;
+      const { connectionId, remoteConnectionId } = await connectTenant(tenant, {
+        enabledCapabilities: { card: true, autopay: true },
+      });
+      const credit = scenario === 'no credit' ? 0 : 5_000;
+      const { invoiceId, clientId, profileId, creditId } = await seedCreditInvoice(tenant, { profile: true, credit });
+      await seedAutopayAuthorization(tenant, connectionId, clientId, profileId!);
+      await db.transaction((trx) => finalizeInvoiceWithKnex(invoiceId, trx, tenant, null));
+
+      const withdrawn = scenario === 'withdrawn delegation';
+      // With policy off, withdrawal can reach its release path without a drawdown.
+      if (scenario.startsWith('auto-apply disabled') || withdrawn) {
+        await db('default_billing_settings').insert({ tenant, credit_auto_apply_enabled: false });
+      }
+      if (withdrawn) {
+        authContext.userId = await createUser(db, tenant);
+        await expect(withdrawAlgaPayInvoiceDelegationAction({ invoiceId, reason: 'Stop online collection' }))
+          .resolves.toMatchObject({ summary: { state: 'withdrawn' } });
+      }
+      const command = () => db('algapay_command_outbox').where({
+        tenant, operation: ALGAPAY_OPERATION_PAYMENT_REQUEST_PUBLISH,
+      }).first();
+      const delegation = () => db('algapay_invoice_delegations').where({ tenant, invoice_id: invoiceId }).first();
+      const allocations = () => db('credit_allocations').where({ tenant, invoice_id: invoiceId });
+      const payments = () => db('invoice_payments').where({ tenant, invoice_id: invoiceId });
+      const links = () => db('invoice_payment_links').where({ tenant, invoice_id: invoiceId });
+      const intentId = 'pi_t022_held_checkout';
+      const { externalLinkId, link } = await seedCheckout(tenant, invoiceId, status);
+      const { link_id: linkId } = await link();
+      const creating = status === 'creating' || status === 'checkout_creating';
+      await links().update({
+        amount: 50_000,
+        ...(creating ? {
+          external_link_id: `creating:${linkId}`,
+          expires_at: new Date(Date.now() + 3_600_000),
+          metadata: { request: { expires_at: 1, metadata: { psa_checkout_reservation: linkId } } },
+        } : {
+          metadata: {
+            payment_intent: intentId,
+            expire_state: withdrawn ? 'confirmed' : 'awaiting_checkout_outcome',
+          },
+        }),
+      });
+      const providerEvidence: PaymentDetails = {
+        paymentId: intentId, status: 'processing', amount: 50_000, currency: 'USD', createdAt: new Date(),
+        checkout: {
+          sessionId: externalLinkId, url: null, status: 'expired', paymentStatus: 'unpaid',
+          metadata: { tenant_id: tenant, invoice_id: invoiceId, payment_link_id: linkId }, intentStatus: 'processing',
+        },
+      };
+      directPayment.linkStatus.mockResolvedValue(providerEvidence);
+      const settledOutsideCheckout = scenario === 'zero balance';
+      if (settledOutsideCheckout || withdrawn) {
+        // An unrelated completed Stripe payment on this very invoice neither
+        // settles the session nor makes its provider outcome conclusive.
+        await payments().insert({
+          tenant, payment_id: randomUUID(), invoice_id: invoiceId,
+          amount: settledOutsideCheckout ? 50_000 : 1_000, payment_date: host.clock.now(),
+          status: 'completed', payment_method: 'stripe', reference_number: 'pi_other',
+        });
+      }
+
+      const enrollment = withdrawn ? await seedDirectEnrollment(tenant, clientId, profileId!) : null;
+      const attemptId = randomUUID();
+      if (enrollment) {
+        await db('invoice_autopay_attempts').insert({
+          tenant, invoice_id: invoiceId, attempt_id: attemptId, billing_profile_id: profileId,
+          payment_method_id: enrollment.paymentMethodId, attempt_number: 1, status: 'scheduled',
+          scheduled_for: new Date(), amount: 49_000, currency: 'USD', provider_type: 'stripe', idempotency_key: attemptId,
+        });
+      } else {
+        await db('payment_provider_configs').insert({ tenant, provider_type: 'stripe', is_enabled: true });
+      }
+      const service = await PaymentService.create(tenant);
+      const engine = makeEngine();
+      const syncDue = async () => {
+        host.clock.advance(60_001);
+        await engine.runTenantSync(tenant);
+      };
+      if (scenario.endsWith('rollback')) featureFlags.setOverride(ALGAPAY_FEATURE_FLAG, false);
+      // One case deliberately keeps the CE worker bridge unavailable while
+      // the shared DB can still see durable Stripe evidence.
+      if (credit) vi.stubEnv('EDITION', 'enterprise');
+
+      for (let retry = 0; retry < 2; retry++) {
+        await syncDue();
+        expect(await command()).toMatchObject({
+          status: 'held_for_credit', attempt_count: 0, last_error_code: 'automatic_credit_resolution_failed',
+        });
+        expect((await command()).payload).not.toHaveProperty('amount');
+        expect(new Date((await command()).next_attempt_at).getTime()).toBeGreaterThan(host.clock.now().getTime());
+        const { coordination_state: coordination, pending_amount_minor: pendingAmount } = await delegation();
+        expect(coordination?.initial_credit_resolved).toBeUndefined();
+        expect(coordination?.initial_credit_released_to_direct).toBeUndefined();
+        expect(pendingAmount).toBeNull();
+        expect(await allocations()).toHaveLength(0);
+        if (credit) {
+          expect(Number((await db('credit_tracking').where({ tenant, credit_id: creditId }).first()).remaining_amount))
+            .toBe(credit);
+        }
+        expect(await service.getOrCreatePaymentLink(invoiceId)).toBeNull();
+        if (enrollment) {
+          await expect(enrollment.autopay.executeAttempt(attemptId)).rejects.toThrow(/credit resolution/);
+        }
+        expect(await readRequests(remoteConnectionId)).toHaveLength(0);
+        expect(await db('algapay_attempt_reservations').where({ tenant })).toHaveLength(0);
+        expect(await db('algapay_command_outbox').where({ tenant }).where('operation', 'like', 'confirmation.%'))
+          .toHaveLength(0);
+        expect(directPayment.createLink).not.toHaveBeenCalled();
+        expect(directPayment.reserveLink).not.toHaveBeenCalled();
+        expect(directPayment.charge).not.toHaveBeenCalled();
+      }
+
+      if (creating) {
+        vi.stubEnv('EDITION', 'enterprise');
+        await links().update({ expires_at: new Date(0) });
+        directPayment.reserveLink.mockResolvedValueOnce({
+          id: externalLinkId, status: 'expired', payment_status: 'unpaid',
+        });
+      } else if (withdrawn) {
+        await postCheckout(tenant, invoiceId, externalLinkId, intentId, 15_000);
+      } else {
+        directPayment.linkStatus.mockResolvedValue({
+          ...providerEvidence, status: 'cancelled',
+          checkout: { ...providerEvidence.checkout!, intentStatus: 'canceled' },
+        });
+      }
+
+      await syncDue();
+      await syncDue();
+      expect(await link()).toMatchObject({ status: withdrawn ? 'completed' : 'expired' });
+      expect(await delegation()).toMatchObject({ coordination_state: { initial_credit_resolved: true } });
+      expect((await delegation()).coordination_state.initial_credit_released_to_direct).toBeUndefined();
+      expect((await readRequests(remoteConnectionId)).map((request) => request.amount_remaining))
+        .toEqual(collectible ? [collectible] : []);
+      expect(await allocations()).toHaveLength(0);
+      if (credit) {
+        expect(Number((await db('credit_tracking').where({ tenant, credit_id: creditId }).first()).remaining_amount))
+          .toBe(credit);
+      }
+      expect(directPayment.reserveLink).toHaveBeenCalledTimes(creating ? 1 : 0);
+      if (creating) {
+        expect(directPayment.reserveLink).toHaveBeenCalledWith(expect.anything(), linkId, true);
+      }
+      expect(directPayment.createLink).not.toHaveBeenCalled();
+      expect(directPayment.charge).not.toHaveBeenCalled();
+    });
+
+    it('T022 defers a failed Checkout evidence lookup and recovers other invoices in the same sync', async () => {
+      const tenant = await createTenant(db, 'T022 Checkout lookup failure');
+      const { remoteConnectionId } = await connectTenant(tenant);
+      const blocked = await seedCreditInvoice(tenant, { credit: 0 });
+      const ready = await seedCreditInvoice(tenant, { credit: 0 });
+      for (const { invoiceId } of [blocked, ready]) {
+        await db.transaction((trx) => finalizeInvoiceWithKnex(invoiceId, trx, tenant, null));
+      }
+      const commands = () => db('algapay_command_outbox').where({
+        tenant, operation: ALGAPAY_OPERATION_PAYMENT_REQUEST_PUBLISH,
+      });
+      await commands().whereRaw("payload->>'invoice_id' = ?", [blocked.invoiceId])
+        .update({ next_attempt_at: new Date(0) });
+      const engine = makeEngine();
+      ownershipFault.checkoutOnce = true;
+      try {
+        await engine.runTenantSync(tenant);
+      } finally {
+        ownershipFault.checkoutOnce = false;
+      }
+      const held = await commands().whereRaw("payload->>'invoice_id' = ?", [blocked.invoiceId]).first();
+      expect(held).toMatchObject({ status: 'held_for_credit', last_error_code: 'automatic_credit_resolution_failed' });
+      expect(held.payload).not.toHaveProperty('amount');
+      expect(await readRequests(remoteConnectionId)).toEqual([expect.objectContaining({ amount: 50_000 })]);
+
+      host.clock.advance(60_001);
+      await engine.runTenantSync(tenant);
+      expect((await readRequests(remoteConnectionId)).map((request) => request.amount_remaining))
+        .toEqual([50_000, 50_000]);
     });
 
     it.each(['definitive closure', 'confirmed posting'])('T022 holds credit behind gross Checkout until %s', async (outcome) => {
