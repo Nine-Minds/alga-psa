@@ -167,6 +167,9 @@ export async function POST(request: Request) {
       );
 
       const prepared = await withTransaction(knex, async (trx) => {
+        if (await tenantDb(trx, user.tenant).table('tenants').where({ suspended_reason: 'amp_tenant_import' }).first('tenant')) {
+          throw new Error('TENANT_IMPORT_ACTIVE');
+        }
         // Serialize reservation lookup + creation. Without this lock, two
         // byte-identical first uploads can both observe no identity row and
         // race to reserve artifacts before the unique index chooses a winner.

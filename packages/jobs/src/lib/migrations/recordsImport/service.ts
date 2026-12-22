@@ -29,7 +29,7 @@ const ACTIVE_STATES = ['uploaded', 'converting', 'inspecting', 'ready', 'queued'
 const IDLE_STATES = ['uploaded', 'ready', 'queued'];
 
 export class RecordsImportRequestError extends Error {
-  constructor(readonly code: 'permission' | 'not_found' | 'already_running', message: string) {
+  constructor(readonly code: 'permission' | 'not_found' | 'already_running' | 'tenant_import_active', message: string) {
     super(message);
     this.name = 'RecordsImportRequestError';
   }
@@ -60,6 +60,9 @@ export async function createRecordsImport(
   const migrationJobId = await withTransaction(knex, async (trx) => {
     const db = tenantDb(trx, tenant);
     await trx.raw('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', [`records-import:${tenant}:${user.user_id}:${profile.recordType}`]);
+    if (await db.table('tenants').where({ suspended_reason: 'amp_tenant_import' }).first('tenant')) {
+      throw new RecordsImportRequestError('tenant_import_active', 'A full import into this workspace is not finished.');
+    }
     const file = await db.table('external_files')
       .where({ file_id: input.fileId, uploaded_by_id: user.user_id, is_deleted: false })
       .whereRaw("metadata ->> 'recordsImport' = 'true'")
