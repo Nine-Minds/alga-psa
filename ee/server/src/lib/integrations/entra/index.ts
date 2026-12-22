@@ -59,3 +59,79 @@ export type {
   ReadClientLicenseHoldersInput,
   ReadDirectoryLicenseHoldersInput,
 } from './projection';
+
+export {
+  ENTRA_OWNERSHIP_CONFLICT_REASON,
+  ENTRA_OWNERSHIP_RESOLVED_ACTION,
+  ENTRA_EXCLUDED_CONTACT_RETAINED_REASON,
+  ENTRA_EXCLUDED_CONTACT_DISCREPANCY_RESOLVED_ACTION,
+  queueExcludedContactRetainedDiscrepancyWithDb,
+  clearExcludedContactRetainedDiscrepanciesWithDb,
+} from './reconciliationQueueService';
+
+export type {
+  QueueExcludedContactRetainedDiscrepancyInput,
+  ClearExcludedContactRetainedDiscrepanciesInput,
+} from './reconciliationQueueService';
+
+export {
+  ENTRA_SYNC_MANAGED_INACTIVE_REASONS,
+  isEntraSyncManagedInactiveReason,
+  recordEntraContactLinkTransition,
+  findPriorVerifiedContactInClientFromHistory,
+} from './sync/contactTransitionHistory';
+
+export type {
+  EntraContactLinkTransitionKind,
+  EntraSyncManagedInactiveReason,
+  RecordEntraContactLinkTransitionInput,
+  PriorClientContactHistoryMatch,
+} from './sync/contactTransitionHistory';
+
+export {
+  executeEntraContactTransfer,
+  executeEntraContactTransferWithDb,
+  previewEntraContactTransferDestination,
+  previewEntraContactTransferDestinationWithDb,
+} from './sync/contactTransferCommand';
+
+export type {
+  ExecuteEntraContactTransferInput,
+  ExecuteEntraContactTransferResult,
+  EntraContactTransferAppliedResult,
+  EntraContactTransferAmbiguousResult,
+} from './sync/contactTransferCommand';
+
+export {
+  applyEntraContactExclusion,
+  applyEntraContactExclusionWithDb,
+  applyEntraContactDeparture,
+  applyEntraContactDepartureWithDb,
+  applyEntraContactReturn,
+  applyEntraContactReturnWithDb,
+  previewEntraContactReturn,
+  previewEntraContactReturnWithDb,
+  reconcilePlannedDirectoryTransfers,
+  reconcilePlannedDirectoryTransfersWithDb,
+  clearResolvedExcludedDiscrepanciesForPlanWithDb,
+} from './sync/contactLifecycleTransitions';
+
+export type {
+  ApplyEntraContactExclusionInput,
+  ApplyEntraContactExclusionResult,
+  ApplyEntraContactDepartureInput,
+  ApplyEntraContactDepartureResult,
+  ApplyEntraContactReturnInput,
+  ApplyEntraContactReturnResult,
+  DirectoryClientTransferContribution,
+  ReconcilePlannedDirectoryTransfersResult,
+} from './sync/contactLifecycleTransitions';
+
+export type {
+  EntraSyncTransferTransition,
+  EntraSyncReturnTransition,
+  EntraSyncExclusionTransition,
+  EntraSyncDepartureTransition,
+  EntraDirectorySyncPlan,
+  EntraClientSyncPlanSlice,
+} from './sync/syncPlanner';

@@ -1,0 +1,1176 @@
+/**
+ * PostgreSQL integration tests for Slice S7 ("Moves, exclusions, leavers, and returns
+ * reconcile contacts per client"):
+ *   Covers plan pl-f9418610 features F025, F026, F027, F028 and test T012 on an isolated
+ *   throwaway PostgreSQL database with full CE + EE migrations (including S7).
+ *   Also verifies S7 migration up + down + up cleanliness and two-PSA-tenant isolation.
+ *   Never touches or resets the shared dev database.
+ */
+
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import knexFactory, { type Knex } from 'knex';
+import fs from 'node:fs';
+import fsp from 'node:fs/promises';
+import path from 'node:path';
+import { randomUUID } from 'node:crypto';
+import { createRequire } from 'node:module';
+import { config as loadDotEnv } from 'dotenv';
+
+const state = vi.hoisted(() => ({
+  conn: null as unknown as Knex,
+  activeSnapshot: null as any,
+}));
+
+vi.mock('@/lib/db', () => ({
+  createTenantKnex: async () => ({ knex: state.conn }),
+  runWithTenant: async (_tenant: string, fn: () => Promise<unknown>) => fn(),
+}));
+
+vi.mock('@ee/lib/db', () => ({
+  createTenantKnex: async () => ({ knex: state.conn }),
+  runWithTenant: async (_tenant: string, fn: () => Promise<unknown>) => fn(),
+}));
+
+vi.mock('@ee/lib/integrations/entra/providers', () => ({
+  getEntraProviderAdapter: () => ({
+    connectionType: 'direct',
+    collectDirectorySnapshot: async () => state.activeSnapshot,
+    listSecurityGroupMemberIds: async () => new Set<string>(),
+  }),
+}));
+
+import { ContactModel } from '@alga-psa/shared/models/contactModel';
+import { upsertEntraContactLinkActive } from '@ee/lib/integrations/entra/sync/contactLinkRepository';
+import { executeEntraContactTransferWithDb } from '@ee/lib/integrations/entra/sync/contactTransferCommand';
+import {
+  clearResolvedExcludedDiscrepanciesForPlanWithDb,
+  reconcilePlannedDirectoryTransfersWithDb,
+} from '@ee/lib/integrations/entra/sync/contactLifecycleTransitions';
+import {
+  planManagedDirectorySyncWithDb,
+  reconcilePlannedDirectoryConflictsWithDb,
+} from '@ee/lib/integrations/entra/sync/syncPlanner';
+import { executeEntraSync } from '@ee/lib/integrations/entra/sync/syncEngine';
+import { runEntraPreflight } from '@ee/lib/integrations/entra/sync/preflightService';
+import {
+  ENTRA_EXCLUDED_CONTACT_DISCREPANCY_RESOLVED_ACTION,
+  ENTRA_EXCLUDED_CONTACT_RETAINED_REASON,
+} from '@ee/lib/integrations/entra/reconciliationQueueService';
+import type {
+  EntraDirectorySnapshot,
+  EntraDirectorySnapshotUser,
+} from '@ee/lib/integrations/entra/snapshot/types';
+
+const require = createRequire(import.meta.url);
+const repoRoot = fs.existsSync(path.resolve(process.cwd(), 'server'))
+  ? process.cwd()
+  : path.resolve(process.cwd(), '..', '..');
+
+loadDotEnv({ path: path.join(repoRoot, 'server', '.env.local'), override: false });
+
+function readPostgresPassword(): string {
+  const composeSecret = process.env.POSTGRES_PASSWORD_FILE?.startsWith('/run/secrets/')
+    ? path.resolve(repoRoot, 'secrets', process.env.POSTGRES_PASSWORD_FILE.split('/').at(-1)!)
+    : undefined;
+  const configured = process.env.DB_PASSWORD_ADMIN;
+  const secretPath = configured?.startsWith('/run/secrets/')
+    ? path.resolve(repoRoot, 'secrets', configured.split('/').at(-1)!)
+    : configured;
+  const configuredFile = secretPath?.startsWith('/') ? secretPath : undefined;
+  const candidates = [
+    composeSecret,
+    path.join(repoRoot, 'secrets', 'postgres_password'),
+    configuredFile,
+  ].filter(Boolean) as string[];
+  for (const candidate of candidates) {
+    try {
+      return fs.readFileSync(candidate, 'utf8').trim();
+    } catch {
+      /* try next fallback */
+    }
+  }
+  if (configured && !configured.startsWith('/')) {
+    return configured;
+  }
+  return 'postpass123';
+}
+
+const POSTGRES_PORT = Number(process.env.DB_PORT_ADMIN || process.env.DB_PORT || '5432');
+
+function connectTo(database: string, maxPool = 6): Knex {
+  return knexFactory({
+    client: 'pg',
+    connection: {
+      host: process.env.DB_HOST || '127.0.0.1',
+      port: POSTGRES_PORT,
+      user: process.env.DB_USER_ADMIN || 'postgres',
+      password: readPostgresPassword(),
+      database,
+    },
+    pool: { min: 1, max: maxPool },
+  });
+}
+
+class OverlayMigrationSource {
+  private readonly directories: string[];
+
+  constructor(directories: string[]) {
+    this.directories = directories;
+  }
+
+  async getMigrations(loadExtensions?: string[]): Promise<string[]> {
+    const exts = loadExtensions && loadExtensions.length > 0 ? loadExtensions : ['.cjs', '.js'];
+    const extSet = new Set(exts.map((e) => (e.startsWith('.') ? e : `.${e}`)));
+    const byName = new Map<string, string>();
+    for (const directory of this.directories) {
+      const files = await fsp.readdir(directory).catch(() => [] as string[]);
+      for (const file of files) {
+        if (extSet.has(path.extname(file))) {
+          byName.set(file, path.join(directory, file));
+        }
+      }
+    }
+    return [...byName.values()].sort((a, b) =>
+      path.basename(a).localeCompare(path.basename(b))
+    );
+  }
+
+  getMigrationName(migration: string): string {
+    return path.basename(migration);
+  }
+
+  getMigration(migration: string): unknown {
+    return require(migration);
+  }
+}
+
+function buildSnapshotUser(
+  entraTenantId: string,
+  entraObjectId: string,
+  email: string,
+  overrides: Partial<EntraDirectorySnapshotUser> = {}
+): EntraDirectorySnapshotUser {
+  return {
+    entraTenantId,
+    entraObjectId,
+    userPrincipalName: email,
+    email,
+    displayName: overrides.displayName ?? `User ${entraObjectId}`,
+    givenName: 'Test',
+    surname: 'User',
+    accountEnabled: true,
+    userType: 'Member',
+    assignedLicenseCount: 1,
+    jobTitle: 'Engineer',
+    mobilePhone: null,
+    businessPhones: [],
+    department: null,
+    companyName: null,
+    assignedLicenseSkuIds: ['sku-e3'],
+    directoryStatus: 'active',
+    completeness: { status: 'complete' },
+    raw: {},
+    ...overrides,
+  };
+}
+
+function buildSnapshot(
+  managedTenantId: string,
+  entraTenantId: string,
+  users: EntraDirectorySnapshotUser[],
+  overrides: Partial<EntraDirectorySnapshot> = {}
+): EntraDirectorySnapshot {
+  return {
+    snapshotId: `snap-${randomUUID().slice(0, 8)}`,
+    revision: `snap_v1_${randomUUID().slice(0, 8)}`,
+    collectedAt: new Date().toISOString(),
+    entraTenantId,
+    managedTenantId,
+    connectionType: 'direct',
+    readMode: 'full',
+    membershipMode: 'transitive',
+    deltaLink: null,
+    priorSnapshotRevision: null,
+    requestedGroupIds: [],
+    users: {
+      status: 'complete',
+      pages: 1,
+      reasons: [],
+      items: users,
+    },
+    groups: { status: 'not_requested', groups: [], pages: 0 },
+    groupMemberships: {},
+    sharedMailboxes: { status: 'known', mailboxObjectIds: [] },
+    complete: true,
+    incompleteReasons: [],
+    freshReadIdentityIds: [],
+    ...overrides,
+  };
+}
+
+describe('Entra contact lifecycle transitions: transfers, exclusions, departures, returns (S7 — T012, F025–F028)', () => {
+  const HOOK_TIMEOUT = 180_000;
+
+  let admin: Knex;
+  let db: Knex;
+  let dbName: string;
+
+  beforeAll(async () => {
+    dbName = `alga_entra_s7_${randomUUID().replace(/-/g, '').slice(0, 12)}`;
+    admin = connectTo('postgres', 2);
+    await admin.raw(`CREATE DATABASE "${dbName}"`);
+
+    db = connectTo(dbName, 8);
+    state.conn = db;
+
+    const migrationSource = new OverlayMigrationSource([
+      path.join(repoRoot, 'server', 'migrations'),
+      path.join(repoRoot, 'ee', 'server', 'migrations'),
+    ]);
+    await db.migrate.latest({ migrationSource: migrationSource as any });
+  }, HOOK_TIMEOUT);
+
+  afterAll(async () => {
+    if (db) {
+      await db.destroy().catch(() => undefined);
+    }
+    if (admin && dbName) {
+      await admin
+        .raw(
+          `SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = ? AND pid <> pg_backend_pid()`,
+          [dbName]
+        )
+        .catch(() => undefined);
+      await admin.raw(`DROP DATABASE IF EXISTS "${dbName}"`).catch(() => undefined);
+      await admin.destroy().catch(() => undefined);
+    }
+  }, HOOK_TIMEOUT);
+
+  async function seedTwoClientSharedDirectory(options?: {
+    entraTenantId?: string;
+    tenantDeactivateDefault?: boolean;
+    clientADeactivateOverride?: boolean | null;
+    clientBDeactivateOverride?: boolean | null;
+    fieldSyncConfig?: Record<string, unknown>;
+  }) {
+    const tenantId = randomUUID();
+    const managedTenantId = randomUUID();
+    const entraTenantId = options?.entraTenantId ?? `entra-s7-${randomUUID().slice(0, 8)}`;
+    const clientA = randomUUID();
+    const clientB = randomUUID();
+    const mappingA = randomUUID();
+    const mappingB = randomUUID();
+    const connectionId = randomUUID();
+
+    await db('tenants').insert({
+      tenant: tenantId,
+      client_name: `S7 MSP ${tenantId.slice(0, 6)}`,
+      email: `${tenantId}@s7.test`,
+    });
+    await db('clients').insert([
+      { tenant: tenantId, client_id: clientA, client_name: 'Client Alpha' },
+      { tenant: tenantId, client_id: clientB, client_name: 'Client Beta' },
+    ]);
+    await db('entra_partner_connections').insert({
+      tenant: tenantId,
+      connection_id: connectionId,
+      connection_type: 'direct',
+      status: 'connected',
+      is_active: true,
+    });
+    await db('entra_managed_tenants').insert({
+      tenant: tenantId,
+      managed_tenant_id: managedTenantId,
+      entra_tenant_id: entraTenantId,
+      display_name: 'Shared Corp S7',
+    });
+    await db('entra_sync_settings').insert({
+      tenant: tenantId,
+      settings_id: randomUUID(),
+      sync_enabled: true,
+      sync_interval_minutes: 1440,
+      field_sync_config: JSON.stringify(
+        options?.fieldSyncConfig ?? { email: true, displayName: false, role: false }
+      ),
+      user_filter_config: JSON.stringify({
+        memberUsersOnly: true,
+        deactivateExcludedContacts: options?.tenantDeactivateDefault ?? true,
+      }),
+    });
+    await db('entra_client_tenant_mappings').insert([
+      {
+        tenant: tenantId,
+        mapping_id: mappingA,
+        managed_tenant_id: managedTenantId,
+        client_id: clientA,
+        mapping_state: 'mapped',
+        is_active: true,
+        revision: 1,
+        partition_criteria: JSON.stringify({
+          version: 1,
+          groupIds: ['grp-a'],
+          emailDomains: [],
+          upnSuffixes: [],
+          departments: [],
+          companyNames: [],
+        }),
+        deactivate_excluded_contacts:
+          options?.clientADeactivateOverride === undefined
+            ? null
+            : options.clientADeactivateOverride,
+      },
+      {
+        tenant: tenantId,
+        mapping_id: mappingB,
+        managed_tenant_id: managedTenantId,
+        client_id: clientB,
+        mapping_state: 'mapped',
+        is_active: true,
+        revision: 1,
+        partition_criteria: JSON.stringify({
+          version: 1,
+          groupIds: ['grp-b'],
+          emailDomains: [],
+          upnSuffixes: [],
+          departments: [],
+          companyNames: [],
+        }),
+        deactivate_excluded_contacts:
+          options?.clientBDeactivateOverride === undefined
+            ? null
+            : options.clientBDeactivateOverride,
+      },
+    ]);
+
+    return { tenantId, managedTenantId, entraTenantId, clientA, clientB, mappingA, mappingB };
+  }
+
+  async function runDirectorySync(params: {
+    tenantId: string;
+    managedTenantId: string;
+    snapshot: EntraDirectorySnapshot;
+    dryRun?: boolean;
+  }) {
+    const dryRun = Boolean(params.dryRun);
+    const planned = await planManagedDirectorySyncWithDb(db, {
+      tenantId: params.tenantId,
+      managedTenantId: params.managedTenantId,
+      snapshot: params.snapshot,
+    });
+    if (!planned) {
+      throw new Error('Expected planned managed directory sync');
+    }
+
+    const conflicts = await reconcilePlannedDirectoryConflictsWithDb(db, planned.plan, {
+      dryRun,
+    });
+    const transfers = await reconcilePlannedDirectoryTransfersWithDb(db, planned.plan, {
+      dryRun,
+      fieldSyncConfig: planned.context.fieldSyncConfig,
+    });
+    await clearResolvedExcludedDiscrepanciesForPlanWithDb(db, planned.plan, { dryRun });
+
+    const resultsByClient: Record<string, Awaited<ReturnType<typeof executeEntraSync>>> = {};
+    for (const slice of planned.plan.clientSlices) {
+      resultsByClient[slice.mapping.clientId] = await executeEntraSync({
+        tenantId: params.tenantId,
+        clientId: slice.mapping.clientId,
+        managedTenantId: params.managedTenantId,
+        mappingId: slice.mapping.mappingId,
+        expectedMappingRevision: slice.mapping.revision,
+        users: slice.users,
+        returnTransitions: slice.returnTransitions,
+        exclusionTransitions: slice.exclusionTransitions,
+        departureTransitions: slice.departureTransitions,
+        transfersIn: dryRun ? slice.transfersIn : [],
+        transfersOut: dryRun ? slice.transfersOut : [],
+        snapshotId: planned.plan.snapshotId,
+        snapshotRevision: planned.plan.snapshotRevision,
+        fieldSyncConfig: planned.context.fieldSyncConfig,
+        dryRun,
+        disabledIdentities: slice.disabledIdentities,
+        deletedIdentities: slice.deletedIdentities,
+        excludedIdentities: slice.excludedIdentities,
+        deactivateExcludedContacts: slice.deactivateExcludedContacts,
+        heldConflicts: slice.heldConflicts,
+        deferredIdentities: slice.deferredIdentities,
+        enabledSourceUserCount: planned.plan.enabledSourceUserCount,
+        directoryEligibleUserCount: planned.plan.directoryEligibleUserCount,
+        entraTenantId: planned.plan.entraTenantId,
+      });
+    }
+
+    return { planned, conflicts, transfers, resultsByClient };
+  }
+
+  it('S7 migration verifies clean down + up round-trip and required schema/indexes', async () => {
+    const s7Migration = require(
+      path.join(repoRoot, 'ee', 'server', 'migrations', '20261222120000_create_entra_contact_link_transitions.cjs')
+    );
+
+    expect(await db.schema.hasTable('entra_contact_link_transitions')).toBe(true);
+    await s7Migration.down(db);
+    expect(await db.schema.hasTable('entra_contact_link_transitions')).toBe(false);
+    await s7Migration.up(db);
+    expect(await db.schema.hasTable('entra_contact_link_transitions')).toBe(true);
+    // Idempotent second up run succeeds cleanly.
+    await s7Migration.up(db);
+
+    const idxResult = await db.raw(`
+      SELECT indexname, indexdef
+      FROM pg_indexes
+      WHERE schemaname = 'public'
+        AND indexname IN (
+          'idx_entra_contact_link_transitions_identity',
+          'ux_entra_reconciliation_queue_open_excluded_retained'
+        )
+      ORDER BY indexname
+    `);
+    expect(idxResult.rows).toHaveLength(2);
+    expect(String(idxResult.rows[0].indexdef)).toContain('(tenant, entra_tenant_id, entra_object_id');
+    expect(String(idxResult.rows[1].indexdef)).toContain('(tenant, client_id, entra_tenant_id, entra_object_id)');
+    expect(String(idxResult.rows[1].indexdef)).toContain("'excluded_contact_retained'");
+  }, HOOK_TIMEOUT);
+
+  it('T012 / F025: A->B transfer with inherited true vs explicit false preserves A history/tickets, updates sole canonical link, records transition history, and leaves unrelated links untouched', async () => {
+    // Seed Client A inheriting tenant default (true) and Client B with explicit false.
+    const env = await seedTwoClientSharedDirectory({
+      tenantDeactivateDefault: true,
+      clientADeactivateOverride: null, // inherits true
+      clientBDeactivateOverride: false, // explicit false
+    });
+
+    const aliceUser = buildSnapshotUser(env.entraTenantId, 'obj-alice', 'alice@shared.test', {
+      displayName: 'Alice Move',
+    });
+    const bobUser = buildSnapshotUser(env.entraTenantId, 'obj-bob', 'bob@shared.test', {
+      displayName: 'Bob Move',
+    });
+    const steadyUser = buildSnapshotUser(env.entraTenantId, 'obj-steady', 'steady@shared.test', {
+      displayName: 'Steady Unrelated',
+    });
+
+    // Initial sync: Alice & Steady in A, Bob in B.
+    const initSnapshot = buildSnapshot(env.managedTenantId, env.entraTenantId, [aliceUser, bobUser, steadyUser], {
+      requestedGroupIds: ['grp-a', 'grp-b'],
+      groupMemberships: {
+        'grp-a': { status: 'known', groupId: 'grp-a', memberObjectIds: ['obj-alice', 'obj-steady'], pages: 1 },
+        'grp-b': { status: 'known', groupId: 'grp-b', memberObjectIds: ['obj-bob'], pages: 1 },
+      },
+    });
+    await runDirectorySync({ tenantId: env.tenantId, managedTenantId: env.managedTenantId, snapshot: initSnapshot });
+
+    const aliceContactA = await db('contacts').where({ tenant: env.tenantId, client_id: env.clientA, email: 'alice@shared.test' }).first();
+    const bobContactB = await db('contacts').where({ tenant: env.tenantId, client_id: env.clientB, email: 'bob@shared.test' }).first();
+    const steadyLinkBefore = await db('entra_contact_links').where({ tenant: env.tenantId, entra_object_id: 'obj-steady' }).first();
+    expect(aliceContactA).toBeDefined();
+    expect(bobContactB).toBeDefined();
+
+    // Attach a ticket to Alice's Client A contact to prove ticket history stays with Client A!
+    const ticketId = randomUUID();
+    await db('tickets').insert({
+      tenant: env.tenantId,
+      ticket_id: ticketId,
+      ticket_number: `TKT-${randomUUID().slice(0, 6)}`,
+      title: 'Alice Client A Ticket',
+      client_id: env.clientA,
+      contact_name_id: aliceContactA.contact_name_id,
+    });
+
+    // Dry-run preview of move: Alice A->B (inherited true), Bob B->A (explicit false) -> ZERO writes!
+    const moveSnapshot = buildSnapshot(env.managedTenantId, env.entraTenantId, [aliceUser, bobUser, steadyUser], {
+      requestedGroupIds: ['grp-a', 'grp-b'],
+      groupMemberships: {
+        'grp-a': { status: 'known', groupId: 'grp-a', memberObjectIds: ['obj-bob', 'obj-steady'], pages: 1 },
+        'grp-b': { status: 'known', groupId: 'grp-b', memberObjectIds: ['obj-alice'], pages: 1 },
+      },
+    });
+    state.activeSnapshot = moveSnapshot;
+
+    const snapshotTables = async () => ({
+      contacts: await db('contacts').where({ tenant: env.tenantId }).orderBy('contact_name_id'),
+      links: await db('entra_contact_links').where({ tenant: env.tenantId }).orderBy('link_id'),
+      transitions: await db('entra_contact_link_transitions').where({ tenant: env.tenantId }).orderBy('transition_id'),
+      queue: await db('entra_contact_reconciliation_queue').where({ tenant: env.tenantId }).orderBy('queue_item_id'),
+    });
+    const beforeDryRun = await snapshotTables();
+    const preflightA = await runEntraPreflight({ tenantId: env.tenantId, managedTenantId: env.managedTenantId, clientId: env.clientA });
+    const preflightB = await runEntraPreflight({ tenantId: env.tenantId, managedTenantId: env.managedTenantId, clientId: env.clientB });
+    expect(preflightA.counters.inactivated).toBe(1); // Alice leaves A (inherited true)
+    expect(preflightA.counters.created).toBe(1); // Bob enters A
+    expect(preflightB.counters.inactivated).toBe(0); // Bob leaves B (explicit false -> NOT inactivated!)
+    expect(preflightB.counters.created).toBe(1); // Alice enters B
+    expect(await snapshotTables()).toEqual(beforeDryRun);
+
+    // Execute REAL transfer run.
+    const moveRun = await runDirectorySync({
+      tenantId: env.tenantId,
+      managedTenantId: env.managedTenantId,
+      snapshot: moveSnapshot,
+    });
+    expect(moveRun.transfers.applied).toBe(2);
+    expect(moveRun.transfers.failed).toBe(0);
+
+    // Verify Alice: A contact marked inactive (inherited true, reason transferred_out), B contact created active, sole canonical link points to B!
+    const aliceAAfter = await db('contacts').where({ tenant: env.tenantId, contact_name_id: aliceContactA.contact_name_id }).first();
+    expect(aliceAAfter).toMatchObject({
+      client_id: env.clientA,
+      is_inactive: true,
+      entra_sync_status: 'inactive',
+      entra_sync_status_reason: 'transferred_out',
+    });
+    const aliceBAfter = await db('contacts').where({ tenant: env.tenantId, client_id: env.clientB, email: 'alice@shared.test' }).first();
+    expect(aliceBAfter).toMatchObject({ client_id: env.clientB, is_inactive: false });
+
+    const aliceLinks = await db('entra_contact_links').where({ tenant: env.tenantId, entra_object_id: 'obj-alice' });
+    expect(aliceLinks).toHaveLength(1);
+    expect(aliceLinks[0]).toMatchObject({
+      client_id: env.clientB,
+      contact_name_id: aliceBAfter.contact_name_id,
+      is_active: true,
+      link_status: 'active',
+    });
+
+    // Ticket in Client A remains untouched and bound to Alice's Client A contact!
+    const ticketAfter = await db('tickets').where({ tenant: env.tenantId, ticket_id: ticketId }).first();
+    expect(ticketAfter).toMatchObject({
+      client_id: env.clientA,
+      contact_name_id: aliceContactA.contact_name_id,
+    });
+
+    // Verify Bob: B contact stayed ACTIVE (explicit false on B!), A contact created active, sole canonical link points to A!
+    const bobBAfter = await db('contacts').where({ tenant: env.tenantId, contact_name_id: bobContactB.contact_name_id }).first();
+    expect(bobBAfter).toMatchObject({ client_id: env.clientB, is_inactive: false });
+    const bobAAfter = await db('contacts').where({ tenant: env.tenantId, client_id: env.clientA, email: 'bob@shared.test' }).first();
+    expect(bobAAfter).toMatchObject({ client_id: env.clientA, is_inactive: false });
+
+    const bobLinks = await db('entra_contact_links').where({ tenant: env.tenantId, entra_object_id: 'obj-bob' });
+    expect(bobLinks).toHaveLength(1);
+    expect(bobLinks[0]).toMatchObject({
+      client_id: env.clientA,
+      contact_name_id: bobAAfter.contact_name_id,
+      is_active: true,
+      link_status: 'active',
+    });
+
+    // Verify additive transition history recorded both transfers with accurate source_deactivated flags.
+    const transitions = await db('entra_contact_link_transitions')
+      .where({ tenant: env.tenantId })
+      .orderBy('entra_object_id');
+    expect(transitions).toHaveLength(2);
+    expect(transitions.find((t: any) => t.entra_object_id === 'obj-alice')).toMatchObject({
+      transition_kind: 'transfer',
+      from_client_id: env.clientA,
+      from_contact_name_id: aliceContactA.contact_name_id,
+      to_client_id: env.clientB,
+      to_contact_name_id: aliceBAfter.contact_name_id,
+      source_deactivated: true,
+      discrepancy_surfaced: false,
+    });
+    expect(transitions.find((t: any) => t.entra_object_id === 'obj-bob')).toMatchObject({
+      transition_kind: 'transfer',
+      from_client_id: env.clientB,
+      from_contact_name_id: bobContactB.contact_name_id,
+      to_client_id: env.clientA,
+      to_contact_name_id: bobAAfter.contact_name_id,
+      source_deactivated: false,
+      discrepancy_surfaced: false,
+    });
+
+    // Unrelated Steady link untouched.
+    const steadyLinkAfter = await db('entra_contact_links').where({ tenant: env.tenantId, entra_object_id: 'obj-steady' }).first();
+    expect(steadyLinkAfter).toMatchObject({
+      link_id: steadyLinkBefore.link_id,
+      client_id: env.clientA,
+      contact_name_id: steadyLinkBefore.contact_name_id,
+      is_active: true,
+    });
+  }, HOOK_TIMEOUT);
+
+  it('T012 / F026: confirmed unmatched exclusions honor prior mapping inherited true vs explicit false, deduplicate retained discrepancy on re-run, and leave siblings untouched', async () => {
+    const env = await seedTwoClientSharedDirectory({
+      tenantDeactivateDefault: true,
+      clientADeactivateOverride: null, // inherits true
+      clientBDeactivateOverride: false, // explicit false
+    });
+
+    const userExclA = buildSnapshotUser(env.entraTenantId, 'obj-excl-a', 'excla@shared.test');
+    const userExclB = buildSnapshotUser(env.entraTenantId, 'obj-excl-b', 'exclb@shared.test');
+    const userKeepA = buildSnapshotUser(env.entraTenantId, 'obj-keep-a', 'keepa@shared.test');
+
+    // Initial sync establishes active links in A and B.
+    await runDirectorySync({
+      tenantId: env.tenantId,
+      managedTenantId: env.managedTenantId,
+      snapshot: buildSnapshot(env.managedTenantId, env.entraTenantId, [userExclA, userExclB, userKeepA], {
+        requestedGroupIds: ['grp-a', 'grp-b'],
+        groupMemberships: {
+          'grp-a': { status: 'known', groupId: 'grp-a', memberObjectIds: ['obj-excl-a', 'obj-keep-a'], pages: 1 },
+          'grp-b': { status: 'known', groupId: 'grp-b', memberObjectIds: ['obj-excl-b'], pages: 1 },
+        },
+      }),
+    });
+
+    // Now: userExclA becomes Guest (excluded) and userExclB leaves grp-b (no_matching_rule); userKeepA remains eligible in A.
+    const exclusionSnapshot = buildSnapshot(
+      env.managedTenantId,
+      env.entraTenantId,
+      [
+        buildSnapshotUser(env.entraTenantId, 'obj-excl-a', 'excla@shared.test', { userType: 'Guest' }),
+        userExclB,
+        userKeepA,
+      ],
+      {
+        requestedGroupIds: ['grp-a', 'grp-b'],
+        groupMemberships: {
+          'grp-a': { status: 'known', groupId: 'grp-a', memberObjectIds: ['obj-excl-a', 'obj-keep-a'], pages: 1 },
+          'grp-b': { status: 'known', groupId: 'grp-b', memberObjectIds: [], pages: 1 },
+        },
+      }
+    );
+
+    const run1 = await runDirectorySync({
+      tenantId: env.tenantId,
+      managedTenantId: env.managedTenantId,
+      snapshot: exclusionSnapshot,
+    });
+    // Run a SECOND unchanged sync to verify deduplication of the open retained-exclusion discrepancy!
+    const run2 = await runDirectorySync({
+      tenantId: env.tenantId,
+      managedTenantId: env.managedTenantId,
+      snapshot: exclusionSnapshot,
+    });
+
+    expect(run1.resultsByClient[env.clientA].counters.inactivated).toBe(1);
+    expect(run1.resultsByClient[env.clientB].counters.inactivated).toBe(0);
+    expect(run1.resultsByClient[env.clientB].excludedContactsOutOfScope).toBe(1);
+    expect(run1.resultsByClient[env.clientB].warnings?.some((w) => w.includes('retained active'))).toBe(true);
+    expect(run2.resultsByClient[env.clientB].excludedContactsOutOfScope).toBe(1);
+
+    // Client A (inherited true): contact deactivated with excluded_by_filter and canonical link inactive.
+    const contactExclA = await db('contacts').where({ tenant: env.tenantId, client_id: env.clientA, email: 'excla@shared.test' }).first();
+    expect(contactExclA).toMatchObject({
+      is_inactive: true,
+      entra_account_enabled: true,
+      entra_sync_status: 'inactive',
+      entra_sync_status_reason: 'excluded_by_filter',
+    });
+    const linkExclA = await db('entra_contact_links').where({ tenant: env.tenantId, entra_object_id: 'obj-excl-a' }).first();
+    expect(linkExclA).toMatchObject({ is_active: false, link_status: 'inactive' });
+
+    // Client B (explicit false): contact remains ACTIVE, link stays active, and EXACTLY ONE deduplicated open discrepancy row exists.
+    const contactExclB = await db('contacts').where({ tenant: env.tenantId, client_id: env.clientB, email: 'exclb@shared.test' }).first();
+    expect(contactExclB).toMatchObject({ is_inactive: false });
+    const linkExclB = await db('entra_contact_links').where({ tenant: env.tenantId, entra_object_id: 'obj-excl-b' }).first();
+    expect(linkExclB).toMatchObject({ is_active: true, link_status: 'active' });
+
+    const queueRows = await db('entra_contact_reconciliation_queue').where({
+      tenant: env.tenantId,
+      client_id: env.clientB,
+      entra_object_id: 'obj-excl-b',
+    });
+    expect(queueRows).toHaveLength(1);
+    expect(queueRows[0]).toMatchObject({
+      status: 'open',
+      client_id: env.clientB,
+    });
+    expect(queueRows[0].payload).toMatchObject({
+      reason: ENTRA_EXCLUDED_CONTACT_RETAINED_REASON,
+      unassignedReason: 'no_matching_rule',
+      exclusionReason: 'no_matching_rule',
+      contactNameId: contactExclB.contact_name_id,
+    });
+
+    // Transition history recorded both exclusions (and did NOT spam duplicate rows on run 2!).
+    const exclusionHistory = await db('entra_contact_link_transitions')
+      .where({ tenant: env.tenantId, transition_kind: 'exclusion' })
+      .orderBy('entra_object_id');
+    expect(exclusionHistory).toHaveLength(2);
+    expect(exclusionHistory.find((h: any) => h.entra_object_id === 'obj-excl-a')).toMatchObject({
+      from_client_id: env.clientA,
+      source_deactivated: true,
+      discrepancy_surfaced: false,
+    });
+    expect(exclusionHistory.find((h: any) => h.entra_object_id === 'obj-excl-b')).toMatchObject({
+      from_client_id: env.clientB,
+      source_deactivated: false,
+      discrepancy_surfaced: true,
+    });
+
+    // When userExclB matches grp-b again, the open retained-exclusion discrepancy clears automatically!
+    await runDirectorySync({
+      tenantId: env.tenantId,
+      managedTenantId: env.managedTenantId,
+      snapshot: buildSnapshot(env.managedTenantId, env.entraTenantId, [userExclB, userKeepA], {
+        requestedGroupIds: ['grp-a', 'grp-b'],
+        groupMemberships: {
+          'grp-a': { status: 'known', groupId: 'grp-a', memberObjectIds: ['obj-keep-a'], pages: 1 },
+          'grp-b': { status: 'known', groupId: 'grp-b', memberObjectIds: ['obj-excl-b'], pages: 1 },
+        },
+      }),
+    });
+    const clearedQueueRow = await db('entra_contact_reconciliation_queue')
+      .where({ tenant: env.tenantId, queue_item_id: queueRows[0].queue_item_id })
+      .first();
+    expect(clearedQueueRow).toMatchObject({
+      status: 'resolved',
+      resolution_action: ENTRA_EXCLUDED_CONTACT_DISCREPANCY_RESOLVED_ACTION,
+    });
+  }, HOOK_TIMEOUT);
+
+  it('T012 / F027: confirmed leavers (disabled & deleted) disable ONLY the verified prior owner, protect shared mailboxes, and leave same-email sibling contacts untouched', async () => {
+    const env = await seedTwoClientSharedDirectory({
+      fieldSyncConfig: { email: true, markInactiveWhenDisabled: true },
+    });
+
+    const disabledUser = buildSnapshotUser(env.entraTenantId, 'obj-dis', 'leaver@shared.test');
+    const deletedUser = buildSnapshotUser(env.entraTenantId, 'obj-del', 'deleted@shared.test');
+    const sharedMailboxUser = buildSnapshotUser(env.entraTenantId, 'obj-shared-mbx', 'support@shared.test', {
+      mailboxKind: 'shared',
+    });
+
+    // Seed an unrelated contact in Client B with the same case-insensitive email as Client A's leaver
+    // (using distinct casing to satisfy PostgreSQL contacts_tenant_email_unique, matching S5 T010).
+    const siblingSameEmailContactId = randomUUID();
+    await db('contacts').insert({
+      tenant: env.tenantId,
+      contact_name_id: siblingSameEmailContactId,
+      full_name: 'Sibling Same Email',
+      email: 'LEAVER@shared.test',
+      client_id: env.clientB,
+      is_inactive: false,
+    });
+
+    // Initial sync links disabledUser & sharedMailboxUser in A, deletedUser in B.
+    await db('entra_sync_settings')
+      .where({ tenant: env.tenantId })
+      .update({
+        user_filter_config: JSON.stringify({
+          memberUsersOnly: true,
+          importSharedMailboxes: true,
+          deactivateExcludedContacts: true,
+        }),
+      });
+
+    await runDirectorySync({
+      tenantId: env.tenantId,
+      managedTenantId: env.managedTenantId,
+      snapshot: buildSnapshot(env.managedTenantId, env.entraTenantId, [disabledUser, deletedUser, sharedMailboxUser], {
+        requestedGroupIds: ['grp-a', 'grp-b'],
+        groupMemberships: {
+          'grp-a': { status: 'known', groupId: 'grp-a', memberObjectIds: ['obj-dis', 'obj-shared-mbx'], pages: 1 },
+          'grp-b': { status: 'known', groupId: 'grp-b', memberObjectIds: ['obj-del'], pages: 1 },
+        },
+        sharedMailboxes: { status: 'known', mailboxObjectIds: ['obj-shared-mbx'] },
+      }),
+    });
+
+    // Departure snapshot: disabledUser disabled (and removed from grp-a), deletedUser deleted (removed from grp-b),
+    // sharedMailboxUser disabled (and sharedMailboxes unknown to exercise DB contact_kind protection).
+    await runDirectorySync({
+      tenantId: env.tenantId,
+      managedTenantId: env.managedTenantId,
+      snapshot: buildSnapshot(
+        env.managedTenantId,
+        env.entraTenantId,
+        [
+          buildSnapshotUser(env.entraTenantId, 'obj-dis', 'leaver@shared.test', { accountEnabled: false }),
+          buildSnapshotUser(env.entraTenantId, 'obj-del', 'deleted@shared.test', { directoryStatus: 'deleted' }),
+          buildSnapshotUser(env.entraTenantId, 'obj-shared-mbx', 'support@shared.test', { accountEnabled: false }),
+        ],
+        {
+          requestedGroupIds: ['grp-a', 'grp-b'],
+          groupMemberships: {
+            'grp-a': { status: 'known', groupId: 'grp-a', memberObjectIds: [], pages: 1 },
+            'grp-b': { status: 'known', groupId: 'grp-b', memberObjectIds: [], pages: 1 },
+          },
+          sharedMailboxes: { status: 'unknown', reason: 'unavailable' },
+        }
+      ),
+    });
+
+    // Client A's leaver contact + link are inactive with disabled_upstream.
+    const leaverA = await db('contacts').where({ tenant: env.tenantId, client_id: env.clientA, email: 'leaver@shared.test' }).first();
+    expect(leaverA).toMatchObject({
+      is_inactive: true,
+      entra_account_enabled: false,
+      entra_sync_status: 'inactive',
+      entra_sync_status_reason: 'disabled_upstream',
+    });
+    const leaverLink = await db('entra_contact_links').where({ tenant: env.tenantId, entra_object_id: 'obj-dis' }).first();
+    expect(leaverLink).toMatchObject({ is_active: false, link_status: 'inactive' });
+
+    // Sibling Client B's contact with the SAME email is 100% UNTOUCHED!
+    const siblingAfter = await db('contacts')
+      .where({ tenant: env.tenantId, contact_name_id: siblingSameEmailContactId })
+      .first();
+    expect(siblingAfter).toMatchObject({
+      client_id: env.clientB,
+      is_inactive: false,
+      entra_sync_status_reason: null,
+    });
+
+    // Client B's deleted user is inactive with deleted_upstream.
+    const deletedB = await db('contacts').where({ tenant: env.tenantId, client_id: env.clientB, email: 'deleted@shared.test' }).first();
+    expect(deletedB).toMatchObject({
+      is_inactive: true,
+      entra_sync_status: 'inactive',
+      entra_sync_status_reason: 'deleted_upstream',
+    });
+    const deletedLink = await db('entra_contact_links').where({ tenant: env.tenantId, entra_object_id: 'obj-del' }).first();
+    expect(deletedLink).toMatchObject({ is_active: false, link_status: 'inactive' });
+
+    // Shared mailbox contact in Client A is PROTECTED (still active)!
+    const sharedMbxAfter = await db('contacts').where({ tenant: env.tenantId, client_id: env.clientA, email: 'support@shared.test' }).first();
+    expect(sharedMbxAfter).toMatchObject({
+      contact_kind: 'shared_mailbox',
+      is_inactive: false,
+    });
+
+    // Departure transition history recorded for disabled & deleted (and NOT for protected shared mailbox).
+    const departures = await db('entra_contact_link_transitions')
+      .where({ tenant: env.tenantId, transition_kind: 'departure' })
+      .orderBy('entra_object_id');
+    expect(departures).toHaveLength(2);
+    expect(departures.find((d: any) => d.entra_object_id === 'obj-dis')).toMatchObject({
+      reason: 'disabled_upstream',
+      from_client_id: env.clientA,
+      source_deactivated: true,
+    });
+    expect(departures.find((d: any) => d.entra_object_id === 'obj-del')).toMatchObject({
+      reason: 'deleted_upstream',
+      from_client_id: env.clientB,
+      source_deactivated: true,
+    });
+  }, HOOK_TIMEOUT);
+
+  it('T012 / F028: returns after exclusion, departure, and A->B->A re-bind the verified local contact, restore only sync-managed state, preserve manual fields & manual inactivity, and record history', async () => {
+    const env = await seedTwoClientSharedDirectory({
+      tenantDeactivateDefault: true,
+      clientADeactivateOverride: null,
+      clientBDeactivateOverride: null,
+      fieldSyncConfig: { email: true, displayName: false, role: false },
+    });
+
+    const exclReturnUser = buildSnapshotUser(env.entraTenantId, 'obj-ret-excl', 'retexcl@shared.test', {
+      displayName: 'Original Upstream',
+      jobTitle: 'Upstream Title',
+    });
+    const depReturnUser = buildSnapshotUser(env.entraTenantId, 'obj-ret-dep', 'retdep@shared.test');
+    const manualInactiveUser = buildSnapshotUser(env.entraTenantId, 'obj-ret-manual', 'manual@shared.test');
+    const boomerangUser = buildSnapshotUser(env.entraTenantId, 'obj-boomerang', 'boom@shared.test');
+
+    // Step 1: Initial sync places all 4 in Client A.
+    await runDirectorySync({
+      tenantId: env.tenantId,
+      managedTenantId: env.managedTenantId,
+      snapshot: buildSnapshot(
+        env.managedTenantId,
+        env.entraTenantId,
+        [exclReturnUser, depReturnUser, manualInactiveUser, boomerangUser],
+        {
+          requestedGroupIds: ['grp-a', 'grp-b'],
+          groupMemberships: {
+            'grp-a': {
+              status: 'known',
+              groupId: 'grp-a',
+              memberObjectIds: ['obj-ret-excl', 'obj-ret-dep', 'obj-ret-manual', 'obj-boomerang'],
+              pages: 1,
+            },
+            'grp-b': { status: 'known', groupId: 'grp-b', memberObjectIds: [], pages: 1 },
+          },
+        }
+      ),
+    });
+
+    const exclContactA = await db('contacts').where({ tenant: env.tenantId, client_id: env.clientA, email: 'retexcl@shared.test' }).first();
+    const depContactA = await db('contacts').where({ tenant: env.tenantId, client_id: env.clientA, email: 'retdep@shared.test' }).first();
+    const manualContactA = await db('contacts').where({ tenant: env.tenantId, client_id: env.clientA, email: 'manual@shared.test' }).first();
+    const boomContactA = await db('contacts').where({ tenant: env.tenantId, client_id: env.clientA, email: 'boom@shared.test' }).first();
+
+    // Operator sets manual full_name & role on exclContactA (must be preserved on return!).
+    await db('contacts')
+      .where({ tenant: env.tenantId, contact_name_id: exclContactA.contact_name_id })
+      .update({ full_name: 'Operator Curated Name', role: 'Operator Curated Role' });
+
+    // Operator manually deactivates manualContactA (entra_sync_status_reason IS NULL) and link goes inactive.
+    await db('contacts')
+      .where({ tenant: env.tenantId, contact_name_id: manualContactA.contact_name_id })
+      .update({ is_inactive: true, entra_sync_status_reason: null });
+    await db('entra_contact_links')
+      .where({ tenant: env.tenantId, entra_object_id: 'obj-ret-manual' })
+      .update({ is_active: false, link_status: 'inactive' });
+
+    // Step 2:
+    // - exclReturnUser becomes excluded (no_matching_rule) -> deactivated by sync
+    // - depReturnUser becomes disabled -> departed by sync
+    // - boomerangUser moves A -> B (deactivated in A with transferred_out, created in B)
+    await runDirectorySync({
+      tenantId: env.tenantId,
+      managedTenantId: env.managedTenantId,
+      snapshot: buildSnapshot(
+        env.managedTenantId,
+        env.entraTenantId,
+        [
+          exclReturnUser,
+          buildSnapshotUser(env.entraTenantId, 'obj-ret-dep', 'retdep@shared.test', { accountEnabled: false }),
+          boomerangUser,
+        ],
+        {
+          requestedGroupIds: ['grp-a', 'grp-b'],
+          groupMemberships: {
+            'grp-a': { status: 'known', groupId: 'grp-a', memberObjectIds: [], pages: 1 },
+            'grp-b': { status: 'known', groupId: 'grp-b', memberObjectIds: ['obj-boomerang'], pages: 1 },
+          },
+        }
+      ),
+    });
+
+    expect((await db('contacts').where({ tenant: env.tenantId, contact_name_id: exclContactA.contact_name_id }).first()).is_inactive).toBe(true);
+    expect((await db('contacts').where({ tenant: env.tenantId, contact_name_id: depContactA.contact_name_id }).first()).is_inactive).toBe(true);
+    expect((await db('contacts').where({ tenant: env.tenantId, contact_name_id: boomContactA.contact_name_id }).first()).is_inactive).toBe(true);
+
+    // Step 3: All 4 return to Client A (with boomerang renamed email to prove history-based verified re-bind!).
+    await runDirectorySync({
+      tenantId: env.tenantId,
+      managedTenantId: env.managedTenantId,
+      snapshot: buildSnapshot(
+        env.managedTenantId,
+        env.entraTenantId,
+        [
+          buildSnapshotUser(env.entraTenantId, 'obj-ret-excl', 'retexcl.new@shared.test', {
+            displayName: 'Changed Upstream Name',
+            jobTitle: 'Changed Upstream Role',
+          }),
+          depReturnUser,
+          manualInactiveUser,
+          buildSnapshotUser(env.entraTenantId, 'obj-boomerang', 'boom.returned@shared.test'),
+        ],
+        {
+          requestedGroupIds: ['grp-a', 'grp-b'],
+          groupMemberships: {
+            'grp-a': {
+              status: 'known',
+              groupId: 'grp-a',
+              memberObjectIds: ['obj-ret-excl', 'obj-ret-dep', 'obj-ret-manual', 'obj-boomerang'],
+              pages: 1,
+            },
+            'grp-b': { status: 'known', groupId: 'grp-b', memberObjectIds: [], pages: 1 },
+          },
+        }
+      ),
+    });
+
+    // 1. Return after exclusion: same contact re-bound active, reactivated, configured email synced, manual full_name & role PRESERVED!
+    const exclAfter = await db('contacts').where({ tenant: env.tenantId, contact_name_id: exclContactA.contact_name_id }).first();
+    expect(exclAfter).toMatchObject({
+      is_inactive: false,
+      entra_sync_status: 'active',
+      entra_sync_status_reason: null,
+      email: 'retexcl.new@shared.test',
+      full_name: 'Operator Curated Name',
+      role: 'Operator Curated Role',
+    });
+    expect(await db('entra_contact_links').where({ tenant: env.tenantId, entra_object_id: 'obj-ret-excl' }).first()).toMatchObject({
+      client_id: env.clientA,
+      contact_name_id: exclContactA.contact_name_id,
+      is_active: true,
+      link_status: 'active',
+    });
+
+    // 2. Return after departure: same contact re-bound active and reactivated.
+    const depAfter = await db('contacts').where({ tenant: env.tenantId, contact_name_id: depContactA.contact_name_id }).first();
+    expect(depAfter).toMatchObject({
+      is_inactive: false,
+      entra_sync_status: 'active',
+      entra_sync_status_reason: null,
+    });
+
+    // 3. Manually deactivated contact: link re-bound, NEVER reactivated!
+    const manualAfter = await db('contacts').where({ tenant: env.tenantId, contact_name_id: manualContactA.contact_name_id }).first();
+    expect(manualAfter).toMatchObject({
+      is_inactive: true,
+      entra_sync_status_reason: null,
+    });
+
+    // 4. A -> B -> A return transfer: reused the ORIGINAL verified Client A contact (boomContactA) via transition history even with a new email!
+    const boomAAfter = await db('contacts').where({ tenant: env.tenantId, contact_name_id: boomContactA.contact_name_id }).first();
+    expect(boomAAfter).toMatchObject({
+      client_id: env.clientA,
+      is_inactive: false,
+      entra_sync_status: 'active',
+      entra_sync_status_reason: null,
+      email: 'boom.returned@shared.test',
+    });
+    const boomContactsInA = await db('contacts').where({ tenant: env.tenantId, client_id: env.clientA, entra_object_id: 'obj-boomerang' });
+    expect(boomContactsInA).toHaveLength(1);
+    expect(await db('entra_contact_links').where({ tenant: env.tenantId, entra_object_id: 'obj-boomerang' }).first()).toMatchObject({
+      client_id: env.clientA,
+      contact_name_id: boomContactA.contact_name_id,
+      is_active: true,
+    });
+
+    // Verify return rows exist in transition history.
+    const returnHistory = await db('entra_contact_link_transitions')
+      .where({ tenant: env.tenantId, transition_kind: 'return' })
+      .orderBy('entra_object_id');
+    expect(returnHistory).toHaveLength(3);
+  }, HOOK_TIMEOUT);
+
+  it('T012 atomicity: stale mapping revision and ambiguous local B matches roll back transfer cleanly with zero dual-active state', async () => {
+    const env = await seedTwoClientSharedDirectory({ tenantDeactivateDefault: true });
+    const userStale = buildSnapshotUser(env.entraTenantId, 'obj-stale', 'stale@shared.test');
+    const userAmbig = buildSnapshotUser(env.entraTenantId, 'obj-ambig', 'ambig@shared.test');
+
+    // Seed both active in Client A.
+    await runDirectorySync({
+      tenantId: env.tenantId,
+      managedTenantId: env.managedTenantId,
+      snapshot: buildSnapshot(env.managedTenantId, env.entraTenantId, [userStale, userAmbig], {
+        requestedGroupIds: ['grp-a', 'grp-b'],
+        groupMemberships: {
+          'grp-a': { status: 'known', groupId: 'grp-a', memberObjectIds: ['obj-stale', 'obj-ambig'], pages: 1 },
+          'grp-b': { status: 'known', groupId: 'grp-b', memberObjectIds: [], pages: 1 },
+        },
+      }),
+    });
+
+    const staleContactA = await db('contacts').where({ tenant: env.tenantId, client_id: env.clientA, email: 'stale@shared.test' }).first();
+    const ambigContactA = await db('contacts').where({ tenant: env.tenantId, client_id: env.clientA, email: 'ambig@shared.test' }).first();
+
+    // 1. Stale destination mapping revision -> rejects with STALE_MAPPING_REVISION and rolls back!
+    await expect(
+      executeEntraContactTransferWithDb(db, {
+        tenantId: env.tenantId,
+        managedTenantId: env.managedTenantId,
+        fromClientId: env.clientA,
+        fromContactNameId: staleContactA.contact_name_id,
+        fromMappingId: env.mappingA,
+        expectedFromMappingRevision: 1,
+        toClientId: env.clientB,
+        toMappingId: env.mappingB,
+        expectedToMappingRevision: 99, // stale!
+        user: userStale,
+      })
+    ).rejects.toMatchObject({ code: 'STALE_MAPPING_REVISION' });
+
+    expect(await db('contacts').where({ tenant: env.tenantId, contact_name_id: staleContactA.contact_name_id }).first()).toMatchObject({
+      is_inactive: false,
+    });
+    expect(await db('entra_contact_links').where({ tenant: env.tenantId, entra_object_id: 'obj-stale' }).first()).toMatchObject({
+      client_id: env.clientA,
+      contact_name_id: staleContactA.contact_name_id,
+      is_active: true,
+    });
+    expect(await db('entra_contact_link_transitions').where({ tenant: env.tenantId, entra_object_id: 'obj-stale' })).toHaveLength(0);
+
+    // 2. Ambiguous local matches in B (two contacts matching lower(email) = 'ambig@shared.test' in B,
+    //    seeded with distinct casing to satisfy contacts_tenant_email_unique, matching S5 T010) ->
+    //    rolls back A's release/deactivation cleanly AND queues B-local ambiguity!
+    await db('contacts').insert([
+      {
+        tenant: env.tenantId,
+        contact_name_id: randomUUID(),
+        full_name: 'Ambig B 1',
+        email: 'Ambig@shared.test',
+        client_id: env.clientB,
+        is_inactive: false,
+      },
+      {
+        tenant: env.tenantId,
+        contact_name_id: randomUUID(),
+        full_name: 'Ambig B 2',
+        email: 'AMBIG@shared.test',
+        client_id: env.clientB,
+        is_inactive: false,
+      },
+    ]);
+
+    const ambigRes = await executeEntraContactTransferWithDb(db, {
+      tenantId: env.tenantId,
+      managedTenantId: env.managedTenantId,
+      fromClientId: env.clientA,
+      fromContactNameId: ambigContactA.contact_name_id,
+      fromMappingId: env.mappingA,
+      expectedFromMappingRevision: 1,
+      toClientId: env.clientB,
+      toMappingId: env.mappingB,
+      expectedToMappingRevision: 1,
+      user: userAmbig,
+    });
+
+    expect(ambigRes.action).toBe('ambiguous');
+    expect(ambigRes.sourceDeactivated).toBe(false);
+
+    // Client A's contact and canonical link are STILL active (no partial/orphaned state!).
+    expect(await db('contacts').where({ tenant: env.tenantId, contact_name_id: ambigContactA.contact_name_id }).first()).toMatchObject({
+      is_inactive: false,
+    });
+    expect(await db('entra_contact_links').where({ tenant: env.tenantId, entra_object_id: 'obj-ambig' }).first()).toMatchObject({
+      client_id: env.clientA,
+      contact_name_id: ambigContactA.contact_name_id,
+      is_active: true,
+    });
+    expect(await db('entra_contact_link_transitions').where({ tenant: env.tenantId, entra_object_id: 'obj-ambig' })).toHaveLength(0);
+
+    // Client B has an open multiple_email_matches queue row.
+    const bQueue = await db('entra_contact_reconciliation_queue').where({
+      tenant: env.tenantId,
+      client_id: env.clientB,
+      entra_object_id: 'obj-ambig',
+      status: 'open',
+    });
+    expect(bQueue).toHaveLength(1);
+    expect(bQueue[0].payload).toMatchObject({ reason: 'multiple_email_matches', candidateCount: 2 });
+  }, HOOK_TIMEOUT);
+
+  it('two-PSA-tenant isolation: identical external Entra tenant/object IDs transfer & depart independently across PSA tenants', async () => {
+    const sharedExternalTenantId = `shared-ext-${randomUUID().slice(0, 8)}`;
+    const sharedExternalObjectId = `shared-obj-${randomUUID().slice(0, 8)}`;
+
+    const msp1 = await seedTwoClientSharedDirectory({ entraTenantId: sharedExternalTenantId });
+    const msp2 = await seedTwoClientSharedDirectory({ entraTenantId: sharedExternalTenantId });
+
+    const u = buildSnapshotUser(sharedExternalTenantId, sharedExternalObjectId, 'shared@corp.test');
+
+    // Seed identical external identity in Client A of BOTH PSA tenants.
+    for (const msp of [msp1, msp2]) {
+      await runDirectorySync({
+        tenantId: msp.tenantId,
+        managedTenantId: msp.managedTenantId,
+        snapshot: buildSnapshot(msp.managedTenantId, sharedExternalTenantId, [u], {
+          requestedGroupIds: ['grp-a', 'grp-b'],
+          groupMemberships: {
+            'grp-a': { status: 'known', groupId: 'grp-a', memberObjectIds: [sharedExternalObjectId], pages: 1 },
+            'grp-b': { status: 'known', groupId: 'grp-b', memberObjectIds: [], pages: 1 },
+          },
+        }),
+      });
+    }
+
+    // Transfer in MSP 1 (A -> B), leave MSP 2 untouched.
+    await runDirectorySync({
+      tenantId: msp1.tenantId,
+      managedTenantId: msp1.managedTenantId,
+      snapshot: buildSnapshot(msp1.managedTenantId, sharedExternalTenantId, [u], {
+        requestedGroupIds: ['grp-a', 'grp-b'],
+        groupMemberships: {
+          'grp-a': { status: 'known', groupId: 'grp-a', memberObjectIds: [], pages: 1 },
+          'grp-b': { status: 'known', groupId: 'grp-b', memberObjectIds: [sharedExternalObjectId], pages: 1 },
+        },
+      }),
+    });
+
+    // MSP 1 moved to clientB; MSP 2 is STILL active in clientA with zero transitions!
+    expect(await db('entra_contact_links').where({ tenant: msp1.tenantId, entra_object_id: sharedExternalObjectId }).first()).toMatchObject({
+      client_id: msp1.clientB,
+      is_active: true,
+    });
+    expect(await db('entra_contact_links').where({ tenant: msp2.tenantId, entra_object_id: sharedExternalObjectId }).first()).toMatchObject({
+      client_id: msp2.clientA,
+      is_active: true,
+    });
+    expect(await db('entra_contact_link_transitions').where({ tenant: msp1.tenantId })).toHaveLength(1);
+    expect(await db('entra_contact_link_transitions').where({ tenant: msp2.tenantId })).toHaveLength(0);
+  }, HOOK_TIMEOUT);
+});

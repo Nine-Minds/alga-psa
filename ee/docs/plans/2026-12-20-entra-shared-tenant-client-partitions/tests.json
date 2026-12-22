@@ -144,7 +144,7 @@
       "F028"
     ],
     "description": "Run A-to-B moves, unmatched exclusions, returns and confirmed leavers with inherited true and explicit false. Inspect both contacts and unrelated links after each run.",
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "T013",

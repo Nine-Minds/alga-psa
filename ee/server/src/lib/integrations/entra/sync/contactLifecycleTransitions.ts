@@ -1,0 +1,1185 @@
+import type { ContactPhoneNumberInput } from '@alga-psa/types';
+import type { Knex } from 'knex';
+import { createTenantKnex, runWithTenant } from '@/lib/db';
+import { tenantDb, withTransaction } from '@alga-psa/db';
+import { ContactModel } from '@alga-psa/shared/models/contactModel';
+import { trackContactUpdates } from '@alga-psa/shared/lib/contacts/contactEvents';
+import { normalizeEntraId } from '../ownership/criteria';
+import {
+  clearExcludedContactRetainedDiscrepanciesWithDb,
+  queueExcludedContactRetainedDiscrepancyWithDb,
+} from '../reconciliationQueueService';
+import { buildContactFieldSyncPatch, buildEntraContactPhoneNumbers } from './contactFieldSync';
+import { EntraContactLinkGuardError } from './contactLinkRepository';
+import {
+  executeEntraContactTransferWithDb,
+  type ExecuteEntraContactTransferResult,
+} from './contactTransferCommand';
+import {
+  isEntraSyncManagedInactiveReason,
+  recordEntraContactLinkTransition,
+} from './contactTransitionHistory';
+import type {
+  EntraDirectorySyncPlan,
+  EntraPriorCanonicalLink,
+  EntraSyncDepartureTransition,
+  EntraSyncExclusionTransition,
+  EntraSyncReturnTransition,
+  EntraSyncTransferTransition,
+} from './syncPlanner';
+import type { EntraSyncUser, EntraSyncUserIssue } from './types';
+import { DEACTIVATABLE_EXCLUSION_REASONS } from './userFilterPipeline';
+
+function isExclusionReasonDeactivatable(
+  unassignedReason: 'excluded' | 'no_matching_rule',
+  exclusionReason: string
+): boolean {
+  if (unassignedReason === 'no_matching_rule') {
+    return true;
+  }
+  return DEACTIVATABLE_EXCLUSION_REASONS.includes(
+    exclusionReason as (typeof DEACTIVATABLE_EXCLUSION_REASONS)[number]
+  );
+}
+
+function entraContactEventKeys(
+  user: EntraSyncUser,
+  fieldSyncConfig?: Record<string, unknown>
+): string[] {
+  return Array.from(
+    new Set([
+      ...Object.keys(buildContactFieldSyncPatch(user, fieldSyncConfig || {})),
+      'is_inactive',
+      'contact_kind',
+    ])
+  );
+}
+
+async function detectContactFieldChangesInConn(
+  conn: Knex | Knex.Transaction,
+  tenantId: string,
+  clientId: string,
+  contactNameId: string,
+  directContactPatch: Record<string, unknown>,
+  phoneNumbers: ContactPhoneNumberInput[] | undefined
+): Promise<boolean> {
+  const db = tenantDb(conn, tenantId);
+  const patchColumns = Object.keys(directContactPatch);
+
+  if (patchColumns.length > 0) {
+    const existing = await db
+      .table('contacts')
+      .where({
+        contact_name_id: contactNameId,
+        client_id: clientId,
+      })
+      .first(patchColumns);
+
+    const changed = patchColumns.some((column) => {
+      const nextValue = directContactPatch[column] ?? null;
+      const currentValue = (existing as Record<string, unknown> | undefined)?.[column] ?? null;
+      return nextValue !== currentValue;
+    });
+    if (changed) {
+      return true;
+    }
+  }
+
+  if (phoneNumbers === undefined) {
+    return false;
+  }
+
+  const existingPhones = await db
+    .table('contact_phone_numbers')
+    .where({ contact_name_id: contactNameId })
+    .orderBy('display_order')
+    .select(['phone_number', 'canonical_type', 'extension']);
+
+  const describe = (
+    rows: Array<{ phone_number?: unknown; canonical_type?: unknown; extension?: unknown }>
+  ): string =>
+    JSON.stringify(
+      rows.map((row) => [
+        String(row.phone_number ?? ''),
+        String(row.canonical_type ?? ''),
+        String(row.extension ?? ''),
+      ])
+    );
+
+  return describe(existingPhones) !== describe(phoneNumbers);
+}
+
+// ============================================================================
+// F026: Confirmed Exclusion Reconciliation
+// ============================================================================
+
+export interface ApplyEntraContactExclusionInput {
+  tenantId: string;
+  managedTenantId?: string | null;
+  transition: EntraSyncExclusionTransition;
+  snapshotId?: string | null;
+  snapshotRevision?: string | null;
+  syncRunId?: string | null;
+}
+
+export interface ApplyEntraContactExclusionResult {
+  action: 'deactivated' | 'retained_discrepancy' | 'noop';
+  deactivated: boolean;
+  discrepancySurfaced: boolean;
+  discrepancyAction?: 'inserted' | 'updated';
+  queueItemId?: string;
+  linkId?: string;
+  contactNameId?: string;
+  transitionId?: string;
+}
+
+/**
+ * Reconciles a confirmed exclusion transition (no destination, complete snapshot)
+ * in one database transaction, honoring ONLY the prior mapping's effective
+ * `deactivateExcludedContacts` policy (F026).
+ */
+export async function applyEntraContactExclusionWithDb(
+  knex: Knex,
+  input: ApplyEntraContactExclusionInput
+): Promise<ApplyEntraContactExclusionResult> {
+  const { transition } = input;
+  const clientId = transition.targetClientId.trim();
+  if (!clientId) {
+    return { action: 'noop', deactivated: false, discrepancySurfaced: false };
+  }
+
+  const shouldDeactivate =
+    transition.deactivateExcludedContacts &&
+    isExclusionReasonDeactivatable(transition.unassignedReason, transition.exclusionReason);
+
+  return withTransaction(knex, async (trx) => {
+    const db = tenantDb(trx, input.tenantId);
+
+    // Lock the canonical link scoped strictly to priorOwner.clientId.
+    const linkQuery = db.table('entra_contact_links').where({
+      client_id: clientId,
+      entra_tenant_id: transition.identity.entraTenantId,
+      entra_object_id: transition.identity.entraObjectId,
+      is_active: true,
+    });
+    if (transition.priorOwner?.contactNameId) {
+      linkQuery.andWhere('contact_name_id', transition.priorOwner.contactNameId);
+    }
+
+    const linkRow = await (
+      typeof linkQuery.forUpdate === 'function' ? linkQuery.forUpdate() : linkQuery
+    ).first(['link_id', 'contact_name_id', 'client_id', 'is_active']);
+
+    if (!linkRow?.link_id) {
+      return { action: 'noop' as const, deactivated: false, discrepancySurfaced: false };
+    }
+
+    const linkId = String(linkRow.link_id);
+    const contactNameId = String(linkRow.contact_name_id);
+
+    const contactRow = await db
+      .table('contacts')
+      .where({
+        contact_name_id: contactNameId,
+        client_id: clientId,
+      })
+      .first(['contact_name_id', 'is_inactive', 'entra_sync_status_reason']);
+
+    if (!contactRow?.contact_name_id) {
+      return { action: 'noop' as const, deactivated: false, discrepancySurfaced: false };
+    }
+
+    const now = trx.fn.now();
+
+    if (shouldDeactivate) {
+      // Preserve manual-inactivity protection: only deactivate active contacts
+      // without an existing sync status reason.
+      if (contactRow.is_inactive || contactRow.entra_sync_status_reason !== null) {
+        return { action: 'noop' as const, deactivated: false, discrepancySurfaced: false };
+      }
+
+      await trackContactUpdates(trx, input.tenantId, [contactNameId], ['is_inactive'], () =>
+        db
+          .table('contacts')
+          .where({
+            contact_name_id: contactNameId,
+            client_id: clientId,
+            is_inactive: false,
+          })
+          .whereNull('entra_sync_status_reason')
+          .update({
+            is_inactive: true,
+            entra_account_enabled: true,
+            entra_sync_status: 'inactive',
+            entra_sync_status_reason: 'excluded_by_filter',
+            last_entra_sync_at: now,
+            updated_at: now,
+          })
+      );
+
+      await db
+        .table('entra_contact_links')
+        .where({
+          link_id: linkId,
+          client_id: clientId,
+          is_active: true,
+        })
+        .update({
+          is_active: false,
+          link_status: 'inactive',
+          last_synced_at: now,
+          updated_at: now,
+        });
+
+      await clearExcludedContactRetainedDiscrepanciesWithDb(trx, {
+        tenantId: input.tenantId,
+        clientId,
+        entraTenantId: transition.identity.entraTenantId,
+        entraObjectId: transition.identity.entraObjectId,
+        clearedReason: 'excluded_deactivated',
+        snapshotId: input.snapshotId,
+        snapshotRevision: input.snapshotRevision,
+      });
+
+      const { transitionId } = await recordEntraContactLinkTransition(trx, {
+        tenantId: input.tenantId,
+        linkId,
+        managedTenantId: input.managedTenantId ?? null,
+        entraTenantId: transition.identity.entraTenantId,
+        entraObjectId: transition.identity.entraObjectId,
+        transitionKind: 'exclusion',
+        reason: transition.exclusionReason,
+        fromClientId: clientId,
+        fromContactNameId: contactNameId,
+        fromMappingId: transition.targetMappingId,
+        toClientId: null,
+        toContactNameId: null,
+        toMappingId: null,
+        sourceDeactivated: true,
+        discrepancySurfaced: false,
+        snapshotId: input.snapshotId,
+        snapshotRevision: input.snapshotRevision,
+        syncRunId: input.syncRunId,
+        metadata: {
+          unassignedReason: transition.unassignedReason,
+          exclusionReason: transition.exclusionReason,
+        },
+      });
+
+      return {
+        action: 'deactivated' as const,
+        deactivated: true,
+        discrepancySurfaced: false,
+        linkId,
+        contactNameId,
+        transitionId,
+      };
+    }
+
+    // Effective policy is false (retain contact active) -> keep contact and link untouched,
+    // persist/deduplicate client-scoped discrepancy queue entry, and record transition history
+    // when first surfaced.
+    if (contactRow.is_inactive) {
+      return { action: 'noop' as const, deactivated: false, discrepancySurfaced: false };
+    }
+
+    const discrepancy = await queueExcludedContactRetainedDiscrepancyWithDb(trx, {
+      tenantId: input.tenantId,
+      clientId,
+      managedTenantId: input.managedTenantId ?? null,
+      entraTenantId: transition.identity.entraTenantId,
+      entraObjectId: transition.identity.entraObjectId,
+      userPrincipalName: transition.user.userPrincipalName,
+      displayName: transition.user.displayName,
+      email: transition.user.email,
+      contactNameId,
+      linkId,
+      mappingId: transition.targetMappingId,
+      mappingRevision: transition.targetMappingRevision,
+      unassignedReason: transition.unassignedReason,
+      exclusionReason: transition.exclusionReason,
+      snapshotId: input.snapshotId,
+      snapshotRevision: input.snapshotRevision,
+    });
+
+    let transitionId: string | undefined;
+    if (discrepancy.action === 'inserted') {
+      const recorded = await recordEntraContactLinkTransition(trx, {
+        tenantId: input.tenantId,
+        linkId,
+        managedTenantId: input.managedTenantId ?? null,
+        entraTenantId: transition.identity.entraTenantId,
+        entraObjectId: transition.identity.entraObjectId,
+        transitionKind: 'exclusion',
+        reason: transition.exclusionReason,
+        fromClientId: clientId,
+        fromContactNameId: contactNameId,
+        fromMappingId: transition.targetMappingId,
+        toClientId: null,
+        toContactNameId: null,
+        toMappingId: null,
+        sourceDeactivated: false,
+        discrepancySurfaced: true,
+        snapshotId: input.snapshotId,
+        snapshotRevision: input.snapshotRevision,
+        syncRunId: input.syncRunId,
+        metadata: {
+          unassignedReason: transition.unassignedReason,
+          exclusionReason: transition.exclusionReason,
+          queueItemId: discrepancy.queueItemId,
+        },
+      });
+      transitionId = recorded.transitionId;
+    }
+
+    return {
+      action: 'retained_discrepancy' as const,
+      deactivated: false,
+      discrepancySurfaced: true,
+      discrepancyAction: discrepancy.action,
+      queueItemId: discrepancy.queueItemId,
+      linkId,
+      contactNameId,
+      transitionId,
+    };
+  });
+}
+
+export async function applyEntraContactExclusion(
+  input: ApplyEntraContactExclusionInput
+): Promise<ApplyEntraContactExclusionResult> {
+  return runWithTenant(input.tenantId, async () => {
+    const { knex } = await createTenantKnex();
+    return applyEntraContactExclusionWithDb(knex, input);
+  });
+}
+
+// ============================================================================
+// F027: Confirmed Departure (Disabled / Deleted) Reconciliation
+// ============================================================================
+
+export interface ApplyEntraContactDepartureInput {
+  tenantId: string;
+  managedTenantId?: string | null;
+  clientId: string;
+  transition: EntraSyncDepartureTransition;
+  markInactiveWhenDisabled?: boolean;
+  snapshotId?: string | null;
+  snapshotRevision?: string | null;
+  syncRunId?: string | null;
+}
+
+export interface ApplyEntraContactDepartureResult {
+  action: 'deactivated' | 'already_inactive' | 'protected_shared_mailbox' | 'noop';
+  deactivated: boolean;
+  linkId?: string;
+  contactNameId?: string;
+  transitionId?: string;
+}
+
+/**
+ * Reconciles an authoritative disabled or deleted departure transition in one
+ * database transaction strictly against the verified prior owner's contact and
+ * canonical link, leaving all sibling clients' contacts untouched (F027).
+ */
+export async function applyEntraContactDepartureWithDb(
+  knex: Knex,
+  input: ApplyEntraContactDepartureInput
+): Promise<ApplyEntraContactDepartureResult> {
+  if (input.markInactiveWhenDisabled === false) {
+    return { action: 'noop', deactivated: false };
+  }
+
+  const clientId = input.clientId.trim();
+  if (!clientId) {
+    return { action: 'noop', deactivated: false };
+  }
+
+  const { transition } = input;
+  if (transition.priorOwner && transition.priorOwner.clientId !== clientId) {
+    return { action: 'noop', deactivated: false };
+  }
+
+  const statusReason =
+    transition.departureReason === 'disabled' ? 'disabled_upstream' : 'deleted_upstream';
+  const protectSharedMailboxes = transition.departureReason === 'disabled';
+
+  return withTransaction(knex, async (trx) => {
+    const db = tenantDb(trx, input.tenantId);
+
+    const linkQuery = db.table('entra_contact_links').where({
+      client_id: clientId,
+      entra_tenant_id: transition.identity.entraTenantId,
+      entra_object_id: transition.identity.entraObjectId,
+    });
+    if (transition.priorOwner?.contactNameId) {
+      linkQuery.andWhere('contact_name_id', transition.priorOwner.contactNameId);
+    }
+
+    const linkRow = await (
+      typeof linkQuery.forUpdate === 'function' ? linkQuery.forUpdate() : linkQuery
+    ).first(['link_id', 'contact_name_id', 'client_id', 'is_active']);
+
+    if (!linkRow?.link_id) {
+      return { action: 'noop' as const, deactivated: false };
+    }
+
+    const linkId = String(linkRow.link_id);
+    const contactNameId = String(linkRow.contact_name_id);
+
+    const contactRow = await db
+      .table('contacts')
+      .where({
+        contact_name_id: contactNameId,
+        client_id: clientId,
+      })
+      .first(['contact_name_id', 'is_inactive', 'contact_kind', 'entra_sync_status_reason']);
+
+    if (!contactRow?.contact_name_id) {
+      return { action: 'noop' as const, deactivated: false };
+    }
+
+    if (protectSharedMailboxes && contactRow.contact_kind === 'shared_mailbox') {
+      return {
+        action: 'protected_shared_mailbox' as const,
+        deactivated: false,
+        linkId,
+        contactNameId,
+      };
+    }
+
+    if (
+      Boolean(contactRow.is_inactive) &&
+      String(contactRow.entra_sync_status_reason ?? '') === statusReason &&
+      !Boolean(linkRow.is_active)
+    ) {
+      await clearExcludedContactRetainedDiscrepanciesWithDb(trx, {
+        tenantId: input.tenantId,
+        entraTenantId: transition.identity.entraTenantId,
+        entraObjectId: transition.identity.entraObjectId,
+        clearedReason: statusReason,
+        snapshotId: input.snapshotId,
+        snapshotRevision: input.snapshotRevision,
+      });
+      return {
+        action: 'already_inactive' as const,
+        deactivated: false,
+        linkId,
+        contactNameId,
+      };
+    }
+
+    const now = trx.fn.now();
+    await trackContactUpdates(trx, input.tenantId, [contactNameId], ['is_inactive'], () =>
+      db
+        .table('contacts')
+        .where({
+          contact_name_id: contactNameId,
+          client_id: clientId,
+        })
+        .update({
+          is_inactive: true,
+          entra_account_enabled: false,
+          entra_sync_status: 'inactive',
+          entra_sync_status_reason: statusReason,
+          last_entra_sync_at: now,
+          updated_at: now,
+        })
+    );
+
+    await db
+      .table('entra_contact_links')
+      .where({
+        link_id: linkId,
+        client_id: clientId,
+      })
+      .update({
+        is_active: false,
+        link_status: 'inactive',
+        last_synced_at: now,
+        updated_at: now,
+      });
+
+    await clearExcludedContactRetainedDiscrepanciesWithDb(trx, {
+      tenantId: input.tenantId,
+      entraTenantId: transition.identity.entraTenantId,
+      entraObjectId: transition.identity.entraObjectId,
+      clearedReason: statusReason,
+      snapshotId: input.snapshotId,
+      snapshotRevision: input.snapshotRevision,
+    });
+
+    const { transitionId } = await recordEntraContactLinkTransition(trx, {
+      tenantId: input.tenantId,
+      linkId,
+      managedTenantId: input.managedTenantId ?? null,
+      entraTenantId: transition.identity.entraTenantId,
+      entraObjectId: transition.identity.entraObjectId,
+      transitionKind: 'departure',
+      reason: statusReason,
+      fromClientId: clientId,
+      fromContactNameId: contactNameId,
+      fromMappingId: transition.targetMappingId,
+      toClientId: null,
+      toContactNameId: null,
+      toMappingId: null,
+      sourceDeactivated: true,
+      discrepancySurfaced: false,
+      snapshotId: input.snapshotId,
+      snapshotRevision: input.snapshotRevision,
+      syncRunId: input.syncRunId,
+      metadata: {
+        departureReason: transition.departureReason,
+      },
+    });
+
+    return {
+      action: 'deactivated' as const,
+      deactivated: true,
+      linkId,
+      contactNameId,
+      transitionId,
+    };
+  });
+}
+
+export async function applyEntraContactDeparture(
+  input: ApplyEntraContactDepartureInput
+): Promise<ApplyEntraContactDepartureResult> {
+  return runWithTenant(input.tenantId, async () => {
+    const { knex } = await createTenantKnex();
+    return applyEntraContactDepartureWithDb(knex, input);
+  });
+}
+
+// ============================================================================
+// F028: Return Reconciliation
+// ============================================================================
+
+export interface ApplyEntraContactReturnInput {
+  tenantId: string;
+  managedTenantId?: string | null;
+  clientId: string;
+  mappingId?: string | null;
+  expectedMappingRevision?: number;
+  priorLink: EntraPriorCanonicalLink;
+  user: EntraSyncUser;
+  fieldSyncConfig?: Record<string, unknown>;
+  snapshotId?: string | null;
+  snapshotRevision?: string | null;
+  syncRunId?: string | null;
+}
+
+export interface ApplyEntraContactReturnResult {
+  action: 'returned';
+  linkId: string;
+  contactNameId: string;
+  reactivated: boolean;
+  preservedManualInactivity: boolean;
+  fieldsUpdated: boolean;
+  transitionId: string;
+}
+
+/**
+ * Reconciles a same-client return transition (re-binding an inactive canonical
+ * link to its verified local contact) in one database transaction (F028).
+ *
+ * Restores ONLY sync-managed contact state (`is_inactive: false` ONLY when
+ * previously deactivated by Entra sync — never reactivates manually deactivated
+ * contacts), syncs configured fields while preserving manual fields, restores
+ * NO revoked privileges, clears open retained-exclusion discrepancies, and
+ * records a `return` row in `entra_contact_link_transitions`.
+ */
+export async function applyEntraContactReturnWithDb(
+  knex: Knex,
+  input: ApplyEntraContactReturnInput
+): Promise<ApplyEntraContactReturnResult> {
+  const clientId = input.clientId.trim();
+  if (!clientId) {
+    throw new EntraContactLinkGuardError(
+      'MISSING_CLIENT_ID',
+      'A valid clientId is required to reconcile an Entra contact return.'
+    );
+  }
+
+  return withTransaction(knex, async (trx) => {
+    const db = tenantDb(trx, input.tenantId);
+
+    // 1. Lock canonical link row and verify inactive prior ownership in clientId.
+    const linkQuery = db.table('entra_contact_links').where({
+      entra_tenant_id: input.user.entraTenantId,
+      entra_object_id: input.user.entraObjectId,
+    });
+    const existingLink = await (
+      typeof linkQuery.forUpdate === 'function' ? linkQuery.forUpdate() : linkQuery
+    ).first(['link_id', 'client_id', 'contact_name_id', 'is_active', 'link_status']);
+
+    if (!existingLink?.link_id) {
+      throw new EntraContactLinkGuardError(
+        'PRIOR_OWNER_MISMATCH',
+        `No prior Entra contact link found for ${input.user.entraObjectId} in client ${clientId}.`,
+        { clientId, entraObjectId: input.user.entraObjectId }
+      );
+    }
+
+    const actualClientId = existingLink.client_id ? String(existingLink.client_id) : null;
+    if (actualClientId !== null && actualClientId !== clientId) {
+      throw new EntraContactLinkGuardError(
+        'FOREIGN_OWNER',
+        `Entra identity ${input.user.entraObjectId} belongs to client ${actualClientId}, not ${clientId}.`,
+        { clientId, actualClientId }
+      );
+    }
+
+    const actualContactNameId = String(existingLink.contact_name_id);
+    if (
+      actualClientId !== clientId ||
+      actualContactNameId !== input.priorLink.contactNameId ||
+      Boolean(existingLink.is_active)
+    ) {
+      throw new EntraContactLinkGuardError(
+        'PRIOR_OWNER_MISMATCH',
+        `Prior Entra contact link for ${input.user.entraObjectId} does not match expected inactive link (${clientId}, ${input.priorLink.contactNameId}).`,
+        {
+          clientId,
+          expectedContactNameId: input.priorLink.contactNameId,
+          actualClientId,
+          actualContactNameId,
+          actualIsActive: Boolean(existingLink.is_active),
+        }
+      );
+    }
+
+    // 2. Lock and validate active confirmed destination mapping.
+    const mappingIdInput = typeof input.mappingId === 'string' ? input.mappingId.trim() : '';
+    const mappingQuery = db
+      .table('entra_client_tenant_mappings as m')
+      .where({
+        'm.client_id': clientId,
+        'm.is_active': true,
+        'm.mapping_state': 'mapped',
+        't.entra_tenant_id': input.user.entraTenantId,
+      })
+      .select({
+        mapping_id: 'm.mapping_id',
+        managed_tenant_id: 'm.managed_tenant_id',
+        revision: 'm.revision',
+      });
+    db.tenantJoin(
+      mappingQuery,
+      'entra_managed_tenants as t',
+      'm.managed_tenant_id',
+      't.managed_tenant_id'
+    );
+    if (mappingIdInput) {
+      mappingQuery.andWhere('m.mapping_id', mappingIdInput);
+    }
+    if (input.managedTenantId) {
+      mappingQuery.andWhere('m.managed_tenant_id', input.managedTenantId);
+    }
+
+    const mappingRow = await (
+      typeof (mappingQuery as { forUpdate?: unknown }).forUpdate === 'function'
+        ? (mappingQuery as Knex.QueryBuilder).forUpdate()
+        : mappingQuery
+    ).first();
+
+    if (!mappingRow?.mapping_id) {
+      throw new EntraContactLinkGuardError(
+        'INACTIVE_MAPPING',
+        `No active confirmed Entra mapping exists for client ${clientId}.`,
+        { clientId, mappingId: mappingIdInput || null }
+      );
+    }
+
+    const actualRevision = Number(mappingRow.revision);
+    if (
+      input.expectedMappingRevision !== undefined &&
+      (!Number.isInteger(actualRevision) || actualRevision !== input.expectedMappingRevision)
+    ) {
+      throw new EntraContactLinkGuardError(
+        'STALE_MAPPING_REVISION',
+        `Entra mapping revision ${actualRevision} does not match expected revision ${input.expectedMappingRevision}.`,
+        {
+          clientId,
+          mappingId: String(mappingRow.mapping_id),
+          expectedMappingRevision: input.expectedMappingRevision,
+          actualMappingRevision: actualRevision,
+        }
+      );
+    }
+
+    const resolvedManagedTenantId = String(mappingRow.managed_tenant_id);
+    const resolvedMappingId = String(mappingRow.mapping_id);
+    const linkId = String(existingLink.link_id);
+    const contactNameId = actualContactNameId;
+
+    // 3. Load verified local contact in clientId.
+    const contactRow = await db
+      .table('contacts')
+      .where({
+        contact_name_id: contactNameId,
+        client_id: clientId,
+      })
+      .first(['contact_name_id', 'client_id', 'is_inactive', 'entra_sync_status_reason', 'contact_kind']);
+
+    if (!contactRow?.contact_name_id) {
+      throw new EntraContactLinkGuardError(
+        'CONTACT_CLIENT_MISMATCH',
+        `Contact ${contactNameId} does not belong to client ${clientId}.`,
+        { clientId, contactNameId }
+      );
+    }
+
+    // Check ux_entra_contact_links_active_contact before reactivating the link.
+    const conflictingActiveLink = await db
+      .table('entra_contact_links')
+      .where({
+        contact_name_id: contactNameId,
+        is_active: true,
+      })
+      .first(['link_id', 'entra_tenant_id', 'entra_object_id']);
+
+    if (
+      conflictingActiveLink &&
+      String(conflictingActiveLink.link_id) !== linkId &&
+      (normalizeEntraId(String(conflictingActiveLink.entra_tenant_id ?? '')) !==
+        normalizeEntraId(input.user.entraTenantId) ||
+        normalizeEntraId(String(conflictingActiveLink.entra_object_id ?? '')) !==
+          normalizeEntraId(input.user.entraObjectId))
+    ) {
+      throw new EntraContactLinkGuardError(
+        'FOREIGN_OWNER',
+        `Contact ${contactNameId} is already actively linked to another Entra identity.`,
+        { clientId, contactNameId, conflictingLinkId: String(conflictingActiveLink.link_id) }
+      );
+    }
+
+    const previousReason = contactRow.entra_sync_status_reason
+      ? String(contactRow.entra_sync_status_reason)
+      : null;
+    const isInactive = Boolean(contactRow.is_inactive);
+    const canReactivate = isInactive && isEntraSyncManagedInactiveReason(previousReason);
+    const preservedManualInactivity = isInactive && !canReactivate;
+
+    const now = trx.fn.now();
+    const nowIso = new Date().toISOString();
+
+    // 4. Re-bind canonical link active on the verified local contact.
+    await db
+      .table('entra_contact_links')
+      .where({
+        link_id: linkId,
+        client_id: clientId,
+        contact_name_id: contactNameId,
+      })
+      .update({
+        is_active: true,
+        link_status: 'active',
+        last_seen_at: nowIso,
+        last_synced_at: nowIso,
+        updated_at: nowIso,
+      });
+
+    // 5. Restore only sync-managed state and apply configured field sync.
+    const syncedFieldPatch = buildContactFieldSyncPatch(input.user, input.fieldSyncConfig || {});
+    const { phone_numbers, ...directContactPatch } = syncedFieldPatch as Record<string, unknown> & {
+      phone_numbers?: unknown;
+    };
+
+    let fieldsUpdated = false;
+    await trackContactUpdates(
+      trx,
+      input.tenantId,
+      [contactNameId],
+      entraContactEventKeys(input.user, input.fieldSyncConfig),
+      async () => {
+        fieldsUpdated = await detectContactFieldChangesInConn(
+          trx,
+          input.tenantId,
+          clientId,
+          contactNameId,
+          directContactPatch,
+          phone_numbers as ContactPhoneNumberInput[] | undefined
+        );
+
+        if (phone_numbers !== undefined) {
+          await ContactModel.updateContact(
+            contactNameId,
+            {
+              phone_numbers: phone_numbers as ReturnType<typeof buildEntraContactPhoneNumbers>,
+            },
+            input.tenantId,
+            trx
+          );
+        }
+
+        const statusPatch = canReactivate
+          ? {
+              is_inactive: false,
+              entra_sync_status: 'active',
+              entra_sync_status_reason: null,
+            }
+          : !isInactive
+            ? {
+                entra_sync_status: 'active',
+                entra_sync_status_reason: null,
+              }
+            : {};
+
+        await db
+          .table('contacts')
+          .where({
+            contact_name_id: contactNameId,
+            client_id: clientId,
+          })
+          .update({
+            ...(input.user.mailboxKind === 'shared' ? { contact_kind: 'shared_mailbox' } : {}),
+            entra_object_id: input.user.entraObjectId,
+            entra_sync_source: 'entra_sync',
+            last_entra_sync_at: now,
+            entra_user_principal_name: input.user.userPrincipalName,
+            entra_account_enabled: input.user.accountEnabled,
+            ...statusPatch,
+            ...directContactPatch,
+            updated_at: now,
+          });
+      }
+    );
+
+    // 6. Clear any open retained-exclusion discrepancy for this identity/client.
+    await clearExcludedContactRetainedDiscrepanciesWithDb(trx, {
+      tenantId: input.tenantId,
+      entraTenantId: input.user.entraTenantId,
+      entraObjectId: input.user.entraObjectId,
+      clearedReason: 'returned',
+      snapshotId: input.snapshotId,
+      snapshotRevision: input.snapshotRevision,
+    });
+
+    // 7. Insert return transition history row inside the same transaction.
+    const { transitionId } = await recordEntraContactLinkTransition(trx, {
+      tenantId: input.tenantId,
+      linkId,
+      managedTenantId: resolvedManagedTenantId,
+      entraTenantId: input.user.entraTenantId,
+      entraObjectId: input.user.entraObjectId,
+      transitionKind: 'return',
+      reason: previousReason ? `returned_from_${previousReason}` : 'returned',
+      fromClientId: clientId,
+      fromContactNameId: contactNameId,
+      fromMappingId: resolvedMappingId,
+      toClientId: clientId,
+      toContactNameId: contactNameId,
+      toMappingId: resolvedMappingId,
+      sourceDeactivated: false,
+      discrepancySurfaced: false,
+      snapshotId: input.snapshotId,
+      snapshotRevision: input.snapshotRevision,
+      syncRunId: input.syncRunId,
+      metadata: {
+        reactivatedContact: canReactivate,
+        preservedManualInactivity,
+        previousSyncStatusReason: previousReason,
+        fieldsUpdated,
+      },
+    });
+
+    return {
+      action: 'returned' as const,
+      linkId,
+      contactNameId,
+      reactivated: canReactivate,
+      preservedManualInactivity,
+      fieldsUpdated,
+      transitionId,
+    };
+  });
+}
+
+export async function applyEntraContactReturn(
+  input: ApplyEntraContactReturnInput
+): Promise<ApplyEntraContactReturnResult> {
+  return runWithTenant(input.tenantId, async () => {
+    const { knex } = await createTenantKnex();
+    return applyEntraContactReturnWithDb(knex, input);
+  });
+}
+
+/**
+ * Strictly read-only preview of a return transition for `dryRun: true`.
+ */
+export async function previewEntraContactReturnWithDb(
+  knex: Knex,
+  params: {
+    tenantId: string;
+    clientId: string;
+    priorLink: EntraPriorCanonicalLink;
+    user: EntraSyncUser;
+    fieldSyncConfig?: Record<string, unknown>;
+  }
+): Promise<{ willReactivate: boolean; fieldsWouldChange: boolean }> {
+  const db = tenantDb(knex, params.tenantId);
+  const contactRow = await db
+    .table('contacts')
+    .where({
+      contact_name_id: params.priorLink.contactNameId,
+      client_id: params.clientId,
+    })
+    .first(['is_inactive', 'entra_sync_status_reason']);
+
+  const willReactivate =
+    Boolean(contactRow?.is_inactive) &&
+    isEntraSyncManagedInactiveReason(
+      contactRow?.entra_sync_status_reason ? String(contactRow.entra_sync_status_reason) : null
+    );
+
+  const syncedFieldPatch = buildContactFieldSyncPatch(params.user, params.fieldSyncConfig || {});
+  const { phone_numbers, ...directContactPatch } = syncedFieldPatch as Record<string, unknown> & {
+    phone_numbers?: unknown;
+  };
+  const fieldsWouldChange = await detectContactFieldChangesInConn(
+    knex,
+    params.tenantId,
+    params.clientId,
+    params.priorLink.contactNameId,
+    directContactPatch,
+    phone_numbers as ContactPhoneNumberInput[] | undefined
+  );
+
+  return { willReactivate, fieldsWouldChange };
+}
+
+export async function previewEntraContactReturn(params: {
+  tenantId: string;
+  clientId: string;
+  priorLink: EntraPriorCanonicalLink;
+  user: EntraSyncUser;
+  fieldSyncConfig?: Record<string, unknown>;
+}): Promise<{ willReactivate: boolean; fieldsWouldChange: boolean }> {
+  return runWithTenant(params.tenantId, async () => {
+    const { knex } = await createTenantKnex();
+    return previewEntraContactReturnWithDb(knex, params);
+  });
+}
+
+// ============================================================================
+// Directory-scope Transfer & Discrepancy Coordinator
+// ============================================================================
+
+export interface DirectoryClientTransferContribution {
+  created: number;
+  linked: number;
+  updated: number;
+  ambiguous: number;
+  inactivated: number;
+  failed: number;
+  userIssues: EntraSyncUserIssue[];
+}
+
+export interface ReconcilePlannedDirectoryTransfersResult {
+  applied: number;
+  ambiguous: number;
+  failed: number;
+  outcomes: Array<{
+    transition: EntraSyncTransferTransition;
+    result?: ExecuteEntraContactTransferResult;
+    error?: string;
+  }>;
+  contributionsByClientId: Record<string, DirectoryClientTransferContribution>;
+}
+
+function getOrCreateContribution(
+  map: Record<string, DirectoryClientTransferContribution>,
+  clientId: string
+): DirectoryClientTransferContribution {
+  if (!map[clientId]) {
+    map[clientId] = {
+      created: 0,
+      linked: 0,
+      updated: 0,
+      ambiguous: 0,
+      inactivated: 0,
+      failed: 0,
+      userIssues: [],
+    };
+  }
+  return map[clientId];
+}
+
+/**
+ * Executes planned cross-client transfer transitions at directory scope before
+ * per-client slice execution so destination slices do not collide with
+ * `FOREIGN_OWNER` and source slices do not operate on released links.
+ *
+ * Strictly a zero-write no-op when `dryRun: true`.
+ */
+export async function reconcilePlannedDirectoryTransfersWithDb(
+  knex: Knex,
+  plan: EntraDirectorySyncPlan,
+  options?: {
+    dryRun?: boolean;
+    targetClientId?: string | null;
+    fieldSyncConfig?: Record<string, unknown>;
+    syncRunId?: string | null;
+    mappingRevisionByClientId?: Readonly<Record<string, number>>;
+  }
+): Promise<ReconcilePlannedDirectoryTransfersResult> {
+  const contributionsByClientId: Record<string, DirectoryClientTransferContribution> = {};
+  if (options?.dryRun) {
+    return { applied: 0, ambiguous: 0, failed: 0, outcomes: [], contributionsByClientId };
+  }
+
+  const targetClientId =
+    typeof options?.targetClientId === 'string' && options.targetClientId.trim().length > 0
+      ? options.targetClientId.trim()
+      : null;
+
+  const transfersToRun = targetClientId
+    ? plan.transferTransitions.filter(
+        (t) => t.toClientId === targetClientId || t.fromClientId === targetClientId
+      )
+    : plan.transferTransitions;
+
+  let applied = 0;
+  let ambiguous = 0;
+  let failed = 0;
+  const outcomes: ReconcilePlannedDirectoryTransfersResult['outcomes'] = [];
+
+  for (const transition of transfersToRun) {
+    const destContrib = getOrCreateContribution(contributionsByClientId, transition.toClientId);
+    const sourceContrib = getOrCreateContribution(contributionsByClientId, transition.fromClientId);
+    const expectedToRevision =
+      options?.mappingRevisionByClientId?.[transition.toClientId] ?? transition.toMappingRevision;
+    const expectedFromRevision =
+      options?.mappingRevisionByClientId?.[transition.fromClientId] ??
+      transition.fromMappingRevision;
+
+    try {
+      const result = await executeEntraContactTransferWithDb(knex, {
+        tenantId: plan.tenantId,
+        managedTenantId: plan.managedTenantId,
+        fromClientId: transition.fromClientId,
+        fromContactNameId: transition.fromContactNameId,
+        fromLinkId: transition.fromLinkId,
+        fromMappingId: transition.fromMappingId,
+        expectedFromMappingRevision: expectedFromRevision,
+        deactivateSourceContact: transition.deactivateSourceContact,
+        requireActiveSourceLink: transition.priorOwner.isActive,
+        toClientId: transition.toClientId,
+        toMappingId: transition.toMappingId,
+        expectedToMappingRevision: expectedToRevision,
+        user: transition.user,
+        fieldSyncConfig: options?.fieldSyncConfig,
+        snapshotId: plan.snapshotId,
+        snapshotRevision: plan.snapshotRevision,
+        syncRunId: options?.syncRunId ?? null,
+      });
+
+      outcomes.push({ transition, result });
+
+      if (result.action === 'ambiguous') {
+        ambiguous += 1;
+        destContrib.ambiguous += 1;
+      } else {
+        applied += 1;
+        if (result.destinationResolution === 'created') {
+          destContrib.created += 1;
+        } else {
+          destContrib.linked += 1;
+          if (result.fieldsUpdated || result.reactivatedDestinationContact) {
+            destContrib.updated += 1;
+          }
+        }
+        if (result.sourceDeactivated) {
+          sourceContrib.inactivated += 1;
+        }
+      }
+    } catch (error) {
+      failed += 1;
+      const message = error instanceof Error ? error.message : String(error);
+      outcomes.push({ transition, error: message });
+      destContrib.failed += 1;
+      destContrib.userIssues.push({
+        severity: 'failure',
+        stage: 'link',
+        entraObjectId: transition.user.entraObjectId,
+        userPrincipalName: transition.user.userPrincipalName,
+        displayName: transition.user.displayName,
+        contactNameId: null,
+        message,
+      });
+    }
+  }
+
+  return {
+    applied,
+    ambiguous,
+    failed,
+    outcomes,
+    contributionsByClientId,
+  };
+}
+
+export async function reconcilePlannedDirectoryTransfers(
+  plan: EntraDirectorySyncPlan,
+  options?: {
+    dryRun?: boolean;
+    targetClientId?: string | null;
+    fieldSyncConfig?: Record<string, unknown>;
+    syncRunId?: string | null;
+    mappingRevisionByClientId?: Readonly<Record<string, number>>;
+  }
+): Promise<ReconcilePlannedDirectoryTransfersResult> {
+  if (options?.dryRun) {
+    return { applied: 0, ambiguous: 0, failed: 0, outcomes: [], contributionsByClientId: {} };
+  }
+  return runWithTenant(plan.tenantId, async () => {
+    const { knex } = await createTenantKnex();
+    return reconcilePlannedDirectoryTransfersWithDb(knex, plan, options);
+  });
+}
+
+/**
+ * Clears open `excluded_contact_retained` discrepancy rows for identities whose
+ * complete directory evaluation resolved to `same_owner` (so an identity that
+ * was previously kept active under `deactivateExcludedContacts: false` clears
+ * its review item when it matches its owning client again). Strictly a no-op
+ * when `dryRun: true`.
+ */
+export async function clearResolvedExcludedDiscrepanciesForPlanWithDb(
+  knex: Knex,
+  plan: EntraDirectorySyncPlan,
+  options?: { dryRun?: boolean; targetClientId?: string | null }
+): Promise<{ resolved: number; queueItemIds: string[] }> {
+  if (options?.dryRun) {
+    return { resolved: 0, queueItemIds: [] };
+  }
+
+  const targetClientId =
+    typeof options?.targetClientId === 'string' && options.targetClientId.trim().length > 0
+      ? options.targetClientId.trim()
+      : null;
+
+  const resolvedIds: string[] = [];
+  for (const transition of plan.transitions) {
+    if (transition.kind !== 'same_owner') {
+      continue;
+    }
+    if (targetClientId && transition.targetClientId !== targetClientId) {
+      continue;
+    }
+    const cleared = await clearExcludedContactRetainedDiscrepanciesWithDb(knex, {
+      tenantId: plan.tenantId,
+      clientId: transition.targetClientId,
+      entraTenantId: transition.identity.entraTenantId,
+      entraObjectId: transition.identity.entraObjectId,
+      clearedReason: 'matched_again',
+      snapshotId: plan.snapshotId,
+      snapshotRevision: plan.snapshotRevision,
+    });
+    resolvedIds.push(...cleared.queueItemIds);
+  }
+
+  return { resolved: resolvedIds.length, queueItemIds: resolvedIds };
+}

@@ -11,6 +11,9 @@ import { upsertEntraContactLinkActive } from './sync/contactLinkRepository';
 
 export const ENTRA_OWNERSHIP_CONFLICT_REASON = 'ownership_conflict' as const;
 export const ENTRA_OWNERSHIP_RESOLVED_ACTION = 'ownership_resolved' as const;
+export const ENTRA_EXCLUDED_CONTACT_RETAINED_REASON = 'excluded_contact_retained' as const;
+export const ENTRA_EXCLUDED_CONTACT_DISCREPANCY_RESOLVED_ACTION =
+  'excluded_discrepancy_cleared' as const;
 
 export type EntraReconciliationQueueErrorCode =
   | 'QUEUE_ITEM_NOT_FOUND'
@@ -137,6 +140,35 @@ export interface ReconcileEntraOwnershipConflictQueueResult {
   updated: number;
   resolved: number;
   queueItemIds: string[];
+}
+
+export interface QueueExcludedContactRetainedDiscrepancyInput {
+  tenantId: string;
+  clientId: string;
+  managedTenantId?: string | null;
+  entraTenantId: string;
+  entraObjectId: string;
+  userPrincipalName?: string | null;
+  displayName?: string | null;
+  email?: string | null;
+  contactNameId: string;
+  linkId?: string | null;
+  mappingId?: string | null;
+  mappingRevision?: number | null;
+  unassignedReason: 'excluded' | 'no_matching_rule';
+  exclusionReason: string;
+  snapshotId?: string | null;
+  snapshotRevision?: string | null;
+}
+
+export interface ClearExcludedContactRetainedDiscrepanciesInput {
+  tenantId: string;
+  entraTenantId: string;
+  entraObjectId: string;
+  clientId?: string | null;
+  clearedReason?: string | null;
+  snapshotId?: string | null;
+  snapshotRevision?: string | null;
 }
 
 interface QueueRow {
@@ -374,6 +406,11 @@ export async function queueAmbiguousEntraMatch(
       const query = db.table('entra_contact_reconciliation_queue').where(filter);
       if (!scopedClientId && typeof query.whereNull === 'function') {
         query.whereNull('client_id');
+      }
+      if (typeof query.whereRaw === 'function') {
+        query.whereRaw("coalesce(payload->>'reason', 'multiple_email_matches') = ?", [
+          'multiple_email_matches',
+        ]);
       }
       return query;
     };
@@ -1116,4 +1153,228 @@ export async function reconcileEntraOwnershipConflictQueue(
     const { knex } = await createTenantKnex();
     return reconcileEntraOwnershipConflictQueueWithDb(knex, input);
   });
+}
+
+function buildExcludedContactRetainedPayload(
+  input: QueueExcludedContactRetainedDiscrepancyInput
+): Record<string, unknown> {
+  return {
+    reason: ENTRA_EXCLUDED_CONTACT_RETAINED_REASON,
+    unassignedReason: input.unassignedReason,
+    exclusionReason: input.exclusionReason,
+    contactNameId: input.contactNameId,
+    ...(input.linkId ? { linkId: input.linkId } : {}),
+    ...(input.mappingId ? { mappingId: input.mappingId } : {}),
+    ...(input.mappingRevision !== undefined && input.mappingRevision !== null
+      ? { mappingRevision: input.mappingRevision }
+      : {}),
+    ...(input.snapshotId ? { snapshotId: input.snapshotId } : {}),
+    ...(input.snapshotRevision ? { snapshotRevision: input.snapshotRevision } : {}),
+  };
+}
+
+/**
+ * Atomically persists or updates a single open client-scoped discrepancy entry
+ * when an excluded identity's local contact is intentionally retained active
+ * (`deactivateExcludedContacts: false`).
+ *
+ * Backed by `ux_entra_reconciliation_queue_open_excluded_retained` so repeated
+ * unchanged sync runs deduplicate into the same open item without colliding with
+ * `multiple_email_matches` or directory-scoped `ownership_conflict` rows.
+ */
+export async function queueExcludedContactRetainedDiscrepancyWithDb(
+  knex: Knex | Knex.Transaction,
+  input: QueueExcludedContactRetainedDiscrepancyInput
+): Promise<{ queueItemId: string; action: 'inserted' | 'updated' }> {
+  tenantDb(knex, input.tenantId);
+
+  const clientId = typeof input.clientId === 'string' ? input.clientId.trim() : '';
+  if (!clientId) {
+    throw new Error(
+      'clientId is required to queue a client-scoped Entra retained-exclusion discrepancy'
+    );
+  }
+  const entraTenantId = normalizeEntraId(input.entraTenantId);
+  if (!entraTenantId) {
+    throw new Error('entraTenantId is required to queue a retained-exclusion discrepancy');
+  }
+  const entraObjectId = normalizeEntraId(input.entraObjectId);
+  if (!entraObjectId) {
+    throw new Error('entraObjectId is required to queue a retained-exclusion discrepancy');
+  }
+
+  // Bind a literal Date rather than NOW() for Citus compatibility in ON CONFLICT DO UPDATE.
+  const now = new Date();
+  const payload = buildExcludedContactRetainedPayload(input);
+  const queueItemId = randomUUID();
+
+  const upsertResult = await knex.raw(
+    `
+      INSERT INTO entra_contact_reconciliation_queue (
+        tenant,
+        queue_item_id,
+        managed_tenant_id,
+        client_id,
+        entra_tenant_id,
+        entra_object_id,
+        user_principal_name,
+        display_name,
+        email,
+        candidate_contacts,
+        status,
+        payload,
+        created_at,
+        updated_at
+      )
+      VALUES (
+        ?,
+        ?,
+        ?,
+        ?,
+        ?,
+        ?,
+        ?,
+        ?,
+        ?,
+        '[]'::jsonb,
+        'open',
+        ?::jsonb,
+        ?,
+        ?
+      )
+      ON CONFLICT (tenant, client_id, entra_tenant_id, entra_object_id)
+      WHERE status = 'open'
+        AND client_id IS NOT NULL
+        AND (payload->>'reason') = '${ENTRA_EXCLUDED_CONTACT_RETAINED_REASON}'
+      DO UPDATE SET
+        managed_tenant_id = EXCLUDED.managed_tenant_id,
+        user_principal_name = EXCLUDED.user_principal_name,
+        display_name = EXCLUDED.display_name,
+        email = EXCLUDED.email,
+        payload = EXCLUDED.payload,
+        updated_at = EXCLUDED.updated_at
+      RETURNING queue_item_id, (xmax = 0) AS inserted
+    `,
+    [
+      input.tenantId,
+      queueItemId,
+      input.managedTenantId ?? null,
+      clientId,
+      entraTenantId,
+      entraObjectId,
+      input.userPrincipalName ?? null,
+      input.displayName ?? null,
+      input.email ?? null,
+      JSON.stringify(payload),
+      now,
+      now,
+    ]
+  );
+
+  const row = (
+    upsertResult as { rows?: Array<{ queue_item_id?: string; inserted?: boolean }> }
+  ).rows?.[0];
+  if (!row?.queue_item_id) {
+    throw new Error(
+      `Failed to upsert Entra retained-exclusion discrepancy for ${entraTenantId}/${entraObjectId}`
+    );
+  }
+
+  const inserted =
+    typeof row.inserted === 'boolean'
+      ? row.inserted
+      : String(row.queue_item_id) === queueItemId;
+
+  return {
+    queueItemId: String(row.queue_item_id),
+    action: inserted ? 'inserted' : 'updated',
+  };
+}
+
+/**
+ * Clears open client-scoped `excluded_contact_retained` discrepancy queue rows
+ * for a given Entra identity (e.g. after transfer, departure, return, or policy-driven
+ * deactivation). Never touches `multiple_email_matches` or `ownership_conflict` rows.
+ */
+export async function clearExcludedContactRetainedDiscrepanciesWithDb(
+  knex: Knex | Knex.Transaction,
+  input: ClearExcludedContactRetainedDiscrepanciesInput
+): Promise<{ resolved: number; queueItemIds: string[] }> {
+  const normalizedEntraTenantId = normalizeEntraId(input.entraTenantId);
+  const normalizedEntraObjectId = normalizeEntraId(input.entraObjectId);
+  if (!normalizedEntraTenantId || !normalizedEntraObjectId) {
+    return { resolved: 0, queueItemIds: [] };
+  }
+
+  const db = tenantDb(knex, input.tenantId);
+  const query = db.table('entra_contact_reconciliation_queue').where({
+    status: 'open',
+  });
+  const scopedClientId =
+    typeof input.clientId === 'string' && input.clientId.trim().length > 0
+      ? input.clientId.trim()
+      : null;
+  if (scopedClientId) {
+    query.andWhere('client_id', scopedClientId);
+  } else if (typeof query.whereNotNull === 'function') {
+    query.whereNotNull('client_id');
+  }
+  if (typeof query.whereRaw === 'function') {
+    query.whereRaw("(payload->>'reason') = ?", [ENTRA_EXCLUDED_CONTACT_RETAINED_REASON]);
+  }
+
+  const openRows = (await query.select([
+    'queue_item_id',
+    'entra_tenant_id',
+    'entra_object_id',
+    'payload',
+  ])) as Array<{
+    queue_item_id: string;
+    entra_tenant_id?: string | null;
+    entra_object_id?: string | null;
+    payload?: unknown;
+  }>;
+
+  const now = knex.fn.now();
+  const resolvedQueueItemIds: string[] = [];
+
+  for (const row of openRows) {
+    const existingPayload = parsePayloadObject(row.payload);
+    if (existingPayload.reason !== ENTRA_EXCLUDED_CONTACT_RETAINED_REASON) {
+      continue;
+    }
+    if (
+      normalizeEntraId(row.entra_tenant_id) !== normalizedEntraTenantId ||
+      normalizeEntraId(row.entra_object_id) !== normalizedEntraObjectId
+    ) {
+      continue;
+    }
+
+    const updatedPayload = {
+      ...existingPayload,
+      ...(input.clearedReason ? { clearedReason: input.clearedReason } : {}),
+      ...(input.snapshotId ? { resolvedSnapshotId: input.snapshotId } : {}),
+      ...(input.snapshotRevision ? { resolvedSnapshotRevision: input.snapshotRevision } : {}),
+    };
+
+    const updatedCount = await db
+      .table('entra_contact_reconciliation_queue')
+      .where({ queue_item_id: row.queue_item_id, status: 'open' })
+      .update({
+        status: 'resolved',
+        resolution_action: ENTRA_EXCLUDED_CONTACT_DISCREPANCY_RESOLVED_ACTION,
+        resolved_at: now,
+        payload: knex.raw('?::jsonb', [JSON.stringify(updatedPayload)]),
+        updated_at: now,
+      });
+
+    if (Number(updatedCount) > 0) {
+      resolvedQueueItemIds.push(String(row.queue_item_id));
+    }
+  }
+
+  return {
+    resolved: resolvedQueueItemIds.length,
+    queueItemIds: resolvedQueueItemIds,
+  };
 }

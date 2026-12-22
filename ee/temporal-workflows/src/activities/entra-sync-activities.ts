@@ -19,6 +19,11 @@ import {
   reconcilePlannedDirectoryConflictsWithDb,
   type EntraClientSyncPlanSlice,
 } from '@ee/lib/integrations/entra/sync/syncPlanner';
+import {
+  clearResolvedExcludedDiscrepanciesForPlanWithDb,
+  reconcilePlannedDirectoryTransfersWithDb,
+  type DirectoryClientTransferContribution,
+} from '@ee/lib/integrations/entra/sync/contactLifecycleTransitions';
 import { capEntraSyncUserIssues } from '@ee/lib/integrations/entra/sync/types';
 import {
   normalizeWorkspaceProvisioningMode,
@@ -386,8 +391,11 @@ async function executePlannedClientSyncSlice(params: {
   deactivateOnEntitlementRemoval: boolean;
   sharedMailboxDetectionKnown: boolean;
   snapshotComplete: boolean;
+  snapshotId: string;
+  snapshotRevision: string;
   enabledSourceUserCount: number;
   directoryEligibleUserCount: number;
+  transferContribution?: DirectoryClientTransferContribution;
   snapshotGroupMemberships: Readonly<
     Record<
       string,
@@ -490,6 +498,13 @@ async function executePlannedClientSyncSlice(params: {
         )
       : slice.disabledIdentities;
 
+  const allowedDisabledIds = new Set(disabledIdentities.map((item) => item.entraObjectId));
+  const filteredDepartureTransitions = slice.departureTransitions.filter(
+    (transition) =>
+      transition.departureReason !== 'disabled' ||
+      allowedDisabledIds.has(transition.identity.entraObjectId)
+  );
+
   const syncResult = await executeEntraSync({
     tenantId: params.tenantId,
     clientId,
@@ -497,6 +512,13 @@ async function executePlannedClientSyncSlice(params: {
     mappingId,
     expectedMappingRevision,
     users: usersWithEntitlement,
+    returnTransitions: slice.returnTransitions,
+    exclusionTransitions: slice.exclusionTransitions,
+    departureTransitions: filteredDepartureTransitions,
+    transfersIn: params.dryRun ? slice.transfersIn : [],
+    transfersOut: params.dryRun ? slice.transfersOut : [],
+    snapshotId: params.snapshotId,
+    snapshotRevision: params.snapshotRevision,
     fieldSyncConfig: params.fieldSyncConfig,
     dryRun: params.dryRun,
     disabledIdentities,
@@ -589,6 +611,11 @@ async function executePlannedClientSyncSlice(params: {
   }
 
   const warnings = Array.from(new Set([...(syncResult.warnings || []), ...slice.warnings]));
+  const transferContrib = params.transferContribution;
+  const combinedIssues = [
+    ...(transferContrib?.userIssues ?? []),
+    ...syncResult.userIssues,
+  ];
 
   return {
     managedTenantId: params.managedTenantId,
@@ -597,16 +624,17 @@ async function executePlannedClientSyncSlice(params: {
     // Only project a completed-sync user count when the directory snapshot is proven complete.
     eligibleUserCount: params.snapshotComplete ? params.directoryEligibleUserCount : undefined,
     isDryRun: params.dryRun,
-    created: syncResult.counters.created,
-    linked: syncResult.counters.linked,
-    updated: syncResult.counters.updated,
-    ambiguous: syncResult.counters.ambiguous,
-    inactivated: syncResult.counters.inactivated + portalDisabledCount,
+    created: syncResult.counters.created + (transferContrib?.created ?? 0),
+    linked: syncResult.counters.linked + (transferContrib?.linked ?? 0),
+    updated: syncResult.counters.updated + (transferContrib?.updated ?? 0),
+    ambiguous: syncResult.counters.ambiguous + (transferContrib?.ambiguous ?? 0),
+    inactivated:
+      syncResult.counters.inactivated + portalDisabledCount + (transferContrib?.inactivated ?? 0),
     warnings,
     skipped: syncResult.counters.skipped,
-    failed: syncResult.counters.failed,
+    failed: syncResult.counters.failed + (transferContrib?.failed ?? 0),
     // failed carries the true count; the list is capped to stay inside Temporal payload limits.
-    userIssues: capEntraSyncUserIssues(syncResult.userIssues),
+    userIssues: capEntraSyncUserIssues(combinedIssues),
     errorMessage: null,
   };
 }
@@ -677,17 +705,14 @@ export async function syncManagedDirectoryActivity(
     openConflictObjectIds: context.openConflictObjectIds,
   });
 
-  if (!dryRun) {
-    await runWithTenant(input.tenantId, async () => {
-      const { knex } = await createTenantKnex();
-      await reconcilePlannedDirectoryConflictsWithDb(knex, plan, { dryRun: false });
-    });
-  }
-
   const callerRefByClientId = new Map<string, EntraManagedTenantRef>();
+  const mappingRevisionByClientId: Record<string, number> = {};
   for (const ref of input.mappings) {
     if (ref.clientId) {
       callerRefByClientId.set(ref.clientId, ref);
+      if (ref.expectedMappingRevision !== undefined) {
+        mappingRevisionByClientId[ref.clientId] = ref.expectedMappingRevision;
+      }
     }
   }
 
@@ -695,6 +720,26 @@ export async function syncManagedDirectoryActivity(
     typeof input.targetClientId === 'string' && input.targetClientId.trim().length > 0
       ? input.targetClientId.trim()
       : null;
+
+  let transferContributionsByClientId: Record<string, DirectoryClientTransferContribution> = {};
+  if (!dryRun) {
+    await runWithTenant(input.tenantId, async () => {
+      const { knex } = await createTenantKnex();
+      await reconcilePlannedDirectoryConflictsWithDb(knex, plan, { dryRun: false });
+      const transferOutcome = await reconcilePlannedDirectoryTransfersWithDb(knex, plan, {
+        dryRun: false,
+        targetClientId,
+        fieldSyncConfig: context.fieldSyncConfig,
+        syncRunId: input.runId,
+        mappingRevisionByClientId,
+      });
+      transferContributionsByClientId = transferOutcome.contributionsByClientId;
+      await clearResolvedExcludedDiscrepanciesForPlanWithDb(knex, plan, {
+        dryRun: false,
+        targetClientId,
+      });
+    });
+  }
 
   const targetSlices = targetClientId
     ? plan.clientSlices.filter((slice) => slice.mapping.clientId === targetClientId)
@@ -722,8 +767,11 @@ export async function syncManagedDirectoryActivity(
         deactivateOnEntitlementRemoval: context.deactivateOnEntitlementRemoval,
         sharedMailboxDetectionKnown: plan.sharedMailboxDetectionKnown,
         snapshotComplete: plan.snapshotComplete,
+        snapshotId: plan.snapshotId,
+        snapshotRevision: plan.snapshotRevision,
         enabledSourceUserCount: plan.enabledSourceUserCount,
         directoryEligibleUserCount: plan.directoryEligibleUserCount,
+        transferContribution: transferContributionsByClientId[slice.mapping.clientId],
         snapshotGroupMemberships: snapshot.groupMemberships,
         groupMembershipResolver,
       });
