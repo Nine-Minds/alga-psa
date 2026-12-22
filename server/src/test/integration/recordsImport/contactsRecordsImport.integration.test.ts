@@ -6,6 +6,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import type { Knex } from 'knex';
 import { createTestDbConnection } from '../../../../test-utils/dbConfig';
 import { captureJobs, runImport, useDirectDatabaseEndpoint } from '../../../../test-utils/recordsImportHarness';
+import { ContactModel } from '@alga-psa/shared/models/contactModel';
 import { grantUserPermissions } from '../../../../test-utils/rbacTestHelpers';
 import { createClient, createTenant, createUser } from '../../../../test-utils/testDataFactory';
 
@@ -79,6 +80,27 @@ describe('contacts CSV import', () => {
     expect((await contact('dee@x.example')).work_arrangement).toBeNull();
   });
 
+  it('on update keeps the phones and addresses a short row lacks, and clears those of blank cells', async () => {
+    const stored = (name: string) => ({
+      full_name: name, email: `${name}@short.example`, phone_number: '+12125550107',
+      additional_email_addresses: [{ email_address: `${name}.home@short.example`, canonical_type: 'personal', display_order: 0 }],
+    });
+    await run([stored('short'), stored('blank')]);
+    const result = await run([
+      stored('long'),
+      { full_name: 'short', email: 'short@short.example', phone_number: undefined, additional_email_addresses: undefined },
+      { full_name: 'blank', email: 'blank@short.example', phone_number: '', additional_email_addresses: [] },
+    ], true);
+    expect(outcomes(result)).toEqual(['created', 'updated', 'updated']);
+    const kept = async (index: number) => {
+      const where = { tenant, contact_name_id: result.rows[index].recordId! };
+      return [await db('contact_phone_numbers').where(where).pluck('phone_number'),
+        await db('contact_additional_email_addresses').where(where).pluck('email_address')];
+    };
+    expect(await kept(1)).toEqual([['+12125550107'], ['short.home@short.example']]);
+    expect(await kept(2)).toEqual([[], []]);
+  });
+
   it('stores extra addresses, labels, phones, locations and tags, and replaces the tags on update', async () => {
     const locationId = (await db('client_locations').insert({
       tenant, location_id: db.raw('gen_random_uuid()'), client_id: clientId, location_name: 'Warehouse',
@@ -103,6 +125,26 @@ describe('contacts CSV import', () => {
     const updated = await run([{ full_name: 'Full', email: 'full.home@x.example', client: 'Acme', tags: 'Two, Three', location_names: ['Nowhere'] }], true);
     expect(updated.rows[0]).toMatchObject({ outcome: 'failed', messageKey: 'msp/contacts:errors.contact.importLocationUnknown' });
     expect(await tags()).toEqual(['One', 'Two']);
+  });
+
+  it('stores custom email labels, and swaps the primary address for one the contact already has', async () => {
+    await run([{
+      full_name: 'Hybrid', email: 'owner@h.example', primary_email_canonical_type: 'work',
+      additional_email_addresses: [{ email_address: 'billing@h.example', canonical_type: 'billing', custom_type: null, display_order: 0 }],
+    }]);
+    const swapped = await run([{
+      full_name: 'Hybrid', email: 'billing@h.example', primary_email_canonical_type: 'billing', role: 'Billing Owner',
+      additional_email_addresses: [
+        { email_address: 'owner@h.example', canonical_type: 'work', custom_type: null, display_order: 0 },
+        { email_address: 'alerts@h.example', canonical_type: null, custom_type: 'Escalations', display_order: 1 },
+      ],
+    }], true);
+    expect(outcomes(swapped)).toEqual(['updated']);
+    const saved = await db.transaction((trx) => ContactModel.getContactById(swapped.rows[0].recordId!, tenant, trx));
+    expect(saved).toMatchObject({ email: 'billing@h.example', primary_email_canonical_type: 'billing', role: 'Billing Owner' });
+    expect(saved!.additional_email_addresses).toEqual(expect.arrayContaining([
+      expect.objectContaining({ email_address: 'alerts@h.example', custom_type: 'Escalations' }),
+    ]));
   });
 
   it('refuses a row whose addresses belong to several contacts', async () => {
@@ -135,13 +177,26 @@ describe('contacts CSV import', () => {
       { full_name: 'G4', email: 'g4@x.example', phone_number: '(212) 555-0107' },
       { full_name: 'G5', email: 'g5@x.example', work_arrangement: 'moonbase' },
       { full_name: 'G6', email: 'g6@x.example', phone_number: '+1 212 555 0107 ext. 9' },
+      { full_name: 'G7' },
+      {
+        full_name: 'G8',
+        email: 'g8@x.example',
+        additional_email_addresses: ['On call', ' on  CALL'].map((custom_type, index) => (
+          { email_address: `g8.${index}@x.example`, canonical_type: null, custom_type, display_order: index })),
+      },
+      // Nothing a file can contain: the model's own English refusal, without its field path.
+      { full_name: 'G9', email: 'g9@x.example', additional_email_addresses: [{ email_address: 'g9.1@x.example', display_order: 0 }] },
     ]);
-    expect(outcomes(result)).toEqual(['failed', 'failed', 'failed', 'failed', 'failed', 'created']);
-    expect(result.rows.slice(0, 4).map((row) => row.messageKey)).toEqual([
+    expect(outcomes(result)).toEqual(['failed', 'failed', 'failed', 'failed', 'failed', 'created', 'failed', 'failed', 'failed']);
+    expect(result.rows.filter((row) => row.outcome === 'failed').map((row) => row.messageKey)).toEqual([
       'msp/contacts:errors.contact.fullNameRequired',
       'msp/contacts:errors.contact.importEmailInvalid',
       'msp/contacts:errors.contact.phoneNumberInvalid',
       'msp/contacts:errors.contact.phoneCountryRequired',
+      'msp/contacts:errors.contact.importWorkArrangementInvalid',
+      'msp/contacts:contactsImportDialog.errors.emailRequired',
+      'msp/contacts:errors.contact.importEmailLabelRepeated',
+      'msp/contacts:errors.contact.importRowFailed',
     ]);
     const { contact_name_id } = await contact('g6@x.example');
     expect(await db('contact_phone_numbers').where({ tenant, contact_name_id }).first()).toMatchObject({ phone_number: '+12125550107', extension: '9' });

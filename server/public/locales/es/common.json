@@ -2380,6 +2380,59 @@
       "exit": "Salir del modo de enfoque"
     }
   },
+  "recordsImport": {
+    "rowFailed": "No se pudo importar esta fila debido a un error inesperado.",
+    "rowNotPermitted": "No tiene permiso para importar esta fila.",
+    "rowNotProcessed": "No importada: la importación terminó antes de llegar a esta fila.",
+    "tagsNotPermitted": "No tiene permiso para cambiar estas etiquetas. La fila no se importó.",
+    "tagsNotSaved": "No se pudieron guardar las etiquetas.",
+    "startFailed": "No se pudo iniciar la importación. Inténtelo de nuevo.",
+    "stopFailed": "No se pudo detener la importación. Inténtelo de nuevo.",
+    "statusUnavailable": "No se pudo cargar el progreso. La importación en sí no se ve afectada.",
+    "resultsUnavailable": "No se pudieron cargar los resultados. Inténtelo de nuevo.",
+    "uploading": "Cargando el archivo...",
+    "uploadingHint": "Mantenga esta página abierta hasta que se cargue el archivo.",
+    "preparing": "Leyendo el archivo...",
+    "queued": "En espera de inicio: {{total}} filas",
+    "running": "Importando: {{done}} de {{total}} filas",
+    "stopping": "Deteniendo...",
+    "backgroundHint": "Puede cerrar esta ventana o salir de la página. La importación continúa y, al volver a abrir esta ventana, verá su progreso.",
+    "stop": "Detener importación",
+    "completed": "Importación completada",
+    "completedWithErrors": "Importación completada con errores",
+    "cancelled": "Importación detenida",
+    "failed": "La importación no pudo terminar",
+    "summary": "{{created}} creados, {{updated}} actualizados, {{skipped}} ya existían, {{failed}} con errores",
+    "notProcessed": "Filas sin procesar: {{rows}}",
+    "skippedHint": "Los registros que ya existen no se modificaron. Para modificarlos, importe de nuevo el archivo con la actualización de registros existentes activada.",
+    "resultsExpired": "Los detalles de las filas de esta importación ya no se conservan.",
+    "another": "Importar otro archivo",
+    "showPrevious": "Mostrar los resultados de la última importación",
+    "onlyProblems": "Mostrar solo las filas que requieren atención",
+    "noRows": "No hay filas para mostrar.",
+    "failure": {
+      "requester_unavailable": "El usuario que la inició ya no está activo.",
+      "permission_denied": "El usuario que la inició ya no tiene permiso para importar estos registros.",
+      "interrupted": "Se interrumpió demasiadas veces. Importe de nuevo las filas restantes.",
+      "unsupported": "Este tipo de importación no es compatible.",
+      "file_unreadable": "No se pudo leer el archivo.",
+      "too_many_rows": "Un archivo puede contener como máximo 100.000 filas.",
+      "row_too_large": "Una fila de este archivo es demasiado grande para importarla."
+    },
+    "errors": {
+      "permission": "No tiene permiso para importar estos registros.",
+      "not_found": "Esta importación ya no existe.",
+      "already_running": "Otra importación de este tipo sigue en curso. Espere a que termine.",
+      "file_too_large": "Este archivo es demasiado grande para importarlo. Divídalo en archivos más pequeños."
+    },
+    "table": {
+      "row": "Fila",
+      "status": "Estado",
+      "imported": "Importada",
+      "notImported": "No importada",
+      "message": "Mensaje"
+    }
+  },
   "backTo": {
     "previous": "Atrás",
     "tickets": "Volver a los tickets",
