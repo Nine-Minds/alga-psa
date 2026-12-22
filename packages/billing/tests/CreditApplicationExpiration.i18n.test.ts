@@ -37,23 +37,29 @@ describe('Credit application and expiration i18n contract', () => {
     expect(source).toContain("t('actions.applyCredit', { defaultValue: 'Apply Credit' })");
   });
 
-  it('T022: CreditApplicationUI translates empty/error/help states and is backed by xx pseudo-locale keys', () => {
+  it('T022: CreditApplicationUI translates empty, error, help, and submit states and disables invalid submissions', () => {
     const source = read('../src/components/billing-dashboard/CreditApplicationUI.tsx');
     const pseudo = readJson<Record<string, unknown>>(
       '../../../server/public/locales/xx/msp/credits.json',
     );
 
     expect(source).toContain("t('application.failedToLoadCredits', { defaultValue: 'Failed to load available credits' })");
-    expect(source).toContain("t('application.selectCreditError', { defaultValue: 'Please select a credit and enter a valid amount' })");
     expect(source).toContain("t('application.failedToApply', { defaultValue: 'Failed to apply credit' })");
     expect(source).toContain("t('application.noCreditsAvailable', { defaultValue: 'No credits available for this client' })");
     expect(source).toContain("t('application.creditOrderNoteOldestFirst', {");
     expect(source).toContain("t('application.creditOrderNoteNewestFirst', {");
     expect(source).toContain("t('application.creditOrderNoteExpirationFirst', {");
+    expect(source).toMatch(/id="apply-credit-button"[\s\S]*?disabled=\{applying \|\| !canApply\}/);
+    expect(source).toContain("t('actions.applying', { defaultValue: 'Applying...' })");
 
     expect(getLeaf(pseudo, 'application.noCreditsAvailable')).toMatch(pseudoPattern('xx'));
     expect(getLeaf(pseudo, 'application.failedToLoadCredits')).toMatch(pseudoPattern('xx'));
     expect(getLeaf(pseudo, 'application.failedToApply')).toMatch(pseudoPattern('xx'));
+    expect(getLeaf(pseudo, 'application.creditOrderNoteOldestFirst')).toMatch(pseudoPattern('xx'));
+    expect(getLeaf(pseudo, 'application.creditOrderNoteNewestFirst')).toMatch(pseudoPattern('xx'));
+    expect(getLeaf(pseudo, 'application.creditOrderNoteExpirationFirst')).toMatch(pseudoPattern('xx'));
+    expect(getLeaf(pseudo, 'actions.applyCredit')).toMatch(pseudoPattern('xx'));
+    expect(getLeaf(pseudo, 'actions.applying')).toMatch(pseudoPattern('xx'));
   });
 
   it('T023: CreditExpirationInfo wires card labels and help text through msp/credits', () => {

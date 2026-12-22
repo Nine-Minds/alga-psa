@@ -376,7 +376,7 @@ async function targetInvoice(
   return invoice.invoice_id as string;
 }
 
-async function addLegacyCredit(f: Fixture, amount: number, metadata?: Record<string, unknown>) {
+async function addLegacyCredit(f: Fixture, amount: number, metadata?: Record<string, unknown> | string) {
   const identity = { tenant: f.tenant, client_id: f.client.client_id, currency_code: currency, amount };
   const [transaction] = await f.db.table('transactions').insert({
     ...identity, type: 'credit_issuance', status: 'completed', metadata,
@@ -1153,7 +1153,7 @@ describe('T012/T013 AlgaPay refund credit application and restoration', () => {
     }
   });
 
-  it('excludes deposits for another project before counting, summing, and paging spendable credits', async () => {
+  async function setupProjectCreditListing() {
     const f = await setupDrawdown();
     const [status] = await f.db.table('statuses').insert({
       tenant: f.tenant, name: 'Planning', status_type: 'project', order_number: 1, created_by: f.actor,
@@ -1164,6 +1164,11 @@ describe('T012/T013 AlgaPay refund credit application and restoration', () => {
     }))).returning('project_id');
     const invoiceId = await f.newInvoice(10000, false);
     await f.db.table('invoices').where({ invoice_id: invoiceId }).update({ project_id: projectA.project_id });
+    return { f, projectA, projectB, invoiceId };
+  }
+
+  it('excludes deposits for another project before counting, summing, and paging spendable credits', async () => {
+    const { f, projectA, projectB, invoiceId } = await setupProjectCreditListing();
     const matching = await addLegacyCredit(f, 1200, {
       project_billing_credit_kind: 'project_deposit', project_id: projectA.project_id,
     });
@@ -1187,6 +1192,49 @@ describe('T012/T013 AlgaPay refund credit application and restoration', () => {
     const noProjectInvoice = await f.newInvoice(10000, false);
     expect(await list(1, 3, noProjectInvoice)).toMatchObject({ total: 3, spendableTotal: 6504 });
     expect(await list(1, 3, invoiceId, false)).toMatchObject({ total: 3 });
+  });
+
+  it('excludes a project deposit committed while the spendable listing is in progress', async () => {
+    const { f, projectB, invoiceId } = await setupProjectCreditListing();
+    const eligible = await addLegacyCredit(f, 1200);
+    const list = () => listClientCredits(f.client.client_id, false, 1, 1, undefined, invoiceId, true);
+
+    // Block the headroom query, which runs after metadata lookup and before the totals and page.
+    const writer = await context.db.transaction();
+    let pending: ReturnType<typeof list> | undefined;
+    try {
+      await writer.raw('LOCK TABLE invoice_payments IN ACCESS EXCLUSIVE MODE');
+      const { rows: [backend] } = await writer.raw('SELECT pg_backend_pid() AS pid');
+      pending = list();
+      void pending.catch(() => {});
+      await vi.waitFor(async () => {
+        const { rows } = await context.db.raw(
+          `SELECT pid FROM pg_stat_activity
+           WHERE datname = current_database() AND ? = ANY(pg_blocking_pids(pid))
+             AND query LIKE '%"invoice_payments"%'`,
+          [backend.pid],
+        );
+        expect(rows).toHaveLength(1);
+      }, { timeout: 5000 });
+
+      const db = tenantDb(writer, f.tenant);
+      // Store a JSON string inside JSONB to exercise the engine's legacy parser.
+      const deposit = await addLegacyCredit({ ...f, db }, 5000, JSON.stringify(JSON.stringify({
+        project_billing_credit_kind: 'project_deposit', project_id: projectB.project_id,
+      })));
+      await db.table('credit_tracking').where({ credit_id: deposit }).update({ created_at: '2026-01-02T12:00:00Z' });
+      await writer.commit();
+
+      const expected = {
+        credits: [expect.objectContaining({ credit_id: eligible })],
+        total: 1, totalPages: 1, spendableTotal: 1200,
+      };
+      expect(await pending).toMatchObject(expected);
+      expect(await list()).toMatchObject(expected);
+    } finally {
+      if (!writer.isCompleted()) await writer.rollback();
+      await pending?.catch(() => {});
+    }
   });
 
   it('T012 keeps separate fractional residuals below one spendable unit per row', async () => {

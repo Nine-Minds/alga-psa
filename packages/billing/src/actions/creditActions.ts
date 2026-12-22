@@ -1628,6 +1628,11 @@ export const listClientCredits = withAuth(async (
     const offset = (page - 1) * pageSize;
 
     return await withTransaction(knex, async (trx: Knex.Transaction) => {
+        if (spendableOnly && targetInvoiceId && clientId) {
+            // Keep metadata eligibility, totals, and page rows on one PostgreSQL snapshot.
+            await trx.raw('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ');
+        }
+
         // Build base query; an absent clientId lists credits across all clients.
         const baseQuery = tenantScopedTable(trx, tenant, 'credit_tracking')
             .where({
