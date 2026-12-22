@@ -1242,6 +1242,137 @@ describe('S11 dry-run co-managed seat consequence reporting in executeEntraSync 
     );
   });
 
+  it('forwards email, userPrincipalName, and displayName to legacy disableHandler calls on dryRun: false and includes disabledIdentities/deletedIdentities in legacyPreviewCandidates on dryRun: true', async () => {
+    const disabledIdentity = {
+      entraTenantId: 'entra-dir-1',
+      entraObjectId: 'obj-legacy-dis-rich',
+      email: 'dis.rich@contoso.test',
+      userPrincipalName: 'dis.rich@contoso.test',
+      displayName: 'Disabled Rich',
+    };
+    const deletedIdentity = {
+      entraTenantId: 'entra-dir-1',
+      entraObjectId: 'obj-legacy-del-rich',
+      email: 'del.rich@contoso.test',
+      userPrincipalName: 'del.rich@contoso.test',
+      displayName: 'Deleted Rich',
+    };
+
+    // 1. Dry-run parity: disabledIdentities & deletedIdentities push departure candidates into legacyPreviewCandidates
+    dryRunMocks.selectLinkedEntraIdentitiesMock
+      .mockResolvedValueOnce([
+        {
+          identity: disabledIdentity,
+          linkedContactCount: 1,
+          contactNameIds: ['contact-dis-rich'],
+        },
+      ])
+      .mockResolvedValueOnce([
+        {
+          identity: deletedIdentity,
+          linkedContactCount: 1,
+          contactNameIds: ['contact-del-rich'],
+        },
+      ]);
+    dryRunMocks.previewSuspectLegacyCoManagedSeatReviewsForCandidatesMock.mockResolvedValueOnce({
+      count: 2,
+      items: [
+        {
+          triggerKind: 'departure',
+          entraObjectId: 'obj-legacy-dis-rich',
+          displayName: 'Disabled Rich',
+          email: 'dis.rich@contoso.test',
+          userPrincipalName: 'dis.rich@contoso.test',
+          clientId: 'client-a',
+          clientName: 'Client Alpha',
+          arrangementId: 'arr-a',
+          assignmentId: 'asgn-dis-rich',
+          assignmentState: 'active',
+          matchedEmail: 'dis.rich@contoso.test',
+          matchedSignal: 'user_email',
+        },
+        {
+          triggerKind: 'departure',
+          entraObjectId: 'obj-legacy-del-rich',
+          displayName: 'Deleted Rich',
+          email: 'del.rich@contoso.test',
+          userPrincipalName: 'del.rich@contoso.test',
+          clientId: 'client-a',
+          clientName: 'Client Alpha',
+          arrangementId: 'arr-a',
+          assignmentId: 'asgn-del-rich',
+          assignmentState: 'invited',
+          matchedEmail: 'del.rich@contoso.test',
+          matchedSignal: 'invitation_email',
+        },
+      ],
+    });
+
+    const { executeEntraSync } = await import('@ee/lib/integrations/entra/sync/syncEngine');
+    const dryResult = await executeEntraSync({
+      tenantId: 'tenant-legacy-rich',
+      clientId: 'client-a',
+      managedTenantId: 'mt-1',
+      dryRun: true,
+      users: [],
+      disabledIdentities: [disabledIdentity],
+      deletedIdentities: [deletedIdentity],
+    });
+
+    expect(dryRunMocks.markDisabledEntraUsersInactiveMock).not.toHaveBeenCalled();
+    expect(dryRunMocks.markDeletedEntraUsersInactiveMock).not.toHaveBeenCalled();
+    expect(
+      dryRunMocks.previewSuspectLegacyCoManagedSeatReviewsForCandidatesMock
+    ).toHaveBeenCalledWith('tenant-legacy-rich', [
+      {
+        triggerKind: 'departure',
+        entraObjectId: 'obj-legacy-dis-rich',
+        displayName: 'Disabled Rich',
+        email: 'dis.rich@contoso.test',
+        userPrincipalName: 'dis.rich@contoso.test',
+        clientIds: ['client-a'],
+        contactNameIds: ['contact-dis-rich'],
+      },
+      {
+        triggerKind: 'departure',
+        entraObjectId: 'obj-legacy-del-rich',
+        displayName: 'Deleted Rich',
+        email: 'del.rich@contoso.test',
+        userPrincipalName: 'del.rich@contoso.test',
+        clientIds: ['client-a'],
+        contactNameIds: ['contact-del-rich'],
+      },
+    ]);
+    expect(dryResult.legacyCoManagedSeatReviews?.count).toBe(2);
+
+    // 2. Live run: forwards email, userPrincipalName, and displayName to both disableHandler calls
+    dryRunMocks.markDisabledEntraUsersInactiveMock.mockResolvedValueOnce(1);
+    dryRunMocks.markDeletedEntraUsersInactiveMock.mockResolvedValueOnce(1);
+
+    await executeEntraSync({
+      tenantId: 'tenant-legacy-rich',
+      clientId: 'client-a',
+      managedTenantId: 'mt-1',
+      dryRun: false,
+      users: [],
+      disabledIdentities: [disabledIdentity],
+      deletedIdentities: [deletedIdentity],
+    });
+
+    expect(dryRunMocks.markDisabledEntraUsersInactiveMock).toHaveBeenCalledWith(
+      'tenant-legacy-rich',
+      'client-a',
+      [disabledIdentity],
+      expect.any(Object)
+    );
+    expect(dryRunMocks.markDeletedEntraUsersInactiveMock).toHaveBeenCalledWith(
+      'tenant-legacy-rich',
+      'client-a',
+      [deletedIdentity],
+      expect.any(Object)
+    );
+  });
+
   it('deduplicates repeated transfersOut entries (both deactivateSourceContact true and false) without duplicate preview rows or double-counted coManagedSeatConsequences', async () => {
     const clientA = 'client-a';
     const clientB = 'client-b';

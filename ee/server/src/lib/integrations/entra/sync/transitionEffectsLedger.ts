@@ -1969,19 +1969,9 @@ export async function listIncompleteEntraTransitionReconciliationsWithDb(
           destinationClientId = legacyClientId;
           destinationClientName = legacyClientName;
         }
-        if (!sourceClientId && legacyClientId !== destinationClientId) {
-          sourceClientId = legacyClientId;
-          sourceClientName = legacyClientName;
-        }
-      } else {
-        if (!sourceClientId) {
-          sourceClientId = legacyClientId;
-          sourceClientName = legacyClientName;
-        }
-        if (!destinationClientId && legacyClientId !== sourceClientId) {
-          destinationClientId = legacyClientId;
-          destinationClientName = legacyClientName;
-        }
+      } else if (!sourceClientId) {
+        sourceClientId = legacyClientId;
+        sourceClientName = legacyClientName;
       }
 
       const reviewStatus = String(reviewRow.status) as EntraLegacyCoManagedSeatReviewStatus;

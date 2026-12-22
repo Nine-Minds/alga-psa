@@ -334,6 +334,25 @@ describe('S12 legacy co-managed seat review unit tests (F038 / T016)', () => {
       'ON CONFLICT (tenant, client_id, entra_tenant_id, entra_object_id, assignment_id)'
     );
     expect(rawCalls[0].sql).not.toMatch(/\bNOW\s*\(/i);
+    // Transition/client/contact fields MUST overwrite directly from EXCLUDED so
+    // a later trigger (e.g., join/transfer -> departure/overlap) clears stale metadata.
+    expect(rawCalls[0].sql).toContain('transition_id = EXCLUDED.transition_id');
+    expect(rawCalls[0].sql).toContain('source_client_id = EXCLUDED.source_client_id');
+    expect(rawCalls[0].sql).toContain('source_contact_name_id = EXCLUDED.source_contact_name_id');
+    expect(rawCalls[0].sql).toContain('destination_client_id = EXCLUDED.destination_client_id');
+    expect(rawCalls[0].sql).toContain(
+      'destination_contact_name_id = EXCLUDED.destination_contact_name_id'
+    );
+    // Directory/identity provenance fields retain COALESCE fallback.
+    expect(rawCalls[0].sql).toContain(
+      'managed_tenant_id = COALESCE(EXCLUDED.managed_tenant_id, entra_legacy_co_managed_seat_reviews.managed_tenant_id)'
+    );
+    expect(rawCalls[0].sql).toContain(
+      'link_id = COALESCE(EXCLUDED.link_id, entra_legacy_co_managed_seat_reviews.link_id)'
+    );
+    expect(rawCalls[0].sql).toContain(
+      'entra_display_name = COALESCE(EXCLUDED.entra_display_name, entra_legacy_co_managed_seat_reviews.entra_display_name)'
+    );
     // Bound Entra IDs are normalized lowercase
     expect(rawCalls[0].bindings[4]).toBe('entra-dir-1');
     expect(rawCalls[0].bindings[5]).toBe('obj-1');

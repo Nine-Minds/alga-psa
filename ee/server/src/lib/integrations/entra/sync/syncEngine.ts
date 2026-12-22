@@ -1463,6 +1463,15 @@ export async function executeEntraSync(
             userPrincipalName: entry.identity.userPrincipalName ?? null,
             ...(seatActions.length > 0 ? { coManagedSeatConsequences: seatActions } : {}),
           });
+          legacyPreviewCandidates.push({
+            triggerKind: 'departure',
+            entraObjectId: entry.identity.entraObjectId,
+            displayName: entry.identity.displayName ?? null,
+            email: entry.identity.email ?? null,
+            userPrincipalName: entry.identity.userPrincipalName ?? null,
+            clientIds: [input.clientId],
+            contactNameIds: entry.contactNameIds ?? [],
+          });
         }
       } else {
         try {
@@ -1472,6 +1481,11 @@ export async function executeEntraSync(
             disabledIdentities.map((identity) => ({
               entraTenantId: identity.entraTenantId,
               entraObjectId: identity.entraObjectId,
+              ...(identity.email !== undefined ? { email: identity.email } : {}),
+              ...(identity.userPrincipalName !== undefined
+                ? { userPrincipalName: identity.userPrincipalName }
+                : {}),
+              ...(identity.displayName !== undefined ? { displayName: identity.displayName } : {}),
             })),
             buildLegacyInactivationOptions('disabled', disabledIdentities)
           );
@@ -1526,6 +1540,15 @@ export async function executeEntraSync(
             userPrincipalName: entry.identity.userPrincipalName ?? null,
             ...(seatActions.length > 0 ? { coManagedSeatConsequences: seatActions } : {}),
           });
+          legacyPreviewCandidates.push({
+            triggerKind: 'departure',
+            entraObjectId: entry.identity.entraObjectId,
+            displayName: entry.identity.displayName ?? null,
+            email: entry.identity.email ?? null,
+            userPrincipalName: entry.identity.userPrincipalName ?? null,
+            clientIds: [input.clientId],
+            contactNameIds: entry.contactNameIds ?? [],
+          });
         }
       } else {
         try {
@@ -1535,6 +1558,11 @@ export async function executeEntraSync(
             deletedIdentities.map((identity) => ({
               entraTenantId: identity.entraTenantId,
               entraObjectId: identity.entraObjectId,
+              ...(identity.email !== undefined ? { email: identity.email } : {}),
+              ...(identity.userPrincipalName !== undefined
+                ? { userPrincipalName: identity.userPrincipalName }
+                : {}),
+              ...(identity.displayName !== undefined ? { displayName: identity.displayName } : {}),
             })),
             buildLegacyInactivationOptions('deleted', deletedIdentities)
           );

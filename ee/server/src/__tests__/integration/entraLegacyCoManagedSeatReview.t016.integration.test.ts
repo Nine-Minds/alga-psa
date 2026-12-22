@@ -1421,4 +1421,215 @@ describe('Entra legacy unlinked co-managed seat manual review (S12 — F038 / T0
     });
     expect(t2Incomplete).toEqual([]);
   });
+
+  it('T016 (F038): updating an open legacy review across different triggers (join -> departure and transfer -> overlap) clears stale transition_id and source/destination fields', async () => {
+    const env = await seedSharedDirectoryWithSeats();
+    const joinDepObjId = `obj-jd-${randomUUID().slice(0, 6)}`;
+    const joinDepEmail = `jd.${randomUUID().slice(0, 6)}@shared.test`;
+    const txOverlapObjId = `obj-to-${randomUUID().slice(0, 6)}`;
+    const txOverlapEmail = `to.${randomUUID().slice(0, 6)}@shared.test`;
+
+    // Seed live legacy active seats (`contact_id IS NULL`) on Client A for both users
+    const joinDepLegacy = await seedLegacyActiveSeat({
+      tenantId: env.tenantId,
+      arrangementId: env.arrangementAId,
+      userEmail: joinDepEmail,
+    });
+    const txOverlapLegacy = await seedLegacyActiveSeat({
+      tenantId: env.tenantId,
+      arrangementId: env.arrangementAId,
+      userEmail: txOverlapEmail,
+    });
+
+    // 1. Both users join Client A -> open reviews with trigger_kind = 'join', destination = Client A, source = NULL
+    await runManagedDirectorySyncWithDb(db, {
+      tenantId: env.tenantId,
+      managedTenantId: env.managedTenantId,
+      collectSnapshot: async () =>
+        buildSnapshot(
+          env.managedTenantId,
+          env.entraTenantId,
+          [
+            buildSnapshotUser(env.entraTenantId, joinDepObjId, joinDepEmail, {
+              displayName: 'Join Then Depart',
+            }),
+            buildSnapshotUser(env.entraTenantId, txOverlapObjId, txOverlapEmail, {
+              displayName: 'Transfer Then Overlap',
+            }),
+          ],
+          {
+            groupMemberships: {
+              'grp-a': {
+                status: 'known',
+                groupId: 'grp-a',
+                memberObjectIds: [joinDepObjId, txOverlapObjId],
+                pages: 1,
+              },
+              'grp-b': { status: 'known', groupId: 'grp-b', memberObjectIds: [], pages: 1 },
+            },
+          }
+        ),
+    });
+
+    const joinReviewRow = await db('entra_legacy_co_managed_seat_reviews')
+      .where({
+        tenant: env.tenantId,
+        entra_object_id: joinDepObjId,
+        assignment_id: joinDepLegacy.assignmentId,
+      })
+      .first();
+    expect(joinReviewRow).toBeDefined();
+    expect(joinReviewRow.trigger_kind).toBe('join');
+    expect(joinReviewRow.transition_id).toBeNull();
+    expect(joinReviewRow.source_client_id).toBeNull();
+    expect(joinReviewRow.source_contact_name_id).toBeNull();
+    expect(joinReviewRow.destination_client_id).toBe(env.clientA);
+    expect(joinReviewRow.destination_contact_name_id).toBeTruthy();
+
+    // 2. joinDepObjId departs (disabled) AND txOverlapObjId transfers A -> B
+    await runManagedDirectorySyncWithDb(db, {
+      tenantId: env.tenantId,
+      managedTenantId: env.managedTenantId,
+      collectSnapshot: async () =>
+        buildSnapshot(
+          env.managedTenantId,
+          env.entraTenantId,
+          [
+            buildSnapshotUser(env.entraTenantId, joinDepObjId, joinDepEmail, {
+              displayName: 'Join Then Depart',
+              accountEnabled: false,
+            }),
+            buildSnapshotUser(env.entraTenantId, txOverlapObjId, txOverlapEmail, {
+              displayName: 'Transfer Then Overlap',
+            }),
+          ],
+          {
+            groupMemberships: {
+              'grp-a': { status: 'known', groupId: 'grp-a', memberObjectIds: [], pages: 1 },
+              'grp-b': {
+                status: 'known',
+                groupId: 'grp-b',
+                memberObjectIds: [txOverlapObjId],
+                pages: 1,
+              },
+            },
+          }
+        ),
+    });
+
+    // join -> departure MUST update the same open row and clear stale destination_* fields
+    const afterDepartRows = await db('entra_legacy_co_managed_seat_reviews').where({
+      tenant: env.tenantId,
+      entra_object_id: joinDepObjId,
+      assignment_id: joinDepLegacy.assignmentId,
+    });
+    expect(afterDepartRows).toHaveLength(1);
+    expect(afterDepartRows[0].review_id).toBe(joinReviewRow.review_id);
+    expect(afterDepartRows[0].trigger_kind).toBe('departure');
+    expect(afterDepartRows[0].transition_id).toBeTruthy();
+    expect(afterDepartRows[0].source_client_id).toBe(env.clientA);
+    expect(afterDepartRows[0].source_contact_name_id).toBeTruthy();
+    expect(afterDepartRows[0].destination_client_id).toBeNull();
+    expect(afterDepartRows[0].destination_contact_name_id).toBeNull();
+
+    const departIncomplete = await listIncompleteEntraTransitionReconciliationsWithDb(db, {
+      tenantId: env.tenantId,
+      managedTenantId: env.managedTenantId,
+      entraObjectId: joinDepObjId,
+    });
+    expect(departIncomplete).toHaveLength(1);
+    expect(departIncomplete[0]).toMatchObject({
+      transitionKind: 'departure',
+      sourceClientId: env.clientA,
+      sourceClientName: 'Client Alpha',
+      destinationClientId: null,
+      destinationClientName: null,
+    });
+
+    // transfer A -> B sets transition_id, source = Client A, destination = Client B
+    const transferReviewRow = await db('entra_legacy_co_managed_seat_reviews')
+      .where({
+        tenant: env.tenantId,
+        entra_object_id: txOverlapObjId,
+        assignment_id: txOverlapLegacy.assignmentId,
+      })
+      .first();
+    expect(transferReviewRow.trigger_kind).toBe('transfer');
+    expect(transferReviewRow.transition_id).toBeTruthy();
+    expect(transferReviewRow.source_client_id).toBe(env.clientA);
+    expect(transferReviewRow.destination_client_id).toBe(env.clientB);
+    expect(transferReviewRow.destination_contact_name_id).toBeTruthy();
+    const staleTransferTransitionId = String(transferReviewRow.transition_id);
+
+    // 3. Now txOverlapObjId enters overlap (in both grp-a and grp-b) while owned by Client B
+    await runManagedDirectorySyncWithDb(db, {
+      tenantId: env.tenantId,
+      managedTenantId: env.managedTenantId,
+      collectSnapshot: async () =>
+        buildSnapshot(
+          env.managedTenantId,
+          env.entraTenantId,
+          [
+            buildSnapshotUser(env.entraTenantId, joinDepObjId, joinDepEmail, {
+              displayName: 'Join Then Depart',
+              accountEnabled: false,
+            }),
+            buildSnapshotUser(env.entraTenantId, txOverlapObjId, txOverlapEmail, {
+              displayName: 'Transfer Then Overlap',
+            }),
+          ],
+          {
+            groupMemberships: {
+              'grp-a': {
+                status: 'known',
+                groupId: 'grp-a',
+                memberObjectIds: [txOverlapObjId],
+                pages: 1,
+              },
+              'grp-b': {
+                status: 'known',
+                groupId: 'grp-b',
+                memberObjectIds: [txOverlapObjId],
+                pages: 1,
+              },
+            },
+          }
+        ),
+    });
+
+    // transfer -> overlap MUST update the same open row and clear stale transition_id & destination_* fields
+    const afterOverlapRows = await db('entra_legacy_co_managed_seat_reviews').where({
+      tenant: env.tenantId,
+      entra_object_id: txOverlapObjId,
+      assignment_id: txOverlapLegacy.assignmentId,
+    });
+    expect(afterOverlapRows).toHaveLength(1);
+    expect(afterOverlapRows[0].review_id).toBe(transferReviewRow.review_id);
+    expect(afterOverlapRows[0].trigger_kind).toBe('overlap');
+    expect(afterOverlapRows[0].transition_id).toBeNull();
+    expect(afterOverlapRows[0].source_client_id).toBe(env.clientB);
+    expect(afterOverlapRows[0].source_contact_name_id).toBeTruthy();
+    expect(afterOverlapRows[0].destination_client_id).toBeNull();
+    expect(afterOverlapRows[0].destination_contact_name_id).toBeNull();
+
+    // Read model reflects clean overlap metadata and NO LONGER matches stale transfer transitionId
+    const overlapIncomplete = await listIncompleteEntraTransitionReconciliationsWithDb(db, {
+      tenantId: env.tenantId,
+      managedTenantId: env.managedTenantId,
+      entraObjectId: txOverlapObjId,
+    });
+    expect(overlapIncomplete).toHaveLength(1);
+    expect(overlapIncomplete[0]).toMatchObject({
+      transitionKind: 'overlap',
+      sourceClientId: env.clientB,
+      sourceClientName: 'Client Beta',
+      destinationClientId: null,
+      destinationClientName: null,
+    });
+    const staleTransitionLookup = await listIncompleteEntraTransitionReconciliationsWithDb(db, {
+      tenantId: env.tenantId,
+      transitionId: staleTransferTransitionId,
+    });
+    expect(staleTransitionLookup).toEqual([]);
+  });
 });
