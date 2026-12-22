@@ -1129,7 +1129,10 @@ describe('Stripe Payment Integration - Vulnerability Tests', () => {
       // Extract function body (simplified - look for sessionId usage after declaration)
       const functionStart = sourceCode.indexOf('export const verifyClientPortalPayment');
       expect(functionStart).toBeGreaterThanOrEqual(0);
-      const functionBody = sourceCode.slice(functionStart, functionStart + 3000);
+      // The whole function: up to the next top-level export (a fixed-size window
+      // breaks whenever an earlier guard is added to the function).
+      const nextExport = sourceCode.indexOf('\nexport ', functionStart + 1);
+      const functionBody = sourceCode.slice(functionStart, nextExport === -1 ? undefined : nextExport);
 
       // Count occurrences of sessionId (excluding the parameter declaration)
       const paramDeclaration = functionBody.indexOf('sessionId: string');
