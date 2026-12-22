@@ -199,7 +199,9 @@ Opening a client needs both `client:read` and `contact:read`. A client's billing
 | Import contacts | `contact:read`, `client:read` and `contact:create` | The import is refused |
 | See the client portal section on a contact | `client:read` | The section is hidden |
 | See the contact's portal user and invitation history | `user:read` | They do not show |
-| See or change the contact's visibility groups | `contact:update` | Errors when the portal dialog opens |
+| See or change the contact's contact group in the portal dialog | `contact:update` | Errors when the portal dialog opens |
+| See a client's contact groups and their members | `contact:read` | The view shows an error |
+| Create, edit or delete a client's contact groups, add or remove members | `contact:update` | The controls are hidden |
 | Send, resend or revoke a portal invitation | `user:invite` | The button is disabled |
 | Invite several contacts at once from the client's contacts list (selection column, **Invite to portal (N)**, **Invite all eligible**) | `user:invite` | The selection column and buttons are hidden |
 | Make a portal user an admin, or activate or deactivate them | `user:update` | The change is refused |
@@ -790,7 +792,7 @@ Client portal users have their own roles: Admin, Finance and User. You manage th
 | View and edit company details and logo | Yes | Yes | Yes |
 | See the list of company users | Yes | Yes | No |
 | Add, edit, deactivate or delete users, reset passwords, assign roles | Yes | No | No |
-| Manage visibility groups | Yes | No | No |
+| Manage contact groups | Yes | No | No |
 | See devices, book appointments, submit service requests, edit own profile | Yes | Yes | Yes |
 
 **Portal screens**
@@ -811,11 +813,11 @@ Client portal users have their own roles: Admin, Finance and User. You manage th
 | Edit company details and logo | `client:update` | The save is refused |
 | User Management tab | `user:read` | The tab is hidden |
 
-**Managing portal users needs the Admin role itself.** Adding, editing, deactivating or deleting portal users, resetting passwords, assigning roles and managing visibility groups all require the portal role named Admin. A custom portal role that grants `user:create` or `user:update` is not enough on its own.
+**Managing portal users needs the Admin role itself.** Adding, editing, deactivating or deleting portal users, resetting passwords, assigning roles and managing contact groups all require the portal role named Admin. A custom portal role that grants `user:create` or `user:update` is not enough on its own.
 
 **Settings that control portal access without permissions:**
 
-- **Visibility groups** decide whether a portal user sees every ticket, device and project of their company or only their own. A user without a group sees everything for their company. A portal Admin always does.
+- **Contact groups** that limit the client portal decide whether a portal user sees every ticket, device and project of their company or only their own. A user without a group, or in a group that does not limit the portal, sees everything for their company. A portal Admin always does.
 - **Boards** that are not visible in the client portal are hidden from every portal user, and portal users cannot create tickets on them.
 - **Ticket statuses** must be marked as selectable in the portal before a portal user can choose them.
 - **Appointments** appear only when you turn them on in the client portal settings.

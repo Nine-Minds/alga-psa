@@ -1,31 +1,34 @@
 # Limit client portal visibility
 
-Visibility groups control which tickets, devices and projects a client portal contact can access. Each group has three independent scopes: **Ticket visibility**, **Device visibility** and **Project visibility**. New and existing groups default every scope to **All of this client's …**. Contacts without a group keep full access to their client's tickets, devices and projects.
+A contact group is a named set of a client's contacts. When **Limit what members see in the client portal** is on for a group, the group also controls which tickets, devices and projects its members can access. Such a group has three independent scopes: **Ticket visibility**, **Device visibility** and **Project visibility**. New and existing groups default every scope to **All of this client's …**. Contacts without a group, or in a group that does not limit the portal, keep full access to their client's tickets, devices and projects.
 
 ## Hide a board from the portal entirely
 
-A per-board toggle in **Settings → Ticketing → Boards** controls whether a board is visible in the client portal at all. When **Show in client portal** is turned off for a board, that board is removed from every portal surface — ticket lists, the ticket creation picker, dashboard totals, and the REST API — regardless of which visibility groups a contact belongs to. A visibility group that lists the board still grants no portal access while the switch is off.
+A per-board toggle in **Settings → Ticketing → Boards** controls whether a board is visible in the client portal at all. When **Show in client portal** is turned off for a board, that board is removed from every portal surface — ticket lists, the ticket creation picker, dashboard totals, and the REST API — regardless of which contact group a contact belongs to. A contact group that lists the board still grants no portal access while the switch is off.
 
-This lets you keep internal workflow boards (staging queues, triage boards, engineering escalations) invisible to clients without updating every visibility group. A hidden pill appears on the board row in board settings to flag boards currently excluded from the portal.
+This lets you keep internal workflow boards (staging queues, triage boards, engineering escalations) invisible to clients without updating every contact group. A hidden pill appears on the board row in board settings to flag boards currently excluded from the portal.
 
 Boards hidden this way are also invisible to client administrators; the board-level switch is the highest-priority portal access control and cannot be overridden by group membership.
 
 ## Controlling visibility through groups
 
-A client administrator can manage groups in **Client Settings → Visibility Groups**. MSP staff can manage the same groups from a contact's **Client Portal** tab.
+MSP staff manage groups in the client's **Contact groups** view, next to **Contacts** on the client page and in the client drawer. A client administrator can manage the same groups in **Client Settings → Contact groups**.
 
-1. Create or edit a visibility group.
-2. Select the boards its members can access. A group with no selected boards gives no ticket access.
-3. Choose a scope for **Ticket visibility**, **Device visibility** and **Project visibility**. **All of this client's …** shows everything the client has. **Only their own …** limits members to the records described below.
-4. Save the group and assign it to the appropriate contacts.
+1. Create or edit a contact group.
+2. Turn on **Limit what members see in the client portal**. It starts off for groups created by MSP staff and on for groups created in the client portal.
+3. Select the boards its members can access. A limiting group with no selected boards gives no ticket access.
+4. Choose a scope for **Ticket visibility**, **Device visibility** and **Project visibility**. **All of this client's …** shows everything the client has. **Only their own …** limits members to the records described below.
+5. Save the group and add the appropriate contacts to it.
 
-The group list shows the three scopes for each group as `Tickets: … · Devices: … · Projects: …`.
+Turning the limit off gives members full access again. The boards and scopes stay stored and apply when it is turned back on.
+
+The group list shows the three scopes for each limiting group as `Tickets: … · Devices: … · Projects: …`.
 
 Client administrators always see everything, whatever the group says. Board restrictions from the group still apply to client administrators for tickets.
 
 ## Managers: who reports to whom
 
-Each contact can have a **Reports to** contact. Set it on the contact in the PSA (**Contacts → Edit**), on the portal user's profile in **Client Settings → Users**, or through the REST API (`manager_contact_id`). The manager must be a different contact at the same client, and the chain cannot loop. Changing a contact's client clears their manager and their reports; deleting a contact clears the link on everyone who reported to them.
+Each contact can have a **Reports to** contact. Set it on the contact in the PSA (**Contacts → Edit**), on the portal user's profile in **Client Settings → Users**, or through the REST API (`manager_contact_id`). The manager must be a different contact at the same client, and the chain cannot loop. Changing a contact's client clears their manager, their reports and their contact group; deleting a contact clears the link on everyone who reported to them.
 
 A manager's "own" records include those of everyone below them in the tree, directly or through other managers. This applies to every scope that is set to **Only their own …**. A contact with no reports sees only their own.
 
