@@ -114,16 +114,22 @@ export async function readAdjustmentCommitments(
           && !linkedReversals.has(reversal.paymentId),
         'Reconcile a posted cash effect with its original settlement and reversal.');
         const reversalTxn = await db.table('transactions').where({ transaction_id: cash.transaction_id }).first();
+        const metadata = reversalTxn?.metadata;
         requireEvidence(reversalTxn?.invoice_id === invoiceId && reversalTxn.client_id === clientId
           && reversalTxn.currency_code === currency && reversalTxn.type === 'payment_reversal'
           && reversalTxn.status === 'completed'
-          && reversalTxn.metadata?.algapay_connection_id === reversal.source.connectionId
-          && reversalTxn.metadata?.algapay_transaction_id === reversal.transactionId
-          && reversalTxn.metadata?.algapay_allocation_id === reversal.allocationId
+          && metadata?.algapay_connection_id === source.connectionId
+          && metadata.algapay_transaction_id === reversal.transactionId
+          && metadata.algapay_allocation_id === reversal.allocationId
+          && (metadata.algapay_original_transaction_id == null || metadata.algapay_original_transaction_id === source.transactionId)
+          && (metadata.algapay_original_payment_id == null || metadata.algapay_original_payment_id === source.paymentId)
+          && (metadata.algapay_payment_id == null || metadata.algapay_payment_id === source.remotePaymentId)
+          && (metadata.algapay_delegation_id == null || metadata.algapay_delegation_id === source.delegationId)
+          && (metadata.correction_kind == null || metadata.correction_kind === reversal.kind)
           && minor(reversalTxn.amount, 'cash posting', -amount) === -amount,
         'Reconcile the cash effect with its posted billing transaction.');
         linkedReversals.add(reversal.paymentId);
-        billingRefundIds.set(reversal.paymentId, reversalTxn.metadata?.algapay_refund_id);
+        billingRefundIds.set(reversal.paymentId, metadata.algapay_refund_id);
 
         requireEvidence(mode === 'repayment' ? !offset : offset && amountOf(offset) === amount,
           'Reconcile a cash reversal with its immediate price correction.');
