@@ -143,14 +143,14 @@ const InteractionDetails: React.FC<InteractionDetailsProps> = ({ interaction: in
   const { automationIdProps: editButtonProps } = useAutomationIdAndRegister<ButtonComponent>({
     id: 'interaction-details-edit-button',
     type: 'button',
-    label: t('interactions.details.actions.edit.label', { defaultValue: 'Edit Interaction' }),
+    label: t('interactions.details.actions.edit.label', { defaultValue: 'Edit interaction' }),
     helperText: t('interactions.details.actions.edit.helper', { defaultValue: 'Edit this interaction details' })
   });
 
   const { automationIdProps: deleteButtonProps } = useAutomationIdAndRegister<ButtonComponent>({
     id: 'interaction-details-delete-button',
     type: 'button',
-    label: t('interactions.details.actions.delete.label', { defaultValue: 'Delete Interaction' }),
+    label: t('interactions.details.actions.delete.label', { defaultValue: 'Delete interaction' }),
     helperText: t('interactions.details.actions.delete.helper', { defaultValue: 'Delete this interaction permanently' })
   });
 
@@ -158,14 +158,14 @@ const InteractionDetails: React.FC<InteractionDetailsProps> = ({ interaction: in
   const { automationIdProps: addTicketButtonProps } = useAutomationIdAndRegister<ButtonComponent>({
     id: 'interaction-details-add-ticket-button',
     type: 'button',
-    label: t('interactions.details.actions.addTicket.label', { defaultValue: 'Add Ticket' }),
+    label: t('interactions.details.actions.addTicket.label', { defaultValue: 'Add ticket' }),
     helperText: t('interactions.details.actions.addTicket.helper', { defaultValue: 'Create a new ticket related to this interaction' })
   });
 
   const { automationIdProps: addTimeEntryButtonProps } = useAutomationIdAndRegister<ButtonComponent>({
     id: 'interaction-details-add-time-entry-button',
     type: 'button',
-    label: t('interactions.details.actions.addTimeEntry.label', { defaultValue: 'Add Time Entry' }),
+    label: t('interactions.details.actions.addTimeEntry.label', { defaultValue: 'Add time entry' }),
     helperText: t('interactions.details.actions.addTimeEntry.helper', { defaultValue: 'Add time entry for this interaction' })
   });
 
@@ -349,11 +349,11 @@ const InteractionDetails: React.FC<InteractionDetailsProps> = ({ interaction: in
   };
 
   return (
-    <ReflectionContainer id="interaction-details" label={t('interactions.details.title', { defaultValue: 'Interaction Details' })}>
+    <ReflectionContainer id="interaction-details" label={t('interactions.details.title', { defaultValue: 'Interaction details' })}>
       <div className="p-6 relative bg-[rgb(var(--color-card))] shadow rounded-lg">
       <BackNav id="interaction-details-back-button" onBack={goBack} backTo="previous" className="mb-2" />
       <div className="flex justify-between items-center mb-6">
-        <h2 className="text-2xl font-semibold">{t('interactions.details.title', { defaultValue: 'Interaction Details' })}</h2>
+        <h2 className="text-2xl font-semibold">{t('interactions.details.title', { defaultValue: 'Interaction details' })}</h2>
         <div className="flex gap-2">
           <Button
             {...editButtonProps}
@@ -414,10 +414,10 @@ const InteractionDetails: React.FC<InteractionDetailsProps> = ({ interaction: in
           >
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex min-w-0 items-center gap-2">
-                <InteractionIcon icon={interaction.icon || 'video'} typeName={interaction.type_name || t('interactions.onlineMeeting.sectionTitle', { defaultValue: 'Online Meeting' })} />
+                <InteractionIcon icon={interaction.icon || 'video'} typeName={interaction.type_name || t('interactions.onlineMeeting.sectionTitle', { defaultValue: 'Online meeting' })} />
                 <div className="min-w-0">
                   <span className="text-sm font-bold">
-                    {t('interactions.onlineMeeting.sectionTitle', { defaultValue: 'Online Meeting' })}
+                    {t('interactions.onlineMeeting.sectionTitle', { defaultValue: 'Online meeting' })}
                   </span>
                   {showOnlineMeetingRecordingControls && (
                     <div className="text-sm text-[rgb(var(--color-text-600))]">
@@ -601,7 +601,7 @@ const InteractionDetails: React.FC<InteractionDetailsProps> = ({ interaction: in
         
         {interaction.start_time && (
           <div className="flex items-center">
-            <span className="font-semibold">{t('interactions.details.fields.startTime', { defaultValue: 'Start Time:' })}</span>
+            <span className="font-semibold">{t('interactions.details.fields.startTime', { defaultValue: 'Start time:' })}</span>
             <span className="ml-2">
               {formatDate(interaction.start_time)}
             </span>
@@ -610,7 +610,7 @@ const InteractionDetails: React.FC<InteractionDetailsProps> = ({ interaction: in
         
         {interaction.end_time && (
           <div className="flex items-center">
-            <span className="font-semibold">{t('interactions.details.fields.endTime', { defaultValue: 'End Time:' })}</span>
+            <span className="font-semibold">{t('interactions.details.fields.endTime', { defaultValue: 'End time:' })}</span>
             <span className="ml-2">
               {formatDate(interaction.end_time)}
             </span>
@@ -673,7 +673,7 @@ const InteractionDetails: React.FC<InteractionDetailsProps> = ({ interaction: in
             variant="default"
           >
             <Clock className="mr-2 h-4 w-4" />
-            {t('interactions.details.actions.addTimeEntry.label', { defaultValue: 'Add Time Entry' })}
+            {t('interactions.details.actions.addTimeEntry.label', { defaultValue: 'Add time entry' })}
           </Button>
         )}
         <Button
@@ -682,7 +682,7 @@ const InteractionDetails: React.FC<InteractionDetailsProps> = ({ interaction: in
           variant="default"
         >
           <Plus className="mr-2 h-4 w-4" />
-          {t('interactions.details.actions.addTicket.label', { defaultValue: 'Add Ticket' })}
+          {t('interactions.details.actions.addTicket.label', { defaultValue: 'Add ticket' })}
         </Button>
       </div>
 
@@ -732,7 +732,7 @@ const InteractionDetails: React.FC<InteractionDetailsProps> = ({ interaction: in
         isOpen={isDeleteDialogOpen}
         onClose={() => setIsDeleteDialogOpen(false)}
         onConfirm={handleDeleteInteraction}
-        title={t('interactions.details.actions.delete.label', { defaultValue: 'Delete Interaction' })}
+        title={t('interactions.details.actions.delete.label', { defaultValue: 'Delete interaction' })}
         message={t('interactions.details.deleteConfirm', { defaultValue: 'Are you sure you want to delete this interaction? This action cannot be undone.' })}
         confirmLabel={t('interactions.details.actions.deleteShort', { defaultValue: 'Delete' })}
         cancelLabel={t('interactions.details.actions.cancel', { defaultValue: 'Cancel' })}

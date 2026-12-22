@@ -379,7 +379,7 @@ const BillingConfiguration: React.FC<BillingConfigurationProps> = ({ client, onS
                             >
                                 {isSavingBillingConfig
                                     ? t('common:actions.saving')
-                                    : t('billingConfiguration.save', { defaultValue: 'Save Billing Configuration' })}
+                                    : t('billingConfiguration.save', { defaultValue: 'Save billing configuration' })}
                             </Button>
                         </DrawerFooter>
                     </form>

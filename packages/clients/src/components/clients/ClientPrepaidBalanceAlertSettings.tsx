@@ -384,7 +384,7 @@ const ClientPrepaidBalanceAlertSettings: React.FC<ClientPrepaidBalanceAlertSetti
       <div className="mt-6">
         <div>
           <div className="text-base mb-4 font-medium text-[rgb(var(--color-text-900))]">
-            {t('clientPrepaidBalanceAlertSettings.title', { defaultValue: 'Prepaid Balance Alerts' })}
+            {t('clientPrepaidBalanceAlertSettings.title', { defaultValue: 'Prepaid balance alerts' })}
           </div>
           <div className="space-y-4">
             <p className="text-sm text-muted-foreground">
@@ -416,7 +416,7 @@ const ClientPrepaidBalanceAlertSettings: React.FC<ClientPrepaidBalanceAlertSetti
     <div className="mt-6">
       <div>
         <div className="text-base mb-4 font-medium text-[rgb(var(--color-text-900))]">
-          {t('clientPrepaidBalanceAlertSettings.title', { defaultValue: 'Prepaid Balance Alerts' })}
+          {t('clientPrepaidBalanceAlertSettings.title', { defaultValue: 'Prepaid balance alerts' })}
         </div>
         <div className="space-y-4">
           <p className="text-sm text-muted-foreground">

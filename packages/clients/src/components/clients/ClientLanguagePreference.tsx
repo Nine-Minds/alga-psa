@@ -108,7 +108,7 @@ export function ClientLanguagePreference({
     <div className={className}>
       <CustomSelect
         id={`client-${clientId}-language`}
-        label={t('clientLanguagePreference.label', { defaultValue: 'Default Language for Contacts' })}
+        label={t('clientLanguagePreference.label', { defaultValue: 'Default language for contacts' })}
         options={languageOptions}
         value={currentLocale || ''}
         onValueChange={handleLanguageChange}
@@ -132,7 +132,7 @@ export function ClientLanguagePreference({
     return (
       <div className={`bg-white rounded-lg border border-gray-200 p-6 ${className}`}>
         <h3 className="text-lg font-medium text-gray-900 mb-2">
-          {t('clientLanguagePreference.title', { defaultValue: 'Client Language Settings' })}
+          {t('clientLanguagePreference.title', { defaultValue: 'Client language settings' })}
         </h3>
         <p className="text-sm text-gray-600 mb-4">
           {t('clientLanguagePreference.cardDescription', {

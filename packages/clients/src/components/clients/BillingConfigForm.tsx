@@ -171,7 +171,7 @@ const BillingConfigForm: React.FC<BillingConfigFormProps> = ({
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div className="col-span-2">
                 <div className="text-base mb-4 font-medium text-[rgb(var(--color-text-900))]">
-                    {t('billingConfigForm.billingContactInformation', { defaultValue: 'Billing Contact Information' })}
+                    {t('billingConfigForm.billingContactInformation', { defaultValue: 'Billing contact information' })}
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div className="space-y-2">
@@ -289,7 +289,7 @@ const BillingConfigForm: React.FC<BillingConfigFormProps> = ({
                    id="client-tax-region-select"
                    label={t('billingConfigForm.defaultTaxRegion', { defaultValue: 'Default tax region' })}
                    value={billingConfig.region_code || ''}
-                   placeholder={isLoadingTaxRegions ? t('billingConfigForm.loadingRegions', { defaultValue: 'Loading regions...' }) : t('billingConfigForm.selectTaxRegion', { defaultValue: 'Select Tax Region (Optional)' })}
+                   placeholder={isLoadingTaxRegions ? t('billingConfigForm.loadingRegions', { defaultValue: 'Loading regions...' }) : t('billingConfigForm.selectTaxRegion', { defaultValue: 'Select tax region (optional)' })}
                    onValueChange={handleSelectChange('region_code')}
                    options={taxRegionOptions}
                    disabled={isLoadingTaxRegions}

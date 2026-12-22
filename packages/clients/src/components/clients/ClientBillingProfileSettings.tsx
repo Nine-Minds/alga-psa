@@ -330,7 +330,7 @@ export function ClientBillingProfileSettings({
           }),
           t('clientBillingProfileSettings.paymentMethodHint', {
             defaultValue:
-              'Invoices for Check or Bank Transfer do not include an online "Pay now" link.',
+              'Invoices for check or bank transfer do not include an online "Pay now" link.',
           }),
         )}
       </div>
