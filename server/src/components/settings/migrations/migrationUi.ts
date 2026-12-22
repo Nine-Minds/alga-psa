@@ -1670,7 +1670,8 @@ export const EXPORT_EXCLUSION_COPY = {
   CONVERSATION_FILE_UNLINKED: 'A conversation attachment whose message is not in this export was left out.',
   CONVERSATION_FILE_UNREADABLE: 'A conversation attachment could not be read or was over a size limit.',
   DOMAIN_NOT_PROVISIONED: '{{entity}}: this installation does not have this record type.',
-  FINANCIAL_HISTORY_UNSUPPORTED: '{{entity}}: the format does not carry these billing records or details. They stay in the exported workspace.',
+  FINANCIAL_HISTORY_UNSUPPORTED: '{{entity}}: the format does not carry these billing records. They stay in the exported workspace.',
+  BILLING_DETAILS_NOT_CARRIED: '{{entity}}: the records travel, but some of their billing details do not. Those details stay in the exported workspace.',
   FIELDS_NOT_PROVISIONED: '{{entity}}: this installation does not store some details of this record type, so they were left out.',
   COMMERCIAL_TIME: '{{count}} commercial time record(s) were left out.',
   ASSET_ATTRIBUTE_UNDECLARED: 'An inventory attribute with no declared field was left out.',
@@ -1680,6 +1681,7 @@ export const EXPORT_EXCLUSION_COPY = {
   USAGE_HISTORY_UNSUPPORTED: '{{entity}}: the format does not carry this usage or recurring billing history. It stays in the exported workspace.',
   RECORDS_NOT_CARRIED: '{{entity}}: not part of this export. These records stay in the exported workspace.',
   DETAILS_NOT_CARRIED: '{{entity}}: the records travel without these details: {{fields}}.',
+  FOLDER_OWNER_UNAVAILABLE: '{{count}} document folder(s) of records that are deleted or not in this export were left out.',
   PRODUCT_ARTIFACTS: 'Excluded {{count}} export or migration files.',
   MANAGED_ROLES: '{{count}} role(s) managed by the system were left out. The destination creates them when the feature that uses them is set up.',
   FOLDER_RULE_UNCLASSIFIED: 'A filing rule for commercial or unclassified content was left out.',
@@ -1690,8 +1692,8 @@ export const EXPORT_EXCLUSION_COPY = {
   REFERENCE_CLEARED: '{{entity}}: the link to “{{target}}” was cleared because its target is not in this export. The records themselves travel.',
 };
 
-const COUNTED_EXCLUSIONS = new Set(['COMMERCIAL_TIME', 'DOCUMENTS_COMMERCIAL', 'DOCUMENTS_RESTRICTED', 'PRODUCT_ARTIFACTS', 'MANAGED_ROLES', 'CONTENT_TOO_LARGE', 'TEXT_SHORTENED']);
-const ENTITY_EXCLUSIONS = new Set(['FINANCIAL_HISTORY_UNSUPPORTED', 'USAGE_HISTORY_UNSUPPORTED', 'RECORDS_NOT_CARRIED', 'DETAILS_NOT_CARRIED', 'DOMAIN_NOT_PROVISIONED', 'FIELDS_NOT_PROVISIONED', 'PARENT_UNAVAILABLE', 'REFERENCE_CLEARED', 'CONTENT_TOO_LARGE', 'TEXT_SHORTENED']);
+const COUNTED_EXCLUSIONS = new Set(['COMMERCIAL_TIME', 'DOCUMENTS_COMMERCIAL', 'DOCUMENTS_RESTRICTED', 'PRODUCT_ARTIFACTS', 'MANAGED_ROLES', 'FOLDER_OWNER_UNAVAILABLE', 'CONTENT_TOO_LARGE', 'TEXT_SHORTENED']);
+const ENTITY_EXCLUSIONS = new Set(['FINANCIAL_HISTORY_UNSUPPORTED', 'BILLING_DETAILS_NOT_CARRIED', 'USAGE_HISTORY_UNSUPPORTED', 'RECORDS_NOT_CARRIED', 'DETAILS_NOT_CARRIED', 'DOMAIN_NOT_PROVISIONED', 'FIELDS_NOT_PROVISIONED', 'PARENT_UNAVAILABLE', 'REFERENCE_CLEARED', 'CONTENT_TOO_LARGE', 'TEXT_SHORTENED']);
 
 /** An exclusion names a record type or, for records AMP has no entity for, a business area. */
 function exclusionSubject(name: string, translate: MigrationTranslate): string {
@@ -1767,8 +1769,17 @@ function clearedLinkTarget(exclusion: TenantExportExclusion): AmpEntityType | un
     ? AMP_ENTITY_REFERENCES[entity].find(edge => edge.column === exclusion.fields)?.targetTable : undefined;
 }
 
+/**
+ * A billing record type that the format carries arrives; only details of it stay behind.
+ * Exports made before the details were named can only say that much.
+ */
+function exclusionCopyCode({ code, entity, fields }: TenantExportExclusion): string | undefined {
+  if (code !== 'FINANCIAL_HISTORY_UNSUPPORTED' || !entity || uncarriedArea(entity) || !Object.hasOwn(AMP_ENTITY_REFERENCES, entity)) return code;
+  return fields ? 'DETAILS_NOT_CARRIED' : 'BILLING_DETAILS_NOT_CARRIED';
+}
+
 export function exportExclusionDetailMessage(exclusion: TenantExportExclusion, translate: MigrationTranslate): string {
-  const code = exclusion.code;
+  const code = exclusionCopyCode(exclusion);
   const known = code != null && Object.hasOwn(EXPORT_EXCLUSION_COPY, code);
   const target = code === 'REFERENCE_CLEARED' ? clearedLinkTarget(exclusion) : undefined;
   const complete =

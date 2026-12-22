@@ -2745,7 +2745,7 @@
         "CONVERSATION_FILE_UNLINKED": "Pominięto załącznik rozmowy, którego wiadomości nie ma w tym eksporcie.",
         "CONVERSATION_FILE_UNREADABLE": "Nie udało się odczytać załącznika rozmowy albo przekroczył on limit rozmiaru.",
         "DOMAIN_NOT_PROVISIONED": "{{entity}}: ta instalacja nie ma tego typu rekordu.",
-        "FINANCIAL_HISTORY_UNSUPPORTED": "{{entity}}: format nie obejmuje tych rekordów lub danych rozliczeniowych. Pozostają w wyeksportowanym obszarze roboczym.",
+        "FINANCIAL_HISTORY_UNSUPPORTED": "{{entity}}: format nie obejmuje tych rekordów rozliczeniowych. Pozostają w wyeksportowanym obszarze roboczym.",
         "FIELDS_NOT_PROVISIONED": "{{entity}}: ta instalacja nie przechowuje niektórych szczegółów tego typu rekordów, więc zostały pominięte.",
         "COMMERCIAL_TIME": "Pominięto {{count}} komercyjnych wpisów czasu.",
         "ASSET_ATTRIBUTE_UNDECLARED": "Pominięto atrybut inwentarza bez zadeklarowanego pola.",
@@ -2763,7 +2763,9 @@
         "REFERENCE_CLEARED": "{{entity}}: powiązanie z „{{target}}” zostało wyczyszczone, ponieważ jego celu nie ma w tym eksporcie. Same rekordy są przenoszone.",
         "RECORDS_NOT_CARRIED": "{{entity}}: poza zakresem tego eksportu. Te rekordy pozostają w wyeksportowanym obszarze roboczym.",
         "DETAILS_NOT_CARRIED": "{{entity}}: rekordy są przenoszone bez tych danych: {{fields}}.",
-        "unknown": "Ten pakiet zgłasza wykluczenie, którego ta wersja nie opisuje: {{detail}}"
+        "unknown": "Ten pakiet zgłasza wykluczenie, którego ta wersja nie opisuje: {{detail}}",
+        "BILLING_DETAILS_NOT_CARRIED": "{{entity}}: rekordy są przenoszone, ale bez niektórych danych rozliczeniowych. Te dane pozostają w wyeksportowanym obszarze roboczym.",
+        "FOLDER_OWNER_UNAVAILABLE": "Liczba pominiętych folderów dokumentów, których rekord usunięto lub nie ma go w tym eksporcie: {{count}}."
       },
       "uncarriedAreas": {
         "contract_pricing": "Pakiety umowne, harmonogramy bloków i ceny jednostkowe",
@@ -2837,7 +2839,18 @@
         "settings": "ustawienia wyświetlania i wartości domyślne",
         "conditions": "warunki",
         "opportunity": "powiązana szansa sprzedaży",
-        "additional_fields": "dodatkowe pola"
+        "additional_fields": "dodatkowe pola",
+        "billing_layout": "wybrany układ",
+        "contract_template": "źródłowy szablon umowy",
+        "refund_origin": "powiązanie ze zwrotem online",
+        "prepaid_origin": "powiązanie z zakupem godzin przedpłaconych",
+        "pricing_snapshot": "zapisane wyliczenie ceny",
+        "adjustment_source": "powiązanie ze skorygowaną pozycją",
+        "sales_order_line": "powiązanie z zamówieniem sprzedaży",
+        "custom_field_values": "wartości pól niestandardowych",
+        "line_images": "obrazy",
+        "catalog_information": "informacje o producencie, dostawcy, kodzie kreskowym i licencji",
+        "record_links": "niektóre powiązania z innymi rekordami"
       },
       "limits": {
         "packageBytes": "Pliki tej organizacji zajmują {{actual}} bajtów, więcej niż {{value}} bajtów, które może pomieścić jeden pakiet.",
@@ -4039,7 +4052,9 @@
         "title": "Zmienione, aby pasowało do tego obszaru roboczego",
         "clients": "Klienci, których nazwa jest tu już zajęta, zostali zaimportowani z dopiskiem „(imported)”: {{names}}.",
         "emails": "Adresy e-mail używane tu już przez inny kontakt pominięto w zaimportowanym kontakcie: {{names}}.",
-        "access": "Uprawnienia i przypisania ról, które nie mają tu zastosowania lub zmieniłyby istniejące konto, nie zostały przejęte: {{number}}."
+        "access": "Uprawnienia i przypisania ról, które nie mają tu zastosowania lub zmieniłyby istniejące konto, nie zostały przejęte: {{number}}.",
+        "tickets": "Zgłoszenia, których numer jest tu już zajęty, otrzymały wolny numer: {{names}}.",
+        "folders": "Pominięto foldery dokumentów, których rekordu nie ma w pakiecie ({{number}}): {{names}}."
       },
       "next": {
         "title": "Co dalej",

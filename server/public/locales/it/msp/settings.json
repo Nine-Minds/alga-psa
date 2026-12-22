@@ -2735,7 +2735,7 @@
         "CONVERSATION_FILE_UNLINKED": "Un allegato di conversazione il cui messaggio non è in questa esportazione è stato escluso.",
         "CONVERSATION_FILE_UNREADABLE": "Un allegato di conversazione non era leggibile o superava un limite di dimensione.",
         "DOMAIN_NOT_PROVISIONED": "{{entity}}: questa installazione non dispone di questo tipo di record.",
-        "FINANCIAL_HISTORY_UNSUPPORTED": "{{entity}}: il formato non trasporta questi record o dati di fatturazione. Restano nello spazio di lavoro esportato.",
+        "FINANCIAL_HISTORY_UNSUPPORTED": "{{entity}}: il formato non trasporta questi record di fatturazione. Restano nello spazio di lavoro esportato.",
         "FIELDS_NOT_PROVISIONED": "{{entity}}: questa installazione non memorizza alcuni dettagli di questo tipo di record, che sono stati esclusi.",
         "COMMERCIAL_TIME": "{{count}} inserimenti ore commerciali sono stati esclusi.",
         "ASSET_ATTRIBUTE_UNDECLARED": "Un attributo di inventario senza un campo dichiarato è stato escluso.",
@@ -2753,7 +2753,9 @@
         "REFERENCE_CLEARED": "{{entity}}: il collegamento a “{{target}}” è stato rimosso perché la sua destinazione non è in questa esportazione. I record stessi viaggiano.",
         "RECORDS_NOT_CARRIED": "{{entity}}: non fa parte di questa esportazione. Questi record restano nello spazio di lavoro esportato.",
         "DETAILS_NOT_CARRIED": "{{entity}}: i record viaggiano senza questi dati: {{fields}}.",
-        "unknown": "Questo pacchetto segnala un'esclusione che questa versione non descrive: {{detail}}"
+        "unknown": "Questo pacchetto segnala un'esclusione che questa versione non descrive: {{detail}}",
+        "BILLING_DETAILS_NOT_CARRIED": "{{entity}}: i record viaggiano, ma alcuni dei loro dati di fatturazione no. Questi dati restano nello spazio di lavoro esportato.",
+        "FOLDER_OWNER_UNAVAILABLE": "{{count}} cartelle di documenti di record eliminati o non presenti in questa esportazione sono state escluse."
       },
       "uncarriedAreas": {
         "contract_pricing": "Pacchetti di contratto, pianificazioni dei blocchi e prezzi unitari",
@@ -2827,7 +2829,18 @@
         "settings": "impostazioni di visualizzazione e valori predefiniti",
         "conditions": "condizioni",
         "opportunity": "opportunità collegata",
-        "additional_fields": "campi aggiuntivi"
+        "additional_fields": "campi aggiuntivi",
+        "billing_layout": "layout scelto",
+        "contract_template": "modello di contratto di origine",
+        "refund_origin": "collegamento al rimborso online",
+        "prepaid_origin": "collegamento all’acquisto di ore prepagate",
+        "pricing_snapshot": "calcolo del prezzo salvato",
+        "adjustment_source": "collegamento alla riga rettificata",
+        "sales_order_line": "collegamento all’ordine di vendita",
+        "custom_field_values": "valori dei campi personalizzati",
+        "line_images": "immagini",
+        "catalog_information": "informazioni su produttore, fornitore, codice a barre e licenza",
+        "record_links": "alcuni collegamenti ad altri record"
       },
       "limits": {
         "packageBytes": "I file di questo tenant ammontano a {{actual}} byte, più dei {{value}} byte che un pacchetto può contenere.",
@@ -4021,7 +4034,9 @@
         "title": "Modificato per adattarsi a questo spazio di lavoro",
         "clients": "I clienti il cui nome è già in uso qui sono stati importati con «(imported)» dopo il nome: {{names}}.",
         "emails": "Gli indirizzi e-mail già usati qui da un altro contatto sono stati omessi dal contatto importato: {{names}}.",
-        "access": "I permessi e le assegnazioni di ruoli che non si applicano qui, o che avrebbero modificato un account esistente, non sono stati ripresi: {{number}}."
+        "access": "I permessi e le assegnazioni di ruoli che non si applicano qui, o che avrebbero modificato un account esistente, non sono stati ripresi: {{number}}.",
+        "tickets": "I ticket il cui numero è già in uso qui hanno ricevuto un numero libero: {{names}}.",
+        "folders": "Le cartelle di documenti il cui record non è nel pacchetto sono state escluse ({{number}}): {{names}}."
       },
       "next": {
         "title": "Che cosa fare ora",

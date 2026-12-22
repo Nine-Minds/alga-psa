@@ -2735,7 +2735,7 @@
         "CONVERSATION_FILE_UNLINKED": "A conversation attachment whose message is not in this export was left out.",
         "CONVERSATION_FILE_UNREADABLE": "A conversation attachment could not be read or was over a size limit.",
         "DOMAIN_NOT_PROVISIONED": "{{entity}}: this installation does not have this record type.",
-        "FINANCIAL_HISTORY_UNSUPPORTED": "{{entity}}: the format does not carry these billing records or details. They stay in the exported workspace.",
+        "FINANCIAL_HISTORY_UNSUPPORTED": "{{entity}}: the format does not carry these billing records. They stay in the exported workspace.",
         "FIELDS_NOT_PROVISIONED": "{{entity}}: this installation does not store some details of this record type, so they were left out.",
         "COMMERCIAL_TIME": "{{count}} commercial time record(s) were left out.",
         "ASSET_ATTRIBUTE_UNDECLARED": "An inventory attribute with no declared field was left out.",
@@ -2753,7 +2753,9 @@
         "REFERENCE_CLEARED": "{{entity}}: the link to “{{target}}” was cleared because its target is not in this export. The records themselves travel.",
         "RECORDS_NOT_CARRIED": "{{entity}}: not part of this export. These records stay in the exported workspace.",
         "DETAILS_NOT_CARRIED": "{{entity}}: the records travel without these details: {{fields}}.",
-        "unknown": "This package reports an exclusion this version does not describe: {{detail}}"
+        "unknown": "This package reports an exclusion this version does not describe: {{detail}}",
+        "BILLING_DETAILS_NOT_CARRIED": "{{entity}}: the records travel, but some of their billing details do not. Those details stay in the exported workspace.",
+        "FOLDER_OWNER_UNAVAILABLE": "{{count}} document folder(s) of records that are deleted or not in this export were left out."
       },
       "uncarriedAreas": {
         "contract_pricing": "Contract buckets, block schedules and unit pricing",
@@ -2827,7 +2829,18 @@
         "settings": "display settings and defaults",
         "conditions": "conditions",
         "opportunity": "linked opportunity",
-        "additional_fields": "additional fields"
+        "additional_fields": "additional fields",
+        "billing_layout": "chosen layout",
+        "contract_template": "source contract template",
+        "refund_origin": "link to the online refund",
+        "prepaid_origin": "link to the prepaid hours purchase",
+        "pricing_snapshot": "stored price calculation",
+        "adjustment_source": "link to the adjusted charge",
+        "sales_order_line": "link to the sales order",
+        "custom_field_values": "custom field values",
+        "line_images": "pictures",
+        "catalog_information": "manufacturer, vendor, barcode and license information",
+        "record_links": "some links to other records"
       },
       "limits": {
         "packageBytes": "The files in this tenant total {{actual}} bytes, more than the {{value}} bytes one package may hold.",
@@ -4021,7 +4034,9 @@
         "title": "Changed to fit this workspace",
         "clients": "Clients whose name is taken here were imported with “(imported)” after it: {{names}}.",
         "emails": "Contact emails that another contact here already uses were left off the imported contact: {{names}}.",
-        "access": "Permissions and role assignments that do not apply here, or would have changed an existing account, were not taken over: {{number}}."
+        "access": "Permissions and role assignments that do not apply here, or would have changed an existing account, were not taken over: {{number}}.",
+        "tickets": "Tickets whose number is taken here got a free one: {{names}}.",
+        "folders": "Document folders whose record is not in the package were left out ({{number}}): {{names}}."
       },
       "next": {
         "title": "What to do next",

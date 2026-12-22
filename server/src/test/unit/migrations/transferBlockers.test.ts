@@ -37,6 +37,15 @@ describe('what a package says it left out', () => {
     for (const area of Object.keys(ACCEPTABLE_AREAS)) expect(readStatement(row(`not-carried:records:${area}`))).toEqual({ code: 'RECORDS_NOT_CARRIED', entity: area });
   });
 
+  it('names the billing details a record type travels without, and only names it knows', () => {
+    const note = { code: 'FINANCIAL_HISTORY_UNSUPPORTED', entity: 'invoices', fields: 'billing_layout,refund_origin' };
+    expect(readStatement(row(statedId(note, 7)))).toEqual(note);
+    expect(readStatement(row('stated:FINANCIAL_HISTORY_UNSUPPORTED:invoices::billing_layout,my words#1'))).toEqual({ ...note, fields: 'billing_layout' });
+    expect(readStatement(row('not-carried:records:document_folders', '12 document folder(s) of records')))
+      .toEqual({ code: 'FOLDER_OWNER_UNAVAILABLE', count: 12 });
+    expect(gapsOf(row('not-carried:records:document_folders', '12 document folder(s) of records'))).toMatchObject([{ category: 'records' }]);
+  });
+
   it('gives a hand-made statement no meaning of its own', () => {
     for (const id of ['stated:INVENTED:stock::#1', 'stated:FINANCIAL_HISTORY_UNSUPPORTED:__proto__::#1', 'not-carried:records:invoices', 'whatever']) {
       expect(gapsOf(row(id, 'My own words')), id).toEqual([{ category: 'unknown', reason: 'deferred', detail: 'My own words' }]);

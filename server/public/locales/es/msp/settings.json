@@ -2735,7 +2735,7 @@
         "CONVERSATION_FILE_UNLINKED": "Se omitió un adjunto de conversación cuyo mensaje no está en esta exportación.",
         "CONVERSATION_FILE_UNREADABLE": "No se pudo leer un adjunto de conversación o superaba un límite de tamaño.",
         "DOMAIN_NOT_PROVISIONED": "{{entity}}: esta instalación no dispone de este tipo de registro.",
-        "FINANCIAL_HISTORY_UNSUPPORTED": "{{entity}}: el formato no transporta estos registros o datos de facturación. Permanecen en el espacio de trabajo exportado.",
+        "FINANCIAL_HISTORY_UNSUPPORTED": "{{entity}}: el formato no transporta estos registros de facturación. Permanecen en el espacio de trabajo exportado.",
         "FIELDS_NOT_PROVISIONED": "{{entity}}: esta instalación no guarda algunos detalles de este tipo de registro, por lo que se omitieron.",
         "COMMERCIAL_TIME": "Se omitieron {{count}} entradas de tiempo comerciales.",
         "ASSET_ATTRIBUTE_UNDECLARED": "Se omitió un atributo de inventario sin un campo declarado.",
@@ -2753,7 +2753,9 @@
         "REFERENCE_CLEARED": "{{entity}}: se borró el vínculo con «{{target}}» porque su destino no está en esta exportación. Los registros en sí viajan.",
         "RECORDS_NOT_CARRIED": "{{entity}}: no forma parte de esta exportación. Estos registros permanecen en el espacio de trabajo exportado.",
         "DETAILS_NOT_CARRIED": "{{entity}}: los registros viajan sin estos datos: {{fields}}.",
-        "unknown": "Este paquete informa de una exclusión que esta versión no describe: {{detail}}"
+        "unknown": "Este paquete informa de una exclusión que esta versión no describe: {{detail}}",
+        "BILLING_DETAILS_NOT_CARRIED": "{{entity}}: los registros viajan, pero algunos de sus datos de facturación no. Esos datos permanecen en el espacio de trabajo exportado.",
+        "FOLDER_OWNER_UNAVAILABLE": "Se omitieron {{count}} carpetas de documentos de registros eliminados o que no están en esta exportación."
       },
       "uncarriedAreas": {
         "contract_pricing": "Bolsas de contrato, calendarios de bloques y precios por unidad",
@@ -2827,7 +2829,18 @@
         "settings": "opciones de visualización y valores predeterminados",
         "conditions": "condiciones",
         "opportunity": "oportunidad vinculada",
-        "additional_fields": "campos adicionales"
+        "additional_fields": "campos adicionales",
+        "billing_layout": "diseño elegido",
+        "contract_template": "plantilla de contrato de origen",
+        "refund_origin": "vínculo con el reembolso en línea",
+        "prepaid_origin": "vínculo con la compra de horas prepagadas",
+        "pricing_snapshot": "cálculo de precio guardado",
+        "adjustment_source": "vínculo con el cargo ajustado",
+        "sales_order_line": "vínculo con el pedido de venta",
+        "custom_field_values": "valores de campos personalizados",
+        "line_images": "imágenes",
+        "catalog_information": "información de fabricante, proveedor, código de barras y licencia",
+        "record_links": "algunos vínculos con otros registros"
       },
       "limits": {
         "packageBytes": "Los archivos de este inquilino suman {{actual}} bytes, más de los {{value}} bytes que puede contener un paquete.",
@@ -4021,7 +4034,9 @@
         "title": "Cambiado para encajar en este espacio de trabajo",
         "clients": "Los clientes cuyo nombre ya existe aquí se importaron con «(imported)» al final: {{names}}.",
         "emails": "Los correos electrónicos que ya usa otro contacto aquí se omitieron en el contacto importado: {{names}}.",
-        "access": "Los permisos y asignaciones de roles que no se aplican aquí, o que habrían cambiado una cuenta existente, no se incorporaron: {{number}}."
+        "access": "Los permisos y asignaciones de roles que no se aplican aquí, o que habrían cambiado una cuenta existente, no se incorporaron: {{number}}.",
+        "tickets": "Los tickets cuyo número ya existe aquí recibieron uno libre: {{names}}.",
+        "folders": "Se omitieron las carpetas de documentos cuyo registro no está en el paquete ({{number}}): {{names}}."
       },
       "next": {
         "title": "Qué hacer a continuación",

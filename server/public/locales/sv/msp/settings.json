@@ -2735,7 +2735,7 @@
         "CONVERSATION_FILE_UNLINKED": "En konversationsbilaga vars meddelande inte finns i den här exporten utelämnades.",
         "CONVERSATION_FILE_UNREADABLE": "En konversationsbilaga kunde inte läsas eller överskred en storleksgräns.",
         "DOMAIN_NOT_PROVISIONED": "{{entity}}: den här installationen har inte den posttypen.",
-        "FINANCIAL_HISTORY_UNSUPPORTED": "{{entity}}: formatet omfattar inte dessa faktureringsposter eller uppgifter. De finns kvar i den exporterade arbetsytan.",
+        "FINANCIAL_HISTORY_UNSUPPORTED": "{{entity}}: formatet omfattar inte dessa faktureringsposter. De finns kvar i den exporterade arbetsytan.",
         "FIELDS_NOT_PROVISIONED": "{{entity}}: den här installationen lagrar inte vissa uppgifter för den här posttypen, så de har utelämnats.",
         "COMMERCIAL_TIME": "{{count}} kommersiella tidposter utelämnades.",
         "ASSET_ATTRIBUTE_UNDECLARED": "Ett inventarieattribut utan deklarerat fält utelämnades.",
@@ -2753,7 +2753,9 @@
         "REFERENCE_CLEARED": "{{entity}}: länken till ”{{target}}” rensades eftersom målet inte finns i den här exporten. Själva posterna följer med.",
         "RECORDS_NOT_CARRIED": "{{entity}}: ingår inte i den här exporten. Posterna finns kvar i den exporterade arbetsytan.",
         "DETAILS_NOT_CARRIED": "{{entity}}: posterna följer med utan dessa uppgifter: {{fields}}.",
-        "unknown": "Det här paketet rapporterar en uteslutning som den här versionen inte beskriver: {{detail}}"
+        "unknown": "Det här paketet rapporterar en uteslutning som den här versionen inte beskriver: {{detail}}",
+        "BILLING_DETAILS_NOT_CARRIED": "{{entity}}: posterna följer med, men inte alla deras faktureringsuppgifter. De uppgifterna finns kvar i den exporterade arbetsytan.",
+        "FOLDER_OWNER_UNAVAILABLE": "{{count}} dokumentmapp(ar) för poster som har raderats eller inte finns i den här exporten utelämnades."
       },
       "uncarriedAreas": {
         "contract_pricing": "Avtalspotter, blockscheman och styckpriser",
@@ -2827,7 +2829,18 @@
         "settings": "visningsinställningar och standardvärden",
         "conditions": "villkor",
         "opportunity": "länkad affärsmöjlighet",
-        "additional_fields": "ytterligare fält"
+        "additional_fields": "ytterligare fält",
+        "billing_layout": "vald layout",
+        "contract_template": "ursprunglig avtalsmall",
+        "refund_origin": "länk till onlineåterbetalningen",
+        "prepaid_origin": "länk till köpet av förbetalda timmar",
+        "pricing_snapshot": "sparad prisberäkning",
+        "adjustment_source": "länk till den justerade raden",
+        "sales_order_line": "länk till försäljningsordern",
+        "custom_field_values": "värden i anpassade fält",
+        "line_images": "bilder",
+        "catalog_information": "uppgifter om tillverkare, leverantör, streckkod och licens",
+        "record_links": "vissa länkar till andra poster"
       },
       "limits": {
         "packageBytes": "Filerna i organisationen uppgår till {{actual}} byte, mer än de {{value}} byte ett paket får innehålla.",
@@ -4021,7 +4034,9 @@
         "title": "Ändrat för att passa den här arbetsytan",
         "clients": "Kunder vars namn är upptaget här importerades med ”(imported)” efter namnet: {{names}}.",
         "emails": "E-postadresser som en annan kontakt redan använder här utelämnades från den importerade kontakten: {{names}}.",
-        "access": "Behörigheter och rolltilldelningar som inte gäller här, eller som skulle ha ändrat ett befintligt konto, togs inte över: {{number}}."
+        "access": "Behörigheter och rolltilldelningar som inte gäller här, eller som skulle ha ändrat ett befintligt konto, togs inte över: {{number}}.",
+        "tickets": "Ärenden vars nummer är upptaget här fick ett ledigt nummer: {{names}}.",
+        "folders": "Dokumentmappar vars post inte finns i paketet utelämnades ({{number}}): {{names}}."
       },
       "next": {
         "title": "Vad du gör härnäst",

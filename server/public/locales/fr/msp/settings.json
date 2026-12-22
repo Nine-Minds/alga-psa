@@ -2735,7 +2735,7 @@
         "CONVERSATION_FILE_UNLINKED": "Une pièce jointe de conversation dont le message ne figure pas dans cet export a été laissée de côté.",
         "CONVERSATION_FILE_UNREADABLE": "Une pièce jointe de conversation était illisible ou dépassait une limite de taille.",
         "DOMAIN_NOT_PROVISIONED": "{{entity}} : cette installation ne dispose pas de ce type d’enregistrement.",
-        "FINANCIAL_HISTORY_UNSUPPORTED": "{{entity}} : le format ne transporte pas ces enregistrements ou informations de facturation. Ils restent dans l’espace de travail exporté.",
+        "FINANCIAL_HISTORY_UNSUPPORTED": "{{entity}} : le format ne transporte pas ces enregistrements de facturation. Ils restent dans l’espace de travail exporté.",
         "FIELDS_NOT_PROVISIONED": "{{entity}} : cette installation n’enregistre pas certains détails de ce type d’enregistrement ; ils ont été omis.",
         "COMMERCIAL_TIME": "{{count}} entrées de temps commerciales ont été laissées de côté.",
         "ASSET_ATTRIBUTE_UNDECLARED": "Un attribut d’inventaire sans champ déclaré a été laissé de côté.",
@@ -2753,7 +2753,9 @@
         "REFERENCE_CLEARED": "{{entity}} : le lien vers « {{target}} » a été effacé car sa cible ne figure pas dans cet export. Les enregistrements eux-mêmes voyagent.",
         "RECORDS_NOT_CARRIED": "{{entity}} : ne fait pas partie de cet export. Ces enregistrements restent dans l’espace de travail exporté.",
         "DETAILS_NOT_CARRIED": "{{entity}} : les enregistrements sont exportés sans ces informations : {{fields}}.",
-        "unknown": "Ce paquet signale une exclusion que cette version ne décrit pas : {{detail}}"
+        "unknown": "Ce paquet signale une exclusion que cette version ne décrit pas : {{detail}}",
+        "BILLING_DETAILS_NOT_CARRIED": "{{entity}} : les enregistrements sont exportés, mais pas certaines de leurs informations de facturation. Ces informations restent dans l’espace de travail exporté.",
+        "FOLDER_OWNER_UNAVAILABLE": "{{count}} dossier(s) de documents d’enregistrements supprimés ou absents de cet export ont été omis."
       },
       "uncarriedAreas": {
         "contract_pricing": "Forfaits de contrat, échéanciers de blocs et tarifs unitaires",
@@ -2827,7 +2829,18 @@
         "settings": "paramètres d’affichage et valeurs par défaut",
         "conditions": "conditions",
         "opportunity": "opportunité liée",
-        "additional_fields": "champs supplémentaires"
+        "additional_fields": "champs supplémentaires",
+        "billing_layout": "mise en page choisie",
+        "contract_template": "modèle de contrat d’origine",
+        "refund_origin": "lien vers le remboursement en ligne",
+        "prepaid_origin": "lien vers l’achat d’heures prépayées",
+        "pricing_snapshot": "calcul de prix enregistré",
+        "adjustment_source": "lien vers la ligne ajustée",
+        "sales_order_line": "lien vers la commande client",
+        "custom_field_values": "valeurs des champs personnalisés",
+        "line_images": "images",
+        "catalog_information": "informations de fabricant, de fournisseur, de code-barres et de licence",
+        "record_links": "certains liens vers d’autres enregistrements"
       },
       "limits": {
         "packageBytes": "Les fichiers de ce locataire totalisent {{actual}} octets, plus que les {{value}} octets qu’un paquet peut contenir.",
@@ -4021,7 +4034,9 @@
         "title": "Modifié pour s’adapter à cet espace de travail",
         "clients": "Les clients dont le nom est déjà pris ici ont été importés avec « (imported) » à la suite : {{names}}.",
         "emails": "Les adresses e-mail déjà utilisées ici par un autre contact ont été omises du contact importé : {{names}}.",
-        "access": "Les autorisations et attributions de rôles qui ne s’appliquent pas ici, ou qui auraient modifié un compte existant, n’ont pas été reprises : {{number}}."
+        "access": "Les autorisations et attributions de rôles qui ne s’appliquent pas ici, ou qui auraient modifié un compte existant, n’ont pas été reprises : {{number}}.",
+        "tickets": "Les tickets dont le numéro est déjà pris ici ont reçu un numéro libre : {{names}}.",
+        "folders": "Les dossiers de documents dont l’enregistrement ne figure pas dans le package ont été omis ({{number}}) : {{names}}."
       },
       "next": {
         "title": "Étapes suivantes",

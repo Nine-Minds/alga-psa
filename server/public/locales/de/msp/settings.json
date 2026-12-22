@@ -2735,7 +2735,7 @@
         "CONVERSATION_FILE_UNLINKED": "Ein Konversationsanhang, dessen Nachricht nicht in diesem Export enthalten ist, wurde ausgelassen.",
         "CONVERSATION_FILE_UNREADABLE": "Ein Konversationsanhang war nicht lesbar oder überschritt eine Größengrenze.",
         "DOMAIN_NOT_PROVISIONED": "{{entity}}: Diese Installation verfügt nicht über diesen Datensatztyp.",
-        "FINANCIAL_HISTORY_UNSUPPORTED": "{{entity}}: Das Format überträgt diese Abrechnungsdatensätze oder -angaben nicht. Sie bleiben im exportierten Arbeitsbereich.",
+        "FINANCIAL_HISTORY_UNSUPPORTED": "{{entity}}: Das Format überträgt diese Abrechnungsdatensätze nicht. Sie bleiben im exportierten Arbeitsbereich.",
         "FIELDS_NOT_PROVISIONED": "{{entity}}: Diese Installation speichert einige Angaben dieses Datensatztyps nicht; sie wurden ausgelassen.",
         "COMMERCIAL_TIME": "{{count}} kommerzielle Zeiteinträge wurden ausgelassen.",
         "ASSET_ATTRIBUTE_UNDECLARED": "Ein Inventarattribut ohne deklariertes Feld wurde ausgelassen.",
@@ -2753,7 +2753,9 @@
         "REFERENCE_CLEARED": "{{entity}}: Die Verknüpfung mit „{{target}}“ wurde entfernt, weil ihr Ziel nicht in diesem Export enthalten ist. Die Datensätze selbst wandern mit.",
         "RECORDS_NOT_CARRIED": "{{entity}}: nicht Teil dieses Exports. Diese Datensätze bleiben im exportierten Arbeitsbereich.",
         "DETAILS_NOT_CARRIED": "{{entity}}: Die Datensätze werden ohne diese Angaben übertragen: {{fields}}.",
-        "unknown": "Dieses Paket meldet einen Ausschluss, den diese Version nicht beschreibt: {{detail}}"
+        "unknown": "Dieses Paket meldet einen Ausschluss, den diese Version nicht beschreibt: {{detail}}",
+        "BILLING_DETAILS_NOT_CARRIED": "{{entity}}: Die Datensätze werden übertragen, einige ihrer Abrechnungsangaben jedoch nicht. Diese Angaben bleiben im exportierten Arbeitsbereich.",
+        "FOLDER_OWNER_UNAVAILABLE": "{{count}} Dokumentordner von Datensätzen, die gelöscht wurden oder nicht in diesem Export enthalten sind, wurden ausgelassen."
       },
       "uncarriedAreas": {
         "contract_pricing": "Vertragskontingente, Blockpläne und Stückpreise",
@@ -2827,7 +2829,18 @@
         "settings": "Anzeigeeinstellungen und Standardwerte",
         "conditions": "Bedingungen",
         "opportunity": "verknüpfte Verkaufschance",
-        "additional_fields": "weitere Felder"
+        "additional_fields": "weitere Felder",
+        "billing_layout": "gewähltes Layout",
+        "contract_template": "ursprüngliche Vertragsvorlage",
+        "refund_origin": "Verknüpfung mit der Online-Erstattung",
+        "prepaid_origin": "Verknüpfung mit dem Kauf des Stundenkontingents",
+        "pricing_snapshot": "gespeicherte Preisberechnung",
+        "adjustment_source": "Verknüpfung mit der angepassten Position",
+        "sales_order_line": "Verknüpfung mit dem Verkaufsauftrag",
+        "custom_field_values": "Werte benutzerdefinierter Felder",
+        "line_images": "Bilder",
+        "catalog_information": "Angaben zu Hersteller, Lieferant, Barcode und Lizenz",
+        "record_links": "einige Verknüpfungen mit anderen Datensätzen"
       },
       "limits": {
         "packageBytes": "Die Dateien dieses Mandanten umfassen {{actual}} Bytes, mehr als die {{value}} Bytes, die ein Paket aufnehmen kann.",
@@ -4021,7 +4034,9 @@
         "title": "An diesen Arbeitsbereich angepasst",
         "clients": "Kunden, deren Name hier vergeben ist, wurden mit dem Zusatz „(imported)“ importiert: {{names}}.",
         "emails": "E-Mail-Adressen, die hier bereits ein anderer Kontakt verwendet, wurden beim importierten Kontakt weggelassen: {{names}}.",
-        "access": "Berechtigungen und Rollenzuweisungen, die hier nicht gelten oder ein bestehendes Konto geändert hätten, wurden nicht übernommen: {{number}}."
+        "access": "Berechtigungen und Rollenzuweisungen, die hier nicht gelten oder ein bestehendes Konto geändert hätten, wurden nicht übernommen: {{number}}.",
+        "tickets": "Tickets, deren Nummer hier vergeben ist, haben eine freie Nummer erhalten: {{names}}.",
+        "folders": "Dokumentordner, deren Datensatz nicht im Paket enthalten ist, wurden ausgelassen ({{number}}): {{names}}."
       },
       "next": {
         "title": "Nächste Schritte",

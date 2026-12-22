@@ -422,8 +422,8 @@ const Money = ({ report }: { report: TenantImportReport }): React.JSX.Element | 
 /** What the import had to change to fit beside what was here. */
 const Adjustments = ({ report }: { report: TenantImportReport }): React.JSX.Element | null => {
   const { t } = useTranslation('msp/settings');
-  const { CLIENT_RENAMED = [], CONTACT_EMAIL_TAKEN = [], SET_ASIDE = [] } = report.adjustments;
-  if (!CLIENT_RENAMED.length && !CONTACT_EMAIL_TAKEN.length && !SET_ASIDE.length) return null;
+  const { CLIENT_RENAMED = [], CONTACT_EMAIL_TAKEN = [], TICKET_RENUMBERED = [], FOLDER_LEFT_OUT = [], SET_ASIDE = [] } = report.adjustments;
+  if (![CLIENT_RENAMED, CONTACT_EMAIL_TAKEN, TICKET_RENUMBERED, FOLDER_LEFT_OUT, SET_ASIDE].some(list => list.length)) return null;
   return (
     <Section title={t('importExport.tenantImport.adjustments.title', { defaultValue: 'Changed to fit this workspace' })}>
       <ul className="list-disc space-y-1 pl-5 text-sm">
@@ -432,6 +432,12 @@ const Adjustments = ({ report }: { report: TenantImportReport }): React.JSX.Elem
         )}
         {CONTACT_EMAIL_TAKEN.length > 0 && (
           <li>{t('importExport.tenantImport.adjustments.emails', { defaultValue: 'Contact emails that another contact here already uses were left off the imported contact: {{names}}.', names: CONTACT_EMAIL_TAKEN.join(', ') })}</li>
+        )}
+        {TICKET_RENUMBERED.length > 0 && (
+          <li>{t('importExport.tenantImport.adjustments.tickets', { defaultValue: 'Tickets whose number is taken here got a free one: {{names}}.', names: TICKET_RENUMBERED.join(', ') })}</li>
+        )}
+        {FOLDER_LEFT_OUT.length > 0 && (
+          <li>{t('importExport.tenantImport.adjustments.folders', { defaultValue: 'Document folders whose record is not in the package were left out ({{number}}): {{names}}.', number: FOLDER_LEFT_OUT.length, names: [...new Set(FOLDER_LEFT_OUT)].join(', ') })}</li>
         )}
         {SET_ASIDE.length > 0 && (
           <li>{t('importExport.tenantImport.adjustments.access', { defaultValue: 'Permissions and role assignments that do not apply here, or would have changed an existing account, were not taken over: {{number}}.', number: SET_ASIDE.length })}</li>

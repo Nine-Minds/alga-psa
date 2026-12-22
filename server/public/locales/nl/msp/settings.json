@@ -2735,7 +2735,7 @@
         "CONVERSATION_FILE_UNLINKED": "Een gespreksbijlage waarvan het bericht niet in deze export zit, is weggelaten.",
         "CONVERSATION_FILE_UNREADABLE": "Een gespreksbijlage kon niet worden gelezen of overschreed een groottelimiet.",
         "DOMAIN_NOT_PROVISIONED": "{{entity}}: deze installatie heeft dit recordtype niet.",
-        "FINANCIAL_HISTORY_UNSUPPORTED": "{{entity}}: het formaat bevat deze factureringsrecords of -gegevens niet. Ze blijven in de geëxporteerde werkruimte.",
+        "FINANCIAL_HISTORY_UNSUPPORTED": "{{entity}}: het formaat bevat deze factureringsrecords niet. Ze blijven in de geëxporteerde werkruimte.",
         "FIELDS_NOT_PROVISIONED": "{{entity}}: deze installatie slaat sommige gegevens van dit recordtype niet op; die zijn weggelaten.",
         "COMMERCIAL_TIME": "{{count}} commerciële tijdregistraties zijn weggelaten.",
         "ASSET_ATTRIBUTE_UNDECLARED": "Een inventariskenmerk zonder gedeclareerd veld is weggelaten.",
@@ -2753,7 +2753,9 @@
         "REFERENCE_CLEARED": "{{entity}}: de koppeling met ‘{{target}}’ is gewist omdat het doel niet in deze export zit. De records zelf reizen mee.",
         "RECORDS_NOT_CARRIED": "{{entity}}: geen onderdeel van deze export. Deze records blijven in de geëxporteerde werkruimte.",
         "DETAILS_NOT_CARRIED": "{{entity}}: de records gaan mee zonder deze gegevens: {{fields}}.",
-        "unknown": "Dit pakket meldt een uitsluiting die deze versie niet beschrijft: {{detail}}"
+        "unknown": "Dit pakket meldt een uitsluiting die deze versie niet beschrijft: {{detail}}",
+        "BILLING_DETAILS_NOT_CARRIED": "{{entity}}: de records gaan mee, maar sommige factureringsgegevens ervan niet. Die gegevens blijven in de geëxporteerde werkruimte.",
+        "FOLDER_OWNER_UNAVAILABLE": "{{count}} documentmap(pen) van records die zijn verwijderd of niet in deze export zitten, zijn weggelaten."
       },
       "uncarriedAreas": {
         "contract_pricing": "Contractbundels, blokschema’s en eenheidsprijzen",
@@ -2827,7 +2829,18 @@
         "settings": "weergave-instellingen en standaardwaarden",
         "conditions": "voorwaarden",
         "opportunity": "gekoppelde verkoopkans",
-        "additional_fields": "aanvullende velden"
+        "additional_fields": "aanvullende velden",
+        "billing_layout": "gekozen indeling",
+        "contract_template": "oorspronkelijk contractsjabloon",
+        "refund_origin": "koppeling met de online terugbetaling",
+        "prepaid_origin": "koppeling met de aankoop van vooruitbetaalde uren",
+        "pricing_snapshot": "opgeslagen prijsberekening",
+        "adjustment_source": "koppeling met de aangepaste regel",
+        "sales_order_line": "koppeling met de verkooporder",
+        "custom_field_values": "waarden van aangepaste velden",
+        "line_images": "afbeeldingen",
+        "catalog_information": "gegevens over fabrikant, leverancier, barcode en licentie",
+        "record_links": "enkele koppelingen met andere records"
       },
       "limits": {
         "packageBytes": "De bestanden van deze tenant zijn samen {{actual}} bytes, meer dan de {{value}} bytes die één pakket mag bevatten.",
@@ -4021,7 +4034,9 @@
         "title": "Aangepast aan deze werkruimte",
         "clients": "Klanten van wie de naam hier al bestaat, zijn geïmporteerd met “(imported)” erachter: {{names}}.",
         "emails": "E-mailadressen die een ander contact hier al gebruikt, zijn bij het geïmporteerde contact weggelaten: {{names}}.",
-        "access": "Rechten en roltoewijzingen die hier niet gelden of een bestaand account zouden hebben gewijzigd, zijn niet overgenomen: {{number}}."
+        "access": "Rechten en roltoewijzingen die hier niet gelden of een bestaand account zouden hebben gewijzigd, zijn niet overgenomen: {{number}}.",
+        "tickets": "Tickets waarvan het nummer hier al in gebruik is, hebben een vrij nummer gekregen: {{names}}.",
+        "folders": "Documentmappen waarvan het record niet in het pakket zit, zijn weggelaten ({{number}}): {{names}}."
       },
       "next": {
         "title": "Volgende stappen",
