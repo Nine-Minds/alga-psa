@@ -161,9 +161,10 @@ unchanged too. The dialogs-and-forms cards move them.
 
 ## After card 5
 
-The baselines did not change: no lint rule or label class counts breadcrumbs. The
-MSP top bar renders its trail through `Breadcrumbs`, and every crumb except the
-current page is a link.
+The lint and label baselines did not change: no lint rule or label class counts
+breadcrumbs. The raw palette class ceiling for `Header.tsx` in
+`themeContract.paletteBaseline.ts` went from 23 to 20. The MSP top bar renders its
+trail through `Breadcrumbs`, and every crumb except the current page is a link.
 
 ### Trails left outside `Breadcrumbs`
 
