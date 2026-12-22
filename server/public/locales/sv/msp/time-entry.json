@@ -7,9 +7,6 @@
   "common": {
     "actions": {
       "view": "Visa",
-      "save": "Spara tidpost",
-      "saveGeneric": "Spara",
-      "saving": "Sparar…",
       "cancel": "Avbryt",
       "reset": "Återställ",
       "delete": "Radera",

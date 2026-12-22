@@ -18,8 +18,6 @@
     "edit": "Wysig",
     "archive": "Argiveer",
     "archived": "Geargiveer",
-    "save": "Stoor",
-    "cancel": "Kanselleer",
     "invalid": "Kies ’n unieke naam en ’n geldige reël.",
     "loadFailed": "Kon nie betalingsvoorwaardes laai nie. Gaan die kliënt en faktureringsprofiel na en probeer weer.",
     "failed": "Kon nie die betalingsvoorwaarde stoor nie.",
@@ -222,7 +220,6 @@
     "locations": {
       "primaryLocationHeading": "Ligging vir kwotasie",
       "changeButton": "Verander",
-      "cancelChange": "Kanselleer",
       "notSet": "Geen ligging gekies nie",
       "groupHeading": "Ligging",
       "pickerPlaceholder": "Kies ’n ligging",
@@ -390,10 +387,8 @@
       "pdf": "PDF",
       "duplicate": "Dupliseer",
       "back": "Terug",
-      "cancel": "Kanselleer",
       "previewPdf": "Bekyk PDF-voorskou",
       "moreActions": "Meer aksies",
-      "saving": "Word gestoor…",
       "saveQuote": "Stoor kwotasie",
       "saveTemplate": "Stoor sjabloon",
       "sendToClient": "Stuur aan kliënt",
@@ -463,7 +458,6 @@
     },
     "footer": {
       "savedAgo": "Wysigings gestoor · {{ago}}",
-      "saving": "Word gestoor…",
       "unsaved": "Wysigings wat nog nie gestoor is nie"
     },
     "sidebar": {

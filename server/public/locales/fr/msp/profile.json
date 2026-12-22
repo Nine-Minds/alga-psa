@@ -33,9 +33,6 @@
         "label": "Fuseau horaire"
       }
     },
-    "actions": {
-      "saveChanges": "Enregistrer les modifications"
-    },
     "notifications": {
       "title": "Préférences de notification",
       "viewSwitcher": {
@@ -262,7 +259,6 @@
           "editTitle": "Modifier le webhook entrant",
           "cancel": "Annuler",
           "create": "Créer le webhook",
-          "save": "Enregistrer les modifications",
           "saveUnavailable": "Continuer"
         },
         "identity": {
@@ -592,8 +588,6 @@
         "retryConfig": "Configuration des nouvelles tentatives (JSON)",
         "verifySsl": "Vérifier les certificats SSL",
         "webhookActive": "Le webhook est actif",
-        "save": "Enregistrer les modifications",
-        "saving": "Enregistrement…",
         "create": "Créer le webhook",
         "clear": "Effacer",
         "delete": "Supprimer",
@@ -707,7 +701,6 @@
         "actions": {
           "edit": "Modifier",
           "override": "Remplacer",
-          "save": "Enregistrer",
           "cancel": "Annuler",
           "reset": "Réinitialiser"
         },

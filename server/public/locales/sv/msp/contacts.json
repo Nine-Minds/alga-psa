@@ -13,8 +13,6 @@
       "reactivate": "Återaktivera",
       "remove": "Ta bort",
       "retry": "Försök igen",
-      "save": "Spara",
-      "saving": "Sparar…",
       "search": "Sök",
       "select": "Välj",
       "update": "Uppdatera",
@@ -102,8 +100,7 @@
     "description": "Detaljvy för kontakter med flikar, direktredigering, portalåtkomst, taggar och anteckningar",
     "inactiveBadge": "inaktiv",
     "actions": {
-      "goToContact": "Gå till kontakt",
-      "saveChanges": "Spara ändringar"
+      "goToContact": "Gå till kontakt"
     },
     "tabs": {
       "details": "Uppgifter",

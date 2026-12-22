@@ -18,8 +18,6 @@
     "edit": "Bearbeiten",
     "archive": "Archivieren",
     "archived": "Archiviert",
-    "save": "Speichern",
-    "cancel": "Abbrechen",
     "invalid": "Wählen Sie einen eindeutigen Namen und eine gültige Regel.",
     "loadFailed": "Die Zahlungsbedingungen konnten nicht geladen werden. Prüfen Sie den Kunden und das Abrechnungsprofil und versuchen Sie es erneut.",
     "failed": "Die Zahlungsbedingung konnte nicht gespeichert werden.",
@@ -222,7 +220,6 @@
     "locations": {
       "primaryLocationHeading": "Angebotsstandort",
       "changeButton": "Ändern",
-      "cancelChange": "Abbrechen",
       "notSet": "Kein Standort ausgewählt",
       "groupHeading": "Standort",
       "pickerPlaceholder": "Standort auswählen",
@@ -460,10 +457,8 @@
       "pdf": "PDF",
       "duplicate": "Duplizieren",
       "back": "Zurück",
-      "cancel": "Abbrechen",
       "previewPdf": "PDF-Vorschau",
       "moreActions": "Weitere Aktionen",
-      "saving": "Wird gespeichert…",
       "saveQuote": "Angebot speichern",
       "saveTemplate": "Vorlage speichern",
       "sendToClient": "An Kunden senden",
@@ -533,7 +528,6 @@
     },
     "footer": {
       "savedAgo": "Änderungen gespeichert · {{ago}}",
-      "saving": "Wird gespeichert…",
       "unsaved": "Nicht gespeicherte Änderungen"
     },
     "sidebar": {

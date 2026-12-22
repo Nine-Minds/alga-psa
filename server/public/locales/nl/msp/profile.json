@@ -33,9 +33,6 @@
         "label": "Tijdzone"
       }
     },
-    "actions": {
-      "saveChanges": "Wijzigingen opslaan"
-    },
     "notifications": {
       "title": "Meldingsvoorkeuren",
       "viewSwitcher": {
@@ -262,7 +259,6 @@
           "editTitle": "Inkomende webhook bewerken",
           "cancel": "Annuleren",
           "create": "Webhook maken",
-          "save": "Wijzigingen opslaan",
           "saveUnavailable": "Doorgaan"
         },
         "identity": {
@@ -592,8 +588,6 @@
         "retryConfig": "Retry-configuratie (JSON)",
         "verifySsl": "SSL-certificaten verifiëren",
         "webhookActive": "Webhook is actief",
-        "save": "Wijzigingen opslaan",
-        "saving": "Opslaan…",
         "create": "Webhook aanmaken",
         "clear": "Wissen",
         "delete": "Verwijderen",
@@ -707,7 +701,6 @@
         "actions": {
           "edit": "Bewerken",
           "override": "Overschrijven",
-          "save": "Opslaan",
           "cancel": "Annuleren",
           "reset": "Herstellen"
         },

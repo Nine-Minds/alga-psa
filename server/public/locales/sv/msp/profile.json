@@ -34,9 +34,6 @@
         "label": "Tidszon"
       }
     },
-    "actions": {
-      "saveChanges": "Spara ändringar"
-    },
     "notifications": {
       "title": "Aviseringsinställningar",
       "viewSwitcher": {
@@ -335,7 +332,6 @@
           "editTitle": "Redigera inkommande webhook",
           "cancel": "Avbryt",
           "create": "Skapa webhook",
-          "save": "Spara ändringar",
           "saveUnavailable": "Fortsätt"
         },
         "identity": {
@@ -665,8 +661,6 @@
         "retryConfig": "Inställningar för nya försök i JSON",
         "verifySsl": "Verifiera SSL-certifikat",
         "webhookActive": "Webhooken är aktiv",
-        "save": "Spara ändringar",
-        "saving": "Sparar…",
         "create": "Skapa webhook",
         "clear": "Rensa",
         "delete": "Radera",
@@ -780,7 +774,6 @@
         "actions": {
           "edit": "Redigera",
           "override": "Åsidosätt",
-          "save": "Spara",
           "cancel": "Avbryt",
           "reset": "Återställ"
         },

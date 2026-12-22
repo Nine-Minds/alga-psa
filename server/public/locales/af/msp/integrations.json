@@ -95,7 +95,6 @@
         "noKindOptions": "Geen bruikbare rekords van hierdie tipe is in die gekoppelde organisasie gevind nie.",
         "realmIdLabel": "Realm-ID",
         "saveMapping": "Stoor kartering",
-        "saving": "Stoor tans…",
         "selectPlaceholder": "Kies {{field}}..."
       },
       "manager": {
@@ -748,7 +747,6 @@
           "saveFailed": "Kon nie die skedule stoor nie.",
           "saved": "Skedule gestoor.",
           "savedPending": "Instelling gestoor. Die skedule word bygewerk wanneer die werkproses die instellings weer vergelyk en toepas.",
-          "saving": "Stoor tans…",
           "title": "Outomatiese sinchronisasie"
         },
         "sideRail": {
@@ -873,7 +871,6 @@
           "runInitialSync": "Voer aanvanklike sinchronisasie uit",
           "runInitialSyncRunning": "Begin aanvanklike sinchronisasie…",
           "saveFieldSync": "Stoor instellings vir veldsinchronisasie",
-          "savingFieldSync": "Stoor tans…",
           "syncAll": "Sinchroniseer alle huurders nou",
           "syncAllStarting": "Begin tans…"
         },
@@ -1001,7 +998,6 @@
           "save": "Stoor reëls",
           "saveFailed": "Kon nie die veldreëls stoor nie.",
           "saved": "Veldreëls gestoor.",
-          "saving": "Stoor tans…",
           "title": "Veldreëls"
         },
         "guidedStep": {
@@ -1260,7 +1256,6 @@
       },
       "tenantMapping": {
         "actions": {
-          "cancel": "Kanselleer",
           "confirmSelected": "Bevestig gekose karterings",
           "confirming": "Bevestig tans…",
           "import": "Voer as nuwe kliënt in",
@@ -1351,7 +1346,6 @@
         "invalidPattern": "Ongeldige regulêre uitdrukking.",
         "addPattern": "Voeg patroon by",
         "remove": "Verwyder",
-        "saving": "Stoor tans…",
         "saveFailed": "Kon nie die invoerfilter stoor nie.",
         "broadGroupWarning": "Hierdie filter sluit ’n groot groep soos “All Users” in of uit. Gaan die uitwerking na voordat u stoor.",
         "deactivateExcludedContacts": "Deaktiveer gekoppelde kontakpersone wat hierdie filter uitsluit",
@@ -1382,9 +1376,7 @@
           "disconnectProviders": "Ontkoppel Google-verskaffers",
           "refresh": "Verfris",
           "resetProviders": "Ontkoppel Google-verskaffers",
-          "resetting": "Stel tans terug…",
-          "save": "Stoor",
-          "saving": "Stoor tans…"
+          "resetting": "Stel tans terug…"
         },
         "afterSaveNotice": "Magtig Gmail en Google Calendar weer op hul integrasieskerms nadat u gestoor het. Bestaande Google-verbindings vir e-pos en kalenders word nie gemigreer nie. Personeelaanmelding gebruik die gestoorde Google OAuth-kliënt en -geheim.",
         "consoleLink": "Google Cloud Console",
@@ -1499,7 +1491,6 @@
           "import": "Voer in",
           "importing": "Voer tans in...",
           "save": "Stoor karterings",
-          "saving": "Stoor tans...",
           "discard": "Verwerp"
         },
         "counters": {
@@ -1600,7 +1591,6 @@
           "refresh": "Verfris maatskappye",
           "refreshing": "Verfris tans...",
           "save": "Stoor karterings",
-          "saving": "Stoor tans...",
           "discard": "Verwerp"
         },
         "counters": {
@@ -1676,8 +1666,7 @@
         },
         "excludeOption": "Moenie invoer nie",
         "buttons": {
-          "save": "Stoor uitlegkartering",
-          "saving": "Stoor tans..."
+          "save": "Stoor uitlegkartering"
         },
         "success": {
           "saved": "Kartering van bate-uitlegte gestoor."
@@ -1812,7 +1801,6 @@
           "suggest": "Stel kartering op grond van uitleg voor",
           "suggesting": "Maak tans voorstelle...",
           "save": "Stoor sinchronisasie-instellings vir kontakpersone",
-          "saving": "Stoor tans...",
           "run": "Sinchroniseer kontakpersone nou",
           "running": "Sinchroniseer tans...",
           "clear": "Ontkoppel",
@@ -1870,7 +1858,6 @@
         },
         "buttons": {
           "save": "Stoor kennisbasissinchronisasie",
-          "saving": "Stoor tans...",
           "run": "Sinchroniseer kennisbasis nou",
           "running": "Sinchroniseer tans...",
           "clear": "Ontkoppel",
@@ -2031,7 +2018,6 @@
           "boundProfileLabel": "Microsoft-toepassing",
           "createFirst": "Skep eers ’n toepassing",
           "needsAttention": "Opstelling nodig",
-          "saving": "Stoor tans…",
           "selectProfile": "Kies ’n toepassing",
           "unbound": "Ongebonde",
           "noCapablePlaceholder": "Geen geaktiveerde toepassing nie"
@@ -2099,8 +2085,6 @@
           "displayName": "Vertoonnaam",
           "displayNamePlaceholder": "Acme se produksietoepassing",
           "editTitle": "Wysig Microsoft-toepassingsregistrasie",
-          "saveChanges": "Stoor wysigings",
-          "saving": "Stoor tans…",
           "setDefault": "Stel dit as die verstektoepassing vir Microsoft in",
           "setDefaultHelp": "Sommige opstelprosesse vereis steeds ’n verstektoepassing. Die dienskeuses hier bo bepaal watter toepassing elke diens gebruik.",
           "storedSecretHint": "Gestoorde geheim: {{secret}}. Laat hierdie veld oop om die geheim onveranderd te behou.",
@@ -2255,7 +2239,6 @@
           "reconnect": "Koppel QuickBooks weer",
           "refresh": "Verfris",
           "saveCredentials": "Stoor QuickBooks-aanmeldbewyse",
-          "saving": "Stoor tans…",
           "retryDisconnect": "Probeer weer ontkoppel",
           "forceFinalizeDisconnect": "Dwing afhandeling af"
         },
@@ -2420,7 +2403,6 @@
         "depositAccount": "Depositorekening",
         "makeDefault": "Stel as verstek in",
         "noDefault": "Geen verstek nie",
-        "saving": "Stoor tans…",
         "undepositedFunds": "Ongedeponeerde fondse (verstek)",
         "catalogLoadError": "Kon nie die opstelopsies vir QuickBooks-sinchronisasie laai nie.",
         "healthCardTitleProvider": "Sinchronisasieaktiwiteit vir {{provider}}",
@@ -2548,8 +2530,7 @@
           "moveUp": "Skuif op",
           "savePolling": "Stoor navraaginstellings",
           "saveRule": "Stoor reël",
-          "saveWindow": "Stoor venster",
-          "saving": "Stoor tans…"
+          "saveWindow": "Stoor venster"
         },
         "days": {
           "sun": "So.",
@@ -2772,7 +2753,6 @@
           "clientSecretPlaceholder": "Voer u NinjaOne-kliëntgeheim in",
           "clientSecretUpdatePlaceholder": "Voer ’n nuwe geheim in om dit by te werk",
           "secretMaskedLabel": "Geheim",
-          "saving": "Stoor tans...",
           "save": "Stoor aanmeldbewyse"
         },
         "region": {
@@ -2883,8 +2863,6 @@
           "ingestSoftware": "Lees sagtewaredata in",
           "ingesting": "Lees tans in...",
           "refresh": "Verfris",
-          "save": "Stoor",
-          "saving": "Stoor tans...",
           "syncAlerts": "Sinchroniseer waarskuwings",
           "syncClients": "Sinchroniseer kliënte",
           "syncDevices": "Sinchroniseer toestelle",
@@ -3129,8 +3107,6 @@
         "actions": {
           "disconnect": "Ontkoppel",
           "refresh": "Verfris",
-          "saving": "Stoor tans...",
-          "save": "Stoor",
           "testing": "Toets tans...",
           "testConnection": "Toets verbinding",
           "disconnecting": "Ontkoppel tans...",
@@ -3597,8 +3573,7 @@
           "ingestEscalationsHelp": "Eskalasies gebruik dieselfde bord, kategorie, prioriteitskartering en instellings vir outomatiese sluiting as insidente. ’n Eskalasie wat verskeie organisasies dek, skep een ondersteuningskaartjie per organisasie.",
           "closedStatus": "Status by sluiting",
           "selectStatus": "Kies status",
-          "save": "Stoor roeteringsopstelling",
-          "saving": "Stoor tans…"
+          "save": "Stoor roeteringsopstelling"
         },
         "messages": {
           "connected": "Gekoppel aan Huntress-rekening “{{account}}”. Voltooi die roeteringsopstelling hier onder om ondersteuningskaartjies te begin skep.",
@@ -3664,8 +3639,7 @@
         "lastAnySyncNever": "Geen toestelsinchronisasie van enige aard is nog uitgevoer nie.",
         "lastSyncError": "Die laaste sinchronisasie het misluk: {{error}}",
         "actions": {
-          "save": "Stoor sinchronisasieskedule",
-          "saving": "Stoor tans..."
+          "save": "Stoor sinchronisasieskedule"
         },
         "success": {
           "saved": "Skedule vir toestelsinchronisasie gestoor. Die skeduleerder sal dit binne ’n paar minute toepas."
@@ -3966,7 +3940,6 @@
           "resetChallenge": "Stel verifikasie-uitdaging terug",
           "revoke": "Herroep",
           "saveDomains": "Stoor domeine",
-          "saving": "Stoor tans…",
           "verify": "Verifieer"
         },
         "addDomainLabel": "Voeg aanmelddomein by",
@@ -4054,9 +4027,7 @@
             "description": "Laat kitsaksies toe vir antwoorde wat kliënte kan sien.",
             "label": "Antwoord kontakpersoon"
           },
-          "saveChanges": "Stoor wysigings",
           "saveDraft": "Stoor konsep",
-          "saving": "Stoor tans...",
           "teamsActive": "Teams aktief",
           "changeStatus": {
             "label": "Verander status",
@@ -4697,7 +4668,6 @@
           "reconnect": "Koppel Xero weer",
           "refresh": "Verfris",
           "saveCredentials": "Stoor Xero-aanmeldbewyse",
-          "saving": "Stoor tans…",
           "retryDisconnect": "Probeer weer ontkoppel",
           "forceFinalizeDisconnect": "Dwing afhandeling af",
           "replaceCredentials": "Vervang aanmeldbewyse"

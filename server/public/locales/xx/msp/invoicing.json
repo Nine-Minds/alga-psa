@@ -381,7 +381,6 @@
       "addCharge": "⟦Ȧḓḓ Ƈħȧřɠḗ⟧",
       "addDiscount": "⟦Ȧḓḓ Ḓīşƈȯŭƞŧ⟧",
       "generate": "⟦Ɠḗƞḗřȧŧḗ Īƞṽȯīƈḗ⟧",
-      "saveChanges": "⟦Şȧṽḗ Ƈħȧƞɠḗş⟧",
       "processing": "⟦Ƥřȯƈḗşşīƞɠ...⟧",
       "generateSalesOrderInvoice": "⟦Ɠḗƞḗřȧŧḗ Şȧŀḗş Ȯřḓḗř Īƞṽȯīƈḗ⟧",
       "clearSalesOrderSource": "⟦Ƈŀḗȧř şȧŀḗş ȯřḓḗř şȯŭřƈḗ⟧",
@@ -988,7 +987,6 @@
       "refreshing": "⟦Řḗƒřḗşħīƞɠ...⟧",
       "statusRefreshed": "⟦ȦŀɠȧƤȧẏ şŧȧŧŭş řḗƒřḗşħ ʠŭḗŭḗḓ.⟧",
       "markReconciled": "⟦Ḿȧřķ Řḗƈȯƞƈīŀḗḓ⟧",
-      "reconciling": "⟦Şȧṽīƞɠ...⟧",
       "reconciled": "⟦ȦŀɠȧƤȧẏ ḓīşƈřḗƥȧƞƈẏ ḿȧřķḗḓ řḗƈȯƞƈīŀḗḓ.⟧",
       "renewAuthority": "⟦Řḗƞḗẇ Ȧŭŧħȯřīŧẏ⟧",
       "renewing": "⟦Řḗƞḗẇīƞɠ...⟧",
@@ -1022,9 +1020,7 @@
   },
   "templateEditor": {
     "actions": {
-      "cancel": "⟦Ƈȧƞƈḗŀ⟧",
       "save": "⟦Şȧṽḗ Ŧḗḿƥŀȧŧḗ⟧",
-      "saving": "⟦Şȧṽīƞɠ...⟧",
       "close": "⟦Ƈŀȯşḗ⟧"
     },
     "titles": {
@@ -1444,7 +1440,6 @@
       "openMenu": "⟦Ȯƥḗƞ ḿḗƞŭ⟧",
       "refresh": "⟦Řḗƒřḗşħ⟧",
       "retry": "⟦Ŧřẏ ȧɠȧīƞ⟧",
-      "save": "⟦Şȧṽḗ⟧",
       "search": "⟦Şḗȧřƈħ⟧"
     },
     "labels": {
@@ -2997,9 +2992,6 @@
     "sessionExpired": "⟦Ẏȯŭř şḗşşīȯƞ ḗẋƥīřḗḓ ẇħīŀḗ ŀȯȧḓīƞɠ īƞṽȯīƈḗ ḓḗŧȧīŀş. Şīɠƞ īƞ ȧɠȧīƞ, ŧħḗƞ řḗŧřẏ ŀȯȧḓīƞɠ.⟧",
     "title": "⟦Īƞṽȯīƈḗ Ḓḗŧȧīŀş⟧",
     "description": "⟦Ḗḓīŧ ḓřȧƒŧ īƞṽȯīƈḗ ḿḗŧȧḓȧŧȧ ƀḗƒȯřḗ ƒīƞȧŀīẑīƞɠ.⟧",
-    "actions": {
-      "saving": "⟦Şȧṽīƞɠ...⟧"
-    },
     "errors": {
       "invoiceNumberRequired": "⟦Īƞṽȯīƈḗ ƞŭḿƀḗř īş řḗʠŭīřḗḓ.⟧",
       "invoiceDateRequired": "⟦Īƞṽȯīƈḗ ḓȧŧḗ īş řḗʠŭīřḗḓ.⟧"
@@ -3226,9 +3218,7 @@
     "correct": "⟦Ƈȯřřḗƈŧ ŧħḗ řḗƥȯřŧḗḓ ƈȯŭƞŧ ȯƒ {{quantity}} ƒȯř {{service}} ({{periodStart}} ŧȯ {{periodEnd}})⟧",
     "report": "⟦Řḗƥȯřŧ ȧ ƥḗřīȯḓ ƈȯŭƞŧ ƒȯř {{service}} ({{periodStart}} ŧȯ {{periodEnd}})⟧",
     "quantityLabel": "⟦Ƥḗřīȯḓ ƈȯŭƞŧ ƒȯř {{service}}⟧",
-    "saving": "⟦Şȧṽīƞɠ…⟧",
-    "saveCorrection": "⟦Şȧṽḗ ƈȯřřḗƈŧīȯƞ⟧",
-    "save": "⟦Şȧṽḗ⟧"
+    "saveCorrection": "⟦Şȧṽḗ ƈȯřřḗƈŧīȯƞ⟧"
   },
   "draftInvoiceAdjustments": {
     "sessionExpired": "⟦Ẏȯŭř şḗşşīȯƞ ḗẋƥīřḗḓ ẇħīŀḗ ŀȯȧḓīƞɠ īƞṽȯīƈḗ ȧḓĵŭşŧḿḗƞŧş. Şīɠƞ īƞ ȧɠȧīƞ, ŧħḗƞ řḗŧřẏ ŀȯȧḓīƞɠ ŧħīş īƞṽȯīƈḗ.⟧",

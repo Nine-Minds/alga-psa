@@ -95,7 +95,6 @@
         "noKindOptions": "No usable records of this type were found in the connected organisation.",
         "realmIdLabel": "Realm ID",
         "saveMapping": "Save Mapping",
-        "saving": "Saving…",
         "selectPlaceholder": "Select {{field}}..."
       },
       "manager": {
@@ -748,7 +747,6 @@
           "saveFailed": "Could not save the schedule.",
           "saved": "Schedule saved.",
           "savedPending": "Setting saved. The schedule itself will update when the worker next reconciles.",
-          "saving": "Saving…",
           "title": "Automatic sync"
         },
         "sideRail": {
@@ -873,7 +871,6 @@
           "runInitialSync": "Run Initial Sync",
           "runInitialSyncRunning": "Starting Initial Sync…",
           "saveFieldSync": "Save Field Sync Controls",
-          "savingFieldSync": "Saving…",
           "syncAll": "Sync All Tenants Now",
           "syncAllStarting": "Starting…"
         },
@@ -1001,7 +998,6 @@
           "save": "Save rules",
           "saveFailed": "Could not save the field rules.",
           "saved": "Field rules saved.",
-          "saving": "Saving…",
           "title": "Field rules"
         },
         "guidedStep": {
@@ -1260,7 +1256,6 @@
       },
       "tenantMapping": {
         "actions": {
-          "cancel": "Cancel",
           "confirmSelected": "Confirm Selected Mappings",
           "confirming": "Confirming…",
           "import": "Import as new client",
@@ -1351,7 +1346,6 @@
         "invalidPattern": "Invalid regular expression.",
         "addPattern": "Add pattern",
         "remove": "Remove",
-        "saving": "Saving…",
         "saveFailed": "Could not save the import filter.",
         "broadGroupWarning": "This filter includes or excludes a broad group such as All Users. Check the impact before saving.",
         "deactivateExcludedContacts": "Deactivate linked contacts excluded by this filter",
@@ -1382,9 +1376,7 @@
           "disconnectProviders": "Disconnect Google providers",
           "refresh": "Refresh",
           "resetProviders": "Disconnect Google providers",
-          "resetting": "Resetting…",
-          "save": "Save",
-          "saving": "Saving…"
+          "resetting": "Resetting…"
         },
         "afterSaveNotice": "After saving, re-authorize Gmail and Calendar from their integration screens. Existing Google email and calendar connections are not migrated. Staff sign-in uses the saved Google OAuth client and secret.",
         "consoleLink": "Google Cloud Console",
@@ -1499,7 +1491,6 @@
           "import": "Import",
           "importing": "Importing...",
           "save": "Save mappings",
-          "saving": "Saving...",
           "discard": "Discard"
         },
         "counters": {
@@ -1600,7 +1591,6 @@
           "refresh": "Refresh Companies",
           "refreshing": "Refreshing...",
           "save": "Save mappings",
-          "saving": "Saving...",
           "discard": "Discard"
         },
         "counters": {
@@ -1676,8 +1666,7 @@
         },
         "excludeOption": "Don't import",
         "buttons": {
-          "save": "Save layout map",
-          "saving": "Saving..."
+          "save": "Save layout map"
         },
         "success": {
           "saved": "Asset layout map saved."
@@ -1812,7 +1801,6 @@
           "suggest": "Suggest from layout",
           "suggesting": "Suggesting...",
           "save": "Save contact sync",
-          "saving": "Saving...",
           "run": "Sync contacts now",
           "running": "Syncing...",
           "clear": "Unlink",
@@ -1870,7 +1858,6 @@
         },
         "buttons": {
           "save": "Save knowledge base sync",
-          "saving": "Saving...",
           "run": "Sync knowledge base now",
           "running": "Syncing...",
           "clear": "Unlink",
@@ -2031,7 +2018,6 @@
           "boundProfileLabel": "Microsoft app",
           "createFirst": "Create an app first",
           "needsAttention": "Needs setup",
-          "saving": "Saving…",
           "selectProfile": "Select an app",
           "unbound": "Unbound",
           "noCapablePlaceholder": "No enabled app"
@@ -2099,8 +2085,6 @@
           "displayName": "Display name",
           "displayNamePlaceholder": "Acme production app",
           "editTitle": "Edit Microsoft app registration",
-          "saveChanges": "Save Changes",
-          "saving": "Saving…",
           "setDefault": "Set this as the default Microsoft app",
           "setDefaultHelp": "Some setup flows still need a default app. Service choices above decide which app each service uses.",
           "storedSecretHint": "Stored secret: {{secret}}. Leave this field empty to keep it unchanged.",
@@ -2255,7 +2239,6 @@
           "reconnect": "Reconnect QuickBooks",
           "refresh": "Refresh",
           "saveCredentials": "Save QuickBooks Credentials",
-          "saving": "Saving…",
           "retryDisconnect": "Retry Disconnect",
           "forceFinalizeDisconnect": "Force Finalize"
         },
@@ -2420,7 +2403,6 @@
         "depositAccount": "Deposit Account",
         "makeDefault": "Make default",
         "noDefault": "No default",
-        "saving": "Saving…",
         "undepositedFunds": "Undeposited Funds (default)",
         "catalogLoadError": "Failed to load QuickBooks sync configuration options.",
         "healthCardTitleProvider": "{{provider}} sync activity",
@@ -2548,8 +2530,7 @@
           "moveUp": "Move up",
           "savePolling": "Save polling settings",
           "saveRule": "Save Rule",
-          "saveWindow": "Save Window",
-          "saving": "Saving…"
+          "saveWindow": "Save Window"
         },
         "days": {
           "sun": "Sun",
@@ -2772,7 +2753,6 @@
           "clientSecretPlaceholder": "Enter your NinjaOne Client Secret",
           "clientSecretUpdatePlaceholder": "Enter new secret to update",
           "secretMaskedLabel": "Secret",
-          "saving": "Saving...",
           "save": "Save Credentials"
         },
         "region": {
@@ -2883,8 +2863,6 @@
           "ingestSoftware": "Ingest Software",
           "ingesting": "Ingesting...",
           "refresh": "Refresh",
-          "save": "Save",
-          "saving": "Saving...",
           "syncAlerts": "Sync Alerts",
           "syncClients": "Sync Clients",
           "syncDevices": "Sync Devices",
@@ -3129,8 +3107,6 @@
         "actions": {
           "disconnect": "Disconnect",
           "refresh": "Refresh",
-          "saving": "Saving...",
-          "save": "Save",
           "testing": "Testing...",
           "testConnection": "Test Connection",
           "disconnecting": "Disconnecting...",
@@ -3597,8 +3573,7 @@
           "ingestEscalationsHelp": "Escalations use the same board, category, priority mapping and auto-close settings as incidents. An escalation that covers several organizations creates one ticket per organization.",
           "closedStatus": "Closed status",
           "selectStatus": "Select status",
-          "save": "Save routing configuration",
-          "saving": "Saving…"
+          "save": "Save routing configuration"
         },
         "messages": {
           "connected": "Connected to Huntress account \"{{account}}\". Complete the routing configuration below to start ticket creation.",
@@ -3664,8 +3639,7 @@
         "lastAnySyncNever": "No device sync of any kind has run yet.",
         "lastSyncError": "The last sync failed: {{error}}",
         "actions": {
-          "save": "Save sync schedule",
-          "saving": "Saving..."
+          "save": "Save sync schedule"
         },
         "success": {
           "saved": "Device sync schedule saved. The scheduler applies it within a few minutes."
@@ -3966,7 +3940,6 @@
           "resetChallenge": "Reset Challenge",
           "revoke": "Revoke",
           "saveDomains": "Save Domains",
-          "saving": "Saving…",
           "verify": "Verify"
         },
         "addDomainLabel": "Add login domain",
@@ -4054,9 +4027,7 @@
             "description": "Allow customer-visible reply quick actions.",
             "label": "Reply to contact"
           },
-          "saveChanges": "Save changes",
           "saveDraft": "Save draft",
-          "saving": "Saving...",
           "teamsActive": "Teams active",
           "changeStatus": {
             "label": "Change status",
@@ -4697,7 +4668,6 @@
           "reconnect": "Reconnect Xero",
           "refresh": "Refresh",
           "saveCredentials": "Save Xero Credentials",
-          "saving": "Saving…",
           "retryDisconnect": "Retry Disconnect",
           "forceFinalizeDisconnect": "Force Finalize",
           "replaceCredentials": "Replace credentials"

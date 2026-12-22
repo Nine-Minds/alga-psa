@@ -264,7 +264,6 @@
     },
     "actions": {
       "cancel": "Cancelar",
-      "saving": "Guardando...",
       "save": "Guardar configuración"
     },
     "title": "Configuración del servicio",
@@ -393,7 +392,6 @@
       "unlimited": "Ilimitado"
     },
     "actions": {
-      "saving": "Guardando...",
       "addTier": "Agregar nivel",
       "save": "Guardar niveles de tarifas"
     },
@@ -428,7 +426,6 @@
       "save": "No se pudo guardar la configuración de impuestos"
     },
     "actions": {
-      "saving": "Guardando...",
       "save": "Guardar configuración de impuestos"
     },
     "title": "Configuración de impuestos",

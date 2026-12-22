@@ -418,7 +418,6 @@
       "addCharge": "Agregar cargo",
       "addDiscount": "Agregar descuento",
       "generate": "Generar factura",
-      "saveChanges": "Guardar cambios",
       "processing": "Procesando...",
       "generateSalesOrderInvoice": "Generar factura de la orden de venta",
       "clearSalesOrderSource": "Quitar la orden de venta de origen",
@@ -1030,7 +1029,6 @@
       "refreshing": "Actualizando...",
       "statusRefreshed": "Actualización de estado de AlgaPay en cola.",
       "markReconciled": "Marcar como conciliado",
-      "reconciling": "Guardando...",
       "reconciled": "Discrepancia de AlgaPay marcada como conciliada.",
       "renewAuthority": "Renovar autorización",
       "renewing": "Renovando...",
@@ -1059,9 +1057,7 @@
   },
   "templateEditor": {
     "actions": {
-      "cancel": "Cancelar",
       "save": "Guardar plantilla",
-      "saving": "Guardando...",
       "close": "Cerrar"
     },
     "titles": {
@@ -1481,7 +1477,6 @@
       "openMenu": "Abrir menú",
       "refresh": "Actualizar",
       "retry": "Intentar de nuevo",
-      "save": "Guardar",
       "search": "Buscar"
     },
     "labels": {
@@ -3034,9 +3029,6 @@
     "sessionExpired": "La sesión expiró mientras se cargaban los detalles de la factura. Inicie sesión de nuevo y vuelva a cargar los detalles.",
     "title": "Detalles de la factura",
     "description": "Edite los metadatos del borrador de factura antes de finalizarlo.",
-    "actions": {
-      "saving": "Guardando..."
-    },
     "errors": {
       "invoiceNumberRequired": "El número de factura es obligatorio.",
       "invoiceDateRequired": "La fecha de la factura es obligatoria."
@@ -3263,9 +3255,7 @@
     "correct": "Corregir la cantidad informada de {{quantity}} para {{service}} (del {{periodStart}} al {{periodEnd}})",
     "report": "Informar una cantidad del período para {{service}} (del {{periodStart}} al {{periodEnd}})",
     "quantityLabel": "Cantidad del período para {{service}}",
-    "saving": "Guardando…",
-    "saveCorrection": "Guardar corrección",
-    "save": "Guardar"
+    "saveCorrection": "Guardar corrección"
   },
   "draftInvoiceAdjustments": {
     "sessionExpired": "La sesión expiró mientras se cargaban los ajustes de la factura. Inicie sesión de nuevo y vuelva a cargar esta factura.",

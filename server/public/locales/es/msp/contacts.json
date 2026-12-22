@@ -13,8 +13,6 @@
       "reactivate": "Reactivar",
       "remove": "Quitar",
       "retry": "Reintentar",
-      "save": "Guardar",
-      "saving": "Guardando...",
       "search": "Buscar",
       "select": "Seleccionar",
       "update": "Actualizar",
@@ -102,8 +100,7 @@
     "description": "Vista detallada del contacto con pestañas, edición en línea, acceso al portal, etiquetas y notas",
     "inactiveBadge": "inactivo",
     "actions": {
-      "goToContact": "Ir al contacto",
-      "saveChanges": "Guardar cambios"
+      "goToContact": "Ir al contacto"
     },
     "tabs": {
       "details": "Detalles",

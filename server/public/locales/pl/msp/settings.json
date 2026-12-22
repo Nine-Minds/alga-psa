@@ -143,8 +143,6 @@
       }
     },
     "actions": {
-      "save": "Zapisz",
-      "saving": "Zapisywanie...",
       "retry": "Ponów"
     },
     "loading": "Ładowanie funkcji eksperymentalnych...",
@@ -417,9 +415,7 @@
       "addRole": "Dodaj rolę",
       "selectRoleToAdd": "Wybierz rolę do dodania",
       "removeRole": "Usuń",
-      "setPassword": "Ustaw hasło",
-      "cancel": "Anuluj",
-      "saveChanges": "Zapisz zmiany"
+      "setPassword": "Ustaw hasło"
     },
     "dialog": {
       "setPassword": {
@@ -490,7 +486,6 @@
       },
       "actions": {
         "discard": "Odrzuć",
-        "saveChanges": "Zapisz zmiany",
         "saveName": "Zapisz nazwę",
         "saveDescription": "Zapisz opis",
         "cancel": "Anuluj",
@@ -562,10 +557,6 @@
           "label": "Podgląd następnego numeru zgłoszenia",
           "help": "To jest numer, który zostanie przypisany do następnego zgłoszenia"
         }
-      },
-      "actions": {
-        "saveChanges": "Zapisz zmiany",
-        "cancel": "Anuluj"
       },
       "dialog": {
         "title": "Aktualizacja ustawień numeracji zgłoszeń",
@@ -993,7 +984,6 @@
           "notificationsChatChannelOpenIntegrationSettings": "Ustawienia → Integracje → Komunikacja",
           "notificationsChatChannelsPrivacyNote": "Powiadomienia kanałowe publikują podsumowanie zgłoszenia na współdzielonym kanale, którego członkostwem zarządza platforma czatu."
         },
-        "saveChanges": "Zapisz zmiany",
         "unsaved": "Niezapisane",
         "unsavedShort": "Niezapisane zmiany",
         "unsavedBanner": "Masz niezapisane zmiany. Kliknij „Zapisz zmiany”, aby je zastosować.",
@@ -1354,8 +1344,7 @@
       "actions": {
         "edit": "Edytuj",
         "delete": "Usuń",
-        "cancel": "Anuluj",
-        "save": "Zapisz"
+        "cancel": "Anuluj"
       },
       "fields": {
         "key": "Klucz",
@@ -1882,7 +1871,6 @@
         "cardTitle": "Drukarka w recepcji offline",
         "cardBody": "Przypisano do Dana Reyes",
         "cardMuted": "Zaktualizowano 2 godziny temu",
-        "primaryAction": "Zapisz",
         "secondaryAction": "Przypisz",
         "ghostAction": "Anuluj",
         "surface": "Ostatnia aktywność"
@@ -2015,8 +2003,6 @@
       },
       "loading": "Ładowanie ustawień powiadomień...",
       "loadError": "Nie udało się załadować ustawień",
-      "save": "Zapisz zmiany",
-      "saving": "Zapisywanie...",
       "saveError": "Nie udało się zapisać ustawień powiadomień"
     },
     "emailTemplatesUi": {
@@ -2056,9 +2042,6 @@
         "sending": "Wysyłanie...",
         "sendTest": "Wyślij testowy e-mail",
         "close": "Zamknij",
-        "cancel": "Anuluj",
-        "saving": "Zapisywanie...",
-        "save": "Zapisz",
         "variableReference": "Wykaz zmiennych"
       },
       "description": "Każdy typ zdarzenia ma standardowy szablon, który można dostosować. Możesz użyć standardowego szablonu lub utworzyć wersję niestandardową.",
@@ -2126,7 +2109,6 @@
       },
       "actions": {
         "save": "Zapisz paletę",
-        "saving": "Zapisywanie...",
         "useSuggested": "Użyj sugerowanych kolorów",
         "adjust": "Dostosuj kolory pochodne",
         "apply": "Zastosuj do szablonów",
@@ -2237,8 +2219,6 @@
         "disableDefault": "Wyłącz domyślne",
         "enableDefault": "Włącz domyślne",
         "discardChanges": "Odrzuć zmiany",
-        "saving": "Zapisywanie...",
-        "saveChanges": "Zapisz zmiany",
         "cancel": "Anuluj"
       },
       "help": {
@@ -2281,8 +2261,6 @@
         "disableDefault": "Wyłącz domyślne",
         "enableDefault": "Włącz domyślne",
         "discardChanges": "Odrzuć zmiany",
-        "saving": "Zapisywanie...",
-        "saveChanges": "Zapisz zmiany",
         "cancel": "Anuluj",
         "resetToDefault": "Przywróć domyślne"
       },
@@ -2561,7 +2539,6 @@
         "create": "Utwórz sekret",
         "update": "Zaktualizuj sekret",
         "delete": "Usuń sekret",
-        "saving": "Zapisywanie...",
         "deleting": "Usuwanie..."
       }
     },
@@ -2635,7 +2612,6 @@
         "startingImport": "Rozpoczynanie importu…",
         "refresh": "Odśwież",
         "refreshing": "Odświeżanie…",
-        "cancel": "Anuluj",
         "importSelected": "Importuj wybrane"
       },
       "preview": {
@@ -3268,7 +3244,6 @@
           "clearDefaultClient": "Wyczyść"
         },
         "saved": "Zapisano konfigurację. Uruchom kontrolę wstępną, aby sprawdzić ją względem przygotowanych rekordów.",
-        "saving": "Zapisywanie…",
         "save": "Zapisz konfigurację",
         "assetStatusMapping": {
           "title": "Mapowanie statusów zasobów",
@@ -4299,9 +4274,6 @@
         "label": "Strefa czasowa"
       }
     },
-    "actions": {
-      "saveChanges": "Zapisz zmiany"
-    },
     "notifications": {
       "title": "Preferencje powiadomień",
       "viewSwitcher": {
@@ -4583,14 +4555,11 @@
       "specialActions": "Akcje specjalne"
     },
     "actions": {
-      "cancel": "Anuluj",
-      "saveChanges": "Zapisz zmiany",
-      "saving": "Zapisywanie..."
+      "cancel": "Anuluj"
     },
     "confirm": {
       "title": "Potwierdź zmiany uprawnień",
-      "message": "Czy na pewno chcesz zapisać te zmiany uprawnień?",
-      "confirmLabel": "Zapisz zmiany"
+      "message": "Czy na pewno chcesz zapisać te zmiany uprawnień?"
     },
     "stats": {
       "empty": "Wybierz rolę lub zasób, aby wyświetlić uprawnienia",
@@ -4725,8 +4694,6 @@
         "modifiedCount_other": "{{count}} zmodyfikowanego statusu",
         "noUnsavedChanges": "Brak niezapisanych zmian",
         "resetChanges": "Zresetuj zmiany",
-        "saveChanges": "Zapisz zmiany",
-        "saving": "Zapisywanie...",
         "title": "Konfiguracja wstrzymywania według statusu",
         "modifiedCount_few": "{{count}} zmodyfikowane statusy",
         "modifiedCount_many": "{{count}} zmodyfikowanych statusów"
@@ -4736,9 +4703,7 @@
     "policyForm": {
       "actions": {
         "cancel": "Anuluj",
-        "create": "Utwórz politykę",
-        "saveChanges": "Zapisz zmiany",
-        "saving": "Zapisywanie..."
+        "create": "Utwórz politykę"
       },
       "basics": {
         "assignBoards": "Przypisz do tablic",
@@ -4948,7 +4913,6 @@
         "close": "Zamknij",
         "create": "Utwórz",
         "update": "Zaktualizuj",
-        "saving": "Zapisywanie...",
         "adding": "Dodawanie...",
         "createDefault": "Utwórz domyślny harmonogram",
         "createCustom": "Utwórz niestandardowy harmonogram",
@@ -5027,7 +4991,6 @@
         "edit": "Edytuj",
         "delete": "Usuń",
         "cancel": "Anuluj",
-        "save": "Zapisz",
         "create": "Utwórz",
         "confirmDelete": "Usuń"
       },
@@ -5468,7 +5431,6 @@
     }
   },
   "common": {
-    "saving": "Zapisywanie…",
     "cancel": "Anuluj"
   },
   "loginPolicy": {
@@ -5731,7 +5693,6 @@
       "editTitle": "Edytuj podmiot usługi",
       "createTitle": "Nowy podmiot usługi",
       "cancel": "Anuluj",
-      "save": "Zapisz",
       "name": "Nazwa",
       "description": "Opis",
       "roles": "Role",

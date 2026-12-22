@@ -354,7 +354,6 @@
     "uploadFile": "Datei hochladen",
     "changeStatus": "Status ändern",
     "confirmStatusChange": "Möchten Sie den Status dieses Tickets wirklich ändern?",
-    "save": "Speichern",
     "cancel": "Abbrechen",
     "delete": "Löschen",
     "confirm": "Bestätigen",
@@ -502,7 +501,6 @@
     "typeComment": "Kommentar hier eingeben...",
     "submit": "Senden",
     "cancel": "Abbrechen",
-    "save": "Speichern",
     "edit": "Bearbeiten",
     "delete": "Löschen",
     "reply": "Antworten",
@@ -1200,8 +1198,6 @@
   "info": {
     "saveTitle": "Titel speichern",
     "editTitle": "Titel bearbeiten",
-    "saveChanges": "Änderungen speichern",
-    "saving": "Wird gespeichert...",
     "unsavedChanges": "Sie haben ungespeicherte Änderungen. Klicken Sie auf \"Änderungen speichern\", um sie anzuwenden.",
     "saveSuccess": "Änderungen erfolgreich gespeichert!",
     "discardChangesTitle": "Änderungen verwerfen",
@@ -1428,7 +1424,6 @@
       "displayInSeparateColumn": "In separater Spalte anzeigen",
       "saveSuccess": "Ticket-Anzeigeeinstellungen gespeichert",
       "saveFailed": "Speichern der Anzeigeeinstellungen fehlgeschlagen",
-      "saving": "Wird gespeichert…",
       "preferencesTitle": "Darstellungseinstellungen für Tickets",
       "preferencesDescription": "Konfigurieren Sie, wie Ihr Ticket-Dashboard Spalten und Zeitstempel für Ihr Team anzeigt.",
       "columnsTitle": "Spalten der Ticketliste",
@@ -2270,7 +2265,6 @@
       "selectOrChangeContact": "Kontakt auswählen oder ändern",
       "clearContact": "Kontakt entfernen",
       "cancel": "Abbrechen",
-      "save": "Speichern",
       "addContact": "Kontakt hinzufügen",
       "setClientToAddContact": "Zuerst einen Kunden festlegen, um einen Kontakt hinzuzufügen",
       "logInteraction": "Anruf oder E-Mail erfassen",
@@ -2418,7 +2412,6 @@
       "edit": "Bearbeiten",
       "remove": "Entfernen",
       "cancel": "Abbrechen",
-      "save": "Speichern",
       "menu": "Link-Aktionen",
       "openRecord": "Externen Datensatz öffnen"
     },
@@ -2521,8 +2514,6 @@
     "actions": {
       "done": "Fertig",
       "cancel": "Abbrechen",
-      "saving": "Speichern…",
-      "save": "Speichern",
       "pause": "Pausieren",
       "resume": "Fortsetzen",
       "archive": "Archivieren"
@@ -2972,8 +2963,6 @@
       "newTitle": "Neue Ticket-Vorlage",
       "created": "Vorlage erstellt",
       "saved": "Vorlage gespeichert",
-      "saving": "Wird gespeichert …",
-      "save": "Speichern",
       "fromTicket": "Aus Ticket #{{number}} vorausgefüllt. Es wird erst gespeichert, wenn Sie auf Speichern klicken.",
       "inlineImages": "Die Beschreibung enthält Bilder, die zum Quellticket gehören. Sie werden möglicherweise nicht mehr angezeigt, wenn dieses Ticket gelöscht wird. Entfernen Sie sie oder laden Sie sie erneut hoch, wenn die Vorlage das Ticket überdauern soll.",
       "viewOnly": "Sie können diese Vorlage ansehen, aber nicht ändern.",
@@ -3120,8 +3109,6 @@
     "loading": "Wird geladen…",
     "editor": {
       "newTitle": "Neuer Textbaustein",
-      "save": "Speichern",
-      "saving": "Wird gespeichert…",
       "saved": "Textbaustein gespeichert",
       "created": "Textbaustein erstellt",
       "viewOnly": "Sie können diesen Textbaustein ansehen, aber nicht ändern."
@@ -3497,7 +3484,6 @@
   },
   "chargeEdit": {
     "title": "Ticketposition bearbeiten",
-    "save": "Änderungen speichern",
     "edit": "Position bearbeiten",
     "errors": {
       "save": "Diese Position konnte nicht gespeichert werden. Bitte erneut versuchen.",

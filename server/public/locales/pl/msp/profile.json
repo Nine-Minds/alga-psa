@@ -33,9 +33,6 @@
         "label": "Strefa czasowa"
       }
     },
-    "actions": {
-      "saveChanges": "Zapisz zmiany"
-    },
     "notifications": {
       "title": "Preferencje powiadomień",
       "viewSwitcher": {
@@ -264,7 +261,6 @@
           "editTitle": "Edytuj webhook przychodzący",
           "cancel": "Anuluj",
           "create": "Utwórz webhook",
-          "save": "Zapisz zmiany",
           "saveUnavailable": "Kontynuuj"
         },
         "identity": {
@@ -594,8 +590,6 @@
         "retryConfig": "Konfiguracja ponowień (JSON)",
         "verifySsl": "Weryfikuj certyfikaty SSL",
         "webhookActive": "Webhook jest aktywny",
-        "save": "Zapisz zmiany",
-        "saving": "Zapisywanie…",
         "create": "Utwórz webhook",
         "clear": "Wyczyść",
         "delete": "Usuń",
@@ -709,7 +703,6 @@
         "actions": {
           "edit": "Edytuj",
           "override": "Nadpisz",
-          "save": "Zapisz",
           "cancel": "Anuluj",
           "reset": "Resetuj"
         },

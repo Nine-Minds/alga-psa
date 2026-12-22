@@ -3,9 +3,7 @@
     "back": "Zurück",
     "cancel": "Abbrechen",
     "delete": "Löschen",
-    "edit": "Bearbeiten",
-    "save": "Speichern",
-    "saveChanges": "Änderungen speichern"
+    "edit": "Bearbeiten"
   },
   "opportunities": {
     "board": {
@@ -585,7 +583,6 @@
       "sourcesLoading": "Quellen werden geladen…",
       "addSource": "Quelle hinzufügen",
       "noSourcesAvailable": "Keine weiteren Interaktionen oder Dokumente zu diesem Deal",
-      "save": "Speichern",
       "editEvidence": "Nachweise bearbeiten",
       "addEvidence": "Nachweis hinzufügen"
     }

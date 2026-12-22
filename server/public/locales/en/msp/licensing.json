@@ -918,7 +918,6 @@
       "role": "Role",
       "saved": "Saved.",
       "saveError": "Could not save. Reload and try again.",
-      "save": "Save",
       "search": "Search",
       "shareTitle": "What you share",
       "team": "team",
@@ -985,8 +984,7 @@
       "conflict": "This task changed since you opened it, so your edit was not saved.",
       "reloadLatest": "Reload latest",
       "rejected": "This task could not be saved.",
-      "saved": "Saved.",
-      "save": "Save"
+      "saved": "Saved."
     },
     "section": {
       "title": "Co-managed",
@@ -1007,7 +1005,6 @@
       "note": "Handoff note",
       "noteAudience": "Visible to authorized IT staff in both organizations. This note is not sent to requesters.",
       "uncertain": "The result could not be confirmed. Retry the same request, or reload to check the current ticket before making another change.",
-      "saving": "Saving…",
       "retry": "Retry",
       "reload": "Reload current state",
       "cancel": "Cancel",
@@ -1333,8 +1330,7 @@
     "trialSeatsNote": "Your free-trial seat is extra and not counted here."
   },
   "common": {
-    "cancel": "Cancel",
-    "save": "Save"
+    "cancel": "Cancel"
   },
   "billingErrors": {
     "customerUnverified": "We could not verify the billing account for this workspace, so billing changes are paused. Trying again will not help: our support team needs to verify and link the account.",

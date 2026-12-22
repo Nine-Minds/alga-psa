@@ -19,7 +19,6 @@
       "requestChanges": "Poproś o zmiany",
       "resend": "Wyślij ponownie",
       "revise": "Poprawiać",
-      "save": "Ratować",
       "saveQuote": "Zapisz wycenę",
       "saveTemplate": "Zapisz szablon",
       "send": "Wysłać",
@@ -71,7 +70,6 @@
     "states": {
       "generating": "Generowanie...",
       "loading": "Załadunek...",
-      "saving": "Zapisywanie...",
       "sending": "Przesyłka..."
     }
   },
@@ -140,7 +138,6 @@
       "convertToInvoice": "Konwertuj na fakturę",
       "createNewRevision": "Utwórz nową wersję",
       "sendQuote": "Wyślij wycenę",
-      "saving": "Zapisywanie…",
       "saveTemplate": "Zapisz szablon",
       "saveQuote": "Zapisz ofertę",
       "requestApproval": "Poproś o zatwierdzenie",
@@ -362,7 +359,6 @@
     },
     "footer": {
       "savedAgo": "Zmiany zapisane · {{ago}}",
-      "saving": "Zapisywanie…",
       "unsaved": "Niezapisane zmiany"
     },
     "sidebar": {
