@@ -3,7 +3,7 @@ import { getUserWithRoles, tenantDb } from '@alga-psa/db';
 import { hasPermission } from '@alga-psa/auth/rbac';
 import { ApplierContext } from './apply/context';
 import { MigrationLedger } from './apply/MigrationLedger';
-import { reconcileTransfer } from './apply/reconcileTransfer';
+import { reconcileTransfer, type ComparedRecord } from './apply/reconcileTransfer';
 import { findOwnWork, readBaselineRows } from './tenantImportFreshness';
 import { loadReview, saveReport } from './tenantImportReview';
 import { seatSubjects } from './technicianUserMapping';
@@ -23,9 +23,21 @@ import {
  * configuration or a request.
  */
 
+export interface TenantImportDifference { entity: string; name?: string }
+
+/** What a person would find the packaged record by. */
+function differenceOf({ entity, payload = {} }: ComparedRecord): TenantImportDifference | undefined {
+  if (!entity) return undefined;
+  const text = (...fields: string[]) => fields.map(field => payload[field]).filter(value => typeof value === 'string' && value.trim()).join(' ');
+  const name = text('source_ticket_number', 'title') || text('number') || text('name') || text('first_name', 'last_name') || text('email') || text('description');
+  return { entity, ...(name ? { name: name.slice(0, 200) } : {}) };
+}
+
 /** A refusal the screen states in the reader's language, by its code. */
 export class TenantImportRefusedError extends Error {
-  constructor(readonly code: 'PERMISSION_DENIED' | 'NOT_FOUND' | 'CHANGED' | 'NOT_ACCEPTED' | 'NOT_FRESH' | 'NOT_READY' | 'NOT_RECONCILED') {
+  constructor(readonly code: 'PERMISSION_DENIED' | 'NOT_FOUND' | 'CHANGED' | 'NOT_ACCEPTED' | 'NOT_FRESH' | 'NOT_READY' | 'NOT_RECONCILED',
+    /** The first record that no longer matches the package. */
+    readonly difference?: TenantImportDifference) {
     super(`TENANT_IMPORT_${code}`);
     this.name = 'TenantImportRefusedError';
   }
@@ -198,10 +210,11 @@ export async function confirmTenantImport(knex: Knex, input: { tenant: string; u
       throw new TenantImportRefusedError('NOT_READY');
     }
     let report: TenantImportReport;
+    const compared: ComparedRecord = {};
     try {
-      report = await reconcileTransfer(trx, new ApplierContext(tenant, migrationJobId, 0, job.owner_user_id, {}, new MigrationLedger(tenant), policies)) as TenantImportReport;
+      report = await reconcileTransfer(trx, new ApplierContext(tenant, migrationJobId, 0, job.owner_user_id, {}, new MigrationLedger(tenant), policies), compared) as TenantImportReport;
     } catch (error) {
-      if (error instanceof Error && !('code' in error)) throw Object.assign(new TenantImportRefusedError('NOT_RECONCILED'), { cause: error });
+      if (error instanceof Error && !('code' in error)) throw Object.assign(new TenantImportRefusedError('NOT_RECONCILED', differenceOf(compared)), { cause: error });
       throw error;
     }
     await restoreActiveAssignments(trx, tenant, migrationJobId);

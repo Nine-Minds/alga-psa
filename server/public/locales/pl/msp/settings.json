@@ -2763,6 +2763,11 @@
         "REFERENCE_CLEARED": "{{entity}}: powiązanie z „{{target}}” zostało wyczyszczone, ponieważ jego celu nie ma w tym eksporcie. Same rekordy są przenoszone.",
         "RECORDS_NOT_CARRIED": "{{entity}}: poza zakresem tego eksportu. Te rekordy pozostają w wyeksportowanym obszarze roboczym.",
         "DETAILS_NOT_CARRIED": "{{entity}}: rekordy są przenoszone bez tych danych: {{fields}}.",
+        "ARRIVES_UNSCHEDULED": "{{entity}} ({{count}}): po imporcie mają stan „anulowane” i już się nie powtarzają.",
+        "ARRIVES_CANCELLED": "{{entity}} ({{count}}): po imporcie mają stan „anulowane”.",
+        "ARRIVES_ENDED": "{{entity}} ({{count}}): po imporcie mają stan „zakończone” i nie można do nich dołączyć.",
+        "ARRIVES_OFF": "{{entity}} ({{count}}): po imporcie są wyłączone.",
+        "ARRIVES_AS_HISTORY": "{{entity}} ({{count}}): są przechowywane tylko w dzienniku audytu i nie pojawiają się wśród zadań.",
         "unknown": "Ten pakiet zgłasza wykluczenie, którego ta wersja nie opisuje: {{detail}}",
         "BILLING_DETAILS_NOT_CARRIED": "{{entity}}: rekordy są przenoszone, ale bez niektórych danych rozliczeniowych. Te dane pozostają w wyeksportowanym obszarze roboczym.",
         "FOLDER_OWNER_UNAVAILABLE": "Liczba pominiętych folderów dokumentów, których rekord usunięto lub nie ma go w tym eksporcie: {{count}}."
@@ -2832,6 +2837,7 @@
         "response_state": "stan odpowiedzi",
         "opened_closed_by": "kto otworzył i zamknął",
         "resolution": "oznaczenie rozwiązania",
+        "scheduled_publication": "zaplanowana publikacja (nieopublikowane jeszcze komentarze po imporcie są anulowane)",
         "purchase": "koszt i zamówienie zakupu",
         "holder": "własność, posiadacz i daty audytu",
         "number": "numer projektu",
@@ -2890,7 +2896,8 @@
         "title": "Import do innego obszaru roboczego",
         "noneText": "Ten eksport nie zawiera pakietu AMP, więc nie można go zaimportować. W tym celu uruchom eksport z pakietem AMP.",
         "fullText": "Administrator może zaimportować pakiet AMP do nowego obszaru roboczego i odzyskać wszystko oprócz danych logowania i połączeń.",
-        "partialText": "Administrator może zaimportować pakiet AMP do nowego obszaru roboczego, ale poniższe dane zostałyby pominięte. Zachowaj ten obszar roboczy tak długo, jak go potrzebujesz.",
+        "partialText": "Administrator może zaimportować pakiet AMP do nowego obszaru roboczego, ale nie wszystko wróci w niezmienionej postaci. Zachowaj ten obszar roboczy tak długo, jak go potrzebujesz.",
+        "switchedOff": "Po imporcie osoby są nieaktywne, workflow wstrzymane, a automatyczne fakturowanie wyłączone, dopóki administrator ich nie włączy.",
         "full": "Można przywrócić",
         "partial": "Można przywrócić częściowo",
         "none": "Nie można przywrócić"
@@ -3989,20 +3996,20 @@
       },
       "review": {
         "intro": "Ten pakiet zawiera cały obszar roboczy, wyeksportowany {{date}}. Przeczytaj, co zawiera i co w nim pominięto, a potem rozpocznij import.",
-        "gaps": "Co nie zostanie przeniesione",
+        "gaps": "Co nie zostanie przeniesione bez zmian",
         "counts": "Co zostanie zaimportowane",
         "people": "Osoby i dostęp",
         "arriving": "Osoby, które pozostaną nieaktywne, dopóki ich nie aktywujesz: {{number}}.",
         "matched": "Mają tu już konto, które pozostaje bez zmian i przejmuje ich zaimportowaną pracę: {{names}}.",
         "activeElsewhere": "Nadal aktywne w innym obszarze roboczym. Dezaktywuj je tam, zanim aktywujesz je tutaj: {{names}}.",
-        "roles": "Te role otrzymają uprawnienia z wyeksportowanego obszaru roboczego, więc dostęp osób, które mają je tutaj, może się zmienić: {{names}}. Rola Admin może tylko zyskać uprawnienia.",
+        "roles": "Te role otrzymają uprawnienia z wyeksportowanego obszaru roboczego, więc dostęp osób, które mają je tutaj, może się zmienić: {{names}}. Rola Admin i Twoje własne role mogą tylko zyskać uprawnienia.",
         "duplicates": "Możliwe duplikaty",
         "duplicatesText": "Te nazwy już tu istnieją. Oba rekordy zostaną zachowane; nic nie jest scalane na podstawie nazwy.",
         "before": "Zanim zaczniesz",
         "noUndo": "Importu nie można cofnąć. Jeśli się zatrzyma, możesz go wznowić i nic nie zostanie zaimportowane dwa razy.",
         "hold": "Od rozpoczęcia do potwierdzenia wyniku ten obszar roboczy nie wysyła wiadomości e-mail i nie uruchamia zaplanowanych zadań, kluczy API ani webhooków. Wszystkie zalogowane osoby widzą komunikat.",
         "ownCompany": "Firma, do której należy wyeksportowany obszar roboczy, pojawi się jako zwykły klient. Rekord Twojej firmy pozostanie.",
-        "accept": "Wiem, co nie zostanie przeniesione, i akceptuję to. Import pozostanie oznaczony jako częściowy."
+        "accept": "Wiem, co nie zostanie przeniesione bez zmian, i akceptuję to. Import pozostanie oznaczony jako częściowy."
       },
       "running": "Trwa importowanie rekordów. Możesz opuścić tę stronę; import będzie trwał. Nie twórz ani nie zmieniaj rekordów, dopóki nie zostanie potwierdzony.",
       "stopped": "Import zatrzymał się przed zakończeniem. To, co już zaimportowano, zostało zachowane. Wznów go: będzie kontynuowany od miejsca zatrzymania i nic nie zostanie zaimportowane dwa razy.",
@@ -4010,14 +4017,14 @@
         "intro": "Rekordy z pakietu porównano z tym obszarem roboczym; ich liczba, kwoty i powiązania są zgodne. Przejrzyj wynik, a potem go potwierdź, aby otworzyć obszar roboczy do normalnego użytku.",
         "made": "Utworzone tutaj w trakcie importu",
         "madeText": "Te rekordy nie pochodzą z pakietu. Zostają zachowane.",
-        "gaps": "Czego nie przeniesiono",
+        "gaps": "Czego nie przeniesiono bez zmian",
         "acceptedBy": "Zaakceptowane przez {{name}} dnia {{date}}.",
         "counts": "Co zaimportowano",
         "kept": "Zachowane sprzed importu"
       },
       "finished": {
-        "partial": "Ten obszar roboczy zaimportowano częściowo. Poniżej wymieniono to, co pominięto.",
-        "complete": "Zaimportowano wszystko z wyeksportowanego obszaru roboczego.",
+        "partial": "Ten obszar roboczy zaimportowano częściowo. Poniżej wymieniono to, co pominięto lub zmieniono.",
+        "complete": "Zaimportowano wszystko z wyeksportowanego obszaru roboczego. To, co jest jeszcze wyłączone, wymieniono w sekcji „Co dalej”.",
         "confirmedBy": "Potwierdzone przez {{name}} dnia {{date}}."
       },
       "startDialog": {
@@ -4030,6 +4037,7 @@
       },
       "gaps": {
         "money": "Rozliczenia i pieniądze: sprawdź to przed wysłaniem następnej faktury",
+        "changed": "Anulowane lub wyłączone po imporcie: skonfiguruj to ponownie, zanim ktoś zacznie na tym polegać",
         "files": "Pliki",
         "records": "Inne rekordy i szczegóły",
         "unknown": "Podane także przez pakiet, jego własnymi słowami"
@@ -4063,7 +4071,9 @@
         "usersElsewhere": "Najpierw dezaktywuj te osoby w ich drugim obszarze roboczym: {{names}}.",
         "integrations": "Połącz ponownie pocztę e-mail, kalendarz i inne integracje",
         "workflows": "Sprawdź zaimportowane workflow i wznów te, których potrzebujesz",
-        "billing": "Sprawdź rozliczenia, a potem włącz ponownie automatyczne fakturowanie dla każdego klienta"
+        "billing": "Sprawdź rozliczenia, a potem włącz ponownie automatyczne fakturowanie dla każdego klienta",
+        "schedule": "Zaplanuj ponownie nadchodzące wpisy kalendarza, spotkania i zebrania",
+        "rules": "Włącz potrzebne reguły list kontrolnych, konserwacji zasobów i okresów"
       },
       "banner": {
         "message": "Trwa tu import danych z innego obszaru roboczego. Dopóki administrator go nie potwierdzi, nie twórz ani nie zmieniaj rekordów. Wiadomości e-mail, zaplanowane zadania, klucze API i webhooki są wyłączone.",
@@ -4099,6 +4109,7 @@
         "NOT_FRESH": "Od czasu przeglądu w tym obszarze roboczym utworzono rekordy. Wymieniono je poniżej.",
         "NOT_READY": "Import w międzyczasie postąpił. Jego bieżący stan widać poniżej.",
         "NOT_RECONCILED": "Zaimportowane rekordy nie są już zgodne z pakietem, więc importu nie można potwierdzić. Cofnij zmiany wprowadzone w zaimportowanych rekordach, a potem potwierdź ponownie.",
+        "firstDifference": "Pierwsza różnica: {{record}}.",
         "FAILED": "Coś poszło nie tak. Sprawdź stan poniżej, a potem spróbuj ponownie."
       },
       "stages": {

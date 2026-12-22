@@ -13,7 +13,7 @@ import { formatCurrencyFromMinorUnits } from '@alga-psa/core/formatters';
 import { cancelMigrationJob } from '@/lib/migrations/migrationActions';
 import {
   confirmTenantImport, getTenantImport, recheckTenantImport, resumeTenantImport, startTenantImport,
-  type TenantImportErrorCode, type TenantImportResult, type TenantImportView,
+  type TenantImportResult, type TenantImportView,
 } from '@/lib/migrations/tenantImportActions';
 import { MIGRATION_PHASE_ORDER, type MigrationJobDetails, type NamedRecords, type TenantImportReport, type TransferGap } from '@/lib/migrations/types';
 import { TENANT_IMPORT_CHANGED } from './TenantImportBanner';
@@ -21,6 +21,8 @@ import {
   exportExclusionDetailMessage, formatMigrationCount, formatMigrationTimestamp, migrationFailureMessage,
   tenantImportAreaLabel, tenantImportBlockerMessage, tenantImportErrorMessage,
 } from './migrationUi';
+
+const FAILED = { ok: false, code: 'FAILED' } as const;
 
 interface TenantImportPanelProps {
   details: MigrationJobDetails;
@@ -34,7 +36,7 @@ interface TenantImportPanelProps {
 const TenantImportPanel = ({ details, onStateChanged }: TenantImportPanelProps): React.JSX.Element => {
   const { t, i18n } = useTranslation('msp/settings');
   const [view, setView] = useState<TenantImportView | null>(null);
-  const [error, setError] = useState<TenantImportErrorCode | null>(null);
+  const [error, setError] = useState<Extract<TenantImportResult, { ok: false }> | null>(null);
   const [busy, setBusy] = useState(false);
   const [accepted, setAccepted] = useState(false);
   const [asking, setAsking] = useState<'start' | 'pause' | null>(null);
@@ -43,7 +45,7 @@ const TenantImportPanel = ({ details, onStateChanged }: TenantImportPanelProps):
 
   useEffect(() => {
     let current = true;
-    getTenantImport(migrationJobId).then(next => { if (current) setView(next); }, () => { if (current) setError('FAILED'); });
+    getTenantImport(migrationJobId).then(next => { if (current) setView(next); }, () => { if (current) setError(FAILED); });
     return () => { current = false; };
   }, [migrationJobId, updatedAt, stage]);
 
@@ -52,9 +54,9 @@ const TenantImportPanel = ({ details, onStateChanged }: TenantImportPanelProps):
     setError(null);
     try {
       const result = await action();
-      if (!result.ok) setError(result.code);
+      if (!result.ok) setError(result);
     } catch {
-      setError('FAILED');
+      setError(FAILED);
     } finally {
       setBusy(false);
       setAsking(null);
@@ -123,7 +125,7 @@ const TenantImportPanel = ({ details, onStateChanged }: TenantImportPanelProps):
           <p className="text-sm text-muted-foreground">
             {t('importExport.tenantImport.review.intro', { defaultValue: 'This package holds a whole workspace, exported {{date}}. Read what it contains and what stays behind, then start the import.', date: when(review.exportedAt) })}
           </p>
-          <GapList gaps={review.gaps} title={t('importExport.tenantImport.review.gaps', { defaultValue: 'What will not come across' })} />
+          <GapList gaps={review.gaps} title={t('importExport.tenantImport.review.gaps', { defaultValue: 'What will not come across as it was' })} />
           <Counts title={t('importExport.tenantImport.review.counts', { defaultValue: 'What will be imported' })} counts={review.counts} />
           <Section title={t('importExport.tenantImport.review.people', { defaultValue: 'People and access' })}>
             <ul className="list-disc space-y-1 pl-5 text-sm">
@@ -135,7 +137,7 @@ const TenantImportPanel = ({ details, onStateChanged }: TenantImportPanelProps):
                 <li>{t('importExport.tenantImport.review.activeElsewhere', { defaultValue: 'Still active in another workspace. Deactivate them there before you activate them here: {{names}}.', names: review.people.activeElsewhere.join(', ') })}</li>
               )}
               {review.rolesChanging.length > 0 && (
-                <li>{t('importExport.tenantImport.review.roles', { defaultValue: 'These roles take the permissions they had in the exported workspace, so the access of people who hold them here can change: {{names}}. The Admin role only gains permissions.', names: review.rolesChanging.join(', ') })}</li>
+                <li>{t('importExport.tenantImport.review.roles', { defaultValue: 'These roles take the permissions they had in the exported workspace, so the access of people who hold them here can change: {{names}}. The Admin role and your own roles only gain permissions.', names: review.rolesChanging.join(', ') })}</li>
               )}
             </ul>
           </Section>
@@ -150,13 +152,14 @@ const TenantImportPanel = ({ details, onStateChanged }: TenantImportPanelProps):
               <li>{t('importExport.tenantImport.review.noUndo', { defaultValue: 'An import cannot be undone. If it stops, you resume it and nothing is imported twice.' })}</li>
               <li>{t('importExport.tenantImport.review.hold', { defaultValue: 'From the start until you confirm the result, this workspace sends no emails and runs no scheduled jobs, API keys or webhooks. Everyone signed in sees a notice.' })}</li>
               <li>{t('importExport.tenantImport.review.ownCompany', { defaultValue: 'The company that owns the exported workspace arrives as an ordinary client. Your own company record stays.' })}</li>
+              <li>{t('importExport.export.restore.switchedOff', { defaultValue: 'After an import, people are inactive, workflows are paused and automatic invoicing is off until an administrator turns them on.' })}</li>
             </ul>
           </Section>
           {canManage && (
             <div className="space-y-3">
               {review.gaps.length > 0 && (
                 <Checkbox id="tenant-import-accept-checkbox" checked={accepted} onChange={event => setAccepted((event.target as HTMLInputElement).checked)}
-                  label={t('importExport.tenantImport.review.accept', { defaultValue: 'I have read what will not come across and accept doing without it. The import will stay marked as partial.' })} />
+                  label={t('importExport.tenantImport.review.accept', { defaultValue: 'I have read what will not come across as it was, and I accept it. The import will stay marked as partial.' })} />
               )}
               <Button id="tenant-import-start-button" disabled={busy || (review.gaps.length > 0 && !accepted)} onClick={() => setAsking('start')}>
                 {t('importExport.tenantImport.actions.start', { defaultValue: 'Start the import' })}
@@ -206,8 +209,8 @@ const TenantImportPanel = ({ details, onStateChanged }: TenantImportPanelProps):
               {stage === 'confirm'
                 ? t('importExport.tenantImport.confirm.intro', { defaultValue: 'The records in the package were compared with this workspace, and their counts, amounts and links match. Look through the result, then confirm it to open the workspace for normal use.' })
                 : stage === 'partial'
-                  ? t('importExport.tenantImport.finished.partial', { defaultValue: 'This workspace was imported in part. What stayed behind is listed below.' })
-                  : t('importExport.tenantImport.finished.complete', { defaultValue: 'Everything in the exported workspace was imported.' })}
+                  ? t('importExport.tenantImport.finished.partial', { defaultValue: 'This workspace was imported in part. What stayed behind or arrived changed is listed below.' })
+                  : t('importExport.tenantImport.finished.complete', { defaultValue: 'Everything in the exported workspace was imported. What is still switched off is listed under “What to do next”.' })}
             </AlertDescription>
           </Alert>
           {view.confirmed && (
@@ -220,7 +223,7 @@ const TenantImportPanel = ({ details, onStateChanged }: TenantImportPanelProps):
               {t('importExport.tenantImport.actions.confirm', { defaultValue: 'Confirm the import' })}
             </Button>
           )}
-          {stage !== 'confirm' && <NextSteps activeElsewhere={review?.people.activeElsewhere ?? []} arriving={review?.people.arriving ?? 0} />}
+          {stage !== 'confirm' && <NextSteps activeElsewhere={review?.people.activeElsewhere ?? []} arriving={review?.people.arriving ?? 0} gaps={report.gaps} />}
           {report.made.length > 0 && (
             <Section title={t('importExport.tenantImport.confirm.made', { defaultValue: 'Made here while the import ran' })}
               text={t('importExport.tenantImport.confirm.madeText', { defaultValue: 'These records did not come from the package. They are kept.' })}>
@@ -228,7 +231,7 @@ const TenantImportPanel = ({ details, onStateChanged }: TenantImportPanelProps):
             </Section>
           )}
           <Money report={report} />
-          <GapList gaps={report.gaps} title={t('importExport.tenantImport.confirm.gaps', { defaultValue: 'What did not come across' })}
+          <GapList gaps={report.gaps} title={t('importExport.tenantImport.confirm.gaps', { defaultValue: 'What did not come across as it was' })}
             text={view.started ? t('importExport.tenantImport.confirm.acceptedBy', { defaultValue: 'Accepted by {{name}} on {{date}}.', name: view.started.by, date: when(view.started.at) }) : undefined} />
           <Adjustments report={report} />
           <Counts title={t('importExport.tenantImport.confirm.counts', { defaultValue: 'What was imported' })} counts={report.counts} />
@@ -318,6 +321,7 @@ const GapList = ({ gaps, title, text }: { gaps: TransferGap[]; title: string; te
   if (!gaps.length) return null;
   const groups = [
     ['money', t('importExport.tenantImport.gaps.money', { defaultValue: 'Billing and money: check these before you send the next invoice' })],
+    ['changed', t('importExport.tenantImport.gaps.changed', { defaultValue: 'Arrives cancelled or switched off: set these up again before anyone relies on them' })],
     ['files', t('importExport.tenantImport.gaps.files', { defaultValue: 'Files' })],
     ['records', t('importExport.tenantImport.gaps.records', { defaultValue: 'Other records and details' })],
     ['unknown', t('importExport.tenantImport.gaps.unknown', { defaultValue: 'Also stated by the package, in its own words' })],
@@ -447,7 +451,7 @@ const Adjustments = ({ report }: { report: TenantImportReport }): React.JSX.Elem
   );
 };
 
-const NextSteps = ({ arriving, activeElsewhere }: { arriving: number; activeElsewhere: string[] }): React.JSX.Element => {
+const NextSteps = ({ arriving, activeElsewhere, gaps }: { arriving: number; activeElsewhere: string[]; gaps: TransferGap[] }): React.JSX.Element => {
   const { t, i18n } = useTranslation('msp/settings');
   const link = (id: string, href: string, label: string) => (
     <Link id={id} href={href} className="font-medium text-primary-500 underline-offset-4 hover:underline">{label}</Link>
@@ -465,6 +469,12 @@ const NextSteps = ({ arriving, activeElsewhere }: { arriving: number; activeElse
         <li>{link('tenant-import-next-integrations-link', '/msp/settings/integrations', t('importExport.tenantImport.next.integrations', { defaultValue: 'Connect email, calendar and other integrations again' }))}</li>
         <li>{link('tenant-import-next-workflows-link', '/msp/workflow-control', t('importExport.tenantImport.next.workflows', { defaultValue: 'Review the imported workflows and resume the ones you need' }))}</li>
         <li>{link('tenant-import-next-billing-link', '/msp/billing', t('importExport.tenantImport.next.billing', { defaultValue: 'Check billing, then turn automatic invoicing back on for each client' }))}</li>
+        {gaps.some(gap => ['ARRIVES_UNSCHEDULED', 'ARRIVES_CANCELLED', 'ARRIVES_ENDED'].includes(gap.code ?? '')) && (
+          <li>{link('tenant-import-next-schedule-link', '/msp/schedule', t('importExport.tenantImport.next.schedule', { defaultValue: 'Plan upcoming calendar entries, appointments and meetings again' }))}</li>
+        )}
+        {gaps.some(gap => gap.code === 'ARRIVES_OFF') && (
+          <li>{t('importExport.tenantImport.next.rules', { defaultValue: 'Switch on the checklist, asset maintenance and time period rules you need' })}</li>
+        )}
       </ul>
     </Section>
   );

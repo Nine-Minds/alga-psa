@@ -4,6 +4,7 @@ import { tenantDb } from '@alga-psa/db';
 import { AmpSqliteReader } from '@alga-psa/migration-sdk';
 import type { AmpEntityType } from '@alga-psa/migration-spec';
 import { findOwnWork } from './tenantImportFreshness';
+import { changedOnArrival, sortedGaps } from './transferBlockers';
 import { preflightWorkspaceTransfer } from './workspaceTransferPreflight';
 import { REVIEW_REPORT, type NamedRecords, type TenantImportReview } from './types';
 
@@ -20,7 +21,7 @@ type Validation = NonNullable<Parameters<typeof preflightWorkspaceTransfer>[3]>[
  * more under a lock before its first write.
  */
 export async function reviewTenantImport(knex: Knex, tenant: string, input: {
-  packagePath: string; validation: Validation; userId: string;
+  packagePath: string; validation: Validation;
 }): Promise<TenantImportReview> {
   // Reserves the seat role's name in whichever process reviews a package, so one that uses it is refused.
   await import('@alga-psa/co-managed/seatRole');
@@ -40,18 +41,18 @@ export async function reviewTenantImport(knex: Knex, tenant: string, input: {
     packageId: report.package.manifest?.package_id ?? '',
     exportedAt: report.package.manifest?.export_completed_at ?? report.package.manifest?.created_at ?? null,
     counts: Object.fromEntries(Object.entries(report.stagedCounts).filter((entry): entry is [string, number] => Number(entry[1]) > 0)),
-    gaps: report.gaps,
+    gaps: sortedGaps([...report.gaps, ...changedOnArrival(report.stagedCounts)]),
     blockers,
     found,
     people: { arriving: 0, matched: [], activeElsewhere: [] },
     duplicates: [],
     rolesChanging: [],
   };
-  if (review.state === 'ready') Object.assign(review, await comparePeopleAndNames(knex, tenant, input.packagePath, input.userId));
+  if (review.state === 'ready') Object.assign(review, await comparePeopleAndNames(knex, tenant, input.packagePath));
   return { ...review, fingerprint: createHash('sha256').update(JSON.stringify(review)).digest('hex') };
 }
 
-async function comparePeopleAndNames(knex: Knex, tenant: string, packagePath: string, userId: string):
+async function comparePeopleAndNames(knex: Knex, tenant: string, packagePath: string):
 Promise<Pick<TenantImportReview, 'people' | 'duplicates' | 'rolesChanging'>> {
   const own = tenantDb(knex, tenant);
   const reader = new AmpSqliteReader(packagePath);
@@ -94,7 +95,7 @@ Promise<Pick<TenantImportReview, 'people' | 'duplicates' | 'rolesChanging'>> {
     return {
       people: { arriving, matched, activeElsewhere: await activeInAnotherTenant(knex, tenant, internal) },
       duplicates,
-      rolesChanging: await rolesChanging(knex, tenant, userId, rows),
+      rolesChanging: await rolesChanging(knex, tenant, rows),
     };
   } finally {
     reader.close();
@@ -115,8 +116,11 @@ async function activeInAnotherTenant(knex: Knex, tenant: string, emails: string[
   return [...found];
 }
 
-/** Roles that exist on both sides and whose permissions differ. The main Admin role and the importer's own only gain. */
-async function rolesChanging(knex: Knex, tenant: string, userId: string,
+/**
+ * Roles that exist on both sides and whose permissions differ. The main Admin role only gains. So do
+ * the roles of whoever starts the import, which the screen says: it need not be who uploaded the package.
+ */
+async function rolesChanging(knex: Knex, tenant: string,
   rows: (entity: AmpEntityType) => Iterable<Record<string, unknown>>): Promise<string[]> {
   const own = tenantDb(knex, tenant);
   const side = (msp: unknown, client: unknown) => `${msp === true || msp === 1}/${client === true || client === 1}`;
@@ -127,7 +131,6 @@ async function rolesChanging(knex: Knex, tenant: string, userId: string,
     const role = String(row.role_package_record_id), permission = permissions.get(String(row.permission_package_record_id));
     if (permission) (packaged.get(role) ?? packaged.set(role, new Set()).get(role)!).add(permission);
   }
-  const keeps = new Set<string>(await own.table('user_roles').where({ user_id: userId }).pluck('role_id'));
   const catalog = new Map((await own.table('permissions').select('permission_id', 'resource', 'action', 'msp', 'client'))
     .map(row => [row.permission_id, `${row.resource}:${row.action}:${side(row.msp, row.client)}`]));
   const known = new Set(catalog.values());
@@ -136,7 +139,7 @@ async function rolesChanging(knex: Knex, tenant: string, userId: string,
   for (const row of rows('roles')) {
     const role = roles.find(existing => folded(existing.role_name) === folded(row.name) && side(existing.msp, existing.client) === side(row.internal, row.external));
     if (!role) continue;
-    const gainsOnly = keeps.has(role.role_id) || (role.msp && folded(role.role_name) === 'admin');
+    const gainsOnly = role.msp && folded(role.role_name) === 'admin';
     const here = new Set((await own.table('role_permissions').where({ role_id: role.role_id }).pluck('permission_id')).map(id => catalog.get(id)));
     const there = new Set([...(packaged.get(String(row.package_record_id)) ?? [])].filter(permission => known.has(permission)));
     if ([...there].some(permission => !here.has(permission)) || (!gainsOnly && [...here].some(permission => permission && !there.has(permission)))) {

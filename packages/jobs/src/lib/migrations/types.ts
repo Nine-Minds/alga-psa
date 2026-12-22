@@ -364,7 +364,8 @@ export interface TransferScope {
 }
 /** One thing a package does not bring, as the exports screen already states it. `names` lists the files it is about. */
 export interface TransferGap extends TenantExportExclusion {
-  category: 'money' | 'files' | 'records' | 'unknown';
+  /** `changed`: the records arrive, but cancelled, ended or switched off. */
+  category: 'money' | 'changed' | 'files' | 'unknown' | 'records';
   names?: string[];
 }
 /** A tenant admin's own admission: the target is the session's tenant, and never comes from the package. */

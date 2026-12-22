@@ -2753,6 +2753,11 @@
         "REFERENCE_CLEARED": "{{entity}}: the link to “{{target}}” was cleared because its target is not in this export. The records themselves travel.",
         "RECORDS_NOT_CARRIED": "{{entity}}: not part of this export. These records stay in the exported workspace.",
         "DETAILS_NOT_CARRIED": "{{entity}}: the records travel without these details: {{fields}}.",
+        "ARRIVES_UNSCHEDULED": "{{entity}} ({{count}}): they arrive cancelled, and repeating ones no longer repeat.",
+        "ARRIVES_CANCELLED": "{{entity}} ({{count}}): they arrive cancelled.",
+        "ARRIVES_ENDED": "{{entity}} ({{count}}): they arrive as ended and cannot be joined.",
+        "ARRIVES_OFF": "{{entity}} ({{count}}): they arrive switched off.",
+        "ARRIVES_AS_HISTORY": "{{entity}} ({{count}}): they are kept in the audit log only and do not appear as tasks.",
         "unknown": "This package reports an exclusion this version does not describe: {{detail}}",
         "BILLING_DETAILS_NOT_CARRIED": "{{entity}}: the records travel, but some of their billing details do not. Those details stay in the exported workspace.",
         "FOLDER_OWNER_UNAVAILABLE": "{{count}} document folder(s) of records that are deleted or not in this export were left out."
@@ -2822,6 +2827,7 @@
         "response_state": "response state",
         "opened_closed_by": "who opened and closed it",
         "resolution": "resolution mark",
+        "scheduled_publication": "scheduled publication (comments not published yet arrive cancelled)",
         "purchase": "purchase cost and order",
         "holder": "ownership, holder and audit dates",
         "number": "project number",
@@ -2880,7 +2886,8 @@
         "title": "Import into another workspace",
         "noneText": "This export has no AMP package, so it cannot be imported back. Run an export with an AMP package for that.",
         "fullText": "An administrator can import the AMP package into a new workspace and get everything back except credentials and connections.",
-        "partialText": "An administrator can import the AMP package into a new workspace, but the following would stay behind. Keep this workspace for as long as you need it.",
+        "partialText": "An administrator can import the AMP package into a new workspace, but not everything comes back as it was. Keep this workspace for as long as you need it.",
+        "switchedOff": "After an import, people are inactive, workflows are paused and automatic invoicing is off until an administrator turns them on.",
         "full": "Can be restored",
         "partial": "Can be restored in part",
         "none": "Cannot be restored"
@@ -3971,20 +3978,20 @@
       },
       "review": {
         "intro": "This package holds a whole workspace, exported {{date}}. Read what it contains and what stays behind, then start the import.",
-        "gaps": "What will not come across",
+        "gaps": "What will not come across as it was",
         "counts": "What will be imported",
         "people": "People and access",
         "arriving": "People who arrive inactive, until you activate them: {{number}}.",
         "matched": "Already have an account here, which stays as it is and takes over their imported work: {{names}}.",
         "activeElsewhere": "Still active in another workspace. Deactivate them there before you activate them here: {{names}}.",
-        "roles": "These roles take the permissions they had in the exported workspace, so the access of people who hold them here can change: {{names}}. The Admin role only gains permissions.",
+        "roles": "These roles take the permissions they had in the exported workspace, so the access of people who hold them here can change: {{names}}. The Admin role and your own roles only gain permissions.",
         "duplicates": "Possible duplicates",
         "duplicatesText": "These names exist here already. Both records are kept; nothing is merged by name.",
         "before": "Before you start",
         "noUndo": "An import cannot be undone. If it stops, you resume it and nothing is imported twice.",
         "hold": "From the start until you confirm the result, this workspace sends no emails and runs no scheduled jobs, API keys or webhooks. Everyone signed in sees a notice.",
         "ownCompany": "The company that owns the exported workspace arrives as an ordinary client. Your own company record stays.",
-        "accept": "I have read what will not come across and accept doing without it. The import will stay marked as partial."
+        "accept": "I have read what will not come across as it was, and I accept it. The import will stay marked as partial."
       },
       "running": "The records are being imported. You can leave this page; the import goes on. Please do not create or change records until it is confirmed.",
       "stopped": "The import stopped before it was finished. What was imported so far is kept. Resume it: it goes on where it stopped, and nothing is imported twice.",
@@ -3992,14 +3999,14 @@
         "intro": "The records in the package were compared with this workspace, and their counts, amounts and links match. Look through the result, then confirm it to open the workspace for normal use.",
         "made": "Made here while the import ran",
         "madeText": "These records did not come from the package. They are kept.",
-        "gaps": "What did not come across",
+        "gaps": "What did not come across as it was",
         "acceptedBy": "Accepted by {{name}} on {{date}}.",
         "counts": "What was imported",
         "kept": "Kept from before the import"
       },
       "finished": {
-        "partial": "This workspace was imported in part. What stayed behind is listed below.",
-        "complete": "Everything in the exported workspace was imported.",
+        "partial": "This workspace was imported in part. What stayed behind or arrived changed is listed below.",
+        "complete": "Everything in the exported workspace was imported. What is still switched off is listed under “What to do next”.",
         "confirmedBy": "Confirmed by {{name}} on {{date}}."
       },
       "startDialog": {
@@ -4012,6 +4019,7 @@
       },
       "gaps": {
         "money": "Billing and money: check these before you send the next invoice",
+        "changed": "Arrives cancelled or switched off: set these up again before anyone relies on them",
         "files": "Files",
         "records": "Other records and details",
         "unknown": "Also stated by the package, in its own words"
@@ -4045,7 +4053,9 @@
         "usersElsewhere": "First deactivate these in their other workspace: {{names}}.",
         "integrations": "Connect email, calendar and other integrations again",
         "workflows": "Review the imported workflows and resume the ones you need",
-        "billing": "Check billing, then turn automatic invoicing back on for each client"
+        "billing": "Check billing, then turn automatic invoicing back on for each client",
+        "schedule": "Plan upcoming calendar entries, appointments and meetings again",
+        "rules": "Switch on the checklist, asset maintenance and time period rules you need"
       },
       "banner": {
         "message": "Data from another workspace is being imported here. Until an administrator confirms it, please do not create or change records. Emails, scheduled jobs, API keys and webhooks are off.",
@@ -4081,6 +4091,7 @@
         "NOT_FRESH": "Records were made in this workspace since the review. They are listed below.",
         "NOT_READY": "The import moved on in the meantime. Its current state is shown below.",
         "NOT_RECONCILED": "Imported records no longer match the package, so the import cannot be confirmed. Undo the changes made to imported records since the import, then confirm again.",
+        "firstDifference": "The first one that differs: {{record}}.",
         "FAILED": "Something went wrong. Check the state shown below, then try again."
       },
       "stages": {

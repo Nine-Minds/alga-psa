@@ -25,6 +25,8 @@ import { TENANT_IMPORT_BLOCKER_COPY, tenantImportBlockerMessage } from '@/compon
 
 const gaps: TransferGap[] = [
   { category: 'money', code: 'FINANCIAL_HISTORY_UNSUPPORTED', entity: 'purchasing', reason: 'deferred', detail: 'server prose' },
+  { category: 'changed', code: 'ARRIVES_UNSCHEDULED', entity: 'calendar_entries', count: 7, reason: 'deferred', detail: 'server prose' },
+  { category: 'changed', code: 'ARRIVES_OFF', entity: 'time_rules', count: 2, reason: 'deferred', detail: 'server prose' },
   { category: 'files', code: 'FILE_UNREADABLE', reason: 'attachment_unreadable', detail: 'server prose', occurrences: 2, names: ['photo.png', 'scan.pdf'] },
   { category: 'unknown', reason: 'deferred', detail: 'In the words of the package' },
 ];
@@ -54,6 +56,9 @@ describe('the screens of a full tenant import', () => {
   it('lists everything that stays behind, money first, and starts only once it is accepted', async () => {
     await show('review', { review: review() });
     expect(said()).toContain('Purchase orders and vendor bills: the format does not carry these billing records');
+    expect(said()).toContain('Calendar entries (7): they arrive cancelled');
+    expect(said()).toContain('Time period rules (2): they arrive switched off');
+    expect(said()).toContain('workflows are paused and automatic invoicing is off');
     expect(said()).toContain('photo.png, scan.pdf');
     expect(said()).toContain('In the words of the package');
     expect(said()).not.toContain('server prose');
@@ -106,7 +111,16 @@ describe('the screens of a full tenant import', () => {
     expect(said()).toContain('This workspace was imported in part');
     expect(said()).toContain('photo.png, scan.pdf');
     expect(button('tenant-import-next-users-link')).not.toBeNull();
+    expect(button('tenant-import-next-schedule-link')).not.toBeNull();
+    expect(said()).toContain('Switch on the checklist, asset maintenance and time period rules');
     expect(button('tenant-import-confirm-button')).toBeNull();
+  });
+
+  it('names the record that keeps the import from being confirmed', async () => {
+    actions.confirmTenantImport.mockResolvedValue({ ok: false, code: 'NOT_RECONCILED', difference: { entity: 'invoices', name: 'INV-7' } });
+    await show('confirm', { review: review(), report, held: true }, { state: 'completed' });
+    fireEvent.click(button('tenant-import-confirm-button')!);
+    await waitFor(() => expect(said()).toContain('The first one that differs: Invoices – INV-7.'));
   });
 
   it('has a sentence for a blocker it does not know', () => {

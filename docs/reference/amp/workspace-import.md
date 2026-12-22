@@ -430,7 +430,20 @@ first and unreadable files by name. Where the records of a type arrive and only 
 such as the layout chosen for an invoice, it says so and names the details. The admin accepts the list
 before starting. Who accepted it, when, and the list itself are stored in the admission
 (`migration_jobs.target_policies`) and repeated in the `transfer` report. Such an import is always called
-partial, also after it is confirmed. An export made without files can be imported the same way. The operator
+partial, also after it is confirmed. The same list says what arrives, but not as it was (`changedOnArrival` in
+`transferBlockers.ts`), so that nothing fires because of an import. An export of such records is shown as
+restorable in part, for the same reason:
+
+| Records | After the import |
+| --- | --- |
+| Calendar entries | Cancelled, and no longer recurring |
+| Appointments | Cancelled |
+| Meetings | Ended, without a link to join |
+| Checklist rules, asset maintenance rules, time period rules | Switched off |
+| Workflow tasks and their history | Kept in the audit log only |
+| Ticket comments scheduled for later | Cancelled (listed as a detail of the comments) |
+
+An export made without files can be imported the same way. The operator
 command keeps its stricter rule, below.
 
 **How packaged records meet the ones that are there** (`apply/seededRowMatching.ts`):
@@ -459,9 +472,10 @@ in sees a banner. Records somebody makes meanwhile are kept and listed in the re
 the confirmation. No other import can be started until this one is confirmed.
 
 **Confirming** compares every record the package carried once more (counts, amounts, links, file hashes).
-A difference refuses the confirmation. Then the suspension is lifted, contract assignments that were active
+A difference refuses the confirmation and names the first record that differs. Then the suspension is lifted, contract assignments that were active
 at the source become active, and an `activation` report records who confirmed. Still off, on purpose:
-imported people, imported workflows, connections, and automatic invoicing. The screen links to each.
+imported people, imported workflows, connections, automatic invoicing, and everything in the table above.
+The screen says what to do about each.
 An imported internal user cannot be activated while somebody is active under the same email in another
 tenant of the installation. An active user takes a license as usual.
 

@@ -55,7 +55,7 @@ export const UNCARRIED_DETAILS: Partial<Record<AmpEntityType, { table: string; d
     bundle: ['master_ticket_id', 'duplicated_from_ticket_id'], response_state: ['response_state'],
     additional_fields: ['attributes', 'url', 'source', 'ticket_origin'],
   } },
-  ticket_comments: { table: 'comments', details: { resolution: ['is_resolution'] } },
+  ticket_comments: { table: 'comments', details: { resolution: ['is_resolution'], scheduled_publication: ['publish_state'] } },
   assets: { table: 'assets', details: {
     purchase: ['purchase_cost', 'order_number', 'vendor_id', 'service_id'],
     holder: ['ownership', 'holder_id', 'last_audited_at', 'requestable'], additional_fields: ['location'],
@@ -108,8 +108,9 @@ export const UNCARRIED_DETAILS: Partial<Record<AmpEntityType, { table: string; d
   asset_printers: { table: 'printer_assets', details: { additional_fields: ['supported_paper_types', 'monthly_duty_cycle'] } },
 };
 
-/** Documents part of which travels: only what is left of one counts. */
+/** Columns part of which travels: only what is left of one counts. */
 const REMAINDERS: Readonly<Record<string, string>> = {
+  'comments.publish_state': "publish_state = 'scheduled'",
   'clients.properties': "jsonb_strip_nulls(properties::jsonb - 'phone') not in ('{}'::jsonb, 'null'::jsonb)",
   'tickets.attributes': "jsonb_strip_nulls(attributes::jsonb - 'description' - 'source_category') not in ('{}'::jsonb, 'null'::jsonb)",
 };

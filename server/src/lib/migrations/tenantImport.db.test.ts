@@ -238,6 +238,17 @@ async function fillSource(source: Workspace, sharedEmail: string, options: { gap
   await put('next_number', { entity_type: 'INVOICE', prefix: 'INV-', padding_length: 6, initial_value: 1, last_number: 412 });
 
   if (options.gaps) {
+    // Live in A; an import may not make any of it fire in B.
+    await put('schedule_entries', { entry_id: id.visit, title: 'Weekly visit', scheduled_start: '2027-01-04T10:00:00Z', scheduled_end: '2027-01-04T11:00:00Z', status: 'scheduled',
+      work_item_type: 'ticket', work_item_id: id.ticket, is_recurring: true, recurrence_pattern: JSON.stringify({ frequency: 'weekly', interval: 1, startDate: '2027-01-04T10:00:00Z' }) });
+    await put('appointment_requests', { appointment_request_id: id.appointment, client_id: id.client, contact_id: id.contact, service_id: id.service, requested_date: '2027-01-05', requested_time: '10:00', requested_duration: 60, status: 'approved' });
+    await put('online_meetings', { meeting_id: id.meeting, subject: 'Review meeting', start_time: '2027-01-06T10:00:00Z', end_time: '2027-01-06T11:00:00Z', status: 'scheduled', provider: 'teams', provider_meeting_id: 'secret-binding' });
+    await put('checklist_templates', { template_id: id.checklist, name: 'New laptop' });
+    await put('checklist_template_apply_rules', { apply_rule_id: id.checklistRule, template_id: id.checklist, board_id: board.board_id, is_enabled: true });
+    await put('time_period_settings', { time_period_settings_id: id.periodRule, start_day: 1, end_day: 7, frequency: 1, frequency_unit: 'week', is_active: true, effective_from: '2026-01-01' });
+    await put('asset_maintenance_schedules', { schedule_id: id.maintenance, asset_id: id.asset, schedule_name: 'Clean the fans', maintenance_type: 'preventive', frequency: 'monthly', frequency_interval: 1,
+      schedule_config: JSON.stringify({}), next_maintenance: '2027-01-07T10:00:00Z', created_by: source.admin, is_active: true });
+    await put('comments', { comment_id: id.later, ticket_id: id.ticket, thread_id: id.thread, user_id: source.admin, note: 'Sent tomorrow', is_internal: false, is_resolution: false, publish_state: 'scheduled', scheduled_publish_at: '2027-01-08T10:00:00Z' });
     await put('ticket_materials', { ticket_material_id: id.material, ticket_id: id.ticket, client_id: id.client, service_id: id.service, quantity: 2, rate: 500, currency_code: 'USD' });
     await put('stock_locations', { location_id: id.store, name: 'Store room' });
     await put('stock_levels', { service_id: id.service, location_id: id.store, quantity_on_hand: 3 });
@@ -340,7 +351,7 @@ async function book(tenant: string) {
     created: {
       client: (await only('clients', tenant, { client_id: ticket.client_id })).created_at, contact: (await only('contacts', tenant, { contact_name_id: ticket.contact_name_id })).created_at,
       location: (await only('client_locations', tenant, { client_id: ticket.client_id })).created_at,
-      asset: (await only('assets', tenant)).created_at, comment: (await only('comments', tenant)).created_at,
+      asset: (await only('assets', tenant)).created_at, comment: (await only('comments', tenant, { note: 'Customer message' })).created_at,
     },
     alerts: (await rows('sla_notification_thresholds', tenant).orderBy('threshold_percent')).map(row => [row.threshold_percent, row.channels]),
     folders: await foldersOf(tenant),
@@ -392,6 +403,12 @@ describe('a tenant admin restores a full export into their own new tenant', () =
     expect(review!.gaps.slice(0, money.length).every(gap => gap.category === 'money')).toBe(true);
     expect(review!.gaps.find(gap => gap.code === 'FILE_UNREADABLE')!.names).toEqual(expect.arrayContaining(['contract scan.pdf', 'photo.png']));
     expect(review!.gaps.filter(gap => gap.category === 'unknown')).toEqual([]);
+    // What arrives cancelled or switched off is part of what the admin accepts, on both sides.
+    const changed = review!.gaps.filter(gap => gap.category === 'changed').map(gap => [gap.code, gap.entity, gap.count]);
+    expect(changed).toEqual(expect.arrayContaining([['ARRIVES_UNSCHEDULED', 'calendar_entries', 1], ['ARRIVES_CANCELLED', 'appointments', 1], ['ARRIVES_ENDED', 'meetings', 1],
+      ['ARRIVES_OFF', 'checklist_rules', 1], ['ARRIVES_OFF', 'asset_maintenance_rules', 1], ['ARRIVES_OFF', 'time_rules', 1]]));
+    expect(verdict.reasons.filter(reason => reason.category === 'changed').map(gap => [gap.code, gap.entity, gap.count])).toEqual(changed);
+    expect(review!.gaps.find(gap => gap.code === 'DETAILS_NOT_CARRIED' && gap.entity === 'ticket_comments')!.fields).toContain('scheduled_publication');
     expect(review!.people.matched).toEqual([shared]);
     // A's own people are still signed in to A.
     expect(review!.people.activeElsewhere).toEqual(expect.arrayContaining([source.email, `engineer-${seeded.engineer}@example.test`]));
@@ -444,6 +461,13 @@ describe('a tenant admin restores a full export into their own new tenant', () =
     expect((await getTenantImport(migrationJobId))!).toMatchObject({ held: false, confirmed: { by: 'Dana Admin' }, report: { partial: true, gaps: review!.gaps } });
     expect(await only('tenants', target.tenant)).toMatchObject({ suspended_at: null, suspended_reason: null });
     expect(await confirmTenantImport(migrationJobId)).toEqual({ ok: false, code: 'NOT_READY' });
+
+    // What the review announced is what was done.
+    for (const [table, state] of [['schedule_entries', { status: 'cancelled', is_recurring: false }], ['appointment_requests', { status: 'cancelled' }], ['online_meetings', { status: 'ended', provider_meeting_id: null }],
+      ['checklist_template_apply_rules', { is_enabled: false }], ['time_period_settings', { is_active: false }], ['asset_maintenance_schedules', { is_active: false }]] as const) {
+      expect(await rows(table, target.tenant), table).toEqual([expect.objectContaining(state)]);
+    }
+    expect(await only('comments', target.tenant, { note: 'Sent tomorrow' })).toMatchObject({ publish_state: 'canceled' });
 
     // B answers for the same book of business as A, and has one of each setting.
     expect(await book(target.tenant)).toEqual(await book(source.tenant));
@@ -810,7 +834,7 @@ describe('what a tenant admin cannot import, and who cannot', () => {
     expect((await jobOf(target, migrationJobId)).state).toBe('completed');
 
     await rows('invoices', target.tenant).update({ total_amount: 1 });
-    expect(await confirmTenantImport(migrationJobId)).toEqual({ ok: false, code: 'NOT_RECONCILED' });
+    expect(await confirmTenantImport(migrationJobId)).toEqual({ ok: false, code: 'NOT_RECONCILED', difference: { entity: 'invoices', name: 'INV-000412' } });
     expect(await only('tenants', target.tenant)).toMatchObject({ suspended_reason: 'amp_tenant_import' });
     await rows('invoices', target.tenant).update({ total_amount: 10500 });
     expect(await confirmTenantImport(migrationJobId)).toEqual({ ok: true });

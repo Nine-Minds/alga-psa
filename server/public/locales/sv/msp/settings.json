@@ -2753,6 +2753,11 @@
         "REFERENCE_CLEARED": "{{entity}}: länken till ”{{target}}” rensades eftersom målet inte finns i den här exporten. Själva posterna följer med.",
         "RECORDS_NOT_CARRIED": "{{entity}}: ingår inte i den här exporten. Posterna finns kvar i den exporterade arbetsytan.",
         "DETAILS_NOT_CARRIED": "{{entity}}: posterna följer med utan dessa uppgifter: {{fields}}.",
+        "ARRIVES_UNSCHEDULED": "{{entity}} ({{count}}): kommer in som avbokade, och återkommande upprepas inte längre.",
+        "ARRIVES_CANCELLED": "{{entity}} ({{count}}): kommer in som avbokade.",
+        "ARRIVES_ENDED": "{{entity}} ({{count}}): kommer in som avslutade och det går inte att delta.",
+        "ARRIVES_OFF": "{{entity}} ({{count}}): kommer in avstängda.",
+        "ARRIVES_AS_HISTORY": "{{entity}} ({{count}}): sparas bara i granskningsloggen och visas inte som uppgifter.",
         "unknown": "Det här paketet rapporterar en uteslutning som den här versionen inte beskriver: {{detail}}",
         "BILLING_DETAILS_NOT_CARRIED": "{{entity}}: posterna följer med, men inte alla deras faktureringsuppgifter. De uppgifterna finns kvar i den exporterade arbetsytan.",
         "FOLDER_OWNER_UNAVAILABLE": "{{count}} dokumentmapp(ar) för poster som har raderats eller inte finns i den här exporten utelämnades."
@@ -2822,6 +2827,7 @@
         "response_state": "svarsstatus",
         "opened_closed_by": "vem som öppnade och stängde",
         "resolution": "lösningsmarkering",
+        "scheduled_publication": "schemalagd publicering (kommentarer som inte har publicerats än kommer in som avbrutna)",
         "purchase": "inköpskostnad och beställning",
         "holder": "ägande, innehavare och granskningsdatum",
         "number": "projektnummer",
@@ -2880,7 +2886,8 @@
         "title": "Importera till en annan arbetsyta",
         "noneText": "Den här exporten har inget AMP-paket och kan därför inte importeras igen. Kör en export med ett AMP-paket för det.",
         "fullText": "En administratör kan importera AMP-paketet till en ny arbetsyta och få tillbaka allt utom inloggningsuppgifter och anslutningar.",
-        "partialText": "En administratör kan importera AMP-paketet till en ny arbetsyta, men följande skulle bli kvar. Behåll den här arbetsytan så länge du behöver den.",
+        "partialText": "En administratör kan importera AMP-paketet till en ny arbetsyta, men allt kommer inte tillbaka som det var. Behåll den här arbetsytan så länge du behöver den.",
+        "switchedOff": "Efter en import är personer inaktiva, arbetsflöden pausade och automatisk fakturering avstängd tills en administratör slår på dem.",
         "full": "Kan återställas",
         "partial": "Kan återställas delvis",
         "none": "Kan inte återställas"
@@ -3971,20 +3978,20 @@
       },
       "review": {
         "intro": "Paketet innehåller en hel arbetsyta, exporterad {{date}}. Läs vad det innehåller och vad som blir kvar, och starta sedan importen.",
-        "gaps": "Vad som inte följer med",
+        "gaps": "Vad som inte följer med oförändrat",
         "counts": "Vad som importeras",
         "people": "Personer och åtkomst",
         "arriving": "Personer som kommer in som inaktiva tills du aktiverar dem: {{number}}.",
         "matched": "Har redan ett konto här. Det lämnas som det är och tar över deras importerade arbete: {{names}}.",
         "activeElsewhere": "Fortfarande aktiva i en annan arbetsyta. Inaktivera dem där innan du aktiverar dem här: {{names}}.",
-        "roles": "De här rollerna får de behörigheter de hade i den exporterade arbetsytan, så åtkomsten för dem som har rollerna här kan ändras: {{names}}. Rollen Admin får bara fler behörigheter.",
+        "roles": "De här rollerna får de behörigheter de hade i den exporterade arbetsytan, så åtkomsten för dem som har rollerna här kan ändras: {{names}}. Rollen Admin och dina egna roller får bara fler behörigheter.",
         "duplicates": "Möjliga dubbletter",
         "duplicatesText": "De här namnen finns redan här. Båda posterna behålls; inget slås ihop utifrån namn.",
         "before": "Innan du börjar",
         "noUndo": "En import kan inte ångras. Om den stannar återupptar du den och inget importeras två gånger.",
         "hold": "Från starten tills du bekräftar resultatet skickar arbetsytan inga e-postmeddelanden och kör inga schemalagda jobb, API-nycklar eller webhooks. Alla som är inloggade ser ett meddelande.",
         "ownCompany": "Företaget som äger den exporterade arbetsytan kommer in som en vanlig kund. Posten för ditt eget företag finns kvar.",
-        "accept": "Jag har läst vad som inte följer med och godtar att vara utan det. Importen förblir märkt som delvis."
+        "accept": "Jag har läst vad som inte följer med oförändrat och godtar det. Importen förblir märkt som delvis."
       },
       "running": "Posterna importeras. Du kan lämna sidan; importen fortsätter. Skapa eller ändra inga poster förrän den är bekräftad.",
       "stopped": "Importen stannade innan den var klar. Det som hittills har importerats behålls. Återuppta den: den fortsätter där den stannade och inget importeras två gånger.",
@@ -3992,14 +3999,14 @@
         "intro": "Posterna i paketet har jämförts med den här arbetsytan, och antal, belopp och kopplingar stämmer. Gå igenom resultatet och bekräfta det för att öppna arbetsytan för normal användning.",
         "made": "Skapat här medan importen pågick",
         "madeText": "De här posterna kom inte från paketet. De behålls.",
-        "gaps": "Vad som inte följde med",
+        "gaps": "Vad som inte följde med oförändrat",
         "acceptedBy": "Godtaget av {{name}} den {{date}}.",
         "counts": "Vad som importerades",
         "kept": "Behållet från tiden före importen"
       },
       "finished": {
-        "partial": "Den här arbetsytan importerades delvis. Det som blev kvar listas nedan.",
-        "complete": "Allt i den exporterade arbetsytan importerades.",
+        "partial": "Den här arbetsytan importerades delvis. Det som blev kvar eller kom in ändrat listas nedan.",
+        "complete": "Allt i den exporterade arbetsytan importerades. Det som fortfarande är avstängt listas under ”Vad du gör härnäst”.",
         "confirmedBy": "Bekräftad av {{name}} den {{date}}."
       },
       "startDialog": {
@@ -4012,6 +4019,7 @@
       },
       "gaps": {
         "money": "Fakturering och pengar: kontrollera detta innan du skickar nästa faktura",
+        "changed": "Kommer in avbokat eller avstängt: ställ in detta igen innan någon förlitar sig på det",
         "files": "Filer",
         "records": "Andra poster och uppgifter",
         "unknown": "Anges också av paketet, med dess egna ord"
@@ -4045,7 +4053,9 @@
         "usersElsewhere": "Inaktivera först de här personerna i deras andra arbetsyta: {{names}}.",
         "integrations": "Anslut e-post, kalender och andra integrationer igen",
         "workflows": "Granska de importerade arbetsflödena och återuppta dem du behöver",
-        "billing": "Kontrollera faktureringen och slå sedan på automatisk fakturering igen för varje kund"
+        "billing": "Kontrollera faktureringen och slå sedan på automatisk fakturering igen för varje kund",
+        "schedule": "Planera kommande kalenderposter, bokningar och möten igen",
+        "rules": "Slå på de regler för checklistor, underhåll av tillgångar och tidsperioder som du behöver"
       },
       "banner": {
         "message": "Data från en annan arbetsyta importeras hit. Skapa eller ändra inga poster förrän en administratör har bekräftat importen. E-post, schemalagda jobb, API-nycklar och webhooks är avstängda.",
@@ -4081,6 +4091,7 @@
         "NOT_FRESH": "Poster har skapats i den här arbetsytan sedan granskningen. De listas nedan.",
         "NOT_READY": "Importen har gått vidare under tiden. Dess aktuella läge visas nedan.",
         "NOT_RECONCILED": "Importerade poster stämmer inte längre med paketet, så importen kan inte bekräftas. Ångra ändringarna i importerade poster och bekräfta igen.",
+        "firstDifference": "Den första skillnaden: {{record}}.",
         "FAILED": "Något gick fel. Kontrollera läget nedan och försök igen."
       },
       "stages": {

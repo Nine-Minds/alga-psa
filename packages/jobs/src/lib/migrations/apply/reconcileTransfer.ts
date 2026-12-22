@@ -52,9 +52,12 @@ function comparable(value: unknown, kind: string) {
   return String(value);
 }
 
+/** The packaged record being compared, so a caller can name the one that differs. */
+export interface ComparedRecord { entity?: string; payload?: Record<string, unknown> }
+
 /** Compare native rows with the immutable package projection, including on
  * resume. A skip is only acceptable when this job already owns the identity. */
-export async function reconcileTransfer(trx: Knex.Transaction, context: ApplierContext)
+export async function reconcileTransfer(trx: Knex.Transaction, context: ApplierContext, compared: ComparedRecord = {})
   : Promise<Pick<TenantImportReport, 'sha256' | 'packageId' | 'counts' | 'currencies' | 'adjustments'> & { notCarried?: string[] }> {
   const transfer = context.targetPolicies?.transfer;
   if (!transfer) throw new Error('Transfer admission required');
@@ -66,6 +69,7 @@ export async function reconcileTransfer(trx: Knex.Transaction, context: ApplierC
   const staged = (entity: string) => own.table('migration_staged_records').where({ ...job, entity_type: entity });
   const mapped = (entity: string) => own.table('migration_identity_mappings').where({ ...job, entity_type: entity });
   for (const entity of [...AMP_ENTITY_TABLES, 'attachment_links'] as const) {
+    Object.assign(compared, { entity, payload: undefined });
     const expected = transfer.counts[entity] ?? 0;
     const count = Number((await mapped(entity).count('* as count').first())?.count);
     if (count !== expected || Number((await staged(entity).count('* as count').first())?.count) !== expected) {
@@ -85,6 +89,7 @@ export async function reconcileTransfer(trx: Knex.Transaction, context: ApplierC
     for await (const batch of stagedRecordBatches(staged(entity))) {
       for (const record of batch) {
         const payload = record.payload;
+        compared.payload = payload;
         if (MAY_BE_SET_ASIDE.has(entity)) {
           const mapping = await mapped(entity).where({ namespace: record.namespace, source_record_id: record.source_record_id }).first('target_entity_type');
           if (mapping?.target_entity_type === SET_ASIDE) continue;

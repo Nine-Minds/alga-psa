@@ -10,7 +10,7 @@ import { dispatchMigrationApply } from '@alga-psa/jobs/lib/migrations/applyDispa
 import { MIGRATION_PREPARE_JOB } from '@alga-psa/jobs/lib/migrations/migrationJobNames';
 import { loadReview } from '@alga-psa/jobs/lib/migrations/tenantImportReview';
 import {
-  TenantImportRefusedError, admitTenantImport, confirmTenantImport as confirmImport, resumeTenantImport as resumeImport,
+  TenantImportRefusedError, type TenantImportDifference, admitTenantImport, confirmTenantImport as confirmImport, resumeTenantImport as resumeImport,
 } from '@alga-psa/jobs/lib/migrations/tenantImportAdmission';
 import {
   CONFIRMATION_REPORT, isTenantImportJob, migrationTargetPolicies, tenantImportScope, type TenantImportReport, type TenantImportReview,
@@ -23,7 +23,7 @@ import {
  * returned as codes, because a production build replaces the text of a thrown error.
  */
 export type TenantImportErrorCode = InstanceType<typeof TenantImportRefusedError>['code'] | 'FAILED';
-export type TenantImportResult = { ok: true } | { ok: false; code: TenantImportErrorCode };
+export type TenantImportResult = { ok: true } | { ok: false; code: TenantImportErrorCode; difference?: TenantImportDifference };
 
 export interface TenantImportView {
   review: TenantImportReview | null;
@@ -53,7 +53,7 @@ async function attempt(work: () => Promise<void>): Promise<TenantImportResult> {
   } catch (error) {
     if (error instanceof TenantImportRefusedError) {
       if (error.code === 'NOT_RECONCILED') logger.error('[tenant_import] the restored records no longer match the package', { error: (error.cause as Error)?.message });
-      return { ok: false, code: error.code };
+      return { ok: false, code: error.code, ...(error.difference ? { difference: error.difference } : {}) };
     }
     logger.error('[tenant_import] action failed', { error });
     return { ok: false, code: 'FAILED' };

@@ -65,10 +65,17 @@ describe('what a package says it left out', () => {
   });
 
   it('tells an export what can be made of it', () => {
-    const expected = { reason: 'secret', detail: 'x', code: 'CREDENTIALS' };
-    expect(exportRestoreVerdict({ formats: ['csv'], exclusions: [expected] }).verdict).toBe('none');
-    expect(exportRestoreVerdict({ formats: ['amp'], exclusions: [expected] })).toEqual({ verdict: 'full', reasons: [] });
-    expect(exportRestoreVerdict({ formats: ['amp', 'csv'], exclusions: [expected, { reason: 'deferred', detail: 'x', code: 'RECORDS_NOT_CARRIED', entity: 'tags' },
+    const expected = { reason: 'secret', detail: 'x', code: 'CREDENTIALS' }, rowCounts = { tickets: 3 };
+    expect(exportRestoreVerdict({ formats: ['csv'], exclusions: [expected], rowCounts }).verdict).toBe('none');
+    expect(exportRestoreVerdict({ formats: ['amp'], exclusions: [expected], rowCounts })).toEqual({ verdict: 'full', reasons: [] });
+    expect(exportRestoreVerdict({ formats: ['amp', 'csv'], rowCounts, exclusions: [expected, { reason: 'deferred', detail: 'x', code: 'RECORDS_NOT_CARRIED', entity: 'tags' },
       { reason: 'deferred', detail: 'x', code: 'FINANCIAL_HISTORY_UNSUPPORTED', entity: 'materials' }] })).toMatchObject({ verdict: 'partial', reasons: [{ category: 'money' }, { category: 'records' }] });
+    // Nothing is missing from the package, but the calendar does not come back as it was.
+    expect(exportRestoreVerdict({ formats: ['amp'], exclusions: [expected], rowCounts: { tickets: 3, calendar_entries: 2, meetings: 0 } }))
+      .toMatchObject({ verdict: 'partial', reasons: [{ category: 'changed', code: 'ARRIVES_UNSCHEDULED', entity: 'calendar_entries', count: 2 }] });
+  });
+
+  it('does not let a package say what an import changes', () => {
+    expect(gapsOf(row('stated:ARRIVES_OFF:time_rules:4:#1', 'My own words'))).toEqual([{ category: 'unknown', reason: 'deferred', detail: 'My own words' }]);
   });
 });

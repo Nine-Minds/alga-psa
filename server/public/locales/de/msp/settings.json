@@ -2753,6 +2753,11 @@
         "REFERENCE_CLEARED": "{{entity}}: Die Verknüpfung mit „{{target}}“ wurde entfernt, weil ihr Ziel nicht in diesem Export enthalten ist. Die Datensätze selbst wandern mit.",
         "RECORDS_NOT_CARRIED": "{{entity}}: nicht Teil dieses Exports. Diese Datensätze bleiben im exportierten Arbeitsbereich.",
         "DETAILS_NOT_CARRIED": "{{entity}}: Die Datensätze werden ohne diese Angaben übertragen: {{fields}}.",
+        "ARRIVES_UNSCHEDULED": "{{entity}} ({{count}}): kommen abgesagt an, und wiederkehrende wiederholen sich nicht mehr.",
+        "ARRIVES_CANCELLED": "{{entity}} ({{count}}): kommen abgesagt an.",
+        "ARRIVES_ENDED": "{{entity}} ({{count}}): kommen als beendet an; eine Teilnahme ist nicht mehr möglich.",
+        "ARRIVES_OFF": "{{entity}} ({{count}}): kommen ausgeschaltet an.",
+        "ARRIVES_AS_HISTORY": "{{entity}} ({{count}}): werden nur im Prüfprotokoll aufbewahrt und erscheinen nicht als Aufgaben.",
         "unknown": "Dieses Paket meldet einen Ausschluss, den diese Version nicht beschreibt: {{detail}}",
         "BILLING_DETAILS_NOT_CARRIED": "{{entity}}: Die Datensätze werden übertragen, einige ihrer Abrechnungsangaben jedoch nicht. Diese Angaben bleiben im exportierten Arbeitsbereich.",
         "FOLDER_OWNER_UNAVAILABLE": "{{count}} Dokumentordner von Datensätzen, die gelöscht wurden oder nicht in diesem Export enthalten sind, wurden ausgelassen."
@@ -2822,6 +2827,7 @@
         "response_state": "Antwortstatus",
         "opened_closed_by": "wer eröffnet und geschlossen hat",
         "resolution": "Lösungsmarkierung",
+        "scheduled_publication": "geplante Veröffentlichung (noch nicht veröffentlichte Kommentare kommen abgebrochen an)",
         "purchase": "Anschaffungskosten und Bestellung",
         "holder": "Eigentum, Inhaber und Prüfdaten",
         "number": "Projektnummer",
@@ -2880,7 +2886,8 @@
         "title": "Import in einen anderen Arbeitsbereich",
         "noneText": "Dieser Export enthält kein AMP-Paket und kann deshalb nicht wieder importiert werden. Starten Sie dafür einen Export mit AMP-Paket.",
         "fullText": "Ein Administrator kann das AMP-Paket in einen neuen Arbeitsbereich importieren und erhält alles zurück, außer Zugangsdaten und Verbindungen.",
-        "partialText": "Ein Administrator kann das AMP-Paket in einen neuen Arbeitsbereich importieren, aber Folgendes bliebe zurück. Behalten Sie diesen Arbeitsbereich, solange Sie es benötigen.",
+        "partialText": "Ein Administrator kann das AMP-Paket in einen neuen Arbeitsbereich importieren, aber nicht alles kommt so zurück, wie es war. Behalten Sie diesen Arbeitsbereich, solange Sie ihn benötigen.",
+        "switchedOff": "Nach einem Import sind Personen inaktiv, Workflows pausiert und die automatische Rechnungsstellung ausgeschaltet, bis ein Administrator sie einschaltet.",
         "full": "Kann wiederhergestellt werden",
         "partial": "Kann teilweise wiederhergestellt werden",
         "none": "Kann nicht wiederhergestellt werden"
@@ -3971,20 +3978,20 @@
       },
       "review": {
         "intro": "Dieses Paket enthält einen ganzen Arbeitsbereich, exportiert am {{date}}. Lesen Sie, was es enthält und was zurückbleibt, und starten Sie dann den Import.",
-        "gaps": "Was nicht übernommen wird",
+        "gaps": "Was nicht unverändert übernommen wird",
         "counts": "Was importiert wird",
         "people": "Personen und Zugriff",
         "arriving": "Personen, die inaktiv ankommen, bis Sie sie aktivieren: {{number}}.",
         "matched": "Haben hier bereits ein Konto; es bleibt unverändert und übernimmt ihre importierte Arbeit: {{names}}.",
         "activeElsewhere": "Noch in einem anderen Arbeitsbereich aktiv. Deaktivieren Sie sie dort, bevor Sie sie hier aktivieren: {{names}}.",
-        "roles": "Diese Rollen erhalten die Berechtigungen aus dem exportierten Arbeitsbereich. Der Zugriff von Personen, die sie hier haben, kann sich dadurch ändern: {{names}}. Die Rolle Admin erhält nur Berechtigungen hinzu.",
+        "roles": "Diese Rollen erhalten die Berechtigungen aus dem exportierten Arbeitsbereich. Der Zugriff von Personen, die sie hier haben, kann sich dadurch ändern: {{names}}. Die Rolle Admin und Ihre eigenen Rollen erhalten nur Berechtigungen hinzu.",
         "duplicates": "Mögliche Duplikate",
         "duplicatesText": "Diese Namen gibt es hier bereits. Beide Datensätze bleiben erhalten; nach Namen wird nichts zusammengeführt.",
         "before": "Bevor Sie beginnen",
         "noUndo": "Ein Import kann nicht rückgängig gemacht werden. Wenn er anhält, setzen Sie ihn fort; nichts wird doppelt importiert.",
         "hold": "Vom Start bis zu Ihrer Bestätigung des Ergebnisses sendet dieser Arbeitsbereich keine E-Mails, und geplante Aufträge, API-Schlüssel und Webhooks sind außer Betrieb. Alle angemeldeten Personen sehen einen Hinweis.",
         "ownCompany": "Das Unternehmen, dem der exportierte Arbeitsbereich gehört, kommt als gewöhnlicher Kunde an. Ihr eigener Unternehmensdatensatz bleibt.",
-        "accept": "Ich habe gelesen, was nicht übernommen wird, und akzeptiere, darauf zu verzichten. Der Import bleibt als teilweise gekennzeichnet."
+        "accept": "Ich habe gelesen, was nicht unverändert übernommen wird, und akzeptiere es. Der Import bleibt als teilweise gekennzeichnet."
       },
       "running": "Die Datensätze werden importiert. Sie können diese Seite verlassen; der Import läuft weiter. Bitte erstellen oder ändern Sie keine Datensätze, bis er bestätigt ist.",
       "stopped": "Der Import wurde vor dem Ende angehalten. Was bisher importiert wurde, bleibt erhalten. Setzen Sie ihn fort: Er macht dort weiter, wo er aufgehört hat, und nichts wird doppelt importiert.",
@@ -3992,14 +3999,14 @@
         "intro": "Die Datensätze im Paket wurden mit diesem Arbeitsbereich verglichen; Anzahl, Beträge und Verknüpfungen stimmen überein. Sehen Sie das Ergebnis durch und bestätigen Sie es, um den Arbeitsbereich für den normalen Betrieb zu öffnen.",
         "made": "Während des Imports hier erstellt",
         "madeText": "Diese Datensätze stammen nicht aus dem Paket. Sie bleiben erhalten.",
-        "gaps": "Was nicht übernommen wurde",
+        "gaps": "Was nicht unverändert übernommen wurde",
         "acceptedBy": "Akzeptiert von {{name}} am {{date}}.",
         "counts": "Was importiert wurde",
         "kept": "Von vor dem Import erhalten"
       },
       "finished": {
-        "partial": "Dieser Arbeitsbereich wurde teilweise importiert. Was zurückgeblieben ist, steht unten.",
-        "complete": "Alles aus dem exportierten Arbeitsbereich wurde importiert.",
+        "partial": "Dieser Arbeitsbereich wurde teilweise importiert. Was zurückgeblieben ist oder verändert ankam, steht unten.",
+        "complete": "Alles aus dem exportierten Arbeitsbereich wurde importiert. Was noch ausgeschaltet ist, steht unter „Nächste Schritte“.",
         "confirmedBy": "Bestätigt von {{name}} am {{date}}."
       },
       "startDialog": {
@@ -4012,6 +4019,7 @@
       },
       "gaps": {
         "money": "Abrechnung und Geld: Prüfen Sie dies vor der nächsten Rechnung",
+        "changed": "Kommt abgesagt oder ausgeschaltet an: Richten Sie dies wieder ein, bevor sich jemand darauf verlässt",
         "files": "Dateien",
         "records": "Weitere Datensätze und Angaben",
         "unknown": "Außerdem vom Paket angegeben, im Originalwortlaut"
@@ -4045,7 +4053,9 @@
         "usersElsewhere": "Deaktivieren Sie zuerst diese Personen in ihrem anderen Arbeitsbereich: {{names}}.",
         "integrations": "Verbinden Sie E-Mail, Kalender und andere Integrationen neu",
         "workflows": "Prüfen Sie die importierten Workflows und setzen Sie die benötigten fort",
-        "billing": "Prüfen Sie die Abrechnung und schalten Sie dann die automatische Rechnungsstellung für jeden Kunden wieder ein"
+        "billing": "Prüfen Sie die Abrechnung und schalten Sie dann die automatische Rechnungsstellung für jeden Kunden wieder ein",
+        "schedule": "Planen Sie anstehende Kalendereinträge, Termine und Besprechungen neu",
+        "rules": "Schalten Sie die benötigten Checklisten-, Asset-Wartungs- und Zeitraumregeln ein"
       },
       "banner": {
         "message": "Hier werden Daten aus einem anderen Arbeitsbereich importiert. Bitte erstellen oder ändern Sie keine Datensätze, bis ein Administrator den Import bestätigt hat. E-Mails, geplante Aufträge, API-Schlüssel und Webhooks sind ausgeschaltet.",
@@ -4081,6 +4091,7 @@
         "NOT_FRESH": "Seit der Prüfung wurden in diesem Arbeitsbereich Datensätze erstellt. Sie sind unten aufgeführt.",
         "NOT_READY": "Der Import ist inzwischen weiter. Sein aktueller Stand steht unten.",
         "NOT_RECONCILED": "Importierte Datensätze stimmen nicht mehr mit dem Paket überein, daher kann der Import nicht bestätigt werden. Machen Sie die Änderungen an importierten Datensätzen rückgängig und bestätigen Sie erneut.",
+        "firstDifference": "Die erste Abweichung: {{record}}.",
         "FAILED": "Etwas ist schiefgelaufen. Prüfen Sie den Stand unten und versuchen Sie es erneut."
       },
       "stages": {

@@ -31,6 +31,7 @@ import type {
 import { FULL_TRANSFER_MINIMUM_MINOR } from '@/lib/migrations/types';
 import type { ExportRestoreVerdict } from '@alga-psa/jobs/lib/migrations/transferBlockers';
 import type { TenantImportErrorCode } from '@/lib/migrations/tenantImportActions';
+import type { TenantImportDifference } from '@alga-psa/jobs/lib/migrations/tenantImportAdmission';
 import { UNCARRIED_DETAIL_LABELS, uncarriedArea } from '@alga-psa/jobs/lib/migrations/uncarriedRecords';
 
 /** AMP minor version a full tenant transfer reads, for product copy. */
@@ -1681,6 +1682,11 @@ export const EXPORT_EXCLUSION_COPY = {
   USAGE_HISTORY_UNSUPPORTED: '{{entity}}: the format does not carry this usage or recurring billing history. It stays in the exported workspace.',
   RECORDS_NOT_CARRIED: '{{entity}}: not part of this export. These records stay in the exported workspace.',
   DETAILS_NOT_CARRIED: '{{entity}}: the records travel without these details: {{fields}}.',
+  ARRIVES_UNSCHEDULED: '{{entity}} ({{count}}): they arrive cancelled, and repeating ones no longer repeat.',
+  ARRIVES_CANCELLED: '{{entity}} ({{count}}): they arrive cancelled.',
+  ARRIVES_ENDED: '{{entity}} ({{count}}): they arrive as ended and cannot be joined.',
+  ARRIVES_OFF: '{{entity}} ({{count}}): they arrive switched off.',
+  ARRIVES_AS_HISTORY: '{{entity}} ({{count}}): they are kept in the audit log only and do not appear as tasks.',
   FOLDER_OWNER_UNAVAILABLE: '{{count}} document folder(s) of records that are deleted or not in this export were left out.',
   PRODUCT_ARTIFACTS: 'Excluded {{count}} export or migration files.',
   MANAGED_ROLES: '{{count}} role(s) managed by the system were left out. The destination creates them when the feature that uses them is set up.',
@@ -1692,8 +1698,9 @@ export const EXPORT_EXCLUSION_COPY = {
   REFERENCE_CLEARED: '{{entity}}: the link to “{{target}}” was cleared because its target is not in this export. The records themselves travel.',
 };
 
-const COUNTED_EXCLUSIONS = new Set(['COMMERCIAL_TIME', 'DOCUMENTS_COMMERCIAL', 'DOCUMENTS_RESTRICTED', 'PRODUCT_ARTIFACTS', 'MANAGED_ROLES', 'FOLDER_OWNER_UNAVAILABLE', 'CONTENT_TOO_LARGE', 'TEXT_SHORTENED']);
-const ENTITY_EXCLUSIONS = new Set(['FINANCIAL_HISTORY_UNSUPPORTED', 'BILLING_DETAILS_NOT_CARRIED', 'USAGE_HISTORY_UNSUPPORTED', 'RECORDS_NOT_CARRIED', 'DETAILS_NOT_CARRIED', 'DOMAIN_NOT_PROVISIONED', 'FIELDS_NOT_PROVISIONED', 'PARENT_UNAVAILABLE', 'REFERENCE_CLEARED', 'CONTENT_TOO_LARGE', 'TEXT_SHORTENED']);
+const ARRIVAL_CODES = ['ARRIVES_UNSCHEDULED', 'ARRIVES_CANCELLED', 'ARRIVES_ENDED', 'ARRIVES_OFF', 'ARRIVES_AS_HISTORY'];
+const COUNTED_EXCLUSIONS = new Set(['COMMERCIAL_TIME', 'DOCUMENTS_COMMERCIAL', 'DOCUMENTS_RESTRICTED', 'PRODUCT_ARTIFACTS', 'MANAGED_ROLES', 'FOLDER_OWNER_UNAVAILABLE', 'CONTENT_TOO_LARGE', 'TEXT_SHORTENED', ...ARRIVAL_CODES]);
+const ENTITY_EXCLUSIONS = new Set(['FINANCIAL_HISTORY_UNSUPPORTED', 'BILLING_DETAILS_NOT_CARRIED', 'USAGE_HISTORY_UNSUPPORTED', 'RECORDS_NOT_CARRIED', 'DETAILS_NOT_CARRIED', 'DOMAIN_NOT_PROVISIONED', 'FIELDS_NOT_PROVISIONED', 'PARENT_UNAVAILABLE', 'REFERENCE_CLEARED', 'CONTENT_TOO_LARGE', 'TEXT_SHORTENED', ...ARRIVAL_CODES]);
 
 /** An exclusion names a record type or, for records AMP has no entity for, a business area. */
 function exclusionSubject(name: string, translate: MigrationTranslate): string {
@@ -1752,8 +1759,13 @@ export const TENANT_IMPORT_ERROR_COPY: Record<TenantImportErrorCode, string> = {
   FAILED: 'Something went wrong. Check the state shown below, then try again.',
 };
 
-export function tenantImportErrorMessage(code: TenantImportErrorCode, translate: MigrationTranslate): string {
-  return translate(`importExport.tenantImport.errors.${code}`, { defaultValue: TENANT_IMPORT_ERROR_COPY[code] });
+export function tenantImportErrorMessage({ code, difference }: { code: TenantImportErrorCode; difference?: TenantImportDifference }, translate: MigrationTranslate): string {
+  const message = translate(`importExport.tenantImport.errors.${code}`, { defaultValue: TENANT_IMPORT_ERROR_COPY[code] });
+  if (!difference) return message;
+  const area = exclusionSubject(difference.entity, translate);
+  return `${message} ${translate('importExport.tenantImport.errors.firstDifference', {
+    defaultValue: 'The first one that differs: {{record}}.', record: difference.name ? `${area} – ${difference.name}` : area,
+  })}`;
 }
 
 function detailNames(fields: string, translate: MigrationTranslate): string {

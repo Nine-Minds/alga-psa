@@ -347,8 +347,11 @@ const RestoreVerdict = ({ record }: { record: TenantExportDetails['export'] }): 
             ? t('importExport.export.restore.noneText', { defaultValue: 'This export has no AMP package, so it cannot be imported back. Run an export with an AMP package for that.' })
             : verdict === 'full'
               ? t('importExport.export.restore.fullText', { defaultValue: 'An administrator can import the AMP package into a new workspace and get everything back except credentials and connections.' })
-              : t('importExport.export.restore.partialText', { defaultValue: 'An administrator can import the AMP package into a new workspace, but the following would stay behind. Keep this workspace for as long as you need it.' })}
+              : t('importExport.export.restore.partialText', { defaultValue: 'An administrator can import the AMP package into a new workspace, but not everything comes back as it was. Keep this workspace for as long as you need it.' })}
         </p>
+        {verdict !== 'none' && (
+          <p>{t('importExport.export.restore.switchedOff', { defaultValue: 'After an import, people are inactive, workflows are paused and automatic invoicing is off until an administrator turns them on.' })}</p>
+        )}
         {money.length > 0 && (
           <Alert variant="warning">
             <AlertDescription>

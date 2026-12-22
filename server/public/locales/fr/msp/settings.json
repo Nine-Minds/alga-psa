@@ -2753,6 +2753,11 @@
         "REFERENCE_CLEARED": "{{entity}} : le lien vers « {{target}} » a été effacé car sa cible ne figure pas dans cet export. Les enregistrements eux-mêmes voyagent.",
         "RECORDS_NOT_CARRIED": "{{entity}} : ne fait pas partie de cet export. Ces enregistrements restent dans l’espace de travail exporté.",
         "DETAILS_NOT_CARRIED": "{{entity}} : les enregistrements sont exportés sans ces informations : {{fields}}.",
+        "ARRIVES_UNSCHEDULED": "{{entity}} ({{count}}) : état « annulé » à l’arrivée, et plus aucune répétition.",
+        "ARRIVES_CANCELLED": "{{entity}} ({{count}}) : état « annulé » à l’arrivée.",
+        "ARRIVES_ENDED": "{{entity}} ({{count}}) : état « terminé » à l’arrivée ; il n’est plus possible d’y participer.",
+        "ARRIVES_OFF": "{{entity}} ({{count}}) : désactivation à l’arrivée.",
+        "ARRIVES_AS_HISTORY": "{{entity}} ({{count}}) : conservation dans le journal d’audit uniquement, sans apparaître parmi les tâches.",
         "unknown": "Ce paquet signale une exclusion que cette version ne décrit pas : {{detail}}",
         "BILLING_DETAILS_NOT_CARRIED": "{{entity}} : les enregistrements sont exportés, mais pas certaines de leurs informations de facturation. Ces informations restent dans l’espace de travail exporté.",
         "FOLDER_OWNER_UNAVAILABLE": "{{count}} dossier(s) de documents d’enregistrements supprimés ou absents de cet export ont été omis."
@@ -2822,6 +2827,7 @@
         "response_state": "état de réponse",
         "opened_closed_by": "auteur de l’ouverture et de la clôture",
         "resolution": "indication de résolution",
+        "scheduled_publication": "publication planifiée (les commentaires pas encore publiés arrivent annulés)",
         "purchase": "coût et commande d’achat",
         "holder": "propriété, détenteur et dates d’audit",
         "number": "numéro de projet",
@@ -2880,7 +2886,8 @@
         "title": "Importer dans un autre espace de travail",
         "noneText": "Cet export ne contient pas de paquet AMP et ne peut donc pas être réimporté. Lancez pour cela un export avec un paquet AMP.",
         "fullText": "Un administrateur peut importer le paquet AMP dans un nouvel espace de travail et tout récupérer, sauf les identifiants et les connexions.",
-        "partialText": "Un administrateur peut importer le paquet AMP dans un nouvel espace de travail, mais les éléments suivants resteraient derrière. Conservez cet espace de travail aussi longtemps que vous en avez besoin.",
+        "partialText": "Un administrateur peut importer le paquet AMP dans un nouvel espace de travail, mais tout ne revient pas à l’identique. Conservez cet espace de travail aussi longtemps que vous en avez besoin.",
+        "switchedOff": "Après une importation, les personnes sont inactives, les workflows en pause et la facturation automatique désactivée jusqu’à ce qu’un administrateur les réactive.",
         "full": "Peut être restauré",
         "partial": "Peut être restauré en partie",
         "none": "Ne peut pas être restauré"
@@ -3971,20 +3978,20 @@
       },
       "review": {
         "intro": "Ce paquet contient un espace de travail entier, exporté le {{date}}. Lisez ce qu’il contient et ce qui reste derrière, puis lancez l’importation.",
-        "gaps": "Ce qui ne sera pas repris",
+        "gaps": "Ce qui ne sera pas repris à l’identique",
         "counts": "Ce qui sera importé",
         "people": "Personnes et accès",
         "arriving": "Personnes qui arrivent inactives, jusqu’à ce que vous les activiez : {{number}}.",
         "matched": "Ont déjà un compte ici, qui reste tel quel et reprend leur travail importé : {{names}}.",
         "activeElsewhere": "Encore actives dans un autre espace de travail. Désactivez-les là-bas avant de les activer ici : {{names}}.",
-        "roles": "Ces rôles prennent les autorisations qu’ils avaient dans l’espace de travail exporté ; l’accès des personnes qui les ont ici peut donc changer : {{names}}. Le rôle Admin ne fait que gagner des autorisations.",
+        "roles": "Ces rôles prennent les autorisations qu’ils avaient dans l’espace de travail exporté ; l’accès des personnes qui les ont ici peut donc changer : {{names}}. Le rôle Admin et vos propres rôles ne font que gagner des autorisations.",
         "duplicates": "Doublons possibles",
         "duplicatesText": "Ces noms existent déjà ici. Les deux enregistrements sont conservés ; rien n’est fusionné d’après le nom.",
         "before": "Avant de commencer",
         "noUndo": "Une importation ne peut pas être annulée. Si elle s’arrête, vous la reprenez et rien n’est importé deux fois.",
         "hold": "Du lancement jusqu’à votre confirmation du résultat, aucun e-mail n’est envoyé d’ici, et les tâches planifiées, clés API et webhooks ne fonctionnent pas. Toutes les personnes connectées voient un avis.",
         "ownCompany": "L’entreprise propriétaire de l’espace de travail exporté arrive comme un client ordinaire. La fiche de votre propre entreprise reste.",
-        "accept": "J’ai lu ce qui ne sera pas repris et j’accepte de m’en passer. L’importation restera marquée comme partielle."
+        "accept": "J’ai lu ce qui ne sera pas repris à l’identique et je l’accepte. L’importation restera marquée comme partielle."
       },
       "running": "Les enregistrements sont en cours d’importation. Vous pouvez quitter cette page ; l’importation continue. Veuillez ne pas créer ni modifier d’enregistrements avant sa confirmation.",
       "stopped": "L’importation s’est arrêtée avant la fin. Ce qui a été importé est conservé. Reprenez-la : elle continue là où elle s’est arrêtée et rien n’est importé deux fois.",
@@ -3992,14 +3999,14 @@
         "intro": "Les enregistrements du paquet ont été comparés à cet espace de travail ; leurs nombres, montants et liens concordent. Parcourez le résultat, puis confirmez-le pour ouvrir l’espace de travail à l’utilisation normale.",
         "made": "Créé ici pendant l’importation",
         "madeText": "Ces enregistrements ne viennent pas du paquet. Ils sont conservés.",
-        "gaps": "Ce qui n’a pas été repris",
+        "gaps": "Ce qui n’a pas été repris à l’identique",
         "acceptedBy": "Accepté par {{name}} le {{date}}.",
         "counts": "Ce qui a été importé",
         "kept": "Conservé d’avant l’importation"
       },
       "finished": {
-        "partial": "Cet espace de travail a été importé en partie. Ce qui est resté derrière est indiqué ci-dessous.",
-        "complete": "Tout le contenu de l’espace de travail exporté a été importé.",
+        "partial": "Cet espace de travail a été importé en partie. Ce qui est resté derrière ou est arrivé modifié est indiqué ci-dessous.",
+        "complete": "Tout le contenu de l’espace de travail exporté a été importé. Ce qui est encore désactivé est indiqué sous « Étapes suivantes ».",
         "confirmedBy": "Confirmé par {{name}} le {{date}}."
       },
       "startDialog": {
@@ -4012,6 +4019,7 @@
       },
       "gaps": {
         "money": "Facturation et argent : vérifiez ces points avant d’envoyer la prochaine facture",
+        "changed": "Annulé ou désactivé à l’arrivée : à remettre en place avant que quelqu’un ne compte dessus",
         "files": "Fichiers",
         "records": "Autres enregistrements et détails",
         "unknown": "Également indiqué par le paquet, dans ses propres termes"
@@ -4045,7 +4053,9 @@
         "usersElsewhere": "Désactivez d’abord ces personnes dans leur autre espace de travail : {{names}}.",
         "integrations": "Reconnectez l’e-mail, le calendrier et les autres intégrations",
         "workflows": "Vérifiez les workflows importés et reprenez ceux dont vous avez besoin",
-        "billing": "Vérifiez la facturation, puis réactivez la facturation automatique pour chaque client"
+        "billing": "Vérifiez la facturation, puis réactivez la facturation automatique pour chaque client",
+        "schedule": "Planifiez de nouveau les entrées du calendrier, les rendez-vous et les réunions à venir",
+        "rules": "Activez les règles de listes de contrôle, d’entretien des actifs et de périodes dont vous avez besoin"
       },
       "banner": {
         "message": "Des données venues d’ailleurs sont en cours d’importation ici. Veuillez ne pas créer ni modifier d’enregistrements avant qu’un administrateur ne confirme l’importation. Les e-mails, les tâches planifiées, les clés API et les webhooks sont désactivés.",
@@ -4081,6 +4091,7 @@
         "NOT_FRESH": "Des enregistrements ont été créés dans cet espace de travail depuis la vérification. Ils sont indiqués ci-dessous.",
         "NOT_READY": "L’importation a avancé entre-temps. Son état actuel est indiqué ci-dessous.",
         "NOT_RECONCILED": "Des enregistrements importés ne correspondent plus au paquet ; l’importation ne peut donc pas être confirmée. Annulez les modifications apportées aux enregistrements importés, puis confirmez à nouveau.",
+        "firstDifference": "Première différence : {{record}}.",
         "FAILED": "Une erreur s’est produite. Vérifiez l’état indiqué ci-dessous, puis réessayez."
       },
       "stages": {

@@ -253,7 +253,7 @@ async function runPreparation(tenantId: string, userId: string, migrationJobId: 
       const wholeTenant = !job.created_target && job.source_type === 'amp' && prepared.validation.manifest?.source_system === 'alga-psa'
         && Boolean(prepared.validation.rowCounts.workspaces);
       if (wholeTenant) {
-        const review = await reviewTenantImport(knex, tenantId, { packagePath: prepared.packagePath, validation: prepared.validation, userId });
+        const review = await reviewTenantImport(knex, tenantId, { packagePath: prepared.packagePath, validation: prepared.validation });
         // Uploading a package grants nothing: until the tenant's admin has read the review
         // and started the import, the bytes are kept and no record is staged. What is read
         // again after that must still be what they accepted.

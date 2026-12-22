@@ -2753,6 +2753,11 @@
         "REFERENCE_CLEARED": "{{entity}}: se borró el vínculo con «{{target}}» porque su destino no está en esta exportación. Los registros en sí viajan.",
         "RECORDS_NOT_CARRIED": "{{entity}}: no forma parte de esta exportación. Estos registros permanecen en el espacio de trabajo exportado.",
         "DETAILS_NOT_CARRIED": "{{entity}}: los registros viajan sin estos datos: {{fields}}.",
+        "ARRIVES_UNSCHEDULED": "{{entity}} ({{count}}): llegan con el estado «cancelado» y ya no se repiten.",
+        "ARRIVES_CANCELLED": "{{entity}} ({{count}}): llegan con el estado «cancelado».",
+        "ARRIVES_ENDED": "{{entity}} ({{count}}): llegan con el estado «finalizado» y ya no es posible unirse.",
+        "ARRIVES_OFF": "{{entity}} ({{count}}): llegan sin activar.",
+        "ARRIVES_AS_HISTORY": "{{entity}} ({{count}}): se conservan solo en el registro de auditoría y no aparecen como tareas.",
         "unknown": "Este paquete informa de una exclusión que esta versión no describe: {{detail}}",
         "BILLING_DETAILS_NOT_CARRIED": "{{entity}}: los registros viajan, pero algunos de sus datos de facturación no. Esos datos permanecen en el espacio de trabajo exportado.",
         "FOLDER_OWNER_UNAVAILABLE": "Se omitieron {{count}} carpetas de documentos de registros eliminados o que no están en esta exportación."
@@ -2822,6 +2827,7 @@
         "response_state": "estado de respuesta",
         "opened_closed_by": "quién lo abrió y lo cerró",
         "resolution": "marca de resolución",
+        "scheduled_publication": "publicación programada (los comentarios aún no publicados llegan cancelados)",
         "purchase": "costo y orden de compra",
         "holder": "propiedad, titular y fechas de auditoría",
         "number": "número de proyecto",
@@ -2880,7 +2886,8 @@
         "title": "Importar en otro espacio de trabajo",
         "noneText": "Esta exportación no tiene un paquete AMP, así que no se puede volver a importar. Para ello, ejecute una exportación con un paquete AMP.",
         "fullText": "Un administrador puede importar el paquete AMP en un espacio de trabajo nuevo y recuperar todo, excepto las credenciales y las conexiones.",
-        "partialText": "Un administrador puede importar el paquete AMP en un espacio de trabajo nuevo, pero lo siguiente se quedaría atrás. Conserve este espacio de trabajo mientras lo necesite.",
+        "partialText": "Un administrador puede importar el paquete AMP en un espacio de trabajo nuevo, pero no todo vuelve tal como estaba. Conserve este espacio de trabajo mientras lo necesite.",
+        "switchedOff": "Después de una importación, las personas están inactivas, los flujos de trabajo en pausa y la facturación automática desactivada hasta que un administrador los active.",
         "full": "Se puede restaurar",
         "partial": "Se puede restaurar en parte",
         "none": "No se puede restaurar"
@@ -3971,20 +3978,20 @@
       },
       "review": {
         "intro": "Este paquete contiene un espacio de trabajo completo, exportado el {{date}}. Lea qué contiene y qué se queda atrás y, después, inicie la importación.",
-        "gaps": "Lo que no se traspasará",
+        "gaps": "Qué no se traspasará tal como estaba",
         "counts": "Lo que se importará",
         "people": "Personas y acceso",
         "arriving": "Personas que llegan inactivas hasta que usted las active: {{number}}.",
         "matched": "Ya tienen aquí una cuenta, que queda como está y recibe su trabajo importado: {{names}}.",
         "activeElsewhere": "Siguen activas en otro espacio de trabajo. Desactívelas allí antes de activarlas aquí: {{names}}.",
-        "roles": "Estos roles toman los permisos que tenían en el espacio de trabajo exportado, por lo que puede cambiar el acceso de quienes los tienen aquí: {{names}}. El rol Admin solo gana permisos.",
+        "roles": "Estos roles toman los permisos que tenían en el espacio de trabajo exportado, por lo que puede cambiar el acceso de quienes los tienen aquí: {{names}}. El rol Admin y sus propios roles solo ganan permisos.",
         "duplicates": "Posibles duplicados",
         "duplicatesText": "Estos nombres ya existen aquí. Se conservan ambos registros; nada se combina por el nombre.",
         "before": "Antes de empezar",
         "noUndo": "Una importación no se puede deshacer. Si se detiene, usted la reanuda y nada se importa dos veces.",
         "hold": "Desde el inicio hasta que usted confirme el resultado, este espacio de trabajo no envía correos electrónicos ni ejecuta tareas programadas, claves de API o webhooks. Todas las personas con sesión iniciada ven un aviso.",
         "ownCompany": "La empresa propietaria del espacio de trabajo exportado llega como un cliente normal. El registro de su propia empresa se mantiene.",
-        "accept": "He leído lo que no se traspasará y acepto prescindir de ello. La importación quedará marcada como parcial."
+        "accept": "He leído lo que no se traspasará tal como estaba y lo acepto. La importación quedará marcada como parcial."
       },
       "running": "Se están importando los registros. Puede salir de esta página; la importación continúa. No cree ni cambie registros hasta que se confirme.",
       "stopped": "La importación se detuvo antes de terminar. Lo importado hasta ahora se conserva. Reanúdela: continúa donde se detuvo y nada se importa dos veces.",
@@ -3992,14 +3999,14 @@
         "intro": "Los registros del paquete se compararon con este espacio de trabajo y sus cantidades, importes y vínculos coinciden. Revise el resultado y confírmelo para abrir el espacio de trabajo al uso normal.",
         "made": "Creado aquí durante la importación",
         "madeText": "Estos registros no proceden del paquete. Se conservan.",
-        "gaps": "Lo que no se traspasó",
+        "gaps": "Qué no se traspasó tal como estaba",
         "acceptedBy": "Aceptado por {{name}} el {{date}}.",
         "counts": "Lo que se importó",
         "kept": "Conservado de antes de la importación"
       },
       "finished": {
-        "partial": "Este espacio de trabajo se importó en parte. A continuación se indica lo que se quedó atrás.",
-        "complete": "Se importó todo el espacio de trabajo exportado.",
+        "partial": "Este espacio de trabajo se importó en parte. A continuación se indica lo que se quedó atrás o llegó con cambios.",
+        "complete": "Se importó todo el espacio de trabajo exportado. Lo que sigue desactivado se indica en «Qué hacer a continuación».",
         "confirmedBy": "Confirmado por {{name}} el {{date}}."
       },
       "startDialog": {
@@ -4012,6 +4019,7 @@
       },
       "gaps": {
         "money": "Facturación y dinero: compruébelo antes de enviar la próxima factura",
+        "changed": "Llega cancelado o desactivado: vuelva a configurarlo antes de que alguien dependa de ello",
         "files": "Archivos",
         "records": "Otros registros y detalles",
         "unknown": "También indicado por el paquete, con sus propias palabras"
@@ -4045,7 +4053,9 @@
         "usersElsewhere": "Desactive primero a estas personas en su otro espacio de trabajo: {{names}}.",
         "integrations": "Conecte de nuevo el correo electrónico, el calendario y otras integraciones",
         "workflows": "Revise los flujos de trabajo importados y reanude los que necesite",
-        "billing": "Compruebe la facturación y vuelva a activar la facturación automática de cada cliente"
+        "billing": "Compruebe la facturación y vuelva a activar la facturación automática de cada cliente",
+        "schedule": "Planifique de nuevo las próximas entradas del calendario, citas y reuniones",
+        "rules": "Active las reglas de listas de verificación, de mantenimiento de activos y de períodos de tiempo que necesite"
       },
       "banner": {
         "message": "Se están importando aquí datos de otro espacio de trabajo. No cree ni cambie registros hasta que un administrador lo confirme. Los correos electrónicos, las tareas programadas, las claves de API y los webhooks están desactivados.",
@@ -4081,6 +4091,7 @@
         "NOT_FRESH": "Se crearon registros en este espacio de trabajo desde la revisión. Se indican a continuación.",
         "NOT_READY": "La importación ha avanzado mientras tanto. Su estado actual se muestra a continuación.",
         "NOT_RECONCILED": "Los registros importados ya no coinciden con el paquete, así que la importación no se puede confirmar. Deshaga los cambios hechos en los registros importados y confirme de nuevo.",
+        "firstDifference": "La primera diferencia: {{record}}.",
         "FAILED": "Algo salió mal. Compruebe el estado que se muestra a continuación e inténtelo de nuevo."
       },
       "stages": {

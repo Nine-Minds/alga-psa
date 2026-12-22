@@ -162,6 +162,7 @@ export const UNCARRIED_DETAIL_LABELS = {
   response_state: 'response state',
   opened_closed_by: 'who opened and closed it',
   resolution: 'resolution mark',
+  scheduled_publication: 'scheduled publication (comments not published yet arrive cancelled)',
   purchase: 'purchase cost and order',
   holder: 'ownership, holder and audit dates',
   number: 'project number',

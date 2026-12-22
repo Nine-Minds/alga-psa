@@ -494,7 +494,7 @@ describe('billing details of a full transfer', () => {
       const { path, notes } = await exportPackage(source, `unsupported-${entity}`);
       expect(blocking(notes)).toEqual([`FINANCIAL_HISTORY_UNSUPPORTED:${named ?? entity}`]);
       // The records of a carried type arrive, so the declaration names what does not.
-      const gap = exportRestoreVerdict({ formats: ['amp'], exclusions: notes }).reasons.find(reason => reason.category === 'money' && reason.code !== 'PRODUCT_CATALOG');
+      const gap = exportRestoreVerdict({ formats: ['amp'], rowCounts: {}, exclusions: notes }).reasons.find(reason => reason.category === 'money' && reason.code !== 'PRODUCT_CATALOG');
       expect(gap?.fields, entity).toBe(named ? undefined : { invoice_charges: 'adjustment_source', quote_activities: 'record_links' }[entity]);
       const target = randomUUID(), refused = await preflightWorkspaceTransfer(db, path, target);
       expect(refused.issues.map(issue => issue.code), entity).toEqual(['TRANSFER_EXCLUSIONS']);

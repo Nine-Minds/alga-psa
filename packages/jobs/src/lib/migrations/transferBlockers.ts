@@ -1,4 +1,4 @@
-import { AMP_BILLING_TABLES, AMP_ENTITY_REFERENCES, AMP_ENTITY_TABLES } from '@alga-psa/migration-spec';
+import { AMP_BILLING_TABLES, AMP_ENTITY_REFERENCES, AMP_ENTITY_TABLES, type AmpEntityType } from '@alga-psa/migration-spec';
 import { ACCEPTABLE_AREAS, BLOCKING_AREAS, UNCARRIED_DETAIL_LABELS } from './uncarriedRecords';
 import type { TenantExportExclusion, TransferGap } from './types';
 
@@ -192,27 +192,48 @@ export class TransferGaps {
 
   get tooMany(): boolean { return this.unknown > MAX_UNKNOWN_STATEMENTS; }
 
-  /** Money first: it is what an admin must not overlook. */
-  list(): TransferGap[] {
-    const order = ['money', 'files', 'unknown', 'records'];
-    return [...this.gaps.values()].sort((left, right) => order.indexOf(left.category) - order.indexOf(right.category));
-  }
+  list(): TransferGap[] { return sortedGaps([...this.gaps.values()]); }
 }
+
+/**
+ * Record types an import writes cancelled, ended or switched off, so that nothing fires because
+ * of it (`apply/workspaceAppliers.ts`). No package declares this: it is what an import does.
+ */
+const CHANGED_ON_ARRIVAL = {
+  calendar_entries: 'ARRIVES_UNSCHEDULED',
+  appointments: 'ARRIVES_CANCELLED',
+  meetings: 'ARRIVES_ENDED',
+  checklist_rules: 'ARRIVES_OFF', asset_maintenance_rules: 'ARRIVES_OFF', time_rules: 'ARRIVES_OFF',
+  workflow_tasks: 'ARRIVES_AS_HISTORY', workflow_history: 'ARRIVES_AS_HISTORY',
+} as const satisfies Partial<Record<AmpEntityType, string>>;
+
+export function changedOnArrival(counts: Readonly<Record<string, number | undefined>>): TransferGap[] {
+  return Object.entries(CHANGED_ON_ARRIVAL).flatMap(([entity, code]) => {
+    const count = counts[entity];
+    return count ? [{ category: 'changed' as const, reason: 'deferred', detail: `${entity}: ${code}`, code, entity, count }] : [];
+  });
+}
+
+/** Money first: it is what an admin must not overlook. */
+const GAP_ORDER: ReadonlyArray<TransferGap['category']> = ['money', 'changed', 'files', 'unknown', 'records'];
+export const sortedGaps = (gaps: TransferGap[]): TransferGap[] =>
+  [...gaps].sort((left, right) => GAP_ORDER.indexOf(left.category) - GAP_ORDER.indexOf(right.category));
 
 export interface ExportRestoreVerdict {
   verdict: 'full' | 'partial' | 'none';
-  /** Why not everything comes back, money first. */
+  /** Why not everything comes back as it was, money first. */
   reasons: TransferGap[];
 }
 
 /** Whether a finished export can be imported into a new tenant, from what the export recorded about itself. */
-export function exportRestoreVerdict(record: { formats: readonly string[]; exclusions: readonly TenantExportExclusion[] }): ExportRestoreVerdict {
+export function exportRestoreVerdict(record: {
+  formats: readonly string[]; exclusions: readonly TenantExportExclusion[]; rowCounts: Readonly<Record<string, number>>;
+}): ExportRestoreVerdict {
   // Only the AMP package can be imported; a CSV bundle is for reading.
   if (!record.formats.includes('amp')) return { verdict: 'none', reasons: [] };
-  const order = ['money', 'files', 'unknown', 'records'];
-  const reasons = record.exclusions.flatMap(exclusion => {
+  const reasons = sortedGaps([...changedOnArrival(record.rowCounts), ...record.exclusions.flatMap(exclusion => {
     const category = gapCategory(exclusion);
     return category ? [{ ...exclusion, category }] : [];
-  }).sort((left, right) => order.indexOf(left.category) - order.indexOf(right.category));
+  })]);
   return { verdict: reasons.length ? 'partial' : 'full', reasons };
 }

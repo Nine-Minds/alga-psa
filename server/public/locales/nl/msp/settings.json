@@ -2753,6 +2753,11 @@
         "REFERENCE_CLEARED": "{{entity}}: de koppeling met ‘{{target}}’ is gewist omdat het doel niet in deze export zit. De records zelf reizen mee.",
         "RECORDS_NOT_CARRIED": "{{entity}}: geen onderdeel van deze export. Deze records blijven in de geëxporteerde werkruimte.",
         "DETAILS_NOT_CARRIED": "{{entity}}: de records gaan mee zonder deze gegevens: {{fields}}.",
+        "ARRIVES_UNSCHEDULED": "{{entity}} ({{count}}): komen geannuleerd aan, en terugkerende items herhalen zich niet meer.",
+        "ARRIVES_CANCELLED": "{{entity}} ({{count}}): komen geannuleerd aan.",
+        "ARRIVES_ENDED": "{{entity}} ({{count}}): komen als beëindigd aan; deelnemen is niet meer mogelijk.",
+        "ARRIVES_OFF": "{{entity}} ({{count}}): komen uitgeschakeld aan.",
+        "ARRIVES_AS_HISTORY": "{{entity}} ({{count}}): worden alleen in het auditlogboek bewaard en verschijnen niet als taken.",
         "unknown": "Dit pakket meldt een uitsluiting die deze versie niet beschrijft: {{detail}}",
         "BILLING_DETAILS_NOT_CARRIED": "{{entity}}: de records gaan mee, maar sommige factureringsgegevens ervan niet. Die gegevens blijven in de geëxporteerde werkruimte.",
         "FOLDER_OWNER_UNAVAILABLE": "{{count}} documentmap(pen) van records die zijn verwijderd of niet in deze export zitten, zijn weggelaten."
@@ -2822,6 +2827,7 @@
         "response_state": "reactiestatus",
         "opened_closed_by": "wie het heeft geopend en gesloten",
         "resolution": "oplossingsmarkering",
+        "scheduled_publication": "geplande publicatie (nog niet gepubliceerde opmerkingen komen geannuleerd aan)",
         "purchase": "aanschafkosten en bestelling",
         "holder": "eigendom, houder en controledatums",
         "number": "projectnummer",
@@ -2880,7 +2886,8 @@
         "title": "Importeren in een andere werkruimte",
         "noneText": "Deze export heeft geen AMP-pakket en kan dus niet opnieuw worden geïmporteerd. Voer daarvoor een export met een AMP-pakket uit.",
         "fullText": "Een beheerder kan het AMP-pakket in een nieuwe werkruimte importeren en krijgt alles terug, behalve inloggegevens en verbindingen.",
-        "partialText": "Een beheerder kan het AMP-pakket in een nieuwe werkruimte importeren, maar het volgende zou achterblijven. Behoud deze werkruimte zolang u haar nodig hebt.",
+        "partialText": "Een beheerder kan het AMP-pakket in een nieuwe werkruimte importeren, maar niet alles komt terug zoals het was. Behoud deze werkruimte zolang u haar nodig hebt.",
+        "switchedOff": "Na een import zijn personen inactief, workflows gepauzeerd en is automatisch factureren uitgeschakeld, totdat een beheerder ze inschakelt.",
         "full": "Kan worden hersteld",
         "partial": "Kan gedeeltelijk worden hersteld",
         "none": "Kan niet worden hersteld"
@@ -3971,20 +3978,20 @@
       },
       "review": {
         "intro": "Dit pakket bevat een hele werkruimte, geëxporteerd op {{date}}. Lees wat het bevat en wat achterblijft, en start daarna de import.",
-        "gaps": "Wat niet meekomt",
+        "gaps": "Wat niet ongewijzigd meekomt",
         "counts": "Wat wordt geïmporteerd",
         "people": "Personen en toegang",
         "arriving": "Personen die inactief aankomen, totdat u ze activeert: {{number}}.",
         "matched": "Hebben hier al een account; dat blijft zoals het is en neemt hun geïmporteerde werk over: {{names}}.",
         "activeElsewhere": "Nog actief in een andere werkruimte. Deactiveer ze daar voordat u ze hier activeert: {{names}}.",
-        "roles": "Deze rollen krijgen de rechten die ze in de geëxporteerde werkruimte hadden, dus de toegang van personen die ze hier hebben kan veranderen: {{names}}. De rol Admin krijgt er alleen rechten bij.",
+        "roles": "Deze rollen krijgen de rechten die ze in de geëxporteerde werkruimte hadden, dus de toegang van personen die ze hier hebben kan veranderen: {{names}}. De rol Admin en uw eigen rollen krijgen er alleen rechten bij.",
         "duplicates": "Mogelijke duplicaten",
         "duplicatesText": "Deze namen bestaan hier al. Beide records blijven behouden; er wordt niets op naam samengevoegd.",
         "before": "Voordat u begint",
         "noUndo": "Een import kan niet ongedaan worden gemaakt. Als de import stopt, hervat u deze en wordt niets dubbel geïmporteerd.",
         "hold": "Vanaf de start totdat u het resultaat bevestigt, verstuurt deze werkruimte geen e-mails en voert ze geen geplande taken, API-sleutels of webhooks uit. Iedereen die is aangemeld ziet een melding.",
         "ownCompany": "Het bedrijf dat eigenaar is van de geëxporteerde werkruimte komt aan als gewone klant. Uw eigen bedrijfsrecord blijft.",
-        "accept": "Ik heb gelezen wat niet meekomt en accepteer dat ik het zonder doe. De import blijft gemarkeerd als gedeeltelijk."
+        "accept": "Ik heb gelezen wat niet ongewijzigd meekomt en accepteer dat. De import blijft gemarkeerd als gedeeltelijk."
       },
       "running": "De records worden geïmporteerd. U kunt deze pagina verlaten; de import gaat door. Maak of wijzig geen records totdat de import is bevestigd.",
       "stopped": "De import is vóór het einde gestopt. Wat tot nu toe is geïmporteerd, blijft behouden. Hervat de import: deze gaat verder waar hij stopte en niets wordt dubbel geïmporteerd.",
@@ -3992,14 +3999,14 @@
         "intro": "De records in het pakket zijn met deze werkruimte vergeleken; aantallen, bedragen en koppelingen komen overeen. Bekijk het resultaat en bevestig het om de werkruimte voor normaal gebruik te openen.",
         "made": "Hier gemaakt terwijl de import liep",
         "madeText": "Deze records komen niet uit het pakket. Ze blijven behouden.",
-        "gaps": "Wat niet is meegekomen",
+        "gaps": "Wat niet ongewijzigd is meegekomen",
         "acceptedBy": "Geaccepteerd door {{name}} op {{date}}.",
         "counts": "Wat is geïmporteerd",
         "kept": "Behouden van vóór de import"
       },
       "finished": {
-        "partial": "Deze werkruimte is gedeeltelijk geïmporteerd. Wat achterbleef, staat hieronder.",
-        "complete": "Alles uit de geëxporteerde werkruimte is geïmporteerd.",
+        "partial": "Deze werkruimte is gedeeltelijk geïmporteerd. Wat achterbleef of gewijzigd aankwam, staat hieronder.",
+        "complete": "Alles uit de geëxporteerde werkruimte is geïmporteerd. Wat nog uitgeschakeld is, staat onder ‘Volgende stappen’.",
         "confirmedBy": "Bevestigd door {{name}} op {{date}}."
       },
       "startDialog": {
@@ -4012,6 +4019,7 @@
       },
       "gaps": {
         "money": "Facturering en geld: controleer dit voordat u de volgende factuur verstuurt",
+        "changed": "Komt geannuleerd of uitgeschakeld aan: stel dit opnieuw in voordat iemand erop vertrouwt",
         "files": "Bestanden",
         "records": "Overige records en gegevens",
         "unknown": "Ook door het pakket vermeld, in eigen bewoordingen"
@@ -4045,7 +4053,9 @@
         "usersElsewhere": "Deactiveer eerst deze personen in hun andere werkruimte: {{names}}.",
         "integrations": "Verbind e-mail, agenda en andere integraties opnieuw",
         "workflows": "Controleer de geïmporteerde workflows en hervat de workflows die u nodig hebt",
-        "billing": "Controleer de facturering en schakel daarna automatisch factureren voor elke klant weer in"
+        "billing": "Controleer de facturering en schakel daarna automatisch factureren voor elke klant weer in",
+        "schedule": "Plan komende agenda-items, afspraken en vergaderingen opnieuw",
+        "rules": "Schakel de controlelijst-, assetonderhouds- en tijdperioderegels in die u nodig hebt"
       },
       "banner": {
         "message": "Hier worden gegevens uit een andere werkruimte geïmporteerd. Maak of wijzig geen records totdat een beheerder de import heeft bevestigd. E-mails, geplande taken, API-sleutels en webhooks staan uit.",
@@ -4081,6 +4091,7 @@
         "NOT_FRESH": "Sinds de controle zijn in deze werkruimte records gemaakt. Ze staan hieronder.",
         "NOT_READY": "De import is intussen verder. De huidige status staat hieronder.",
         "NOT_RECONCILED": "Geïmporteerde records komen niet meer overeen met het pakket, dus de import kan niet worden bevestigd. Maak de wijzigingen aan geïmporteerde records ongedaan en bevestig opnieuw.",
+        "firstDifference": "Het eerste verschil: {{record}}.",
         "FAILED": "Er is iets misgegaan. Controleer de status hieronder en probeer het opnieuw."
       },
       "stages": {

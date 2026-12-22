@@ -2753,6 +2753,11 @@
         "REFERENCE_CLEARED": "{{entity}}: die skakel na “{{target}}” is uitgevee omdat die teiken nie in hierdie uitvoer is nie. Die rekords self reis saam.",
         "RECORDS_NOT_CARRIED": "{{entity}}: nie deel van hierdie uitvoer nie. Hierdie rekords bly in die uitgevoerde werkruimte.",
         "DETAILS_NOT_CARRIED": "{{entity}}: die rekords reis sonder hierdie besonderhede: {{fields}}.",
+        "ARRIVES_UNSCHEDULED": "{{entity}} ({{count}}): kom gekanselleer aan, en herhalendes herhaal nie meer nie.",
+        "ARRIVES_CANCELLED": "{{entity}} ({{count}}): kom gekanselleer aan.",
+        "ARRIVES_ENDED": "{{entity}} ({{count}}): kom as beëindig aan en niemand kan meer daarby aansluit nie.",
+        "ARRIVES_OFF": "{{entity}} ({{count}}): kom afgeskakel aan.",
+        "ARRIVES_AS_HISTORY": "{{entity}} ({{count}}): word slegs in die ouditlogboek bewaar en verskyn nie as take nie.",
         "unknown": "Hierdie pakket rapporteer 'n uitsluiting wat hierdie weergawe nie beskryf nie: {{detail}}",
         "BILLING_DETAILS_NOT_CARRIED": "{{entity}}: die rekords reis saam, maar sommige van hul faktureringsbesonderhede nie. Daardie besonderhede bly in die uitgevoerde werkruimte.",
         "FOLDER_OWNER_UNAVAILABLE": "{{count}} dokumentvouer(s) van rekords wat geskrap is of nie in hierdie uitvoer is nie, is weggelaat."
@@ -2822,6 +2827,7 @@
         "response_state": "antwoordstatus",
         "opened_closed_by": "wie dit oopgemaak en gesluit het",
         "resolution": "oplossingsmerk",
+        "scheduled_publication": "geskeduleerde publikasie (kommentaar wat nog nie gepubliseer is nie, kom gekanselleer aan)",
         "purchase": "aankoopkoste en bestelling",
         "holder": "eienaarskap, houer en ouditdatums",
         "number": "projeknommer",
@@ -2880,7 +2886,8 @@
         "title": "Voer in ’n ander werkruimte in",
         "noneText": "Hierdie uitvoer het geen AMP-pakket nie en kan dus nie weer ingevoer word nie. Laat loop ’n uitvoer met ’n AMP-pakket daarvoor.",
         "fullText": "’n Administrateur kan die AMP-pakket in ’n nuwe werkruimte invoer en alles terugkry, behalwe aanmeldbewyse en verbindings.",
-        "partialText": "’n Administrateur kan die AMP-pakket in ’n nuwe werkruimte invoer, maar die volgende sou agterbly. Behou hierdie werkruimte solank u dit nodig het.",
+        "partialText": "’n Administrateur kan die AMP-pakket in ’n nuwe werkruimte invoer, maar nie alles kom terug soos dit was nie. Behou hierdie werkruimte solank u dit nodig het.",
+        "switchedOff": "Ná ’n invoer is mense onaktief, werkvloeie onderbreek en outomatiese fakturering afgeskakel totdat ’n administrateur dit aanskakel.",
         "full": "Kan herstel word",
         "partial": "Kan gedeeltelik herstel word",
         "none": "Kan nie herstel word nie"
@@ -3971,20 +3978,20 @@
       },
       "review": {
         "intro": "Hierdie pakket bevat ’n hele werkruimte, uitgevoer op {{date}}. Lees wat dit bevat en wat agterbly, en begin dan die invoer.",
-        "gaps": "Wat nie oorkom nie",
+        "gaps": "Wat nie onveranderd oorkom nie",
         "counts": "Wat ingevoer sal word",
         "people": "Mense en toegang",
         "arriving": "Mense wat onaktief aankom, totdat u hulle aktiveer: {{number}}.",
         "matched": "Het reeds ’n rekening hier, wat bly soos dit is en hul ingevoerde werk oorneem: {{names}}.",
         "activeElsewhere": "Steeds aktief in ’n ander werkruimte. Deaktiveer hulle daar voordat u hulle hier aktiveer: {{names}}.",
-        "roles": "Hierdie rolle kry die toestemmings wat hulle in die uitgevoerde werkruimte gehad het, dus kan die toegang van mense wat dit hier het, verander: {{names}}. Die rol Admin kry slegs toestemmings by.",
+        "roles": "Hierdie rolle kry die toestemmings wat hulle in die uitgevoerde werkruimte gehad het, dus kan die toegang van mense wat dit hier het, verander: {{names}}. Die rol Admin en u eie rolle kry slegs toestemmings by.",
         "duplicates": "Moontlike duplikate",
         "duplicatesText": "Hierdie name bestaan reeds hier. Albei rekords word behou; niks word op naam saamgevoeg nie.",
         "before": "Voordat u begin",
         "noUndo": "’n Invoer kan nie ongedaan gemaak word nie. As dit stop, hervat u dit en niks word twee keer ingevoer nie.",
         "hold": "Van die begin totdat u die resultaat bevestig, stuur hierdie werkruimte geen e-posse nie en laat dit geen geskeduleerde take, API-sleutels of webhooks loop nie. Almal wat aangemeld is, sien ’n kennisgewing.",
         "ownCompany": "Die maatskappy wat die uitgevoerde werkruimte besit, kom as ’n gewone kliënt aan. U eie maatskappyrekord bly.",
-        "accept": "Ek het gelees wat nie oorkom nie en aanvaar dat ek daarsonder klaarkom. Die invoer sal as gedeeltelik gemerk bly."
+        "accept": "Ek het gelees wat nie onveranderd oorkom nie en aanvaar dit. Die invoer sal as gedeeltelik gemerk bly."
       },
       "running": "Die rekords word ingevoer. U kan hierdie bladsy verlaat; die invoer gaan voort. Moet asseblief nie rekords skep of verander totdat dit bevestig is nie.",
       "stopped": "Die invoer het gestop voordat dit klaar was. Wat tot dusver ingevoer is, word behou. Hervat dit: dit gaan voort waar dit gestop het, en niks word twee keer ingevoer nie.",
@@ -3992,14 +3999,14 @@
         "intro": "Die rekords in die pakket is met hierdie werkruimte vergelyk, en die getalle, bedrae en skakels stem ooreen. Kyk deur die resultaat en bevestig dit dan om die werkruimte vir normale gebruik oop te maak.",
         "made": "Hier geskep terwyl die invoer geloop het",
         "madeText": "Hierdie rekords het nie uit die pakket gekom nie. Hulle word behou.",
-        "gaps": "Wat nie oorgekom het nie",
+        "gaps": "Wat nie onveranderd oorgekom het nie",
         "acceptedBy": "Aanvaar deur {{name}} op {{date}}.",
         "counts": "Wat ingevoer is",
         "kept": "Behou van voor die invoer"
       },
       "finished": {
-        "partial": "Hierdie werkruimte is gedeeltelik ingevoer. Wat agtergebly het, is hieronder gelys.",
-        "complete": "Alles in die uitgevoerde werkruimte is ingevoer.",
+        "partial": "Hierdie werkruimte is gedeeltelik ingevoer. Wat agtergebly het of veranderd aangekom het, is hieronder gelys.",
+        "complete": "Alles in die uitgevoerde werkruimte is ingevoer. Wat nog afgeskakel is, is onder “Wat om volgende te doen” gelys.",
         "confirmedBy": "Bevestig deur {{name}} op {{date}}."
       },
       "startDialog": {
@@ -4012,6 +4019,7 @@
       },
       "gaps": {
         "money": "Fakturering en geld: gaan dit na voordat u die volgende faktuur stuur",
+        "changed": "Kom gekanselleer of afgeskakel aan: stel dit weer op voordat iemand daarop staatmaak",
         "files": "Lêers",
         "records": "Ander rekords en besonderhede",
         "unknown": "Ook deur die pakket vermeld, in sy eie woorde"
@@ -4045,7 +4053,9 @@
         "usersElsewhere": "Deaktiveer eers hierdie mense in hul ander werkruimte: {{names}}.",
         "integrations": "Koppel e-pos, kalender en ander integrasies weer",
         "workflows": "Gaan die ingevoerde werkvloeie na en hervat dié wat u nodig het",
-        "billing": "Gaan fakturering na en skakel dan outomatiese fakturering vir elke kliënt weer aan"
+        "billing": "Gaan fakturering na en skakel dan outomatiese fakturering vir elke kliënt weer aan",
+        "schedule": "Beplan komende kalenderinskrywings, afsprake en vergaderings weer",
+        "rules": "Skakel die reëls vir kontrolelyste, bate-onderhoud en tydperke aan wat u nodig het"
       },
       "banner": {
         "message": "Data uit ’n ander werkruimte word hier ingevoer. Moet asseblief nie rekords skep of verander totdat ’n administrateur dit bevestig nie. E-posse, geskeduleerde take, API-sleutels en webhooks is af.",
@@ -4081,6 +4091,7 @@
         "NOT_FRESH": "Rekords is sedert die oorsig in hierdie werkruimte geskep. Hulle is hieronder gelys.",
         "NOT_READY": "Die invoer het intussen verder gegaan. Sy huidige toestand word hieronder gewys.",
         "NOT_RECONCILED": "Ingevoerde rekords stem nie meer met die pakket ooreen nie, dus kan die invoer nie bevestig word nie. Maak die veranderinge aan ingevoerde rekords ongedaan en bevestig weer.",
+        "firstDifference": "Die eerste verskil: {{record}}.",
         "FAILED": "Iets het verkeerd geloop. Gaan die toestand hieronder na en probeer weer."
       },
       "stages": {

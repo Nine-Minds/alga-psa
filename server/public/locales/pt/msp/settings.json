@@ -2753,6 +2753,11 @@
         "REFERENCE_CLEARED": "{{entity}}: o vínculo com “{{target}}” foi limpo porque o destino não está nesta exportação. Os próprios registros viajam.",
         "RECORDS_NOT_CARRIED": "{{entity}}: não faz parte desta exportação. Estes registros permanecem no espaço de trabalho exportado.",
         "DETAILS_NOT_CARRIED": "{{entity}}: os registros seguem sem estes dados: {{fields}}.",
+        "ARRIVES_UNSCHEDULED": "{{entity}} ({{count}}): chegam com o status “cancelado” e não se repetem mais.",
+        "ARRIVES_CANCELLED": "{{entity}} ({{count}}): chegam com o status “cancelado”.",
+        "ARRIVES_ENDED": "{{entity}} ({{count}}): chegam com o status “encerrado” e não é mais possível participar.",
+        "ARRIVES_OFF": "{{entity}} ({{count}}): chegam desativadas.",
+        "ARRIVES_AS_HISTORY": "{{entity}} ({{count}}): ficam apenas no log de auditoria e não aparecem como tarefas.",
         "unknown": "Este pacote informa uma exclusão que esta versão não descreve: {{detail}}",
         "BILLING_DETAILS_NOT_CARRIED": "{{entity}}: os registros seguem, mas alguns de seus dados de faturamento não. Esses dados permanecem no espaço de trabalho exportado.",
         "FOLDER_OWNER_UNAVAILABLE": "{{count}} pastas de documentos de registros excluídos ou que não estão nesta exportação foram omitidas."
@@ -2822,6 +2827,7 @@
         "response_state": "estado da resposta",
         "opened_closed_by": "quem abriu e encerrou",
         "resolution": "marcação de resolução",
+        "scheduled_publication": "publicação agendada (comentários ainda não publicados chegam cancelados)",
         "purchase": "custo e pedido de compra",
         "holder": "propriedade, detentor e datas de auditoria",
         "number": "número do projeto",
@@ -2880,7 +2886,8 @@
         "title": "Importar em outro espaço de trabalho",
         "noneText": "Esta exportação não tem um pacote AMP, portanto não pode ser importada de volta. Para isso, execute uma exportação com um pacote AMP.",
         "fullText": "Um administrador pode importar o pacote AMP em um novo espaço de trabalho e recuperar tudo, exceto credenciais e conexões.",
-        "partialText": "Um administrador pode importar o pacote AMP em um novo espaço de trabalho, mas o seguinte ficaria para trás. Mantenha este espaço de trabalho enquanto precisar dele.",
+        "partialText": "Um administrador pode importar o pacote AMP em um novo espaço de trabalho, mas nem tudo volta como era. Mantenha este espaço de trabalho enquanto precisar dele.",
+        "switchedOff": "Após uma importação, as pessoas ficam inativas, os fluxos de trabalho pausados e o faturamento automático desativado até que um administrador os ative.",
         "full": "Pode ser restaurada",
         "partial": "Pode ser restaurada em parte",
         "none": "Não pode ser restaurada"
@@ -3971,20 +3978,20 @@
       },
       "review": {
         "intro": "Este pacote contém um espaço de trabalho inteiro, exportado em {{date}}. Leia o que ele contém e o que fica para trás e, em seguida, inicie a importação.",
-        "gaps": "O que não será transferido",
+        "gaps": "O que não será transferido como era",
         "counts": "O que será importado",
         "people": "Pessoas e acesso",
         "arriving": "Pessoas que chegam inativas, até que você as ative: {{number}}.",
         "matched": "Já têm uma conta aqui, que permanece como está e recebe o trabalho importado: {{names}}.",
         "activeElsewhere": "Ainda ativas em outro espaço de trabalho. Desative-as lá antes de ativá-las aqui: {{names}}.",
-        "roles": "Estas funções recebem as permissões que tinham no espaço de trabalho exportado, portanto o acesso de quem as tem aqui pode mudar: {{names}}. A função Admin apenas ganha permissões.",
+        "roles": "Estas funções recebem as permissões que tinham no espaço de trabalho exportado, portanto o acesso de quem as tem aqui pode mudar: {{names}}. A função Admin e as suas próprias funções apenas ganham permissões.",
         "duplicates": "Possíveis duplicatas",
         "duplicatesText": "Estes nomes já existem aqui. Ambos os registros são mantidos; nada é mesclado pelo nome.",
         "before": "Antes de começar",
         "noUndo": "Uma importação não pode ser desfeita. Se ela parar, você a retoma e nada é importado duas vezes.",
         "hold": "Do início até você confirmar o resultado, este espaço de trabalho não envia e-mails nem executa tarefas agendadas, chaves de API ou webhooks. Todas as pessoas conectadas veem um aviso.",
         "ownCompany": "A empresa proprietária do espaço de trabalho exportado chega como um cliente comum. O registro da sua própria empresa permanece.",
-        "accept": "Li o que não será transferido e aceito ficar sem isso. A importação continuará marcada como parcial."
+        "accept": "Li o que não será transferido como era e aceito. A importação continuará marcada como parcial."
       },
       "running": "Os registros estão sendo importados. Você pode sair desta página; a importação continua. Não crie nem altere registros até que ela seja confirmada.",
       "stopped": "A importação parou antes de terminar. O que já foi importado é mantido. Retome-a: ela continua de onde parou e nada é importado duas vezes.",
@@ -3992,14 +3999,14 @@
         "intro": "Os registros do pacote foram comparados com este espaço de trabalho, e as quantidades, os valores e os vínculos correspondem. Examine o resultado e confirme-o para abrir o espaço de trabalho ao uso normal.",
         "made": "Criado aqui durante a importação",
         "madeText": "Estes registros não vieram do pacote. Eles são mantidos.",
-        "gaps": "O que não foi transferido",
+        "gaps": "O que não foi transferido como era",
         "acceptedBy": "Aceito por {{name}} em {{date}}.",
         "counts": "O que foi importado",
         "kept": "Mantido de antes da importação"
       },
       "finished": {
-        "partial": "Este espaço de trabalho foi importado em parte. O que ficou para trás está listado abaixo.",
-        "complete": "Tudo o que havia no espaço de trabalho exportado foi importado.",
+        "partial": "Este espaço de trabalho foi importado em parte. O que ficou para trás ou chegou alterado está listado abaixo.",
+        "complete": "Tudo o que havia no espaço de trabalho exportado foi importado. O que ainda está desativado está listado em “O que fazer a seguir”.",
         "confirmedBy": "Confirmado por {{name}} em {{date}}."
       },
       "startDialog": {
@@ -4012,6 +4019,7 @@
       },
       "gaps": {
         "money": "Faturamento e dinheiro: verifique isto antes de enviar a próxima fatura",
+        "changed": "Chega cancelado ou desativado: configure novamente antes que alguém dependa disso",
         "files": "Arquivos",
         "records": "Outros registros e detalhes",
         "unknown": "Também declarado pelo pacote, em suas próprias palavras"
@@ -4045,7 +4053,9 @@
         "usersElsewhere": "Primeiro desative estas pessoas no outro espaço de trabalho: {{names}}.",
         "integrations": "Conecte novamente e-mail, calendário e outras integrações",
         "workflows": "Revise os fluxos de trabalho importados e retome os de que você precisa",
-        "billing": "Verifique o faturamento e ative novamente o faturamento automático de cada cliente"
+        "billing": "Verifique o faturamento e ative novamente o faturamento automático de cada cliente",
+        "schedule": "Planeje novamente as próximas entradas do calendário, agendamentos e reuniões",
+        "rules": "Ative as regras de listas de verificação, de manutenção de ativos e de períodos de que você precisa"
       },
       "banner": {
         "message": "Dados de outro espaço de trabalho estão sendo importados aqui. Até que um administrador confirme, não crie nem altere registros. E-mails, tarefas agendadas, chaves de API e webhooks estão desativados.",
@@ -4081,6 +4091,7 @@
         "NOT_FRESH": "Registros foram criados neste espaço de trabalho desde a revisão. Eles estão listados abaixo.",
         "NOT_READY": "A importação avançou nesse meio-tempo. O estado atual é mostrado abaixo.",
         "NOT_RECONCILED": "Os registros importados não correspondem mais ao pacote, portanto a importação não pode ser confirmada. Desfaça as alterações feitas nos registros importados e confirme novamente.",
+        "firstDifference": "A primeira diferença: {{record}}.",
         "FAILED": "Algo deu errado. Verifique o estado mostrado abaixo e tente novamente."
       },
       "stages": {
