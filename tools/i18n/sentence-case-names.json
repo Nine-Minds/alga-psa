@@ -139,6 +139,7 @@
       "surveys.settings.templateForm.placeholders.ratingLabels": "*"
     },
     "features/projects": {
+      "import.noStatusSpecified": ["No Status Specified"],
       "billing.schedule.productsMovedToHold": ["On"],
       "materials.productsMovedToHoldOnClose": ["On"],
       "quickAddStatus.namePlaceholder": ["Done", "Review"],
@@ -178,6 +179,7 @@
       "taxSettingsForm.taxSourceHelp": ["Billing"]
     },
     "msp/contacts": {
+      "contactDetailsEdit.fields.rolePlaceholder": ["Developer"],
       "contactPortalTab.portalAdmin.helper": ["Client Admin", "Client User"],
       "contactPortalTab.toast.errors.noDefaultClient": ["General"],
       "csvTemplate.*": "*",

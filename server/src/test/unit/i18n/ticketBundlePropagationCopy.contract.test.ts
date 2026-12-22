@@ -43,8 +43,8 @@ describe('ticket bundle status propagation copy contract', () => {
       },
       'details.bundle.childrenDescription': {
         value: english.details.bundle.childrenDescription,
-        syncLead: /In Sync Updates mode, closing or reopening/,
-        offLead: /In Link Only mode, children manage/,
+        syncLead: /In Sync updates mode, closing or reopening/,
+        offLead: /In Link only mode, children manage/,
       },
     };
 

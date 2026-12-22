@@ -556,7 +556,7 @@
       "fullName": "Full name",
       "email": "Email",
       "role": "Role",
-      "rolePlaceholder": "e.g., Manager, developer, etc.",
+      "rolePlaceholder": "e.g., Manager, Developer, etc.",
       "phoneNumbers": "Phone numbers:",
       "inboundTicketDestinationOverride": "Inbound ticket destination override:",
       "inboundTicketDestinationHelp": "Precedence: Contact override -> Client destination -> Provider default.",

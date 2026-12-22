@@ -387,17 +387,17 @@ describe('/msp/tickets/[id] i18n integration', () => {
     expect(screen.getByText('Kontakt')).toBeInTheDocument();
     expect(screen.getByText('Es wurden noch keine Beobachter hinzugefügt.')).toBeInTheDocument();
 
-    expect(screen.queryByText('Discard Changes')).not.toBeInTheDocument();
+    expect(screen.queryByText('Discard changes')).not.toBeInTheDocument();
     expect(screen.queryByText('Description')).not.toBeInTheDocument();
     expect(screen.queryByText('Impact')).not.toBeInTheDocument();
-    expect(screen.queryByText('Time Entry')).not.toBeInTheDocument();
-    expect(screen.queryByText('Contact Info')).not.toBeInTheDocument();
-    expect(screen.queryByText('Additional Agents')).not.toBeInTheDocument();
+    expect(screen.queryByText('Time entry')).not.toBeInTheDocument();
+    expect(screen.queryByText('Contact info')).not.toBeInTheDocument();
+    expect(screen.queryByText('Additional agents')).not.toBeInTheDocument();
     expect(screen.queryByText('Remove team assignment')).not.toBeInTheDocument();
     expect(screen.queryByText('Materials')).not.toBeInTheDocument();
-    expect(screen.queryByText('Add Material')).not.toBeInTheDocument();
+    expect(screen.queryByText('Add material')).not.toBeInTheDocument();
     expect(screen.queryByText('No materials added to this ticket.')).not.toBeInTheDocument();
-    expect(screen.queryByText('Watch List')).not.toBeInTheDocument();
+    expect(screen.queryByText('Watch list')).not.toBeInTheDocument();
     expect(screen.queryByText('No watchers added.')).not.toBeInTheDocument();
   });
 });

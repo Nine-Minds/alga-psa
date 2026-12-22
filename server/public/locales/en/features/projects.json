@@ -726,7 +726,7 @@
     "resolveStatusesTitle": "Resolve unmatched statuses",
     "statusResolutionIntro": "The following statuses from your CSV don't match any existing project statuses. Choose how to handle each one:",
     "mapToExistingStatus": "Map to existing:",
-    "noStatusSpecified": "Use \"No status specified\" column (will be created if needed)",
+    "noStatusSpecified": "Use \"No Status Specified\" column (will be created if needed)",
     "createNewStatus": "Create new status column \"{{statusName}}\"",
     "mapAgentRequiredError": "Please select a target user for all \"Map to existing user\" resolutions before proceeding.",
     "mapStatusRequiredError": "Please select a target status for all \"Map to existing\" resolutions before importing.",

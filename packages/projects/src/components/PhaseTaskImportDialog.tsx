@@ -1586,7 +1586,7 @@ const PhaseTaskImportDialog: React.FC<PhaseTaskImportDialogProps> = ({
                           className="text-primary-500"
                         />
                         <span className="text-sm">
-                          {importT('noStatusSpecified', 'Use "No status specified" column (will be created if needed)')}
+                          {importT('noStatusSpecified', 'Use "No Status Specified" column (will be created if needed)')}
                         </span>
                       </label>
 

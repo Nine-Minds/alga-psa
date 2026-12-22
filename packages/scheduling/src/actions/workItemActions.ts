@@ -899,7 +899,7 @@ export const createWorkItem = withAuth(async (
 
     // Create schedule entry with current user assigned
     const scheduleEntry = await ScheduleEntry.create(db, tenant, {
-      title: item.title || 'Ad-hoc entry',
+      title: item.title || 'Ad-hoc Entry',
       notes: item.description,
       scheduled_start: item.startTime,
       scheduled_end: item.endTime,
@@ -913,7 +913,7 @@ export const createWorkItem = withAuth(async (
     });
 
     // For ad-hoc entries, use title as name if provided, otherwise use a default name
-    const name = item.title || 'Ad-hoc entry';
+    const name = item.title || 'Ad-hoc Entry';
 
     return {
       work_item_id: scheduleEntry.entry_id,

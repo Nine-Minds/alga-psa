@@ -1236,7 +1236,7 @@ async function recordChildAssigneeChanges(
 }
 
 function propagationDisplayName(user: BundlePropagationUser): string {
-  return `${user.first_name || ''} ${user.last_name || ''}`.trim() || user.username || 'Unknown User';
+  return `${user.first_name || ''} ${user.last_name || ''}`.trim() || user.username || 'Unknown user';
 }
 
 async function readStatusIsClosed(

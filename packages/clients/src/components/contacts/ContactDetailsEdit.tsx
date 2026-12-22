@@ -419,7 +419,7 @@ const ContactDetailsEdit: React.FC<ContactDetailsEditProps> = ({
               value={contact.role || ''} 
               onChange={(value) => handleInputChange('role', value)} 
               placeholder={t('contactDetailsEdit.fields.rolePlaceholder', {
-                defaultValue: 'e.g., Manager, developer, etc.'
+                defaultValue: 'e.g., Manager, Developer, etc.'
               })}
             />
             <tr>

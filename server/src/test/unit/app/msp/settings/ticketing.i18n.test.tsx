@@ -309,15 +309,15 @@ describe('/msp/settings ticketing i18n integration', () => {
     expect(screen.getByText('In separater Spalte anzeigen')).toBeInTheDocument();
 
     expect(screen.queryByText('Categories')).not.toBeInTheDocument();
-    expect(screen.queryByText('All Boards')).not.toBeInTheDocument();
+    expect(screen.queryByText('All boards')).not.toBeInTheDocument();
     expect(screen.queryByText('Order')).not.toBeInTheDocument();
     expect(screen.queryByText('Actions')).not.toBeInTheDocument();
-    expect(screen.queryByText('Response State Tracking')).not.toBeInTheDocument();
-    expect(screen.queryByText('Ticket Display Preferences')).not.toBeInTheDocument();
-    expect(screen.queryByText('Date/Time Format')).not.toBeInTheDocument();
-    expect(screen.queryByText('Ticket List Columns')).not.toBeInTheDocument();
-    expect(screen.queryByText('Show Tags')).not.toBeInTheDocument();
-    expect(screen.queryByText('Display under Title')).not.toBeInTheDocument();
+    expect(screen.queryByText('Response state tracking')).not.toBeInTheDocument();
+    expect(screen.queryByText('Ticket display preferences')).not.toBeInTheDocument();
+    expect(screen.queryByText('Date/time format')).not.toBeInTheDocument();
+    expect(screen.queryByText('Ticket list columns')).not.toBeInTheDocument();
+    expect(screen.queryByText('Show tags')).not.toBeInTheDocument();
+    expect(screen.queryByText('Display under title')).not.toBeInTheDocument();
     expect(screen.queryByText('Display in separate column')).not.toBeInTheDocument();
   });
 

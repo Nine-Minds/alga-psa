@@ -406,13 +406,13 @@ describe('/msp/tickets i18n integration', () => {
     expect(screen.getByText('__EN Category Filter__')).toBeInTheDocument();
     expect(screen.getByText('__EN Reset__')).toBeInTheDocument();
 
-    expect(screen.queryByText('Ticketing Dashboard')).not.toBeInTheDocument();
-    expect(screen.queryByText('Add Ticket')).not.toBeInTheDocument();
-    expect(screen.queryByText('All Assignees')).not.toBeInTheDocument();
-    expect(screen.queryByText('Select Status')).not.toBeInTheDocument();
-    expect(screen.queryByText('Response State')).not.toBeInTheDocument();
-    expect(screen.queryByText('All Priorities')).not.toBeInTheDocument();
-    expect(screen.queryByText('Due Date')).not.toBeInTheDocument();
+    expect(screen.queryByText('Ticketing dashboard')).not.toBeInTheDocument();
+    expect(screen.queryByText('Add ticket')).not.toBeInTheDocument();
+    expect(screen.queryByText('All assignees')).not.toBeInTheDocument();
+    expect(screen.queryByText('Select status')).not.toBeInTheDocument();
+    expect(screen.queryByText('Response state')).not.toBeInTheDocument();
+    expect(screen.queryByText('All priorities')).not.toBeInTheDocument();
+    expect(screen.queryByText('Due date')).not.toBeInTheDocument();
     expect(screen.queryByText('Filter by category')).not.toBeInTheDocument();
     expect(screen.queryByText('Reset')).not.toBeInTheDocument();
   });
@@ -430,13 +430,13 @@ describe('/msp/tickets i18n integration', () => {
     expect(screen.getByText('Nach Kategorie filtern')).toBeInTheDocument();
     expect(screen.getByText('Zurücksetzen')).toBeInTheDocument();
 
-    expect(screen.queryByText('Ticketing Dashboard')).not.toBeInTheDocument();
-    expect(screen.queryByText('Add Ticket')).not.toBeInTheDocument();
-    expect(screen.queryByText('All Assignees')).not.toBeInTheDocument();
-    expect(screen.queryByText('Select Status')).not.toBeInTheDocument();
-    expect(screen.queryByText('Response State')).not.toBeInTheDocument();
-    expect(screen.queryByText('All Priorities')).not.toBeInTheDocument();
-    expect(screen.queryByText('Due Date')).not.toBeInTheDocument();
+    expect(screen.queryByText('Ticketing dashboard')).not.toBeInTheDocument();
+    expect(screen.queryByText('Add ticket')).not.toBeInTheDocument();
+    expect(screen.queryByText('All assignees')).not.toBeInTheDocument();
+    expect(screen.queryByText('Select status')).not.toBeInTheDocument();
+    expect(screen.queryByText('Response state')).not.toBeInTheDocument();
+    expect(screen.queryByText('All priorities')).not.toBeInTheDocument();
+    expect(screen.queryByText('Due date')).not.toBeInTheDocument();
     expect(screen.queryByText('Filter by category')).not.toBeInTheDocument();
     expect(screen.queryByText('Reset')).not.toBeInTheDocument();
   });
@@ -462,21 +462,21 @@ describe('/msp/tickets i18n integration', () => {
     expect(screen.getByText('Erstellen')).toBeInTheDocument();
     expect(screen.getByText('Erstellen + Ticket anzeigen')).toBeInTheDocument();
 
-    expect(screen.queryByText('Quick Add Ticket')).not.toBeInTheDocument();
-    expect(screen.queryByText('Ticket Title *')).not.toBeInTheDocument();
-    expect(screen.queryByText('Select Client *')).not.toBeInTheDocument();
+    expect(screen.queryByText('Quick add ticket')).not.toBeInTheDocument();
+    expect(screen.queryByText('Ticket title *')).not.toBeInTheDocument();
+    expect(screen.queryByText('Select client *')).not.toBeInTheDocument();
     expect(screen.queryByText('Select contact')).not.toBeInTheDocument();
     expect(screen.queryByText('Select location')).not.toBeInTheDocument();
-    expect(screen.queryByText('Select Board *')).not.toBeInTheDocument();
-    expect(screen.queryByText('Assigned To')).not.toBeInTheDocument();
-    expect(screen.queryByText('Additional Agents')).not.toBeInTheDocument();
+    expect(screen.queryByText('Select board *')).not.toBeInTheDocument();
+    expect(screen.queryByText('Assigned to')).not.toBeInTheDocument();
+    expect(screen.queryByText('Additional agents')).not.toBeInTheDocument();
     expect(screen.queryByText('Select category')).not.toBeInTheDocument();
-    expect(screen.queryByText('Select Status *')).not.toBeInTheDocument();
-    expect(screen.queryByText('Select Priority *')).not.toBeInTheDocument();
+    expect(screen.queryByText('Select status *')).not.toBeInTheDocument();
+    expect(screen.queryByText('Select priority *')).not.toBeInTheDocument();
     expect(screen.queryByText('Select date')).not.toBeInTheDocument();
     expect(screen.queryByText('Cancel')).not.toBeInTheDocument();
     expect(screen.queryByText('Create')).not.toBeInTheDocument();
-    expect(screen.queryByText('Create + View Ticket')).not.toBeInTheDocument();
+    expect(screen.queryByText('Create + View ticket')).not.toBeInTheDocument();
   });
 
   it('T107: /msp/tickets renders bulk move/delete dialog and success-copy in de with count interpolation', async () => {
@@ -491,12 +491,12 @@ describe('/msp/tickets i18n integration', () => {
     ).toBeInTheDocument();
     expect(screen.getByText('2 Tickets gelöscht')).toBeInTheDocument();
 
-    expect(screen.queryByText('Move Selected Tickets')).not.toBeInTheDocument();
+    expect(screen.queryByText('Move selected tickets')).not.toBeInTheDocument();
     expect(screen.queryByText('Move 2 tickets')).not.toBeInTheDocument();
     expect(screen.queryByText('2 tickets moved')).not.toBeInTheDocument();
-    expect(screen.queryByText('Delete Selected Tickets')).not.toBeInTheDocument();
+    expect(screen.queryByText('Delete selected tickets')).not.toBeInTheDocument();
     expect(
-      screen.queryByText('Are you sure you want to delete these 2 tickets? This action cannot be undone.')
+      screen.queryByText('Are you sure you want to delete these 2 tickets? this action cannot be undone.')
     ).not.toBeInTheDocument();
     expect(screen.queryByText('2 tickets deleted')).not.toBeInTheDocument();
   });
