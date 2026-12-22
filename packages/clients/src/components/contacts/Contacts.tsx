@@ -83,38 +83,6 @@ const ContactQuickView = lazy(() => import('./bento/ContactQuickView'));
 const ClientQuickView = lazy(() => import('../clients/ClientQuickView'));
 
 /**
- * Folds contacts returned by a CSV import into the list: a contact the import
- * updated is merged over its existing row in place, and only contacts with new
- * ids are appended.
- *
- * The import returns bare contact rows, without the list-only fields
- * `getAllContacts` adds (`avatarUrl`, `client_name`). Merging rather than
- * replacing keeps the existing avatar. The import dialog adds resolved client
- * names so re-assigned and new contacts stay searchable by client.
- */
-function mergeContactsById(
-  current: IContact[],
-  imported: IContact[],
-): IContact[] {
-  const importedById = new Map(imported.map((contact) => [contact.contact_name_id, contact]));
-  const merged = current.map((contact) => {
-    const replacement = importedById.get(contact.contact_name_id);
-    if (!replacement) return contact;
-    importedById.delete(contact.contact_name_id);
-    const sameClient = contact.client_id === replacement.client_id;
-    return {
-      ...contact,
-      ...replacement,
-      client_name: replacement.client_id
-        ? replacement.client_name ?? (sameClient ? contact.client_name : null)
-        : null,
-      client_logo_url: sameClient ? contact.client_logo_url : null,
-    };
-  });
-  return [...merged, ...importedById.values()];
-}
-
-/**
  * The clients saved views may name when the list opens. Only the opening view's clients were checked
  * on the server; the rest count as known until the list has looked them up.
  */
@@ -508,10 +476,8 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage, clien
     }
   };
 
-  const handleImportComplete = (importedContacts: IContact[]) => {
-    if (paginated) setRefreshKey((previous) => previous + 1);
-    else setContacts(prev => mergeContactsById(prev, importedContacts));
-    setIsImportDialogOpen(false);
+  const handleImportComplete = () => {
+    setRefreshKey((previous) => previous + 1);
     tagChoices.invalidate();
   };
 

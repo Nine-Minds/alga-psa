@@ -159,11 +159,17 @@ export async function listMigrationJobs(): Promise<MigrationJobSummary[]> {
 
   // Price book import jobs live in Billing settings → Price books, and records imports in the screen they were
   // started from; neither is listed in this workspace.
-  let jobs = await db.table('migration_jobs').whereNull('price_book_id').whereNull('records_import').orderBy('created_at', 'desc').limit(100);
+  const hasRecordsImports = await knex.schema.hasColumn('migration_jobs', 'records_import');
+  const newest = () => {
+    const ordinary = db.table('migration_jobs').whereNull('price_book_id');
+    if (hasRecordsImports) ordinary.whereNull('records_import');
+    return ordinary.orderBy('created_at', 'desc').limit(100);
+  };
+  let jobs = await newest();
   for (const job of jobs.filter(row => ['queued', 'applying'].includes(row.state) && row.job_id)) {
     await reconcileMigrationRunnerFailure(knex, tenant, job.migration_job_id);
   }
-  jobs = await db.table('migration_jobs').whereNull('price_book_id').whereNull('records_import').orderBy('created_at', 'desc').limit(100);
+  jobs = await newest();
   const entities = await db
     .table('migration_job_entities')
     .whereIn(
