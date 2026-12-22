@@ -41,6 +41,84 @@
  */
 
 const KEY = 'msp_admin';
+const INDEX_NAME = 'roles_system_role_key_unique';
+
+// knex `??` splits on dots, so schema-qualified names are quoted by hand.
+const quoteIdent = (s) => '"' + String(s).replace(/"/g, '""') + '"';
+const qualified = (schema) => quoteIdent(schema) + '.' + quoteIdent(INDEX_NAME);
+
+const RELKINDS = {
+  r: 'table', i: 'index', S: 'sequence', v: 'view', m: 'materialized view',
+  c: 'composite type', f: 'foreign table', p: 'partitioned table', I: 'partitioned index',
+};
+
+// Looks up any relation named roles_system_role_key_unique in the namespace of roles (resolved with
+// to_regclass('roles'), i.e. through the session search_path like the unqualified CREATE INDEX
+// ... ON roles). Returns null when there is none. For an index, key columns come from
+// pg_index.indkey (positions <= indnkeyatts only, so INCLUDE and expression columns, whose attnum
+// is 0, never match); the predicate is the canonical pg_get_expr output.
+async function readIndexState(knex) {
+  const res = await knex.raw(`
+    SELECT n.nspname AS schema_name, c.relkind, tc.relname AS table_name,
+      (i.indrelid IS NOT NULL AND i.indrelid = to_regclass('roles')::oid) AS on_roles,
+      i.indisvalid, i.indisready, i.indisunique, i.indnkeyatts, i.indnatts,
+      pg_get_expr(i.indpred, i.indrelid) AS pred,
+      (SELECT array_agg(a.attname::text ORDER BY k.ord)
+         FROM unnest(i.indkey::int2[]) WITH ORDINALITY AS k(attnum, ord)
+         LEFT JOIN pg_attribute a ON a.attrelid = i.indrelid AND a.attnum = k.attnum
+        WHERE k.ord <= i.indnkeyatts) AS key_cols,
+      -- default operator class and column-default collation for every key column
+      COALESCE((SELECT bool_and(oc.opcdefault)
+         FROM unnest(i.indclass::oid[]) WITH ORDINALITY AS c2(oid, ord)
+         JOIN pg_opclass oc ON oc.oid = c2.oid
+        WHERE c2.ord <= i.indnkeyatts), false) AS default_opclasses,
+      COALESCE((SELECT bool_and(co.oid = 0 OR co.oid = a.attcollation)
+         FROM unnest(i.indcollation::oid[]) WITH ORDINALITY AS co(oid, ord)
+         JOIN unnest(i.indkey::int2[]) WITH ORDINALITY AS k(attnum, ord) ON k.ord = co.ord
+         JOIN pg_attribute a ON a.attrelid = i.indrelid AND a.attnum = k.attnum
+        WHERE co.ord <= i.indnkeyatts), false) AS default_collations,
+      -- no DESC / NULLS FIRST on key columns
+      COALESCE((SELECT bool_and(o.v = 0)
+         FROM unnest(i.indoption::int2[]) WITH ORDINALITY AS o(v, ord)
+        WHERE o.ord <= i.indnkeyatts), false) AS default_options
+    FROM pg_class c
+    JOIN pg_namespace n ON n.oid = c.relnamespace
+    LEFT JOIN pg_index i ON i.indexrelid = c.oid
+    LEFT JOIN pg_class tc ON tc.oid = i.indrelid
+    WHERE c.relname = '${INDEX_NAME}'
+      AND c.relnamespace = (SELECT relnamespace FROM pg_class WHERE oid = to_regclass('roles'))
+  `);
+  return res.rows.length > 0 ? res.rows[0] : null;
+}
+
+function indexMatches(idx) {
+  const keyCols = Array.isArray(idx.key_cols) ? idx.key_cols : [];
+  return Boolean(
+    idx.indisvalid &&
+    idx.indisready &&
+    idx.indisunique &&
+    Number(idx.indnkeyatts) === 2 &&
+    Number(idx.indnatts) === 2 &&
+    keyCols.length === 2 &&
+    keyCols[0] === 'tenant' &&
+    keyCols[1] === 'system_role_key' &&
+    idx.pred === '(system_role_key IS NOT NULL)' &&
+    idx.default_opclasses === true &&
+    idx.default_collations === true &&
+    idx.default_options === true
+  );
+}
+
+function conflictError(row) {
+  const kind = RELKINDS[row.relkind] || `relkind '${row.relkind}'`;
+  const onTable = row.relkind === 'i' && row.table_name
+    ? ` on table ${quoteIdent(row.schema_name)}.${quoteIdent(row.table_name)}`
+    : '';
+  return new Error(
+    `[system-role-key] ${qualified(row.schema_name)} already exists as a ${kind}${onTable}, not an index on roles. ` +
+    'Rename or drop it and re-run the migration.'
+  );
+}
 
 exports.up = async function up(knex) {
   await knex.raw('ALTER TABLE roles ADD COLUMN IF NOT EXISTS system_role_key text NULL');
@@ -84,64 +162,34 @@ exports.up = async function up(knex) {
   }
   console.log(`[system-role-key] marked ${picks.rows.length} tenants' MSP Admin role`);
 
-  // Exact catalog check. The table is resolved with to_regclass('roles'), i.e. through the
-  // session search_path exactly like the unqualified CREATE INDEX ... ON roles below.
-  // Key columns come from pg_index.indkey (positions <= indnkeyatts only, so INCLUDE columns and
-  // expression columns, whose attnum is 0, never match); the predicate is the canonical
-  // pg_get_expr output.
-  const state = await knex.raw(`
-    SELECT n.nspname AS schema_name,
-      i.indisvalid, i.indisready, i.indisunique, i.indnkeyatts, i.indnatts,
-      pg_get_expr(i.indpred, i.indrelid) AS pred,
-      (SELECT array_agg(a.attname::text ORDER BY k.ord)
-         FROM unnest(i.indkey::int2[]) WITH ORDINALITY AS k(attnum, ord)
-         LEFT JOIN pg_attribute a ON a.attrelid = i.indrelid AND a.attnum = k.attnum
-        WHERE k.ord <= i.indnkeyatts) AS key_cols,
-      -- default operator class and column-default collation for every key column
-      COALESCE((SELECT bool_and(oc.opcdefault)
-         FROM unnest(i.indclass::oid[]) WITH ORDINALITY AS c(oid, ord)
-         JOIN pg_opclass oc ON oc.oid = c.oid
-        WHERE c.ord <= i.indnkeyatts), false) AS default_opclasses,
-      COALESCE((SELECT bool_and(co.oid = 0 OR co.oid = a.attcollation)
-         FROM unnest(i.indcollation::oid[]) WITH ORDINALITY AS co(oid, ord)
-         JOIN unnest(i.indkey::int2[]) WITH ORDINALITY AS k(attnum, ord) ON k.ord = co.ord
-         JOIN pg_attribute a ON a.attrelid = i.indrelid AND a.attnum = k.attnum
-        WHERE co.ord <= i.indnkeyatts), false) AS default_collations
-    FROM pg_class tc
-    JOIN pg_namespace n ON n.oid = tc.relnamespace
-    JOIN pg_index i ON i.indrelid = tc.oid
-    JOIN pg_class ic ON ic.oid = i.indexrelid
-      AND ic.relname = 'roles_system_role_key_unique'
-      AND ic.relnamespace = tc.relnamespace
-    WHERE tc.oid = to_regclass('roles')
-  `);
-  if (state.rows.length > 0) {
-    const idx = state.rows[0];
-    const keyCols = Array.isArray(idx.key_cols) ? idx.key_cols : [];
-    const matches =
-      idx.indisvalid &&
-      idx.indisready &&
-      idx.indisunique &&
-      Number(idx.indnkeyatts) === 2 &&
-      Number(idx.indnatts) === 2 &&
-      keyCols.length === 2 &&
-      keyCols[0] === 'tenant' &&
-      keyCols[1] === 'system_role_key' &&
-      idx.pred === '(system_role_key IS NOT NULL)' &&
-      idx.default_opclasses === true &&
-      idx.default_collations === true;
-    if (matches) {
+  const before = await readIndexState(knex);
+  if (before) {
+    if (!before.on_roles) throw conflictError(before);
+    if (indexMatches(before)) {
       console.log('[system-role-key] roles_system_role_key_unique already valid; skipping CREATE INDEX');
       return;
     }
     console.warn('[system-role-key] dropping invalid or mismatched roles_system_role_key_unique');
-    await knex.raw('DROP INDEX CONCURRENTLY IF EXISTS ??.??', [idx.schema_name, 'roles_system_role_key_unique']);
+    await knex.raw(`DROP INDEX CONCURRENTLY IF EXISTS ${qualified(before.schema_name)}`);
   }
 
   await knex.raw(`
     CREATE UNIQUE INDEX CONCURRENTLY IF NOT EXISTS roles_system_role_key_unique
     ON roles (tenant, system_role_key) WHERE system_role_key IS NOT NULL
   `);
+
+  // Citus can leave the index missing or INVALID after a skipped/failed create; fail loudly.
+  const after = await readIndexState(knex);
+  if (!after) {
+    throw new Error('[system-role-key] roles_system_role_key_unique is missing after CREATE INDEX');
+  }
+  if (!after.on_roles) throw conflictError(after);
+  if (!indexMatches(after)) {
+    throw new Error(
+      `[system-role-key] ${qualified(after.schema_name)} is not valid, ready, unique and the expected shape after CREATE INDEX ` +
+      `(valid=${after.indisvalid}, ready=${after.indisready}, unique=${after.indisunique}, keys=${JSON.stringify(after.key_cols)}, predicate=${after.pred})`
+    );
+  }
 };
 
 exports.down = async function down(knex) {

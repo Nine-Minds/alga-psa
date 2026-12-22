@@ -228,38 +228,79 @@ describe('roles.system_role_key migration (real Postgres)', () => {
     expect(after[0].oid).not.toBe(lookalike[0].oid);
   });
 
-  it('rebuilds a mismatched index in a quoted schema resolved via search_path', async (ctx) => {
+  it.each(['tenant data', 'tenant.data'])('rebuilds a mismatched index in quoted schema %j resolved via search_path', async (schemaName, ctx) => {
     if (!available) return ctx.skip();
-    await db.raw('CREATE SCHEMA "tenant data"');
+    const qs = `"${schemaName}"`;
+    await db.raw(`CREATE SCHEMA ${qs}`);
     try {
-      await db.raw(`CREATE TABLE "tenant data".roles (
+      await db.raw(`CREATE TABLE ${qs}.roles (
         tenant uuid NOT NULL, role_id uuid NOT NULL, role_name text NOT NULL,
         msp boolean NOT NULL DEFAULT true, client boolean NOT NULL DEFAULT false,
         created_at timestamptz DEFAULT now(), PRIMARY KEY (tenant, role_id))`);
-      await db.raw(`CREATE TABLE "tenant data".role_permissions (
+      await db.raw(`CREATE TABLE ${qs}.role_permissions (
         tenant uuid NOT NULL, role_id uuid NOT NULL, permission_id uuid NOT NULL,
         PRIMARY KEY (tenant, role_id, permission_id))`);
-      await db.raw('ALTER TABLE "tenant data".roles ADD COLUMN system_role_key text');
+      await db.raw(`ALTER TABLE ${qs}.roles ADD COLUMN system_role_key text`);
       await db.raw(
-        `CREATE UNIQUE INDEX ${IDX} ON "tenant data".roles (role_id) INCLUDE (tenant, system_role_key) WHERE system_role_key IS NOT NULL`
+        `CREATE UNIQUE INDEX ${IDX} ON ${qs}.roles (role_id) INCLUDE (tenant, system_role_key) WHERE system_role_key IS NOT NULL`
       );
       const publicBefore = await indexShape(db);
       const scoped = knexFactory({
         ...conn(SCRATCH),
-        pool: { min: 0, max: 1, afterCreate: (c: any, done: any) => c.query('SET search_path = "tenant data"', (e: any) => done(e, c)) },
+        pool: { min: 0, max: 1, afterCreate: (c: any, done: any) => c.query(`SET search_path = ${qs}`, (e: any) => done(e, c)) },
       });
       try {
         const recorded = await recordOn(scoped);
         expect(hasDrop(recorded)).toBe(true);
         expect(hasCreate(recorded)).toBe(true);
+        expect(recorded.some((q) => q.includes(`${qs}."${IDX}"`))).toBe(true);
       } finally {
         await scoped.destroy();
       }
-      expectProperIndex(await indexShape(db, 'tenant data'));
+      expectProperIndex(await indexShape(db, schemaName));
       // the other schema's index is untouched
       expect(await indexShape(db)).toEqual(publicBefore);
     } finally {
-      await db.raw('DROP SCHEMA "tenant data" CASCADE');
+      await db.raw(`DROP SCHEMA ${qs} CASCADE`);
     }
+  });
+
+  describe('same-name relation that is not an index on roles', () => {
+    // Drops whatever currently holds the index name, whatever its kind, plus the scratch table.
+    const clearName = async () => {
+      await db.raw('DROP TABLE IF EXISTS other_t');
+      const kind = (await db.raw(`SELECT relkind FROM pg_class WHERE relname = '${IDX}' AND relnamespace = 'public'::regnamespace`)).rows[0]?.relkind;
+      if (kind === 'i') await db.raw(`DROP INDEX ${IDX}`);
+      else if (kind === 'r') await db.raw(`DROP TABLE ${IDX}`);
+      else if (kind === 'S') await db.raw(`DROP SEQUENCE ${IDX}`);
+    };
+    const conflictCases: Array<[string, string, string]> = [
+      ['an index on a different table', 'CREATE TABLE other_t (a int); CREATE UNIQUE INDEX roles_system_role_key_unique ON other_t (a)', 'index on table "public"."other_t"'],
+      ['a table', 'CREATE TABLE roles_system_role_key_unique (a int)', 'table'],
+      ['a sequence', 'CREATE SEQUENCE roles_system_role_key_unique', 'sequence'],
+    ];
+    it.each(conflictCases)('rejects %s without dropping it', async (_label, setup, expected, ctx) => {
+      if (!available) return ctx.skip();
+      await clearName();
+      await migration.up(db);
+      await clearName();
+      try {
+        await db.raw(setup);
+        const objBefore = (await db.raw(`SELECT oid::text, relkind FROM pg_class WHERE relname = '${IDX}'`)).rows;
+        expect(objBefore).toHaveLength(1);
+        await expect(migration.up(db)).rejects.toThrow(`"public"."${IDX}"`);
+        await expect(migration.up(db)).rejects.toThrow(expected);
+        // nothing was dropped and no index was added to roles
+        expect((await db.raw(`SELECT oid::text, relkind FROM pg_class WHERE relname = '${IDX}'`)).rows).toEqual(objBefore);
+        expect(
+          (await db.raw(`SELECT 1 FROM pg_index WHERE indrelid = 'roles'::regclass AND indexrelid = ?::regclass`, [`public.${IDX}`])).rows
+        ).toHaveLength(0);
+      } finally {
+        await clearName();
+      }
+      // recovers once the conflict is gone
+      await migration.up(db);
+      expectProperIndex(await indexShape(db));
+    });
   });
 });
