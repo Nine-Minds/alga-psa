@@ -40,7 +40,8 @@
     "sessionDetails": "Session Details (for support)",
     "sessionId": "Session ID:",
     "goToAccountManagement": "Go to Account Management",
-    "enterpriseOnly": "This feature is available in Pro only."
+    "enterpriseOnly": "This feature is available in Pro only.",
+    "backToUsers": "Back to Users"
   },
   "subscriptionForm": {
     "title": "Manage License Subscription",
@@ -956,7 +957,6 @@
       "due": "Due",
       "unassigned": "Not assigned",
       "projectHeading": "Shared project tasks",
-      "back": "Back to Shared Tasks",
       "projectNotFound": "This project is not available. It may no longer be shared with you.",
       "search": "Search shared projects",
       "searchSubmit": "Search",
@@ -1331,11 +1331,14 @@
       "label": "Who needs a seat?",
       "answer": "Only your clients' technicians. People who just submit tickets are free, and your own technicians are covered by your AlgaPSA licences."
     },
-    "backToOverview": "Co-managed IT",
     "trialSeatsNote": "Your free-trial seat is extra and not counted here."
   },
   "common": {
     "cancel": "Cancel",
     "save": "Save"
+  },
+  "billingErrors": {
+    "customerUnverified": "We could not verify the billing account for this workspace, so billing changes are paused. Trying again will not help: our support team needs to verify and link the account.",
+    "contactSupport": "Contact Nine Minds support"
   }
 }

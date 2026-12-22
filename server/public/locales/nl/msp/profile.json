@@ -552,6 +552,19 @@
           "source": "Bron",
           "acceptance_state": "Acceptatiestatus",
           "note": "Notitie",
+          "requested_by_user_id": "Aangevraagd door gebruikers-ID",
+          "requested_at": "Aangevraagd op",
+          "approved_by_user_id": "Goedgekeurd door gebruikers-ID",
+          "approved_at": "Goedgekeurd op",
+          "rejected_by_user_id": "Afgewezen door gebruikers-ID",
+          "rejected_at": "Afgewezen op",
+          "rejection_note": "Afwijzingsnotitie",
+          "checkin_requested_by_user_id": "Inname aangevraagd door gebruikers-ID",
+          "checkin_requested_at": "Inname aangevraagd op",
+          "method": "Beslissingsmethode",
+          "signer_name": "Naam ondertekenaar",
+          "accepted_at": "Geaccepteerd op",
+          "declined_at": "Geweigerd op",
           "transfer": "Overdracht",
           "previous_checkout_id": "Vorige uitgifte-ID",
           "purchase_cost": "Aankoopprijs",
@@ -617,8 +630,7 @@
         "rotateSecret": "Geheim roteren",
         "rotating": "Roteren…",
         "retryFailed": "Mislukte leveringen opnieuw proberen",
-        "retryingFailed": "Opnieuw proberen…",
-        "back": "Terug naar webhooks"
+        "retryingFailed": "Opnieuw proberen…"
       },
       "deliveries": {
         "title": "Afleverhistorie",
@@ -836,7 +848,6 @@
   },
   "platformUpdates": {
     "detail": {
-      "back": "Terug",
       "labels": {
         "info": "Info",
         "warning": "Waarschuwing",

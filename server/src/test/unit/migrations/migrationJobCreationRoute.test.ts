@@ -101,11 +101,11 @@ function post(body: unknown): Request {
 }
 
 async function connectWiseSet(): Promise<string[]> {
-  const { CONNECTWISE_EXPORT_FILES } = await import('@alga-psa/jobs/lib/migrations/connectWiseUpload');
-  CONNECTWISE_EXPORT_FILES.forEach((name, index) => {
+  const { CONNECTWISE_REQUIRED_FILES } = await import('@alga-psa/jobs/lib/migrations/connectWiseUpload');
+  CONNECTWISE_REQUIRED_FILES.forEach((name, index) => {
     hoisted.sessions.set(FILE_IDS[index], { file_id: FILE_IDS[index], file_name: name, declared_size: 2048 });
   });
-  return FILE_IDS.slice(0, CONNECTWISE_EXPORT_FILES.length);
+  return FILE_IDS.slice(0, CONNECTWISE_REQUIRED_FILES.length);
 }
 
 describe('migration job creation endpoint', () => {
@@ -144,6 +144,20 @@ describe('migration job creation endpoint', () => {
     expect(JSON.parse(hoisted.inserted[0].source_file_ids as string)).toEqual(fileIds);
     // Every read is tenant-scoped; the request never names a tenant.
     for (const call of hoisted.tenantDb.mock.calls) expect(call[1]).toBe('tenant-1');
+  });
+
+  it('stores upload exclusions and permits the corresponding files to be absent', async () => {
+    const fileIds = (await connectWiseSet()).slice(0, -1);
+    const { POST } = await import('@/app/api/migrations/jobs/route');
+    const create = (excludeRecordTypes: unknown) => POST(post({ fileIds, sourceType: 'connectwise-psa-csv', excludeRecordTypes }));
+    for (const invalid of ['assets', ['unknown'], [null]]) {
+      expect((await (await create(invalid)).json()).error).toBe('AMP_PULL_RECORD_TYPE_INVALID');
+    }
+    expect((await (await create(['tickets'])).json()).error).toBe('AMP_PULL_RECORD_TYPE_REQUIRED');
+    expect((await create(['contracts', 'assets'])).status).toBe(201);
+    expect(hoisted.inserted).toHaveLength(1);
+    expect(JSON.parse(String(hoisted.inserted[0].pull_options))).toEqual({ excludeRecordTypes: ['assets', 'contracts'] });
+    expect(hoisted.inserted[0].source_origin).not.toBe('pull');
   });
 
   it('schedules migration_prepare for the job it created', async () => {
@@ -204,8 +218,8 @@ describe('migration job creation endpoint', () => {
 
   it('rejects an incomplete ConnectWise set, naming what is missing', async () => {
     const fileIds = await connectWiseSet();
-    const { CONNECTWISE_EXPORT_FILES } = await import('@alga-psa/jobs/lib/migrations/connectWiseUpload');
-    const dropped = CONNECTWISE_EXPORT_FILES[4];
+    const { CONNECTWISE_REQUIRED_FILES } = await import('@alga-psa/jobs/lib/migrations/connectWiseUpload');
+    const dropped = CONNECTWISE_REQUIRED_FILES[4];
     hoisted.sessions.delete(fileIds[4]);
     const { POST } = await import('@/app/api/migrations/jobs/route');
     const response = await POST(post({ fileIds: fileIds.filter((_, index) => index !== 4), sourceType: 'connectwise-psa-csv' }));
@@ -345,6 +359,25 @@ describe('migration job creation endpoint', () => {
 
     expect(response.status).toBe(201);
     expect(hoisted.inserted).toHaveLength(1);
+  });
+
+  it('creates a HaloPSA job from the files of a pull, and names the missing ones', async () => {
+    const { HALOPSA_REQUIRED_UPLOAD_FILES } = await import('@alga-psa/jobs/lib/migrations/haloPsaUpload');
+    const fileIds = HALOPSA_REQUIRED_UPLOAD_FILES.map((name, index) => {
+      const id = `${index}aaaaaaa-1111-4111-8111-111111111111`;
+      hoisted.sessions.set(id, { file_id: id, file_name: name, declared_size: 2048 });
+      return id;
+    });
+    const { POST } = await import('@/app/api/migrations/jobs/route');
+    const response = await POST(post({ fileIds, sourceType: 'halopsa-rest', sourceAccountKey: 'Primary' }));
+    expect(response.status).toBe(201);
+    expect(hoisted.inserted.at(-1)).toMatchObject({
+      source_type: 'halopsa-rest', source_file_name: 'HaloPSA', source_account_key: 'Primary', entity_type: null, state: 'uploaded',
+    });
+
+    const incomplete = await POST(post({ fileIds: fileIds.slice(0, -1), sourceType: 'halopsa-rest' }));
+    expect(incomplete.status).toBe(400);
+    expect(await incomplete.json()).toEqual({ error: 'AMP_HALO_FEED_MISSING', files: ['Assets.csv'] });
   });
 
   it('creates a Snipe-IT job from uploaded JSON feeds and refuses missing hardware.json or unknown filenames', async () => {

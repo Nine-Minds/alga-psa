@@ -40,7 +40,8 @@
     "sessionDetails": "Szczegóły sesji (dla wsparcia)",
     "sessionId": "ID sesji:",
     "goToAccountManagement": "Przejdź do zarządzania kontem",
-    "enterpriseOnly": "Ta funkcja jest dostępna tylko w Pro."
+    "enterpriseOnly": "Ta funkcja jest dostępna tylko w Pro.",
+    "backToUsers": "Wróć do użytkowników"
   },
   "subscriptionForm": {
     "title": "Zarządzaj subskrypcją licencji",
@@ -962,7 +963,6 @@
       "due": "Termin",
       "unassigned": "Nieprzypisane",
       "projectHeading": "Zadania udostępnionego projektu",
-      "back": "Wróć do udostępnionych zadań",
       "search": "Szukaj udostępnionych projektów",
       "searchSubmit": "Szukaj",
       "resultCount": "Wyniki: {{count}}",
@@ -1353,11 +1353,14 @@
       "label": "Kto potrzebuje stanowiska?",
       "answer": "Tylko technicy Twoich klientów. Osoby, które tylko zgłaszają sprawy, nie płacą, a Twoi technicy są objęci licencjami AlgaPSA."
     },
-    "backToOverview": "IT we współzarządzaniu",
     "trialSeatsNote": "Stanowisko z bezpłatnego okresu próbnego jest dodatkowe i nie jest tu liczone."
   },
   "common": {
     "cancel": "Anuluj",
     "save": "Zapisz"
+  },
+  "billingErrors": {
+    "customerUnverified": "Nie udało się zweryfikować konta rozliczeniowego tego obszaru roboczego, dlatego zmiany w rozliczeniach są wstrzymane. Ponowna próba nie pomoże: nasz zespół wsparcia musi zweryfikować i połączyć konto.",
+    "contactSupport": "Skontaktuj się z pomocą techniczną Nine Minds"
   }
 }

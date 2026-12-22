@@ -6,9 +6,11 @@ export default defineConfig({
     'lib/quotes/quoteStatusTransitions': 'lib/quotes/quoteStatusTransitions.ts',
     'lib/rma/warrantyStateMachine': 'lib/rma/warrantyStateMachine.ts',
     'lib/rma/recordRmaEvent': 'lib/rma/recordRmaEvent.ts',
+    'lib/email/normalizeEmailHtml': 'lib/email/normalizeEmailHtml.ts',
     'lib/email/sanitizeEmailHtml': 'lib/email/sanitizeEmailHtml.ts',
     'workflow/streams/domainEventBuilders/quoteEventBuilders': 'workflow/streams/domainEventBuilders/quoteEventBuilders.ts',
     'lib/quotes/quoteLifecycleEvents': 'lib/quotes/quoteLifecycleEvents.ts',
+    'lib/quotes/quoteLineImages': 'lib/quotes/quoteLineImages.ts',
     'lib/ticketQuery/ticketQuerySchema': 'lib/ticketQuery/ticketQuerySchema.ts',
     'lib/ticketQuery/ticketSlaSql': 'lib/ticketQuery/ticketSlaSql.ts',
     'lib/ticketCommentAttachments': 'lib/ticketCommentAttachments.ts',
@@ -30,7 +32,9 @@ export default defineConfig({
     'utils/retryUtils': 'utils/retryUtils.ts',
     'services/email/inboundEmailIdentity': 'services/email/inboundEmailIdentity.ts',
     'services/email/microsoftEmailProviderConfig': 'services/email/microsoftEmailProviderConfig.ts',
+    'services/email/imapCredentialSecrets': 'services/email/imapCredentialSecrets.ts',
     'services/email/microsoftGraphDiagnostics': 'services/email/microsoftGraphDiagnostics.ts',
+    'services/net/outboundAddressPolicy': 'services/net/outboundAddressPolicy.ts',
     'services/email/providers/MicrosoftGraphAdapter': 'services/email/providers/MicrosoftGraphAdapter.ts',
     'services/diagnostics/index': 'services/diagnostics/index.ts',
     'services/assets/assetTicketAssociation': 'services/assets/assetTicketAssociation.ts',
@@ -42,6 +46,7 @@ export default defineConfig({
     'services/tickets/teamAssignmentCore': 'services/tickets/teamAssignmentCore.ts',
     'services/tickets/ticketSlaStageEvents': 'services/tickets/ticketSlaStageEvents.ts',
     'lib/assets/assetConditions': 'lib/assets/assetConditions.ts',
+    'lib/assets/assetConditionsSchema': 'lib/assets/assetConditionsSchema.ts',
     'lib/inventory/stockMovements': 'lib/inventory/stockMovements.ts',
     'lib/itil/priorityMatrix': 'lib/itil/priorityMatrix.ts',
     'lib/notifications/chatChannelProvider': 'lib/notifications/chatChannelProvider.ts',
@@ -136,6 +141,7 @@ export default defineConfig({
     'billingClients/quoteConversionDiscounts': 'billingClients/quoteConversionDiscounts.ts',
     'billingClients/quoteToContractLines': 'billingClients/quoteToContractLines.ts',
     'billingClients/serviceTaxTreatment': 'billingClients/serviceTaxTreatment.ts',
+    'billingClients/invoiceDisplayStatus': 'billingClients/invoiceDisplayStatus.ts',
     'billingClients/billingSettingsDefaults': 'billingClients/billingSettingsDefaults.ts',
     'billingClients/index': 'billingClients/index.ts',
     // packages/jobs runs vitest from its own root, so this resolves through the
@@ -154,6 +160,7 @@ export default defineConfig({
     'billingClients/renewalTicket': 'billingClients/renewalTicket.ts',
     'lib/quoteTerms': 'lib/quoteTerms.ts',
     'lib/ticketStatusClock': 'lib/ticketStatusClock.ts',
+    'lib/projects/projectCompletion': 'lib/projects/projectCompletion.ts',
     'lib/ticketActivity/index': 'lib/ticketActivity/index.ts',
     'lib/ticketActivity/types': 'lib/ticketActivity/types.ts',
     'lib/ticketActivity/writeTicketActivity': 'lib/ticketActivity/writeTicketActivity.ts',
@@ -173,6 +180,8 @@ export default defineConfig({
     'lib/sla/slaPauseConditions': 'lib/sla/slaPauseConditions.ts',
     'lib/sla/slaDeadlineExplanation': 'lib/sla/slaDeadlineExplanation.ts',
     'lib/sla/itilSlaDefaults': 'lib/sla/itilSlaDefaults.ts',
+    'lib/surveys/clientPeriodSummary': 'lib/surveys/clientPeriodSummary.ts',
+    'lib/sla/slaMetricsQueries': 'lib/sla/slaMetricsQueries.ts',
     'lib/algapay/index': 'lib/algapay/index.ts',
     'lib/algapay/v1/index': 'lib/algapay/v1/index.ts',
   },
@@ -201,6 +210,11 @@ export default defineConfig({
     'googleapis',
     'google-auth-library',
     '@js-temporal/polyfill',
+    // safeFetch pins connections with an undici Agent. undici is CommonJS that
+    // dynamically requires node built-ins, which an ESM bundle cannot do, and
+    // the worker image's shared build stage has no undici to inline anyway. The
+    // consumers (server, temporal worker) declare it as a runtime dependency.
+    'undici',
     /^@alga-psa\//,
   ],
   noExternal: [

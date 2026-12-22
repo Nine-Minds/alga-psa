@@ -2,7 +2,7 @@
 
 /* eslint-disable custom-rules/no-feature-to-feature-imports -- Client portal account actions intentionally compose the billing feature's auto-pay services for self-service saved cards and enrollment. */
 
-import { createTenantKnex, tenantDb } from '@alga-psa/db';
+import { algapayTables, createTenantKnex, tenantDb } from '@alga-psa/db';
 import { Knex } from 'knex';
 import { withTransaction } from '@alga-psa/db';
 import { withAuth } from '@alga-psa/auth';
@@ -467,6 +467,14 @@ export const enrollClientPortalAutopay = withAuth(async (user, { tenant }, billi
   if (permitted && !permitted.has(billingProfileId)) throw new Error('You do not have access to that billing profile.');
   const profile = await tenantDb(knex, tenant).table('client_billing_profiles').where({ billing_profile_id: billingProfileId, client_id: clientId }).first();
   if (!profile) throw new Error('Billing profile not found.');
+  // Exclusive ownership (F012): prevent direct Stripe autopay when AlgaPay autopay is active on this profile.
+  const activeAlgaPay = await algapayTables(knex, tenant)
+    .billingProfileAuthorizations()
+    .where({ billing_profile_id: billingProfileId, consent_status: 'active' })
+    .first('billing_profile_id');
+  if (activeAlgaPay) {
+    throw new Error('AlgaPay auto-pay is active on this billing profile. Revoke AlgaPay consent before enabling direct auto-pay.');
+  }
   const requestHeaders = await headers();
   return await enrollBillingProfileAutopay(tenant, billingProfileId, paymentMethodId, {
     userId: user.user_id, source: 'client_portal', consentTextVersion,

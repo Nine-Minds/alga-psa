@@ -1,82 +1,129 @@
-# Server unit test selection experiment
+# Server unit selection in GitHub Actions
 
-GitHub Actions runs the usual full server unit suite. The optional steps at the end of
-`server-unit-complete` estimate which tests could have caught the same failures. No
-prediction controls a required check. The CLI runs under Node 22 with the existing
-workspace dependencies.
+The **Production regression tests** workflow requires the combined selector's
+20% plan for server units on pull requests and pushes. Other suites, calendar
+time zone checks, assertion verification and the retry policy keep their own
+requirements. The 5%, 10% and 15% plans are comparisons only.
 
-## Preview a committed change
+## How the gate works
 
-Run from the repository root with the candidate checked out and a clean working tree.
+1. The planning job reads the candidate inventory from Git, resolves the diff,
+   restores a main runtime map and freezes the four plans before tests run.
+   For a PR merge checkout, the diff starts at its first parent after verifying
+   the second parent matches the PR head. Only maps from the base or an ancestor
+   in the fetched history are eligible. The current candidate cannot seed itself.
+2. The combined plan always includes changed or previously unobserved tests,
+   known file and directory readers, prior hits on changed named functions,
+   relevant failure history and at least one observed consumer of each changed
+   runtime module. Reverse import distance, module loads and name overlap rank
+   additional files by score divided by the square root of their estimated cost.
+   A test uses the committed timing sample, then the previous observation, then
+   the median sample time. Each shard needs at least one file, so very small
+   plans fill vacant slots from the ranking.
+3. Each shard verifies the planning job's SHA-256 digest, candidate revision,
+   complete Vitest file discovery and its own assigned partition. The merge
+   verifies that the partitions cover the selected set exactly. The aggregate
+   independently checks repository candidates against discovery and reconciles
+   the selected files and their assertions with raw results. Missing, stale
+   or inconsistent evidence fails the gate.
+4. Repository inventory uses full file discovery. Case registration, pass
+   counts and coverage describe only executed files. Partial runs publish
+   `server-unit-selected-coverage` for loaded sources. Full runs publish
+   `server-unit-coverage` and can update the full coverage metrics sheet.
+5. On main, complete observations replace runtime edges and timings for
+   executed tests. The remaining tests retain their last known evidence.
+   Deleted tests drop out. The cache is disposable and concurrent runs can
+   have different starting maps.
+
+A missing diff, missing or unusable baseline, analysis error or shared setup
+change such as a lockfile or Vitest configuration requests full execution.
+A manual dispatch of **Production regression tests** also runs the full server
+unit inventory because it has no push base. The first run after changing the
+coverage provider is a full run. Once a shared plan exists, consumers cannot
+independently substitute another selection.
+
+## Reading the comparison
+
+The `server-unit-impact-<attempt>` artifact contains `prediction.json` and
+`observation.json`. Each smaller plan packs its budget from the next larger
+plan's choices, preserving mandatory matches even above budget. This nesting
+prevents a cheaper file outside the live run from filling a smaller plan.
+An independently packed budget could choose different files.
+
+| Field | Meaning |
+| --- | --- |
+| `reference`, `unknown` | Actual execution scope and number of unexecuted files |
+| `estimatedFullMs`, `estimatedMs` | Historical estimates for full and planned work |
+| `totalMs`, `selectedMs` | Measured worker time for the reference and its subset |
+| `missed`, `missedRetries` | Observed final failing files and retry-only passes excluded by a plan |
+| `detected` | Whether any observed final failure is selected, or null when there are none |
+
+A clean subset gives no information about skipped failures. A plan cannot
+demonstrate its own recall. Savings against the live reference use measured
+worker times. Savings against the entire inventory are estimates unless the
+full suite ran. Neither includes shared setup, queues or coverage processing.
+Use the [independent mutation experiment](../../tools/mutation/README.md#mutation-experiment-for-test-selection)
+or a manually dispatched full run for evidence outside the selected set.
+
+## Local use
+
+Use Node 22 and the workspace dependencies. For a fast preview using the
+committed duration sample, run `node scripts/test-impact.mjs --base HEAD^`.
+This preview can omit new files. With complete full-run shard bundles in
+`test-results/server-unit-shards`, add `--shards test-results/server-unit-shards`
+to build a state file for a later checkout. The full-run replay rejects
+partial bundles.
+
+To reproduce the live planner with a validated main map in
+`test-results/test-impact/state.json`, run from a clean checkout.
 
 ```sh
-node scripts/test-impact.mjs --base HEAD^
+GITHUB_SHA=$(git rev-parse HEAD) IMPACT_BASE=$(git rev-parse HEAD^) SERVER_UNIT_SHARD_TOTAL=4 node scripts/server-unit-impact.mjs plan
 ```
 
-This preview uses files still present from the committed server unit timing sample.
-It can miss new tests. CI takes its inventory from Vitest collection. For a local
-comparison with full-run evidence, put each server unit shard artifact from this
-checkout in its own subdirectory under test-results/server-unit-shards. The default
-output directory is test-results/test-impact.
+## File and directory discovery
 
-```sh
-node scripts/test-impact.mjs --base HEAD^ --shards test-results/server-unit-shards
-```
+The existing isolated Vitest coverage workers observe Node file reads, read
+streams, and directory enumeration. The journal retains repository-relative
+paths in Git, never contents. A changed file matches a previous reader.
+Adding or removing a child matches a directory listing. Editing the contents
+of an existing child alone leaves its parent's listing unchanged.
 
-To reuse the resulting map on a **later** candidate, supply
-`--state test-results/test-impact/state.json`. The map must come from the base or an
-ancestor of the base, and never from the revision being predicted. Actions caches
-only main push observations and checks ancestry within the fetched history.
-A missing or unrelated map gives a cold start. The cache is disposable and
-concurrent main runs can lose recent failure history.
+Each isolated worker adds a Node preload to its inherited `NODE_OPTIONS`.
+Descendants, including Node tools run through a shell, record reads and their
+entry script in a private temporary directory. The worker collects these paths
+at suite completion and restores its environment. A child exiting with an
+error can still contribute evidence. Non-Node tools, processes replacing their
+environment, detached or forcibly terminated children, direct file descriptor
+operations and untracked artifacts can escape observation. The first main
+observation with the preload seeds child dependencies for later predictions.
 
-## How to read the results
+## Integration and browser shadow experiment
 
-The job summary and the server-unit-impact artifact compare these strategies.
+On the first attempt of a non-documentation pull request or push, production
+regression publishes `regression-shadow-plan` alongside the existing runners.
+A separate job compares that frozen plan against the same run's PostgreSQL
+integration, workspace database and two Playwright edition reports. Neither
+job is a dependency of inventory or readiness. All existing tests, mandatory
+journeys and retry policies retain their current behavior. Reruns can reuse
+old bundles, so the experiment skips them.
 
-- **imports** follows reverse imports from the Git diff through tracked files using
-  TypeScript resolution and root/server aliases. Computed imports and Vitest-only
-  aliases can escape this graph.
-- **runtime** selects prior tests with executed V8 code in changed files, including
-  module initialization. **union** combines those observations and static imports.
-- **combined** keeps changed tests, prior named function hits and tests that failed
-  alongside previously touched files. It ranks remaining candidates by import
-  distance, file execution, name overlap and optional model scores, discounting
-  expensive tests. Named function matches are approximate, especially for
-  anonymous functions and duplicate names. History keeps the last 50 observed
-  main runs with final assertion failures. These are associations, not causal labels.
-- All plans include changed test files. Missing diffs and certain shared configuration
-  changes select everything. Unknown dependencies can still produce empty selections.
+The dependency plan includes transitive imports and the largest budget plan.
+The nested 20%, 15%, 10% and 5% plans use the existing ranker with static
+distance and path terms. Integration uses historical fork durations, browser
+uses per-edition journey weights and workspace DB uses equal file weights.
+Changed files, direct importers, Tier 1, workspace tests in touched packages,
+identity and provider journeys, and browser product mappings can exceed
+those targets. Browser mappings approximate calls across the HTTP boundary.
+The experiment has no runtime traces for these lanes. Unknown comparison
+bases, deleted inputs, migrations and changes outside supported roots retain
+full coverage. Changes to the browser harness retain both browser suites.
 
-The combined plan defaults to a soft budget of 20% of estimated fork time.
-Use `--fraction 0.4` to try 40%. Mandatory selections can exceed the budget.
-The budget and weights are experimental. The prediction uses committed historical
-durations and is written before the CLI reads candidate results or V8 observations.
-
-The opt-in local `--jev` experiment requires TYPESAFE_API_KEY. It sends up to
-30 changed paths with function names and up to 100 candidate test paths to
-TypeSafe. Use it only with data approved for that service. It scores a shortlist
-of lexical and dependency matches. Its separate result is conditional on this
-shortlist. CI does not enable model calls.
-
-## Measuring the tradeoff
-
-Use prediction.json for per-test evidence and selected paths. Pair it with
-observation.json for actual worker time, missed failing files and the change-level
-detection result. Compare the same revisions across strategies. Count a failure
-as detected when any selected file had a final failing assertion. Runs without
-final assertion failures have no detection label. Retry-only passes are recorded
-separately. Missing reports or incomplete timings and runtime journals prevent
-publication of a new baseline. Inspect failed shadow steps for missing observations.
-
-For each strategy, divide detected failing revisions by all evaluated failing
-revisions. Review those failures for flaky or pre-existing failures, count missing
-observations, and separate cold starts and full fallbacks. Sum selected worker
-milliseconds and divide by total worker milliseconds across the same runs. This
-measures fork occupancy and excludes installation, builds, coverage merge and
-queue time. It cannot establish real billing savings or end-to-end latency.
-
-Keep full validation while collecting evidence. Before using a subset as a gate,
-review misses by severity, measure complete job costs, and update execution,
-inventory and readiness verification to check the selected manifest. Retain an
-independent full-run sample to detect drift.
+Download `regression-shadow-comparison` for the per-lane results. Unmeasured
+lanes include the reason. A partial integration reference cannot establish
+what happened to the omitted files. Vitest worker times include importing and executing each file. Playwright
+times sum attempts. Both exclude job setup, image builds and parallel scheduling. Measure time from workflow
+creation to required readiness separately. Workspace DB has no separate retry
+feed. A retry-only pass, an unchanged full run or a run without failures adds
+no evidence of regression detection. Compare distinct real regressions and
+representative mutations before considering a live change.

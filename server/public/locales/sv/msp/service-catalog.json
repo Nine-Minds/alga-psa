@@ -90,9 +90,6 @@
     }
   },
   "taxRateDetail": {
-    "actions": {
-      "back": "Tillbaka till skattesatser"
-    },
     "subtitle": "{{regionCode}} - {{percentage}} %",
     "tabs": {
       "details": "Detaljer",

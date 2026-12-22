@@ -224,7 +224,7 @@ describe('POST /api/migrations/jobs/snipeit & createSnipeItApiMigrationJob', () 
     expect(await rateLimitedResp.json()).toEqual({ error: 'AMP_SNIPEIT_RATE_LIMITED' });
   }, 15_000);
 
-  it('pulls all 10 feeds via mocked fetchImpl, stores JSON without credentials, creates snipeit job, and schedules migration_prepare', async () => {
+  it('pulls every Snipe-IT feed via mocked fetchImpl, stores JSON without credentials, creates snipeit job, and schedules migration_prepare', async () => {
     const { createSnipeItApiMigrationJob } = await import('@/lib/migrations/snipeItJobCreation');
     const seenHeaders: string[] = [];
     const mockFetch = (async (input: string | URL | Request, init?: RequestInit) => {
@@ -252,11 +252,15 @@ describe('POST /api/migrations/jobs/snipeit & createSnipeItApiMigrationJob', () 
     );
 
     expect(created).toEqual({ migrationJobId: 'job-snipeit-1', state: 'uploaded' });
-    expect(seenHeaders).toHaveLength(10);
+    // 14 top-level list requests; the per-license/accessory/consumable/component child lists
+    // are only requested for parents that exist, and this instance has none.
+    expect(seenHeaders).toHaveLength(14);
     expect(seenHeaders.every((h) => h === `Bearer ${SECRET_TOKEN}`)).toBe(true);
 
-    // All 10 feeds stored as system-artifact JSON with ZERO credential leakage
-    expect(hoisted.uploadedFeeds).toHaveLength(10);
+    // All 18 feeds (part 1 and part 2) stored as system-artifact JSON with ZERO credential leakage
+    expect(hoisted.uploadedFeeds).toHaveLength(18);
+    expect(hoisted.uploadedFeeds.map((f) => f.name)).toContain('licenses.json');
+    expect(hoisted.uploadedFeeds.map((f) => f.name)).toContain('component_assets.json');
     expect(hoisted.uploadedFeeds.map((f) => f.name)).toContain('hardware.json');
     expect(hoisted.uploadedFeeds.map((f) => f.name)).toContain('activity.json');
     for (const feed of hoisted.uploadedFeeds) {

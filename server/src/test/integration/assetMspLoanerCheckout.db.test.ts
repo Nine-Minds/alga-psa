@@ -535,4 +535,56 @@ describe('S22 — MSP-owned asset invariants, cross-client loaner checkout/trans
     );
     expect(isAssetActionError(clientOut)).toBe(false);
   });
+  it('S25 A12 / F092: an MSP-owned asset checks out to a contractor contact of the tenant own company, holder kind contact, no user account needed', async () => {
+    const contractorContactId = randomUUID();
+    await database().table('contacts').insert({
+      tenant: holder.tenant,
+      contact_name_id: contractorContactId,
+      client_id: ownMspClientId,
+      full_name: 'Casey Contractor',
+      email: `casey-${contractorContactId.slice(0, 8)}@example.invalid`,
+      contact_kind: 'person',
+      is_inactive: false,
+    });
+    expect(
+      await database().table('users').where({ email: `casey-${contractorContactId.slice(0, 8)}@example.invalid` }).first()
+    ).toBeUndefined();
+
+    const created = await createAsset({
+      asset_type: 'workstation',
+      client_id: ownMspClientId,
+      name: 'Contractor Loaner S25',
+      status: 'active',
+      ownership: 'msp',
+    });
+    expect(isAssetActionError(created)).toBe(false);
+    const assetId = (created as { asset_id: string }).asset_id;
+
+    const out = await checkOutAsset(
+      assetId,
+      { kind: 'contact', id: contractorContactId },
+      { note: 'Contract engagement', source: 'manual' }
+    );
+    expect(isAssetActionError(out)).toBe(false);
+
+    const ledger = (await getAssetCheckouts(assetId)) as {
+      open_checkout: { state: string; holder_kind: string; holder_id: string; holder_name: string | null; holder_client_id: string | null } | null;
+      viewer?: { user_id: string; can_approve: boolean; strict_custody: boolean };
+    };
+    expect(ledger.open_checkout).toMatchObject({
+      state: 'open',
+      holder_kind: 'contact',
+      holder_id: contractorContactId,
+      holder_name: 'Casey Contractor',
+      holder_client_id: ownMspClientId,
+    });
+    // S25: the viewer block is derived from the session, never from the client.
+    expect(ledger.viewer).toEqual({ user_id: baseAdminUserId, can_approve: true, strict_custody: false });
+
+    const asset = await database()
+      .table('assets')
+      .where({ asset_id: assetId })
+      .first<{ client_id: string; holder_kind: string; holder_id: string }>('client_id', 'holder_kind', 'holder_id');
+    expect(asset).toEqual({ client_id: ownMspClientId, holder_kind: 'contact', holder_id: contractorContactId });
+  });
 });

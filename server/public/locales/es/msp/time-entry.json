@@ -7,7 +7,6 @@
   "common": {
     "actions": {
       "view": "Ver",
-      "back": "Atrás",
       "save": "Guardar entrada",
       "saveGeneric": "Guardar",
       "saving": "Guardando...",
@@ -154,7 +153,8 @@
       "durationSameDay": "La duración debe terminar el mismo día",
       "endSameDay": "La hora de finalización debe ser el mismo día que la hora de inicio",
       "invalidTimeRange": "Introduzca un rango de tiempo válido",
-      "billableExceedsDuration": "La duración facturable no puede superar la duración total"
+      "billableExceedsDuration": "La duración facturable no puede superar la duración total",
+      "servicesLoadFailed": "No se pudieron cargar los servicios. Cierre esto e inténtelo de nuevo."
     },
     "serviceSource": {
       "task": "Predeterminado de la tarea",
@@ -473,6 +473,7 @@
     "timeEntry": {
       "notFoundRefresh": "No se encontró la entrada de tiempo. Es posible que se haya eliminado. Actualice la página e inténtelo de nuevo.",
       "serviceRequired": "Seleccione un servicio antes de guardar esta entrada de tiempo.",
+      "operationalNoBilling": "Su tiempo se registra sin servicio ni datos de facturación. Actualice la página e inténtelo de nuevo.",
       "alreadyInvoiced": "Esta entrada de tiempo ya se ha facturado y no se puede modificar.",
       "workItemTypeUnsupported": "El tipo de elemento de trabajo seleccionado no se admite en las entradas de tiempo.",
       "bucketUpdateFailed": "No se puede actualizar el consumo de la bolsa de horas para esta entrada de tiempo. Actualice la página e inténtelo de nuevo.",

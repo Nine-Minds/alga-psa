@@ -167,7 +167,12 @@
       "model": "Model",
       "group": "Grupa",
       "importSource": "Źródło importu",
-      "moreImportSources": "+{{count}} więcej"
+      "moreImportSources": "+{{count}} więcej",
+      "heldBy": "Posiadacz",
+      "heldVia": "Efektywny kontakt: {{name}}",
+      "due": "Termin",
+      "noDueDate": "—",
+      "overdue": "Po terminie"
     },
     "metrics": {
       "totalAssets": {
@@ -232,7 +237,17 @@
         "stale": "Nie audytowano od 90 dni"
       },
       "sourceIdPlaceholder": "Identyfikator źródłowy",
-      "sourceIdLabel": "Filtruj według identyfikatora źródłowego"
+      "sourceIdLabel": "Filtruj według identyfikatora źródłowego",
+      "holderKind": {
+        "any": "Dowolny posiadacz"
+      },
+      "overdue": {
+        "any": "Dowolny termin",
+        "overdue": "Po terminie"
+      },
+      "acceptance": {
+        "any": "Dowolna akceptacja"
+      }
     },
     "activeFilters": {
       "status": "Status: {{value}}",
@@ -259,7 +274,9 @@
       "client_name": "nazwa klienta",
       "location": "lokalizacja",
       "actions": "działania",
-      "import_source": "źródło importu"
+      "import_source": "źródło importu",
+      "held_by": "Posiadacz",
+      "due": "Termin"
     },
     "print": {
       "title": "Zasoby",
@@ -290,7 +307,9 @@
         "assignContact": "Przypisz do kontaktu",
         "addToGroup": "Dodaj do grupy",
         "printLabels": "Drukuj etykiety",
-        "printLabelsLimit": "Jednorazowo można wydrukować co najwyżej {{max}} etykiet"
+        "printLabelsLimit": "Jednorazowo można wydrukować co najwyżej {{max}} etykiet",
+        "checkOut": "Wydaj",
+        "checkIn": "Przyjmij zwrot"
       },
       "actions": {
         "apply": "Zastosuj",
@@ -299,7 +318,9 @@
         "deleting": "Usuwanie...",
         "updateLocation": "Aktualizacja lokalizacji",
         "updateStatus": "Aktualizacja statusu",
-        "assignContact": "Przypisanie"
+        "assignContact": "Przypisanie",
+        "checkOut": "Wydaj",
+        "checkIn": "Przyjmij zwrot"
       },
       "deleteDialog": {
         "description": "Usuń {{count}} zaznaczonych zasobów. Zasoby z zależnościami mogą zostać pominięte.",
@@ -309,7 +330,9 @@
         "deleteFailed": "Nie można usunąć zaznaczonych zasobów.",
         "updateLocationFailed": "Nie można zaktualizować lokalizacji zaznaczonych zasobów.",
         "updateStatusFailed": "Nie można zaktualizować zaznaczonych zasobów.",
-        "assignFailed": "Nie udało się przypisać wybranych zasobów."
+        "assignFailed": "Nie udało się przypisać wybranych zasobów.",
+        "checkOutFailed": "Nie można wydać wybranych zasobów.",
+        "checkInFailed": "Nie można przyjąć zwrotu wybranych zasobów."
       },
       "locationDialog": {
         "clearLocation": "Wyczyść lokalizację",
@@ -336,6 +359,15 @@
         "title": "Dodaj do grupy",
         "description": "Dodaj {{count}} wybrane zasoby do grupy tego klienta lub utwórz nową.",
         "newGroup": "Utwórz nową grupę"
+      },
+      "checkInNoneOpen": "Żaden z wybranych zasobów nie jest wydany.",
+      "checkOutDialog": {
+        "title": "Wydaj wybrane zasoby",
+        "summary": "Wydaj {{count}} wybranych zasobów jednemu posiadaczowi."
+      },
+      "checkInDialog": {
+        "title": "Przyjmij zwrot wybranych zasobów",
+        "message": "Przyjmij zwrot każdego wybranego zasobu z otwartym wydaniem (wybrano: {{count}}). Zasoby, które nie są wydane, zostaną pominięte."
       }
     }
   },
@@ -425,7 +457,8 @@
       "group": "Grupa",
       "groupSharedWorkspace": "{{name}} · wspólne stanowisko",
       "groupBundle": "{{name}} · zestaw",
-      "importedFrom": "Zaimportowano z"
+      "importedFrom": "Zaimportowano z",
+      "heldBy": "Posiadacz"
     },
     "typeDetails": {
       "workstation": "Szczegóły stacji roboczej",
@@ -483,7 +516,6 @@
   "assetDetailHeader": {
     "title": "Nagłówek szczegółów zasobu",
     "description": "Chrome nagłówka, aby wyświetlić szczegółowe informacje o zasobach, w tym tożsamość, plakietki i akcje odświeżania",
-    "backToAssets": "Powrót do zasobów",
     "assetTag": "Etykieta zasobu: {{tag}}",
     "actions": {
       "createTicket": "Utwórz zgłoszenie",
@@ -653,13 +685,16 @@
       "validation": "Popraw wyróżnione pola przed zapisaniem.",
       "contactsLoadFailed": "Nie można załadować kontaktów tego klienta",
       "mspDefaultCompanyMissing": "Dla Twojej organizacji nie skonfigurowano domyślnej firmy. Ustaw domyślną firmę w ustawieniach przed zapisaniem zasobu należącego do MSP.",
-      "mspDefaultCompanyLoadFailed": "Nie udało się wczytać rekordu domyślnej firmy."
+      "mspDefaultCompanyLoadFailed": "Nie udało się wczytać rekordu domyślnej firmy.",
+      "holderSaveFailed": "Zasób zapisano, ale posiadacz nie został zmieniony: {{message}}",
+      "holderSaveFailedCreate": "Zasób {{tag}} został utworzony, ale nie udało się go wydać: {{message}}"
     },
     "actions": {
       "viewClient": "Zobacz klienta",
       "manageClientLocations": "Zarządzaj lokalizacjami klientów",
       "saveChanges": "Zapisz zmiany",
-      "createVendor": "Utwórz dostawcę"
+      "createVendor": "Utwórz dostawcę",
+      "clearHolder": "Wyczyść posiadacza"
     },
     "alerts": {
       "noLocationsSaved": "Ten klient nie ma jeszcze żadnych zapisanych lokalizacji. Użyj wpisu niestandardowego lub utwórz go na podstawie rekordu klienta."
@@ -715,7 +750,9 @@
       "purchaseCost": "Koszt zakupu",
       "orderNumber": "Nr zamówienia",
       "billingProfile": "Profil rozliczeniowy",
-      "ownership": "Własność"
+      "ownership": "Własność",
+      "heldBy": "Posiadacz",
+      "requestable": "Do zamówienia"
     },
     "placeholders": {
       "loadingClients": "Ładowanie klientów…",
@@ -771,7 +808,8 @@
     "additionalFields": "Pola dodatkowe",
     "help": {
       "assignedTo": "W portalu klienta osoby z ograniczoną widocznością widzą to urządzenie tylko wtedy, gdy jest przypisane do nich lub do osoby im podlegającej.",
-      "mspOwnedClient": "Zasoby należące do MSP są przypisane do Twojej firmy ({{companyName}})."
+      "mspOwnedClient": "Zasoby należące do MSP są przypisane do Twojej firmy ({{companyName}}).",
+      "heldBy": "Zapisanie wydaje zasób temu posiadaczowi. Wyczyść pole, aby przyjąć zasób z powrotem."
     },
     "ownership": {
       "client": "Własność klienta",
@@ -865,7 +903,9 @@
     "connectionTypes": {
       "teamviewer": "TeamViewer",
       "vnc": "VNC",
-      "rdp": "RDP"
+      "rdp": "RDP",
+      "ninjaoneRemote": "NinjaOne Remote",
+      "generic": "Sesja zdalna"
     },
     "remoteDesktop": "Pulpit zdalny",
     "remoteShell": "Powłoka zdalna",
@@ -897,7 +937,7 @@
       "save": "Zapisz",
       "label": "Etykieta przycisku",
       "template": "Szablon adresu URL",
-      "ninjaExample": "Przykład pulpitu urządzenia NinjaOne: https://app.ninjarmm.com/#/deviceDashboard/{asset.rmm_device_id}/overview. Zastąp host swoim regionem NinjaOne: app, eu, ca, oc lub us2 .ninjarmm.com.",
+      "ninjaExample": "Przykład pulpitu urządzenia NinjaOne: https://app.ninjarmm.com/#/deviceDashboard/{asset.rmm_device_id}/overview. Zastąp app w hoście swoim regionem NinjaOne: app, eu, ca, oc lub us2.",
       "tokens": "Użyj {asset.name}, {asset.asset_tag}, {asset.serial_number}, {asset.rmm_device_id}, {asset.rmm_provider}, {asset.rmm_organization_id}, {client.name} i {field.<key>} z kluczami pól niestandardowych z Ustawienia → Zasoby → Typy zasobów.",
       "errors": {
         "load": "Nie udało się wczytać łączy dostępu zdalnego.",
@@ -1075,7 +1115,8 @@
     },
     "errors": {
       "fetchClientsFailed": "Nie udało się pobrać klientów",
-      "createFailed": "Nie udało się utworzyć zasobu"
+      "createFailed": "Nie udało się utworzyć zasobu",
+      "holderCheckoutFailed": "Zasób został utworzony, ale nie udało się go wydać: {{message}}"
     },
     "validation": {
       "client": "Klient",
@@ -2059,7 +2100,8 @@
       "updateAssets": "Brak uprawnień: nie można aktualizować zasobów",
       "readUsers": "Odmowa dostępu: brak uprawnień do odczytu użytkowników",
       "readContacts": "Odmowa dostępu: brak uprawnień do odczytu kontaktów",
-      "readClients": "Odmowa dostępu: brak uprawnień do odczytu klientów"
+      "readClients": "Odmowa dostępu: brak uprawnień do odczytu klientów",
+      "readCheckouts": "Odmowa dostępu: nie można odczytać wydań"
     },
     "asset": {
       "tagAlreadyExists": "Ten identyfikator zasobu jest już używany lub zarezerwowany. Zeskanuj go, aby znaleźć istniejący zasób, albo wprowadź inny identyfikator.",
@@ -2463,7 +2505,8 @@
       "expected": "Oczekiwane",
       "present": "Obecne",
       "missing": "Brakujące",
-      "unexpected": "Nieoczekiwane"
+      "unexpected": "Nieoczekiwane",
+      "portalShared": "Udostępniony"
     },
     "filters": {
       "client": "Klient",
@@ -2550,6 +2593,15 @@
       "createTicket": "Utwórz zgłoszenie",
       "ticketTitle": "Brak podczas audytu lokalizacji: {{asset}}",
       "ticketDescription": "Nie znaleziono podczas audytu lokalizacji rozpoczętego {{date}}."
+    },
+    "portalShare": {
+      "shared": "Udostępniony w portalu",
+      "listShared": "Tak",
+      "share": "Udostępnij w portalu klienta",
+      "unshare": "Przestań udostępniać klientowi",
+      "label": "Portal klienta",
+      "sharedOn": "Udostępniono {{date}}",
+      "notShared": "Nieudostępniony"
     }
   },
   "scanLookup": {
@@ -2564,8 +2616,7 @@
   },
   "fullIntake": {
     "title": "Dodaj zasób",
-    "description": "Wybierz numer organizacji lub zachowaj istniejącą wydrukowaną etykietę.",
-    "back": "Powrót do zasobów"
+    "description": "Wybierz numer organizacji lub zachowaj istniejącą wydrukowaną etykietę."
   },
   "labelFirstIntake": {
     "start": "Przyjęcie z etykietą wstępną",
@@ -2585,7 +2636,8 @@
       "user": "Użytkownik",
       "location": "Lokalizacja",
       "asset": "Zasób",
-      "client": "Klient"
+      "client": "Klient",
+      "internal": "Wewnętrzni"
     },
     "acceptance": {
       "pending": "Oczekuje na akceptację",
@@ -2612,7 +2664,9 @@
       "transfer": "Przekaż"
     },
     "badges": {
-      "overdue": "Po terminie"
+      "overdue": "Po terminie",
+      "requested": "Zgłoszono wniosek",
+      "rejected": "Odrzucone"
     },
     "states": {
       "open": "Otwarte"
@@ -2620,7 +2674,22 @@
     "holderRow": {
       "heldBy": "U posiadacza",
       "available": "Dostępny",
-      "dueDate": "Termin {{date}}"
+      "dueDate": "Termin {{date}}",
+      "editDueDate": "Edytuj oczekiwaną datę zwrotu",
+      "editDueDateShort": "Edytuj",
+      "setDueDate": "Ustaw termin"
+    },
+    "editExpectedCheckin": {
+      "title": "Edytuj oczekiwany zwrot",
+      "dateLabel": "Oczekiwana data zwrotu",
+      "heldBy": "Posiadacz:",
+      "submit": "Zapisz",
+      "submitting": "Zapisywanie...",
+      "success": "Oczekiwana data zwrotu została zaktualizowana",
+      "errors": {
+        "dateRequired": "Wybierz oczekiwaną datę zwrotu.",
+        "failed": "Nie udało się zaktualizować oczekiwanej daty zwrotu."
+      }
     },
     "checkOut": {
       "title": "Wydaj zasób",
@@ -2630,6 +2699,7 @@
       "submit": "Wydaj",
       "submitting": "Wydawanie...",
       "success": "Zasób został wydany",
+      "requested": "Wydanie zgłoszone – oczekuje na zatwierdzenie",
       "emptyAssets": "Brak innych zasobów dostępnych dla tego klienta",
       "placeholders": {
         "selectUser": "Wybierz użytkownika",
@@ -2650,7 +2720,9 @@
       "transferSubmit": "Przekaż",
       "transferring": "Przekazywanie...",
       "transferSuccess": "Zasób przekazany",
-      "clientOwnedClientHint": "Zasoby należące do klienta mogą być wydawane wyłącznie ich własnemu klientowi."
+      "clientOwnedClientHint": "Zasoby należące do klienta mogą być wydawane wyłącznie ich własnemu klientowi.",
+      "emailHolderLabel": "Wyślij e-mail do posiadacza",
+      "checkOutToOwnClient": "Wydaj dla {{client}}"
     },
     "checkIn": {
       "title": "Przyjmij zwrot zasobu",
@@ -2667,7 +2739,8 @@
       },
       "errors": {
         "failed": "Nie udało się przyjąć zwrotu zasobu."
-      }
+      },
+      "emailHolderLabel": "Wyślij e-mail do posiadacza"
     },
     "panel": {
       "title": "Wydania",
@@ -2685,6 +2758,51 @@
         "checkedIn": "Zwrócono",
         "details": "Szczegóły"
       }
+    },
+    "internal": {
+      "usersGroup": "Użytkownicy MSP",
+      "contactsGroup": "Kontakty firmy",
+      "placeholder": "Wybierz użytkownika MSP lub kontakt firmy",
+      "search": "Szukaj osób...",
+      "empty": "Nie znaleziono osób wewnętrznych"
+    },
+    "requests": {
+      "pendingApproval": "Wniosek złożony, oczekuje na zatwierdzenie",
+      "requestedBy": "Wnioskujący: {{name}}",
+      "approve": "Zatwierdź",
+      "reject": "Odrzuć",
+      "approveSuccess": "Wydanie zatwierdzone",
+      "approveFailed": "Nie udało się zatwierdzić wydania.",
+      "rejectTitle": "Odrzuć wniosek o wydanie",
+      "rejectNoteLabel": "Powód odrzucenia",
+      "rejectNoteRequired": "Podaj powód odrzucenia wniosku.",
+      "rejectConfirm": "Odrzuć wniosek",
+      "rejectSuccess": "Wniosek odrzucony",
+      "rejectFailed": "Nie udało się odrzucić wniosku.",
+      "requestCheckin": "Poproś o zwrot",
+      "checkinRequestSuccess": "Zgłoszono prośbę o zwrot",
+      "checkinRequestFailed": "Nie udało się zgłosić prośby o zwrot.",
+      "checkinPending": "Prośba o zwrot zgłoszona, oczekuje na zatwierdzającego",
+      "checkinRequestedBy": "Prośbę o zwrot zgłosił(a): {{name}}",
+      "rejectionReason": "Powód: {{note}}"
+    },
+    "acceptanceControls": {
+      "requiresAcceptanceLabel": "Wymagana akceptacja",
+      "requiresAcceptanceHint": "Posiadacz zostanie poproszony o akceptację umowy wydania.",
+      "resend": "Wyślij ponownie",
+      "resendEmailed": "Nowy link akceptacji wysłano e-mailem do posiadacza",
+      "resendIssuedOnly": "Wystawiono nowy link akceptacji, ale nie wysłano go e-mailem",
+      "resendFailed": "Nie udało się ponownie wysłać prośby o akceptację.",
+      "markAccepted": "Oznacz jako zaakceptowane",
+      "markAcceptedTitle": "Oznacz wydanie jako zaakceptowane",
+      "markAcceptedDescription": "Zapisz, że {{name}} zaakceptował(a) to wydanie poza aplikacją. Twoje imię i nazwisko oraz notatka zostaną zapisane wraz z decyzją.",
+      "noteLabel": "Notatka",
+      "notePlaceholder": "Jak posiadacz zaakceptował? Na przykład ustnie na miejscu.",
+      "noteRequired": "Wpisz notatkę wyjaśniającą, jak posiadacz zaakceptował.",
+      "markAcceptedSubmit": "Oznacz jako zaakceptowane",
+      "markAcceptedSubmitting": "Zapisywanie...",
+      "markAcceptedSuccess": "Wydanie oznaczono jako zaakceptowane",
+      "markAcceptedFailed": "Nie udało się oznaczyć wydania jako zaakceptowanego."
     }
   },
   "holderEquipment": {
@@ -2718,7 +2836,6 @@
     "sheet": {
       "title": "Posiadany sprzęt — {{name}}",
       "fallbackTitle": "Posiadany sprzęt",
-      "back": "Wstecz",
       "previewCaption": "Podsumowanie posiadanego sprzętu do druku",
       "direct": "Bezpośrednio",
       "holderKinds": {
@@ -2761,13 +2878,13 @@
         "accessories": "Brak obecnie posiadanych akcesoriów.",
         "components": "Brak komponentów zainstalowanych w posiadanych zasobach."
       }
-    }
+    },
+    "heldBy": "Posiadacz"
   },
   "licenses": {
     "title": "Licencje",
     "mspInternal": "Wewnętrzna MSP",
     "loading": "Ładowanie licencji...",
-    "backToList": "Wszystkie licencje",
     "search": "Szukaj licencji",
     "empty": "Nie znaleziono licencji.",
     "noExpiry": "Brak daty wygaśnięcia",
@@ -2899,5 +3016,151 @@
       "checkedOut": "Wydano {{date}}",
       "expectedCheckin": "termin zwrotu: {{date}}"
     }
+  },
+  "acceptance": {
+    "public": {
+      "title": "Akceptacja sprzętu",
+      "intro": "Sprawdź poniższe pozycje i umowę, a następnie zaakceptuj lub odrzuć.",
+      "heldBy": "Wydano dla",
+      "items": "Pozycje",
+      "tag": "Tag",
+      "agreement": "Umowa",
+      "version": "Wersja",
+      "signerName": "Wpisz swoje pełne imię i nazwisko, aby zaakceptować",
+      "accept": "Zaakceptuj",
+      "decline": "Odrzuć",
+      "declineComment": "Powód odrzucenia",
+      "confirmDecline": "Wyślij odrzucenie",
+      "cancel": "Wstecz",
+      "nameRequired": "Wpisz swoje imię i nazwisko, aby zaakceptować.",
+      "commentRequired": "Wpisz powód odrzucenia.",
+      "error": "Coś poszło nie tak. Spróbuj ponownie.",
+      "acceptedTitle": "Dziękujemy, zaakceptowano",
+      "acceptedBody": "Twoja akceptacja została zapisana. Możesz zamknąć tę stronę.",
+      "declinedTitle": "Twoja odpowiedź została wysłana",
+      "declinedBody": "Odrzucono. Nadawca został powiadomiony.",
+      "changed": "Umowa uległa zmianie. Załaduj tę stronę ponownie.",
+      "outcome": {
+        "invalid": {
+          "title": "Ten link jest niedostępny",
+          "body": "Link mógł zostać źle wpisany lub nie jest już aktywny."
+        },
+        "expired": {
+          "title": "Ten link wygasł",
+          "body": "Ze względów bezpieczeństwa linki akceptacji przestają działać po pewnym czasie. Poproś nadawcę o nowy."
+        },
+        "revoked": {
+          "title": "Ten link został zastąpiony",
+          "body": "Wysłano nowszy link. Użyj linku z najnowszej wiadomości e-mail."
+        },
+        "used": {
+          "title": "Ten link został już użyty",
+          "body": "Dla tego linku zapisano już odpowiedź."
+        },
+        "decided": {
+          "title": "Już udzielono odpowiedzi",
+          "body": "Odpowiedź została już zapisana i nie można jej zmienić za pomocą tego linku."
+        },
+        "rate_limited": {
+          "title": "Zbyt wiele prób",
+          "body": "Poczekaj kilka minut i spróbuj ponownie."
+        },
+        "help": "Potrzebujesz pomocy? Odpowiedz na e-mail, w którym otrzymano ten link."
+      }
+    }
+  },
+  "assetCustodyHistory": {
+    "title": "Łańcuch przechowywania",
+    "empty": "Dla tego zasobu nie zarejestrowano jeszcze żadnej aktywności przechowywania.",
+    "loadError": "Nie można załadować łańcucha przechowywania.",
+    "showAll": "Pokaż wszystko ({{count}})",
+    "showLess": "Pokaż mniej",
+    "holder": "Posiadacz: {{name}}",
+    "location": "Lokalizacja: {{name}}",
+    "ticket": "Zgłoszenie {{number}}",
+    "by": "Przez {{name}}",
+    "sources": {
+      "approval": "Zatwierdzenie",
+      "checkout": "Wydanie",
+      "acceptance": "Akceptacja",
+      "receiving": "Przyjęcie",
+      "custody": "Przechowywanie",
+      "delivery": "Dostawa",
+      "staging": "Przygotowanie"
+    },
+    "kinds": {
+      "checkout_requested": "Zażądano wydania",
+      "checkout_approved": "Wydanie zatwierdzone",
+      "checkout_rejected": "Wydanie odrzucone",
+      "checked_out": "Wydano",
+      "checked_in": "Przyjęto zwrot",
+      "checkin_requested": "Zażądano zwrotu",
+      "acceptance_requested": "Zażądano akceptacji",
+      "acceptance_accepted": "Akceptacja potwierdzona",
+      "acceptance_declined": "Akceptacja odrzucona",
+      "acceptance_cancelled": "Anulowano prośbę o akceptację",
+      "received": "Przyjęto na przechowanie",
+      "custody_opened": "Otwarto przechowywanie",
+      "custody_closed": "Zamknięto przechowywanie",
+      "custody_moved": "Przeniesiono",
+      "custody_handed_off": "Przekazano",
+      "custody_shipped": "Wysłano",
+      "custody_returned": "Zwrócono",
+      "delivered": "Dostarczono",
+      "deployed": "Wdrożono",
+      "staging_reserved": "Zarezerwowano na potrzeby przygotowania projektu",
+      "staging_staged": "Przygotowano",
+      "staging_installed": "Zainstalowano z przygotowania",
+      "staging_released": "Zwolniono z przygotowania"
+    }
+  },
+  "checkoutLedger": {
+    "title": "Wydania",
+    "description": "Wszystkie wydania zasobów, licencji i zapasów: kto co posiada, kiedy mija termin zwrotu i czy wydanie zaakceptowano.",
+    "filters": {
+      "itemKind": "Rodzaj pozycji",
+      "holderKind": "Rodzaj posiadacza",
+      "client": "Klient",
+      "status": "Status",
+      "acceptance": "Akceptacja",
+      "from": "Wydano od",
+      "to": "Wydano do",
+      "clear": "Wyczyść filtry",
+      "allItemKinds": "Wszystkie rodzaje pozycji",
+      "allHolderKinds": "Wszystkie rodzaje posiadaczy",
+      "allClients": "Wszyscy klienci",
+      "allStatuses": "Wszystkie statusy",
+      "allAcceptance": "Wszystkie stany akceptacji"
+    },
+    "itemKinds": {
+      "asset": "Zasób",
+      "license": "Licencja",
+      "product": "Produkt"
+    },
+    "statuses": {
+      "open": "Otwarte",
+      "overdue": "Po terminie",
+      "closed": "Zamknięte"
+    },
+    "columns": {
+      "item": "Pozycja",
+      "holder": "Posiadacz",
+      "client": "Klient",
+      "checkedOut": "Wydano",
+      "due": "Termin",
+      "checkedIn": "Zwrócono",
+      "acceptance": "Akceptacja",
+      "source": "Źródło",
+      "note": "Notatka",
+      "quantity": "Ilość",
+      "checkedOutBy": "Wydał(a)"
+    },
+    "quantity": "× {{quantity}}",
+    "empty": "Nie zarejestrowano jeszcze żadnych wydań.",
+    "emptyFiltered": "Żadne wydania nie spełniają tych filtrów.",
+    "loading": "Ładowanie wydań…",
+    "loadError": "Nie można załadować rejestru wydań.",
+    "exportFailed": "Nie można wyeksportować rejestru wydań.",
+    "exportTruncated": "Wyeksportowano tylko pierwsze {{cap}} z {{total}} wydań. Zawęź filtry, aby wyeksportować resztę."
   }
 }

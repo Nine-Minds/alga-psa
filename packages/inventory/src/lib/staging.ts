@@ -85,7 +85,8 @@ const BILLING_DESTINATIONS: ProjectMaterialBillingDestination[] = [
 interface ProductStagingMeta {
   service_name: string;
   item_kind: string;
-  default_rate: number;
+  /** Null: the product has no catalog price yet. */
+  default_rate: number | null;
   track_stock: boolean;
   is_serialized: boolean;
   is_kit: boolean;
@@ -111,7 +112,7 @@ async function loadProductMeta(trx: Knex.Transaction, tenant: string, serviceId:
   return {
     service_name: row.service_name ?? 'product',
     item_kind: row.item_kind,
-    default_rate: Number(row.default_rate ?? 0),
+    default_rate: row.default_rate == null ? null : Number(row.default_rate),
     track_stock: Boolean(row.track_stock),
     is_serialized: Boolean(row.track_stock && row.is_serialized),
     is_kit: Boolean(row.is_kit),
@@ -187,7 +188,11 @@ async function plannedRate(
   meta: ProductStagingMeta,
 ): Promise<number> {
   const price = await trx('service_prices').where({ tenant, service_id: serviceId, currency_code: currency }).first('rate');
-  return Math.round(Number(price?.rate ?? meta.default_rate ?? 0));
+  const rate = price?.rate ?? meta.default_rate;
+  if (rate == null) {
+    throw new StagingError(`${meta.service_name} has no catalog price. Enter a rate.`, 'invalid_input');
+  }
+  return Math.round(Number(rate));
 }
 
 // ---------------------------------------------------------------------------------------------

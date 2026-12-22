@@ -1220,7 +1220,6 @@
         "title": "Skonfiguruj Microsoft Entra"
       },
       "summary": {
-        "backToIntegrations": "Wróć do integracji",
         "description": "Wykryj zarządzane organizacje, przypisz je do klientów i utrzymuj kontakty w zgodzie.",
         "open": "Otwórz",
         "title": "Microsoft Entra"
@@ -2818,6 +2817,32 @@
           },
           "noData": "Brak dostępnych danych zgodności",
           "summaryError": "Nie udało się załadować podsumowania zgodności",
+          "sync": {
+            "details": "Szczegóły",
+            "endedWithoutResult": "Synchronizacja zakończyła się bez zgłoszenia wyniku.",
+            "failed": {
+              "patches": "Synchronizacja poprawek nie powiodła się: {{reason}}",
+              "software": "Synchronizacja oprogramowania nie powiodła się: {{reason}}"
+            },
+            "failedCount": "Urządzenia z błędem: {{value}}",
+            "partial": {
+              "patches": "Zsynchronizowano stan poprawek z błędami",
+              "software": "Zsynchronizowano inwentarz oprogramowania z błędami"
+            },
+            "progress": "{{done}} / {{total}} urządzeń",
+            "retry": "Spróbuj ponownie",
+            "running": {
+              "patches": "Synchronizowanie stanu poprawek…",
+              "software": "Synchronizowanie inwentarza oprogramowania…"
+            },
+            "startFailed": "Nie udało się rozpocząć synchronizacji.",
+            "succeeded": {
+              "patches": "Zsynchronizowano stan poprawek",
+              "software": "Zsynchronizowano inwentarz oprogramowania"
+            },
+            "truncated": "Wyświetlanie pierwszych {{shown}} z {{total}} błędów",
+            "updated": "Zaktualizowane urządzenia: {{value}}"
+          },
           "title": "Zgodność floty"
         }
       },
@@ -2827,7 +2852,6 @@
         "configure": "Konfiguruj integrację",
         "selected": "Wybrano {{title}}",
         "title": "Integracje RMM",
-        "backToList": "Wszystkie integracje RMM",
         "loadingProvider": "Ładowanie ustawień integracji {{title}}...",
         "status": {
           "connected": "Połączono",
@@ -4879,6 +4903,28 @@
           "prerequisite": "Najpierw skonfiguruj integrację z Microsoft Teams — Teams Phone korzysta z jej profilu Microsoft.",
           "label": "Teams Phone"
         },
+        "zoomPhone": {
+          "label": "Zoom Phone",
+          "description": "Rejestruje połączenia Zoom Phone, rozpoznaje dzwoniących i tworzy zgłoszenia z wiadomości głosowych.",
+          "accountId": "Identyfikator konta",
+          "clientId": "Identyfikator klienta",
+          "clientSecret": "Klucz tajny klienta",
+          "webhookSecret": "Tajny token webhooka",
+          "eventUrl": "Adres URL powiadomień o zdarzeniach",
+          "copy": "Kopiuj",
+          "copied": "Skopiowano adres URL",
+          "scopes": "Wymagane zakresy",
+          "test": "Testuj",
+          "connect": "Połącz",
+          "disconnect": "Rozłącz",
+          "passed": "Połączono z Zoom Phone.",
+          "voicemail": "Twórz zgłoszenia dla dopasowanych wiadomości głosowych",
+          "badCredentials": "Sprawdź identyfikatory konta i klienta oraz tajne klucze.",
+          "missingScopes": "Przyznaj wymagane zakresy Zoom Phone.",
+          "requestFailed": "Żądanie nie powiodło się. Spróbuj ponownie.",
+          "permission": "Potrzebujesz uprawnień do zarządzania ustawieniami systemu.",
+          "heading": "Zoom Phone · OAuth między serwerami"
+        },
         "threecx": {
           "label": "3CX",
           "description": "Zapisuje połączenia 3CX jako interakcje i rozpoznaje dzwoniących w kliencie 3CX za pomocą szablonu CRM.",
@@ -5025,11 +5071,25 @@
         "resolved": "Rozstrzygnięta"
       },
       "callsPanel": {
-        "title": "Rozmowy"
+        "title": "Rozmowy",
+        "errors": {
+          "chooseClient": "Ten kontakt nie jest przypisany do klienta. Wybierz klienta.",
+          "assignToLink": "Przed powiązaniem zgłoszenia przypisz połączenie do klienta.",
+          "ticketClient": "Wybierz zgłoszenie klienta, do którego przypisano połączenie.",
+          "actionDenied": "Nie masz uprawnień do wykonania tej czynności.",
+          "changed": "Ten wpis nie jest już dostępny. Odśwież listę i spróbuj ponownie.",
+          "partyMismatch": "Klient lub kontakt w interakcji nie odpowiada temu połączeniu. Popraw interakcję i spróbuj ponownie.",
+          "alreadyLinked": "Interakcja tego połączenia jest już powiązana ze zgłoszeniem.",
+          "failed": "Żądanie nie powiodło się. Spróbuj ponownie.",
+          "permission": "Nie masz uprawnień do tworzenia zgłoszeń.",
+          "assign": "Przed utworzeniem zgłoszenia przypisz połączenie do klienta.",
+          "board": "Ustaw domyślną tablicę i status otwarty dla zgłoszeń.",
+          "priority": "Ustaw domyślny priorytet dla domyślnej tablicy."
+        }
       },
       "recentCalls": {
         "title": "Ostatnie rozmowy",
-        "description": "Rejestrowane po zakończeniu rozmowy — Microsoft Graph publikuje rekordy połączeń dopiero potem, więc to historia, a nie podgląd na żywo.",
+        "description": "Połączenia pojawiają się tutaj po zakończeniu.",
         "empty": "Nie zarejestrowano jeszcze żadnej rozmowy.",
         "createTicket": "Utwórz zgłoszenie",
         "openTicket": "Otwórz zgłoszenie",
@@ -5041,6 +5101,7 @@
         "title": "Rozmowy wymagające przypisania",
         "description": "Numery, których nie udało się dopasować, oraz numery używane przez kilka kontaktów. Rozstrzygnięcie rozmowy umieszcza ją na właściwej osi czasu.",
         "empty": "Każda zarejestrowana rozmowa jest przypisana.",
+        "restricted": "Nie masz uprawnień do wyświetlania rozmów wymagających przypisania.",
         "assignTo": "Przypisz do",
         "searchPlaceholder": "Szukaj kontaktów i klientów…",
         "noTargets": "Brak pasujących kontaktów lub klientów.",
@@ -5062,6 +5123,20 @@
           "queue": "Kolejka numerów niedopasowanych i niejednoznacznych, aby żadna rozmowa nie została przypisana na wyczucie.",
           "providers": "Dziś Teams Phone; ten sam rdzeń połączeń przyjmie kolejnych dostawców."
         }
+      },
+      "softphoneLink": {
+        "title": "Link dla softphone'u",
+        "description": "Wklej to w ustawieniu centrali „otwórz adres URL przy odebraniu”. Otworzy gotowy ekran zgłoszenia z już rozpoznanym dzwoniącym. Działa z każdą centralą, podłączoną tutaj czy nie.",
+        "copy": "Kopiuj",
+        "copied": "Skopiowano",
+        "hint": "Zamień {number} na oznaczenie, którego Twoja centrala używa dla numeru dzwoniącego. Możesz dodać także &callId= i &direction=inbound."
+      },
+      "autoTicketKinds": {
+        "legend": "Które rozmowy",
+        "answered_incoming": "Odebrane połączenia przychodzące",
+        "missed": "Połączenia nieodebrane",
+        "outgoing": "Połączenia wychodzące",
+        "none": "Dopóki żadne pole nie jest zaznaczone, żadna rozmowa nie tworzy zgłoszenia automatycznie."
       }
     },
     "qbd": {

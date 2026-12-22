@@ -211,6 +211,7 @@
     "title": "Log interaction",
     "type": "Type",
     "selectType": "Select a type",
+    "invalidType": "This interaction type is unavailable. Choose another type.",
     "titleField": "Title",
     "notes": "Notes",
     "duration": "Duration (minutes)",

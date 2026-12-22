@@ -729,6 +729,8 @@
       "notFound": "Leverancier niet gevonden"
     },
     "stockPools": {
+      "checkoutNotFound": "Uitleenverzoek niet gevonden. Vernieuw de pagina en probeer het opnieuw.",
+      "checkoutNotRequested": "Dit verzoek wacht niet meer op goedkeuring. Vernieuw de pagina en probeer het opnieuw.",
       "clientNotFound": "Klant niet gevonden. Deze is mogelijk verwijderd. Vernieuw en probeer opnieuw.",
       "holderClientMismatch": "De geselecteerde houder behoort niet tot deze klant.",
       "holderNotFound": "De geselecteerde houder is niet gevonden. Kies een andere houder.",
@@ -740,6 +742,7 @@
       "invalidStockLocation": "De voorraadlocatie is niet actief voor deze klant.",
       "nonMspUser": "De geselecteerde gebruiker is geen MSP-medewerker.",
       "productNotFound": "Product niet gevonden. Vernieuw en probeer opnieuw.",
+      "selfApprovalForbidden": "U kunt geen verzoek goedkeuren dat u zelf hebt gedaan.",
       "serializedProductNotSupported": "Geserialiseerde producten kunnen niet vanuit reservevoorraadpools worden uitgegeven.",
       "sharedMailboxContact": "Gedeelde postvakcontacten kunnen geen apparatuur beheren.",
       "unsupportedProductRole": "Dit product is niet geconfigureerd als accessoire, verbruiksartikel of onderdeel."
@@ -1665,6 +1668,7 @@
       "selectedMany": "{{count}} eenheden geselecteerd",
       "selectedOne": "{{count}} eenheid geselecteerd",
       "shortStockNote": "Voorraadtekort geeft een waarschuwing maar blokkeert nooit — consistent met automatische materiaalfacturatie.",
+      "nonStockNote": "Dit artikel houdt geen voorraad bij, dus er wordt geen voorraad verbruikt.",
       "softAllocatedOther": "Zacht toegewezen aan een andere order",
       "sourceLocation": "Bronlocatie",
       "title": "Uitvoeren — {{name}}"
@@ -2211,6 +2215,44 @@
       "checkedOut": "Accessoire uitgecheckt.",
       "issued": "Verbruiksartikel uitgegeven.",
       "installed": "Onderdeel geïnstalleerd."
+    },
+    "pending": {
+      "title": "Openstaande verzoeken",
+      "count": "{{count}} openstaand",
+      "summary": "{{product}} × {{quantity}}",
+      "requestedBy": "Aangevraagd door {{name}} op {{date}}",
+      "approve": "Goedkeuren",
+      "reject": "Afwijzen",
+      "approved": "Verzoek goedgekeurd.",
+      "rejected": "Verzoek afgewezen.",
+      "failed": "Dit verzoek kan nu niet worden bijgewerkt."
+    }
+  },
+  "inventoryValue": {
+    "title": "Voorraadwaarde",
+    "subtitle": "Voorraad gewaardeerd tegen kostprijs, per product en locatie.",
+    "empty": "Geen voorraad aanwezig.",
+    "loading": "Voorraadwaarde laden…",
+    "runFailed": "Het voorraadwaarderapport kon niet worden uitgevoerd.",
+    "totalsRow": "Totaal",
+    "perUnitCost": "Per stuk",
+    "unassignedLocation": "Geen locatie",
+    "totalForCurrency": "Voorraadwaarde ({{currency}})",
+    "unitsOnHand": "{{count}} op voorraad",
+    "serializedYes": "Ja",
+    "serializedNo": "Nee",
+    "actions": {
+      "csv": "CSV downloaden"
+    },
+    "columns": {
+      "product": "Product",
+      "sku": "SKU",
+      "location": "Locatie",
+      "serialized": "Geserialiseerd",
+      "quantity": "Op voorraad",
+      "unitCost": "Kostprijs per stuk",
+      "value": "Waarde tegen kostprijs",
+      "currency": "Valuta"
     }
   }
 }

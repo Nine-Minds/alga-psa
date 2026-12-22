@@ -1214,7 +1214,6 @@
         "title": "Microsoft Entra einrichten"
       },
       "summary": {
-        "backToIntegrations": "Zurück zu Integrationen",
         "description": "Verwaltete Mandanten ermitteln, Clients zuordnen und Kontakte im Gleichschritt halten.",
         "open": "Öffnen",
         "title": "Microsoft Entra"
@@ -2810,6 +2809,32 @@
           },
           "noData": "Keine Compliance-Daten verfügbar",
           "summaryError": "Compliance-Zusammenfassung konnte nicht geladen werden",
+          "sync": {
+            "details": "Details",
+            "endedWithoutResult": "Die Synchronisierung wurde ohne Ergebnis beendet.",
+            "failed": {
+              "patches": "Patch-Synchronisierung fehlgeschlagen: {{reason}}",
+              "software": "Software-Synchronisierung fehlgeschlagen: {{reason}}"
+            },
+            "failedCount": "Geräte fehlgeschlagen: {{value}}",
+            "partial": {
+              "patches": "Patch-Status mit Fehlern synchronisiert",
+              "software": "Software-Inventar mit Fehlern synchronisiert"
+            },
+            "progress": "{{done}} / {{total}} Geräte",
+            "retry": "Erneut versuchen",
+            "running": {
+              "patches": "Patch-Status wird synchronisiert…",
+              "software": "Software-Inventar wird synchronisiert…"
+            },
+            "startFailed": "Die Synchronisierung konnte nicht gestartet werden.",
+            "succeeded": {
+              "patches": "Patch-Status synchronisiert",
+              "software": "Software-Inventar synchronisiert"
+            },
+            "truncated": "Die ersten {{shown}} von {{total}} Fehlern werden angezeigt",
+            "updated": "Geräte aktualisiert: {{value}}"
+          },
           "title": "Flotten-Compliance"
         }
       },
@@ -2819,7 +2844,6 @@
         "configure": "Integration konfigurieren",
         "selected": "{{title}} ausgewählt",
         "title": "RMM-Integrationen",
-        "backToList": "Alle RMM-Integrationen",
         "loadingProvider": "{{title}}-Integrationseinstellungen werden geladen...",
         "status": {
           "connected": "Verbunden",
@@ -4857,6 +4881,28 @@
           "prerequisite": "Richten Sie zuerst die Microsoft-Teams-Integration ein — Teams Phone nutzt deren Microsoft-Profil.",
           "label": "Teams Phone"
         },
+        "zoomPhone": {
+          "label": "Zoom Phone",
+          "description": "Protokolliert Zoom-Phone-Anrufe, erkennt eingehende Anrufer und erstellt Tickets aus Sprachnachrichten.",
+          "accountId": "Konto-ID",
+          "clientId": "Client-ID",
+          "clientSecret": "Client-Geheimnis",
+          "webhookSecret": "Geheimes Webhook-Token",
+          "eventUrl": "URL für Ereignisbenachrichtigungen",
+          "copy": "Kopieren",
+          "copied": "URL kopiert",
+          "scopes": "Erforderliche Berechtigungen",
+          "test": "Testen",
+          "connect": "Verbinden",
+          "disconnect": "Trennen",
+          "passed": "Verbindung mit Zoom Phone erfolgreich.",
+          "voicemail": "Tickets für zugeordnete Sprachnachrichten erstellen",
+          "badCredentials": "Überprüfen Sie die Konto-ID, die Client-ID und die Geheimnisse.",
+          "missingScopes": "Erteilen Sie die erforderlichen Zoom-Phone-Berechtigungen.",
+          "requestFailed": "Die Anfrage ist fehlgeschlagen. Versuchen Sie es erneut.",
+          "permission": "Sie benötigen die Berechtigung zum Verwalten der Systemeinstellungen.",
+          "heading": "Zoom Phone · Server-zu-Server-OAuth"
+        },
         "threecx": {
           "label": "3CX",
           "description": "Protokolliert 3CX-Anrufe als Interaktionen und erkennt Anrufer im 3CX-Client über die CRM-Vorlage.",
@@ -5003,11 +5049,25 @@
         "resolved": "Geklärt"
       },
       "callsPanel": {
-        "title": "Anrufe"
+        "title": "Anrufe",
+        "errors": {
+          "chooseClient": "Diesem Kontakt ist kein Kunde zugeordnet. Wählen Sie stattdessen einen Kunden aus.",
+          "assignToLink": "Ordnen Sie den Anruf einem Kunden zu, bevor Sie ein Ticket verknüpfen.",
+          "ticketClient": "Wählen Sie ein Ticket desselben Kunden wie beim Anruf aus.",
+          "actionDenied": "Sie haben keine Berechtigung für diese Aktion.",
+          "changed": "Der Eintrag ist nicht mehr verfügbar. Aktualisieren Sie die Liste und versuchen Sie es erneut.",
+          "partyMismatch": "Der Kunde oder Kontakt in der Interaktion zu diesem Anruf passt nicht zum Anruf. Korrigieren Sie die Interaktion und versuchen Sie es erneut.",
+          "alreadyLinked": "Die Interaktion zu diesem Anruf ist bereits mit einem Ticket verknüpft.",
+          "failed": "Die Anfrage ist fehlgeschlagen. Versuchen Sie es erneut.",
+          "permission": "Sie haben keine Berechtigung zum Erstellen von Tickets.",
+          "assign": "Ordnen Sie den Anruf einem Kunden zu, bevor Sie ein Ticket erstellen.",
+          "board": "Legen Sie ein Standardboard und einen offenen Status für Tickets fest.",
+          "priority": "Legen Sie eine Standardpriorität für das Standardboard fest."
+        }
       },
       "recentCalls": {
         "title": "Letzte Anrufe",
-        "description": "Wird nach Gesprächsende erfasst — Microsoft Graph veröffentlicht Anrufdatensätze erst danach, dies ist also ein Verlauf und kein Live-Feed.",
+        "description": "Anrufe werden hier nach Gesprächsende angezeigt.",
         "empty": "Noch keine Anrufe erfasst.",
         "createTicket": "Ticket erstellen",
         "openTicket": "Ticket öffnen",
@@ -5019,6 +5079,7 @@
         "title": "Anrufe ohne Zuordnung",
         "description": "Nummern, die wir nicht zuordnen konnten, und Nummern, die mehrere Kontakte teilen. Das Klären eines Anrufs legt ihn in der richtigen Chronik ab.",
         "empty": "Jeder erfasste Anruf ist zugeordnet.",
+        "restricted": "Sie haben keine Berechtigung, Anrufe ohne Zuordnung anzuzeigen.",
         "assignTo": "Zuordnen zu",
         "searchPlaceholder": "Kontakte und Kunden suchen…",
         "noTargets": "Keine passenden Kontakte oder Kunden.",
@@ -5040,6 +5101,20 @@
           "queue": "Eine Warteschlange für nicht zugeordnete und mehrdeutige Nummern, damit kein Anruf geraten wird.",
           "providers": "Heute Teams Phone; derselbe Anrufkern trägt künftige Anbieter."
         }
+      },
+      "softphoneLink": {
+        "title": "Softphone-Link",
+        "description": "Fügen Sie dies in die Einstellung „URL beim Annehmen öffnen“ Ihrer Telefonanlage ein. Es öffnet einen vorbereiteten Ticket-Bildschirm, in dem der Anrufer schon ermittelt ist. Funktioniert mit jeder Telefonanlage, ob hier verbunden oder nicht.",
+        "copy": "Kopieren",
+        "copied": "Kopiert",
+        "hint": "Ersetzen Sie {number} durch den Platzhalter, den Ihre Telefonanlage für die Rufnummer verwendet. Zusätzlich können &callId= und &direction=inbound angehängt werden."
+      },
+      "autoTicketKinds": {
+        "legend": "Welche Anrufe",
+        "answered_incoming": "Angenommene eingehende Anrufe",
+        "missed": "Verpasste Anrufe",
+        "outgoing": "Ausgehende Anrufe",
+        "none": "Solange kein Kästchen gesetzt ist, erzeugt kein Anruf automatisch ein Ticket."
       }
     },
     "qbd": {

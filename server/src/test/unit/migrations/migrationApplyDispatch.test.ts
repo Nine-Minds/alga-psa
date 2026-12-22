@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ORPHANED_QUEUED_DISPATCH_STALE_MS } from '../../../lib/migrations/queuedDispatchGuard';
 
 interface MockJobRow {
+  stagedType?: string;
   migration_job_id: string;
   state: string;
   price_book_id: string | null;
@@ -64,6 +65,9 @@ function makeQueryBuilder(tableName: string) {
     },
     whereIn() {
       return builder;
+    },
+    async distinct() {
+      return jobRow.stagedType ? [{ entity_type: jobRow.stagedType }] : [];
     },
     whereRaw(sql: string, bindings: unknown[] = []) {
       whereRecord[`raw:${sql}`] = bindings;
@@ -148,13 +152,24 @@ describe('executeMigrationJob dispatch', () => {
     mocks.createTenantKnex.mockResolvedValue({
       knex: {
         fn: { now: () => 'database-now' },
-        raw: (sql: string) => ({ __raw: sql }),
+        // The reservation reads its timestamp token before it writes it.
+        raw: (sql: string) => ({ __raw: sql, rows: sql.includes('as token') ? [{ token: nextDbTimestamp() }] : [] }),
       },
     });
     mocks.tenantDb.mockReturnValue({ table: (name: string) => makeQueryBuilder(name) });
     mocks.initializeJobRunner.mockResolvedValue(undefined);
     mocks.getJobRunner.mockResolvedValue({ scheduleJob: mocks.scheduleJob });
   });
+
+  it.each([['contracts', 'billing'], ['time_entries', 'time_entry']])(
+    'checks %s creation without catalog rows before reserving the job', async (type, denied) => {
+      jobRow.stagedType = type;
+      mocks.hasPermission.mockImplementation(async (_, resource, action) => !(resource === denied && action === 'create'));
+      await expect(executeMigrationJob('migration-1')).rejects.toThrow(`AMP_PERMISSION_DENIED:${denied}:create`);
+      expect(mocks.scheduleJob).not.toHaveBeenCalled();
+      expect(jobRow.state).toBe('ready');
+    },
+  );
 
   it('rejects dispatch when unresolved reconciliation conflicts remain', async () => {
     unresolvedConflict = { migration_staged_record_id: 'staged-conflict-1' };
@@ -182,7 +197,7 @@ describe('executeMigrationJob dispatch', () => {
       userId: 'user-1',
     });
     expect(mocks.updateCalls.map((c) => c.values)).toEqual([
-      { state: 'queued', queued_at: 'database-now', started_at: null, completed_at: null, error: null, updated_at: 'database-now' },
+      { state: 'queued', queued_at: expect.any(String), started_at: null, completed_at: null, error: null, updated_at: 'database-now' },
       { job_id: 'runner-job-42', updated_at: 'database-now' },
     ]);
     expect(jobRow.job_id).toBe('runner-job-42');
@@ -196,7 +211,7 @@ describe('executeMigrationJob dispatch', () => {
 
     expect(mocks.scheduleJob).toHaveBeenCalledOnce();
     expect(mocks.updateCalls.map((c) => c.values)).toEqual([
-      { state: 'queued', queued_at: 'database-now', started_at: null, completed_at: null, error: null, updated_at: 'database-now' },
+      { state: 'queued', queued_at: expect.any(String), started_at: null, completed_at: null, error: null, updated_at: 'database-now' },
       { state: 'failed', error: 'Temporal unavailable', updated_at: 'database-now' },
     ]);
     expect(jobRow.state).toBe('failed');
@@ -212,7 +227,7 @@ describe('executeMigrationJob dispatch', () => {
     await expect(executeMigrationJob('migration-1')).resolves.toEqual({ jobId: 'runner-job-43' });
 
     expect(mocks.updateCalls.map((c) => c.values)).toEqual([
-      { state: 'queued', queued_at: 'database-now', started_at: null, completed_at: null, error: null, updated_at: 'database-now' },
+      { state: 'queued', queued_at: expect.any(String), started_at: null, completed_at: null, error: null, updated_at: 'database-now' },
       { job_id: 'runner-job-43', updated_at: 'database-now' },
     ]);
     expect(jobRow.state).toBe('applying');
@@ -300,7 +315,7 @@ describe('executeMigrationJob dispatch', () => {
     expect(mocks.scheduleJob).toHaveBeenCalledTimes(2);
     expect(mocks.updateCalls.map((c) => c.values)).toEqual([
       { state: 'ready', job_id: null, cancel_requested_at: null, error: null, updated_at: 'database-now' },
-      { state: 'queued', queued_at: 'database-now', started_at: null, completed_at: null, error: null, updated_at: 'database-now' },
+      { state: 'queued', queued_at: expect.any(String), started_at: null, completed_at: null, error: null, updated_at: 'database-now' },
       { job_id: 'runner-job-retry', updated_at: 'database-now' },
     ]);
     expect(jobRow.state).toBe('queued');

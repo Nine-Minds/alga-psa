@@ -113,6 +113,26 @@ async function resolveRestTimeEntryReadScope(
   };
 }
 
+// Predicates and totals can disclose hidden durations even if every returned row is projected.
+function assertTimeFiltersReadable(scope: FullTimeEntryReadScope, filters?: TimeEntryFilterData): void {
+  if (!filters) return;
+  if (((filters.duration_min !== undefined || filters.duration_max !== undefined) && scope.isFieldHidden('duration_hours'))
+    || ((filters.start_time_from || filters.start_time_to) && scope.isFieldHidden('start_time'))
+    || ((filters.end_time_from || filters.end_time_to) && scope.isFieldHidden('end_time'))
+    || (filters.is_billable !== undefined && scope.isFieldHidden('is_billable'))) {
+    throw new ForbiddenError('Permission denied: Cannot filter by restricted time fields');
+  }
+}
+
+// SQL equivalent of workedMinutes for duration filters and projections.
+// Nonbillable work still has an elapsed interval.
+const WORKED_MINUTES = `CASE
+  WHEN time_entries.end_time >= time_entries.start_time
+    THEN ROUND(EXTRACT(EPOCH FROM (time_entries.end_time - time_entries.start_time)) / 60.0)
+  ELSE GREATEST(time_entries.billable_duration, 0)
+END`;
+const DURATION_HOURS = `ROUND((${WORKED_MINUTES}) / 60.0, 2)::float8 AS duration_hours`;
+
 export class TimeEntryService extends BaseService<any> {
   constructor() {
     super({
@@ -231,10 +251,10 @@ export class TimeEntryService extends BaseService<any> {
       });
     }
     if (filters.duration_min !== undefined) {
-      query.where(`${this.tableName}.billable_duration`, '>=', filters.duration_min);
+      query.whereRaw(`(${WORKED_MINUTES}) >= ?`, [filters.duration_min]);
     }
     if (filters.duration_max !== undefined) {
-      query.where(`${this.tableName}.billable_duration`, '<=', filters.duration_max);
+      query.whereRaw(`(${WORKED_MINUTES}) <= ?`, [filters.duration_max]);
     }
     
     return query;
@@ -246,10 +266,9 @@ export class TimeEntryService extends BaseService<any> {
     if (delegated.handled) return delegated.value;
     const { knex } = await this.getKnex();
     const readScope = await resolveRestTimeEntryReadScope(knex, context);
-    const query = narrowToReadScope(readScope, this.buildTenantScopedQuery(knex, context));
-
-    // Extract filters from options
     const filters = options.filters as TimeEntryFilterData;
+    assertTimeFiltersReadable(readScope, filters);
+    const query = narrowToReadScope(readScope, this.buildTenantScopedQuery(knex, context));
     
     // Apply filters
     this.applyFilters(query, filters, knex, context.tenant);
@@ -265,7 +284,7 @@ export class TimeEntryService extends BaseService<any> {
         this.workDateProjection(knex),
         knex.raw(`CONCAT(users.first_name, ' ', users.last_name) as user_name`),
         'service_catalog.service_name',
-        knex.raw(`ROUND(${this.tableName}.billable_duration / 60.0, 2) as duration_hours`),
+        knex.raw(DURATION_HOURS),
         knex.raw(`CASE WHEN ${this.tableName}.billable_duration > 0 THEN true ELSE false END as is_billable`)
       );
 
@@ -315,7 +334,7 @@ export class TimeEntryService extends BaseService<any> {
         this.workDateProjection(knex),
         knex.raw(`CONCAT(users.first_name, ' ', users.last_name) as user_name`),
         'service_catalog.service_name',
-        knex.raw(`ROUND(${this.tableName}.billable_duration / 60.0, 2) as duration_hours`),
+        knex.raw(DURATION_HOURS),
         knex.raw(`CASE WHEN ${this.tableName}.billable_duration > 0 THEN true ELSE false END as is_billable`)
       )
       .first();
@@ -958,11 +977,11 @@ export class TimeEntryService extends BaseService<any> {
       start_time_to: exportQuery.start_time_to
     };
     
-    this.applyFilters(query, filters, knex, context.tenant);
-
     // Only the entries the caller may read (full time_entry:read scope including client, owner, managed,
     // assigned, closed baseline, and API-key assignments). Free for a caller nothing narrows.
     const readScope = await resolveRestTimeEntryReadScope(knex, context);
+    assertTimeFiltersReadable(readScope, filters);
+    this.applyFilters(query, filters, knex, context.tenant);
     readScope.apply(query);
     
     // Add joins for complete data
@@ -988,7 +1007,7 @@ export class TimeEntryService extends BaseService<any> {
         knex.raw(`CONCAT(users.first_name, ' ', users.last_name) as user_name`),
         'service_catalog.service_name',
         knex.raw(`CASE WHEN tickets.ticket_id IS NOT NULL THEN tickets.title ELSE project_tasks.task_name END as work_item_title`),
-        knex.raw(`ROUND(${this.tableName}.billable_duration / 60.0, 2) as duration_hours`),
+        knex.raw(DURATION_HOURS),
         knex.raw(`CASE WHEN ${this.tableName}.billable_duration > 0 THEN true ELSE false END as is_billable`)
       )
       .orderBy(`${this.tableName}.start_time`, 'desc');
@@ -1301,6 +1320,7 @@ export class TimeEntryService extends BaseService<any> {
       date_from: searchData.date_from,
       date_to: searchData.date_to
     };
+    assertTimeFiltersReadable(readScope, filters);
     
     this.applyFilters(query, filters, knex, context.tenant);
 
@@ -1403,6 +1423,7 @@ export class TimeEntryService extends BaseService<any> {
       query.where(`${this.tableName}.work_date`, '<=', searchData.date_to);
     }
     if (searchData.billable_only) {
+      assertTimeFiltersReadable(readScope, { is_billable: true });
       query.where(`${this.tableName}.billable_duration`, '>', 0);
     }
 
@@ -1430,7 +1451,6 @@ export class TimeEntryService extends BaseService<any> {
     if (delegated.handled) return delegated.value;
     const stats = await this.getStatistics(context, filters);
     return {
-      total_hours: stats.total_billable_hours + stats.total_non_billable_hours,
       billable_hours: stats.total_billable_hours,
       non_billable_hours: stats.total_non_billable_hours,
       total_entries: stats.total_entries,
@@ -1441,6 +1461,9 @@ export class TimeEntryService extends BaseService<any> {
   async getStatistics(context: ServiceContext, filters?: TimeEntryFilterData): Promise<any> {
     const { knex } = await this.getKnex();
     const readScope = await resolveRestTimeEntryReadScope(knex, context);
+    if (readScope.isFieldHidden('duration_hours')) {
+      throw new ForbiddenError('Permission denied: Cannot read time entry durations');
+    }
     let query = narrowToReadScope(readScope, this.buildTenantScopedQuery(knex, context));
 
     // Apply date filters if provided
@@ -1849,9 +1872,10 @@ export class TimeEntryService extends BaseService<any> {
     const stats = await query
       .select([
         knex.raw('COUNT(*) as total_entries'),
-        knex.raw('SUM(CASE WHEN billable_duration > 0 THEN billable_duration ELSE 0 END) / 60.0 as total_billable_hours'),
-        knex.raw('SUM(CASE WHEN billable_duration = 0 THEN EXTRACT(EPOCH FROM (end_time - start_time)) / 3600 ELSE 0 END) as total_non_billable_hours'),
-        knex.raw('AVG(billable_duration) as average_entry_duration'),
+        knex.raw(`SUM(${WORKED_MINUTES}) / 60.0 as total_hours`),
+        knex.raw('SUM(GREATEST(billable_duration, 0)) / 60.0 as total_billable_hours'),
+        knex.raw(`SUM(GREATEST((${WORKED_MINUTES}) - GREATEST(billable_duration, 0), 0)) / 60.0 as total_non_billable_hours`),
+        knex.raw(`AVG(${WORKED_MINUTES}) as average_entry_duration`),
         knex.raw(`COUNT(CASE WHEN start_time >= date_trunc('week', NOW()) THEN 1 END) as entries_this_week`),
         knex.raw(`COUNT(CASE WHEN start_time >= date_trunc('month', NOW()) THEN 1 END) as entries_this_month`)
       ])
@@ -1859,13 +1883,16 @@ export class TimeEntryService extends BaseService<any> {
 
     const totalBillableHours = parseFloat(stats?.total_billable_hours || '0');
     const totalNonBillableHours = parseFloat(stats?.total_non_billable_hours || '0');
-    const totalHours = totalBillableHours + totalNonBillableHours;
+    const totalHours = parseFloat(stats?.total_hours || '0');
+    // Minimums and round-ups can bill more than the elapsed time, so elapsed hours cannot be the base.
+    const accountedHours = totalBillableHours + totalNonBillableHours;
 
     return {
       total_entries: parseInt(stats?.total_entries || '0'),
+      total_hours: totalHours,
       total_billable_hours: totalBillableHours,
       total_non_billable_hours: totalNonBillableHours,
-      billable_percentage: totalHours > 0 ? Math.round((totalBillableHours / totalHours) * 100) : 0,
+      billable_percentage: accountedHours > 0 ? Math.round((totalBillableHours / accountedHours) * 100) : 0,
       average_entry_duration: parseFloat(stats?.average_entry_duration || '0'),
       entries_this_week: parseInt(stats?.entries_this_week || '0'),
       entries_this_month: parseInt(stats?.entries_this_month || '0'),
@@ -1937,7 +1964,7 @@ export class TimeEntryService extends BaseService<any> {
       .select(
         'work_item_id',
         'work_item_type',
-        knex.raw('SUM(billable_duration) / 60.0 as total_hours'),
+        knex.raw(`SUM(${WORKED_MINUTES}) / 60.0 as total_hours`),
         knex.raw('COUNT(*) as entry_count')
       )
       .orderBy('total_hours', 'desc')

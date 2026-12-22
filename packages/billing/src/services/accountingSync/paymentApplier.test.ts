@@ -787,4 +787,74 @@ describe('paymentApplier — over-application guard', () => {
     expect(stats.paymentsApplied).toBe(1);
     expect(exceptions.createOrUpdate).not.toHaveBeenCalled();
   });
+
+  it('absorbs echoed pushed AlgaPay payment even when QBO bumps SyncToken without reversing or double-posting', async () => {
+    const existingMapping = {
+      id: 'map-algapay-1',
+      alga_entity_id: 'alga-pay-1',
+      external_entity_id: 'pay-ext-100',
+      sync_status: 'synced',
+      metadata: {
+        pushed: true,
+        origin: 'algapay',
+        sync_token: '0',
+        allocations: [
+          {
+            invoiceId: 'alga-inv-1',
+            externalInvoiceId: 'inv-ext-001',
+            amountCents: 20000,
+            paymentRowId: 'alga-pay-1',
+          },
+        ],
+      },
+    };
+    const invoiceMapping = {
+      id: 'imap-1',
+      alga_entity_id: 'alga-inv-1',
+      external_entity_id: 'inv-ext-001',
+      sync_status: 'synced',
+      metadata: {},
+    };
+    const ledger = makeFakeLedger(existingMapping);
+    ledger.findByExternalId
+      .mockResolvedValueOnce(null)             // credit_application echo probe
+      .mockResolvedValueOnce(existingMapping)  // payment mapping (SyncToken bumped 0 -> 3)
+      .mockResolvedValueOnce(invoiceMapping);  // invoice mapping
+
+    const exceptions = makeFakeExceptions();
+    const stats = emptyCycleStats();
+
+    await applyExternalPaymentChange(
+      {
+        knex: makeFakeKnex(),
+        tenantId: 't1',
+        adapterType: 'quickbooks_online',
+        targetRealm: 'r1',
+        ledger: ledger as any,
+        exceptions,
+        stats,
+      },
+      makeInvoiceChange({
+        syncToken: '3',
+        payload: {
+          PaymentRefNum: 'txn_algapay_123',
+          TotalAmt: 200.0,
+          Line: [{ Amount: 200.0, LinkedTxn: [{ TxnType: 'Invoice', TxnId: 'inv-ext-001' }] }],
+        },
+      }),
+    );
+
+    expect(recordExternalPayment).not.toHaveBeenCalled();
+    expect(reverseExternalPayment).not.toHaveBeenCalled();
+    expect(ledger.update).toHaveBeenCalledWith(
+      'map-algapay-1',
+      expect.objectContaining({
+        syncStatus: 'synced',
+        metadata: expect.objectContaining({ sync_token: '3', origin: 'algapay', pushed: true }),
+      }),
+    );
+    expect(stats.paymentsSkipped).toBe(1);
+    expect(stats.paymentsApplied).toBe(0);
+    expect(exceptions.createOrUpdate).not.toHaveBeenCalled();
+  });
 });

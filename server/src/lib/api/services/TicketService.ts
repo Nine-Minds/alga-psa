@@ -1,3 +1,4 @@
+import { resolveVoicemailComments, restrictTicketCallDocuments } from '@alga-psa/shared/lib/ticketCallArtifacts';
 import { convertBlockNoteToMarkdown } from '@alga-psa/formatting/blocknoteUtils';
 import { ticketOriginSearch } from '@alga-psa/shared/lib/tickets/originSearch';
 import { assertTicketCreateAllowed, assertTicketUpdateAllowed } from '@alga-psa/tickets/lib/ticketCreateAuthorization';
@@ -165,7 +166,7 @@ import { renderTicketDescriptionHtml, renderTicketRichTextHtml } from './ticketR
 import { getClientLogoUrl, getContactAvatarUrl, getUserAvatarUrl } from '@alga-psa/formatting/avatarUtils';
 import { aggregateReactions } from '@alga-psa/types';
 import { StorageService } from '@alga-psa/storage/StorageService';
-import { generatePreviewsForDocument } from '@alga-psa/documents/lib/documentPreviewGenerator';
+import { loadDocumentVariant, type DocumentVariant } from './documents/documentVariant';
 import { attachDocument } from './documents/attachDocument';
 import { Readable } from 'node:stream';
 import type { ReadableStream as NodeReadableStream } from 'node:stream/web';
@@ -446,7 +447,7 @@ export interface BundleView {
   settings: { mode: BundleMode; reopen_on_child_reply: boolean } | null;
 }
 
-export type TicketDocumentVariant = 'thumbnail' | 'preview';
+export type TicketDocumentVariant = DocumentVariant;
 
 // Same job the web composer arms; publishScheduledCommentHandler flips the row
 // to 'published' and dispatches the withheld TICKET_COMMENT_ADDED event.
@@ -476,11 +477,6 @@ function resolveScheduledCommentPublication(
     ]);
   }
   return { publishAt, timeZone: data.scheduled_publish_tz };
-}
-
-function isPreviewableMime(mimeType: string | null | undefined): boolean {
-  const mime = (mimeType ?? '').toLowerCase();
-  return mime.startsWith('image/') || mime === 'application/pdf' || mime.startsWith('video/');
 }
 
 /**
@@ -1102,6 +1098,7 @@ export class TicketService extends BaseService<ITicket> {
     const scopedDb = tenantDb(knex, context.tenant);
     const documentQuery = tenantScopedTable(knex, 'documents as d', context.tenant);
     scopedDb.tenantJoin(documentQuery, 'document_associations as da', 'd.document_id', 'da.document_id');
+    await restrictTicketCallDocuments(documentQuery, scopedDb, ticketId);
     scopedDb.tenantJoin(documentQuery, 'users as u', 'd.created_by', 'u.user_id', { type: 'left' });
     scopedDb.tenantJoin(documentQuery, 'document_types as dt', 'd.type_id', 'dt.type_id', { type: 'left' });
 
@@ -1634,6 +1631,7 @@ export class TicketService extends BaseService<ITicket> {
     const scopedDb = tenantDb(knex, context.tenant);
     const docQuery = tenantScopedTable(knex, 'documents as d', context.tenant);
     scopedDb.tenantJoin(docQuery, 'document_associations as da', 'd.document_id', 'da.document_id');
+    await restrictTicketCallDocuments(docQuery, scopedDb, ticketId);
 
     const clientVisibility = await this.resolveClientTicketVisibility(context);
     if (clientVisibility) {
@@ -1679,6 +1677,7 @@ export class TicketService extends BaseService<ITicket> {
     const scopedDb = tenantDb(knex, context.tenant);
     const docQuery = tenantScopedTable(knex, 'documents as d', context.tenant);
     scopedDb.tenantJoin(docQuery, 'document_associations as da', 'd.document_id', 'da.document_id');
+    await restrictTicketCallDocuments(docQuery, scopedDb, ticketId);
 
     const clientVisibility = await this.resolveClientTicketVisibility(context);
     if (clientVisibility) {
@@ -1698,30 +1697,7 @@ export class TicketService extends BaseService<ITicket> {
       throw new NotFoundError('Document not found');
     }
 
-    const column = variant === 'thumbnail' ? 'thumbnail_file_id' : 'preview_file_id';
-    let fileId = doc[column] ?? null;
-
-    if (!fileId && !doc.preview_generated_at && isPreviewableMime(doc.mime_type)) {
-      // Lazy backfill for documents that predate previews: inline because this response needs the
-      // image. Reads from storage; the request never holds the original in memory.
-      try {
-        const generated = await generatePreviewsForDocument(doc.document_id);
-        fileId = generated[column] ?? null;
-      } catch (error) {
-        console.error(`[TicketService] Preview backfill failed for document ${doc.document_id}:`, error);
-      }
-    }
-
-    if (!fileId) {
-      throw new NotFoundError(`Document ${variant} not available`);
-    }
-
-    const result = await StorageService.downloadFile(fileId);
-    return {
-      buffer: result.buffer,
-      fileId,
-      mimeType: result.metadata.mime_type ?? null,
-    };
+    return loadDocumentVariant(doc, variant);
   }
 
   async deleteTicketDocument(
@@ -1735,6 +1711,7 @@ export class TicketService extends BaseService<ITicket> {
     const scopedDb = tenantDb(knex, context.tenant);
     const docQuery = tenantScopedTable(knex, 'documents as d', context.tenant);
     scopedDb.tenantJoin(docQuery, 'document_associations as da', 'd.document_id', 'da.document_id');
+    await restrictTicketCallDocuments(docQuery, scopedDb, ticketId);
     const doc = await docQuery
       .where({
         'da.entity_id': ticketId,
@@ -3017,7 +2994,7 @@ export class TicketService extends BaseService<ITicket> {
       if (audience) commentsQuery.whereRaw('?', [audience.commentVisible('tc.comment_id')]);
     }
 
-    const comments = await commentsQuery
+    const visibleComments = await commentsQuery
       .select(
         'tc.*',
         // pg's Date parser truncates the precision needed to reorder history;
@@ -3041,6 +3018,7 @@ export class TicketService extends BaseService<ITicket> {
         if (options?.limit !== undefined) query.limit(options.limit);
       });
 
+    const comments = await resolveVoicemailComments(knex, context.tenant, visibleComments);
     // Batch-fetch avatar URLs for all unique user IDs
     const userIds = [...new Set(comments.map(c => c.user_id).filter(Boolean))] as string[];
     const avatarMap: Record<string, string | null> = {};

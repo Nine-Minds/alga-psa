@@ -6,7 +6,8 @@
     "tax": "Steuer",
     "payments": "Zahlungen",
     "costRates": "Kostensätze",
-    "priceBooks": "Preislisten"
+    "priceBooks": "Preislisten",
+    "pricingPolicies": "Preisrichtlinien"
   },
   "general": {
     "currency": {
@@ -1101,6 +1102,7 @@
       "summary": "Bitte beheben Sie die folgenden Fehler:",
       "serviceNameRequired": "Dienstname ist erforderlich",
       "serviceTypeRequired": "Servicetyp ist erforderlich",
+      "currencyRequired": "Wählen Sie eine Währung aus oder warten Sie, bis die Standardwährung geladen ist.",
       "priceRequired": "Es ist mindestens ein Preis erforderlich",
       "billingMethodRequired": "Abrechnungsmethode ist erforderlich",
       "skuRequiredForHardware": "Für Hardware ist eine SKU erforderlich",
@@ -1217,10 +1219,16 @@
         "assetRoleAccessory": "Zubehör",
         "assetRoleConsumable": "Verbrauchsmaterial",
         "assetRoleComponent": "Komponente",
-        "assetRoleSerializedHint": "Produktausgaben aus Kunden-Lagerpools werden nur für nicht seriennummernpflichtige Produkte unterstützt."
+        "assetRoleSerializedHint": "Produktausgaben aus Kunden-Lagerpools werden nur für nicht seriennummernpflichtige Produkte unterstützt.",
+        "requestable": "Über Serviceanfragen anforderbar"
       },
       "barcode": {
         "label": "Barcode (UPC/EAN)"
+      },
+      "documents": {
+        "label": "Bilder und Dateien",
+        "help": "Nur intern sichtbar. Verwenden Sie für das Produktbild ein JPEG oder PNG; HEIC-Dateien können nicht angezeigt werden.",
+        "saveFirst": "Um Bilder und Dateien hinzuzufügen, erstellen Sie zuerst das Produkt und bearbeiten Sie es anschließend."
       }
     },
     "options": {
@@ -1438,6 +1446,7 @@
     },
     "tax": {
       "defaultRequiresActiveRate": "Konfigurieren Sie mindestens einen aktiven Steuersatz, bevor Sie Standard-Steuereinstellungen erstellen.",
+      "componentInUse": "Entfernen Sie diese Komponente vor dem Löschen aus allen zusammengesetzten Steuersätzen.",
       "componentNotFound": "Steuerkomponente nicht gefunden. Sie wurde möglicherweise aktualisiert oder gelöscht. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",
       "bracketNotFound": "Steuerstufe nicht gefunden. Sie wurde möglicherweise aktualisiert oder gelöscht. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",
       "holidayNotFound": "Steuerbefreiungszeitraum nicht gefunden. Er wurde möglicherweise aktualisiert oder gelöscht. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",
@@ -2029,7 +2038,27 @@
         "create": "Position anlegen",
         "match": "Vorhandene zuordnen"
       },
-      "resume": "Gespeicherten Import prüfen und fortsetzen"
+      "resume": "Gespeicherten Import prüfen und fortsetzen",
+      "marketplace": {
+        "destWholesale": "Einkaufskosten → Datiertes Lieferantenangebot",
+        "destMsrp": "Unverbindliche Preisempfehlung (UVP) → Nur Referenz (wird nie als MSP-Verkaufspreis veröffentlicht)",
+        "destSellCurrency": "MSP-Verkaufspreis ({{currency}}) → Katalogpreisliste",
+        "destSell": "MSP-Verkaufspreis → Katalogpreisliste",
+        "destinationsTitle": "Ziele für Währungsspalten",
+        "columns": {
+          "product": "Produkt",
+          "offer": "Lieferantenangebot",
+          "wholesale": "Einkaufskosten (Angebot)",
+          "msrp": "UVP (Nur Referenz)",
+          "sell": "MSP-Verkaufspreis (Katalog)",
+          "authority": "Maßgebliche Quelle"
+        },
+        "competingBadge": "Konkurrierend: {{sources}}",
+        "chooseAuthority": "Maßgebliche Quelle auswählen",
+        "authorityConflictMessage": "Mindestens eine Zeile teilt sich eine Lieferantenangebots-ID mit einer bestehenden API- oder Abrechnungskostenbeobachtung. Wählen Sie vor dem Anwenden die maßgebliche Quelle aus; alle konkurrierenden Beobachtungen bleiben für den Abgleich erhalten.",
+        "defaultAuthorityLabel": "Richtlinie für maßgebliche Quelle auf Konfliktzeilen anwenden",
+        "rowsTitle": "Vorschau Einkaufskosten & Referenzpreise der Lieferantenangebote ({{count}} Zeilen)"
+      }
     },
     "reactivate": {
       "confirm": "Preisliste erstellen",
@@ -2090,6 +2119,195 @@
       "discarded": "Entwurf verworfen.",
       "reactivated": "Preisliste erstellt.",
       "withdrawn": "Preisliste zurückgezogen."
+    }
+  },
+  "algapay": {
+    "errors": {
+      "notEnabled": "AlgaPay ist für dieses Konto nicht aktiviert.",
+      "permissionDenied": "Berechtigung verweigert: algapay:manage_connection ist erforderlich.",
+      "invalidInput": "Ungültige Anfrage.",
+      "not_found": "AlgaPay-Verbindung nicht gefunden.",
+      "no_credentials": "Die AlgaPay-Verbindung hat keine Zugangsdaten. Starten oder autorisieren Sie die Verbindung erneut.",
+      "credentials_rejected": "AlgaPay hat die gespeicherten Zugangsdaten abgelehnt. Autorisieren Sie die Verbindung erneut.",
+      "invalid_state": "Diese Aktion ist im aktuellen Verbindungsstatus nicht zulässig.",
+      "identity_mismatch": "Die AlgaPay-Verbindung stimmt nicht mit dieser Installation überein.",
+      "not_connected": "AlgaPay ist nicht verbunden.",
+      "connection_unusable": "Die AlgaPay-Verbindung kann für diesen Vorgang nicht verwendet werden.",
+      "remote_revoke_pending": "Für die vorherige AlgaPay-Verbindung steht noch eine ausstehende Remote-Trennung aus.",
+      "no_default_merchant": "Für dieses Konto ist kein aktiver Standard-AlgaPay-Händler konfiguriert.",
+      "mapping_not_active": "Diese Händlerzuordnung ist nicht aktiv.",
+      "transfer_reconciliation_pending": "Eine Installationsübertragung wartet auf den Abgleich.",
+      "immutable_routing": "Bestehende delegierte Rechnungen können keinem anderen Händler oder keiner anderen Verbindung neu zugeordnet werden.",
+      "missing_grant": "Die AlgaPay-Verbindung verfügt nicht über die erforderliche Berechtigungsfreigabe.",
+      "capability_disabled": "Die angeforderte AlgaPay-Funktion ist für diesen Händler nicht aktiviert.",
+      "stale_writer_generation": "Diese Installation wurde durch eine neuere autorisierte Schreibinstanz abgelöst. Schließen Sie die Installationsübertragung und den Abgleich ab.",
+      "connection_revoked": "Diese AlgaPay-Verbindung wurde widerrufen.",
+      "notConfigured": "AlgaPay ist für diese Installation nicht konfiguriert.",
+      "remote": "AlgaPay konnte nicht erreicht werden oder hat die Anfrage abgelehnt. Es wurden keine Änderungen vorgenommen.",
+      "failed": "Die AlgaPay-Aktion ist fehlgeschlagen."
+    }
+  },
+  "marketplace": {
+    "errors": {
+      "notEnabled": "Der Marktplatz-Kern ist für dieses Konto nicht aktiviert.",
+      "permissionDenied": "Berechtigung für die Marktplatz-Konfiguration verweigert."
+    },
+    "policies": {
+      "title": "Marktplatz-Preisrichtlinien",
+      "description": "Wiederverwendbare unveränderliche Preisregeln für Aufschlag, Ziel-Bruttomarge, Festpreis oder Katalogpreisveröffentlichung.",
+      "showArchived": "Archivierte Richtlinien anzeigen",
+      "loading": "Preisrichtlinien werden geladen...",
+      "autoApply": "Automatisch anwenden",
+      "actions": {
+        "new": "Neue Preisrichtlinie",
+        "newVersion": "Neue Version",
+        "archive": "Archivieren",
+        "createPolicy": "Richtlinie erstellen",
+        "saveVersion": "Version anhängen"
+      },
+      "errors": {
+        "nameRequired": "Richtlinienname ist erforderlich.",
+        "nonNegativeRate": "Geben Sie einen nicht-negativen Prozentsatz ein.",
+        "marginBelow100": "Die Ziel-Bruttomarge muss strikt unter 100 % liegen.",
+        "fixedAmountRequired": "Geben Sie einen nicht-negativen festen Einzelpreis ein."
+      },
+      "toast": {
+        "versionCreated": "Neue Version der Preisrichtlinie gespeichert.",
+        "created": "Preisrichtlinie erstellt.",
+        "archived": "Preisrichtlinie archiviert."
+      },
+      "columns": {
+        "name": "Richtlinie",
+        "mode": "Regel",
+        "timing": "Zeitpunkt der Neupreisberechnung",
+        "authority": "Kostenautorität",
+        "version": "Version",
+        "status": "Status",
+        "actions": "Aktionen"
+      },
+      "modeSummary": {
+        "markup": "Aufschlag {{rate}}",
+        "targetMargin": "Zielmarge {{rate}}",
+        "fixedRate": "Festpreis {{amount}}",
+        "catalogPrice": "Katalogpreis"
+      },
+      "timing": {
+        "renewalOnly": "Nur bei Verlängerung",
+        "nextBoundary": "Nächste Serviceperiodengrenze"
+      },
+      "authority": {
+        "inheritOffer": "Vom Angebot übernehmen"
+      },
+      "dialog": {
+        "versionTitle": "Neue Version für {{name}}",
+        "createTitle": "Preisrichtlinie erstellen"
+      },
+      "fields": {
+        "name": "Richtlinienname",
+        "namePlaceholder": "z. B. Standard 20 % Zielmarge",
+        "description": "Beschreibung",
+        "mode": "Preismodus",
+        "currency": "Währungseinschränkung",
+        "targetMarginPercent": "Ziel-Bruttomarge (%) — strikt unter 100 %",
+        "markupPercent": "Aufschlagprozentsatz (%) — nicht-negativ",
+        "fixedPrice": "Fester Einzelverkaufspreis",
+        "repricingTiming": "Neupreis-Zeitpunkt",
+        "costAuthority": "Richtlinie für Kostenautorität",
+        "unit": "Einheitseinschränkung (optional)",
+        "unitPlaceholder": "z. B. Arbeitsplatz",
+        "effectiveStart": "Gültig ab",
+        "autoApply": "Autorisierte automatische Neupreisberechnung an berechtigten Grenzen zulassen"
+      },
+      "modes": {
+        "markup": "Kostenaufschlag (%)",
+        "targetMargin": "Ziel-Bruttomarge (%)",
+        "fixedRate": "Fester Einheitspreis",
+        "catalogPrice": "Katalogpreis"
+      },
+      "archive": {
+        "title": "Preisrichtlinie archivieren",
+        "message": "\"{{name}}\" archivieren? Bestehende historische Preisentscheidungen bleiben erhalten."
+      }
+    },
+    "product": {
+      "title": "Lieferantenangebote & Marktplatz-Preise",
+      "subtitle": "Ordnen Sie diesem Produkt mehrere Distributor-SKUs und Laufzeiten zu, wählen Sie die Kostenautorität bei konkurrierenden Quellen und prüfen Sie regelbasierte Verkaufspreise.",
+      "loading": "Lieferantenangebote und Preisregeln werden geladen...",
+      "actions": {
+        "linkOffer": "Lieferantenangebot verknüpfen"
+      },
+      "toast": {
+        "authorityUpdated": "Richtlinie für die maßgebliche Quelle aktualisiert. Alle konkurrierenden Kostenbeobachtungen bleiben erhalten.",
+        "offerLinked": "Lieferantenangebot mit Produkt verknüpft.",
+        "manualCostSaved": "Zugeordnete manuelle Kosten erfasst.",
+        "policyRemoved": "Produktpreisrichtlinie entfernt.",
+        "policyAssigned": "Produktpreisrichtlinie gespeichert.",
+        "alreadyPublished": "Katalogpreis war bereits veröffentlicht (idempotenter No-Op).",
+        "published": "Katalogpreis veröffentlicht."
+      },
+      "errors": {
+        "invalidCost": "Geben Sie nicht-negative Stückkosten ein.",
+        "noteRequired": "Geben Sie einen Zuordnungsvermerk zur Begründung der manuellen Einkaufskosten an.",
+        "publishBlocked": "Katalogveröffentlichung durch Prüfkonflikt blockiert."
+      },
+      "offers": {
+        "vendor": "Anbieter",
+        "offer": "Angebot / SKU",
+        "term": "Laufzeit",
+        "effectiveCost": "Effektive Einkaufskosten",
+        "governing": "Maßgeblich: {{source}}",
+        "competingSources": "Konkurrierend: {{sources}}",
+        "msrpRef": "UVP-Ref.: {{amount}}",
+        "authorityPolicy": "Maßgebliche Quelle",
+        "authorityUnset": "Nicht festgelegt",
+        "recordManualCost": "Manuelle Kosten",
+        "empty": "Diesem Produkt sind noch keine Marktplatz-Lieferantenangebote zugeordnet."
+      },
+      "policy": {
+        "title": "Produktpreisrichtlinie",
+        "selectPolicy": "Preisrichtlinie",
+        "none": "Keine (manuelle Katalogpreisgestaltung)",
+        "costBasisOffer": "Kostenbasis-Angebot",
+        "autoSingleOffer": "Auto (wenn ein einzelnes Angebot verknüpft ist)",
+        "authorityOverride": "Kostenautorität überschreiben",
+        "inheritAuthority": "Angebots-/Richtlinienstandard verwenden",
+        "timingOverride": "Neupreis-Zeitpunkt überschreiben",
+        "inheritTiming": "Richtlinienstandard verwenden",
+        "effectiveDate": "Veröffentlichungsdatum",
+        "saveRule": "Produktregel speichern",
+        "previewPublish": "Katalogpreis-Vorschau"
+      },
+      "preview": {
+        "title": "Vorschau Katalogveröffentlichung",
+        "proposedPrice": "Vorgeschlagener Verkaufspreis:",
+        "effectiveDate": "Gültigkeitsdatum:",
+        "costBasis": "Einkaufskosten: {{cost}} ({{source}})",
+        "apply": "Katalogpreis anwenden"
+      },
+      "linkDialog": {
+        "title": "Lieferantenangebot verknüpfen",
+        "save": "Angebot verknüpfen",
+        "existingOffer": "Nicht zugeordnetes Lieferantenangebot verknüpfen (optional)",
+        "createNew": "Neues Lieferantenangebot erstellen",
+        "vendor": "Anbieter / Distributor",
+        "noVendor": "Nicht angegeben",
+        "offerName": "Angebotsname",
+        "offerCode": "Lieferanten-SKU / Angebotscode",
+        "commitmentTerm": "Bindungsfrist",
+        "billingTerm": "Abrechnungszeitraum",
+        "currency": "Währung",
+        "authority": "Anfängliche Kostenautoritäts-Richtlinie"
+      },
+      "manualCost": {
+        "title": "Manuelle Einkaufskosten erfassen — {{offer}}",
+        "save": "Manuelle Kosten erfassen",
+        "amount": "Einkaufsstückkosten",
+        "currency": "Währung",
+        "unit": "Maßeinheit",
+        "effectiveDate": "Gültig ab",
+        "note": "Zuordnungsvermerk (erforderlich)",
+        "notePlaceholder": "z. B. E-Mail-Angebot des Distributors Ref. #4412"
+      }
     }
   }
 }

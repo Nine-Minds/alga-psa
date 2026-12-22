@@ -5,6 +5,7 @@ import {
   TENANT_TABLE_MANIFEST,
   TenantManifestCycleError,
   computeTenantDeletionOrder,
+  deletionEdges,
   placeTenantTable,
   tenantDeletionOrder,
   type TenantTableEntry,
@@ -21,6 +22,10 @@ function parseActivityLiteral(): string[] {
 }
 
 describe('tenant table manifest golden order', () => {
+  it('includes description upload sessions in tenant erasure', () => {
+    expect(TENANT_TABLE_MANIFEST.find(entry => entry.table === 'project_task_description_upload_sessions')).toMatchObject({ deletion: 'ordered' });
+    expect(tenantDeletionOrder()).toContain('project_task_description_upload_sessions');
+  });
   it('shared manifest order matches shared entries in the activity literal', () => {
     const literal = parseActivityLiteral();
     const computed = computeTenantDeletionOrder();
@@ -31,12 +36,50 @@ describe('tenant table manifest golden order', () => {
     expect(tenantDeletionOrder()).toEqual(computed.order);
   });
 
-  it('has 664 unique ordered names, including catalog price books, comment attachment drafts, board notification rule escalations, knowledge base article client restrictions, asset checkout settings and the AlgaPay persistence tables', () => {
+  it('orders Stripe customer mappings before the bindings their ownership FK restricts', () => {
+    const ownerFk = deletionEdges().filter(fk => fk.name === 'stripe_customers_binding_owner_fk');
+    expect(ownerFk).toEqual([expect.objectContaining({ child: 'stripe_customers', parent: 'stripe_customer_bindings' })]);
     const order = tenantDeletionOrder();
-    expect(order).toHaveLength(664);
-    expect(new Set(order).size).toBe(664);
+    expect(order.indexOf('stripe_customers')).toBeGreaterThanOrEqual(0);
+    expect(order.indexOf('stripe_customers')).toBeLessThan(order.indexOf('stripe_customer_bindings'));
+  });
+
+  it('orders adjustment effects and refund provenance around the existing billing records', () => {
+    const order = tenantDeletionOrder();
+    expect(order.indexOf('algapay_adjustment_effects')).toBeLessThan(order.indexOf('algapay_adjustment_attempts'));
+    expect(order.indexOf('algapay_adjustments')).toBeLessThan(order.indexOf('invoices'));
+    expect(order.indexOf('algapay_refund_credit_origins')).toBeLessThan(order.indexOf('algapay_adjustment_legs'));
+    expect(deletionEdges()).not.toContainEqual(expect.objectContaining({
+      child: 'invoices', parent: 'algapay_refund_credit_origins',
+    }));
+  });
+
+  it('has 693 unique ordered names, including tenant exports, report schedules, assignment-scoped recurring-unit revisions, multi-segment recurring-unit adjustments, catalog price books, call ticket claims, pending Zoom Phone media, comment attachment drafts, comment time entry links, board notification rule escalations, knowledge base article client restrictions, asset checkout settings, the AlgaPay persistence tables, the close-delivery ledger, saved source connections, conversation file tables, tenant payment terms, task description upload sessions and template task images', () => {
+    const order = tenantDeletionOrder();
+    expect(order).toHaveLength(693);
+    expect(new Set(order).size).toBe(693);
+    expect(order).toContain('contract_assignment_unit_pricing_revisions');
+    expect(order).toContain('contract_recurring_unit_adjustment_segments');
+    expect(order).toContain('comment_time_entries');
+    expect(order).toContain('algapay_fee_records');
+    expect(order).toContain('algapay_payouts');
+    expect(order).toContain('algapay_disputes');
+    expect(order).toContain('algapay_reconciliation_discrepancies');
+    expect(order).toContain('algapay_billing_profile_authorizations');
+    expect(order).toContain('algapay_invoice_cap_approvals');
+    expect(order).toContain('project_task_description_upload_sessions');
+    expect(order).toContain('project_template_task_images');
+    expect(order).toContain('report_schedule_runs');
+    expect(order).toContain('report_schedules');
+    expect(order.indexOf('report_schedule_runs')).toBeLessThan(order.indexOf('report_schedules'));
+    expect(order).toContain('tenant_payment_terms');
     expect(order).toContain('catalog_price_books');
+    expect(order).toContain('telephony_call_ticket_claims');
+    expect(order).toContain('zoom_phone_pending_media');
     expect(order).toContain('catalog_price_book_staged_prices');
+    // An export's download audit rows go before the export they belong to.
+    expect(order).toContain('tenant_export_jobs');
+    expect(order.indexOf('tenant_export_downloads')).toBeLessThan(order.indexOf('tenant_export_jobs'));
     expect(order).toContain('comment_attachment_drafts');
     expect(order).toContain('board_notification_rule_escalations');
     expect(order.indexOf('board_notification_rule_escalations')).toBeLessThan(order.indexOf('board_notification_rules'));
@@ -58,21 +101,24 @@ describe('tenant table manifest golden order', () => {
     }
   });
 
-  it('declares the eight breakCircularDependencies FKs as null-before-delete', () => {
+  it('declares the breakCircularDependencies FKs as null-before-delete', () => {
     const declared = TENANT_TABLE_MANIFEST.flatMap(e => (e.references ?? []).map(r => `${e.table}.${r.column}->${r.table}`)).sort();
     expect(declared).toEqual([
       'assets.stock_unit_id->stock_units',
       'authorization_bundles.published_revision_id->authorization_bundle_revisions',
       'clients.account_manager_id->users',
       'contacts.client_id->clients',
+      'credit_tracking.refund_origin_leg_id,billing_profile_id->algapay_refund_credit_origins',
       'inbound_ticket_defaults.client_id->clients',
+      'invoices.refund_origin_leg_id,billing_profile_id->algapay_refund_credit_origins',
       'opportunities.suggestion_id->opportunity_suggestions',
       'statuses.board_id->boards',
       'stock_units.allocated_staging_line_id->project_staging_lines',
+      'transactions.refund_origin_leg_id,billing_profile_id->algapay_refund_credit_origins',
     ]);
   });
 
-  it('keeps the eight declarations in step with the breakCircularDependencies source', () => {
+  it('keeps the declarations in step with the breakCircularDependencies source', () => {
     const src = readFileSync(ACTIVITY, 'utf-8');
     const start = src.indexOf('breakCircularDependencies');
     expect(start).toBeGreaterThan(-1);
@@ -81,6 +127,7 @@ describe('tenant table manifest golden order', () => {
       ['assets', 'stock_unit_id'], ['authorization_bundles', 'published_revision_id'], ['clients', 'account_manager_id'],
       ['contacts', 'client_id'], ['inbound_ticket_defaults', 'client_id'], ['opportunities', 'suggestion_id'],
       ['statuses', 'board_id'], ['stock_units', 'allocated_staging_line_id'],
+      ['invoices', 'refund_origin_leg_id'], ['transactions', 'refund_origin_leg_id'], ['credit_tracking', 'refund_origin_leg_id'],
     ]) {
       expect(body, `${table}.${column}`).toMatch(new RegExp(`${table}[\\s\\S]{0,400}${column}`));
     }

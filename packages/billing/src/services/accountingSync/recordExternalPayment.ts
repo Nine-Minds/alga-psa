@@ -8,6 +8,10 @@ import logger from '@alga-psa/core/logger';
 import { publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
 import type { PaymentRecordedSource } from '@alga-psa/event-schemas';
 import { buildExternalPaymentRecordedPayload } from '../../lib/paymentRecordedEvent';
+import {
+  guardAlgaPayDelegatedInvoiceMutationInTx,
+  isAlgaPayDelegationGuardBlocked,
+} from '../algapay/delegationMutationGuard';
 
 /**
  * Provider-agnostic landing for payments observed in an external system
@@ -45,6 +49,8 @@ export interface ExternalPaymentInput {
   currency?: string;
   paymentDate?: Date;
   notes?: string;
+  /** Extra metadata persisted on the `invoice_payments.metadata` JSONB column */
+  paymentMetadata?: Record<string, unknown>;
   /** Extra metadata merged into the transaction record */
   transactionMetadata?: Record<string, unknown>;
   transactionDescription?: string;
@@ -76,6 +82,41 @@ export interface ExternalPaymentInput {
    * omitted for provider/sync ingestion, which stays SYSTEM.
    */
   actorUserId?: string;
+  /**
+   * When true, record a completed external payment even if the invoice is in a
+   * non-payable lifecycle state (void/cancelled/draft). `deriveInvoiceStatus`
+   * preserves the lifecycle status while recording the real money for operator
+   * review (used by AlgaPay settled-payment posting).
+   */
+  allowNonPayableInvoice?: boolean;
+  /**
+   * Skip the AlgaPay outside-payment delegation guard (used when AlgaPay itself
+   * settles its own payment so it never flags itself as an outside settlement).
+   */
+  skipAlgaPayDelegationGuard?: boolean;
+  /**
+   * When true, do not emit PAYMENT_RECORDED, accounting sync push, or terminal
+   * status notifications inside this call; instead return `postCommitEffects` so
+   * callers inside an outer transaction execute them strictly after commit.
+   */
+  deferPostCommitEffects?: boolean;
+}
+
+export interface ExternalPaymentPostCommitEffects {
+  invoiceId: string;
+  paymentId: string;
+  clientId: string;
+  amount: number;
+  currency: string;
+  provider: string;
+  referenceNumber: string;
+  newStatus: string;
+  totalPaid: number;
+  balanceDue: number;
+  source?: PaymentRecordedSource;
+  gatewayTransactionId?: string;
+  actorUserId?: string;
+  externalLinkId?: string;
 }
 
 export interface ExternalPaymentResult {
@@ -88,6 +129,8 @@ export interface ExternalPaymentResult {
   error?: string;
   /** True when this provider reference was already landed for the invoice. */
   alreadyRecorded?: boolean;
+  /** Present when `deferPostCommitEffects: true` and a new payment row was inserted. */
+  postCommitEffects?: ExternalPaymentPostCommitEffects;
 }
 
 type InvoiceRow = {
@@ -217,6 +260,56 @@ async function publishPaymentRecorded(
   }
 }
 
+/**
+ * Executes post-commit effects for a newly recorded external payment.
+ * Call strictly AFTER the outer database transaction commits when using
+ * `deferPostCommitEffects: true`.
+ */
+export async function runExternalPaymentPostCommitEffects(
+  knex: Knex,
+  tenantId: string,
+  effects: ExternalPaymentPostCommitEffects,
+): Promise<void> {
+  await publishPaymentRecorded(
+    knex,
+    tenantId,
+    {
+      invoiceId: effects.invoiceId,
+      amount: effects.amount,
+      provider: effects.provider,
+      referenceNumber: effects.referenceNumber,
+      currency: effects.currency,
+      source: effects.source,
+      gatewayTransactionId: effects.gatewayTransactionId,
+      actorUserId: effects.actorUserId,
+      externalLinkId: effects.externalLinkId,
+    },
+    {
+      paymentId: effects.paymentId,
+      clientId: effects.clientId,
+      currency: effects.currency,
+    },
+  );
+
+  await enqueueExternalPaymentPush(knex, tenantId, {
+    invoiceId: effects.invoiceId,
+    paymentId: effects.paymentId,
+    amountCents: effects.amount,
+    provider: effects.provider,
+    referenceNumber: effects.referenceNumber || effects.paymentId,
+  });
+
+  await notifyInvoiceTerminalStatus({
+    knex,
+    tenantId,
+    invoiceId: effects.invoiceId,
+    newStatus: effects.newStatus,
+    balanceDue: effects.balanceDue,
+    settledReference: effects.referenceNumber || undefined,
+    settledExternalId: effects.externalLinkId,
+  });
+}
+
 export async function recordExternalPayment(
   knex: Knex,
   tenantId: string,
@@ -227,7 +320,7 @@ export async function recordExternalPayment(
     return { success: false, paymentRecorded: false, error: `Invoice not found: ${input.invoiceId}` };
   }
 
-  if (isNonPayableInvoiceStatus(invoice.status)) {
+  if (!input.allowNonPayableInvoice && isNonPayableInvoiceStatus(invoice.status)) {
     return {
       success: false,
       paymentRecorded: false,
@@ -250,10 +343,11 @@ export async function recordExternalPayment(
 
   const { paymentId, newStatus, totalPaid, alreadyRecorded } = await knex.transaction(async (trx) => {
     // Row lock so concurrent providers can't race the status computation.
-    await tenantDb(trx, tenantId).table('invoices')
+    const lockedInvoice = await tenantDb(trx, tenantId).table('invoices')
       .where({ invoice_id: input.invoiceId })
       .forUpdate()
-      .first();
+      .first<InvoiceRow | undefined>();
+    const effectiveInvoice = lockedInvoice ?? invoice;
 
     const payments = tenantDb(trx, tenantId).table('invoice_payments');
     const existing = input.dedupeByReference
@@ -263,7 +357,7 @@ export async function recordExternalPayment(
       : undefined;
     if (existing) {
       const paid = await sumPayments(trx, tenantId, input.invoiceId);
-      return { paymentId: existing.payment_id, newStatus: invoice.status, totalPaid: paid, alreadyRecorded: true };
+      return { paymentId: existing.payment_id, newStatus: effectiveInvoice.status, totalPaid: paid, alreadyRecorded: true };
     }
 
     const [payment] = await payments
@@ -274,19 +368,20 @@ export async function recordExternalPayment(
         payment_method: input.provider,
         payment_date: input.paymentDate ?? new Date(),
         reference_number: referenceNumber || null,
-        notes: input.notes ?? null
+        notes: input.notes ?? null,
+        ...(input.paymentMetadata ? { metadata: input.paymentMetadata } : {})
       })
       .returning('payment_id');
 
     const paid = await sumPayments(trx, tenantId, input.invoiceId);
-    const status = await applyStatus(trx, tenantId, invoice, paid);
+    const status = await applyStatus(trx, tenantId, effectiveInvoice, paid);
 
     if (status === 'paid') {
       await settlePrepaidReplenishmentInvoice(trx, tenantId, input.invoiceId);
     }
 
     await insertTransaction(trx, tenantId, {
-      clientId: invoice.client_id,
+      clientId: effectiveInvoice.client_id,
       invoiceId: input.invoiceId,
       amount: input.amount,
       type: 'payment',
@@ -303,11 +398,71 @@ export async function recordExternalPayment(
       }
     });
 
+    // Real outside settlements are always accepted immediately; coordinate
+    // AlgaPay amend/withdraw or flag reconciliation mismatch atomically in `trx`.
+    // Skip when AlgaPay itself posts its own settlement so it never flags itself
+    // as an outside-payment mismatch.
+    const isAlgaPayOrigin =
+      input.skipAlgaPayDelegationGuard === true ||
+      input.provider.trim().toLowerCase() === 'algapay';
+    if (!isAlgaPayOrigin) {
+      await guardAlgaPayDelegatedInvoiceMutationInTx({
+        trx,
+        tenant: tenantId,
+        invoiceId: input.invoiceId,
+        mutationKind: 'outside_payment',
+        totalAmount: Number(effectiveInvoice.total_amount),
+        creditApplied: Number(effectiveInvoice.credit_applied ?? 0),
+        totalPaid: paid,
+        outsidePayment: {
+          paymentId: payment.payment_id as string,
+          method: input.provider,
+          amountMinor: input.amount,
+        },
+        actorUserId: input.actorUserId ?? null,
+      });
+    }
+
     return { paymentId: payment.payment_id as string, newStatus: status, totalPaid: paid, alreadyRecorded: false };
   });
 
   if (alreadyRecorded) {
     return { success: true, paymentRecorded: false, paymentId, newStatus, totalPaid, clientId: invoice.client_id, alreadyRecorded: true };
+  }
+
+  const balanceDue = computeBalanceDue({
+    totalAmount: Number(invoice.total_amount),
+    creditApplied: Number(invoice.credit_applied ?? 0),
+    totalPaid,
+  });
+
+  const postCommitEffects: ExternalPaymentPostCommitEffects = {
+    invoiceId: input.invoiceId,
+    paymentId,
+    clientId: invoice.client_id,
+    amount: input.amount,
+    currency: paymentCurrency,
+    provider: input.provider,
+    referenceNumber,
+    newStatus,
+    totalPaid,
+    balanceDue,
+    source: input.source,
+    gatewayTransactionId: input.gatewayTransactionId,
+    actorUserId: input.actorUserId,
+    externalLinkId: input.externalLinkId,
+  };
+
+  if (input.deferPostCommitEffects) {
+    return {
+      success: true,
+      paymentRecorded: true,
+      paymentId,
+      newStatus,
+      totalPaid,
+      clientId: invoice.client_id,
+      postCommitEffects,
+    };
   }
 
   await publishPaymentRecorded(knex, tenantId, input, {
@@ -338,12 +493,6 @@ export async function recordExternalPayment(
   // EE handlers retire terminal links outright and retire stale-balance links
   // when `balanceDue` is provided. Handler failures are isolated (logged,
   // never thrown) so the payment recording itself is unaffected.
-  const balanceDue = computeBalanceDue({
-    totalAmount: Number(invoice.total_amount),
-    creditApplied: Number(invoice.credit_applied ?? 0),
-    totalPaid,
-  });
-
   await notifyInvoiceTerminalStatus({
     knex,
     tenantId,
@@ -370,7 +519,10 @@ export interface ExternalPaymentReversalInput {
   amount: number;
   provider: string;
   referenceNumber: string;
+  paymentDate?: Date;
   notes?: string;
+  /** Extra metadata persisted on the offsetting `invoice_payments.metadata` JSONB column */
+  paymentMetadata?: Record<string, unknown>;
   transactionMetadata?: Record<string, unknown>;
   transactionDescription?: string;
   /**
@@ -380,6 +532,17 @@ export interface ExternalPaymentReversalInput {
    * instead of zeroing the invoice twice).
    */
   reversedPaymentRowId?: string;
+  /**
+   * Skip the AlgaPay payment-reversal delegation guard (used when AlgaPay itself
+   * posts its own refund, return, or lost dispute reversal).
+   */
+  skipAlgaPayDelegationGuard?: boolean;
+  /**
+   * Allow multiple partial reversals/corrections against the same original payment
+   * (e.g. AlgaPay partial refund followed by a second refund or late ACH return;
+   * callers deduplicate by their own transaction/allocation identity ledger).
+   */
+  allowMultiplePartialReversals?: boolean;
 }
 
 /**
@@ -399,11 +562,12 @@ export async function reverseExternalPayment(
     return { success: false, paymentRecorded: false, error: `Invoice not found: ${input.invoiceId}` };
   }
 
-  const { paymentId, newStatus, totalPaid, alreadyRecorded } = await knex.transaction(async (trx) => {
-    await tenantDb(trx, tenantId).table('invoices')
+  const { paymentId, newStatus, totalPaid, alreadyRecorded, blockedError } = await knex.transaction(async (trx) => {
+    const lockedInvoice = await tenantDb(trx, tenantId).table('invoices')
       .where({ invoice_id: input.invoiceId })
       .forUpdate()
-      .first();
+      .first<InvoiceRow | undefined>();
+    const effectiveInvoice = lockedInvoice ?? invoice;
 
     // Under the invoice lock, so two reversals of the same payment row queue
     // and the loser sees that it is already spent rather than crediting the
@@ -411,7 +575,7 @@ export async function reverseExternalPayment(
     // the accounting sync keys its reversal rows on the EXTERNAL payment, so
     // the marker reference alone would not recognize its work as a reversal of
     // this row.
-    if (input.reversedPaymentRowId) {
+    if (input.reversedPaymentRowId && !input.allowMultiplePartialReversals) {
       const reversed = await loadReversedPaymentIds(trx, tenantId, input.invoiceId);
       if (reversed.has(input.reversedPaymentRowId)) {
         const existing = await tenantDb(trx, tenantId).table('invoice_payments')
@@ -425,12 +589,50 @@ export async function reverseExternalPayment(
           // Absent when the sync wrote the reversal: its row is keyed on the
           // external payment, and the caller refuses on alreadyRecorded anyway.
           paymentId: existing?.payment_id,
-          newStatus: invoice.status,
+          newStatus: effectiveInvoice.status,
           totalPaid: paid,
-          alreadyRecorded: true
+          alreadyRecorded: true,
+          blockedError: undefined as string | undefined,
         };
       }
     }
+
+    // Single canonical AlgaPay delegation guard before writing the reversal.
+    // Skip when AlgaPay itself posts its own refund, return, or dispute loss.
+    const isAlgaPayOrigin =
+      input.skipAlgaPayDelegationGuard === true ||
+      input.provider.trim().toLowerCase() === 'algapay';
+    if (!isAlgaPayOrigin) {
+      const currentPaid = await sumPayments(trx, tenantId, input.invoiceId);
+      const projectedPaid = currentPaid - Math.abs(input.amount);
+      const reversalGuard = await guardAlgaPayDelegatedInvoiceMutationInTx({
+        trx,
+        tenant: tenantId,
+        invoiceId: input.invoiceId,
+        mutationKind: 'payment_reversal',
+        totalAmount: Number(effectiveInvoice.total_amount),
+        creditApplied: Number(effectiveInvoice.credit_applied ?? 0),
+        totalPaid: projectedPaid,
+        reason: input.notes ?? 'payment_reversed',
+      });
+      if (isAlgaPayDelegationGuardBlocked(reversalGuard)) {
+        return {
+          paymentId: undefined,
+          newStatus: effectiveInvoice.status,
+          totalPaid: currentPaid,
+          alreadyRecorded: false,
+          blockedError: reversalGuard.message,
+        };
+      }
+    }
+
+    const rowMetadata =
+      input.reversedPaymentRowId || input.paymentMetadata
+        ? {
+            ...(input.paymentMetadata ?? {}),
+            ...(input.reversedPaymentRowId ? { reversed_payment_id: input.reversedPaymentRowId } : {}),
+          }
+        : undefined;
 
     const [payment] = await tenantDb(trx, tenantId).table('invoice_payments')
       .insert({
@@ -441,21 +643,19 @@ export async function reverseExternalPayment(
         // Deliberately "now", not the original TxnDate: a reversal is a new
         // bookkeeping event recognized when the sync observes it; backdating
         // it would rewrite a period that may already be reconciled.
-        payment_date: new Date(),
+        payment_date: input.paymentDate ?? new Date(),
         reference_number: input.referenceNumber,
         notes: input.notes ?? null,
         status: 'reversed',
-        ...(input.reversedPaymentRowId
-          ? { metadata: { reversed_payment_id: input.reversedPaymentRowId } }
-          : {})
+        ...(rowMetadata ? { metadata: rowMetadata } : {})
       })
       .returning('payment_id');
 
     const paid = await sumPayments(trx, tenantId, input.invoiceId);
-    const status = await applyStatus(trx, tenantId, invoice, paid);
+    const status = await applyStatus(trx, tenantId, effectiveInvoice, paid);
 
     await insertTransaction(trx, tenantId, {
-      clientId: invoice.client_id,
+      clientId: effectiveInvoice.client_id,
       invoiceId: input.invoiceId,
       amount: -Math.abs(input.amount),
       type: 'payment_reversal',
@@ -473,9 +673,18 @@ export async function reverseExternalPayment(
       paymentId: payment.payment_id as string,
       newStatus: status,
       totalPaid: paid,
-      alreadyRecorded: false
+      alreadyRecorded: false,
+      blockedError: undefined as string | undefined,
     };
   });
+
+  if (blockedError) {
+    return {
+      success: false,
+      paymentRecorded: false,
+      error: blockedError,
+    };
+  }
 
   return {
     success: true,

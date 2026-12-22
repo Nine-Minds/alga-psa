@@ -40,7 +40,8 @@
     "sessionDetails": "Sitzungsdetails (für den Support)",
     "sessionId": "Sitzungs-ID:",
     "goToAccountManagement": "Zur Kontoverwaltung",
-    "enterpriseOnly": "Diese Funktion ist nur in Pro verfügbar."
+    "enterpriseOnly": "Diese Funktion ist nur in Pro verfügbar.",
+    "backToUsers": "Zurück zu Benutzern"
   },
   "subscriptionForm": {
     "title": "Lizenzabonnement verwalten",
@@ -956,7 +957,6 @@
       "due": "Fällig",
       "unassigned": "Nicht zugewiesen",
       "projectHeading": "Aufgaben des geteilten Projekts",
-      "back": "Zurück zu Geteilte Aufgaben",
       "search": "Geteilte Projekte durchsuchen",
       "searchSubmit": "Suchen",
       "resultCount": "{{count}} Ergebnisse",
@@ -1331,11 +1331,14 @@
       "label": "Wer braucht einen Platz?",
       "answer": "Nur die Techniker Ihrer Kunden. Wer nur Tickets einreicht, ist kostenlos, und Ihre eigenen Techniker sind durch Ihre AlgaPSA-Lizenzen abgedeckt."
     },
-    "backToOverview": "Gemeinsam verwaltete IT",
     "trialSeatsNote": "Ihr Platz aus der kostenlosen Testversion kommt hinzu und wird hier nicht gezählt."
   },
   "common": {
     "cancel": "Abbrechen",
     "save": "Speichern"
+  },
+  "billingErrors": {
+    "customerUnverified": "Wir konnten das Abrechnungskonto dieses Arbeitsbereichs nicht verifizieren, daher sind Änderungen an der Abrechnung ausgesetzt. Ein erneuter Versuch hilft nicht: Unser Support-Team muss das Konto prüfen und verknüpfen.",
+    "contactSupport": "Nine Minds Support kontaktieren"
   }
 }

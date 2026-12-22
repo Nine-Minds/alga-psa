@@ -143,6 +143,7 @@
     }
   },
   "runDetails": {
+    "invalidInteractionType": "O tipo de interação selecionado não está disponível. Escolha outro tipo.",
     "common": {
       "emptyValue": "-"
     },
@@ -535,7 +536,9 @@
         "renewal": "a data de decisão de renovação do contrato",
         "contractEnd": "a data de término do contrato",
         "warrantyEnd": "a data de término da garantia do ativo",
+        "licenseExpiration": "a data de expiração da licença (ou a data do lembrete)",
         "maintenanceDue": "a data de vencimento da manutenção do ativo",
+        "checkinDue": "a data prevista de devolução do ativo",
         "ticketDueDate": "a data de vencimento do ticket",
         "ticketStatusAge": "o dia em que o ticket atinge o número de dias no status"
       }
@@ -567,8 +570,7 @@
       "exportCsv": "Exportar CSV",
       "exportJson": "Exportar JSON",
       "close": "Fechar",
-      "viewRunDetails": "Ver detalhes da execução",
-      "backToEvents": "Voltar aos eventos"
+      "viewRunDetails": "Ver detalhes da execução"
     },
     "table": {
       "schemaConflict": "catálogo ≠ submissão",
@@ -630,8 +632,7 @@
     },
     "actions": {
       "refresh": "Atualizar",
-      "loadMore": "Carregar mais",
-      "backToList": "Voltar às mensagens com falha"
+      "loadMore": "Carregar mais"
     },
     "table": {
       "columns": {
@@ -721,7 +722,6 @@
       }
     },
     "toolbar": {
-      "backToList": "Voltar aos fluxos de trabalho",
       "newWorkflow": "Novo fluxo de trabalho",
       "saveDraft": "Salvar rascunho",
       "saving": "Salvando...",
@@ -799,7 +799,9 @@
       "dateSourceRenewal": "Data de decisão de renovação do contrato",
       "dateSourceContractEnd": "Data de término do contrato",
       "dateSourceWarranty": "Fim da garantia do ativo",
+      "dateSourceLicenseExpiration": "Expiração da licença",
       "dateSourceMaintenanceDue": "Manutenção do ativo vencida",
+      "dateSourceCheckinDue": "Devolução do ativo vencida",
       "dateOffset": "Dias",
       "dateDirection": "Momento",
       "before": "Antes",
@@ -1715,7 +1717,6 @@
   },
   "taskInbox": {
     "title": "Caixa de entrada de tarefas",
-    "backToList": "← Voltar para Lista de Tarefas",
     "tabs": {
       "pending": "Pendente",
       "claimed": "Reivindicado",
@@ -1810,8 +1811,7 @@
   },
   "embeddedTaskInbox": {
     "title": "Minhas tarefas",
-    "viewAll": "Ver tudo",
-    "backToTasks": "← Voltar para Tarefas"
+    "viewAll": "Ver tudo"
   },
   "actionButton": {
     "processing": "Processamento...",
@@ -2413,8 +2413,7 @@
       "workflows": "Fluxos de trabalho",
       "runs": "Execuções",
       "currentRunOf": "Execução de {{workflow}}",
-      "currentRun": "Execução {{id}}",
-      "backToWorkflow": "Voltar ao fluxo de trabalho"
+      "currentRun": "Execução {{id}}"
     },
     "title": "Estúdio de execução de fluxo de trabalho",
     "communityEdition": {

@@ -2219,6 +2219,7 @@
       "true",
       "{{field}}: {{from}} → {{to}}",
       "{{from}} → {{to}}",
+      "{{value}} / 5",
       "RMA {{id}}",
       "A4",
       "{{width}} × {{height}} mm",
@@ -2297,6 +2298,7 @@
       "my-project-id",
       "MY_API_KEY",
       "NinjaOne",
+      "NinjaOne Remote",
       "NVMe",
       "OAuth",
       "OAuth2 (XOAUTH2)",
@@ -2327,6 +2329,7 @@
       "SMS",
       "SMTP",
       "smtp.example.com",
+      "mx.example.net",
       "Solo",
       "SSO",
       "Status",
@@ -2355,6 +2358,7 @@
       "Xero",
       "XML",
       "ZIP",
+      "Zoom Phone",
       "{{count}} folder",
       "| null",
       "×",
@@ -2379,7 +2383,10 @@
       "Segment",
       "Action1",
       "Region",
-      "Region: {{region}}"
+      "Region: {{region}}",
+      "{{kilobytes}} KB",
+      "SHA-256",
+      "Format"
     ],
     "caseInsensitive": [
       "api",

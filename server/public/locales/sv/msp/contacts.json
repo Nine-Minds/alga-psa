@@ -39,6 +39,9 @@
     "addContact": "+ Lägg till kontakt",
     "actions": "Åtgärder",
     "searchPlaceholder": "Sök bland kontakter, anteckningar och interaktioner",
+    "clientFilter": {
+      "placeholder": "Alla kunder"
+    },
     "resetFilters": "Återställ",
     "loadFailed": "Det gick inte att läsa in kontakter.",
     "unknownClient": "Okänd kund",
@@ -97,7 +100,6 @@
   "contactDetails": {
     "title": "Kontaktuppgifter",
     "description": "Detaljvy för kontakter med flikar, direktredigering, portalåtkomst, taggar och anteckningar",
-    "backToContacts": "Tillbaka till kontakter",
     "inactiveBadge": "inaktiv",
     "actions": {
       "goToContact": "Gå till kontakt",

@@ -1214,7 +1214,6 @@
         "title": "Microsoft Entra instellen"
       },
       "summary": {
-        "backToIntegrations": "Terug naar integraties",
         "description": "Ontdek de tenants die u beheert, koppel ze aan klanten en houd contacten gelijk.",
         "open": "Openen",
         "title": "Microsoft Entra"
@@ -2810,6 +2809,32 @@
           },
           "noData": "Geen nalevingsgegevens beschikbaar",
           "summaryError": "Kan nalevingsoverzicht niet laden",
+          "sync": {
+            "details": "Details",
+            "endedWithoutResult": "De synchronisatie is beëindigd zonder een resultaat te melden.",
+            "failed": {
+              "patches": "Patch-synchronisatie mislukt: {{reason}}",
+              "software": "Software-synchronisatie mislukt: {{reason}}"
+            },
+            "failedCount": "Apparaten mislukt: {{value}}",
+            "partial": {
+              "patches": "Patchstatus gesynchroniseerd met fouten",
+              "software": "Software-inventaris gesynchroniseerd met fouten"
+            },
+            "progress": "{{done}} / {{total}} apparaten",
+            "retry": "Opnieuw proberen",
+            "running": {
+              "patches": "Patchstatus synchroniseren…",
+              "software": "Software-inventaris synchroniseren…"
+            },
+            "startFailed": "De synchronisatie kon niet worden gestart.",
+            "succeeded": {
+              "patches": "Patchstatus gesynchroniseerd",
+              "software": "Software-inventaris gesynchroniseerd"
+            },
+            "truncated": "De eerste {{shown}} van {{total}} fouten worden getoond",
+            "updated": "Apparaten bijgewerkt: {{value}}"
+          },
           "title": "Fleet-naleving"
         }
       },
@@ -2819,7 +2844,6 @@
         "configure": "Integratie configureren",
         "selected": "{{title}} geselecteerd",
         "title": "RMM-integraties",
-        "backToList": "Alle RMM-integraties",
         "loadingProvider": "Integratie-instellingen voor {{title}} laden...",
         "status": {
           "connected": "Verbonden",
@@ -4857,6 +4881,28 @@
           "prerequisite": "Stel eerst de Microsoft Teams-integratie in — Teams Phone hergebruikt het Microsoft-profiel daarvan.",
           "label": "Teams Phone"
         },
+        "zoomPhone": {
+          "label": "Zoom Phone",
+          "description": "Legt Zoom Phone-gesprekken vast, herkent inkomende bellers en maakt tickets aan op basis van voicemailberichten.",
+          "accountId": "Account-ID",
+          "clientId": "Client-ID",
+          "clientSecret": "Clientgeheim",
+          "webhookSecret": "Geheim webhooktoken",
+          "eventUrl": "URL voor gebeurtenismeldingen",
+          "copy": "Kopiëren",
+          "copied": "URL gekopieerd",
+          "scopes": "Vereiste scopes",
+          "test": "Testen",
+          "connect": "Verbinden",
+          "disconnect": "Verbinding verbreken",
+          "passed": "Verbinding met Zoom Phone geslaagd.",
+          "voicemail": "Tickets aanmaken voor herkende voicemailberichten",
+          "badCredentials": "Controleer de account-ID, de client-ID en de geheimen.",
+          "missingScopes": "Verleen de vereiste Zoom Phone-scopes.",
+          "requestFailed": "Het verzoek is mislukt. Probeer het opnieuw.",
+          "permission": "U hebt toestemming nodig om systeeminstellingen te beheren.",
+          "heading": "Zoom Phone · OAuth tussen servers"
+        },
         "threecx": {
           "label": "3CX",
           "description": "Legt 3CX-gesprekken vast als interacties en herkent bellers in de 3CX-client via het CRM-sjabloon.",
@@ -5003,11 +5049,25 @@
         "resolved": "Opgelost"
       },
       "callsPanel": {
-        "title": "Gesprekken"
+        "title": "Gesprekken",
+        "errors": {
+          "chooseClient": "Dit contact is niet aan een klant gekoppeld. Kies in plaats daarvan een klant.",
+          "assignToLink": "Wijs het gesprek toe aan een klant voordat u een ticket koppelt.",
+          "ticketClient": "Kies een ticket van dezelfde klant als het gesprek.",
+          "actionDenied": "U hebt geen toestemming voor deze actie.",
+          "changed": "Dit item is niet meer beschikbaar. Vernieuw de lijst en probeer het opnieuw.",
+          "partyMismatch": "De klant of het contact in de interactie komt niet overeen met de oproep. Corrigeer de interactie en probeer het opnieuw.",
+          "alreadyLinked": "De interactie van deze oproep is al aan een ticket gekoppeld.",
+          "failed": "Het verzoek is mislukt. Probeer het opnieuw.",
+          "permission": "U hebt geen toestemming om tickets aan te maken.",
+          "assign": "Wijs de oproep aan een klant toe voordat u een ticket aanmaakt.",
+          "board": "Stel een standaardbord en een open status voor tickets in.",
+          "priority": "Stel een standaardprioriteit voor het standaardbord in."
+        }
       },
       "recentCalls": {
         "title": "Recente gesprekken",
-        "description": "Vastgelegd na afloop van elk gesprek: Microsoft Graph publiceert gespreksrecords pas daarna, dus dit is geschiedenis en geen live overzicht.",
+        "description": "Gesprekken verschijnen hier zodra ze zijn beëindigd.",
         "empty": "Nog geen gesprekken vastgelegd.",
         "createTicket": "Ticket aanmaken",
         "openTicket": "Ticket openen",
@@ -5019,6 +5079,7 @@
         "title": "Gesprekken zonder toewijzing",
         "description": "Nummers die we niet konden herkennen en nummers die meerdere contacten delen. Een gesprek oplossen zet het op de juiste tijdlijn.",
         "empty": "Elk vastgelegd gesprek is toegewezen.",
+        "restricted": "U hebt geen toestemming om gesprekken zonder toewijzing te bekijken.",
         "assignTo": "Toewijzen aan",
         "searchPlaceholder": "Zoek contacten en klanten…",
         "noTargets": "Geen overeenkomende contacten of klanten.",
@@ -5040,6 +5101,20 @@
           "queue": "Een wachtrij voor niet-herkende en meerduidige nummers, zodat geen gesprek op gevoel wordt toegewezen.",
           "providers": "Vandaag Teams Phone; dezelfde gesprekskern draagt toekomstige aanbieders."
         }
+      },
+      "softphoneLink": {
+        "title": "Softphone-link",
+        "description": "Plak dit in de instelling „URL openen bij opnemen” van uw telefooncentrale. De link opent een kant-en-klaar ticketscherm waarin de beller al is opgezocht. Werkt met elke telefooncentrale, of die hier nu verbonden is of niet.",
+        "copy": "Kopiëren",
+        "copied": "Gekopieerd",
+        "hint": "Vervang {number} door de aanduiding die uw telefooncentrale voor het nummer van de beller gebruikt. U kunt ook &callId= en &direction=inbound toevoegen."
+      },
+      "autoTicketKinds": {
+        "legend": "Welke gesprekken",
+        "answered_incoming": "Aangenomen inkomende gesprekken",
+        "missed": "Gemiste gesprekken",
+        "outgoing": "Uitgaande gesprekken",
+        "none": "Zolang geen van de vakjes is aangevinkt, wordt er voor geen enkel gesprek automatisch een ticket aangemaakt."
       }
     },
     "qbd": {

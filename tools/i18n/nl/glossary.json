@@ -2232,6 +2232,7 @@
       "Stopwatch",
       "{{field}}: {{from}} → {{to}}",
       "{{from}} → {{to}}",
+      "{{value}} / 5",
       "RMA {{id}}",
       "{{width}} × {{height}} mm",
       "({{count}} ticket)",
@@ -2395,6 +2396,7 @@
       "my-project-id",
       "MY_API_KEY",
       "NinjaOne",
+      "NinjaOne Remote",
       "November",
       "NVMe",
       "OAuth",
@@ -2477,6 +2479,7 @@
       "SMS",
       "SMTP",
       "smtp.example.com",
+      "mx.example.net",
       "Software",
       "Solo",
       "SSO",
@@ -2544,6 +2547,7 @@
       "Xero CSV",
       "XML",
       "Zoom",
+      "Zoom Phone",
       "{{count}} apps",
       "{{count}} asset",
       "{{count}} assets",
@@ -2610,7 +2614,10 @@
       "Xcitium",
       "{{devices}}; {{contacts}}.",
       "Segment",
-      "Action1"
+      "Action1",
+      "SHA-256",
+      "Imports",
+      "Exports"
     ],
     "caseInsensitive": [
       "account",

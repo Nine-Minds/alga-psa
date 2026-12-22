@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const {
   dotenvConfigMock,
   initializeWorkflowRuntimeV2Mock,
+  registerWorkflowDocumentPreviewGeneratorMock,
   registerWorkflowEmailProviderMock,
   registerWorkflowInAppNotificationEventPublisherMock,
   registerEnterpriseStorageProvidersMock,
@@ -24,6 +25,7 @@ const {
 } = vi.hoisted(() => ({
   dotenvConfigMock: vi.fn(),
   initializeWorkflowRuntimeV2Mock: vi.fn(),
+  registerWorkflowDocumentPreviewGeneratorMock: vi.fn(),
   registerWorkflowEmailProviderMock: vi.fn(),
   registerWorkflowInAppNotificationEventPublisherMock: vi.fn(),
   registerEnterpriseStorageProvidersMock: vi.fn(async () => undefined),
@@ -52,6 +54,7 @@ vi.mock('dotenv', () => ({
 
 vi.mock('@alga-psa/workflows/runtime/worker', () => ({
   initializeWorkflowRuntimeV2: (...args: unknown[]) => initializeWorkflowRuntimeV2Mock(...args),
+  registerWorkflowDocumentPreviewGenerator: (...args: unknown[]) => registerWorkflowDocumentPreviewGeneratorMock(...args),
   registerWorkflowEmailProvider: (...args: unknown[]) => registerWorkflowEmailProviderMock(...args),
   registerWorkflowInAppNotificationEventPublisher: (...args: unknown[]) => registerWorkflowInAppNotificationEventPublisherMock(...args)
 }));
@@ -217,6 +220,7 @@ describe('workflow worker startup', () => {
     dotenvConfigMock.mockReset();
     initializeWorkflowRuntimeV2Mock.mockReset();
     initializeWorkflowRuntimeV2Mock.mockImplementation(() => { callOrder.push('init'); });
+    registerWorkflowDocumentPreviewGeneratorMock.mockReset();
     registerWorkflowEmailProviderMock.mockReset();
     registerWorkflowInAppNotificationEventPublisherMock.mockReset();
     registerEnterpriseStorageProvidersMock.mockReset();
@@ -245,6 +249,7 @@ describe('workflow worker startup', () => {
       expect(initializeWorkflowRuntimeV2Mock).toHaveBeenCalledTimes(1);
       expect(registerFeatureFlagCheckerMock).toHaveBeenCalledTimes(1);
       expect(registerWorkflowEmailProviderMock).toHaveBeenCalledTimes(1);
+      expect(registerWorkflowDocumentPreviewGeneratorMock).toHaveBeenCalledTimes(1);
       expect(registerWorkflowInAppNotificationEventPublisherMock).toHaveBeenCalledTimes(1);
       expect(registerEnterpriseStorageProvidersMock).toHaveBeenCalledTimes(1);
       expect(temporalWorkerCtorMock).toHaveBeenCalledTimes(1);

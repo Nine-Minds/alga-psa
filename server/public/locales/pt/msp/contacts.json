@@ -39,6 +39,9 @@
     "addContact": "+ Adicionar contato",
     "actions": "Ações",
     "searchPlaceholder": "Pesquise contatos, notas e interações",
+    "clientFilter": {
+      "placeholder": "Todos os clientes"
+    },
     "resetFilters": "Reiniciar",
     "loadFailed": "Não foi possível carregar os contatos.",
     "unknownClient": "Cliente desconhecido",
@@ -97,7 +100,6 @@
   "contactDetails": {
     "title": "Detalhes de contato",
     "description": "Visualização de detalhes do contato com guias, edição em linha, acesso ao portal, tags e notas",
-    "backToContacts": "Voltar para Contatos",
     "inactiveBadge": "inativo",
     "actions": {
       "goToContact": "Vá para contato",

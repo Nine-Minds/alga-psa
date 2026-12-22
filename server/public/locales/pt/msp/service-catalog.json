@@ -90,9 +90,6 @@
     }
   },
   "taxRateDetail": {
-    "actions": {
-      "back": "Voltar para Taxas de Imposto"
-    },
     "subtitle": "{{regionCode}} - {{percentage}}%",
     "tabs": {
       "details": "Detalhes",

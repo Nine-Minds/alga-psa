@@ -1,6 +1,7 @@
 'use server';
 
 import { WorkflowEventPublisher } from '@alga-psa/shared/workflow/adapters/workflowEventPublisher';
+import { callClient, loadMergedClients, type MergedClients } from '@alga-psa/shared/lib/callClients';
 import { contactSuppressedTicketCreation } from '@alga-psa/shared/lib/tickets/ticketLifecycleEvents';
 import { hasPermission } from '@alga-psa/auth/rbac';
 import { authorizeTicketRecordAccess, type TicketRecordRow } from '@alga-psa/authorization/ticketRecordAuthorization';
@@ -15,6 +16,7 @@ import {
   getTelephonyProviderRegistryEntry,
   TELEPHONY_PROVIDER_REGISTRY,
 } from '../../lib/telephony/providerRegistry';
+import { callAccess } from '../../lib/telephony/callAccess';
 import { loadTelephonyProviderEe } from '../../lib/telephony/providerEeLoader';
 
 export interface TelephonyProviderAvailabilitySummary {
@@ -27,6 +29,12 @@ export interface TelephonyProviderCard {
   provider: string;
   status: 'not_configured' | 'active' | 'disabled' | 'error';
   autoCreateTickets: boolean;
+  /**
+   * Which kinds of call the automatic ticket is for
+   * ('answered_incoming' | 'missed' | 'outgoing'). null (or absent) means
+   * every matched call, which is what the toggle alone has always meant.
+   */
+  autoTicketDirections?: string[] | null;
   subscriptionId: string | null;
   subscriptionExpiresAt: string | null;
   lastError: string | null;
@@ -52,6 +60,7 @@ export interface TelephonyCallSummary {
   matchedClientName: string | null;
   interactionId: string | null;
   ticketId: string | null;
+  hasTicket?: boolean;
   candidates: Array<{ contactId?: string | null; clientId?: string | null; contactName?: string | null }>;
 }
 
@@ -71,6 +80,10 @@ export interface TelephonyOverview {
   canManage: boolean;
   /** May attribute calls — resolving mints an interaction, so this follows interaction create rights. */
   canResolve: boolean;
+  canReadQueue: boolean;
+  canResolveChats?: boolean;
+  canCreateCallTicket?: boolean;
+  canLinkCallTicket?: boolean;
   providers: TelephonyProviderCard[];
   recentCalls: TelephonyCallSummary[];
   unresolvedCalls: TelephonyCallSummary[];
@@ -94,14 +107,17 @@ export interface TelephonyCallLinkState {
   /** Teams Phone call-record capture is active as well. */
   teamsPhoneConnected: boolean;
   threecx: TelephonyThreecxCallLinkState;
+  zoomPhoneConnected?: boolean;
   yeastar: TelephonyYeastarCallLinkState;
 }
 
-export type TelephonyCallIntentProvider = 'teams-phone' | '3cx' | 'yeastar';
+export type TelephonyCallIntentProvider = 'teams-phone' | '3cx' | 'yeastar' | 'zoom-phone';
 
 export interface CreateTelephonyCallIntentResult {
   success: boolean;
   error?: string;
+  /** The call may still be placed, but will not be filed on the ticket. */
+  otherClient?: boolean;
   intentId?: string;
 }
 
@@ -149,6 +165,14 @@ async function readThreecxCallLinkState(tenant: string, userId: string): Promise
   return { connected: true, extension: ee.extensionForUser(loaded.config, userId) };
 }
 
+async function zoomPhoneConnectedForTenant(tenant: string) {
+  const availability = await getTelephonyProviderAvailability('zoom-phone', { tenantId: tenant });
+  if (!availability.enabled) return false;
+  const { knex } = await createTenantKnex(tenant);
+  return Boolean(await tenantDb(knex, tenant).table('telephony_providers')
+    .where({ provider: 'zoom-phone', status: 'active' }).first('provider_id'));
+}
+
 async function readYeastarCallLinkState(tenant: string, userId: string): Promise<TelephonyYeastarCallLinkState> {
   const availability = await getTelephonyProviderAvailability('yeastar', { tenantId: tenant });
   if (availability.enabled === false) {
@@ -191,17 +215,18 @@ export const getTelephonyCallLinkState = withAuth(async (user, { tenant }): Prom
     };
   }
 
-  const [teams, threecx, yeastar] = await Promise.all([
+  const [teams, threecx, yeastar, zoomPhoneConnected] = await Promise.all([
     readTeamsCallLinkState(tenant),
     readThreecxCallLinkState(tenant, (user as any).user_id),
     readYeastarCallLinkState(tenant, (user as any).user_id),
+    zoomPhoneConnectedForTenant(tenant),
   ]);
-  return { ...teams, threecx, yeastar };
+  return { ...teams, threecx, yeastar, zoomPhoneConnected };
 });
 
 /**
- * Record that a user launched an outbound Teams call from a ticket. This is
- * intentionally not an interaction yet: the later Graph call record consumes
+ * Record that a user launched an outbound call from a ticket. This is
+ * intentionally not an interaction yet: the later call record consumes
  * the intent and creates the completed Call interaction with real timestamps.
  */
 export const createTelephonyCallIntent = withAuth(async (
@@ -229,10 +254,12 @@ export const createTelephonyCallIntent = withAuth(async (
 
   const provider: TelephonyCallIntentProvider = input.provider ?? 'teams-phone';
   // The intent is later matched on provider_user_id: the Microsoft account id
-  // for Teams (what Graph puts in organizer), the Alga user id for the PBX
-  // providers (what their call-end mappers resolve from the extension).
+  // for Teams (what Graph puts in organizer), the Alga user id for PBX providers.
   let providerUserId: string | null = null;
-  if (provider === 'yeastar') {
+  if (provider === 'zoom-phone') {
+    if (!await zoomPhoneConnectedForTenant(tenant)) return { success: false, error: 'Zoom Phone is not connected.' };
+    providerUserId = user.user_id;
+  } else if (provider === 'yeastar') {
     const yeastar = await readYeastarCallLinkState(tenant, (user as any).user_id);
     if (!yeastar.connected) {
       return { success: false, error: 'Yeastar is not connected.' };
@@ -279,11 +306,16 @@ export const createTelephonyCallIntent = withAuth(async (
     return { success: false, error: 'Set a client on the ticket before calling.' };
   }
 
-  const { normalizeToE164, resolveTenantPhoneCountryCode } = await import('@alga-psa/telephony');
+  const { matchCallParty, normalizeToE164, numberBelongsToAnotherClient, resolveTenantPhoneCountryCode } = await import('@alga-psa/telephony');
   const defaultCountryCode = await resolveTenantPhoneCountryCode(knex, tenant);
   const normalizedPhone = normalizeToE164(input.phoneNumber, { defaultCountryCode });
   if (!normalizedPhone) {
     return { success: false, error: 'Enter a valid phone number before calling.' };
+  }
+
+  const party = await matchCallParty({ knex, tenantId: tenant, phoneNumber: normalizedPhone, defaultCountryCode });
+  if (numberBelongsToAnotherClient(party, ticket.client_id)) {
+    return { success: false, otherClient: true, error: 'This number belongs to another client.' };
   }
 
   if (provider === 'teams-phone') {
@@ -373,7 +405,12 @@ function counterpartyOf(row: any): { number: string | null } {
   };
 }
 
-function toSummary(row: any): TelephonyCallSummary {
+type CallAccess = Awaited<ReturnType<typeof callAccess>>;
+
+function toSummary(row: any, access: CallAccess, merged: MergedClients): TelephonyCallSummary {
+  // Preserve the filing receipt while hiding links to moved or deleted tickets.
+  const sameClient = row.ticket_client_id && (row.ticket_client_id === row.matched_client_id
+    || row.ticket_client_id === callClient(row, merged));
   const candidates = Array.isArray(row.match_candidates)
     ? row.match_candidates
     : typeof row.match_candidates === 'string'
@@ -385,26 +422,28 @@ function toSummary(row: any): TelephonyCallSummary {
     provider: row.provider,
     direction: row.direction,
     counterpartyNumber: counterpartyOf(row).number,
-    counterpartyLabel: row.contact_full_name ?? row.client_name ?? null,
+    counterpartyLabel: (access.contact && row.contact_full_name) || (access.client && row.client_name) || null,
     startedAt: toIso(row.started_at),
     durationSeconds: row.duration_seconds ?? null,
     matchStatus: row.match_status,
-    matchedContactId: row.matched_contact_id ?? null,
-    matchedContactName: row.contact_full_name ?? null,
-    matchedClientId: row.matched_client_id ?? null,
-    matchedClientName: row.client_name ?? null,
+    matchedContactId: access.contact ? row.matched_contact_id ?? null : null,
+    matchedContactName: access.contact ? row.contact_full_name ?? null : null,
+    matchedClientId: access.client ? row.matched_client_id ?? null : null,
+    matchedClientName: access.client ? row.client_name ?? null : null,
     interactionId: row.interaction_id ?? null,
-    ticketId: row.ticket_id ?? null,
-    candidates,
+    hasTicket: Boolean(row.ticket_id),
+    ticketId: access.ticket && sameClient ? row.ticket_id ?? null : null,
+    candidates: access.canReadQueue ? candidates : [],
   };
 }
 
-async function listCalls(tenant: string, options: { unresolvedOnly?: boolean; limit?: number } = {}) {
-  const { knex } = await createTenantKnex(tenant);
-  const db = tenantDb(knex, tenant);
-  const query = db.table('telephony_call_records as tcr');
+async function listCalls(db: ReturnType<typeof tenantDb>, access: CallAccess, options: { unresolvedOnly?: boolean; limit?: number } = {}) {
+  if (options.unresolvedOnly && !access.canReadQueue) return [];
+  const query = access.calls();
   db.tenantJoin(query, 'contacts as c', 'tcr.matched_contact_id', 'c.contact_name_id', { type: 'left' });
   db.tenantJoin(query, 'clients as cl', 'tcr.matched_client_id', 'cl.client_id', { type: 'left' });
+  db.tenantJoin(query, 'tickets as call_ticket', 'tcr.ticket_id', 'call_ticket.ticket_id', { type: 'left' });
+  db.tenantJoin(query, 'interactions as call_interaction', 'tcr.interaction_id', 'call_interaction.interaction_id', { type: 'left' });
 
   if (options.unresolvedOnly) {
     // "Needs a human" is the absence of an interaction, not just an unmatched
@@ -432,6 +471,9 @@ async function listCalls(tenant: string, options: { unresolvedOnly?: boolean; li
       'tcr.match_candidates',
       'tcr.interaction_id',
       'tcr.ticket_id',
+      'call_ticket.client_id as ticket_client_id',
+      'call_interaction.client_id as interaction_client_id',
+      'c.client_id as contact_client_id',
       'c.full_name as contact_full_name',
       'cl.client_name as client_name',
     )
@@ -458,6 +500,7 @@ export const getTelephonyOverview = withAuth(async (user, { tenant }): Promise<T
     available: false,
     canManage: false,
     canResolve: false,
+    canReadQueue: false,
     providers: [],
     recentCalls: [],
     unresolvedCalls: [],
@@ -484,6 +527,7 @@ export const getTelephonyOverview = withAuth(async (user, { tenant }): Promise<T
       error: availability.message,
       canManage,
       canResolve,
+      canReadQueue: false,
       providers: [],
       recentCalls: [],
       unresolvedCalls: [],
@@ -499,6 +543,7 @@ export const getTelephonyOverview = withAuth(async (user, { tenant }): Promise<T
         provider: entry.id,
         status: state.status,
         autoCreateTickets: state.autoCreateTickets,
+        autoTicketDirections: state.autoTicketDirections ?? null,
         subscriptionId: state.subscriptionId,
         subscriptionExpiresAt: state.subscriptionExpiresAt,
         lastError: state.lastError,
@@ -509,19 +554,32 @@ export const getTelephonyOverview = withAuth(async (user, { tenant }): Promise<T
     }),
   );
 
-  const [recent, unresolved] = await Promise.all([
-    listCalls(tenant, { limit: 10 }),
-    listCalls(tenant, { unresolvedOnly: true, limit: 25 }),
+  const { knex } = await createTenantKnex(tenant);
+  const access = await callAccess(knex, tenant, user);
+  const db = tenantDb(knex, tenant);
+  // A redacted summary can be visible even when access.call() would
+  // refuse the underlying call. Both ticket actions need that record.
+  const { canReadCall } = access;
+  const [merged, recent, unresolved, canCreateCallTicket, canLinkCallTicket] = await Promise.all([
+    loadMergedClients(db),
+    listCalls(db, access, { limit: 10 }),
+    listCalls(db, access, { unresolvedOnly: true, limit: 25 }),
+    canReadCall && hasPermission(user, 'ticket', 'create', knex),
+    canReadCall && Boolean(access.ticket) && hasPermission(user, 'ticket', 'update', knex),
   ]);
 
   return {
     success: true,
     available: true,
     canManage,
-    canResolve,
+    canReadQueue: access.canReadQueue,
+    canResolve: canResolve && access.canReadQueue,
+    canResolveChats: canResolve,
+    canCreateCallTicket,
+    canLinkCallTicket,
     providers,
-    recentCalls: recent.map(toSummary),
-    unresolvedCalls: unresolved.map(toSummary),
+    recentCalls: recent.map(row => toSummary(row, access, merged)),
+    unresolvedCalls: unresolved.map(row => toSummary(row, access, merged)),
   };
 });
 
@@ -576,6 +634,7 @@ export const setTelephonyProviderEnabled = withAuth(async (
     await adapter.deactivateProvider(tenant);
     return { success: true };
   } catch (error) {
+    if (gate.entry.id === 'zoom-phone') return { success: false, error: 'requestFailed' };
     return { success: false, error: error instanceof Error ? error.message : String(error) };
   }
 });
@@ -592,6 +651,26 @@ export const setTelephonyAutoCreateTickets = withAuth(async (
 
   const adapter = await loadTelephonyProviderEe(gate.entry.id);
   await adapter.setAutoCreateTickets(tenant, input.autoCreateTickets);
+  return { success: true };
+});
+
+/**
+ * Which calls the automatic ticket is for, per provider. null restores "every
+ * matched call"; an empty list means none. Existing tenants read null until an
+ * admin ticks a box, so nothing changes under them.
+ */
+export const setTelephonyAutoTicketDirections = withAuth(async (
+  user,
+  { tenant },
+  input: { provider: string; directions: string[] | null },
+): Promise<{ success: boolean; error?: string }> => {
+  const gate = await requireManageableProvider(user, tenant, input.provider);
+  if ('error' in gate) {
+    return { success: false, error: gate.error };
+  }
+
+  const adapter = await loadTelephonyProviderEe(gate.entry.id);
+  await adapter.setAutoTicketDirections(tenant, input.directions);
   return { success: true };
 });
 
@@ -659,6 +738,8 @@ export interface ThreecxCardState {
   canManage: boolean;
   status: 'not_configured' | 'active' | 'disabled' | 'error';
   autoCreateTickets: boolean;
+  /** Which calls the automatic ticket is for; null means every matched call. */
+  autoTicketDirections?: string[] | null;
   keyLastFour: string | null;
   keyRotatedAt: string | null;
   templateVersion: number;
@@ -715,6 +796,7 @@ export const getThreecxCardState = withAuth(async (user, { tenant }): Promise<Th
     canManage: false,
     status: 'not_configured',
     autoCreateTickets: false,
+    autoTicketDirections: null,
     keyLastFour: null,
     keyRotatedAt: null,
     templateVersion: 0,
@@ -751,6 +833,7 @@ export const getThreecxCardState = withAuth(async (user, { tenant }): Promise<Th
     canManage,
     status: state.status,
     autoCreateTickets: state.autoCreateTickets,
+    autoTicketDirections: state.autoTicketDirections ?? null,
     keyLastFour: state.keyLastFour,
     keyRotatedAt: state.keyRotatedAt,
     templateVersion: state.templateVersion,
@@ -913,7 +996,7 @@ export const placeThreecxCall = withAuth(async (
   user,
   { tenant },
   input: { phoneNumber: string; ticketId?: string | null; contactId?: string | null; clientId?: string | null },
-): Promise<{ success: boolean; message?: string }> => {
+): Promise<{ success: boolean; message?: string; notFiled?: boolean }> => {
   if (isClientPortalUser(user)) {
     return { success: false, message: 'Forbidden' };
   }
@@ -936,18 +1019,20 @@ export const placeThreecxCall = withAuth(async (
     return { success: false, message: 'Enter a valid phone number before calling.' };
   }
 
+  let notFiled = false;
   if (input.ticketId) {
     const intent = await createTelephonyCallIntent({ provider: '3cx', ticketId: input.ticketId, phoneNumber: input.phoneNumber });
-    if (!intent.success) {
+    if (!intent.success && !intent.otherClient) {
       return { success: false, message: intent.error };
     }
+    notFiled = !intent.success;
   }
 
   try {
     const ee = await import('@alga-psa/ee-threecx/lib');
     const client = await ee.createThreecxPbxClient(tenant);
     await client.xapiPost('/Users/Pbx.MakeCall', { dn: threecx.extension, destination: destination.replace(/^\+/, '') });
-    return { success: true };
+    return { success: true, ...(notFiled && { notFiled }) };
   } catch (error) {
     const message =
       error instanceof Error && 'body' in error && typeof (error as any).body === 'string' && (error as any).body
@@ -1008,6 +1093,8 @@ export interface YeastarCardState {
   canManage: boolean;
   status: 'not_configured' | 'active' | 'disabled' | 'error';
   autoCreateTickets: boolean;
+  /** Which calls the automatic ticket is for; null means every matched call. */
+  autoTicketDirections?: string[] | null;
   /** The URL the admin pastes into the PBX's Webhook Event Push. */
   webhookUrl: string;
   hasWebhookSecret: boolean;
@@ -1043,6 +1130,7 @@ export const getYeastarCardState = withAuth(async (user, { tenant }): Promise<Ye
     canManage: false,
     status: 'not_configured',
     autoCreateTickets: false,
+    autoTicketDirections: null,
     webhookUrl: '',
     hasWebhookSecret: false,
     webhookVerifiedAt: null,
@@ -1075,6 +1163,7 @@ export const getYeastarCardState = withAuth(async (user, { tenant }): Promise<Ye
     canManage,
     status: state.status,
     autoCreateTickets: state.autoCreateTickets,
+    autoTicketDirections: state.autoTicketDirections ?? null,
     webhookUrl: await yeastarWebhookUrl(tenantSlug),
     hasWebhookSecret: state.hasWebhookSecret,
     webhookVerifiedAt: state.webhookVerifiedAt,
@@ -1186,7 +1275,7 @@ export const placeYeastarCall = withAuth(async (
   user,
   { tenant },
   input: { phoneNumber: string; ticketId?: string | null },
-): Promise<{ success: boolean; message?: string }> => {
+): Promise<{ success: boolean; message?: string; notFiled?: boolean }> => {
   if (isClientPortalUser(user)) {
     return { success: false, message: 'Forbidden' };
   }
@@ -1209,15 +1298,17 @@ export const placeYeastarCall = withAuth(async (
     return { success: false, message: 'Enter a valid phone number before calling.' };
   }
 
+  let notFiled = false;
   if (input.ticketId) {
     const intent = await createTelephonyCallIntent({
       provider: 'yeastar',
       ticketId: input.ticketId,
       phoneNumber: input.phoneNumber,
     });
-    if (!intent.success) {
+    if (!intent.success && !intent.otherClient) {
       return { success: false, message: intent.error };
     }
+    notFiled = !intent.success;
   }
 
   try {
@@ -1232,7 +1323,7 @@ export const placeYeastarCall = withAuth(async (
     // bare digits, like the 3CX path above: a leading `+` is not something a
     // dial plan matches by default.
     await ee.dialYeastarCall(tenant, { caller: yeastar.extension, callee: destination.replace(/^\+/, '') });
-    return { success: true };
+    return { success: true, ...(notFiled && { notFiled }) };
   } catch (error) {
     const message =
       error instanceof Error && 'body' in error && typeof (error as any).body === 'string' && (error as any).body
@@ -1307,7 +1398,7 @@ export const resolveTelephonyChat = withAuth(async (
       chatRecordId: input.chatRecordId,
       contactId: input.contactId ?? null,
       clientId: input.clientId ?? null,
-      actingUserId: (user as any)?.user_id ?? null,
+      user,
     });
     if (outcome.status === 'not_found') {
       return { success: false, error: 'Chat not found.' };
@@ -1354,14 +1445,28 @@ export const resolveTelephonyCall = withAuth(async (
     return { success: false, error: denied };
   }
 
+  const { knex } = await createTenantKnex(tenant);
+  const access = await callAccess(knex, tenant, user);
+  if (!access.canReadQueue || !await access.call(input.callRecordId)) {
+    return { success: false, error: 'Call not found.' };
+  }
   const { resolveCallMatch } = await import('@alga-psa/telephony');
   try {
     const outcome = await resolveCallMatch({
       tenantId: tenant,
+      getVoicemailTicketDefaults: async provider => {
+        if (provider !== 'zoom-phone' || !(await getTelephonyProviderAvailability(provider, { tenantId: tenant })).enabled) {
+          return null;
+        }
+        const ee = await loadEeTelephony();
+        const defaults = await ee.getTeamsTicketCreationDefaults({ tenantId: tenant });
+        const priorityId = defaults.boardId ? await ee.resolveDefaultPriorityIdForBoard(tenant, defaults.boardId) : null;
+        return { ...defaults, priorityId };
+      },
       callRecordId: input.callRecordId,
       contactId: input.contactId ?? null,
       clientId: input.clientId ?? null,
-      actingUserId: (user as any)?.user_id ?? null,
+      user,
     });
 
     if (outcome.status === 'not_found') {
@@ -1374,8 +1479,11 @@ export const resolveTelephonyCall = withAuth(async (
   }
 });
 
+const CALL_PARTY_MISMATCH = 'The interaction does not match this call.';
+const CALL_ALREADY_LINKED = 'This call is already linked to a ticket.';
+
 /**
- * Tickets a captured call can be filed against. Scoped to the call's matched
+ * Tickets a captured call can be filed against. Scoped to the call's current
  * client so the picker cannot cross client boundaries, and to open tickets so
  * it does not grow unbounded on long-lived tenants.
  */
@@ -1390,14 +1498,10 @@ export const listTelephonyLinkableTickets = withAuth(async (
   }
 
   const { knex } = await createTenantKnex(tenant);
-  if (!(await hasPermission(user as any, 'ticket', 'read', knex))) {
-    return { success: false, error: 'Permission denied: Cannot read tickets', tickets: [] };
-  }
-
+  const access = await callAccess(knex, tenant, user);
+  if (!access.ticket) return { success: false, error: 'Permission denied: Cannot read tickets', tickets: [] };
   const db = tenantDb(knex, tenant);
-  const record = await db.table('telephony_call_records')
-    .where({ call_record_id: input.callRecordId })
-    .first('matched_client_id');
+  const record = await access.call(input.callRecordId);
 
   if (!record) {
     return { success: false, error: 'Call not found.', tickets: [] };
@@ -1406,11 +1510,16 @@ export const listTelephonyLinkableTickets = withAuth(async (
     return { success: false, error: 'Resolve this call to a contact or client before linking it to a ticket.', tickets: [] };
   }
 
+  const { currentCallParty } = await import('@alga-psa/telephony/lib/callMatching');
+  const party = await currentCallParty(db, record);
+  if (!party) return { success: false, error: CALL_PARTY_MISMATCH, tickets: [] };
+
   const query = db.table('tickets as t');
+  if (typeof access.ticket === 'function') access.ticket(query, 't');
   db.tenantJoin(query, 'statuses as s', 't.status_id', 's.status_id', { type: 'left' });
 
   const rows = await query
-    .where('t.client_id', record.matched_client_id)
+    .where('t.client_id', party.clientId)
     .andWhere((builder: any) => builder.where('s.is_closed', false).orWhereNull('s.is_closed'))
     .select('t.ticket_id', 't.ticket_number', 't.title', 's.name as status_name')
     .orderBy('t.entered_at', 'desc')
@@ -1444,25 +1553,32 @@ export const linkTelephonyCallToTicket = withAuth(async (
 
   return withTransaction(knex, async (trx: any) => {
     const db = tenantDb(trx, tenant);
-    const record = await db.table('telephony_call_records')
-      .where({ call_record_id: input.callRecordId })
-      .first();
+    const access = await callAccess(trx, tenant, user);
+    const updateTicket = await access.permission('ticket', 'update');
+    if (!access.ticket || !updateTicket) return { success: false, error: 'Permission denied: Cannot update ticket' };
+    const record = await access.call(input.callRecordId, true);
 
-    if (!record) {
+    if (!record || record.ticket_id) {
       return { success: false, error: 'Call not found.' };
     }
     if (!record.interaction_id) {
       return { success: false, error: 'Resolve this call to a contact or client before linking it to a ticket.' };
     }
 
+    const { currentCallParty } = await import('@alga-psa/telephony/lib/callMatching');
+    const party = await currentCallParty(db, record);
+    if (!party) return { success: false, error: CALL_PARTY_MISMATCH };
+    if (party.interactionTicketId) return { success: false, error: CALL_ALREADY_LINKED };
+
     // The picker cannot offer another client's ticket, but this action is
     // callable directly — re-check the boundary here or a crafted ticketId
     // cross-links the call onto a ticket the caller's client never owned.
-    const ticket = await db.table('tickets')
-      .where({ ticket_id: input.ticketId })
-      .first('client_id');
+    const target = db.table('tickets').where({ ticket_id: input.ticketId });
+    if (typeof access.ticket === 'function') access.ticket(target, 'tickets');
+    if (typeof updateTicket === 'function') updateTicket(target, 'tickets');
+    const ticket = await target.forUpdate().first('client_id');
 
-    if (!ticket || ticket.client_id !== record.matched_client_id) {
+    if (!ticket || ticket.client_id !== party.clientId) {
       return { success: false, error: 'That ticket does not belong to the client this call is attributed to.' };
     }
 
@@ -1472,7 +1588,16 @@ export const linkTelephonyCallToTicket = withAuth(async (
 
     await db.table('telephony_call_records')
       .where({ call_record_id: input.callRecordId })
-      .update({ ticket_id: input.ticketId, updated_at: trx.fn.now() });
+      .update({
+        ticket_id: input.ticketId,
+        matched_client_id: party.clientId,
+        matched_contact_id: party.contactId,
+        // A hand-made link settles whatever the automatic ticket was waiting
+        // for: without this the call stays 'deferred' for ever and the sweep
+        // keeps re-examining a call that already has its ticket.
+        auto_ticket_state: record.auto_ticket_state === 'done' ? 'done' : 'skipped',
+        updated_at: trx.fn.now(),
+      });
 
     return { success: true };
   });
@@ -1482,55 +1607,59 @@ export const createTicketFromTelephonyCall = withAuth(async (
   user,
   { tenant },
   input: { callRecordId: string; title?: string },
-): Promise<{ success: boolean; error?: string; ticketId?: string; ticketNumber?: string }> => {
+): Promise<{ success: boolean; error?: 'failed' | 'permission' | 'partyMismatch' | 'alreadyLinked' | 'assign' | 'board' | 'priority'; ticketId?: string; ticketNumber?: string }> => {
   const availability = await getTelephonyAvailability({ tenantId: tenant });
   if (availability.enabled === false) {
-    return { success: false, error: availability.message };
+    return { success: false, error: 'failed' };
   }
 
   const { knex } = await createTenantKnex(tenant);
   if (!(await hasPermission(user as any, 'ticket', 'create', knex))) {
-    return { success: false, error: 'Permission denied: Cannot create ticket' };
-  }
-
-  const record = await tenantDb(knex, tenant).table('telephony_call_records')
-    .where({ call_record_id: input.callRecordId })
-    .first();
-
-  if (!record) {
-    return { success: false, error: 'Call not found.' };
-  }
-  if (!record.matched_client_id) {
-    return { success: false, error: 'Resolve this call to a client before creating a ticket.' };
+    return { success: false, error: 'permission' };
   }
 
   const ee = await loadEeTelephony();
   const defaults = await ee.getTeamsTicketCreationDefaults({ tenantId: tenant });
   if (!defaults.boardId || !defaults.statusId) {
-    return { success: false, error: 'No default board and open status are configured for tickets.' };
+    return { success: false, error: 'board' };
   }
   const priorityId = await ee.resolveDefaultPriorityIdForBoard(tenant, defaults.boardId);
   if (!priorityId) {
-    return { success: false, error: 'No default priority is configured for the default board.' };
+    return { success: false, error: 'priority' };
   }
 
-  const { buildCallInteractionNotes, buildCallInteractionTitle } = await import('@alga-psa/telephony');
-  const titleInput = {
-    direction: record.direction,
-    callerNumberE164: record.caller_number_e164,
-    callerNumberRaw: record.caller_number_raw,
-    calleeNumberE164: record.callee_number_e164,
-    calleeNumberRaw: record.callee_number_raw,
-  };
-
+  const { resolveCallJournal, buildCallInteractionNotes, buildCallInteractionTitle } = await import('@alga-psa/telephony');
   try {
     return await withTransaction(knex, async (trx: any) => {
+      const access = await callAccess(trx, tenant, user);
+      const record = await access.call(input.callRecordId, true);
+      if (!record || record.ticket_id) return { success: false, error: 'failed' as const };
+      if (!record.matched_client_id) return { success: false, error: 'assign' as const };
+      const db = tenantDb(trx, tenant);
+      const { currentCallParty } = await import('@alga-psa/telephony/lib/callMatching');
+      const party = await currentCallParty(db, record);
+      if (!party) return { success: false, error: 'partyMismatch' as const };
+      if (party.interactionTicketId) return { success: false, error: 'alreadyLinked' as const };
+      const { assertTicketCreateAllowed } = await import('@alga-psa/tickets/lib/ticketCreateAuthorization');
+      await assertTicketCreateAllowed(trx, tenant, user, {
+        client_id: party.clientId, contact_name_id: party.contactId,
+        board_id: defaults.boardId!, entered_by: user.user_id,
+      });
+      const titleInput = {
+        journal: await resolveCallJournal(trx, tenant, record.provider),
+        direction: record.direction,
+        callerNumberE164: record.caller_number_e164,
+        callerNumberRaw: record.caller_number_raw,
+        calleeNumberE164: record.callee_number_e164,
+        calleeNumberRaw: record.callee_number_raw,
+      };
+
       const created = await TicketModel.createTicketWithRetry(
         {
           title: input.title?.trim() || buildCallInteractionTitle(titleInput),
           description: buildCallInteractionNotes({ ...titleInput, provider: record.provider, durationSeconds: record.duration_seconds }),
-          client_id: record.matched_client_id,
-          contact_id: record.matched_contact_id ?? undefined,
+          client_id: party.clientId,
+          contact_id: party.contactId ?? undefined,
           board_id: defaults.boardId!,
           status_id: defaults.statusId!,
           priority_id: priorityId,
@@ -1549,7 +1678,6 @@ export const createTicketFromTelephonyCall = withAuth(async (
         3,
       );
 
-      const db = tenantDb(trx, tenant);
       if (record.interaction_id) {
         await db.table('interactions')
           .where({ interaction_id: record.interaction_id })
@@ -1557,11 +1685,61 @@ export const createTicketFromTelephonyCall = withAuth(async (
       }
       await db.table('telephony_call_records')
         .where({ call_record_id: input.callRecordId })
-        .update({ ticket_id: created.ticket_id, updated_at: trx.fn.now() });
+        // A ticket made by hand settles any deferral, so the five-minute
+        // re-check stops waking this tenant for a call that is now done.
+        .update({
+          ticket_id: created.ticket_id,
+          matched_client_id: party.clientId,
+          matched_contact_id: party.contactId,
+          auto_ticket_state: 'skipped',
+          updated_at: trx.fn.now(),
+        });
 
       return { success: true, ticketId: created.ticket_id, ticketNumber: created.ticket_number };
     });
   } catch (error) {
-    return { success: false, error: error instanceof Error ? error.message : String(error) };
+    if (error instanceof Error && error.message.startsWith('Permission denied')) {
+      return { success: false, error: 'permission' };
+    }
+    logger.error('[Telephony] Failed to create ticket from call', { tenant, callRecordId: input.callRecordId, error });
+    return { success: false, error: 'failed' };
   }
 });
+
+type ZoomSettings = import('@alga-psa/ee-zoom-phone').ZoomSettings;
+
+export const getZoomPhoneCardState = withAuth(async (user, { tenant }) => {
+  const gate = await requireManageableProvider(user, tenant, 'zoom-phone');
+  if ('error' in gate) return null;
+  const { buildTenantPortalSlug } = await import('@alga-psa/db');
+  const zoom = await import('@alga-psa/ee-zoom-phone');
+  const base = (process.env.NEXT_PUBLIC_BASE_URL ?? '').trim().replace(/\/$/, '');
+  return {
+    ...await zoom.getZoomPhoneProviderState(tenant),
+    eventUrl: `${base}/api/telephony/zoom-phone/${buildTenantPortalSlug(tenant)}/events`,
+  };
+});
+
+async function zoomAdminAction(
+  user: unknown, tenant: string,
+  run: (zoom: typeof import('@alga-psa/ee-zoom-phone')) => Promise<void>,
+) {
+  const gate = await requireManageableProvider(user, tenant, 'zoom-phone');
+  if ('error' in gate) return { success: false, error: 'permission' };
+  const zoom = await import('@alga-psa/ee-zoom-phone');
+  try {
+    await run(zoom);
+    return { success: true };
+  } catch (error) {
+    return { success: false, error: error instanceof zoom.ZoomError ? error.reason : 'requestFailed' };
+  }
+}
+
+export const saveZoomPhoneCredentials = withAuth(async (user, { tenant }, input: ZoomSettings) =>
+  zoomAdminAction(user, tenant, zoom => zoom.activateZoomPhoneProvider(tenant, input)));
+
+export const testZoomPhoneConnection = withAuth(async (user, { tenant }, input: ZoomSettings) =>
+  zoomAdminAction(user, tenant, zoom => zoom.testZoomPhoneConnection(tenant, input)));
+
+export const setZoomPhoneVoicemailPolicy = withAuth(async (user, { tenant }, enabled: boolean) =>
+  zoomAdminAction(user, tenant, zoom => zoom.setZoomVoicemailPolicy(tenant, enabled)));

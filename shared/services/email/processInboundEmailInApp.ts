@@ -21,13 +21,14 @@ import {
   checkInboundReopenRateLimit,
   type InboundReopenRateLimitResult,
 } from './inboundReopenRateLimiter';
-import { processInboundEmailArtifactsBestEffort } from './processInboundEmailArtifacts';
+import { canArchiveOriginalEmail, processInboundEmailArtifactsBestEffort } from './processInboundEmailArtifacts';
 import {
   applyEmbeddedImageUrlMappingsToStoredBodies,
   blocksFromEmailBody,
 } from './inboundEmbeddedImageUrlRewrite';
 import {
   hasSubstantiveReplyContent,
+  newTicketBodyForDescription,
   replyBodyForComment,
 } from './inboundReplyBody';
 import {
@@ -57,16 +58,32 @@ import {
   type NotificationLoopDetectionResult,
 } from './notificationLoopDetection';
 import {
-  allowsContactSenderAttribution,
+  contactDkimAlignedFromEvidence,
+  trustedAuthBlocksFromEvidence,
   isMicrosoftIntraOrgSender,
   allowsInternalSenderAttribution,
-  verifySenderAuthentication,
+  senderAuthResultsFromEvidence,
 } from '../../lib/email/senderAuthVerification';
+import {
+  evaluateContactAttribution,
+  parseArcAuthenticationResults,
+  type ArcSealVerdict,
+  type InboundAuthTrustPolicy,
+} from '../../lib/email/authResultsChain';
 
 export interface ProcessInboundEmailInAppInput {
   tenantId: string;
   providerId: string;
   emailData: EmailMessageDetails;
+  /**
+   * The inbox's trusted-gateway policy and the ARC seal verdict computed from the
+   * raw MIME (see inboundAuthTrust.ts). Absent means mode `off`, i.e. only the
+   * receiving MTA's own Authentication-Results block can attribute a contact.
+   */
+  inboundAuthTrust?: {
+    policy: InboundAuthTrustPolicy;
+    arcSeal?: ArcSealVerdict | null;
+  };
 }
 
 async function logInboundSenderAuthFailure(input: {
@@ -1010,15 +1027,38 @@ export async function processInboundEmailInApp(
   const emailData = input.emailData;
   const dedupeKey = buildDedupeKey(input);
   const senderEmail = normalizeEmailAddress(emailData.from?.email);
-  const authenticationResultsHeader = Object.entries(emailData.headers ?? {}).find(
-    ([name]) => name.toLowerCase() === 'authentication-results'
-  )?.[1];
-  const senderAuthResults = verifySenderAuthentication(authenticationResultsHeader, senderEmail);
+  // The only sender-auth input is the evidence the ingestion path stamped. Raw
+  // Authentication-Results text in emailData.headers is diagnostics and is never parsed
+  // here; missing or untrusted evidence is null results (fail closed).
+  const senderAuthResults = senderAuthResultsFromEvidence(emailData.senderAuth, senderEmail);
+  const headerValue = (name: string) =>
+    Object.entries(emailData.headers ?? {}).find(([key]) => key.toLowerCase() === name)?.[1];
+  // Trusted-gateway policy: the receiving-MTA block comes from ingestion evidence only
+  // (never re-parsed from raw headers). ARC sets are seal-verified (arc-sealed) or vouched
+  // for by that trusted block's arc=pass (mta-arc-pass), so they are not a forgeable
+  // Authentication-Results source.
+  const contactAttribution = evaluateContactAttribution({
+    blocks: trustedAuthBlocksFromEvidence(emailData.senderAuth, senderEmail),
+    arcSets: parseArcAuthenticationResults(
+      { authenticationResults: headerValue('arc-authentication-results'), seal: headerValue('arc-seal') },
+      senderEmail
+    ),
+    arcSeal: input.inboundAuthTrust?.arcSeal ?? null,
+    policy: input.inboundAuthTrust?.policy ?? null,
+  });
   const isVerifiedListRewrite = Boolean(emailData.headers?.['x-resolved-original-sender']);
   // Same-M365-tenant mail has no Authentication-Results; Exchange's internal-auth stamp
   // stands in for aligned SPF/DKIM for both contact and internal-user attribution.
   const isTrustedIntraOrgSender = isMicrosoftIntraOrgSender(emailData.provider, emailData.headers);
-  const contactSenderTrusted = allowsContactSenderAttribution(senderAuthResults) || isVerifiedListRewrite || isTrustedIntraOrgSender;
+  // Independent raw-MIME DKIM (IMAP only) widens CONTACT attribution and nothing else: the
+  // internal-user gate and cm2 internalAttributionTrusted below read senderAuthResults only.
+  const contactSenderTrusted = contactAttribution.trusted
+    || contactDkimAlignedFromEvidence(emailData.senderAuth, senderEmail)
+    || isVerifiedListRewrite
+    || isTrustedIntraOrgSender;
+  // Set when a known contact matched the From address but authentication did not vouch
+  // for it; such an unverified address must not be added as a watcher (and so mailed).
+  let contactMatchDroppedForAuth = false;
   const durableExecution = options.durableExecution ?? null;
 
   const helperExecutionOptions = (kind: 'ticket' | 'comment'): InboundEmailExecutionOptions | undefined => {
@@ -1124,11 +1164,14 @@ export async function processInboundEmailInApp(
       return null;
     }
     if (contactSenderTrusted) return matched;
+    contactMatchDroppedForAuth = true;
     console.warn('processInboundEmailInApp: sender auth not aligned; discarding contact match', {
       tenantId, providerId, emailId: emailData.id, senderEmail,
       contactId: matched.contact_id ?? null,
       contactClientId: matched.client_id ?? null,
       authResults: senderAuthResults,
+      authSource: contactAttribution.source,
+      reason: contactAttribution.reason,
     });
     return null;
   };
@@ -1295,6 +1338,13 @@ export async function processInboundEmailInApp(
     oneOffRecipients?: Set<string>
   ) => {
     if (matchedContactId || !senderEmail || senderIsProviderMailbox) {
+      return [] as TicketWatchListRecipientInput[];
+    }
+
+    // The From address matched a contact but failed authentication: it may be
+    // spoofed, so it is neither a watcher nor a notification recipient. The
+    // address stays in the message metadata, and the Default Contact is untouched.
+    if (contactMatchDroppedForAuth) {
       return [] as TicketWatchListRecipientInput[];
     }
 
@@ -2500,7 +2550,12 @@ export async function processInboundEmailInApp(
     }
   }
 
-  const { html: parsedHtml, text: parsedText } = replyBodyForComment(parsedEmail, emailData.body);
+  // A forward is trimmed in the description (and the opening comment, which reuses these blocks)
+  // only when the raw MIME will be archived as the `original_email` artifact. Durable execution
+  // archives it after commit through an `original_email` manifest row that is always written, and
+  // its artifact worker re-parses the same staged source, so the same payload check holds there.
+  const archiveConfirmed = await canArchiveOriginalEmail(emailData);
+  const { html: parsedHtml, text: parsedText } = newTicketBodyForDescription(parsedEmail, emailData.body, { archiveConfirmed });
   const blocks = await blocksFromEmailBody({
     html: parsedHtml,
     text: parsedText,

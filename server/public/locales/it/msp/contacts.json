@@ -39,6 +39,9 @@
     "addContact": "+ Aggiungi contatto",
     "actions": "Azioni",
     "searchPlaceholder": "Cerca contatti, note e interazioni",
+    "clientFilter": {
+      "placeholder": "Tutti i clienti"
+    },
     "resetFilters": "Reimposta",
     "loadFailed": "Impossibile caricare i contatti.",
     "unknownClient": "Cliente sconosciuto",
@@ -97,7 +100,6 @@
   "contactDetails": {
     "title": "Dettagli contatto",
     "description": "Vista dettagli del contatto con schede, modifica inline, accesso al portale, tag e note",
-    "backToContacts": "Indietro ai contatti",
     "inactiveBadge": "inattivo",
     "actions": {
       "goToContact": "Vai al contatto",

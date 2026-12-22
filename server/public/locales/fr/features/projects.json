@@ -199,6 +199,7 @@
     "serviceHelp": "Utilisé pour les saisies de temps de ce projet lorsque ni la tâche ni sa phase ne définit de service."
   },
   "projectDetail": {
+    "permissionDenied": "Vous n'avez pas la permission d'afficher ce projet.",
     "allAgents": "Tous les agents",
     "primaryAssigneeOnly": "Afficher uniquement les tâches où l’agent sélectionné est l’assigné principal",
     "taskType": "Type de tâche",
@@ -1473,7 +1474,6 @@
     "errorWithMessage": "Erreur : {{message}}",
     "notFoundOrNoAccess": "Projet introuvable ou vous n'avez pas accès à ce projet."
   },
-  "backToProjects": "Retour aux Projets",
   "invalidProjectData": "Données de projet invalides",
   "viewDetails": "Voir les détails →",
   "details": "Détails",
@@ -2112,7 +2112,6 @@
     "actionFailed": "Cela n'a pas fonctionné. Veuillez réessayer.",
     "installed": "{{count}} article(s) installé(s). Ils sont maintenant des matériaux de projet.",
     "installFailed": "Échec de l'installation.",
-    "backToProject": "← Retour au projet",
     "title": "Préparation",
     "heading": "Préparation",
     "intro": "Réservez et préparez l'équipement avant l'installation, emballez-le dans des boîtes étiquetées, puis installez-le. Le stock n'est utilisé, et facturable, que lorsqu'un article est installé.",
@@ -2275,6 +2274,5 @@
         "inventoryStock": "Vous avez besoin d'un accès à l'inventaire pour voir les niveaux de stock."
       }
     }
-  },
-  "backToSharedTasks": "← Retour aux tâches partagées"
+  }
 }

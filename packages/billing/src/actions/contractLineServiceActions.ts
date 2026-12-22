@@ -1,5 +1,6 @@
 'use server';
 
+import { lockTenantBilling } from '../lib/billing/billingMutationLock';
 import { assertContractLineClientScope } from '../lib/billing/contractLineClientScope';
 
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
@@ -14,6 +15,7 @@ import { Knex } from 'knex';
 import {
   TEMPLATE_RATE_TIERS_UNSUPPORTED,
   applyContractLineServiceMembershipChangesInTransaction,
+  assertLiveContractLineIsAuthorable,
   addServiceToContractLineInTransaction,
   removeServiceFromContractLineInTransaction,
   tenantScopedTable,
@@ -28,12 +30,13 @@ import {
   isActionMessageError,
   isActionPermissionError,
   permissionError,
-  getActionErrorMessageKey,
 } from '@alga-psa/ui/lib/errorHandling';
-import type { ActionMessageError, ActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
+import {
+  contractLineServiceActionErrorFrom,
+  type ContractLineServiceActionError,
+} from './contractLineServiceActionErrors';
 
-type TenantScopedKnex = Knex | Knex.Transaction;
-export type ContractLineServiceActionError = ActionMessageError | ActionPermissionError;
+export type { ContractLineServiceActionError };
 
 export interface ContractLineServiceMembershipAddition {
   serviceId: string;
@@ -79,55 +82,6 @@ function isReturnedActionError(value: unknown): value is ContractLineServiceActi
   return isActionMessageError(value) || isActionPermissionError(value);
 }
 
-function contractLineServiceActionErrorFrom(error: unknown): ContractLineServiceActionError | null {
-  if (error instanceof Error && error.message.startsWith('Permission denied:')) {
-    return permissionError(error.message, getActionErrorMessageKey(error));
-  }
-
-  if (error instanceof Error) {
-    if (
-      error.message === 'System-managed default contracts are attribution-only; contract-line service configuration authoring is disabled.' ||
-      error.message === 'Products can only be added to fixed-fee contract lines.' ||
-      error.message === TEMPLATE_RATE_TIERS_UNSUPPORTED ||
-      error.message.includes('cannot be attached to contract lines') ||
-      error.message.includes('does not have') ||
-      error.message.includes('requires an hourly rate') ||
-      error.message.includes('must be a numeric value') ||
-      error.message.includes('Configuration type')
-    ) {
-      return actionError(error.message);
-    }
-    if (error.message.includes('not found')) {
-      return actionError('The selected contract line service is no longer available. Please refresh and try again.', 'msp/contract-lines:errors.service.unavailable');
-    }
-  }
-
-  const dbError = error as { code?: string; column?: string };
-  if (dbError?.code === '22P02') {
-    return actionError('One of the selected service values is invalid. Please refresh and try again.', 'msp/service-catalog:errors.service.invalidValue');
-  }
-  if (dbError?.code === '23502') {
-    return dbError.column
-      ? actionError(
-          `Missing required service field: ${dbError.column}.`,
-          'msp/service-catalog:errors.service.missingFieldNamed',
-          { field: dbError.column },
-        )
-      : actionError('Missing required service field.', 'msp/service-catalog:errors.service.missingField');
-  }
-  if (dbError?.code === '23503') {
-    return actionError('The selected contract line or service no longer exists. Please refresh and try again.', 'msp/contract-lines:errors.service.referenceMissing');
-  }
-  if (dbError?.code === '23505') {
-    return actionError('This service is already associated with the selected contract line.', 'msp/contract-lines:errors.service.duplicate');
-  }
-  if (dbError?.code === '23514') {
-    return actionError('One of the service values is not allowed. Please review the form and try again.', 'msp/contract-lines:errors.service.notAllowed');
-  }
-
-  return null;
-}
-
 function mapTemplateServiceRow(row: any): IContractLineService {
   return {
     tenant: row.tenant,
@@ -154,7 +108,7 @@ export const getContractLineServices = withAuth(async (
     if (!tenant) {
       throw new Error('tenant context not found');
     }
-    return withTransaction(db, async (trx: Knex.Transaction) => {
+    return await withTransaction(db, async (trx: Knex.Transaction) => {
       const templateLine = await findTemplateLine(trx, tenant, contractLineId);
       if (templateLine) {
         const services = await tenantScopedTable(trx, tenant, 'contract_template_line_services')
@@ -197,7 +151,7 @@ export const getContractLineServicesWithNames = withAuth(async (
       return permissionError('Permission denied: billing read required', 'msp/billing:errors.permissions.billingRead');
     }
     const { knex: db } = await createTenantKnex();
-    return withTransaction(db, async (trx: Knex.Transaction) => {
+    return await withTransaction(db, async (trx: Knex.Transaction) => {
       const facade = tenantDb(trx, tenant);
       const query = facade.table('contract_line_services as cls');
       facade.tenantJoin(query, 'service_catalog as sc', 'cls.service_id', 'sc.service_id', { type: 'left' });
@@ -240,7 +194,7 @@ export const getContractLineService = withAuth(async (
     if (!tenant) {
       throw new Error('tenant context not found');
     }
-    return withTransaction(db, async (trx: Knex.Transaction) => {
+    return await withTransaction(db, async (trx: Knex.Transaction) => {
       const templateLine = await findTemplateLine(trx, tenant, contractLineId);
       if (templateLine) {
         const service = await tenantScopedTable(trx, tenant, 'contract_template_line_services')
@@ -295,7 +249,6 @@ export const addServiceToContractLine = withAuth(async (
       throw new Error('tenant context not found');
     }
     return await withTransaction(db, async (trx: Knex.Transaction) => {
-      await assertContractLineClientScope(trx, tenant, user, contractLineId);
       return addServiceToContractLineInTransaction(
         trx,
         tenant,
@@ -343,6 +296,7 @@ export const updateContractLineService = withAuth(async (
       throw new Error('tenant context not found');
     }
     return await withTransaction(db, async (trx: Knex.Transaction) => {
+      await lockTenantBilling(trx, tenant);
       await assertContractLineClientScope(trx, tenant, user, contractLineId);
       // LEVERAGE: pattern template-vs-live-branch — template lines write to contract_template_* tables.
       if (await findTemplateLine(trx, tenant, contractLineId)) {
@@ -387,29 +341,29 @@ export const updateContractLineService = withAuth(async (
         baseUpdates.custom_rate = updates.customRate;
       }
 
+      const upsertHourly = config.configuration_type === 'Hourly' &&
+        updates.typeConfig &&
+        typeof (updates.typeConfig as IContractLineServiceHourlyConfig).hourly_rate !== 'undefined';
+      if (upsertHourly) {
+        if (!await hasPermission(user, 'billing', 'create', trx)) {
+          return permissionError('Permission denied: billing create required', 'msp/billing:errors.permissions.billingCreate');
+        }
+        await assertLiveContractLineIsAuthorable(trx, tenant, contractLineId);
+      }
+
       const txService = new ContractLineServiceConfigurationService(trx, tenant);
       await txService.updateConfiguration(config.config_id,
         Object.keys(baseUpdates).length > 0 ? baseUpdates : undefined, updates.typeConfig, rateTiers);
 
-      if (
-        config.configuration_type === 'Hourly' &&
-        updates.typeConfig &&
-        typeof (updates.typeConfig as IContractLineServiceHourlyConfig).hourly_rate !== 'undefined'
-      ) {
+      if (upsertHourly) {
+        // A second action would wait on this transaction's billing and hourly row locks.
         const hourlyPayload: Partial<IContractLineServiceHourlyConfig> = {
           hourly_rate: (updates.typeConfig as IContractLineServiceHourlyConfig).hourly_rate,
           minimum_billable_time: (updates.typeConfig as IContractLineServiceHourlyConfig).minimum_billable_time,
           round_up_to_nearest: (updates.typeConfig as IContractLineServiceHourlyConfig).round_up_to_nearest,
         };
 
-        const hourlyResult = await planServiceConfigActions.upsertPlanServiceHourlyConfiguration(
-          contractLineId,
-          serviceId,
-          hourlyPayload
-        );
-        if (isReturnedActionError(hourlyResult)) {
-          return hourlyResult;
-        }
+        await txService.upsertPlanServiceHourlyConfiguration(contractLineId, serviceId, hourlyPayload, user);
       }
 
       return true;
@@ -490,7 +444,6 @@ export const applyContractLineServiceMembershipChanges = withAuth(async (
 
     const { knex: db } = await createTenantKnex();
     return await withTransaction(db, async (trx: Knex.Transaction) => {
-      await assertContractLineClientScope(trx, tenant, user, contractLineId);
       await applyContractLineServiceMembershipChangesInTransaction(trx, tenant, user, contractLineId, changes);
       return true;
     });
@@ -511,7 +464,8 @@ export const applyContractLineServiceMembershipChanges = withAuth(async (
 export const getContractLineServicesWithConfigurations = withAuth(async (
   user,
   { tenant },
-  contractLineId: string
+  contractLineId: string,
+  mode: 'auto' | 'live' = 'auto',
 ): Promise<ContractLineServiceWithConfiguration[] | ContractLineServiceActionError> => {
   try {
     if (!await hasPermission(user, 'billing', 'read')) {
@@ -521,8 +475,8 @@ export const getContractLineServicesWithConfigurations = withAuth(async (
     if (!tenant) {
       throw new Error('tenant context not found');
     }
-    return withTransaction(db, async (trx: Knex.Transaction) => {
-    const templateLine = await findTemplateLine(trx, tenant, contractLineId);
+    return await withTransaction(db, async (trx: Knex.Transaction) => {
+    const templateLine = mode === 'auto' && await findTemplateLine(trx, tenant, contractLineId);
     if (templateLine) {
       const configurations = await tenantScopedTable(trx, tenant, 'contract_template_line_service_configuration')
         .where({
@@ -692,7 +646,7 @@ export const getTemplateLineServicesWithConfigurations = withAuth(async (
       return permissionError('Permission denied: billing read required', 'msp/billing:errors.permissions.billingRead');
     }
     const { knex: db } = await createTenantKnex();
-    return withTransaction(db, async (trx: Knex.Transaction) => {
+    return await withTransaction(db, async (trx: Knex.Transaction) => {
     const configurations = await tenantScopedTable(trx, tenant, 'contract_template_line_service_configuration')
       .where({
         template_line_id: templateLineId,

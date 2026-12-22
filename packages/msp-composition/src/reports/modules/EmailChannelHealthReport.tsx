@@ -233,7 +233,7 @@ export function buildCsv(report: EmailChannelHealthReport, t: TranslateFn): CsvD
       {
         title: t('reportsPage.sections.emailProcessingStatus', { defaultValue: 'Email processing status' }),
         headers: [t('reportsPage.table.label', { defaultValue: 'Label' }), t('reportsPage.table.count', { defaultValue: 'Count' })],
-        rows: report.byStatus.map((bucket) => [bucket.label, bucket.count]),
+        rows: report.byStatus.map((bucket) => [t(`reportsPage.statusValues.${bucket.label}`, { defaultValue: bucket.label }), bucket.count]),
       },
       {
         title: t('reportsPage.sections.emailChannels', { defaultValue: 'Email channels' }),
@@ -249,7 +249,7 @@ export function buildCsv(report: EmailChannelHealthReport, t: TranslateFn): CsvD
         rows: report.channels.map((channel) => [
           channel.mailbox,
           channel.providerName,
-          channel.status,
+          t(`reportsPage.statusValues.${channel.status}`, { defaultValue: channel.status }),
           channel.processedEmails,
           channel.ticketsCreated,
           channel.failedEmails,

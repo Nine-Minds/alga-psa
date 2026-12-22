@@ -729,6 +729,8 @@
       "notFound": "Fornitore non trovato"
     },
     "stockPools": {
+      "checkoutNotFound": "Richiesta di prestito non trovata. Aggiorna la pagina e riprova.",
+      "checkoutNotRequested": "Questa richiesta non è più in attesa di approvazione. Aggiorna la pagina e riprova.",
       "clientNotFound": "Cliente non trovato. Potrebbe essere stato eliminato. Aggiorna e riprova.",
       "holderClientMismatch": "Il detentore selezionato non appartiene a questo cliente.",
       "holderNotFound": "Il detentore selezionato non è stato trovato. Scegli un altro detentore.",
@@ -740,6 +742,7 @@
       "invalidStockLocation": "La sede di magazzino non è attiva per questo cliente.",
       "nonMspUser": "L’utente selezionato non fa parte dello staff MSP.",
       "productNotFound": "Prodotto non trovato. Aggiorna e riprova.",
+      "selfApprovalForbidden": "Non puoi approvare una richiesta che hai fatto tu.",
       "serializedProductNotSupported": "I prodotti serializzati non possono essere prelevati dalle scorte di riserva.",
       "sharedMailboxContact": "I contatti di casella condivisa non possono detenere dispositivi.",
       "unsupportedProductRole": "Questo prodotto non è configurato come accessorio, materiale di consumo o componente."
@@ -1665,6 +1668,7 @@
       "selectedMany": "{{count}} unità selezionate",
       "selectedOne": "{{count}} unità selezionata",
       "shortStockNote": "La giacenza insufficiente avvisa ma non blocca mai — coerente con la fatturazione automatica dei materiali.",
+      "nonStockNote": "Questo articolo non traccia le giacenze, quindi nessuno stock viene consumato.",
       "softAllocatedOther": "Allocato in modo flessibile a un altro ordine",
       "sourceLocation": "Ubicazione di origine",
       "title": "Evadi — {{name}}"
@@ -2211,6 +2215,44 @@
       "checkedOut": "Accessorio assegnato.",
       "issued": "Consumabile distribuito.",
       "installed": "Componente installato."
+    },
+    "pending": {
+      "title": "Richieste in sospeso",
+      "count": "{{count}} in sospeso",
+      "summary": "{{product}} × {{quantity}}",
+      "requestedBy": "Richiesto da {{name}} il {{date}}",
+      "approve": "Approva",
+      "reject": "Rifiuta",
+      "approved": "Richiesta approvata.",
+      "rejected": "Richiesta rifiutata.",
+      "failed": "Impossibile aggiornare questa richiesta in questo momento."
+    }
+  },
+  "inventoryValue": {
+    "title": "Valore di magazzino",
+    "subtitle": "Giacenze valorizzate al costo, per prodotto e ubicazione.",
+    "empty": "Nessuna giacenza.",
+    "loading": "Caricamento del valore di magazzino…",
+    "runFailed": "Impossibile eseguire il report sul valore di magazzino.",
+    "totalsRow": "Totale",
+    "perUnitCost": "Per unità",
+    "unassignedLocation": "Nessuna ubicazione",
+    "totalForCurrency": "Valore di magazzino ({{currency}})",
+    "unitsOnHand": "{{count}} in giacenza",
+    "serializedYes": "Sì",
+    "serializedNo": "No",
+    "actions": {
+      "csv": "Scarica CSV"
+    },
+    "columns": {
+      "product": "Prodotto",
+      "sku": "SKU",
+      "location": "Ubicazione",
+      "serialized": "Serializzato",
+      "quantity": "In giacenza",
+      "unitCost": "Costo unitario",
+      "value": "Valore al costo",
+      "currency": "Valuta"
     }
   }
 }

@@ -1214,7 +1214,6 @@
         "title": "Configurer Microsoft Entra"
       },
       "summary": {
-        "backToIntegrations": "Retour aux intégrations",
         "description": "Découvrez les locataires que vous gérez, associez-les à des clients et gardez les contacts à jour.",
         "open": "Ouvrir",
         "title": "Microsoft Entra"
@@ -2810,6 +2809,32 @@
           },
           "noData": "Aucune donnée de conformité disponible",
           "summaryError": "Échec du chargement du résumé de conformité",
+          "sync": {
+            "details": "Détails",
+            "endedWithoutResult": "La synchronisation s'est terminée sans signaler de résultat.",
+            "failed": {
+              "patches": "Échec de la synchronisation des correctifs : {{reason}}",
+              "software": "Échec de la synchronisation des logiciels : {{reason}}"
+            },
+            "failedCount": "Appareils en échec : {{value}}",
+            "partial": {
+              "patches": "État des correctifs synchronisé avec des erreurs",
+              "software": "Inventaire logiciel synchronisé avec des erreurs"
+            },
+            "progress": "{{done}} / {{total}} appareils",
+            "retry": "Réessayer",
+            "running": {
+              "patches": "Synchronisation de l'état des correctifs…",
+              "software": "Synchronisation de l'inventaire logiciel…"
+            },
+            "startFailed": "Impossible de démarrer la synchronisation.",
+            "succeeded": {
+              "patches": "État des correctifs synchronisé",
+              "software": "Inventaire logiciel synchronisé"
+            },
+            "truncated": "Affichage des {{shown}} premières erreurs sur {{total}}",
+            "updated": "Appareils mis à jour : {{value}}"
+          },
           "title": "Conformité du parc"
         }
       },
@@ -2819,7 +2844,6 @@
         "configure": "Configurer l'intégration",
         "selected": "{{title}} sélectionné",
         "title": "Intégrations RMM",
-        "backToList": "Toutes les intégrations RMM",
         "loadingProvider": "Chargement des paramètres de l'intégration {{title}}...",
         "status": {
           "connected": "Connecté",
@@ -4857,6 +4881,28 @@
           "prerequisite": "Configurez d'abord l'intégration Microsoft Teams : Teams Phone réutilise son profil Microsoft.",
           "label": "Teams Phone"
         },
+        "zoomPhone": {
+          "label": "Zoom Phone",
+          "description": "Journalise les appels Zoom Phone, identifie les appelants et crée des tickets à partir des messages vocaux.",
+          "accountId": "ID de compte",
+          "clientId": "ID client",
+          "clientSecret": "Secret client",
+          "webhookSecret": "Jeton secret du webhook",
+          "eventUrl": "URL de notification des événements",
+          "copy": "Copier",
+          "copied": "URL copiée",
+          "scopes": "Étendues requises",
+          "test": "Tester",
+          "connect": "Connecter",
+          "disconnect": "Déconnecter",
+          "passed": "Connexion à Zoom Phone réussie.",
+          "voicemail": "Créer des tickets pour les messages vocaux rapprochés",
+          "badCredentials": "Vérifiez l'ID de compte, l'ID client et les secrets.",
+          "missingScopes": "Accordez les étendues Zoom Phone requises.",
+          "requestFailed": "Échec de la requête. Réessayez.",
+          "permission": "Vous avez besoin de l'autorisation de gérer les paramètres système.",
+          "heading": "Zoom Phone · OAuth de serveur à serveur"
+        },
         "threecx": {
           "label": "3CX",
           "description": "Journalise les appels 3CX en interactions et reconnaît les appelants dans le client 3CX via le modèle CRM.",
@@ -5003,11 +5049,25 @@
         "resolved": "Résolu"
       },
       "callsPanel": {
-        "title": "Appels"
+        "title": "Appels",
+        "errors": {
+          "chooseClient": "Ce contact n’est lié à aucun client. Sélectionnez plutôt un client.",
+          "assignToLink": "Attribuez l’appel à un client avant de lier un ticket.",
+          "ticketClient": "Choisissez un ticket du même client que celui de l’appel.",
+          "actionDenied": "Vous n’avez pas l’autorisation d’effectuer cette action.",
+          "changed": "Cet enregistrement n’est plus disponible. Actualisez la liste et réessayez.",
+          "partyMismatch": "Le client ou le contact de l’interaction ne correspond pas à l’appel. Corrigez l’interaction, puis réessayez.",
+          "alreadyLinked": "L’interaction de cet appel est déjà liée à un ticket.",
+          "failed": "La demande a échoué. Réessayez.",
+          "permission": "Vous n’avez pas l’autorisation de créer des tickets.",
+          "assign": "Attribuez l’appel à un client avant de créer un ticket.",
+          "board": "Définissez un tableau par défaut et un statut ouvert pour les tickets.",
+          "priority": "Définissez une priorité par défaut pour le tableau par défaut."
+        }
       },
       "recentCalls": {
         "title": "Appels récents",
-        "description": "Capturés après la fin de chaque appel : Microsoft Graph publie les enregistrements après coup, il s'agit donc d'un historique et non d'un flux en direct.",
+        "description": "Les appels apparaissent ici une fois terminés.",
         "empty": "Aucun appel capturé pour l'instant.",
         "createTicket": "Créer un ticket",
         "openTicket": "Ouvrir le ticket",
@@ -5019,6 +5079,7 @@
         "title": "Appels à attribuer",
         "description": "Numéros que nous n'avons pas pu rapprocher et numéros partagés par plusieurs contacts. Résoudre un appel le classe sur la bonne chronologie.",
         "empty": "Tous les appels capturés sont attribués.",
+        "restricted": "Vous n'avez pas l'autorisation de consulter les appels à attribuer.",
         "assignTo": "Attribuer à",
         "searchPlaceholder": "Rechercher des contacts et des clients…",
         "noTargets": "Aucun contact ni client correspondant.",
@@ -5040,6 +5101,20 @@
           "queue": "Une file pour les numéros non rapprochés et ambigus, afin qu'aucun appel ne soit attribué au jugé.",
           "providers": "Teams Phone aujourd'hui ; le même noyau d'appels accueillera les futurs fournisseurs."
         }
+      },
+      "softphoneLink": {
+        "title": "Lien softphone",
+        "description": "Collez ceci dans le réglage « ouvrir une URL à la prise d'appel » de votre téléphonie. Il ouvre un écran de ticket prêt à remplir, avec l'appelant déjà identifié. Fonctionne avec n'importe quelle téléphonie, connectée ici ou non.",
+        "copy": "Copier",
+        "copied": "Copié",
+        "hint": "Remplacez {number} par le jeton que votre téléphonie utilise pour le numéro de l'appelant. Vous pouvez aussi ajouter &callId= et &direction=inbound."
+      },
+      "autoTicketKinds": {
+        "legend": "Quels appels",
+        "answered_incoming": "Appels entrants pris",
+        "missed": "Appels manqués",
+        "outgoing": "Appels sortants",
+        "none": "Tant qu'aucune case n'est cochée, aucun appel ne crée de ticket automatiquement."
       }
     },
     "qbd": {

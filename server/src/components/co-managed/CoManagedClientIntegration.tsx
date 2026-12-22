@@ -23,7 +23,7 @@ type View = Awaited<ReturnType<typeof getCoManagedClientManagement>>;
  * capability does not admit this tenant it renders the ordinary client with no
  * feature slots and starts no feature read.
  */
-export default function ClientCoManagedIntegration({ clientId, clientName, idPrefix, relationshipId, children }: ClientCoManagedIntegrationProps) {
+export default function ClientCoManagedIntegration({ clientId, clientName, idPrefix, relationshipId, initialSeatTrialRecovery, children }: ClientCoManagedIntegrationProps) {
   const { t } = useTranslation('msp/licensing');
   const { formatDate } = useFormatters();
   const { admitted } = useCapability('co-managed');
@@ -36,15 +36,31 @@ export default function ClientCoManagedIntegration({ clientId, clientName, idPre
   const [seatState, setSeatState] = useState<CoManagedSeatClientState | null>(null);
   const seatGeneration = useRef(0);
   // One read of the seat trial offer feeds both the trial card and the Enable chooser, so they tell one story.
-  const { offer: trialOffer, loading: trialLoading, reload: reloadTrial, story: trialStory } = useSeatTrialOffer(clientId);
-  const [recoveryClient, setRecoveryClient] = useState<string>();
+  const [recoveryClient, setRecoveryClient] = useState<string | undefined>(
+    initialSeatTrialRecovery === true ? clientId : undefined,
+  );
   useEffect(() => {
     let current = true;
-    if (!seatOpen) void hasSeatTrialRecoveryAction(clientId).then(open => {
+    if (seatOpen) {
+      setRecoveryClient(undefined);
+      return () => { current = false; };
+    }
+    if (typeof initialSeatTrialRecovery === 'boolean') {
+      setRecoveryClient(initialSeatTrialRecovery ? clientId : undefined);
+      return () => { current = false; };
+    }
+    const request = initialSeatTrialRecovery !== undefined
+      ? Promise.resolve(initialSeatTrialRecovery)
+      : hasSeatTrialRecoveryAction(clientId);
+    void request.then((open) => {
       if (current) setRecoveryClient(open ? clientId : undefined);
     }).catch(() => { if (current) setRecoveryClient(undefined); });
     return () => { current = false; };
-  }, [clientId, seatOpen]);
+  }, [clientId, seatOpen, initialSeatTrialRecovery]);
+  // The offer is shown only in the seat tab/chooser or the recovery tab, so it is read only then; with the
+  // seat capability closed and no recovery to offer, nothing would display it.
+  const { offer: trialOffer, loading: trialLoading, reload: reloadTrial, story: trialStory } =
+    useSeatTrialOffer(clientId, seatOpen || recoveryClient === clientId);
   const [view, setView] = useState<View | null>(null);
   const [status, setStatus] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle');
   const [selectedRelationshipId, setSelectedRelationshipId] = useState<string | null>(relationshipId ?? null);

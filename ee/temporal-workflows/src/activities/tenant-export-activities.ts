@@ -53,6 +53,7 @@ const TENANT_TABLES_EXPORT_ORDER: string[] = [
   'project_materials',
 
   // Invoices and billing
+  'tenant_payment_terms',
   'invoices',
   'invoice_items',
   'invoice_annotations',

@@ -1214,7 +1214,6 @@
         "title": "Set up Microsoft Entra"
       },
       "summary": {
-        "backToIntegrations": "Back to integrations",
         "description": "Discover the tenants you manage, map them to clients, and keep contacts in step.",
         "open": "Open",
         "title": "Microsoft Entra"
@@ -2833,6 +2832,32 @@
           },
           "noData": "No compliance data available",
           "summaryError": "Failed to load compliance summary",
+          "sync": {
+            "details": "Details",
+            "endedWithoutResult": "The sync ended without reporting a result.",
+            "failed": {
+              "patches": "Patch sync failed: {{reason}}",
+              "software": "Software sync failed: {{reason}}"
+            },
+            "failedCount": "Devices failed: {{value}}",
+            "partial": {
+              "patches": "Patch status synced with errors",
+              "software": "Software inventory synced with errors"
+            },
+            "progress": "{{done}} / {{total}} devices",
+            "retry": "Retry",
+            "running": {
+              "patches": "Syncing patch status…",
+              "software": "Syncing software inventory…"
+            },
+            "startFailed": "The sync could not be started.",
+            "succeeded": {
+              "patches": "Patch status synced",
+              "software": "Software inventory synced"
+            },
+            "truncated": "Showing the first {{shown}} of {{total}} errors",
+            "updated": "Devices updated: {{value}}"
+          },
           "title": "Fleet Compliance"
         }
       },
@@ -2842,7 +2867,6 @@
         "configure": "Configure Integration",
         "selected": "{{title}} selected",
         "title": "RMM Integrations",
-        "backToList": "All RMM integrations",
         "loadingProvider": "Loading {{title}} integration settings...",
         "status": {
           "connected": "Connected",
@@ -4857,6 +4881,28 @@
           "prerequisite": "Configure the Microsoft Teams integration first — Teams Phone reuses its Microsoft profile.",
           "label": "Teams Phone"
         },
+        "zoomPhone": {
+          "label": "Zoom Phone",
+          "description": "Log Zoom Phone calls, identify incoming callers and create tickets from voicemail.",
+          "accountId": "Account ID",
+          "clientId": "Client ID",
+          "clientSecret": "Client secret",
+          "webhookSecret": "Webhook secret token",
+          "eventUrl": "Event notification URL",
+          "copy": "Copy",
+          "copied": "URL copied",
+          "scopes": "Required scopes",
+          "test": "Test",
+          "connect": "Connect",
+          "disconnect": "Disconnect",
+          "passed": "Connected to Zoom Phone.",
+          "voicemail": "Create tickets for matched voicemails",
+          "badCredentials": "Check the account ID, client ID and secrets.",
+          "missingScopes": "Grant the required Zoom Phone scopes.",
+          "requestFailed": "The request failed. Try again.",
+          "permission": "You need permission to manage system settings.",
+          "heading": "Zoom Phone · Server-to-Server OAuth"
+        },
         "threecx": {
           "label": "3CX",
           "description": "Journal 3CX calls as interactions and recognise callers in the 3CX client through the CRM template.",
@@ -5003,11 +5049,25 @@
         "resolved": "Resolved"
       },
       "callsPanel": {
-        "title": "Calls"
+        "title": "Calls",
+        "errors": {
+          "chooseClient": "This contact has no client. Choose a client instead.",
+          "assignToLink": "Assign the call to a client before linking a ticket.",
+          "ticketClient": "Choose a ticket that belongs to the same client as the call.",
+          "actionDenied": "You do not have permission to perform this action.",
+          "changed": "The record is no longer available. Refresh the list and try again.",
+          "partyMismatch": "The client or contact on this call’s interaction does not match the call. Correct the interaction, then try again.",
+          "alreadyLinked": "This call’s interaction is already linked to a ticket.",
+          "failed": "The request failed. Try again.",
+          "permission": "You do not have permission to create tickets.",
+          "assign": "Assign the call to a client before creating a ticket.",
+          "board": "Set a default board and an open status for tickets.",
+          "priority": "Set a default priority for the default board."
+        }
       },
       "recentCalls": {
         "title": "Recent calls",
-        "description": "Captured after each call ends — Microsoft Graph publishes call records post-call, so this is history rather than a live feed.",
+        "description": "Calls appear here after they end.",
         "empty": "No calls captured yet.",
         "createTicket": "Create ticket",
         "openTicket": "Open ticket",
@@ -5019,6 +5079,7 @@
         "title": "Calls needing attribution",
         "description": "Numbers we could not match, and numbers shared by more than one contact. Resolving a call files it on the right timeline.",
         "empty": "Every captured call is attributed.",
+        "restricted": "You do not have permission to view calls needing attribution.",
         "assignTo": "Assign to",
         "searchPlaceholder": "Search contacts and clients…",
         "noTargets": "No matching contacts or clients.",
@@ -5040,6 +5101,20 @@
           "queue": "A queue for unmatched and ambiguous numbers so no call is attributed by guesswork.",
           "providers": "Teams Phone today; the same call core is what future providers plug into."
         }
+      },
+      "softphoneLink": {
+        "title": "Softphone link",
+        "description": "Paste this into your phone system's \"open URL on answer\" setting. It opens a ready-made ticket screen with the caller already looked up. Works with any phone system, connected here or not.",
+        "copy": "Copy",
+        "copied": "Copied",
+        "hint": "Replace {number} with whatever your phone system calls the caller ID. You can also add &callId= and &direction=inbound."
+      },
+      "autoTicketKinds": {
+        "legend": "Which calls",
+        "answered_incoming": "Answered incoming calls",
+        "missed": "Missed calls",
+        "outgoing": "Outgoing calls",
+        "none": "No call creates a ticket automatically while every box is clear."
       }
     },
     "qbd": {

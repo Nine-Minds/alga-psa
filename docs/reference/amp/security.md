@@ -35,6 +35,7 @@ configure them:
 | Rows per entity table | 5,000,000 |
 | Rows per package (all entity tables) | 20,000,000 |
 | Text value length | 64 KiB |
+| Authored content field (bodies, editor blocks, workflow graphs) | 4 MiB, JSON depth 64 |
 | `extension_json` / `value_json` size and depth | 16 KiB, depth 8 |
 | Opaque identifier length | 256 bytes |
 | Attachments | SHA-256 validated and associated through the `attachments` table |

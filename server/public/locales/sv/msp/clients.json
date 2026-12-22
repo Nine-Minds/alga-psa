@@ -203,7 +203,6 @@
     "clientSinceHelper": "När kundrelationen inleddes. Lämna fältet tomt för att använda datumet då kunden lades till här.",
     "clientSincePlaceholder": "Datum då kunden lades till",
     "title": "Kunduppgifter",
-    "backToClients": "Tillbaka till kunder",
     "openInNewTab": "Öppna i ny flik",
     "addTicket": "Lägg till ärende",
     "details": "Detaljer",
@@ -332,7 +331,9 @@
     },
     "audits": "Inventeringar",
     "submitServiceRequest": "Skicka in servicebegäran",
-    "editDetails": "Redigera detaljer"
+    "editDetails": "Redigera detaljer",
+    "serviceSummary": "Serviceöversikt",
+    "marketplaceAllocations": "Prenumerationer & tilldelningar"
   },
   "clientCommandCenter": {
     "cards": {
@@ -463,7 +464,8 @@
       "open": "öppna ärenden",
       "overdue": "försenade",
       "overdueTag": "försenat",
-      "unassigned": "Ej tilldelat"
+      "unassigned": "Ej tilldelat",
+      "summaryLink": "Serviceöversikt"
     },
     "sla": {
       "atRisk": "Risk för SLA-brott",
@@ -1675,6 +1677,7 @@
         "status": "Status"
       },
       "empty": "Inga interaktioner matchar filtren.",
+      "incompleteEmpty": "Fler interaktioner återstår att söka igenom.",
       "loading": "Läser in interaktioner…",
       "openClient": "Öppna kunden {{name}}",
       "openContact": "Öppna kontakten {{name}}",
@@ -1694,13 +1697,26 @@
       "title": "Senaste interaktioner",
       "statusesLoadFailed": "Det gick inte att läsa in interaktionsstatusarna. Försök igen."
     },
+    "callJournal": {
+      "unknownNumber": "Okänt nummer",
+      "inbound": "Inkommande samtal från {{number}}",
+      "outbound": "Utgående samtal till {{number}}",
+      "missed": "Missat samtal från {{number}}",
+      "voicemailTitle": "Röstmeddelande från {{number}}",
+      "from": "Från",
+      "to": "Till",
+      "duration": "Längd"
+    },
     "callArtifacts": {
-      "sectionTitle": "Samtalsinspelning och transkription",
+      "sectionTitle": "Samtalsljud och transkriptioner",
       "viewTranscript": "Visa transkription",
       "downloadRecording": "Ladda ner inspelning",
       "transcriptTitle": "Samtalstranskription",
       "loading": "Läser in transkription…",
-      "loadFailed": "Det gick inte att läsa in transkriptionen."
+      "loadFailed": "Det gick inte att läsa in transkriptionen.",
+      "voicemail": "Röstmeddelande",
+      "downloadVoicemail": "Ladda ner röstmeddelande",
+      "withheld": "Samtalet har inspelningar eller transkriptioner, men det var med en annan kund än den här interaktionen. Ställ tillbaka interaktionen till den ursprungliga kunden för att se dem."
     },
     "details": {
       "title": "Interaktionsdetaljer",
@@ -1733,10 +1749,6 @@
           "label": "Radera interaktion",
           "helper": "Radera interaktionen permanent"
         },
-        "back": {
-          "label": "Tillbaka",
-          "helper": "Gå tillbaka till föregående vy"
-        },
         "addTicket": {
           "label": "Lägg till ärende",
           "helper": "Skapa ett nytt ärende som hör till interaktionen"
@@ -1768,7 +1780,8 @@
         "agent": "Agent",
         "patching": "Patchning",
         "coverage": "Täckning",
-        "assignedTo": "Tilldelad till"
+        "assignedTo": "Tilldelad till",
+        "heldBy": "Innehas av"
       },
       "details": {
         "local": "Lokal",
@@ -2109,6 +2122,7 @@
       "otherClient": "Faktureringsprofilen tillhör en annan kund.",
       "archived": "Faktureringsprofilen är arkiverad.",
       "selectionNotThisClient": "En av de valda faktureringsprofilerna tillhör inte kunden.",
+      "ignoredPaymentTerm": "Det okända betalningsvillkoret ”{{value}}” ignorerades.",
       "invalidPaymentTerms": "Välj ett av de listade betalningsvillkoren.",
       "invalidPaymentMethod": "Välj en av de listade betalningsmetoderna."
     },
@@ -2168,6 +2182,7 @@
     "pinGrantsHelp": "En portalanvändare utan begränsning till faktureringssegment ser i dag alla profiler hos sin kund. Efter sammanslagningen skulle det bli alla profiler hos målkunden. Om du lämnar detta påslaget registreras de segment användaren har i dag.",
     "pinGrantsCount": "{{count}} portalanvändare berörs",
     "groupRenames": "Synlighetsgrupper har bytt namn för att undvika namnkrock",
+    "callRecords": "Samtalsloggar",
     "previewHeading": "Detta flyttas",
     "profilesHeading": "Faktureringsprofiler efter sammanslagningen",
     "confirmLabel": "Skriv ”{{name}}” för att bekräfta",
@@ -2231,5 +2246,76 @@
     "loadError": "Det gick inte att läsa in programvaruinventeringen.",
     "moreAssets": "och {{count}} till (de första {{limit}} efter namn)",
     "searchPlaceholder": "Sök programvara..."
+  },
+  "clientAlgaPayAutopay": {
+    "invalidNoticeDays": "Förvarning måste vara mellan 0 och 30 dagar.",
+    "linkCopied": "Värdbaserad installationslänk för AlgaPay kopierad",
+    "policySaved": "Policy för automatisk betalning med AlgaPay sparad",
+    "revoked": "Samtycke för automatisk betalning med AlgaPay återkallat",
+    "title": "Sparade metoder och automatisk betalning med AlgaPay · {{profile}}",
+    "actions": {
+      "copyHostedLink": "Kopiera värdbaserad installationslänk",
+      "revokeConsent": "Återkalla samtycke",
+      "savePolicy": "Spara policy"
+    },
+    "controls": {
+      "cap": "Maxbelopp för godkännande (valfritt)",
+      "noticeDays": "Förvarning (dagar)",
+      "timing": "Debiteringstidpunkt"
+    },
+    "fields": {
+      "cap": "Maxbelopp för godkännande",
+      "method": "Sparad metod",
+      "nextAttempt": "Nästa försök",
+      "noAttempt": "Inget schemalagt",
+      "noCap": "Inget maxbelopp",
+      "noMethod": "Ingen sparad",
+      "schedule": "Schema och förvarning"
+    },
+    "revokeDialog": {
+      "body": "Om samtycket för automatisk betalning för {{profile}} återkallas stoppas framtida automatiska debiteringar omedelbart.",
+      "title": "Återkalla samtycke för automatisk betalning med AlgaPay"
+    },
+    "setupDialog": {
+      "body": "Dela den här återkallningsbara värdbaserade AlgaPay-länken så att kunden kan hantera sparade metoder och godkänna automatisk betalning.",
+      "open": "Öppna länk",
+      "title": "Värdbaserad installationslänk för AlgaPay"
+    },
+    "status": {
+      "active": "Aktiv",
+      "none": "Inte registrerad",
+      "pending": "Väntar på godkännande",
+      "revoked": "Återkallad"
+    },
+    "timing": {
+      "dueDate": "På förfallodagen",
+      "dueDateSummary": "På förfallodagen ({{days}} dagars förvarning)",
+      "finalization": "Vid fastställande",
+      "finalizationSummary": "Vid fastställande ({{days}} dagars förvarning)"
+    }
+  },
+  "marketplaceAllocations": {
+    "title": "Prenumerationer och tilldelningar från delade pooler",
+    "description": "Kundspecifika licenstilldelningar och direkta prenumerationer. Otilldelade poolrester stannar på poolnivå och tillskrivs aldrig en kund.",
+    "loading": "Läser in kundens prenumerationer och tilldelningar...",
+    "sharedPoolsHeading": "Tilldelningar från delade pooler",
+    "subscriptionsHeading": "Tillskrivna prenumerationer",
+    "noPoolAllocations": "Inga delade pooltilldelningar är tillskrivna den här kunden.",
+    "noSubscriptions": "Inga direkta leverantörsprenumerationer är mappade till den här kunden.",
+    "attributed": "Tillskriven",
+    "ongoing": "Löpande",
+    "columns": {
+      "product": "Produkt",
+      "pool": "Delad pool",
+      "quantity": "Tilldelad kvantitet",
+      "window": "Giltighetsfönster",
+      "source": "Tillskrivningskälla",
+      "status": "Status",
+      "subscription": "Prenumeration",
+      "provider": "Leverantör",
+      "term": "Period"
+    },
+    "heldConflictsBadge": "{{count}} spärrad(e) konflikt(er) ({{qty}} {{unit}})",
+    "heldConflictsNotice": "{{count}} tilldelningskonflikt(er) som berör denna kund hålls kvar i väntan på identitetsutredning och undantas från automatisk tillskrivning."
   }
 }

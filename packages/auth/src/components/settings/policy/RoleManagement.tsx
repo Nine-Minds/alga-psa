@@ -3,7 +3,6 @@
 // Auth-owned role management UI.
 
 import { useState, useEffect, useCallback } from 'react';
-import { Flex, Text } from '@radix-ui/themes';
 import { Button } from '@alga-psa/ui/components/Button';
 import { DeleteEntityDialog } from '@alga-psa/ui';
 import { createRole, updateRole, deleteRole, getInspectableRoles, getRolePermissions } from '../../../actions/policyActions';
@@ -381,7 +380,7 @@ export default function RoleManagement() {
                 <span>{t('roleManagement.portal.client')}</span>
               </label>
             </div>
-            <p className="text-sm text-gray-500">
+            <p className="text-sm text-[rgb(var(--color-text-500))]">
               {t('roleManagement.portal.required')}
             </p>
           </div>
@@ -431,7 +430,7 @@ export default function RoleManagement() {
                 onChange={(e) => setEditForm({ ...editForm, role_name: e.target.value })}
               />
               {isBuiltInRoleName(editingRole.role_name) && (
-                <p className="mt-1 text-sm text-gray-500">{t('roleManagement.editDialog.builtInNameLocked')}</p>
+                <p className="mt-1 text-sm text-[rgb(var(--color-text-500))]">{t('roleManagement.editDialog.builtInNameLocked')}</p>
               )}
             </div>
 
@@ -454,7 +453,7 @@ export default function RoleManagement() {
                   editingRole.client && t('roleManagement.portal.client'),
                 ].filter(Boolean).join(', ') || t('roleManagement.portal.none')}
               </p>
-              <p className="text-sm text-gray-500">{t('roleManagement.editDialog.portalLocked')}</p>
+              <p className="text-sm text-[rgb(var(--color-text-500))]">{t('roleManagement.editDialog.portalLocked')}</p>
             </div>
 
             <div className="flex justify-end gap-2 pt-4">

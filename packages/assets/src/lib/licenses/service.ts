@@ -169,6 +169,8 @@ function mapCheckoutRow(row: any): Checkout {
     acceptance_state: (row.acceptance_state ?? 'not_required') as CheckoutAcceptanceState,
     acceptance_request_id: row.acceptance_request_id ?? null,
     origin_stock_location_id: row.origin_stock_location_id ?? null,
+    checkin_requested_by: row.checkin_requested_by ?? null,
+    checkin_requested_at: toIsoOrNull(row.checkin_requested_at),
   };
 }
 

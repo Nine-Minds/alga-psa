@@ -254,8 +254,10 @@ export function mapYeastarCallState(
     // Click-to-call rings the dialing extension first, so on an outbound call
     // the extension member is the originator, not a callee: a card there would
     // announce the tech's own call back to them with their own extension as the
-    // caller. `connected`/`ended` still pass, because those only clear a card.
-    if (isOutbound && kind === 'ringing') continue;
+    // caller. No state of an outbound call raises one — the card now *stays*
+    // through `connected`, so letting that one through would put a nameless
+    // in-call card on the screen of every technician who dials out.
+    if (isOutbound) continue;
     if (!userForExtension(config, extension)) continue;
     events.push({ kind, extension, callId, callerNumber, callerName, at });
   }

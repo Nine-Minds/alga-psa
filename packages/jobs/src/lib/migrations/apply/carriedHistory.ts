@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { v5 as uuidv5 } from 'uuid';
 import { historicalTimestamp } from '@alga-psa/shared/lib/tickets/historicalTimestamp';
+import { HISTORICAL_TICKET_ERROR_PREFIX, validateHistoricalDates } from '@alga-psa/shared/lib/tickets/historicalTicket';
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import { PSA_IMPORT_EXTERNAL_SYSTEM_KEY } from '@alga-psa/types';
@@ -22,6 +23,30 @@ import type { ApplierContext } from './context';
 export function carriedTimestamp(value: unknown): string | null {
   if (typeof value !== 'string' || value.trim().length === 0) return null;
   return historicalTimestamp(value);
+}
+
+/**
+ * The source's own opening (and closure) instants for a ticket, or null when
+ * the package carries none or they break the historical invariants the ticket
+ * model enforces. The quiet core applier writes the columns itself, so it has
+ * to check what `TicketModel.createTicket` would have checked for it.
+ */
+export function carriedTicketDates(
+  row: { created_at?: unknown; closed_at?: unknown },
+  now: Date = new Date(),
+): { entered_at: string; closed_at: string | null } | null {
+  const enteredAt = carriedTimestamp(row.created_at);
+  if (!enteredAt) return null;
+  const carriedClosed = typeof row.closed_at === 'string' && row.closed_at.trim().length > 0;
+  const closedAt = carriedClosed ? carriedTimestamp(row.closed_at) : null;
+  if (carriedClosed && !closedAt) return null;
+  try {
+    validateHistoricalDates({ entered_at: enteredAt, closed_at: closedAt }, now);
+  } catch (error) {
+    if (error instanceof Error && error.message.startsWith(HISTORICAL_TICKET_ERROR_PREFIX)) return null;
+    throw error;
+  }
+  return { entered_at: enteredAt, closed_at: closedAt };
 }
 
 /** Trimmed source number, or null when the record carries none. */
@@ -107,6 +132,7 @@ export interface CarriedCommentAuthor {
 const SOURCE_SYSTEM_LABELS: Record<string, string> = {
   'nable-msp-manager': 'N-able MSP Manager',
   'connectwise-psa': 'ConnectWise PSA',
+  halopsa: 'HaloPSA',
 };
 
 const IMPORTED_HISTORY_LABEL = 'Imported history';

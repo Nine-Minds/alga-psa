@@ -156,8 +156,6 @@
       "moreActions": "Więcej akcji",
       "cancel": "Anuluj",
       "previewPdf": "Podgląd PDF",
-      "backToQuotes": "Powrót do wycen",
-      "backToTemplates": "Powrót do szablonów wycen",
       "convertToSalesOrder": "Konwertuj na zamówienie sprzedaży",
       "convert": "Przekształć w…",
       "markAccepted": "Oznacz jako zaakceptowaną"
@@ -262,7 +260,8 @@
       "resent": "Wycena została wysłana ponownie.",
       "sent": "Wycena wysłana do klienta.",
       "submittedForApproval": "Wycena została przesłana do wewnętrznego zatwierdzenia.",
-      "markedAccepted": "Wycena oznaczona jako zaakceptowana."
+      "markedAccepted": "Wycena oznaczona jako zaakceptowana.",
+      "imagesLeftOut": "Wycena została wysłana bez zdjęcia dla: {{lines}}"
     },
     "readOnlyNotice": "Ta wycena jest tylko do odczytu. Aby wprowadzić zmiany, utwórz nową wersję.",
     "validation": {
@@ -407,7 +406,6 @@
       "openConvertedInvoice": "Otwórz przekonwertowaną fakturę",
       "preview": "Zapowiedź",
       "saveAsTemplate": "Zapisz jako szablon",
-      "back": "Wstecz",
       "openConvertedSalesOrder": "Przekonwertowano na {{number}}"
     },
     "sections": {
@@ -607,6 +605,11 @@
       "needMoreLocations": "Ten klient ma tylko jedną aktywną lokalizację. Dodaj drugą lokalizację w ustawieniach klienta, aby włączyć oferty wielolokalizacyjne.",
       "allLocationsInUse": "Każda aktywna lokalizacja tego klienta ma już grupę w tej ofercie.",
       "emptyGroup": "Brak pozycji dla tej lokalizacji."
+    },
+    "image": {
+      "afterSave": "Bieżące zdjęcie produktu zostanie użyte po zapisaniu.",
+      "none": "Bez zdjęcia",
+      "useProduct": "Użyj bieżącego zdjęcia produktu"
     }
   },
   "quoteRecipients": {
@@ -714,9 +717,6 @@
   "quoteApproval": {
     "title": "Akceptacje wycen",
     "description": "Przejrzyj oferty oczekujące na zatwierdzenie przez menedżera, zanim będą mogły zostać wysłane do klientów.",
-    "actions": {
-      "backToQuotes": "Powrót do wycen"
-    },
     "settings": {
       "label": "Wymagana akceptacja przed wysłaniem",
       "enabled": "Projekty ofert muszą zostać zatwierdzone przed wysłaniem.",
@@ -797,7 +797,6 @@
   },
   "templateEditor": {
     "actions": {
-      "back": "Powrót do układów ofert",
       "rerun": "Ponowne odtworzenie",
       "saveLayout": "Zapisz układ"
     },
@@ -933,12 +932,18 @@
     "accepted": {
       "emailLink": "Zaakceptowano przez {{signer}} za pomocą linku w e-mailu, {{date}}",
       "portal": "Zaakceptowano przez {{signer}} w portalu klienta, {{date}}",
-      "mspMarked": "Oznaczone jako zaakceptowane przez MSP w imieniu klienta, {{date}}"
+      "mspMarked": "Oznaczone jako zaakceptowane przez MSP w imieniu klienta, {{date}}",
+      "external": "Zamówiono przez {{signer}} w zewnętrznym narzędziu do ofert, {{date}}"
     },
     "rejected": {
       "emailLink": "Odrzucono przez {{signer}} za pomocą linku w e-mailu, {{date}}",
       "portal": "Odrzucono przez {{signer}} w portalu klienta, {{date}}"
     },
     "title": "({{title}})"
+  },
+  "quoteExternalSource": {
+    "orderedWithNumber": "Zamówiono w {{source}}, nr {{number}}",
+    "ordered": "Zamówiono w {{source}}",
+    "open": "Otwórz w {{source}}"
   }
 }

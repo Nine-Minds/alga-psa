@@ -109,7 +109,6 @@
     "saveDocumentError": "Det gick inte att spara dokumentet",
     "timeEntryUpdatedSuccess": "Tidposten har uppdaterats",
     "timeEntryUpdatedError": "Det gick inte att uppdatera tidposten",
-    "backToNotification": "Tillbaka till aviseringen",
     "documentTitleEdit": "Redigera dokument",
     "documentTitleViewer": "Dokumentvisare",
     "actions": {

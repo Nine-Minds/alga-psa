@@ -44,6 +44,9 @@ import {
   readStagedSourceMime,
 } from './inboundEmailSourceStager';
 import { processInboundEmailInApp } from './processInboundEmailInApp';
+import { resolveInboundAuthTrust } from './inboundAuthTrust';
+import { withContactDkimEvidence } from '../../lib/email/contactDkimEvidence';
+import { normalizeTrustedAuthservIds } from '../../lib/email/trustedAuthservIds';
 import { InboundEmailOutboxEventPublisher } from '../../workflow/adapters/inboundEmailOutboxEventPublisher';
 import { buildArtifactKey } from './inboundEmailIdentity';
 import { extractEmbeddedImageAttachments } from './inboundEmailArtifactHelpers';
@@ -65,6 +68,24 @@ export interface ProcessInboundInboxParams {
 }
 
 const TERMINAL_STATUSES = new Set(['succeeded', 'skipped', 'terminal_failed']);
+
+/** The mailbox's configured trusted authserv-ids; any failure trusts nothing (fail closed). */
+async function loadImapTrustedAuthservIds(db: Knex, tenant: string, providerId: string): Promise<string[]> {
+  try {
+    const row = await tenantDb(db, tenant)
+      .table('imap_email_provider_config')
+      .where({ email_provider_id: providerId })
+      .first('trusted_authserv_ids');
+    return normalizeTrustedAuthservIds(row?.trusted_authserv_ids);
+  } catch (error) {
+    console.warn('[InboundEmailCoreProcessor] failed to load IMAP trusted authserv-ids; trusting none', {
+      tenant,
+      providerId,
+      error: error instanceof Error ? error.message : String(error),
+    });
+    return [];
+  }
+}
 
 export async function processInboundInbox(
   params: ProcessInboundInboxParams
@@ -172,6 +193,7 @@ export async function processInboundInbox(
   }
 
   let parsed: Awaited<ReturnType<typeof parseStagedMimeIntoEmailDetails>>;
+  let inboundAuthTrust: Awaited<ReturnType<typeof resolveInboundAuthTrust>>;
   try {
     const rawMime = await readStagedSourceMime({
       tenant: inbox.tenant,
@@ -179,12 +201,28 @@ export async function processInboundInbox(
       objectKey: inbox.source_object_key,
       expectedSha256: inbox.source_sha256,
     });
+    const imapTrustedAuthservIds = inbox.provider_type === 'imap'
+      ? await loadImapTrustedAuthservIds(db, inbox.tenant, inbox.provider_id)
+      : [];
     parsed = await parseStagedMimeIntoEmailDetails({
       tenant: inbox.tenant,
       providerId: inbox.provider_id,
       providerType: inbox.provider_type,
       rawMime,
       fallbackProviderMessageId: inbox.provider_message_id,
+      imapTrustedAuthservIds,
+    });
+    if (inbox.provider_type === 'imap') {
+      // Contact-only DKIM fallback over the raw bytes (never feeds internal attribution);
+      // DNS-bound, so it runs here in the prepare phase, outside the commit transaction.
+      parsed = { ...parsed, emailData: await withContactDkimEvidence(parsed.emailData, rawMime) };
+    }
+    // ARC seal verification does DNS lookups, so it runs here with the raw bytes
+    // and outside the commit transaction. It is a no-op unless the inbox opted in.
+    inboundAuthTrust = await resolveInboundAuthTrust({
+      tenantId: inbox.tenant,
+      providerId: inbox.provider_id,
+      rawMime,
     });
   } catch (error: any) {
     const message = error?.message || String(error);
@@ -236,6 +274,7 @@ export async function processInboundInbox(
         trx,
         inbox: locked,
         emailData: parsed.emailData,
+        inboundAuthTrust,
       });
       return { terminalReplay: false as const, ...result };
     });
@@ -309,6 +348,7 @@ async function runCommitPhase(params: {
   trx: Knex.Transaction;
   inbox: InboundEmailInboxRecord;
   emailData: Parameters<typeof processInboundEmailInApp>[0]['emailData'];
+  inboundAuthTrust: Parameters<typeof processInboundEmailInApp>[0]['inboundAuthTrust'];
 }): Promise<CommitResult> {
   const { trx, inbox, emailData } = params;
   const tenantId = params.tenantId;
@@ -335,7 +375,7 @@ async function runCommitPhase(params: {
   });
 
   const result = await processInboundEmailInApp(
-    { tenantId, providerId, emailData },
+    { tenantId, providerId, emailData, inboundAuthTrust: params.inboundAuthTrust },
     {
       collectDiagnostics: true,
       durableExecution: {

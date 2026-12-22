@@ -40,7 +40,8 @@
     "sessionDetails": "Detalhes da sessão (para suporte)",
     "sessionId": "ID da sessão:",
     "goToAccountManagement": "Vá para Gerenciamento de contas",
-    "enterpriseOnly": "Este recurso está disponível apenas no Pro."
+    "enterpriseOnly": "Este recurso está disponível apenas no Pro.",
+    "backToUsers": "Voltar para Usuários"
   },
   "subscriptionForm": {
     "title": "Gerenciar assinatura de licença",
@@ -956,7 +957,6 @@
       "due": "Vencimento",
       "unassigned": "Não atribuída",
       "projectHeading": "Tarefas do projeto compartilhado",
-      "back": "Voltar para Tarefas compartilhadas",
       "search": "Pesquisar projetos compartilhados",
       "searchSubmit": "Pesquisar",
       "resultCount": "{{count}} resultados",
@@ -1331,11 +1331,14 @@
       "label": "Quem precisa de um posto?",
       "answer": "Apenas os técnicos dos seus clientes. Quem só submete tickets não paga, e os seus próprios técnicos estão cobertos pelas suas licenças AlgaPSA."
     },
-    "backToOverview": "TI cogerida",
     "trialSeatsNote": "Seu lugar do teste gratuito é adicional e não é contado aqui."
   },
   "common": {
     "cancel": "Cancelar",
     "save": "Salvar"
+  },
+  "billingErrors": {
+    "customerUnverified": "Não foi possível verificar a conta de cobrança deste espaço de trabalho, então as alterações de cobrança estão pausadas. Tentar novamente não vai ajudar: nossa equipe de suporte precisa verificar e vincular a conta.",
+    "contactSupport": "Falar com o suporte da Nine Minds"
   }
 }

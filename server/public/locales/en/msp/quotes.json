@@ -156,8 +156,6 @@
       "moreActions": "More actions",
       "cancel": "Cancel",
       "previewPdf": "Preview PDF",
-      "backToQuotes": "Back to Quotes",
-      "backToTemplates": "Back to Quote Templates",
       "convertToSalesOrder": "Convert to Sales Order",
       "convert": "Convert to…",
       "markAccepted": "Mark as accepted"
@@ -262,7 +260,8 @@
       "resent": "Quote resent.",
       "sent": "Quote sent to the client.",
       "submittedForApproval": "Quote submitted for internal approval.",
-      "markedAccepted": "Quote marked as accepted."
+      "markedAccepted": "Quote marked as accepted.",
+      "imagesLeftOut": "The quote was sent without a picture for: {{lines}}"
     },
     "readOnlyNotice": "This quote is read-only. To make changes, create a new revision.",
     "validation": {
@@ -407,7 +406,6 @@
       "openConvertedInvoice": "Open Converted Invoice",
       "preview": "Preview",
       "saveAsTemplate": "Save as Template",
-      "back": "Back",
       "openConvertedSalesOrder": "Converted to {{number}}"
     },
     "sections": {
@@ -607,6 +605,11 @@
       "needMoreLocations": "This client only has one active location. Add a second location in Client settings to enable multi-site quoting.",
       "allLocationsInUse": "Every active location for this client already has a group on this quote.",
       "emptyGroup": "No items yet for this location."
+    },
+    "image": {
+      "afterSave": "The current product image is used after saving.",
+      "none": "No image",
+      "useProduct": "Use current product image"
     }
   },
   "quoteRecipients": {
@@ -714,9 +717,6 @@
   "quoteApproval": {
     "title": "Quote Approvals",
     "description": "Review quotes waiting for manager approval before they can be sent to clients.",
-    "actions": {
-      "backToQuotes": "Back to Quotes"
-    },
     "settings": {
       "label": "Approval required before sending",
       "enabled": "Draft quotes must be approved before sending.",
@@ -797,7 +797,6 @@
   },
   "templateEditor": {
     "actions": {
-      "back": "Back to Quote Layouts",
       "rerun": "Re-run",
       "saveLayout": "Save Layout"
     },
@@ -933,12 +932,18 @@
     "accepted": {
       "emailLink": "Accepted by {{signer}} via email link, {{date}}",
       "portal": "Accepted by {{signer}} via the client portal, {{date}}",
-      "mspMarked": "Marked as accepted by MSP on behalf of the client, {{date}}"
+      "mspMarked": "Marked as accepted by MSP on behalf of the client, {{date}}",
+      "external": "Ordered by {{signer}} in an external quoting tool, {{date}}"
     },
     "rejected": {
       "emailLink": "Rejected by {{signer}} via email link, {{date}}",
       "portal": "Rejected by {{signer}} via the client portal, {{date}}"
     },
     "title": "({{title}})"
+  },
+  "quoteExternalSource": {
+    "orderedWithNumber": "Ordered in {{source}}, #{{number}}",
+    "ordered": "Ordered in {{source}}",
+    "open": "Open in {{source}}"
   }
 }

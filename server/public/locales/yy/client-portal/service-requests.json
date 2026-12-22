@@ -28,7 +28,15 @@
       "minDate": "〖Ƥīƈķ {{minDate}} ȯř ŀȧŧḗř. ···········〗",
       "maxDate": "〖Ƥīƈķ {{maxDate}} ȯř ḗȧřŀīḗř. ············〗",
       "minSelected": "〖Ƥīƈķ ȧŧ ŀḗȧşŧ {{minSelected}}. ············〗",
-      "maxSelected": "〖Ƥīƈķ {{maxSelected}} ȧŧ ḿȯşŧ. ············〗"
+      "maxSelected": "〖Ƥīƈķ {{maxSelected}} ȧŧ ḿȯşŧ. ············〗",
+      "equipment": "〖Ŧħīş īŧḗḿ īş ƞȯ ŀȯƞɠḗř ȧṽȧīŀȧƀŀḗ ŧȯ řḗʠŭḗşŧ. ··················〗"
+    },
+    "unsupportedField": "〖Ŧħīş ʠŭḗşŧīȯƞ īş ƞȯŧ ȧṽȧīŀȧƀŀḗ. ·············〗",
+    "equipment": {
+      "none": "〖Ƞȯŧħīƞɠ īş ȧṽȧīŀȧƀŀḗ ŧȯ řḗʠŭḗşŧ. ·············〗",
+      "available": "〖Ȧṽȧīŀȧƀŀḗ ····〗",
+      "unavailable": "〖Ƞȯŧ ȧṽȧīŀȧƀŀḗ ······〗",
+      "availableCount": "〖{{quantity}} ȧṽȧīŀȧƀŀḗ ·········〗"
     }
   },
   "myRequests": {
@@ -53,7 +61,6 @@
     "noTicket": "〖Ƞȯ ŧīƈķḗŧ ····〗"
   },
   "submissionDetail": {
-    "backToMyRequests": "〖Ɓȧƈķ ŧȯ Ḿẏ Řḗʠŭḗşŧş ········〗",
     "statusSection": "〖Şŧȧŧŭş ···〗",
     "submittedAt": "〖Şŭƀḿīŧŧḗḓ: {{date}} ········〗",
     "submittedAnswersTitle": "〖Şŭƀḿīŧŧḗḓ Ȧƞşẇḗřş ·······〗",
@@ -70,7 +77,8 @@
       "service_request_submission_execution_failed": "〖Řḗʠŭḗşŧ ƥřȯƈḗşşīƞɠ ƒȧīŀḗḓ ··········〗",
       "service_request_submission_cancelled": "〖Řḗʠŭḗşŧ ƈȧƞƈḗŀŀḗḓ ·······〗"
     },
-    "unnamedAttachment": "〖Ȧŧŧȧƈħḿḗƞŧ ····〗"
+    "unnamedAttachment": "〖Ȧŧŧȧƈħḿḗƞŧ ····〗",
+    "lookupUnavailable": "〖(ƞȯ ŀȯƞɠḗř ȧṽȧīŀȧƀŀḗ) ·········〗"
   },
   "recent": {
     "title": "〖Ẏȯŭř řḗƈḗƞŧ řḗʠŭḗşŧş ········〗",

@@ -19,7 +19,7 @@ describe('client model tenant facade migration contract', () => {
   it('uses tenantDb roots and tenantJoin for interaction tenant-table joins', () => {
     const source = readSource('./interactions.ts');
 
-    expect(source).toContain("import { createTenantKnex, tenantDb } from '@alga-psa/db';");
+    expect(source).toContain("import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';");
     expect(source).toContain("facade.table('interactions')");
     expect(source).toContain("facade.tenantJoin(query, 'interaction_types as it'");
     expect(source).toContain("facade.tenantJoin(query, 'contacts'");

@@ -12,7 +12,8 @@ import {
     IConditionalRule,
     IInvoiceAnnotation,
     InvoiceTemplateSource,
-    DeletionValidationResult
+    DeletionValidationResult,
+    isClientUserType
 } from '@alga-psa/types';
 import type { TemplateAst, WasmInvoiceViewModel, RenderOutput } from '@alga-psa/types';
 import { v4 as uuidv4 } from 'uuid';
@@ -28,9 +29,19 @@ import {
 
 import { evaluateTemplateAst, TemplateEvaluationError } from '../lib/invoice-template-ast/evaluator';
 import { INVOICE_TEMPLATE_BINDING_ALIASES } from '../lib/invoice-template-ast/bindingAliases';
+import { templateBindsLicenseBreakdown } from '../lib/invoice-template-ast/licenseBreakdown';
 import { renderEvaluatedTemplateAst } from '../lib/invoice-template-ast/react-renderer';
 import { localizeTemplateAstForLocale } from '../lib/invoice-template-ast/i18nLabels';
 import { createPDFGenerationService } from '../services/pdfGenerationService';
+import {
+    appendLicenceBreakdownAppendixToHtmlDocumentBridge,
+    buildInvoiceLicenceBreakdownTemplateRowsBridge,
+    isEnterpriseMarketplaceBuild,
+    isMarketplaceCoreFlagEnabled,
+    readClientSafeInvoiceMarketplaceEvidenceSnapshotBridge,
+    renderInvoiceLicenceBreakdownAppendixHtmlBridge,
+    type MarketplaceClientSafeInvoiceEvidenceSnapshotBridge,
+} from '../services/enterpriseMarketplaceBridge';
 import { deleteEntityWithValidation } from '@alga-psa/core/server';
 
 const GLOBAL_TEMPLATE_LOOKUP = 'global-template-lookup';
@@ -426,6 +437,12 @@ type RenderTemplateOnServerOptions = {
      * with page breaks reads as separate sheets instead of one endless roll.
      */
     paginate?: boolean;
+    /**
+     * Whether to include the optional customer-safe marketplace licence breakdown
+     * appendix when `marketplace-core` is enabled and a saved snapshot exists.
+     * Defaults to `true`.
+     */
+    includeLicenceBreakdownAppendix?: boolean;
 };
 
 export const renderTemplateOnServer = withAuth(async (
@@ -463,11 +480,6 @@ export const renderTemplateOnServer = withAuth(async (
           throw new Error(`Template ${templateId ?? '<inline>'} does not have a canonical templateAst payload.`);
         }
 
-        const evaluation = evaluateTemplateAst(
-          templateAst,
-          invoiceData as unknown as Record<string, unknown>,
-          { bindingAliases: INVOICE_TEMPLATE_BINDING_ALIASES }
-        );
         // Same seam the PDF path uses, so the on-screen preview is authoritative.
         const invoiceId = options?.invoiceId ?? null;
         const pdfService = createPDFGenerationService(tenant);
@@ -478,11 +490,86 @@ export const renderTemplateOnServer = withAuth(async (
         // what an unsent document would be dated in.
         const dateFormat = await pdfService.resolveRenderCountry(invoiceId ? { invoiceId } : {});
         const localized = await localizeTemplateAstForLocale(templateAst, recipientLocale);
-        const { html, css } = await renderEvaluatedTemplateAst(localized.ast, evaluation, {
+
+        let effectiveInvoiceData: WasmInvoiceViewModel = invoiceData;
+        let licenceSnapshot: MarketplaceClientSafeInvoiceEvidenceSnapshotBridge | null = null;
+        const actorUserId = user?.user_id ?? user?.id;
+        if (
+          invoiceId &&
+          options?.includeLicenceBreakdownAppendix !== false &&
+          isEnterpriseMarketplaceBuild() &&
+          typeof actorUserId === 'string' &&
+          actorUserId.trim().length > 0 &&
+          (await isMarketplaceCoreFlagEnabled({ tenantId: tenant, userId: actorUserId }))
+        ) {
+          const { knex } = await createTenantKnex();
+          const actor = {
+            user_id: actorUserId,
+            tenant: user?.tenant ?? tenant,
+            user_type: user?.user_type ?? null,
+            contact_id: user?.contact_id ?? null,
+          };
+          try {
+            const loaded = await readClientSafeInvoiceMarketplaceEvidenceSnapshotBridge(
+              knex,
+              tenant,
+              {
+                invoiceId,
+                user: actor,
+                allowDraftPreviewForInternal: !isClientUserType(actor.user_type),
+              }
+            );
+            if (loaded && Array.isArray(loaded.segments) && loaded.segments.length > 0) {
+              licenceSnapshot = loaded;
+              const breakdownRows = await buildInvoiceLicenceBreakdownTemplateRowsBridge(
+                loaded,
+                {
+                  locale: localized.locale ?? recipientLocale ?? undefined,
+                  dateFormat,
+                  t: localized.t,
+                }
+              );
+              if (breakdownRows.length > 0) {
+                effectiveInvoiceData = {
+                  ...invoiceData,
+                  licenseBreakdown: breakdownRows,
+                };
+              }
+            }
+          } catch (snapshotError: any) {
+            const code = snapshotError?.code;
+            if (code === 'not_finalized') {
+              licenceSnapshot = null;
+            } else if (code === 'forbidden' || code === 'unauthorized') {
+              return permissionError(snapshotError?.message || 'Permission denied');
+            } else {
+              throw snapshotError;
+            }
+          }
+        }
+
+        const evaluation = evaluateTemplateAst(
+          templateAst,
+          effectiveInvoiceData as unknown as Record<string, unknown>,
+          { bindingAliases: INVOICE_TEMPLATE_BINDING_ALIASES }
+        );
+        let { html, css } = await renderEvaluatedTemplateAst(localized.ast, evaluation, {
           locale: localized.locale,
           dateFormat,
           t: localized.t,
         });
+
+        if (licenceSnapshot && !templateBindsLicenseBreakdown(templateAst)) {
+          const appendixHtml = await renderInvoiceLicenceBreakdownAppendixHtmlBridge(
+            licenceSnapshot,
+            {
+              locale: localized.locale ?? recipientLocale ?? undefined,
+              dateFormat,
+              t: localized.t,
+            }
+          );
+          html = await appendLicenceBreakdownAppendixToHtmlDocumentBridge(html, appendixHtml);
+        }
 
         console.log(`[Server Action] Successfully rendered template: ${templateId ?? 'inline-templateAst'}`);
         if (!options?.paginate) {

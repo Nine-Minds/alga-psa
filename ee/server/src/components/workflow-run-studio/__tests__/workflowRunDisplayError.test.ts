@@ -91,6 +91,21 @@ describe('workflow run display errors', () => {
     });
   });
 
+  it('translates a missing interaction type on the invocation, step and run', () => {
+    const error_json = {
+      message: 'The selected interaction type is unavailable. Choose another type.',
+      code: 'VALIDATION_ERROR', details: { reason: 'INVALID_INTERACTION_TYPE' },
+    };
+    const invocation = { ...failedInvocation, error_json, error_message: error_json.message };
+    const step = { ...failedStep, error_json };
+    const translate = (key: string) => key === 'runDetails.invalidInteractionType' ? 'Typ nicht verfügbar' : key;
+    expect(buildStepDisplayError(step, [], translate)?.message).toBe('Typ nicht verfügbar');
+    expect(buildRunDisplayError({ error_json }, [], [], translate)?.message).toBe('Typ nicht verfügbar');
+    expect(buildRunDisplayError({ error_json }, [step], [invocation], translate))
+      .toMatchObject({ message: 'Typ nicht verfügbar', technicalMessage: null });
+    expect(buildStepDisplayError(step, [invocation])?.message).toBe(error_json.message);
+  });
+
   it('surfaces the structured error code from invocation error_json', () => {
     const displayError = buildStepDisplayError(failedStep, [
       {

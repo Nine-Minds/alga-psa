@@ -165,6 +165,10 @@ import {
   integrationWebhookReceivedEventPayloadSchema,
 } from './integrationEventSchemas';
 import {
+  marketplaceIssueOpenedEventPayloadSchema,
+  marketplaceRenewalWindowDueEventPayloadSchema,
+} from './marketplaceEventSchemas';
+import {
   assetAssignedEventPayloadSchema,
   assetCheckedInEventPayloadSchema,
   assetCheckedOutEventPayloadSchema,
@@ -174,7 +178,12 @@ import {
   assetUpdatedEventPayloadSchema,
   assetWarrantyExpiringEventPayloadSchema,
   checkoutAcceptedEventPayloadSchema,
+  checkoutApprovedEventPayloadSchema,
+  checkoutCheckinRequestedEventPayloadSchema,
   checkoutDeclinedEventPayloadSchema,
+  assetCheckinDueEventPayloadSchema,
+  checkoutRejectedEventPayloadSchema,
+  checkoutRequestedEventPayloadSchema,
   fileUploadedEventPayloadSchema,
   mediaProcessingFailedEventPayloadSchema,
   mediaProcessingSucceededEventPayloadSchema,
@@ -414,6 +423,8 @@ export const workflowEventPayloadSchemas: Record<string, ZodType<any, any>> = {
   'payload.IntegrationTokenExpiring.v1': integrationTokenExpiringEventPayloadSchema,
   'payload.IntegrationTokenRefreshFailed.v1': integrationTokenRefreshFailedEventPayloadSchema,
   'payload.ExternalMappingChanged.v1': externalMappingChangedEventPayloadSchema,
+  'payload.MarketplaceIssueOpened.v1': marketplaceIssueOpenedEventPayloadSchema,
+  'payload.MarketplaceRenewalWindowDue.v1': marketplaceRenewalWindowDueEventPayloadSchema,
 
   // Assets + Media
   'payload.AssetCreated.v1': assetCreatedEventPayloadSchema,
@@ -424,8 +435,13 @@ export const workflowEventPayloadSchemas: Record<string, ZodType<any, any>> = {
   'payload.AssetCustodyChanged.v1': assetCustodyChangedEventPayloadSchema,
   'payload.AssetCheckedOut.v1': assetCheckedOutEventPayloadSchema,
   'payload.AssetCheckedIn.v1': assetCheckedInEventPayloadSchema,
+  'payload.CheckoutRequested.v1': checkoutRequestedEventPayloadSchema,
+  'payload.CheckoutApproved.v1': checkoutApprovedEventPayloadSchema,
+  'payload.CheckoutRejected.v1': checkoutRejectedEventPayloadSchema,
+  'payload.CheckoutCheckinRequested.v1': checkoutCheckinRequestedEventPayloadSchema,
   'payload.CheckoutAccepted.v1': checkoutAcceptedEventPayloadSchema,
   'payload.CheckoutDeclined.v1': checkoutDeclinedEventPayloadSchema,
+  'payload.AssetCheckinDueEvent.v1': assetCheckinDueEventPayloadSchema,
   'payload.FileUploaded.v1': fileUploadedEventPayloadSchema,
   'payload.MediaProcessingSucceeded.v1': mediaProcessingSucceededEventPayloadSchema,
   'payload.MediaProcessingFailed.v1': mediaProcessingFailedEventPayloadSchema,

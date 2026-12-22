@@ -18,6 +18,7 @@ import {
   type DivergentFrequencyResolution,
 } from '@alga-psa/shared/billingClients/clientCadenceFrequencyRule';
 import { getOwnerClientBillingCycleForContract } from '@alga-psa/shared/billingClients/clientCadenceLineFrequency';
+import { lockTenantBilling } from '@alga-psa/shared/billingClients/billingMutationLock';
 import { assertContractClientScope } from '@alga-psa/shared/billingClients/contractClientScope';
 import {
   legacyCloneAmountReader,
@@ -315,7 +316,8 @@ function assertContractLineMutationAllowed(
 /**
  * The owning client's cycle, authorized first. A caller narrowed to a portfolio
  * must not learn a hidden client's schedule from the frequency refusal that
- * quotes it.
+ * quotes it. Callers hold the billing lock, because the contract wizard can
+ * change the owner between the two reads.
  */
 async function readOwnerCycleInScope(
   trx: Knex.Transaction,
@@ -446,9 +448,11 @@ export const updateClientContractLine = withAuth(async (
 
     const { knex: db } = await createTenantKnex();
     const identity = ensureAssignmentScopedIdentity(parseClientContractLineIdentity(clientContractLineId));
-    const latestInvoicedPeriodEnd = await getLatestAuthoritativeRecurringPeriodEndDate(db, tenant, clientContractLineId);
-    assertContractLineMutationAllowed(latestInvoicedPeriodEnd, identity.contractLineId, updates);
     const result = await withTransaction(db, async (trx: Knex.Transaction) => {
+      // An invoice run can bill this line until the lock is held.
+      await lockTenantBilling(trx, tenant);
+      const latestInvoicedPeriodEnd = await getLatestAuthoritativeRecurringPeriodEndDate(trx, tenant, clientContractLineId);
+      assertContractLineMutationAllowed(latestInvoicedPeriodEnd, identity.contractLineId, updates);
       await assertSharedHeaderMutationIsExplicit(trx, tenant, identity);
       const cadenceColumns = await resolveStoredLineCadenceColumns(
         trx,
@@ -506,6 +510,7 @@ export const addClientContractLine = withAuth(async (
     const { knex: db } = await createTenantKnex();
 
     await withTransaction(db, async (trx: Knex.Transaction) => {
+      await lockTenantBilling(trx, tenant);
       // Get the client contract to find the target contract_id
       if (!newBilling.client_contract_id) {
         throw new Error('client_contract_id is required');
@@ -650,14 +655,13 @@ export const removeClientContractLine = withAuth(async (
     const { knex: db } = await createTenantKnex();
     const identity = ensureAssignmentScopedIdentity(parseClientContractLineIdentity(clientContractLineId));
 
-    // --- Validation Start ---
-    const latestInvoicedPeriodEnd = await getLatestAuthoritativeRecurringPeriodEndDate(db, tenant, clientContractLineId);
-    assertContractLineMutationAllowed(latestInvoicedPeriodEnd, clientContractLineId, {
-      is_active: false,
-    });
-    // --- Validation End ---
-
     const result = await withTransaction(db, async (trx: Knex.Transaction) => {
+      // An invoice run can bill this line until the lock is held.
+      await lockTenantBilling(trx, tenant);
+      const latestInvoicedPeriodEnd = await getLatestAuthoritativeRecurringPeriodEndDate(trx, tenant, clientContractLineId);
+      assertContractLineMutationAllowed(latestInvoicedPeriodEnd, clientContractLineId, {
+        is_active: false,
+      });
       await assertSharedHeaderMutationIsExplicit(trx, tenant, identity);
       return await tenantDb(trx, tenant).table('contract_lines')
         .where({
@@ -708,12 +712,11 @@ export const editClientContractLine = withAuth(async (
         updateData.service_category = updates.service_category;
     }
 
-    // --- Validation Start ---
-    const latestInvoicedPeriodEnd = await getLatestAuthoritativeRecurringPeriodEndDate(db, tenant, clientContractLineId);
-    assertContractLineMutationAllowed(latestInvoicedPeriodEnd, identity.contractLineId, updates);
-    // --- Validation End ---
-
     const result = await withTransaction(db, async (trx: Knex.Transaction) => {
+      // An invoice run can bill this line until the lock is held.
+      await lockTenantBilling(trx, tenant);
+      const latestInvoicedPeriodEnd = await getLatestAuthoritativeRecurringPeriodEndDate(trx, tenant, clientContractLineId);
+      assertContractLineMutationAllowed(latestInvoicedPeriodEnd, identity.contractLineId, updates);
       await assertSharedHeaderMutationIsExplicit(trx, tenant, identity);
       const cadenceColumns = await resolveStoredLineCadenceColumns(
         trx,

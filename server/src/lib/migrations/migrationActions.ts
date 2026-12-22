@@ -3,10 +3,16 @@
 import { createTenantKnex, tenantDb, withTransaction, type TenantDb } from '@alga-psa/db';
 import { getCurrentUser } from '@alga-psa/user-composition/actions';
 import { hasPermission } from '@alga-psa/auth';
+import { canReadPrices, sourceContainsPrices, visibleConversionNotes } from './migrationPriceAccess';
 import { featureFlags } from '@alga-psa/core/server';
+import { minorUnitsToDecimalText } from '@alga-psa/core/formatters';
+import { AMP_ASSUMED_CURRENCY_EXTENSION_KEY, AMP_PRICE_TEXT_EXTENSION_KEY } from '@alga-psa/migration-spec';
+import { unparseCSV } from '../utils/csvParser';
 import { PRICE_BOOK_FEATURE_FLAG } from '@alga-psa/billing/lib/catalog/priceBookFlag';
-import { configurationForPriceBookJob } from './priceBookJobIdentity';
+import { MARKETPLACE_SUBSCRIPTIONS_FEATURE_FLAG } from '@alga-psa/billing/lib/catalog/marketplaceFlag';
+import { catalogImportPolicy, configurationForPriceBookJob } from './priceBookJobIdentity';
 import { isOrphanedQueuedJob, ORPHANED_QUEUED_DISPATCH_STALE_MS } from './queuedDispatchGuard';
+import { databaseTimestampToken, dispatchMigrationApply } from '@alga-psa/jobs/lib/migrations/applyDispatch';
 import { getPriceBook } from '@alga-psa/billing/lib/catalog/priceBooks';
 import { getJobRunner } from '@/lib/jobs/JobRunnerFactory';
 import { initializeJobRunner } from '@/lib/jobs/initializeJobRunner';
@@ -18,27 +24,44 @@ import type { AssetTypeField } from '@alga-psa/types';
 import { isLicensedUserType } from '@alga-psa/types';
 import { loadTicketBoardChoices, validateTicketBoardConfiguration, type TicketBoardChoices } from './ticketBoardConfiguration';
 import { reconcileMigrationRunnerFailure } from './migrationRunnerRecovery';
+import { listSourceConnections } from './sourceConnections';
+import { getPuller, listPullers } from '@alga-psa/migration-sources';
+import { loadPullOutboundPolicy, manualOutboundAddresses } from '@alga-psa/jobs/lib/migrations/pullDeployment';
+import { withReviewGuidance } from '@alga-psa/jobs/lib/migrations/pullReview';
+import { livePullRunnerAddresses } from '@alga-psa/jobs/lib/migrations/pullRunners';
 import { MigrationPlanner, parseConfiguration } from './MigrationPlanner';
+import { MIGRATION_CREATE_RESOURCES } from '@alga-psa/jobs/lib/migrations/applyPermissions';
+import { activeMspTechnicians, extractTechnicianIdentity } from '@alga-psa/jobs/lib/migrations/technicianUserMapping';
 import { extractCheckoutUserHolderIdentity } from './checkoutUserMapping';
 import { isMigrationFailureCode } from '@alga-psa/jobs/lib/migrations/migrationFailure';
-import { MigrationReportService } from './MigrationReportService';
+import { MigrationReportService, exclusionCsvRows } from './MigrationReportService';
 import {
+  selectionPreview,
   loadMigrationPreflightRecords,
   saveMigrationConflictResolution,
   saveMigrationRecordImporterWinsFields,
   type LoadMigrationPreflightRecordsOptions,
 } from './migrationPreflightService';
 import {
+  EXCLUSION_REPORT_PREFIX,
+  isMigrationSourceOrigin,
+  isMigrationSourceType,
   migrationTargetPolicies,
   type MigrationConflictResolution,
   type MigrationEntityProgress,
   type MigrationJobConfiguration,
   type MigrationJobDetails,
+  type MigrationJobSourceFile,
   type MigrationJobSummary,
   type MigrationOutcomeRecord,
   type MigrationOutcomeSummary,
   type MigrationPreflightRecordsResult,
+  type MigrationPullCapabilities,
+  parsePullOptionsRecord,
+  type MigrationPullProgress,
   type MigrationSkipProvenance,
+  type MigrationSourceConnectionSummary,
+  type MigrationSourceType,
   type PreflightResult,
   type SetMigrationImporterWinsResult,
 } from './types';
@@ -58,30 +81,61 @@ async function requirePermission(action: 'read' | 'manage'): Promise<{ tenant: s
   return { tenant: currentUser.tenant, userId: currentUser.user_id };
 }
 
-/** Generic AMP entry points can also receive a price book job id directly. */
+/**
+ * A CSV import started from the Clients or Contacts screen is a migration job too, but it belongs to the person who
+ * started it and may hold records the caller cannot see. No action here works on one, whatever the caller's rights.
+ */
+async function refuseRecordsImport(tenant: string, migrationJobId: string): Promise<void> {
+  const { knex } = await createTenantKnex(tenant);
+  const job = await tenantDb(knex, tenant).table('migration_jobs').where({ migration_job_id: migrationJobId }).first();
+  if (job?.records_import) throw new Error('Migration job not found');
+}
+
+/** Protect price book jobs on every entry point and check domain creation rights before dispatch. */
 async function requirePriceBookJobAccess(tenant: string, migrationJobId: string, applying = false): Promise<void> {
   const dbConn = await createTenantKnex(tenant);
   const job = await tenantDb(dbConn.knex, tenant).table('migration_jobs').where({ migration_job_id: migrationJobId }).first();
-  if (!job || migrationTargetPolicies(job)) return;
+  if (!job) return;
+  if (job.records_import) throw new Error('Migration job not found');
+  const workspace = migrationTargetPolicies(job);
+  if (workspace && !applying) return;
   const db = tenantDb(dbConn.knex, tenant);
-  const hasServiceImports = Boolean(await db.table('migration_staged_records')
-    .where({ migration_job_id: migrationJobId }).whereIn('entity_type', ['services', 'catalog_prices']).first('migration_staged_record_id'));
-  await configurationForPriceBookJob(dbConn.knex, tenant, job);
-  if (!job.price_book_id && !hasServiceImports) return;
+  const stagedTypes = new Set<string>((await db.table('migration_staged_records')
+    .where({ migration_job_id: migrationJobId }).whereIn('entity_type', ['services', 'catalog_prices', 'products', ...Object.keys(MIGRATION_CREATE_RESOURCES)])
+    .distinct('entity_type')).map(row => String(row.entity_type)));
+  if (!workspace) await configurationForPriceBookJob(dbConn.knex, tenant, job);
+  const { hasCatalogImports, requiresPriceBookAccess } = catalogImportPolicy(job, stagedTypes);
+  const checkCatalog = !workspace && hasCatalogImports && (requiresPriceBookAccess || applying);
+  const createResources = applying
+    ? Object.entries(MIGRATION_CREATE_RESOURCES).filter(([entity]) => stagedTypes.has(entity))
+    : [];
+  if (!checkCatalog && !createResources.length) return;
   const user = await getCurrentUser();
-  if (!user || !(await featureFlags.isEnabled(PRICE_BOOK_FEATURE_FLAG, { userId: user.user_id, tenantId: tenant }))) {
-    throw new Error('Price books are not enabled for this account.');
+  if (!user) throw new Error('No authenticated user found');
+  for (const [, resource] of createResources) {
+    if (!(await hasPermission(user, resource, 'create'))) {
+      throw new Error(`AMP_PERMISSION_DENIED:${resource}:create`);
+    }
   }
-  if (!(await hasPermission(user, 'import_export', 'manage'))) throw new Error('Permission denied: import_export:manage is required for price book imports.');
-  if (!(await hasPermission(user, 'billing', 'read'))) throw new Error('Permission denied: billing:read is required for price book imports.');
-  if (!applying) return;
-  const stagedTypes = new Set((await db.table('migration_staged_records').where({ migration_job_id: migrationJobId }).distinct('entity_type')).map((row: any) => String(row.entity_type)));
-  if ((job.price_book_id || stagedTypes.has('catalog_prices')) && !(await hasPermission(user, 'service', 'update'))) {
-    throw new Error('Permission denied: service:update is required for price book imports.');
+  if (!checkCatalog) return;
+  if (requiresPriceBookAccess) {
+    if (
+      !(await featureFlags.isEnabled(PRICE_BOOK_FEATURE_FLAG, { userId: user.user_id, tenantId: tenant })) &&
+      !(await featureFlags.isEnabled(MARKETPLACE_SUBSCRIPTIONS_FEATURE_FLAG, { userId: user.user_id, tenantId: tenant }))
+    ) {
+      throw new Error('Price books are not enabled for this account.');
+    }
+    if (!(await hasPermission(user, 'import_export', 'manage'))) throw new Error('Permission denied: import_export:manage is required for price book imports.');
+    if (!(await hasPermission(user, 'billing', 'read'))) throw new Error('Permission denied: billing:read is required for price book imports.');
+    if (!applying) return;
+    if ((job.price_book_id || stagedTypes.has('catalog_prices')) && !(await hasPermission(user, 'service', 'update'))) {
+      throw new Error('Permission denied: service:update is required for price book imports.');
+    }
   }
+  // Products can be new even when no rates will be written.
   const reports = new MigrationReportService(dbConn.knex, tenant);
   const [plan, preflight] = await Promise.all([
-    (job.price_book_id || hasServiceImports)
+    requiresPriceBookAccess
       ? reports.getCatalogPricePlan(migrationJobId)
       : Promise.resolve(null),
     reports.getPreflightReport(migrationJobId),
@@ -103,12 +157,13 @@ export async function listMigrationJobs(): Promise<MigrationJobSummary[]> {
   const { knex } = await createTenantKnex(tenant);
   const db = tenantDb(knex, tenant);
 
-  // Price book import jobs live in Billing settings → Price books, not in this workspace.
-  let jobs = await db.table('migration_jobs').whereNull('price_book_id').orderBy('created_at', 'desc').limit(100);
+  // Price book import jobs live in Billing settings → Price books, and records imports in the screen they were
+  // started from; neither is listed in this workspace.
+  let jobs = await db.table('migration_jobs').whereNull('price_book_id').whereNull('records_import').orderBy('created_at', 'desc').limit(100);
   for (const job of jobs.filter(row => ['queued', 'applying'].includes(row.state) && row.job_id)) {
     await reconcileMigrationRunnerFailure(knex, tenant, job.migration_job_id);
   }
-  jobs = await db.table('migration_jobs').whereNull('price_book_id').orderBy('created_at', 'desc').limit(100);
+  jobs = await db.table('migration_jobs').whereNull('price_book_id').whereNull('records_import').orderBy('created_at', 'desc').limit(100);
   const entities = await db
     .table('migration_job_entities')
     .whereIn(
@@ -117,6 +172,64 @@ export async function listMigrationJobs(): Promise<MigrationJobSummary[]> {
     );
 
   return jobs.map((job) => toSummary(job, entities));
+}
+
+/**
+ * The operator's saved connections to source systems (FR13), for the list and
+ * for **Pull again**. Never a secret: the summary is the non-secret half of a
+ * connection and there is no read path to the credential at all.
+ *
+ * A read action, like `listMigrationJobs`; the four things that *change* a pull
+ * go through `/api/migrations/<jobId>/pull` instead, because those have to
+ * return a failure code the browser can translate and a production build
+ * replaces thrown server error text.
+ */
+export async function listMigrationSourceConnections(): Promise<MigrationSourceConnectionSummary[]> {
+  const { tenant } = await requirePermission('manage');
+  const { knex } = await createTenantKnex(tenant);
+  return listSourceConnections(knex, tenant);
+}
+
+/**
+ * What the Connect tab renders itself from: which sources have a puller, the
+ * fields each one asks for, the options it supports, and the addresses this
+ * installation's pulls leave from right now (FR34a).
+ *
+ * The descriptors travel as data rather than being imported, so adding a source
+ * changes no browser code (FR1/FR2) and the puller package — which carries an
+ * HTTP client — stays out of the bundle.
+ */
+export async function getMigrationPullCapabilities(): Promise<MigrationPullCapabilities> {
+  const { tenant } = await requirePermission('manage');
+  const { knex } = await createTenantKnex(tenant);
+  const policy = await loadPullOutboundPolicy();
+  return {
+    sources: listPullers().map((puller) => ({
+      sourceType: puller.sourceType as MigrationSourceType,
+      fields: puller.fields.map((field) => ({
+        name: field.name,
+        kind: field.kind,
+        labelKey: field.labelKey,
+        ...(field.helpKey ? { helpKey: field.helpKey } : {}),
+        required: field.required,
+        ...(field.choices ? { choices: field.choices.map((choice) => ({ ...choice })) } : {}),
+        ...(field.defaultValue === undefined ? {} : { defaultValue: field.defaultValue }),
+        ...(field.maxLength === undefined ? {} : { maxLength: field.maxLength }),
+        ...(field.requiredUnless ? { requiredUnless: [...field.requiredUnless] } : {}),
+      })),
+      options: { since: puller.options.since, excludeBoards: puller.options.excludeBoards,
+        excludeRecordTypes: puller.options.excludeRecordTypes },
+      recordTypes: puller.recordTypes,
+      needsOutboundAddresses: puller.needsOutboundAddresses ?? false,
+      feeds: puller.feeds.map((feed) => ({ feed: feed.feed, fileName: feed.fileName })),
+    })),
+    // An administrator's own list replaces the lookup (FR34d); otherwise the
+    // runners alive right now are what the tab shows.
+    outboundAddresses: manualOutboundAddresses().length > 0
+      ? manualOutboundAddresses()
+      : await livePullRunnerAddresses(knex).catch(() => []),
+    allowPrivateAddresses: policy.allowPrivateAddresses ?? false,
+  };
 }
 
 /**
@@ -150,18 +263,76 @@ export async function getMigrationJobDetails(migrationJobId: string): Promise<Mi
     .where({ migration_job_id: migrationJobId, report_type: 'conversion' })
     .first();
   const conversionSummary = parseReportSummary(conversionReport?.summary);
+  const pullOptions = parsePullOptionsRecord(job.pull_options);
+  const puller = getPuller(job.source_type);
+  const pullProgress = withReviewGuidance(parsePullProgress(job.pull_progress), puller?.feeds ?? []);
+  const user = await getCurrentUser();
+  const notes = Array.isArray(conversionSummary.diagnostics) ? conversionSummary.diagnostics : [];
+  const preview = selectionPreview(pullOptions?.excludeRecordTypes ?? [], pullProgress, await visibleConversionNotes(user, notes));
 
   return {
     ...toSummary(job, entities),
-    conversionNotes: Array.isArray(conversionSummary.diagnostics) ? conversionSummary.diagnostics : [],
-    conversionNoteCount: typeof conversionSummary.diagnosticCount === 'number' ? conversionSummary.diagnosticCount : 0,
+    sourceType: isMigrationSourceType(job.source_type) ? job.source_type : undefined,
+    recordTypes: puller?.recordTypes,
+    ...preview,
+    conversionNoteCount: Math.max(preview.conversionNotes.length,
+      typeof conversionSummary.diagnosticCount === 'number' ? conversionSummary.diagnosticCount : 0),
     failureDiagnostics: parseDiagnostics(job.failure_diagnostics),
     manifest: typeof job.manifest === 'string' ? JSON.parse(job.manifest) : job.manifest,
     configuration: parseConfiguration(job.configuration),
     error: job.error ?? null,
     preflightedAt: job.preflighted_at ? new Date(job.preflighted_at).toISOString() : null,
     startedAt: job.started_at ? new Date(job.started_at).toISOString() : null,
+    sourceConnectionId: (job.source_connection_id as string | null) ?? null,
+    pullOptions,
+    pullProgress,
+    sourceFiles: await migrationJobSourceFiles(db, job, user),
   };
+}
+
+function parsePullProgress(raw: unknown): MigrationPullProgress | null {
+  const value = typeof raw === 'string' ? JSON.parse(raw) : raw;
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  return value as MigrationPullProgress;
+}
+
+/**
+ * The files a pulled job's conversion reads, so the job page can list and offer
+ * them (F051). Named from the file store rather than the job row: the row keeps
+ * ids, and the store is what survives.
+ *
+ * One query for the whole list, and only for a job that pulled. This detail is
+ * what the job page polls every three seconds while a job runs; a round trip
+ * per file — up to sixty-four of them for a pull's parts — would make the poll
+ * of an ordinary uploaded job cost sixty-four more queries than it did before
+ * pulls existed, for a list that job never shows.
+ */
+async function migrationJobSourceFiles(
+  db: TenantDb,
+  job: Record<string, unknown>,
+  user: Awaited<ReturnType<typeof getCurrentUser>>,
+): Promise<MigrationJobSourceFile[]> {
+  if (job.source_origin !== 'pull') return [];
+  const raw = typeof job.source_file_ids === 'string' ? JSON.parse(job.source_file_ids) : job.source_file_ids;
+  const ids = (Array.isArray(raw) ? raw.filter((value): value is string => typeof value === 'string') : [])
+    .slice(0, 64);
+  if (ids.length === 0) return [];
+  const rows = await db.table('external_files')
+    .whereIn('file_id', ids)
+    .where({ is_deleted: false })
+    .select('file_id', 'original_name', 'file_size');
+  const sensitive = new Set(rows.filter(row => sourceContainsPrices(job, row.original_name)));
+  const visible = sensitive.size && !(await canReadPrices(user))
+    ? rows.filter(row => !sensitive.has(row)) : rows;
+  const stored = new Map(visible.map((row: { file_id: string; original_name: string; file_size: string | number }) => (
+    [row.file_id, row]
+  )));
+  // In the job row's order — which is feed and part order — and silent about an
+  // id the retention sweep has already reclaimed.
+  return ids.flatMap((fileId) => {
+    const row = stored.get(fileId);
+    return row ? [{ fileId, name: String(row.original_name), size: Number(row.file_size) }] : [];
+  });
 }
 
 export interface MigrationConfigurationOptions {
@@ -178,6 +349,8 @@ export interface MigrationConfigurationOptions {
   packageAssetTypeNames: string[];
   packageAssetStatuses: Array<{ name: string; statusKind: string | null }>;
   packageAssetVendorNames: string[];
+  technicianUserIds: string[];
+  packageTechnicians: Array<{ key: string; name: string | null }>;
   packageCheckoutUsers: Array<{ key: string; email: string | null; name: string | null }>;
   packageAssetCustomFields: Array<{ assetTypeName: string; fieldName: string; sampleValue: string | null; recordCount: number }>;
   stagedEntityTypes: AmpEntityType[];
@@ -238,6 +411,7 @@ export async function loadMigrationConfigurationOptions(
     stagedAssetStatusRows,
     stagedAssetVendorRows,
     stagedCheckoutUserRows,
+    stagedTechnicians,
   ] = await Promise.all([
     distinctPayloadValues('tickets', 'status_name'),
     distinctPayloadValues('tickets', 'priority_name'),
@@ -263,6 +437,12 @@ export async function loadMigrationConfigurationOptions(
       .whereRaw(`payload ->> 'holder_kind' = 'user'`)
       .whereRaw(`planned_match_key IS DISTINCT FROM 'identity_mapping'`)
       .select('payload'),
+    db.table('migration_staged_records')
+      .where({ migration_job_id: migrationJobId, entity_type: 'time_entries' })
+      .whereRaw(`planned_match_key IS DISTINCT FROM 'identity_mapping'`)
+      .distinct(knex.raw(`payload ->> 'technician_email' AS technician_email`),
+        knex.raw(`payload ->> 'technician_external_identifier' AS technician_external_identifier`),
+        knex.raw(`payload ->> 'technician_name' AS technician_name`)),
   ]);
   const customFieldQuery = await knex.raw(`
     SELECT s.payload->>'asset_type_name' AS "assetTypeName", field.key AS "fieldName",
@@ -287,6 +467,12 @@ export async function loadMigrationConfigurationOptions(
   const packageAssetVendorNames = (stagedAssetVendorRows as Array<{ value: string }>)
     .map((row) => row.value)
     .filter(Boolean);
+
+  const technicians = new Map<string, { key: string; name: string | null }>();
+  for (const row of stagedTechnicians) {
+    const { key, name } = extractTechnicianIdentity(row);
+    if (key) technicians.set(key, { key, name });
+  }
 
   const checkoutUserMap = new Map<string, { key: string; email: string | null; name: string | null }>();
   for (const row of stagedCheckoutUserRows as Array<{ payload: unknown }>) {
@@ -334,6 +520,8 @@ export async function loadMigrationConfigurationOptions(
     packageAssetTypeNames,
     packageAssetStatuses,
     packageAssetVendorNames,
+    technicianUserIds: technicians.size ? await activeMspTechnicians(db).pluck('user_id') : [],
+    packageTechnicians: [...technicians.values()].sort((a, b) => a.key.localeCompare(b.key)),
     packageCheckoutUsers,
     packageAssetCustomFields: (customFieldQuery.rows ?? customFieldQuery).map((row: any) => ({
       assetTypeName: row.assetTypeName,
@@ -445,19 +633,20 @@ export async function preflightMigrationJob(migrationJobId: string): Promise<Pre
     throw new Error(`Job in state ${job.state} cannot be preflighted.`);
   }
 
+  // Preserve PostgreSQL microseconds: pg's default Date parser truncates
+  // updated_at to milliseconds, which is not a safe compare-and-swap token.
+  const reservedUpdatedAt = await databaseTimestampToken(knex);
   const reserved = await db
     .table('migration_jobs')
     .where({ migration_job_id: migrationJobId, state: job.state })
-    .update({ state: 'preflighting', reviewed_preview_fingerprint: null, reviewed_catalog_snapshot: null, reviewed_impact_snapshot: null, updated_at: knex.fn.now() })
-    // Preserve PostgreSQL microseconds: pg's default Date parser truncates
-    // updated_at to milliseconds, which is not a safe compare-and-swap token.
-    .returning(knex.raw('updated_at::text as updated_at'));
+    .update({ state: 'preflighting', reviewed_preview_fingerprint: null, reviewed_catalog_snapshot: null, reviewed_impact_snapshot: null, updated_at: reservedUpdatedAt })
+    .returning('migration_job_id');
   if (reserved.length === 0) {
     throw new Error('The migration job changed while preflight was starting. Reopen it and try again.');
   }
   try {
     const planner = new MigrationPlanner(knex, tenant);
-    return await planner.preflight(migrationJobId, { reservationUpdatedAt: reserved[0].updated_at });
+    return await planner.preflight(migrationJobId, { reservationUpdatedAt: reservedUpdatedAt });
   } catch (error) {
     // The planner resets per-record blocks before it can fail, so any prior
     // plan is no longer trustworthy; send the job back to be preflighted again
@@ -465,7 +654,7 @@ export async function preflightMigrationJob(migrationJobId: string): Promise<Pre
     try {
       await db
         .table('migration_jobs')
-        .where({ migration_job_id: migrationJobId, state: 'preflighting', updated_at: reserved[0].updated_at })
+        .where({ migration_job_id: migrationJobId, state: 'preflighting', updated_at: reservedUpdatedAt })
         .update({ state: 'needs_configuration', preflighted_at: null, updated_at: knex.fn.now() });
     } catch (revertError) {
       console.error('[migrations] failed to revert job state after preflight failure', revertError);
@@ -549,83 +738,15 @@ export async function executeMigrationJob(migrationJobId: string, reviewedFinger
     throw new Error('All reconciliation conflicts must be resolved before running the migration.');
   }
 
-  // Reserve dispatch before enqueueing. A fast worker may begin before
-  // scheduleJob resolves, so dispatch completion must never write `queued`
-  // over a newer worker or cancellation state. Keep the exact database
-  // `queued_at` timestamp (microsecond precision) as this attempt's compare-
-  // and-swap token so a slow or failing dispatch cannot overwrite a newer
-  // reservation or a concurrent cancellation.
-  const reservation = db.table('migration_jobs')
-    .where({ migration_job_id: migrationJobId, state: 'ready' })
-    .whereNull('job_id')
-    .whereNull('cancel_requested_at');
-  if (job.price_book_id) reservation.where({ reviewed_preview_fingerprint: reviewedFingerprint });
-  const reserved = await reservation
-    .update({ state: 'queued', queued_at: knex.fn.now(), started_at: null, completed_at: null, error: null, updated_at: knex.fn.now() })
-    .returning(knex.raw('queued_at::text as queued_at'));
-  if (reserved.length === 0) throw new Error('The migration job changed while dispatch was starting. Check its saved status before retrying.');
-  const reservedQueuedAt = reserved[0].queued_at;
-
-  const markDispatchFailure = async (errorMessage: string): Promise<void> => {
-    const failed = await db.table('migration_jobs')
-      .where({ migration_job_id: migrationJobId, state: 'queued', queued_at: reservedQueuedAt })
-      .whereNull('job_id')
-      .whereNull('cancel_requested_at')
-      .update({
-        state: 'failed',
-        error: errorMessage,
-        updated_at: knex.fn.now(),
-      });
-    if (Number(failed) === 0) {
-      // Preserve a concurrent cancellation requested on this exact reservation
-      // instead of overwriting it with `failed` or leaving it stuck `queued`.
-      await db.table('migration_jobs')
-        .where({ migration_job_id: migrationJobId, state: 'queued', queued_at: reservedQueuedAt })
-        .whereNull('job_id')
-        .whereNotNull('cancel_requested_at')
-        .update({
-          state: 'cancelled',
-          updated_at: knex.fn.now(),
-        });
-    }
-  };
-
-  // AMP apply must use the same edition-aware runner that registers its worker
-  // handler. The legacy JobService always enqueues through pg-boss, which can
-  // be consumed by an unrelated CE worker in an enterprise deployment.
-  let jobId: string | undefined;
-  try {
-    await initializeJobRunner();
-    const runner = await getJobRunner();
-    ({ jobId } = await runner.scheduleJob('migration_apply', {
-      tenantId: tenant,
-      metadata: { user_id: userId, migrationJobId },
-      migrationJobId,
-      migrationQueuedAt: reservedQueuedAt,
-      userId,
-    }));
-  } catch (error) {
-    await markDispatchFailure((error as Error).message);
-    throw error;
-  }
-  if (!jobId) {
-    await markDispatchFailure('Migration job scheduling completed without returning a job id.');
-    throw new Error('Migration job scheduling completed without returning a job id.');
-  }
-
-  const recorded = await db.table('migration_jobs')
-    .where({ migration_job_id: migrationJobId, queued_at: reservedQueuedAt })
-    .whereNull('job_id')
-    .update({
-      job_id: jobId,
-      updated_at: knex.fn.now(),
-    });
-  if (Number(recorded) === 0) {
-    const current = await db.table('migration_jobs').where({ migration_job_id: migrationJobId }).first();
-    if (!current || !current.job_id) throw new Error('The migration job was scheduled but its runner ID could not be recorded. Check its saved status before retrying.');
-  }
-
-  return { jobId };
+  return dispatchMigrationApply(knex, tenant, {
+    migrationJobId,
+    userId,
+    ...(job.price_book_id ? { reviewedFingerprint } : {}),
+    getRunner: async () => {
+      await initializeJobRunner();
+      return getJobRunner();
+    },
+  });
 }
 
 export async function cancelMigrationJob(migrationJobId: string): Promise<void> {
@@ -685,6 +806,7 @@ export async function getMigrationPreflightRecords(
   options: LoadMigrationPreflightRecordsOptions = {}
 ): Promise<MigrationPreflightRecordsResult> {
   const { tenant } = await requirePermission('read');
+  await refuseRecordsImport(tenant, migrationJobId);
   const { knex } = await createTenantKnex(tenant);
   return loadMigrationPreflightRecords(knex, tenant, migrationJobId, options);
 }
@@ -695,6 +817,7 @@ export async function resolveMigrationConflict(
   resolution: MigrationConflictResolution | null
 ): Promise<PreflightResult> {
   const { tenant } = await requirePermission('manage');
+  await refuseRecordsImport(tenant, migrationJobId);
   const { knex } = await createTenantKnex(tenant);
   return saveMigrationConflictResolution(
     knex,
@@ -711,6 +834,7 @@ export async function setMigrationRecordImporterWinsFields(
   importerWinsFields: string[]
 ): Promise<SetMigrationImporterWinsResult> {
   const { tenant } = await requirePermission('manage');
+  await refuseRecordsImport(tenant, migrationJobId);
   const { knex } = await createTenantKnex(tenant);
   return saveMigrationRecordImporterWinsFields(
     knex,
@@ -723,6 +847,7 @@ export async function setMigrationRecordImporterWinsFields(
 
 export async function getMigrationRetainedHistory(migrationJobId: string) {
   const { tenant } = await requirePermission('read');
+  await refuseRecordsImport(tenant, migrationJobId);
   const { knex } = await createTenantKnex(tenant);
   return new MigrationReportService(knex, tenant).getRetainedHistory(migrationJobId);
 }
@@ -766,27 +891,73 @@ export async function getMigrationSkipProvenance(
 /** CSV export of the preflight or outcome report for download. */
 export async function getMigrationReportCsv(
   migrationJobId: string,
-  reportType: 'preflight' | 'outcome'
+  reportType: 'preflight' | 'outcome' | 'prices' | 'exclusions'
 ): Promise<string> {
   const { tenant } = await requirePermission('read');
   await requirePriceBookJobAccess(tenant, migrationJobId);
+  // Deferred prices skip the price book check above, but the file still lists rates.
+  if (reportType === 'prices') {
+    const user = await getCurrentUser();
+    if (!user || !(await hasPermission(user, 'billing', 'read'))) {
+      throw new Error('Permission denied: billing:read is required to download prices.');
+    }
+  }
   const { knex } = await createTenantKnex(tenant);
   const reports = new MigrationReportService(knex, tenant);
+
+  if (reportType === 'prices' || reportType === 'exclusions') {
+    const db = tenantDb(knex, tenant);
+    const report = await reports.getPreflightReport(migrationJobId);
+    if (reportType === 'exclusions') {
+      if (!report?.issues.some(issue => issue.code === 'ATTACHMENT_FILES_EXCLUDED')) return '';
+      const row = await db.table('migration_reports')
+        .where({ migration_job_id: migrationJobId, report_type: 'inspection' }).first('summary');
+      const summary = typeof row?.summary === 'string' ? JSON.parse(row.summary) : row?.summary;
+      const fields = ['package_record_id', 'entity_package_record_id', 'reason', 'detail'];
+      if (!summary?.exclusionPages) return unparseCSV(summary?.exclusions ?? [], fields);
+      const header = unparseCSV([], fields);
+      const parts = [header];
+      for (let page = 0; page < summary.exclusionPages; page++) {
+        const chunk = await db.table('migration_reports').where({
+          migration_job_id: migrationJobId, report_type: `${EXCLUSION_REPORT_PREFIX}${page}`,
+        }).first('summary');
+        if (!chunk) throw new Error('Missing attachment exclusion report page.');
+        const data = typeof chunk.summary === 'string' ? JSON.parse(chunk.summary) : chunk.summary;
+        parts.push(unparseCSV(data.exclusions, fields).slice(header.length));
+      }
+      return parts.join('');
+    }
+    if (!report?.issues.some(issue => issue.code === 'CATALOG_PRICES_DEFERRED')) return '';
+    const prices = await db.table('migration_staged_records')
+      .where({ migration_job_id: migrationJobId, entity_type: 'catalog_prices', planned_outcome: 'skipped' })
+      .whereNull('planned_match_key')
+      .whereRaw("conflict_resolution->>'action' IS DISTINCT FROM ?", ['skip'])
+      .orderBy('package_record_id').select('payload');
+    return unparseCSV(prices.map(row => {
+      const item = typeof row.payload === 'string' ? JSON.parse(row.payload) : row.payload;
+      const extension = JSON.parse(item.extension_json || '{}');
+      const currency = item.currency || extension[AMP_ASSUMED_CURRENCY_EXTENSION_KEY];
+      const price = item.rate_minor != null && currency
+        ? minorUnitsToDecimalText(item.rate_minor, currency) : extension[AMP_PRICE_TEXT_EXTENSION_KEY];
+      return { ...item, price, currency };
+    }), ['item_kind', 'sku', 'name', 'price', 'currency']);
+  }
 
   if (reportType === 'preflight') {
     const report = await reports.getPreflightReport(migrationJobId);
     if (!report) {
       return '';
     }
-    return reports.toCsv(
-      report.issues.map((issue) => ({
+    return reports.toCsv([
+      ...report.issues.map((issue) => ({
         severity: issue.severity,
         code: issue.code,
         entity_type: issue.entityType ?? '',
         record_count: issue.recordCount ?? '',
         message: issue.message,
-      }))
-    );
+      })),
+      ...await exclusionCsvRows(report),
+    ]);
   }
 
   const records = await reports.getOutcomeRecords(migrationJobId, { limit: 100_000 });
@@ -907,6 +1078,7 @@ function toSummary(
     completedAt: job.completed_at ? new Date(job.completed_at as string).toISOString() : null,
     ownerUserId: String(job.owner_user_id),
     entityCounts,
+    sourceOrigin: isMigrationSourceOrigin(job.source_origin) ? job.source_origin : 'upload',
   };
 }
 

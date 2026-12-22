@@ -39,6 +39,9 @@
     "addContact": "⟦+ Ȧḓḓ Ƈȯƞŧȧƈŧ⟧",
     "actions": "⟦Ȧƈŧīȯƞş⟧",
     "searchPlaceholder": "⟦Şḗȧřƈħ ƈȯƞŧȧƈŧş, ƞȯŧḗş, ȧƞḓ īƞŧḗřȧƈŧīȯƞş⟧",
+    "clientFilter": {
+      "placeholder": "⟦Ȧŀŀ ƈŀīḗƞŧş⟧"
+    },
     "resetFilters": "⟦Řḗşḗŧ⟧",
     "loadFailed": "⟦Ƈȯŭŀḓ ƞȯŧ ŀȯȧḓ ƈȯƞŧȧƈŧş.⟧",
     "unknownClient": "⟦Ŭƞķƞȯẇƞ Ƈŀīḗƞŧ⟧",
@@ -97,7 +100,6 @@
   "contactDetails": {
     "title": "⟦Ƈȯƞŧȧƈŧ Ḓḗŧȧīŀş⟧",
     "description": "⟦Ƈȯƞŧȧƈŧ ḓḗŧȧīŀ ṽīḗẇ ẇīŧħ ŧȧƀş, īƞŀīƞḗ ḗḓīŧīƞɠ, ƥȯřŧȧŀ ȧƈƈḗşş, ŧȧɠş, ȧƞḓ ƞȯŧḗş⟧",
-    "backToContacts": "⟦Ɓȧƈķ ŧȯ Ƈȯƞŧȧƈŧş⟧",
     "inactiveBadge": "⟦īƞȧƈŧīṽḗ⟧",
     "actions": {
       "goToContact": "⟦Ɠȯ ŧȯ ƈȯƞŧȧƈŧ⟧",

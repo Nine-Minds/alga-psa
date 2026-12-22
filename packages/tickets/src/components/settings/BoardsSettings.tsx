@@ -3,8 +3,9 @@
 
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { checkCurrentUserPermissions } from '@alga-psa/auth/actions/permissionActions';
+import BackNav from '@alga-psa/ui/components/BackNav';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Plus, MoreVertical, HelpCircle, ChevronDown, ArrowLeft, AlertTriangle, CheckCircle2, Settings2, Users, ListChecks, Mail, Zap, Clock, Inbox, Star, LayoutGrid, EyeOff, Bell } from "lucide-react";
+import { Plus, MoreVertical, HelpCircle, ChevronDown, AlertTriangle, CheckCircle2, Settings2, Users, ListChecks, Mail, Zap, Clock, Inbox, Star, LayoutGrid, EyeOff, Bell } from "lucide-react";
 import { IBoard, ITeam, ITicketCategory, CategoryType, PriorityType, IPriority, IUser, DeletionValidationResult, DeletionDependency, isSenderActionFailure, type SenderActionFailure } from '@alga-psa/types';
 import {
   getAllBoards,
@@ -2222,9 +2223,7 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
       {showAddEditDialog && (
       <div>
         <div className="mb-4 flex items-center gap-3">
-          <Button id="board-editor-back" variant="soft" size="sm" onClick={closeEditor}>
-            <ArrowLeft className="h-4 w-4 mr-2" />{t('ticketing.boards.actions.back', 'Back to Boards')}
-          </Button>
+          <BackNav id="board-editor-back" onBack={closeEditor} backTo="boards" />
           <h3 className="text-lg font-semibold text-gray-800">
             {editingBoard ? editingBoard.board_name : t('ticketing.boards.dialog.addBoard')}
           </h3>

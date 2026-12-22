@@ -1,11 +1,20 @@
-import { AMP_ENTITY_TABLES, AMP_ENTITY_REFERENCES, AMP_POLYMORPHIC_REFERENCES } from '@alga-psa/migration-spec';
+import { AMP_ENTITY_TABLES, AMP_ENTITY_REFERENCES, AMP_POLYMORPHIC_REFERENCES, AMP_LIMITS } from '@alga-psa/migration-spec';
+import type { MigrationRecordType } from '@alga-psa/migration-connectors/recordTypeSelection';
 import type { MigrationFailureCode } from './migrationFailure';
 import { type MigrationSourceType } from './sourceTypes';
 import type { AmpDiagnostic } from '@alga-psa/migration-sdk';
 import type { AmpEntityType, AmpManifest } from '@alga-psa/migration-spec';
 
+export const EXCLUSION_REPORT_PREFIX = 'inspection:exclusions:';
+
 /** Lifecycle states of a migration job (mirrors the migration_job_state enum). */
 export type MigrationJobState =
+  // Three states precede `uploaded` on a job that pulls its own records:
+  // authenticating and counting, waiting for the operator to choose what to
+  // copy, and copying. An uploaded job never enters them.
+  | 'connecting'
+  | 'pull_review'
+  | 'pulling'
   | 'uploaded'
   | 'converting'
   | 'inspecting'
@@ -55,6 +64,232 @@ export function migrationSourceTypeForSelection(
 ): MigrationSourceType {
   if (selected !== 'generic') return selected;
   return fileNames.length === 1 && /\.amp$/i.test(fileNames[0]) ? 'amp' : 'generic';
+}
+
+// ---------------------------------------------------------------------------
+// Pulling from the source system
+// ---------------------------------------------------------------------------
+
+/**
+ * Where a job's source files came from. `upload` is every job that exists
+ * today and the default for a row that does not say.
+ */
+export type MigrationSourceOrigin = 'upload' | 'pull';
+
+export function isMigrationSourceOrigin(value: unknown): value is MigrationSourceOrigin {
+  return value === 'upload' || value === 'pull';
+}
+
+/** The pull options as they ran, stored on the job and shown with it (FR12). */
+export interface MigrationPullOptionsRecord {
+  /** ISO date; tickets created or updated on or after it, with their comments. */
+  since: string | null;
+  /** Board ids left out, with their tickets' comments. */
+  excludeBoards: string[];
+  excludeRecordTypes: string[];
+}
+
+/** Both origins use this column. Older jobs predate record selection. */
+export function parsePullOptionsRecord(raw: unknown): MigrationPullOptionsRecord | null {
+  const value = typeof raw === 'string' ? JSON.parse(raw) : raw;
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  return {
+    since: typeof value.since === 'string' ? value.since : null,
+    excludeBoards: Array.isArray(value.excludeBoards) ? value.excludeBoards.map(String) : [],
+    excludeRecordTypes: Array.isArray(value.excludeRecordTypes) ? value.excludeRecordTypes.map(String) : [],
+  };
+}
+
+export type MigrationPullFeedState = 'excluded' | 'pending' | 'pulling' | 'stored' | 'failed';
+
+export interface MigrationPullFeedStatus {
+  projectedRows?: Record<string, number | null>;
+  recordType?: string;
+  feed: string;
+  fileName: string;
+  /** What the source holds; null when it cannot say. */
+  atSource: number | null;
+  /** What the options select; null when it is not knowable before the pull. */
+  selected: number | null;
+  received: number;
+  parts: number;
+  state: MigrationPullFeedState;
+  /** Why a feed is unreachable or failed, already scrubbed of credentials. */
+  message?: string;
+}
+
+/** One board the operator may leave out, with its ticket count. */
+export interface MigrationPullBoardChoice {
+  id: string;
+  name: string;
+  tickets: number;
+}
+
+/** Which of the review step's options can make a selection smaller. */
+export type MigrationPullNarrowing = 'since' | 'excludeBoards' | 'excludeRecordTypes';
+
+/** A selection the pipeline cannot convert yet (FR26). */
+export interface MigrationPullLimitBreach {
+  scope: 'entity' | 'package';
+  /** The feed whose selection is too large; absent for the package total. */
+  feed?: string;
+  selected: number;
+  limit: number;
+  /**
+   * `selected` counts confirmed AMP rows. `atSource` includes potential
+   * rows whose selection or projection cannot be counted before copying.
+   * Only confirmed breaches block a start. Legacy rows default to selected.
+   */
+  basis?: 'selected' | 'atSource';
+  /**
+   * The options that can reduce this number, from the puller's own feed
+   * descriptors. Empty means nothing on the review step can: these records
+   * always come across in full. Absent on a row an older build wrote.
+   */
+  narrowedBy?: MigrationPullNarrowing[];
+}
+
+/**
+ * One part object a pull stored. The job row keeps the series so a resumed
+ * attempt never stores a part twice and the hand-off to conversion can name
+ * the files; `migration_prepare` assembles them per feed.
+ */
+export interface MigrationPullStoredPart {
+  feed: string;
+  /** The file the connector reads once the parts are assembled. */
+  fileName: string;
+  part: number;
+  fileId: string;
+  records: number;
+  bytes: number;
+}
+
+/** Where a pull continues from; the job's copy of the puller's checkpoint. */
+export interface MigrationPullCheckpoint {
+  completedFeeds: string[];
+  feed?: string;
+  nextPart?: number;
+  position?: string | null;
+  records?: number;
+  address?: string | null;
+}
+
+/**
+ * `migration_jobs.pull_progress` — what the job page shows while a pull runs
+ * and keeps afterwards as the record of what was copied (FR27).
+ */
+export interface MigrationPullProgress {
+  phase: 'connecting' | 'review' | 'pulling' | 'stored' | 'failed';
+  feeds: MigrationPullFeedStatus[];
+  /** Choices for `excludeBoards`; absent for a source without boards. */
+  boards?: MigrationPullBoardChoice[];
+  /** Feeds or tables the login cannot read, by name (FR48). */
+  unreadable?: string[];
+  /** Addresses the runner's traffic leaves from, as the attempt saw them. */
+  addresses?: string[];
+  /** The address a refused attempt came from, so it can be allowed (FR34c). */
+  failedFromAddress?: string | null;
+  /** The conversion limits the selection was compared with. */
+  limits?: {
+    rowsPerEntity: number;
+    rowsPerPackage: number;
+    breaches: MigrationPullLimitBreach[];
+  };
+  /**
+   * The failure recorded here is one another attempt could get further with,
+   * so the job stays claimable by the retry the runner was asked for (FR24).
+   * Never set on a refused credential or an option the source will not take.
+   */
+  retryable?: boolean;
+  /**
+   * When the attempt that holds this pull claimed it; cleared the moment the
+   * attempt ends. The one-pull-per-tenant guard (NFR5) reads this and not the
+   * job's state: a job the operator has started is `pulling` before any
+   * attempt exists, so a guard that read the state alone made two pulls
+   * started together wait for each other for ever.
+   *
+   * Live means claimed *and* stamped: `updated_at` is the attempt's heartbeat,
+   * so a runner that died holding the claim stops counting as one.
+   */
+  claimedAt?: string | null;
+  /**
+   * The attempt that owns this row, and the condition of every write it makes.
+   * A claim says a pull is being copied; this says *by which attempt*, so one
+   * that stalled past being given up on cannot wake and overwrite a newer
+   * attempt's checkpoint and parts with its own.
+   */
+  attemptId?: string | null;
+  /**
+   * Where a resumed pull continues from — written in the same update as
+   * `storedParts`, always. The two are one fact: a position past part four is
+   * only true if the row also names parts one to four, and `pullPartLedger`
+   * is what checks that before a resume or a hand-off is allowed.
+   */
+  checkpoint?: MigrationPullCheckpoint | null;
+  /** The part objects stored so far, so a retry never stores one twice. */
+  storedParts?: MigrationPullStoredPart[];
+  startedAt?: string | null;
+  finishedAt?: string | null;
+  /** The connection opted into an unverified certificate (FR35). */
+  trustServerCertificate?: boolean;
+}
+
+/**
+ * One connection input, as the dialog renders it. A copy of the puller's own
+ * field descriptor, carried to the browser as data: the form has no per-source
+ * code, and the browser never loads the puller package (which holds an HTTP
+ * client and has no business in a bundle).
+ */
+export interface MigrationPullFieldDescriptor {
+  name: string;
+  kind: 'text' | 'secret' | 'host' | 'port' | 'select' | 'toggle';
+  labelKey: string;
+  helpKey?: string;
+  required: boolean;
+  choices?: Array<{ value: string; labelKey: string }>;
+  defaultValue?: string | number | boolean;
+  maxLength?: number;
+  requiredUnless?: string[];
+}
+
+/** What a source with a puller offers the dialog. */
+export interface MigrationPullSourceDescriptor {
+  sourceType: MigrationSourceType;
+  fields: MigrationPullFieldDescriptor[];
+  recordTypes?: readonly MigrationRecordType[];
+  options: { since: boolean; excludeBoards: boolean; excludeRecordTypes?: boolean };
+  /** True when the operator has to allow the runner's address at the source. */
+  needsOutboundAddresses: boolean;
+  feeds: Array<{ feed: string; fileName: string }>;
+}
+
+/** Everything the Connect tab needs, in one read. */
+export interface MigrationPullCapabilities {
+  sources: MigrationPullSourceDescriptor[];
+  /** Addresses the pull runners alive right now leave from (FR34a). */
+  outboundAddresses: string[];
+  /** True when this installation permits a private destination (FR33). */
+  allowPrivateAddresses: boolean;
+}
+
+/** A saved connection as the browser may see it: no secret, ever. */
+export interface MigrationSourceConnectionSummary {
+  connectionId: string;
+  sourceType: MigrationSourceType;
+  name: string;
+  /** Host, port, database, base URL, account name, encryption mode. */
+  summary: Record<string, string | number | boolean>;
+  createdBy: string;
+  /** The creator's name, for the list; null when that user is gone. */
+  createdByName?: string | null;
+  createdAt: string;
+  lastUsedAt: string | null;
+  /** The previous pull's start, which **Pull again** defaults `since` to (FR30). */
+  lastPullStartedAt: string | null;
+  /** The source-account namespace key the previous job used. */
+  sourceAccountKey: string | null;
+  /** True while a job using it is connecting or pulling, so Remove is refused. */
+  inUse: boolean;
 }
 
 /** Operator-supplied ticket reference data. Required when tickets are staged. */
@@ -119,20 +354,73 @@ export interface PriceBookMigrationConfiguration {
 }
 
 export interface MigrationTargetPolicies {
+  // Only an installation-owned migration_jobs row can grant this scope.
+  transfer?: { target: string; digest: string; packageId: string; counts: Record<string, number>;
+    /** What the operator accepted leaving at the source; repeated in the transfer report. */
+    notCarried?: string[] };
   createTargetTenant: true;
   deactivateImportedUsers: true;
   requireReauthForConnections: true;
   pauseDispatch: true;
 }
+/** Optional marketplace wholesale/MSRP spreadsheet payload stored when `marketplace-subscriptions` is enabled. */
+export interface MarketplaceSpreadsheetMigrationConfiguration {
+  sourceDigest: string;
+  fileName?: string | null;
+  defaultEffectiveDate: string;
+  defaultCurrency?: string | null;
+  monetaryDestinations: Array<{
+    header: string;
+    target: string;
+    destinationKind: 'wholesale_cost' | 'suggested_retail_reference' | 'catalog_sell_price';
+    currencyCode: string | null;
+    writesToCatalogSellPrice: boolean;
+    writesToSupplierOfferCost: boolean;
+  }>;
+  rows: Array<{
+    sourceRow: number;
+    itemRef: string | null;
+    sku: string | null;
+    name: string | null;
+    vendorName: string | null;
+    offerCode: string | null;
+    offerName: string | null;
+    billingTerm: string | null;
+    commitmentTerm: string | null;
+    unitOfMeasure: string | null;
+    effectiveDate: string | null;
+    effectiveDateError: string | null;
+    wholesaleCost: string | null;
+    wholesaleCostRaw: string | null;
+    wholesaleCostError: string | null;
+    wholesaleCurrency: string | null;
+    wholesaleCurrencyError: string | null;
+    suggestedRetail: string | null;
+    suggestedRetailRaw: string | null;
+    suggestedRetailCurrency: string | null;
+    sellPrices: Array<{
+      header: string;
+      currency: string | null;
+      amountText: string;
+      error: string | null;
+    }>;
+  }>;
+  defaultCostAuthorityPolicy?: 'provider_api' | 'csv_import' | 'statement' | 'manual' | null;
+  rowAuthorityPolicies?: Record<string, 'provider_api' | 'csv_import' | 'statement' | 'manual'>;
+  rowProductOverrides?: Record<string, string>;
+}
+
 export interface MigrationJobConfiguration {
   /** Client that receives orphaned contacts/assets (no resolvable organization). */
   defaultClientId?: string | null;
   tickets?: TicketMigrationConfiguration;
   assets?: AssetMigrationConfiguration;
   checkouts?: CheckoutMigrationConfiguration;
+  technicians?: { userMapping?: Record<string, string> };
   products?: ProductMigrationConfiguration;
   services?: ServiceMigrationConfiguration;
   priceBook?: PriceBookMigrationConfiguration;
+  marketplaceSpreadsheet?: MarketplaceSpreadsheetMigrationConfiguration | null;
 }
 
 export interface MigrationJobSummary {
@@ -149,6 +437,8 @@ export interface MigrationJobSummary {
   completedAt: string | null;
   ownerUserId: string;
   entityCounts: Partial<Record<AmpEntityType, MigrationEntityProgress>>;
+  /** `pull` for a job that downloaded its own sources; `upload` otherwise. */
+  sourceOrigin: MigrationSourceOrigin;
 }
 
 export interface MigrationEntityProgress {
@@ -175,6 +465,9 @@ export interface MigrationConversionNote {
 }
 
 export interface MigrationJobDetails extends MigrationJobSummary {
+  sourceType?: MigrationSourceType;
+  recordTypes?: readonly MigrationRecordType[];
+  excludedRecordTypes?: Array<{ type: string; atSource: number | null }>;
   /** The converter's notes about this job's source, as persisted (bounded). */
   conversionNotes: MigrationConversionNote[];
   /** Notes before bounding, so a truncated list can say how many it left out. */
@@ -186,6 +479,21 @@ export interface MigrationJobDetails extends MigrationJobSummary {
   error: string | null;
   preflightedAt: string | null;
   startedAt: string | null;
+  /** The saved connection this job pulls from; null for an upload. */
+  sourceConnectionId: string | null;
+  /** The options the pull ran with, or null before they were chosen. */
+  pullOptions: MigrationPullOptionsRecord | null;
+  /** Per-feed counts and state; kept after the pull as its record. */
+  pullProgress: MigrationPullProgress | null;
+  /** The pulled or uploaded files, listed on the job and downloadable (F051). */
+  sourceFiles: MigrationJobSourceFile[];
+}
+
+/** One file the job's conversion reads, as the job page lists it. */
+export interface MigrationJobSourceFile {
+  fileId: string;
+  name: string;
+  size: number;
 }
 
 /** One blocking or advisory issue surfaced by preflight. */
@@ -208,6 +516,11 @@ export interface PreflightEntityPlan {
   toSkipIdentityMapped: number;
   conflicts: number;
   blocked: number;
+  /**
+   * Staged rows this engine carries for reference without creating them (the
+   * billing entities). Absent on a report written before this existed.
+   */
+  carriedNotApplied?: number;
 }
 
 /** Planned reconciliation outcome persisted per staged record during preflight. */
@@ -340,6 +653,7 @@ export interface PreflightCarriedSummary {
 }
 
 export interface PreflightResult {
+  excludedRecordTypes?: MigrationJobDetails['excludedRecordTypes'];
   state: Extract<MigrationJobState, 'ready' | 'blocked'>;
   issues: PreflightIssue[];
   plan: PreflightEntityPlan[];
@@ -446,6 +760,11 @@ export const SKU_MATCH_WARNING_CODE = 'PRODUCT_SKU_MATCHED';
 
 export function skuMatchWarning(productName: string, sku: string): string {
   return JSON.stringify({ code: SKU_MATCH_WARNING_CODE, context: { productName, sku } });
+}
+
+/** An imported contract whose source cadence has no Alga equivalent. */
+export function billingFrequencyDefaultedWarning(frequency: string): string {
+  return JSON.stringify({ code: 'CONTRACT_BILLING_FREQUENCY_DEFAULTED', context: { frequency } });
 }
 
 /** True for both the code form and the warnings written before it. */
@@ -556,4 +875,267 @@ export function migrationTargetPolicies(job: { created_target?: unknown; target_
   const value = raw as Record<string, unknown>;
   if (!['createTargetTenant', 'deactivateImportedUsers', 'requireReauthForConnections', 'pauseDispatch'].every(key => value[key] === true)) return undefined;
   return value as unknown as MigrationTargetPolicies;
+}
+
+/**
+ * Ordinary partial imports report carried billing rows. A full transfer
+ * must instead create or reconcile every admitted financial record.
+ *
+ * A code, like every other outcome message: the server records what happened
+ * and the browser chooses the language. Stored as the sentence it used to be,
+ * it rendered raw English once per carried record on every translated screen.
+ */
+export const CARRIED_NOT_APPLIED = 'RECORD_CARRIED_NOT_APPLIED';
+
+/**
+ * Older packages remain readable for ordinary partial imports, but they cannot
+ * restore a tenant. 2.3 and earlier lack price-book ownership, billing cadence,
+ * payment-reversal identity, numbering counters, per-client billing policy and
+ * the ad-hoc/interaction work-item kinds, so a transfer from one would publish
+ * unowned rates, re-bill settled periods, re-anchor cycles, offer a reversed
+ * payment for reversal again and demote billable work. 2.7 is the first format
+ * a full transfer may read; it is defined by this change and has not shipped in
+ * any earlier release, so its table set is the one named here.
+ */
+export const FULL_TRANSFER_MINIMUM_MINOR = 7;
+
+/**
+ * The per-entity ceiling an export writes under. Export materializes each
+ * entity in the job's process, so it keeps its own budget rather than following
+ * `AMP_LIMITS.rowsPerEntity`, which is the (larger) limit a package may be
+ * *read* at. The estimate and the writer both read this one constant, so the
+ * dialog never promises an export the runner would refuse.
+ */
+export const WORKSPACE_EXPORT_ROWS_PER_ENTITY = 500_000;
+
+/** Artifacts expire this long after the export completed; the retention job then deletes the bytes. */
+export const TENANT_EXPORT_RETENTION_DAYS = 7;
+
+export const TENANT_EXPORT_JOB_NAME = 'tenant_export';
+
+export type TenantExportState = 'queued' | 'running' | 'completed' | 'failed' | 'cancelled' | 'expired';
+export type TenantExportFormat = 'amp' | 'csv';
+export type TenantExportProfileName = 'tenant_owner';
+
+/** A stored artifact: the file-store id of the bytes, with the digest the download is checked against. */
+export interface TenantExportArtifact {
+  kind: TenantExportFormat;
+  fileId: string;
+  fileName: string;
+  size: number;
+  sha256: string;
+}
+
+/** What the runner has read so far; the exports view polls this while a job is active. */
+export interface TenantExportProgress {
+  entity: string | null;
+  entitiesDone: number;
+  entitiesTotal: number;
+  rows: number;
+  files: number;
+}
+
+/**
+ * One statement about what an export left out. `detail` is the English prose
+ * the package itself carries; `code` and its values are what the screens
+ * translate, so an exclusion reads in the admin's own language.
+ */
+export interface TenantExportExclusion {
+  reason: string;
+  detail: string;
+  code?: string;
+  /** AMP entity the statement is about, for the localized sentence. */
+  entity?: string;
+  /** Records, documents or fields the statement counts. */
+  count?: number;
+  /** Field names the statement lists. */
+  fields?: string;
+  /** How many exclusion rows in the package say exactly the same thing. */
+  occurrences?: number;
+}
+
+/**
+ * Why an export failed, as something a screen can state in the admin's own
+ * language: a code and its values, never only the server's English sentence.
+ * `LIMIT` carries an AMP limit overage, so the failure reads with the same
+ * localized copy the dialog uses before the export starts.
+ */
+export type TenantExportFailureCode = 'LIMIT' | 'TOO_LARGE' | 'ARTIFACT_TOO_LARGE' | 'RUNNER_LOST' | 'NO_PROGRESS' | 'UNKNOWN';
+
+export interface TenantExportFailure {
+  /** The English sentence kept on the row for logs and support. */
+  message: string;
+  code: TenantExportFailureCode;
+  values?: Record<string, string | number>;
+}
+
+export interface TenantExportJobRecord {
+  exportJobId: string;
+  requestedBy: string;
+  state: TenantExportState;
+  formats: TenantExportFormat[];
+  includeFiles: boolean;
+  profile: TenantExportProfileName;
+  jobId: string | null;
+  /** Which run of this export owns the row; a lost worker's later writes match nothing. */
+  attempt: number;
+  packageId: string | null;
+  progress: TenantExportProgress | null;
+  rowCounts: Record<string, number>;
+  exclusions: TenantExportExclusion[];
+  artifacts: TenantExportArtifact[];
+  error: string | null;
+  errorCode: TenantExportFailureCode | null;
+  errorValues: Record<string, string | number> | null;
+  queuedAt: string | null;
+  startedAt: string | null;
+  cancelRequestedAt: string | null;
+  completedAt: string | null;
+  expiresAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** An export as the browser sees it: no file-store or runner identity. */
+export type TenantExportJobView = Omit<TenantExportJobRecord, 'artifacts' | 'jobId' | 'attempt'> & {
+  artifacts: Array<Omit<TenantExportArtifact, 'fileId'>>;
+};
+
+/**
+ * The only legal state moves. Every repository mutation derives its `WHERE
+ * state IN (...)` from this map, so an illegal move (completed → running,
+ * expired → completed) updates no row rather than rewriting history.
+ */
+export const TENANT_EXPORT_TRANSITIONS: Readonly<Record<TenantExportState, readonly TenantExportState[]>> = Object.freeze({
+  queued: ['running', 'cancelled', 'failed'],
+  running: ['completed', 'failed', 'cancelled'],
+  completed: ['expired'],
+  failed: [],
+  cancelled: [],
+  expired: [],
+});
+
+export function canTransitionTenantExport(from: TenantExportState, to: TenantExportState): boolean {
+  return (TENANT_EXPORT_TRANSITIONS[from] ?? []).includes(to);
+}
+
+/** States an export may legally move into `to` from. */
+export function tenantExportStatesInto(to: TenantExportState): TenantExportState[] {
+  return (Object.keys(TENANT_EXPORT_TRANSITIONS) as TenantExportState[]).filter(from =>
+    canTransitionTenantExport(from, to)
+  );
+}
+
+/** One AMP limit an export would exceed, as the dialog reports it before starting. */
+export interface TenantExportLimitOverage {
+  limit: 'packageBytes' | 'attachmentBytes' | 'zipEntries' | 'rowsPerEntity' | 'rowsPerPackage';
+  /** The limit itself. */
+  value: number;
+  /** What this tenant has: bytes, rows, files, or the number of over-limit files. */
+  actual: number;
+  entity?: string;
+}
+
+export interface TenantExportEstimate {
+  entities: Array<{ entity: string; count: number }>;
+  totalRows: number;
+  fileCount: number;
+  fileBytes: number;
+  /** Limits that would stop the export from being written as asked. */
+  exceeded: TenantExportLimitOverage[];
+  /**
+   * Limits the export routes around by itself: an oversize attachment becomes
+   * one exclusion and the rest of the export proceeds. Worth saying, never a
+   * reason to export less than was asked for.
+   */
+  notices: TenantExportLimitOverage[];
+  fitsWithFiles: boolean;
+  /** True when every overage is about file bytes, so a records-only export fits. */
+  fitsRecordsOnly: boolean;
+}
+
+/** manifest.json, README.txt, exclusions.csv and the files.csv index: the
+ * entries a CSV bundle writes whatever the tenant holds. */
+const CSV_BUNDLE_FIXED_ENTRIES = 4;
+
+/** Overages that a records-only export no longer has: the file side of the package. */
+const FILE_LIMITS: ReadonlySet<TenantExportLimitOverage['limit']> = new Set(['packageBytes', 'zipEntries']);
+
+/**
+ * Which limits an export would hit, split into what stops it and what it
+ * handles by itself. A single attachment over `attachmentBytes` is the latter:
+ * `workspaceFiles` excludes that one file, declares it, and carries on — so it
+ * must never make the dialog offer a records-only export of the whole business
+ * in place of what the admin asked for.
+ */
+export function summarizeTenantExportLimits(input: {
+  totalRows: number;
+  fileCount: number;
+  /** Only the bytes that travel: a file over `attachmentBytes` is excluded by
+   * the writer, so counting it here would refuse an export that in fact fits. */
+  fileBytes: number;
+  oversizeFileCount: number;
+  /** The smaller of the AMP package limit and this installation's per-file storage ceiling. */
+  packageBytes: number;
+  /** Entities with rows. The CSV bundle writes one archive entry per entity on
+   * top of its files, so the ZIP-entry budget is not the file count alone. */
+  entityCount?: number;
+  largestEntity?: { entity: string; count: number };
+}): Pick<TenantExportEstimate, 'exceeded' | 'notices' | 'fitsWithFiles' | 'fitsRecordsOnly'> {
+  const exceeded: TenantExportLimitOverage[] = [];
+  if (input.fileBytes > input.packageBytes) {
+    exceeded.push({ limit: 'packageBytes', value: input.packageBytes, actual: input.fileBytes });
+  }
+  const zipEntries = input.fileCount + (input.entityCount ?? 0) + (input.entityCount ? CSV_BUNDLE_FIXED_ENTRIES : 0);
+  if (zipEntries > AMP_LIMITS.zipEntries) {
+    exceeded.push({ limit: 'zipEntries', value: AMP_LIMITS.zipEntries, actual: zipEntries });
+  }
+  // The writer's own per-entity budget, not the larger limit a package may be
+  // read at: the dialog has to refuse what the runner would refuse.
+  if (input.largestEntity && input.largestEntity.count > WORKSPACE_EXPORT_ROWS_PER_ENTITY) {
+    exceeded.push({
+      limit: 'rowsPerEntity',
+      value: WORKSPACE_EXPORT_ROWS_PER_ENTITY,
+      actual: input.largestEntity.count,
+      entity: input.largestEntity.entity,
+    });
+  }
+  if (input.totalRows > AMP_LIMITS.rowsPerPackage) {
+    exceeded.push({ limit: 'rowsPerPackage', value: AMP_LIMITS.rowsPerPackage, actual: input.totalRows });
+  }
+  const notices: TenantExportLimitOverage[] =
+    input.oversizeFileCount > 0
+      ? [{ limit: 'attachmentBytes', value: AMP_LIMITS.attachmentBytes, actual: input.oversizeFileCount }]
+      : [];
+  return {
+    exceeded,
+    notices,
+    fitsWithFiles: exceeded.length === 0,
+    // Only the file side of a package goes away when files do; a row-count
+    // problem is the same either way.
+    fitsRecordsOnly: exceeded.every(item => FILE_LIMITS.has(item.limit)),
+  };
+}
+
+export interface TenantExportDownload {
+  downloadId: string;
+  artifactKind: string;
+  userId: string;
+  downloadedAt: string;
+}
+
+export interface TenantExportList {
+  exports: TenantExportJobView[];
+  /** The queued or running export, if any: while one exists no second may start. */
+  active: TenantExportJobView | null;
+  /** Display names of the users who started or downloaded these exports, by id. */
+  userNames: Record<string, string>;
+  canManage: boolean;
+}
+
+export interface TenantExportDetails {
+  export: TenantExportJobView;
+  downloads: TenantExportDownload[];
+  userNames: Record<string, string>;
+  canManage: boolean;
 }

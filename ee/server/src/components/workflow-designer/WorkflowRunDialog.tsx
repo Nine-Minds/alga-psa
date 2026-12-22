@@ -44,6 +44,7 @@ import {
 } from './workflowRunDialogUtils';
 import {
   buildRecordFill,
+  fillableRecord,
   collectChangedPayloadPaths,
   isPayloadPathEdited,
   listRecordFillTargets,
@@ -1412,7 +1413,7 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
       );
       // Fields the pick promised to fill that this record has no value for, said next to the picker.
       const promised = listRecordFillTargets(source, pickedKey, siblings);
-      const available = buildRecordFill(record, pickedKey, siblings, {}, () => true, source.kindFields);
+      const available = buildRecordFill(fillableRecord(record, source), pickedKey, siblings, {}, () => true, source.kindFields);
       const missing = promised.filter((key) => available[key] === undefined);
       setRecordFillGaps((current) => ({
         ...current,
@@ -1427,7 +1428,7 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
         if (currentValues[pickedKey] !== recordId) return prev;
         // Sample, template, and earlier record values may be replaced; values the user typed may not.
         const fill = buildRecordFill(
-          record,
+          fillableRecord(record, source),
           pickedKey,
           siblings,
           currentValues,
@@ -1814,7 +1815,10 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
       );
     }
 
-    const isNumeric = type === 'number' || type === 'integer';
+    // A nullable number (zod `.nullable()` -> anyOf [number, null]) has no direct type; read its
+    // non-null variant so the field is a number input and submits a number, not a string.
+    const concreteType = type ? undefined : normalizeSchemaType(resolveConcreteFieldSchema(resolved, rootSchema));
+    const isNumeric = type === 'number' || type === 'integer' || concreteType === 'number' || concreteType === 'integer';
     const dateFormat = !isNumeric ? getRunDialogDateFormat(resolveConcreteFieldSchema(resolved, rootSchema)) : null;
 
     if (dateFormat) {

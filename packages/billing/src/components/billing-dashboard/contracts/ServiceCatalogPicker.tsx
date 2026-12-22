@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useRef } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import AsyncSearchableSelect, { SelectOption } from '@alga-psa/ui/components/AsyncSearchableSelect';
 import { getServiceById, searchServiceCatalogForPicker } from '@alga-psa/billing/actions/serviceActions';
 import type { CatalogPickerItem } from '@alga-psa/billing/actions/serviceActions';
@@ -33,6 +33,7 @@ function getCacheKey(params: {
   billing_methods?: BillingMethod[];
   item_kinds?: ItemKind[];
   currency_code?: string;
+  include_images?: boolean;
 }): string {
   return JSON.stringify({
     search: params.search,
@@ -42,6 +43,7 @@ function getCacheKey(params: {
     billing_methods: params.billing_methods?.sort(),
     item_kinds: params.item_kinds?.sort(),
     currency_code: params.currency_code,
+    include_images: params.include_images,
   });
 }
 
@@ -53,6 +55,7 @@ function getCachedOrFetch(params: {
   billing_methods?: BillingMethod[];
   item_kinds?: ItemKind[];
   currency_code?: string;
+  include_images?: boolean;
 }): Promise<{ items: CatalogPickerItem[]; totalCount: number }> {
   const cacheKey = getCacheKey(params);
   const now = Date.now();
@@ -64,7 +67,12 @@ function getCachedOrFetch(params: {
   }
 
   // Create new request and cache it
-  const promise = searchServiceCatalogForPicker(params);
+  // Denied/failed searches degrade to an empty list instead of crashing the picker.
+  const promise = searchServiceCatalogForPicker(params).then((result) =>
+    isActionMessageError(result) || isActionPermissionError(result)
+      ? { items: [], totalCount: 0 }
+      : result
+  );
   requestCache.set(cacheKey, { promise, timestamp: now });
 
   // Clean up old cache entries periodically
@@ -79,6 +87,26 @@ function getCachedOrFetch(params: {
   return promise;
 }
 
+/**
+ * The slot keeps its size while the picture loads, and when it cannot be shown, so the row never moves.
+ * The negative margin keeps the row as tall as one without a picture.
+ */
+function ProductThumbnail({ documentId }: { documentId: string }): React.JSX.Element {
+  const [failed, setFailed] = useState(false);
+  return (
+    <span className="-my-0.5 inline-block h-6 w-6 shrink-0 overflow-hidden rounded">
+      {!failed && (
+        <img
+          src={`/api/documents/${documentId}/thumbnail`}
+          alt=""
+          className="h-full w-full object-cover"
+          onError={() => setFailed(true)}
+        />
+      )}
+    </span>
+  );
+}
+
 interface ServiceCatalogPickerProps {
   value: string;
   selectedLabel?: string;
@@ -90,6 +118,8 @@ interface ServiceCatalogPickerProps {
   isActive?: boolean;
   /** When provided, the picker returns the currency-specific rate from service_prices alongside default_rate. */
   currencyCode?: string;
+  /** Shows the picture of products that have one. */
+  showProductImages?: boolean;
   placeholder?: string;
   label?: string;
   id?: string;
@@ -107,6 +137,7 @@ export function ServiceCatalogPicker({
   itemKinds,
   isActive = true,
   currencyCode,
+  showProductImages = false,
   placeholder,
   label,
   id,
@@ -129,6 +160,7 @@ export function ServiceCatalogPicker({
         billing_methods: billingMethods,
         item_kinds: itemKinds,
         currency_code: currencyCode,
+        ...(showProductImages ? { include_images: true } : {}),
       });
 
       lastItemsByIdRef.current = result.items.reduce<Record<string, ServiceCatalogPickerItem>>((acc, item) => {
@@ -141,6 +173,7 @@ export function ServiceCatalogPicker({
         label: item.item_kind === 'product' && item.sku
           ? `${item.service_name} (${item.sku})`
           : item.service_name,
+        icon: item.image_document_id ? <ProductThumbnail documentId={item.image_document_id} /> : undefined,
         secondaryLabel: item.product_category || undefined,
         badge: item.item_kind === 'product'
           ? {
@@ -155,7 +188,7 @@ export function ServiceCatalogPicker({
 
       return { options, total: result.totalCount };
     },
-    [billingMethods, currencyCode, isActive, itemKinds, t]
+    [billingMethods, currencyCode, isActive, itemKinds, showProductImages, t]
   );
 
   const handleChange = useCallback(

@@ -117,6 +117,31 @@ export interface AmpAssetRecord extends AmpEntityRecordBase {
   purchase_date?: string | null;
 }
 
+/** Source rates and limits travel in extension_json. Contracts always import as drafts. */
+export interface AmpContractRecord extends AmpEntityRecordBase {
+  organization_package_record_id: string;
+  name: string;
+  description?: string | null;
+  status?: string | null;
+  starts_on?: string | null;
+  ends_on?: string | null;
+  billing_frequency?: string | null;
+  currency?: string | null;
+}
+
+export interface AmpTimeEntryRecord extends AmpEntityRecordBase {
+  ticket_package_record_id: string;
+  technician_email?: string | null;
+  technician_external_identifier?: string | null;
+  technician_name?: string | null;
+  starts_at: string;
+  ends_at?: string | null;
+  duration_minutes?: number | null;
+  notes?: string | null;
+  /** Historical source data only. Imported MSP work uses commercial mode with zero billable minutes. */
+  billable?: number | null;
+}
+
 /** Money is integer minor units + ISO 4217 code; a null currency means "tenant currency at apply time". */
 export interface AmpProductRecord extends AmpEntityRecordBase {
   name: string;
@@ -192,6 +217,52 @@ export interface AmpCheckoutRecord extends AmpEntityRecordBase {
   checkout_note?: string | null;
   checkin_note?: string | null;
   is_open?: number | null;
+  /** Source stock location of a `product` checkout (accessory, consumable, component). */
+  stock_location_package_record_id?: string | null;
+}
+
+/**
+ * A software license with its seat count. Product keys are never carried: a
+ * package is plain data, so keys stay in the source system (or are re-entered
+ * through the protected license key field after import).
+ */
+export interface AmpLicenseRecord extends AmpEntityRecordBase {
+  organization_package_record_id?: string | null;
+  name: string;
+  manufacturer?: string | null;
+  vendor_name?: string | null;
+  seats?: number | null;
+  licensed_to_name?: string | null;
+  licensed_to_email?: string | null;
+  purchase_date?: string | null;
+  purchase_cost_minor?: number | null;
+  purchase_cost_currency?: string | null;
+  order_number?: string | null;
+  expiration_date?: string | null;
+  termination_date?: string | null;
+  notes?: string | null;
+  reassignable?: number | null;
+}
+
+/**
+ * A stock location. With an organization it is a client-owned stock location
+ * (a client site); without one it is an MSP-owned warehouse.
+ */
+export interface AmpStockLocationRecord extends AmpEntityRecordBase {
+  organization_package_record_id?: string | null;
+  location_package_record_id?: string | null;
+  name: string;
+}
+
+export const AMP_STOCK_ROLES = ['accessory', 'consumable', 'component'] as const;
+export type AmpStockRole = (typeof AMP_STOCK_ROLES)[number];
+
+/** Opening on-hand stock of one product at one stock location, with the product's checkout role. */
+export interface AmpProductStockRecord extends AmpEntityRecordBase {
+  product_package_record_id: string;
+  stock_location_package_record_id: string;
+  stock_role: AmpStockRole;
+  quantity_on_hand: number;
 }
 
 export interface AmpExternalIdentifierRecord {
@@ -250,11 +321,16 @@ export type AmpEntityRecordMap = Record<AmpWorkspaceEntity, AmpEntityRecordBase 
   tickets: AmpTicketRecord;
   ticket_comments: AmpTicketCommentRecord;
   assets: AmpAssetRecord;
+  contracts: AmpContractRecord;
+  time_entries: AmpTimeEntryRecord;
   products: AmpProductRecord;
   services: AmpServiceRecord;
   catalog_prices: AmpCatalogPriceRecord;
   vendor_products: AmpVendorProductRecord;
   checkouts: AmpCheckoutRecord;
+  licenses: AmpLicenseRecord;
+  stock_locations: AmpStockLocationRecord;
+  product_stock: AmpProductStockRecord;
 }
 
 export type AmpEntityRecord = AmpEntityRecordMap[AmpEntityType];

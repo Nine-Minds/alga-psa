@@ -14,6 +14,7 @@ import type { AmpEntityType } from '@alga-psa/migration-spec';
 export interface MspManagerFeed {
   /** OData entity set name, also the dump file's base name (lowercased). */
   feed: string;
+  optional?: boolean;
   entityType: AmpEntityType;
   /** Source column -> canonical AMP column for `entityType`. */
   mapping: Record<string, string>;
@@ -140,6 +141,28 @@ export const MSPMANAGER_FEEDS: readonly MspManagerFeed[] = [
       CreatedDate: 'created_at',
     },
     dropColumns: ['UserId', 'FromAddress', 'FromDisplay'],
+  },
+  {
+    feed: 'ServiceItems', optional: true, entityType: 'contracts',
+    mapping: {
+      ServiceItemId: 'source_record_id', CustomerId: 'organization_package_record_id',
+      ServiceItemName: 'name', InvoiceDescription: 'description', StartDate: 'starts_on', EndDate: 'ends_on',
+      RenewalPeriodName: 'billing_frequency', Currency: 'currency',
+    },
+    dropColumns: ['IsActive', 'ServiceItemRates'],
+  },
+  {
+    feed: 'ServiceItemRates', optional: true, entityType: 'catalog_prices',
+    mapping: { ServiceItemRateId: 'source_record_id', RateName: 'name', Rate: 'rate_minor', Currency: 'currency' },
+  },
+  {
+    feed: 'TicketTimeEntriesView', optional: true, entityType: 'time_entries',
+    mapping: {
+      TicketTimeEntryId: 'source_record_id', TicketId: 'ticket_package_record_id',
+      UserId: 'technician_external_identifier', StartTime: 'starts_at', EndTime: 'ends_at',
+      Description: 'notes', IsBilled: 'billable',
+    },
+    dropColumns: ['TimeActualHrs', 'TimeActual', 'UserEmailAddress', 'UserFirstName', 'UserLastName'],
   },
 ];
 

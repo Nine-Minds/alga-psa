@@ -14,16 +14,16 @@
 export const XERO_TARGET_KIND_KEY = 'xeroTargetKind';
 
 /** QuickBooks Desktop posts to an account name; many entities share one. */
-const QBD_SHARED_ENTITY_TYPES: ReadonlySet<string> = new Set(['service', 'discount', 'tax_code']);
+const QBD_SHARED_ENTITY_TYPES: ReadonlySet<string> = new Set(['service', 'discount', 'tax_code', 'payment_term']);
 
 /**
  * QuickBooks Online services, products and the automatic discount all export
  * as an ItemRef, so any number of them may route through one item. Tax codes are
  * shared too: a US Automated Sales Tax company has only TAX and NON, so every
- * taxable region maps to TAX. Customers, invoices, payments, payment terms and
- * categories stay exclusive.
+ * taxable region maps to TAX. Payment terms may also share a target.
+ * Customers, invoices, payments and categories stay exclusive.
  */
-const QBO_SHARED_ENTITY_TYPES: ReadonlySet<string> = new Set(['service', 'discount', 'tax_code']);
+const QBO_SHARED_ENTITY_TYPES: ReadonlySet<string> = new Set(['service', 'discount', 'tax_code', 'payment_term']);
 
 export function isSharedMappingTarget(
   integrationType: string,
@@ -33,6 +33,8 @@ export function isSharedMappingTarget(
   switch (integrationType) {
     case 'xero':
       return (targetMetadata?.[XERO_TARGET_KIND_KEY] ?? 'item') === 'account';
+    case 'quickbooks_csv':
+      return algaEntityType === 'payment_term';
     case 'quickbooks_desktop':
       return QBD_SHARED_ENTITY_TYPES.has(algaEntityType);
     case 'quickbooks_online':

@@ -2374,6 +2374,7 @@
       "true",
       "{{field}}: {{from}} → {{to}}",
       "{{from}} → {{to}}",
+      "{{value}} / 5",
       "RMA {{id}}",
       "{{width}} × {{height}} mm",
       " (Standard)",
@@ -2522,6 +2523,7 @@
       "Name:",
       "Navigation",
       "NinjaOne",
+      "NinjaOne Remote",
       "Normal",
       "November",
       "NVMe",
@@ -2589,6 +2591,7 @@
       "SMS",
       "SMTP",
       "smtp.example.com",
+      "mx.example.net",
       "Software",
       "Solo",
       "SSO",
@@ -2651,6 +2654,7 @@
       "Xero CSV",
       "XML",
       "Zoom",
+      "Zoom Phone",
       "{{destination}} in AlgaPSA",
       "| null",
       "×",
@@ -2683,7 +2687,9 @@
       "{{devices}}; {{contacts}}.",
       "Segment",
       "Action1",
-      "Region: {{region}}"
+      "Region: {{region}}",
+      "{{kilobytes}} KB",
+      "SHA-256"
     ],
     "caseInsensitive": [
       "api",

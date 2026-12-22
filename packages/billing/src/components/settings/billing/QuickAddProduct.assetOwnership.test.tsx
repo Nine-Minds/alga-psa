@@ -25,6 +25,7 @@ const mocks = vi.hoisted(() => ({
   getServiceCategories: vi.fn(),
 }));
 
+vi.mock('./ProductDocumentsSection', () => ({ ProductDocumentsSection: () => null }));
 vi.mock('@alga-psa/billing/actions/serviceActions', () => ({
   updateService: (...args: unknown[]) => mocks.updateService(...args),
   createServiceWithPricing: (...args: unknown[]) => mocks.createService(...args),
@@ -65,6 +66,15 @@ vi.mock('@alga-psa/core', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@alga-psa/core')>()),
   CURRENCY_OPTIONS: [{ value: 'USD', label: 'USD' }],
   getCurrencySymbol: () => '$',
+}));
+// S41: QuickAddProduct reads the `asset-checkout` flag (Requestable toggle). Off unless a test turns it on.
+const flagState = vi.hoisted(() => ({ assetCheckout: false }));
+vi.mock('@alga-psa/ui/hooks/useFeatureFlag', () => ({
+  useFeatureFlag: (flag: string) => ({
+    enabled: flag === 'asset-checkout' ? flagState.assetCheckout : false,
+    loading: false,
+    error: null,
+  }),
 }));
 vi.mock('react-hot-toast', () => ({ default: { success: vi.fn(), error: vi.fn() } }));
 vi.mock('@alga-psa/ui/lib/errorHandling', () => ({

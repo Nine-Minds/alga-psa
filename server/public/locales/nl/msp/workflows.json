@@ -143,6 +143,7 @@
     }
   },
   "runDetails": {
+    "invalidInteractionType": "Het geselecteerde interactietype is niet beschikbaar. Kies een ander type.",
     "common": {
       "emptyValue": "—"
     },
@@ -535,7 +536,9 @@
         "renewal": "de beslisdatum voor verlenging van het contract",
         "contractEnd": "de einddatum van het contract",
         "warrantyEnd": "de einddatum van de garantie van het asset",
+        "licenseExpiration": "de vervaldatum van de licentie (of de herinneringsdatum)",
         "maintenanceDue": "de vervaldatum van het onderhoud van het asset",
+        "checkinDue": "de verwachte terugnamedatum van de asset",
         "ticketDueDate": "de vervaldatum van het ticket",
         "ticketStatusAge": "de dag waarop het ticket het aantal dagen in de status bereikt"
       }
@@ -567,8 +570,7 @@
       "exportCsv": "CSV exporteren",
       "exportJson": "JSON exporteren",
       "close": "Sluiten",
-      "viewRunDetails": "Uitvoeringsdetails bekijken",
-      "backToEvents": "Terug naar gebeurtenissen"
+      "viewRunDetails": "Uitvoeringsdetails bekijken"
     },
     "table": {
       "schemaConflict": "catalogus ≠ indiening",
@@ -630,8 +632,7 @@
     },
     "actions": {
       "refresh": "Vernieuwen",
-      "loadMore": "Meer laden",
-      "backToList": "Terug naar dead-letter"
+      "loadMore": "Meer laden"
     },
     "table": {
       "columns": {
@@ -721,7 +722,6 @@
       }
     },
     "toolbar": {
-      "backToList": "Terug naar workflows",
       "newWorkflow": "Nieuwe workflow",
       "saveDraft": "Concept opslaan",
       "saving": "Opslaan...",
@@ -799,7 +799,9 @@
       "dateSourceRenewal": "Beslissingsdatum voor contractverlenging",
       "dateSourceContractEnd": "Einddatum contract",
       "dateSourceWarranty": "Einde garantie asset",
+      "dateSourceLicenseExpiration": "Verlopen van licentie",
       "dateSourceMaintenanceDue": "Onderhoud asset vervallen",
+      "dateSourceCheckinDue": "Terugname van asset vervalt",
       "dateOffset": "Dagen",
       "dateDirection": "Tijdstip",
       "before": "Voor",
@@ -1837,7 +1839,6 @@
   },
   "taskInbox": {
     "title": "Taken-inbox",
-    "backToList": "← Terug naar takenlijst",
     "tabs": {
       "pending": "In behandeling",
       "claimed": "Geclaimd",
@@ -1932,8 +1933,7 @@
   },
   "embeddedTaskInbox": {
     "title": "Mijn taken",
-    "viewAll": "Alles bekijken",
-    "backToTasks": "← Terug naar taken"
+    "viewAll": "Alles bekijken"
   },
   "actionButton": {
     "processing": "Verwerken...",
@@ -2535,8 +2535,7 @@
       "workflows": "Workflows",
       "runs": "Uitvoeringen",
       "currentRunOf": "Uitvoering van {{workflow}}",
-      "currentRun": "Uitvoering {{id}}",
-      "backToWorkflow": "Terug naar workflow"
+      "currentRun": "Uitvoering {{id}}"
     },
     "title": "Workflow-uitvoeringsstudio",
     "communityEdition": {

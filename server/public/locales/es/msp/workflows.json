@@ -143,6 +143,7 @@
     }
   },
   "runDetails": {
+    "invalidInteractionType": "El tipo de interacción seleccionado no está disponible. Elija otro tipo.",
     "common": {
       "emptyValue": "—"
     },
@@ -535,7 +536,9 @@
         "renewal": "la fecha de decisión de renovación del contrato",
         "contractEnd": "la fecha de finalización del contrato",
         "warrantyEnd": "la fecha de fin de garantía del activo",
+        "licenseExpiration": "la fecha de vencimiento de la licencia (o su fecha de recordatorio)",
         "maintenanceDue": "la fecha de vencimiento del mantenimiento del activo",
+        "checkinDue": "la fecha prevista de devolución del activo",
         "ticketDueDate": "la fecha de vencimiento del ticket",
         "ticketStatusAge": "el día en que el ticket alcanza el número de días en el estado"
       }
@@ -567,8 +570,7 @@
       "exportCsv": "Exportar CSV",
       "exportJson": "Exportar JSON",
       "close": "Cerrar",
-      "viewRunDetails": "Ver detalles de la ejecución",
-      "backToEvents": "Volver a eventos"
+      "viewRunDetails": "Ver detalles de la ejecución"
     },
     "table": {
       "schemaConflict": "catálogo ≠ envío",
@@ -630,8 +632,7 @@
     },
     "actions": {
       "refresh": "Actualizar",
-      "loadMore": "Cargar más",
-      "backToList": "Volver a mensajes fallidos"
+      "loadMore": "Cargar más"
     },
     "table": {
       "columns": {
@@ -721,7 +722,6 @@
       }
     },
     "toolbar": {
-      "backToList": "Volver a flujos de trabajo",
       "newWorkflow": "Nuevo flujo de trabajo",
       "saveDraft": "Guardar borrador",
       "saving": "Guardando...",
@@ -799,7 +799,9 @@
       "dateSourceRenewal": "Fecha de decisión de renovación del contrato",
       "dateSourceContractEnd": "Fecha de finalización del contrato",
       "dateSourceWarranty": "Fin de la garantía del activo",
+      "dateSourceLicenseExpiration": "Vencimiento de la licencia",
       "dateSourceMaintenanceDue": "Mantenimiento del activo pendiente",
+      "dateSourceCheckinDue": "Devolución del activo pendiente",
       "dateOffset": "Días",
       "dateDirection": "Momento",
       "before": "Antes",
@@ -1837,7 +1839,6 @@
   },
   "taskInbox": {
     "title": "Bandeja de tareas",
-    "backToList": "← Volver a la lista",
     "tabs": {
       "pending": "Pendiente",
       "claimed": "Reclamado",
@@ -1932,8 +1933,7 @@
   },
   "embeddedTaskInbox": {
     "title": "Mis tareas",
-    "viewAll": "Ver todo",
-    "backToTasks": "← Volver a las tareas"
+    "viewAll": "Ver todo"
   },
   "actionButton": {
     "processing": "Procesando...",
@@ -2535,8 +2535,7 @@
       "workflows": "Flujos de trabajo",
       "runs": "Ejecuciones",
       "currentRunOf": "Ejecución de {{workflow}}",
-      "currentRun": "Ejecución {{id}}",
-      "backToWorkflow": "Volver al flujo de trabajo"
+      "currentRun": "Ejecución {{id}}"
     },
     "title": "Estudio de ejecuciones de flujo de trabajo",
     "communityEdition": {

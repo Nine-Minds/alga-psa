@@ -156,8 +156,6 @@
       "moreActions": "Mais ações",
       "cancel": "Cancelar",
       "previewPdf": "Visualizar PDF",
-      "backToQuotes": "Voltar para cotações",
-      "backToTemplates": "Voltar aos modelos de cotação",
       "convertToSalesOrder": "Converter em pedido de venda",
       "convert": "Converter em…",
       "markAccepted": "Marcar como aceita"
@@ -262,7 +260,8 @@
       "resent": "Cotação reenviada.",
       "sent": "Cotação enviada ao cliente.",
       "submittedForApproval": "Cotação submetida para aprovação interna.",
-      "markedAccepted": "Cotação marcada como aceita."
+      "markedAccepted": "Cotação marcada como aceita.",
+      "imagesLeftOut": "A cotação foi enviada sem imagem para: {{lines}}"
     },
     "readOnlyNotice": "Esta cotação é somente leitura. Para fazer alterações, crie uma nova revisão.",
     "validation": {
@@ -407,7 +406,6 @@
       "openConvertedInvoice": "Abrir fatura convertida",
       "preview": "Visualização",
       "saveAsTemplate": "Salvar como modelo",
-      "back": "Voltar",
       "openConvertedSalesOrder": "Convertido em {{number}}"
     },
     "sections": {
@@ -607,6 +605,11 @@
       "needMoreLocations": "Este cliente possui apenas um local ativo. Adicione um segundo local nas configurações do cliente para ativar a cotação de vários sites.",
       "allLocationsInUse": "Todos os locais ativos deste cliente já têm um grupo nesta cotação.",
       "emptyGroup": "Ainda não há itens para este local."
+    },
+    "image": {
+      "afterSave": "A imagem atual do produto será usada depois de salvar.",
+      "none": "Sem imagem",
+      "useProduct": "Usar a imagem atual do produto"
     }
   },
   "quoteRecipients": {
@@ -714,9 +717,6 @@
   "quoteApproval": {
     "title": "Aprovações de cotação",
     "description": "Revise as cotações que aguardam a aprovação do gerente antes de serem enviadas aos clientes.",
-    "actions": {
-      "backToQuotes": "Voltar para cotações"
-    },
     "settings": {
       "label": "Aprovação necessária antes do envio",
       "enabled": "Os rascunhos de cotações devem ser aprovados antes do envio.",
@@ -797,7 +797,6 @@
   },
   "templateEditor": {
     "actions": {
-      "back": "Voltar para Layouts de cotação",
       "rerun": "Executar novamente",
       "saveLayout": "Salvar layout"
     },
@@ -933,12 +932,18 @@
     "accepted": {
       "emailLink": "Aceito por {{signer}} por link de e-mail, {{date}}",
       "portal": "Aceito por {{signer}} pelo portal do cliente, {{date}}",
-      "mspMarked": "Marcado como aceito pelo MSP em nome do cliente, {{date}}"
+      "mspMarked": "Marcado como aceito pelo MSP em nome do cliente, {{date}}",
+      "external": "Pedido feito por {{signer}} em uma ferramenta de cotação externa, {{date}}"
     },
     "rejected": {
       "emailLink": "Rejeitado por {{signer}} por link de e-mail, {{date}}",
       "portal": "Rejeitado por {{signer}} pelo portal do cliente, {{date}}"
     },
     "title": "({{title}})"
+  },
+  "quoteExternalSource": {
+    "orderedWithNumber": "Pedido feito em {{source}}, nº {{number}}",
+    "ordered": "Pedido feito em {{source}}",
+    "open": "Abrir em {{source}}"
   }
 }

@@ -2,10 +2,11 @@ import type { Knex } from 'knex';
 import { getUserWithRoles, tenantDb } from '@alga-psa/db';
 import { hasPermission } from '@alga-psa/auth/rbac';
 import type { AmpEntityType } from '@alga-psa/migration-spec';
+import { seatSubjects } from '../technicianUserMapping';
 import { MigrationLedger } from './MigrationLedger';
 import { validateTicketBoardConfiguration } from './ticketBoardConfiguration';
 import type { MigrationJobConfiguration, MigrationTargetPolicies, TicketMigrationConfiguration } from '../types';
-import type { AssetTypeField } from '@alga-psa/types';
+import { isMspPrincipalUserType, type AssetTypeField } from '@alga-psa/types';
 import type { ContactCreateActor } from '@alga-psa/shared/models/contactCreateCommand';
 
 /**
@@ -43,13 +44,19 @@ export class ApplierContext {
    * permission may have changed, or the job may have been scheduled by other
    * means. Throws when the actor lacks it.
    */
-  async requirePermission(trx: Knex.Transaction, resource: string, action: string): Promise<void> {
+  async requirePermission(trx: Knex.Transaction, resource: string, action: string) {
     if (this.actor === undefined) {
       this.actor = await getUserWithRoles(this.actorUserId, this.tenant);
     }
-    if (!this.actor || !(await hasPermission(this.actor, resource, action, trx))) {
+    const historyWrite = action === 'create' && (resource === 'billing' || resource === 'time_entry');
+    if (!this.actor || this.actor.is_inactive
+      || (historyWrite && (this.actor.tenant !== this.tenant || !isMspPrincipalUserType(this.actor.user_type)
+        || await seatSubjects(tenantDb(trx, this.tenant)).where({ user_id: this.actorUserId }).first()))
+      || !(await hasPermission(this.actor, resource, action, trx))) {
+      if (historyWrite || resource === 'vendor') throw new Error(`AMP_PERMISSION_DENIED:${resource}:${action}`);
       throw new Error(`Permission denied: ${resource}:${action} is required to apply this import.`);
     }
+    return this.actor;
   }
 
   /**
@@ -140,7 +147,9 @@ export class ApplierContext {
       entityType,
       sourceRecordId: staged.source_record_id,
     });
-    const targetId = mapping?.targetEntityId ?? null;
+    const targetId = mapping && entityType === 'tax_regions'
+      ? (typeof staged.payload === 'string' ? JSON.parse(staged.payload) : staged.payload).code
+      : mapping?.targetEntityId ?? null;
     this.referenceCache.set(cacheKey, targetId);
     return targetId;
   }

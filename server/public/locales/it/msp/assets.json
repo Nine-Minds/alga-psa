@@ -167,7 +167,12 @@
       "model": "Modello",
       "group": "Gruppo",
       "importSource": "Origine importazione",
-      "moreImportSources": "+{{count}} altri"
+      "moreImportSources": "+{{count}} altri",
+      "heldBy": "In carico a",
+      "heldVia": "Contatto effettivo: {{name}}",
+      "due": "Scadenza",
+      "noDueDate": "—",
+      "overdue": "Scaduto"
     },
     "metrics": {
       "totalAssets": {
@@ -232,7 +237,17 @@
         "stale": "Nessun audit negli ultimi 90 giorni"
       },
       "sourceIdPlaceholder": "ID di origine",
-      "sourceIdLabel": "Filtra per ID di origine"
+      "sourceIdLabel": "Filtra per ID di origine",
+      "holderKind": {
+        "any": "Qualsiasi assegnatario"
+      },
+      "overdue": {
+        "any": "Qualsiasi scadenza",
+        "overdue": "Scaduto"
+      },
+      "acceptance": {
+        "any": "Qualsiasi accettazione"
+      }
     },
     "activeFilters": {
       "status": "Stato: {{value}}",
@@ -259,7 +274,9 @@
       "client_name": "nome del cliente",
       "location": "posizione",
       "actions": "azioni",
-      "import_source": "origine importazione"
+      "import_source": "origine importazione",
+      "held_by": "In carico a",
+      "due": "Scadenza"
     },
     "print": {
       "title": "Asset",
@@ -290,7 +307,9 @@
         "assignContact": "Assegna a contatto",
         "addToGroup": "Aggiungi al gruppo",
         "printLabels": "Stampa etichette",
-        "printLabelsLimit": "Puoi stampare al massimo {{max}} etichette alla volta"
+        "printLabelsLimit": "Puoi stampare al massimo {{max}} etichette alla volta",
+        "checkOut": "Assegna in uscita",
+        "checkIn": "Riconsegna"
       },
       "actions": {
         "apply": "Applica",
@@ -299,7 +318,9 @@
         "deleting": "Eliminazione...",
         "updateLocation": "Aggiornamento posizione",
         "updateStatus": "Aggiornamento stato",
-        "assignContact": "Assegnazione"
+        "assignContact": "Assegnazione",
+        "checkOut": "Assegna in uscita",
+        "checkIn": "Riconsegna"
       },
       "deleteDialog": {
         "description": "Elimina {{count}} asset selezionati. Gli asset con dipendenze potrebbero essere ignorati.",
@@ -309,7 +330,9 @@
         "deleteFailed": "Impossibile eliminare gli asset selezionati.",
         "updateLocationFailed": "Impossibile aggiornare le posizioni degli asset selezionati.",
         "updateStatusFailed": "Impossibile aggiornare gli asset selezionati.",
-        "assignFailed": "Impossibile assegnare gli asset selezionati."
+        "assignFailed": "Impossibile assegnare gli asset selezionati.",
+        "checkOutFailed": "Impossibile assegnare gli asset selezionati.",
+        "checkInFailed": "Impossibile riconsegnare gli asset selezionati."
       },
       "locationDialog": {
         "clearLocation": "Rimuovi posizione",
@@ -336,6 +359,15 @@
         "title": "Aggiungi al gruppo",
         "description": "Aggiungi {{count}} asset selezionati a un gruppo di questo cliente oppure creane uno nuovo.",
         "newGroup": "Crea un nuovo gruppo"
+      },
+      "checkInNoneOpen": "Nessuno degli asset selezionati è assegnato.",
+      "checkOutDialog": {
+        "title": "Assegna gli asset selezionati",
+        "summary": "Assegna {{count}} asset selezionato/i a un unico assegnatario."
+      },
+      "checkInDialog": {
+        "title": "Riconsegna gli asset selezionati",
+        "message": "Riconsegna ogni asset selezionato con un'assegnazione aperta ({{count}} selezionati). Gli asset non assegnati vengono saltati."
       }
     }
   },
@@ -425,7 +457,8 @@
       "group": "Gruppo",
       "groupSharedWorkspace": "{{name}} · postazione condivisa",
       "groupBundle": "{{name}} · pacchetto",
-      "importedFrom": "Importato da"
+      "importedFrom": "Importato da",
+      "heldBy": "In carico a"
     },
     "typeDetails": {
       "workstation": "Dettagli della postazione di lavoro",
@@ -483,7 +516,6 @@
   "assetDetailHeader": {
     "title": "Intestazione dei dettagli dell'asset",
     "description": "Intestazione per i dettagli degli asset, comprensiva di identità, badge e azioni di aggiornamento",
-    "backToAssets": "Torna agli asset",
     "assetTag": "Tag asset: {{tag}}",
     "actions": {
       "createTicket": "Crea ticket",
@@ -653,13 +685,16 @@
       "validation": "Correggi i campi evidenziati prima di salvare.",
       "contactsLoadFailed": "Impossibile caricare i contatti di questo cliente",
       "mspDefaultCompanyMissing": "Nessuna azienda predefinita è configurata per la tua organizzazione. Imposta un’azienda predefinita nelle impostazioni prima di salvare un asset di proprietà MSP.",
-      "mspDefaultCompanyLoadFailed": "Impossibile caricare il record della tua azienda predefinita."
+      "mspDefaultCompanyLoadFailed": "Impossibile caricare il record della tua azienda predefinita.",
+      "holderSaveFailed": "Asset salvato, ma il titolare non è stato modificato: {{message}}",
+      "holderSaveFailedCreate": "L'asset {{tag}} è stato creato, ma non è stato possibile assegnarlo: {{message}}"
     },
     "actions": {
       "viewClient": "Visualizza cliente",
       "manageClientLocations": "Gestisci le posizioni dei clienti",
       "saveChanges": "Salva modifiche",
-      "createVendor": "Crea fornitore"
+      "createVendor": "Crea fornitore",
+      "clearHolder": "Rimuovi titolare"
     },
     "alerts": {
       "noLocationsSaved": "Questo cliente non ha ancora alcuna posizione salvata. Utilizza una voce personalizzata o creane una dal record del cliente."
@@ -715,7 +750,9 @@
       "purchaseCost": "Costo di acquisto",
       "orderNumber": "N. ordine",
       "billingProfile": "Profilo di fatturazione",
-      "ownership": "Proprietà"
+      "ownership": "Proprietà",
+      "heldBy": "In carico a",
+      "requestable": "Richiedibile"
     },
     "placeholders": {
       "loadingClients": "Caricamento clienti…",
@@ -771,7 +808,8 @@
     "additionalFields": "Campi aggiuntivi",
     "help": {
       "assignedTo": "Nel portale clienti, le persone con visibilità limitata vedono questo dispositivo solo se è assegnato a loro o a una persona che riporta a loro.",
-      "mspOwnedClient": "Gli asset di proprietà MSP appartengono alla tua azienda ({{companyName}})."
+      "mspOwnedClient": "Gli asset di proprietà MSP appartengono alla tua azienda ({{companyName}}).",
+      "heldBy": "Il salvataggio assegna l'asset a questo titolare. Svuota il campo per registrarne la restituzione."
     },
     "ownership": {
       "client": "Di proprietà del cliente",
@@ -865,7 +903,9 @@
     "connectionTypes": {
       "teamviewer": "TeamViewer",
       "vnc": "VNC",
-      "rdp": "RDP"
+      "rdp": "RDP",
+      "ninjaoneRemote": "NinjaOne Remote",
+      "generic": "Sessione remota"
     },
     "remoteDesktop": "Desktop remoto",
     "remoteShell": "Shell remota",
@@ -897,7 +937,7 @@
       "save": "Salva",
       "label": "Etichetta del pulsante",
       "template": "Modello URL",
-      "ninjaExample": "Esempio di dashboard dispositivo NinjaOne: https://app.ninjarmm.com/#/deviceDashboard/{asset.rmm_device_id}/overview. Sostituisci l’host con la tua regione NinjaOne: app, eu, ca, oc o us2 .ninjarmm.com.",
+      "ninjaExample": "Esempio di dashboard dispositivo NinjaOne: https://app.ninjarmm.com/#/deviceDashboard/{asset.rmm_device_id}/overview. Sostituisci app nell’host con la tua regione NinjaOne: app, eu, ca, oc o us2.",
       "tokens": "Usa {asset.name}, {asset.asset_tag}, {asset.serial_number}, {asset.rmm_device_id}, {asset.rmm_provider}, {asset.rmm_organization_id}, {client.name} e {field.<key>} con le chiavi dei campi personalizzati definite in Impostazioni → Asset → Tipi di asset.",
       "errors": {
         "load": "Impossibile caricare i collegamenti di accesso remoto.",
@@ -1075,7 +1115,8 @@
     },
     "errors": {
       "fetchClientsFailed": "Impossibile recuperare i client",
-      "createFailed": "Impossibile creare l'asset"
+      "createFailed": "Impossibile creare l'asset",
+      "holderCheckoutFailed": "L'asset è stato creato, ma non è stato possibile assegnarlo: {{message}}"
     },
     "validation": {
       "client": "Cliente",
@@ -2057,7 +2098,8 @@
       "updateAssets": "Permesso negato: impossibile aggiornare gli asset",
       "readUsers": "Autorizzazione negata: impossibile leggere gli utenti",
       "readContacts": "Autorizzazione negata: impossibile leggere i contatti",
-      "readClients": "Autorizzazione negata: impossibile leggere i clienti"
+      "readClients": "Autorizzazione negata: impossibile leggere i clienti",
+      "readCheckouts": "Autorizzazione negata: impossibile leggere le assegnazioni"
     },
     "asset": {
       "tagAlreadyExists": "Questa etichetta del bene è già in uso o riservata. Scansionala per trovare il bene esistente oppure inserisci un’altra etichetta.",
@@ -2459,7 +2501,8 @@
       "expected": "Previsti",
       "present": "Presenti",
       "missing": "Mancanti",
-      "unexpected": "Non previsti"
+      "unexpected": "Non previsti",
+      "portalShared": "Condiviso"
     },
     "filters": {
       "client": "Cliente",
@@ -2542,6 +2585,15 @@
       "createTicket": "Crea ticket",
       "ticketTitle": "Mancante durante l’audit di sede: {{asset}}",
       "ticketDescription": "Non trovato durante l’audit di sede avviato il {{date}}."
+    },
+    "portalShare": {
+      "shared": "Condiviso nel portale",
+      "listShared": "Sì",
+      "share": "Condividi con il portale clienti",
+      "unshare": "Non condividere più con il cliente",
+      "label": "Portale clienti",
+      "sharedOn": "Condiviso il {{date}}",
+      "notShared": "Non condiviso"
     }
   },
   "scanLookup": {
@@ -2556,8 +2608,7 @@
   },
   "fullIntake": {
     "title": "Aggiungi asset",
-    "description": "Scegli un numero del tenant o mantieni un tag già stampato.",
-    "back": "Torna agli asset"
+    "description": "Scegli un numero del tenant o mantieni un tag già stampato."
   },
   "labelFirstIntake": {
     "start": "Acquisizione con etichetta preliminare",
@@ -2577,7 +2628,8 @@
       "user": "Utente",
       "location": "Sede",
       "asset": "Asset",
-      "client": "Cliente"
+      "client": "Cliente",
+      "internal": "Interno"
     },
     "acceptance": {
       "pending": "Accettazione in attesa",
@@ -2604,7 +2656,9 @@
       "transfer": "Trasferisci"
     },
     "badges": {
-      "overdue": "Scaduto"
+      "overdue": "Scaduto",
+      "requested": "Richiesto",
+      "rejected": "Rifiutata"
     },
     "states": {
       "open": "Aperto"
@@ -2612,7 +2666,22 @@
     "holderRow": {
       "heldBy": "In uso a",
       "available": "Disponibile",
-      "dueDate": "Scadenza {{date}}"
+      "dueDate": "Scadenza {{date}}",
+      "editDueDate": "Modifica la data di restituzione prevista",
+      "editDueDateShort": "Modifica",
+      "setDueDate": "Imposta scadenza"
+    },
+    "editExpectedCheckin": {
+      "title": "Modifica restituzione prevista",
+      "dateLabel": "Data di restituzione prevista",
+      "heldBy": "In possesso di:",
+      "submit": "Salva",
+      "submitting": "Salvataggio...",
+      "success": "Data di restituzione prevista aggiornata",
+      "errors": {
+        "dateRequired": "Scegli una data di restituzione prevista.",
+        "failed": "Impossibile aggiornare la data di restituzione prevista."
+      }
     },
     "checkOut": {
       "title": "Assegna asset in uscita",
@@ -2622,6 +2691,7 @@
       "submit": "Assegna in uscita",
       "submitting": "Assegnazione in corso...",
       "success": "Asset assegnato in uscita",
+      "requested": "Assegnazione richiesta – in attesa di approvazione",
       "emptyAssets": "Nessun altro asset disponibile per questo cliente",
       "placeholders": {
         "selectUser": "Seleziona un utente",
@@ -2642,7 +2712,9 @@
       "transferSubmit": "Trasferisci",
       "transferring": "Trasferimento in corso...",
       "transferSuccess": "Asset trasferito",
-      "clientOwnedClientHint": "Gli asset di proprietà del cliente possono essere assegnati solo al proprio cliente."
+      "clientOwnedClientHint": "Gli asset di proprietà del cliente possono essere assegnati solo al proprio cliente.",
+      "emailHolderLabel": "Invia un'e-mail al detentore",
+      "checkOutToOwnClient": "Assegna a {{client}}"
     },
     "checkIn": {
       "title": "Riconsegna asset",
@@ -2659,7 +2731,8 @@
       },
       "errors": {
         "failed": "Impossibile riconsegnare l’asset."
-      }
+      },
+      "emailHolderLabel": "Invia un'e-mail al detentore"
     },
     "panel": {
       "title": "Assegnazioni",
@@ -2677,6 +2750,51 @@
         "checkedIn": "Riconsegnato",
         "details": "Dettagli"
       }
+    },
+    "internal": {
+      "usersGroup": "Utenti MSP",
+      "contactsGroup": "Contatti aziendali",
+      "placeholder": "Seleziona un utente MSP o un contatto aziendale",
+      "search": "Cerca persone...",
+      "empty": "Nessuna persona interna trovata"
+    },
+    "requests": {
+      "pendingApproval": "Richiesto, in attesa di approvazione",
+      "requestedBy": "Richiesto da {{name}}",
+      "approve": "Approva",
+      "reject": "Rifiuta",
+      "approveSuccess": "Uscita approvata",
+      "approveFailed": "Impossibile approvare l’uscita.",
+      "rejectTitle": "Rifiuta richiesta di uscita",
+      "rejectNoteLabel": "Motivo del rifiuto",
+      "rejectNoteRequired": "Inserisci un motivo per rifiutare questa richiesta.",
+      "rejectConfirm": "Rifiuta richiesta",
+      "rejectSuccess": "Richiesta rifiutata",
+      "rejectFailed": "Impossibile rifiutare la richiesta.",
+      "requestCheckin": "Richiedi la restituzione",
+      "checkinRequestSuccess": "Restituzione richiesta",
+      "checkinRequestFailed": "Impossibile richiedere la restituzione.",
+      "checkinPending": "Restituzione richiesta, in attesa di un approvatore",
+      "checkinRequestedBy": "Restituzione richiesta da {{name}}",
+      "rejectionReason": "Motivo: {{note}}"
+    },
+    "acceptanceControls": {
+      "requiresAcceptanceLabel": "Accettazione richiesta",
+      "requiresAcceptanceHint": "Al detentore viene chiesto di accettare l'accordo di assegnazione.",
+      "resend": "Reinvia",
+      "resendEmailed": "Nuovo link di accettazione inviato via e-mail al titolare",
+      "resendIssuedOnly": "Nuovo link di accettazione emesso, ma non inviato via e-mail",
+      "resendFailed": "Impossibile reinviare la richiesta di accettazione.",
+      "markAccepted": "Segna come accettato",
+      "markAcceptedTitle": "Segna l'assegnazione come accettata",
+      "markAcceptedDescription": "Registra che {{name}} ha accettato questa assegnazione al di fuori dell'app. Il tuo nome e la nota vengono salvati con la decisione.",
+      "noteLabel": "Nota",
+      "notePlaceholder": "Come ha accettato il detentore? Ad esempio, a voce in loco.",
+      "noteRequired": "Inserisci una nota che spieghi come ha accettato il detentore.",
+      "markAcceptedSubmit": "Segna come accettato",
+      "markAcceptedSubmitting": "Salvataggio...",
+      "markAcceptedSuccess": "Assegnazione segnata come accettata",
+      "markAcceptedFailed": "Impossibile segnare l'assegnazione come accettata."
     }
   },
   "holderEquipment": {
@@ -2710,7 +2828,6 @@
     "sheet": {
       "title": "Dotazione in uso — {{name}}",
       "fallbackTitle": "Dotazione in uso",
-      "back": "Indietro",
       "previewCaption": "Riepilogo stampabile della dotazione in uso",
       "direct": "Diretta",
       "holderKinds": {
@@ -2753,13 +2870,13 @@
         "accessories": "Nessun accessorio attualmente in uso.",
         "components": "Nessun componente installato negli asset in uso."
       }
-    }
+    },
+    "heldBy": "In carico a"
   },
   "licenses": {
     "title": "Licenze",
     "mspInternal": "Interna MSP",
     "loading": "Caricamento della licenza...",
-    "backToList": "Tutte le licenze",
     "search": "Cerca licenze",
     "empty": "Nessuna licenza trovata.",
     "noExpiry": "Nessuna scadenza",
@@ -2891,5 +3008,151 @@
       "checkedOut": "Assegnata il {{date}}",
       "expectedCheckin": "da riconsegnare il {{date}}"
     }
+  },
+  "acceptance": {
+    "public": {
+      "title": "Accettazione dell'attrezzatura",
+      "intro": "Verifichi gli elementi qui sotto e l'accordo, quindi accetti o rifiuti.",
+      "heldBy": "Consegnato a",
+      "items": "Elementi",
+      "tag": "Etichetta",
+      "agreement": "Accordo",
+      "version": "Versione",
+      "signerName": "Digiti il suo nome completo per accettare",
+      "accept": "Accetta",
+      "decline": "Rifiuta",
+      "declineComment": "Motivo del rifiuto",
+      "confirmDecline": "Invia rifiuto",
+      "cancel": "Indietro",
+      "nameRequired": "Inserisca il suo nome per accettare.",
+      "commentRequired": "Inserisca un motivo per il rifiuto.",
+      "error": "Qualcosa è andato storto. Riprovi.",
+      "acceptedTitle": "Grazie, accettato",
+      "acceptedBody": "La sua accettazione è stata registrata. Può chiudere questa pagina.",
+      "declinedTitle": "La sua risposta è stata inviata",
+      "declinedBody": "Ha rifiutato. Il mittente è stato avvisato.",
+      "changed": "L'accordo è cambiato. Ricarichi questa pagina.",
+      "outcome": {
+        "invalid": {
+          "title": "Questo link non è disponibile",
+          "body": "Il link potrebbe essere stato digitato male o non essere più attivo."
+        },
+        "expired": {
+          "title": "Questo link è scaduto",
+          "body": "Per sicurezza, i link di accettazione smettono di funzionare dopo un po'. Chieda un nuovo link al mittente."
+        },
+        "revoked": {
+          "title": "Questo link è stato sostituito",
+          "body": "È stato inviato un link più recente. Usi il link nell'ultima e-mail."
+        },
+        "used": {
+          "title": "Questo link è già stato utilizzato",
+          "body": "Per questo link è già stata registrata una risposta."
+        },
+        "decided": {
+          "title": "Risposta già data",
+          "body": "Una risposta è già stata registrata e non può più essere modificata da questo link."
+        },
+        "rate_limited": {
+          "title": "Troppi tentativi",
+          "body": "Attenda qualche minuto e riprovi."
+        },
+        "help": "Serve aiuto? Risponda all'e-mail in cui ha ricevuto questo link."
+      }
+    }
+  },
+  "assetCustodyHistory": {
+    "title": "Catena di custodia",
+    "empty": "Nessuna attività di custodia registrata per questo asset.",
+    "loadError": "Impossibile caricare la catena di custodia.",
+    "showAll": "Mostra tutto ({{count}})",
+    "showLess": "Mostra meno",
+    "holder": "Detentore: {{name}}",
+    "location": "Posizione: {{name}}",
+    "ticket": "Ticket {{number}}",
+    "by": "Da {{name}}",
+    "sources": {
+      "approval": "Approvazione",
+      "checkout": "Consegna in uso",
+      "acceptance": "Accettazione",
+      "receiving": "Ricezione",
+      "custody": "Custodia",
+      "delivery": "Consegna",
+      "staging": "Predisposizione"
+    },
+    "kinds": {
+      "checkout_requested": "Uscita richiesta",
+      "checkout_approved": "Uscita approvata",
+      "checkout_rejected": "Uscita rifiutata",
+      "checked_out": "Dato in uso",
+      "checked_in": "Restituito",
+      "checkin_requested": "Restituzione richiesta",
+      "acceptance_requested": "Accettazione richiesta",
+      "acceptance_accepted": "Accettazione confermata",
+      "acceptance_declined": "Accettazione rifiutata",
+      "acceptance_cancelled": "Richiesta di accettazione annullata",
+      "received": "Ricevuto in custodia",
+      "custody_opened": "Custodia aperta",
+      "custody_closed": "Custodia chiusa",
+      "custody_moved": "Spostato",
+      "custody_handed_off": "Passato di mano",
+      "custody_shipped": "Spedito",
+      "custody_returned": "Restituito",
+      "delivered": "Consegnato",
+      "deployed": "Distribuito",
+      "staging_reserved": "Riservato per la predisposizione del progetto",
+      "staging_staged": "Predisposto",
+      "staging_installed": "Installato dalla predisposizione",
+      "staging_released": "Rilasciato dalla predisposizione"
+    }
+  },
+  "checkoutLedger": {
+    "title": "Assegnazioni",
+    "description": "Tutte le assegnazioni di asset, licenze e scorte: chi detiene cosa, quando è prevista la riconsegna e se è stata accettata.",
+    "filters": {
+      "itemKind": "Tipo di articolo",
+      "holderKind": "Tipo di assegnatario",
+      "client": "Cliente",
+      "status": "Stato",
+      "acceptance": "Accettazione",
+      "from": "Assegnato dal",
+      "to": "Assegnato fino al",
+      "clear": "Cancella filtri",
+      "allItemKinds": "Tutti i tipi di articolo",
+      "allHolderKinds": "Tutti i tipi di assegnatario",
+      "allClients": "Tutti i clienti",
+      "allStatuses": "Tutti gli stati",
+      "allAcceptance": "Tutti gli stati di accettazione"
+    },
+    "itemKinds": {
+      "asset": "Asset",
+      "license": "Licenza",
+      "product": "Prodotto"
+    },
+    "statuses": {
+      "open": "Aperto",
+      "overdue": "Scaduto",
+      "closed": "Chiuso"
+    },
+    "columns": {
+      "item": "Articolo",
+      "holder": "Assegnatario",
+      "client": "Cliente",
+      "checkedOut": "Assegnato",
+      "due": "Scadenza",
+      "checkedIn": "Riconsegnato",
+      "acceptance": "Accettazione",
+      "source": "Origine",
+      "note": "Nota",
+      "quantity": "Quantità",
+      "checkedOutBy": "Assegnato da"
+    },
+    "quantity": "× {{quantity}}",
+    "empty": "Non è ancora stata registrata alcuna assegnazione.",
+    "emptyFiltered": "Nessuna assegnazione corrisponde a questi filtri.",
+    "loading": "Caricamento delle assegnazioni…",
+    "loadError": "Impossibile caricare il registro delle assegnazioni.",
+    "exportFailed": "Impossibile esportare il registro delle assegnazioni.",
+    "exportTruncated": "Sono state esportate solo le prime {{cap}} assegnazioni su {{total}}. Restringi i filtri per esportare le altre."
   }
 }

@@ -14,7 +14,6 @@ import {
   Trash2,
   RefreshCw,
   Power,
-  ArrowLeft
 } from 'lucide-react';
 import { Button } from '@alga-psa/ui/components/Button';
 import { PrintButton } from '@alga-psa/ui/components/PrintButton';
@@ -171,14 +170,7 @@ export const AssetDetailHeader: React.FC<AssetDetailHeaderProps> = ({
     <>
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 p-4 bg-white border-b border-gray-200">
         <div className="flex items-center gap-4">
-          <BackNav href="/msp/assets">
-            <div className="flex items-center gap-2">
-              <ArrowLeft size={16} />
-              <span className="hidden sm:inline">
-                {t('assetDetailHeader.backToAssets', { defaultValue: 'Back to Assets' })}
-              </span>
-            </div>
-          </BackNav>
+          <BackNav href="/msp/assets" backTo="assets" />
           <div className="h-10 w-px bg-gray-200 mx-2 hidden md:block" />
           <Icon className="h-10 w-10 text-gray-700" />
           <div>

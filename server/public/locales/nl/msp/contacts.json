@@ -39,6 +39,9 @@
     "addContact": "+ Contact toevoegen",
     "actions": "Acties",
     "searchPlaceholder": "Zoek contacten, notities en interacties",
+    "clientFilter": {
+      "placeholder": "Alle klanten"
+    },
     "resetFilters": "Opnieuw instellen",
     "loadFailed": "Contacten konden niet worden geladen.",
     "unknownClient": "Onbekende klant",
@@ -95,7 +98,6 @@
   "contactDetails": {
     "title": "Contactdetails",
     "description": "Detailweergave van contact met tabbladen, inline bewerken, portaaltoegang, tags en notities",
-    "backToContacts": "Terug naar contacten",
     "inactiveBadge": "inactief",
     "actions": {
       "goToContact": "Ga naar contact",

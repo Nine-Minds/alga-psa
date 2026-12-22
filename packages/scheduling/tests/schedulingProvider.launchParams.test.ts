@@ -31,15 +31,19 @@ vi.mock('../src/actions/timeEntryActions', () => ({
 }));
 
 import { SchedulingProviderWithCallbacks } from '../src/providers/SchedulingProviderWithCallbacks';
+import { TimeEntryModeProvider } from '../src/context/TimeEntryModeContext';
 
-function captureCallbacks(): ReturnType<typeof useSchedulingCallbacks> {
+function captureCallbacks(mode: 'commercial' | 'operational' = 'commercial'): ReturnType<typeof useSchedulingCallbacks> {
   let captured!: ReturnType<typeof useSchedulingCallbacks>;
   const Probe = () => {
     captured = useSchedulingCallbacks();
     return null;
   };
   renderToStaticMarkup(
-    React.createElement(SchedulingProviderWithCallbacks, null, React.createElement(Probe)),
+    React.createElement(TimeEntryModeProvider, {
+      mode,
+      children: React.createElement(SchedulingProviderWithCallbacks, null, React.createElement(Probe)),
+    }),
   );
   return captured;
 }
@@ -50,6 +54,11 @@ beforeEach(() => {
 });
 
 describe('SchedulingProviderWithCallbacks launch wiring', () => {
+  it('offers comment time fields to commercial viewers only', () => {
+    expect(captureCallbacks().renderCommentTimeLog).toBeTypeOf('function');
+    expect(captureCallbacks('operational').renderCommentTimeLog).toBeNull();
+  });
+
   it('passes the launch params through to the launcher', async () => {
     const callbacks = captureCallbacks();
     const openDrawer = () => {};

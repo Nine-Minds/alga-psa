@@ -135,8 +135,7 @@
   },
   "editor": {
     "header": {
-      "untitled": "Artikel ohne Titel",
-      "back": "Zurück"
+      "untitled": "Artikel ohne Titel"
     },
     "actions": {
       "submitForReview": "Zur Überprüfung einreichen",

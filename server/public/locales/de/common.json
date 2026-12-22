@@ -551,6 +551,8 @@
     "totalItems": "{{count}} {{itemLabel}} insgesamt",
     "totalRecordsInline": "({{count}} Gesamteinträge)",
     "pageOf": "Seite {{current}} von {{total}}",
+    "pageNumber": "Seite {{current}}",
+    "totalCountIncomplete": "Gesamtzahl unvollständig",
     "itemsLabel_one": "Eintrag",
     "itemsLabel_other": "Einträge",
     "itemsLabel_few": "Einträge",
@@ -877,6 +879,12 @@
       "message": "Möchten Sie wirklich abbrechen? Alle ungespeicherten Änderungen gehen verloren.",
       "confirm": "Änderungen verwerfen",
       "cancel": "Weiter bearbeiten"
+    },
+    "productImage": {
+      "current": "Produktbild",
+      "deleteMessage": "Möchten Sie \"{{name}}\" wirklich löschen? Dieser Vorgang kann nicht rückgängig gemacht werden. Angebote, die dieses Bild bereits verwenden, zeigen es weiterhin an.",
+      "use": "Als Produktbild verwenden",
+      "setFailed": "Das Produktbild konnte nicht festgelegt werden"
     }
   },
   "fields": {
@@ -1951,12 +1959,16 @@
   },
   "callLink": {
     "teamsCall": "In Microsoft Teams anrufen",
+    "zoomPhoneCall": "Über Zoom Phone anrufen",
     "threecxCall": "Über 3CX anrufen",
     "threecxDialing": "Wählvorgang von Ihrer 3CX-Nebenstelle",
     "threecxFailed": "Die PBX konnte den Anruf nicht aufbauen",
     "yeastarCall": "Über Yeastar anrufen",
     "yeastarDialing": "Wählvorgang von Ihrer Yeastar-Nebenstelle",
-    "yeastarFailed": "Die PBX konnte den Anruf nicht aufbauen"
+    "yeastarFailed": "Die PBX konnte den Anruf nicht aufbauen",
+    "callMenu": "Diese Nummer anrufen",
+    "notFiled": "Dieser Anruf wird dem Ticket nicht hinzugefügt",
+    "notFiledOtherClient": "Die Nummer gehört zu einem anderen Kunden."
   },
   "unsavedChangesGuard": {
     "title": "Nicht gespeicherte Änderungen verwerfen?",
@@ -2025,7 +2037,17 @@
       "visibilityLabel": "Wer sie sehen kann",
       "privateHint": "Nur Sie können diese Ansicht sehen.",
       "sharedHint": "Alle, die diese Liste öffnen können, können sie sehen und anwenden.",
-      "sharedDisabledHint": "Sie haben keine Berechtigung, Ansichten zu teilen."
+      "sharedDisabledHint": "Sie haben keine Berechtigung, Ansichten zu teilen.",
+      "keepsTitle": "Diese Ansicht speichert",
+      "keeps": {
+        "filters": "Filter",
+        "sort": "Sortierreihenfolge",
+        "pageSize": "Seitengröße",
+        "columnWidths": "Spaltenbreiten",
+        "columns": "Angezeigte Spalten und ihre Reihenfolge",
+        "density": "Zeilendichte"
+      },
+      "searchNotSaved": "Ihre Suche „{{search}}“ wird nicht gespeichert. Ansichten speichern nie den Suchtext; verwenden Sie einen Filter, um diese Eingrenzung beizubehalten."
     },
     "deleteDialog": {
       "title": "Ansicht löschen",
@@ -2055,7 +2077,8 @@
       "deleteFailed": "Die Ansicht konnte nicht gelöscht werden.",
       "defaultFailed": "Ihre Standardansicht konnte nicht geändert werden.",
       "copyFailed": "Der Link konnte nicht kopiert werden."
-    }
+    },
+    "searchNotSavedNote": "Ansichten speichern Ihren Suchtext nicht."
   },
   "unitOfMeasure": {
     "labels": {
@@ -2354,5 +2377,71 @@
       "enter": "Fokusmodus",
       "exit": "Fokusmodus beenden"
     }
+  },
+  "backTo": {
+    "previous": "Zurück",
+    "tickets": "Zurück zu den Tickets",
+    "cannedResponses": "Zurück zu den Textbausteinen",
+    "ticketTemplates": "Zurück zu den Ticket-Vorlagen",
+    "recurringTickets": "Zurück zu den wiederkehrenden Tickets",
+    "customerTickets": "Zurück zu den Kundentickets",
+    "boards": "Zurück zu den Boards",
+    "clients": "Zurück zu den Kunden",
+    "contacts": "Zurück zu den Kontakten",
+    "assets": "Zurück zu den Vermögenswerten",
+    "siteAudits": "Zurück zu den Standortinventuren",
+    "licenses": "Zurück zu den Lizenzen",
+    "projects": "Zurück zu den Projekten",
+    "project": "Zurück zum Projekt",
+    "sharedTasks": "Zurück zu den geteilten Aufgaben",
+    "projectTemplates": "Zurück zu den Projektvorlagen",
+    "contracts": "Zurück zu den Verträgen",
+    "contractTemplates": "Zurück zu den Vertragsvorlagen",
+    "contractLinePresets": "Zurück zu den Voreinstellungen für Vertragszeilen",
+    "invoiceLayouts": "Zurück zu den Rechnungslayouts",
+    "quoteLayouts": "Zurück zu den Angebotslayouts",
+    "salesOrderLayouts": "Zurück zu den Verkaufsauftragslayouts",
+    "packingSlipLayouts": "Zurück zu den Lieferscheinlayouts",
+    "pickListLayouts": "Zurück zu den Kommissionierlistenlayouts",
+    "workTagLayouts": "Zurück zu den Arbeitsetikettenlayouts",
+    "rmaReturnSlipLayouts": "Zurück zu den RMA-Rücksendescheinlayouts",
+    "packingManifestLayouts": "Zurück zu den Packlistenlayouts",
+    "documentLayouts": "Zurück zu den Dokumentlayouts",
+    "quotes": "Zurück zu den Angeboten",
+    "portalQuotes": "Zurück zu den Angeboten",
+    "quoteTemplates": "Zurück zu den Angebotsvorlagen",
+    "quoteApprovals": "Zurück zu den Angebotsfreigaben",
+    "taxRates": "Zurück zu den Steuersätzen",
+    "quickBooksSettings": "Zurück zu den QuickBooks-Einstellungen",
+    "serviceRequests": "Zurück zu den Serviceanfragen",
+    "myRequests": "Zurück zu Meine Anfragen",
+    "knowledgeBase": "Zurück zur Wissensdatenbank",
+    "articles": "Zurück zu den Artikeln",
+    "appointments": "Zurück zu den Terminen",
+    "appointmentRequests": "Zurück zu den Terminanfragen",
+    "timeEntry": "Zurück zur Zeiterfassung",
+    "opportunities": "Zurück zu den Verkaufschancen",
+    "opportunity": "Zurück zur Verkaufschance",
+    "notification": "Zurück zur Benachrichtigung",
+    "dashboard": "Zurück zum Dashboard",
+    "integrations": "Zurück zu den Integrationen",
+    "rmmIntegrations": "Zurück zu den RMM-Integrationen",
+    "emailSettings": "Zurück zu den E-Mail-Einstellungen",
+    "extensions": "Zurück zu den Erweiterungen",
+    "extension": "Zurück zur Erweiterung",
+    "credentials": "Zurück zu den Passwörtern",
+    "authorizationBundles": "Zurück zu den Autorisierungspaketen",
+    "slaPolicies": "Zurück zu den SLA-Richtlinien",
+    "webhooks": "Zurück zu den Webhooks",
+    "inboundWebhooks": "Zurück zu den eingehenden Webhooks",
+    "migrations": "Zurück zu den Migrationen",
+    "exports": "Zurück zu den Exporten",
+    "coManaged": "Zurück zur gemeinsam verwalteten IT",
+    "archives": "Zurück zu den Archiven",
+    "workflows": "Zurück zu den Workflows",
+    "workflow": "Zurück zum Workflow",
+    "workflowEvents": "Zurück zu den Ereignissen",
+    "deadLetter": "Zurück zur Dead-Letter-Liste",
+    "tasks": "Zurück zu den Aufgaben"
   }
 }

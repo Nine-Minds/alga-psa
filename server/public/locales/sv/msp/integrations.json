@@ -1214,7 +1214,6 @@
         "title": "Konfigurera Microsoft Entra"
       },
       "summary": {
-        "backToIntegrations": "Tillbaka till integrationer",
         "description": "Identifiera de klientorganisationer du hanterar, mappa dem till kunder och håll kontakterna synkroniserade.",
         "open": "Öppna",
         "title": "Microsoft Entra"
@@ -2833,6 +2832,32 @@
           },
           "noData": "Inga efterlevnadsdata tillgängliga",
           "summaryError": "Det gick inte att läsa in efterlevnadssammanfattningen",
+          "sync": {
+            "details": "Detaljer",
+            "endedWithoutResult": "Synkroniseringen avslutades utan att rapportera ett resultat.",
+            "failed": {
+              "patches": "Patchsynkroniseringen misslyckades: {{reason}}",
+              "software": "Programvarusynkroniseringen misslyckades: {{reason}}"
+            },
+            "failedCount": "Enheter med fel: {{value}}",
+            "partial": {
+              "patches": "Patchstatus synkroniserad med fel",
+              "software": "Programvaruinventering synkroniserad med fel"
+            },
+            "progress": "{{done}} / {{total}} enheter",
+            "retry": "Försök igen",
+            "running": {
+              "patches": "Synkroniserar patchstatus…",
+              "software": "Synkroniserar programvaruinventering…"
+            },
+            "startFailed": "Synkroniseringen kunde inte startas.",
+            "succeeded": {
+              "patches": "Patchstatus synkroniserad",
+              "software": "Programvaruinventering synkroniserad"
+            },
+            "truncated": "Visar de första {{shown}} av {{total}} felen",
+            "updated": "Enheter uppdaterade: {{value}}"
+          },
           "title": "Enhetsparkens efterlevnad"
         }
       },
@@ -2842,7 +2867,6 @@
         "configure": "Konfigurera integration",
         "selected": "{{title}} har valts",
         "title": "RMM-integrationer",
-        "backToList": "Alla RMM-integrationer",
         "loadingProvider": "Läser in integrationsinställningar för {{title}}…",
         "status": {
           "connected": "Ansluten",
@@ -4857,6 +4881,28 @@
           "prerequisite": "Konfigurera Microsoft Teams-integrationen först – Teams Phone återanvänder dess Microsoft-profil.",
           "label": "Teams Phone"
         },
+        "zoomPhone": {
+          "label": "Zoom Phone",
+          "description": "Logga Zoom Phone-samtal, identifiera uppringare och skapa ärenden från röstmeddelanden.",
+          "accountId": "Konto-ID",
+          "clientId": "Klient-ID",
+          "clientSecret": "Klienthemlighet",
+          "webhookSecret": "Hemlig webhook-token",
+          "eventUrl": "URL för händelseaviseringar",
+          "copy": "Kopiera",
+          "copied": "URL:en har kopierats",
+          "scopes": "Obligatoriska behörighetsomfång",
+          "test": "Testa",
+          "connect": "Anslut",
+          "disconnect": "Koppla från",
+          "passed": "Ansluten till Zoom Phone.",
+          "voicemail": "Skapa ärenden för matchade röstmeddelanden",
+          "badCredentials": "Kontrollera konto-ID, klient-ID och hemligheter.",
+          "missingScopes": "Bevilja de behörighetsomfång som krävs för Zoom Phone.",
+          "requestFailed": "Begäran misslyckades. Försök igen.",
+          "permission": "Du behöver behörighet att hantera systeminställningar.",
+          "heading": "Zoom Phone · OAuth mellan servrar"
+        },
         "threecx": {
           "label": "3CX",
           "description": "Registrera 3CX-samtal som interaktioner och identifiera uppringare i 3CX-klienten via CRM-mallen.",
@@ -5003,11 +5049,25 @@
         "resolved": "Löst"
       },
       "callsPanel": {
-        "title": "Samtal"
+        "title": "Samtal",
+        "errors": {
+          "chooseClient": "Kontakten är inte kopplad till någon kund. Välj en kund i stället.",
+          "assignToLink": "Tilldela samtalet till en kund innan du länkar ett ärende.",
+          "ticketClient": "Välj ett ärende för samma kund som samtalet.",
+          "actionDenied": "Du har inte behörighet att utföra den här åtgärden.",
+          "changed": "Posten är inte längre tillgänglig. Uppdatera listan och försök igen.",
+          "partyMismatch": "Kunden eller kontakten i interaktionen stämmer inte med samtalet. Rätta interaktionen och försök igen.",
+          "alreadyLinked": "Samtalets interaktion är redan kopplad till ett ärende.",
+          "failed": "Begäran misslyckades. Försök igen.",
+          "permission": "Du har inte behörighet att skapa ärenden.",
+          "assign": "Koppla samtalet till en kund innan du skapar ett ärende.",
+          "board": "Ange en standardtavla och en öppen status för ärenden.",
+          "priority": "Ange en standardprioritet för standardtavlan."
+        }
       },
       "recentCalls": {
         "title": "Senaste samtal",
-        "description": "Registreras efter varje avslutat samtal – Microsoft Graph publicerar samtalsposter i efterhand, så detta är historik och inte ett realtidsflöde.",
+        "description": "Samtal visas här när de har avslutats.",
         "empty": "Inga samtal har registrerats ännu.",
         "createTicket": "Skapa ärende",
         "openTicket": "Öppna ärende",
@@ -5019,6 +5079,7 @@
         "title": "Samtal som behöver kopplas",
         "description": "Nummer som vi inte kunde matcha och nummer som delas av flera kontakter. När du kopplar ett samtal placeras det på rätt tidslinje.",
         "empty": "Alla registrerade samtal har kopplats.",
+        "restricted": "Du har inte behörighet att visa samtal som behöver kopplas.",
         "assignTo": "Tilldela till",
         "searchPlaceholder": "Sök kontakter och kunder…",
         "noTargets": "Inga matchande kontakter eller kunder.",
@@ -5040,6 +5101,20 @@
           "queue": "En kö för nummer utan matchning eller med flera möjliga matchningar, så att inget samtal kopplas genom gissningar.",
           "providers": "Teams Phone idag. Framtida leverantörer ansluts till samma samtalskärna."
         }
+      },
+      "softphoneLink": {
+        "title": "Softphone-länk",
+        "description": "Klistra in detta i telefonisystemets inställning ”öppna URL vid svar”. Den öppnar en färdig ärendevy med uppringaren redan uppslagen. Fungerar med vilket telefonisystem som helst, anslutet här eller inte.",
+        "copy": "Kopiera",
+        "copied": "Kopierat",
+        "hint": "Byt ut {number} mot den platshållare som ditt telefonisystem använder för uppringarens nummer. Du kan även lägga till &callId= och &direction=inbound."
+      },
+      "autoTicketKinds": {
+        "legend": "Vilka samtal",
+        "answered_incoming": "Besvarade inkommande samtal",
+        "missed": "Missade samtal",
+        "outgoing": "Utgående samtal",
+        "none": "Så länge ingen ruta är markerad skapar inget samtal ett ärende automatiskt."
       }
     },
     "qbd": {

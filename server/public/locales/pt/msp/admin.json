@@ -467,7 +467,6 @@
       }
     },
     "workspace": {
-      "backToLibrary": "De volta à biblioteca",
       "updatedWithAssignments": "Atribuições ativas {{date}} · {{count}} atualizadas",
       "eyebrow": "Espaço de trabalho do pacote",
       "fallbackBundleName": "Pacote selecionado",

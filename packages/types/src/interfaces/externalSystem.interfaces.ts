@@ -134,7 +134,7 @@ export const BUILT_IN_EXTERNAL_SYSTEMS: readonly ExternalSystemDefinition[] = [
     icon: 'ArrowLeftRight',
     realmLabel: 'Source system',
     realmLabelKey: 'externalLinks.fields.sourceSystem',
-    originCategory: 'other',
+    originCategory: 'import',
   },
   {
     key: 'generic',

@@ -30,7 +30,6 @@ describe('InvoiceTemplateEditor i18n wiring contract', () => {
     );
 
     const keyChecks = [
-      'templateEditor.actions.back',
       'templateEditor.actions.close',
       'templateEditor.actions.save',
       'templateEditor.actions.saving',

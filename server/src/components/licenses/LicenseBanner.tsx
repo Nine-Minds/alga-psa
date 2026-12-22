@@ -29,7 +29,7 @@ export function notifyLicenseStatusChanged(): void {
  * Intentionally uses the server action for licensing status rather than
  * TierContext so it remains accurate regardless of session freshness.
  */
-export default function LicenseBanner({ initialStatus }: { initialStatus?: Promise<LicenseStatusResult | null> } = {}) {
+export default function LicenseBanner({ initialStatus }: { initialStatus?: PromiseLike<LicenseStatusResult | null> } = {}) {
   const { t } = useTranslation('common');
   const { formatDate } = useFormatters();
   const router = useRouter();
@@ -51,8 +51,8 @@ export default function LicenseBanner({ initialStatus }: { initialStatus?: Promi
         .catch(() => {});
     };
     if (initialStatus) {
-      // The server already read the status for this render; only fetch when it could not be seeded.
-      void initialStatus.then((seed) => {
+      // React's streamed thenable doesn't return a promise from .then().
+      void Promise.resolve(initialStatus).then((seed) => {
         if (cancelled || fetched) return;
         if (!seed) load(); // the shell could not read it: ask again
         else if (!isActionPermissionError(seed)) setStatus(seed); // a permission answer is final: no banner

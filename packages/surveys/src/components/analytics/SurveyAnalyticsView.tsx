@@ -1,5 +1,8 @@
 'use client';
 
+import { buildSurveyAnalyticsCsv } from '../../lib/SurveyAnalyticsViewCsv';
+export { buildSurveyAnalyticsCsv } from '../../lib/SurveyAnalyticsViewCsv';
+
 import { useEffect, useMemo, useState } from 'react';
 
 import type { SurveyDashboardData, SurveyDashboardFilters } from '@alga-psa/types';
@@ -8,7 +11,6 @@ import { Card, CardContent, CardHeader, CardTitle } from '@alga-psa/ui/component
 import LoadingIndicator from '@alga-psa/ui/components/LoadingIndicator';
 import { PrintButton } from '@alga-psa/ui/components/PrintButton';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
-import { csvFilename, type CsvDocument } from '@alga-psa/ui/lib/csv';
 import { useRegisterReportCsv } from '@alga-psa/ui/lib/reportCsv';
 import type { HostedReportProps } from '@alga-psa/ui/lib/reportHost';
 import {
@@ -16,13 +18,14 @@ import {
   isActionMessageError,
   isActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
-import FilterPanel from './FilterPanel';
+import ResponseFilters, { type ResponseFilterState } from '../responses/ResponseFilters';
+import type { SurveyFilterOptions } from '../../actions/survey-actions/surveyResponseFilterActions';
+import { format, parseISO } from 'date-fns';
 import ResponseAnalyticsChart from './ResponseAnalyticsChart';
 import ExportOptions from './ExportOptions';
 import SurveyPrintReport from '../SurveyPrintReport';
 import SurveyReportNoAccess from '../SurveyReportNoAccess';
 
-type Translator = ReturnType<typeof useTranslation>['t'];
 
 /**
  * CSAT analytics, as one self-fetching view.
@@ -32,7 +35,10 @@ type Translator = ReturnType<typeof useTranslation>['t'];
  * row and export buttons — the hub's header carries Print and Export CSV — and reports on the window
  * the hub handed it.
  */
-export default function SurveyAnalyticsView({ hostedRange }: HostedReportProps = {}) {
+export default function SurveyAnalyticsView({ hostedRange, filters, onFiltersChange }: HostedReportProps & {
+  filters?: SurveyDashboardFilters;
+  onFiltersChange?: (filters: SurveyDashboardFilters) => void;
+} = {}) {
   const { t } = useTranslation('msp/surveys');
   const [data, setData] = useState<SurveyDashboardData | null>(null);
   const [noAccess, setNoAccess] = useState<string | null>(null);
@@ -40,14 +46,50 @@ export default function SurveyAnalyticsView({ hostedRange }: HostedReportProps =
   const hosted = hostedRange !== undefined;
   const hostedFrom = hostedRange?.from;
   const hostedTo = hostedRange?.to;
+  const timeZone = hostedRange?.timeZone;
+
+  const [appliedFilters, setAppliedFilters] = useState<SurveyDashboardFilters>(filters ?? {});
+  const applyFilters = (nextFilters: SurveyDashboardFilters) => {
+    setAppliedFilters(nextFilters);
+    onFiltersChange?.(nextFilters);
+  };
+  const [filterOptions, setFilterOptions] = useState<SurveyFilterOptions>({ templates: [], technicians: [] });
+  useEffect(() => {
+    const next = filters ?? {};
+    setAppliedFilters((prev) =>
+      prev.technicianId === next.technicianId &&
+      prev.templateId === next.templateId &&
+      prev.clientId === next.clientId &&
+      prev.startDate === next.startDate &&
+      prev.endDate === next.endDate
+        ? prev
+        : next,
+    );
+  }, [filters?.technicianId, filters?.templateId, filters?.clientId, filters?.startDate, filters?.endDate]);
+  useEffect(() => {
+    let active = true;
+    // Loaded on use: importing it statically pulls the auth and report-access
+    // graph into everything that only wants this module's CSV builder.
+    import('../../actions/survey-actions/surveyResponseFilterActions')
+      .then(({ getSurveyFilterOptions }) => getSurveyFilterOptions())
+      .then(options => { if (active) setFilterOptions(options); }).catch(console.error);
+    return () => { active = false; };
+  }, []);
+  const initialFilters = useMemo<ResponseFilterState>(() => ({
+    ...appliedFilters,
+    dateRange: {
+      from: appliedFilters.startDate ? parseISO(appliedFilters.startDate) : undefined,
+      to: appliedFilters.endDate ? parseISO(appliedFilters.endDate) : undefined,
+    },
+  }), [appliedFilters]);
 
   useEffect(() => {
     let active = true;
     setLoading(true);
-    const filters: SurveyDashboardFilters | undefined =
-      hostedFrom && hostedTo ? { startDate: hostedFrom, endDate: hostedTo } : undefined;
+    const reportFilters: SurveyDashboardFilters =
+      hostedFrom && hostedTo ? { ...appliedFilters, startDate: hostedFrom, endDate: hostedTo, timeZone } : { ...appliedFilters };
 
-    getSurveyDashboardData(filters)
+    getSurveyDashboardData(reportFilters)
       .then((result) => {
         if (!active) return;
         if (isActionMessageError(result) || isActionPermissionError(result)) {
@@ -72,7 +114,7 @@ export default function SurveyAnalyticsView({ hostedRange }: HostedReportProps =
     return () => {
       active = false;
     };
-  }, [hostedFrom, hostedTo, t]);
+  }, [hostedFrom, hostedTo, timeZone, appliedFilters, t]);
 
   const chartData = useMemo(
     () =>
@@ -113,7 +155,17 @@ export default function SurveyAnalyticsView({ hostedRange }: HostedReportProps =
           </CardTitle>
         </CardHeader>
         <CardContent>
-          <FilterPanel />
+          <ResponseFilters
+            options={filterOptions}
+            initialFilters={initialFilters}
+            hideDateRange={hosted}
+            onApply={({ templateId, technicianId, clientId, dateRange }) => applyFilters({
+              templateId, technicianId, clientId,
+              startDate: dateRange?.from ? format(dateRange.from, 'yyyy-MM-dd') : undefined,
+              endDate: dateRange?.to ? format(dateRange.to, 'yyyy-MM-dd') : undefined,
+            })}
+            onReset={() => applyFilters({})}
+          />
         </CardContent>
       </Card>
 
@@ -151,28 +203,4 @@ export default function SurveyAnalyticsView({ hostedRange }: HostedReportProps =
       />
     </div>
   );
-}
-
-/** The satisfaction trend behind the chart, point by point, for the window on screen. */
-export function buildSurveyAnalyticsCsv(data: SurveyDashboardData, t: Translator): CsvDocument {
-  return {
-    filename: csvFilename(['csat-analytics']),
-    sections: [
-      {
-        title: t('analytics.page.overviewTitle', { defaultValue: 'Satisfaction Overview' }),
-        headers: [
-          t('print.columns.date', { defaultValue: 'Date' }),
-          t('print.columns.averageRating', { defaultValue: 'Average Rating' }),
-          t('print.columns.responses', { defaultValue: 'Responses' }),
-          t('print.metrics.responseRate', { defaultValue: 'Response Rate' }),
-        ],
-        rows: data.trend.map((point) => [
-          point.date,
-          point.averageRating ?? '',
-          point.responseCount,
-          data.metrics.responseRate,
-        ]),
-      },
-    ],
-  };
 }

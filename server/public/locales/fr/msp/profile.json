@@ -552,6 +552,19 @@
           "source": "Source",
           "acceptance_state": "État d’acceptation",
           "note": "Note",
+          "requested_by_user_id": "ID utilisateur du demandeur",
+          "requested_at": "Demandé le",
+          "approved_by_user_id": "ID utilisateur de l’approbateur",
+          "approved_at": "Approuvé le",
+          "rejected_by_user_id": "ID utilisateur du refus",
+          "rejected_at": "Refusé le",
+          "rejection_note": "Motif du refus",
+          "checkin_requested_by_user_id": "ID utilisateur du demandeur de la restitution",
+          "checkin_requested_at": "Restitution demandée le",
+          "method": "Méthode de décision",
+          "signer_name": "Nom du signataire",
+          "accepted_at": "Acceptée le",
+          "declined_at": "Refusée le",
           "transfer": "Transfert",
           "previous_checkout_id": "ID d’attribution précédente",
           "purchase_cost": "Coût d’achat",
@@ -617,8 +630,7 @@
         "rotateSecret": "Faire tourner la clé",
         "rotating": "Rotation…",
         "retryFailed": "Réessayer les livraisons échouées",
-        "retryingFailed": "Nouvelle tentative…",
-        "back": "Retour aux webhooks"
+        "retryingFailed": "Nouvelle tentative…"
       },
       "deliveries": {
         "title": "Historique des livraisons",
@@ -836,7 +848,6 @@
   },
   "platformUpdates": {
     "detail": {
-      "back": "Retour",
       "labels": {
         "info": "Info",
         "warning": "Avertissement",

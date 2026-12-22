@@ -44,13 +44,28 @@ describe('contract line repositories tenant-scoped query contract', () => {
     expect(section).toContain("tenantScopedTable(knex, tenant, 'contract_templates')");
     expect(section).toContain("tenantScopedTable(knex, tenant, 'contract_template_lines')");
     expect(section).toContain("tenantScopedTable(knex, tenant, 'contract_lines')");
-    expect(section).toContain("const query = db.table('contract_template_lines as lines')");
-    expect(section).toContain("db.tenantJoin(query, 'contract_template_line_fixed_config as fixed'");
+    expect(section).toContain('fetchContractTemplateLines(knex, tenant, contractId)');
     expect(section).toContain("tenantScopedTable(knex, tenant, 'contract_lines as cl')");
 
     expect(section).not.toMatch(/\.where\(\{\s*tenant[,}]/);
     expect(section).not.toMatch(/\.where\(\{\s*'[^']*\.tenant':\s*tenant/);
     expect(section).not.toMatch(/\.where\(['"]tenant['"],\s*tenant\)/);
+  });
+
+  it('uses structural tenant scoping in packages/billing/src/repositories/contractTemplateLineRepository.ts', () => {
+    const source = readRepoFile('packages/billing/src/repositories/contractTemplateLineRepository.ts');
+
+    expect(source).toContain("import { tenantDb } from '@alga-psa/db';");
+    expect(source).toContain("const query = db.table('contract_template_lines as lines');");
+    expect(source).toContain("'contract_template_line_fixed_config as fixed'");
+    expect(source).toContain('db.tenantJoin(');
+    expect(source).toContain(".table('contract_templates')");
+    expect(source).toContain(".table('contract_template_lines')");
+    expect(source).toContain(".table('contract_template_line_fixed_config')");
+
+    expect(source).not.toMatch(/\.where\(\{\s*tenant[,}]/);
+    expect(source).not.toMatch(/\.where\(\{\s*'[^']*\.tenant':\s*tenant/);
+    expect(source).not.toMatch(/\.where\(['"]tenant['"],\s*tenant\)/);
   });
 
   it.each(repositoryPaths)('uses structural tenant scoping for template snapshot and clone roots in %s', (relativePath) => {

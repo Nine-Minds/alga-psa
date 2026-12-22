@@ -5,9 +5,10 @@ import dynamic from 'next/dynamic';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@alga-psa/ui/components/Tabs';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
-import { AlertCircle, CalendarClock, FileText, Layers3, Package, Users, Save, Pencil, X, Check, ArrowLeft, File, Upload, Trash2, Eye } from 'lucide-react';
+import { AlertCircle, CalendarClock, FileText, Layers3, Package, Users, Save, Pencil, X, Check, File, Upload, Trash2, Eye } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { Badge } from '@alga-psa/ui/components/Badge';
+import BackNav from '@alga-psa/ui/components/BackNav';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Label } from '@alga-psa/ui/components/Label';
 import { Input } from '@alga-psa/ui/components/Input';
@@ -17,6 +18,7 @@ import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { useDrawer } from '@alga-psa/ui';
 import { useFeatureFlag } from '@alga-psa/ui/hooks';
+import { MARKETPLACE_SUBSCRIPTIONS_FEATURE_FLAG } from '../../../lib/catalog/marketplaceFlag';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import type {
@@ -236,6 +238,15 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
   } = useFeatureFlag('contract-simulator', {
     defaultValue: false,
   });
+  const marketplaceSubscriptionsFlag = useFeatureFlag(MARKETPLACE_SUBSCRIPTIONS_FEATURE_FLAG, {
+    defaultValue: false,
+  });
+  const marketplaceSubscriptionsEnabled =
+    typeof marketplaceSubscriptionsFlag === 'boolean'
+      ? marketplaceSubscriptionsFlag
+      : !marketplaceSubscriptionsFlag?.loading &&
+        !marketplaceSubscriptionsFlag?.error &&
+        Boolean(marketplaceSubscriptionsFlag?.enabled);
   const contractId = (searchParams?.get('contractId') ?? resolvedContractId ?? null) as string | null;
   const clientContractId = searchParams?.get('clientContractId') ?? resolvedClientContractId ?? null;
   const urlFocusedContractLineId = searchParams?.get('contractLineId') ?? null;
@@ -1447,16 +1458,7 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
   if (error || !contract) {
     return (
       <div className="p-4 space-y-4">
-        <Button
-          id="back-to-contracts-error"
-          variant="soft"
-          size="sm"
-          onClick={() => router.push(contractsListUrl)}
-          className="gap-2"
-        >
-          <ArrowLeft className="h-4 w-4" />
-          ← Back to Contracts
-        </Button>
+        <BackNav id="back-to-contracts-error" href={contractsListUrl} backTo="contracts" />
         <Alert variant="destructive">
           <AlertCircle className="h-4 w-4" />
           <AlertDescription>
@@ -1470,16 +1472,12 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
   return (
     <div className="space-y-6">
       <div className="flex flex-col gap-4">
-        <Button
+        <BackNav
           id="back-to-contracts"
-          variant="soft"
-          size="sm"
-          onClick={() => router.push(contractsListUrl)}
-          className="gap-2 self-start"
-        >
-          <ArrowLeft className="h-4 w-4" />
-          {t('contractDetail.backToContracts', { defaultValue: 'Back to Contracts' })}
-        </Button>
+          href={contractsListUrl}
+          backTo={contract.is_template ? 'contractTemplates' : 'contracts'}
+          className="self-start"
+        />
         <ContractHeader
           contract={contract}
           summary={summary}
@@ -2805,6 +2803,11 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
           <ContractLines
             contract={contract}
             clientId={primaryAssignment?.client_id ?? contract.owner_client_id ?? null}
+            clientContractId={
+              clientContractId ??
+              (assignments.length === 1 ? assignments[0].client_contract_id : null)
+            }
+            marketplaceSubscriptionsEnabled={marketplaceSubscriptionsEnabled}
             startDate={primaryAssignment?.start_date ? toISODate(toPlainDate(primaryAssignment.start_date)) : null}
             focusContractLineId={focusedContractLineId}
             editIntentLineId={lineFocusRequest?.edit ? lineFocusRequest.lineId : null}

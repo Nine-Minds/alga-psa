@@ -39,6 +39,9 @@
     "addContact": "+ Add Contact",
     "actions": "Actions",
     "searchPlaceholder": "Search contacts, notes, and interactions",
+    "clientFilter": {
+      "placeholder": "All clients"
+    },
     "resetFilters": "Reset",
     "loadFailed": "Could not load contacts.",
     "unknownClient": "Unknown Client",
@@ -97,7 +100,6 @@
   "contactDetails": {
     "title": "Contact Details",
     "description": "Contact detail view with tabs, inline editing, portal access, tags, and notes",
-    "backToContacts": "Back to Contacts",
     "inactiveBadge": "inactive",
     "actions": {
       "goToContact": "Go to contact",

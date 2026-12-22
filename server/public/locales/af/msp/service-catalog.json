@@ -1,0 +1,573 @@
+{
+  "taxRates": {
+    "title": "Belastingtariewe",
+    "loading": "Belastingtariewe word gelaai",
+    "errors": {
+      "fetchRates": "Die belastingtariewe kon nie verkry word nie.",
+      "loadRegions": "Die belastingstreke kon nie gelaai word nie.",
+      "add": "Die belastingtarief kon nie bygevoeg word nie.",
+      "update": "Die belastingtarief kon nie bygewerk word nie.",
+      "validateDeletion": "Daar kon nie vasgestel word of die belastingtarief geskrap kan word nie. Probeer weer.",
+      "confirmDeletion": "Die skrapping van die belastingtarief kon nie bevestig word nie."
+    },
+    "deleteEntity": {
+      "fallback": "hierdie belastingtarief",
+      "withRegion": "die belastingtarief vir {{regionName}}"
+    },
+    "validation": {
+      "requiredFieldsTitle": "Vul die verpligte velde in:",
+      "region": "Belastingstreek",
+      "percentage": "Belastingpersentasie",
+      "startDate": "Begindatum"
+    },
+    "table": {
+      "region": "Streek",
+      "taxPercentage": "Belastingpersentasie",
+      "description": "Beskrywing",
+      "startDate": "Begindatum",
+      "endDate": "Einddatum",
+      "actions": "Aksies",
+      "notAvailable": "Nie beskikbaar nie",
+      "composite": "Saamgestel"
+    },
+    "actions": {
+      "openMenu": "Maak kieslys oop",
+      "advancedSettings": "Gevorderde instellings",
+      "edit": "Wysig",
+      "delete": "Skrap",
+      "addNew": "Voeg nuwe belastingtarief by",
+      "add": "Voeg belastingtarief by",
+      "update": "Werk belastingtarief by",
+      "cancel": "Kanselleer"
+    },
+    "dialog": {
+      "addTitle": "Voeg nuwe belastingtarief by",
+      "editTitle": "Wysig belastingtarief",
+      "description": "Voer die besonderhede van die belastingtarief in.",
+      "fields": {
+        "region": "Belastingstreek *",
+        "percentage": "Belastingpersentasie *",
+        "description": "Beskrywing",
+        "startDate": "Begindatum *",
+        "endDate": "Einddatum (opsioneel)",
+        "active": "Aktief"
+      },
+      "placeholders": {
+        "loadingRegions": "Streke word gelaai...",
+        "selectRegion": "Kies belastingstreek",
+        "percentage": "Voer persentasie in"
+      },
+      "activeHint": "Onaktiewe tariewe word geïgnoreer wanneer belasting op fakture bereken word.",
+      "regionDescription": "Hierdie tarief geld vir fakture waarop belasting in {{region}} gehef word."
+    },
+    "cap": {
+      "title": "Belastingperk",
+      "label": "Belastingperk ({{currencyCode}})",
+      "currency": "Geldeenheid van die tarief",
+      "universal": "Alle faktuurgeldeenhede",
+      "optional": "Opsioneel",
+      "noCap": "Geen perk",
+      "clear": "Vee belastingperk uit",
+      "hint": "Die maksimum belasting wat teen hierdie tarief per berekening gehef kan word. Laat die veld leeg as u geen perk wil stel nie. Voer 0 in as daar geen belasting gehef moet word by berekeninge waarvoor hierdie perk geld nie.",
+      "scopeTitle": "Hoe belastingperke toegepas word",
+      "scope": "By ’n streeksberekening word die belastingbedrag vir elke tarief afsonderlik beperk voordat die bedrae bymekaargetel word. Die perk geld nie vir die streektotaal nie. By berekeninge oor ’n tydperk geld die perk vir elke tarief in elke datumsegment. Die totaal van verskeie segmente kan dus die perk oorskry. Een faktuur kan verskeie berekeninge insluit. Die perk geld nie per faktuur, kliënt of projek of vir die hele tydperk nie. Faktureringsperke vir projekte beperk die bedrae wat gefaktureer kan word. Belastingperke beperk die berekende belasting. Eksterne belastingdiensverskaffers gebruik hul eie instellings.",
+      "applicability": "Hierdie tarief geld slegs vir fakture in {{currencyCode}}. Dit sal nie meer vir ander geldeenhede gekies word nie.",
+      "composite": "Hierdie perk geld wanneer die tarief tot ’n streeksberekening bydra. Die perk geld nie vir berekeninge wat op komponente berus nie.",
+      "legacy": "Geldeenheid nie gespesifiseer nie · Bedrag in subeenhede: {{amount}}",
+      "legacyHelp": "Die gestoorde perk word tans in die kleinste eenhede van elke faktuur se geldeenheid toegepas. Kies ’n geldeenheid en bevestig dat u die gestoorde bedrag wil behou of voer ’n nuwe perk in. As u ander velde wysig, bly die perk behoue. U kan dit ook uitvee sonder om ’n geldeenheid te kies.",
+      "resolve": "Behou die bedrag in {{currencyCode}}-subeenhede",
+      "reenter": "Voer die perk weer in die nuwe geldeenheid in voordat u stoor.",
+      "example": "Voorbeeld: {{amount}}. Moenie die syfers in groepe verdeel nie.",
+      "errors": {
+        "negative": "Voer ’n belastingperk van nul of meer in.",
+        "precision": "Die belastingperk het meer desimale plekke as wat hierdie geldeenheid toelaat.",
+        "invalid": "Voer ’n bedrag in met dieselfde desimale skeier as in die voorbeeld. Laat plus- en minustekens, duisendeskeiers en geldeenheidsimbole weg.",
+        "overflow": "Die belastingperk oorskry die maksimum bedrag wat ondersteun word.",
+        "currency": "Kies ’n ondersteunde geldeenheid vir die tarief voordat u ’n belastingperk instel.",
+        "reenter": "Voer die perk weer in die nuwe geldeenheid in voordat u stoor."
+      },
+      "compositeIndicator": "Slegs streeksberekeninge"
+    }
+  },
+  "taxRateDetail": {
+    "subtitle": "{{regionCode}} - {{percentage}}%",
+    "tabs": {
+      "details": "Besonderhede",
+      "components": "Komponente",
+      "brackets": "Belastingkerwe",
+      "holidays": "Tydelike vrystellings"
+    },
+    "fields": {
+      "regionCode": "Streekkode",
+      "taxPercentage": "Belastingpersentasie",
+      "description": "Beskrywing",
+      "taxType": "Belastingtipe",
+      "startDate": "Begindatum",
+      "endDate": "Einddatum",
+      "isComposite": "Is saamgestel",
+      "isActive": "Is aktief"
+    },
+    "values": {
+      "dash": "-",
+      "noEndDate": "Geen einddatum",
+      "yes": "Ja",
+      "no": "Nee",
+      "active": "Aktief",
+      "inactive": "Onaktief",
+      "composite": "Saamgestel"
+    },
+    "precedence": {
+      "title": "Voorrangsorde vir belastingberekening",
+      "clientExempt": "Die stelsel kyk eers of die kliënt van belasting vrygestel is. Indien wel, word geen belasting gehef nie.",
+      "serviceSpecific": "As ’n belastingtarief aan die diens toegewys is, word dié tarief gebruik.",
+      "clientDefault": "Anders word die kliënt se verstekbelastingtarief gebruik.",
+      "regionLookup": "Die stelsel gebruik die ligging om die belastingstreek en die toepaslike tarief te bepaal."
+    },
+    "components": {
+      "simpleRateMessage": "Hierdie belastingtarief is enkelvoudig. Belastingkomponente word slegs vir saamgestelde belastings gebruik.",
+      "enableCompositeMessage": "Om belastingkomponente te gebruik, merk die tarief as saamgestel wanneer u dit wysig."
+    },
+    "brackets": {
+      "intro": "By progressiewe belasting geld elke kerf se tarief net vir die deel van die bedrag wat in daardie kerf val.",
+      "precedence": "As u belastingkerwe opstel, geniet die tariewe vir dié kerwe voorrang bo die vaste persentasie."
+    }
+  },
+  "serviceForm": {
+    "errors": {
+      "loadServiceTypes": "Die dienstipes kon nie verkry word nie.",
+      "loadTaxData": "Die belastingdata kon nie gelaai word nie.",
+      "selectServiceType": "Kies ’n dienstipe.",
+      "serviceTypeNotFound": "Die gekose dienstipe is nie gevind nie.",
+      "create": "Die diens kon nie geskep word nie."
+    },
+    "fields": {
+      "serviceName": {
+        "placeholder": "Diensnaam"
+      },
+      "serviceType": {
+        "label": "Dienstipe",
+        "placeholder": "Kies dienstipe"
+      },
+      "billingMethod": {
+        "label": "Faktureringsmetode",
+        "placeholder": "Kies faktureringsmetode"
+      },
+      "defaultRate": {
+        "placeholder": "Verstektarief"
+      },
+      "unitOfMeasure": {
+        "placeholder": "Maateenheid"
+      },
+      "description": {
+        "label": "Beskrywing",
+        "placeholder": "Diensbeskrywing"
+      },
+      "taxRate": {
+        "label": "Belastingtarief",
+        "placeholderLoading": "Belastingdata word gelaai...",
+        "placeholder": "Kies belastingtarief (opsioneel)"
+      }
+    },
+    "options": {
+      "billingMethod": {
+        "fixed": "Vaste prys",
+        "hourly": "Per uur",
+        "usage": "Verbruiksgebaseer"
+      }
+    },
+    "taxRateOption": {
+      "fallback": "N.v.t.",
+      "label": "{{description}} - {{percentage}}%"
+    },
+    "actions": {
+      "submit": "Voeg diens by"
+    }
+  },
+  "serviceSelection": {
+    "title": "Voeg dienste en produkte by die kontrakreël",
+    "searchPlaceholder": "Soek dienste of produkte...",
+    "errors": {
+      "load": "Die dienste kon nie gelaai word nie.",
+      "add": "Die dienste kon nie by die kontrakreël gevoeg word nie."
+    },
+    "states": {
+      "loading": "Dienste word gelaai...",
+      "empty": "Geen dienste gevind nie"
+    },
+    "table": {
+      "itemName": "Itemnaam",
+      "type": "Tipe",
+      "unit": "Eenheid",
+      "rate": "Tarief",
+      "product": "Produk",
+      "service": "Diens",
+      "unknown": "Onbekend"
+    },
+    "selection": {
+      "countOne": "{{count}} diens gekies",
+      "countOther": "{{count}} dienste gekies"
+    },
+    "actions": {
+      "cancel": "Kanselleer",
+      "addSelected": "Voeg gekose dienste by",
+      "adding": "Word bygevoeg..."
+    },
+    "quickAdd": {
+      "label": "Voeg vinnig by:",
+      "allType": "Alles onder “{{type}}”"
+    }
+  },
+  "configType": {
+    "placeholder": "Kies opstellingstipe",
+    "options": {
+      "Fixed": {
+        "label": "Vaste prys",
+        "description": "Dieselfde bedrag word vir die diens gefaktureer, ongeag die verbruik. Ideaal vir voorspelbare dienste."
+      },
+      "Hourly": {
+        "label": "Uurtarief",
+        "description": "Faktureer volgens die tyd wat bestee is, teen tariewe wat u kan instel. Geskik vir wisselende werkladings."
+      },
+      "Usage": {
+        "label": "Verbruiksgebaseer",
+        "description": "Faktureer volgens verbruik met die opsie om prysvlakke in te stel. Ideaal vir dienste waarvan die verbruik gemeet word."
+      },
+      "Bucket": {
+        "label": "Urepoel",
+        "description": "Kliënte koop ure vooraf en gebruik dit soos nodig. Dit gee hulle buigsaamheid binne ’n vaste begroting."
+      }
+    },
+    "warningDialog": {
+      "title": "Verander opstellingstipe?",
+      "description": "As u die opstellingstipe verander, word alle instellings wat spesifiek vir dié tipe is, teruggestel. Hierdie aksie kan nie ongedaan gemaak word nie.",
+      "cancel": "Kanselleer",
+      "confirm": "Verander tipe"
+    }
+  },
+  "serviceConfig": {
+    "title": "Diensopstelling",
+    "serviceLabel": "Diens",
+    "effectiveModeLabel": "Modus wat geld",
+    "defaultSourceLabel": "Bron van verstekwaarde",
+    "modes": {
+      "Fixed": "Vaste prys",
+      "Hourly": "Uurtarief",
+      "Usage": "Verbruiksgebaseer",
+      "Bucket": "Urepoel"
+    },
+    "defaultSources": {
+      "catalog default": "katalogusverstek",
+      "contract override": "in die kontrak oorskryf",
+      "none": "geen"
+    },
+    "fields": {
+      "configurationType": "Opstellingstipe",
+      "quantity": {
+        "label": "Hoeveelheid",
+        "placeholder": "Voer hoeveelheid in",
+        "help": "Aantal eenhede van hierdie diens",
+        "errorNegative": "Die hoeveelheid kan nie negatief wees nie."
+      },
+      "customRate": {
+        "label": "Pasgemaakte tarief",
+        "placeholder": "Voer tarief in",
+        "placeholderDefault": "Verstek: {{rate}}",
+        "helpCustom": "Pasgemaakte tarief vir hierdie diens",
+        "helpUseDefault": "Laat die veld leeg om die verstektarief ({{rate}}) te gebruik.",
+        "errorNegative": "Die tarief kan nie negatief wees nie."
+      }
+    },
+    "bucketOverlay": {
+      "recommendHours": "Beveel ’n urepoel aan",
+      "recommendUsage": "Beveel ’n verbruikspoel aan"
+    },
+    "actions": {
+      "cancel": "Kanselleer",
+      "save": "Stoor opstelling",
+      "saving": "Word gestoor..."
+    }
+  },
+  "fixedConfig": {
+    "title": "Opstelling vir vaste pryse",
+    "fields": {
+      "adjustForPartialPeriods": "Pas aan vir gedeeltelike tydperke",
+      "billingCycleAlignment": {
+        "label": "Belyning met faktureringsiklus",
+        "placeholder": "Kies belyning",
+        "help": "Bepaal hoe die gedekte deel van die dienstydperk bereken word wanneer die herhalende fooi vir ’n korter tydperk aangepas moet word."
+      },
+      "unitRate": {
+        "label": "Eenheidstarief",
+        "placeholder": "0.00",
+        "help": "Die tarief wat elke dienstydperk per gebruikersplek of eenheid gehef word."
+      }
+    },
+    "options": {
+      "start": "Begin van faktureringsiklus",
+      "end": "Einde van faktureringsiklus",
+      "prorated": "Proporsionele dekking"
+    },
+    "pricingBasis": {
+      "label": "Hoe word die prys van hierdie diens bepaal?",
+      "bundle": {
+        "label": "Bondelprys",
+        "description": "Die vaste totaal van die kontrakreël word gefaktureer. Die hoeveelhede vir hierdie diens bepaal slegs die diens se aandeel in die totaal vir verslagdoening. Dié hoeveelhede word nie as gebruikersplekke gefaktureer nie. As u ’n hoeveelheid verander, bly die gefaktureerde bedrag dieselfde.",
+        "allocationNote": "Toegewysde hoeveelheid: {{quantity}} — gebruik om die bondeltotaal vir verslagdoening te verdeel. Dit word nie as gebruikersplekke gefaktureer nie."
+      },
+      "unit": {
+        "label": "Herhalende gebruikersplekke/eenhede",
+        "description": "Die bedrag vir elke tydperk is die hoeveelheid × die eenheidstarief. Die kontrakreël se totaal vervang nie dié bedrag nie. Dieselfde hoeveelheid en tarief geld vir elke tydperk totdat u ’n wysiging skeduleer. As die hoeveelheid nul is, is die bedrag ook nul.",
+        "summary": "{{quantity}} × {{rate}} (herhalende gebruikersplekke) = {{total}} per tydperk"
+      }
+    }
+  },
+  "hourlyConfig": {
+    "title": "Opstelling vir uurtariewe",
+    "fields": {
+      "minimumBillableTime": {
+        "label": "Minimum faktureerbare tyd (minute)",
+        "placeholder": "15",
+        "help": "Minimum tyd om te faktureer (bv. 15 minute)",
+        "errorNegative": "Die minimum faktureerbare tyd kan nie negatief wees nie."
+      },
+      "roundUpToNearest": {
+        "label": "Interval vir afronding na bo (minute)",
+        "placeholder": "15",
+        "help": "Rond elke tydinskrywing na bo af tot die naaste veelvoud van die interval.",
+        "errorNegative": "Die afrondingsinterval kan nie negatief wees nie."
+      },
+      "newUserType": {
+        "label": "Gebruikerstipe",
+        "placeholder": "Kies gebruikerstipe"
+      },
+      "newUserTypeRate": {
+        "label": "Tarief",
+        "placeholder": "Voer tarief in",
+        "errorNegative": "Die tarief vir die gebruikerstipe kan nie negatief wees nie."
+      }
+    },
+    "userTypeRates": {
+      "title": "Tariewe per gebruikerstipe",
+      "headers": {
+        "userType": "Gebruikerstipe",
+        "rate": "Tarief"
+      },
+      "options": {
+        "technician": "Tegnikus",
+        "engineer": "Ingenieur",
+        "consultant": "Konsultant",
+        "project_manager": "Projekbestuurder",
+        "admin": "Administrateur"
+      },
+      "actions": {
+        "addRate": "Voeg tarief by"
+      }
+    }
+  },
+  "usageConfig": {
+    "title": "Verbruiksgebaseerde opstelling",
+    "recordDrivenNote": "Verbruiksgebaseerde dienste word gefaktureer volgens die verbruik wat u vir elke dienstydperk onder “Verbruiksmonitering” aanteken. Sonder ’n inskrywing word geen bedrag vir daardie tydperk gehef nie. Teken die verbruik elke tydperk aan om hierdie diens te faktureer. Voer 0 in as daar geen verbruik was nie.",
+    "defaults": {
+      "unitOfMeasure": "Eenheid"
+    },
+    "fields": {
+      "unitOfMeasure": {
+        "label": "Maateenheid",
+        "placeholder": "Voer maateenheid in",
+        "help": "Die eenheid waarin verbruik gemeet word (bv. GB, gebruiker of toestel)",
+        "errorRequired": "’n Maateenheid word vereis."
+      },
+      "minimumUsage": {
+        "label": "Minimumverbruik",
+        "placeholder": "0",
+        "help": "Die minimum wat vir aangetekende verbruik geld (0 vir geen minimum nie). Dit geld slegs as daar ’n verbruiksinskrywing vir die tydperk is, selfs al is nul uitdruklik aangeteken. Die minimum lei op sigself nooit tot ’n heffing nie.",
+        "errorNegative": "Die minimumverbruik kan nie negatief wees nie.",
+        "labelAdditive": "Minimum per inskrywing",
+        "labelPeriodTotal": "Minimum per opgegewe telling",
+        "helpAdditive": "Die minimum wat vir elke inskrywing geld (0 vir geen minimum nie). Dit geld slegs as daar ’n verbruiksinskrywing vir die tydperk is, selfs al is nul uitdruklik aangeteken. Die minimum lei op sigself nooit tot ’n heffing nie.",
+        "helpPeriodTotal": "Die minimum word een keer toegepas op die telling wat vir die tydperk opgegee is (0 vir geen minimum nie). Dit geld slegs as ’n telling opgegee is, selfs al is nul uitdruklik opgegee. Die minimum lei op sigself nooit tot ’n heffing nie."
+      },
+      "enableTieredPricing": "Aktiveer prysvlakke"
+    },
+    "tiers": {
+      "title": "Prysvlakke",
+      "addTier": "Voeg vlak by",
+      "empty": "Geen vlakke is opgestel nie. Voeg ’n vlak by om pryse volgens volume te bepaal.",
+      "from": "Van ({{unit}})",
+      "to": "Tot ({{unit}})",
+      "ratePer": "Tarief per {{unit}}",
+      "unlimited": "Onbeperk",
+      "help": "Stel prysvlakke volgens volume op. Elke vlak se tarief geld vir die verbruik wat binne daardie vlak se grense val.",
+      "errors": {
+        "onlyLastUnlimited": "Slegs die laaste vlak kan sonder ’n bogrens wees.",
+        "overlap": "Vlakke mag nie oorvleuel nie.",
+        "upperGreaterThanLower": "Die vlak se bogrens moet groter as die ondergrens wees.",
+        "rateNegative": "Die tariewe vir die vlakke kan nie negatief wees nie."
+      }
+    },
+    "measurementMode": {
+      "label": "Hoe word verbruik gemeet?",
+      "additive": {
+        "label": "Teken verbruik aan soos dit plaasvind",
+        "description": "Inskrywings met ’n datum word bymekaargetel. Vir inskrywings van 10 en 12 eenhede word 22 eenhede gefaktureer. Die minimum en enige prysvlakke geld vir elke inskrywing. Die volgende tydperk begin sonder inskrywings."
+      },
+      "periodTotal": {
+        "label": "Gee die aantal eenhede per tydperk op",
+        "description": "Elke nuwe telling vir dieselfde dienstydperk vervang die vorige een. As u die telling van 10 na 12 verander, word 12 eenhede gefaktureer, nooit 22 nie. Die minimum en enige prysvlakke word een keer op dié telling toegepas. Die volgende tydperk begin sonder ’n telling. Geen telling word oorgedra nie."
+      },
+      "transitionNote": "Die nuwe modus geld vanaf die volgende dienstydperk wat nog nie gefaktureer is nie. Inskrywings of tellings wat reeds in ’n oop tydperk aangeteken is, moet eers gefaktureer of verwyder word."
+    }
+  },
+  "bucketConfig": {
+    "title": "Opstelling vir urepoele",
+    "fields": {
+      "totalMinutes": {
+        "label": "Totale aantal minute",
+        "placeholder": "Voer die totale aantal minute in",
+        "help": "Die totale aantal minute in die urepoel vir hierdie kontrakreël",
+        "errorPositive": "Die totale aantal minute moet groter as nul wees."
+      },
+      "billingPeriod": {
+        "label": "Faktureringstydperk",
+        "placeholder": "Kies faktureringstydperk",
+        "help": "Die tydperk waarvoor die ure in die urepoel toegewys word",
+        "mismatchPrefix": "Verskil:",
+        "mismatch": "Die urepoel se faktureringstydperk ({{billingPeriod}}) behoort met die kontrakreël se faktureringsfrekwensie ({{contractLineBillingFrequency}}) ooreen te stem."
+      },
+      "overageRate": {
+        "label": "Oorskrydingstarief",
+        "placeholder": "Voer oorskrydingstarief in",
+        "help": "Die uurtarief vir ure wat bo die urepoel se perk gebruik word",
+        "errorNegative": "Die oorskrydingstarief kan nie negatief wees nie."
+      },
+      "allowRollover": "Laat toe dat ongebruikte ure na die volgende tydperk oorgedra word"
+    }
+  },
+  "rateTiers": {
+    "title": "Tariefvlakke en hoeveelheidsafslag",
+    "description": "Stel verskillende tariewe vir verskillende hoeveelheidsreekse in. U kan laer tariewe vir groter hoeveelhede aanbied.",
+    "loading": "Tariefvlakke word gelaai...",
+    "table": {
+      "minQuantity": "Minimumhoeveelheid",
+      "maxQuantity": "Maksimumhoeveelheid",
+      "rate": "Tarief ({{unit}})",
+      "actions": "Aksies",
+      "unlimited": "Onbeperk"
+    },
+    "formattedRate": "{{rate}} per {{unit}}",
+    "errors": {
+      "load": "Die tariefvlakke kon nie gelaai word nie.",
+      "save": "Die tariefvlakke kon nie gestoor word nie.",
+      "lastTier": "Die laaste vlak kan nie verwyder word nie.",
+      "minPositive": "Die minimumhoeveelheid moet groter as 0 wees.",
+      "maxGreaterThanMin": "Die maksimumhoeveelheid moet groter as die minimumhoeveelheid wees.",
+      "rateNegative": "Die tarief kan nie negatief wees nie.",
+      "overlap": "Die hoeveelheidsreekse van die vlakke mag nie oorvleuel nie."
+    },
+    "actions": {
+      "addTier": "Voeg vlak by",
+      "save": "Stoor tariefvlakke",
+      "saving": "Word gestoor..."
+    }
+  },
+  "serviceTaxSettings": {
+    "title": "Belastinginstellings",
+    "fields": {
+      "taxRate": {
+        "label": "Belastingtarief",
+        "placeholderLoading": "Tariewe word gelaai...",
+        "placeholder": "Kies belastingtarief",
+        "help": "Kies “Nie belasbaar nie” as daar geen belasting op hierdie diens gehef moet word nie."
+      }
+    },
+    "options": {
+      "nonTaxable": "Nie belasbaar nie"
+    },
+    "optionLabel": "{{taxType}} ({{countryCode}}) - {{percentage}}%",
+    "errors": {
+      "loadTaxRates": "Die belastingtariewe kon nie gelaai word nie.",
+      "save": "Die belastinginstellings kon nie gestoor word nie."
+    },
+    "actions": {
+      "save": "Stoor belastinginstellings",
+      "saving": "Word gestoor..."
+    }
+  },
+  "serviceDetail": {
+    "loading": "Diensopstelling word gelaai...",
+    "errors": {
+      "notFound": "Die diens is nie gevind nie.",
+      "load": "Die diensopstelling kon nie gelaai word nie."
+    },
+    "title": "Diensopstelling: {{serviceName}}",
+    "description": "Stel diensbesonderhede, pryse en belastinginstellings op.",
+    "sections": {
+      "unitOfMeasure": "Maateenheid",
+      "baseRate": "Basistarief"
+    },
+    "baseRate": {
+      "summary": "{{rate}} per {{unit}}",
+      "help": "U kan die basistarief oorskryf deur hieronder tariefvlakke volgens hoeveelheid in te stel."
+    }
+  },
+  "errors": {
+    "permissions": {
+      "createServices": "U het nie toestemming om dienste of produkte te skep nie.",
+      "updateServices": "U het nie toestemming om dienste of produkte by te werk nie.",
+      "deleteServices": "U het nie toestemming om dienste te skrap nie.",
+      "deleteServicesProducts": "U het nie toestemming om dienste of produkte te skrap nie.",
+      "createServiceTypes": "U het nie toestemming om dienstipes te skep nie.",
+      "updateServiceTypes": "U het nie toestemming om dienstipes by te werk nie.",
+      "deleteServiceTypes": "U het nie toestemming om dienstipes te skrap nie.",
+      "updatePricing": "U het nie toestemming om dienspryse by te werk nie."
+    },
+    "category": {
+      "duplicateName": "’n Dienskategorie met hierdie naam bestaan reeds.",
+      "notFound": "Die dienskategorie is nie gevind nie.",
+      "invalid": "Die gekose dienskategorie is ongeldig. Verfris en probeer weer.",
+      "inUse": "Die kategorie kan nie geskrap word nie omdat dit nog in gebruik is.",
+      "inUseByServices": "Die kategorie kan nie geskrap word nie omdat dienste dit gebruik.",
+      "inUseByTickets": "Die kategorie kan nie geskrap word nie omdat dit op ondersteuningskaartjies gebruik word.",
+      "nameRequired": "’n Kategorienaam word vereis.",
+      "nameEmpty": "Die kategorienaam mag nie leeg wees nie.",
+      "idRequired": "’n Kategorie-ID word vereis.",
+      "missingField": "’n Verpligte veld vir die dienskategorie ontbreek.",
+      "missingFieldNamed": "Die verpligte veld “{{field}}” vir die dienskategorie ontbreek."
+    },
+    "service": {
+      "selectType": "Kies ’n dienstipe voordat u stoor.",
+      "typeNotFound": "Die gekose dienstipe is nie gevind nie. Verfris en kies ’n ander dienstipe.",
+      "selectBillingMethod": "Kies ’n faktureringsmetode voordat u stoor.",
+      "notFoundRefresh": "Die diens is nie gevind nie. Dit is moontlik geskrap. Verfris en probeer weer.",
+      "invalidValue": "Een van die gekose waardes vir die diens is ongeldig. Verfris en probeer weer.",
+      "referenceMissing": "Die gekose diens, kategorie, belastingtarief of dienstipe is nie meer beskikbaar nie. Verfris en probeer weer.",
+      "duplicate": "’n Diens of produk met hierdie waardes bestaan reeds.",
+      "missingField": "’n Verpligte veld vir die diens ontbreek.",
+      "missingFieldNamed": "Die verpligte veld “{{field}}” vir die diens ontbreek."
+    },
+    "product": {
+      "notFound": "Die produk is nie gevind nie.",
+      "alreadyDeleted": "Die produk is nie gevind nie. Dit is moontlik reeds geskrap.",
+      "barcodeExists": "’n Produk met hierdie strepieskode bestaan reeds. Gebruik ’n ander strepieskode of wysig die bestaande produk.",
+      "barcodeExistsNamed": "’n Produk met die strepieskode “{{barcode}}” bestaan reeds. Gebruik ’n ander strepieskode of wysig die bestaande produk.",
+      "skuExists": "’n Produk met hierdie SKU bestaan reeds. Gebruik ’n ander SKU of wysig die bestaande produk.",
+      "skuExistsNamed": "’n Produk met die SKU “{{sku}}” bestaan reeds. Gebruik ’n ander SKU of wysig die bestaande produk.",
+      "cannotDelete": "Die produk kan nie geskrap word nie: {{reasons}}"
+    },
+    "serviceType": {
+      "duplicateName": "’n Dienstipe met hierdie naam bestaan reeds.",
+      "notFoundRefresh": "Die dienstipe is nie gevind nie. Dit is moontlik geskrap. Verfris en probeer weer.",
+      "notFound": "Die dienstipe is nie gevind nie.",
+      "inUse": "Die dienstipe kan nie geskrap word nie omdat een of meer dienste dit tans gebruik.",
+      "inUseByCount": "Die dienstipe kan nie geskrap word nie. Aantal dienste wat dit tans gebruik: {{serviceCount}}."
+    },
+    "rateTier": {
+      "overlap": "Die hoeveelheidsreekse van die vlakke mag nie oorvleuel nie.",
+      "notFound": "Die tariefvlak is nie gevind nie. Verfris die diens en probeer weer.",
+      "invalid": "Die gekose tariefvlak is ongeldig. Verfris die diens en probeer weer.",
+      "serviceInvalid": "Die gekose diens vir hierdie tariefvlak is nie meer geldig nie. Verfris die diens en probeer weer.",
+      "missingField": "’n Verpligte veld vir die tariefvlak ontbreek.",
+      "missingFieldNamed": "Die verpligte veld “{{field}}” vir die tariefvlak ontbreek."
+    }
+  }
+}

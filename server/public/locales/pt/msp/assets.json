@@ -167,7 +167,12 @@
       "model": "Modelo",
       "group": "Grupo",
       "importSource": "Origem da importação",
-      "moreImportSources": "+{{count}} mais"
+      "moreImportSources": "+{{count}} mais",
+      "heldBy": "Em posse de",
+      "heldVia": "Contato efetivo: {{name}}",
+      "due": "Vencimento",
+      "noDueDate": "—",
+      "overdue": "Atrasado"
     },
     "metrics": {
       "totalAssets": {
@@ -232,7 +237,17 @@
         "stale": "Sem auditoria há 90 dias"
       },
       "sourceIdPlaceholder": "ID de origem",
-      "sourceIdLabel": "Filtrar por ID de origem"
+      "sourceIdLabel": "Filtrar por ID de origem",
+      "holderKind": {
+        "any": "Qualquer detentor"
+      },
+      "overdue": {
+        "any": "Qualquer vencimento",
+        "overdue": "Atrasado"
+      },
+      "acceptance": {
+        "any": "Qualquer aceitação"
+      }
     },
     "activeFilters": {
       "status": "Status: {{value}}",
@@ -259,7 +274,9 @@
       "client_name": "nome do cliente",
       "location": "localização",
       "actions": "ações",
-      "import_source": "origem da importação"
+      "import_source": "origem da importação",
+      "held_by": "Em posse de",
+      "due": "Vencimento"
     },
     "print": {
       "title": "Ativos",
@@ -290,7 +307,9 @@
         "assignContact": "Atribuir a contato",
         "addToGroup": "Adicionar ao grupo",
         "printLabels": "Imprimir etiquetas",
-        "printLabelsLimit": "Você pode imprimir no máximo {{max}} etiquetas por vez"
+        "printLabelsLimit": "Você pode imprimir no máximo {{max}} etiquetas por vez",
+        "checkOut": "Entregar",
+        "checkIn": "Devolver"
       },
       "actions": {
         "apply": "Aplicar",
@@ -299,7 +318,9 @@
         "deleting": "Excluindo...",
         "updateLocation": "Atualização de localização",
         "updateStatus": "Atualização de status",
-        "assignContact": "Atribuição"
+        "assignContact": "Atribuição",
+        "checkOut": "Entregar",
+        "checkIn": "Devolver"
       },
       "deleteDialog": {
         "description": "Exclua o(s) ativo(s) selecionado(s) {{count}}. Os ativos com dependências podem ser ignorados.",
@@ -309,7 +330,9 @@
         "deleteFailed": "Não foi possível excluir os ativos selecionados.",
         "updateLocationFailed": "Não foi possível atualizar os locais dos ativos selecionados.",
         "updateStatusFailed": "Não foi possível atualizar os recursos selecionados.",
-        "assignFailed": "Não foi possível atribuir os ativos selecionados."
+        "assignFailed": "Não foi possível atribuir os ativos selecionados.",
+        "checkOutFailed": "Não foi possível entregar os ativos selecionados.",
+        "checkInFailed": "Não foi possível devolver os ativos selecionados."
       },
       "locationDialog": {
         "clearLocation": "Limpar localização",
@@ -336,6 +359,15 @@
         "title": "Adicionar ao grupo",
         "description": "Adicionar {{count}} ativo(s) selecionado(s) a um grupo deste cliente ou criar um novo.",
         "newGroup": "Criar um novo grupo"
+      },
+      "checkInNoneOpen": "Nenhum dos ativos selecionados está entregue.",
+      "checkOutDialog": {
+        "title": "Entregar ativos selecionados",
+        "summary": "Entregar {{count}} ativo(s) selecionado(s) a um detentor."
+      },
+      "checkInDialog": {
+        "title": "Devolver ativos selecionados",
+        "message": "Devolver cada ativo selecionado com uma entrega em aberto ({{count}} selecionados). Ativos não entregues são ignorados."
       }
     }
   },
@@ -425,7 +457,8 @@
       "group": "Grupo",
       "groupSharedWorkspace": "{{name}} · espaço de trabalho compartilhado",
       "groupBundle": "{{name}} · pacote",
-      "importedFrom": "Importado de"
+      "importedFrom": "Importado de",
+      "heldBy": "Em posse de"
     },
     "typeDetails": {
       "workstation": "Detalhes da estação de trabalho",
@@ -483,7 +516,6 @@
   "assetDetailHeader": {
     "title": "Cabeçalho de detalhes do ativo",
     "description": "Cabeçalho cromado para a experiência de detalhes de ativos, incluindo identidade, emblemas e ações de atualização",
-    "backToAssets": "Voltar para Ativos",
     "assetTag": "Etiqueta de ativo: {{tag}}",
     "actions": {
       "createTicket": "Criar ticket",
@@ -653,13 +685,16 @@
       "validation": "Corrija os campos destacados antes de salvar.",
       "contactsLoadFailed": "Não foi possível carregar os contatos deste cliente",
       "mspDefaultCompanyMissing": "Nenhuma empresa padrão está configurada para sua organização. Defina uma empresa padrão nas configurações antes de salvar um ativo de propriedade do MSP.",
-      "mspDefaultCompanyLoadFailed": "Não foi possível carregar o registro da sua empresa padrão."
+      "mspDefaultCompanyLoadFailed": "Não foi possível carregar o registro da sua empresa padrão.",
+      "holderSaveFailed": "Ativo salvo, mas o responsável não foi alterado: {{message}}",
+      "holderSaveFailedCreate": "O ativo {{tag}} foi criado, mas não foi possível entregá-lo: {{message}}"
     },
     "actions": {
       "viewClient": "Ver cliente",
       "manageClientLocations": "Gerenciar locais de clientes",
       "saveChanges": "Salvar alterações",
-      "createVendor": "Criar fornecedor"
+      "createVendor": "Criar fornecedor",
+      "clearHolder": "Remover responsável"
     },
     "alerts": {
       "noLocationsSaved": "Este cliente ainda não tem locais salvos. Use a entrada personalizada ou crie uma a partir do registro do cliente."
@@ -715,7 +750,9 @@
       "purchaseCost": "Custo de compra",
       "orderNumber": "N.º do pedido",
       "billingProfile": "Perfil de faturamento",
-      "ownership": "Propriedade"
+      "ownership": "Propriedade",
+      "heldBy": "Em posse de",
+      "requestable": "Solicitável"
     },
     "placeholders": {
       "loadingClients": "Carregando clientes…",
@@ -771,7 +808,8 @@
     "additionalFields": "Campos adicionais",
     "help": {
       "assignedTo": "No portal do cliente, as pessoas com visibilidade limitada só veem este dispositivo se estiver atribuído a elas ou a alguém que se reporta a elas.",
-      "mspOwnedClient": "Ativos de propriedade do MSP pertencem à sua própria empresa ({{companyName}})."
+      "mspOwnedClient": "Ativos de propriedade do MSP pertencem à sua própria empresa ({{companyName}}).",
+      "heldBy": "Ao salvar, o ativo é entregue a este responsável. Limpe o campo para registrar a devolução do ativo."
     },
     "ownership": {
       "client": "Propriedade do cliente",
@@ -865,7 +903,9 @@
     "connectionTypes": {
       "teamviewer": "TeamViewer",
       "vnc": "VNC",
-      "rdp": "RDP"
+      "rdp": "RDP",
+      "ninjaoneRemote": "NinjaOne Remote",
+      "generic": "Sessão remota"
     },
     "remoteDesktop": "Área de Trabalho Remota",
     "remoteShell": "Shell Remoto",
@@ -897,7 +937,7 @@
       "save": "Salvar",
       "label": "Rótulo do botão",
       "template": "Modelo de URL",
-      "ninjaExample": "Exemplo do painel de dispositivo do NinjaOne: https://app.ninjarmm.com/#/deviceDashboard/{asset.rmm_device_id}/overview. Substitua o host pela sua região do NinjaOne: app, eu, ca, oc ou us2 .ninjarmm.com.",
+      "ninjaExample": "Exemplo do painel de dispositivo do NinjaOne: https://app.ninjarmm.com/#/deviceDashboard/{asset.rmm_device_id}/overview. Substitua app no host pela sua região do NinjaOne: app, eu, ca, oc ou us2.",
       "tokens": "Use {asset.name}, {asset.asset_tag}, {asset.serial_number}, {asset.rmm_device_id}, {asset.rmm_provider}, {asset.rmm_organization_id}, {client.name} e {field.<key>} com as chaves de campos personalizados definidas em Configurações → Ativos → Tipos de ativo.",
       "errors": {
         "load": "Falha ao carregar os links de acesso remoto.",
@@ -1075,7 +1115,8 @@
     },
     "errors": {
       "fetchClientsFailed": "Falha ao buscar clientes",
-      "createFailed": "Falha ao criar recurso"
+      "createFailed": "Falha ao criar recurso",
+      "holderCheckoutFailed": "O ativo foi criado, mas não foi possível entregá-lo: {{message}}"
     },
     "validation": {
       "client": "Cliente",
@@ -2057,7 +2098,8 @@
       "updateAssets": "Permissão negada: não é possível atualizar os ativos",
       "readUsers": "Permissão negada: não é possível ler usuários",
       "readContacts": "Permissão negada: não é possível ler contatos",
-      "readClients": "Permissão negada: não é possível ler clientes"
+      "readClients": "Permissão negada: não é possível ler clientes",
+      "readCheckouts": "Permissão negada: não é possível ler as entregas"
     },
     "asset": {
       "tagAlreadyExists": "Esta etiqueta de ativo já está em uso ou reservada. Digitalize-a para encontrar o ativo existente ou introduza outra etiqueta.",
@@ -2459,7 +2501,8 @@
       "expected": "Previstos",
       "present": "Presentes",
       "missing": "Ausentes",
-      "unexpected": "Não previstos"
+      "unexpected": "Não previstos",
+      "portalShared": "Compartilhada"
     },
     "filters": {
       "client": "Cliente",
@@ -2542,6 +2585,15 @@
       "createTicket": "Criar ticket",
       "ticketTitle": "Ausente na auditoria no local: {{asset}}",
       "ticketDescription": "Não encontrado durante a auditoria no local iniciada em {{date}}."
+    },
+    "portalShare": {
+      "shared": "Compartilhada no portal",
+      "listShared": "Sim",
+      "share": "Compartilhar com o portal do cliente",
+      "unshare": "Parar de compartilhar com o cliente",
+      "label": "Portal do cliente",
+      "sharedOn": "Compartilhada em {{date}}",
+      "notShared": "Não compartilhada"
     }
   },
   "scanLookup": {
@@ -2556,8 +2608,7 @@
   },
   "fullIntake": {
     "title": "Adicionar ativo",
-    "description": "Escolha um número do locatário ou mantenha uma etiqueta já impressa.",
-    "back": "Voltar aos ativos"
+    "description": "Escolha um número do locatário ou mantenha uma etiqueta já impressa."
   },
   "labelFirstIntake": {
     "start": "Recebimento com etiqueta prévia",
@@ -2577,7 +2628,8 @@
       "user": "Usuário",
       "location": "Local",
       "asset": "Ativo",
-      "client": "Cliente"
+      "client": "Cliente",
+      "internal": "Interno"
     },
     "acceptance": {
       "pending": "Aceite pendente",
@@ -2604,7 +2656,9 @@
       "transfer": "Transferir"
     },
     "badges": {
-      "overdue": "Em atraso"
+      "overdue": "Em atraso",
+      "requested": "Solicitado",
+      "rejected": "Rejeitada"
     },
     "states": {
       "open": "Em aberto"
@@ -2612,7 +2666,22 @@
     "holderRow": {
       "heldBy": "Com",
       "available": "Disponível",
-      "dueDate": "Previsto {{date}}"
+      "dueDate": "Previsto {{date}}",
+      "editDueDate": "Editar a data prevista de devolução",
+      "editDueDateShort": "Editar",
+      "setDueDate": "Definir prazo"
+    },
+    "editExpectedCheckin": {
+      "title": "Editar devolução prevista",
+      "dateLabel": "Data prevista de devolução",
+      "heldBy": "Em posse de:",
+      "submit": "Salvar",
+      "submitting": "Salvando...",
+      "success": "Data prevista de devolução atualizada",
+      "errors": {
+        "dateRequired": "Escolha uma data prevista de devolução.",
+        "failed": "Falha ao atualizar a data prevista de devolução."
+      }
     },
     "checkOut": {
       "title": "Entregar ativo",
@@ -2622,6 +2691,7 @@
       "submit": "Entregar",
       "submitting": "Entregando...",
       "success": "Ativo entregue",
+      "requested": "Entrega solicitada – aguardando aprovação",
       "emptyAssets": "Nenhum outro ativo disponível para este cliente",
       "placeholders": {
         "selectUser": "Selecione um usuário",
@@ -2642,7 +2712,9 @@
       "transferSubmit": "Transferir",
       "transferring": "Transferindo...",
       "transferSuccess": "Ativo transferido",
-      "clientOwnedClientHint": "Ativos de propriedade do cliente só podem ser alocados ao seu próprio cliente."
+      "clientOwnedClientHint": "Ativos de propriedade do cliente só podem ser alocados ao seu próprio cliente.",
+      "emailHolderLabel": "Enviar e-mail ao responsável",
+      "checkOutToOwnClient": "Atribuir a {{client}}"
     },
     "checkIn": {
       "title": "Devolver ativo",
@@ -2659,7 +2731,8 @@
       },
       "errors": {
         "failed": "Falha ao devolver o ativo."
-      }
+      },
+      "emailHolderLabel": "Enviar e-mail ao responsável"
     },
     "panel": {
       "title": "Entregas",
@@ -2677,6 +2750,51 @@
         "checkedIn": "Devolvido",
         "details": "Detalhes"
       }
+    },
+    "internal": {
+      "usersGroup": "Usuários do MSP",
+      "contactsGroup": "Contatos da empresa",
+      "placeholder": "Selecione um usuário do MSP ou um contato da empresa",
+      "search": "Pesquisar pessoas...",
+      "empty": "Nenhuma pessoa interna encontrada"
+    },
+    "requests": {
+      "pendingApproval": "Solicitado, aguardando aprovação",
+      "requestedBy": "Solicitado por {{name}}",
+      "approve": "Aprovar",
+      "reject": "Rejeitar",
+      "approveSuccess": "Saída aprovada",
+      "approveFailed": "Falha ao aprovar a saída.",
+      "rejectTitle": "Rejeitar pedido de saída",
+      "rejectNoteLabel": "Motivo da rejeição",
+      "rejectNoteRequired": "Informe um motivo para rejeitar este pedido.",
+      "rejectConfirm": "Rejeitar pedido",
+      "rejectSuccess": "Pedido rejeitado",
+      "rejectFailed": "Falha ao rejeitar o pedido.",
+      "requestCheckin": "Solicitar devolução",
+      "checkinRequestSuccess": "Devolução solicitada",
+      "checkinRequestFailed": "Falha ao solicitar a devolução.",
+      "checkinPending": "Devolução solicitada, aguardando um aprovador",
+      "checkinRequestedBy": "Devolução solicitada por {{name}}",
+      "rejectionReason": "Motivo: {{note}}"
+    },
+    "acceptanceControls": {
+      "requiresAcceptanceLabel": "Exige aceite",
+      "requiresAcceptanceHint": "O responsável é solicitado a aceitar o acordo de retirada.",
+      "resend": "Reenviar",
+      "resendEmailed": "Novo link de aceite enviado por e-mail ao titular",
+      "resendIssuedOnly": "Novo link de aceite emitido, mas não enviado por e-mail",
+      "resendFailed": "Falha ao reenviar a solicitação de aceite.",
+      "markAccepted": "Marcar como aceito",
+      "markAcceptedTitle": "Marcar retirada como aceita",
+      "markAcceptedDescription": "Registre que {{name}} aceitou esta retirada fora do aplicativo. Seu nome e a nota são salvos com a decisão.",
+      "noteLabel": "Nota",
+      "notePlaceholder": "Como o responsável aceitou? Por exemplo, verbalmente no local.",
+      "noteRequired": "Digite uma nota explicando como o responsável aceitou.",
+      "markAcceptedSubmit": "Marcar como aceito",
+      "markAcceptedSubmitting": "Salvando...",
+      "markAcceptedSuccess": "Retirada marcada como aceita",
+      "markAcceptedFailed": "Falha ao marcar a retirada como aceita."
     }
   },
   "holderEquipment": {
@@ -2710,7 +2828,6 @@
     "sheet": {
       "title": "Equipamento em posse — {{name}}",
       "fallbackTitle": "Equipamento em posse",
-      "back": "Voltar",
       "previewCaption": "Resumo imprimível de equipamento em posse",
       "direct": "Direto",
       "holderKinds": {
@@ -2753,13 +2870,13 @@
         "accessories": "Sem acessórios em posse de momento.",
         "components": "Sem componentes instalados em ativos em posse."
       }
-    }
+    },
+    "heldBy": "Em posse de"
   },
   "licenses": {
     "title": "Licenças",
     "mspInternal": "Interna do MSP",
     "loading": "A carregar licença...",
-    "backToList": "Todas as licenças",
     "search": "Pesquisar licenças",
     "empty": "Nenhuma licença encontrada.",
     "noExpiry": "Sem validade",
@@ -2891,5 +3008,151 @@
       "checkedOut": "Entregue em {{date}}",
       "expectedCheckin": "devolução em {{date}}"
     }
+  },
+  "acceptance": {
+    "public": {
+      "title": "Aceite do equipamento",
+      "intro": "Revise os itens abaixo e o acordo e, em seguida, aceite ou recuse.",
+      "heldBy": "Entregue a",
+      "items": "Itens",
+      "tag": "Etiqueta",
+      "agreement": "Acordo",
+      "version": "Versão",
+      "signerName": "Digite seu nome completo para aceitar",
+      "accept": "Aceitar",
+      "decline": "Recusar",
+      "declineComment": "Motivo da recusa",
+      "confirmDecline": "Enviar recusa",
+      "cancel": "Voltar",
+      "nameRequired": "Digite seu nome para aceitar.",
+      "commentRequired": "Digite um motivo para recusar.",
+      "error": "Algo deu errado. Tente novamente.",
+      "acceptedTitle": "Obrigado, aceito",
+      "acceptedBody": "Seu aceite foi registrado. Você pode fechar esta página.",
+      "declinedTitle": "Sua resposta foi enviada",
+      "declinedBody": "Você recusou. O remetente foi notificado.",
+      "changed": "O acordo mudou. Recarregue esta página.",
+      "outcome": {
+        "invalid": {
+          "title": "Este link não está disponível",
+          "body": "O link pode ter sido digitado incorretamente ou não estar mais ativo."
+        },
+        "expired": {
+          "title": "Este link expirou",
+          "body": "Por segurança, os links de aceite deixam de funcionar após algum tempo. Peça um novo ao remetente."
+        },
+        "revoked": {
+          "title": "Este link foi substituído",
+          "body": "Um link mais recente foi enviado. Use o link do e-mail mais recente."
+        },
+        "used": {
+          "title": "Este link já foi usado",
+          "body": "Já foi registrada uma resposta para este link."
+        },
+        "decided": {
+          "title": "Isto já foi respondido",
+          "body": "Uma resposta já foi registrada e não pode mais ser alterada por este link."
+        },
+        "rate_limited": {
+          "title": "Muitas tentativas",
+          "body": "Aguarde alguns minutos e tente novamente."
+        },
+        "help": "Precisa de ajuda? Responda ao e-mail em que você recebeu este link."
+      }
+    }
+  },
+  "assetCustodyHistory": {
+    "title": "Cadeia de custódia",
+    "empty": "Ainda não há atividade de custódia registrada para este ativo.",
+    "loadError": "Não foi possível carregar a cadeia de custódia.",
+    "showAll": "Mostrar tudo ({{count}})",
+    "showLess": "Mostrar menos",
+    "holder": "Responsável: {{name}}",
+    "location": "Local: {{name}}",
+    "ticket": "Ticket {{number}}",
+    "by": "Por {{name}}",
+    "sources": {
+      "approval": "Aprovação",
+      "checkout": "Saída",
+      "acceptance": "Aceitação",
+      "receiving": "Recebimento",
+      "custody": "Custódia",
+      "delivery": "Entrega",
+      "staging": "Preparação"
+    },
+    "kinds": {
+      "checkout_requested": "Saída solicitada",
+      "checkout_approved": "Saída aprovada",
+      "checkout_rejected": "Saída rejeitada",
+      "checked_out": "Retirado",
+      "checked_in": "Devolvido",
+      "checkin_requested": "Devolução solicitada",
+      "acceptance_requested": "Aceitação solicitada",
+      "acceptance_accepted": "Aceitação confirmada",
+      "acceptance_declined": "Aceitação recusada",
+      "acceptance_cancelled": "Solicitação de aceitação cancelada",
+      "received": "Recebido em custódia",
+      "custody_opened": "Custódia aberta",
+      "custody_closed": "Custódia encerrada",
+      "custody_moved": "Movido",
+      "custody_handed_off": "Repassado",
+      "custody_shipped": "Enviado",
+      "custody_returned": "Devolvido",
+      "delivered": "Entregue",
+      "deployed": "Implantado",
+      "staging_reserved": "Reservado para preparação do projeto",
+      "staging_staged": "Preparado",
+      "staging_installed": "Instalado a partir da preparação",
+      "staging_released": "Liberado da preparação"
+    }
+  },
+  "checkoutLedger": {
+    "title": "Entregas",
+    "description": "Todas as entregas de ativos, licenças e estoque: quem está com o quê, quando vence a devolução e se foi aceita.",
+    "filters": {
+      "itemKind": "Tipo de item",
+      "holderKind": "Tipo de responsável",
+      "client": "Cliente",
+      "status": "Status",
+      "acceptance": "Aceitação",
+      "from": "Entregue a partir de",
+      "to": "Entregue até",
+      "clear": "Limpar filtros",
+      "allItemKinds": "Todos os tipos de item",
+      "allHolderKinds": "Todos os tipos de responsável",
+      "allClients": "Todos os clientes",
+      "allStatuses": "Todos os status",
+      "allAcceptance": "Todos os estados de aceitação"
+    },
+    "itemKinds": {
+      "asset": "Ativo",
+      "license": "Licença",
+      "product": "Produto"
+    },
+    "statuses": {
+      "open": "Em aberto",
+      "overdue": "Em atraso",
+      "closed": "Fechado"
+    },
+    "columns": {
+      "item": "Item",
+      "holder": "Responsável",
+      "client": "Cliente",
+      "checkedOut": "Entregue",
+      "due": "Prazo",
+      "checkedIn": "Devolvido",
+      "acceptance": "Aceitação",
+      "source": "Origem",
+      "note": "Nota",
+      "quantity": "Quantidade",
+      "checkedOutBy": "Entregue por"
+    },
+    "quantity": "× {{quantity}}",
+    "empty": "Nenhuma entrega foi registrada ainda.",
+    "emptyFiltered": "Nenhuma entrega corresponde a estes filtros.",
+    "loading": "Carregando entregas…",
+    "loadError": "Não foi possível carregar o registro de entregas.",
+    "exportFailed": "Não foi possível exportar o registro de entregas.",
+    "exportTruncated": "Apenas as primeiras {{cap}} de {{total}} entregas foram exportadas. Restrinja os filtros para exportar as demais."
   }
 }

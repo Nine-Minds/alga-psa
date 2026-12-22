@@ -1,5 +1,6 @@
 import { ApplicationFailure } from '@temporalio/common';
 import { AutopayService } from '@ee/lib/payments/AutopayService';
+import { ownerPermitsDirectAutopay, resolveInvoiceCollectionOwner } from '@alga-psa/billing/services/invoiceCollectionOwner';
 import { getConnection } from '@alga-psa/db';
 import { getTemporalClient } from '@ee/lib/temporal/client';
 
@@ -69,6 +70,14 @@ export async function listAutopayReconcileWork() {
 }
 
 export async function startInvoiceAutopayWorkflow(input: { tenantId: string; invoiceId: string }): Promise<void> {
+  const knex = await getConnection();
+  const { owner } = await resolveInvoiceCollectionOwner({
+    tenantId: input.tenantId,
+    invoiceId: input.invoiceId,
+    purpose: 'autopay',
+    knex,
+  });
+  if (!ownerPermitsDirectAutopay(owner)) return;
   const client = await getTemporalClient();
   try {
     await client.workflow.start('invoiceAutopayWorkflow', {

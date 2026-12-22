@@ -30,7 +30,6 @@
     "templateOption": "{{templateName}} ({{providerDisplayName}})"
   },
   "editor": {
-    "backNav": "Back to Service Requests",
     "loading": "Loading definition editor…",
     "notFound": "Service request definition not found.",
     "currentState": "Current state: {{state}}",
@@ -105,7 +104,9 @@
         "text": "Instructions",
         "callout": "Highlighted note",
         "divider": "Divider",
-        "rating": "Rating"
+        "lookup": "Lookup",
+        "rating": "Rating",
+        "equipment": "Equipment"
       },
       "visibility": {
         "title": "Show when…",
@@ -417,7 +418,11 @@
           "failed": "Failed",
           "no_op": "No changes"
         }
-      }
+      },
+      "answersTitle": "Submitted Answers",
+      "noResponse": "No response",
+      "unnamedAttachment": "Attachment",
+      "lookupUnavailable": "(no longer available)"
     },
     "answerMapping": {
       "title": "Answer Mapping",
@@ -595,7 +600,8 @@
         "choices": "Choices",
         "datesAndNumbers": "Dates and numbers",
         "files": "Files",
-        "layout": "Layout"
+        "layout": "Layout",
+        "data": "Data"
       }
     },
     "saveStatus": {
@@ -636,7 +642,8 @@
       "validationChip": "The answer is checked",
       "datePlaceholder": "Pick a date",
       "emptyHint": "Nothing here yet. Add your first question from the Add tab on the left.",
-      "showTemplates": "Show templates"
+      "showTemplates": "Show templates",
+      "unsupportedField": "This question is not available."
     },
     "outline": {
       "empty": "Nothing on the form yet.",
@@ -712,8 +719,14 @@
       "divider": {
         "description": "A line between elements"
       },
+      "lookup": {
+        "description": "A person chosen from a list of records"
+      },
       "rating": {
         "description": "A score on a scale, shown as emoji, stars or numbers"
+      },
+      "equipment": {
+        "description": "One of the client's requestable assets or products"
       }
     },
     "inspector": {
@@ -818,6 +831,21 @@
       "renameBreaksTemplates": "The ticket subject or description still refers to \"{{key}}\". Update it on the request page.",
       "renameKeyEmpty": "An answer key cannot be blank. The previous key is still in use.",
       "renameKeyTaken": "Another question already uses the answer key \"{{key}}\". The previous key is still in use.",
+      "lookup": {
+        "title": "Lookup",
+        "help": "The choices are the people on record, worked out for each requester when the form opens.",
+        "entity": "Look up",
+        "entities": {
+          "contact": "Contact",
+          "user": "MSP user"
+        },
+        "scope": "Options come from",
+        "scopes": {
+          "requester-client": "Requester's client",
+          "tenant": "Entire workspace"
+        }
+      },
+      "unsupportedType": "Unsupported field type \"{{type}}\". Remove this field and add it again before publishing.",
       "rating": {
         "title": "Rating",
         "description": "The scale this question is answered on. Its marks and wording are also what the invitation email shows.",
@@ -874,7 +902,8 @@
         "minDate": "Pick {{minDate}} or later.",
         "maxDate": "Pick {{maxDate}} or earlier.",
         "minSelected": "Pick at least {{minSelected}}.",
-        "maxSelected": "Pick {{maxSelected}} at most."
+        "maxSelected": "Pick {{maxSelected}} at most.",
+        "equipment": "This item is no longer available to request."
       }
     },
     "templates": {

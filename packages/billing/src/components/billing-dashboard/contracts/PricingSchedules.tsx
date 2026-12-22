@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { Card, Box } from '@radix-ui/themes';
+import { Card } from '@alga-psa/ui/components/Card';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Plus, MoreVertical, Calendar, Coins } from 'lucide-react';
 import {
@@ -260,8 +260,8 @@ const PricingSchedules: React.FC<PricingSchedulesProps> = ({ contractId, currenc
 
   return (
     <>
-      <Card size="2">
-        <Box p="4">
+      <Card>
+        <div className="p-4">
           <div className="flex justify-between items-center mb-4">
             <h3 className="text-lg font-medium">
               {t('pricingSchedules.list.title', { defaultValue: 'Pricing Schedules' })}
@@ -383,7 +383,7 @@ const PricingSchedules: React.FC<PricingSchedulesProps> = ({ contractId, currenc
               )}
             </>
           )}
-        </Box>
+        </div>
       </Card>
 
       {showDialog && !isReadOnly && (
