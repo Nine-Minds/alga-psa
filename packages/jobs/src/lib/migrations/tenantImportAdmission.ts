@@ -7,6 +7,7 @@ import { reconcileTransfer } from './apply/reconcileTransfer';
 import { findOwnWork, readBaselineRows } from './tenantImportFreshness';
 import { loadReview, saveReport } from './tenantImportReview';
 import { seatSubjects } from './technicianUserMapping';
+import { configureTicketReferences } from './transferTicketReferences';
 import { supportsFullTransfer } from './workspaceBillingSupport';
 import {
   BASELINE_REPORT, CONFIRMATION_REPORT, REVIEW_REPORT, isTenantImportJob, migrationTargetPolicies, tenantImportScope,
@@ -106,6 +107,7 @@ export async function admitTenantImport(knex: Knex, input: {
 /**
  * The last check before the first write, under the tenant's lock. From here until the admin
  * confirms, the tenant is held: no email, scheduled job, API key or webhook runs for it.
+ * All the apply needs is stored with the hold, so a held tenant can always be resumed.
  * Returns false when the tenant was put to use since the admin started the import.
  */
 export async function beginTenantImport(knex: Knex, tenant: string, migrationJobId: string): Promise<boolean> {
@@ -119,13 +121,16 @@ export async function beginTenantImport(knex: Knex, tenant: string, migrationJob
     }
     if (await refuseUsedTenant(trx, tenant, migrationJobId, review)) return false;
     await saveReport(trx, tenant, migrationJobId, BASELINE_REPORT, { rows: await readBaselineRows(trx, tenant) });
+    await configureTicketReferences(trx, tenant, migrationJobId, { reuse: true });
+    // The clock now, not when this transaction began: a resume that waited for the lock must see a live import.
+    await tenantDb(trx, tenant).table('migration_jobs').where({ migration_job_id: migrationJobId }).update({ updated_at: new Date() });
     await tenantDb(trx, tenant).table('tenants').update({ suspended_at: trx.fn.now(), suspended_reason: 'amp_tenant_import' });
     return true;
   });
 }
 
-/** A queued apply no runner ever acknowledged may be started again after this long. */
-const LOST_DISPATCH = "now() - interval '1 minute'";
+/** A step between two states that has not moved for this long was lost with its worker; a live one stamps every minute. */
+const LOST_STEP = "now() - interval '2 minutes'";
 
 /**
  * Continue an import that stopped, with the package it was started with. What was restored
@@ -146,15 +151,16 @@ export async function resumeTenantImport(knex: Knex, input: { tenant: string; us
       state, owner_user_id: userId, job_id: null, queued_at: null, cancel_requested_at: null, completed_at: null,
       error: null, failure_code: null, failure_diagnostics: null, updated_at: trx.fn.now(),
     });
+    const lost = Boolean(await own.table('migration_jobs').where({ migration_job_id: migrationJobId }).whereRaw(`updated_at < ${LOST_STEP}`).first('migration_job_id'));
     if (held) {
-      const lost = job.state === 'queued' && !job.job_id
-        && Boolean(await own.table('migration_jobs').where({ migration_job_id: migrationJobId }).whereRaw(`queued_at < ${LOST_DISPATCH}`).first('migration_job_id'));
-      if (!lost && !['ready', 'blocked', 'failed', 'cancelled'].includes(job.state)) throw new TenantImportRefusedError('NOT_READY');
+      const undispatched = job.state === 'ready' || (job.state === 'queued' && !job.job_id);
+      if (!(lost && undispatched) && !['blocked', 'failed', 'cancelled'].includes(job.state)) throw new TenantImportRefusedError('NOT_READY');
       await next('ready');
       return 'apply';
     }
     // Stopped before anything was written, so the package is staged again.
-    if (target?.suspended_at || job.state !== 'failed') throw new TenantImportRefusedError('NOT_READY');
+    const unfinished = lost && ['needs_configuration', 'ready', 'blocked'].includes(job.state);
+    if (target?.suspended_at || !(unfinished || job.state === 'failed')) throw new TenantImportRefusedError('NOT_READY');
     await next('uploaded');
     return 'prepare';
   });

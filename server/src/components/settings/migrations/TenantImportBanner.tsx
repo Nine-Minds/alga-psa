@@ -22,8 +22,6 @@ const RECHECK_IDLE_MS = 120_000;
  * had the page open since before it started, so returning to the window checks again.
  */
 export default function TenantImportBanner({ initialMode }: { initialMode: TenantImportMode }): React.JSX.Element | null {
-  const { t } = useTranslation('msp/settings');
-  const router = useRouter();
   const [mode, setMode] = useState(initialMode);
   const checkedAt = useRef(Date.now());
 
@@ -49,14 +47,20 @@ export default function TenantImportBanner({ initialMode }: { initialMode: Tenan
     };
   }, [check, mode.active]);
 
-  if (!mode.active) return null;
+  return mode.active ? <ActiveBanner migrationJobId={mode.migrationJobId} /> : null;
+}
+
+/** Its own component: every page mounts the banner, and only a held workspace needs the settings texts. */
+function ActiveBanner({ migrationJobId }: Pick<TenantImportMode, 'migrationJobId'>): React.JSX.Element {
+  const { t } = useTranslation('msp/settings');
+  const router = useRouter();
   return (
     <Alert id="tenant-import-banner" variant="warning" className="rounded-none border-x-0 border-t-0 shadow-none">
       <AlertDescription className="flex items-center justify-between gap-4">
         <span>{t('importExport.tenantImport.banner.message', { defaultValue: 'Data from another workspace is being imported here. Until an administrator confirms it, please do not create or change records. Emails, scheduled jobs, API keys and webhooks are off.' })}</span>
-        {mode.migrationJobId && (
+        {migrationJobId && (
           <Button id="tenant-import-banner-open-button" variant="link" size="xs" className="flex-shrink-0"
-            onClick={() => router.push(`/msp/settings/import-export?migrationJobId=${mode.migrationJobId}`)}>
+            onClick={() => router.push(`/msp/settings/import-export?migrationJobId=${migrationJobId}`)}>
             {t('importExport.tenantImport.banner.open', { defaultValue: 'Open the import' })}
           </Button>
         )}

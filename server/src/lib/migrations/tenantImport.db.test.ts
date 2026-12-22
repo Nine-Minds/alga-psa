@@ -53,6 +53,7 @@ import * as wizard from '@alga-psa/onboarding/actions/onboarding-actions/onboard
 import { handleTenantExportJob } from '@alga-psa/jobs/handlers/tenantExportHandler';
 import { handleMigrationPrepareJob } from '@alga-psa/jobs/handlers/migrationPrepareHandler';
 import { handleMigrationApplyJob } from '@alga-psa/jobs/handlers/migrationApplyHandler';
+import { MigrationPlanner } from '@alga-psa/jobs/lib/migrations/apply/MigrationPlanner';
 import { admittedApplyDelivery, admittedTransferDelivery } from '@alga-psa/jobs/lib/migrations/transferDispatch';
 import { TenantExportJobRepository } from '@alga-psa/jobs/lib/migrations/tenantExportJob';
 import { exportRestoreVerdict } from '@alga-psa/jobs/lib/migrations/transferBlockers';
@@ -61,6 +62,7 @@ import { createMigrationJob } from './migrationJobCreation';
 import { cancelMigrationJob, executeMigrationJob, saveMigrationConfiguration } from './migrationActions';
 import { confirmTenantImport, getTenantImport, recheckTenantImport, resumeTenantImport, startTenantImport } from './tenantImportActions';
 import { getTenantImportMode } from './tenantImportMode';
+import { tenantImportStages } from './tenantImportStage';
 
 const signedIn = () => getUserWithRoles(session.userId, session.tenant);
 const signIn = (who: { tenant: string; admin: string }) => { session.tenant = who.tenant; session.userId = who.admin; };
@@ -500,6 +502,15 @@ describe('what a tenant admin cannot import, and who cannot', () => {
     expect(await start(migrationJobId)).toEqual({ ok: false, code: 'CHANGED' });
 
     await rows('tickets', target.tenant).delete();
+    // Two tables of one kind are one line on the screen.
+    const vendor = randomUUID();
+    await insert('vendors', target.tenant, { vendor_id: vendor, vendor_name: 'Supplier' });
+    await insert('purchase_orders', target.tenant, { po_id: randomUUID(), po_number: 'PO-1', vendor_id: vendor, status: 'draft' });
+    await insert('vendor_bills', target.tenant, { bill_id: randomUUID(), bill_number: 'BILL-1', vendor_id: vendor });
+    expect(await recheckTenantImport(migrationJobId)).toEqual({ ok: true });
+    await work();
+    expect((await getTenantImport(migrationJobId))!.review!.found).toEqual([{ area: 'purchasing', count: 2, names: [] }]);
+    for (const table of ['vendor_bills', 'purchase_orders', 'vendors']) await rows(table, target.tenant).delete();
     expect(await recheckTenantImport(migrationJobId)).toEqual({ ok: true });
     await work();
     expect((await getTenantImport(migrationJobId))!.review!.state).toBe('ready');
@@ -615,6 +626,60 @@ describe('what a tenant admin cannot import, and who cannot', () => {
     expect(await rows('users', target.tenant, { is_inactive: false })).toHaveLength(1);
     const after = await only('tenants', target.tenant);
     expect([after.plan, after.licensed_user_count, after.product_code, after.client_name]).toEqual([plan.plan, plan.licensed_user_count, plan.product_code, plan.client_name]);
+  });
+
+  it('holds the tenant only with everything the apply needs, so a stop before that is resumed', async () => {
+    const target = await freshTarget();
+    const migrationJobId = await uploadPackage(target, bytes);
+    const stage = async () => (await tenantImportStages(db, target.tenant, [await jobOf(target, migrationJobId)])).get(migrationJobId);
+    expect(await start(migrationJobId)).toEqual({ ok: true });
+    // The worker is lost while it stores where tickets without a packaged board or status go.
+    const name = `refuse_${target.tenant.slice(0, 8)}`;
+    await db.raw(`CREATE FUNCTION ${name}() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN
+      IF NEW.tenant = '${target.tenant}' AND NEW.configuration::jsonb -> 'tickets' IS NOT NULL THEN RAISE EXCEPTION 'worker lost'; END IF;
+      RETURN NEW; END $$`);
+    await db.raw(`CREATE TRIGGER ${name} BEFORE UPDATE ON migration_jobs FOR EACH ROW EXECUTE FUNCTION ${name}()`);
+    try { await expect(work()).rejects.toThrow('worker lost'); } finally {
+      await db.raw(`DROP TRIGGER ${name} ON migration_jobs`);
+      await db.raw(`DROP FUNCTION ${name}()`);
+    }
+    expect(await jobOf(target, migrationJobId)).toMatchObject({ state: 'failed' });
+    expect(await only('tenants', target.tenant)).toMatchObject({ suspended_at: null, suspended_reason: null });
+
+    // The same stop when the process dies and records nothing: in progress at first, then lost.
+    for (const state of ['needs_configuration', 'ready']) {
+      await rows('migration_jobs', target.tenant, { migration_job_id: migrationJobId }).update({ state, updated_at: new Date() });
+      expect(await stage()).toBe('running');
+      expect(await resumeTenantImport(migrationJobId)).toEqual({ ok: false, code: 'NOT_READY' });
+      await rows('migration_jobs', target.tenant, { migration_job_id: migrationJobId }).update({ updated_at: new Date(Date.now() - 5 * 60_000) });
+      expect(await stage()).toBe('stopped');
+    }
+    expect(await resumeTenantImport(migrationJobId)).toEqual({ ok: true });
+    await work();
+    const job = await jobOf(target, migrationJobId);
+    expect(job.state, `${job.error} ${JSON.stringify(await failedOutcomes(target))}`).toBe('completed');
+    expect(await rows('tickets', target.tenant)).toHaveLength(2);
+    expect(await confirmTenantImport(migrationJobId)).toEqual({ ok: true });
+  });
+
+  it('can be checked again after the last look at the staged records refused it', async () => {
+    const target = await freshTarget();
+    const migrationJobId = await uploadPackage(target, bytes);
+    expect(await start(migrationJobId)).toEqual({ ok: true });
+    const refused = vi.spyOn(MigrationPlanner.prototype, 'preflight').mockImplementationOnce(async () => {
+      await rows('migration_jobs', target.tenant, { migration_job_id: migrationJobId }).update({ state: 'blocked' });
+      return { state: 'blocked', plan: [], preflightedAt: '', issues: [{ severity: 'blocking', code: 'TRANSFER_OWNER_MISSING', entityType: 'tickets', message: '' }] };
+    });
+    try { await work(); } finally { refused.mockRestore(); }
+    expect((await getTenantImport(migrationJobId))!).toMatchObject({ started: null, held: false,
+      review: { state: 'blocked', blockers: [{ code: 'TRANSFER_OWNER_MISSING', entity: 'tickets' }] } });
+    expect((await tenantImportStages(db, target.tenant, [await jobOf(target, migrationJobId)])).get(migrationJobId)).toBe('blocked');
+    expect(await recheckTenantImport(migrationJobId)).toEqual({ ok: true });
+    await work();
+    expect((await getTenantImport(migrationJobId))!.review!.state).toBe('ready');
+    expect(await start(migrationJobId)).toEqual({ ok: true });
+    await work();
+    expect((await jobOf(target, migrationJobId)).state).toBe('completed');
   });
 
   it('can be paused and taken up again, and is not confirmed when a carried amount changed', async () => {

@@ -16,7 +16,8 @@ vi.mock('next/link', () => ({ default: ({ children, ...props }: React.AnchorHTML
 const t = (key: string, options?: { defaultValue: string; [name: string]: unknown }) =>
   (options?.defaultValue ?? key).replace(/\{\{(\w+)\}\}/g, (_match, name) => String(options?.[name] ?? ''));
 const translation = { t, i18n: { language: 'en' } };
-vi.mock('@alga-psa/ui/lib/i18n/client', () => ({ useTranslation: () => translation }));
+const useTranslation = vi.hoisted(() => vi.fn());
+vi.mock('@alga-psa/ui/lib/i18n/client', () => ({ useTranslation }));
 
 import TenantImportPanel from '@/components/settings/migrations/TenantImportPanel';
 import TenantImportBanner from '@/components/settings/migrations/TenantImportBanner';
@@ -47,7 +48,7 @@ const button = (id: string) => document.getElementById(id) as HTMLButtonElement 
 const said = () => document.body.textContent ?? '';
 
 describe('the screens of a full tenant import', () => {
-  beforeEach(() => { vi.clearAllMocks(); actions.startTenantImport.mockResolvedValue({ ok: true }); });
+  beforeEach(() => { vi.clearAllMocks(); useTranslation.mockReturnValue(translation); actions.startTenantImport.mockResolvedValue({ ok: true }); });
   afterEach(cleanup);
 
   it('lists everything that stays behind, money first, and starts only once it is accepted', async () => {
@@ -122,5 +123,10 @@ describe('the screens of a full tenant import', () => {
     actions.getTenantImportMode.mockResolvedValue({ active: false, migrationJobId: null });
     window.dispatchEvent(new Event('tenant-import-changed'));
     await waitFor(() => expect(said()).toBe(''));
+    // Every page mounts the banner: without an import it asks for no translations.
+    cleanup();
+    useTranslation.mockClear();
+    render(<TenantImportBanner initialMode={{ active: false, migrationJobId: null }} />);
+    expect(useTranslation).not.toHaveBeenCalled();
   });
 });

@@ -54,7 +54,6 @@ import { MigrationPlanner } from '../migrations/apply/MigrationPlanner';
 import { dispatchMigrationApply } from '../migrations/applyDispatch';
 import { beginTenantImport } from '../migrations/tenantImportAdmission';
 import { loadReview, reviewTenantImport, saveReport } from '../migrations/tenantImportReview';
-import { configureTicketReferences } from '../migrations/transferTicketReferences';
 import { validateConnectWiseFiles } from '../migrations/connectWiseUpload';
 import {
   CONVERSION_DEFER_MS,
@@ -214,7 +213,7 @@ async function runPreparation(tenantId: string, userId: string, migrationJobId: 
     const heartbeat = setInterval(() => {
       void db()
         .table('migration_jobs')
-        .where({ migration_job_id: migrationJobId }).whereIn('state', ['converting', 'inspecting'])
+        .where({ migration_job_id: migrationJobId }).whereIn('state', ['converting', 'inspecting', 'needs_configuration'])
         .update({ updated_at: knex.fn.now() })
         .catch((error: unknown) => {
           logger.warn('[migration_prepare] could not stamp the claim', { tenant: tenantId, migrationJobId, error });
@@ -327,12 +326,15 @@ async function startTenantImport(knex: Knex, tenant: string, migrationJobId: str
   const plan = await new MigrationPlanner(knex, tenant).preflight(migrationJobId);
   if (plan.state !== 'ready') {
     const review = await loadReview(knex, tenant, migrationJobId);
-    await saveReport(knex, tenant, migrationJobId, REVIEW_REPORT, { ...review, state: 'blocked',
-      blockers: plan.issues.filter(issue => issue.severity === 'blocking').map(issue => ({ code: issue.code, ...(issue.entityType ? { entity: issue.entityType } : {}) })) });
+    // Nothing was written, so the start is withdrawn: the package can be checked again.
+    await knex.transaction(async trx => {
+      await saveReport(trx, tenant, migrationJobId, REVIEW_REPORT, { ...review, state: 'blocked',
+        blockers: plan.issues.filter(issue => issue.severity === 'blocking').map(issue => ({ code: issue.code, ...(issue.entityType ? { entity: issue.entityType } : {}) })) });
+      await tenantDb(trx, tenant).table('migration_jobs').where({ migration_job_id: migrationJobId }).update({ target_policies: '{}', updated_at: trx.fn.now() });
+    });
     return;
   }
   if (!await beginTenantImport(knex, tenant, migrationJobId)) return;
-  await configureTicketReferences(knex, tenant, migrationJobId, { reuse: true });
   const { owner_user_id: userId } = await tenantDb(knex, tenant).table('migration_jobs').where({ migration_job_id: migrationJobId }).first('owner_user_id');
   await dispatchMigrationApply(knex, tenant, { migrationJobId, userId });
 }

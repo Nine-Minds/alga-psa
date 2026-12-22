@@ -411,7 +411,7 @@ confirmed, and again by the worker before it writes. The target is always the se
 | Workspace in use | `transfer_review` | The tenant holds work of its own; the review names it. **Check again** repeats the check. |
 | Cannot be imported | `blocked` | The package is damaged or does not add up; the review says which part. |
 | Importing | `uploaded` to `applying` | Started. The tenant is held from the first write on. |
-| Stopped | `failed`, `cancelled`, `blocked` | **Resume** continues with the same package; nothing is imported twice. |
+| Stopped | `failed`, `cancelled`, `blocked`, or no progress for two minutes between staging and applying | **Resume** continues with the same package; nothing is imported twice. The tenant is held only once everything the apply needs is stored, so a held import can always be resumed. |
 | Waiting for you to confirm | `completed` | Everything is restored and reconciled; the tenant is still held. |
 | Imported in part, Imported | `completed` | Confirmed. In part when anything was left behind. |
 

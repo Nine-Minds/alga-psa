@@ -117,12 +117,20 @@ async function ownWork(knex: Knex, tenant: string, table: string, extra?: (query
   return { count, names: named.map(value => String(value).slice(0, 80)).filter(Boolean) };
 }
 
+/** One entry per area: a screen names the area, and two tables can share one. */
+function addFinding(findings: NamedRecords[], { area, count, names }: NamedRecords): void {
+  const listed = findings.find(entry => entry.area === area);
+  if (!listed) { findings.push({ area, count, names }); return; }
+  listed.count += count;
+  listed.names = [...listed.names, ...names].slice(0, SAMPLE_NAMES);
+}
+
 /** The tenant's own work, in the order a screen lists it. Empty means the tenant may receive an import. */
 export async function findOwnWork(knex: Knex, tenant: string): Promise<NamedRecords[]> {
   const findings: NamedRecords[] = [];
   for (const [table, { area }] of Object.entries(OWN_WORK_TABLES)) {
     const { count, names } = await ownWork(knex, tenant, table);
-    if (count) findings.push({ area, count, names });
+    if (count) addFinding(findings, { area, count, names });
   }
   return findings;
 }
@@ -198,7 +206,7 @@ export async function madeDuringImport(knex: Knex, tenant: string, jobId: string
       if (baseline[table]?.length) query.whereNotIn(identity[0], [...baseline[table]]);
       if (placeholders.length) query.whereNotIn(identity[0], placeholders);
     });
-    if (count) made.push({ area, count, names: names.length ? names : await listedNames(knex, tenant, jobId, baseline, table, placeholders) });
+    if (count) addFinding(made, { area, count, names: names.length ? names : await listedNames(knex, tenant, jobId, baseline, table, placeholders) });
   }
   return made;
 }
@@ -219,4 +227,3 @@ export async function loadBaseline(knex: Knex, tenant: string, jobId: string): P
   const summary = typeof row?.summary === 'string' ? JSON.parse(row.summary) : row?.summary;
   return (summary?.rows ?? {}) as TenantBaseline;
 }
-
