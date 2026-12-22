@@ -601,7 +601,7 @@ export class ApiWebhookController {
           const query = this.validateQuery(apiRequest, z.object({
             page: z.coerce.number().min(1).default(1),
             limit: z.coerce.number().min(1).max(100).default(25),
-            status: z.enum(['pending', 'delivered', 'failed', 'retrying', 'abandoned']).optional(),
+            status: z.enum(['pending', 'delivered', 'failed', 'retrying', 'abandoned', 'wait_expired']).optional(),
             from_date: z.string().datetime().optional(),
             to_date: z.string().datetime().optional()
           }));
