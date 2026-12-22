@@ -44,6 +44,7 @@ describe('Credit application and expiration i18n contract', () => {
     );
 
     expect(source).toContain("t('application.failedToLoadCredits', { defaultValue: 'Failed to load available credits' })");
+    expect(source).toContain("t('application.selectCreditError', { defaultValue: 'Please select a credit and enter a valid amount' })");
     expect(source).toContain("t('application.failedToApply', { defaultValue: 'Failed to apply credit' })");
     expect(source).toContain("t('application.noCreditsAvailable', { defaultValue: 'No credits available for this client' })");
     expect(source).toContain("t('application.creditOrderNoteOldestFirst', {");
@@ -54,6 +55,7 @@ describe('Credit application and expiration i18n contract', () => {
 
     expect(getLeaf(pseudo, 'application.noCreditsAvailable')).toMatch(pseudoPattern('xx'));
     expect(getLeaf(pseudo, 'application.failedToLoadCredits')).toMatch(pseudoPattern('xx'));
+    expect(getLeaf(pseudo, 'application.selectCreditError')).toMatch(pseudoPattern('xx'));
     expect(getLeaf(pseudo, 'application.failedToApply')).toMatch(pseudoPattern('xx'));
     expect(getLeaf(pseudo, 'application.creditOrderNoteOldestFirst')).toMatch(pseudoPattern('xx'));
     expect(getLeaf(pseudo, 'application.creditOrderNoteNewestFirst')).toMatch(pseudoPattern('xx'));

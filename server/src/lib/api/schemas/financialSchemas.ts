@@ -187,7 +187,7 @@ export const creditListQuerySchema = paginationQuerySchema.merge(baseFilterSchem
 export const applyCreditToInvoiceSchema = z.object({
   client_id: uuidSchema,
   invoice_id: uuidSchema,
-  requested_amount: amountSchema.positive()
+  requested_amount: amountSchema
 });
 
 export const createPrepaymentInvoiceSchema = z.object({

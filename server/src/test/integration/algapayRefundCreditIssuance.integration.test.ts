@@ -6,7 +6,7 @@ import { createTestDbConnection, wireLocalTestDbEnv } from '../../../test-utils/
 import { createTenant } from '../../../test-utils/testDataFactory';
 import { algapayAdjustmentTables, runWithTenant, tenantDb, type ServiceContext } from '@alga-psa/db';
 import { computeBalanceDue } from '@alga-psa/billing/lib/balanceDue';
-import { getAvailableCredit, getAvailableCreditByProfile, getProfileCreditsByCurrency, getUnattributedCredit } from '@alga-psa/billing/lib/creditBalance';
+import { getAvailableCredit, getAvailableCreditByProfile, getProfileCreditsByCurrency, getInvoiceAvailableCredit, getUnattributedCredit } from '@alga-psa/billing/lib/creditBalance';
 import { issueRefundCredit } from '@alga-psa/billing/services/algapay/issueRefundCredit';
 import { applyCreditToInvoiceInternal, applyCreditToInvoice, listClientCredits, manuallyExpireCredit, transferCredit, updateCreditExpiration } from '@alga-psa/billing/actions/creditActions';
 import { expiredCreditsHandler } from '@alga-psa/jobs/handlers/expiredCreditsHandler';
@@ -448,7 +448,7 @@ describe('T011 AlgaPay refund credit spendability', () => {
     const apiIds: string[] = [];
     for (const page of [1, 2]) {
       const previous = await listClientCredits(clientId, false, page, 2);
-      const preview = await listClientCredits(clientId, false, page, 2, undefined, invoiceId);
+      const preview = await listClientCredits(clientId, false, page, 2, undefined, invoiceId, true);
       expect(preview).toEqual(previous);
       if (!('credits' in preview)) throw new Error('Missing preview result');
       expect(preview).toMatchObject({ total: 4, totalPages: 2 });
@@ -756,8 +756,6 @@ describe('T012/T013 AlgaPay refund credit application and restoration', () => {
       { tenant: f.tenant, invoice_id: paid, amount: 5000, payment_method: 'check', status: 'completed' },
       { tenant: f.tenant, invoice_id: paid, amount: -2000, payment_method: 'check', status: 'completed' },
     ]);
-    const beforePaidDraw = await listClientCredits(f.client.client_id, false, 1, 10, undefined, paid, true);
-    expect(beforePaidDraw).toMatchObject({ remainingInvoiceAmount: 3000 });
     await f.finalize(paid);
     await expectInvoiceCredit(f, paid, 3000);
     expect(await remaining()).toBe(1500);
@@ -928,7 +926,13 @@ describe('T012/T013 AlgaPay refund credit application and restoration', () => {
       await expectInvoiceCredit(f, invoiceId, 0);
       expect(await effects()).toEqual([]);
     }
-  });
+
+    expect(await f.applyInternal(invoiceId, 4000)).toEqual({ appliedAmount: 4000 });
+    const appliedEffects = await effects();
+    await expect(f.applyInternal(invoiceId, 0.5)).rejects.toMatchObject({ statusCode: 400 });
+    await expect(f.applyInternal(invoiceId, 0)).rejects.toMatchObject({ statusCode: 400 });
+    expect(await effects()).toEqual(appliedEffects);
+    await expectInvoiceCredit(f, invoiceId, 4000);  });
 
   it('T012 retains the application and restoration history of an unfinalized draft', async () => {
     const f = await setupDrawdown();
@@ -999,7 +1003,7 @@ describe('T012/T013 AlgaPay refund credit application and restoration', () => {
     for (const requested_amount of [0, -1]) {
       const request = { client_id: f.client.client_id, invoice_id: invoiceId, requested_amount };
       const parsed = applyCreditToInvoiceSchema.safeParse(request);
-      expect.soft(parsed.success).toBe(false);
+      expect(parsed.success).toBe(requested_amount === 0);
       if (!parsed.success) expect(handleApiError(parsed.error).status).toBe(400);
 
       await expect.soft(f.applyInternal(invoiceId, requested_amount)).rejects.toMatchObject(validationError);
@@ -1066,6 +1070,17 @@ describe('T012/T013 AlgaPay refund credit application and restoration', () => {
     expect(await f.applyInternal(invoiceId, 4000)).toEqual({ appliedAmount: 0 });
     expect(await effects()).toEqual(applicationEffects);
     await expectInvoiceCredit(f, invoiceId, 6000);
+
+    expect(await f.reverse(invoiceId)).toMatchObject({ totalRestored: 6000 });
+    expect(await f.reverse(invoiceId)).toEqual({ reversedApplications: [], totalRestored: 0 });
+    expect(Number((await f.db.table('invoices').where({ invoice_id: invoiceId }).first()).credit_applied)).toBe(0);
+    expect(await remaining()).toBe(5000);
+    expect(Number((await ordinaryRows().first()).remaining_amount)).toBe(1000.5);
+    expect(await effects()).toEqual(applicationEffects);
+    const restoration = await f.db.table('transactions').where({ invoice_id: invoiceId, type: 'credit_adjustment' });
+    expect(restoration).toHaveLength(1);
+    expect(Number(restoration[0].amount)).toBe(6000);
+    expect(restoration[0].metadata.reversal_of).toBe(transaction.transaction_id);
   });
 
   it('lists and applies the spendable balances from the mixed CAD manual review fixture', async () => {
@@ -1136,6 +1151,7 @@ describe('T012/T013 AlgaPay refund credit application and restoration', () => {
 
   it('returns the invoice-scoped whole-unit total on every credit page', async () => {
     const f = await setupDrawdown();
+    const { issued } = await f.issue();
     const invoiceId = await f.newInvoice(10000, false);
     const eligible = await Promise.all(Array.from({ length: 11 }, () => addLegacyCredit(f, 101)));
     await f.db.table('credit_tracking').whereIn('credit_id', eligible).update({ remaining_amount: 100.75 });
@@ -1144,12 +1160,12 @@ describe('T012/T013 AlgaPay refund credit application and restoration', () => {
     await f.db.table('credit_tracking').where({ credit_id: wrongCurrency }).update({ currency_code: 'USD' });
     await f.db.table('credit_tracking').where({ credit_id: fractionalOnly }).update({ remaining_amount: 0.75 });
 
-    for (const [page, length] of [[1, 10], [2, 1]]) {
+    for (const [page, length] of [[1, 10], [2, 2]]) {
       const result = await listClientCredits(f.client.client_id, false, page, 10, undefined, invoiceId, true);
-      expect(result).toMatchObject({ total: 11, totalPages: 2, spendableTotal: 1100 });
+      expect(result).toMatchObject({ total: 12, totalPages: 2, spendableTotal: 6100 });
       if (!('credits' in result)) throw new Error('Missing credit listing');
       expect(result.credits).toHaveLength(length);
-      expect(result.credits.every(credit => eligible.includes(credit.credit_id))).toBe(true);
+      expect(result.credits.every(credit => [...eligible, issued.creditTrackingId].includes(credit.credit_id))).toBe(true);
     }
   });
 
@@ -1169,6 +1185,7 @@ describe('T012/T013 AlgaPay refund credit application and restoration', () => {
 
   it('keeps ordinary credits with non-object metadata spendable on project invoices', async () => {
     const { f, invoiceId } = await setupProjectCreditListing();
+    const { issued } = await f.issue();
     const creditId = await addLegacyCredit(f, 1200);
     const { transaction_id } = await f.db.table('credit_tracking').where({ credit_id: creditId }).first();
     const transaction = () => f.db.table('transactions').where({ transaction_id });
@@ -1183,10 +1200,11 @@ describe('T012/T013 AlgaPay refund credit application and restoration', () => {
       const regular = await listClientCredits(f.client.client_id);
       const spendable = await listClientCredits(f.client.client_id, false, 1, 20, undefined, invoiceId, true);
       expect(regular).toMatchObject({ total: 1 });
-      expect(spendable).toMatchObject({ total: 1, totalPages: 1, spendableTotal: 1200 });
+      expect(spendable).toMatchObject({ total: 2, totalPages: 1, spendableTotal: 6200 });
       if (!('credits' in regular) || !('credits' in spendable)) throw new Error('Missing credit listing');
       for (const { credits } of [regular, spendable]) {
-        expect(credits.map(credit => ({ creditId: credit.credit_id, amount: Number(credit.remaining_amount) })))
+        expect(credits.filter(credit => credit.credit_id !== issued.creditTrackingId)
+          .map(credit => ({ creditId: credit.credit_id, amount: Number(credit.remaining_amount) })))
           .toEqual(expectedCredits);
       }
     }
@@ -1194,6 +1212,7 @@ describe('T012/T013 AlgaPay refund credit application and restoration', () => {
 
   it('excludes deposits for another project before counting, summing, and paging spendable credits', async () => {
     const { f, projectA, projectB, invoiceId } = await setupProjectCreditListing();
+    const { issued } = await f.issue();
     const matching = await addLegacyCredit(f, 1200, {
       project_billing_credit_kind: 'project_deposit', project_id: projectA.project_id,
     });
@@ -1207,22 +1226,23 @@ describe('T012/T013 AlgaPay refund credit application and restoration', () => {
     const list = (page: number, pageSize: number, target = invoiceId, spendableOnly = true) =>
       listClientCredits(f.client.client_id, false, page, pageSize, undefined, target, spendableOnly);
 
-    const first = await list(1, 2);
-    expect(first).toMatchObject({ total: 2, totalPages: 1, spendableTotal: 1504 });
+    const first = await list(1, 3);
+    expect(first).toMatchObject({ total: 3, totalPages: 1, spendableTotal: 6504 });
     if (!('credits' in first)) throw new Error('Missing credit listing');
     expect(new Map(first.credits.map(row => [row.credit_id, Math.floor(Number(row.remaining_amount))])))
-      .toEqual(new Map([[matching, 1200], [unrestricted, 304]]));
-    expect(await list(2, 2)).toMatchObject({ credits: [], total: 2, totalPages: 1, spendableTotal: 1504 });
+      .toEqual(new Map([[matching, 1200], [unrestricted, 304], [issued.creditTrackingId, 5000]]));
+    expect(await list(2, 3)).toMatchObject({ credits: [], total: 3, totalPages: 1, spendableTotal: 6504 });
 
     const noProjectInvoice = await f.newInvoice(10000, false);
-    expect(await list(1, 3, noProjectInvoice)).toMatchObject({ total: 3, spendableTotal: 6504 });
-    expect(await list(1, 3, invoiceId, false)).toMatchObject({ total: 3 });
+    expect(await list(1, 4, noProjectInvoice)).toMatchObject({ total: 4, spendableTotal: 11504 });
+    expect(await list(1, 4, invoiceId, false)).toMatchObject({ total: 4 });
   });
 
   it('excludes a project deposit committed while the spendable listing is in progress', async () => {
     const { f, projectB, invoiceId } = await setupProjectCreditListing();
+    const { issued } = await f.issue();
     const eligible = await addLegacyCredit(f, 1200);
-    const list = () => listClientCredits(f.client.client_id, false, 1, 1, undefined, invoiceId, true);
+    const list = () => listClientCredits(f.client.client_id, false, 1, 2, undefined, invoiceId, true);
 
     // Block the headroom query, which runs after metadata lookup and before the totals and page.
     const writer = await context.db.transaction();
@@ -1251,8 +1271,8 @@ describe('T012/T013 AlgaPay refund credit application and restoration', () => {
       await writer.commit();
 
       const expected = {
-        credits: [expect.objectContaining({ credit_id: eligible })],
-        total: 1, totalPages: 1, spendableTotal: 1200,
+        credits: [expect.objectContaining({ credit_id: issued.creditTrackingId }), expect.objectContaining({ credit_id: eligible })],
+        total: 2, totalPages: 1, spendableTotal: 6200,
       };
       expect(await pending).toMatchObject(expected);
       expect(await list()).toMatchObject(expected);
@@ -1277,6 +1297,70 @@ describe('T012/T013 AlgaPay refund credit application and restoration', () => {
     expect((await ordinaryRows()).map(row => Number(row.remaining_amount))).toEqual([0.75, 0.75]);
     expect(await f.applyInternal(invoiceId, 1000)).toEqual({ appliedAmount: 0 });
     await expectInvoiceCredit(f, invoiceId, 5000);
+  });
+
+  it('preserves ordinary-only fractional balances and automatic ledger behavior', async () => {
+    const f = await setupDrawdown();
+    const creditId = await addLegacyCredit(f, 1001);
+    const creditRow = () => f.db.table('credit_tracking').where({ credit_id: creditId });
+    await creditRow().update({ remaining_amount: 1000.5 });
+    const invoiceId = await f.newInvoice(3000);
+    const invoice = await f.db.table('invoices').where({ invoice_id: invoiceId }).first();
+    expect.soft(await getInvoiceAvailableCredit(context.db, f.tenant, f.client.client_id, invoice)).toBe(1000.5);
+
+    const result = await finalizeInvoiceWithKnex(invoiceId, context.db, f.tenant, null, { internalValidation: true });
+    expect(result.warnings).toEqual([expect.objectContaining({ step: 'credit_auto_apply' })]);
+    await expectInvoiceCredit(f, invoiceId, 0);
+    expect(Number((await creditRow().first()).remaining_amount)).toBe(1000.5);
+
+    const secondCreditId = await addLegacyCredit(f, 1);
+    await f.db.table('credit_tracking').where({ credit_id: secondCreditId }).update({ remaining_amount: 0.5 });
+    const nextInvoiceId = await f.newInvoice(3000);
+    await f.finalize(nextInvoiceId);
+    await expectInvoiceCredit(f, nextInvoiceId, 1001);
+    const balances = await f.db.table('credit_tracking').whereIn('credit_id', [creditId, secondCreditId]);
+    expect(balances.map(row => Number(row.remaining_amount))).toEqual([0, 0]);
+  });
+
+  it('preserves ordinary-only manual no-ops and database errors and accepts REST zero', async () => {
+    const f = await setupDrawdown();
+    const creditId = await addLegacyCredit(f, 5000);
+    const invoiceId = await f.newInvoice(3000, false);
+    const { financial, ctx } = apiServices(f);
+    const request = { client_id: f.client.client_id, invoice_id: invoiceId, requested_amount: 0 };
+    expect.soft(applyCreditToInvoiceSchema.safeParse(request).success).toBe(true);
+    expect.soft(applyCreditToInvoiceSchema.safeParse({ ...request, requested_amount: -1 }).success).toBe(false);
+    await expect.soft(financial.applyCreditToInvoice(request, ctx)).resolves.toMatchObject({
+      data: { success: true, appliedAmount: 0 },
+    });
+    await expect.soft(f.applyInternal(invoiceId, -1)).resolves.toEqual({ appliedAmount: 0 });
+    await expect(f.applyInternal(invoiceId, 500.5)).rejects.toMatchObject({ code: '22P02' });
+    await expectInvoiceCredit(f, invoiceId, 0);
+    expect(Number((await f.db.table('credit_tracking').where({ credit_id: creditId }).first()).remaining_amount)).toBe(5000);
+  });
+
+  it('preserves ordinary behavior beside protected credit on a sibling profile', async () => {
+    const f = await setupDrawdown();
+    const { remaining } = await f.issue();
+    const sibling = f.newDefault.billing_profile_id;
+    const otherCurrencyInvoice = await targetInvoice(f, sibling, 'USD');
+    expect(await f.applyInternal(otherCurrencyInvoice, 600)).toEqual({ appliedAmount: 0 });
+
+    const creditId = await addLegacyCredit(f, 1001);
+    await f.db.table('credit_tracking').where({ credit_id: creditId }).update({ remaining_amount: 1000.5 });
+    const invoiceId = await targetInvoice(f, sibling, currency);
+    const clientId = f.client.client_id;
+    const { financial, ctx } = apiServices(f);
+    const requested = await listClientCredits(clientId, false, 1, 10, undefined, invoiceId, true);
+    expect(requested).toEqual(await listClientCredits(clientId, false, 1, 10, undefined, invoiceId));
+    expect(requested).toMatchObject({
+      credits: [expect.objectContaining({ credit_id: creditId, remaining_amount: '1000.50' })],
+    });
+    expect(await financial.applyCreditToInvoice({ client_id: clientId, invoice_id: invoiceId, requested_amount: 0 }, ctx))
+      .toMatchObject({ data: { success: true, appliedAmount: 0 } });
+    await expect(f.applyInternal(invoiceId, 500.5)).rejects.toMatchObject({ code: '22P02' });
+    await expectInvoiceCredit(f, invoiceId, 0);
+    expect(await remaining()).toBe(5000);
   });
 
   it('T013 preserves ordinary-credit clamping for a fractional request', async () => {

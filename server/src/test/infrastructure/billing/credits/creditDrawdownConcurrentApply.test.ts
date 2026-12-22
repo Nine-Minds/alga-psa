@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
+import { describe, it, expect, beforeAll, beforeEach, afterAll, vi } from 'vitest';
 import '../../../../../test-utils/nextApiMock';
 import { v4 as uuidv4 } from 'uuid';
 import type { Knex } from 'knex';
@@ -121,6 +121,11 @@ import { updateAccountingSyncSettings } from '@alga-psa/billing/services/account
 import { hasPermission } from '@alga-psa/auth/rbac';
 
 const permissionMock = vi.mocked(hasPermission);
+
+beforeEach(() => {
+  // Both suites use the same mock, and Vitest shuffles the suite order.
+  permissionMock.mockReset().mockResolvedValue(true);
+});
 
 let db: Knex;
 
@@ -720,13 +725,6 @@ describe('remote credit sync enqueue decision — transactional gate', () => {
   afterAll(async () => {
     await db?.destroy();
   }, 30000);
-
-  beforeEach(() => {
-    // The file-level mock defaults to allow; each test that needs a denial or
-    // a revocation flips it explicitly.
-    permissionMock.mockReset();
-    permissionMock.mockResolvedValue(true);
-  });
 
   async function countApplyCreditOps(invoiceId: string): Promise<number> {
     const rows = await db('accounting_sync_operations')

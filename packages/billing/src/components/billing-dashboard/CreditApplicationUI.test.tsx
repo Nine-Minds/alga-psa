@@ -58,6 +58,50 @@ describe('Apply Credit spendability', () => {
 
   afterEach(cleanup);
 
+  it('preserves ordinary-only dialog behavior across two pages of fractional credits', async () => {
+    const firstPage = [
+      credit('first', 100.75),
+      credit('depleted', 0),
+      { ...credit('other-currency', 100), currency_code: 'USD' },
+      ...Array.from({ length: 7 }, (_, index) => credit(`credit-${index}`, 100)),
+    ];
+    const secondPage = [credit('fractional', 0.75)];
+    listCredits.mockImplementation(async (_client, _expired, page = 1) => ({
+      credits: page === 1 ? firstPage : secondPage,
+      page,
+      pageSize: 10,
+      total: 11,
+      totalPages: 2,
+    }));
+    const onApplied = vi.fn().mockResolvedValue(undefined);
+    openDialog(8000, onApplied);
+
+    expect(await screen.findByText('C$9.01')).toBeTruthy();
+    expect(screen.getByText('C$80.00')).toBeTruthy();
+    expect(screen.getByText('C$0.00')).toBeTruthy();
+    expect(screen.getByText('$1.00')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Selected' }).id).toBe('select-credit-first');
+    expect(amountInput().valueAsNumber).toBe(100.75);
+    expect(amountInput().step).toBe('0.01');
+
+    fireEvent.change(amountInput(), { target: { value: '100.9' } });
+    expect(amountInput().valueAsNumber).toBe(100.75);
+    fireEvent.change(amountInput(), { target: { value: '99.25' } });
+    fireEvent.click(screen.getByRole('button', { name: '2' }));
+    await waitFor(() => expect(screen.getAllByText('C$0.01')).toHaveLength(2));
+    expect(screen.queryByRole('button', { name: 'Selected' })).toBeNull();
+    expect(amountInput().valueAsNumber).toBe(99.25);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Select' }));
+    expect(amountInput().valueAsNumber).toBe(0.75);
+    fireEvent.change(amountInput(), { target: { value: '-0.25' } });
+    expect(submit().disabled).toBe(true);
+    fireEvent.change(amountInput(), { target: { value: '0.25' } });
+    fireEvent.click(submit());
+    await waitFor(() => expect(onApplied).toHaveBeenCalledWith('fractional', 0.25));
+    expect(applyCredit).toHaveBeenCalledWith('client-1', 'invoice-1', 0.25);
+  });
+
   it.each(['database strings', 'numbers'])('reopens the mixed CAD fixture after applying the default with %s', async (representation) => {
     const amount = (value: string) => representation === 'database strings' ? value : Number(value);
     listCredits.mockResolvedValue(listing([

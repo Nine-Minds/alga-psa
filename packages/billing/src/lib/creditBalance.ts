@@ -91,13 +91,18 @@ export async function findCreditTargetInvoice(
     invoiceId: string
 ): Promise<(CreditTarget & {
     project_id: string | null;
+    status: string;
+    invoice_type: string | null;
+    is_prepayment: boolean | null;
+    finalized_at: string | null;
     total_amount: number | string;
     credit_applied: number | string | null;
 }) | undefined> {
     if (!clientId) return undefined;
     return tenantDb(conn, tenant).table('invoices')
         .where({ invoice_id: invoiceId, client_id: clientId })
-        .first('billing_profile_id', 'currency_code', 'total_amount', 'credit_applied', 'project_id');
+        .first('billing_profile_id', 'currency_code', 'total_amount', 'credit_applied', 'project_id',
+            'status', 'invoice_type', 'is_prepayment', 'finalized_at');
 }
 
 function activeCreditRows(
@@ -140,7 +145,7 @@ export async function getAvailableCredit(
     return Number(row?.total ?? 0);
 }
 
-/** Spendable whole units for an invoice before headroom and policy checks. */
+/** Tracking balance for an invoice before headroom and policy checks. */
 export async function getInvoiceAvailableCredit(
     conn: Knex | Knex.Transaction,
     tenant: string,
@@ -149,7 +154,7 @@ export async function getInvoiceAvailableCredit(
 ): Promise<number> {
     const query = tenantDb(conn, tenant).table('credit_tracking').where('credit_tracking.client_id', clientId);
     scopeCreditsToInvoice(query, conn, tenant, invoice);
-    const row = await query.sum({ total: conn.raw('FLOOR(??)', ['credit_tracking.remaining_amount']) }).first();
+    const row = await query.sum({ total: 'credit_tracking.remaining_amount' }).first();
     return Number(row?.total ?? 0);
 }
 

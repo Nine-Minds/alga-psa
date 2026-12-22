@@ -1599,7 +1599,7 @@ export async function finalizeInvoiceWithKnex(
         creditApplied: Number(updatedInvoice.credit_applied ?? 0),
         totalPaid: netPaid,
       });
-      const creditToApply = Math.floor(Math.min(availableCredit, unapplied));
+      const creditToApply = Math.min(availableCredit, unapplied);
       if (creditToApply > 0) {
         await applyCreditToInvoiceInternal(
           tenant,
