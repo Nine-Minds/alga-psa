@@ -105,7 +105,13 @@ Successful imports delete their staged bytes immediately. Failed imports retain 
 Deleting the migration job also cascades to its staging. Retry after expiry restages the original AMP
 package. Native files and identity mappings survive staging cleanup. Reports follow migration-job retention.
 
-Full workspace admission requires database-owner authority, a fresh UUID distinct from the source,
+A tenant admin may restore a tenant-owner export into their own new tenant. That admission is separate:
+`target_policies.transfer.admission = 'tenant_admin'` on a job with `created_target = false`, written only by
+`tenantImportAdmission.ts`, bound to the session's tenant and the package digest, and holding the tenant
+under its own suspension reason `amp_tenant_import`. Neither admission passes the other's checks. The rules
+are in [workspace-import.md](./workspace-import.md#import-a-full-export-into-a-new-tenant-from-settings).
+
+The operator's full workspace admission requires database-owner authority, a fresh UUID distinct from the source,
 and all four safety policies. An existing tenant is accepted only to resume the exact package hash
 already admitted by this service. The kill switch rejects installation imports before reading packages
 or creating tenants. Browser exports retain the same capability and tenant-local admin checks.

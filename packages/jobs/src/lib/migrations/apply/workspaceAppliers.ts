@@ -8,12 +8,22 @@ import { projectInsertWithCompletion } from '@alga-psa/shared/lib/projects/proje
 import { stageFileUpload } from '@alga-psa/storage/fileUploadTransaction';
 import { StorageProviderFactory } from '@alga-psa/storage/StorageProviderFactory';
 import { jsonReferenceDocuments } from '../workspaceJsonReferences';
-import { recurringSchedule, workspaceBillingPolicy } from '../workspaceBillingSupport';
+import { recurringSchedule, tenantBillingDefaultReferences, workspaceBillingPolicy } from '../workspaceBillingSupport';
 import { pricingRows } from '../workspacePricing';
 import { WORKSPACE_MAPPING } from './workspaceMapping';
 import { folderRuleEntityType, linkedEntityType } from './documentTargetTypes';
+import { settleFolder } from './documentFolders';
+import { matchSeededRow } from './seededRowMatching';
 import type { ApplierContext } from './context';
 import type { AppliedTarget, EntityApplier } from './entityAppliers';
+
+/** A JSON value as its native column takes it: the driver binds an array itself, and an array column refuses a JSON string. */
+export function nativeJson(value: unknown, columnType: string | undefined): unknown {
+  const document = JSON.parse(String(value));
+  if (columnType !== 'ARRAY') return JSON.stringify(document);
+  if (!Array.isArray(document)) throw new Error('Expected a list of values');
+  return document;
+}
 
 /** Create-only native projections of the neutral dictionary. No source IDs, credentials, execution
  * claims or provider bindings become native keys. The caller owns the transaction and identity ledger. */
@@ -25,6 +35,7 @@ class WorkspaceApplier implements EntityApplier {
     const id = randomUUID();
     const transfer = context.targetPolicies?.transfer;
     if (!transfer && AMP_BILLING_TABLES.includes(this.entityType)) throw new Error('Billing requires a fresh transfer destination');
+    const info = await trx(mapping.table).columnInfo();
     const native: Record<string, unknown> = { [mapping.key]: id, tenant: context.tenant };
     for (const [column, nativeColumn] of Object.entries(mapping.columns)) {
       const field = workspaceFields(this.entityType)[column];
@@ -42,10 +53,7 @@ class WorkspaceApplier implements EntityApplier {
         if (!resolved) throw new Error(`Unapplied dependency: ${this.entityType}.${column}`);
         native[nativeColumn] = resolved;
       } else if (field.kind === 'flag') native[nativeColumn] = value === 1;
-      // A native integer array, not a JSON document: the driver binds the array
-      // itself, and a JSON string would be refused by the column.
-      else if (field.kind === 'json' && nativeColumn === 'credit_expiration_notification_days') native[nativeColumn] = JSON.parse(String(value));
-      else if (field.kind === 'json') native[nativeColumn] = JSON.stringify(JSON.parse(String(value)));
+      else if (field.kind === 'json') native[nativeColumn] = nativeJson(value, info[nativeColumn]?.type);
       else native[nativeColumn] = value;
     }
     // Created/updated metadata is retained; operational clocks and provider identities are never inferred.
@@ -54,7 +62,13 @@ class WorkspaceApplier implements EntityApplier {
     const own = tenantDb(trx, context.tenant);
     if (this.entityType === 'workspaces') {
       const policy = transfer ? workspaceBillingPolicy(payload.extension_json) : null;
-      if (policy?.currency) await own.table('default_billing_settings').insert({ tenant: context.tenant, default_currency_code: policy.currency, ...policy.defaults });
+      if (policy?.currency) {
+        const settings = { default_currency_code: policy.currency, ...policy.defaults };
+        const insert = own.table('default_billing_settings').insert({ tenant: context.tenant, ...settings });
+        // Setup may have saved these already. What names another record is restored once those records are.
+        await (context.admittedBy ? insert.onConflict('tenant').merge({ ...settings, credit_eligible_service_type_ids: null,
+          ...Object.fromEntries(Object.keys(tenantBillingDefaultReferences).map(column => [column, null])) }) : insert);
+      }
       if (policy?.taxSource) {
         // Inherited tax policy, not a provider binding: a source that priced
         // externally by default must not quietly become internal-tax billing.
@@ -71,7 +85,10 @@ class WorkspaceApplier implements EntityApplier {
           initial_value: sequence.initial_value, last_number: sequence.last_number })
           .onConflict(['tenant', 'entity_type']).merge();
       }
-      await own.table('tenants').update({ phone_number: payload.phone ?? null, industry: payload.industry ?? null });
+      const profile = { phone_number: payload.phone ?? null, industry: payload.industry ?? null };
+      await own.table('tenants').update(context.admittedBy
+        ? { phone_number: trx.raw('coalesce(?, phone_number)', [profile.phone_number]), industry: trx.raw('coalesce(?, industry)', [profile.industry]) }
+        : profile);
       return { targetEntityType: 'tenants', targetEntityId: context.tenant, matchedExisting: true };
     }
     if (this.entityType === 'checklist_rules') native.is_enabled = false;
@@ -101,6 +118,7 @@ class WorkspaceApplier implements EntityApplier {
     if (this.entityType === 'project_phases') { native.wbs_code = id; native.status ??= 'pending'; native.order_number ??= 0; }
     if (this.entityType === 'project_states') { native.display_order ??= 0; native.is_standard = false; }
     if (this.entityType === 'work_items') native.wbs_code = id;
+    if (this.entityType === 'document_text') { native.created_by_id ??= context.actorUserId; native.updated_by_id = native.created_by_id; }
     if (this.entityType === 'documents') { native.user_id = context.actorUserId; native.created_by ??= context.actorUserId; }
     if (this.entityType === 'historical_people') { native.actor_tenant = randomUUID(); native.actor_user_id = randomUUID(); }
     if (this.entityType === 'document_folder_rules') {
@@ -147,6 +165,8 @@ class WorkspaceApplier implements EntityApplier {
       } else { native.status = 'cancelled'; native.is_recurring = false; }
     }
     if (this.entityType === 'software') native.normalized_name = String(native.name).trim().toLowerCase();
+    // Spaces run together, as when a label is typed on a contact.
+    if (this.entityType === 'contact_phone_labels' || this.entityType === 'contact_email_labels') native.normalized_label = String(native.label).trim().replace(/\s+/g, ' ').toLowerCase();
     if (this.entityType === 'recurring_periods') native.schedule_key = recurringSchedule(context.tenant, native);
     if (this.entityType === 'services') native.billing_method ??= 'fixed';
     // Hold recurring assignment generation until the operator activates the reviewed tenant.
@@ -182,9 +202,16 @@ class WorkspaceApplier implements EntityApplier {
       native.file_name = id; native.storage_path = storagePath; native.file_size = Number(content.size);
       native.mime_type ??= 'application/octet-stream'; native.uploaded_by_id ??= context.actorUserId; native.is_deleted = false;
     }
+    if (this.entityType === 'document_folders') {
+      const settled = await settleFolder(trx, context, id, payload, native);
+      if (settled) return settled;
+    }
+    if (context.admittedBy) {
+      const settled = await matchSeededRow(trx, context, this.entityType, id, native, payload);
+      if (settled) return settled;
+    }
     // A few native catalogs deliberately have no updated_at/created_at. Only transport-declared
     // business columns are inserted; schema metadata is used solely for optional timestamp support.
-    const info = await trx(mapping.table).columnInfo();
     if (!info.created_at) delete native.created_at;
     if (!info.updated_at) delete native.updated_at;
     // Native catalogs (categories, severities, urgencies, impacts...) require an author; the import actor owns them.

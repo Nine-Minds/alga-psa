@@ -104,8 +104,10 @@ file actually has. The content hash omits null and absent keys, so adding such
 a column never changes the digest of a package that does not carry it.
 
 Added in 2.1: `tickets.source_ticket_number`, the source system's own human
-ticket number. It is not Alga's `ticket_number`, which stays under model
-control; a consumer records it as the imported ticket's origin identity.
+ticket number. A consumer records it as the imported ticket's origin identity.
+Alga's own `ticket_number` stays under model control, except in a whole-tenant
+transfer between Alga installations: there the ticket is the same one and keeps
+its number.
 The existing-tenant importer scopes this identity by source system and the
 record's external identifier namespace (source account), stored together in
 `external_parent_id`. Equal numbers from unrelated sources do not collide.

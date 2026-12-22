@@ -47,7 +47,7 @@ import {
   migrationEntityLabel,
   migrationDisplayErrorMessage,
   type MigrationDisplayError,
-  migrationOutcomeBadge,
+  migrationJobBadge,
   migrationSourceTypeLabel,
   migrationUploadErrorCopy,
 } from './migrationUi';
@@ -181,7 +181,7 @@ const MigrationJobsHome = ({ onSelectJob }: MigrationJobsHomeProps): React.JSX.E
               </TableHeader>
               <TableBody>
                 {jobs.map((job) => {
-                  const badge = migrationOutcomeBadge(job.state, job.entityCounts, t);
+                  const badge = migrationJobBadge(job, t);
                   return (
                     <TableRow
                       key={job.migrationJobId}
