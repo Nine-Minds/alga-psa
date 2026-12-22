@@ -131,10 +131,10 @@ describe('decideEntraRunNotifications', () => {
   });
 
   it('sends no review-queue notification when every skipped identity was already dismissed', () => {
-    // The engine counts dismissed review items as skipped, not ambiguous/conflict.
+    // The engine counts identities whose review item was dismissed as `dismissed`, not ambiguous/conflict.
     const notifications = decideEntraRunNotifications({
       status: 'completed',
-      summary: { ...summary({ ambiguous: 0, conflict: 0 }), skipped: 3 } as Parameters<typeof decideEntraRunNotifications>[0]['summary'],
+      summary: summary({ ambiguous: 0, conflict: 0, dismissed: 3 }),
       previousRunStatuses: [],
       config: { postRunDigest: false, repeatedFailures: true, reviewQueueArrivals: true },
     });

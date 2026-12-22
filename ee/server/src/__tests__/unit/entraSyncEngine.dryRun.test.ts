@@ -144,6 +144,7 @@ describe('executeEntraSync dry-run behavior', () => {
       updated: 0,
       ambiguous: 1,
       conflict: 0,
+      dismissed: 0,
       inactivated: 0,
       skipped: 0,
     });
@@ -294,7 +295,7 @@ describe('executeEntraSync dry-run behavior', () => {
     });
 
     // Still skipped (nothing linked or created for them), but not waiting for anyone.
-    expect(result.counters).toMatchObject({ conflict: 0, ambiguous: 0, skipped: 2, created: 1 });
+    expect(result.counters).toMatchObject({ conflict: 0, ambiguous: 0, dismissed: 2, skipped: 0, created: 1 });
 
     const { decideEntraRunNotifications, DEFAULT_ENTRA_NOTIFICATION_CONFIG } = await import(
       '@ee/lib/integrations/entra/notifications/entraSyncNotificationRules'
@@ -327,7 +328,7 @@ describe('executeEntraSync dry-run behavior', () => {
       users: [buildUser('dismissed'), buildUser('open')],
     });
 
-    expect(result.counters).toMatchObject({ conflict: 1, skipped: 1 });
+    expect(result.counters).toMatchObject({ conflict: 1, dismissed: 1 });
   });
 
   it('a conflicting user gets no portal provisioning', async () => {
@@ -921,6 +922,7 @@ describe('executeEntraSync updated counter', () => {
       updated: 1,
       ambiguous: 0,
       conflict: 0,
+      dismissed: 0,
       inactivated: 0,
       skipped: 0,
     });

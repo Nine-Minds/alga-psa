@@ -173,6 +173,14 @@ export default function EntraSyncHistoryPanel() {
                         })}
                       </p>
                     ) : null}
+                    {typeof details.run?.summary?.dismissed === 'number' && details.run.summary.dismissed > 0 ? (
+                      <p className="text-xs text-muted-foreground" id={`entra-sync-run-dismissed-${run.runId}`}>
+                        {t('integrations.entra.syncHistory.details.summaryDismissed', {
+                          defaultValue: 'Skipped, already dismissed in the review queue: {{count}}',
+                          count: details.run.summary.dismissed,
+                        })}
+                      </p>
+                    ) : null}
                     {details.tenantResults.length === 0 ? (
                       <p className="text-xs text-muted-foreground">{t('integrations.entra.syncHistory.details.noResults')}</p>
                     ) : (

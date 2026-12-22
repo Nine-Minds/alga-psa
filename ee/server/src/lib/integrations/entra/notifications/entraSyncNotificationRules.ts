@@ -73,6 +73,11 @@ export interface DecideEntraRunNotificationsInput {
     ambiguous: number;
     /** Identities skipped because their email belongs to a contact at another client. */
     conflict?: number;
+    /**
+     * Identities skipped because an operator already dismissed their review item. They are
+     * not waiting for anyone, so they never produce a review-queue notification.
+     */
+    dismissed?: number;
     inactivated: number;
   };
   /** Statuses of previous real runs, newest first. */

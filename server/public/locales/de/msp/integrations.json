@@ -1250,6 +1250,7 @@
         "details": {
           "noResults": "Keine Mandantenergebnisse aufgezeichnet.",
           "stats": "erstellt {{created}}, verknüpft {{linked}}, aktualisiert {{updated}}, mehrdeutig {{ambiguous}}, deaktiviert {{inactivated}}",
+          "summaryDismissed": "Übersprungen, bereits in der Prüfwarteschlange verworfen: {{count}}",
           "summarySkipped": "Übersprungene Bereitstellungsergebnisse: {{count}}",
           "tenantHeader": "Mandant {{tenant}} · {{status}}",
           "unknownTenant": "unbekannt"

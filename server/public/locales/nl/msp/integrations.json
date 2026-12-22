@@ -1250,6 +1250,7 @@
         "details": {
           "noResults": "Geen tenantresultaten geregistreerd.",
           "stats": "aangemaakt {{created}}, gekoppeld {{linked}}, bijgewerkt {{updated}}, dubbelzinnig {{ambiguous}}, gedeactiveerd {{inactivated}}",
+          "summaryDismissed": "Overgeslagen, al genegeerd in de beoordelingswachtrij: {{count}}",
           "summarySkipped": "Overgeslagen inrichtingsresultaten: {{count}}",
           "tenantHeader": "Tenant {{tenant}} · {{status}}",
           "unknownTenant": "onbekend"

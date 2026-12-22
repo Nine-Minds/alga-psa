@@ -1250,6 +1250,7 @@
         "details": {
           "noResults": "Nenhum resultado de tenant registrado.",
           "stats": "{{created}} criado, {{linked}} vinculado, {{updated}} atualizado, {{ambiguous}} ambíguo, {{inactivated}} inativado",
+          "summaryDismissed": "Ignorados, já descartados na fila de revisão: {{count}}",
           "summarySkipped": "Resultados de provisionamento ignorados: {{count}}",
           "tenantHeader": "Tenant: {{tenant}} · {{status}}",
           "unknownTenant": "desconhecido"

@@ -17,6 +17,7 @@ describe('EntraSyncResultAggregator', () => {
       updated: 0,
       ambiguous: 0,
       conflict: 0,
+      dismissed: 0,
       inactivated: 0,
       skipped: 0,
     });
@@ -36,6 +37,7 @@ describe('EntraSyncResultAggregator', () => {
       updated: 0,
       ambiguous: 0,
       conflict: 0,
+      dismissed: 0,
       inactivated: 0,
       skipped: 0,
     });
@@ -54,6 +56,7 @@ describe('EntraSyncResultAggregator', () => {
       updated: 0,
       ambiguous: 6,
       conflict: 0,
+      dismissed: 0,
       inactivated: 0,
       skipped: 0,
     });
@@ -71,6 +74,7 @@ describe('EntraSyncResultAggregator', () => {
       updated: 0,
       ambiguous: 0,
       conflict: 3,
+      dismissed: 0,
       inactivated: 0,
       skipped: 0,
     });

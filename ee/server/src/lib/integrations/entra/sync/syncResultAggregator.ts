@@ -4,6 +4,11 @@ export interface EntraTenantSyncCounters {
   updated: number;
   ambiguous: number;
   conflict: number;
+  /**
+   * Identities skipped because an operator already dismissed their review item
+   * (ambiguous or conflict). Not waiting for anyone, so never reported as needing review.
+   */
+  dismissed: number;
   inactivated: number;
   skipped: number;
 }
@@ -14,6 +19,7 @@ export type EntraTenantSyncCounterType =
   | 'updated'
   | 'ambiguous'
   | 'conflict'
+  | 'dismissed'
   | 'inactivated'
   | 'skipped';
 
@@ -24,6 +30,7 @@ export class EntraSyncResultAggregator {
     updated: 0,
     ambiguous: 0,
     conflict: 0,
+    dismissed: 0,
     inactivated: 0,
     skipped: 0,
   };
@@ -41,6 +48,7 @@ export class EntraSyncResultAggregator {
     this.increment('updated', counters.updated || 0);
     this.increment('ambiguous', counters.ambiguous || 0);
     this.increment('conflict', counters.conflict || 0);
+    this.increment('dismissed', counters.dismissed || 0);
     this.increment('inactivated', counters.inactivated || 0);
     this.increment('skipped', counters.skipped || 0);
   }

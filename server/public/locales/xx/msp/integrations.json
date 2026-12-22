@@ -1250,6 +1250,7 @@
         "details": {
           "noResults": "⟦Ƞȯ ŧḗƞȧƞŧ řḗşŭŀŧş řḗƈȯřḓḗḓ.⟧",
           "stats": "⟦ƈřḗȧŧḗḓ {{created}}, ŀīƞķḗḓ {{linked}}, ŭƥḓȧŧḗḓ {{updated}}, ȧḿƀīɠŭȯŭş {{ambiguous}}, īƞȧƈŧīṽȧŧḗḓ {{inactivated}}⟧",
+          "summaryDismissed": "⟦Şķīƥƥḗḓ, ȧŀřḗȧḓẏ ḓīşḿīşşḗḓ īƞ ŧħḗ řḗṽīḗẇ ʠŭḗŭḗ: {{count}}⟧",
           "summarySkipped": "⟦Şķīƥƥḗḓ ƥřȯṽīşīȯƞīƞɠ ȯŭŧƈȯḿḗş: {{count}}⟧",
           "tenantHeader": "⟦Ŧḗƞȧƞŧ {{tenant}} · {{status}}⟧",
           "unknownTenant": "⟦ŭƞķƞȯẇƞ⟧"

@@ -94,6 +94,8 @@ export interface ExecuteEntraSyncResult {
     ambiguous: number;
     /** Skipped because the email is owned by a contact at another client (queued for review). */
     conflict: number;
+    /** Skipped because an operator already dismissed the identity's review item; not waiting for review. */
+    dismissed: number;
     inactivated: number;
     skipped: number;
   };
@@ -121,8 +123,8 @@ function isInactivationEnabled(config: Record<string, unknown> | undefined): boo
 function reviewQueueCounter(
   reason: 'ambiguous' | 'conflict',
   dismissed: boolean
-): 'ambiguous' | 'conflict' | 'skipped' {
-  return dismissed ? 'skipped' : reason;
+): 'ambiguous' | 'conflict' | 'dismissed' {
+  return dismissed ? 'dismissed' : reason;
 }
 
 function describeUser(

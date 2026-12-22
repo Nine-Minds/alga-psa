@@ -36,6 +36,9 @@ vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
       if (key === 'integrations.entra.syncHistory.details.stats') {
         return `created ${vars?.created}, linked ${vars?.linked}, updated ${vars?.updated}, ambiguous ${vars?.ambiguous}, inactivated ${vars?.inactivated}`;
       }
+      if (key === 'integrations.entra.syncHistory.details.summaryDismissed') {
+        return `Skipped, already dismissed in the review queue: ${vars?.count}`;
+      }
       if (key === 'integrations.entra.syncHistory.details.summarySkipped') {
         return `Skipped provisioning outcomes: ${vars?.count}`;
       }
@@ -144,6 +147,7 @@ describe('EntraSyncHistoryPanel', () => {
             failedTenants: 0,
             summary: {
               skipped: 2,
+              dismissed: 3,
             },
           },
           tenantResults: [
@@ -173,6 +177,8 @@ describe('EntraSyncHistoryPanel', () => {
 
     await screen.findByText('Tenant managed-123 · completed');
     expect(screen.getByText('Skipped provisioning outcomes: 2')).toBeInTheDocument();
+    // Identities an operator already dismissed are reported apart from provisioning skips.
+    expect(screen.getByText('Skipped, already dismissed in the review queue: 3')).toBeInTheDocument();
     expect(
       screen.getByText('created 2, linked 3, updated 1, ambiguous 0, inactivated 4, skipped 2')
     ).toBeInTheDocument();

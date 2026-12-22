@@ -1250,6 +1250,7 @@
         "details": {
           "noResults": "No se registraron resultados de inquilino.",
           "stats": "creados {{created}}, vinculados {{linked}}, actualizados {{updated}}, ambiguos {{ambiguous}}, inactivados {{inactivated}}",
+          "summaryDismissed": "Omitidos, ya descartados en la cola de revisión: {{count}}",
           "summarySkipped": "Resultados de aprovisionamiento omitidos: {{count}}",
           "tenantHeader": "Inquilino {{tenant}} · {{status}}",
           "unknownTenant": "desconocido"

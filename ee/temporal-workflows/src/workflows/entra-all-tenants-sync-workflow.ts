@@ -79,6 +79,7 @@ function createEmptySummary(totalTenants: number): EntraSyncRunSummary {
     updated: 0,
     ambiguous: 0,
     conflict: 0,
+    dismissed: 0,
     inactivated: 0,
     skipped: 0,
   };
@@ -166,6 +167,7 @@ export async function entraAllTenantsSyncWorkflow(
     summary.updated += result.updated;
     summary.ambiguous += result.ambiguous;
     summary.conflict += result.conflict ?? 0;
+    summary.dismissed += result.dismissed ?? 0;
     summary.inactivated += result.inactivated;
     summary.skipped += result.skipped;
   }

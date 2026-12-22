@@ -1250,6 +1250,7 @@
         "details": {
           "noResults": "No tenant results recorded.",
           "stats": "created {{created}}, linked {{linked}}, updated {{updated}}, ambiguous {{ambiguous}}, inactivated {{inactivated}}",
+          "summaryDismissed": "Skipped, already dismissed in the review queue: {{count}}",
           "summarySkipped": "Skipped provisioning outcomes: {{count}}",
           "tenantHeader": "Tenant {{tenant}} · {{status}}",
           "unknownTenant": "unknown"

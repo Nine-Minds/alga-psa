@@ -520,6 +520,7 @@ export async function syncTenantUsersActivity(
     updated: syncResult.counters.updated,
     ambiguous: syncResult.counters.ambiguous,
     conflict: syncResult.counters.conflict,
+    dismissed: syncResult.counters.dismissed,
     inactivated: syncResult.counters.inactivated + portalDisabledCount,
     warnings: syncResult.warnings || [],
     skipped: syncResult.counters.skipped,

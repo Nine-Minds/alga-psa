@@ -1250,6 +1250,7 @@
         "details": {
           "noResults": "Inga resultat för klientorganisationer har registrerats.",
           "stats": "skapade {{created}}, länkade {{linked}}, uppdaterade {{updated}}, tvetydiga {{ambiguous}}, inaktiverade {{inactivated}}",
+          "summaryDismissed": "Överhoppade, redan avfärdade i granskningskön: {{count}}",
           "summarySkipped": "Överhoppade etableringsresultat: {{count}}",
           "tenantHeader": "Klientorganisation {{tenant}} · {{status}}",
           "unknownTenant": "okänd"
