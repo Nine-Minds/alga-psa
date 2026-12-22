@@ -174,8 +174,9 @@ async function fillSource(source: Workspace, sharedEmail: string, options: { gap
   await put('teams', { team_id: id.team, team_name: 'Service desk', manager_id: id.colleague });
   await put('team_members', { team_id: id.team, user_id: id.colleague });
 
-  await put('clients', { client_id: id.client, client_name: 'Customer organization', default_currency_code: 'USD' });
-  await put('contacts', { contact_name_id: id.contact, client_id: id.client, full_name: 'Customer Contact', email: 'primary@example.invalid' });
+  await put('clients', { client_id: id.client, client_name: 'Customer organization', default_currency_code: 'USD', created_at: '2018-04-05T06:07:08.000Z' });
+  await put('client_locations', { location_id: id.office, client_id: id.client, location_name: 'Head office', address_line1: '1 Main Street', city: 'New York', country_code: 'US', country_name: 'United States', created_at: '2018-05-06T07:08:09.000Z' });
+  await put('contacts', { contact_name_id: id.contact, client_id: id.client, full_name: 'Customer Contact', email: 'primary@example.invalid', created_at: '2019-02-03T04:05:06.000Z' });
   await put('users', { user_id: id.portal, username: id.portal, email: `portal-${id.portal}@example.test`, hashed_password: 'x', user_type: 'client', contact_id: id.contact, is_inactive: false });
   await put('boards', { board_id: id.projectsBoard, board_name: 'Projects desk' });
   await put('statuses', { status_id: id.waiting, name: 'Waiting', status_type: 'ticket', item_type: 'ticket', order_number: 1, board_id: id.projectsBoard });
@@ -186,12 +187,30 @@ async function fillSource(source: Workspace, sharedEmail: string, options: { gap
   await put('tickets', { ticket_id: id.second, ticket_number: 'TIC0078', title: 'Second request', client_id: id.client,
     board_id: id.projectsBoard, status_id: id.waiting, entered_by: source.admin, assigned_to: id.engineer });
   await put('comment_threads', { thread_id: id.thread, root_comment_id: id.comment, ticket_id: id.ticket, is_internal: false, collaboration_audience: 'requester', created_by: source.admin });
-  await put('comments', { comment_id: id.comment, ticket_id: id.ticket, thread_id: id.thread, user_id: source.admin, note: 'Customer message', is_internal: false, is_resolution: false });
-  await put('assets', { asset_id: id.asset, asset_tag: `asset-${id.asset}`, name: 'Customer laptop', status: 'active', client_id: id.client, asset_type: 'workstation' });
+  await put('comments', { comment_id: id.comment, ticket_id: id.ticket, thread_id: id.thread, user_id: source.admin, note: 'Customer message', is_internal: false, is_resolution: false, created_at: '2025-02-03T09:00:00.000Z' });
+  await put('assets', { asset_id: id.asset, asset_tag: `asset-${id.asset}`, name: 'Customer laptop', status: 'active', client_id: id.client, asset_type: 'workstation', created_at: '2020-01-02T03:04:05.000Z' });
   await put('statuses', { status_id: id.projectStatus, name: 'Active', status_type: 'project', item_type: 'project', order_number: 1 });
   await put('projects', { project_id: id.project, project_name: 'Deployment', client_id: id.client, status: id.projectStatus, project_number: 'P-9', wbs_code: '1' });
   await put('project_phases', { phase_id: id.phase, project_id: id.project, phase_name: 'Build', status: 'pending', order_number: 0, wbs_code: '1.1' });
   await put('project_tasks', { task_id: id.task, phase_id: id.phase, task_name: 'Configure', wbs_code: '1.1.1' });
+
+  await rows('next_number', source.tenant, { entity_type: 'TICKET' }).update({ last_number: 78 });
+
+  // What opening records leaves behind: the same folder names on every one, beside one of the whole workspace.
+  const folder = (folder_id: string, folder_path: string, entity_type: string | null, entity_id: string | null, more: Record<string, unknown> = {}) =>
+    put('document_folders', { folder_id, folder_path, folder_name: folder_path.split('/').pop(), entity_type, entity_id, is_client_visible: true, ...more });
+  await folder(id.sharedFolder, '/Attachments', null, null, { is_client_visible: false });
+  for (const [type, owner] of [['ticket', id.ticket], ['ticket', id.second], ['project_task', id.task], ['client', id.client], ['asset', id.asset], ['contract', id.contract], ['tenant', source.tenant]]) {
+    await folder(id[`folder of ${owner}`], '/Attachments', type, owner);
+  }
+  await folder(id.photos, '/Attachments/Photos', 'ticket', id.ticket, { parent_folder_id: id[`folder of ${id.ticket}`] });
+  // Its ticket was deleted; nothing removes the folder.
+  await folder(id.orphan, '/Attachments', 'ticket', randomUUID());
+
+  await put('sla_policies', { sla_policy_id: id.policy, policy_name: 'Gold' });
+  for (const [threshold_percent, channels] of [[50, ['in_app']], [90, ['in_app', 'email']]]) {
+    await put('sla_notification_thresholds', { threshold_id: randomUUID(), sla_policy_id: id.policy, threshold_percent, channels });
+  }
 
   const content = Buffer.from(`runbook of ${source.tenant}`), path = `${source.tenant}/uploads/${id.file}`;
   await storage.upload(Readable.from([content]), path, { size: content.length, mime_type: 'text/plain' });
@@ -287,6 +306,21 @@ async function repeated(tenant: string, table: string, columns: string[]): Promi
     .select(columns.map(column => db.raw(`lower(${column}::text) as ??`, [column])));
 }
 
+/** Every folder whose record exists: its path, whose it is, who sees it and what it hangs under. */
+async function foldersOf(tenant: string): Promise<string[]> {
+  const owners: Record<string, [string, string, string]> = { ticket: ['tickets', 'ticket_id', 'title'], project_task: ['project_tasks', 'task_id', 'task_name'], client: ['clients', 'client_id', 'url'],
+    asset: ['assets', 'asset_id', 'name'], contract: ['contracts', 'contract_id', 'contract_name'], tenant: ['tenants', 'tenant', 'product_code'] };
+  const all = await rows('document_folders', tenant);
+  const described = await Promise.all(all.map(async row => {
+    const [table, key, label] = owners[row.entity_type] ?? [];
+    const owner = table && await only(table, tenant, { [key]: row.entity_id });
+    if (table && !owner) return [];
+    const parent = all.find(other => other.folder_id === row.parent_folder_id);
+    return [[row.folder_path, row.entity_type, owner && String(owner[label]), row.is_client_visible, parent && `${parent.folder_path} of ${parent.entity_id === row.entity_id ? 'the same' : 'another'}`].join('|')];
+  }));
+  return described.flat().sort();
+}
+
 /** The book of business both tenants must answer for in the same way. */
 async function book(tenant: string) {
   const invoice = await only('invoices', tenant), credit = await only('credit_tracking', tenant);
@@ -302,6 +336,14 @@ async function book(tenant: string) {
     invoice: [invoice.invoice_number, invoice.currency_code, Number(invoice.total_amount), Number(invoice.tax), Number(invoice.credit_applied)],
     paid: Number((await rows('invoice_payments', tenant).sum({ value: 'amount' }))[0].value), remainingCredit: Number(credit.remaining_amount),
     numbering: (await rows('next_number', tenant).orderBy('entity_type')).map(row => [row.entity_type, row.prefix, Number(row.last_number)]),
+    ticketNumbers: (await rows('tickets', tenant).orderBy('ticket_number')).map(row => [row.ticket_number, row.title]),
+    created: {
+      client: (await only('clients', tenant, { client_id: ticket.client_id })).created_at, contact: (await only('contacts', tenant, { contact_name_id: ticket.contact_name_id })).created_at,
+      location: (await only('client_locations', tenant, { client_id: ticket.client_id })).created_at,
+      asset: (await only('assets', tenant)).created_at, comment: (await only('comments', tenant)).created_at,
+    },
+    alerts: (await rows('sla_notification_thresholds', tenant).orderBy('threshold_percent')).map(row => [row.threshold_percent, row.channels]),
+    folders: await foldersOf(tenant),
     region: (await rows('tax_regions', tenant).orderBy('region_code')).map(row => row.region_code),
   };
 }
@@ -315,6 +357,8 @@ describe('a tenant admin restores a full export into their own new tenant', () =
     const source = await createWorkspace(edition, 'Moving MSP');
     const seeded = await fillSource(source, shared, { gaps: true });
     const { record, bytes } = await exportPackage(source);
+    expect(await foldersOf(source.tenant)).toHaveLength(9);
+    expect(record.exclusions).toContainEqual(expect.objectContaining({ code: 'FOLDER_OWNER_UNAVAILABLE', count: 1 }));
 
     // The export says it itself, before anyone relies on it: money first, then the files by name.
     const verdict = exportRestoreVerdict(record);
@@ -392,6 +436,8 @@ describe('a tenant admin restores a full export into their own new tenant', () =
     expect(finished.report!.made).toEqual([{ area: 'interactions', count: 1, names: ['Called the customer'] }]);
     expect(finished.report!.adjustments.CLIENT_RENAMED!.sort()).toEqual(['Customer organization', 'Moving MSP']);
     expect(finished.report!.adjustments.CONTACT_EMAIL_TAKEN).toEqual(['primary@example.invalid']);
+    expect(finished.report!.adjustments).not.toHaveProperty('TICKET_RENUMBERED');
+    expect(finished.report!.adjustments).not.toHaveProperty('FOLDER_LEFT_OUT');
     expect(finished.report!.kept.find(entry => entry.area === 'teams')).toEqual({ area: 'teams', count: 1, names: ['Service desk'] });
     expect(await only('client_contracts', target.tenant)).toMatchObject({ is_active: false });
     expect(await confirmTenantImport(migrationJobId)).toEqual({ ok: true });
@@ -528,6 +574,69 @@ describe('what a tenant admin cannot import, and who cannot', () => {
     expect((await getTenantImport(migrationJobId))!).toMatchObject({ started: null, held: false, review: { state: 'not_fresh', found: [{ names: ['Made while staging'] }] } });
     expect(await only('tenants', target.tenant)).toMatchObject({ suspended_at: null });
     expect(await rows('invoices', target.tenant)).toHaveLength(0);
+  });
+
+  it('gives a restored ticket a free number when its own is taken, and keeps the folders of a record opened meanwhile', async () => {
+    const target = await freshTarget();
+    // One more ticket in the package holds the number that would be next.
+    const migrationJobId = await uploadPackage(target, await rewritten(bytes, records => {
+      const { extension_json: _extension, ...second } = records.tickets.find(ticket => ticket.source_ticket_number === 'TIC0078')!;
+      records.tickets.push({ ...second, ...identity('third'), title: 'Third request', source_ticket_number: 'TIC0079' });
+    }));
+    expect(await start(migrationJobId)).toEqual({ ok: true });
+    await prepareOnly();
+    // Somebody makes a ticket with a packaged number, and the import stops after the tickets.
+    await ownTicket(target, 'Made meanwhile');
+    await rows('tickets', target.tenant).update({ ticket_number: 'TIC0078' });
+    await breakAfter(target.tenant, 'assets', 0, () => work());
+    expect(await jobOf(target, migrationJobId)).toMatchObject({ state: 'failed' });
+    const restored = await only('tickets', target.tenant, { title: 'Transferred request' });
+    // Opening the restored ticket gives it the default folders of its kind.
+    const opened = randomUUID();
+    const folder = { entity_type: 'ticket', entity_id: restored.ticket_id, is_client_visible: false };
+    await insert('document_folders', target.tenant, { ...folder, folder_id: opened, folder_path: '/Attachments', folder_name: 'Attachments' });
+    await insert('document_folders', target.tenant, { ...folder, folder_id: randomUUID(), parent_folder_id: opened, folder_path: '/Attachments/Scans', folder_name: 'Scans' });
+
+    expect(await resumeTenantImport(migrationJobId)).toEqual({ ok: true });
+    await work();
+    const job = await jobOf(target, migrationJobId);
+    expect(job.state, `${job.error} ${JSON.stringify(await failedOutcomes(target))}`).toBe('completed');
+    expect((await getTenantImport(migrationJobId))!.report!.adjustments.TICKET_RENUMBERED).toEqual(['TIC0078 → TIC0080']);
+    expect((await rows('tickets', target.tenant).orderBy('ticket_number')).map(ticket => [ticket.ticket_number, ticket.title])).toEqual([
+      ['TIC0077', 'Transferred request'], ['TIC0078', 'Made meanwhile'], ['TIC0079', 'Third request'], ['TIC0080', 'Second request']]);
+    expect(await foldersOf(target.tenant)).toEqual([...await foldersOf(source.tenant), '/Attachments/Scans|ticket|Transferred request|false|/Attachments of the same'].sort());
+    expect(await confirmTenantImport(migrationJobId)).toEqual({ ok: true });
+  });
+
+  it('leaves out a folder whose record is not in the package, and says so', async () => {
+    const target = await freshTarget();
+    const migrationJobId = await uploadPackage(target, await rewritten(bytes, records => {
+      const photos = records.document_folders.find(folder => folder.path === '/Attachments/Photos')!;
+      records.document_folders.find(folder => folder.package_record_id === photos.parent_package_record_id)!.target_id = 'tickets:gone';
+    }));
+    expect(await start(migrationJobId)).toEqual({ ok: true });
+    await work();
+    const job = await jobOf(target, migrationJobId);
+    expect(job.state, `${job.error} ${JSON.stringify(await failedOutcomes(target))}`).toBe('completed');
+    expect((await getTenantImport(migrationJobId))!.report!.adjustments.FOLDER_LEFT_OUT).toEqual(['/Attachments']);
+    expect(await foldersOf(target.tenant)).toEqual((await foldersOf(source.tenant)).filter(folder => folder !== '/Attachments|ticket|Transferred request|true|')
+      .map(folder => folder.startsWith('/Attachments/Photos') ? '/Attachments/Photos|ticket|Transferred request|true|' : folder));
+    expect(await confirmTenantImport(migrationJobId)).toEqual({ ok: true });
+  });
+
+  it('makes one folder of equal paths in a package that does not say whose they are', async () => {
+    const target = await freshTarget();
+    const migrationJobId = await uploadPackage(target, await rewritten(bytes, records => {
+      for (const folder of records.document_folders) { delete folder.target_type; delete folder.target_id; }
+    }));
+    expect(await start(migrationJobId)).toEqual({ ok: true });
+    await work();
+    const job = await jobOf(target, migrationJobId);
+    expect(job.state, `${job.error} ${JSON.stringify(await failedOutcomes(target))}`).toBe('completed');
+    // One of them was hidden from clients, so the one folder is.
+    expect(await foldersOf(target.tenant)).toEqual(['/Attachments/Photos|||true|/Attachments of the same', '/Attachments|||false|']);
+    expect((await getTenantImport(migrationJobId))!.report!.adjustments).not.toHaveProperty('FOLDER_LEFT_OUT');
+    expect(await confirmTenantImport(migrationJobId)).toEqual({ ok: true });
   });
 
   it('is for an internal user who may manage imports, people and roles', async () => {

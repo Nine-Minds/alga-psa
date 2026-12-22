@@ -426,10 +426,12 @@ check runs for the review, when the import is started, and once more under the t
 one the operator command takes) right before the first write. AlgaDesk tenants are refused.
 
 **What does not travel never blocks it.** The review lists every omission the package declares, billing
-first and unreadable files by name, and the admin accepts the list before starting. Who accepted it, when,
-and the list itself are stored in the admission (`migration_jobs.target_policies`) and repeated in the
-`transfer` report. Such an import is always called partial, also after it is confirmed. An export made
-without files can be imported the same way. The operator command keeps its stricter rule, below.
+first and unreadable files by name. Where the records of a type arrive and only details of them stay behind,
+such as the layout chosen for an invoice, it says so and names the details. The admin accepts the list
+before starting. Who accepted it, when, and the list itself are stored in the admission
+(`migration_jobs.target_policies`) and repeated in the `transfer` report. Such an import is always called
+partial, also after it is confirmed. An export made without files can be imported the same way. The operator
+command keeps its stricter rule, below.
 
 **How packaged records meet the ones that are there** (`apply/seededRowMatching.ts`):
 
@@ -440,7 +442,13 @@ without files can be imported the same way. The operator command keeps its stric
 | Permissions | Only those this installation already has. Others, grants that do not fit a role's side, and assignments to matched people are set aside and counted in the result. |
 | Boards, statuses, priorities, categories, tax regions and rates, service types, asset types, default folders and similar settings | Matched by name or code; the rest are created. A new status takes the next free position on its board. |
 | Billing defaults, tax source, number sequences | Replaced by the source's. |
+| Tickets | Keep their number. When a ticket made here during the import has it, the restored one gets the next free number. |
+| Document folders | Belong to the same record as at the source. A folder whose record is not in the package is left out. In a package that does not name the records, folders with the same path become one, hidden from clients unless all of them were visible. |
 | Clients, contacts, teams, services | Never matched. The review warns about equal names. A client whose name is taken gets "(imported)" after it; a contact email that is taken here is left off the imported contact. |
+
+Renumbered tickets (old and new number), folders left out, renamed clients and dropped contact emails are
+listed in the result under **Changed to fit this workspace**. Clients, locations, contacts, assets and
+comments keep the date they were created.
 
 A record is matched only to a row that was there when the import started (`transfer_baseline` report),
 never to another record of the package.
@@ -601,10 +609,14 @@ file, digest and UUID. Existing identities are reused. Do not modify the
 ledger, force a completion or lift suspension. A replacement package requires
 a fresh UUID. Keep any failed target isolated for operator cleanup.
 
-A restored ticket keeps the instant it was raised and carries the number the
-source showed a human as its `origin` external link. The destination allocates
-its own `ticket_number`, so that link is what still answers to the number a
-customer quotes. A source date that breaks the historical-ticket invariants is
+A restored ticket keeps the instant it was raised and its `ticket_number`, which
+is also recorded as its `origin` external link. If another ticket at the
+destination has the number, the restored one gets the next free number and the
+record's outcome says `TENANT_IMPORT:TICKET_RENUMBERED` with both; a document
+folder whose record is not in the package is left out as
+`TENANT_IMPORT:FOLDER_LEFT_OUT`. The `transfer` report collects both under
+`adjustments`. Tickets of transfers applied by an earlier release keep the
+`AMP-` number they were given. A source date that breaks the historical-ticket invariants is
 reported as `TICKET_SOURCE_DATES_UNUSABLE` on the record's outcome, and a number
 another ticket already claimed as `SOURCE_NUMBER_CONFLICT`; reconciliation
 accepts only those declared cases.
