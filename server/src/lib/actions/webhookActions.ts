@@ -186,7 +186,7 @@ function mapDeliveryView(delivery: WebhookDeliveryRecord): WebhookDeliveryView {
  * identically keeps the access model consistent and avoids an asymmetric
  * RBAC story where a non-admin could manage webhooks but not API keys.
  */
-async function getWebhookPermissionError(user: IUserWithRoles, _action: string): Promise<ActionPermissionError | null> {
+async function checkWebhookPermission(user: IUserWithRoles, _action: string): Promise<ActionPermissionError | null> {
   const roles = await getUserRoles(user.user_id);
   const isAdmin = roles.some((role) => role.role_name.toLowerCase() === 'admin');
   if (isAdmin) {
@@ -250,7 +250,7 @@ function mergeEntityIdsIntoEventFilter(
 }
 
 export const listWebhookEvents = withAuth(async (user): Promise<string[] | WebhookActionError> => {
-  const permissionFailure = await getWebhookPermissionError(user, 'read');
+  const permissionFailure = await checkWebhookPermission(user, 'read');
   if (permissionFailure) {
     return permissionFailure;
   }
@@ -258,7 +258,7 @@ export const listWebhookEvents = withAuth(async (user): Promise<string[] | Webho
 });
 
 export const listWebhooks = withAuth(async (user): Promise<WebhookSettingsView[] | WebhookActionError> => {
-  const permissionFailure = await getWebhookPermissionError(user, 'read');
+  const permissionFailure = await checkWebhookPermission(user, 'read');
   if (permissionFailure) {
     return permissionFailure;
   }
@@ -281,7 +281,7 @@ export const upsertWebhook = withAuth(async (
 
   const parsed = parsedInput.data;
   const action = parsed.webhookId ? 'update' : 'create';
-  const permissionFailure = await getWebhookPermissionError(user, action);
+  const permissionFailure = await checkWebhookPermission(user, action);
   if (permissionFailure) {
     return permissionFailure;
   }
@@ -373,7 +373,7 @@ export const setWebhookActiveState = withAuth(async (
   webhookId: string,
   isActive: boolean,
 ): Promise<WebhookSettingsView | WebhookActionError> => {
-  const permissionFailure = await getWebhookPermissionError(user, 'update');
+  const permissionFailure = await checkWebhookPermission(user, 'update');
   if (permissionFailure) {
     return permissionFailure;
   }
@@ -390,7 +390,7 @@ export const deleteWebhook = withAuth(async (
   _ctx,
   webhookId: string,
 ): Promise<{ deleted: true; webhookId: string } | WebhookActionError> => {
-  const permissionFailure = await getWebhookPermissionError(user, 'delete');
+  const permissionFailure = await checkWebhookPermission(user, 'delete');
   if (permissionFailure) {
     return permissionFailure;
   }
@@ -407,7 +407,7 @@ export const rotateWebhookSecret = withAuth(async (
   _ctx,
   webhookId: string,
 ): Promise<WebhookUpsertResult> => {
-  const permissionFailure = await getWebhookPermissionError(user, 'manage_security');
+  const permissionFailure = await checkWebhookPermission(user, 'manage_security');
   if (permissionFailure) {
     return permissionFailure;
   }
@@ -443,7 +443,7 @@ export const sendWebhookTest = withAuth(async (
   errorMessage: string | null;
   testedAt: string;
 } | WebhookActionError> => {
-  const permissionFailure = await getWebhookPermissionError(user, 'test');
+  const permissionFailure = await checkWebhookPermission(user, 'test');
   if (permissionFailure) {
     return permissionFailure;
   }
@@ -541,7 +541,7 @@ export const listWebhookDeliveries = withAuth(async (
   page: number = 1,
   limit: number = DEFAULT_DELIVERY_PAGE_SIZE,
 ): Promise<WebhookDeliveryPage | WebhookActionError> => {
-  const permissionFailure = await getWebhookPermissionError(user, 'read');
+  const permissionFailure = await checkWebhookPermission(user, 'read');
   if (permissionFailure) {
     return permissionFailure;
   }
@@ -561,7 +561,7 @@ export const retryWebhookDelivery = withAuth(async (
   webhookId: string,
   deliveryId: string,
 ): Promise<{ queued: true; webhookId: string; deliveryId: string; eventId: string } | WebhookActionError> => {
-  const permissionFailure = await getWebhookPermissionError(user, 'retry');
+  const permissionFailure = await checkWebhookPermission(user, 'retry');
   if (permissionFailure) {
     return permissionFailure;
   }
@@ -602,7 +602,7 @@ export const retryFailedWebhookDeliveries = withAuth(async (
   totalCandidates: number;
   truncated: boolean;
 } | WebhookActionError> => {
-  const permissionFailure = await getWebhookPermissionError(user, 'retry');
+  const permissionFailure = await checkWebhookPermission(user, 'retry');
   if (permissionFailure) {
     return permissionFailure;
   }
@@ -621,7 +621,7 @@ export const getWebhookSummary = withAuth(async (
   _ctx,
   webhookId: string,
 ): Promise<WebhookSettingsView | WebhookActionError> => {
-  const permissionFailure = await getWebhookPermissionError(user, 'read');
+  const permissionFailure = await checkWebhookPermission(user, 'read');
   if (permissionFailure) {
     return permissionFailure;
   }
@@ -636,7 +636,7 @@ export const getWebhookSummary = withAuth(async (
 export const getWebhookStatsSnapshot = withAuth(async (
   user,
 ): Promise<{ total: number; active: number; autoDisabled: number } | WebhookActionError> => {
-  const permissionFailure = await getWebhookPermissionError(user, 'read');
+  const permissionFailure = await checkWebhookPermission(user, 'read');
   if (permissionFailure) {
     return permissionFailure;
   }
