@@ -172,6 +172,7 @@
       "clientDetails.checklists.description": ["Settings"],
       "clientLocations.locationNamePlaceholder": ["Warehouse"],
       "clients.locations.form.locationNameHelper": ["Warehouse"],
+      "clients.locations.form.placeholder.locationName": ["Warehouse"],
       "clientsPage.defaultClientDeleteError": ["General"],
       "interactions.quickAdd.teams.*": ["Teams"],
       "taxSettingsForm.taxSourceHelp": ["Billing"]

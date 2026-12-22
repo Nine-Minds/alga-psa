@@ -171,9 +171,9 @@ function findTitleCaseValues(locale, rules) {
   return found;
 }
 
-/** The text i18next shows for a key; a counted key shows its `_other` form. */
+/** The texts i18next can show for a key: its own value, or the plural forms of a counted key. */
 function lookup(values, key) {
-  return values?.get(key) ?? values?.get(`${key}_other`);
+  return [key, `${key}_other`, `${key}_one`].filter((form) => values.has(form)).map((form) => values.get(form));
 }
 
 // ---------------------------------------------------------------------------
@@ -225,22 +225,45 @@ function findDeclaration(node, name) {
   return undefined;
 }
 
-/** The namespace of `t` in `t('key')`, or undefined when the code does not say. */
-function namespaceOf(call, constants) {
+/**
+ * What the callee of `t('key')` is bound to: { namespace, prefix }, or undefined
+ * when the code does not say. Follows useTranslation, getServerTranslation and
+ * wrappers such as `const formT = (key, text) => t(`form.${key}`, …)`.
+ */
+function bindingOf(call, constants) {
   if (!ts.isIdentifier(call.expression)) return undefined;
   let source = unwrap(findDeclaration(call, call.expression.text)?.initializer);
+  if (source && ts.isCallExpression(source) && source.expression.getText() === 'useCallback') source = unwrap(source.arguments[0]);
+  if (source && ts.isArrowFunction(source)) return wrapperBinding(source, constants);
   if (source && ts.isPropertyAccessExpression(source) && source.name.text === 't') source = unwrap(source.expression);
   if (!source || !ts.isCallExpression(source) || !ts.isIdentifier(source.expression)) return undefined;
   let argument;
   if (source.expression.text === 'useTranslation') argument = source.arguments[0];
   else if (source.expression.text === 'getServerTranslation') argument = source.arguments[1];
   else return undefined;
-  if (!argument) return 'common';
+  if (!argument) return { namespace: 'common', prefix: '' };
   argument = unwrap(argument);
   // react-i18next binds `t` to the first namespace of a list.
   if (ts.isArrayLiteralExpression(argument)) argument = unwrap(argument.elements[0]);
-  if (isText(argument)) return argument.text;
-  return argument && ts.isIdentifier(argument) ? constants.get(argument.text) : undefined;
+  const namespace = isText(argument) ? argument.text : argument && ts.isIdentifier(argument) && constants.get(argument.text);
+  return namespace ? { namespace, prefix: '' } : undefined;
+}
+
+function wrapperBinding(wrapper, constants) {
+  const parameter = wrapper.parameters[0]?.name.getText();
+  let found;
+  const visit = (node) => {
+    if (found) return;
+    const key = ts.isCallExpression(node) && node.arguments[0];
+    if (key && ts.isTemplateExpression(key) && key.templateSpans.length === 1
+      && key.templateSpans[0].expression.getText() === parameter && key.templateSpans[0].literal.text === '') {
+      const binding = bindingOf(node, constants);
+      found = binding && { ...binding, prefix: binding.prefix + key.head.text };
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(wrapper.body);
+  return found;
 }
 
 const propertyName = (property) => (property.name && (ts.isIdentifier(property.name) || isText(property.name)) ? property.name.text : '');
@@ -255,6 +278,9 @@ function callDefaults(call) {
     if (ts.isConditionalExpression(key) && ts.isConditionalExpression(value)) {
       pair(key.whenTrue, value.whenTrue);
       pair(key.whenFalse, value.whenFalse);
+    } else if (ts.isConditionalExpression(value)) {
+      pair(key, value.whenTrue); // count === 1 ? '{{count}} ticket' : '{{count}} tickets'
+      pair(key, value.whenFalse);
     } else if (isText(key) && isText(value)) {
       pairs.push([key.text, value]);
     }
@@ -282,6 +308,9 @@ function callDefaults(call) {
   return pairs;
 }
 
+// Properties that hold text. `type: 'ticket'` or `dataIndex: 'title'` beside a key is data.
+const TEXT_PROPERTY = /^(?:name|title|label|text|description|message|placeholder|fallback|default|defaultValue)$|(?:Default|Fallback|Label|Text)$/;
+
 /** Pairs written as { label: 'Default', translationKey: 'key' } or <X i18nKey="key" defaultValue="Default" />. */
 function siblingDefaults(node) {
   const entries = [];
@@ -291,15 +320,15 @@ function siblingDefaults(node) {
   }
   const keys = entries.filter(([name]) => /key$/i.test(name));
   return keys.flatMap(([, key]) => entries
-    .filter(([name]) => !/key$/i.test(name)).map(([, value]) => [key.text, value]));
+    .filter(([name]) => TEXT_PROPERTY.test(name)).map(([, value]) => [key.text, value]));
 }
 
 /**
  * Defaults that differ from the English value of their key.
  *
  * `certain` means the code names the namespace. Without that, the default counts
- * only when a namespace has the same key with the same words, so a coincidence
- * cannot be reported or rewritten.
+ * only when a namespace has the same key with the same words and first letter, so
+ * a coincidence is not reported or rewritten.
  */
 function findDefaults(files, locale) {
   const sources = files.map((file) => [file, fs.readFileSync(file, 'utf8')]);
@@ -313,31 +342,31 @@ function findDefaults(files, locale) {
   const byKey = new Map();
   for (const [namespace, values] of Object.entries(locale)) {
     for (const [key, value] of values) {
-      for (const alias of key.endsWith('_other') ? [key, key.slice(0, -'_other'.length)] : [key]) {
+      for (const alias of new Set([key, key.replace(/_(?:one|other)$/, '')])) {
         if (!byKey.has(alias)) byKey.set(alias, []);
         byKey.get(alias).push({ namespace, value });
       }
     }
   }
 
-  const result = { drift: [], unresolved: [], missing: [], checked: 0 };
+  const result = { drift: [], unresolved: [], checked: 0 };
   const inspect = (file, sourceFile, [rawKey, node], { boundTo, translates = false } = {}) => {
     const separator = rawKey.indexOf(':');
     const prefix = separator > 0 && locale[rawKey.slice(0, separator)] ? rawKey.slice(0, separator) : undefined;
-    const key = prefix ? rawKey.slice(separator + 1) : rawKey;
-    const namespace = translates && prefix ? prefix : boundTo;
+    const key = prefix ? rawKey.slice(separator + 1) : (boundTo?.prefix ?? '') + rawKey;
+    const namespace = translates && prefix ? prefix : boundTo?.namespace;
     const entry = { file, line: sourceFile.getLineAndCharacterOfPosition(node.getStart()).line + 1, start: node.getStart(), end: node.end, key, text: node.text };
     if (namespace && locale[namespace]) {
-      const value = lookup(locale[namespace], key);
-      if (value === undefined) result.missing.push({ ...entry, namespace });
-      else {
-        result.checked += 1;
-        if (value !== node.text) result.drift.push({ ...entry, namespace, value, caseOnly: value.toLowerCase() === node.text.toLowerCase() });
-      }
+      const values = lookup(locale[namespace], key);
+      if (values.length === 0) return;
+      result.checked += 1;
+      if (values.includes(node.text)) return;
+      const sameWords = values.find((value) => value.toLowerCase() === node.text.toLowerCase());
+      result.drift.push({ ...entry, namespace, value: sameWords ?? values[0], caseOnly: sameWords !== undefined });
       return;
     }
     const sameWords = (byKey.get(key) ?? []).filter((candidate) => (!prefix || candidate.namespace === prefix)
-      && candidate.value.toLowerCase() === node.text.toLowerCase());
+      && candidate.value[0] === node.text[0] && candidate.value.toLowerCase() === node.text.toLowerCase());
     if (sameWords.length === 0) {
       if (translates && byKey.has(key)) result.unresolved.push(entry);
       return;
@@ -352,7 +381,7 @@ function findDefaults(files, locale) {
     const visit = (node) => {
       if (ts.isCallExpression(node) && node.arguments.length > 0) {
         const pairs = callDefaults(node);
-        const boundTo = pairs.length > 0 ? namespaceOf(node, constants) : undefined;
+        const boundTo = pairs.length > 0 ? bindingOf(node, constants) : undefined;
         for (const pair of pairs) inspect(file, sourceFile, pair, { boundTo, translates: isTranslateCall(node) });
       } else if (ts.isObjectLiteralExpression(node) || ts.isJsxAttributes(node)) {
         for (const pair of siblingDefaults(node)) inspect(file, sourceFile, pair);

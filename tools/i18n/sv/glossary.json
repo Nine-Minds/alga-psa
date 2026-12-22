@@ -534,6 +534,7 @@
   "identicalAllowlist": {
     "exact": [
       "true",
+      "Import/export",
       "MacBook Air 13\"",
       "Dell Latitude 5450",
       "Lenovo ThinkPad T14",

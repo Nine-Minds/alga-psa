@@ -167,13 +167,28 @@ test('finds defaults that no longer read like the value, in every way a default 
   assert.deepEqual(new Set(drift.map(({ namespace }) => namespace)), new Set(['msp/x', 'common']));
 });
 
+test('follows a wrapper that adds a key prefix, and a default chosen by count', (t) => {
+  const { drift } = defaultsIn(t, { 'msp/x': { form: { title: 'Edit task', fields: { due: 'Due date' } }, move_one: 'Move {{count}} task', move_other: 'Move {{count}} tasks' } }, `
+    function A() {
+      const { t } = useTranslation('msp/x');
+      const formT = useCallback((key, text) => t(\`form.\${key}\`, { defaultValue: text }), [t]);
+      const fieldT = (key, text) => formT(\`fields.\${key}\`, text);
+      return [formT('title', 'Edit Task'), fieldT('due', 'Due Date'), t('move', { count, defaultValue: count === 1 ? 'Move {{count}} Task' : 'Move {{count}} Tasks' })];
+    }
+  `);
+  assert.deepEqual(drift.map(({ key, value }) => [key, value]), [
+    ['form.title', 'Edit task'], ['form.fields.due', 'Due date'], ['move', 'Move {{count}} task'], ['move', 'Move {{count}} tasks'],
+  ]);
+});
+
 test('matches a default without a known namespace only when a value has the same words', (t) => {
   const { drift, unresolved } = defaultsIn(t, LOCALE, `
     const MENU = [{ name: 'All Tickets', translationKey: 'title' }, { name: 'Tickets', translationKey: 'title' }];
-    function label(t) { return [t('other', 'Assigned To'), t('other', 'Assignee'), fail('other', 'CODE')]; }
+    const COLUMNS = [{ label: 'Assigned to', type: 'assigned to', dataIndex: 'Assigned To', labelKey: 'other' }];
+    function label(t) { return [t('other', 'Assigned To'), t('other', 'assigned to'), t('other', 'Assignee'), fail('other', 'CODE')]; }
   `);
   assert.deepEqual(drift.map(({ key, text }) => [key, text]), [['title', 'All Tickets'], ['other', 'Assigned To']]);
-  assert.deepEqual(unresolved.map(({ text }) => text), ['Assignee']);
+  assert.deepEqual(unresolved.map(({ text }) => text), ['assigned to', 'Assignee']);
 });
 
 test('accepts a default that matches any namespace the key could belong to', (t) => {

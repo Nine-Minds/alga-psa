@@ -2209,6 +2209,9 @@
     "exact": [
       "(record: {{recordId}})",
       "true",
+      "Dead letter",
+      "Account manager",
+      "Project manager",
       "Layout",
       "1 asset",
       "Offline",

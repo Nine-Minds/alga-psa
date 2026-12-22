@@ -2225,6 +2225,7 @@
       "Open MRR",
       "{{count}} week",
       "true",
+      "Dead letter",
       "Urgent",
       "Ticket {{number}}",
       "Project {{number}}",
