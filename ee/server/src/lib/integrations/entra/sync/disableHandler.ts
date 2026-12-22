@@ -289,6 +289,7 @@ export async function countEntraIdentityLinkedContacts(
 export interface LinkedEntraIdentity<T extends EntraIdentityRef = EntraIdentityRef> {
   identity: T;
   linkedContactCount: number;
+  contactNameIds?: string[];
 }
 
 /**
@@ -327,7 +328,13 @@ export async function selectLinkedEntraIdentities<T extends EntraIdentityRef>(
         .select('link.contact_name_id');
 
       if (links.length > 0) {
-        linked.push({ identity, linkedContactCount: links.length });
+        linked.push({
+          identity,
+          linkedContactCount: links.length,
+          contactNameIds: links.map((row: { contact_name_id: unknown }) =>
+            String(row.contact_name_id)
+          ),
+        });
       }
     }
 
@@ -392,7 +399,15 @@ export async function selectDeactivatableExcludedEntraIdentities<T extends Entra
         })
         .whereNull('contact.entra_sync_status_reason')
         .select('link.contact_name_id');
-      if (links.length > 0) eligible.push({ identity, linkedContactCount: links.length });
+      if (links.length > 0) {
+        eligible.push({
+          identity,
+          linkedContactCount: links.length,
+          contactNameIds: links.map((row: { contact_name_id: unknown }) =>
+            String(row.contact_name_id)
+          ),
+        });
+      }
     }
     return eligible;
   });

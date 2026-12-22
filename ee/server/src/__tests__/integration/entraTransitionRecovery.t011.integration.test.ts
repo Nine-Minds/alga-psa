@@ -38,6 +38,7 @@ import {
   extractSnapshotWatermarkFromLinkMetadata,
   isEntraStaleTransitionError,
 } from '@ee/lib/integrations/entra/sync/transitionCommitGuards';
+import { ENTRA_CO_MANAGED_SEAT_RECONCILIATION_EFFECT_TYPE } from '@ee/lib/integrations/entra/sync/coManagedSeatTransitionEffect';
 import {
   EntraTransitionEffectRegistry,
   defaultEntraTransitionEffectRegistry,
@@ -442,8 +443,11 @@ describe('Entra stale-worker re-evaluation and failed-transition recovery (S8 â€
     await s8Migration.up(db);
     await verifyTableAndIndexes();
 
-    // Verify default registry starts empty (dark S8 posture)
-    expect(defaultEntraTransitionEffectRegistry.size).toBe(0);
+    // Verify default registry includes the built-in S11 co-managed seat handler
+    expect(defaultEntraTransitionEffectRegistry.size).toBe(1);
+    expect(defaultEntraTransitionEffectRegistry.listEffectTypes()).toEqual([
+      ENTRA_CO_MANAGED_SEAT_RECONCILIATION_EFFECT_TYPE,
+    ]);
   }, HOOK_TIMEOUT);
 
   it('T011: concurrent A vs B workers with outdated sibling mapping revision and stale snapshot serialize, reject stale writes, re-evaluate, and prevent last-writer-win', async () => {
@@ -1344,15 +1348,18 @@ describe('Entra stale-worker re-evaluation and failed-transition recovery (S8 â€
     //    leaving the block effect stranded in `status = 'in_progress'`.
     const crashObjId = 'obj-crash-lease';
     const crashEmail = 'crash.lease@shared.test';
+    const initialCrashSeedIso = '2026-12-22T13:55:00.000Z';
     await runManagedDirectorySyncWithDb(db, {
       tenantId: env1.tenantId,
       managedTenantId: env1.managedTenantId,
+      nowMs: Date.parse(initialCrashSeedIso),
       collectSnapshot: async () =>
         buildSnapshot(
           env1.managedTenantId,
           env1.entraTenantId,
           [buildSnapshotUser(env1.entraTenantId, crashObjId, crashEmail)],
           {
+            collectedAt: initialCrashSeedIso,
             groupMemberships: {
               'grp-a': {
                 status: 'known',
@@ -1421,6 +1428,7 @@ describe('Entra stale-worker re-evaluation and failed-transition recovery (S8 â€
       snapshotRevision: 'rev-crash',
       snapshotCollectedAt: '2026-12-22T14:00:00.000Z',
       snapshotComplete: true,
+      nowMs: Date.parse('2026-12-22T14:00:00.000Z'),
       effectRegistry: registry,
     });
     expect(transfer.action).toBe('transferred');

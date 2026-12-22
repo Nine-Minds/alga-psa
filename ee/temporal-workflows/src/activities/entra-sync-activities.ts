@@ -30,7 +30,12 @@ import {
 } from '@ee/lib/integrations/entra/sync/transitionCommitGuards';
 import {
   drainPendingEntraTransitionEffectsWithDb,
+  registerEntraCoManagedSeatTransitionEffect,
 } from '@ee/lib/integrations/entra/sync/transitionEffectsLedger';
+
+// Ensure the S11 co-managed seat reconciliation effect handler is registered on
+// the process-wide ledger whenever Temporal Entra sync activities load.
+registerEntraCoManagedSeatTransitionEffect();
 import {
   executeManagedDirectorySyncWithReevaluation,
 } from '@ee/lib/integrations/entra/sync/directorySyncOrchestrator';

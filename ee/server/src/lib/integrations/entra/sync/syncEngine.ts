@@ -43,6 +43,15 @@ import {
   isEntraStaleTransitionError,
 } from './transitionCommitGuards';
 import type { EntraTransitionEffectRegistry } from './transitionEffectsLedger';
+import {
+  coManagedSeatConsequenceActionForState,
+  previewLiveCoManagedSeatAssignmentsForContacts,
+  summarizeEntraCoManagedSeatConsequences,
+  type EntraCoManagedSeatConsequence,
+  type EntraCoManagedSeatConsequenceAction,
+  type EntraCoManagedSeatConsequenceSummary,
+  type LiveCoManagedSeatAssignmentForContact,
+} from './coManagedSeatTransitionEffect';
 import type {
   EntraSyncDepartureTransition,
   EntraSyncExclusionTransition,
@@ -51,6 +60,12 @@ import type {
   EntraSyncSameOwnerTransition,
   EntraSyncTransferTransition,
 } from './syncPlanner';
+
+export type {
+  EntraCoManagedSeatConsequence,
+  EntraCoManagedSeatConsequenceAction,
+  EntraCoManagedSeatConsequenceSummary,
+};
 
 /** What the sync would do to one identity, in the operator's terms. */
 export type EntraSyncPreviewBucket =
@@ -72,6 +87,12 @@ export interface EntraSyncPreviewIdentity {
   displayName: string | null;
   email: string | null;
   userPrincipalName: string | null;
+  /**
+   * Co-managed invitation/seat consequences predicted when this authority-ending
+   * transition affects a contact holding a live co-managed seat assignment.
+   * Omitted when no co-managed consequence exists.
+   */
+  coManagedSeatConsequences?: EntraCoManagedSeatConsequenceAction[];
 }
 
 export interface EntraDisabledIdentityInput extends EntraIdentityRef {
@@ -175,6 +196,8 @@ export interface ExecuteEntraSyncResult {
   userIssues: EntraSyncUserIssue[];
   /** Per-identity classification. Only collected on a dry run. */
   preview?: EntraSyncPreviewIdentity[];
+  /** Co-managed invitation and seat consequences predicted by a dry run. */
+  coManagedSeatConsequences?: EntraCoManagedSeatConsequenceSummary;
   warnings?: string[];
   excludedContactsOutOfScope: number;
 }
@@ -524,9 +547,68 @@ export async function executeEntraSync(
   const dryRun = Boolean(input.dryRun);
   const counters = new EntraSyncResultAggregator();
   const preview: EntraSyncPreviewIdentity[] | undefined = dryRun ? [] : undefined;
+  const coManagedConsequences: EntraCoManagedSeatConsequence[] = [];
   const warnings: string[] = [];
   const userIssues: EntraSyncUserIssue[] = [];
   let excludedContactsOutOfScope = 0;
+
+  const collectAssignmentsForContactIds = (
+    byContact: ReadonlyMap<string, LiveCoManagedSeatAssignmentForContact[]>,
+    contactIds: readonly string[]
+  ): LiveCoManagedSeatAssignmentForContact[] => {
+    const collected: LiveCoManagedSeatAssignmentForContact[] = [];
+    const seenAssignmentIds = new Set<string>();
+    for (const contactId of contactIds) {
+      const list = byContact.get(contactId);
+      if (!list) continue;
+      for (const item of list) {
+        if (!seenAssignmentIds.has(item.assignmentId)) {
+          seenAssignmentIds.add(item.assignmentId);
+          collected.push(item);
+        }
+      }
+    }
+    return collected;
+  };
+
+  const recordCoManagedConsequences = (params: {
+    assignments: readonly LiveCoManagedSeatAssignmentForContact[];
+    transitionKind: 'transfer' | 'departure' | 'exclusion';
+    reason:
+      | 'transferred_out'
+      | 'disabled_upstream'
+      | 'deleted_upstream'
+      | 'excluded_by_filter';
+    entraObjectId: string;
+    displayName: string | null;
+    email: string | null;
+    userPrincipalName: string | null;
+  }): EntraCoManagedSeatConsequenceAction[] => {
+    const actions: EntraCoManagedSeatConsequenceAction[] = [];
+    const seenActions = new Set<EntraCoManagedSeatConsequenceAction>();
+    for (const assignment of params.assignments) {
+      const action = coManagedSeatConsequenceActionForState(assignment.state);
+      if (!seenActions.has(action)) {
+        seenActions.add(action);
+        actions.push(action);
+      }
+      coManagedConsequences.push({
+        action,
+        assignmentId: assignment.assignmentId,
+        arrangementId: assignment.arrangementId,
+        clientId: assignment.clientId,
+        contactNameId: assignment.contactId,
+        currentState: assignment.state,
+        transitionKind: params.transitionKind,
+        reason: params.reason,
+        entraObjectId: params.entraObjectId,
+        displayName: params.displayName,
+        email: params.email,
+        userPrincipalName: params.userPrincipalName,
+      });
+    }
+    return actions;
+  };
 
   const userTransitionByObjectKey = new Map<
     string,
@@ -689,7 +771,27 @@ export async function executeEntraSync(
       preview?.push(describeUser(incoming.user, destPreview.bucket));
     }
 
-    const deactivatingOutgoing = (input.transfersOut || []).filter(
+    const outgoingTransfersForClient = (input.transfersOut || []).filter(
+      (outgoing) => outgoing.fromClientId === input.clientId
+    );
+    const outgoingByObjectKey = new Map<string, EntraSyncTransferTransition>();
+    for (const outgoing of outgoingTransfersForClient) {
+      const key =
+        normalizeEntraId(outgoing.identity.entraObjectId) ??
+        outgoing.identity.entraObjectId.trim().toLowerCase();
+      outgoingByObjectKey.set(key, outgoing);
+    }
+
+    const outgoingSeatAssignmentsByContact =
+      outgoingTransfersForClient.length > 0
+        ? await previewLiveCoManagedSeatAssignmentsForContacts(
+            input.tenantId,
+            input.clientId,
+            outgoingTransfersForClient.map((outgoing) => outgoing.fromContactNameId)
+          )
+        : new Map<string, LiveCoManagedSeatAssignmentForContact[]>();
+
+    const deactivatingOutgoing = outgoingTransfersForClient.filter(
       (outgoing) => outgoing.deactivateSourceContact && outgoing.priorOwner.isActive
     );
     if (deactivatingOutgoing.length > 0) {
@@ -708,6 +810,29 @@ export async function executeEntraSync(
         for (let index = 0; index < entry.linkedContactCount; index += 1) {
           counters.increment('inactivated');
         }
+        const entryKey =
+          normalizeEntraId(entry.identity.entraObjectId) ??
+          entry.identity.entraObjectId.trim().toLowerCase();
+        const matchingOutgoing = outgoingByObjectKey.get(entryKey);
+        const contactIds =
+          entry.contactNameIds && entry.contactNameIds.length > 0
+            ? entry.contactNameIds
+            : matchingOutgoing
+              ? [matchingOutgoing.fromContactNameId]
+              : [];
+        const seatAssignments = collectAssignmentsForContactIds(
+          outgoingSeatAssignmentsByContact,
+          contactIds
+        );
+        const seatActions = recordCoManagedConsequences({
+          assignments: seatAssignments,
+          transitionKind: 'transfer',
+          reason: 'transferred_out',
+          entraObjectId: entry.identity.entraObjectId,
+          displayName: entry.identity.displayName ?? null,
+          email: entry.identity.email ?? null,
+          userPrincipalName: entry.identity.userPrincipalName ?? null,
+        });
         preview?.push({
           bucket: 'mark_inactive',
           reason: 'transferred_out',
@@ -715,8 +840,42 @@ export async function executeEntraSync(
           displayName: entry.identity.displayName ?? null,
           email: entry.identity.email ?? null,
           userPrincipalName: entry.identity.userPrincipalName ?? null,
+          ...(seatActions.length > 0 ? { coManagedSeatConsequences: seatActions } : {}),
         });
       }
+    }
+
+    // Transfers with deactivateSourceContact: false retain the source contact row
+    // locally, but still end source-client co-managed authority (F036, F037).
+    const nonDeactivatingOutgoing = outgoingTransfersForClient.filter(
+      (outgoing) => !(outgoing.deactivateSourceContact && outgoing.priorOwner.isActive)
+    );
+    for (const outgoing of nonDeactivatingOutgoing) {
+      const seatAssignments = collectAssignmentsForContactIds(
+        outgoingSeatAssignmentsByContact,
+        [outgoing.fromContactNameId]
+      );
+      if (seatAssignments.length === 0) {
+        continue;
+      }
+      const seatActions = recordCoManagedConsequences({
+        assignments: seatAssignments,
+        transitionKind: 'transfer',
+        reason: 'transferred_out',
+        entraObjectId: outgoing.user.entraObjectId,
+        displayName: outgoing.user.displayName ?? null,
+        email: outgoing.user.email ?? null,
+        userPrincipalName: outgoing.user.userPrincipalName ?? null,
+      });
+      preview?.push({
+        bucket: 'no_change',
+        reason: 'transferred_out',
+        entraObjectId: outgoing.user.entraObjectId,
+        displayName: outgoing.user.displayName ?? null,
+        email: outgoing.user.email ?? null,
+        userPrincipalName: outgoing.user.userPrincipalName ?? null,
+        coManagedSeatConsequences: seatActions,
+      });
     }
   }
 
@@ -875,6 +1034,13 @@ export async function executeEntraSync(
   if (input.departureTransitions !== undefined) {
     if (inactivationEnabled && input.departureTransitions.length > 0) {
       if (dryRun) {
+        const departureByObjectKey = new Map<string, EntraSyncDepartureTransition>();
+        for (const transition of input.departureTransitions) {
+          const key =
+            normalizeEntraId(transition.identity.entraObjectId) ??
+            transition.identity.entraObjectId.trim().toLowerCase();
+          departureByObjectKey.set(key, transition);
+        }
         const disabledRefs = input.departureTransitions
           .filter((t) => t.departureReason === 'disabled')
           .map((t) => ({
@@ -899,10 +1065,43 @@ export async function executeEntraSync(
         ]) {
           if (refs.length === 0) continue;
           const linked = await selectLinkedEntraIdentities(input.tenantId, input.clientId, refs);
-          for (const entry of linked) {
+          const contactIdsByEntry = linked.map((entry) => {
+            if (entry.contactNameIds && entry.contactNameIds.length > 0) {
+              return entry.contactNameIds;
+            }
+            const key =
+              normalizeEntraId(entry.identity.entraObjectId) ??
+              entry.identity.entraObjectId.trim().toLowerCase();
+            const matched = departureByObjectKey.get(key);
+            return matched?.priorOwner?.contactNameId ? [matched.priorOwner.contactNameId] : [];
+          });
+          const allContactIds = contactIdsByEntry.flat();
+          const seatAssignmentsByContact =
+            allContactIds.length > 0
+              ? await previewLiveCoManagedSeatAssignmentsForContacts(
+                  input.tenantId,
+                  input.clientId,
+                  allContactIds
+                )
+              : new Map<string, LiveCoManagedSeatAssignmentForContact[]>();
+          for (let entryIndex = 0; entryIndex < linked.length; entryIndex += 1) {
+            const entry = linked[entryIndex];
             for (let index = 0; index < entry.linkedContactCount; index += 1) {
               counters.increment('inactivated');
             }
+            const seatAssignments = collectAssignmentsForContactIds(
+              seatAssignmentsByContact,
+              contactIdsByEntry[entryIndex]
+            );
+            const seatActions = recordCoManagedConsequences({
+              assignments: seatAssignments,
+              transitionKind: 'departure',
+              reason,
+              entraObjectId: entry.identity.entraObjectId,
+              displayName: entry.identity.displayName ?? null,
+              email: entry.identity.email ?? null,
+              userPrincipalName: entry.identity.userPrincipalName ?? null,
+            });
             preview?.push({
               bucket: 'mark_inactive',
               reason,
@@ -910,6 +1109,7 @@ export async function executeEntraSync(
               displayName: entry.identity.displayName ?? null,
               email: entry.identity.email ?? null,
               userPrincipalName: entry.identity.userPrincipalName ?? null,
+              ...(seatActions.length > 0 ? { coManagedSeatConsequences: seatActions } : {}),
             });
           }
         }
@@ -968,10 +1168,32 @@ export async function executeEntraSync(
         // never synced here has nothing to mark, and listing it would promise a
         // change the run cannot make.
         const linked = await selectLinkedEntraIdentities(input.tenantId, input.clientId, disabledIdentities);
+        const allContactIds = linked.flatMap((entry) => entry.contactNameIds ?? []);
+        const seatAssignmentsByContact =
+          allContactIds.length > 0
+            ? await previewLiveCoManagedSeatAssignmentsForContacts(
+                input.tenantId,
+                input.clientId,
+                allContactIds
+              )
+            : new Map<string, LiveCoManagedSeatAssignmentForContact[]>();
         for (const entry of linked) {
           for (let index = 0; index < entry.linkedContactCount; index += 1) {
             counters.increment('inactivated');
           }
+          const seatAssignments = collectAssignmentsForContactIds(
+            seatAssignmentsByContact,
+            entry.contactNameIds ?? []
+          );
+          const seatActions = recordCoManagedConsequences({
+            assignments: seatAssignments,
+            transitionKind: 'departure',
+            reason: 'disabled_upstream',
+            entraObjectId: entry.identity.entraObjectId,
+            displayName: entry.identity.displayName ?? null,
+            email: entry.identity.email ?? null,
+            userPrincipalName: entry.identity.userPrincipalName ?? null,
+          });
           preview?.push({
             bucket: 'mark_inactive',
             reason: 'disabled_upstream',
@@ -979,6 +1201,7 @@ export async function executeEntraSync(
             displayName: entry.identity.displayName ?? null,
             email: entry.identity.email ?? null,
             userPrincipalName: entry.identity.userPrincipalName ?? null,
+            ...(seatActions.length > 0 ? { coManagedSeatConsequences: seatActions } : {}),
           });
         }
       } else {
@@ -1008,10 +1231,32 @@ export async function executeEntraSync(
     if (deletedIdentities.length > 0) {
       if (dryRun) {
         const linked = await selectLinkedEntraIdentities(input.tenantId, input.clientId, deletedIdentities);
+        const allContactIds = linked.flatMap((entry) => entry.contactNameIds ?? []);
+        const seatAssignmentsByContact =
+          allContactIds.length > 0
+            ? await previewLiveCoManagedSeatAssignmentsForContacts(
+                input.tenantId,
+                input.clientId,
+                allContactIds
+              )
+            : new Map<string, LiveCoManagedSeatAssignmentForContact[]>();
         for (const entry of linked) {
           for (let index = 0; index < entry.linkedContactCount; index += 1) {
             counters.increment('inactivated');
           }
+          const seatAssignments = collectAssignmentsForContactIds(
+            seatAssignmentsByContact,
+            entry.contactNameIds ?? []
+          );
+          const seatActions = recordCoManagedConsequences({
+            assignments: seatAssignments,
+            transitionKind: 'departure',
+            reason: 'deleted_upstream',
+            entraObjectId: entry.identity.entraObjectId,
+            displayName: entry.identity.displayName ?? null,
+            email: entry.identity.email ?? null,
+            userPrincipalName: entry.identity.userPrincipalName ?? null,
+          });
           preview?.push({
             bucket: 'mark_inactive',
             reason: 'deleted_upstream',
@@ -1019,6 +1264,7 @@ export async function executeEntraSync(
             displayName: entry.identity.displayName ?? null,
             email: entry.identity.email ?? null,
             userPrincipalName: entry.identity.userPrincipalName ?? null,
+            ...(seatActions.length > 0 ? { coManagedSeatConsequences: seatActions } : {}),
           });
         }
       } else {
@@ -1080,11 +1326,51 @@ export async function executeEntraSync(
           'Excluded contacts were left active because the filter excludes every enabled user and linked contacts exist.'
         );
       } else if (dryRun) {
-        for (const entry of linked) {
+        const exclusionByObjectKey = new Map<string, EntraSyncExclusionTransition>();
+        for (const transition of deactivatableTransitions) {
+          const key =
+            normalizeEntraId(transition.identity.entraObjectId) ??
+            transition.identity.entraObjectId.trim().toLowerCase();
+          exclusionByObjectKey.set(key, transition);
+        }
+        const contactIdsByEntry = linked.map((entry) => {
+          if (entry.contactNameIds && entry.contactNameIds.length > 0) {
+            return entry.contactNameIds;
+          }
+          const key =
+            normalizeEntraId(entry.identity.entraObjectId) ??
+            entry.identity.entraObjectId.trim().toLowerCase();
+          const matched = exclusionByObjectKey.get(key);
+          return matched?.priorOwner?.contactNameId ? [matched.priorOwner.contactNameId] : [];
+        });
+        const allContactIds = contactIdsByEntry.flat();
+        const seatAssignmentsByContact =
+          allContactIds.length > 0
+            ? await previewLiveCoManagedSeatAssignmentsForContacts(
+                input.tenantId,
+                input.clientId,
+                allContactIds
+              )
+            : new Map<string, LiveCoManagedSeatAssignmentForContact[]>();
+        for (let entryIndex = 0; entryIndex < linked.length; entryIndex += 1) {
+          const entry = linked[entryIndex];
           for (let index = 0; index < entry.linkedContactCount; index += 1) {
             counters.increment('inactivated');
           }
           excludedContactsOutOfScope += entry.linkedContactCount;
+          const seatAssignments = collectAssignmentsForContactIds(
+            seatAssignmentsByContact,
+            contactIdsByEntry[entryIndex]
+          );
+          const seatActions = recordCoManagedConsequences({
+            assignments: seatAssignments,
+            transitionKind: 'exclusion',
+            reason: 'excluded_by_filter',
+            entraObjectId: entry.identity.entraObjectId,
+            displayName: entry.identity.displayName ?? null,
+            email: entry.identity.email ?? null,
+            userPrincipalName: entry.identity.userPrincipalName ?? null,
+          });
           preview?.push({
             bucket: 'mark_inactive',
             reason: 'excluded_by_filter',
@@ -1092,6 +1378,7 @@ export async function executeEntraSync(
             displayName: entry.identity.displayName ?? null,
             email: entry.identity.email ?? null,
             userPrincipalName: entry.identity.userPrincipalName ?? null,
+            ...(seatActions.length > 0 ? { coManagedSeatConsequences: seatActions } : {}),
           });
         }
       } else {
@@ -1221,10 +1508,40 @@ export async function executeEntraSync(
       if (everyUserExcluded && linkedCount > 0) {
         warnings.push('Excluded contacts were left active because the filter excludes every enabled user and linked contacts exist.');
       } else if (dryRun) {
+        const allContactIds = linked.flatMap((entry) => entry.contactNameIds ?? []);
+        const seatAssignmentsByContact =
+          allContactIds.length > 0
+            ? await previewLiveCoManagedSeatAssignmentsForContacts(
+                input.tenantId,
+                input.clientId,
+                allContactIds
+              )
+            : new Map<string, LiveCoManagedSeatAssignmentForContact[]>();
         for (const entry of linked) {
           for (let index = 0; index < entry.linkedContactCount; index += 1) counters.increment('inactivated');
           excludedContactsOutOfScope += entry.linkedContactCount;
-          preview?.push({ bucket: 'mark_inactive', reason: 'excluded_by_filter', entraObjectId: entry.identity.entraObjectId, displayName: entry.identity.displayName ?? null, email: entry.identity.email ?? null, userPrincipalName: entry.identity.userPrincipalName ?? null });
+          const seatAssignments = collectAssignmentsForContactIds(
+            seatAssignmentsByContact,
+            entry.contactNameIds ?? []
+          );
+          const seatActions = recordCoManagedConsequences({
+            assignments: seatAssignments,
+            transitionKind: 'exclusion',
+            reason: 'excluded_by_filter',
+            entraObjectId: entry.identity.entraObjectId,
+            displayName: entry.identity.displayName ?? null,
+            email: entry.identity.email ?? null,
+            userPrincipalName: entry.identity.userPrincipalName ?? null,
+          });
+          preview?.push({
+            bucket: 'mark_inactive',
+            reason: 'excluded_by_filter',
+            entraObjectId: entry.identity.entraObjectId,
+            displayName: entry.identity.displayName ?? null,
+            email: entry.identity.email ?? null,
+            userPrincipalName: entry.identity.userPrincipalName ?? null,
+            ...(seatActions.length > 0 ? { coManagedSeatConsequences: seatActions } : {}),
+          });
         }
       } else {
         try {
@@ -1252,6 +1569,11 @@ export async function executeEntraSync(
     userIssues,
     ...(warnings.length ? { warnings } : {}),
     ...(preview ? { preview } : {}),
+    ...(dryRun
+      ? {
+          coManagedSeatConsequences: summarizeEntraCoManagedSeatConsequences(coManagedConsequences),
+        }
+      : {}),
     excludedContactsOutOfScope,
   };
 }

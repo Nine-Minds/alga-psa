@@ -968,7 +968,7 @@ export async function executeEntraContactTransferWithDb(
         snapshotRevision: input.snapshotRevision ?? null,
         syncRunId: input.syncRunId ?? null,
       };
-      const plannedEffects = effectRegistry.planEffects(effectPlanContext);
+      const plannedEffects = await effectRegistry.planEffectsInTrx(trx, effectPlanContext);
       const hasPendingEffects = plannedEffects.length > 0;
       const finalLinkStatus: 'active' | 'pending_reconciliation' = hasPendingEffects
         ? ENTRA_PENDING_RECONCILIATION_LINK_STATUS

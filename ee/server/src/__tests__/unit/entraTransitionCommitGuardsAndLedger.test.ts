@@ -17,11 +17,15 @@ import {
   mergeSnapshotWatermarkIntoLinkMetadata,
 } from '@ee/lib/integrations/entra/sync/transitionCommitGuards';
 import {
+  ENTRA_CO_MANAGED_SEAT_RECONCILIATION_EFFECT_TYPE,
+} from '@ee/lib/integrations/entra/sync/coManagedSeatTransitionEffect';
+import {
   EntraTransitionEffectRegistry,
   defaultEntraTransitionEffectRegistry,
   drainPendingEntraTransitionEffectsWithDb,
   listIncompleteEntraTransitionReconciliationsWithDb,
   persistPlannedEntraTransitionEffectsInTrx,
+  registerEntraCoManagedSeatTransitionEffect,
   type EntraTransitionEffectPlanContext,
 } from '@ee/lib/integrations/entra/sync/transitionEffectsLedger';
 import {
@@ -705,9 +709,14 @@ describe('S8 Commit Guards (F024, F031)', () => {
 });
 
 describe('S8 Effect Registry, Ledger, Drainage, and Incomplete Reconciliation Reader (F031)', () => {
-  it('keeps defaultEntraTransitionEffectRegistry empty by default (dark S8 posture) and validates registration', () => {
-    expect(defaultEntraTransitionEffectRegistry.size).toBe(0);
-    expect(defaultEntraTransitionEffectRegistry.listEffectTypes()).toEqual([]);
+  it('registers the built-in S11 co-managed seat reconciliation handler on defaultEntraTransitionEffectRegistry and validates registration', () => {
+    expect(defaultEntraTransitionEffectRegistry.size).toBe(1);
+    expect(defaultEntraTransitionEffectRegistry.listEffectTypes()).toEqual([
+      ENTRA_CO_MANAGED_SEAT_RECONCILIATION_EFFECT_TYPE,
+    ]);
+    expect(registerEntraCoManagedSeatTransitionEffect(defaultEntraTransitionEffectRegistry)).toBe(
+      false
+    );
 
     const registry = new EntraTransitionEffectRegistry();
     expect(() =>

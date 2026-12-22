@@ -225,6 +225,7 @@ export {
   DEFAULT_ENTRA_TRANSITION_EFFECT_IN_PROGRESS_LEASE_MS,
   EntraTransitionEffectRegistry,
   defaultEntraTransitionEffectRegistry,
+  registerEntraCoManagedSeatTransitionEffect,
   persistPlannedEntraTransitionEffectsInTrx,
   drainPendingEntraTransitionEffectsWithDb,
   drainPendingEntraTransitionEffects,
@@ -248,6 +249,31 @@ export type {
   ListIncompleteEntraTransitionReconciliationsInput,
   IncompleteEntraTransitionReconciliationSummary,
 } from './sync/transitionEffectsLedger';
+
+export {
+  ENTRA_CO_MANAGED_SEAT_RECONCILIATION_EFFECT_TYPE,
+  coManagedSeatConsequenceActionForState,
+  createEmptyEntraCoManagedSeatConsequenceSummary,
+  summarizeEntraCoManagedSeatConsequences,
+  doesEntraTransitionEndCoManagedAuthority,
+  buildEntraCoManagedSeatEffectDedupeKey,
+  findLiveCoManagedSeatAssignmentsForSourceContact,
+  findLiveCoManagedSeatAssignmentsForContacts,
+  previewLiveCoManagedSeatAssignmentsForContacts,
+  reconcileCoManagedSeatsForSourceContactWithDb,
+  createEntraCoManagedSeatTransitionEffectHandler,
+  entraCoManagedSeatTransitionEffectHandler,
+} from './sync/coManagedSeatTransitionEffect';
+
+export type {
+  EntraCoManagedSeatConsequenceAction,
+  EntraCoManagedSeatConsequence,
+  EntraCoManagedSeatConsequenceSummary,
+  LiveCoManagedSeatAssignmentForContact,
+  EntraCoManagedSeatTransitionEffectDeps,
+  EntraCoManagedSeatReconciliationOutcome,
+  EntraCoManagedSeatReconciliationResult,
+} from './sync/coManagedSeatTransitionEffect';
 
 export {
   DEFAULT_MAX_ENTRA_STALE_REEVALUATIONS,

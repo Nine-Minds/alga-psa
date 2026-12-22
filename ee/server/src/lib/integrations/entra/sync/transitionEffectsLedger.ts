@@ -9,6 +9,10 @@ import {
   normalizeJsonbObject,
   selectCanonicalEntraLinkForUpdate,
 } from './transitionCommitGuards';
+import {
+  ENTRA_CO_MANAGED_SEAT_RECONCILIATION_EFFECT_TYPE,
+  entraCoManagedSeatTransitionEffectHandler,
+} from './coManagedSeatTransitionEffect';
 
 export type EntraTransitionEffectKind =
   | 'join'
@@ -104,6 +108,19 @@ export interface EntraTransitionEffectHandler {
   readonly effectType: string;
   plan(context: EntraTransitionEffectPlanContext): readonly EntraPlannedTransitionEffect[];
   /**
+   * Optional transaction-scoped read-only precheck (plain `SELECT` / `ACCESS SHARE`
+   * only — MUST NEVER take row locks like `FOR UPDATE` / `FOR SHARE`, preserving
+   * the canonical 5-stage Entra lock order).
+   *
+   * Used by `planEffectsInTrx` so transitions without matching cross-boundary
+   * state (e.g. non-seat contacts) avoid emitting spurious ledger rows or
+   * holding canonical links in `pending_reconciliation`.
+   */
+  planInTrx?(
+    trx: Knex.Transaction,
+    context: EntraTransitionEffectPlanContext
+  ): Promise<readonly EntraPlannedTransitionEffect[]>;
+  /**
    * Executes the persisted cross-boundary side effect outside any open DB transaction.
    *
    * **Idempotency requirement (S10, S11):** Concrete handlers MUST be idempotent
@@ -125,8 +142,7 @@ export interface EntraTransitionEffectHandler {
 /**
  * Injectable registry for cross-boundary Entra transition effect handlers.
  *
- * In Slice S8 (`dark` posture), `defaultEntraTransitionEffectRegistry` starts
- * intentionally empty. Downstream slices register concrete handlers here:
+ * Downstream slices register concrete handlers on `defaultEntraTransitionEffectRegistry`:
  *   - S10: portal access block/enable effects
  *   - S11: co-managed invitation withdrawal & seat revocation effects
  */
@@ -152,6 +168,9 @@ export class EntraTransitionEffectRegistry {
     this.handlers.set(effectType, {
       effectType,
       plan: handler.plan.bind(handler),
+      ...(typeof handler.planInTrx === 'function'
+        ? { planInTrx: handler.planInTrx.bind(handler) }
+        : {}),
       execute: handler.execute.bind(handler),
     });
   }
@@ -188,6 +207,55 @@ export class EntraTransitionEffectRegistry {
     return this.handlers.size;
   }
 
+  private collectPlannedEffects(
+    deduped: Map<string, EntraPlannedTransitionEffect>,
+    defaultEffectType: string,
+    produced: readonly EntraPlannedTransitionEffect[]
+  ): void {
+    for (const item of produced) {
+      const resolvedType =
+        typeof item?.effectType === 'string' && item.effectType.trim().length > 0
+          ? item.effectType.trim()
+          : defaultEffectType;
+      if (item.phase !== 'block' && item.phase !== 'enable') {
+        throw new Error(
+          `Entra transition effect "${resolvedType}" planned invalid phase "${String(item.phase)}".`
+        );
+      }
+      const dedupeKey =
+        typeof item.dedupeKey === 'string' ? item.dedupeKey.trim() : '';
+      if (!dedupeKey) {
+        throw new Error(
+          `Entra transition effect "${resolvedType}" must provide a non-empty dedupeKey.`
+        );
+      }
+      if (!deduped.has(dedupeKey)) {
+        deduped.set(dedupeKey, {
+          effectType: resolvedType,
+          phase: item.phase,
+          dedupeKey,
+          payload: item.payload ? { ...item.payload } : {},
+          maxAttempts:
+            Number.isInteger(item.maxAttempts) && (item.maxAttempts ?? 0) >= 1
+              ? item.maxAttempts
+              : DEFAULT_ENTRA_TRANSITION_EFFECT_MAX_ATTEMPTS,
+        });
+      }
+    }
+  }
+
+  private sortPlannedEffects(
+    deduped: Map<string, EntraPlannedTransitionEffect>
+  ): EntraPlannedTransitionEffect[] {
+    return Array.from(deduped.values()).sort((a, b) => {
+      if (a.phase !== b.phase) {
+        return a.phase === 'block' ? -1 : 1;
+      }
+      const typeDiff = compareCanonical(a.effectType, b.effectType);
+      return typeDiff !== 0 ? typeDiff : compareCanonical(a.dedupeKey, b.dedupeKey);
+    });
+  }
+
   /**
    * Purely plans cross-boundary effects across all registered handlers in
    * deterministic order, deduplicating by `dedupeKey` and ordering `'block'`
@@ -204,53 +272,61 @@ export class EntraTransitionEffectRegistry {
     for (const effectType of this.listEffectTypes()) {
       const handler = this.handlers.get(effectType)!;
       const produced = handler.plan(context) ?? [];
-      for (const item of produced) {
-        const resolvedType =
-          typeof item?.effectType === 'string' && item.effectType.trim().length > 0
-            ? item.effectType.trim()
-            : effectType;
-        if (item.phase !== 'block' && item.phase !== 'enable') {
-          throw new Error(
-            `Entra transition effect "${resolvedType}" planned invalid phase "${String(item.phase)}".`
-          );
-        }
-        const dedupeKey =
-          typeof item.dedupeKey === 'string' ? item.dedupeKey.trim() : '';
-        if (!dedupeKey) {
-          throw new Error(
-            `Entra transition effect "${resolvedType}" must provide a non-empty dedupeKey.`
-          );
-        }
-        if (!deduped.has(dedupeKey)) {
-          deduped.set(dedupeKey, {
-            effectType: resolvedType,
-            phase: item.phase,
-            dedupeKey,
-            payload: item.payload ? { ...item.payload } : {},
-            maxAttempts:
-              Number.isInteger(item.maxAttempts) && (item.maxAttempts ?? 0) >= 1
-                ? item.maxAttempts
-                : DEFAULT_ENTRA_TRANSITION_EFFECT_MAX_ATTEMPTS,
-          });
-        }
-      }
+      this.collectPlannedEffects(deduped, effectType, produced);
     }
 
-    return Array.from(deduped.values()).sort((a, b) => {
-      if (a.phase !== b.phase) {
-        return a.phase === 'block' ? -1 : 1;
-      }
-      const typeDiff = compareCanonical(a.effectType, b.effectType);
-      return typeDiff !== 0 ? typeDiff : compareCanonical(a.dedupeKey, b.dedupeKey);
-    });
+    return this.sortPlannedEffects(deduped);
+  }
+
+  /**
+   * Plans cross-boundary effects inside a transition's DB transaction, invoking
+   * each handler's optional read-only `planInTrx(trx, context)` when present
+   * and falling back to pure `plan(context)` otherwise.
+   */
+  public async planEffectsInTrx(
+    trx: Knex.Transaction,
+    context: EntraTransitionEffectPlanContext
+  ): Promise<EntraPlannedTransitionEffect[]> {
+    if (this.handlers.size === 0) {
+      return [];
+    }
+
+    const deduped = new Map<string, EntraPlannedTransitionEffect>();
+    for (const effectType of this.listEffectTypes()) {
+      const handler = this.handlers.get(effectType)!;
+      const produced =
+        typeof handler.planInTrx === 'function'
+          ? (await handler.planInTrx(trx, context)) ?? []
+          : handler.plan(context) ?? [];
+      this.collectPlannedEffects(deduped, effectType, produced);
+    }
+
+    return this.sortPlannedEffects(deduped);
   }
 }
 
 /**
- * Default process-wide effect handler registry. Intentionally starts empty in
- * Slice S8 so no concrete portal or co-managed side effects execute by default.
+ * Default process-wide effect handler registry. Includes the built-in Slice S11
+ * co-managed seat reconciliation handler automatically.
  */
 export const defaultEntraTransitionEffectRegistry = new EntraTransitionEffectRegistry();
+
+/**
+ * Idempotently registers the built-in S11 co-managed seat reconciliation effect
+ * handler onto `registry` (defaults to `defaultEntraTransitionEffectRegistry`).
+ * Returns `true` when newly registered and `false` when already registered.
+ */
+export function registerEntraCoManagedSeatTransitionEffect(
+  registry: EntraTransitionEffectRegistry = defaultEntraTransitionEffectRegistry
+): boolean {
+  if (registry.has(ENTRA_CO_MANAGED_SEAT_RECONCILIATION_EFFECT_TYPE)) {
+    return false;
+  }
+  registry.register(entraCoManagedSeatTransitionEffectHandler);
+  return true;
+}
+
+registerEntraCoManagedSeatTransitionEffect(defaultEntraTransitionEffectRegistry);
 
 function toIsoOrNull(value: unknown): string | null {
   if (!value) {
