@@ -83,7 +83,6 @@ export default function KnowledgeBasePage({ activeTab = 'articles', aiAssistantE
     router.push(`${pathname}${qs ? `?${qs}` : ''}`, { scroll: false });
   }, [router, pathname, searchParams]);
 
-  // Fetch articles when filters, page, pageSize, or listKey change
   const fetchArticles = useCallback(async () => {
     setIsLoadingArticles(true);
     try {
@@ -115,9 +114,12 @@ export default function KnowledgeBasePage({ activeTab = 'articles', aiAssistantE
     }
   }, [currentPage, pageSize, filters]);
 
+  const isEditorOpen = Boolean(editingArticleId && userId);
+
+  // Closing the editor refetches the list, whichever link or button closed it.
   useEffect(() => {
-    fetchArticles();
-  }, [fetchArticles, listKey]);
+    if (!isEditorOpen) void fetchArticles();
+  }, [fetchArticles, listKey, isEditorOpen]);
 
   useEffect(() => {
     let isMounted = true;
@@ -213,7 +215,6 @@ export default function KnowledgeBasePage({ activeTab = 'articles', aiAssistantE
 
   const handleBack = useCallback(() => {
     router.push(KB_BASE_PATH);
-    setListKey((k) => k + 1);
   }, [router]);
 
   const handleClearFilters = useCallback(() => {
@@ -221,7 +222,7 @@ export default function KnowledgeBasePage({ activeTab = 'articles', aiAssistantE
   }, []);
 
   // Render editor if article is selected
-  if (editingArticleId && userId) {
+  if (editingArticleId && isEditorOpen) {
     return (
       <div className="p-6">
         <KBArticleEditor
