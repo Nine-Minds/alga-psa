@@ -2,6 +2,16 @@
 
 Notable, externally visible changes to the Alga PSA REST API, newest first.
 
+## 2026-12-22 — Ticket webhooks no longer carry an outdated copy of the ticket
+
+**Affected:** `ticket.*` outbound webhooks and MCP event subscriptions
+
+A ticket event sent within a minute of another event for the same ticket could carry the ticket as it was before the change. For example, `ticket.closed` could arrive with `is_closed: false` and the old `status_name`. `event_filter` conditions were checked against the same outdated values.
+
+**Changes:**
+
+- `data` on every ticket event, and the values `event_filter` is checked against, are now read when the event is processed. `ticket.closed`, `ticket.status_changed` and `ticket.assigned` always show the close, status or assignee they report. Event names, fields and payload shape do not change.
+
 ## 2026-12-22 — `ticket.priority_changed`, `ticket.unassigned`, `ticket.reopened` and `ticket.sla_stage_breached` webhook events
 
 **Affected:** outbound webhooks (`event_types`, `payload_fields.ticket`, `event_filter` conditions); `GET /api/v1/webhooks/events`; MCP `events/list`
