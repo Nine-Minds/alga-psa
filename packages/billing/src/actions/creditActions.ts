@@ -1,6 +1,6 @@
 'use server'
 
-import { tenantDb, withTransaction } from '@alga-psa/db';
+import { algapayAdjustmentTables, tenantDb, withTransaction, type AlgapayAdjustmentEffectRow } from '@alga-psa/db';
 import { auditLog } from '@alga-psa/db';
 import { createTenantKnex } from '@alga-psa/db';
 import { IInvoice, IInvoiceCharge, ITransaction, ICreditTracking } from '@alga-psa/types';
@@ -27,6 +27,7 @@ import { enqueueCreditApplication } from '../services/accountingSync/syncProduce
 import { getAccountingSyncSettings } from '../services/accountingSync/accountingSyncSettings';
 import { resolveConnectedAccountingIntegration } from '../services/accountingSync/connectedAccountingIntegration';
 import { notifyInvoiceTerminalStatus } from '../services/accountingSync/invoiceTerminalStatusHandlers';
+import { requireRefundCreditIssuance } from '../lib/refundCreditApplication';
 import { lockCreditRowsInCanonicalOrder } from '../lib/creditRowLock';
 import {
     assertAlgaPayDelegatedInvoiceMutationAllowedInTx,
@@ -865,6 +866,8 @@ export async function applyCreditToInvoiceInternal(
          * responsible for any credit:update check on the user-driven path.
          */
         systemPolicy?: boolean;
+        /** Cutoff for refund credit eligible at the consuming invoice's finalization. */
+        refundCreditFinalizedAt?: string;
     } = {}
 ): Promise<{ appliedAmount: number }> {
     const { knex } = await createTenantKnex();
@@ -927,7 +930,8 @@ export async function applyCreditToInvoiceInternal(
                 invoice_id: invoiceId,
                 tenant
             })
-            .select('client_id', 'status', 'credit_applied', 'total_amount', 'currency_code', 'project_id', 'billing_profile_id')
+            .select('client_id', 'status', 'credit_applied', 'total_amount', 'currency_code', 'project_id', 'billing_profile_id',
+                'invoice_type', 'is_prepayment', 'finalized_at')
             .forUpdate()
             .first();
 
@@ -955,9 +959,8 @@ export async function applyCreditToInvoiceInternal(
         // `credit_applied` column rather than summing `credit_allocations`:
         // allocation rows are append-only and survive a reversal/void, so a
         // gross sum would permanently consume eligible headroom after a
-        // reversal. The column is zeroed by the reversal path
-        // (reverseCreditApplicationsForInvoice), so it correctly frees the
-        // headroom.
+        // reversal. The reversal path removes spendable applications from
+        // this column, freeing their headroom.
         const alreadyAppliedCredit = Number(invoice.credit_applied || 0);
         
         // If credit has already been applied, check if we're trying to apply more
@@ -999,8 +1002,8 @@ export async function applyCreditToInvoiceInternal(
             return;
         }
 
-        // Resolve the draw-down policy (auto-apply toggle is enforced only in
-        // finalize; here we honor eligibility + ordering). The eligible-amount
+        // Resolve eligibility and ordering, and recheck the automatic policy
+        // for protected credits under the invoice lock. The eligible-amount
         // clamp itself is deferred until after the cross-currency validation
         // below, so an invoice with no eligible charges cannot silently swallow
         // the explicit currency-mismatch error.
@@ -1043,8 +1046,29 @@ export async function applyCreditToInvoiceInternal(
             .where({ client_id: invoiceClientId, tenant });
         scopeCreditsToInvoice(eligibleCreditEntries, trx, tenant, invoice, now);
 
-        await lockCreditRowsInCanonicalOrder(eligibleCreditEntries.clone()).select('credit_id');
-        let creditEntries = await eligibleCreditEntries.clone().orderBy(creditOrderBy);
+        // Ordinary credits retain their existing eligibility. Refund credit may
+        // only pay a finalized standard invoice, and automatic use may only
+        // draw credit issued before this finalization.
+        const finalizationCutoff = options.refundCreditFinalizedAt;
+        const refundEligible =
+            Boolean(invoice.finalized_at) &&
+            !['draft', 'cancelled', 'void'].includes(String(invoice.status).toLowerCase()) &&
+            !['credit_note', 'prepayment'].includes(String(invoice.invoice_type)) && !invoice.is_prepayment &&
+            Number(invoice.total_amount) > 0;
+        if (!refundEligible || (options.systemPolicy && (!finalizationCutoff || !policy.autoApplyEnabled))) {
+            eligibleCreditEntries.whereNull('refund_origin_leg_id');
+        } else if (finalizationCutoff) {
+            eligibleCreditEntries.where((credits) => {
+                credits.whereNull('refund_origin_leg_id').orWhere('created_at', '<=', finalizationCutoff);
+            });
+        }
+
+        const lockedCredits = await lockCreditRowsInCanonicalOrder(eligibleCreditEntries.clone()).select('credit_id');
+        // A row can become eligible while we wait for another transaction.
+        // Use only rows acquired in the canonical lock pass above.
+        let creditEntries = await eligibleCreditEntries.clone()
+            .whereIn('credit_id', lockedCredits.map(({ credit_id }) => credit_id))
+            .orderBy([...creditOrderBy, { column: 'credit_id', order: 'asc' }]);
 
         if (creditEntries.length === 0) {
             // Check if there are credits in other currencies
@@ -1066,21 +1090,7 @@ export async function applyCreditToInvoiceInternal(
             return;
         }
 
-        // Available credit in the invoice's currency, derived from tracking
-        // rows. This read must come AFTER the credit_tracking FOR UPDATE
-        // above: the invoice row lock only serializes same-invoice callers, so
-        // a concurrent application for the same client against a *different*
-        // invoice can commit while this one is en route to the credit-row
-        // lock. A pre-lock read would then persist a stale `balance_after` on
-        // the credit_application transaction below. Under READ COMMITTED this
-        // statement takes a fresh snapshot once the lock wait ends, so it
-        // reflects every committed draw-down; it runs before this
-        // application's own decrements, so `availableCredit -
-        // totalAppliedAmount` is the true post-application balance. Scoped to
-        // the invoice's billing profile (F111/D7): sibling profiles' credit
-        // never counts toward this profile's balance.
-        const balance = await eligibleCreditEntries.clone().sum({ total: 'credit_tracking.remaining_amount' }).first();
-        const availableCredit = Number(balance?.total ?? 0);
+        const availableCredit = creditEntries.reduce((balance, credit) => balance + Number(credit.remaining_amount), 0);
 
         const invoiceProjectId = invoice.project_id ?? null;
         if (invoiceProjectId) {
@@ -1148,32 +1158,18 @@ export async function applyCreditToInvoiceInternal(
             return;
         }
 
-        // Lock the candidate credit rows in stable credit_id order (the same
-        // order the reversal primitive uses after locking the invoice row) and
-        // re-read remaining_amount under the lock: a concurrent apply or
-        // reversal that committed between the unlocked candidate scan above
-        // and this point must be visible before any balance is drawn down, or
-        // the pool could be over-drawn / a restore lost.
-        const candidateCreditIds = creditEntries
-            .map((credit) => String(credit.credit_id))
-            .sort();
-        const lockedCreditRows = await lockCreditRowsInCanonicalOrder(
-            eligibleCreditEntries.clone().whereIn('credit_id', candidateCreditIds)
-        ).select('credit_id', 'remaining_amount');
-        const lockedRemainingByCreditId = new Map<string, number>(
-            lockedCreditRows.map((row) => [String(row.credit_id), Number(row.remaining_amount)])
-        );
-
         let plannedRemaining = requestedAmount;
-        let plannedAppliedAmount = 0;
+        const draws: Array<{ credit: CreditTrackingRow; amount: number; available: number }> = [];
         for (const credit of creditEntries) {
             if (plannedRemaining <= 0) break;
-            const lockedRemainingAmount = lockedRemainingByCreditId.get(String(credit.credit_id)) ?? 0;
-            const toApply = Math.min(plannedRemaining, lockedRemainingAmount);
-            if (toApply <= 0) continue;
-            plannedAppliedAmount += toApply;
-            plannedRemaining -= toApply;
+            const available = Number(credit.remaining_amount);
+            const limit = Math.min(plannedRemaining, available);
+            const amount = credit.refund_origin_leg_id ? Math.floor(limit) : limit;
+            if (amount <= 0) continue;
+            draws.push({ credit, amount, available });
+            plannedRemaining -= amount;
         }
+        const plannedAppliedAmount = draws.reduce((total, draw) => total + draw.amount, 0);
         if (plannedAppliedAmount <= 0) {
             appliedAmountResult = 0;
             console.log(`No credits were applied for client ${invoiceClientId}`);
@@ -1193,49 +1189,31 @@ export async function applyCreditToInvoiceInternal(
             actorUserId: user?.user_id ?? null,
         });
 
-        let remainingRequestedAmount = requestedAmount;
-        let totalAppliedAmount = 0;
-        const appliedCredits: { creditId: string, amount: number, transactionId: string }[] = [];
-
-        // Apply credits in order of expiration date until the requested amount is fulfilled
-        for (const credit of creditEntries) {
-            if (remainingRequestedAmount <= 0) break;
-
-            const lockedRemainingAmount = lockedRemainingByCreditId.get(String(credit.credit_id)) ?? 0;
-            const amountToApplyFromCredit = Math.min(
-                remainingRequestedAmount,
-                lockedRemainingAmount
-            );
-
-            if (amountToApplyFromCredit <= 0) continue;
-
-            // Update the credit tracking entry
-            const newRemainingAmount = lockedRemainingAmount - amountToApplyFromCredit;
+        const refundEffects: Array<Pick<
+            AlgapayAdjustmentEffectRow, 'adjustment_id' | 'leg_id' | 'attempt_id' | 'amount_minor'
+        >> = [];
+        for (const { credit, amount, available } of draws) {
+            if (credit.refund_origin_leg_id) {
+                const issuance = await requireRefundCreditIssuance(trx, tenant, credit);
+                refundEffects.push({
+                    adjustment_id: issuance.adjustment_id,
+                    leg_id: issuance.leg_id,
+                    attempt_id: issuance.attempt_id,
+                    amount_minor: amount,
+                });
+            }
             await tenantScopedTable(trx, tenant, 'credit_tracking')
                 .where({ credit_id: credit.credit_id })
-                .update({
-                    remaining_amount: newRemainingAmount,
-                    updated_at: now
-                });
-            
-            // Record which credits were applied and how much
-            appliedCredits.push({
-                creditId: credit.credit_id,
-                amount: amountToApplyFromCredit,
-                transactionId: credit.transaction_id
-            });
-            
-            totalAppliedAmount += amountToApplyFromCredit;
-            remainingRequestedAmount -= amountToApplyFromCredit;
+                .update({ remaining_amount: available - amount, updated_at: now });
         }
-
-        // If no credits were applied, exit early
+        const appliedCredits = draws.map(({ credit, amount }) => ({
+            creditId: credit.credit_id,
+            amount,
+            transactionId: credit.transaction_id,
+        }));
+        const totalAppliedAmount = plannedAppliedAmount;
         appliedAmountResult = totalAppliedAmount;
-        if (totalAppliedAmount <= 0) {
-            console.log(`No credits were applied for client ${invoiceClientId}`);
-            return;
-        }
-        
+
         // Calculate new balance
         const newBalance = availableCredit - totalAppliedAmount;
         
@@ -1269,6 +1247,17 @@ export async function applyCreditToInvoiceInternal(
             created_at: now,
             tenant
         });
+
+        if (refundEffects.length > 0) {
+            await algapayAdjustmentTables(trx, tenant).effects().insert(refundEffects.map((effect) => ({
+                ...effect,
+                effect_kind: 'credit_application',
+                // A leg can contribute at most once to this immutable allocation.
+                source_effect_key: allocationId,
+                credit_allocation_id: allocationId,
+                transaction_id: creditTransaction.transaction_id,
+            })));
+        }
 
         // Update the invoice. Invoice totals are immutable after finalization —
         // credit application only moves credit_applied; balance due is derived
@@ -1334,9 +1323,11 @@ export async function applyCreditToInvoiceInternal(
         // (simplification: one allocation row per apply_credit call; multi-source draws
         // map one credit note per op so QBO knows which CreditMemo to link).
         // Lookups happen inside the transaction so we see committed data.
-        for (const appliedCredit of appliedCredits) {
+        for (const { credit, amount } of draws) {
+            // AlgaPay refund effects have their own accounting lifecycle.
+            if (credit.refund_origin_leg_id) continue;
             const creditTx = await tenantScopedTable(trx, tenant, 'transactions')
-                .where({ transaction_id: appliedCredit.transactionId })
+                .where({ transaction_id: credit.transaction_id })
                 .select('invoice_id')
                 .first();
             const creditNoteInvoiceId: string | undefined = creditTx?.invoice_id ?? undefined;
@@ -1345,10 +1336,10 @@ export async function applyCreditToInvoiceInternal(
                     // Key by the per-credit transaction id: one allocation row can
                     // draw from several credit notes, and each draw must sync as
                     // its own QBO application (op dedupe/idempotency is per key).
-                    allocationId: appliedCredit.transactionId,
+                    allocationId: credit.transaction_id,
                     creditNoteInvoiceId,
                     targetInvoiceId: invoiceId,
-                    amountCents: appliedCredit.amount
+                    amountCents: amount
                 });
             }
         }

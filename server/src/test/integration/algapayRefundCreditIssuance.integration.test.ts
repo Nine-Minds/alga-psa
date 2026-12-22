@@ -8,15 +8,18 @@ import { algapayAdjustmentTables, runWithTenant, tenantDb, type ServiceContext }
 import { computeBalanceDue } from '@alga-psa/billing/lib/balanceDue';
 import { getAvailableCredit, getAvailableCreditByProfile, getProfileCreditsByCurrency, getUnattributedCredit } from '@alga-psa/billing/lib/creditBalance';
 import { issueRefundCredit } from '@alga-psa/billing/services/algapay/issueRefundCredit';
-import { applyCreditToInvoice, listClientCredits, manuallyExpireCredit, transferCredit, updateCreditExpiration } from '@alga-psa/billing/actions/creditActions';
+import { applyCreditToInvoiceInternal, applyCreditToInvoice, listClientCredits, manuallyExpireCredit, transferCredit, updateCreditExpiration } from '@alga-psa/billing/actions/creditActions';
 import { expiredCreditsHandler } from '@alga-psa/jobs/handlers/expiredCreditsHandler';
 import { expiringCreditsNotificationHandler } from '@alga-psa/jobs/handlers/expiringCreditsNotificationHandler';
-import { finalizeInvoiceWithKnex } from '@alga-psa/billing/actions/invoiceModification';
+import { reverseCreditApplicationsForInvoice } from '@alga-psa/billing/lib/creditReversal';
+import { voidInvoice } from '@alga-psa/billing/actions/voidInvoiceActions';
+import { finalizeInvoiceWithKnex, unfinalizeInvoice } from '@alga-psa/billing/actions/invoiceModification';
 import { FinancialService } from '../../lib/api/services/FinancialService';
 import { InvoiceService } from '../../lib/api/services/InvoiceService';
 import { creditListQuerySchema } from '../../lib/api/schemas/financialSchemas';
 
 const context = vi.hoisted(() => ({ db: null as unknown as Knex, tenant: '', actor: '' }));
+const allowCreditUpdate = vi.hoisted(() => ({ value: true }));
 const publishEvent = vi.hoisted(() => vi.fn());
 vi.mock('@alga-psa/event-bus/publishers', async (importOriginal) => ({
   ...await importOriginal<object>(),
@@ -37,7 +40,8 @@ vi.mock('@alga-psa/auth', async (importOriginal) => ({
 
 vi.mock('@alga-psa/auth/rbac', async (importOriginal) => ({
   ...await importOriginal<object>(),
-  hasPermission: async () => true,
+  hasPermission: async (_user: unknown, resource: string, action: string) =>
+    resource !== 'credit' || action !== 'update' || allowCreditUpdate.value,
 }));
 
 const date = '2026-01-01T12:00:00Z';
@@ -633,5 +637,304 @@ describe('T011 AlgaPay refund credit spendability', () => {
       refund_origin_leg_id: f.request.legId, billing_profile_id: profile, currency_code: currency,
       expiration_date: null, is_expired: false, transaction_id: issued.transactionId,
     });
+  });
+});
+
+describe('T012/T013 AlgaPay refund credit application and restoration', () => {
+  beforeAll(async () => {
+    wireLocalTestDbEnv();
+    context.db = await createTestDbConnection({ runSeeds: false });
+  }, 240_000);
+
+  afterAll(async () => {
+    await context.db?.destroy();
+  });
+
+  async function setupDrawdown() {
+    const f = await fixture({ amount: 5000 });
+    const profile = f.originalProfile.billing_profile_id;
+    const newInvoice = (amount: number, draft = true) => targetInvoice(f, profile, currency, draft, amount);
+    const finalize = async (invoiceId: string) => {
+      const result = await finalizeInvoiceWithKnex(invoiceId, context.db, f.tenant, null, { internalValidation: true });
+      expect(result.warnings).toEqual([]);
+    };
+    const apply = (invoiceId: string, amount: number) =>
+      applyCreditToInvoice(f.client.client_id, invoiceId, amount);
+    const applyInternal = (invoiceId: string, amount: number) =>
+      applyCreditToInvoiceInternal(f.tenant, { user_id: f.actor } as Parameters<typeof applyCreditToInvoiceInternal>[1],
+        f.client.client_id, invoiceId, amount);
+    const reverse = (invoiceId: string) => context.db.transaction(async trx => {
+      await tenantDb(trx, f.tenant).table('invoices').where({ invoice_id: invoiceId }).forUpdate().first();
+      return reverseCreditApplicationsForInvoice(trx, f.tenant, invoiceId, f.actor, 'invoice_unfinalized');
+    });
+    const issue = async () => {
+      const issued = await issueRefundCredit(context.db, f.request);
+      const tracking = () => f.db.table('credit_tracking').where({ credit_id: issued.creditTrackingId }).first();
+      const remaining = async () => Number((await tracking()).remaining_amount);
+      const effects = () => f.ledger.effects().findMany({ leg_id: f.request.legId, effect_kind: 'credit_application' });
+      return { issued, tracking, remaining, effects };
+    };
+    return { ...f, newInvoice, finalize, apply, applyInternal, reverse, issue };
+  }
+
+  it('T012 draws $30 from a protected $50 balance after ordinary credit, then voids exactly once', async () => {
+    const f = await setupDrawdown();
+    const { issued, tracking, remaining, effects } = await f.issue();
+    const ordinary = await addLegacyCredit(f, 1000);
+    const ordinaryBalance = async () => Number((await f.db.table('credit_tracking').where({ credit_id: ordinary }).first()).remaining_amount);
+    const serviceTypeId = randomUUID();
+    const serviceId = randomUUID();
+    await f.db.table('service_types').insert({ tenant: f.tenant, id: serviceTypeId, name: 'Eligible services', is_active: true });
+    await f.db.table('service_catalog').insert({
+      tenant: f.tenant, service_id: serviceId, service_name: 'Eligible labor', custom_service_type_id: serviceTypeId,
+      billing_method: 'fixed', default_rate: 4000, unit_of_measure: 'unit',
+    });
+    await f.db.table('default_billing_settings').update({
+      credit_application_order: 'oldest_first',
+      credit_service_type_restriction_mode: 'restricted',
+      credit_eligible_service_type_ids: JSON.stringify([serviceTypeId]),
+    });
+
+    const invoiceId = await f.newInvoice(10000);
+    await f.db.table('invoice_charges').where({ invoice_id: invoiceId }).update({
+      description: 'Excluded manual service', unit_price: 6000, net_amount: 6000, total_price: 6000,
+    });
+    await f.db.table('invoice_charges').insert({
+      tenant: f.tenant, invoice_id: invoiceId, service_id: serviceId, description: 'Eligible labor',
+      quantity: 1, unit_price: 4000, net_amount: 4000, total_price: 4000, tax_amount: 0, is_manual: true,
+    });
+    await f.finalize(invoiceId);
+    await expectInvoiceCredit(f, invoiceId, 4000);
+    expect(await remaining()).toBe(2000);
+    expect(await ordinaryBalance()).toBe(0);
+    const [allocation] = await f.db.table('credit_allocations').where({ invoice_id: invoiceId });
+    const [effect] = await effects();
+    expect(await effects()).toHaveLength(1);
+    expect(effect).toMatchObject({
+      adjustment_id: f.request.adjustmentId, leg_id: f.request.legId, attempt_id: f.request.attemptId,
+      source_effect_key: allocation.allocation_id, credit_allocation_id: allocation.allocation_id,
+      transaction_id: allocation.transaction_id,
+    });
+    expect(Number(effect.amount_minor)).toBe(3000);
+    const application = await f.db.table('transactions').where({ transaction_id: effect.transaction_id }).first();
+    expect(application.invoice_id).toBe(invoiceId);
+    expect(application.metadata.applied_credits).toEqual([
+      expect.objectContaining({ creditId: ordinary, amount: 1000 }),
+      { creditId: issued.creditTrackingId, transactionId: issued.transactionId, amount: 3000 },
+    ]);
+    const invoice = () => f.db.table('invoices').where({ invoice_id: invoiceId }).first();
+    expect(Number((await invoice()).total_amount)).toBe(10000);
+    expect(await f.apply(invoiceId, 6000)).toBeUndefined();
+    expect(await remaining()).toBe(2000);
+
+    const results = await Promise.all([
+      voidInvoice(invoiceId, 'Void mixed-credit invoice'),
+      voidInvoice(invoiceId, 'Duplicate void'),
+    ]);
+    expect(results.filter(result => result.success)).toHaveLength(1);
+    expect(await remaining()).toBe(5000);
+    expect(await ordinaryBalance()).toBe(1000);
+    expect(await invoice()).toMatchObject({ status: 'cancelled' });
+    expect(Number((await invoice()).credit_applied)).toBe(0);
+    const reversals = await f.db.table('transactions').where({ invoice_id: invoiceId, type: 'credit_adjustment' });
+    expect(reversals).toHaveLength(1);
+    expect(reversals[0].metadata.reversal_of).toBe(effect.transaction_id);
+    expect(await effects()).toEqual([effect]);
+
+    await f.db.table('default_billing_settings').update({
+      credit_expiration_days: 1, credit_service_type_restriction_mode: 'all', credit_application_order: 'newest_first',
+    });
+    await f.db.table('client_billing_settings').update({ credit_expiration_days: 1 });
+    const unrelated = await f.newInvoice(500);
+    await f.finalize(unrelated);
+    expect(await remaining()).toBe(4500);
+    expect(await ordinaryBalance()).toBe(1000);
+
+    const paid = await f.newInvoice(6000);
+    await f.db.table('invoice_payments').insert([
+      { tenant: f.tenant, invoice_id: paid, amount: 5000, payment_method: 'check', status: 'completed' },
+      { tenant: f.tenant, invoice_id: paid, amount: -2000, payment_method: 'check', status: 'completed' },
+    ]);
+    await f.finalize(paid);
+    await expectInvoiceCredit(f, paid, 3000);
+    expect(await remaining()).toBe(1500);
+    expect(await unfinalizeInvoice(paid)).toEqual({ success: true });
+    expect(await f.reverse(paid)).toEqual({ reversedApplications: [], totalRestored: 0 });
+    expect(await remaining()).toBe(4500);
+    await expectInvoiceCredit(f, unrelated, 500);
+    expect(await tracking()).toMatchObject({
+      credit_id: issued.creditTrackingId, transaction_id: issued.transactionId,
+      refund_origin_leg_id: f.request.legId, billing_profile_id: f.originalProfile.billing_profile_id,
+      currency_code: currency, expiration_date: null, is_expired: false,
+    });
+
+    // Expiration-first gives an expiring ordinary credit precedence over the permanent source.
+    await f.db.table('default_billing_settings').update({ credit_application_order: 'expiration_first' });
+    await f.db.table('credit_tracking').where({ credit_id: ordinary }).update({ expiration_date: '2099-01-01' });
+    const expiringFirst = await f.newInvoice(1000);
+    await f.finalize(expiringFirst);
+    expect(await ordinaryBalance()).toBe(0);
+    expect(await remaining()).toBe(4500);
+  });
+
+  it('T012 keeps a consumed cash offset on its invoice without generating spendable credit', async () => {
+    const f = await setupDrawdown();
+    const { tracking } = await f.issue();
+    const source = await f.ledger.adjustments().findOne({ adjustment_id: f.request.adjustmentId });
+    const [cash] = await f.ledger.adjustments().insert({
+      ...source, adjustment_id: randomUUID(), submission_key: 'cash-offset',
+      mode: 'refund', gross_minor: 500, discounted_base_minor: 500, tax_minor: 0, cash_minor: 500, credit_minor: 0,
+    });
+    const { adjustment_id, connection_id, billing_profile_id } = cash;
+    const [leg] = await f.ledger.legs().insert({
+      adjustment_id, connection_id, billing_profile_id, kind: 'cash', reserved_minor: 500, state: 'succeeded',
+    });
+    const [attempt] = await f.ledger.attempts().insert({
+      adjustment_id, connection_id, leg_id: leg.leg_id, attempt_number: 1, state: 'succeeded',
+    });
+    const invoice_id = f.invoice.invoice_id;
+    const [transaction] = await f.db.table('transactions').insert({
+      tenant: f.tenant, invoice_id, client_id: f.client.client_id, billing_profile_id,
+      type: 'invoice_adjustment', status: 'completed', amount: -500, currency_code: currency,
+    }).returning('transaction_id');
+    const [allocation] = await f.db.table('credit_allocations').insert({
+      tenant: f.tenant, ...transaction, invoice_id, billing_profile_id, amount: 500,
+    }).returning('allocation_id');
+    await f.ledger.effects().insert({
+      adjustment_id, leg_id: leg.leg_id, attempt_id: attempt.attempt_id, ...transaction,
+      effect_kind: 'consumed_adjustment', source_effect_key: leg.leg_id, amount_minor: 500,
+      credit_allocation_id: allocation.allocation_id,
+    });
+    await f.db.table('invoices').where({ invoice_id }).update({ credit_applied: 500 });
+    const before = await tracking();
+    expect((await f.reverse(invoice_id)).totalRestored).toBe(0);
+    expect((await f.reverse(invoice_id)).totalRestored).toBe(0);
+    expect(await tracking()).toEqual(before);
+    expect(await f.db.table('credit_tracking')).toEqual([before]);
+    expect(Number((await f.db.table('invoices').where({ invoice_id }).first()).credit_applied)).toBe(500);
+  });
+
+  it('T012 rolls back failed allocation and restoration writes and rejects inconsistent provenance', async () => {
+    const f = await setupDrawdown();
+    const { remaining, effects } = await f.issue();
+    const invoiceId = await f.newInvoice(3000, false);
+    const admin = knex({
+      client: 'pg',
+      connection: {
+        host: process.env.DB_HOST, port: Number(process.env.DB_PORT), database: process.env.DB_NAME_SERVER,
+        user: process.env.DB_USER_ADMIN || 'postgres', password: process.env.DB_PASSWORD_ADMIN,
+      },
+    });
+    try {
+      await admin.raw(`ALTER TABLE algapay_adjustment_effects
+        ADD CONSTRAINT t012_fail_application CHECK (effect_kind <> 'credit_application') NOT VALID`);
+      try {
+        await expect(f.applyInternal(invoiceId, 3000)).rejects.toThrow('t012_fail_application');
+        expect(await remaining()).toBe(5000);
+        expect(await effects()).toEqual([]);
+        await expectInvoiceCredit(f, invoiceId, 0);
+      } finally {
+        await admin.raw('ALTER TABLE algapay_adjustment_effects DROP CONSTRAINT t012_fail_application');
+      }
+
+      await expect(f.applyInternal(invoiceId, 3000)).resolves.toEqual({ appliedAmount: 3000 });
+      const [effect] = await effects();
+      const effectRow = () => f.db.table('algapay_adjustment_effects').where({ effect_id: effect.effect_id });
+      await effectRow().update({ amount_minor: 2900 });
+      await expect(f.reverse(invoiceId)).rejects.toThrow('Invalid refund credit application provenance');
+      expect(await remaining()).toBe(2000);
+      await effectRow().update({ amount_minor: 3000 });
+
+      await admin.raw(`ALTER TABLE transactions
+        ADD CONSTRAINT t012_fail_restore CHECK (type <> 'credit_adjustment') NOT VALID`);
+      try {
+        await expect(f.reverse(invoiceId)).rejects.toThrow('t012_fail_restore');
+        expect(await remaining()).toBe(2000);
+        await expectInvoiceCredit(f, invoiceId, 3000);
+        expect(await f.db.table('transactions').where({ type: 'credit_adjustment' })).toEqual([]);
+      } finally {
+        await admin.raw('ALTER TABLE transactions DROP CONSTRAINT t012_fail_restore');
+      }
+      const results = await Promise.all([f.reverse(invoiceId), f.reverse(invoiceId)]);
+      expect(results.map(result => result.totalRestored).sort((a, b) => a - b)).toEqual([0, 3000]);
+      expect(await remaining()).toBe(5000);
+    } finally {
+      await admin.destroy();
+    }
+  });
+
+  it.each([
+    [null, null, true],
+    [false, null, false],
+    [false, true, true],
+    [true, false, false],
+    [null, false, false],
+  ] as const)('T013 resolves tenant=%s and client=%s to auto-apply=%s', async (tenantPolicy, clientPolicy, automatic) => {
+    const f = await setupDrawdown();
+    const older = await f.newInvoice(2000);
+    await f.finalize(older);
+    if (tenantPolicy === null) await f.db.table('default_billing_settings').del();
+    else await f.db.table('default_billing_settings').update({ credit_auto_apply_enabled: tenantPolicy });
+    await f.db.table('client_billing_settings').update({ credit_auto_apply_enabled: clientPolicy });
+
+    const { remaining, effects } = await f.issue();
+    await expectInvoiceCredit(f, older, 0);
+    const invoiceId = await f.newInvoice(2000);
+    await f.finalize(invoiceId);
+    await expectInvoiceCredit(f, invoiceId, automatic ? 2000 : 0);
+    expect(await remaining()).toBe(automatic ? 3000 : 5000);
+
+    if (!automatic) {
+      const invoice = await f.db.table('invoices').where({ invoice_id: invoiceId }).first();
+      expect(computeBalanceDue({ totalAmount: Number(invoice.total_amount), creditApplied: Number(invoice.credit_applied), totalPaid: 0 }))
+        .toBe(2000);
+      allowCreditUpdate.value = false;
+      try {
+        expect(await f.apply(invoiceId, 2000)).toMatchObject({ permissionError: expect.any(String) });
+        await expectInvoiceCredit(f, invoiceId, 0);
+        expect(await effects()).toEqual([]);
+        expect(await remaining()).toBe(5000);
+      } finally {
+        allowCreditUpdate.value = true;
+      }
+      expect(await f.apply(invoiceId, 2000)).toBeUndefined();
+      await expectInvoiceCredit(f, invoiceId, 2000);
+      expect(await remaining()).toBe(3000);
+    }
+  });
+
+  it('T013 serializes competing invoices against the same remaining protected balance', async () => {
+    const f = await setupDrawdown();
+    const { issued, remaining, effects } = await f.issue();
+    const invoiceIds = await Promise.all([f.newInvoice(4000, false), f.newInvoice(4000, false)]);
+    const blocker = await context.db.transaction();
+    await tenantDb(blocker, f.tenant).table('credit_tracking').where({ credit_id: issued.creditTrackingId }).forUpdate().first();
+    const pending = Promise.allSettled(invoiceIds.map(invoiceId => f.applyInternal(invoiceId, 4000)));
+    try {
+      await vi.waitFor(async () => {
+        const { rows: [waiters] } = await context.db.raw(`SELECT COUNT(*) AS count FROM pg_stat_activity
+          WHERE datname = current_database() AND wait_event_type = 'Lock'`);
+        expect(Number(waiters.count)).toBe(2);
+      }, { timeout: 5000 });
+    } finally {
+      await blocker.rollback();
+      await pending;
+    }
+    const results = (await pending).map(result => {
+      if (result.status === 'rejected') throw result.reason;
+      return result.value;
+    });
+    expect(results.map(result => result.appliedAmount).sort((a, b) => a - b)).toEqual([1000, 4000]);
+    expect(await remaining()).toBe(0);
+    for (const [index, invoiceId] of invoiceIds.entries()) {
+      const amount = results[index].appliedAmount;
+      await expectInvoiceCredit(f, invoiceId, amount);
+      const allocation = await f.db.table('credit_allocations').where({ invoice_id: invoiceId }).first();
+      const effect = (await effects()).find(effect => effect.credit_allocation_id === allocation.allocation_id);
+      expect(effect?.transaction_id).toBe(allocation.transaction_id);
+      expect(Number(effect?.amount_minor)).toBe(amount);
+      const invoice = await f.db.table('invoices').where({ invoice_id: invoiceId }).first();
+      expect(Number(invoice.total_amount) - Number(invoice.credit_applied)).toBe(4000 - amount);
+    }
   });
 });
