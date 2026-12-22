@@ -41,7 +41,7 @@ describe('a held event lease', () => {
   });
 
   beforeAll(async () => {
-    knex = await createTestDbConnection({ runSeeds: true, recreate: false });
+    knex = await createTestDbConnection();
     state.knex = knex;
     tenant = (await knex('tenants').select('tenant').first()).tenant;
   }, 300_000);
