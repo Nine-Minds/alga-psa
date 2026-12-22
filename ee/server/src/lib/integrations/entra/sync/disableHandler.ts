@@ -4,6 +4,7 @@ import logger from '@alga-psa/core/logger';
 import { createTenantKnex, runWithTenant } from '@/lib/db';
 import { tenantDb, withTransaction } from '@alga-psa/db';
 import { trackContactUpdates } from '@alga-psa/shared/lib/contacts/contactEvents';
+import { normalizeEntraId } from '../ownership/criteria';
 import {
   EntraContactLinkGuardError,
   type EntraExpectedSiblingMapping,
@@ -11,6 +12,7 @@ import {
   assertNotPendingReconciliation,
   isEntraContactLinkGuardError,
   lockAndValidateManagedDirectoryMappings,
+  normalizeJsonbObject,
   selectCanonicalEntraLinkForUpdate,
 } from './transitionCommitGuards';
 import {
@@ -47,6 +49,64 @@ export interface EntraLegacyInactivationOptions {
   issues?: EntraLegacyInactivationPendingIssue[];
   onPendingReconciliation?: (issue: EntraLegacyInactivationPendingIssue) => void;
   onIdentityError?: (failure: EntraLegacyInactivationIdentityError) => void;
+}
+
+const LEGACY_INACTIVATION_REPLAY_KEYS_METADATA_FIELD = 'legacyInactivationReplayKeys';
+const MAX_LEGACY_INACTIVATION_REPLAY_KEYS = 25;
+
+function normalizeLegacySyncRunId(syncRunId: string | null | undefined): string | null {
+  if (typeof syncRunId !== 'string') {
+    return null;
+  }
+  const trimmed = syncRunId.trim();
+  return trimmed.length > 0 ? trimmed : null;
+}
+
+function buildLegacyInactivationReplayKey(params: {
+  syncRunId: string;
+  transitionKind: 'departure' | 'exclusion';
+  entraTenantId: string;
+  entraObjectId: string;
+  clientId: string;
+  contactNameId: string;
+}): string {
+  const normalizedTenant =
+    normalizeEntraId(params.entraTenantId) ?? params.entraTenantId.trim().toLowerCase();
+  const normalizedObject =
+    normalizeEntraId(params.entraObjectId) ?? params.entraObjectId.trim().toLowerCase();
+  return [
+    params.syncRunId.trim(),
+    params.transitionKind,
+    normalizedTenant,
+    normalizedObject,
+    params.clientId.trim(),
+    params.contactNameId.trim(),
+  ].join(':');
+}
+
+function hasLegacyInactivationReplayMarker(metadata: unknown, replayKey: string): boolean {
+  const normalized = normalizeJsonbObject(metadata);
+  const entries = normalized[LEGACY_INACTIVATION_REPLAY_KEYS_METADATA_FIELD];
+  return Array.isArray(entries) && entries.includes(replayKey);
+}
+
+function appendLegacyInactivationReplayMarker(
+  metadata: unknown,
+  replayKey: string
+): Record<string, unknown> {
+  const normalized = normalizeJsonbObject(metadata);
+  const existing = Array.isArray(normalized[LEGACY_INACTIVATION_REPLAY_KEYS_METADATA_FIELD])
+    ? (normalized[LEGACY_INACTIVATION_REPLAY_KEYS_METADATA_FIELD] as unknown[]).filter(
+        (entry): entry is string => typeof entry === 'string' && entry.trim().length > 0
+      )
+    : [];
+  const next = existing.includes(replayKey)
+    ? existing
+    : [...existing, replayKey].slice(-MAX_LEGACY_INACTIVATION_REPLAY_KEYS);
+  return {
+    ...normalized,
+    [LEGACY_INACTIVATION_REPLAY_KEYS_METADATA_FIELD]: next,
+  };
 }
 
 function requireClientId(clientId: string): string {
@@ -229,6 +289,21 @@ async function markIdentityInactive(
       }
 
       const contactNameId = String(existingLink.contact_name_id);
+      const normalizedSyncRunId = normalizeLegacySyncRunId(options?.syncRunId);
+      const replayKey = normalizedSyncRunId
+        ? buildLegacyInactivationReplayKey({
+            syncRunId: normalizedSyncRunId,
+            transitionKind: 'departure',
+            entraTenantId: identity.entraTenantId,
+            entraObjectId: identity.entraObjectId,
+            clientId: scopedClientId,
+            contactNameId,
+          })
+        : null;
+      if (replayKey && hasLegacyInactivationReplayMarker(existingLink.metadata, replayKey)) {
+        return 0;
+      }
+
       const contactQuery = db
         .table('contacts')
         .where({
@@ -257,6 +332,15 @@ async function markIdentityInactive(
           is_active: false,
           link_status: 'inactive',
           last_synced_at: now,
+          ...(replayKey
+            ? {
+                metadata: trx.raw('?::jsonb', [
+                  JSON.stringify(
+                    appendLegacyInactivationReplayMarker(existingLink.metadata, replayKey)
+                  ),
+                ]),
+              }
+            : {}),
           updated_at: now,
         });
 
@@ -295,7 +379,8 @@ async function markIdentityInactive(
         destinationMappingId: null,
         sourceDeactivated: true,
         reason,
-        syncRunId: options?.syncRunId ?? null,
+        syncRunId: normalizedSyncRunId,
+        ...(normalizedSyncRunId ? { metadata: { legacySyncRunReplay: true } } : {}),
       };
       const plannedEffects = await effectRegistry.planEffectsInTrx(trx, effectPlanContext);
       await persistPlannedEntraTransitionEffectsInTrx(trx, {
@@ -549,6 +634,21 @@ export async function markExcludedEntraUsersInactive(
             }
 
             const contactNameId = String(existingLink.contact_name_id);
+            const normalizedSyncRunId = normalizeLegacySyncRunId(options?.syncRunId);
+            const replayKey = normalizedSyncRunId
+              ? buildLegacyInactivationReplayKey({
+                  syncRunId: normalizedSyncRunId,
+                  transitionKind: 'exclusion',
+                  entraTenantId: identity.entraTenantId,
+                  entraObjectId: identity.entraObjectId,
+                  clientId: scopedClientId,
+                  contactNameId,
+                })
+              : null;
+            if (replayKey && hasLegacyInactivationReplayMarker(existingLink.metadata, replayKey)) {
+              return 0;
+            }
+
             const eligibleContact = await db
               .table('contacts')
               .where({
@@ -579,6 +679,15 @@ export async function markExcludedEntraUsersInactive(
                 is_active: false,
                 link_status: 'inactive',
                 last_synced_at: now,
+                ...(replayKey
+                  ? {
+                      metadata: trx.raw('?::jsonb', [
+                        JSON.stringify(
+                          appendLegacyInactivationReplayMarker(existingLink.metadata, replayKey)
+                        ),
+                      ]),
+                    }
+                  : {}),
                 updated_at: now,
               });
 
@@ -619,7 +728,8 @@ export async function markExcludedEntraUsersInactive(
               destinationMappingId: null,
               sourceDeactivated: true,
               reason: 'excluded_by_filter',
-              syncRunId: options?.syncRunId ?? null,
+              syncRunId: normalizedSyncRunId,
+              ...(normalizedSyncRunId ? { metadata: { legacySyncRunReplay: true } } : {}),
             };
             const plannedEffects = await effectRegistry.planEffectsInTrx(trx, effectPlanContext);
             await persistPlannedEntraTransitionEffectsInTrx(trx, {

@@ -31,6 +31,15 @@ export async function register() {
       console.error('Failed to register the co-managed capability:', error);
     }
 
+    // Entra co-managed contact-authority admission guard (S11): registers read-only authority
+    // checks into @alga-psa/co-managed before server actions can admit seat invitations.
+    // Best-effort; the CE alias resolves to a no-op stub.
+    try {
+      await import('@enterprise/lib/integrations/entra/sync/coManagedSeatAuthorityRegistration');
+    } catch (error) {
+      console.error('Failed to register the Entra co-managed contact authority guard:', error);
+    }
+
     // Register the scheduling policy before initializeApp starts accepting
     // reminder jobs from pg-boss and Temporal.
     try {

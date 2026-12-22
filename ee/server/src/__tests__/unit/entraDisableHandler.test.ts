@@ -21,6 +21,7 @@ interface MockLinkSpec {
   contactNameId: string;
   isActive: boolean;
   linkStatus: string;
+  metadata?: Record<string, unknown>;
   hasUnfinishedEffect?: boolean;
   throwOnLinkUpdate?: Error;
 }
@@ -172,7 +173,7 @@ function buildDbMocks(
                 contact_name_id: spec.contactNameId,
                 is_active: spec.isActive,
                 link_status: spec.linkStatus,
-                metadata: {},
+                metadata: spec.metadata ?? {},
               };
             }),
             whereIn: vi.fn(() => query),
@@ -935,10 +936,11 @@ describe('disableHandler', () => {
       expect(firstTransitionId).toMatch(
         /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
       );
+      const expectedFirstDedupeKey = `${ENTRA_CO_MANAGED_SEAT_RECONCILIATION_EFFECT_TYPE}:legacy_sync_run:run-${tc.name}:${tc.expectedKind}:entra-tenant-1:obj-${tc.name}:client-seat:contact-103`;
       expect(seatMocks.insertedPendingEffects[0]).toMatchObject({
         tenant: 'tenant-1',
         transition_id: firstTransitionId,
-        dedupe_key: `${ENTRA_CO_MANAGED_SEAT_RECONCILIATION_EFFECT_TYPE}:transition:${firstTransitionId}`,
+        dedupe_key: expectedFirstDedupeKey,
         link_id: 'link-103',
         managed_tenant_id: 'managed-1',
         entra_tenant_id: 'entra-tenant-1',
@@ -953,9 +955,57 @@ describe('disableHandler', () => {
         status: 'pending',
       });
 
-      // Repeat occurrence for the same identity gets a distinct UUID transition_id and dedupe_key
+      // Delayed replay of the exact same syncRunId after return is a strict no-op:
+      // returns 0, never deactivates link/contact, and enqueues zero effects.
+      const replayKey = `run-${tc.name}:${tc.expectedKind}:entra-tenant-1:obj-${tc.name}:client-seat:contact-103`;
+      const replaySeatMocks = buildDbMocks('client-seat', {
+        linksByObjectId: {
+          [`obj-${tc.name}`]: {
+            linkId: 'link-103',
+            clientId: 'client-seat',
+            contactNameId: 'contact-103',
+            isActive: true,
+            linkStatus: 'active',
+            metadata: { legacyInactivationReplayKeys: [replayKey] },
+          },
+        },
+        liveSeatAssignments: [
+          {
+            assignment_id: `asgn-${tc.name}-post-return`,
+            arrangement_id: 'arr-seat',
+            client_id: 'client-seat',
+            contact_id: 'contact-103',
+            state: tc.state,
+            user_id: tc.state === 'active' ? 'user-seat-2' : null,
+            invitation_id: 'inv-seat-2',
+          },
+        ],
+      });
+      createTenantKnexMock.mockResolvedValue(replaySeatMocks.createTenantKnexValue);
+      const replayedCount = await tc.fn(
+        'tenant-1',
+        'client-seat',
+        [{ entraTenantId: 'entra-tenant-1', entraObjectId: `obj-${tc.name}` }],
+        { syncRunId: `run-${tc.name}` }
+      );
+      expect(replayedCount).toBe(0);
+      expect(replaySeatMocks.linkUpdateWhereFilters).toEqual([]);
+      expect(replaySeatMocks.contactUpdateWhereFilters).toEqual([]);
+      expect(replaySeatMocks.insertedPendingEffects).toEqual([]);
+
+      // Repeat occurrence with a NEW syncRunId gets a distinct UUID transition_id and dedupe_key
       // so a later departure/exclusion after return + re-invite is never suppressed by ON CONFLICT.
       const repeatSeatMocks = buildDbMocks('client-seat', {
+        linksByObjectId: {
+          [`obj-${tc.name}`]: {
+            linkId: 'link-103',
+            clientId: 'client-seat',
+            contactNameId: 'contact-103',
+            isActive: true,
+            linkStatus: 'active',
+            metadata: { legacyInactivationReplayKeys: [replayKey] },
+          },
+        },
         liveSeatAssignments: [
           {
             assignment_id: `asgn-${tc.name}-2`,
@@ -984,7 +1034,7 @@ describe('disableHandler', () => {
       );
       expect(secondTransitionId).not.toBe(firstTransitionId);
       expect(repeatSeatMocks.insertedPendingEffects[0].dedupe_key).toBe(
-        `${ENTRA_CO_MANAGED_SEAT_RECONCILIATION_EFFECT_TYPE}:transition:${secondTransitionId}`
+        `${ENTRA_CO_MANAGED_SEAT_RECONCILIATION_EFFECT_TYPE}:legacy_sync_run:run-${tc.name}-2:${tc.expectedKind}:entra-tenant-1:obj-${tc.name}:client-seat:contact-103`
       );
       expect(repeatSeatMocks.insertedPendingEffects[0].dedupe_key).not.toBe(
         seatMocks.insertedPendingEffects[0].dedupe_key

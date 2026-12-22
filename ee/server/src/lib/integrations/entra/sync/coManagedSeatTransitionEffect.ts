@@ -3,6 +3,10 @@ import type {
   revokeCoManagedSeatAssignment as RevokeCoManagedSeatAssignmentFn,
   revokeCoManagedSeatInvitation as RevokeCoManagedSeatInvitationFn,
 } from '@alga-psa/co-managed';
+import {
+  registerCoManagedSeatContactAuthorityGuard,
+  type CoManagedSeatInvitationContactAuthorityContext,
+} from '@alga-psa/co-managed/seatInvitationContactAuthority';
 import { tenantDb } from '@alga-psa/db';
 import { createTenantKnex, runWithTenant } from '@/lib/db';
 import { normalizeEntraId } from '../ownership/criteria';
@@ -21,6 +25,9 @@ import type {
  */
 export const ENTRA_CO_MANAGED_SEAT_RECONCILIATION_EFFECT_TYPE =
   'co_managed_seat_reconciliation' as const;
+
+export const ENTRA_CO_MANAGED_CONTACT_AUTHORITY_GUARD_NAME =
+  'entra_contact_authority' as const;
 
 export type EntraCoManagedSeatConsequenceAction =
   | 'withdraw_invitation'
@@ -185,6 +192,12 @@ export function doesEntraTransitionEndCoManagedAuthority(
  * Builds a deterministic dedupe key scoped to the transition so replays of the
  * same transition deduplicate via `ON CONFLICT (tenant, dedupe_key) DO NOTHING`,
  * while a genuinely new later transition for a re-invited contact still executes.
+ *
+ * For legacy `disableHandler` requests carrying a non-empty `syncRunId`
+ * (`metadata.legacySyncRunReplay === true`), derives a deterministic key scoped
+ * to `(syncRunId, transitionKind, entraTenant, entraObject, sourceClient,
+ * sourceContact)` so delayed replays of the same legacy sync run deduplicate
+ * even after a contact returns and receives a new seat.
  */
 export function buildEntraCoManagedSeatEffectDedupeKey(
   context: Pick<
@@ -195,13 +208,10 @@ export function buildEntraCoManagedSeatEffectDedupeKey(
     | 'entraObjectId'
     | 'sourceClientId'
     | 'sourceContactNameId'
+    | 'syncRunId'
+    | 'metadata'
   >
 ): string {
-  const transitionId =
-    typeof context.transitionId === 'string' ? context.transitionId.trim() : '';
-  if (transitionId) {
-    return `${ENTRA_CO_MANAGED_SEAT_RECONCILIATION_EFFECT_TYPE}:transition:${transitionId}`;
-  }
   const entraTenant =
     normalizeEntraId(context.entraTenantId) ?? context.entraTenantId.trim().toLowerCase();
   const entraObject =
@@ -210,6 +220,25 @@ export function buildEntraCoManagedSeatEffectDedupeKey(
     typeof context.sourceClientId === 'string' ? context.sourceClientId.trim() : '';
   const sourceContact =
     typeof context.sourceContactNameId === 'string' ? context.sourceContactNameId.trim() : '';
+  const syncRunId =
+    typeof context.syncRunId === 'string' ? context.syncRunId.trim() : '';
+  if (context.metadata?.legacySyncRunReplay === true && syncRunId) {
+    return [
+      ENTRA_CO_MANAGED_SEAT_RECONCILIATION_EFFECT_TYPE,
+      'legacy_sync_run',
+      syncRunId,
+      context.transitionKind,
+      entraTenant,
+      entraObject,
+      sourceClient,
+      sourceContact,
+    ].join(':');
+  }
+  const transitionId =
+    typeof context.transitionId === 'string' ? context.transitionId.trim() : '';
+  if (transitionId) {
+    return `${ENTRA_CO_MANAGED_SEAT_RECONCILIATION_EFFECT_TYPE}:transition:${transitionId}`;
+  }
   return [
     ENTRA_CO_MANAGED_SEAT_RECONCILIATION_EFFECT_TYPE,
     context.transitionKind,
@@ -218,6 +247,99 @@ export function buildEntraCoManagedSeatEffectDedupeKey(
     sourceClient,
     sourceContact,
   ].join(':');
+}
+
+/**
+ * Read-only contact-authority admission guard for `inviteCoManagedSeatTechnician`.
+ *
+ * Lock-order invariant: executes strictly plain read-only `SELECT`s (`ACCESS SHARE`
+ * only — NEVER `FOR UPDATE` or `FOR SHARE`) after `inviteCoManagedSeatTechnician`
+ * acquires `contacts FOR SHARE`. Under PostgreSQL `READ COMMITTED`, if a concurrent
+ * retained-source transfer held `contacts FOR NO KEY UPDATE` and committed first,
+ * these plain `SELECT`s observe the committed reassigned `entra_contact_links` row
+ * and `entra_contact_link_transitions` transfer row and refuse invitation admission
+ * for the old client.
+ *
+ * Returns `true` for manual (never-Entra-linked) contacts, contacts with an active
+ * canonical Entra link on `context.clientId`, retained-excluded contacts, and contacts
+ * whose Entra authority returned to `(context.clientId, context.contactId)`.
+ */
+export async function hasEntraCoManagedContactAuthorityInTrx(
+  trx: Knex.Transaction,
+  context: CoManagedSeatInvitationContactAuthorityContext
+): Promise<boolean> {
+  const clientId = typeof context.clientId === 'string' ? context.clientId.trim() : '';
+  const contactId = typeof context.contactId === 'string' ? context.contactId.trim() : '';
+  if (!clientId || !contactId) {
+    return true;
+  }
+
+  const db = tenantDb(trx, context.sponsorTenant);
+
+  const activeLink = await db
+    .table('entra_contact_links')
+    .where({
+      client_id: clientId,
+      contact_name_id: contactId,
+      is_active: true,
+    })
+    .first(['link_id']);
+  if (activeLink?.link_id) {
+    return true;
+  }
+
+  const latestTransition = (await db
+    .table('entra_contact_link_transitions')
+    .where((qb) => {
+      qb.where({
+        from_client_id: clientId,
+        from_contact_name_id: contactId,
+      }).orWhere({
+        to_client_id: clientId,
+        to_contact_name_id: contactId,
+      });
+    })
+    .orderBy('applied_at', 'desc')
+    .orderBy('created_at', 'desc')
+    .first([
+      'transition_kind',
+      'from_client_id',
+      'from_contact_name_id',
+      'to_client_id',
+      'to_contact_name_id',
+    ])) as
+    | {
+        transition_kind?: string | null;
+        from_client_id?: string | null;
+        from_contact_name_id?: string | null;
+        to_client_id?: string | null;
+        to_contact_name_id?: string | null;
+      }
+    | undefined;
+
+  if (!latestTransition) {
+    return true;
+  }
+
+  const transferredAwayFromContact =
+    latestTransition.transition_kind === 'transfer' &&
+    String(latestTransition.from_client_id ?? '') === clientId &&
+    String(latestTransition.from_contact_name_id ?? '') === contactId &&
+    (String(latestTransition.to_client_id ?? '') !== clientId ||
+      String(latestTransition.to_contact_name_id ?? '') !== contactId);
+
+  return !transferredAwayFromContact;
+}
+
+/**
+ * Idempotently registers the Entra contact-authority admission guard into
+ * `@alga-psa/co-managed`'s CE-safe seat invitation guard registry.
+ */
+export function registerEntraCoManagedContactAuthorityGuard(): () => void {
+  return registerCoManagedSeatContactAuthorityGuard(
+    ENTRA_CO_MANAGED_CONTACT_AUTHORITY_GUARD_NAME,
+    hasEntraCoManagedContactAuthorityInTrx
+  );
 }
 
 function mapLiveAssignmentRows(

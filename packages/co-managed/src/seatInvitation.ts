@@ -7,6 +7,22 @@ import { drawCoManagedSeatFromPool, lockCoManagedSponsorPool, readCoManagedSeatA
 import { retainBuiltinResolverSubject } from '@alga-psa/authorization/subject/resolverSubjects';
 import { CO_MANAGED_SEAT_RESOLVER_ID } from './seatAuthority';
 import { admitCoManagedSeatRole, runAsCoManagedSeatLifecycle } from './seatRole';
+import {
+  evaluateCoManagedSeatContactAuthorityGuards,
+  listCoManagedSeatContactAuthorityGuards,
+  registerCoManagedSeatContactAuthorityGuard,
+  unregisterCoManagedSeatContactAuthorityGuard,
+  type CoManagedSeatContactAuthorityGuard,
+  type CoManagedSeatInvitationContactAuthorityContext,
+} from './seatInvitationContactAuthority';
+
+export {
+  listCoManagedSeatContactAuthorityGuards,
+  registerCoManagedSeatContactAuthorityGuard,
+  unregisterCoManagedSeatContactAuthorityGuard,
+  type CoManagedSeatContactAuthorityGuard,
+  type CoManagedSeatInvitationContactAuthorityContext,
+};
 
 /**
  * Seat invitations: a technician of one of the sponsor's clients, invited as one of that client's
@@ -26,7 +42,8 @@ const TOKEN_DISCOVERY_REASON = 'seat invitation acceptance: the token is the onl
 
 type InvitationCode = 'INVALID_INVITATION' | 'ARRANGEMENT_NOT_FOUND' | 'ARRANGEMENT_ENDED' | 'ENTITLEMENT_LAPSED' |
   'EMAIL_IN_USE' | 'EMAIL_INVITED' | 'SEAT_LIMIT' | 'CONTACT_NOT_FOUND' | 'CONTACT_WRONG_CLIENT' |
-  'CONTACT_INACTIVE' | 'CONTACT_NO_EMAIL' | 'CONTACT_HAS_SEAT' | 'INVALID_ACCEPTANCE' | 'INVITATION_NOT_FOUND' |
+  'CONTACT_INACTIVE' | 'CONTACT_NO_EMAIL' | 'CONTACT_HAS_SEAT' | 'CONTACT_AUTHORITY_ENDED' |
+  'INVALID_ACCEPTANCE' | 'INVITATION_NOT_FOUND' |
   'INVITATION_EXPIRED' | 'INVITATION_REVOKED' | 'ASSIGNMENT_NOT_PENDING';
 
 export class CoManagedSeatInvitationError extends Error {
@@ -38,6 +55,7 @@ export class CoManagedSeatInvitationError extends Error {
       CONTACT_INACTIVE: 'This contact is inactive. Reactivate the contact before inviting them.',
       CONTACT_NO_EMAIL: 'This contact has no email address. Add one to the contact before inviting them.',
       CONTACT_HAS_SEAT: 'This contact already holds a seat or a pending invitation.',
+      CONTACT_AUTHORITY_ENDED: 'This contact no longer holds directory authority for this client.',
       ARRANGEMENT_NOT_FOUND: 'Seat arrangement not found.',
       ARRANGEMENT_ENDED: 'This seat arrangement has ended.',
       ENTITLEMENT_LAPSED: 'Restore the co-managed pool before inviting a technician.',
@@ -219,6 +237,18 @@ export async function inviteCoManagedSeatTechnician(
     if (!emailShape.test(email)) throw new CoManagedSeatInvitationError('CONTACT_NO_EMAIL');
     const { firstName, lastName } = splitContactName(String(contact.full_name ?? ''));
     if (!firstName) throw new CoManagedSeatInvitationError('CONTACT_NOT_FOUND');
+
+    // Pluggable read-only contact-authority admission check (CE default: none registered).
+    // Runs strictly after step (5) acquires contacts FOR SHARE; registered guards MUST use
+    // plain read-only SELECTs (ACCESS SHARE only) so lock ordering is never inverted.
+    const contactHasAuthority = await evaluateCoManagedSeatContactAuthorityGuards(trx, {
+      sponsorTenant: input.sponsorTenant,
+      arrangementId: input.arrangementId,
+      clientId: String(arrangement.client_id),
+      contactId: input.contactId,
+      email,
+    });
+    if (!contactHasAuthority) throw new CoManagedSeatInvitationError('CONTACT_AUTHORITY_ENDED');
 
     // The email may still be promised to another invitation (a legacy seat invitation or workspace setup).
     const invitations = await sponsor.table('user_invitations').whereRaw('lower(trim(email)) = ?', [email])

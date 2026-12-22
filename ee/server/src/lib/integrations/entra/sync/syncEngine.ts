@@ -173,6 +173,13 @@ export interface ExecuteEntraSyncInput {
   /** Dry-run-only transfer preview inputs (real transfers run once at directory scope). */
   transfersIn?: readonly EntraSyncTransferTransition[];
   transfersOut?: readonly EntraSyncTransferTransition[];
+  /**
+   * Client IDs included in the same directory-wide dry run so ambiguous/blocked
+   * transfer counts are owned once by the destination slice (matching real-run
+   * semantics) rather than double-counted across source and destination slices.
+   * Omitted or single-client for standalone preflights.
+   */
+  dryRunDirectoryClientIds?: readonly string[];
   expectedSiblingMappings?: readonly EntraExpectedSiblingMapping[];
   snapshotId?: string | null;
   snapshotRevision?: string | null;
@@ -765,6 +772,14 @@ export async function executeEntraSync(
       return `${tenantPart}:${objectPart}`;
     };
 
+    const dryRunDirectoryClientIdSet = new Set(
+      (input.dryRunDirectoryClientIds || [])
+        .map((id) => (typeof id === 'string' ? id.trim() : ''))
+        .filter((id) => id.length > 0)
+    );
+    const destinationIncludedInDirectoryDryRun = (toClientId: string): boolean =>
+      toClientId !== input.clientId && dryRunDirectoryClientIdSet.has(toClientId);
+
     const uniqueIncomingTransfers: EntraSyncTransferTransition[] = [];
     const seenIncomingKeys = new Set<string>();
     for (const incoming of input.transfersIn || []) {
@@ -786,9 +801,11 @@ export async function executeEntraSync(
         tenantId: input.tenantId,
         toClientId: input.clientId,
         user: incoming.user,
+        actualLinkId: incoming.fromLinkId,
       });
       evaluatedIncoming.push({ incoming, destPreview });
       if (
+        !destPreview.blocked &&
         destPreview.bucket !== 'needs_decision' &&
         incoming.fromClientId &&
         incoming.fromContactNameId
@@ -818,6 +835,24 @@ export async function executeEntraSync(
     }
 
     for (const { incoming, destPreview } of evaluatedIncoming) {
+      if (destPreview.blocked) {
+        counters.increment('failed');
+        userIssues.push({
+          severity: 'failure',
+          stage: 'link',
+          entraObjectId: incoming.user.entraObjectId,
+          userPrincipalName: incoming.user.userPrincipalName,
+          displayName: incoming.user.displayName,
+          contactNameId: null,
+          message: destPreview.message,
+        });
+        warnings.push(
+          `Transfer blocked (${destPreview.blockedCode}) for ${incoming.user.entraObjectId}: ${destPreview.message}`
+        );
+        preview?.push(describeUser(incoming.user, 'no_change'));
+        continue;
+      }
+
       if (destPreview.bucket === 'create') {
         counters.increment('created');
       } else if (destPreview.bucket === 'needs_decision') {
@@ -879,10 +914,33 @@ export async function executeEntraSync(
         tenantId: input.tenantId,
         toClientId: outgoing.toClientId,
         user: outgoing.user,
+        actualLinkId: outgoing.fromLinkId,
       });
+      if (destPreview.blocked) {
+        emittedOutgoingKeys.add(outgoingKey);
+        if (!destinationIncludedInDirectoryDryRun(outgoing.toClientId)) {
+          counters.increment('failed');
+        }
+        userIssues.push({
+          severity: 'failure',
+          stage: 'link',
+          entraObjectId: outgoing.user.entraObjectId,
+          userPrincipalName: outgoing.user.userPrincipalName,
+          displayName: outgoing.user.displayName,
+          contactNameId: null,
+          message: destPreview.message,
+        });
+        warnings.push(
+          `Transfer blocked (${destPreview.blockedCode}) for ${outgoing.user.entraObjectId}: ${destPreview.message}`
+        );
+        preview?.push(describeUser(outgoing.user, 'no_change'));
+        continue;
+      }
       if (destPreview.bucket === 'needs_decision') {
         emittedOutgoingKeys.add(outgoingKey);
-        counters.increment('ambiguous');
+        if (!destinationIncludedInDirectoryDryRun(outgoing.toClientId)) {
+          counters.increment('ambiguous');
+        }
         preview?.push(describeUser(outgoing.user, 'needs_decision'));
         continue;
       }

@@ -12,6 +12,7 @@ import {
 import {
   ENTRA_CO_MANAGED_SEAT_RECONCILIATION_EFFECT_TYPE,
   entraCoManagedSeatTransitionEffectHandler,
+  registerEntraCoManagedContactAuthorityGuard,
 } from './coManagedSeatTransitionEffect';
 
 export type EntraTransitionEffectKind =
@@ -319,6 +320,7 @@ export const defaultEntraTransitionEffectRegistry = new EntraTransitionEffectReg
 export function registerEntraCoManagedSeatTransitionEffect(
   registry: EntraTransitionEffectRegistry = defaultEntraTransitionEffectRegistry
 ): boolean {
+  registerEntraCoManagedContactAuthorityGuard();
   if (registry.has(ENTRA_CO_MANAGED_SEAT_RECONCILIATION_EFFECT_TYPE)) {
     return false;
   }

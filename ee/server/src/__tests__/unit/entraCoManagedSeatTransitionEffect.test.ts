@@ -1,12 +1,18 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { CoManagedSeatInvitationError } from '@alga-psa/co-managed';
 import {
+  CoManagedSeatInvitationError,
+  listCoManagedSeatContactAuthorityGuards,
+} from '@alga-psa/co-managed';
+import {
+  ENTRA_CO_MANAGED_CONTACT_AUTHORITY_GUARD_NAME,
   ENTRA_CO_MANAGED_SEAT_RECONCILIATION_EFFECT_TYPE,
   buildEntraCoManagedSeatEffectDedupeKey,
   createEntraCoManagedSeatTransitionEffectHandler,
   doesEntraTransitionEndCoManagedAuthority,
   findLiveCoManagedSeatAssignmentsForSourceContact,
+  hasEntraCoManagedContactAuthorityInTrx,
   reconcileCoManagedSeatsForSourceContactWithDb,
+  registerEntraCoManagedContactAuthorityGuard,
   type LiveCoManagedSeatAssignmentForContact,
 } from '@ee/lib/integrations/entra/sync/coManagedSeatTransitionEffect';
 import {
@@ -1568,5 +1574,330 @@ describe('S11 dry-run co-managed seat consequence reporting in executeEntraSync 
     expect(ambigPreview).toBeDefined();
     expect(ambigPreview?.bucket).toBe('needs_decision');
     expect('coManagedSeatConsequences' in ambigPreview!).toBe(false);
+  });
+
+  it('Turn-2 Defect 1: contact-authority guard is auto-registered, executes strictly plain read-only SELECTs (never FOR UPDATE/FOR SHARE), refuses transferred-away contacts, and admits manual/active/returned/retained-excluded contacts', async () => {
+    expect(listCoManagedSeatContactAuthorityGuards()).toContain(
+      ENTRA_CO_MANAGED_CONTACT_AUTHORITY_GUARD_NAME
+    );
+    const unregister = registerEntraCoManagedContactAuthorityGuard();
+    expect(typeof unregister).toBe('function');
+
+    const runGuard = async (opts: {
+      activeLink?: { link_id: string } | undefined;
+      latestTransition?: Record<string, unknown> | undefined;
+    }) => {
+      const lockAttempts: string[] = [];
+      const trx = vi.fn((table: string) => {
+        const chain: any = {
+          where: vi.fn((arg: unknown) => {
+            if (typeof arg === 'function') {
+              arg({
+                where: vi.fn(() => ({ orWhere: vi.fn() })),
+              });
+            }
+            return chain;
+          }),
+          orderBy: vi.fn(() => chain),
+          forUpdate: vi.fn(() => {
+            lockAttempts.push(`${table}:forUpdate`);
+            return chain;
+          }),
+          forShare: vi.fn(() => {
+            lockAttempts.push(`${table}:forShare`);
+            return chain;
+          }),
+          forNoKeyUpdate: vi.fn(() => {
+            lockAttempts.push(`${table}:forNoKeyUpdate`);
+            return chain;
+          }),
+          first: vi.fn(async () =>
+            table === 'entra_contact_links' ? opts.activeLink : opts.latestTransition
+          ),
+        };
+        return withTenantScope(chain);
+      }) as any;
+
+      const admitted = await hasEntraCoManagedContactAuthorityInTrx(trx, {
+        sponsorTenant: 'tenant-1',
+        arrangementId: 'arr-1',
+        clientId: 'client-a',
+        contactId: 'contact-a',
+        email: 'tech@shared.test',
+      });
+      return { admitted, lockAttempts };
+    };
+
+    // 1. Active canonical link on client-a -> admitted, zero row locks
+    const activeCase = await runGuard({ activeLink: { link_id: 'link-1' } });
+    expect(activeCase).toEqual({ admitted: true, lockAttempts: [] });
+
+    // 2. Manual contact (no link, no transitions) -> admitted, zero row locks
+    const manualCase = await runGuard({ activeLink: undefined, latestTransition: undefined });
+    expect(manualCase).toEqual({ admitted: true, lockAttempts: [] });
+
+    // 3. Retained source transferred away (no active link, latest transition is transfer out of client-a) -> REFUSED
+    const transferredAwayCase = await runGuard({
+      activeLink: undefined,
+      latestTransition: {
+        transition_kind: 'transfer',
+        from_client_id: 'client-a',
+        from_contact_name_id: 'contact-a',
+        to_client_id: 'client-b',
+        to_contact_name_id: 'contact-b',
+      },
+    });
+    expect(transferredAwayCase).toEqual({ admitted: false, lockAttempts: [] });
+
+    // 4. Authority restored via return/transfer back to (client-a, contact-a) -> admitted
+    const returnedCase = await runGuard({
+      activeLink: undefined,
+      latestTransition: {
+        transition_kind: 'transfer',
+        from_client_id: 'client-b',
+        from_contact_name_id: 'contact-b',
+        to_client_id: 'client-a',
+        to_contact_name_id: 'contact-a',
+      },
+    });
+    expect(returnedCase).toEqual({ admitted: true, lockAttempts: [] });
+
+    // 5. Retained exclusion (not a transfer away) -> admitted
+    const retainedExclusionCase = await runGuard({
+      activeLink: undefined,
+      latestTransition: {
+        transition_kind: 'exclusion',
+        from_client_id: 'client-a',
+        from_contact_name_id: 'contact-a',
+        to_client_id: null,
+        to_contact_name_id: null,
+      },
+    });
+    expect(retainedExclusionCase).toEqual({ admitted: true, lockAttempts: [] });
+  });
+
+  it('Turn-2 Defect 3: buildEntraCoManagedSeatEffectDedupeKey derives deterministic syncRunId keys for legacy replays and distinct keys across runs', () => {
+    const first = buildEntraCoManagedSeatEffectDedupeKey(
+      makePlanContext({
+        transitionId: '11111111-1111-4111-8111-111111111111',
+        transitionKind: 'departure',
+        syncRunId: 'run-legacy-1',
+        metadata: { legacySyncRunReplay: true },
+      })
+    );
+    const replaySameRunDifferentTransitionId = buildEntraCoManagedSeatEffectDedupeKey(
+      makePlanContext({
+        transitionId: '22222222-2222-4222-8222-222222222222',
+        transitionKind: 'departure',
+        syncRunId: 'run-legacy-1',
+        metadata: { legacySyncRunReplay: true },
+      })
+    );
+    const freshRun = buildEntraCoManagedSeatEffectDedupeKey(
+      makePlanContext({
+        transitionId: '33333333-3333-4333-8333-333333333333',
+        transitionKind: 'departure',
+        syncRunId: 'run-legacy-2',
+        metadata: { legacySyncRunReplay: true },
+      })
+    );
+
+    expect(replaySameRunDifferentTransitionId).toBe(first);
+    expect(first).toContain(':legacy_sync_run:run-legacy-1:departure:');
+    expect(freshRun).not.toBe(first);
+  });
+
+  it('Turn-2 Defect 4: deduplicates ambiguous transfer counters across directory-wide dry-run slices while preserving single-client preflight behavior', async () => {
+    const clientA = 'client-a';
+    const clientB = 'client-b';
+
+    dryRunMocks.previewEntraContactTransferDestinationMock.mockResolvedValue({
+      bucket: 'needs_decision',
+      willReactivate: false,
+    });
+
+    const ambigTransfer = {
+      kind: 'transfer' as const,
+      identity: { entraTenantId: 'entra-dir-1', entraObjectId: 'obj-dir-ambig' },
+      fromClientId: clientA,
+      fromContactNameId: 'contact-a-ambig',
+      fromLinkId: 'link-dir-ambig',
+      fromMappingId: 'map-a',
+      fromMappingRevision: 1,
+      deactivateSourceContact: true,
+      toClientId: clientB,
+      toMappingId: 'map-b',
+      toMappingRevision: 1,
+      targetClientId: clientB,
+      targetMappingId: 'map-b',
+      owner: { clientId: clientB, mappingId: 'map-b', matchedCriteria: EMPTY_MATCHED_CRITERIA },
+      priorOwner: {
+        linkId: 'link-dir-ambig',
+        contactNameId: 'contact-a-ambig',
+        clientId: clientA,
+        entraTenantId: 'entra-dir-1',
+        entraObjectId: 'obj-dir-ambig',
+        isActive: true,
+        linkStatus: 'active' as const,
+      },
+      user: makeSyncUser('dir-ambig'),
+    };
+
+    const { executeEntraSync } = await import('@ee/lib/integrations/entra/sync/syncEngine');
+
+    // Directory-wide dry run (both A and B in dryRunDirectoryClientIds): destination B owns ambiguous=1, source A owns ambiguous=0
+    const sliceA = await executeEntraSync({
+      tenantId: 'tenant-dir-dry',
+      clientId: clientA,
+      managedTenantId: 'mt-1',
+      dryRun: true,
+      users: [],
+      transfersOut: [ambigTransfer],
+      dryRunDirectoryClientIds: [clientA, clientB],
+    });
+    const sliceB = await executeEntraSync({
+      tenantId: 'tenant-dir-dry',
+      clientId: clientB,
+      managedTenantId: 'mt-1',
+      dryRun: true,
+      users: [],
+      transfersIn: [ambigTransfer],
+      dryRunDirectoryClientIds: [clientA, clientB],
+    });
+
+    expect(sliceA.counters.ambiguous).toBe(0);
+    expect(sliceA.counters.inactivated).toBe(0);
+    expect(sliceA.coManagedSeatConsequences?.total).toBe(0);
+    expect(sliceA.preview?.[0]?.bucket).toBe('needs_decision');
+    expect(sliceB.counters.ambiguous).toBe(1);
+    expect(sliceA.counters.ambiguous + sliceB.counters.ambiguous).toBe(1);
+
+    // Single-client preflight targeting Client A alone still reports ambiguous=1 on Client A
+    const standaloneA = await executeEntraSync({
+      tenantId: 'tenant-dir-dry',
+      clientId: clientA,
+      managedTenantId: 'mt-1',
+      dryRun: true,
+      users: [],
+      transfersOut: [ambigTransfer],
+    });
+    expect(standaloneA.counters.ambiguous).toBe(1);
+    expect(standaloneA.counters.inactivated).toBe(0);
+    expect(standaloneA.coManagedSeatConsequences?.total).toBe(0);
+  });
+
+  it('Turn-2 Defect 5: blocked FOREIGN_OWNER destination preview suppresses linked/created/inactivated/ambiguous counters and emits zero coManagedSeatConsequences on both transfersIn and transfersOut', async () => {
+    const clientA = 'client-a';
+    const clientB = 'client-b';
+
+    dryRunMocks.previewEntraContactTransferDestinationMock.mockResolvedValue({
+      bucket: 'no_change',
+      willReactivate: false,
+      blocked: true,
+      blockedCode: 'FOREIGN_OWNER',
+      message: 'Destination contact contact-b in client client-b is already actively linked to another Entra identity.',
+    });
+
+    const foreignOwnerTx = {
+      kind: 'transfer' as const,
+      identity: { entraTenantId: 'entra-dir-1', entraObjectId: 'obj-foreign-block' },
+      fromClientId: clientA,
+      fromContactNameId: 'contact-a-seat',
+      fromLinkId: 'link-foreign-block',
+      fromMappingId: 'map-a',
+      fromMappingRevision: 1,
+      deactivateSourceContact: true,
+      toClientId: clientB,
+      toMappingId: 'map-b',
+      toMappingRevision: 1,
+      targetClientId: clientB,
+      targetMappingId: 'map-b',
+      owner: { clientId: clientB, mappingId: 'map-b', matchedCriteria: EMPTY_MATCHED_CRITERIA },
+      priorOwner: {
+        linkId: 'link-foreign-block',
+        contactNameId: 'contact-a-seat',
+        clientId: clientA,
+        entraTenantId: 'entra-dir-1',
+        entraObjectId: 'obj-foreign-block',
+        isActive: true,
+        linkStatus: 'active' as const,
+      },
+      user: makeSyncUser('foreign-block'),
+    };
+
+    const { executeEntraSync } = await import('@ee/lib/integrations/entra/sync/syncEngine');
+
+    const destPreviewResult = await executeEntraSync({
+      tenantId: 'tenant-foreign-prev',
+      clientId: clientB,
+      managedTenantId: 'mt-1',
+      dryRun: true,
+      users: [],
+      transfersIn: [foreignOwnerTx],
+    });
+    expect(dryRunMocks.previewEntraContactTransferDestinationMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        tenantId: 'tenant-foreign-prev',
+        toClientId: clientB,
+        actualLinkId: 'link-foreign-block',
+      })
+    );
+    expect(dryRunMocks.previewLiveCoManagedSeatAssignmentsForContactsMock).not.toHaveBeenCalled();
+    expect(destPreviewResult.counters).toMatchObject({
+      created: 0,
+      linked: 0,
+      updated: 0,
+      inactivated: 0,
+      ambiguous: 0,
+      failed: 1,
+    });
+    expect(destPreviewResult.coManagedSeatConsequences).toEqual({
+      withdrawInvitationCount: 0,
+      revokeSeatCount: 0,
+      total: 0,
+      items: [],
+    });
+    expect(destPreviewResult.userIssues).toEqual([
+      expect.objectContaining({
+        severity: 'failure',
+        stage: 'link',
+        entraObjectId: 'obj-foreign-block',
+      }),
+    ]);
+    expect(destPreviewResult.warnings?.[0]).toContain('FOREIGN_OWNER');
+    expect(destPreviewResult.preview).toEqual([
+      expect.objectContaining({
+        bucket: 'no_change',
+        entraObjectId: 'obj-foreign-block',
+      }),
+    ]);
+    expect('coManagedSeatConsequences' in (destPreviewResult.preview?.[0] ?? {})).toBe(false);
+
+    const sourcePreviewResult = await executeEntraSync({
+      tenantId: 'tenant-foreign-prev',
+      clientId: clientA,
+      managedTenantId: 'mt-1',
+      dryRun: true,
+      users: [],
+      transfersOut: [foreignOwnerTx],
+    });
+    expect(dryRunMocks.selectLinkedEntraIdentitiesMock).not.toHaveBeenCalled();
+    expect(dryRunMocks.previewLiveCoManagedSeatAssignmentsForContactsMock).not.toHaveBeenCalled();
+    expect(sourcePreviewResult.counters).toMatchObject({
+      created: 0,
+      linked: 0,
+      updated: 0,
+      inactivated: 0,
+      ambiguous: 0,
+      failed: 1,
+    });
+    expect(sourcePreviewResult.coManagedSeatConsequences).toEqual({
+      withdrawInvitationCount: 0,
+      revokeSeatCount: 0,
+      total: 0,
+      items: [],
+    });
+    expect(sourcePreviewResult.warnings?.[0]).toContain('FOREIGN_OWNER');
+    expect(sourcePreviewResult.preview?.[0]?.bucket).toBe('no_change');
   });
 });

@@ -252,11 +252,14 @@ export type {
 
 export {
   ENTRA_CO_MANAGED_SEAT_RECONCILIATION_EFFECT_TYPE,
+  ENTRA_CO_MANAGED_CONTACT_AUTHORITY_GUARD_NAME,
   coManagedSeatConsequenceActionForState,
   createEmptyEntraCoManagedSeatConsequenceSummary,
   summarizeEntraCoManagedSeatConsequences,
   doesEntraTransitionEndCoManagedAuthority,
   buildEntraCoManagedSeatEffectDedupeKey,
+  hasEntraCoManagedContactAuthorityInTrx,
+  registerEntraCoManagedContactAuthorityGuard,
   findLiveCoManagedSeatAssignmentsForSourceContact,
   findLiveCoManagedSeatAssignmentsForContacts,
   previewLiveCoManagedSeatAssignmentsForContacts,
