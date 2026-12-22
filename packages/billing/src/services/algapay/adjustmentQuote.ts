@@ -26,6 +26,7 @@ export { calculateSettlementCapacity } from './adjustmentQuoteCalculation';
 const REVERSALS = new Set(['refund', 'payment_return', 'dispute_lost']);
 const DISPUTE_LIFECYCLE = new Set(['dispute_opened', 'dispute_won']);
 const REFUND_REFERENCE_FIELDS = ['algapay_refund_id', 'refund_id'] as const;
+const REFUND_COMMAND_STATES = ['pending', 'in_flight', 'succeeded'];
 // Match String.trim() when selecting refund evidence in PostgreSQL.
 const REFUND_REFERENCE_WHITESPACE = '\t\n\v\f\r \u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005'
   + '\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000\ufeff';
@@ -81,7 +82,7 @@ async function hasRefundPostingConflict(
   if (!failureIds.size) return false;
 
   // Follow the posted allocation to its negative payment and any linked billing
-  // transaction. Correlate each remote ID only on the matched failure's connection.
+  // transaction. Correlate each remote ID only on the failure's connection.
   const refunds = db.table('algapay_transaction_identities as refund')
     .where('refund.transaction_kind', 'refund').whereNotNull('refund.applied_at')
     .whereNotNull('allocation.applied_at')
@@ -97,7 +98,7 @@ async function hasRefundPostingConflict(
   });
   db.tenantJoin(refunds, 'transactions as billing', 'effect.transaction_id', 'billing.transaction_id', { type: 'left' });
 
-  const conflict = await refunds.andWhere(query => {
+  const conflict = await refunds.clone().andWhere(query => {
     for (const [connectionId, refundIds] of failureIds) {
       query.orWhere(match => match.where('refund.connection_id', connectionId).andWhere(reference => {
         addRefundReferenceMatches(reference, 'refund.metadata', refundIds);
@@ -114,7 +115,62 @@ async function hasRefundPostingConflict(
       }));
     }
   }).first('refund.transaction_id');
-  return Boolean(conflict);
+  if (conflict) return true;
+
+  // A refund command can bridge an otherwise unidentified posting to a refund ID.
+  // Require the command to identify that posting and agree with its settled source.
+  db.tenantJoin(refunds, 'algapay_command_outbox as command', 'refund.connection_id', 'command.connection_id');
+  db.tenantJoin(refunds, 'algapay_transaction_identities as original', 'refund.original_transaction_id', 'original.transaction_id', {
+    on: join => join.andOn('refund.connection_id', '=', 'original.connection_id'),
+  });
+  db.tenantJoin(refunds, 'algapay_allocation_identities as settled', 'original.transaction_id', 'settled.transaction_id', {
+    on: join => join.andOn('original.connection_id', '=', 'settled.connection_id')
+      .andOn('allocation.invoice_id', '=', 'settled.invoice_id'),
+  });
+
+  const commandAlias = await refunds
+    .where('command.operation', ALGAPAY_OPERATION_REFUND_CREATE)
+    .whereIn('command.status', REFUND_COMMAND_STATES)
+    .where('original.transaction_kind', 'payment').whereNotNull('original.applied_at')
+    .whereNull('original.original_transaction_id').whereNotNull('settled.applied_at')
+    .whereRaw("original.metadata->>'status' = 'succeeded'")
+    .whereRaw("original.metadata->>'alga_payment_id' = settled.alga_payment_id::text")
+    .whereRaw("jsonb_typeof(command.payload->'remote_transaction_id') = 'string'")
+    .whereRaw("btrim(command.payload->>'remote_transaction_id', ?) = refund.transaction_id", [REFUND_REFERENCE_WHITESPACE])
+    .whereRaw("command.payload->>'invoice_id' = allocation.invoice_id::text")
+    .whereRaw("command.payload->>'currency' = refund.currency_code AND refund.currency_code = original.currency_code")
+    .whereRaw("allocation.currency_code = refund.currency_code AND settled.currency_code = original.currency_code")
+    .whereRaw("(command.delegation_id IS NULL OR command.delegation_id = original.delegation_id)")
+    .whereRaw("(refund.delegation_id IS NULL OR refund.delegation_id = original.delegation_id)")
+    .whereRaw("refund.metadata->>'payment_id' = original.metadata->>'payment_id'")
+    .whereRaw("payment.metadata->>'algapay_payment_id' = original.metadata->>'payment_id'")
+    .whereRaw("payment.metadata->>'algapay_original_transaction_id' = original.transaction_id")
+    .whereRaw("payment.metadata->>'algapay_connection_id' = refund.connection_id::text")
+    .whereRaw("payment.metadata->>'algapay_transaction_id' = refund.transaction_id")
+    .whereRaw("payment.metadata->>'algapay_allocation_id' = allocation.allocation_id")
+    .whereRaw("refund.amount_minor > 0 AND allocation.amount_minor = refund.amount_minor AND payment.amount = -refund.amount_minor")
+    .whereRaw("command.payload->>'amount' ~ ?", ['^[0-9]+([.]0+)?$'])
+    .whereRaw("ltrim(split_part(command.payload->>'amount', '.', 1), '0') = refund.amount_minor::text")
+    .whereRaw(`(
+      command.payload->>'payment_id' = original.metadata->>'payment_id'
+      OR command.payload->>'original_transaction_id' = original.transaction_id
+    )`)
+    .whereRaw("COALESCE(NULLIF(command.payload->>'payment_id', ''), original.metadata->>'payment_id') = original.metadata->>'payment_id'")
+    .whereRaw("COALESCE(NULLIF(command.payload->>'original_transaction_id', ''), original.transaction_id) = original.transaction_id")
+    // A matching stored identity was already checked above. A command cannot replace one.
+    .andWhere(query => {
+      for (const field of REFUND_REFERENCE_FIELDS) {
+        query.whereRaw('refund.metadata->>? IS NULL AND payment.metadata->>? IS NULL', [field, field]);
+      }
+      query.whereRaw("billing.metadata->>'algapay_refund_id' IS NULL");
+    })
+    .andWhere(query => {
+      for (const [connectionId, refundIds] of failureIds) {
+        query.orWhere(match => match.where('refund.connection_id', connectionId)
+          .andWhere(reference => addRefundReferenceMatches(reference, 'command.payload', refundIds, ['remote_refund_id'])));
+      }
+    }).first('refund.transaction_id');
+  return Boolean(commandAlias);
 }
 
 function readPendingRefunds(
@@ -411,7 +467,7 @@ async function loadQuoteState(trx: Knex.Transaction, tenant: string, ids: Adjust
       .andWhere(query => query.where({ invoice_id: invoiceId }).orWhereIn('delegation_id', delegationIds)
         .orWhere(q => q.whereIn('connection_id', connectionIds).andWhere(q2 => q2.whereIn('transaction_id', transactionIds)
           .orWhereIn('original_transaction_id', transactionIds).orWhereIn('allocation_id', invoiceAllocations.map(row => row.allocation_id))))),
-    pay.commandOutbox().where({ operation: ALGAPAY_OPERATION_REFUND_CREATE }).whereIn('status', ['pending', 'in_flight', 'succeeded'])
+    pay.commandOutbox().where({ operation: ALGAPAY_OPERATION_REFUND_CREATE }).whereIn('status', REFUND_COMMAND_STATES)
       .andWhere(query => query.whereIn('delegation_id', delegationIds)
         .orWhereRaw("payload->>'invoice_id' = ?", [invoiceId])
         .orWhere(q => q.whereIn('connection_id', connectionIds).where(inner => inner
@@ -524,6 +580,16 @@ async function loadQuoteState(trx: Knex.Transaction, tenant: string, ids: Adjust
   for (const [txn, refundId] of legacy.verifiedRefundIds) {
     addRefundId(refundIdsByConnection, txn.connection_id, refundId);
   }
+  // The failure is evidence once applied to a verified source, even when no
+  // local command created it. Include any additional aliases learned from commands.
+  const refundFailures = transactions.filter(row => row.transaction_kind === 'refund_failed' && row.applied_at
+    && sourceByTxn(row.connection_id, row.original_transaction_id));
+  for (const failure of refundFailures) {
+    for (const refundId of refundReferences(failure.metadata).filter(isRefundReference)) {
+      addRefundId(legacy.failureIdsByConnection, failure.connection_id, refundId);
+    }
+  }
+
   // Applied failures can name another settlement and still contradict a
   // verified refund. Select only matching identities on the refund's connection.
   const conflictingFailure = refundIdsByConnection.size && await pay.transactionIdentities()
@@ -555,14 +621,11 @@ async function loadQuoteState(trx: Knex.Transaction, tenant: string, ids: Adjust
           const requestIds = delegations.filter(row => row.connection_id === connection_id)
             .flatMap(row => row.remote_request_id ?? []);
           const commandReferences = legacy.commandReferences.filter(row => row.connectionId === connection_id);
-          const refundFailures = transactions.filter(row => row.transaction_kind === 'refund_failed'
-            && row.applied_at && row.connection_id === connection_id
-            && sourceByTxn(connection_id, row.original_transaction_id));
+          const failures = refundFailures.filter(row => row.connection_id === connection_id);
           const refundIds = [
             ...(refundIdsByConnection.get(connection_id) ?? []),
             ...commandReferences.flatMap(row => row.refundId ?? []),
-            ...refundFailures.flatMap(row => refundReferences(row.metadata))
-              .filter(isRefundReference),
+            ...(legacy.failureIdsByConnection.get(connection_id) ?? []),
           ];
           const disputeIds = disputes.filter(row => row.connection_id === connection_id).map(row => row.dispute_id);
           const connectionReversals = [...reversals.values()].filter(row => row.source.connectionId === connection_id);
@@ -573,7 +636,7 @@ async function loadQuoteState(trx: Knex.Transaction, tenant: string, ids: Adjust
             ...verifiedDisputeTransactions.filter(row => row.connection_id === connection_id).map(row => row.transaction_id),
             ...connectionReversals.map(row => row.transactionId),
             ...commandReferences.flatMap(row => row.transactionId ?? []),
-            ...refundFailures.filter(row => row.transaction_id.trim()).map(row => row.transaction_id),
+            ...failures.filter(row => row.transaction_id.trim()).map(row => row.transaction_id),
           ];
           query.orWhere(onConnection => onConnection.where({ connection_id }).andWhere(match => match
             .whereIn('request_id', requestIds)
