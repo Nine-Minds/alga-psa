@@ -4,7 +4,7 @@ import logger from '@alga-psa/core/logger';
 import { resolveCreditDrawdownPolicy } from '@alga-psa/shared/billingClients/billingSettings';
 import { computeBalanceDue } from '../../lib/balanceDue';
 import { getAvailableCredit } from '../../lib/creditBalance';
-import { listUnresolvedStripeCheckoutLinks } from '../accountingSync/invoiceTerminalStatusHandlers';
+import { listOutstandingInvoicePaymentLinks } from '../accountingSync/invoiceTerminalStatusHandlers';
 import { loadEnterprisePaymentsModule } from '../enterprisePaymentsBridge';
 import { getDirectCollectionPin } from '../invoiceCollectionOwner';
 import { normalizeCoordinationState } from './delegationMutationGuard';
@@ -48,13 +48,14 @@ export async function resolveAlgaPayInvoiceCredit(
       .forUpdate().first();
     if (!command) return;
 
-    // Even when there is no drawdown, uncertain Checkout evidence must keep
-    // the hold before any resolution or handoff to direct collection.
+    // Keep the hold while Stripe Checkout can collect or its payment awaits
+    // posting, even when credit resolution would apply no credit.
     const { rows: [paymentTables] } = await trx.raw(
       "SELECT to_regclass('public.invoice_payment_links') IS NOT NULL AS has_links",
     );
     if (paymentTables.has_links &&
-        await listUnresolvedStripeCheckoutLinks(trx, tenant, intent.invoiceId).first('link.link_id')) {
+        await listOutstandingInvoicePaymentLinks(trx, tenant, intent.invoiceId)
+          .where('link.provider_type', 'stripe').first('link.link_id')) {
       throw new Error('Wait for the Stripe Checkout session to close or its payment to post before resolving initial credit.');
     }
 

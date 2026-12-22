@@ -2494,6 +2494,10 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
       { scenario: 'auto-apply disabled after rollback', status: 'expire_pending', collectible: 50_000 },
       { scenario: 'zero balance', status: 'expire_pending', collectible: 0 },
       { scenario: 'withdrawn delegation', status: 'completed', collectible: 0 },
+      { scenario: 'no credit with an active session', status: 'active', collectible: 50_000 },
+      { scenario: 'auto-apply disabled with an active session after rollback', status: 'active', collectible: 50_000 },
+      { scenario: 'zero balance with an active session', status: 'active', collectible: 0 },
+      { scenario: 'withdrawn delegation with an active session', status: 'active', collectible: 0 },
     ])('T022 retains the scheduled Checkout hold with $scenario', async ({ scenario, status, collectible }) => {
       const { PaymentService } = await import('../../../../ee/server/src/lib/payments/PaymentService');
       const tenant = await createTenant(db, `T022 ${scenario}`);
@@ -2501,12 +2505,12 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
       const { connectionId, remoteConnectionId } = await connectTenant(tenant, {
         enabledCapabilities: { card: true, autopay: true },
       });
-      const credit = scenario === 'no credit' ? 0 : 5_000;
+      const credit = scenario.startsWith('no credit') ? 0 : 5_000;
       const { invoiceId, clientId, profileId, creditId } = await seedCreditInvoice(tenant, { profile: true, credit });
       await seedAutopayAuthorization(tenant, connectionId, clientId, profileId!);
       await db.transaction((trx) => finalizeInvoiceWithKnex(invoiceId, trx, tenant, null));
 
-      const withdrawn = scenario === 'withdrawn delegation';
+      const withdrawn = scenario.startsWith('withdrawn delegation');
       // With policy off, withdrawal can reach its release path without a drawdown.
       if (scenario.startsWith('auto-apply disabled') || withdrawn) {
         await db('default_billing_settings').insert({ tenant, credit_auto_apply_enabled: false });
@@ -2525,14 +2529,17 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
       const links = () => db('invoice_payment_links').where({ tenant, invoice_id: invoiceId });
       const intentId = 'pi_t022_held_checkout';
       const { externalLinkId, link } = await seedCheckout(tenant, invoiceId, status);
-      const { link_id: linkId } = await link();
+      const { link_id: linkId, url } = await link();
       const creating = status === 'creating' || status === 'checkout_creating';
+      const active = status === 'active';
       await links().update({
         amount: 50_000,
         ...(creating ? {
           external_link_id: `creating:${linkId}`,
           expires_at: new Date(Date.now() + 3_600_000),
           metadata: { request: { expires_at: 1, metadata: { psa_checkout_reservation: linkId } } },
+        } : active ? {
+          expires_at: new Date(Date.now() + 3_600_000),
         } : {
           metadata: {
             payment_intent: intentId,
@@ -2547,8 +2554,10 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
           metadata: { tenant_id: tenant, invoice_id: invoiceId, payment_link_id: linkId }, intentStatus: 'processing',
         },
       };
-      directPayment.linkStatus.mockResolvedValue(providerEvidence);
-      const settledOutsideCheckout = scenario === 'zero balance';
+      directPayment.linkStatus.mockResolvedValue(active
+        ? openCheckout(tenant, invoiceId, externalLinkId, 50_000, url)
+        : providerEvidence);
+      const settledOutsideCheckout = scenario.startsWith('zero balance');
       if (settledOutsideCheckout || withdrawn) {
         // An unrelated completed Stripe payment on this very invoice neither
         // settles the session nor makes its provider outcome conclusive.
@@ -2572,6 +2581,7 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
       }
       const service = await PaymentService.create(tenant);
       const engine = makeEngine();
+      const existingPayments = await payments().orderBy('payment_id');
       const syncDue = async () => {
         host.clock.advance(60_001);
         await engine.runTenantSync(tenant);
@@ -2583,6 +2593,7 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
 
       for (let retry = 0; retry < 2; retry++) {
         await syncDue();
+        if (active) expect(await link()).toMatchObject({ status: 'active', external_link_id: externalLinkId });
         expect(await command()).toMatchObject({
           status: 'held_for_credit', attempt_count: 0, last_error_code: 'automatic_credit_resolution_failed',
         });
@@ -2608,6 +2619,7 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
         expect(directPayment.createLink).not.toHaveBeenCalled();
         expect(directPayment.reserveLink).not.toHaveBeenCalled();
         expect(directPayment.charge).not.toHaveBeenCalled();
+        expect(await payments().orderBy('payment_id')).toEqual(existingPayments);
       }
 
       if (creating) {
@@ -2618,6 +2630,8 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
         });
       } else if (withdrawn) {
         await postCheckout(tenant, invoiceId, externalLinkId, intentId, 15_000);
+      } else if (active) {
+        expect(await service.expireActiveLinksForInvoice(invoiceId)).toEqual({ retired: 1, pending: 0 });
       } else {
         directPayment.linkStatus.mockResolvedValue({
           ...providerEvidence, status: 'cancelled',
