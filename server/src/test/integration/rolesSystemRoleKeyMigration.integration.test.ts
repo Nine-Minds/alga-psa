@@ -150,4 +150,116 @@ describe('roles.system_role_key migration (real Postgres)', () => {
     expect(await indexState()).toEqual([{ valid: true, ready: true }]);
     expect(await keyed()).toHaveLength(2);
   });
+
+  // The following cases are self-contained (the suite shuffles test order).
+  const IDX = 'roles_system_role_key_unique';
+  const hasCreate = (qs: string[]) => qs.some((q) => /CREATE\s+(UNIQUE\s+)?INDEX/i.test(q));
+  const hasDrop = (qs: string[]) => qs.some((q) => /DROP\s+INDEX\s+CONCURRENTLY/i.test(q));
+
+  async function recordOn(conn: Knex): Promise<string[]> {
+    const sqls: string[] = [];
+    const spy = {
+      raw: (sql: any, ...rest: any[]) => {
+        sqls.push(String(sql));
+        return (conn.raw as any)(sql, ...rest);
+      },
+    };
+    await migration.up(spy as unknown as Knex);
+    return sqls;
+  }
+
+  const indexShape = async (conn: Knex, schema = 'public') =>
+    (await conn.raw(
+      `SELECT i.indisvalid, i.indisready, i.indisunique, i.indnkeyatts, i.indnatts, i.indexrelid::oid::text AS oid,
+         (SELECT array_agg(a.attname::text ORDER BY k.ord)
+            FROM unnest(i.indkey::int2[]) WITH ORDINALITY AS k(attnum, ord)
+            JOIN pg_attribute a ON a.attrelid = i.indrelid AND a.attnum = k.attnum
+           WHERE k.ord <= i.indnkeyatts) AS keys
+       FROM pg_index i JOIN pg_class c ON c.oid = i.indexrelid JOIN pg_namespace n ON n.oid = c.relnamespace
+       WHERE c.relname = ? AND n.nspname = ?`,
+      [IDX, schema]
+    )).rows as Array<any>;
+
+  const expectProperIndex = (rows: any[]) => {
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      indisvalid: true, indisready: true, indisunique: true, indnkeyatts: 2, indnatts: 2,
+      keys: ['tenant', 'system_role_key'],
+    });
+  };
+
+  it('skips CREATE INDEX when search_path is information_schema, public', async (ctx) => {
+    if (!available) return ctx.skip();
+    await db.raw(`DROP INDEX IF EXISTS ${IDX}`);
+    await migration.up(db);
+    const before = await indexShape(db);
+    expectProperIndex(before);
+
+    const odd = knexFactory({
+      ...conn(SCRATCH),
+      pool: { min: 0, max: 1, afterCreate: (c: any, done: any) => c.query('SET search_path = information_schema, public', (e: any) => done(e, c)) },
+    });
+    try {
+      expect((await odd.raw('SHOW search_path')).rows[0].search_path).toBe('information_schema, public');
+      const recorded = await recordOn(odd);
+      expect(hasCreate(recorded)).toBe(false);
+      expect(hasDrop(recorded)).toBe(false);
+    } finally {
+      await odd.destroy();
+    }
+    expect((await indexShape(db))[0].oid).toBe(before[0].oid);
+  });
+
+  it('replaces a lookalike UNIQUE (role_id) INCLUDE (tenant, system_role_key) index', async (ctx) => {
+    if (!available) return ctx.skip();
+    await migration.up(db);
+    await db.raw(`DROP INDEX IF EXISTS ${IDX}`);
+    await db.raw(
+      `CREATE UNIQUE INDEX ${IDX} ON roles (role_id) INCLUDE (tenant, system_role_key) WHERE system_role_key IS NOT NULL`
+    );
+    const lookalike = await indexShape(db);
+    expect(lookalike[0]).toMatchObject({ indnkeyatts: 1, indnatts: 3 });
+
+    const recorded = await recordRaw();
+    expect(hasDrop(recorded)).toBe(true);
+    expect(hasCreate(recorded)).toBe(true);
+    const after = await indexShape(db);
+    expectProperIndex(after);
+    expect(after[0].oid).not.toBe(lookalike[0].oid);
+  });
+
+  it('rebuilds a mismatched index in a quoted schema resolved via search_path', async (ctx) => {
+    if (!available) return ctx.skip();
+    await db.raw('CREATE SCHEMA "tenant data"');
+    try {
+      await db.raw(`CREATE TABLE "tenant data".roles (
+        tenant uuid NOT NULL, role_id uuid NOT NULL, role_name text NOT NULL,
+        msp boolean NOT NULL DEFAULT true, client boolean NOT NULL DEFAULT false,
+        created_at timestamptz DEFAULT now(), PRIMARY KEY (tenant, role_id))`);
+      await db.raw(`CREATE TABLE "tenant data".role_permissions (
+        tenant uuid NOT NULL, role_id uuid NOT NULL, permission_id uuid NOT NULL,
+        PRIMARY KEY (tenant, role_id, permission_id))`);
+      await db.raw('ALTER TABLE "tenant data".roles ADD COLUMN system_role_key text');
+      await db.raw(
+        `CREATE UNIQUE INDEX ${IDX} ON "tenant data".roles (role_id) INCLUDE (tenant, system_role_key) WHERE system_role_key IS NOT NULL`
+      );
+      const publicBefore = await indexShape(db);
+      const scoped = knexFactory({
+        ...conn(SCRATCH),
+        pool: { min: 0, max: 1, afterCreate: (c: any, done: any) => c.query('SET search_path = "tenant data"', (e: any) => done(e, c)) },
+      });
+      try {
+        const recorded = await recordOn(scoped);
+        expect(hasDrop(recorded)).toBe(true);
+        expect(hasCreate(recorded)).toBe(true);
+      } finally {
+        await scoped.destroy();
+      }
+      expectProperIndex(await indexShape(db, 'tenant data'));
+      // the other schema's index is untouched
+      expect(await indexShape(db)).toEqual(publicBefore);
+    } finally {
+      await db.raw('DROP SCHEMA "tenant data" CASCADE');
+    }
+  });
 });

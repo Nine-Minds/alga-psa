@@ -32,7 +32,9 @@
  * is idempotent so a partial run can simply be re-run. A failed CREATE INDEX CONCURRENTLY leaves
  * an INVALID index behind and `IF NOT EXISTS` would skip it on retry, so an invalid
  * roles_system_role_key_unique is dropped (DROP INDEX CONCURRENTLY) before the create. A valid,
- * ready index with the expected definition is skipped without any CREATE INDEX: on Citus 12.1.4
+ * ready index with the exact expected shape (table resolved via to_regclass('roles'); unique;
+ * key columns exactly (tenant, system_role_key) with no INCLUDE columns; predicate exactly
+ * `(system_role_key IS NOT NULL)`; default opclasses/collations, all read from pg_index) is skipped without any CREATE INDEX: on Citus 12.1.4
  * `CREATE UNIQUE INDEX CONCURRENTLY IF NOT EXISTS` against an existing index can leave it INVALID
  * after PostgreSQL skips the creation (src/backend/distributed/commands/index.c:197-204,
  * utility_hook.c:752-845).
@@ -82,28 +84,58 @@ exports.up = async function up(knex) {
   }
   console.log(`[system-role-key] marked ${picks.rows.length} tenants' MSP Admin role`);
 
+  // Exact catalog check. The table is resolved with to_regclass('roles'), i.e. through the
+  // session search_path exactly like the unqualified CREATE INDEX ... ON roles below.
+  // Key columns come from pg_index.indkey (positions <= indnkeyatts only, so INCLUDE columns and
+  // expression columns, whose attnum is 0, never match); the predicate is the canonical
+  // pg_get_expr output.
   const state = await knex.raw(`
-    SELECT i.indisvalid, i.indisready, i.indisunique, pg_get_indexdef(i.indexrelid) AS def
-    FROM pg_index i
-    JOIN pg_class c ON c.oid = i.indexrelid
-    JOIN pg_namespace n ON n.oid = c.relnamespace
-    WHERE c.relname = 'roles_system_role_key_unique'
-      AND n.nspname = current_schema()
+    SELECT n.nspname AS schema_name,
+      i.indisvalid, i.indisready, i.indisunique, i.indnkeyatts, i.indnatts,
+      pg_get_expr(i.indpred, i.indrelid) AS pred,
+      (SELECT array_agg(a.attname::text ORDER BY k.ord)
+         FROM unnest(i.indkey::int2[]) WITH ORDINALITY AS k(attnum, ord)
+         LEFT JOIN pg_attribute a ON a.attrelid = i.indrelid AND a.attnum = k.attnum
+        WHERE k.ord <= i.indnkeyatts) AS key_cols,
+      -- default operator class and column-default collation for every key column
+      COALESCE((SELECT bool_and(oc.opcdefault)
+         FROM unnest(i.indclass::oid[]) WITH ORDINALITY AS c(oid, ord)
+         JOIN pg_opclass oc ON oc.oid = c.oid
+        WHERE c.ord <= i.indnkeyatts), false) AS default_opclasses,
+      COALESCE((SELECT bool_and(co.oid = 0 OR co.oid = a.attcollation)
+         FROM unnest(i.indcollation::oid[]) WITH ORDINALITY AS co(oid, ord)
+         JOIN unnest(i.indkey::int2[]) WITH ORDINALITY AS k(attnum, ord) ON k.ord = co.ord
+         JOIN pg_attribute a ON a.attrelid = i.indrelid AND a.attnum = k.attnum
+        WHERE co.ord <= i.indnkeyatts), false) AS default_collations
+    FROM pg_class tc
+    JOIN pg_namespace n ON n.oid = tc.relnamespace
+    JOIN pg_index i ON i.indrelid = tc.oid
+    JOIN pg_class ic ON ic.oid = i.indexrelid
+      AND ic.relname = 'roles_system_role_key_unique'
+      AND ic.relnamespace = tc.relnamespace
+    WHERE tc.oid = to_regclass('roles')
   `);
   if (state.rows.length > 0) {
     const idx = state.rows[0];
-    const def = String(idx.def).replace(/\s+/g, ' ').replace(/"/g, '').replace(/\(\s+/g, '(').replace(/\s+\)/g, ')');
+    const keyCols = Array.isArray(idx.key_cols) ? idx.key_cols : [];
     const matches =
+      idx.indisvalid &&
+      idx.indisready &&
       idx.indisunique &&
-      /\bON (\S+\.)?roles\b/.test(def) &&
-      /\(tenant, system_role_key\)/.test(def) &&
-      /WHERE \(*system_role_key IS NOT NULL\)*$/.test(def);
-    if (idx.indisvalid && idx.indisready && matches) {
+      Number(idx.indnkeyatts) === 2 &&
+      Number(idx.indnatts) === 2 &&
+      keyCols.length === 2 &&
+      keyCols[0] === 'tenant' &&
+      keyCols[1] === 'system_role_key' &&
+      idx.pred === '(system_role_key IS NOT NULL)' &&
+      idx.default_opclasses === true &&
+      idx.default_collations === true;
+    if (matches) {
       console.log('[system-role-key] roles_system_role_key_unique already valid; skipping CREATE INDEX');
       return;
     }
     console.warn('[system-role-key] dropping invalid or mismatched roles_system_role_key_unique');
-    await knex.raw('DROP INDEX CONCURRENTLY IF EXISTS roles_system_role_key_unique');
+    await knex.raw('DROP INDEX CONCURRENTLY IF EXISTS ??.??', [idx.schema_name, 'roles_system_role_key_unique']);
   }
 
   await knex.raw(`
