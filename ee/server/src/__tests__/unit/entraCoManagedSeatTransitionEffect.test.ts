@@ -41,6 +41,10 @@ const dryRunMocks = vi.hoisted(() => ({
   previewLiveCoManagedSeatAssignmentsForContactsMock: vi.fn(
     async () => new Map<string, LiveCoManagedSeatAssignmentForContact[]>()
   ),
+  previewSuspectLegacyCoManagedSeatReviewsForCandidatesMock: vi.fn(async () => ({
+    count: 0,
+    items: [],
+  })),
 }));
 
 vi.mock('@ee/lib/integrations/entra/sync/contactMatcher', () => ({
@@ -82,6 +86,15 @@ vi.mock('@ee/lib/integrations/entra/sync/coManagedSeatTransitionEffect', async (
     ...actual,
     previewLiveCoManagedSeatAssignmentsForContacts:
       dryRunMocks.previewLiveCoManagedSeatAssignmentsForContactsMock,
+  };
+});
+
+vi.mock('@ee/lib/integrations/entra/sync/legacyCoManagedSeatReview', async (importOriginal) => {
+  const actual = (await importOriginal()) as Record<string, unknown>;
+  return {
+    ...actual,
+    previewSuspectLegacyCoManagedSeatReviewsForCandidates:
+      dryRunMocks.previewSuspectLegacyCoManagedSeatReviewsForCandidatesMock,
   };
 });
 
@@ -605,6 +618,10 @@ describe('S11 dry-run co-managed seat consequence reporting in executeEntraSync 
       fieldsWouldChange: false,
     });
     dryRunMocks.previewLiveCoManagedSeatAssignmentsForContactsMock.mockResolvedValue(new Map());
+    dryRunMocks.previewSuspectLegacyCoManagedSeatReviewsForCandidatesMock.mockResolvedValue({
+      count: 0,
+      items: [],
+    });
   });
 
   it('reports withdraw_invitation and revoke_seat across transfersOut (both deactivateSourceContact true and false), departures, and deactivatable exclusions, while omitting fields when no seat exists and never reporting on joins/returns/retained exclusions/safety brake', async () => {

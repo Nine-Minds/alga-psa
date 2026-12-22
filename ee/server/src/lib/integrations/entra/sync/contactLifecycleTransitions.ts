@@ -31,6 +31,10 @@ import {
   persistPlannedEntraTransitionEffectsInTrx,
 } from './transitionEffectsLedger';
 import {
+  collectNormalizedIdentityEmails,
+  recordSuspectLegacyCoManagedSeatReviewsInTrx,
+} from './legacyCoManagedSeatReview';
+import {
   executeEntraContactTransferWithDb,
   type ExecuteEntraContactTransferResult,
 } from './contactTransferCommand';
@@ -287,7 +291,13 @@ export async function applyEntraContactExclusionWithDb(
         contact_name_id: contactNameId,
         client_id: clientId,
       })
-      .first(['contact_name_id', 'is_inactive', 'entra_sync_status_reason']);
+      .first([
+        'contact_name_id',
+        'is_inactive',
+        'entra_sync_status_reason',
+        'email',
+        'entra_user_principal_name',
+      ]);
 
     if (!contactRow?.contact_name_id) {
       return { action: 'noop' as const, deactivated: false, discrepancySurfaced: false };
@@ -404,6 +414,38 @@ export async function applyEntraContactExclusionWithDb(
       const persistedEffects = await persistPlannedEntraTransitionEffectsInTrx(trx, {
         context: effectPlanContext,
         plannedEffects,
+      });
+
+      // S12 (F038): Surface suspect legacy co-managed seats (`contact_id IS NULL`)
+      // for manual review without revoking or mutating by email.
+      await recordSuspectLegacyCoManagedSeatReviewsInTrx(trx, {
+        tenantId: input.tenantId,
+        managedTenantId: resolvedManagedTenantId,
+        entraTenantId: transition.identity.entraTenantId,
+        entraObjectId: transition.identity.entraObjectId,
+        triggerKind: 'exclusion',
+        clientIds: [clientId],
+        candidateEmails: collectNormalizedIdentityEmails({
+          email: transition.user.email,
+          userPrincipalName: transition.user.userPrincipalName,
+          contactEmails: [
+            contactRow.email ? String(contactRow.email) : null,
+            contactRow.entra_user_principal_name
+              ? String(contactRow.entra_user_principal_name)
+              : null,
+          ],
+        }),
+        transitionId,
+        linkId,
+        sourceClientId: clientId,
+        sourceContactNameId: contactNameId,
+        entraDisplayName: transition.user.displayName,
+        entraEmail: transition.user.email,
+        entraUserPrincipalName: transition.user.userPrincipalName,
+        snapshotId: input.snapshotId ?? null,
+        snapshotRevision: input.snapshotRevision ?? null,
+        syncRunId: input.syncRunId ?? null,
+        reason: transition.exclusionReason,
       });
 
       return {
@@ -853,7 +895,14 @@ export async function applyEntraContactDepartureWithDb(
         contact_name_id: contactNameId,
         client_id: clientId,
       })
-      .first(['contact_name_id', 'is_inactive', 'contact_kind', 'entra_sync_status_reason']);
+      .first([
+        'contact_name_id',
+        'is_inactive',
+        'contact_kind',
+        'entra_sync_status_reason',
+        'email',
+        'entra_user_principal_name',
+      ]);
 
     if (!contactRow?.contact_name_id) {
       return { action: 'noop' as const, deactivated: false };
@@ -881,6 +930,34 @@ export async function applyEntraContactDepartureWithDb(
         clearedReason: statusReason,
         snapshotId: input.snapshotId,
         snapshotRevision: input.snapshotRevision,
+      });
+      await recordSuspectLegacyCoManagedSeatReviewsInTrx(trx, {
+        tenantId: input.tenantId,
+        managedTenantId: resolvedManagedTenantId,
+        entraTenantId: transition.identity.entraTenantId,
+        entraObjectId: transition.identity.entraObjectId,
+        triggerKind: 'departure',
+        clientIds: [clientId],
+        candidateEmails: collectNormalizedIdentityEmails({
+          email: transition.user.email,
+          userPrincipalName: transition.user.userPrincipalName,
+          contactEmails: [
+            contactRow.email ? String(contactRow.email) : null,
+            contactRow.entra_user_principal_name
+              ? String(contactRow.entra_user_principal_name)
+              : null,
+          ],
+        }),
+        linkId,
+        sourceClientId: clientId,
+        sourceContactNameId: contactNameId,
+        entraDisplayName: transition.user.displayName,
+        entraEmail: transition.user.email,
+        entraUserPrincipalName: transition.user.userPrincipalName,
+        snapshotId: input.snapshotId ?? null,
+        snapshotRevision: input.snapshotRevision ?? null,
+        syncRunId: input.syncRunId ?? null,
+        reason: statusReason,
       });
       return {
         action: 'already_inactive' as const,
@@ -990,6 +1067,36 @@ export async function applyEntraContactDepartureWithDb(
     const persistedEffects = await persistPlannedEntraTransitionEffectsInTrx(trx, {
       context: effectPlanContext,
       plannedEffects,
+    });
+
+    await recordSuspectLegacyCoManagedSeatReviewsInTrx(trx, {
+      tenantId: input.tenantId,
+      managedTenantId: resolvedManagedTenantId,
+      entraTenantId: transition.identity.entraTenantId,
+      entraObjectId: transition.identity.entraObjectId,
+      triggerKind: 'departure',
+      clientIds: [clientId],
+      candidateEmails: collectNormalizedIdentityEmails({
+        email: transition.user.email,
+        userPrincipalName: transition.user.userPrincipalName,
+        contactEmails: [
+          contactRow.email ? String(contactRow.email) : null,
+          contactRow.entra_user_principal_name
+            ? String(contactRow.entra_user_principal_name)
+            : null,
+        ],
+      }),
+      transitionId,
+      linkId,
+      sourceClientId: clientId,
+      sourceContactNameId: contactNameId,
+      entraDisplayName: transition.user.displayName,
+      entraEmail: transition.user.email,
+      entraUserPrincipalName: transition.user.userPrincipalName,
+      snapshotId: input.snapshotId ?? null,
+      snapshotRevision: input.snapshotRevision ?? null,
+      syncRunId: input.syncRunId ?? null,
+      reason: statusReason,
     });
 
     return {
@@ -1211,7 +1318,15 @@ export async function applyEntraContactReturnWithDb(
         contact_name_id: contactNameId,
         client_id: clientId,
       })
-      .first(['contact_name_id', 'client_id', 'is_inactive', 'entra_sync_status_reason', 'contact_kind']);
+      .first([
+        'contact_name_id',
+        'client_id',
+        'is_inactive',
+        'entra_sync_status_reason',
+        'contact_kind',
+        'email',
+        'entra_user_principal_name',
+      ]);
 
     if (!contactRow?.contact_name_id) {
       throw new EntraContactLinkGuardError(
@@ -1427,6 +1542,44 @@ export async function applyEntraContactReturnWithDb(
     const persistedEffects = await persistPlannedEntraTransitionEffectsInTrx(trx, {
       context: effectPlanContext,
       plannedEffects,
+    });
+
+    // S12 (F038): Surface suspect legacy co-managed seats (`contact_id IS NULL`)
+    // on the returning client or a sibling client in the same managed directory
+    // without auto-granting, restoring revoked seats, or backfilling `contact_id`.
+    const returnReviewClientIds = Array.from(
+      new Set([clientId, ...activeMappings.map((mapping) => mapping.clientId)])
+    );
+    await recordSuspectLegacyCoManagedSeatReviewsInTrx(trx, {
+      tenantId: input.tenantId,
+      managedTenantId: resolvedManagedTenantId,
+      entraTenantId: input.user.entraTenantId,
+      entraObjectId: input.user.entraObjectId,
+      triggerKind: 'return',
+      clientIds: returnReviewClientIds,
+      candidateEmails: collectNormalizedIdentityEmails({
+        email: input.user.email,
+        userPrincipalName: input.user.userPrincipalName,
+        contactEmails: [
+          contactRow.email ? String(contactRow.email) : null,
+          contactRow.entra_user_principal_name
+            ? String(contactRow.entra_user_principal_name)
+            : null,
+        ],
+      }),
+      transitionId,
+      linkId,
+      sourceClientId: clientId,
+      sourceContactNameId: contactNameId,
+      destinationClientId: clientId,
+      destinationContactNameId: contactNameId,
+      entraDisplayName: input.user.displayName,
+      entraEmail: input.user.email,
+      entraUserPrincipalName: input.user.userPrincipalName,
+      snapshotId: input.snapshotId ?? null,
+      snapshotRevision: input.snapshotRevision ?? null,
+      syncRunId: input.syncRunId ?? null,
+      reason: previousReason ? `returned_from_${previousReason}` : 'returned',
     });
 
     return {

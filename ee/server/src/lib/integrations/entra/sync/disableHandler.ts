@@ -22,10 +22,17 @@ import {
   defaultEntraTransitionEffectRegistry,
   persistPlannedEntraTransitionEffectsInTrx,
 } from './transitionEffectsLedger';
+import {
+  collectNormalizedIdentityEmails,
+  recordSuspectLegacyCoManagedSeatReviewsInTrx,
+} from './legacyCoManagedSeatReview';
 
 export interface EntraIdentityRef {
   entraTenantId: string;
   entraObjectId: string;
+  email?: string | null;
+  userPrincipalName?: string | null;
+  displayName?: string | null;
 }
 
 export interface EntraLegacyInactivationPendingIssue {
@@ -428,7 +435,12 @@ async function markIdentityInactive(
       if (protectSharedMailboxes) {
         contactQuery.whereRaw('contact_kind IS DISTINCT FROM ?', ['shared_mailbox']);
       }
-      const eligibleContact = await contactQuery.first(['contact_name_id']);
+      const eligibleContact = await contactQuery.first([
+        'contact_name_id',
+        'email',
+        'entra_user_principal_name',
+        'full_name',
+      ]);
       if (!eligibleContact?.contact_name_id) {
         return 0;
       }
@@ -534,6 +546,41 @@ async function markIdentityInactive(
           syncRunId: persistedSyncRunId,
         },
         plannedEffects,
+      });
+
+      await recordSuspectLegacyCoManagedSeatReviewsInTrx(trx, {
+        tenantId,
+        managedTenantId: resolvedManagedTenantId,
+        entraTenantId: identity.entraTenantId,
+        entraObjectId: identity.entraObjectId,
+        triggerKind: 'departure',
+        clientIds: [scopedClientId],
+        candidateEmails: collectNormalizedIdentityEmails({
+          email: identity.email,
+          userPrincipalName: identity.userPrincipalName,
+          contactEmails: [
+            eligibleContact.email ? String(eligibleContact.email) : null,
+            eligibleContact.entra_user_principal_name
+              ? String(eligibleContact.entra_user_principal_name)
+              : null,
+          ],
+        }),
+        transitionId,
+        linkId: String(existingLink.link_id),
+        sourceClientId: scopedClientId,
+        sourceContactNameId: contactNameId,
+        entraDisplayName:
+          identity.displayName ??
+          (eligibleContact.full_name ? String(eligibleContact.full_name) : null),
+        entraEmail:
+          identity.email ?? (eligibleContact.email ? String(eligibleContact.email) : null),
+        entraUserPrincipalName:
+          identity.userPrincipalName ??
+          (eligibleContact.entra_user_principal_name
+            ? String(eligibleContact.entra_user_principal_name)
+            : null),
+        syncRunId: normalizedSyncRunId,
+        reason,
       });
 
       return 1;
@@ -819,7 +866,7 @@ export async function markExcludedEntraUsersInactive(
                 is_inactive: false,
               })
               .whereNull('entra_sync_status_reason')
-              .first(['contact_name_id']);
+              .first(['contact_name_id', 'email', 'entra_user_principal_name', 'full_name']);
             if (!eligibleContact?.contact_name_id) {
               return 0;
             }
@@ -930,6 +977,42 @@ export async function markExcludedEntraUsersInactive(
                 syncRunId: persistedSyncRunId,
               },
               plannedEffects,
+            });
+
+            await recordSuspectLegacyCoManagedSeatReviewsInTrx(trx, {
+              tenantId,
+              managedTenantId: resolvedManagedTenantId,
+              entraTenantId: identity.entraTenantId,
+              entraObjectId: identity.entraObjectId,
+              triggerKind: 'exclusion',
+              clientIds: [scopedClientId],
+              candidateEmails: collectNormalizedIdentityEmails({
+                email: identity.email,
+                userPrincipalName: identity.userPrincipalName,
+                contactEmails: [
+                  eligibleContact.email ? String(eligibleContact.email) : null,
+                  eligibleContact.entra_user_principal_name
+                    ? String(eligibleContact.entra_user_principal_name)
+                    : null,
+                ],
+              }),
+              transitionId,
+              linkId: String(existingLink.link_id),
+              sourceClientId: scopedClientId,
+              sourceContactNameId: contactNameId,
+              entraDisplayName:
+                identity.displayName ??
+                (eligibleContact.full_name ? String(eligibleContact.full_name) : null),
+              entraEmail:
+                identity.email ??
+                (eligibleContact.email ? String(eligibleContact.email) : null),
+              entraUserPrincipalName:
+                identity.userPrincipalName ??
+                (eligibleContact.entra_user_principal_name
+                  ? String(eligibleContact.entra_user_principal_name)
+                  : null),
+              syncRunId: normalizedSyncRunId,
+              reason: 'excluded_by_filter',
             });
 
             return 1;

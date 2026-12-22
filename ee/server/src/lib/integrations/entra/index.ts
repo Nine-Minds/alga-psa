@@ -235,6 +235,7 @@ export {
 
 export type {
   EntraTransitionEffectKind,
+  EntraIncompleteReconciliationTransitionKind,
   EntraTransitionEffectPhase,
   EntraTransitionEffectStatus,
   EntraTransitionEffectPlanContext,
@@ -277,6 +278,36 @@ export type {
   EntraCoManagedSeatReconciliationOutcome,
   EntraCoManagedSeatReconciliationResult,
 } from './sync/coManagedSeatTransitionEffect';
+
+export {
+  ENTRA_LEGACY_CO_MANAGED_SEAT_REVIEW_EFFECT_TYPE,
+  ENTRA_LEGACY_CO_MANAGED_SEAT_REVIEW_TRIGGERS,
+  normalizeLegacySeatEmail,
+  collectNormalizedIdentityEmails,
+  createEmptyEntraLegacyCoManagedSeatReviewSummary,
+  summarizeEntraLegacyCoManagedSeatReviewConsequences,
+  findSuspectLegacyCoManagedSeatAssignments,
+  recordSuspectLegacyCoManagedSeatReviewsInTrx,
+  recordSuspectLegacyCoManagedSeatReviews,
+  previewSuspectLegacyCoManagedSeatReviewsWithDb,
+  previewSuspectLegacyCoManagedSeatReviewsForCandidates,
+  listLegacyCoManagedSeatReviewsWithDb,
+  listLegacyCoManagedSeatReviews,
+} from './sync/legacyCoManagedSeatReview';
+
+export type {
+  EntraLegacyCoManagedSeatReviewTriggerKind,
+  EntraLegacyCoManagedSeatMatchedSignal,
+  EntraLegacyCoManagedSeatReviewStatus,
+  SuspectLegacyCoManagedSeatAssignment,
+  EntraLegacyCoManagedSeatReviewRecord,
+  EntraLegacyCoManagedSeatReviewConsequence,
+  EntraLegacyCoManagedSeatReviewSummary,
+  RecordSuspectLegacyCoManagedSeatReviewsInput,
+  RecordSuspectLegacyCoManagedSeatReviewsResult,
+  LegacyCoManagedSeatPreviewCandidate,
+  ListLegacyCoManagedSeatReviewsInput,
+} from './sync/legacyCoManagedSeatReview';
 
 export {
   DEFAULT_MAX_ENTRA_STALE_REEVALUATIONS,

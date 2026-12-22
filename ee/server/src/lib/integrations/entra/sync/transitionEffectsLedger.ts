@@ -14,6 +14,11 @@ import {
   entraCoManagedSeatTransitionEffectHandler,
   registerEntraCoManagedContactAuthorityGuard,
 } from './coManagedSeatTransitionEffect';
+import {
+  ENTRA_LEGACY_CO_MANAGED_SEAT_REVIEW_EFFECT_TYPE,
+  type EntraLegacyCoManagedSeatReviewStatus,
+  type EntraLegacyCoManagedSeatReviewTriggerKind,
+} from './legacyCoManagedSeatReview';
 
 export type EntraTransitionEffectKind =
   | 'join'
@@ -1384,10 +1389,14 @@ export interface ListIncompleteEntraTransitionReconciliationsInput {
   readonly limit?: number;
 }
 
+export type EntraIncompleteReconciliationTransitionKind =
+  | EntraTransitionEffectKind
+  | 'overlap';
+
 export interface IncompleteEntraTransitionReconciliationSummary {
   readonly effectId: string;
   readonly transitionId: string | null;
-  readonly transitionKind: EntraTransitionEffectKind;
+  readonly transitionKind: EntraIncompleteReconciliationTransitionKind;
   readonly linkId: string | null;
   readonly linkStatus: string | null;
   readonly linkIsActive: boolean | null;
@@ -1412,6 +1421,7 @@ export interface IncompleteEntraTransitionReconciliationSummary {
   readonly syncRunId: string | null;
   readonly payload: Record<string, unknown>;
   readonly blockedByIncompleteBlockPhase: boolean;
+  readonly manualReviewRequired: boolean;
   readonly nextAttemptAt: string | null;
   readonly lastAttemptedAt: string | null;
   readonly createdAt: string;
@@ -1628,6 +1638,7 @@ export async function listIncompleteEntraTransitionReconciliationsWithDb(
       payload: normalizeJsonbObject(row.payload),
       blockedByIncompleteBlockPhase:
         phase === 'enable' && identitiesWithUnfinishedBlock.has(identityKey),
+      manualReviewRequired: false,
       nextAttemptAt: toIsoOrNull(row.next_attempt_at),
       lastAttemptedAt: toIsoOrNull(row.last_attempted_at),
       createdAt: toIsoOrNull(row.created_at) ?? new Date().toISOString(),
@@ -1799,12 +1810,254 @@ export async function listIncompleteEntraTransitionReconciliationsWithDb(
           syncRunId: null,
           payload: { reason: 'pending_link_promotion' },
           blockedByIncompleteBlockPhase: false,
+          manualReviewRequired: false,
           nextAttemptAt: null,
           lastAttemptedAt: null,
           createdAt: toIsoOrNull(linkRow.created_at) ?? new Date().toISOString(),
           updatedAt: toIsoOrNull(linkRow.updated_at) ?? new Date().toISOString(),
         });
       }
+    }
+  }
+
+  // S12 (F038): Surface unresolved legacy co-managed seat manual-review items
+  // (`contact_id IS NULL`) with joined client display names so S15 can render
+  // them without raw UUIDs and without involving the automated effect drainer.
+  const reviewStatuses: EntraLegacyCoManagedSeatReviewStatus[] = [];
+  if (statuses.includes('pending')) {
+    reviewStatuses.push('open');
+  }
+  if (statuses.includes('completed')) {
+    reviewStatuses.push('resolved');
+  }
+  if (statuses.includes('cancelled')) {
+    reviewStatuses.push('dismissed');
+  }
+
+  const remainingReviewLimit = limit - summaries.length;
+  if (remainingReviewLimit > 0 && reviewStatuses.length > 0) {
+    const reviewQuery = db
+      .table('entra_legacy_co_managed_seat_reviews as r')
+      .whereIn('r.status', reviewStatuses)
+      .select({
+        review_id: 'r.review_id',
+        managed_tenant_id: 'r.managed_tenant_id',
+        client_id: 'r.client_id',
+        legacy_client_name: 'lc.client_name',
+        entra_tenant_id: 'r.entra_tenant_id',
+        entra_object_id: 'r.entra_object_id',
+        assignment_id: 'r.assignment_id',
+        arrangement_id: 'r.arrangement_id',
+        assignment_state: 'r.assignment_state',
+        user_id: 'r.user_id',
+        invitation_id: 'r.invitation_id',
+        trigger_kind: 'r.trigger_kind',
+        transition_id: 'r.transition_id',
+        link_id: 'r.link_id',
+        source_client_id: 'r.source_client_id',
+        source_client_name: 'sc.client_name',
+        source_contact_name_id: 'r.source_contact_name_id',
+        destination_client_id: 'r.destination_client_id',
+        destination_client_name: 'dc.client_name',
+        destination_contact_name_id: 'r.destination_contact_name_id',
+        matched_email: 'r.matched_email',
+        matched_signal: 'r.matched_signal',
+        entra_display_name: 'r.entra_display_name',
+        entra_email: 'r.entra_email',
+        entra_user_principal_name: 'r.entra_user_principal_name',
+        snapshot_id: 'r.snapshot_id',
+        snapshot_revision: 'r.snapshot_revision',
+        sync_run_id: 'r.sync_run_id',
+        status: 'r.status',
+        payload: 'r.payload',
+        created_at: 'r.created_at',
+        updated_at: 'r.updated_at',
+        link_status: 'l.link_status',
+        link_is_active: 'l.is_active',
+      });
+
+    db.tenantJoin(reviewQuery, 'clients as lc', 'lc.client_id', 'r.client_id', {
+      type: 'left',
+      rootTenantColumn: 'r.tenant',
+    });
+    db.tenantJoin(reviewQuery, 'clients as sc', 'sc.client_id', 'r.source_client_id', {
+      type: 'left',
+      rootTenantColumn: 'r.tenant',
+    });
+    db.tenantJoin(reviewQuery, 'clients as dc', 'dc.client_id', 'r.destination_client_id', {
+      type: 'left',
+      rootTenantColumn: 'r.tenant',
+    });
+    db.tenantJoin(reviewQuery, 'entra_contact_links as l', 'l.link_id', 'r.link_id', {
+      type: 'left',
+      rootTenantColumn: 'r.tenant',
+    });
+
+    if (directoryScope.managedTenantId) {
+      reviewQuery.andWhere('r.managed_tenant_id', directoryScope.managedTenantId);
+    }
+    if (input.clientId) {
+      const scopedClientId = input.clientId.trim();
+      if (scopedClientId) {
+        reviewQuery.andWhere((qb) => {
+          qb.where('r.client_id', scopedClientId)
+            .orWhere('r.source_client_id', scopedClientId)
+            .orWhere('r.destination_client_id', scopedClientId);
+        });
+      }
+    }
+    if (directoryScope.entraTenantId) {
+      const normalizedDirTenantId =
+        normalizeEntraId(directoryScope.entraTenantId) ??
+        directoryScope.entraTenantId.trim().toLowerCase();
+      reviewQuery.andWhere('r.entra_tenant_id', normalizedDirTenantId);
+    }
+    if (input.entraObjectId) {
+      const normalizedObjId =
+        normalizeEntraId(input.entraObjectId) ?? input.entraObjectId.trim().toLowerCase();
+      reviewQuery.andWhere('r.entra_object_id', normalizedObjId);
+    }
+    if (scopedTransitionId) {
+      reviewQuery.andWhere('r.transition_id', scopedTransitionId);
+    }
+    if (typeof reviewQuery.orderBy === 'function') {
+      reviewQuery.orderBy('r.updated_at', 'desc').orderBy('r.review_id', 'asc');
+    }
+    if (typeof reviewQuery.limit === 'function') {
+      reviewQuery.limit(remainingReviewLimit);
+    }
+
+    const rawReviews = (await reviewQuery) as Array<Record<string, unknown>>;
+    const reviewRows = Array.isArray(rawReviews) ? rawReviews : [];
+
+    for (const reviewRow of reviewRows) {
+      if (summaries.length >= limit) {
+        break;
+      }
+      if (!reviewRow?.review_id) {
+        continue;
+      }
+
+      const reviewId = String(reviewRow.review_id);
+      const triggerKind = String(
+        reviewRow.trigger_kind
+      ) as EntraLegacyCoManagedSeatReviewTriggerKind;
+      const legacyClientId = String(reviewRow.client_id);
+      const legacyClientName = reviewRow.legacy_client_name
+        ? String(reviewRow.legacy_client_name)
+        : null;
+      const rawSourceClientId = reviewRow.source_client_id
+        ? String(reviewRow.source_client_id)
+        : null;
+      const rawSourceClientName = reviewRow.source_client_name
+        ? String(reviewRow.source_client_name)
+        : null;
+      const rawDestClientId = reviewRow.destination_client_id
+        ? String(reviewRow.destination_client_id)
+        : null;
+      const rawDestClientName = reviewRow.destination_client_name
+        ? String(reviewRow.destination_client_name)
+        : null;
+
+      let sourceClientId = rawSourceClientId;
+      let sourceClientName = rawSourceClientName;
+      let destinationClientId = rawDestClientId;
+      let destinationClientName = rawDestClientName;
+
+      if (triggerKind === 'join' || triggerKind === 'return') {
+        if (!destinationClientId) {
+          destinationClientId = legacyClientId;
+          destinationClientName = legacyClientName;
+        }
+        if (!sourceClientId && legacyClientId !== destinationClientId) {
+          sourceClientId = legacyClientId;
+          sourceClientName = legacyClientName;
+        }
+      } else {
+        if (!sourceClientId) {
+          sourceClientId = legacyClientId;
+          sourceClientName = legacyClientName;
+        }
+        if (!destinationClientId && legacyClientId !== sourceClientId) {
+          destinationClientId = legacyClientId;
+          destinationClientName = legacyClientName;
+        }
+      }
+
+      const reviewStatus = String(reviewRow.status) as EntraLegacyCoManagedSeatReviewStatus;
+      const mappedStatus: EntraTransitionEffectStatus =
+        reviewStatus === 'resolved'
+          ? 'completed'
+          : reviewStatus === 'dismissed'
+            ? 'cancelled'
+            : 'pending';
+
+      const storedPayload = normalizeJsonbObject(reviewRow.payload);
+      const mergedPayload: Record<string, unknown> = {
+        ...storedPayload,
+        manualReviewRequired: true,
+        reviewId,
+        reviewStatus,
+        triggerKind,
+        clientId: legacyClientId,
+        clientName: legacyClientName,
+        assignmentId: String(reviewRow.assignment_id),
+        arrangementId: String(reviewRow.arrangement_id),
+        assignmentState: reviewRow.assignment_state === 'active' ? 'active' : 'invited',
+        userId: reviewRow.user_id ? String(reviewRow.user_id) : null,
+        invitationId: reviewRow.invitation_id ? String(reviewRow.invitation_id) : null,
+        matchedEmail: String(reviewRow.matched_email),
+        matchedSignal: String(reviewRow.matched_signal),
+        displayName: reviewRow.entra_display_name ? String(reviewRow.entra_display_name) : null,
+        email: reviewRow.entra_email ? String(reviewRow.entra_email) : null,
+        userPrincipalName: reviewRow.entra_user_principal_name
+          ? String(reviewRow.entra_user_principal_name)
+          : null,
+      };
+
+      summaries.push({
+        effectId: `${ENTRA_LEGACY_CO_MANAGED_SEAT_REVIEW_EFFECT_TYPE}:${reviewId}`,
+        transitionId: reviewRow.transition_id ? String(reviewRow.transition_id) : null,
+        transitionKind: triggerKind,
+        linkId: reviewRow.link_id ? String(reviewRow.link_id) : null,
+        linkStatus: reviewRow.link_status ? String(reviewRow.link_status) : null,
+        linkIsActive:
+          reviewRow.link_is_active === undefined || reviewRow.link_is_active === null
+            ? null
+            : Boolean(reviewRow.link_is_active),
+        managedTenantId:
+          directoryScope.managedTenantId ??
+          (reviewRow.managed_tenant_id ? String(reviewRow.managed_tenant_id) : null),
+        entraTenantId: String(reviewRow.entra_tenant_id),
+        entraObjectId: String(reviewRow.entra_object_id),
+        phase: 'block',
+        effectType: ENTRA_LEGACY_CO_MANAGED_SEAT_REVIEW_EFFECT_TYPE,
+        status: mappedStatus,
+        attemptCount: 0,
+        maxAttempts: 0,
+        lastError: null,
+        lastErrorCode: null,
+        sourceClientId,
+        sourceClientName,
+        destinationClientId,
+        destinationClientName,
+        sourceContactNameId: reviewRow.source_contact_name_id
+          ? String(reviewRow.source_contact_name_id)
+          : null,
+        destinationContactNameId: reviewRow.destination_contact_name_id
+          ? String(reviewRow.destination_contact_name_id)
+          : null,
+        snapshotId: reviewRow.snapshot_id ? String(reviewRow.snapshot_id) : null,
+        snapshotRevision: reviewRow.snapshot_revision ? String(reviewRow.snapshot_revision) : null,
+        syncRunId: reviewRow.sync_run_id ? String(reviewRow.sync_run_id) : null,
+        payload: mergedPayload,
+        blockedByIncompleteBlockPhase: false,
+        manualReviewRequired: true,
+        nextAttemptAt: null,
+        lastAttemptedAt: null,
+        createdAt: toIsoOrNull(reviewRow.created_at) ?? new Date().toISOString(),
+        updatedAt: toIsoOrNull(reviewRow.updated_at) ?? new Date().toISOString(),
+      });
     }
   }
 

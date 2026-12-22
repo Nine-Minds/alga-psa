@@ -52,6 +52,13 @@ import {
   type EntraCoManagedSeatConsequenceSummary,
   type LiveCoManagedSeatAssignmentForContact,
 } from './coManagedSeatTransitionEffect';
+import {
+  createEmptyEntraLegacyCoManagedSeatReviewSummary,
+  previewSuspectLegacyCoManagedSeatReviewsForCandidates,
+  type EntraLegacyCoManagedSeatReviewConsequence,
+  type EntraLegacyCoManagedSeatReviewSummary,
+  type LegacyCoManagedSeatPreviewCandidate,
+} from './legacyCoManagedSeatReview';
 import type {
   EntraSyncDepartureTransition,
   EntraSyncExclusionTransition,
@@ -65,6 +72,8 @@ export type {
   EntraCoManagedSeatConsequence,
   EntraCoManagedSeatConsequenceAction,
   EntraCoManagedSeatConsequenceSummary,
+  EntraLegacyCoManagedSeatReviewConsequence,
+  EntraLegacyCoManagedSeatReviewSummary,
 };
 
 /** What the sync would do to one identity, in the operator's terms. */
@@ -109,6 +118,7 @@ export interface EntraHeldConflictInput extends EntraDisabledIdentityInput {
   competingClientIds?: readonly string[];
   competingMappingIds?: readonly string[];
   priorClientId?: string | null;
+  priorContactNameId?: string | null;
 }
 
 export interface EntraDeferredIdentityInput extends EntraIdentityRef {
@@ -205,6 +215,8 @@ export interface ExecuteEntraSyncResult {
   preview?: EntraSyncPreviewIdentity[];
   /** Co-managed invitation and seat consequences predicted by a dry run. */
   coManagedSeatConsequences?: EntraCoManagedSeatConsequenceSummary;
+  /** Legacy unlinked co-managed seat manual-review consequences predicted by a dry run (zero writes). */
+  legacyCoManagedSeatReviews?: EntraLegacyCoManagedSeatReviewSummary;
   warnings?: string[];
   excludedContactsOutOfScope: number;
 }
@@ -555,6 +567,14 @@ export async function executeEntraSync(
   const counters = new EntraSyncResultAggregator();
   const preview: EntraSyncPreviewIdentity[] | undefined = dryRun ? [] : undefined;
   const coManagedConsequences: EntraCoManagedSeatConsequence[] = [];
+  const legacyPreviewCandidates: LegacyCoManagedSeatPreviewCandidate[] = [];
+  const siblingClientIds = Array.from(
+    new Set([
+      input.clientId,
+      ...(input.expectedSiblingMappings?.map((mapping) => mapping.clientId) ?? []),
+      ...(input.dryRunDirectoryClientIds ?? []),
+    ])
+  ).filter((id) => id.trim().length > 0);
   const warnings: string[] = [];
   const userIssues: EntraSyncUserIssue[] = [];
   let excludedContactsOutOfScope = 0;
@@ -662,6 +682,16 @@ export async function executeEntraSync(
         userTransition,
         snapshotFreshness,
       });
+      if (dryRun && userTransition?.kind === 'join') {
+        legacyPreviewCandidates.push({
+          triggerKind: 'join',
+          entraObjectId: user.entraObjectId,
+          displayName: user.displayName ?? null,
+          email: user.email ?? null,
+          userPrincipalName: user.userPrincipalName ?? null,
+          clientIds: siblingClientIds,
+        });
+      }
       userIssues.push(...issues);
     } catch (error) {
       if (input.throwOnStaleTransitionError && isEntraStaleTransitionError(error)) {
@@ -707,6 +737,15 @@ export async function executeEntraSync(
           counters.increment('updated');
         }
         preview?.push(describeUser(user, 'link'));
+        legacyPreviewCandidates.push({
+          triggerKind: 'return',
+          entraObjectId: user.entraObjectId,
+          displayName: user.displayName ?? null,
+          email: user.email ?? null,
+          userPrincipalName: user.userPrincipalName ?? null,
+          clientIds: siblingClientIds,
+          contactNameIds: [returnTransition.priorLink.contactNameId],
+        });
       } else {
         const applied = await applyEntraContactReturn({
           tenantId: input.tenantId,
@@ -866,6 +905,15 @@ export async function executeEntraSync(
 
       let seatActions: EntraCoManagedSeatConsequenceAction[] = [];
       if (destPreview.bucket !== 'needs_decision') {
+        legacyPreviewCandidates.push({
+          triggerKind: 'transfer',
+          entraObjectId: incoming.user.entraObjectId,
+          displayName: incoming.user.displayName ?? null,
+          email: incoming.user.email ?? null,
+          userPrincipalName: incoming.user.userPrincipalName ?? null,
+          clientIds: [incoming.fromClientId, incoming.toClientId],
+          contactNameIds: [incoming.fromContactNameId],
+        });
         const sourceSeatMap = incomingSourceSeatsByClient.get(incoming.fromClientId);
         if (sourceSeatMap) {
           const seatAssignments = collectAssignmentsForContactIds(sourceSeatMap, [
@@ -945,6 +993,18 @@ export async function executeEntraSync(
         continue;
       }
       nonAmbiguousOutgoing.push(outgoing);
+    }
+
+    for (const outgoing of nonAmbiguousOutgoing) {
+      legacyPreviewCandidates.push({
+        triggerKind: 'transfer',
+        entraObjectId: outgoing.user.entraObjectId,
+        displayName: outgoing.user.displayName ?? null,
+        email: outgoing.user.email ?? null,
+        userPrincipalName: outgoing.user.userPrincipalName ?? null,
+        clientIds: [outgoing.fromClientId, outgoing.toClientId],
+        contactNameIds: [outgoing.fromContactNameId],
+      });
     }
 
     const outgoingSeatAssignmentsByContact =
@@ -1064,6 +1124,23 @@ export async function executeEntraSync(
       email: conflict.email ?? null,
       userPrincipalName: conflict.userPrincipalName ?? null,
     });
+    if (dryRun) {
+      const conflictClientIds = Array.from(
+        new Set([
+          ...(conflict.competingClientIds ?? []),
+          ...(conflict.priorClientId ? [conflict.priorClientId] : [input.clientId]),
+        ])
+      ).filter((id) => id.trim().length > 0);
+      legacyPreviewCandidates.push({
+        triggerKind: 'overlap',
+        entraObjectId: conflict.entraObjectId,
+        displayName: conflict.displayName ?? null,
+        email: conflict.email ?? null,
+        userPrincipalName: conflict.userPrincipalName ?? null,
+        clientIds: conflictClientIds,
+        ...(conflict.priorContactNameId ? { contactNameIds: [conflict.priorContactNameId] } : {}),
+      });
+    }
   }
 
   // Deferred incomplete-fact identities: zero link changes, zero inferred
@@ -1284,6 +1361,15 @@ export async function executeEntraSync(
               email: entry.identity.email ?? null,
               userPrincipalName: entry.identity.userPrincipalName ?? null,
               ...(seatActions.length > 0 ? { coManagedSeatConsequences: seatActions } : {}),
+            });
+            legacyPreviewCandidates.push({
+              triggerKind: 'departure',
+              entraObjectId: entry.identity.entraObjectId,
+              displayName: entry.identity.displayName ?? null,
+              email: entry.identity.email ?? null,
+              userPrincipalName: entry.identity.userPrincipalName ?? null,
+              clientIds: [input.clientId],
+              contactNameIds: contactIdsByEntry[entryIndex],
             });
           }
         }
@@ -1554,6 +1640,15 @@ export async function executeEntraSync(
             userPrincipalName: entry.identity.userPrincipalName ?? null,
             ...(seatActions.length > 0 ? { coManagedSeatConsequences: seatActions } : {}),
           });
+          legacyPreviewCandidates.push({
+            triggerKind: 'exclusion',
+            entraObjectId: entry.identity.entraObjectId,
+            displayName: entry.identity.displayName ?? null,
+            email: entry.identity.email ?? null,
+            userPrincipalName: entry.identity.userPrincipalName ?? null,
+            clientIds: [input.clientId],
+            contactNameIds: contactIdsByEntry[entryIndex],
+          });
         }
       } else {
         for (const transition of deactivatableTransitions) {
@@ -1716,6 +1811,15 @@ export async function executeEntraSync(
             userPrincipalName: entry.identity.userPrincipalName ?? null,
             ...(seatActions.length > 0 ? { coManagedSeatConsequences: seatActions } : {}),
           });
+          legacyPreviewCandidates.push({
+            triggerKind: 'exclusion',
+            entraObjectId: entry.identity.entraObjectId,
+            displayName: entry.identity.displayName ?? null,
+            email: entry.identity.email ?? null,
+            userPrincipalName: entry.identity.userPrincipalName ?? null,
+            clientIds: [input.clientId],
+            contactNameIds: entry.contactNameIds ?? [],
+          });
         }
       } else {
         try {
@@ -1737,6 +1841,15 @@ export async function executeEntraSync(
     }
   }
 
+  const legacyCoManagedSeatReviews = dryRun
+    ? legacyPreviewCandidates.length > 0
+      ? await previewSuspectLegacyCoManagedSeatReviewsForCandidates(
+          input.tenantId,
+          legacyPreviewCandidates
+        )
+      : createEmptyEntraLegacyCoManagedSeatReviewSummary()
+    : undefined;
+
   return {
     dryRun,
     counters: counters.toJSON(),
@@ -1746,6 +1859,7 @@ export async function executeEntraSync(
     ...(dryRun
       ? {
           coManagedSeatConsequences: summarizeEntraCoManagedSeatConsequences(coManagedConsequences),
+          legacyCoManagedSeatReviews,
         }
       : {}),
     excludedContactsOutOfScope,

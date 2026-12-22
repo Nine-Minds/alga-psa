@@ -16,6 +16,10 @@ import {
   type EntraCoManagedSeatConsequenceSummary,
 } from './coManagedSeatTransitionEffect';
 import {
+  createEmptyEntraLegacyCoManagedSeatReviewSummary,
+  type EntraLegacyCoManagedSeatReviewSummary,
+} from './legacyCoManagedSeatReview';
+import {
   loadManagedDirectorySyncContextWithDb,
   planDirectorySyncTransitions,
   selectClientSyncPlanSlice,
@@ -65,6 +69,7 @@ export interface EntraPreflightResult {
   };
   buckets: EntraPreflightBucket[];
   coManagedSeatConsequences: EntraCoManagedSeatConsequenceSummary;
+  legacyCoManagedSeatReviews?: EntraLegacyCoManagedSeatReviewSummary;
 }
 
 const DEFAULT_SAMPLE_LIMIT = 25;
@@ -218,15 +223,22 @@ export async function runEntraPreflight(params: {
       allowedDisabledIds.has(transition.identity.entraObjectId)
   );
 
+  const userTransitions = slice.transitions.filter(
+    (transition) => transition.kind === 'join' || transition.kind === 'same_owner'
+  );
+
   // Dry run purity: never writes to contacts, entra_contact_links,
-  // entra_contact_link_transitions, entra_contact_reconciliation_queue, or portal tables.
+  // entra_contact_link_transitions, entra_contact_reconciliation_queue,
+  // entra_legacy_co_managed_seat_reviews, or portal tables.
   const result = await executeEntraSync({
     tenantId: params.tenantId,
     clientId: slice.mapping.clientId,
     managedTenantId: plan.managedTenantId,
     mappingId: slice.mapping.mappingId,
     expectedMappingRevision: slice.mapping.revision,
+    expectedSiblingMappings: plan.expectedSiblingMappings,
     users: slice.users,
+    userTransitions,
     returnTransitions: slice.returnTransitions,
     exclusionTransitions: slice.exclusionTransitions,
     departureTransitions: filteredDepartureTransitions,
@@ -288,5 +300,7 @@ export async function runEntraPreflight(params: {
     buckets: bucketize(preview, params.sampleLimit ?? DEFAULT_SAMPLE_LIMIT),
     coManagedSeatConsequences:
       result.coManagedSeatConsequences ?? createEmptyEntraCoManagedSeatConsequenceSummary(),
+    legacyCoManagedSeatReviews:
+      result.legacyCoManagedSeatReviews ?? createEmptyEntraLegacyCoManagedSeatReviewSummary(),
   };
 }

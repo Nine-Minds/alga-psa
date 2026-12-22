@@ -1238,6 +1238,20 @@ describe('S8 Effect Registry, Ledger, Drainage, and Incomplete Reconciliation Re
           };
           return withTenantScope(chain);
         }
+        if (table.startsWith('entra_legacy_co_managed_seat_reviews')) {
+          const chain: any = {
+            where: vi.fn(() => chain),
+            whereIn: vi.fn(() => chain),
+            andWhere: vi.fn(() => chain),
+            leftJoin: vi.fn(() => chain),
+            join: vi.fn(() => chain),
+            select: vi.fn(() => chain),
+            orderBy: vi.fn(() => chain),
+            limit: vi.fn(() => chain),
+            then: (resolve: (v: unknown) => unknown) => Promise.resolve([]).then(resolve),
+          };
+          return withTenantScope(chain);
+        }
         throw new Error(`Unexpected table ${table}`);
       }),
       { raw: vi.fn() }
@@ -2346,6 +2360,20 @@ describe('S8 Effect Registry, Ledger, Drainage, and Incomplete Reconciliation Re
                   managed_tenant_id: 'mt-1',
                 },
               ]).then(resolve),
+          };
+          return withTenantScope(chain);
+        }
+        if (table.startsWith('entra_legacy_co_managed_seat_reviews')) {
+          const chain: any = {
+            where: vi.fn(() => chain),
+            whereIn: vi.fn(() => chain),
+            andWhere: vi.fn(() => chain),
+            leftJoin: vi.fn(() => chain),
+            join: vi.fn(() => chain),
+            select: vi.fn(() => chain),
+            orderBy: vi.fn(() => chain),
+            limit: vi.fn(() => chain),
+            then: (resolve: (v: unknown) => unknown) => Promise.resolve([]).then(resolve),
           };
           return withTenantScope(chain);
         }

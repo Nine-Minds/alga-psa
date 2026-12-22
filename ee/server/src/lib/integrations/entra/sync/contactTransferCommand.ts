@@ -31,6 +31,10 @@ import {
   persistPlannedEntraTransitionEffectsInTrx,
 } from './transitionEffectsLedger';
 import {
+  collectNormalizedIdentityEmails,
+  recordSuspectLegacyCoManagedSeatReviewsInTrx,
+} from './legacyCoManagedSeatReview';
+import {
   canAutoLinkEntraUserByEmail,
   type EntraContactMatchCandidate,
 } from './contactMatcher';
@@ -911,9 +915,9 @@ export async function executeEntraContactTransferWithDb(
       let reactivatedDestinationContact = false;
       let fieldsUpdated = false;
       let releasedSourceEmail: string | null = null;
-      const sourceContactNormalizedEmail = normalizeEmail(
-        sourceContact?.email ? String(sourceContact.email) : null
-      );
+      const sourceContactEmailBeforeRelease =
+        sourceContact?.email ? String(sourceContact.email) : null;
+      const sourceContactNormalizedEmail = normalizeEmail(sourceContactEmailBeforeRelease);
 
       const releaseSourceEmailIfSame = async () => {
         if (
@@ -1247,6 +1251,42 @@ export async function executeEntraContactTransferWithDb(
       const persistedEffects = await persistPlannedEntraTransitionEffectsInTrx(trx, {
         context: effectPlanContext,
         plannedEffects,
+      });
+
+      // S12 (F038): Read-only detection of suspect legacy co-managed seat assignments
+      // (`contact_id IS NULL`) on the source or destination client. Never revokes,
+      // withdraws, deactivates, or backfills `contact_id` by email.
+      await recordSuspectLegacyCoManagedSeatReviewsInTrx(trx, {
+        tenantId: input.tenantId,
+        managedTenantId: resolvedManagedTenantId,
+        entraTenantId: input.user.entraTenantId,
+        entraObjectId: input.user.entraObjectId,
+        triggerKind: 'transfer',
+        clientIds: [fromClientId, toClientId],
+        candidateEmails: collectNormalizedIdentityEmails({
+          email: input.user.email,
+          userPrincipalName: input.user.userPrincipalName,
+          contactEmails: [
+            sourceContactEmailBeforeRelease,
+            destContactRow?.email ? String(destContactRow.email) : null,
+          ],
+        }),
+        transitionId,
+        linkId: actualLinkId,
+        sourceClientId: fromClientId,
+        sourceContactNameId: fromContactNameId,
+        destinationClientId: toClientId,
+        destinationContactNameId: destinationContactId,
+        entraDisplayName: input.user.displayName,
+        entraEmail: input.user.email,
+        entraUserPrincipalName: input.user.userPrincipalName,
+        snapshotId: input.snapshotId ?? null,
+        snapshotRevision: input.snapshotRevision ?? null,
+        syncRunId: input.syncRunId ?? null,
+        reason:
+          destinationResolution === 'prior_history'
+            ? 'transferred_return'
+            : 'ownership_transfer',
       });
 
       return {
