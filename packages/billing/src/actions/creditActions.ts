@@ -1569,6 +1569,7 @@ export const getCreditHistory = withAuth(async (
  * @param includeExpired Whether to include expired credits (default: false)
  * @param page Page number for pagination (default: 1)
  * @param pageSize Number of items per page (default: 20)
+ * @param spendableOnly Limit rows to usable whole-unit balances for application
  * @returns Paginated list of credits with detailed information
  */
 export const listClientCredits = withAuth(async (
@@ -1580,12 +1581,14 @@ export const listClientCredits = withAuth(async (
     pageSize: number = 20,
     status?: 'active' | 'expiring_soon' | 'depleted' | 'expired',
     targetInvoiceId?: string,
+    spendableOnly: boolean = false,
 ): Promise<{
     credits: ICreditTracking[],
     total: number,
     page: number,
     pageSize: number,
-    totalPages: number
+    totalPages: number,
+    remainingInvoiceAmount?: number
 } | CreditActionError> => {
     return withCreditActionErrors(async () => {
     // Check permission for credit reading
@@ -1609,10 +1612,26 @@ export const listClientCredits = withAuth(async (
             baseQuery.where('credit_tracking.client_id', clientId);
         }
 
+        let remainingInvoiceAmount: number | undefined;
         if (targetInvoiceId) {
             const invoice = await findCreditTargetInvoice(trx, tenant, clientId, targetInvoiceId);
             if (!invoice) throw new Error(`Invoice ${targetInvoiceId} not found`);
-            restrictRefundCreditEligibility(baseQuery, trx, tenant, invoice);
+            if (spendableOnly && clientId) {
+                scopeCreditsToInvoice(baseQuery, trx, tenant, invoice);
+                const policy = await resolveCreditDrawdownPolicy(trx, tenant, clientId);
+                const eligibleAmount = await computeEligibleCreditAmount(trx, tenant, targetInvoiceId, policy);
+                const payments = await tenantScopedTable(trx, tenant, 'invoice_payments')
+                    .where({ invoice_id: targetInvoiceId })
+                    .sum('amount as total')
+                    .first();
+                const alreadyApplied = Number(invoice.credit_applied ?? 0);
+                remainingInvoiceAmount = Math.max(0, Math.min(
+                    eligibleAmount - alreadyApplied,
+                    Number(invoice.total_amount) - alreadyApplied - Number(payments?.total ?? 0)
+                ));
+            } else {
+                restrictRefundCreditEligibility(baseQuery, trx, tenant, invoice);
+            }
         } else if (!includeExpired) {
             restrictRefundCreditEligibility(baseQuery, trx, tenant);
         }
@@ -1649,6 +1668,11 @@ export const listClientCredits = withAuth(async (
                     });
                     break;
             }
+        }
+
+        // Keep depleted and fractional-only rows out of application pagination.
+        if (spendableOnly) {
+            baseQuery.where('credit_tracking.remaining_amount', '>=', 1);
         }
 
         // Get total count for pagination
@@ -1720,7 +1744,8 @@ export const listClientCredits = withAuth(async (
             total,
             page,
             pageSize,
-            totalPages
+            totalPages,
+            ...(remainingInvoiceAmount === undefined ? {} : { remainingInvoiceAmount })
         };
     });
     });

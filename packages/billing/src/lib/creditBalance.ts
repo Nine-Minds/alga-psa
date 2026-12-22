@@ -89,11 +89,14 @@ export async function findCreditTargetInvoice(
     tenant: string,
     clientId: string | undefined,
     invoiceId: string
-): Promise<CreditTarget | undefined> {
+): Promise<(CreditTarget & {
+    total_amount: number | string;
+    credit_applied: number | string | null;
+}) | undefined> {
     if (!clientId) return undefined;
     return tenantDb(conn, tenant).table('invoices')
         .where({ invoice_id: invoiceId, client_id: clientId })
-        .first('billing_profile_id', 'currency_code');
+        .first('billing_profile_id', 'currency_code', 'total_amount', 'credit_applied');
 }
 
 function activeCreditRows(

@@ -756,6 +756,8 @@ describe('T012/T013 AlgaPay refund credit application and restoration', () => {
       { tenant: f.tenant, invoice_id: paid, amount: 5000, payment_method: 'check', status: 'completed' },
       { tenant: f.tenant, invoice_id: paid, amount: -2000, payment_method: 'check', status: 'completed' },
     ]);
+    const beforePaidDraw = await listClientCredits(f.client.client_id, false, 1, 10, undefined, paid, true);
+    expect(beforePaidDraw).toMatchObject({ remainingInvoiceAmount: 3000 });
     await f.finalize(paid);
     await expectInvoiceCredit(f, paid, 3000);
     expect(await remaining()).toBe(1500);
@@ -1064,6 +1066,70 @@ describe('T012/T013 AlgaPay refund credit application and restoration', () => {
     expect(await f.applyInternal(invoiceId, 4000)).toEqual({ appliedAmount: 0 });
     expect(await effects()).toEqual(applicationEffects);
     await expectInvoiceCredit(f, invoiceId, 6000);
+  });
+
+  it('lists and applies the spendable balances from the mixed CAD manual review fixture', async () => {
+    const f = await setupDrawdown();
+    const { issued, tracking, effects } = await f.issue();
+    const ordinary = await addLegacyCredit(f, 1001);
+    const ordinaryRows = () => f.db.table('credit_tracking').where({ credit_id: ordinary });
+    await ordinaryRows().update({ remaining_amount: 1000.5 });
+    await f.db.table('default_billing_settings').update({
+      credit_auto_apply_enabled: false, credit_application_order: 'oldest_first',
+    });
+    const clientId = f.client.client_id;
+    const invoiceId = await f.newInvoice(10000);
+    const invoice = () => f.db.table('invoices').where({ invoice_id: invoiceId }).first();
+    const balanceDue = async () => {
+      const row = await invoice();
+      return computeBalanceDue({
+        totalAmount: Number(row.total_amount), creditApplied: Number(row.credit_applied), totalPaid: 0,
+      });
+    };
+    const listing = () => listClientCredits(clientId, false, 1, 10, undefined, invoiceId, true);
+
+    await f.finalize(invoiceId);
+    await expectInvoiceCredit(f, invoiceId, 0);
+    expect(await balanceDue()).toBe(10000);
+    expect(await listing()).toMatchObject({
+      total: 2,
+      remainingInvoiceAmount: 10000,
+      credits: [
+        expect.objectContaining({ credit_id: issued.creditTrackingId, remaining_amount: '5000.00' }),
+        expect.objectContaining({ credit_id: ordinary, remaining_amount: '1000.50' }),
+      ],
+    });
+
+    expect(await f.apply(invoiceId, 5000)).toBeUndefined();
+    await expectInvoiceCredit(f, invoiceId, 5000);
+    expect(await balanceDue()).toBe(5000);
+    const transaction = await f.db.table('transactions').where({ invoice_id: invoiceId, type: 'credit_application' }).first();
+    const allocation = await f.db.table('credit_allocations').where({ invoice_id: invoiceId }).first();
+    expect(Number(transaction.amount)).toBe(-5000);
+    expect(allocation.transaction_id).toBe(transaction.transaction_id);
+    expect(Number(allocation.amount)).toBe(5000);
+    const [effect] = await effects();
+    expect(effect).toMatchObject({
+      leg_id: f.request.legId, transaction_id: transaction.transaction_id, credit_allocation_id: allocation.allocation_id,
+    });
+    expect(Number(effect.amount_minor)).toBe(4000);
+
+    const ordinaryResidual = await ordinaryRows().first();
+    expect(ordinaryResidual).toMatchObject({ remaining_amount: '0.50', refund_origin_leg_id: null });
+    expect(await tracking()).toMatchObject({ remaining_amount: '1000.00', refund_origin_leg_id: f.request.legId });
+    expect(await listing()).toMatchObject({
+      total: 1,
+      remainingInvoiceAmount: 5000,
+      credits: [expect.objectContaining({ credit_id: issued.creditTrackingId, remaining_amount: '1000.00' })],
+    });
+    expect(await f.apply(invoiceId, 0.5)).toMatchObject({ actionError: expect.stringContaining('whole minor units') });
+    expect(await f.apply(invoiceId, 1000)).toBeUndefined();
+    expect(await balanceDue()).toBe(4000);
+    expect(Number((await invoice()).credit_applied)).toBe(6000);
+    expect(await tracking()).toMatchObject({ remaining_amount: '0.00', refund_origin_leg_id: f.request.legId });
+    expect(await ordinaryRows().first()).toEqual(ordinaryResidual);
+    expect((await effects()).map(row => Number(row.amount_minor)).sort((a, b) => a - b)).toEqual([1000, 4000]);
+    expect(await listing()).toMatchObject({ total: 0, credits: [] });
   });
 
   it('T012 keeps separate fractional residuals below one spendable unit per row', async () => {
