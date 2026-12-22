@@ -247,9 +247,10 @@ The proof of sender is Exchange's `X-MS-Exchange-Organization-AuthAs: Internal`
 header. Exchange Online removes this header from outside mail, so a forged From
 address does not qualify and the message stays skipped.
 
-People who were in To or Cc of the original email are not mailed again. A closed
-ticket stays closed, a reply to an internal note stays internal, and the message
-never creates a ticket or a watcher.
+People who were in To or Cc of the original email are not mailed again, also not
+at another address of the same contact. A closed ticket stays closed, a reply to
+an internal note stays internal, and the message never creates a ticket or a
+watcher.
 
 If nobody in To or Cc is on the client side of the ticket (its contact, another
 contact of its client, a watcher, or someone copied on a comment), the reply is

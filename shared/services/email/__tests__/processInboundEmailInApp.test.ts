@@ -838,6 +838,21 @@ describe('processInboundEmailInApp', () => {
       expect(upsertTicketWatchListRecipientsMock).not.toHaveBeenCalled();
     });
 
+    it("stores the primary address of a contact who was answered at an additional one", async () => {
+      people['client.second@example.org'] = { ...requester, matched_email: 'client.second@example.org' };
+      rows.contacts = [{ contact_name_id: 'contact-1', email: 'client@example.com' }];
+      rows.contact_additional_email_addresses = [{ email: 'client.second@example.org' }];
+
+      await run(ownerReply({ to: [{ email: 'client.second@example.org' }], cc: undefined }));
+
+      const [comment] = createCommentFromEmailMock.mock.calls[0];
+      expect(comment).not.toHaveProperty('is_internal');
+      expect(comment.metadata.mailboxOwnerReply).toEqual({
+        alreadyDelivered: ['tech@example.com', 'client.second@example.org'],
+        sameContactAddresses: ['client@example.com'],
+      });
+    });
+
     it('stores one comment when the same Message-ID arrives twice with different bytes', async () => {
       expect((await run(ownerReply())).outcome).toBe('replied');
       rows['comments as c'] = [{ commentId: 'comment-1' }];

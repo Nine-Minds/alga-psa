@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildMailboxOwnerReplyMetadata, mailboxOwnerReplyAuthorName, mailboxOwnerReplyRecipients, readMailboxOwnerReply } from '../mailboxOwnerReply';
+import { buildMailboxOwnerReplyMetadata, mailboxOwnerReplyAuthorName, mailboxOwnerReplyReachedAddresses, mailboxOwnerReplyRecipients, readMailboxOwnerReply } from '../mailboxOwnerReply';
 
 describe('mailboxOwnerReply metadata', () => {
   it('lists the mailbox and every To/Cc address once, normalized', () => {
@@ -8,6 +8,23 @@ describe('mailboxOwnerReply metadata', () => {
       to: [{ email: 'Client@Example.com' }, { email: '' }],
       cc: [{ email: 'client@example.com' }, { email: 'copied@example.net' }],
     })).toEqual({ alreadyDelivered: ['support@example.com', 'client@example.com', 'copied@example.net'] });
+  });
+
+  it("keeps a contact's other addresses apart from the ones the email was sent to", () => {
+    const from = { email: 'support@example.com' };
+    const mailboxOwnerReply = buildMailboxOwnerReplyMetadata(
+      { from, to: [{ email: 'second@example.org' }] },
+      ['First@example.org', 'second@example.org'],
+    );
+    expect(mailboxOwnerReply).toEqual({
+      alreadyDelivered: ['support@example.com', 'second@example.org'],
+      sameContactAddresses: ['first@example.org'],
+    });
+    const metadata = { email: { fromAddress: from.email }, mailboxOwnerReply };
+    expect(mailboxOwnerReplyRecipients(metadata)).toEqual(['second@example.org']);
+    expect(mailboxOwnerReplyReachedAddresses(readMailboxOwnerReply(metadata)))
+      .toEqual(['support@example.com', 'second@example.org', 'first@example.org']);
+    expect(mailboxOwnerReplyReachedAddresses(null)).toEqual([]);
   });
 
   it('reads back only a real marker', () => {

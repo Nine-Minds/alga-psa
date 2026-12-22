@@ -104,8 +104,9 @@ Other IMAP servers offer no such proof, so their messages stay skipped.
 
 What happens to the ticket:
 
-- People who were in To or Cc of the original email are not mailed again. Other
-  contacts, watchers and assigned staff get the normal new-comment email.
+- People who were in To or Cc of the original email are not mailed again, also
+  not at another address of the same contact. Other contacts, watchers and
+  assigned staff get the normal new-comment email.
 - If nobody in To or Cc is on the client side of the ticket (its contact,
   another contact of its client, a watcher, or someone copied on a comment), the
   reply is stored as an internal note. The client is not mailed and cannot see

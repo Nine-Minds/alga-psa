@@ -344,6 +344,17 @@ describe('a comment paired with a status change sends the customer one email', (
       expect(recipients()).toEqual(['absent@example.com']);
     });
 
+    it('does not mail contacts at the primary address when the reply went to their other one', async () => {
+      state.commentRow!.comment_metadata = {
+        mailboxOwnerReply: {
+          alreadyDelivered: ['tech@example.com', 'requester.second@example.org', 'copied.second@example.org'],
+          sameContactAddresses: ['requester@example.com', 'copied@example.com'],
+        },
+      };
+      await recordedReply();
+      expect(recipients()).toEqual(['absent@example.com']);
+    });
+
     it('still mails the ticket contact when the reply went to somebody else', async () => {
       state.commentRow!.comment_metadata = { mailboxOwnerReply: { alreadyDelivered: ['tech@example.com', 'copied@example.com'] } };
       await recordedReply();

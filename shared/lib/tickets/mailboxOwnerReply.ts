@@ -8,26 +8,43 @@ import { normalizeEmailAddress } from '../email/addressUtils';
 export interface MailboxOwnerReplyMetadata {
   /** Lower-cased addresses the original email reached; the comment email skips them. */
   alreadyDelivered: string[];
+  /**
+   * The other addresses of the contacts among them. The comment email skips these too: a ticket
+   * mails a contact at the primary address, whichever one the reply was sent to.
+   */
+  sameContactAddresses?: string[];
 }
 
 /** The mailbox itself is listed too: it holds the sent copy, and mailing it would loop back in. */
 export function buildMailboxOwnerReplyMetadata(
-  emailData: Pick<EmailMessageDetails, 'from' | 'to' | 'cc'>
+  emailData: Pick<EmailMessageDetails, 'from' | 'to' | 'cc'>,
+  recipientContactAddresses: string[] = []
 ): MailboxOwnerReplyMetadata {
-  const addresses = [emailData.from, ...(emailData.to ?? []), ...(emailData.cc ?? [])]
-    .map((entry) => normalizeEmailAddress(entry?.email))
-    .filter((email): email is string => Boolean(email));
-  return { alreadyDelivered: Array.from(new Set(addresses)) };
+  const normalize = (emails: Array<string | undefined>) => Array.from(new Set(
+    emails.map((email) => normalizeEmailAddress(email)).filter((email): email is string => Boolean(email))
+  ));
+  const alreadyDelivered = normalize(
+    [emailData.from, ...(emailData.to ?? []), ...(emailData.cc ?? [])].map((entry) => entry?.email)
+  );
+  const sameContactAddresses = normalize(recipientContactAddresses).filter((email) => !alreadyDelivered.includes(email));
+  return { alreadyDelivered, ...(sameContactAddresses.length ? { sameContactAddresses } : {}) };
 }
 
 export function readMailboxOwnerReply(metadata: unknown): MailboxOwnerReplyMetadata | null {
-  const raw = (metadata as { mailboxOwnerReply?: { alreadyDelivered?: unknown } } | null | undefined)?.mailboxOwnerReply;
+  const raw = (metadata as { mailboxOwnerReply?: Record<keyof MailboxOwnerReplyMetadata, unknown> } | null | undefined)?.mailboxOwnerReply;
   if (!raw || typeof raw !== 'object') return null;
+  const strings = (value: unknown) =>
+    Array.isArray(value) ? value.filter((email): email is string => typeof email === 'string') : [];
+  const sameContactAddresses = strings(raw.sameContactAddresses);
   return {
-    alreadyDelivered: Array.isArray(raw.alreadyDelivered)
-      ? raw.alreadyDelivered.filter((email): email is string => typeof email === 'string')
-      : [],
+    alreadyDelivered: strings(raw.alreadyDelivered),
+    ...(sameContactAddresses.length ? { sameContactAddresses } : {}),
   };
+}
+
+/** Every address the comment email must skip because its owner already has the reply. */
+export function mailboxOwnerReplyReachedAddresses(reply: MailboxOwnerReplyMetadata | null): string[] {
+  return reply ? [...reply.alreadyDelivered, ...(reply.sameContactAddresses ?? [])] : [];
 }
 
 /** Who the owner's reply was addressed to: everyone it reached except the mailbox that sent it. */

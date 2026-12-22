@@ -77,7 +77,7 @@ import {
   resolveInternalWatcherEmails,
 } from './watcherRecipients';
 import { readCommentClosesTicket, readCommentEmailRecipients } from '@shared/lib/tickets/commentEmailRecipients';
-import { readMailboxOwnerReply, type MailboxOwnerReplyMetadata } from '@shared/lib/tickets/mailboxOwnerReply';
+import { mailboxOwnerReplyReachedAddresses, readMailboxOwnerReply, type MailboxOwnerReplyMetadata } from '@shared/lib/tickets/mailboxOwnerReply';
 import {
   NOTIFICATION_AUDIENCE_TOKEN_KEY,
   TICKET_FACTS_AUDIENCE,
@@ -3433,7 +3433,7 @@ async function handleTicketCommentAdded(event: TicketCommentAddedEvent): Promise
       : {};
 
     // A reply the mailbox owner sent from their mail client already reached these people as an email.
-    const sentEmails = new Set<string>((mailboxOwnerReply?.alreadyDelivered ?? []).map(normalizeRecipientEmail));
+    const sentEmails = new Set<string>(mailboxOwnerReplyReachedAddresses(mailboxOwnerReply).map(normalizeRecipientEmail));
     // Unlike `sentEmails`, only addresses a message really went out to (or was queued for).
     const reachedEmails = new Set<string>();
     const sendIfUnique = async (

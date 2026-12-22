@@ -11,6 +11,7 @@ import type { InboundEmailExecutionOptions } from '../../workflow/actions/emailW
 import { createHash, randomUUID } from 'node:crypto';
 import { ticketStatusClockPatch } from '../../lib/ticketStatusClock';
 import { extractEmailDomain, normalizeEmailAddress } from '../../lib/email/addressUtils';
+import { contactEmailMatch } from '../../lib/email/contactEmailMatch';
 import { analyzeForwardedSender, isForwardedSenderResolutionEnabled } from '../../lib/email/forwardedMessage';
 import {
   detectAutomatedInboundMessage,
@@ -782,6 +783,23 @@ async function findOwnSideAddresses(tenantId: string, addresses: string[]): Prom
   });
 }
 
+/** Every address, primary and additional, of the contacts that own one of the given addresses. */
+async function findAddressesOfSameContacts(tenantId: string, addresses: string[]): Promise<string[]> {
+  if (addresses.length === 0) return [];
+  return withTenantAdminTransaction(tenantId, async (trx: any, db: any) => {
+    const contacts = await db.table('contacts')
+      .select('contacts.contact_name_id', 'contacts.email')
+      .where(function (this: any) {
+        for (const address of addresses) this.orWhere(contactEmailMatch(db, trx, address));
+      });
+    if (contacts.length === 0) return [];
+    const additional = await db.table('contact_additional_email_addresses')
+      .select('normalized_email_address as email')
+      .whereIn('contact_name_id', contacts.map((contact: any) => contact.contact_name_id));
+    return [...contacts, ...additional].map((row: any) => row.email).filter(Boolean);
+  });
+}
+
 async function findExistingEmailTicket(params: {
   tenantId: string;
   providerId: string;
@@ -1430,6 +1448,15 @@ export async function processInboundEmailInApp(
     return matched?.user_id && (await isActiveUser(tenantId, matched.user_id)) ? matched : null;
   };
 
+  /** To and Cc of the owner's reply, without the mailbox itself. */
+  const ownerReplyRecipients = isOwnerReply
+    ? Array.from(new Set(
+        [...(emailData.to ?? []), ...(emailData.cc ?? [])]
+          .map((recipient) => normalizeEmailAddress(recipient.email))
+          .filter((email): email is string => Boolean(email) && email !== senderEmail)
+      ))
+    : [];
+
   /**
    * Whether the owner's reply was addressed to anyone on the client side of the ticket: its
    * contact, a contact of its client, a watcher or a one-off recipient. If not, recording the reply
@@ -1441,16 +1468,11 @@ export async function processInboundEmailInApp(
     policyContext: InboundReplyReopenPolicyContext | null,
     oneOffRecipients: Set<string>
   ): Promise<boolean> => {
-    const addresses = Array.from(new Set(
-      [...(emailData.to ?? []), ...(emailData.cc ?? [])]
-        .map((recipient) => normalizeEmailAddress(recipient.email))
-        .filter((email): email is string => Boolean(email) && email !== senderEmail)
-    ));
-    if (!policyContext || addresses.length === 0) return false;
+    if (!policyContext || ownerReplyRecipients.length === 0) return false;
 
-    const ownSide = await findOwnSideAddresses(tenantId, addresses);
+    const ownSide = await findOwnSideAddresses(tenantId, ownerReplyRecipients);
     const watchers = getActiveWatchListEmails(policyContext.attributes);
-    for (const address of addresses) {
+    for (const address of ownerReplyRecipients) {
       if (ownSide.has(address)) continue;
       if (watchers.includes(address) || oneOffRecipients.has(address)) return true;
       const contact = await findContactByEmail(address, tenantId, { ticketId });
@@ -2042,6 +2064,9 @@ export async function processInboundEmailInApp(
       }
       replyParentCommentId = retarget.parentCommentId;
     }
+    const mailboxOwnerReply = isOwnerReply
+      ? buildMailboxOwnerReplyMetadata(emailData, await findAddressesOfSameContacts(tenantId, ownerReplyRecipients))
+      : null;
     const commentId = await createCommentFromEmail(
       {
         ticket_id: params.ticketId,
@@ -2068,7 +2093,7 @@ export async function processInboundEmailInApp(
             warnings: parsedEmail?.warnings,
           },
           inboundReopenDecision: decisionMetadata,
-          ...(isOwnerReply ? { mailboxOwnerReply: buildMailboxOwnerReplyMetadata(emailData) } : {}),
+          ...(mailboxOwnerReply ? { mailboxOwnerReply } : {}),
         },
         inboundReplyEvent: {
           messageId: normalizeRfc822MessageId(emailData.id) ?? emailData.id,
