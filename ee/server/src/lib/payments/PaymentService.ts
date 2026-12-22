@@ -528,14 +528,25 @@ export class PaymentService {
   async reconcileCheckoutBeforeCreditRecovery(invoiceId: string): Promise<void> {
     const links = await this.tenantTable<IInvoicePaymentLink>('invoice_payment_links')
       .where({ invoice_id: invoiceId, provider_type: 'stripe' })
-      .whereIn('status', ['active', 'expire_pending']);
+      .where((query) => query
+        .whereIn('status', ['active', 'expire_pending'])
+        .orWhere((legacy) => legacy.where({ status: 'cancelled' })
+          .whereRaw("metadata->>'replaced' = 'true'")));
 
-    for (const link of links) await this.reconcileCheckoutExpiration(link);
+    let unresolvedLegacyCheckout = false;
+    for (const link of links) {
+      const reconciled = await this.reconcileCheckoutExpiration(link);
+      if (link.status === 'cancelled' && !reconciled) unresolvedLegacyCheckout = true;
+    }
     await this.recoverCompletedCheckoutReferences(invoiceId);
 
     // Recover lost creation responses by their original reservation after its
     // provider expiry. A newly discovered session is verified by the recovery call.
     await this.recoverExpiredCheckoutCreations(invoiceId);
+
+    // A concurrent marker change can remove a legacy row from the outstanding
+    // query. Retry credit recovery if this attempt could not confirm its outcome.
+    if (unresolvedLegacyCheckout) throw new Error('Legacy replaced Checkout outcome is still uncertain');
   }
 
   /** A crashed Checkout creator can be reconciled after its fixed provider expiry. */
@@ -1557,6 +1568,7 @@ export class PaymentService {
 
   private checkoutLinkSnapshot(link: IInvoicePaymentLink) {
     return this.checkoutLinkRow(link).where({ status: link.status })
+      .whereRaw("metadata->'replaced' IS NOT DISTINCT FROM ?::jsonb", [JSON.stringify(link.metadata?.replaced) ?? null])
       .whereRaw("metadata->>'expire_state' IS NOT DISTINCT FROM ?", [link.metadata?.expire_state ?? null])
       .whereRaw("metadata->>'payment_intent' IS NOT DISTINCT FROM ?", [link.metadata?.payment_intent ?? null]);
   }

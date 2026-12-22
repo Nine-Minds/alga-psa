@@ -15,6 +15,7 @@ import { featureFlags } from '@alga-psa/core/server';
 import { destroyAdminConnection, destroyTenantConnection, type AlgapayPreferencesJson } from '@alga-psa/db';
 import { getJobProgressAction } from '@alga-psa/jobs/actions/job-actions/getJobProgressAction';
 import JobStepHistory from '@alga-psa/jobs/components/monitoring/JobStepHistory';
+import type { PaymentDetails } from '@alga-psa/types';
 
 const testRuntime = vi.hoisted(() => ({
   tenant: '',
@@ -32,6 +33,26 @@ const testRuntime = vi.hoisted(() => ({
   pdfGeneratedFor: [] as string[],
   useRealJobService: false,
   recipientLocaleByEmail: new Map<string, string>(),
+}));
+
+const stripe = vi.hoisted(() => ({
+  lookup: vi.fn<(id: string) => Promise<PaymentDetails | null>>(),
+}));
+
+vi.mock('@enterprise/lib/payments', async () => ({
+  PaymentService: (await import('../../../../ee/server/src/lib/payments/PaymentService')).PaymentService,
+}));
+
+vi.mock('../../../../ee/server/src/lib/payments/StripePaymentProvider', () => ({
+  createStripePaymentProvider: () => ({
+    providerType: 'stripe',
+    getPaymentLinkStatus: stripe.lookup,
+  }),
+}));
+
+vi.mock('@alga-psa/event-bus/publishers', async (importOriginal) => ({
+  ...await importOriginal<typeof import('@alga-psa/event-bus/publishers')>(),
+  publishWorkflowEvent: vi.fn(async () => undefined),
 }));
 
 vi.mock('@alga-psa/auth', () => ({
@@ -379,6 +400,7 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
       secrets: secrets.store,
       config: CONFIG,
       registry,
+      recoverInvoiceCredit: (tenant, now) => recoverAlgaPayInvoiceCredit(db, tenant, now),
       clock: () => host.clock.now(),
       rng: () => 0.5,
       clientFactory: makeClientFactory(),
@@ -525,14 +547,16 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
     }
   }, 60_000);
 
-  it.each(['deliver', 'bank pending', 'delivery failure'])(
+  it.each(['deliver', 'bank pending', 'delivery failure', 'legacy unpaid', 'legacy partial payment', 'legacy full payment'])(
     'T022 clears the original email hold after credit recovery (%s)', async (scenario) => {
     const tenant = await createTenant(db, 'T022 Local Reminder');
     const userId = await seedTenantUser(tenant);
     testRuntime.tenant = tenant;
     testRuntime.userId = userId;
     await seedLocalSmtpSender(tenant);
-    const { connectionId } = await connectTenant(tenant, { card: true });
+    const { connectionId, remoteConnectionId } = await connectTenant(tenant, { card: true });
+    const legacy = scenario.startsWith('legacy');
+    const paid = scenario === 'legacy full payment' ? 50_000 : scenario === 'legacy partial payment' ? 15_000 : 0;
     const { invoiceId, clientId, invoiceNumber } = await seedDraftInvoice(tenant, {
       billingEmail: 'credit-reminder@example.test',
       totalAmount: 50_000,
@@ -641,6 +665,101 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
       detail_id: delay.detail_id, status: 'pending', metadata: delay.metadata,
     })]);
     expect((await getMonitoredHistory()).html).toContain(delayText);
+
+    if (legacy) {
+      vi.stubEnv('EDITION', 'enterprise');
+      try {
+        const migration = await import('../../../../ee/server/migrations/20251124120000_create_payment_provider_tables.cjs');
+        await migration.up(db);
+        const { PaymentService } = await import('../../../../ee/server/src/lib/payments/PaymentService');
+        await db('payment_provider_configs').insert({ tenant, provider_type: 'stripe', is_enabled: true });
+        const sessionId = `cs_${randomUUID()}`;
+        const intentId = `pi_${randomUUID()}`;
+        const linkId = randomUUID();
+        const link = () => db('invoice_payment_links').where({ tenant, link_id: linkId }).first();
+        await db('invoice_payment_links').insert({
+          tenant, link_id: linkId, invoice_id: invoiceId, provider_type: 'stripe',
+          external_link_id: sessionId, url: 'https://checkout.stripe.com/t022-delivery',
+          status: 'cancelled', amount: paid || 50_000, currency: 'USD', metadata: { replaced: true },
+        });
+        const engine = makeEngine();
+        const syncDue = async () => {
+          host.clock.advance(60_001);
+          await engine.runTenantSync(tenant);
+        };
+        const requests = async () => (
+          await stateView<Array<PaymentRequest & { connection_id: string }>>('payment-requests')
+        ).filter((request) => request.connection_id === remoteConnectionId);
+        const checkoutMetadata = { tenant_id: tenant, invoice_id: invoiceId, payment_link_id: linkId };
+        stripe.lookup.mockReset().mockResolvedValue({
+          paymentId: sessionId, amount: paid || 50_000, currency: 'USD', status: 'pending', createdAt: host.clock.now(),
+          checkout: { sessionId, status: 'open', paymentStatus: 'unpaid', metadata: checkoutMetadata },
+        });
+        const expectDelayed = async () => {
+          await expect(InvoiceEmailHandler.handle('pg-t022-batch', job)).rejects.toThrow(delayText);
+          expect(await delayedDetail()).toEqual([expect.objectContaining({
+            detail_id: delay.detail_id, status: 'pending', metadata: delay.metadata,
+          })]);
+          expect(testRuntime.sentEmails.map((email) => email.entityId)).toEqual([unrelated.invoiceId]);
+          expect(await requests()).toEqual([]);
+          expect(await db('credit_allocations').where({ tenant, invoice_id: invoiceId })).toEqual([]);
+        };
+        await syncDue();
+        await expectDelayed();
+        stripe.lookup.mockResolvedValue({
+          paymentId: paid ? intentId : sessionId, amount: paid || 50_000,
+          currency: 'USD', status: paid ? 'succeeded' : 'cancelled', createdAt: host.clock.now(),
+          checkout: {
+            sessionId, status: paid ? 'complete' : 'expired', paymentStatus: paid ? 'paid' : 'unpaid',
+            ...(paid ? { intentStatus: 'succeeded' } : {}), metadata: checkoutMetadata,
+          },
+        });
+        await syncDue();
+        if (paid) {
+          expect(await link()).toMatchObject({
+            status: 'completed', metadata: { expire_state: 'confirmed', payment_intent: intentId },
+          });
+          await expectDelayed();
+          const paymentService = await PaymentService.create(tenant);
+          expect(await paymentService.processWebhookEvent({
+            eventId: `evt_${intentId}`, eventType: 'checkout.session.completed', provider: 'stripe',
+            payload: {}, invoiceId, externalLinkId: sessionId, paymentIntentId: intentId,
+            amount: paid, currency: 'USD', status: 'succeeded',
+          })).toMatchObject({ paymentRecorded: true });
+          await syncDue();
+        } else {
+          expect(await link()).toMatchObject({ status: 'expired', external_link_id: sessionId });
+        }
+        await syncDue();
+        await InvoiceEmailHandler.handle('pg-t022-batch', job);
+        await InvoiceEmailHandler.handle('pg-t022-batch', job);
+        const balance = paid === 50_000 ? 0 : 45_000 - paid;
+        expect(await requests()).toEqual(balance ? [expect.objectContaining({ amount: balance })] : []);
+        expect(testRuntime.sentEmails.map((email) => email.entityId)).toEqual([unrelated.invoiceId, invoiceId]);
+        expect(await delayedDetail()).toEqual([expect.objectContaining({
+          detail_id: delay.detail_id, status: 'completed',
+        })]);
+        expect((await delayedDetail().first()).metadata).not.toHaveProperty('deliveryDelayReason');
+        const { html, text } = testRuntime.sentEmails[1].templateProcessor ?? testRuntime.sentEmails[1];
+        if (balance) {
+          for (const body of [html, text]) {
+            expect(body).toContain(`$${(balance / 100).toFixed(2)}`);
+            expect(body).not.toContain('$500.00');
+          }
+        } else {
+          expect(await db('invoices').where({ tenant, invoice_id: invoiceId }).first())
+            .toMatchObject({ status: 'paid' });
+          // Settled invoices show the paid receipt amount without a collection link.
+          expect(html).toContain('$500.00');
+          expect(text).toContain('$500.00');
+          expect(html).not.toContain('Pay invoice');
+          expect(text).not.toContain('Pay invoice');
+        }
+      } finally {
+        vi.unstubAllEnvs();
+      }
+      return;
+    }
 
     // The action has already read the $500 invoice by the time the worker
     // commits recovery. The email must use the committed balance anyway.
