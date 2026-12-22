@@ -4,6 +4,7 @@
  */
 
 import { lockTenantBilling } from '@alga-psa/shared/billingClients/billingMutationLock';
+import { INVOICE_COPY_RECIPIENTS_TABLE } from '@alga-psa/shared/billingClients/invoiceCopyRecipients';
 import { assertPaymentTermAssignment, InvalidPaymentTermError } from '@alga-psa/shared/billingClients/paymentTermValidation';
 import {
   CLIENT_BILLING_COLUMNS,
@@ -609,6 +610,7 @@ export class ClientService extends BaseService<IClient> {
     await this.deleteFromTenantTableIfExists(trx, tenant, 'client_tax_settings', { client_id: clientId });
     await this.deleteFromTenantTableIfExists(trx, tenant, 'client_tax_rates', { client_id: clientId });
     await this.deleteFromTenantTableIfExists(trx, tenant, 'client_locations', { client_id: clientId });
+    await this.deleteFromTenantTableIfExists(trx, tenant, INVOICE_COPY_RECIPIENTS_TABLE, { client_id: clientId });
     await this.deleteFromTenantTableIfExists(trx, tenant, 'client_billing_profiles', { client_id: clientId });
     await this.deleteFromTenantTableIfExists(trx, tenant, 'client_payment_customers', { client_id: clientId });
     await this.deleteFromTenantTableIfExists(trx, tenant, 'tag_mappings', {

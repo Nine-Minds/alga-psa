@@ -2,6 +2,7 @@ import type { Knex } from 'knex';
 import { countLiveCoManagedSeatArrangementsForClient, countLiveCoManagedWorkspacesForClient } from '@alga-psa/core/config/deletion';
 import { tenantDb, admitOperationalWrite } from '@alga-psa/db';
 import { ensureClientDefaultBillingProfile } from '@alga-psa/shared/billingClients/billingProfiles';
+import { moveInvoiceCopyRecipientsForClientMerge } from '@alga-psa/shared/billingClients/invoiceCopyRecipients';
 import { lockTenantBilling } from '@alga-psa/shared/billingClients/billingMutationLock';
 import { checkOut } from '@alga-psa/shared/models/assetCheckoutModel';
 import {
@@ -1255,6 +1256,12 @@ export async function executeClientMerge(
       .merge(['is_manager', 'can_view_profile_tickets']);
   }
   counts['profile contact'] = assignments.length;
+
+  counts['invoice copy recipient'] = await moveInvoiceCopyRecipientsForClientMerge(trx, tenant, {
+    sourceClientId: source.clientId,
+    targetClientId: target.clientId,
+    movedProfileIds,
+  });
 
   // --- 8. Portal billing-segment grants ----------------------------------
   counts['portal grant'] = await pinPortalGrants(
