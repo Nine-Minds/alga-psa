@@ -33,7 +33,13 @@ import {
   paymentTermsLabels,
   paymentTermsOptions,
 } from '@alga-psa/shared/billingClients/paymentPreferenceOptions';
+import {
+  getInvoiceCopyRecipients,
+  saveInvoiceCopyRecipients,
+  type InvoiceCopyRecipientsState,
+} from '../../actions/invoiceCopyRecipientActions';
 import BillingProfileContacts from './BillingProfileContacts';
+import InvoiceCopyRecipientsField, { toCopyRecipientInputs } from './InvoiceCopyRecipientsField';
 
 /**
  * A billing profile's own bill-to identity, tax, PO, and delivery settings
@@ -82,13 +88,15 @@ export function ClientBillingProfileSettings({
   });
   const [cardOnFile, setCardOnFile] = useState<ClientBillingProfileCardOnFile | null>(null);
   const [legacyPaymentTerms, setLegacyPaymentTerms] = useState<string | null>(null);
+  const [copyRecipients, setCopyRecipients] = useState<InvoiceCopyRecipientsState | null>(null);
 
   const load = useCallback(async () => {
     setIsLoading(true);
     try {
-      const [result, card] = await Promise.all([
+      const [result, card, copies] = await Promise.all([
         getClientBillingProfileSettings({ clientId, billingProfileId }),
         getClientBillingProfileCardOnFile({ clientId, billingProfileId }),
+        getInvoiceCopyRecipients({ clientId, billingProfileId }),
       ]);
       if (isReturnedActionError(result)) {
         toast.error(getErrorMessage(result));
@@ -113,6 +121,12 @@ export function ClientBillingProfileSettings({
       setEffective(result.effective as unknown as Record<string, unknown>);
       setClientValues(result.clientValues);
       setCardOnFile(isReturnedActionError(card) ? null : card);
+      if (isReturnedActionError(copies)) {
+        toast.error(getErrorMessage(copies));
+        setCopyRecipients(null);
+      } else {
+        setCopyRecipients(copies);
+      }
     } finally {
       setIsLoading(false);
     }
@@ -125,9 +139,25 @@ export function ClientBillingProfileSettings({
   const set = (field: string, value: string | boolean | null) =>
     setDraft((prev) => ({ ...prev, [field]: value }));
 
+  const noCopies = Boolean(draft.no_invoice_copies);
+
   const save = async () => {
     setIsSaving(true);
     try {
+      // First, because the server can refuse it: nothing else is saved when it does.
+      if (copyRecipients) {
+        const saved = await saveInvoiceCopyRecipients({
+          clientId,
+          billingProfileId,
+          recipients: noCopies ? [] : toCopyRecipientInputs(copyRecipients.recipients),
+          noCopies,
+        });
+        if (isReturnedActionError(saved)) {
+          toast.error(getErrorMessage(saved));
+          return;
+        }
+      }
+
       // Blank strings are sent as null, not as "": clearing a field must mean
       // "go back to inheriting", not "override with empty".
       const settings: ClientBillingProfileSettingsInput = Object.fromEntries(
@@ -334,6 +364,40 @@ export function ClientBillingProfileSettings({
           }),
         )}
       </div>
+
+      {copyRecipients && (
+        <div className="space-y-3">
+          {!noCopies && (
+            <InvoiceCopyRecipientsField
+              id={`profile-invoice-copies-${billingProfileId}`}
+              clientId={clientId}
+              recipients={copyRecipients.recipients}
+              candidates={copyRecipients.candidates}
+              onChange={(recipients) => setCopyRecipients({ ...copyRecipients, recipients })}
+              emptyHint={t('clientBillingProfileSettings.usingClientCopyList', {
+                defaultValue: "Using the client's list. Add someone here to use a separate list for this profile.",
+              })}
+            />
+          )}
+          <div className="flex items-start gap-2">
+            <Switch
+              id="profile-no-invoice-copies"
+              checked={noCopies}
+              onCheckedChange={(checked) => set('no_invoice_copies', checked)}
+            />
+            <div>
+              <Label htmlFor="profile-no-invoice-copies">
+                {t('clientBillingProfileSettings.noInvoiceCopies', { defaultValue: 'Do not send copies for this profile' })}
+              </Label>
+              <p className="text-xs text-gray-500">
+                {t('clientBillingProfileSettings.noInvoiceCopiesHint', {
+                  defaultValue: 'Invoices on this profile go only to their main recipient. Saving clears the list for this profile.',
+                })}
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
 
       <div>
         <Label>

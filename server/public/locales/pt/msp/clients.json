@@ -1959,7 +1959,35 @@
     "cardExpiry": ", expira em {{month}}/{{year}}",
     "legacyPaymentTerms": "«{{value}}» não é uma condição de pagamento reconhecida e nunca foi aplicada. Será removida ao guardar.",
     "cardOnFile": "{{type}} com final {{last4}}{{expiry}}",
-    "tenantDefaultValue": "Padrão do inquilino: {{value}}"
+    "tenantDefaultValue": "Padrão do inquilino: {{value}}",
+    "usingClientCopyList": "A lista do cliente está em uso. Adicione alguém aqui para usar uma lista separada para este perfil.",
+    "noInvoiceCopies": "Não enviar cópias para este perfil",
+    "noInvoiceCopiesHint": "As faturas deste perfil vão apenas para o destinatário principal. Salvar esvazia a lista deste perfil."
+  },
+  "invoiceCopyRecipients": {
+    "label": "Enviar faturas também para",
+    "help": "Estas pessoas recebem uma cópia de cada e-mail de fatura e de cada recibo de pagamento. A fatura continua endereçada ao contato de cobrança.",
+    "remove": "Remover {{name}}",
+    "contact": "Contato",
+    "selectContact": "Selecione um contato",
+    "primaryEmail": "E-mail principal: {{email}}",
+    "noPrimaryEmail": "E-mail principal (nenhum ainda)",
+    "name": "Nome (opcional)",
+    "email": "E-mail",
+    "add": "Adicionar à lista",
+    "addContact": "Adicionar contato",
+    "addAddress": "Adicionar endereço",
+    "full": "A lista está cheia: ela comporta {{limit}} pessoas.",
+    "duplicate": "{{email}} já está na lista.",
+    "invalidEmail": "Insira um endereço de e-mail válido.",
+    "chooseContact": "Escolha um contato.",
+    "skipped": {
+      "inactiveContact": "Não enviado: o contato está inativo",
+      "addressRemoved": "Não enviado: o contato não tem mais este endereço",
+      "contactNotOnClient": "Não enviado: o contato não pertence mais a este cliente",
+      "duplicate": "Não enviado duas vezes: este endereço já está na lista",
+      "invalidEmail": "Não enviado: nenhum endereço de e-mail válido"
+    }
   },
   "clientPrepaidBalanceAlertSettings": {
     "title": "Alertas de saldo pré-pago",
@@ -2135,6 +2163,15 @@
     "profileContacts": {
       "duplicateManager": "Um perfil de faturamento só pode ter um responsável.",
       "notThisClient": "Um dos contatos selecionados não pertence ao cliente deste perfil de faturamento."
+    },
+    "invoiceCopyRecipients": {
+      "limit": "Uma lista pode ter no máximo {{limit}} pessoas.",
+      "invalidRecipient": "Cada destinatário precisa de um contato ou de um endereço de e-mail.",
+      "invalidEmail": "\"{{email}}\" não é um endereço de e-mail válido.",
+      "contactNotOnClient": "Um dos contatos selecionados não pertence a este cliente. Atualize a página e tente novamente.",
+      "addressNotOnContact": "\"{{email}}\" não é mais um dos endereços de e-mail de {{name}}. Atualize a página e tente novamente.",
+      "duplicate": "\"{{email}}\" já está na lista.",
+      "noCopiesWithRecipients": "Não é possível desativar as cópias enquanto houver pessoas na lista."
     }
   },
   "clientDefaultTimeEntryServiceSettings": {

@@ -43,6 +43,10 @@ import {
 } from '@alga-psa/shared/billingClients/invoiceCopyRecipients';
 import { executeClientMerge } from '../../../../packages/clients/src/lib/clientMergeEngine';
 import { deleteClient } from '../../../../packages/clients/src/actions/clientActions';
+import {
+  getInvoiceCopyRecipients,
+  saveInvoiceCopyRecipients,
+} from '../../../../packages/clients/src/actions/invoiceCopyRecipientActions';
 import { deleteClientBillingProfile } from '../../../../packages/clients/src/actions/clientBillingProfileActions';
 
 const HOOK_TIMEOUT = 300_000;
@@ -217,6 +221,37 @@ describe('what a save refuses', () => {
     await expect(table(INVOICE_COPY_RECIPIENTS_TABLE).insert({
       tenant: state.tenant, client_id: clientId,
     })).rejects.toMatchObject({ code: '23514' });
+  });
+});
+
+describe('the settings actions', () => {
+  it('saves a list, reads it back with the contacts to choose from, and explains a refusal', async () => {
+    const chosen = mail('settings');
+    const contact = await insertContact(clientId, 'Sam', [chosen]);
+    const saved = await saveInvoiceCopyRecipients({
+      clientId, recipients: [{ contact_name_id: contact.id, contact_email_address: chosen }],
+    });
+    expect(saved).toMatchObject([{ kind: 'contact', name: 'Sam', email: chosen, status: 'send' }]);
+    expect(await getInvoiceCopyRecipients({ clientId })).toMatchObject({
+      recipients: [{ contactNameId: contact.id, contactEmailAddress: chosen }],
+      candidates: [{ contact_name_id: contact.id, additional_email_addresses: [{ email_address: chosen, canonical_type: 'billing' }] }],
+    });
+    expect(await saveInvoiceCopyRecipients({ clientId, recipients: [{ email: 'nope' }] })).toMatchObject({
+      messageKey: 'msp/clients:errors.invoiceCopyRecipients.invalidEmail', messageParams: { email: 'nope' },
+    });
+  });
+
+  it('needs client read to see the list and client update to change it', async () => {
+    const { hasPermission } = await import('@alga-psa/auth');
+    vi.mocked(hasPermission).mockImplementation(async (_user: any, _resource: any, action: any) => action !== 'update');
+    try {
+      expect(await saveInvoiceCopyRecipients({ clientId, recipients: [{ email: 'a@example.com' }] })).toHaveProperty('permissionError');
+      vi.mocked(hasPermission).mockResolvedValue(false);
+      expect(await getInvoiceCopyRecipients({ clientId })).toHaveProperty('permissionError');
+    } finally {
+      vi.mocked(hasPermission).mockResolvedValue(true);
+    }
+    expect(await cc()).toEqual([]);
   });
 });
 

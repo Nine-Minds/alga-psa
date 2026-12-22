@@ -1986,7 +1986,35 @@
     "cardExpiry": ", gültig bis {{month}}/{{year}}",
     "legacyPaymentTerms": "„{{value}}“ ist keine anerkannte Zahlungsbedingung und wurde nie angewendet. Beim Speichern wird sie gelöscht.",
     "cardOnFile": "{{type}} mit Endziffern {{last4}}{{expiry}}",
-    "tenantDefaultValue": "Mandantenstandard: {{value}}"
+    "tenantDefaultValue": "Mandantenstandard: {{value}}",
+    "usingClientCopyList": "Es gilt die Liste des Kunden. Fügen Sie hier jemanden hinzu, um für dieses Profil eine eigene Liste zu verwenden.",
+    "noInvoiceCopies": "Für dieses Profil keine Kopien senden",
+    "noInvoiceCopiesHint": "Rechnungen dieses Profils gehen nur an den Hauptempfänger. Beim Speichern wird die Liste dieses Profils geleert."
+  },
+  "invoiceCopyRecipients": {
+    "label": "Rechnungen auch senden an",
+    "help": "Diese Personen erhalten eine Kopie jeder Rechnungs-E-Mail und jeder Zahlungsbestätigung. Die Rechnung ist weiterhin an den Rechnungskontakt gerichtet.",
+    "remove": "{{name}} entfernen",
+    "contact": "Kontakt",
+    "selectContact": "Kontakt auswählen",
+    "primaryEmail": "Primäre E-Mail: {{email}}",
+    "noPrimaryEmail": "Primäre E-Mail (noch keine)",
+    "name": "Name (nicht erforderlich)",
+    "email": "E-Mail",
+    "add": "Zur Liste hinzufügen",
+    "addContact": "Kontakt hinzufügen",
+    "addAddress": "Adresse hinzufügen",
+    "full": "Die Liste ist voll: Sie kann {{limit}} Personen enthalten.",
+    "duplicate": "{{email}} ist bereits in der Liste.",
+    "invalidEmail": "Geben Sie eine gültige E-Mail-Adresse ein.",
+    "chooseContact": "Wählen Sie einen Kontakt aus.",
+    "skipped": {
+      "inactiveContact": "Nicht gesendet: Der Kontakt ist inaktiv",
+      "addressRemoved": "Nicht gesendet: Der Kontakt hat diese Adresse nicht mehr",
+      "contactNotOnClient": "Nicht gesendet: Der Kontakt gehört nicht mehr zu diesem Kunden",
+      "duplicate": "Nicht doppelt gesendet: Diese Adresse ist bereits in der Liste",
+      "invalidEmail": "Nicht gesendet: keine gültige E-Mail-Adresse"
+    }
   },
   "clientPrepaidBalanceAlertSettings": {
     "title": "Prepaid-Saldo-Warnungen",
@@ -2162,6 +2190,15 @@
     "profileContacts": {
       "duplicateManager": "Ein Abrechnungsprofil kann nur eine Leitung haben.",
       "notThisClient": "Einer der ausgewählten Kontakte gehört nicht zum Kunden dieses Abrechnungsprofils."
+    },
+    "invoiceCopyRecipients": {
+      "limit": "Eine Liste kann höchstens {{limit}} Personen enthalten.",
+      "invalidRecipient": "Jeder Empfänger braucht entweder einen Kontakt oder eine E-Mail-Adresse.",
+      "invalidEmail": "„{{email}}“ ist keine gültige E-Mail-Adresse.",
+      "contactNotOnClient": "Einer der ausgewählten Kontakte gehört nicht zu diesem Kunden. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",
+      "addressNotOnContact": "„{{email}}“ gehört nicht mehr zu den E-Mail-Adressen von {{name}}. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",
+      "duplicate": "„{{email}}“ ist bereits in der Liste.",
+      "noCopiesWithRecipients": "Kopien lassen sich nicht ausschalten, solange Personen in der Liste stehen."
     }
   },
   "mergeClients": {

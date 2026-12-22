@@ -9,6 +9,8 @@ import { FileText, Settings } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { ContactPicker } from '@alga-psa/ui/components/ContactPicker';
 import QuickAddContact from '../contacts/QuickAddContact';
+import InvoiceCopyRecipientsField from './InvoiceCopyRecipientsField';
+import type { InvoiceCopyRecipientsState } from '../../actions/invoiceCopyRecipientActions';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
     paymentMethodOptions,
@@ -38,6 +40,9 @@ interface BillingConfigFormProps {
     initialTemplates?: IInvoiceTemplate[];
     initialDefaultTemplate?: IInvoiceTemplate | null;
     initialTaxRegions?: Pick<ITaxRegion, 'region_code' | 'region_name'>[];
+    /** "Also send invoices to"; not shown until the list has loaded. */
+    copyRecipients?: InvoiceCopyRecipientsState | null;
+    onCopyRecipientsChange?: (recipients: InvoiceCopyRecipientsState['recipients']) => void;
 }
 
 const BillingConfigForm: React.FC<BillingConfigFormProps> = ({
@@ -49,6 +54,8 @@ const BillingConfigForm: React.FC<BillingConfigFormProps> = ({
     initialTemplates,
     initialDefaultTemplate,
     initialTaxRegions,
+    copyRecipients,
+    onCopyRecipientsChange,
 }) => {
     const { t } = useTranslation('msp/clients');
     // Option labels live in `features/billing`, shared with tenant billing settings.
@@ -231,6 +238,22 @@ const BillingConfigForm: React.FC<BillingConfigFormProps> = ({
                         />
                     </div>
                 </div>
+                {copyRecipients && onCopyRecipientsChange && (
+                    <div className="mt-4">
+                        <InvoiceCopyRecipientsField
+                            id="client-invoice-copies"
+                            clientId={clientId}
+                            recipients={copyRecipients.recipients}
+                            // A contact added on this form a moment ago is not in the loaded candidates yet.
+                            candidates={[
+                                ...copyRecipients.candidates,
+                                ...billingContacts.filter((contact) => !contact.is_inactive
+                                    && !copyRecipients.candidates.some((known) => known.contact_name_id === contact.contact_name_id)),
+                            ]}
+                            onChange={onCopyRecipientsChange}
+                        />
+                    </div>
+                )}
             </div>
 
             <div className="space-y-2">
