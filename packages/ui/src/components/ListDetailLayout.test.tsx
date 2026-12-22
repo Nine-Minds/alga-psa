@@ -11,7 +11,7 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(),
 }));
 vi.mock('../lib/i18n/client', () => ({
-  useTranslation: () => ({ t: (key: string) => (key === 'backTo.tasks' ? 'Back to Tasks' : key) }),
+  useTranslation: () => ({ t: (key: string) => (key === 'backTo.tasks' ? 'Back to tasks' : key) }),
 }));
 
 const renderLayout = (detail: React.ReactNode | null, onBack = vi.fn()) =>
@@ -32,7 +32,7 @@ describe('ListDetailLayout', () => {
     const { container } = renderLayout(null);
     expect(screen.getByText('the list')).toBeTruthy();
     expect(container.querySelector('#demo-detail')).toBeNull();
-    expect(screen.queryByText('Back to Tasks')).toBeNull();
+    expect(screen.queryByText('Back to tasks')).toBeNull();
     expect(container.querySelector('#demo-list')!.className).not.toContain('hidden');
   });
 
@@ -49,7 +49,7 @@ describe('ListDetailLayout', () => {
   it('calls onBack when Back is clicked', () => {
     const onBack = vi.fn();
     renderLayout(<div>the detail</div>, onBack);
-    fireEvent.click(screen.getByText('Back to Tasks'));
+    fireEvent.click(screen.getByText('Back to tasks'));
     expect(onBack).toHaveBeenCalledTimes(1);
   });
 

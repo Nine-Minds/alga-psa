@@ -174,7 +174,7 @@ describe('Quotes i18n wiring contract', () => {
 
     const residualPatterns = [
       /text="Loading quote details\.\.\."/,
-      />Back to Quotes</,
+      />Back to quotes</,
       />Quote Detail</,
       />Back</,
       />Preview</,
@@ -362,7 +362,7 @@ describe('Quotes i18n wiring contract', () => {
     const residualPatterns = [
       />New Quote Layout</,
       />Edit Quote Layout</,
-      />Back to Layouts</,
+      />Back to layouts</,
       />Save Layout</,
       />Layout Details</,
       />Template Name</,
