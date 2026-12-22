@@ -1,5 +1,6 @@
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
+import { lockEntraIdentityAdvisoryInTrx } from './identityLock';
 import type { EntraSyncUser } from './types';
 
 export type EntraContactLinkGuardErrorCode =
@@ -167,40 +168,75 @@ export async function upsertEntraContactLinkActive(
   const mappingId = typeof input.mappingId === 'string' ? input.mappingId.trim() : '';
   const hasMappingId = mappingId.length > 0;
   const hasExpectedRevision = input.expectedMappingRevision !== undefined;
+  const requestedManagedTenantId =
+    typeof input.managedTenantId === 'string' ? input.managedTenantId.trim() : '';
 
-  const mappingQuery = db
-    .table('entra_client_tenant_mappings as m')
-    .where({
-      'm.client_id': clientId,
-      'm.is_active': true,
-      'm.mapping_state': 'mapped',
-      't.entra_tenant_id': input.user.entraTenantId,
-    })
-    .select({
-      mapping_id: 'm.mapping_id',
-      managed_tenant_id: 'm.managed_tenant_id',
-      client_id: 'm.client_id',
-      revision: 'm.revision',
-    });
-  db.tenantJoin(
-    mappingQuery,
-    'entra_managed_tenants as t',
-    'm.managed_tenant_id',
-    't.managed_tenant_id'
-  );
-
-  if (hasMappingId) {
-    mappingQuery.andWhere('m.mapping_id', mappingId);
+  // Canonical lock order step 1: explicitly lock entra_managed_tenants FOR UPDATE
+  // before entra_client_tenant_mappings (never rely on JOIN ... FOR UPDATE scan order).
+  const managedTenantQuery = db.table('entra_managed_tenants').where({
+    entra_tenant_id: input.user.entraTenantId,
+  });
+  if (requestedManagedTenantId) {
+    managedTenantQuery.andWhere('managed_tenant_id', requestedManagedTenantId);
   }
-  if (input.managedTenantId) {
-    mappingQuery.andWhere('m.managed_tenant_id', input.managedTenantId);
+  if (typeof managedTenantQuery.orderBy === 'function') {
+    managedTenantQuery.orderBy('managed_tenant_id', 'asc');
+  }
+  const lockedManagedTenants = (await (
+    typeof managedTenantQuery.forUpdate === 'function'
+      ? managedTenantQuery.forUpdate()
+      : managedTenantQuery
+  ).select(['managed_tenant_id', 'entra_tenant_id'])) as Array<{
+    managed_tenant_id?: string;
+  }>;
+
+  const managedTenantIds = lockedManagedTenants
+    .map((row) => (row.managed_tenant_id ? String(row.managed_tenant_id) : ''))
+    .filter(Boolean);
+
+  if (managedTenantIds.length === 0) {
+    throw new EntraContactLinkGuardError(
+      'INACTIVE_MAPPING',
+      'No active confirmed Entra mapping matches this client and directory.',
+      {
+        clientId,
+        managedTenantId: input.managedTenantId ?? null,
+        mappingId: hasMappingId ? mappingId : null,
+        entraTenantId: input.user.entraTenantId,
+      }
+    );
+  }
+
+  // Canonical lock order step 2: lock entra_client_tenant_mappings in mapping_id ASC order.
+  const mappingQuery = db
+    .table('entra_client_tenant_mappings')
+    .where({
+      client_id: clientId,
+      is_active: true,
+      mapping_state: 'mapped',
+    });
+  if (managedTenantIds.length === 1) {
+    mappingQuery.andWhere('managed_tenant_id', managedTenantIds[0]);
+  } else {
+    mappingQuery.whereIn('managed_tenant_id', managedTenantIds);
+  }
+  if (hasMappingId) {
+    mappingQuery.andWhere('mapping_id', mappingId);
+  }
+  if (typeof mappingQuery.orderBy === 'function') {
+    mappingQuery.orderBy('mapping_id', 'asc');
   }
 
   const lockedMappingQuery =
     typeof (mappingQuery as { forUpdate?: unknown }).forUpdate === 'function'
       ? (mappingQuery as Knex.QueryBuilder).forUpdate()
       : mappingQuery;
-  const mappingRow = await lockedMappingQuery.first();
+  const mappingRow = await lockedMappingQuery.first([
+    'mapping_id',
+    'managed_tenant_id',
+    'client_id',
+    'revision',
+  ]);
   if (!mappingRow?.mapping_id) {
     throw new EntraContactLinkGuardError(
       'INACTIVE_MAPPING',
@@ -240,6 +276,15 @@ export async function upsertEntraContactLinkActive(
     );
   }
 
+  // Canonical lock order step 3: acquire per-identity advisory lock before
+  // inspecting, locking, or inserting entra_contact_links (step 4).
+  await lockEntraIdentityAdvisoryInTrx(trx, {
+    tenantId: input.tenantId,
+    entraTenantId: input.user.entraTenantId,
+    entraObjectId: input.user.entraObjectId,
+  });
+
+  // Canonical lock order step 4: lock/insert/update entra_contact_links.
   const now = new Date().toISOString();
   let existing = await selectLinkForUpdate(db, input.user);
   assertExistingOwnerAllowed(existing, clientId, input);

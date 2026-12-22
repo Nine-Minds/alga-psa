@@ -6,6 +6,10 @@ import {
   EntraContactLinkGuardError,
   upsertEntraContactLinkActive,
 } from '@ee/lib/integrations/entra/sync/contactLinkRepository';
+import {
+  ENTRA_CONTACT_IDENTITY_ADVISORY_LOCK_SQL,
+  buildEntraIdentityAdvisoryLockKey,
+} from '@ee/lib/integrations/entra/sync/identityLock';
 
 function buildUser(seed: string) {
   return {
@@ -57,6 +61,9 @@ function createLinkRepoTrxHarness(options: HarnessOptions = {}) {
   const onConflictSpy = vi.fn();
   const forUpdateSpy = vi.fn();
   const mappingForUpdateSpy = vi.fn();
+  const managedTenantForUpdateSpy = vi.fn();
+  const advisoryLockCalls: Array<{ sql: string; bindings: unknown[] }> = [];
+  const lockOrder: string[] = [];
 
   const trxMock = Object.assign(
     vi.fn((table: string) => {
@@ -77,33 +84,92 @@ function createLinkRepoTrxHarness(options: HarnessOptions = {}) {
         return scoped;
       }
 
-      if (table.startsWith('entra_client_tenant_mappings')) {
+      if (table === 'entra_managed_tenants') {
         let baseFilter: Record<string, unknown> = {};
         const extraFilters: Array<[string, unknown]> = [];
         const query: any = {
+          andWhere: vi.fn((col: string, val: unknown) => {
+            extraFilters.push([col, val]);
+            return query;
+          }),
+          orderBy: vi.fn(() => query),
+          forUpdate: vi.fn(() => {
+            managedTenantForUpdateSpy();
+            lockOrder.push('entra_managed_tenants');
+            return query;
+          }),
+          select: vi.fn(async () => {
+            const seen = new Map<string, { managed_tenant_id: string; entra_tenant_id: string }>();
+            for (const m of mappings) {
+              if (m.tenant !== scoped.scopedTenant) continue;
+              if (
+                baseFilter.entra_tenant_id !== undefined &&
+                m.entra_tenant_id !== baseFilter.entra_tenant_id
+              ) {
+                continue;
+              }
+              let matched = true;
+              for (const [col, val] of extraFilters) {
+                if (col === 'managed_tenant_id' && m.managed_tenant_id !== val) {
+                  matched = false;
+                }
+              }
+              if (!matched) continue;
+              if (!seen.has(m.managed_tenant_id)) {
+                seen.set(m.managed_tenant_id, {
+                  managed_tenant_id: m.managed_tenant_id,
+                  entra_tenant_id: m.entra_tenant_id,
+                });
+              }
+            }
+            return [...seen.values()].sort((a, b) =>
+              a.managed_tenant_id.localeCompare(b.managed_tenant_id)
+            );
+          }),
+        };
+        const scoped: any = withTenantScope({
+          where: vi.fn((filter: Record<string, unknown>) => {
+            baseFilter = filter;
+            return query;
+          }),
+        });
+        return scoped;
+      }
+
+      if (table.startsWith('entra_client_tenant_mappings')) {
+        let baseFilter: Record<string, unknown> = {};
+        const extraFilters: Array<[string, unknown]> = [];
+        const whereInFilters: Array<[string, unknown[]]> = [];
+        const query: any = {
           select: vi.fn(() => query),
           join: vi.fn(() => query),
+          orderBy: vi.fn(() => query),
           forUpdate: vi.fn(() => {
             mappingForUpdateSpy();
+            lockOrder.push('entra_client_tenant_mappings');
             return query;
           }),
           andWhere: vi.fn((col: string, val: unknown) => {
             extraFilters.push([col, val]);
             return query;
           }),
+          whereIn: vi.fn((col: string, vals: unknown[]) => {
+            whereInFilters.push([col, vals]);
+            return query;
+          }),
           first: vi.fn(async () => {
             const match = mappings.find((m) => {
               if (m.tenant !== scoped.scopedTenant) return false;
-              if (baseFilter['m.client_id'] !== undefined && m.client_id !== baseFilter['m.client_id']) {
+              const clientIdFilter = baseFilter['m.client_id'] ?? baseFilter.client_id;
+              if (clientIdFilter !== undefined && m.client_id !== clientIdFilter) {
                 return false;
               }
-              if (baseFilter['m.is_active'] !== undefined && m.is_active !== baseFilter['m.is_active']) {
+              const isActiveFilter = baseFilter['m.is_active'] ?? baseFilter.is_active;
+              if (isActiveFilter !== undefined && m.is_active !== isActiveFilter) {
                 return false;
               }
-              if (
-                baseFilter['m.mapping_state'] !== undefined &&
-                m.mapping_state !== baseFilter['m.mapping_state']
-              ) {
+              const stateFilter = baseFilter['m.mapping_state'] ?? baseFilter.mapping_state;
+              if (stateFilter !== undefined && m.mapping_state !== stateFilter) {
                 return false;
               }
               if (
@@ -113,8 +179,20 @@ function createLinkRepoTrxHarness(options: HarnessOptions = {}) {
                 return false;
               }
               for (const [col, val] of extraFilters) {
-                if (col === 'm.mapping_id' && m.mapping_id !== val) return false;
-                if (col === 'm.managed_tenant_id' && m.managed_tenant_id !== val) return false;
+                if ((col === 'm.mapping_id' || col === 'mapping_id') && m.mapping_id !== val) {
+                  return false;
+                }
+                if (
+                  (col === 'm.managed_tenant_id' || col === 'managed_tenant_id') &&
+                  m.managed_tenant_id !== val
+                ) {
+                  return false;
+                }
+              }
+              for (const [col, vals] of whereInFilters) {
+                if (col === 'managed_tenant_id' && !vals.includes(m.managed_tenant_id)) {
+                  return false;
+                }
               }
               return true;
             });
@@ -149,6 +227,7 @@ function createLinkRepoTrxHarness(options: HarnessOptions = {}) {
             const chain: any = {
               forUpdate: vi.fn(() => {
                 forUpdateSpy();
+                lockOrder.push('entra_contact_links');
                 return chain;
               }),
               first: vi.fn(async () => lookup()),
@@ -209,11 +288,29 @@ function createLinkRepoTrxHarness(options: HarnessOptions = {}) {
     }),
     {
       fn: { now: vi.fn(() => 'db-now') },
-      raw: vi.fn(() => 'raw-empty-json'),
+      raw: vi.fn((sql: string, bindings: unknown[] = []) => {
+        if (typeof sql === 'string' && sql.includes('pg_advisory_xact_lock')) {
+          advisoryLockCalls.push({ sql, bindings });
+          lockOrder.push('pg_advisory_xact_lock');
+          return Promise.resolve({ rows: [] });
+        }
+        return 'raw-empty-json';
+      }),
     }
   ) as any;
 
-  return { trxMock, rowStore, insertSpy, updateSpy, onConflictSpy, forUpdateSpy, mappingForUpdateSpy };
+  return {
+    trxMock,
+    rowStore,
+    insertSpy,
+    updateSpy,
+    onConflictSpy,
+    forUpdateSpy,
+    mappingForUpdateSpy,
+    managedTenantForUpdateSpy,
+    advisoryLockCalls,
+    lockOrder,
+  };
 }
 
 describe('upsertEntraContactLinkActive', () => {
@@ -241,8 +338,21 @@ describe('upsertEntraContactLinkActive', () => {
       user: buildUser('107'),
     });
 
-    expect(harness.forUpdateSpy).toHaveBeenCalled();
+    expect(harness.managedTenantForUpdateSpy).toHaveBeenCalled();
     expect(harness.mappingForUpdateSpy).toHaveBeenCalled();
+    expect(harness.forUpdateSpy).toHaveBeenCalled();
+    expect(harness.lockOrder).toEqual([
+      'entra_managed_tenants',
+      'entra_client_tenant_mappings',
+      'pg_advisory_xact_lock',
+      'entra_contact_links',
+    ]);
+    expect(harness.advisoryLockCalls).toEqual([
+      {
+        sql: ENTRA_CONTACT_IDENTITY_ADVISORY_LOCK_SQL,
+        bindings: ['entra:contact_identity:tenant-107:entra-tenant-107:entra-object-107'],
+      },
+    ]);
     expect(harness.insertSpy).toHaveBeenCalledWith(
       expect.objectContaining({
         tenant: 'tenant-107',
@@ -600,5 +710,56 @@ describe('upsertEntraContactLinkActive', () => {
       client_id: 'client-a',
       contact_name_id: 'contact-a',
     });
+  });
+
+  it('normalizes per-identity advisory lock keys and acquires stage 3 lock before missing-row insert', async () => {
+    expect(
+      buildEntraIdentityAdvisoryLockKey({
+        tenantId: '  Tenant-ABC ',
+        entraTenantId: ' ENTRA-DIR-1 ',
+        entraObjectId: ' OBJ-XYZ ',
+      })
+    ).toBe('entra:contact_identity:tenant-abc:entra-dir-1:obj-xyz');
+
+    const harness = createLinkRepoTrxHarness({
+      contacts: [{ tenant: 'Tenant-ABC', contact_name_id: 'contact-1', client_id: 'client-a' }],
+      mappings: [
+        {
+          tenant: 'Tenant-ABC',
+          mapping_id: 'map-1',
+          managed_tenant_id: 'mt-1',
+          client_id: 'client-a',
+          entra_tenant_id: 'ENTRA-DIR-1',
+          is_active: true,
+          mapping_state: 'mapped',
+          revision: 1,
+        },
+      ],
+    });
+
+    await upsertEntraContactLinkActive(harness.trxMock, {
+      tenantId: 'Tenant-ABC',
+      clientId: 'client-a',
+      contactNameId: 'contact-1',
+      user: {
+        ...buildUser('1'),
+        entraTenantId: 'ENTRA-DIR-1',
+        entraObjectId: 'OBJ-XYZ',
+      },
+    });
+
+    expect(harness.lockOrder).toEqual([
+      'entra_managed_tenants',
+      'entra_client_tenant_mappings',
+      'pg_advisory_xact_lock',
+      'entra_contact_links',
+    ]);
+    expect(harness.advisoryLockCalls).toEqual([
+      {
+        sql: ENTRA_CONTACT_IDENTITY_ADVISORY_LOCK_SQL,
+        bindings: ['entra:contact_identity:tenant-abc:entra-dir-1:obj-xyz'],
+      },
+    ]);
+    expect(harness.insertSpy).toHaveBeenCalledTimes(1);
   });
 });
