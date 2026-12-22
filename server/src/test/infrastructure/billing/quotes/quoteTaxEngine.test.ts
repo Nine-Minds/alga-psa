@@ -31,6 +31,7 @@ vi.mock('@alga-psa/db', async (importOriginal) => {
 
 import { TestContext } from '../../../../../test-utils/testContext';
 import { ensureDefaultBillingProfile } from '../../../../../test-utils/billingProfileTestHelpers';
+import { createTestService } from '../../../../../test-utils/billingTestHelpers';
 import { TaxService } from '../../../../../../packages/billing/src/services/taxService';
 import { recalculateQuoteFinancials, resolveQuoteDraftTax } from '../../../../../../packages/billing/src/services/quoteCalculationService';
 import { mapLoadedQuoteToViewModel } from '../../../../../../packages/billing/src/lib/adapters/quoteAdapters';
@@ -506,6 +507,37 @@ describe('One tax engine: quotes and invoices', () => {
       });
       expect(await invoiceCount()).toBe(before);
       expect((await Quote.getById(db(), tenant(), quoteId))!.converted_invoice_id ?? null).toBeNull();
+    });
+
+    it('(c) a rate-less row already added to a ticket as a material still refuses; once rated, the invoice bills only the other row', async () => {
+      await addRegion('QTX-NONE', 'No rate region');
+      const serviceId = await createTestService(context, { service_name: 'Access point', billing_method: 'usage', default_rate: 20000 });
+      const { quoteId, items } = await createQuote([
+        { tax_region: 'QTX-NONE', unit_price: 20000, service_id: serviceId, description: 'Access point' },
+        { tax_region: 'QTX-NONE', unit_price: 15000, is_taxable: false, description: 'Labour' },
+      ], 'accepted');
+      // The access point bills on its ticket, so conversion leaves that row off the invoice.
+      const ticketId = randomUUID();
+      await db()('tickets').insert({
+        tenant: tenant(), ticket_id: ticketId, ticket_number: `QTX-${ticketId.slice(0, 8)}`, title: 'Install',
+        client_id: context.clientId, entered_by: context.userId,
+      });
+      await db()('ticket_materials').insert({
+        tenant: tenant(), ticket_id: ticketId, client_id: context.clientId, service_id: serviceId,
+        quantity: 1, rate: 20000, currency_code: 'USD', quote_item_id: items[0].quote_item_id,
+      });
+      const before = await invoiceCount();
+
+      await expect(convert(quoteId)).rejects.toMatchObject({
+        code: 'NO_TAX_RATE',
+        message: `No active tax rate(s) found for region QTX-NONE on date ${QUOTE_DATE}`,
+      });
+      expect(await invoiceCount()).toBe(before);
+
+      await addRate({ region_code: 'QTX-NONE', tax_percentage: 8 });
+      const result = await convert(quoteId);
+      const charges = await db()('invoice_charges').where({ tenant: tenant(), invoice_id: result.invoice.invoice_id });
+      expect(charges.map((charge) => [Number(charge.net_amount), Number(charge.tax_amount)])).toEqual([[15000, 0]]);
     });
   });
 
