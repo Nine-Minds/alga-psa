@@ -1810,3 +1810,121 @@ describe('QuickBooksOnlineAdapter Automated Sales Tax mode', () => {
     );
   });
 });
+
+describe('QuickBooksOnlineAdapter invoice copy recipients', () => {
+  const now = new Date().toISOString();
+  const line = {
+    line_id: 'line-cc-1', batch_id: 'batch-cc', document_id: INVOICE_ID, document_line_id: 'charge-cc-1',
+    client_id: CLIENT_ID, amount_cents: 10_000, currency_code: 'USD', status: 'ready', payload: null,
+    mapping_resolution: null, service_period_start: null, service_period_end: null, created_at: now, updated_at: now
+  };
+  const invoice = {
+    invoice_id: INVOICE_ID, invoice_number: 'INV-CC-001', invoice_date: '2026-01-01', due_date: '2026-01-30',
+    total_amount: 10_000, client_id: CLIENT_ID, currency_code: 'USD'
+  };
+  const charge = {
+    item_id: 'charge-cc-1', invoice_id: INVOICE_ID, service_id: 'svc-cc-1', description: 'Managed services',
+    quantity: 1, unit_price: 10_000, net_amount: 10_000, total_price: 10_000, tax_amount: 0, tax_region: null
+  };
+
+  beforeEach(() => {
+    getAccountingSyncSettingsMock.mockResolvedValue({
+      autoSyncEnabled: false, autoSyncStartDate: null, depositAccountRef: null,
+      defaultClassRef: null, defaultDepartmentRef: null, defaultRealm: null
+    });
+    vi.spyOn(dbModule, 'createTenantKnex').mockResolvedValue({ knex: makeKnexMock() as any, tenant: TENANT_ID });
+    vi.spyOn(AccountingMappingResolver, 'create').mockResolvedValue({
+      resolveServiceMapping: vi.fn(async () => ({ external_entity_id: 'ITEM-1', metadata: null })),
+      resolveTaxCodeMapping: vi.fn(async () => null)
+    } as unknown as AccountingMappingResolver);
+  });
+
+  afterEach(() => {
+    vi.resetAllMocks();
+    vi.restoreAllMocks();
+  });
+
+  const transform = (copies?: string[], billEmail = 'ap@client.test') => {
+    const adapter = new QuickBooksOnlineAdapter();
+    vi.spyOn(adapter as any, 'loadInvoices').mockResolvedValue(new Map([[INVOICE_ID, invoice]]));
+    vi.spyOn(adapter as any, 'loadCharges').mockResolvedValue(new Map([['charge-cc-1', charge]]));
+    vi.spyOn(adapter as any, 'loadClients').mockResolvedValue({
+      clients: new Map([[CLIENT_ID, { client_id: CLIENT_ID, client_name: 'Acme', billing_email: billEmail, payment_terms: null }]]),
+      mappings: new Map([[CLIENT_ID, {
+        id: 'm-1', integration_type: 'quickbooks_online', alga_entity_type: 'client',
+        alga_entity_id: CLIENT_ID, external_entity_id: 'qb-cust-1', metadata: null
+      }]]),
+      recipientEmails: new Map([[INVOICE_ID, billEmail]]),
+      ...(copies ? { copyEmails: new Map([[INVOICE_ID, copies]]) } : {})
+    });
+    return adapter.transform(buildContext([line]));
+  };
+
+  const deliver = async (transformed: any, exportedCc?: string | null) => {
+    const update = vi.fn(async (_type: string, _payload: any) => ({ Id: 'qbo-1', SyncToken: '6', Line: [] }));
+    qboClientCreateMock.mockResolvedValue({ create: vi.fn(), read: vi.fn(async () => ({ SyncToken: '5' })), update });
+    const { KnexInvoiceMappingRepository } = await import(
+      '../../../../../packages/billing/src/repositories/invoiceMappingRepository'
+    );
+    vi.spyOn(KnexInvoiceMappingRepository.prototype, 'findInvoiceMapping').mockResolvedValue({
+      externalInvoiceId: 'qbo-1',
+      metadata: exportedCc === undefined ? {} : { exported_bill_email_cc: exportedCc }
+    } as any);
+    const upsert = vi.spyOn(KnexInvoiceMappingRepository.prototype, 'upsertInvoiceMapping').mockResolvedValue(undefined);
+    const result = await new QuickBooksOnlineAdapter().deliver(transformed, buildContext([]));
+    return { result, payload: update.mock.calls[0][1], metadata: upsert.mock.calls[0][0].metadata as Record<string, unknown> };
+  };
+
+  it('puts copies in BillEmailCc and keeps BillEmail one address', async () => {
+    const result = await transform(['ana@client.test', 'books@firm.test']);
+    const exported = (result.documents[0].payload as any).invoice;
+    expect(exported.BillEmail).toEqual({ Address: 'ap@client.test' });
+    expect(exported.BillEmailCc).toEqual({ Address: 'ana@client.test, books@firm.test' });
+    expect(result.metadata).not.toHaveProperty('billEmailCcOmitted');
+  });
+
+  it('leaves the payload as it was when there is nobody to copy', async () => {
+    const before = await transform();
+    expect(await transform([])).toEqual(before);
+    expect((before.documents[0].payload as any).invoice).not.toHaveProperty('BillEmailCc');
+
+    const { payload, metadata, result } = await deliver(before);
+    expect(payload).not.toHaveProperty('BillEmailCc');
+    expect(metadata).not.toHaveProperty('exported_bill_email_cc');
+    expect(result.deliveredLines).toEqual([{ lineId: 'line-cc-1', externalDocumentRef: 'qbo-1' }]);
+  });
+
+  it('never sends two addresses as BillEmail', async () => {
+    const result = await transform(['ana@client.test'], 'ap@client.test,other@client.test');
+    const exported = (result.documents[0].payload as any).invoice;
+    expect(exported).not.toHaveProperty('BillEmail');
+    expect(exported).not.toHaveProperty('BillEmailCc');
+  });
+
+  it('cuts a long list between addresses and reports who was left out at every level', async () => {
+    const copies = Array.from({ length: 10 }, (_, index) => `accounts.payable.${index}@client.test`);
+    const transformed = await transform(copies);
+    const address: string = (transformed.documents[0].payload as any).invoice.BillEmailCc.Address;
+    const sent = address.split(', ');
+    const omitted = copies.slice(sent.length);
+
+    expect(address.length).toBeLessThanOrEqual(200);
+    expect(sent).toEqual(copies.slice(0, sent.length));
+    expect(omitted.length).toBeGreaterThan(0);
+    expect(transformed.metadata?.billEmailCcOmitted).toEqual([{ invoiceId: INVOICE_ID, emails: omitted }]);
+
+    const { result, metadata } = await deliver(transformed);
+    expect(result.deliveredLines[0].metadata).toEqual({ billEmailCcOmitted: omitted });
+    expect(result.metadata?.billEmailCcOmitted).toEqual([{ invoiceId: INVOICE_ID, emails: omitted }]);
+    expect(metadata.exported_bill_email_cc).toBe(address);
+  });
+
+  it('clears the copies in QuickBooks only when an earlier export had set them', async () => {
+    const cleared = await deliver(await transform([]), 'ana@client.test');
+    expect(cleared.payload.BillEmailCc).toEqual({ Address: '' });
+    expect(cleared.metadata.exported_bill_email_cc).toBeNull();
+
+    const again = await deliver(await transform([]), null);
+    expect(again.payload).not.toHaveProperty('BillEmailCc');
+  });
+});

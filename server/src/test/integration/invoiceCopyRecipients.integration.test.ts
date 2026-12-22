@@ -41,6 +41,7 @@ import {
   resolveInvoiceCopyRecipients,
   type InvoiceCopyRecipientInput,
 } from '@alga-psa/shared/billingClients/invoiceCopyRecipients';
+import { resolveExportCopyEmails } from '../../../../packages/billing/src/adapters/accounting/exportRecipientEmails';
 import { executeClientMerge } from '../../../../packages/clients/src/lib/clientMergeEngine';
 import { deleteClient } from '../../../../packages/clients/src/actions/clientActions';
 import {
@@ -169,6 +170,20 @@ describe('who is sent a copy', () => {
 
     await save([{ contact_name_id: contact.id }, { contact_name_id: contact.id, contact_email_address: chosen.toUpperCase() }]);
     expect(await cc()).toEqual([contact.email, chosen]);
+  });
+
+  it('gives an accounting export the same people, and nobody for an invoice without a recipient', async () => {
+    const profile = await insertProfile(clientId, 'North');
+    await save([{ email: 'AP@example.com' }, { email: 'client@example.com' }]);
+    await save([{ email: 'north@example.com' }], { profile });
+
+    const copies = await resolveExportCopyEmails(db, state.tenant, [
+      { invoice_id: 'main', client_id: clientId },
+      { invoice_id: 'north', client_id: clientId, billing_profile_id: profile },
+      { invoice_id: 'nobody', client_id: clientId },
+    ], new Map([['main', 'ap@example.com'], ['north', 'ap@example.com'], ['nobody', null]]));
+
+    expect(Object.fromEntries(copies)).toEqual({ main: ['client@example.com'], north: ['north@example.com'] });
   });
 
   it('drops a copy equal to the To address, whatever its case', async () => {
