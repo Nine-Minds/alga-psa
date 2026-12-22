@@ -234,4 +234,33 @@ describe('prepareSsoLinkResolutionAction', () => {
     expect(createSignedClientPortalSsoResolutionCookieMock).not.toHaveBeenCalled();
     expect(cookieStore.set).not.toHaveBeenCalled();
   });
+
+  it.each([
+    { label: 'omitted', tenant: undefined },
+    { label: 'blank', tenant: '   ' },
+  ])(
+    "fails closed when a client-portal caller's session tenant is $label",
+    async ({ tenant }) => {
+      authMock.mockResolvedValue({
+        user: {
+          id: 'portal-user-1',
+          email: 'portal@client.example.com',
+          ...(tenant !== undefined ? { tenant } : {}),
+          user_type: 'client',
+        },
+      });
+      ensureSsoSettingsPermissionMock.mockResolvedValue({
+        user: { user_id: 'portal-user-1', user_type: 'client' },
+        tenant: TENANT_ID,
+      });
+      hasAppFallbackProviderCredentialsMock.mockResolvedValue(true);
+
+      const result = await prepareSsoLinkResolutionAction('azure-ad');
+
+      expect(result.success).toBe(false);
+      expect(createSignedClientPortalSsoResolutionCookieMock).not.toHaveBeenCalled();
+      expect(createSignedMspSsoResolutionCookieMock).not.toHaveBeenCalled();
+      expect(cookieStore.set).not.toHaveBeenCalled();
+    }
+  );
 });

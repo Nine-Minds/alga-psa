@@ -168,7 +168,7 @@ export async function prepareSsoLinkResolutionAction(
   const sessionTenant =
     typeof session.user.tenant === "string" ? session.user.tenant.trim() : "";
 
-  if (isClientPortalCaller && (!verifiedTenant || (sessionTenant && sessionTenant !== verifiedTenant))) {
+  if (isClientPortalCaller && (!verifiedTenant || !sessionTenant || sessionTenant !== verifiedTenant)) {
     logger.warn("[connect-sso] Missing or mismatched tenant for client-portal SSO link", {
       sessionUserId: session.user.id,
       hasVerifiedTenant: Boolean(verifiedTenant),
