@@ -8,7 +8,7 @@ import { v4 as uuidv4 } from 'uuid';
 
 import { createTestDbConnection } from '../../../test-utils/dbConfig';
 
-const state = vi.hoisted(() => ({ knex: null as Knex | null, tenant: '', userId: '' }));
+const state = vi.hoisted(() => ({ knex: null as Knex | null, tenant: '', userId: '', deniedApi: [] as string[] }));
 
 vi.mock('@alga-psa/auth', () => ({
   withAuth: (action: any) => (...args: any[]) =>
@@ -31,6 +31,11 @@ vi.mock('@alga-psa/event-bus/publishers', () => ({
   publishUnregisteredEventType: vi.fn(async () => undefined),
 }));
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
+vi.mock('@/lib/api/middleware/apiContextPermission', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  hasApiContextPermission: vi.fn(async (_context: unknown, resource: string, action: string) =>
+    !state.deniedApi.includes(`${resource}:${action}`)),
+}));
 
 import { runWithTenant, tenantDb } from '@alga-psa/db';
 import { ContactModel, deleteContactCascade } from '@alga-psa/shared/models/contactModel';
@@ -50,6 +55,7 @@ import {
   saveInvoiceCopyRecipients,
 } from '../../../../packages/clients/src/actions/invoiceCopyRecipientActions';
 import { deleteClientBillingProfile } from '../../../../packages/clients/src/actions/clientBillingProfileActions';
+import { updateContactsForClient } from '../../../../packages/clients/src/actions/contact-actions/contactActions';
 
 const HOOK_TIMEOUT = 300_000;
 let db: Knex;
@@ -257,11 +263,13 @@ describe('the settings actions', () => {
     });
   });
 
-  it('needs client read to see the list and client update to change it', async () => {
+  it('needs client and billing read to see the list, and client update to change it', async () => {
     const { hasPermission } = await import('@alga-psa/auth');
     vi.mocked(hasPermission).mockImplementation(async (_user: any, _resource: any, action: any) => action !== 'update');
     try {
       expect(await saveInvoiceCopyRecipients({ clientId, recipients: [{ email: 'a@example.com' }] })).toHaveProperty('permissionError');
+      vi.mocked(hasPermission).mockImplementation(async (_user: any, resource: any) => resource !== 'billing');
+      expect(await getInvoiceCopyRecipients({ clientId })).toHaveProperty('permissionError');
       vi.mocked(hasPermission).mockResolvedValue(false);
       expect(await getInvoiceCopyRecipients({ clientId })).toHaveProperty('permissionError');
     } finally {
@@ -296,6 +304,26 @@ describe('the REST service', () => {
       .toEqual({ recipients: [], no_copies: true });
     expect(await api.getBillingProfile(clientId, profile, context())).toMatchObject({ no_invoice_copies: true });
     expect(await cc({ profile })).toEqual([]);
+  });
+
+  it('needs billing:read to see either list and billing:update to change it', async () => {
+    const api = service();
+    const profile = await insertProfile(clientId, 'North');
+    await save([{ email: 'kept@example.com' }]);
+    const forbidden = { statusCode: 403 };
+    try {
+      state.deniedApi = ['billing:read'];
+      await expect(api.getInvoiceCopyRecipients(clientId, context())).rejects.toMatchObject(forbidden);
+      await expect(api.getBillingProfileInvoiceCopyRecipients(clientId, profile, context())).rejects.toMatchObject(forbidden);
+      state.deniedApi = ['billing:update'];
+      await expect(api.setInvoiceCopyRecipients(clientId, [{ email: 'spy@example.com' }], context())).rejects.toMatchObject(forbidden);
+      await expect(api.setBillingProfileInvoiceCopyRecipients(clientId, profile, { recipients: [], no_copies: true }, context()))
+        .rejects.toMatchObject(forbidden);
+    } finally {
+      state.deniedApi = [];
+    }
+    expect(await cc()).toEqual(['kept@example.com']);
+    expect(await cc({ profile })).toEqual(['kept@example.com']);
   });
 
   it('answers 404 for a client or profile that is not there, and 400 with a code for a refused list', async () => {
@@ -377,6 +405,19 @@ describe('no orphans', () => {
     await saveContact(moving.id, { client_id: await insertClient('New home') });
     expect(await rowsWhere({ client_id: clientId })).toMatchObject([{ email: 'outside@example.com' }]);
     expect(await rowsWhere({ contact_name_id: moving.id })).toEqual([]);
+  });
+
+  it('goes with every contact of a bulk move, and stays through a bulk change that moves nobody', async () => {
+    const first = await insertContact(clientId, 'First');
+    const second = await insertContact(clientId, 'Second');
+    await save([{ contact_name_id: first.id }, { contact_name_id: second.id }, { email: 'outside@example.com' }]);
+
+    await updateContactsForClient(clientId, { role: 'Owner' } as any);
+    expect(await rowsWhere({ client_id: clientId })).toHaveLength(3);
+
+    await updateContactsForClient(clientId, { client_id: await insertClient('Bulk home') } as any);
+    expect(await rowsWhere({ client_id: clientId })).toMatchObject([{ email: 'outside@example.com' }]);
+    expect(await rowsWhere({ contact_name_id: first.id })).toEqual([]);
   });
 
   it('goes with a deleted billing profile, which then no longer applies', async () => {
