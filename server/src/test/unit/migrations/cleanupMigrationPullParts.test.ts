@@ -67,6 +67,7 @@ vi.mock('@alga-psa/db', () => {
         group.states.push(states);
         return builder;
       },
+      whereNull: () => builder,
       whereNotNull: (column: string) => {
         group.bounds.push([column, 'is not null']);
         return builder;
