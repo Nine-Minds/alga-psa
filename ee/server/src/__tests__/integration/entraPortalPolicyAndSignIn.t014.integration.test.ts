@@ -148,6 +148,7 @@ vi.mock('@alga-psa/db', async (importOriginal) => {
     ...actual,
     getConnection: async () => state.conn,
     createTenantKnex: async () => ({ knex: state.conn, tenant: state.activeTenantId }),
+    requireTenantId: async () => state.activeTenantId,
     runWithTenant: async (_tenant: string, fn: () => Promise<unknown>) => fn(),
     getTenantSlugForTenant: async (tenantId: string) => {
       const hex = tenantId.replace(/-/g, '').toLowerCase();
@@ -240,6 +241,7 @@ import {
 } from '@alga-psa/auth/lib/sso/mspSsoResolution';
 import { buildAuthOptions } from '@alga-psa/auth/nextAuthOptions';
 import {
+  completePortalSetup,
   createClientPortalUser,
   sendPortalInvitation,
 } from '@alga-psa/portal-shared/actions/portalInvitationActions';
@@ -2819,5 +2821,286 @@ describe('Entra portal policy, Microsoft sign-in validation, and conflict isolat
     expect(firstRaceRowAfter?.metadata).toMatchObject({
       firstWinner: firstWinnerIsA ? 'A' : 'B',
     });
+
+    // 4. Portal invitation completion (`completePortalSetup`) matches the same lock hierarchy
+    //    and forward/reverse conflict guards on real PostgreSQL:
+    //    (a) Existing user with genuine Microsoft OID refuses a pre-linked invitation with a different OID
+    //        without mutating `users`, `user_auth_accounts`, or marking the invitation token used.
+    const inviteClientId = randomUUID();
+    await db('clients').insert({
+      tenant: tenantId,
+      client_id: inviteClientId,
+      client_name: 'Portal Invite Guard Client',
+    });
+    const guardedContactId = randomUUID();
+    const guardedEmail = 'invite-forward-guard@s9-msp.test';
+    await db('contacts').insert({
+      tenant: tenantId,
+      contact_name_id: guardedContactId,
+      client_id: inviteClientId,
+      full_name: 'Guarded Invite User',
+      email: guardedEmail,
+      is_inactive: false,
+    });
+    const guardedUserId = randomUUID();
+    const guardedExistingOid = randomUUID();
+    const guardedConflictingOid = randomUUID();
+    await db('users').insert({
+      tenant: tenantId,
+      user_id: guardedUserId,
+      username: guardedEmail,
+      email: guardedEmail,
+      hashed_password: 'hashed-password',
+      first_name: 'Guarded',
+      last_name: 'User',
+      user_type: 'client',
+      contact_id: guardedContactId,
+      is_inactive: true,
+    });
+    await db('user_auth_accounts').insert({
+      tenant: tenantId,
+      user_id: guardedUserId,
+      provider: 'microsoft',
+      provider_account_id: guardedExistingOid,
+      provider_email: guardedEmail,
+      metadata: JSON.stringify({ source: 'seed-genuine' }),
+    });
+    const forwardConflictToken = `t014-forward-conflict-${randomUUID()}`;
+    await db('portal_invitations').insert({
+      tenant: tenantId,
+      invitation_id: randomUUID(),
+      contact_id: guardedContactId,
+      token: forwardConflictToken,
+      email: guardedEmail,
+      expires_at: new Date(Date.now() + 24 * 60 * 60 * 1000),
+      metadata: JSON.stringify({
+        entraPrelink: {
+          provider: 'microsoft',
+          providerAccountId: guardedConflictingOid,
+        },
+      }),
+    });
+
+    const forwardInviteResult = await completePortalSetup(forwardConflictToken);
+    expect(forwardInviteResult).toEqual({
+      success: false,
+      error: 'This portal user is already linked to a different Microsoft account',
+      errorCode: 'SETUP_FAILED',
+    });
+    const guardedLinkAfter = await db('user_auth_accounts')
+      .where({ tenant: tenantId, user_id: guardedUserId, provider: 'microsoft' })
+      .first();
+    expect(guardedLinkAfter?.provider_account_id).toBe(guardedExistingOid);
+    const guardedUserAfter = await db('users')
+      .where({ tenant: tenantId, user_id: guardedUserId })
+      .first();
+    expect(guardedUserAfter?.is_inactive).toBe(true);
+    const forwardInviteAfter = await db('portal_invitations')
+      .where({ tenant: tenantId, token: forwardConflictToken })
+      .first();
+    expect(forwardInviteAfter?.used_at).toBeNull();
+
+    //    (b) Existing user with legacy user_id placeholder (uppercase) upgrades cleanly via pre-linked invitation,
+    //        preserving existing metadata on conflict merge and marking the token used.
+    const legacyContactId = randomUUID();
+    const legacyEmail = 'invite-legacy-placeholder@s9-msp.test';
+    await db('contacts').insert({
+      tenant: tenantId,
+      contact_name_id: legacyContactId,
+      client_id: inviteClientId,
+      full_name: 'Legacy Invite User',
+      email: legacyEmail,
+      is_inactive: false,
+    });
+    const legacyUserId = randomUUID();
+    const legacyUpgradedOid = randomUUID();
+    await db('users').insert({
+      tenant: tenantId,
+      user_id: legacyUserId,
+      username: legacyEmail,
+      email: legacyEmail,
+      hashed_password: 'hashed-password',
+      first_name: 'Legacy',
+      last_name: 'Invite',
+      user_type: 'client',
+      contact_id: legacyContactId,
+      is_inactive: true,
+    });
+    await db('user_auth_accounts').insert({
+      tenant: tenantId,
+      user_id: legacyUserId,
+      provider: 'microsoft',
+      provider_account_id: legacyUserId.toUpperCase(),
+      provider_email: legacyEmail,
+      metadata: JSON.stringify({ legacyNote: 'invite-preserved' }),
+    });
+    const legacyUpgradeToken = `t014-legacy-upgrade-${randomUUID()}`;
+    await db('portal_invitations').insert({
+      tenant: tenantId,
+      invitation_id: randomUUID(),
+      contact_id: legacyContactId,
+      token: legacyUpgradeToken,
+      email: legacyEmail,
+      expires_at: new Date(Date.now() + 24 * 60 * 60 * 1000),
+      metadata: JSON.stringify({
+        entraPrelink: {
+          provider: 'microsoft',
+          providerAccountId: `  ${legacyUpgradedOid}  `,
+        },
+      }),
+    });
+
+    const legacyInviteResult = await completePortalSetup(legacyUpgradeToken);
+    expect(legacyInviteResult).toMatchObject({
+      success: true,
+      userId: legacyUserId,
+    });
+    const legacyLinkAfter = await db('user_auth_accounts')
+      .where({ tenant: tenantId, user_id: legacyUserId, provider: 'microsoft' })
+      .first();
+    expect(legacyLinkAfter?.provider_account_id).toBe(legacyUpgradedOid);
+    expect(legacyLinkAfter?.metadata).toMatchObject({ legacyNote: 'invite-preserved' });
+    const legacyUserAfter = await db('users')
+      .where({ tenant: tenantId, user_id: legacyUserId })
+      .first();
+    expect(legacyUserAfter?.is_inactive).toBe(false);
+    const legacyInviteAfter = await db('portal_invitations')
+      .where({ tenant: tenantId, token: legacyUpgradeToken })
+      .first();
+    expect(legacyInviteAfter?.used_at).not.toBeNull();
+
+    //    (c) New-user pre-linked invitation with mixed-case OID already owned by another user
+    //        rejects and rolls back the newly inserted user row cleanly.
+    const revContactId = randomUUID();
+    const revEmail = 'invite-new-user-reverse@s9-msp.test';
+    await db('contacts').insert({
+      tenant: tenantId,
+      contact_name_id: revContactId,
+      client_id: inviteClientId,
+      full_name: 'Reverse New User',
+      email: revEmail,
+      is_inactive: false,
+    });
+    const revNewToken = `t014-new-reverse-${randomUUID()}`;
+    await db('portal_invitations').insert({
+      tenant: tenantId,
+      invitation_id: randomUUID(),
+      contact_id: revContactId,
+      token: revNewToken,
+      email: revEmail,
+      expires_at: new Date(Date.now() + 24 * 60 * 60 * 1000),
+      metadata: JSON.stringify({
+        entraPrelink: {
+          provider: 'microsoft',
+          providerAccountId: guardedExistingOid.toUpperCase(),
+        },
+      }),
+    });
+
+    const revNewInviteResult = await completePortalSetup(revNewToken);
+    expect(revNewInviteResult).toEqual({
+      success: false,
+      error: 'This Microsoft account is already linked to another portal user',
+      errorCode: 'SETUP_FAILED',
+    });
+    const revNewUsersAfter = await db('users')
+      .where({ tenant: tenantId, contact_id: revContactId })
+      .select('user_id');
+    expect(revNewUsersAfter).toHaveLength(0);
+    const revNewInviteAfter = await db('portal_invitations')
+      .where({ tenant: tenantId, token: revNewToken })
+      .first();
+    expect(revNewInviteAfter?.used_at).toBeNull();
+
+    //    (d) Concurrent `completePortalSetup` vs `upsertOAuthAccountLink` on an existing user
+    //        holding a legacy placeholder serialize cleanly under the shared
+    //        `oauth_account_link_user -> oauth_account_link` hierarchy without deadlocking:
+    //        exactly one succeeds and the loser rejects with conflict while preserving the winner.
+    const crossRaceContactId = randomUUID();
+    const crossRaceEmail = 'invite-vs-upsert-race@s9-msp.test';
+    await db('contacts').insert({
+      tenant: tenantId,
+      contact_name_id: crossRaceContactId,
+      client_id: inviteClientId,
+      full_name: 'Cross Writer Race User',
+      email: crossRaceEmail,
+      is_inactive: false,
+    });
+    const crossRaceUserId = randomUUID();
+    const crossInviteOid = randomUUID();
+    const crossUpsertOid = randomUUID();
+    await db('users').insert({
+      tenant: tenantId,
+      user_id: crossRaceUserId,
+      username: crossRaceEmail,
+      email: crossRaceEmail,
+      hashed_password: 'hashed-password',
+      first_name: 'Cross',
+      last_name: 'Race',
+      user_type: 'client',
+      contact_id: crossRaceContactId,
+      is_inactive: true,
+    });
+    await db('user_auth_accounts').insert({
+      tenant: tenantId,
+      user_id: crossRaceUserId,
+      provider: 'microsoft',
+      provider_account_id: crossRaceUserId,
+      provider_email: crossRaceEmail,
+      metadata: JSON.stringify({ legacyNote: 'cross-race-preserved' }),
+    });
+    const crossRaceToken = `t014-cross-race-${randomUUID()}`;
+    await db('portal_invitations').insert({
+      tenant: tenantId,
+      invitation_id: randomUUID(),
+      contact_id: crossRaceContactId,
+      token: crossRaceToken,
+      email: crossRaceEmail,
+      expires_at: new Date(Date.now() + 24 * 60 * 60 * 1000),
+      metadata: JSON.stringify({
+        entraPrelink: {
+          provider: 'microsoft',
+          providerAccountId: crossInviteOid,
+        },
+      }),
+    });
+
+    const [inviteRaceOutcome, upsertRaceOutcome] = await Promise.allSettled([
+      completePortalSetup(crossRaceToken),
+      upsertOAuthAccountLink({
+        tenant: tenantId,
+        userId: crossRaceUserId,
+        provider: 'microsoft',
+        providerAccountId: crossUpsertOid,
+        providerEmail: crossRaceEmail,
+        metadata: { winner: 'upsert' },
+      }),
+    ]);
+
+    expect(inviteRaceOutcome.status).toBe('fulfilled');
+    const inviteRaceRes =
+      inviteRaceOutcome.status === 'fulfilled' ? inviteRaceOutcome.value : null;
+    const inviteWon = inviteRaceRes?.success === true;
+    const upsertWon = upsertRaceOutcome.status === 'fulfilled';
+    expect(inviteWon !== upsertWon).toBe(true);
+    if (inviteWon) {
+      expect(upsertRaceOutcome.status).toBe('rejected');
+      if (upsertRaceOutcome.status === 'rejected') {
+        expect(upsertRaceOutcome.reason).toBeInstanceOf(OAuthAccountLinkConflictError);
+      }
+    } else {
+      expect(inviteRaceRes).toEqual({
+        success: false,
+        error: 'This portal user is already linked to a different Microsoft account',
+        errorCode: 'SETUP_FAILED',
+      });
+    }
+    const crossRaceLinkAfter = await db('user_auth_accounts')
+      .where({ tenant: tenantId, user_id: crossRaceUserId, provider: 'microsoft' })
+      .first();
+    expect(crossRaceLinkAfter?.provider_account_id).toBe(
+      inviteWon ? crossInviteOid : crossUpsertOid
+    );
+    expect(crossRaceLinkAfter?.metadata).toMatchObject({ legacyNote: 'cross-race-preserved' });
   }, 60_000);
 });

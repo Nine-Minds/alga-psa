@@ -18,6 +18,7 @@ import { getTenantSlugForTenant } from '@alga-psa/db';
 import { getTenantPortalBaseUrl, resolveTenantAppBase } from '@alga-psa/tenancy/server';
 import { getSystemEmailService, TenantEmailService, sendPortalInvitationEmail } from '@alga-psa/email';
 import { hasPermission, withAuth, type AuthContext } from '@alga-psa/auth';
+import { resolveEffectiveMicrosoftProviderAccountId } from '@alga-psa/auth/lib/sso/microsoftOAuthLinkIdentity';
 import { createClientScopeContext, type ClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
 import { isValidEmail } from '@alga-psa/core';
 import { assertContactIsNotSharedMailbox, isSharedMailboxContact } from '@alga-psa/shared/models/contactModel';
@@ -1554,50 +1555,114 @@ export async function completePortalSetup(
         } as CompleteSetupResult;
       }
 
+      const getPrelinkedMicrosoftAccountId = (): {
+        trimmedProviderAccountId: string;
+        normalizedProviderAccountId: string;
+      } | null => {
+        if (!prelinkedOAuth?.providerAccountId || prelinkedOAuth.provider !== 'microsoft') {
+          return null;
+        }
+        const trimmedProviderAccountId = prelinkedOAuth.providerAccountId.trim();
+        if (!trimmedProviderAccountId) {
+          return null;
+        }
+        return {
+          trimmedProviderAccountId,
+          normalizedProviderAccountId: trimmedProviderAccountId.toLowerCase(),
+        };
+      };
+
       const assertMicrosoftOAuthLinkAvailable = async (
-        userId?: string,
+        userId: string,
         db: DbConnection = knex
       ) => {
-        if (!prelinkedOAuth?.providerAccountId || prelinkedOAuth.provider !== 'microsoft') {
+        const prelinkedMicrosoft = getPrelinkedMicrosoftAccountId();
+        if (!prelinkedMicrosoft) {
           return;
         }
+        const { trimmedProviderAccountId, normalizedProviderAccountId } = prelinkedMicrosoft;
 
-        const existingProviderAccountQuery = tenantDb(db, tenant).table('user_auth_accounts')
-          .where({
-            provider: 'microsoft',
-            provider_account_id: prelinkedOAuth.providerAccountId,
+        const existingProviderAccountQuery = tenantDb(db, tenant)
+          .table('user_auth_accounts')
+          .where({ provider: 'microsoft' });
+        if (typeof (existingProviderAccountQuery as any).andWhereRaw === 'function') {
+          (existingProviderAccountQuery as any).andWhereRaw(
+            'lower(provider_account_id) = ?',
+            [normalizedProviderAccountId]
+          );
+        } else {
+          existingProviderAccountQuery.where({
+            provider_account_id: trimmedProviderAccountId,
           });
-        if (userId) {
-          existingProviderAccountQuery.whereNot('user_id', userId);
         }
 
-        const existingProviderAccount = await existingProviderAccountQuery.first(['user_id']);
+        const existingProviderAccount = await existingProviderAccountQuery
+          .whereNot('user_id', userId)
+          .first(['user_id']);
         if (existingProviderAccount?.user_id) {
           throw new PortalInvitationError(
             'This Microsoft account is already linked to another portal user',
             'SETUP_FAILED'
           );
         }
+
+        const existingUserLink = await tenantDb(db, tenant)
+          .table('user_auth_accounts')
+          .where({
+            provider: 'microsoft',
+            user_id: userId,
+          })
+          .first(['provider_account_id']);
+
+        const storedProviderAccountId = resolveEffectiveMicrosoftProviderAccountId(
+          existingUserLink?.provider_account_id,
+          userId
+        );
+        if (
+          storedProviderAccountId &&
+          storedProviderAccountId.toLowerCase() !== normalizedProviderAccountId
+        ) {
+          throw new PortalInvitationError(
+            'This portal user is already linked to a different Microsoft account',
+            'SETUP_FAILED'
+          );
+        }
       };
 
-      const acquireMicrosoftOAuthLinkLock = async (db: DbConnection = knex) => {
-        if (!prelinkedOAuth?.providerAccountId || prelinkedOAuth.provider !== 'microsoft') {
+      const acquireMicrosoftOAuthLinkLock = async (userId: string, db: DbConnection = knex) => {
+        const prelinkedMicrosoft = getPrelinkedMicrosoftAccountId();
+        if (!prelinkedMicrosoft) {
+          return;
+        }
+        if (typeof (db as any).raw !== 'function') {
           return;
         }
 
+        // Acquire advisory locks in the same fixed hierarchy as oauthAccountLinks.ts
+        // (user slot -> provider account) so concurrent invitation completion and
+        // OAuth sign-in/sync writers serialize cleanly without deadlocking.
+        await db.raw(
+          'select pg_advisory_xact_lock(hashtext(?), hashtext(?))',
+          [
+            'oauth_account_link_user',
+            `${tenant}:microsoft:${userId.trim().toLowerCase()}`,
+          ]
+        );
         await db.raw(
           'select pg_advisory_xact_lock(hashtext(?), hashtext(?))',
           [
             'oauth_account_link',
-            `${tenant}:microsoft:${prelinkedOAuth.providerAccountId}`,
+            `${tenant}:microsoft:${prelinkedMicrosoft.normalizedProviderAccountId}`,
           ]
         );
       };
 
       const upsertMicrosoftOAuthLink = async (userId: string, trx: DbConnection = knex) => {
-        if (!prelinkedOAuth?.providerAccountId || prelinkedOAuth.provider !== 'microsoft') {
+        const prelinkedMicrosoft = getPrelinkedMicrosoftAccountId();
+        if (!prelinkedMicrosoft) {
           return;
         }
+        const { trimmedProviderAccountId } = prelinkedMicrosoft;
 
         try {
           await tenantDb(trx, tenant).table('user_auth_accounts')
@@ -1605,7 +1670,7 @@ export async function completePortalSetup(
               tenant,
               user_id: userId,
               provider: 'microsoft',
-              provider_account_id: prelinkedOAuth.providerAccountId,
+              provider_account_id: trimmedProviderAccountId,
               metadata: {},
               created_at: trx.raw('now()'),
               updated_at: trx.raw('now()')
@@ -1614,7 +1679,7 @@ export async function completePortalSetup(
             // Citus rejects STABLE functions (now() → CURRENT_TIMESTAMP) inside
             // ON CONFLICT DO UPDATE SET on distributed tables — must pass a literal.
             .merge({
-              provider_account_id: prelinkedOAuth.providerAccountId,
+              provider_account_id: trimmedProviderAccountId,
               updated_at: new Date().toISOString()
             });
         } catch (error) {
@@ -1695,7 +1760,7 @@ export async function completePortalSetup(
         try {
           await knex.transaction(async (trx) => {
             await lockClientPortalMutations(trx, tenant);
-            await acquireMicrosoftOAuthLinkLock(trx);
+            await acquireMicrosoftOAuthLinkLock(existingUser.user_id, trx);
             await assertMicrosoftOAuthLinkAvailable(existingUser.user_id, trx);
 
             if (relinkContactId) {
@@ -1795,9 +1860,9 @@ export async function completePortalSetup(
         // the account back instead of being logged and shrugged off.
         newUser = await knex.transaction(async (trx) => {
           await assertClientPortalContactAvailable(trx, tenant, 'client', contact.contact_name_id);
-          await acquireMicrosoftOAuthLinkLock(trx);
-          await assertMicrosoftOAuthLinkAvailable(undefined, trx);
           const user = await createPortalUserInTransaction(trx);
+          await acquireMicrosoftOAuthLinkLock(user.user_id, trx);
+          await assertMicrosoftOAuthLinkAvailable(user.user_id, trx);
 
           // The contact's portal-admin pre-mark picks 'Admin', otherwise
           // 'User'; the shared write then re-derives the flag from the role

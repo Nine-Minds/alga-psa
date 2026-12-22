@@ -101,17 +101,45 @@ interface EmailOwner {
   linked_contact_id: string | null;
 }
 
+interface OAuthLinkRow {
+  user_id: string;
+  provider: string;
+  provider_account_id: string;
+  metadata?: Record<string, unknown>;
+}
+
 function buildKnexHarness(params: {
-  existingContactUser?: { user_id: string } | null;
+  existingContactUser?: { user_id: string; username?: string | null } | null;
   emailOwner?: EmailOwner | null;
   createdUserId?: string;
+  oauthLinks?: OAuthLinkRow[];
 }) {
   const transactionMock = vi.fn();
   const preferenceInserts: Array<Record<string, unknown>> = [];
-  const usersInsertMock = vi.fn((values: Record<string, unknown>) => ({
-    returning: vi.fn(async () => [{ ...values, user_id: params.createdUserId ?? 'created-user-1' }]),
-  }));
-  const usersUpdateMock = vi.fn(async () => 1);
+  const operationLog: string[] = [];
+  const oauthReverseRawFilters: Array<{ sql: string; bindings: unknown[] }> = [];
+  const oauthMergeMock = vi.fn(async (values: Record<string, unknown>) => {
+    operationLog.push('oauth:merge');
+    return values;
+  });
+  const oauthInsertMock = vi.fn((values: Record<string, unknown>) => {
+    operationLog.push('oauth:insert');
+    return {
+      onConflict: vi.fn(() => ({
+        merge: oauthMergeMock,
+      })),
+    };
+  });
+  const usersInsertMock = vi.fn((values: Record<string, unknown>) => {
+    operationLog.push('users:insert');
+    return {
+      returning: vi.fn(async () => [{ ...values, user_id: params.createdUserId ?? 'created-user-1' }]),
+    };
+  });
+  const usersUpdateMock = vi.fn(async () => {
+    operationLog.push('users:update');
+    return 1;
+  });
 
   const knexMock: any = vi.fn((table: string) => {
     if (table === 'contacts') {
@@ -130,6 +158,58 @@ function buildKnexHarness(params: {
           return 1;
         }),
       };
+    }
+
+    if (table === 'user_auth_accounts') {
+      let whereFilter: Record<string, unknown> = {};
+      let lowerProviderAccountId: string | null = null;
+      let excludedUserId: string | null = null;
+      const chain: any = {
+        where: vi.fn((conditions: Record<string, unknown>) => {
+          whereFilter = { ...whereFilter, ...conditions };
+          return chain;
+        }),
+        andWhereRaw: vi.fn((sql: string, bindings: unknown[]) => {
+          oauthReverseRawFilters.push({ sql, bindings });
+          if (sql.includes('lower(provider_account_id)') && typeof bindings?.[0] === 'string') {
+            lowerProviderAccountId = bindings[0];
+          }
+          return chain;
+        }),
+        whereNot: vi.fn((_field: string, value: string) => {
+          excludedUserId = value;
+          return chain;
+        }),
+        first: vi.fn(async () => {
+          const rows = params.oauthLinks ?? [];
+          return rows.find((row) => {
+            if (whereFilter.provider && row.provider !== whereFilter.provider) {
+              return false;
+            }
+            if (whereFilter.user_id && row.user_id !== whereFilter.user_id) {
+              return false;
+            }
+            if (
+              whereFilter.provider_account_id &&
+              row.provider_account_id !== whereFilter.provider_account_id
+            ) {
+              return false;
+            }
+            if (
+              lowerProviderAccountId !== null &&
+              row.provider_account_id.toLowerCase() !== lowerProviderAccountId
+            ) {
+              return false;
+            }
+            if (excludedUserId !== null && row.user_id === excludedUserId) {
+              return false;
+            }
+            return true;
+          });
+        }),
+        insert: oauthInsertMock,
+      };
+      return chain;
     }
 
     if (table === 'users') {
@@ -159,13 +239,22 @@ function buildKnexHarness(params: {
     throw new Error(`Unexpected table ${table}`);
   });
   knexMock.transaction = transactionMock;
-  knexMock.raw = vi.fn((sql: string) => ({ sql }));
+  knexMock.raw = vi.fn((sql: string, bindings?: unknown[]) => {
+    if (sql.includes('pg_advisory_xact_lock')) {
+      operationLog.push(`lock:${String(bindings?.[0] ?? '')}:${String(bindings?.[1] ?? '')}`);
+    }
+    return { sql, bindings };
+  });
 
   return {
     knexMock,
     transactionMock,
     usersInsertMock,
     usersUpdateMock,
+    oauthInsertMock,
+    oauthMergeMock,
+    oauthReverseRawFilters,
+    operationLog,
     preferenceInserts,
   };
 }
@@ -364,5 +453,338 @@ describe('completePortalSetup', () => {
     // The account creation was rolled back with the failure, and the
     // invitation token is still unused, so the link can be used again.
     expect(markTokenAsUsedMock).not.toHaveBeenCalled();
+  });
+
+  it('S9: refuses forward Microsoft OAuth conflict on existing user, locks user-slot before provider-account, and leaves DB and token untouched', async () => {
+    const harness = buildKnexHarness({
+      existingContactUser: { user_id: '  Existing-User-1  ', username: 'client@example.com' },
+      oauthLinks: [
+        {
+          user_id: '  Existing-User-1  ',
+          provider: 'microsoft',
+          provider_account_id: 'oid-existing',
+        },
+      ],
+    });
+    harness.transactionMock.mockImplementation(async (callback: (trx: any) => Promise<unknown>) =>
+      callback(harness.knexMock)
+    );
+    createTenantKnexMock.mockResolvedValue({ knex: harness.knexMock, tenant: 'tenant-1' });
+    markTokenAsUsedMock.mockResolvedValue(true);
+    verifyTokenMock.mockResolvedValue({
+      valid: true,
+      tenant: 'tenant-1',
+      contact: contactPayload,
+      invitation: {
+        metadata: {
+          entraPrelink: {
+            provider: 'microsoft',
+            providerAccountId: '  OID-OTHER  ',
+          },
+        },
+      },
+    });
+
+    const { completePortalSetup } = await import(
+      '../../../../../packages/portal-shared/src/actions/portalInvitationActions'
+    );
+    const result = await completePortalSetup('token-forward-conflict');
+
+    expect(result).toEqual({
+      success: false,
+      error: 'This portal user is already linked to a different Microsoft account',
+      errorCode: 'SETUP_FAILED',
+    });
+    expect(
+      harness.knexMock.raw.mock.calls.filter(([sql]: [string]) =>
+        sql.includes('pg_advisory_xact_lock')
+      )
+    ).toEqual([
+      [
+        'select pg_advisory_xact_lock(hashtext(?), hashtext(?))',
+        ['oauth_account_link_user', 'tenant-1:microsoft:existing-user-1'],
+      ],
+      [
+        'select pg_advisory_xact_lock(hashtext(?), hashtext(?))',
+        ['oauth_account_link', 'tenant-1:microsoft:oid-other'],
+      ],
+    ]);
+    expect(harness.oauthInsertMock).not.toHaveBeenCalled();
+    expect(harness.oauthMergeMock).not.toHaveBeenCalled();
+    expect(harness.usersUpdateMock).not.toHaveBeenCalled();
+    expect(markTokenAsUsedMock).not.toHaveBeenCalled();
+  });
+
+  it('S9: upgrades a legacy user_id Microsoft placeholder on existing user cleanly after acquiring locks in user-slot -> provider-account order', async () => {
+    const harness = buildKnexHarness({
+      existingContactUser: { user_id: 'existing-user-legacy', username: 'client@example.com' },
+      oauthLinks: [
+        {
+          user_id: 'existing-user-legacy',
+          provider: 'microsoft',
+          provider_account_id: '  EXISTING-USER-LEGACY  ',
+        },
+      ],
+    });
+    harness.transactionMock.mockImplementation(async (callback: (trx: any) => Promise<unknown>) =>
+      callback(harness.knexMock)
+    );
+    createTenantKnexMock.mockResolvedValue({ knex: harness.knexMock, tenant: 'tenant-1' });
+    markTokenAsUsedMock.mockResolvedValue(true);
+    verifyTokenMock.mockResolvedValue({
+      valid: true,
+      tenant: 'tenant-1',
+      contact: contactPayload,
+      invitation: {
+        metadata: {
+          entraPrelink: {
+            provider: 'microsoft',
+            providerAccountId: '  Oid-Real-New  ',
+          },
+        },
+      },
+    });
+
+    const { completePortalSetup } = await import(
+      '../../../../../packages/portal-shared/src/actions/portalInvitationActions'
+    );
+    const result = await completePortalSetup('token-legacy-upgrade');
+
+    expect(result).toMatchObject({
+      success: true,
+      userId: 'existing-user-legacy',
+    });
+    expect(harness.operationLog).toEqual([
+      'lock:oauth_account_link_user:tenant-1:microsoft:existing-user-legacy',
+      'lock:oauth_account_link:tenant-1:microsoft:oid-real-new',
+      'users:update',
+      'oauth:insert',
+      'oauth:merge',
+    ]);
+    expect(harness.oauthInsertMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        tenant: 'tenant-1',
+        user_id: 'existing-user-legacy',
+        provider: 'microsoft',
+        provider_account_id: 'Oid-Real-New',
+      })
+    );
+    expect(harness.oauthMergeMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        provider_account_id: 'Oid-Real-New',
+      })
+    );
+    expect(harness.oauthMergeMock.mock.calls[0][0]).not.toHaveProperty('metadata');
+    expect(markTokenAsUsedMock).toHaveBeenCalledWith('token-legacy-upgrade');
+  });
+
+  it('S9: allows idempotent same-OID refresh on existing user regardless of casing', async () => {
+    const harness = buildKnexHarness({
+      existingContactUser: { user_id: 'existing-user-same', username: 'client@example.com' },
+      oauthLinks: [
+        {
+          user_id: 'existing-user-same',
+          provider: 'microsoft',
+          provider_account_id: 'oid-same-case',
+        },
+      ],
+    });
+    harness.transactionMock.mockImplementation(async (callback: (trx: any) => Promise<unknown>) =>
+      callback(harness.knexMock)
+    );
+    createTenantKnexMock.mockResolvedValue({ knex: harness.knexMock, tenant: 'tenant-1' });
+    markTokenAsUsedMock.mockResolvedValue(true);
+    verifyTokenMock.mockResolvedValue({
+      valid: true,
+      tenant: 'tenant-1',
+      contact: contactPayload,
+      invitation: {
+        metadata: {
+          entraPrelink: {
+            provider: 'microsoft',
+            providerAccountId: '  OID-SAME-CASE  ',
+          },
+        },
+      },
+    });
+
+    const { completePortalSetup } = await import(
+      '../../../../../packages/portal-shared/src/actions/portalInvitationActions'
+    );
+    const result = await completePortalSetup('token-same-oid');
+
+    expect(result).toMatchObject({
+      success: true,
+      userId: 'existing-user-same',
+    });
+    expect(harness.operationLog.slice(0, 2)).toEqual([
+      'lock:oauth_account_link_user:tenant-1:microsoft:existing-user-same',
+      'lock:oauth_account_link:tenant-1:microsoft:oid-same-case',
+    ]);
+    expect(harness.oauthMergeMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        provider_account_id: 'OID-SAME-CASE',
+      })
+    );
+    expect(markTokenAsUsedMock).toHaveBeenCalledWith('token-same-oid');
+  });
+
+  it('S9: refuses case-insensitive reverse Microsoft OAuth conflict on existing-user path without mutating users or token', async () => {
+    const harness = buildKnexHarness({
+      existingContactUser: { user_id: 'existing-user-rev', username: 'client@example.com' },
+      oauthLinks: [
+        {
+          user_id: 'other-user-owner',
+          provider: 'microsoft',
+          provider_account_id: 'oid-owned-by-other',
+        },
+      ],
+    });
+    harness.transactionMock.mockImplementation(async (callback: (trx: any) => Promise<unknown>) =>
+      callback(harness.knexMock)
+    );
+    createTenantKnexMock.mockResolvedValue({ knex: harness.knexMock, tenant: 'tenant-1' });
+    markTokenAsUsedMock.mockResolvedValue(true);
+    verifyTokenMock.mockResolvedValue({
+      valid: true,
+      tenant: 'tenant-1',
+      contact: contactPayload,
+      invitation: {
+        metadata: {
+          entraPrelink: {
+            provider: 'microsoft',
+            providerAccountId: '  OID-OWNED-BY-OTHER  ',
+          },
+        },
+      },
+    });
+
+    const { completePortalSetup } = await import(
+      '../../../../../packages/portal-shared/src/actions/portalInvitationActions'
+    );
+    const result = await completePortalSetup('token-reverse-existing');
+
+    expect(result).toEqual({
+      success: false,
+      error: 'This Microsoft account is already linked to another portal user',
+      errorCode: 'SETUP_FAILED',
+    });
+    expect(harness.oauthReverseRawFilters).toContainEqual({
+      sql: 'lower(provider_account_id) = ?',
+      bindings: ['oid-owned-by-other'],
+    });
+    expect(harness.operationLog).toEqual([
+      'lock:oauth_account_link_user:tenant-1:microsoft:existing-user-rev',
+      'lock:oauth_account_link:tenant-1:microsoft:oid-owned-by-other',
+    ]);
+    expect(harness.usersUpdateMock).not.toHaveBeenCalled();
+    expect(harness.oauthInsertMock).not.toHaveBeenCalled();
+    expect(markTokenAsUsedMock).not.toHaveBeenCalled();
+  });
+
+  it('S9: acquires user-slot before provider-account lock after creating user on new-user path, and refuses mixed-case reverse conflict cleanly', async () => {
+    const conflictHarness = buildKnexHarness({
+      existingContactUser: null,
+      emailOwner: null,
+      createdUserId: 'New-User-Conflict',
+      oauthLinks: [
+        {
+          user_id: 'other-user-owner',
+          provider: 'microsoft',
+          provider_account_id: 'oid-taken-new',
+        },
+      ],
+    });
+    conflictHarness.transactionMock.mockImplementation(
+      async (callback: (trx: any) => Promise<unknown>) => callback(conflictHarness.knexMock)
+    );
+    createTenantKnexMock.mockResolvedValue({ knex: conflictHarness.knexMock, tenant: 'tenant-1' });
+    markTokenAsUsedMock.mockResolvedValue(true);
+    verifyTokenMock.mockResolvedValue({
+      valid: true,
+      tenant: 'tenant-1',
+      contact: contactPayload,
+      invitation: {
+        metadata: {
+          entraPrelink: {
+            provider: 'microsoft',
+            providerAccountId: '  OID-TAKEN-NEW  ',
+          },
+        },
+      },
+    });
+
+    const { completePortalSetup } = await import(
+      '../../../../../packages/portal-shared/src/actions/portalInvitationActions'
+    );
+    const conflictResult = await completePortalSetup('token-reverse-new');
+
+    expect(conflictResult).toEqual({
+      success: false,
+      error: 'This Microsoft account is already linked to another portal user',
+      errorCode: 'SETUP_FAILED',
+    });
+    expect(conflictHarness.operationLog).toEqual([
+      'users:insert',
+      'lock:oauth_account_link_user:tenant-1:microsoft:new-user-conflict',
+      'lock:oauth_account_link:tenant-1:microsoft:oid-taken-new',
+    ]);
+    expect(conflictHarness.oauthReverseRawFilters).toContainEqual({
+      sql: 'lower(provider_account_id) = ?',
+      bindings: ['oid-taken-new'],
+    });
+    expect(portalRoleFixture.roleWrites).toEqual([]);
+    expect(conflictHarness.oauthInsertMock).not.toHaveBeenCalled();
+    expect(markTokenAsUsedMock).not.toHaveBeenCalled();
+
+    // Happy path on new-user setup preserves user-create -> user-slot lock -> provider-account lock -> role -> oauth upsert.
+    const successHarness = buildKnexHarness({
+      existingContactUser: null,
+      emailOwner: null,
+      createdUserId: 'New-User-Success',
+      oauthLinks: [],
+    });
+    successHarness.transactionMock.mockImplementation(
+      async (callback: (trx: any) => Promise<unknown>) => callback(successHarness.knexMock)
+    );
+    createTenantKnexMock.mockResolvedValue({ knex: successHarness.knexMock, tenant: 'tenant-1' });
+    verifyTokenMock.mockResolvedValue({
+      valid: true,
+      tenant: 'tenant-1',
+      contact: contactPayload,
+      invitation: {
+        metadata: {
+          entraPrelink: {
+            provider: 'microsoft',
+            providerAccountId: '  Oid-Fresh-New  ',
+          },
+        },
+      },
+    });
+
+    const successResult = await completePortalSetup('token-fresh-new');
+
+    expect(successResult).toMatchObject({
+      success: true,
+      userId: 'New-User-Success',
+    });
+    expect(successHarness.operationLog).toEqual([
+      'users:insert',
+      'lock:oauth_account_link_user:tenant-1:microsoft:new-user-success',
+      'lock:oauth_account_link:tenant-1:microsoft:oid-fresh-new',
+      'oauth:insert',
+      'oauth:merge',
+    ]);
+    expect(portalRoleFixture.roleWrites).toEqual([
+      { tenant: 'tenant-1', userId: 'New-User-Success', roleIds: ['client-user-role'] },
+    ]);
+    expect(successHarness.oauthInsertMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        user_id: 'New-User-Success',
+        provider: 'microsoft',
+        provider_account_id: 'Oid-Fresh-New',
+      })
+    );
+    expect(markTokenAsUsedMock).toHaveBeenCalledWith('token-fresh-new');
   });
 });
