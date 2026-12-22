@@ -15,6 +15,7 @@ import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import BackNav from '@alga-psa/ui/components/BackNav';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
@@ -447,9 +448,13 @@ function RecurringTicketEditorBody({ definitionId }: RecurringTicketEditorProps)
               </Button>
             )}
             {!readOnly && (
-              <Button id={`${ID}-save`} type="button" disabled={saving || reference.loading} onClick={() => void save()}>
-                {saving ? t('recurring.actions.saving', 'Saving…') : t('recurring.actions.save', 'Save')}
-              </Button>
+              <FormActions
+                id={ID}
+                mode={isNew ? 'create' : 'edit'}
+                isSaving={saving}
+                saveDisabled={reference.loading}
+                onSave={() => void save()}
+              />
             )}
           </>
         }

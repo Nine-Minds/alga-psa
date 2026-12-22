@@ -406,7 +406,7 @@ export function WorkItemPicker({ onSelect, availableWorkItems, initialWorkItemId
                 disabled={!adHocTitle.trim() || Object.keys(dateErrors).length > 0}
                 id="save-adhoc-entry-btn"
               >
-                {t('common.actions.save', { defaultValue: 'Save Entry' })}
+                {t('common:actions.save')}
               </Button>
               <Button
                 onClick={() => {

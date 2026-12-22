@@ -28,7 +28,7 @@ describe('ticket info i18n wiring contract', () => {
 
     expect(source).toContain("const { t } = useTranslation('features/tickets');");
     expect(source).toContain("t('info.editTitle', 'Edit title')");
-    expect(source).toContain("t('info.unsavedChanges', 'You have unsaved changes. Click \"Save Changes\" to apply them.')");
+    expect(source).toContain("t('info.unsavedChanges', 'You have unsaved changes. Click \"Save changes\" to apply them.')");
     expect(source).toContain("t('fields.status', 'Status')");
     expect(source).toContain("t('fields.assignedTo', 'Assigned To')");
     expect(source).toContain("t('info.board', 'Board')");
@@ -49,8 +49,8 @@ describe('ticket info i18n wiring contract', () => {
     expect(source).toContain("t('info.saveTitle', 'Save title')");
     expect(source).toContain("t('actions.cancel', 'Cancel')");
     expect(source).toContain("t('info.editDescription', 'Edit description')");
-    expect(source).toContain("t('info.saving', 'Saving...')");
-    expect(source).toContain("t('info.saveChanges', 'Save Changes')");
+    expect(source).toContain("t('common:actions.saving')");
+    expect(source).toContain("t('common:actions.saveChanges')");
     expect(source).toContain("t('info.discardChangesTitle', 'Discard Changes')");
     expect(source).toContain("t('info.discardChangesMessage', 'You have unsaved changes. Are you sure you want to discard them?')");
     expect(source).toContain("t('info.discard', 'Discard')");
@@ -72,7 +72,6 @@ describe('ticket info i18n wiring contract', () => {
       'info.board',
       'itil.impact',
       'itil.urgency',
-      'info.saveChanges',
       'info.discardChangesTitle',
       'conversation.clipboardDraftCancelTitle',
       'quickAdd.continueEditing',

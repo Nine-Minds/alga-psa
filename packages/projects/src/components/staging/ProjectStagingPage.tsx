@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import BackNav from '@alga-psa/ui/components/BackNav';
 import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { Input } from '@alga-psa/ui/components/Input';
@@ -698,21 +699,18 @@ export default function ProjectStagingPage({ projectId, containerId }: Props) {
             </p>
           </DialogContent>
           <DialogFooter>
-            <Button id="staging-edit-quantity-cancel" variant="outline" onClick={() => setEditLine(null)}>
-              {t('common:actions.cancel', 'Cancel')}
-            </Button>
-            <Button
-              id="staging-edit-quantity-save"
-              disabled={busy !== null}
-              onClick={async () => {
+            <FormActions
+              id="staging-edit-quantity"
+              mode="edit"
+              saveDisabled={busy !== null}
+              onCancel={() => setEditLine(null)}
+              onSave={async () => {
                 if (!editLine) return;
                 const { line, quantity } = editLine;
                 setEditLine(null);
                 await run('adjust', () => adjustProjectStagingLine(projectId, line.staging_line_id, quantity));
               }}
-            >
-              {t('common:actions.save', 'Save')}
-            </Button>
+            />
           </DialogFooter>
         </Dialog>
       </div>

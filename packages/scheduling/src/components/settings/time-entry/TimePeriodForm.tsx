@@ -328,7 +328,7 @@ const TimePeriodForm: React.FC<TimePeriodFormProps> = (props) => {
                 </Button>
                 {canSave && (
                     <Button id="submit-button" onClick={handleSubmit}>
-                        {mode === 'create' ? t('common:actions.create') : t('common:actions.save')}
+                        {mode === 'create' ? t('common:actions.create') : t('common:actions.saveChanges')}
                     </Button>
                 )}
             </div>

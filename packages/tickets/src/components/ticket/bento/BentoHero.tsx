@@ -1061,7 +1061,7 @@ export function BentoHero({
         {hasUnsavedChanges ? (
           <Alert id={`${id}-unsaved-changes-banner`} variant="warning" className="mt-3">
             <AlertDescription>
-              {t('info.unsavedChanges', 'You have unsaved changes. Click "Save Changes" to apply them.')}
+              {t('info.unsavedChanges', 'You have unsaved changes. Click "Save changes" to apply them.')}
             </AlertDescription>
           </Alert>
         ) : null}
@@ -1353,8 +1353,8 @@ export function BentoHero({
             >
               <span className="font-bold">
                 {isSaving
-                  ? t('info.saving', 'Saving...')
-                  : `${t('info.saveChanges', 'Save Changes')} *`}
+                  ? t('common:actions.saving')
+                  : `${t('common:actions.saveChanges')} *`}
               </span>
               {!isSaving ? <Save className="ml-2 h-4 w-4" /> : null}
             </Button>

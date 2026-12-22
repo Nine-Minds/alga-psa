@@ -330,7 +330,7 @@ const TaskComment: React.FC<TaskCommentProps> = ({
                   onClick={handleSave}
                   disabled={isSaving || uploadSession.isUploading || uploadSession.isDeletingDraftImages}
                 >
-                  {isSaving ? t('common.saving', 'Saving...') : t('common.save', 'Save')}
+                  {isSaving ? t('actions.saving') : t('actions.save')}
                 </Button>
                 <Button
                   id={`${commentId}-cancel-btn`}

@@ -11,6 +11,7 @@ import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import BackNav from '@alga-psa/ui/components/BackNav';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
@@ -229,9 +230,12 @@ function CannedResponseEditorBody({ cannedResponseId }: CannedResponseEditorProp
           </Badge>
         )}
         actions={!readOnly && (
-          <Button id={`${ID}-save`} type="button" disabled={saving} onClick={() => void save()}>
-            {saving ? t('cannedResponses.editor.saving', 'Saving…') : t('cannedResponses.editor.save', 'Save')}
-          </Button>
+          <FormActions
+            id={ID}
+            mode={isNew ? 'create' : 'edit'}
+            isSaving={saving}
+            onSave={() => void save()}
+          />
         )}
       />
 

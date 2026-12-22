@@ -483,7 +483,7 @@ const CommentItem: React.FC<CommentItemProps> = ({
             onClick={handleSave}
             disabled={false}
           >
-            {t('conversation.save', 'Save')}
+            {t('common:actions.save')}
           </Button>
           <Button
             id={`${commentId}-cancel-btn`}
