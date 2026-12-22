@@ -6,27 +6,40 @@
  *
  * Changes on `entra_contact_reconciliation_queue`:
  *   1. Deduplicates any pre-existing open directory-scoped ownership-conflict rows
- *      sharing `(tenant, managed_tenant_id, lower(btrim(entra_tenant_id)), lower(btrim(entra_object_id)))`
- *      where `status = 'open' AND client_id IS NULL AND managed_tenant_id IS NOT NULL
- *      AND (payload->>'reason') = 'ownership_conflict'` in tenant-pinned batches,
- *      retaining the canonical row (newest `updated_at`, tie-broken by oldest `created_at`
- *      then smallest `queue_item_id`) and marking extra duplicates `dismissed`, then
- *      canonicalizes `entra_tenant_id`/`entra_object_id` on surviving open rows so they
- *      match the normalized values written by `queueEntraOwnershipConflictWithDb`.
+ *      sharing `(tenant, managed_tenant_id, normalizeEntraId(entra_tenant_id), normalizeEntraId(entra_object_id))`
+ *      — stripping leading/trailing ECMAScript whitespace (spaces, tabs, CR/LF, NBSP,
+ *      and Unicode whitespace/line terminators) and case-folding to lowercase to match
+ *      `normalizeEntraId()` in JS — where `status = 'open' AND client_id IS NULL
+ *      AND managed_tenant_id IS NOT NULL AND (payload->>'reason') = 'ownership_conflict'`
+ *      in tenant-pinned batches, retaining the canonical row (newest `updated_at`,
+ *      tie-broken by oldest `created_at` then smallest `queue_item_id`) and marking
+ *      extra duplicates `dismissed`, then canonicalizes `entra_tenant_id`/`entra_object_id`
+ *      on surviving open rows so they match the normalized values written by
+ *      `queueEntraOwnershipConflictWithDb`.
  *   2. Truncates any stale Citus coordinator-local parent-heap data on
  *      `entra_contact_reconciliation_queue` when distributed so invisible local
  *      heap rows cannot fail the unique index build on Citus (no-op on plain Postgres).
- *   3. Creates Citus-safe tenant-prefixed partial unique index
- *      `ux_entra_reconciliation_queue_open_ownership_conflict` on
+ *   3. Drops any pre-existing invalid (`pg_index.indisvalid = false`) concurrent build
+ *      remnant of `ux_entra_reconciliation_queue_open_ownership_conflict`, creates the
+ *      Citus-safe tenant-prefixed partial unique index on
  *      `(tenant, managed_tenant_id, entra_tenant_id, entra_object_id)` for open
  *      directory-scoped ownership conflicts so concurrent sync runs upsert atomically
- *      without creating duplicate open items, while allowing historical resolved/dismissed
- *      rows and client-scoped `multiple_email_matches` rows to coexist.
+ *      without creating duplicate open items (while allowing historical resolved/dismissed
+ *      rows and client-scoped `multiple_email_matches` rows to coexist), and verifies
+ *      via `pg_index` that the resulting index exists and is valid.
  */
 
 const TABLE_NAME = 'entra_contact_reconciliation_queue';
 const UNIQUE_INDEX_NAME = 'ux_entra_reconciliation_queue_open_ownership_conflict';
 const BATCH_SIZE = 500;
+
+// Matches ECMAScript String.prototype.trim() (ASCII whitespace plus Unicode
+// whitespace and line terminators) so SQL normalization matches normalizeEntraId().
+const ENTRA_ID_TRIM_REGEX_SQL = String.raw`E'^[\\s\\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000\\uFEFF]+|[\\s\\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000\\uFEFF]+$'`;
+
+function normalizeEntraIdSql(columnExpr) {
+  return `lower(regexp_replace(${columnExpr}, ${ENTRA_ID_TRIM_REGEX_SQL}, '', 'g'))`;
+}
 
 const DEDUPE_TENANT_BATCH_SQL = `
   WITH batch AS MATERIALIZED (
@@ -42,8 +55,8 @@ const DEDUPE_TENANT_BATCH_SQL = `
         FROM entra_contact_reconciliation_queue AS keeper
         WHERE keeper.tenant = duplicate.tenant
           AND keeper.managed_tenant_id = duplicate.managed_tenant_id
-          AND lower(btrim(keeper.entra_tenant_id)) = lower(btrim(duplicate.entra_tenant_id))
-          AND lower(btrim(keeper.entra_object_id)) = lower(btrim(duplicate.entra_object_id))
+          AND ${normalizeEntraIdSql('keeper.entra_tenant_id')} = ${normalizeEntraIdSql('duplicate.entra_tenant_id')}
+          AND ${normalizeEntraIdSql('keeper.entra_object_id')} = ${normalizeEntraIdSql('duplicate.entra_object_id')}
           AND keeper.status = 'open'
           AND keeper.client_id IS NULL
           AND keeper.managed_tenant_id IS NOT NULL
@@ -83,14 +96,14 @@ const NORMALIZE_TENANT_BATCH_SQL = `
       AND managed_tenant_id IS NOT NULL
       AND (payload->>'reason') = 'ownership_conflict'
       AND (
-        entra_tenant_id <> lower(btrim(entra_tenant_id))
-        OR entra_object_id <> lower(btrim(entra_object_id))
+        entra_tenant_id <> ${normalizeEntraIdSql('entra_tenant_id')}
+        OR entra_object_id <> ${normalizeEntraIdSql('entra_object_id')}
       )
     LIMIT ?
   )
   UPDATE entra_contact_reconciliation_queue AS row_to_normalize
-  SET entra_tenant_id = lower(btrim(row_to_normalize.entra_tenant_id)),
-      entra_object_id = lower(btrim(row_to_normalize.entra_object_id)),
+  SET entra_tenant_id = ${normalizeEntraIdSql('row_to_normalize.entra_tenant_id')},
+      entra_object_id = ${normalizeEntraIdSql('row_to_normalize.entra_object_id')},
       updated_at = NOW()
   FROM batch
   WHERE row_to_normalize.tenant = ?
@@ -125,6 +138,18 @@ async function runTenantBatchLoop(knex, tenant, sql) {
   }
 }
 
+async function findOwnershipConflictIndex(knex) {
+  const result = await knex.raw(
+    `SELECT i.indisvalid
+     FROM pg_index i
+     JOIN pg_class c ON c.oid = i.indexrelid
+     WHERE i.indrelid = 'public.entra_contact_reconciliation_queue'::regclass
+       AND c.relname = ?`,
+    [UNIQUE_INDEX_NAME]
+  );
+  return result.rows?.[0] ?? null;
+}
+
 exports.up = async function up(knex) {
   const tableExists = await knex.schema.hasTable(TABLE_NAME);
   if (!tableExists) {
@@ -156,14 +181,35 @@ exports.up = async function up(knex) {
   // create_distributed_table() before creating the unique index on Citus.
   await truncateStaleCitusLocalHeap(knex);
 
-  await knex.raw(`
-    CREATE UNIQUE INDEX CONCURRENTLY IF NOT EXISTS ${UNIQUE_INDEX_NAME}
-    ON entra_contact_reconciliation_queue (tenant, managed_tenant_id, entra_tenant_id, entra_object_id)
-    WHERE status = 'open'
-      AND client_id IS NULL
-      AND managed_tenant_id IS NOT NULL
-      AND (payload->>'reason') = 'ownership_conflict'
-  `);
+  const existingIndex = await findOwnershipConflictIndex(knex);
+  let hasValidIndex = false;
+  if (existingIndex) {
+    if (existingIndex.indisvalid === true) {
+      hasValidIndex = true;
+    } else {
+      await knex.raw(`
+        DROP INDEX CONCURRENTLY IF EXISTS ${UNIQUE_INDEX_NAME}
+      `);
+    }
+  }
+
+  if (!hasValidIndex) {
+    await knex.raw(`
+      CREATE UNIQUE INDEX CONCURRENTLY IF NOT EXISTS ${UNIQUE_INDEX_NAME}
+      ON entra_contact_reconciliation_queue (tenant, managed_tenant_id, entra_tenant_id, entra_object_id)
+      WHERE status = 'open'
+        AND client_id IS NULL
+        AND managed_tenant_id IS NOT NULL
+        AND (payload->>'reason') = 'ownership_conflict'
+    `);
+  }
+
+  const verifiedIndex = await findOwnershipConflictIndex(knex);
+  if (!verifiedIndex || verifiedIndex.indisvalid !== true) {
+    throw new Error(
+      `Expected ${UNIQUE_INDEX_NAME} on public.${TABLE_NAME} to exist and be valid after migration up`
+    );
+  }
 };
 
 exports.down = async function down(knex) {

@@ -799,17 +799,17 @@ describe('Entra shared directory sync planning & overlap hold (S6 — T009, F021
     const tenantIdVariants = [
       entraTenantId,
       entraTenantId.toUpperCase(),
-      `  ${entraTenantId.toUpperCase()}  `,
+      `\t\r\n${entraTenantId.toUpperCase()}\u00A0\t`,
       entraTenantId,
-      ` ${entraTenantId} `,
+      ` \n${entraTenantId}\r\n `,
       entraTenantId.toUpperCase(),
     ];
     const objectIdVariants = [
       'obj-race',
       'OBJ-RACE',
-      '  Obj-Race  ',
+      '\t\nObj-Race\r\n',
       'obj-race',
-      '  OBJ-race ',
+      '\u00A0 OBJ-race\t',
       'Obj-RACE',
     ];
     const directRaceResults = await Promise.all(
@@ -1008,6 +1008,7 @@ describe('Entra shared directory sync planning & overlap hold (S6 — T009, F021
 
     const oldestId = randomUUID();
     const middleId = randomUUID();
+    const unicodeWhitespaceDupId = randomUUID();
     const newestId = randomUUID();
     const clientScopedId = randomUUID();
     const resolvedHistoryId = randomUUID();
@@ -1030,8 +1031,8 @@ describe('Entra shared directory sync planning & overlap hold (S6 — T009, F021
         queue_item_id: middleId,
         managed_tenant_id: managedTenantId,
         client_id: null,
-        entra_tenant_id: `  ${entraTenantId.toUpperCase()}  `,
-        entra_object_id: '  OBJ-DUP  ',
+        entra_tenant_id: `\t\n  ${entraTenantId.toUpperCase()}\r\n`,
+        entra_object_id: '\t OBJ-DUP\u00A0\r\n',
         status: 'open',
         payload: JSON.stringify({ reason: ENTRA_OWNERSHIP_CONFLICT_REASON, version: 2 }),
         created_at: new Date('2026-12-20T11:00:00.000Z'),
@@ -1039,11 +1040,23 @@ describe('Entra shared directory sync planning & overlap hold (S6 — T009, F021
       },
       {
         tenant: tenantId,
+        queue_item_id: unicodeWhitespaceDupId,
+        managed_tenant_id: managedTenantId,
+        client_id: null,
+        entra_tenant_id: `\u00A0\t${entraTenantId}\r\n`,
+        entra_object_id: '\r\n\tObj-Dup\u00A0',
+        status: 'open',
+        payload: JSON.stringify({ reason: ENTRA_OWNERSHIP_CONFLICT_REASON, version: 2.5 }),
+        created_at: new Date('2026-12-20T11:30:00.000Z'),
+        updated_at: new Date('2026-12-20T11:30:00.000Z'),
+      },
+      {
+        tenant: tenantId,
         queue_item_id: newestId,
         managed_tenant_id: managedTenantId,
         client_id: null,
-        entra_tenant_id: entraTenantId.toUpperCase(),
-        entra_object_id: 'OBJ-DUP',
+        entra_tenant_id: `\t\r\n${entraTenantId.toUpperCase()}\u00A0\t`,
+        entra_object_id: '\t\nOBJ-DUP\r\n',
         status: 'open',
         payload: JSON.stringify({ reason: ENTRA_OWNERSHIP_CONFLICT_REASON, version: 3 }),
         created_at: new Date('2026-12-20T12:00:00.000Z'),
@@ -1112,6 +1125,10 @@ describe('Entra shared directory sync planning & overlap hold (S6 — T009, F021
       status: 'dismissed',
       resolution_action: 'deduplicated_conflict',
     });
+    expect(byId.get(unicodeWhitespaceDupId)).toMatchObject({
+      status: 'dismissed',
+      resolution_action: 'deduplicated_conflict',
+    });
     expect(byId.get(clientScopedId)).toMatchObject({
       status: 'open',
       client_id: clientA,
@@ -1121,5 +1138,256 @@ describe('Entra shared directory sync planning & overlap hold (S6 — T009, F021
       status: 'resolved',
       resolution_action: ENTRA_OWNERSHIP_RESOLVED_ACTION,
     });
+
+    // Subsequent queue writes with canonical or whitespace-padded IDs must upsert into the
+    // single surviving canonical row rather than inserting a duplicate open conflict row.
+    const competingOwners = [
+      {
+        mappingId: randomUUID(),
+        clientId: clientA,
+        matchedCriteria: {
+          legacyUnrestricted: false,
+          groupIds: [],
+          mailDomains: ['mig.test'],
+          upnSuffixes: [],
+          departments: [],
+          companyNames: [],
+        },
+      },
+    ];
+
+    const canonicalUpsert = await queueEntraOwnershipConflictWithDb(db, {
+      tenantId,
+      managedTenantId,
+      entraTenantId,
+      entraObjectId: 'obj-dup',
+      userPrincipalName: 'dup@mig.test',
+      displayName: 'Dup User Canonical',
+      email: 'dup@mig.test',
+      competingOwners,
+      priorOwner: null,
+      snapshotId: 'snap-mig-canonical',
+      snapshotRevision: 'snap_v1_mig_canonical',
+    });
+    expect(canonicalUpsert).toEqual({
+      queueItemId: newestId,
+      action: 'updated',
+    });
+
+    const paddedUpsert = await queueEntraOwnershipConflictWithDb(db, {
+      tenantId,
+      managedTenantId,
+      entraTenantId: `\t\r\n${entraTenantId.toUpperCase()}\u00A0`,
+      entraObjectId: '\r\n\tOBJ-DUP\u00A0\t',
+      userPrincipalName: 'dup@mig.test',
+      displayName: 'Dup User Padded',
+      email: 'dup@mig.test',
+      competingOwners,
+      priorOwner: null,
+      snapshotId: 'snap-mig-padded',
+      snapshotRevision: 'snap_v1_mig_padded',
+    });
+    expect(paddedUpsert).toEqual({
+      queueItemId: newestId,
+      action: 'updated',
+    });
+
+    const survivingOpenRows = await db('entra_contact_reconciliation_queue')
+      .where({
+        tenant: tenantId,
+        managed_tenant_id: managedTenantId,
+        status: 'open',
+      })
+      .whereNull('client_id');
+    expect(survivingOpenRows).toHaveLength(1);
+    expect(survivingOpenRows[0]).toMatchObject({
+      queue_item_id: newestId,
+      entra_tenant_id: entraTenantId,
+      entra_object_id: 'obj-dup',
+    });
+  }, HOOK_TIMEOUT);
+
+  it('migration 20261221210000_entra_ownership_conflict_unique_index drops and rebuilds a pre-existing invalid concurrent index on retry', async () => {
+    const migration = require(
+      path.join(
+        repoRoot,
+        'ee',
+        'server',
+        'migrations',
+        '20261221210000_entra_ownership_conflict_unique_index.cjs'
+      )
+    ) as {
+      up: (knex: Knex) => Promise<void>;
+      down: (knex: Knex) => Promise<void>;
+    };
+
+    const tenantId = randomUUID();
+    const managedTenantId = randomUUID();
+    const entraTenantId = `entra-inv-${randomUUID().slice(0, 8)}`;
+    const clientA = randomUUID();
+
+    await db('tenants').insert({
+      tenant: tenantId,
+      client_name: `S6 Invalid Index MSP ${tenantId.slice(0, 6)}`,
+      email: `${tenantId}@s6-inv.test`,
+    });
+    await db('clients').insert({
+      tenant: tenantId,
+      client_id: clientA,
+      client_name: 'Invalid Index Client A',
+    });
+    await db('entra_managed_tenants').insert({
+      tenant: tenantId,
+      managed_tenant_id: managedTenantId,
+      entra_tenant_id: entraTenantId,
+      display_name: 'Invalid Index Shared Corp',
+    });
+
+    // Drop the valid index via down() so we can construct a genuine invalid concurrent build remnant.
+    await migration.down(db);
+
+    const olderDupId = randomUUID();
+    const survivingId = randomUUID();
+    await db('entra_contact_reconciliation_queue').insert([
+      {
+        tenant: tenantId,
+        queue_item_id: olderDupId,
+        managed_tenant_id: managedTenantId,
+        client_id: null,
+        entra_tenant_id: entraTenantId,
+        entra_object_id: 'obj-invalid-idx',
+        status: 'open',
+        payload: JSON.stringify({ reason: ENTRA_OWNERSHIP_CONFLICT_REASON, version: 1 }),
+        created_at: new Date('2026-12-20T09:00:00.000Z'),
+        updated_at: new Date('2026-12-20T09:00:00.000Z'),
+      },
+      {
+        tenant: tenantId,
+        queue_item_id: survivingId,
+        managed_tenant_id: managedTenantId,
+        client_id: null,
+        entra_tenant_id: entraTenantId,
+        entra_object_id: 'obj-invalid-idx',
+        status: 'open',
+        payload: JSON.stringify({ reason: ENTRA_OWNERSHIP_CONFLICT_REASON, version: 2 }),
+        created_at: new Date('2026-12-20T10:00:00.000Z'),
+        updated_at: new Date('2026-12-20T10:00:00.000Z'),
+      },
+    ]);
+
+    // Trigger a failed CREATE UNIQUE INDEX CONCURRENTLY to leave an invalid index in pg_index.
+    let concurrentBuildError: { code?: string; message?: string } | null = null;
+    try {
+      await db.raw(`
+        CREATE UNIQUE INDEX CONCURRENTLY ux_entra_reconciliation_queue_open_ownership_conflict
+        ON entra_contact_reconciliation_queue (tenant, managed_tenant_id, entra_tenant_id, entra_object_id)
+        WHERE status = 'open'
+          AND client_id IS NULL
+          AND managed_tenant_id IS NOT NULL
+          AND (payload->>'reason') = 'ownership_conflict'
+      `);
+    } catch (err) {
+      concurrentBuildError = err as { code?: string; message?: string };
+    }
+    expect(concurrentBuildError).not.toBeNull();
+    expect(concurrentBuildError?.code).toBe('23505');
+
+    const invalidIndexState = await db.raw(
+      `
+        SELECT i.indisvalid, i.indisunique
+        FROM pg_index i
+        JOIN pg_class c ON c.oid = i.indexrelid
+        WHERE i.indrelid = 'public.entra_contact_reconciliation_queue'::regclass
+          AND c.relname = 'ux_entra_reconciliation_queue_open_ownership_conflict'
+      `
+    );
+    expect(invalidIndexState.rows).toHaveLength(1);
+    expect(invalidIndexState.rows[0].indisvalid).toBe(false);
+
+    // Retry migration.up(db): it must deduplicate, drop the invalid index, rebuild it cleanly,
+    // and verify pg_index.indisvalid === true.
+    await migration.up(db);
+
+    const repairedIndexState = await db.raw(
+      `
+        SELECT i.indisvalid, i.indisunique, pg_get_indexdef(i.indexrelid) AS indexdef
+        FROM pg_index i
+        JOIN pg_class c ON c.oid = i.indexrelid
+        WHERE i.indrelid = 'public.entra_contact_reconciliation_queue'::regclass
+          AND c.relname = 'ux_entra_reconciliation_queue_open_ownership_conflict'
+      `
+    );
+    expect(repairedIndexState.rows).toHaveLength(1);
+    expect(repairedIndexState.rows[0].indisvalid).toBe(true);
+    expect(repairedIndexState.rows[0].indisunique).toBe(true);
+    expect(String(repairedIndexState.rows[0].indexdef)).toContain(
+      'CREATE UNIQUE INDEX ux_entra_reconciliation_queue_open_ownership_conflict'
+    );
+    expect(String(repairedIndexState.rows[0].indexdef)).toContain(
+      '(tenant, managed_tenant_id, entra_tenant_id, entra_object_id)'
+    );
+    expect(String(repairedIndexState.rows[0].indexdef)).toContain("status = 'open'");
+    expect(String(repairedIndexState.rows[0].indexdef)).toContain('client_id IS NULL');
+    expect(String(repairedIndexState.rows[0].indexdef)).toContain('managed_tenant_id IS NOT NULL');
+    expect(String(repairedIndexState.rows[0].indexdef)).toContain('ownership_conflict');
+
+    const rowsAfterRepair = await db('entra_contact_reconciliation_queue').where({
+      tenant: tenantId,
+      managed_tenant_id: managedTenantId,
+    });
+    const byId = new Map(rowsAfterRepair.map((r: any) => [r.queue_item_id, r]));
+    expect(byId.get(olderDupId)).toMatchObject({
+      status: 'dismissed',
+      resolution_action: 'deduplicated_conflict',
+    });
+    expect(byId.get(survivingId)).toMatchObject({
+      status: 'open',
+      entra_tenant_id: entraTenantId,
+      entra_object_id: 'obj-invalid-idx',
+    });
+
+    // Verify ON CONFLICT uses the rebuilt valid unique index without creating a duplicate open row.
+    const upsertedAfterRepair = await queueEntraOwnershipConflictWithDb(db, {
+      tenantId,
+      managedTenantId,
+      entraTenantId,
+      entraObjectId: 'obj-invalid-idx',
+      userPrincipalName: 'invalid-idx@inv.test',
+      displayName: 'Repaired Index User',
+      email: 'invalid-idx@inv.test',
+      competingOwners: [
+        {
+          mappingId: randomUUID(),
+          clientId: clientA,
+          matchedCriteria: {
+            legacyUnrestricted: false,
+            groupIds: [],
+            mailDomains: ['inv.test'],
+            upnSuffixes: [],
+            departments: [],
+            companyNames: [],
+          },
+        },
+      ],
+      priorOwner: null,
+      snapshotId: 'snap-repaired-idx',
+      snapshotRevision: 'snap_v1_repaired_idx',
+    });
+    expect(upsertedAfterRepair).toEqual({
+      queueItemId: survivingId,
+      action: 'updated',
+    });
+
+    const openRowsAfterUpsert = await db('entra_contact_reconciliation_queue')
+      .where({
+        tenant: tenantId,
+        managed_tenant_id: managedTenantId,
+        entra_tenant_id: entraTenantId,
+        entra_object_id: 'obj-invalid-idx',
+        status: 'open',
+      })
+      .whereNull('client_id');
+    expect(openRowsAfterUpsert).toHaveLength(1);
+    expect(openRowsAfterUpsert[0].queue_item_id).toBe(survivingId);
   }, HOOK_TIMEOUT);
 });
