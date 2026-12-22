@@ -42,6 +42,10 @@ import {
 } from './clientPortalEntitlementResolution';
 import type { EntraSyncUser } from './types';
 import {
+  buildExpectedSiblingMappings,
+  type EntraExpectedSiblingMapping,
+} from './transitionCommitGuards';
+import {
   EMPTY_ENTRA_USER_FILTER_CONFIG,
   mergeEntraUserFilterConfig,
   parseEntraUserFilterConfig,
@@ -273,11 +277,13 @@ export interface EntraDirectorySyncPlan {
   readonly entraTenantId: string;
   readonly snapshotId: string;
   readonly snapshotRevision: string;
+  readonly snapshotCollectedAt: string;
   readonly snapshotComplete: boolean;
   readonly snapshotIncompleteReasons: readonly EntraSnapshotIncompleteReason[];
   readonly sharedMailboxDetectionKnown: boolean;
   readonly effectiveFilterConfig: EntraUserFilterConfig;
   readonly mappings: readonly EntraSyncPlannedMapping[];
+  readonly expectedSiblingMappings: readonly EntraExpectedSiblingMapping[];
   readonly transitions: readonly EntraSyncIdentityTransition[];
   readonly transferTransitions: readonly EntraSyncTransferTransition[];
   readonly returnTransitions: readonly EntraSyncReturnTransition[];
@@ -1028,11 +1034,13 @@ export function planDirectorySyncTransitions(
     entraTenantId: input.entraTenantId,
     snapshotId: resolution.snapshotId,
     snapshotRevision: resolution.snapshotRevision,
+    snapshotCollectedAt: input.snapshot.collectedAt,
     snapshotComplete: resolution.snapshotComplete && input.snapshot.users.status === 'complete',
     snapshotIncompleteReasons: resolution.snapshotIncompleteReasons,
     sharedMailboxDetectionKnown,
     effectiveFilterConfig: input.effectiveFilterConfig,
     mappings: sortedMappings,
+    expectedSiblingMappings: buildExpectedSiblingMappings(sortedMappings),
     transitions,
     transferTransitions,
     returnTransitions,
