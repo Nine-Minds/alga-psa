@@ -159,6 +159,5 @@
     "cellWithCount": "{{date}}, {{count}} wizyt",
     "moreAria": "Pokaż {{count}} więcej {{date}}",
     "requestOnDate": "Zarezerwuj wizytę na {{date}}"
-  },
-  "backToAppointments": "Powrót do wizyt"
+  }
 }

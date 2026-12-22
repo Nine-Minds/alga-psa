@@ -90,9 +90,6 @@
     }
   },
   "taxRateDetail": {
-    "actions": {
-      "back": "⟦Ɓȧƈķ ŧȯ Ŧȧẋ Řȧŧḗş⟧"
-    },
     "subtitle": "⟦{{regionCode}} - {{percentage}}%⟧",
     "tabs": {
       "details": "⟦Ḓḗŧȧīŀş⟧",

@@ -570,8 +570,7 @@
       "exportCsv": "CSV exporteren",
       "exportJson": "JSON exporteren",
       "close": "Sluiten",
-      "viewRunDetails": "Uitvoeringsdetails bekijken",
-      "backToEvents": "Terug naar gebeurtenissen"
+      "viewRunDetails": "Uitvoeringsdetails bekijken"
     },
     "table": {
       "schemaConflict": "catalogus ≠ indiening",
@@ -633,8 +632,7 @@
     },
     "actions": {
       "refresh": "Vernieuwen",
-      "loadMore": "Meer laden",
-      "backToList": "Terug naar dead-letter"
+      "loadMore": "Meer laden"
     },
     "table": {
       "columns": {
@@ -724,7 +722,6 @@
       }
     },
     "toolbar": {
-      "backToList": "Terug naar workflows",
       "newWorkflow": "Nieuwe workflow",
       "saveDraft": "Concept opslaan",
       "saving": "Opslaan...",
@@ -1842,7 +1839,6 @@
   },
   "taskInbox": {
     "title": "Taken-inbox",
-    "backToList": "← Terug naar takenlijst",
     "tabs": {
       "pending": "In behandeling",
       "claimed": "Geclaimd",
@@ -1937,8 +1933,7 @@
   },
   "embeddedTaskInbox": {
     "title": "Mijn taken",
-    "viewAll": "Alles bekijken",
-    "backToTasks": "← Terug naar taken"
+    "viewAll": "Alles bekijken"
   },
   "actionButton": {
     "processing": "Verwerken...",
@@ -2540,8 +2535,7 @@
       "workflows": "Workflows",
       "runs": "Uitvoeringen",
       "currentRunOf": "Uitvoering van {{workflow}}",
-      "currentRun": "Uitvoering {{id}}",
-      "backToWorkflow": "Terug naar workflow"
+      "currentRun": "Uitvoering {{id}}"
     },
     "title": "Workflow-uitvoeringsstudio",
     "communityEdition": {

@@ -39,7 +39,6 @@
     "heading": "Paramètres de l'extension",
     "notFound": "Extension introuvable",
     "notFoundDescription": "L'extension que vous recherchez n'existe pas ou vous n'y avez pas accès.",
-    "backToExtensions": "Retour aux extensions",
     "nameSuffix": "Paramètres de {{name}}",
     "resetToDefaults": "Réinitialiser aux valeurs par défaut",
     "saveChanges": "Enregistrer les modifications",
@@ -340,7 +339,6 @@
   "clientPortal": {
     "loadError": "Impossible de charger les informations d'exécution de l'extension",
     "notFoundTitle": "Extension introuvable.",
-    "backToDashboard": "Retour au tableau de bord",
     "bundleUnavailableTitle": "Package d'extension indisponible.",
     "bundleUnavailableDescription": "Le package de l'extension est manquant ou n'a pas été téléversé.",
     "runtimeDomainUnavailableTitle": "Le domaine d'exécution de l'extension est indisponible.",

@@ -570,8 +570,7 @@
       "exportCsv": "⟦Ḗẋƥȯřŧ ƇŞṼ⟧",
       "exportJson": "⟦Ḗẋƥȯřŧ ĴŞȮȠ⟧",
       "close": "⟦Ƈŀȯşḗ⟧",
-      "viewRunDetails": "⟦Ṽīḗẇ řŭƞ ḓḗŧȧīŀş⟧",
-      "backToEvents": "⟦Ɓȧƈķ ŧȯ ḗṽḗƞŧş⟧"
+      "viewRunDetails": "⟦Ṽīḗẇ řŭƞ ḓḗŧȧīŀş⟧"
     },
     "table": {
       "schemaConflict": "⟦ƈȧŧȧŀȯɠ ≠ şŭƀḿīşşīȯƞ⟧",
@@ -633,8 +632,7 @@
     },
     "actions": {
       "refresh": "⟦Řḗƒřḗşħ⟧",
-      "loadMore": "⟦Ŀȯȧḓ ḿȯřḗ⟧",
-      "backToList": "⟦Ɓȧƈķ ŧȯ ḓḗȧḓ ŀḗŧŧḗř⟧"
+      "loadMore": "⟦Ŀȯȧḓ ḿȯřḗ⟧"
     },
     "table": {
       "columns": {
@@ -724,7 +722,6 @@
       }
     },
     "toolbar": {
-      "backToList": "⟦Ɓȧƈķ ŧȯ ẇȯřķƒŀȯẇş⟧",
       "newWorkflow": "⟦Ƞḗẇ Ẇȯřķƒŀȯẇ⟧",
       "saveDraft": "⟦Şȧṽḗ Ḓřȧƒŧ⟧",
       "saving": "⟦Şȧṽīƞɠ...⟧",
@@ -1720,7 +1717,6 @@
   },
   "taskInbox": {
     "title": "⟦Ŧȧşķ Īƞƀȯẋ⟧",
-    "backToList": "⟦← Ɓȧƈķ ŧȯ Ŧȧşķ Ŀīşŧ⟧",
     "tabs": {
       "pending": "⟦Ƥḗƞḓīƞɠ⟧",
       "claimed": "⟦Ƈŀȧīḿḗḓ⟧",
@@ -1815,8 +1811,7 @@
   },
   "embeddedTaskInbox": {
     "title": "⟦Ḿẏ Ŧȧşķş⟧",
-    "viewAll": "⟦Ṽīḗẇ Ȧŀŀ⟧",
-    "backToTasks": "⟦← Ɓȧƈķ ŧȯ Ŧȧşķş⟧"
+    "viewAll": "⟦Ṽīḗẇ Ȧŀŀ⟧"
   },
   "actionButton": {
     "processing": "⟦Ƥřȯƈḗşşīƞɠ...⟧",
@@ -2418,8 +2413,7 @@
       "workflows": "⟦Ẇȯřķƒŀȯẇş⟧",
       "runs": "⟦Řŭƞş⟧",
       "currentRunOf": "⟦{{workflow}} řŭƞ⟧",
-      "currentRun": "⟦Řŭƞ {{id}}⟧",
-      "backToWorkflow": "⟦Ɓȧƈķ ŧȯ ẇȯřķƒŀȯẇ⟧"
+      "currentRun": "⟦Řŭƞ {{id}}⟧"
     },
     "title": "⟦Ẇȯřķƒŀȯẇ Řŭƞ Şŧŭḓīȯ⟧",
     "communityEdition": {

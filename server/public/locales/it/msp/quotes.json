@@ -156,8 +156,6 @@
       "moreActions": "Altre azioni",
       "cancel": "Annulla",
       "previewPdf": "Anteprima PDF",
-      "backToQuotes": "Torna ai preventivi",
-      "backToTemplates": "Torna ai modelli di preventivo",
       "convertToSalesOrder": "Converti in ordine di vendita",
       "convert": "Converti in…",
       "markAccepted": "Segna come accettato"
@@ -408,7 +406,6 @@
       "openConvertedInvoice": "Apri fattura convertita",
       "preview": "Anteprima",
       "saveAsTemplate": "Salva come modello",
-      "back": "Indietro",
       "openConvertedSalesOrder": "Convertito in {{number}}"
     },
     "sections": {
@@ -720,9 +717,6 @@
   "quoteApproval": {
     "title": "Approvazioni preventivi",
     "description": "Esamina i preventivi in ​​attesa dell'approvazione del manager prima che possano essere inviati ai clienti.",
-    "actions": {
-      "backToQuotes": "Torna ai preventivi"
-    },
     "settings": {
       "label": "Approvazione richiesta prima dell'invio",
       "enabled": "Le bozze dei preventivi devono essere approvate prima dell'invio.",
@@ -803,7 +797,6 @@
   },
   "templateEditor": {
     "actions": {
-      "back": "Torna ai layout di preventivo",
       "rerun": "Rieseguire",
       "saveLayout": "Salva layout"
     },

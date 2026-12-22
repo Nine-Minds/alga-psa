@@ -156,8 +156,6 @@
       "moreActions": "Meer acties",
       "cancel": "Annuleren",
       "previewPdf": "Pdf-voorvertoning",
-      "backToQuotes": "Terug naar offertes",
-      "backToTemplates": "Terug naar offertesjablonen",
       "convertToSalesOrder": "Converteren naar verkooporder",
       "convert": "Omzetten naar…",
       "markAccepted": "Markeren als geaccepteerd"
@@ -408,7 +406,6 @@
       "openConvertedInvoice": "Open de geconverteerde factuur",
       "preview": "Voorbeeld",
       "saveAsTemplate": "Opslaan als sjabloon",
-      "back": "Terug",
       "openConvertedSalesOrder": "Geconverteerd naar {{number}}"
     },
     "sections": {
@@ -720,9 +717,6 @@
   "quoteApproval": {
     "title": "Goedkeuringen van offertes",
     "description": "Beoordeel offertes die wachten op goedkeuring van de manager voordat ze naar klanten kunnen worden verzonden.",
-    "actions": {
-      "backToQuotes": "Terug naar offertes"
-    },
     "settings": {
       "label": "Goedkeuring vereist vóór verzending",
       "enabled": "Conceptoffertes moeten worden goedgekeurd voordat ze worden verzonden.",
@@ -803,7 +797,6 @@
   },
   "templateEditor": {
     "actions": {
-      "back": "Terug naar offerte-indelingen",
       "rerun": "Opnieuw uitvoeren",
       "saveLayout": "Lay-out opslaan"
     },

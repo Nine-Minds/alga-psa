@@ -237,17 +237,7 @@ vi.mock('@alga-psa/ui/components/PrintableDetailHeader', () => ({
 
 vi.mock('@alga-psa/ui/components/BackNav', () => ({
   __esModule: true,
-  default: ({
-    children,
-    variant,
-    size,
-  }: {
-    children: React.ReactNode;
-    variant?: string;
-    size?: string;
-  }) => (
-    <a href="/msp/clients" data-variant={variant} data-size={size}>{children}</a>
-  ),
+  default: ({ href, backTo }: { href?: string; backTo: string }) => <a href={href}>{backTo}</a>,
 }));
 
 vi.mock('@alga-psa/ui/components/ConfirmationDialog', () => ({
@@ -403,9 +393,8 @@ describe('ClientDetails header edit button and client:update gating', () => {
       />
     );
 
-    const backLink = screen.getByRole('link', { name: 'Back to Clients' });
-    expect(backLink).toHaveAttribute('data-variant', 'ghost');
-    expect(backLink).toHaveAttribute('data-size', 'sm');
+    const backLink = screen.getByRole('link', { name: 'clients' });
+    expect(backLink).toHaveAttribute('href', '/msp/clients');
     expect(backLink.closest('[data-print-hide]')).not.toBeNull();
 
     const heading = screen.getByRole('heading', { name: 'Acme Corp' });
@@ -460,9 +449,8 @@ describe('ClientDetails header edit button and client:update gating', () => {
       <ClientDetails id="client-details" client={baseClient} isInDrawer />
     );
 
-    const backLink = screen.getByRole('link', { name: 'Back' });
-    expect(backLink).toHaveAttribute('data-variant', 'ghost');
-    expect(backLink).toHaveAttribute('data-size', 'sm');
+    const backLink = screen.getByRole('link', { name: 'previous' });
+    expect(backLink).toHaveAttribute('href', '/msp/clients');
 
     const openInNewTabButton = await screen.findByRole('button', { name: 'Open in new tab' });
     expect(openInNewTabButton).toHaveAttribute('id', 'client-details-open-in-new-tab-button');

@@ -19,6 +19,11 @@ import {
 
 const locale = vi.hoisted(() => ({ language: 'fr' }));
 const locales = ['de', 'es', 'fr', 'it', 'nl', 'pl', 'pt', 'sv'];
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), back: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(),
+}));
+
 vi.mock('@alga-psa/ui/lib/i18n/client', async () => {
   const { createInstance } = await import('i18next');
   const { readFileSync } = await import('node:fs');

@@ -39,7 +39,6 @@
     "heading": "Uitbreidingsinstellings",
     "notFound": "Uitbreiding nie gevind nie",
     "notFoundDescription": "Die uitbreiding wat u soek, bestaan nie, of u het nie toegang daartoe nie.",
-    "backToExtensions": "Terug na uitbreidings",
     "nameSuffix": "Instellings vir {{name}}",
     "resetToDefaults": "Stel terug na verstekwaardes",
     "saveChanges": "Stoor wysigings",
@@ -340,7 +339,6 @@
   "clientPortal": {
     "loadError": "Inligting oor die uitbreiding se uitvoeromgewing kon nie gelaai word nie.",
     "notFoundTitle": "Uitbreiding nie gevind nie.",
-    "backToDashboard": "Terug na die kontrolepaneel",
     "bundleUnavailableTitle": "Uitbreidingsbundel nie beskikbaar nie.",
     "bundleUnavailableDescription": "Die uitbreidingsbundel ontbreek of is nog nie opgelaai nie.",
     "runtimeDomainUnavailableTitle": "Die domein vir die uitbreiding se uitvoeromgewing is nie beskikbaar nie.",

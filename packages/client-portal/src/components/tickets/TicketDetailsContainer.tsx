@@ -2,8 +2,7 @@
 
 import React from 'react';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft } from 'lucide-react';
-import { Button } from '@alga-psa/ui/components/Button';
+import BackNav from '@alga-psa/ui/components/BackNav';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import type { IStatus, ProductCode } from '@alga-psa/types';
 import type { ClientTicketDetailResponse } from '../../actions/client-portal-actions/clientTicketProjection';
@@ -34,10 +33,7 @@ export default function TicketDetailsContainer({ ticketId, ticketData, statuses,
 
   return (
     <div className="w-full">
-      <Button id="back-to-tickets-button" variant="soft" onClick={handleClose} className="mb-2">
-        <ArrowLeft className="h-4 w-4 mr-2" />
-        {t('backToTickets', 'Back to Tickets')}
-      </Button>
+      <BackNav id="back-to-tickets-button" onBack={handleClose} backTo="tickets" className="mb-2" />
 
       <TicketDetails
         ticketId={ticketData.ticket_id ?? ticketId}

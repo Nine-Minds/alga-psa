@@ -1214,7 +1214,6 @@
         "title": "Konfigurera Microsoft Entra"
       },
       "summary": {
-        "backToIntegrations": "Tillbaka till integrationer",
         "description": "Identifiera de klientorganisationer du hanterar, mappa dem till kunder och håll kontakterna synkroniserade.",
         "open": "Öppna",
         "title": "Microsoft Entra"
@@ -2868,7 +2867,6 @@
         "configure": "Konfigurera integration",
         "selected": "{{title}} har valts",
         "title": "RMM-integrationer",
-        "backToList": "Alla RMM-integrationer",
         "loadingProvider": "Läser in integrationsinställningar för {{title}}…",
         "status": {
           "connected": "Ansluten",

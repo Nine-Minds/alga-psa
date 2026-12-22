@@ -461,9 +461,7 @@ export function ContactBentoLayout({
         <div className="flex min-w-0 flex-1 gap-3">
           {!quickView ? (
             <div className="flex-shrink-0 self-start">
-              <BackNav href="/msp/contacts">
-                {t('contactDetails.backToContacts', { defaultValue: 'Back to Contacts' })}
-              </BackNav>
+              <BackNav href="/msp/contacts" backTo="contacts" />
             </div>
           ) : null}
           <ContactAvatar

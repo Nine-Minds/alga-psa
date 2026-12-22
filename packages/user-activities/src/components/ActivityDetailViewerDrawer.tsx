@@ -10,8 +10,8 @@ import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { useActivitiesCache } from "../hooks/useActivitiesCache";
 import { useActivitiesInvalidationSignal } from "../hooks/ActivitiesCacheProvider";
 import { useTenant } from "@alga-psa/ui/components/providers/TenantProvider";
-import { ArrowLeft } from 'lucide-react';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
+import BackNav from '@alga-psa/ui/components/BackNav';
 import { Button } from '@alga-psa/ui/components/Button';
 import Spinner from '@alga-psa/ui/components/Spinner';
 import { getCurrentUser, getAllUsersBasic } from "@alga-psa/user-composition/actions/userQueryActions";
@@ -115,14 +115,7 @@ function DocumentViewerEditor({
       <div className="flex-shrink-0 border-b border-gray-200 px-6 py-4">
         <div className="flex items-center justify-between">
           {showBackButton && onBack ? (
-            <Button
-              id="back-to-notification"
-              variant="soft"
-              onClick={onBack}
-            >
-              <ArrowLeft className="h-4 w-4 mr-2" />
-              {t('drawer.backToNotification', { defaultValue: 'Back to Notification' })}
-            </Button>
+            <BackNav id="back-to-notification" onBack={onBack} backTo="notification" />
           ) : (
             <h2 className="text-xl font-semibold">{documentName || (isEditMode
               ? t('drawer.documentTitleEdit', { defaultValue: 'Edit Document' })
@@ -661,14 +654,11 @@ export function ActivityDetailViewerDrawer({
                     setContent(
                       <div className="h-full flex flex-col">
                         <div className="flex-shrink-0 border-b border-gray-200 px-4 py-3">
-                          <Button
+                          <BackNav
                             id="back-to-notification-from-ticket"
-                            variant="soft"
-                            onClick={() => setContent(currentNotificationContent)}
-                          >
-                            <ArrowLeft className="h-4 w-4 mr-2" />
-                            ← {t('drawer.backToNotification', { defaultValue: 'Back to Notification' })}
-                          </Button>
+                            onBack={() => setContent(currentNotificationContent)}
+                            backTo="notification"
+                          />
                         </div>
                         <div className="flex-1 overflow-hidden">
                           {ctx.renderTicketDetails({
@@ -705,14 +695,11 @@ export function ActivityDetailViewerDrawer({
                     setContent(
                       <div className="h-full flex flex-col">
                         <div className="flex-shrink-0 border-b border-gray-200 px-4 py-3">
-                          <Button
+                          <BackNav
                             id="back-to-notification-from-task"
-                            variant="soft"
-                            onClick={() => setContent(currentNotificationContent)}
-                          >
-                            <ArrowLeft className="h-4 w-4 mr-2" />
-                            {t('drawer.backToNotification', { defaultValue: 'Back to Notification' })}
-                          </Button>
+                            onBack={() => setContent(currentNotificationContent)}
+                            backTo="notification"
+                          />
                         </div>
                         <div className="flex-1 overflow-hidden">
                           {ctx.renderTaskEdit({

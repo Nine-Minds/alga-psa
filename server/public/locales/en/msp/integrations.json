@@ -1214,7 +1214,6 @@
         "title": "Set up Microsoft Entra"
       },
       "summary": {
-        "backToIntegrations": "Back to integrations",
         "description": "Discover the tenants you manage, map them to clients, and keep contacts in step.",
         "open": "Open",
         "title": "Microsoft Entra"
@@ -2868,7 +2867,6 @@
         "configure": "Configure Integration",
         "selected": "{{title}} selected",
         "title": "RMM Integrations",
-        "backToList": "All RMM integrations",
         "loadingProvider": "Loading {{title}} integration settings...",
         "status": {
           "connected": "Connected",

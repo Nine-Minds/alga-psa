@@ -516,7 +516,6 @@
   "assetDetailHeader": {
     "title": "En-tête de détail de l'actif",
     "description": "En-tête chromé pour l'expérience détaillée des actifs, y compris l'identité, les badges et les actions d'actualisation",
-    "backToAssets": "Retour aux actifs",
     "assetTag": "Numéro d'actif : {{tag}}",
     "actions": {
       "createTicket": "Créer un ticket",
@@ -2609,8 +2608,7 @@
   },
   "fullIntake": {
     "title": "Ajouter un actif",
-    "description": "Choisissez un numéro du locataire ou conservez une étiquette déjà imprimée.",
-    "back": "Retour aux actifs"
+    "description": "Choisissez un numéro du locataire ou conservez une étiquette déjà imprimée."
   },
   "labelFirstIntake": {
     "start": "Réception par étiquette préalable",
@@ -2830,7 +2828,6 @@
     "sheet": {
       "title": "Équipement détenu — {{name}}",
       "fallbackTitle": "Équipement détenu",
-      "back": "Retour",
       "previewCaption": "Récapitulatif imprimable de l'équipement détenu",
       "direct": "Directe",
       "holderKinds": {
@@ -2880,7 +2877,6 @@
     "title": "Licences",
     "mspInternal": "Interne MSP",
     "loading": "Chargement de la licence...",
-    "backToList": "Toutes les licences",
     "search": "Rechercher des licences",
     "empty": "Aucune licence trouvée.",
     "noExpiry": "Aucune expiration",

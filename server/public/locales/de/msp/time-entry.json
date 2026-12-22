@@ -7,7 +7,6 @@
   "common": {
     "actions": {
       "view": "Anzeigen",
-      "back": "Zurück",
       "save": "Eintrag speichern",
       "saveGeneric": "Speichern",
       "saving": "Wird gespeichert...",

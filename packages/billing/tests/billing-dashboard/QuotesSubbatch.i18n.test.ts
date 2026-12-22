@@ -150,7 +150,6 @@ describe('Quotes i18n wiring contract', () => {
       'quoteDetail.sections.quoteLayout',
       'quoteDetail.sections.versionHistory',
       'quoteDetail.sections.activityLog',
-      'quoteDetail.actions.back',
       'quoteDetail.actions.openConvertedContract',
       'quoteDetail.alerts.clientConfigurationSubmitted',
       'quoteDetail.clientSelections.selectedOptionalItem',
@@ -335,7 +334,6 @@ describe('Quotes i18n wiring contract', () => {
     const keyChecks = [
       'templateEditor.headings.newLayout',
       'templateEditor.titles.edit',
-      'templateEditor.actions.back',
       'templateEditor.actions.saveLayout',
       'templateEditor.fields.templateName',
       'templateEditor.fields.version',
@@ -533,7 +531,6 @@ describe('Quotes i18n wiring contract', () => {
       'quoteApproval.filters.status',
       'quoteApproval.filters.pendingApproval',
       'quoteApproval.filters.approved',
-      'quoteApproval.actions.backToQuotes',
       'quoteApproval.loading',
       'quoteApproval.empty.title',
       'quoteApproval.empty.pendingApproval',

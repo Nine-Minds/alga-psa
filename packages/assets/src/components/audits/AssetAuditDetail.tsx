@@ -435,9 +435,7 @@ export function AssetAuditDetail({ auditId, id = 'asset-audit' }: AssetAuditDeta
         {/* Back goes where the run was opened from: the audits list. The client
             is one click away in the header, in its own drawer, so leaving this
             page is never the price of looking the client up. */}
-        <BackNav id={`${id}-back-button`} href="/msp/assets/audits">
-          ← {t('assetAudits.title', { defaultValue: 'Site audits' })}
-        </BackNav>
+        <BackNav id={`${id}-back-button`} href="/msp/assets/audits" backTo="siteAudits" />
         <div className="flex flex-wrap items-center gap-2">
           <Button id={`${id}-export-button`} variant="outline" size="sm" onClick={exportCsv}>
             <Download className="mr-1 h-4 w-4" />

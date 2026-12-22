@@ -1,8 +1,7 @@
 'use client';
 
 import React, { useCallback, useLayoutEffect, useRef } from 'react';
-import { ArrowLeft } from 'lucide-react';
-import { Button } from './Button';
+import BackNav, { type BackToKey } from './BackNav';
 import { cn } from '../lib/utils';
 
 export interface ListDetailLayoutProps {
@@ -13,8 +12,7 @@ export interface ListDetailLayoutProps {
   detail?: React.ReactNode | null;
   /** Stacked-mode Back control; callers normally pass the same handler as their Close. */
   onBack: () => void;
-  /** Translated by the caller so this package stays namespace-agnostic. */
-  backLabel: string;
+  backTo: BackToKey;
   className?: string;
 }
 
@@ -27,7 +25,7 @@ export interface ListDetailLayoutProps {
  *
  * Pure CSS; the `@[56rem]` breakpoint below is the single place it is defined.
  */
-export function ListDetailLayout({ id, list, detail, onBack, backLabel, className }: ListDetailLayoutProps) {
+export function ListDetailLayout({ id, list, detail, onBack, backTo, className }: ListDetailLayoutProps) {
   const hasDetail = detail !== null && detail !== undefined && detail !== false;
   const listRef = useRef<HTMLDivElement>(null);
   const backRef = useRef<HTMLButtonElement>(null);
@@ -75,17 +73,13 @@ export function ListDetailLayout({ id, list, detail, onBack, backLabel, classNam
             id={`${id}-detail`}
             className="flex min-h-0 min-w-0 flex-1 flex-col @[56rem]:w-[clamp(22.5rem,38%,30rem)] @[56rem]:flex-none"
           >
-            <Button
+            <BackNav
               id={`${id}-back`}
               ref={backRef}
-              variant="ghost"
-              size="sm"
-              onClick={handleBack}
+              onBack={handleBack}
+              backTo={backTo}
               className="mb-2 self-start @[56rem]:hidden"
-            >
-              <ArrowLeft className="h-4 w-4" />
-              {backLabel}
-            </Button>
+            />
             <div className="min-h-0 flex-1 space-y-4 overflow-y-auto">{detail}</div>
           </div>
         )}

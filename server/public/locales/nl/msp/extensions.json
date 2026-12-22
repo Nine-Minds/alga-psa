@@ -39,7 +39,6 @@
     "heading": "Extensie-instellingen",
     "notFound": "Extensie niet gevonden",
     "notFoundDescription": "De extensie die u zoekt bestaat niet of u hebt er geen toegang toe.",
-    "backToExtensions": "Terug naar Extensies",
     "nameSuffix": "{{name}}-instellingen",
     "resetToDefaults": "Terugzetten naar standaardwaarden",
     "saveChanges": "Wijzigingen opslaan",
@@ -340,7 +339,6 @@
   "clientPortal": {
     "loadError": "Runtime-informatie van de extensie kon niet worden geladen",
     "notFoundTitle": "Extensie niet gevonden.",
-    "backToDashboard": "Terug naar dashboard",
     "bundleUnavailableTitle": "Extensiebundel niet beschikbaar.",
     "bundleUnavailableDescription": "De extensiebundel ontbreekt of is niet geüpload.",
     "runtimeDomainUnavailableTitle": "Runtime-domein van de extensie niet beschikbaar.",

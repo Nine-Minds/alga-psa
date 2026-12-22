@@ -61,7 +61,6 @@
     "noTicket": "Kein Ticket"
   },
   "submissionDetail": {
-    "backToMyRequests": "Zurück zu Meine Anfragen",
     "statusSection": "Status",
     "submittedAt": "Eingereicht: {{date}}",
     "submittedAnswersTitle": "Eingereichte Antworten",

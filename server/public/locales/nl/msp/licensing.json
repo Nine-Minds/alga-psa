@@ -957,7 +957,6 @@
       "due": "Vervaldatum",
       "unassigned": "Niet toegewezen",
       "projectHeading": "Taken van het gedeelde project",
-      "back": "Terug naar Gedeelde taken",
       "search": "Gedeelde projecten zoeken",
       "searchSubmit": "Zoeken",
       "resultCount": "{{count}} resultaten",
@@ -1332,7 +1331,6 @@
       "label": "Wie heeft een plaats nodig?",
       "answer": "Alleen de technici van uw klanten. Mensen die alleen tickets indienen zijn gratis en uw eigen technici vallen onder uw AlgaPSA-licenties."
     },
-    "backToOverview": "Gezamenlijk beheerde IT",
     "trialSeatsNote": "Uw gratis proefplek komt erbij en telt hier niet mee."
   },
   "common": {
