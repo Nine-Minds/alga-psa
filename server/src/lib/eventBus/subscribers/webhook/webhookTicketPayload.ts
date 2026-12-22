@@ -209,12 +209,9 @@ export async function buildTicketWebhookPayload(
     throw new Error('Ticket webhook payload requires payload.tenantId and payload.ticketId');
   }
 
-  const basePayload = await getCachedTicketWebhookPayload(
-    knex,
-    tenantId,
-    ticketId,
-    FRESH_READ_EVENTS.has(internalEvent.eventType),
-  );
+  const basePayload = FRESH_READ_EVENTS.has(internalEvent.eventType)
+    ? await readTicketAfterTransition(knex, internalEvent)
+    : await getCachedTicketWebhookPayload(knex, tenantId, ticketId);
   const payload: TicketWebhookPayload = {
     ...basePayload,
     response_state: await fetchCurrentResponseState(knex, tenantId, ticketId),
@@ -353,22 +350,92 @@ export function clearTicketWebhookPayloadCache(): void {
   ticketWebhookCache.clear();
 }
 
+/** The ticket values a transition event itself states. */
+function statedTicketValues(
+  { eventType, payload }: TicketWebhookSourceEvent
+): Partial<CachedTicketWebhookPayload> {
+  switch (eventType) {
+    case 'TICKET_PRIORITY_CHANGED': {
+      const priorityId = asNonEmptyString(payload.newPriorityId);
+      return priorityId ? { priority_id: priorityId } : {};
+    }
+    case 'TICKET_UNASSIGNED':
+      return payload.newAssigneeId ? {} : { assigned_to: null };
+    case 'TICKET_REOPENED': {
+      const statusId = asNonEmptyString(payload.newStatusId);
+      return statusId ? { status_id: statusId, is_closed: false } : {};
+    }
+    default:
+      return {};
+  }
+}
+
+/**
+ * Reads the row fresh. It can still disagree with the event: the client portal
+ * publishes TICKET_REOPENED before its transaction commits, and a later change
+ * may already be in. The event then wins, and the row is not cached.
+ */
+async function readTicketAfterTransition(
+  knex: Knex,
+  event: TicketWebhookSourceEvent
+): Promise<CachedTicketWebhookPayload> {
+  const { tenantId, ticketId } = event.payload;
+  const row = await fetchTicketWebhookPayload(knex, tenantId, ticketId);
+  const stated = statedTicketValues(event);
+  const agrees = (Object.keys(stated) as Array<keyof CachedTicketWebhookPayload>)
+    .every((field) => row[field] === stated[field]);
+
+  if (agrees) {
+    cacheTicketWebhookPayload(tenantId, ticketId, row);
+    return row;
+  }
+
+  ticketWebhookCache.delete(ticketCacheKey(tenantId, ticketId));
+  const value = { ...row, ...stated };
+  if (stated.priority_id) {
+    value.priority_name = await fetchPriorityName(knex, tenantId, stated.priority_id);
+  }
+  if (stated.assigned_to === null) {
+    value.assigned_to_name = null;
+  }
+  if (stated.status_id) {
+    value.status_name = await fetchStatusName(knex, tenantId, stated.status_id);
+    value.closed_at = null;
+    const reopenedAt = asNonEmptyString(event.payload.reopenedAt);
+    if (reopenedAt && (!row.updated_at || new Date(row.updated_at) < new Date(reopenedAt))) {
+      value.updated_at = reopenedAt;
+    }
+  }
+  return value;
+}
+
+function ticketCacheKey(tenantId: string, ticketId: string): string {
+  return `${tenantId}:${ticketId}`;
+}
+
 async function getCachedTicketWebhookPayload(
   knex: Knex,
   tenantId: string,
-  ticketId: string,
-  fresh: boolean
+  ticketId: string
 ): Promise<CachedTicketWebhookPayload> {
-  const cacheKey = `${tenantId}:${ticketId}`;
-  const now = Date.now();
-  const cached = ticketWebhookCache.get(cacheKey);
+  const cached = ticketWebhookCache.get(ticketCacheKey(tenantId, ticketId));
 
-  if (!fresh && cached && cached.expiresAt > now) {
+  if (cached && cached.expiresAt > Date.now()) {
     return cached.value;
   }
 
   const value = await fetchTicketWebhookPayload(knex, tenantId, ticketId);
-  ticketWebhookCache.set(cacheKey, {
+  cacheTicketWebhookPayload(tenantId, ticketId, value);
+  return value;
+}
+
+function cacheTicketWebhookPayload(
+  tenantId: string,
+  ticketId: string,
+  value: CachedTicketWebhookPayload
+): void {
+  const now = Date.now();
+  ticketWebhookCache.set(ticketCacheKey(tenantId, ticketId), {
     value,
     expiresAt: now + TICKET_WEBHOOK_CACHE_TTL_MS,
   });
@@ -380,8 +447,6 @@ async function getCachedTicketWebhookPayload(
       }
     }
   }
-
-  return value;
 }
 
 async function fetchTicketWebhookPayload(

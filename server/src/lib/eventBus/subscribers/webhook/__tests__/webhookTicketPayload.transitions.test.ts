@@ -21,7 +21,7 @@ const TRANSITION_FIELDS = [
 const rows: Record<string, Record<string, Record<string, unknown>>> = {
   priorities: { 'p-low': { priority_name: 'Low' }, 'p-high': { priority_name: 'High' } },
   users: { 'u-1': { first_name: 'Pat', last_name: 'Lee' } },
-  statuses: { 's-closed': { name: 'Closed' } },
+  statuses: { 's-closed': { name: 'Closed' }, 's-open': { name: 'Open' } },
   sla_policies: { 'sla-1': { policy_name: 'Standard' } },
 };
 let ticket: Record<string, unknown>;
@@ -97,9 +97,12 @@ describe('ticket transition payloads', () => {
   it('keeps every lookup inside the tenant', async () => {
     await build('TICKET_PRIORITY_CHANGED', { previousPriorityId: 'p-low', newPriorityId: 'p-high' });
     await build('TICKET_UNASSIGNED', { previousAssigneeId: 'u-1', previousAssigneeType: 'user' });
+    await build('TICKET_REOPENED', { previousStatusId: 's-open', newStatusId: 's-closed' });
     await build('TICKET_SLA_STAGE_BREACHED', { slaPolicyId: 'sla-1', stage: 'resolution' });
     const lookups = wheres.filter(([table]) => table !== 'tickets');
-    expect(lookups.map(([table]) => table)).toEqual(['priorities', 'priorities', 'users', 'sla_policies']);
+    expect(lookups.map(([table]) => table)).toEqual([
+      'priorities', 'priorities', 'priorities', 'users', 'statuses', 'statuses', 'sla_policies',
+    ]);
     for (const [table, bound] of lookups) expect(Object.values(bound), table).toContain(TENANT);
   });
 });
@@ -124,4 +127,46 @@ describe('the cached ticket row', () => {
       for (const field of TRANSITION_FIELDS) expect(payload).not.toHaveProperty(field);
     },
   );
+});
+
+describe('a ticket row that disagrees with the transition', () => {
+  const REOPENED_AT = '2026-12-22T09:00:00.000Z';
+  const closed = {
+    ticket_id: TICKET_ID, status_id: 's-closed', status_name: 'Closed', is_closed: true,
+    closed_at: '2026-12-21T09:00:00.000Z', updated_at: new Date('2026-12-21T09:00:00.000Z'),
+  };
+  const open = {
+    ...closed, status_id: 's-open', status_name: 'Open', is_closed: false, closed_at: null, updated_at: new Date(REOPENED_AT),
+  };
+  const reopened = { previousStatusId: 's-closed', newStatusId: 's-open', reopenedAt: REOPENED_AT };
+
+  // The client portal publishes TICKET_REOPENED inside its open transaction.
+  it.each([['cold', false], ['warm', true]])(
+    'does not reach ticket.reopened or the status_changed after it (%s cache)',
+    async (_label, warm) => {
+      ticket = closed;
+      if (warm) await build('TICKET_CLOSED');
+
+      expect(await build('TICKET_REOPENED', reopened)).toMatchObject({
+        status_id: 's-open', status_name: 'Open', is_closed: false, closed_at: null, updated_at: REOPENED_AT,
+        previous_status_id: 's-closed', previous_status_name: 'Closed',
+      });
+
+      ticket = open;
+      expect(await build('TICKET_STATUS_CHANGED', reopened)).toMatchObject({
+        status_id: 's-open', status_name: 'Open', is_closed: false, closed_at: null, previous_status_id: 's-closed',
+      });
+    },
+  );
+
+  it('keeps the priority and the empty assignee the event states, and is not cached', async () => {
+    ticket = { ticket_id: TICKET_ID, priority_id: 'p-low', priority_name: 'Low', assigned_to: 'u-1', assigned_to_name: 'Pat Lee' };
+    expect(await build('TICKET_PRIORITY_CHANGED', { previousPriorityId: 'p-low', newPriorityId: 'p-high' }))
+      .toMatchObject({ priority_id: 'p-high', priority_name: 'High' });
+    expect(await build('TICKET_UNASSIGNED', { previousAssigneeId: 'u-1', previousAssigneeType: 'user' }))
+      .toMatchObject({ assigned_to: null, assigned_to_name: null });
+
+    ticket = { ...ticket, priority_id: 'p-high', priority_name: 'High', assigned_to: null, assigned_to_name: null };
+    expect(await build('TICKET_UPDATED')).toMatchObject({ priority_id: 'p-high', assigned_to: null });
+  });
 });

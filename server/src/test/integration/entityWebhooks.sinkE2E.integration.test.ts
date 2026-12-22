@@ -727,6 +727,25 @@ describe('entity webhooks → signed delivery at the webhook-sink (no app server
       await expectDelivered('ticket.reopened', { previous_status_id: status.status_id, previous_status_name: status.name });
     });
 
+    it('a reopen published before its commit is delivered as open, and so is the status_changed after it', async () => {
+      model.subs[0].eventTypes = ['ticket.reopened', 'ticket.status_changed'];
+      const target = await knex('statuses').where({ tenant, status_type: 'ticket' })
+        .whereNot({ status_id: status.status_id }).first('status_id', 'name');
+      await knex('tickets').where({ tenant, ticket_id: ticketId }).update({ is_closed: true, closed_at: new Date() });
+      const transition = { previousStatusId: status.status_id, newStatusId: target.status_id };
+      const open = { status_id: target.status_id, status_name: target.name, is_closed: false, closed_at: null };
+
+      await knex.transaction(async (trx) => {
+        await trx('tickets').where({ tenant, ticket_id: ticketId })
+          .update({ status_id: target.status_id, is_closed: false, closed_at: null });
+        await publish('TICKET_REOPENED', { ...transition, reopenedAt: new Date().toISOString() });
+      });
+      await expectDelivered('ticket.reopened', open);
+
+      await publish('TICKET_STATUS_CHANGED', transition);
+      await expectDelivered('ticket.status_changed', open);
+    });
+
     it('sla_stage_breached carries the policy and the overrun', async () => {
       const slaPolicyId = uuidv4();
       await knex('sla_policies').insert({ tenant, sla_policy_id: slaPolicyId, policy_name: 'Webhook e2e SLA' });
