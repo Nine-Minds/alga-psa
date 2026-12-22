@@ -129,6 +129,35 @@ describeDb('AlgaPay adjustment quote (T006)', () => {
     });
   }
 
+  async function recordResolution(f: Awaited<ReturnType<typeof fixture>>, outcome: 'won' | 'lost') {
+    const disputeId = 'resolved-dispute';
+    const amount = 5000;
+    const lost = outcome === 'lost' ? await f.settle(amount, 'dispute_lost', f.ids) : null;
+    const transactionId = lost?.transactionId ?? 'dispute-win';
+    const allocationId = lost?.allocationId ?? 'win-allocation';
+    const transactions = f.db.table('algapay_transaction_identities');
+    if (lost) {
+      await transactions.where({ transaction_id: transactionId }).update({
+        metadata: {
+          payment_id: f.ids.remotePaymentId, alga_payment_id: lost.paymentId,
+          algapay_dispute_id: disputeId, dispute_outcome: 'lost',
+        },
+      });
+    } else {
+      await recordDisputeIdentity(f, disputeId, 'won', transactionId, amount);
+    }
+    // The resolution arrived first, so the posting handler also uses its
+    // identifiers for the initial transaction_id and allocation_id.
+    await f.db.table('algapay_disputes').insert({
+      tenant: f.tenant, connection_id: f.ids.connectionId, invoice_id: f.ids.invoiceId, delegation_id: f.delegation,
+      dispute_id: disputeId, transaction_id: transactionId, allocation_id: allocationId,
+      original_transaction_id: f.ids.transactionId, payment_id: f.ids.remotePaymentId,
+      status: outcome, amount_minor: amount, currency_code: currency, reason: 'fixture',
+      resolved_at: date, resolution_transaction_id: transactionId, resolution_allocation_id: allocationId,
+    });
+    return { disputeId, transactionId, amount };
+  }
+
   function request(mode: 'refund' | 'credit' | 'split' | 'repayment', gross: number, cash: number, itemId: string): AdjustmentQuoteRequest {
     const amounts = { gross, cash, futureCredit: gross - cash, currency, fractionDigits: 2 };
     return mode === 'repayment' ? { mode, ...amounts } : {
@@ -401,6 +430,107 @@ describeDb('AlgaPay adjustment quote (T006)', () => {
       .update({ resolution_transaction_id: 'unverified-loss' });
     expect(await f.quote(exact)).toMatchObject({ code: 'unresolved_evidence' });
   });
+
+  it.each(['matched', 'cross-settlement', 'conflicting identities', 'missing identity'] as const)(
+    'checks posted ACH return ownership (%s)', async history => {
+      const f = await fixture(40000);
+      const returned = await f.settle(4000, 'payment_return', f.ids);
+      const other = await f.payment(10000);
+      const remoteId = history === 'matched' ? f.ids.remotePaymentId : other.remotePaymentId;
+      await f.db.table('algapay_transaction_identities').where({ transaction_id: returned.transactionId }).update({
+        metadata: {
+          payment_id: history === 'missing identity' ? undefined : remoteId,
+          alga_payment_id: returned.paymentId, original_alga_payment_id: f.ids.paymentId, algapay_method: 'ach',
+        },
+      });
+      await f.db.table('invoice_payments').where({ payment_id: returned.paymentId }).update({
+        metadata: {
+          algapay_connection_id: f.ids.connectionId, algapay_delegation_id: f.delegation,
+          algapay_transaction_id: returned.transactionId, algapay_allocation_id: returned.allocationId,
+          algapay_original_transaction_id: f.ids.transactionId, algapay_original_payment_id: f.ids.paymentId,
+          algapay_payment_id: history === 'cross-settlement' ? other.remotePaymentId : f.ids.remotePaymentId,
+          correction_kind: 'payment_return', algapay_method: 'ach',
+        },
+      });
+      await f.db.table('algapay_invoice_delegations').where({ delegation_id: f.delegation }).update({
+        coordination_state: { reconciliation_required: true, pending_action: 'reconciliation_required' },
+      });
+      const result = await f.quote(request('credit', 36000, 0, f.itemId));
+      if (history === 'matched') {
+        expect(success(result).capacity.payment).toMatchObject({ original: 40000, reversed: 4000, pending: 0, remaining: 36000 });
+      } else {
+        expect(result).toMatchObject({ kind: 'unavailable', code: 'unresolved_evidence' });
+      }
+    },
+  );
+
+  it.each(['opened', 'won', 'lost'] as const)('rejects a cross-settlement dispute %s', async status => {
+    const f = await fixture(40000);
+    const other = await f.payment(10000);
+    const { disputeId, transactionId, amount } = await recordResolution(f, status === 'lost' ? 'lost' : 'won');
+    const changedTxn = status === 'opened' ? 'late-opening' : transactionId;
+    if (status === 'opened') {
+      await recordDisputeIdentity(f, disputeId, 'opened', changedTxn, amount);
+    }
+    const txns = f.db.table('algapay_transaction_identities');
+    const { metadata } = await txns.clone().where({ transaction_id: changedTxn }).first();
+    await txns.where({ transaction_id: changedTxn }).update({ metadata: { ...metadata, payment_id: other.remotePaymentId } });
+    expect(await f.quote(request('credit', 1000, 0, f.itemId))).toMatchObject({
+      kind: 'unavailable', code: 'unresolved_evidence',
+    });
+  });
+
+  it.each([
+    ['won', 'matched'], ['won', 'amount'], ['won', 'status'],
+    ['lost', 'matched'], ['lost', 'amount'], ['lost', 'status'],
+  ] as const)('checks a late opening after a recorded %s (%s)', async (outcome, evidence) => {
+    const f = await fixture();
+    const { disputeId, amount } = await recordResolution(f, outcome);
+    const openingTxn = 'late-opening';
+    const openingAmount = evidence === 'amount' ? amount + 100 : amount;
+    await recordDisputeIdentity(f, disputeId, 'opened', openingTxn, openingAmount);
+    if (evidence === 'status') {
+      await f.db.table('algapay_transaction_identities').where({ transaction_id: openingTxn }).update({
+        metadata: { dispute_id: disputeId, payment_id: f.ids.remotePaymentId, status: outcome },
+      });
+    }
+    const req = request('credit', 1000, 0, f.itemId);
+    const result = await f.quote(req);
+    if (evidence === 'matched') {
+      const reversed = outcome === 'lost' ? amount : 0;
+      expect(success(result).capacity.payment).toMatchObject({ reversed, pending: 0, remaining: 50000 - reversed });
+      // A late opening may create a discrepancy even after the dispute was won.
+      await f.db.table('algapay_reconciliation_discrepancies').insert({
+        tenant: f.tenant, connection_id: f.ids.connectionId, original_transaction_id: f.ids.transactionId,
+        transaction_id: openingTxn, allocation_id: 'late-opening-allocation',
+        dedupe_key: `dispute:${disputeId}`, conflict_kind: 'dispute_opened', detail: 'Late opening', status: 'open',
+        actual_amount_minor: amount, actual_currency: currency,
+      });
+      expect(success(await f.quote(req)).capacity.payment).toMatchObject({ reversed, pending: 0, remaining: 50000 - reversed });
+    } else {
+      expect(result).toMatchObject({ kind: 'unavailable', code: 'unresolved_evidence' });
+    }
+  });
+
+  it.each(['opening allocation', 'unrelated applied allocation', 'missing allocation'] as const)(
+    'rejects a posted loss with %s as its resolution allocation', async evidence => {
+      const f = await fixture();
+      const { disputeId, amount } = await recordResolution(f, 'lost');
+      const openingTxn = 'dispute-open';
+      const openingAllocation = 'opening-allocation';
+      await recordDisputeIdentity(f, disputeId, 'opened', openingTxn, amount);
+      const unrelated = await f.settle(1000, 'payment_return', f.ids);
+      const row = f.db.table('algapay_disputes').where({ dispute_id: disputeId });
+      // The opening was recorded before the loss. Its identifiers are retained.
+      await row.clone().update({ transaction_id: openingTxn, allocation_id: openingAllocation, opened_at: date });
+      const req = request('credit', 1000, 0, f.itemId);
+      expect(success(await f.quote(req)).capacity.payment).toMatchObject({ reversed: 6000, remaining: 44000 });
+      const allocationId = evidence === 'opening allocation' ? openingAllocation
+        : evidence === 'unrelated applied allocation' ? unrelated.allocationId : null;
+      await row.update({ resolution_allocation_id: allocationId });
+      expect(await f.quote(req)).toMatchObject({ kind: 'unavailable', code: 'unresolved_evidence' });
+    },
+  );
 
   it('counts spent credit, consumed offsets and outstanding replacement entitlements once across settlements', async () => {
     const f = await fixture(26000);

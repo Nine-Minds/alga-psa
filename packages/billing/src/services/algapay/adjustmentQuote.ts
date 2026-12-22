@@ -221,7 +221,7 @@ async function loadQuoteState(trx: Knex.Transaction, tenant: string, ids: Adjust
   const source = sources.find(row => row.connectionId === selected.connection_id && row.allocationId === selected.allocation_id);
   if (!source) throw new AdjustmentQuoteError('ineligible_settlement', 'Choose a settled AlgaPay payment allocation on this invoice.');
 
-  const reversals = new Map<string, PostedReversal>();
+  const reversals = new Map<string, PostedReversal & { allocationId: string }>();
   const reversalReferences = new Set<string>();
   for (const txn of transactions.filter(row => REVERSALS.has(row.transaction_kind)
       || row.original_transaction_id && row.transaction_kind !== 'refund_failed'
@@ -249,10 +249,14 @@ async function loadQuoteState(trx: Knex.Transaction, tenant: string, ids: Adjust
       && reversalPayment.metadata?.algapay_connection_id === txn.connection_id
       && reversalPayment.metadata?.algapay_transaction_id === txn.transaction_id
       && reversalPayment.metadata?.algapay_allocation_id === allocation.allocation_id
+      && (txn.transaction_kind !== 'payment_return'
+        || txn.metadata?.payment_id === original.remotePaymentId
+          && reversalPayment.metadata?.algapay_payment_id === original.remotePaymentId)
       && !reversals.has(reversalPayment.payment_id),
     'Reconcile a reversal that lacks a matching original settlement and applied negative payment.');
     reversals.set(reversalPayment.payment_id, {
-      source: original, paymentId: reversalPayment.payment_id, transactionId: txn.transaction_id, kind: txn.transaction_kind, amount,
+      source: original, paymentId: reversalPayment.payment_id, transactionId: txn.transaction_id,
+      allocationId: allocation.allocation_id, kind: txn.transaction_kind, amount,
     });
   }
   requireEvidence(payments.every(payment => payment.payment_method !== ALGAPAY_PROVIDER
@@ -282,9 +286,6 @@ async function loadQuoteState(trx: Knex.Transaction, tenant: string, ids: Adjust
     readFinalizedAdjustmentLines(trx, tenant, { ...invoice, gross: invoiceGross, tax: minor(invoice.tax, 'invoice tax') }),
     resolveCreditDrawdownPolicy(trx, tenant, clientId),
   ]);
-  if (disputes.some(row => row.status === 'opened') || delegations.some(row => row.coordination_state?.active_dispute)) {
-    throw new AdjustmentQuoteError('open_dispute', 'Resolve the open AlgaPay dispute before making an adjustment.');
-  }
   // Openings and wins have no negative payment. Losses have already been
   // validated as financial reversals and must also have a recorded outcome.
   const verifiedResolutions = new Set<typeof disputes[number]>();
@@ -292,6 +293,8 @@ async function loadQuoteState(trx: Knex.Transaction, tenant: string, ids: Adjust
     || row.transaction_kind === 'dispute_lost')) {
     const opened = txn.transaction_kind === 'dispute_opened';
     const lost = txn.transaction_kind === 'dispute_lost';
+    const outcome = lost ? 'lost' : 'won';
+    const eventStatus = lost ? txn.metadata?.dispute_outcome : txn.metadata?.status;
     const disputeId = lost ? txn.metadata?.algapay_dispute_id : txn.metadata?.dispute_id;
     const dispute = disputes.find(row => row.connection_id === txn.connection_id && row.dispute_id === disputeId);
     const original = sourceByTxn(txn.connection_id, txn.original_transaction_id);
@@ -301,18 +304,39 @@ async function loadQuoteState(trx: Knex.Transaction, tenant: string, ids: Adjust
       && (!dispute.invoice_id || dispute.invoice_id === ids.invoiceId)
       && (!dispute.delegation_id || dispute.delegation_id === original.delegationId)
       && txn.currency_code === currency && dispute.currency_code === currency
-      && (opened || dispute.status === (lost ? 'lost' : 'won')
-        && dispute.resolution_transaction_id === txn.transaction_id
-        && minor(txn.amount_minor, 'dispute resolution', 1) === minor(dispute.amount_minor, 'recorded dispute', 1)),
+      && minor(txn.amount_minor, 'dispute transaction', 1) === minor(dispute.amount_minor, 'recorded dispute', 1)
+      && eventStatus === (opened ? 'opened' : outcome),
     'Reconcile a dispute transaction with its original settlement and recorded outcome.');
-    if (!opened) verifiedResolutions.add(dispute);
+    if (opened) continue;
+
+    const paymentId = txn.metadata?.alga_payment_id;
+    const reversal = typeof paymentId === 'string' ? reversals.get(paymentId) : undefined;
+    requireEvidence(dispute.status === outcome && dispute.resolution_transaction_id === txn.transaction_id
+      && (!lost || reversal && dispute.resolution_allocation_id === reversal.allocationId),
+    'Reconcile the recorded dispute resolution transaction and allocation.');
+    verifiedResolutions.add(dispute);
+  }
+  if (disputes.some(row => row.status === 'opened') || delegations.some(row => row.coordination_state?.active_dispute)) {
+    throw new AdjustmentQuoteError('open_dispute', 'Resolve the open AlgaPay dispute before making an adjustment.');
   }
   requireEvidence(disputes.every(dispute => verifiedResolutions.has(dispute)),
     'Reconcile the missing resolution transaction for a closed dispute.');
-  requireEvidence(discrepancies.every(row => row.status === 'resolved' || row.conflict_kind === 'payout_failed'
-    || row.conflict_kind === 'dispute_opened' && disputes.some(dispute => dispute.status === 'lost'
-      && dispute.connection_id === row.connection_id && row.dedupe_key === `dispute:${dispute.dispute_id}`)),
-  'Resolve the outstanding AlgaPay financial discrepancy before quoting.');
+  requireEvidence(discrepancies.every(row => {
+    if (row.status === 'resolved' || row.conflict_kind === 'payout_failed') return true;
+    if (row.conflict_kind !== 'dispute_opened') return false;
+    const dispute = disputes.find(dispute => dispute.connection_id === row.connection_id
+      && row.dedupe_key === `dispute:${dispute.dispute_id}`);
+    if (dispute?.status === 'lost') return true;
+
+    // A resolution-first win can acquire a discrepancy when its opening
+    // arrives later. Require it to match the opening validated above.
+    const opening = row.transaction_id && matchingTxn(row.connection_id, row.transaction_id);
+    return dispute?.status === 'won' && !dispute.opened_at && opening
+      && opening.transaction_kind === 'dispute_opened' && opening.metadata?.dispute_id === dispute.dispute_id
+      && opening.original_transaction_id === row.original_transaction_id
+      && row.actual_currency === opening.currency_code
+      && Number(row.actual_amount_minor) === Number(opening.amount_minor);
+  }), 'Resolve the outstanding AlgaPay financial discrepancy before quoting.');
   requireEvidence(delegations.every(row => !row.coordination_state?.reconciliation_required
     || !row.coordination_state.blocked_reason && !row.coordination_state.outside_settlement_mismatches?.length
       && (disputes.some(dispute => dispute.status !== 'opened' && dispute.delegation_id === row.delegation_id)
