@@ -223,7 +223,7 @@ const ticketingSettingsComponentMocks = vi.hoisted(() => async () => {
       return (
         <div data-testid="categories-settings">
           <span>{t('settings.categories.title', 'Categories')}</span>
-          <span>{t('settings.categories.allBoards', 'All Boards')}</span>
+          <span>{t('settings.categories.allBoards', 'All boards')}</span>
           <span>{t('settings.categories.name', 'Name')}</span>
           <span>{t('fields.board', 'Board')}</span>
           <span>{t('settings.categories.orderColumn', 'Order')}</span>
@@ -235,12 +235,12 @@ const ticketingSettingsComponentMocks = vi.hoisted(() => async () => {
       const { t } = useTranslation('features/tickets');
       return (
         <div data-testid="display-settings">
-          <span>{t('settings.display.responseStateTrackingTitle', 'Response State Tracking')}</span>
-          <span>{t('settings.display.preferencesTitle', 'Ticket Display Preferences')}</span>
+          <span>{t('settings.display.responseStateTrackingTitle', 'Response state tracking')}</span>
+          <span>{t('settings.display.preferencesTitle', 'Ticket display preferences')}</span>
           <span>{t('settings.display.showWeekday', 'Show weekday in timestamps')}</span>
-          <span>{t('settings.display.columnsTitle', 'Ticket List Columns')}</span>
-          <span>{t('settings.display.showTags', 'Show Tags')}</span>
-          <span>{t('settings.display.tagsUnderTitle', 'Display under Title')}</span>
+          <span>{t('settings.display.columnsTitle', 'Ticket list columns')}</span>
+          <span>{t('settings.display.showTags', 'Show tags')}</span>
+          <span>{t('settings.display.tagsUnderTitle', 'Display under title')}</span>
           <span>{t('settings.display.tagsSeparateColumn', 'Display in separate column')}</span>
         </div>
       );

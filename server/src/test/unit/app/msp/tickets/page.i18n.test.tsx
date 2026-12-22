@@ -303,40 +303,40 @@ vi.mock('@alga-psa/msp-composition/tickets/MspTicketsPageClient', async () => {
 
       return (
         <section data-testid="ticket-dashboard-frame">
-          <h1>{t('dashboard.title', 'Ticketing Dashboard')}</h1>
-          <button type="button">{t('dashboard.addTicket', 'Add Ticket')}</button>
-          <span>{t('dashboard.filters.allAssignees', 'All Assignees')}</span>
-          <span>{t('dashboard.filters.selectStatus', 'Select Status')}</span>
-          <span>{t('dashboard.filters.responseState', 'Response State')}</span>
-          <span>{t('filters.allPriorities', 'All Priorities')}</span>
-          <span>{t('dashboard.filters.dueDate', 'Due Date')}</span>
+          <h1>{t('dashboard.title', 'Ticketing dashboard')}</h1>
+          <button type="button">{t('dashboard.addTicket', 'Add ticket')}</button>
+          <span>{t('dashboard.filters.allAssignees', 'All assignees')}</span>
+          <span>{t('dashboard.filters.selectStatus', 'Select status')}</span>
+          <span>{t('dashboard.filters.responseState', 'Response state')}</span>
+          <span>{t('filters.allPriorities', 'All priorities')}</span>
+          <span>{t('dashboard.filters.dueDate', 'Due date')}</span>
           <span>{t('filters.category', 'Filter by category')}</span>
           <button type="button">{t('resetFilters', 'Reset')}</button>
-          <div aria-label={t('quickAdd.dialogTitle', 'Quick Add Ticket')}>
-            <h2>{t('quickAdd.dialogTitle', 'Quick Add Ticket')}</h2>
-            <span>{t('quickAdd.titlePlaceholder', 'Ticket Title *')}</span>
+          <div aria-label={t('quickAdd.dialogTitle', 'Quick add ticket')}>
+            <h2>{t('quickAdd.dialogTitle', 'Quick add ticket')}</h2>
+            <span>{t('quickAdd.titlePlaceholder', 'Ticket title *')}</span>
             <span>{t('quickAdd.descriptionLabel', 'Description')}</span>
             <span>{t('quickAdd.descriptionPlaceholder', 'Description')}</span>
-            <span>{t('quickAdd.clientPlaceholder', 'Select Client *')}</span>
+            <span>{t('quickAdd.clientPlaceholder', 'Select client *')}</span>
             <span>{t('quickAdd.selectContact', 'Select contact')}</span>
             <span>{t('quickAdd.selectLocation', 'Select location')}</span>
-            <span>{t('quickAdd.boardPlaceholder', 'Select Board *')}</span>
-            <span>{t('quickAdd.assignedTo', 'Assigned To')}</span>
-            <span>{t('quickAdd.additionalAgents', 'Additional Agents')}</span>
+            <span>{t('quickAdd.boardPlaceholder', 'Select board *')}</span>
+            <span>{t('quickAdd.assignedTo', 'Assigned to')}</span>
+            <span>{t('quickAdd.additionalAgents', 'Additional agents')}</span>
             <span>{t('quickAdd.selectCategory', 'Select category')}</span>
-            <span>{t('quickAdd.statusPlaceholder', 'Select Status *')}</span>
-            <span>{t('quickAdd.selectPriority', 'Select Priority *')}</span>
-            <span>{t('quickAdd.dueDate', 'Due Date')}</span>
+            <span>{t('quickAdd.statusPlaceholder', 'Select status *')}</span>
+            <span>{t('quickAdd.selectPriority', 'Select priority *')}</span>
+            <span>{t('quickAdd.dueDate', 'Due date')}</span>
             <span>{t('quickAdd.selectDate', 'Select date')}</span>
             <button type="button">{t('actions.cancel', 'Cancel')}</button>
             <button type="button">{t('actions.create', 'Create')}</button>
-            <button type="button">{t('quickAdd.createAndView', 'Create + View Ticket')}</button>
+            <button type="button">{t('quickAdd.createAndView', 'Create + View ticket')}</button>
           </div>
           <div data-testid="bulk-actions">
-            <span>{t('bulk.move.dialogTitle', 'Move Selected Tickets')}</span>
+            <span>{t('bulk.move.dialogTitle', 'Move selected tickets')}</span>
             <span>{t('bulk.move.confirm', { count: 2, defaultValue: 'Move {{count}} tickets' })}</span>
             <span>{t('bulk.move.success', { count: 2, defaultValue: '{{count}} tickets moved' })}</span>
-            <span>{t('bulk.delete.dialogTitle', 'Delete Selected Tickets')}</span>
+            <span>{t('bulk.delete.dialogTitle', 'Delete selected tickets')}</span>
             <span>
               {t('bulk.delete.confirm', {
                 count: 2,

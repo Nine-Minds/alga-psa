@@ -296,23 +296,23 @@ vi.mock('@alga-psa/msp-composition/tickets/MspTicketDetailsContainerClient', asy
         <section data-testid="ticket-detail-frame">
           <div data-testid="ticket-info">
             <span>{t('info.unsavedChanges', 'You have unsaved changes. Click "Save changes" to apply them.')}</span>
-            <span>{t('info.discardChangesTitle', 'Discard Changes')}</span>
+            <span>{t('info.discardChangesTitle', 'Discard changes')}</span>
             <span>{t('fields.description', 'Description')}</span>
             <span>{t('itil.impact', 'Impact')}</span>
           </div>
           <div data-testid="ticket-properties">
-            <span>{t('properties.timeEntry', 'Time Entry')}</span>
-            <span>{t('properties.contactInfo', 'Contact Info')}</span>
-            <span>{t('properties.additionalAgents', 'Additional Agents')}</span>
+            <span>{t('properties.timeEntry', 'Time entry')}</span>
+            <span>{t('properties.contactInfo', 'Contact info')}</span>
+            <span>{t('properties.additionalAgents', 'Additional agents')}</span>
             <span>{t('properties.removeTeamAssignment', 'Remove team assignment')}</span>
           </div>
           <div data-testid="ticket-materials">
             <span>{t('materials.title', 'Materials')}</span>
-            <span>{t('materials.addMaterial', 'Add Material')}</span>
+            <span>{t('materials.addMaterial', 'Add material')}</span>
             <span>{t('materials.empty', 'No materials added to this ticket.')}</span>
           </div>
           <div data-testid="ticket-watch-list">
-            <span>{t('watchList.title', 'Watch List')}</span>
+            <span>{t('watchList.title', 'Watch list')}</span>
             <span>{t('watchList.tabs.contact', 'Contact')}</span>
             <span>{t('watchList.empty', 'No watchers added.')}</span>
           </div>
