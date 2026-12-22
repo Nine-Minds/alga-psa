@@ -350,6 +350,9 @@ export async function runManagedDirectorySyncWithDb(
       const targetSlices = targetClientId
         ? plan.clientSlices.filter((slice) => slice.mapping.clientId === targetClientId)
         : plan.clientSlices;
+      const dryRunDirectoryClientIds = dryRun
+        ? targetSlices.map((slice) => slice.mapping.clientId)
+        : undefined;
 
       const clientResultsById: Record<string, ExecuteEntraSyncResult> = {};
       for (const slice of targetSlices) {
@@ -371,6 +374,7 @@ export async function runManagedDirectorySyncWithDb(
           departureTransitions: slice.departureTransitions,
           transfersIn: dryRun ? slice.transfersIn : [],
           transfersOut: dryRun ? slice.transfersOut : [],
+          ...(dryRunDirectoryClientIds ? { dryRunDirectoryClientIds } : {}),
           snapshotId: plan.snapshotId,
           snapshotRevision: plan.snapshotRevision,
           snapshotCollectedAt: plan.snapshotCollectedAt,
