@@ -309,7 +309,7 @@ describe('queueAmbiguousEntraMatch', () => {
     expect(createTenantKnexMock).not.toHaveBeenCalled();
   });
 
-  it('S9: excludes portal_identity_conflict and ownership_conflict rows from open/dismissed ambiguous-match lookups', async () => {
+  it('S9: restricts open/dismissed ambiguous-match lookups to multiple_email_matches so portal_identity_conflict, ownership_conflict, and excluded_contact_retained rows stay isolated', async () => {
     const rawFilters: Array<{ sql: string; bindings: unknown[] }> = [];
     const firstMock = vi.fn(async () => null);
     const insertMock = vi.fn(async () => 1);
@@ -318,6 +318,10 @@ describe('queueAmbiguousEntraMatch', () => {
     const knexMock = Object.assign(
       vi.fn(() => {
         const chain: any = {
+          whereRaw: vi.fn((sql: string, bindings: unknown[]) => {
+            rawFilters.push({ sql, bindings });
+            return chain;
+          }),
           andWhereRaw: vi.fn((sql: string, bindings: unknown[]) => {
             rawFilters.push({ sql, bindings });
             return chain;
@@ -334,11 +338,9 @@ describe('queueAmbiguousEntraMatch', () => {
     );
     createTenantKnexMock.mockResolvedValue({ knex: knexMock });
 
-    const {
-      queueAmbiguousEntraMatch,
-      ENTRA_PORTAL_CONFLICT_REASON,
-      ENTRA_OWNERSHIP_CONFLICT_REASON,
-    } = await import('@ee/lib/integrations/entra/reconciliationQueueService');
+    const { queueAmbiguousEntraMatch } = await import(
+      '@ee/lib/integrations/entra/reconciliationQueueService'
+    );
 
     await queueAmbiguousEntraMatch({
       tenantId: 'tenant-1',
@@ -366,12 +368,12 @@ describe('queueAmbiguousEntraMatch', () => {
 
     expect(rawFilters).toEqual([
       {
-        sql: "COALESCE(payload->>'reason', '') NOT IN (?, ?)",
-        bindings: [ENTRA_PORTAL_CONFLICT_REASON, ENTRA_OWNERSHIP_CONFLICT_REASON],
+        sql: "coalesce(payload->>'reason', 'multiple_email_matches') = ?",
+        bindings: ['multiple_email_matches'],
       },
       {
-        sql: "COALESCE(payload->>'reason', '') NOT IN (?, ?)",
-        bindings: [ENTRA_PORTAL_CONFLICT_REASON, ENTRA_OWNERSHIP_CONFLICT_REASON],
+        sql: "coalesce(payload->>'reason', 'multiple_email_matches') = ?",
+        bindings: ['multiple_email_matches'],
       },
     ]);
     expect(insertMock).toHaveBeenCalledTimes(1);

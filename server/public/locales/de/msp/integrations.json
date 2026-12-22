@@ -5169,6 +5169,173 @@
           "inventory": "Lagerartikel"
         }
       }
+    },
+    "salesbuildr": {
+      "proFeature": {
+        "description": "Die Salesbuildr-Integration ist in der Enterprise Edition verfügbar."
+      },
+      "title": "Salesbuildr",
+      "description": "AlgaPSA sendet Kunden, Kontakte, Produkte mit Preisen und Bestände an Ihr Salesbuildr-Konto. Außer zum Abgleich von Datensätzen wird nichts zurückgelesen.",
+      "loading": "Salesbuildr-Einstellungen werden geladen...",
+      "connection": {
+        "active": "Verbunden",
+        "inactive": "Nicht verbunden",
+        "host": "Salesbuildr-Adresse",
+        "hostHelp": "Ihre Salesbuildr-Adresse, zum Beispiel https://yourcompany.salesbuildr.com, oder https://yourcompany.eu1-salesbuildr.com für EU-Konten. Sie können auch die API-Adresse einfügen, die auf /public-api endet.",
+        "apiKey": "API-Schlüssel",
+        "apiKeyStored": "Ein Schlüssel ist gespeichert. Geben Sie einen neuen ein, um ihn zu ersetzen.",
+        "apiKeyHelp": "Erstellen Sie in Salesbuildr einen Schlüssel für die öffentliche API. Er wird als Geheimnis gespeichert und nie wieder angezeigt.",
+        "saved": "Verbindung gespeichert. Testen Sie sie, um die Integration einzuschalten.",
+        "test": "Verbindung testen",
+        "tested": "Verbunden. AlgaPSA sucht jetzt nach passenden Datensätzen.",
+        "disconnect": "Trennen",
+        "disconnected": "Die Verbindung zu Salesbuildr ist getrennt.",
+        "disconnectTitle": "Verbindung zu Salesbuildr trennen?",
+        "disconnectMessage": "Der API-Schlüssel wird gelöscht und die Synchronisierung endet. Datensätze in Salesbuildr bleiben unverändert. Die Verknüpfungen bleiben erhalten, falls Sie dasselbe Konto erneut verbinden."
+      },
+      "phases": {
+        "client": "Firmen",
+        "contact": "Kontakte",
+        "service": "Produkte",
+        "stock": "Bestand"
+      },
+      "status": {
+        "title": "Synchronisierungsstatus",
+        "running": "Eine Synchronisierung läuft oder beginnt in Kürze.",
+        "lastRun": "Letzter Lauf {{time}}: {{result}}",
+        "never": "Es wurde noch keine Synchronisierung ausgeführt.",
+        "syncNow": "Jetzt synchronisieren",
+        "queued": "Die Synchronisierung beginnt in Kürze.",
+        "partialHelp": "Der letzte Lauf wurde vorzeitig beendet, meist wegen des Anfragelimits von Salesbuildr. Der nächste Lauf setzt dort fort.",
+        "states": {
+          "idle": "nicht gestartet",
+          "running": "läuft",
+          "completed": "abgeschlossen",
+          "partial": "teilweise abgeschlossen",
+          "failed": "fehlgeschlagen"
+        },
+        "outcomes": {
+          "ok": "Abgeschlossen",
+          "partial": "Teilweise abgeschlossen",
+          "failed": "Fehlgeschlagen",
+          "skipped": "Nicht ausgeführt"
+        },
+        "columns": {
+          "type": "Typ",
+          "result": "Ergebnis",
+          "checked": "Geprüft",
+          "sent": "Gesendet",
+          "attention": "Zu prüfen",
+          "finished": "Beendet"
+        }
+      },
+      "setup": {
+        "help": "Prüfen Sie zuerst die Treffer unten. In Salesbuildr wird nichts erstellt oder geändert, bis Sie die Einrichtung abschließen.",
+        "finish": "Einrichtung abschließen",
+        "finished": "Die Einrichtung ist abgeschlossen. Die erste vollständige Synchronisierung beginnt in Kürze.",
+        "finishTitle": "Einrichtung abschließen und synchronisieren?",
+        "finishMessage": "AlgaPSA erstellt neue Datensätze in Salesbuildr ({{create}}) und aktualisiert die verknüpften. Noch nicht geprüfte Treffer ({{review}}) werden erst gesendet, wenn Sie entschieden haben."
+      },
+      "settings": {
+        "title": "Synchronisierungseinstellungen",
+        "description": "Was an Salesbuildr gesendet wird und wie oft.",
+        "interval": "Synchronisieren alle",
+        "intervalOption": "{{minutes}} Minuten",
+        "defaultCategory": "Standardkategorie in Salesbuildr",
+        "defaultCategoryHelp": "Salesbuildr benötigt für jedes neue Produkt eine Kategorie. Laden Sie die Liste, um eine auszuwählen, und optional eine andere je AlgaPSA-Kategorie.",
+        "noCategory": "Keine Standardkategorie",
+        "useDefault": "Standardkategorie verwenden",
+        "loadCategories": "Kategorien laden",
+        "includeServices": "Auch Dienste senden",
+        "includeServicesHelp": "Dienste werden als Produkte gesendet. Dienste mit Festpreis werden als monatlich gekennzeichnet.",
+        "stock": "Bestände senden",
+        "stockHelp": "Für Produkte mit Bestandsführung. Reservierter und zurückgehaltener Bestand zählt nicht, ebenso wenig Bestand, der für einen Kunden gelagert wird.",
+        "mode": "So wird der Bestand gesendet",
+        "modeTotal": "Eine Summe für die ausgewählten Standorte",
+        "modePerLocation": "Getrennt für jeden Standort",
+        "locationIdsHelp": "Salesbuildr listet seine Standorte nicht auf. Fragen Sie Salesbuildr nach der ID jedes Standorts. Standorte ohne ID werden nicht gesendet.",
+        "locationIdPlaceholder": "Standort-ID in Salesbuildr",
+        "save": "Einstellungen speichern",
+        "saved": "Einstellungen gespeichert."
+      },
+      "records": {
+        "title": "Datensatzzuordnung",
+        "description": "Wie AlgaPSA-Datensätze mit Salesbuildr verknüpft sind. Änderungen gelten ab der nächsten Synchronisierung.",
+        "counts": "Verknüpft: {{linked}} · Wartet auf Versand: {{pending}} · Zu prüfen: {{review}} · Probleme: {{failed}} · Ausgeschlossen: {{excluded}}",
+        "search": "Nach Name suchen",
+        "empty": "Keine passenden Datensätze.",
+        "companyNumberNote": "Salesbuildr verlangt eine Firmennummer und zeigt die aktuelle nicht an. Beim Verknüpfen einer Firma wird ihre Nummer durch eine aus AlgaPSA ersetzt.",
+        "confirmAll": "Alle eindeutigen Treffer bestätigen",
+        "confirmedCount": "Bestätigte Treffer: {{confirmed}}.",
+        "saved": "Gespeichert. Gilt ab der nächsten Synchronisierung.",
+        "filters": {
+          "all": "Alle Datensätze",
+          "review": "Zu prüfen",
+          "pending": "Wartet auf Versand",
+          "linked": "Verknüpft",
+          "attention": "Probleme",
+          "excluded": "Ausgeschlossen"
+        },
+        "columns": {
+          "name": "AlgaPSA-Datensatz",
+          "match": "Salesbuildr-Datensatz",
+          "status": "Status",
+          "actions": "Aktionen"
+        },
+        "statuses": {
+          "proposed": "Treffer prüfen",
+          "create": "Wird erstellt",
+          "confirmed": "Wird verknüpft",
+          "excluded": "Ausgeschlossen",
+          "synced": "Synchronisiert",
+          "error": "Mit Problem",
+          "inactive": "In Salesbuildr inaktiv"
+        },
+        "actions": {
+          "confirm": "Bestätigen",
+          "create": "In Salesbuildr erstellen",
+          "exclude": "Ausschließen",
+          "include": "Wieder einschließen",
+          "change": "Anderen auswählen",
+          "retry": "Erneut versuchen"
+        },
+        "issues": {
+          "no_price": "Heute gilt kein Preis in Ihrer Standardwährung, daher wird das Produkt nicht angeboten.",
+          "no_category": "Wählen Sie eine Standardkategorie in Salesbuildr, bevor dieses Produkt erstellt werden kann."
+        },
+        "stockIssues": {
+          "no_cost": "Der Bestand wird nicht gesendet: Das Produkt hat keine Kosten in Ihrer Standardwährung.",
+          "rejected": "Salesbuildr hat die Bestandsaktualisierung abgelehnt. Sie wird bei der nächsten Synchronisierung erneut versucht."
+        },
+        "dialog": {
+          "title": "{{name}} verknüpfen",
+          "help": "Suchen Sie in Salesbuildr und wählen Sie den Datensatz, mit dem dieser verknüpft werden soll.",
+          "search": "In Salesbuildr suchen",
+          "noResults": "Nichts gefunden.",
+          "select": "Verknüpfen"
+        }
+      },
+      "errors": {
+        "not_configured": "Salesbuildr ist noch nicht eingerichtet.",
+        "invalid_host": "Geben Sie eine Adresse wie https://yourcompany.salesbuildr.com oder https://yourcompany.eu1-salesbuildr.com ein.",
+        "invalid_settings": "Diese Einstellungen sind ungültig. Prüfen Sie, ob mindestens ein Lagerstandort ausgewählt ist.",
+        "missing_api_key": "Geben Sie den Salesbuildr-API-Schlüssel ein. Eine andere Adresse benötigt einen eigenen Schlüssel.",
+        "unauthorized": "Salesbuildr hat den API-Schlüssel abgelehnt.",
+        "forbidden": "Sie haben dafür keine Berechtigung, oder dem API-Schlüssel fehlt der Zugriff.",
+        "not_found": "Der Datensatz ist in Salesbuildr nicht mehr vorhanden.",
+        "rate_limited": "Salesbuildr begrenzt die Anfragen. Versuchen Sie es in einigen Minuten erneut.",
+        "rejected": "Salesbuildr hat den Datensatz abgelehnt.",
+        "unavailable": "Salesbuildr war nicht erreichbar.",
+        "address_refused": "Die Salesbuildr-Adresse führt nicht zu einer öffentlichen Internetadresse.",
+        "bad_response": "Salesbuildr hat eine Antwort gesendet, die AlgaPSA nicht lesen konnte.",
+        "conflict": "Dieser Salesbuildr-Datensatz ist bereits mit einem anderen Datensatz verknüpft.",
+        "already_running": "Eine Synchronisierung läuft noch. Versuchen Sie es erneut, wenn sie beendet ist.",
+        "configuration_changed": "Die Verbindung wurde während des Tests geändert. Testen Sie sie erneut.",
+        "inactive": "Testen Sie zuerst die Verbindung.",
+        "tier": "Für Salesbuildr ist der Pro-Tarif erforderlich.",
+        "cancelled": "Die Anfrage wurde abgebrochen.",
+        "internal": "Etwas ist schiefgelaufen. Versuchen Sie es erneut."
+      }
     }
   },
   "errors": {

@@ -24,13 +24,21 @@ const actor = { user_id: 'resolver-117', user_type: 'internal', tenant: 'tenant-
 interface QueueHarnessConfig {
   queueRow: Record<string, unknown> | null;
   mappingRow?: Record<string, unknown> | null;
+  activeMappingRows?: Array<Record<string, unknown>>;
+  managedTenantRow?: Record<string, unknown> | null;
   identityLinkRow?: Record<string, unknown> | null;
   contactRow?: Record<string, unknown> | null;
   contactActiveLinkRow?: Record<string, unknown> | null;
 }
 
-function buildQueueTrxHarness(config: QueueHarnessConfig) {
+function buildQueueTrxHarness(config: QueueHarnessConfig & {
+  lockedQueueRow?: Record<string, unknown> | null;
+}) {
   const queueUpdateMock = vi.fn(async () => 1);
+  const lockOrder: string[] = [];
+  const detailedLockOrder: string[] = [];
+  const advisoryLockKeys: string[] = [];
+  let queueReadCount = 0;
   const mappingRow =
     config.mappingRow === undefined && config.queueRow
       ? {
@@ -38,15 +46,35 @@ function buildQueueTrxHarness(config: QueueHarnessConfig) {
           managed_tenant_id: config.queueRow.managed_tenant_id ?? 'managed-default',
           client_id: config.queueRow.client_id,
           revision: 1,
+          deactivate_excluded_contacts: null,
         }
       : config.mappingRow;
+  const managedTenantRow =
+    config.managedTenantRow === undefined && config.queueRow
+      ? {
+          managed_tenant_id: config.queueRow.managed_tenant_id ?? 'managed-default',
+          entra_tenant_id: config.queueRow.entra_tenant_id,
+        }
+      : config.managedTenantRow;
 
   const trxMock = Object.assign(
     vi.fn((table: string) => {
       if (table === 'entra_contact_reconciliation_queue') {
+        let isForUpdate = false;
         const chain: any = {
-          forUpdate: vi.fn(() => chain),
-          first: vi.fn(async () => config.queueRow),
+          forUpdate: vi.fn(() => {
+            isForUpdate = true;
+            lockOrder.push('entra_contact_reconciliation_queue');
+            detailedLockOrder.push('entra_contact_reconciliation_queue:FOR_UPDATE');
+            return chain;
+          }),
+          first: vi.fn(async () => {
+            queueReadCount += 1;
+            if (isForUpdate && config.lockedQueueRow !== undefined) {
+              return config.lockedQueueRow ?? undefined;
+            }
+            return config.queueRow ?? undefined;
+          }),
           update: queueUpdateMock,
         };
         return withTenantScope({
@@ -56,10 +84,47 @@ function buildQueueTrxHarness(config: QueueHarnessConfig) {
 
       if (table.startsWith('entra_client_tenant_mappings')) {
         const query: any = {
-          select: vi.fn(() => query),
+          whereNotNull: vi.fn(() => query),
+          select: vi.fn(async () => config.activeMappingRows ?? (mappingRow ? [mappingRow] : [])),
           join: vi.fn(() => query),
           andWhere: vi.fn(() => query),
+          whereIn: vi.fn(() => query),
+          orderBy: vi.fn((col: string, dir: string) => {
+            detailedLockOrder.push(`entra_client_tenant_mappings:ORDER_BY_${col}_${dir}`);
+            return query;
+          }),
+          forShare: vi.fn(() => {
+            lockOrder.push('entra_client_tenant_mappings');
+            detailedLockOrder.push('entra_client_tenant_mappings:FOR_SHARE');
+            return query;
+          }),
+          forUpdate: vi.fn(() => {
+            lockOrder.push('entra_client_tenant_mappings');
+            detailedLockOrder.push('entra_client_tenant_mappings:FOR_UPDATE');
+            return query;
+          }),
           first: vi.fn(async () => mappingRow ?? undefined),
+        };
+        return withTenantScope({
+          where: vi.fn(() => query),
+        });
+      }
+
+      if (table === 'entra_managed_tenants') {
+        const query: any = {
+          orderBy: vi.fn(() => query),
+          forShare: vi.fn(() => {
+            lockOrder.push('entra_managed_tenants');
+            detailedLockOrder.push('entra_managed_tenants:FOR_SHARE');
+            return query;
+          }),
+          forUpdate: vi.fn(() => {
+            lockOrder.push('entra_managed_tenants');
+            detailedLockOrder.push('entra_managed_tenants:FOR_UPDATE');
+            return query;
+          }),
+          first: vi.fn(async () => managedTenantRow ?? undefined),
+          select: vi.fn(async () => (managedTenantRow ? [managedTenantRow] : [])),
         };
         return withTenantScope({
           where: vi.fn(() => query),
@@ -70,7 +135,11 @@ function buildQueueTrxHarness(config: QueueHarnessConfig) {
         return withTenantScope({
           where: vi.fn((filter: Record<string, unknown>) => {
             const chain: any = {
-              forUpdate: vi.fn(() => chain),
+              forUpdate: vi.fn(() => {
+                lockOrder.push('entra_contact_links');
+                detailedLockOrder.push('entra_contact_links:FOR_UPDATE');
+                return chain;
+              }),
               first: vi.fn(async () => {
                 if ('contact_name_id' in filter) {
                   return config.contactActiveLinkRow ?? undefined;
@@ -95,7 +164,17 @@ function buildQueueTrxHarness(config: QueueHarnessConfig) {
     }),
     {
       fn: { now: vi.fn(() => 'db-now') },
-      raw: vi.fn((sql: string, args: unknown[]) => ({ sql, args })),
+      raw: vi.fn((sql: string, args: unknown[] = []) => {
+        if (typeof sql === 'string' && sql.includes('pg_advisory_xact_lock')) {
+          lockOrder.push('pg_advisory_xact_lock');
+          detailedLockOrder.push('pg_advisory_xact_lock');
+          if (typeof args[0] === 'string') {
+            advisoryLockKeys.push(args[0]);
+          }
+          return Promise.resolve({ rows: [] });
+        }
+        return { sql, args };
+      }),
     }
   ) as any;
 
@@ -105,7 +184,14 @@ function buildQueueTrxHarness(config: QueueHarnessConfig) {
     },
   });
 
-  return { trxMock, queueUpdateMock };
+  return {
+    trxMock,
+    queueUpdateMock,
+    lockOrder,
+    detailedLockOrder,
+    advisoryLockKeys,
+    getQueueReadCount: () => queueReadCount,
+  };
 }
 
 describe('reconciliationQueueService resolve flows', () => {
@@ -565,7 +651,7 @@ describe('reconciliationQueueService resolve flows', () => {
     );
   });
 
-  it('S9: rejects contact resolution on portal_identity_conflict queue items with 409', async () => {
+  it('S9: rejects contact resolution on portal_identity_conflict queue items with 409 while allowing operator dismissal', async () => {
     const portalConflictRow = {
       queue_item_id: 'queue-portal-conflict',
       managed_tenant_id: 'managed-1',
@@ -589,6 +675,7 @@ describe('reconciliationQueueService resolve flows', () => {
     });
 
     const {
+      dismissEntraQueueItem,
       resolveEntraQueueToExistingContact,
       resolveEntraQueueToNewContact,
     } = await import('@ee/lib/integrations/entra/reconciliationQueueService');
@@ -600,7 +687,7 @@ describe('reconciliationQueueService resolve flows', () => {
         contactNameId: 'contact-a',
       })
     ).rejects.toMatchObject({
-      code: 'UNSUPPORTED_QUEUE_REASON',
+      code: 'UNSUPPORTED_QUEUE_ITEM_REASON',
       httpStatus: 409,
     });
     expect(upsertEntraContactLinkActiveMock).not.toHaveBeenCalled();
@@ -614,11 +701,785 @@ describe('reconciliationQueueService resolve flows', () => {
         actor,
       })
     ).rejects.toMatchObject({
-      code: 'UNSUPPORTED_QUEUE_REASON',
+      code: 'UNSUPPORTED_QUEUE_ITEM_REASON',
       httpStatus: 409,
     });
     expect(createContactMock).not.toHaveBeenCalled();
     expect(upsertEntraContactLinkActiveMock).not.toHaveBeenCalled();
     expect(createHarness.queueUpdateMock).not.toHaveBeenCalled();
+
+    const dismissHarness = buildQueueTrxHarness({ queueRow: portalConflictRow });
+    const dismissed = await dismissEntraQueueItem({
+      tenantId: 'tenant-1',
+      queueItemId: 'queue-portal-conflict',
+      userId: 'operator-1',
+      reason: 'resolved out of band',
+    });
+    expect(dismissed).toEqual({ queueItemId: 'queue-portal-conflict', status: 'dismissed' });
+    expect(dismissHarness.queueUpdateMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        status: 'dismissed',
+        resolution_action: 'dismissed',
+        resolved_by: 'operator-1',
+      })
+    );
+  });
+
+  it('rejects link/create manual resolution on excluded_contact_retained and ownership_conflict items with 409 while allowing operator dismissal', async () => {
+    const {
+      ENTRA_EXCLUDED_CONTACT_RETAINED_REASON,
+      ENTRA_OWNERSHIP_CONFLICT_REASON,
+      dismissEntraQueueItem,
+      resolveEntraQueueToExistingContact,
+      resolveEntraQueueToNewContact,
+    } = await import('@ee/lib/integrations/entra/reconciliationQueueService');
+
+    const retainedExclusionRow = {
+      queue_item_id: 'queue-retained-1',
+      managed_tenant_id: 'managed-1',
+      client_id: 'client-a',
+      entra_tenant_id: 'entra-1',
+      entra_object_id: 'obj-excluded-1',
+      user_principal_name: 'excl@example.com',
+      display_name: 'Excluded Retained',
+      email: 'excl@example.com',
+      status: 'open',
+      payload: {
+        reason: ENTRA_EXCLUDED_CONTACT_RETAINED_REASON,
+        mappingId: 'mapping-default',
+        mappingRevision: 1,
+      },
+    };
+
+    const existingHarness = buildQueueTrxHarness({
+      queueRow: retainedExclusionRow,
+      contactRow: { contact_name_id: 'contact-a', client_id: 'client-a' },
+    });
+    await expect(
+      resolveEntraQueueToExistingContact({
+        tenantId: 'tenant-1',
+        queueItemId: 'queue-retained-1',
+        contactNameId: 'contact-a',
+      })
+    ).rejects.toMatchObject({
+      code: 'UNSUPPORTED_QUEUE_ITEM_REASON',
+      httpStatus: 409,
+    });
+    expect(upsertEntraContactLinkActiveMock).not.toHaveBeenCalled();
+    expect(existingHarness.queueUpdateMock).not.toHaveBeenCalled();
+
+    const newHarness = buildQueueTrxHarness({ queueRow: retainedExclusionRow });
+    await expect(
+      resolveEntraQueueToNewContact({
+        tenantId: 'tenant-1',
+        queueItemId: 'queue-retained-1',
+        actor,
+      })
+    ).rejects.toMatchObject({
+      code: 'UNSUPPORTED_QUEUE_ITEM_REASON',
+      httpStatus: 409,
+    });
+    expect(createContactMock).not.toHaveBeenCalled();
+    expect(newHarness.queueUpdateMock).not.toHaveBeenCalled();
+
+    const conflictRow = {
+      ...retainedExclusionRow,
+      queue_item_id: 'queue-conflict-1',
+      client_id: null,
+      payload: { reason: ENTRA_OWNERSHIP_CONFLICT_REASON },
+    };
+    buildQueueTrxHarness({ queueRow: conflictRow });
+    await expect(
+      resolveEntraQueueToExistingContact({
+        tenantId: 'tenant-1',
+        queueItemId: 'queue-conflict-1',
+        contactNameId: 'contact-a',
+      })
+    ).rejects.toMatchObject({
+      code: 'UNSUPPORTED_QUEUE_ITEM_REASON',
+      httpStatus: 409,
+    });
+    buildQueueTrxHarness({ queueRow: conflictRow });
+    await expect(
+      resolveEntraQueueToNewContact({
+        tenantId: 'tenant-1',
+        queueItemId: 'queue-conflict-1',
+        actor,
+      })
+    ).rejects.toMatchObject({
+      code: 'UNSUPPORTED_QUEUE_ITEM_REASON',
+      httpStatus: 409,
+    });
+
+    // Operator dismissal remains permitted for excluded_contact_retained discrepancies.
+    const dismissHarness = buildQueueTrxHarness({ queueRow: retainedExclusionRow });
+    const dismissed = await dismissEntraQueueItem({
+      tenantId: 'tenant-1',
+      queueItemId: 'queue-retained-1',
+      userId: 'operator-1',
+      reason: 'intentional exception',
+    });
+    expect(dismissed).toEqual({ queueItemId: 'queue-retained-1', status: 'dismissed' });
+    expect(dismissHarness.queueUpdateMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        status: 'dismissed',
+        resolution_action: 'dismissed',
+      })
+    );
+
+    // Directory-scoped ownership_conflict (client_id: null) CAN be dismissed without a clientId.
+    const conflictDismissHarness = buildQueueTrxHarness({ queueRow: conflictRow });
+    const conflictDismissed = await dismissEntraQueueItem({
+      tenantId: 'tenant-1',
+      queueItemId: 'queue-conflict-1',
+      userId: 'operator-1',
+      reason: 'reviewed conflict',
+    });
+    expect(conflictDismissed).toEqual({ queueItemId: 'queue-conflict-1', status: 'dismissed' });
+    expect(conflictDismissHarness.queueUpdateMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        status: 'dismissed',
+        resolution_action: 'dismissed',
+        resolved_by: 'operator-1',
+      })
+    );
+
+    // Passing a mismatched clientId when dismissing a directory-scoped ownership_conflict rejects with 409 CLIENT_MISMATCH.
+    const conflictMismatchHarness = buildQueueTrxHarness({ queueRow: conflictRow });
+    await expect(
+      dismissEntraQueueItem({
+        tenantId: 'tenant-1',
+        queueItemId: 'queue-conflict-1',
+        clientId: 'client-a',
+        userId: 'operator-1',
+      })
+    ).rejects.toMatchObject({
+      code: 'CLIENT_MISMATCH',
+      httpStatus: 409,
+    });
+    expect(conflictMismatchHarness.queueUpdateMock).not.toHaveBeenCalled();
+
+    // Missing/obsolete managed directory on ownership_conflict dismissal rejects with 409 OBSOLETE_MAPPING.
+    const conflictObsoleteHarness = buildQueueTrxHarness({
+      queueRow: conflictRow,
+      managedTenantRow: null,
+    });
+    await expect(
+      dismissEntraQueueItem({
+        tenantId: 'tenant-1',
+        queueItemId: 'queue-conflict-1',
+        userId: 'operator-1',
+      })
+    ).rejects.toMatchObject({
+      code: 'OBSOLETE_MAPPING',
+      httpStatus: 409,
+    });
+    expect(conflictObsoleteHarness.queueUpdateMock).not.toHaveBeenCalled();
+
+    // Non-ownership_conflict rows with client_id: null STILL fail with 400 MISSING_CLIENT_ID.
+    const nonConflictNullClientRow = {
+      ...retainedExclusionRow,
+      queue_item_id: 'queue-null-client-1',
+      client_id: null,
+      payload: { reason: 'multiple_email_matches' },
+    };
+    const missingClientHarness = buildQueueTrxHarness({ queueRow: nonConflictNullClientRow });
+    await expect(
+      dismissEntraQueueItem({
+        tenantId: 'tenant-1',
+        queueItemId: 'queue-null-client-1',
+        userId: 'operator-1',
+      })
+    ).rejects.toMatchObject({
+      code: 'MISSING_CLIENT_ID',
+      httpStatus: 400,
+    });
+    expect(missingClientHarness.queueUpdateMock).not.toHaveBeenCalled();
+  });
+
+  it('S8 lock order: acquires directory FOR SHARE -> sorted mappings FOR SHARE -> advisory lock -> link FOR UPDATE -> queue FOR UPDATE last, and re-verifies open status under lock', async () => {
+    const {
+      dismissEntraQueueItem,
+      resolveEntraQueueToExistingContact,
+      resolveEntraQueueToNewContact,
+    } = await import('@ee/lib/integrations/entra/reconciliationQueueService');
+
+    const baseQueueRow = {
+      queue_item_id: 'queue-lock-order',
+      managed_tenant_id: 'managed-1',
+      client_id: 'client-a',
+      entra_tenant_id: 'entra-tenant-1',
+      entra_object_id: 'entra-object-1',
+      user_principal_name: 'user@example.com',
+      display_name: 'User',
+      email: 'user@example.com',
+      status: 'open',
+    };
+
+    const expectedOrder = [
+      'entra_managed_tenants:FOR_SHARE',
+      'entra_client_tenant_mappings:ORDER_BY_mapping_id_asc',
+      'entra_client_tenant_mappings:FOR_SHARE',
+      'pg_advisory_xact_lock',
+      'entra_contact_links:FOR_UPDATE',
+      'entra_contact_reconciliation_queue:FOR_UPDATE',
+    ];
+
+    const resolveExistingHarness = buildQueueTrxHarness({
+      queueRow: baseQueueRow,
+      contactRow: { contact_name_id: 'contact-a', client_id: 'client-a' },
+    });
+    await resolveEntraQueueToExistingContact({
+      tenantId: 'tenant-1',
+      queueItemId: 'queue-lock-order',
+      contactNameId: 'contact-a',
+    });
+    expect(resolveExistingHarness.detailedLockOrder).toEqual(expectedOrder);
+
+    createContactMock.mockResolvedValue({ contact_name_id: 'contact-new' });
+    const resolveNewHarness = buildQueueTrxHarness({ queueRow: baseQueueRow });
+    await resolveEntraQueueToNewContact({
+      tenantId: 'tenant-1',
+      queueItemId: 'queue-lock-order',
+      actor,
+    });
+    expect(resolveNewHarness.detailedLockOrder).toEqual(expectedOrder);
+
+    const dismissHarness = buildQueueTrxHarness({ queueRow: baseQueueRow });
+    await dismissEntraQueueItem({
+      tenantId: 'tenant-1',
+      queueItemId: 'queue-lock-order',
+      userId: 'op-1',
+    });
+    expect(dismissHarness.detailedLockOrder).toEqual(expectedOrder);
+
+    // If a concurrent writer closed the queue row before Step 5 FOR UPDATE, resolve throws QUEUE_ITEM_NOT_FOUND
+    // (rolling back the transaction) and dismiss returns the already-closed status without mutating.
+    const racedResolveHarness = buildQueueTrxHarness({
+      queueRow: baseQueueRow,
+      lockedQueueRow: { ...baseQueueRow, status: 'resolved' },
+      contactRow: { contact_name_id: 'contact-a', client_id: 'client-a' },
+    });
+    await expect(
+      resolveEntraQueueToExistingContact({
+        tenantId: 'tenant-1',
+        queueItemId: 'queue-lock-order',
+        contactNameId: 'contact-a',
+      })
+    ).rejects.toMatchObject({ code: 'QUEUE_ITEM_NOT_FOUND' });
+    expect(racedResolveHarness.queueUpdateMock).not.toHaveBeenCalled();
+
+    const racedDismissHarness = buildQueueTrxHarness({
+      queueRow: baseQueueRow,
+      lockedQueueRow: { ...baseQueueRow, status: 'resolved' },
+    });
+    const dismissRes = await dismissEntraQueueItem({
+      tenantId: 'tenant-1',
+      queueItemId: 'queue-lock-order',
+      userId: 'op-1',
+    });
+    expect(dismissRes).toEqual({ queueItemId: 'queue-lock-order', status: 'resolved' });
+    expect(racedDismissHarness.queueUpdateMock).not.toHaveBeenCalled();
+  });
+
+  it('checks obsolete mapping retirement before UNSUPPORTED_QUEUE_ITEM_REASON across dismiss, resolve-existing, and resolve-new and enforces canonical lock order', async () => {
+    const {
+      ENTRA_EXCLUDED_CONTACT_RETAINED_REASON,
+      ENTRA_OWNERSHIP_CONFLICT_REASON,
+      dismissEntraQueueItem,
+      resolveEntraQueueToExistingContact,
+      resolveEntraQueueToNewContact,
+    } = await import('@ee/lib/integrations/entra/reconciliationQueueService');
+
+    const retiredConflictRow = {
+      queue_item_id: 'queue-conflict-retired',
+      managed_tenant_id: 'managed-1',
+      client_id: null,
+      entra_tenant_id: 'entra-1',
+      entra_object_id: 'obj-conflict-retired',
+      status: 'open',
+      payload: {
+        reason: ENTRA_OWNERSHIP_CONFLICT_REASON,
+        competingOwners: [
+          { mappingId: 'map-a', clientId: 'client-a' },
+          { mappingId: 'map-b', clientId: 'client-b' },
+        ],
+      },
+    };
+
+    // Only map-b remains active (map-a was retired) -> ALL THREE actions must fail with 409 OBSOLETE_MAPPING.
+    for (const action of ['dismiss', 'resolve-existing', 'resolve-new'] as const) {
+      const harness = buildQueueTrxHarness({
+        queueRow: retiredConflictRow,
+        activeMappingRows: [{ mapping_id: 'map-b', client_id: 'client-b' }],
+      });
+      const call =
+        action === 'dismiss'
+          ? dismissEntraQueueItem({ tenantId: 'tenant-1', queueItemId: 'queue-conflict-retired', userId: 'op-1' })
+          : action === 'resolve-existing'
+            ? resolveEntraQueueToExistingContact({
+                tenantId: 'tenant-1',
+                queueItemId: 'queue-conflict-retired',
+                contactNameId: 'contact-b',
+              })
+            : resolveEntraQueueToNewContact({
+                tenantId: 'tenant-1',
+                queueItemId: 'queue-conflict-retired',
+                actor,
+              });
+      await expect(call).rejects.toMatchObject({ code: 'OBSOLETE_MAPPING', httpStatus: 409 });
+      expect(harness.queueUpdateMock).not.toHaveBeenCalled();
+      expect(harness.lockOrder).toEqual(['entra_managed_tenants', 'entra_client_tenant_mappings']);
+    }
+
+    // Client-scoped excluded_contact_retained with retired mappingId -> ALL THREE fail with 409 OBSOLETE_MAPPING.
+    const retiredExcludedRow = {
+      queue_item_id: 'queue-excluded-retired',
+      managed_tenant_id: 'managed-1',
+      client_id: 'client-a',
+      entra_tenant_id: 'entra-1',
+      entra_object_id: 'obj-excluded-retired',
+      status: 'open',
+      payload: {
+        reason: ENTRA_EXCLUDED_CONTACT_RETAINED_REASON,
+        mappingId: 'map-a-retired',
+        mappingRevision: 1,
+      },
+    };
+    for (const action of ['dismiss', 'resolve-existing', 'resolve-new'] as const) {
+      const harness = buildQueueTrxHarness({
+        queueRow: retiredExcludedRow,
+        mappingRow: null,
+      });
+      const call =
+        action === 'dismiss'
+          ? dismissEntraQueueItem({ tenantId: 'tenant-1', queueItemId: 'queue-excluded-retired', userId: 'op-1' })
+          : action === 'resolve-existing'
+            ? resolveEntraQueueToExistingContact({
+                tenantId: 'tenant-1',
+                queueItemId: 'queue-excluded-retired',
+                contactNameId: 'contact-a',
+              })
+            : resolveEntraQueueToNewContact({
+                tenantId: 'tenant-1',
+                queueItemId: 'queue-excluded-retired',
+                actor,
+              });
+      await expect(call).rejects.toMatchObject({ code: 'OBSOLETE_MAPPING', httpStatus: 409 });
+      expect(harness.queueUpdateMock).not.toHaveBeenCalled();
+      expect(harness.lockOrder).toEqual(['entra_managed_tenants', 'entra_client_tenant_mappings']);
+    }
+
+    // Valid client-scoped dismiss locks in strict canonical order (queue row locked LAST).
+    const validHarness = buildQueueTrxHarness({
+      queueRow: {
+        queue_item_id: 'queue-order-check',
+        managed_tenant_id: 'managed-1',
+        client_id: 'client-a',
+        entra_tenant_id: 'entra-1',
+        entra_object_id: 'obj-order-check',
+        status: 'open',
+        payload: { reason: 'multiple_email_matches', mappingRevision: 1 },
+      },
+    });
+    await dismissEntraQueueItem({
+      tenantId: 'tenant-1',
+      queueItemId: 'queue-order-check',
+      userId: 'op-1',
+    });
+    expect(validHarness.lockOrder).toEqual([
+      'entra_managed_tenants',
+      'entra_client_tenant_mappings',
+      'pg_advisory_xact_lock',
+      'entra_contact_links',
+      'entra_contact_reconciliation_queue',
+    ]);
+    expect(validHarness.advisoryLockKeys).toEqual([
+      'entra:contact_identity:tenant-1:entra-1:obj-order-check',
+    ]);
+
+    // Missing-link resolution (no entra_contact_links row exists) acquires per-identity
+    // advisory lock at stage 3 strictly BEFORE locking entra_contact_reconciliation_queue.
+    const resolveExistingHarness = buildQueueTrxHarness({
+      queueRow: {
+        queue_item_id: 'queue-missing-link-existing',
+        managed_tenant_id: 'managed-1',
+        client_id: 'client-a',
+        entra_tenant_id: 'entra-1',
+        entra_object_id: 'OBJ-MISSING-EXISTING',
+        email: 'missing@example.test',
+        display_name: 'Missing Link',
+        status: 'open',
+        payload: { reason: 'multiple_email_matches', mappingRevision: 1 },
+      },
+      identityLinkRow: null,
+      contactRow: {
+        contact_name_id: 'contact-a',
+        client_id: 'client-a',
+      },
+    });
+    await resolveEntraQueueToExistingContact({
+      tenantId: 'tenant-1',
+      queueItemId: 'queue-missing-link-existing',
+      contactNameId: 'contact-a',
+      resolvedBy: 'op-1',
+    });
+    expect(resolveExistingHarness.lockOrder).toEqual([
+      'entra_managed_tenants',
+      'entra_client_tenant_mappings',
+      'pg_advisory_xact_lock',
+      'entra_contact_links',
+      'entra_contact_reconciliation_queue',
+    ]);
+    expect(resolveExistingHarness.advisoryLockKeys).toEqual([
+      'entra:contact_identity:tenant-1:entra-1:obj-missing-existing',
+    ]);
+
+    createContactMock.mockResolvedValueOnce({ contact_name_id: 'contact-new-missing' });
+    const resolveNewHarness = buildQueueTrxHarness({
+      queueRow: {
+        queue_item_id: 'queue-missing-link-new',
+        managed_tenant_id: 'managed-1',
+        client_id: 'client-a',
+        entra_tenant_id: 'entra-1',
+        entra_object_id: 'OBJ-MISSING-NEW',
+        email: 'missing-new@example.test',
+        display_name: 'Missing Link New',
+        status: 'open',
+        payload: { reason: 'multiple_email_matches', mappingRevision: 1 },
+      },
+      identityLinkRow: null,
+    });
+    await resolveEntraQueueToNewContact({
+      tenantId: 'tenant-1',
+      queueItemId: 'queue-missing-link-new',
+      actor,
+      resolvedBy: 'op-1',
+    });
+    expect(resolveNewHarness.lockOrder).toEqual([
+      'entra_managed_tenants',
+      'entra_client_tenant_mappings',
+      'pg_advisory_xact_lock',
+      'entra_contact_links',
+      'entra_contact_reconciliation_queue',
+    ]);
+    expect(resolveNewHarness.advisoryLockKeys).toEqual([
+      'entra:contact_identity:tenant-1:entra-1:obj-missing-new',
+    ]);
+  });
+
+  it('guards against queue payload TOCTOU between unlocked read and FOR UPDATE lock across dismiss, resolve-existing, and resolve-new', async () => {
+    const {
+      ENTRA_OWNERSHIP_CONFLICT_REASON,
+      dismissEntraQueueItemWithDb,
+      resolveEntraQueueToExistingContactWithDb,
+      resolveEntraQueueToNewContactWithDb,
+    } = await import('@ee/lib/integrations/entra/reconciliationQueueService');
+
+    const buildToctouDb = (params: {
+      readsSequence: Array<Record<string, unknown>>;
+      activeMappingsByAttempt?: Array<Array<Record<string, unknown>>>;
+      mappingRowByAttempt?: Array<Record<string, unknown> | null>;
+      callerOwned?: boolean;
+    }) => {
+      let readIdx = 0;
+      let attempt = 0;
+      const queueUpdateMock = vi.fn(async () => 1);
+      const lockOrdersByAttempt: string[][] = [];
+
+      const createTrx = (currentAttempt: number) => {
+        const attemptLocks: string[] = [];
+        lockOrdersByAttempt.push(attemptLocks);
+
+        const trx = Object.assign(
+          vi.fn((table: string) => {
+            if (table === 'entra_contact_reconciliation_queue') {
+              const chain: any = {
+                forUpdate: vi.fn(() => {
+                  attemptLocks.push('entra_contact_reconciliation_queue');
+                  return chain;
+                }),
+                first: vi.fn(async () => {
+                  const row =
+                    params.readsSequence[Math.min(readIdx, params.readsSequence.length - 1)];
+                  readIdx += 1;
+                  return row;
+                }),
+                update: queueUpdateMock,
+              };
+              return withTenantScope({ where: vi.fn(() => chain) });
+            }
+            if (table === 'entra_managed_tenants') {
+              const chain: any = {
+                orderBy: vi.fn(() => chain),
+                forUpdate: vi.fn(() => {
+                  attemptLocks.push('entra_managed_tenants');
+                  return chain;
+                }),
+                first: vi.fn(async () => ({
+                  managed_tenant_id: 'managed-1',
+                  entra_tenant_id: 'entra-1',
+                })),
+              };
+              return withTenantScope({ where: vi.fn(() => chain) });
+            }
+            if (table === 'entra_client_tenant_mappings') {
+              const mappingRow =
+                params.mappingRowByAttempt?.[currentAttempt] !== undefined
+                  ? params.mappingRowByAttempt[currentAttempt]
+                  : {
+                      mapping_id: 'map-a',
+                      managed_tenant_id: 'managed-1',
+                      client_id: 'client-a',
+                      revision: 1,
+                    };
+              const rows =
+                params.activeMappingsByAttempt !== undefined
+                  ? (params.activeMappingsByAttempt[currentAttempt] ?? [])
+                  : mappingRow
+                    ? [mappingRow]
+                    : [];
+              const chain: any = {
+                whereNotNull: vi.fn(() => chain),
+                andWhere: vi.fn(() => chain),
+                whereIn: vi.fn(() => chain),
+                orderBy: vi.fn(() => chain),
+                forUpdate: vi.fn(() => {
+                  attemptLocks.push('entra_client_tenant_mappings');
+                  return chain;
+                }),
+                select: vi.fn(async () => rows),
+                first: vi.fn(async () => mappingRow ?? undefined),
+              };
+              return withTenantScope({ where: vi.fn(() => chain) });
+            }
+            if (table === 'entra_contact_links') {
+              const chain: any = {
+                forUpdate: vi.fn(() => {
+                  attemptLocks.push('entra_contact_links');
+                  return chain;
+                }),
+                first: vi.fn(async () => undefined),
+              };
+              return withTenantScope({ where: vi.fn(() => chain) });
+            }
+            if (table === 'contacts') {
+              return withTenantScope({
+                where: vi.fn(() => ({
+                  first: vi.fn(async () => ({
+                    contact_name_id: 'contact-a',
+                    client_id: 'client-a',
+                  })),
+                })),
+              });
+            }
+            throw new Error(`Unexpected table ${table}`);
+          }),
+          {
+            fn: { now: vi.fn(() => 'db-now') },
+            raw: vi.fn((sql: string, args: unknown[] = []) => {
+              if (typeof sql === 'string' && sql.includes('pg_advisory_xact_lock')) {
+                attemptLocks.push('pg_advisory_xact_lock');
+                return Promise.resolve({ rows: [] });
+              }
+              return { sql, args };
+            }),
+            ...(params.callerOwned
+              ? { isTransaction: true, commit: vi.fn(), rollback: vi.fn() }
+              : {}),
+          }
+        ) as any;
+
+        return trx;
+      };
+
+      if (params.callerOwned) {
+        return {
+          knex: createTrx(0),
+          transactionSpy: null,
+          queueUpdateMock,
+          lockOrdersByAttempt,
+        };
+      }
+
+      const transactionSpy = vi.fn(async (cb: (trx: any) => Promise<unknown>) => {
+        const currentAttempt = attempt;
+        attempt += 1;
+        return cb(createTrx(currentAttempt));
+      });
+      const knex = { transaction: transactionSpy } as any;
+      return { knex, transactionSpy, queueUpdateMock, lockOrdersByAttempt };
+    };
+
+    // 1. ownership_conflict whose competingOwners changes to include a retired mappingId:
+    //    owned transaction rolls back & restarts cleanly -> rejects with 409 OBSOLETE_MAPPING.
+    const conflictInitial = {
+      queue_item_id: 'q-toctou-conflict',
+      managed_tenant_id: 'managed-1',
+      client_id: null,
+      entra_tenant_id: 'entra-1',
+      entra_object_id: 'obj-1',
+      status: 'open',
+      payload: {
+        reason: ENTRA_OWNERSHIP_CONFLICT_REASON,
+        competingOwners: [
+          { mappingId: 'map-a', clientId: 'client-a' },
+          { mappingId: 'map-b', clientId: 'client-b' },
+        ],
+      },
+    };
+    const conflictMutated = {
+      ...conflictInitial,
+      payload: {
+        reason: ENTRA_OWNERSHIP_CONFLICT_REASON,
+        competingOwners: [
+          { mappingId: 'map-a', clientId: 'client-a' },
+          { mappingId: 'map-retired', clientId: 'client-c' },
+        ],
+      },
+    };
+    const ownedConflict = buildToctouDb({
+      readsSequence: [conflictInitial, conflictMutated, conflictMutated],
+      activeMappingsByAttempt: [
+        [
+          { mapping_id: 'map-a', client_id: 'client-a' },
+          { mapping_id: 'map-b', client_id: 'client-b' },
+        ],
+        [{ mapping_id: 'map-a', client_id: 'client-a' }],
+      ],
+    });
+    await expect(
+      dismissEntraQueueItemWithDb(ownedConflict.knex, {
+        tenantId: 'tenant-1',
+        queueItemId: 'q-toctou-conflict',
+        userId: 'op-1',
+      })
+    ).rejects.toMatchObject({ code: 'OBSOLETE_MAPPING', httpStatus: 409 });
+    expect(ownedConflict.transactionSpy).toHaveBeenCalledTimes(2);
+    expect(ownedConflict.queueUpdateMock).not.toHaveBeenCalled();
+    expect(ownedConflict.lockOrdersByAttempt).toEqual([
+      [
+        'entra_managed_tenants',
+        'entra_client_tenant_mappings',
+        'pg_advisory_xact_lock',
+        'entra_contact_reconciliation_queue',
+      ],
+      ['entra_managed_tenants', 'entra_client_tenant_mappings'],
+    ]);
+
+    // 2. Caller-owned trx on ownership_conflict TOCTOU -> rejects 409 QUEUE_ITEM_CONCURRENTLY_MODIFIED without retry.
+    const callerConflict = buildToctouDb({
+      readsSequence: [conflictInitial, conflictMutated],
+      activeMappingsByAttempt: [
+        [
+          { mapping_id: 'map-a', client_id: 'client-a' },
+          { mapping_id: 'map-b', client_id: 'client-b' },
+        ],
+      ],
+      callerOwned: true,
+    });
+    await expect(
+      dismissEntraQueueItemWithDb(callerConflict.knex, {
+        tenantId: 'tenant-1',
+        queueItemId: 'q-toctou-conflict',
+        userId: 'op-1',
+      })
+    ).rejects.toMatchObject({ code: 'QUEUE_ITEM_CONCURRENTLY_MODIFIED', httpStatus: 409 });
+    expect(callerConflict.queueUpdateMock).not.toHaveBeenCalled();
+    expect(callerConflict.lockOrdersByAttempt).toEqual([
+      [
+        'entra_managed_tenants',
+        'entra_client_tenant_mappings',
+        'pg_advisory_xact_lock',
+        'entra_contact_reconciliation_queue',
+      ],
+    ]);
+
+    // 3. Client-scoped resolve-existing & resolve-new TOCTOU when payload.mappingId changes before FOR UPDATE.
+    const clientInitial = {
+      queue_item_id: 'q-toctou-client',
+      managed_tenant_id: 'managed-1',
+      client_id: 'client-a',
+      entra_tenant_id: 'entra-1',
+      entra_object_id: 'obj-2',
+      email: 'u@example.test',
+      display_name: 'User Two',
+      status: 'open',
+      payload: {
+        reason: 'multiple_email_matches',
+        mappingId: 'map-a',
+        mappingRevision: 1,
+      },
+    };
+    const clientMutated = {
+      ...clientInitial,
+      payload: {
+        reason: 'multiple_email_matches',
+        mappingId: 'map-retired',
+        mappingRevision: 1,
+      },
+    };
+
+    const resolveExistingOwned = buildToctouDb({
+      readsSequence: [clientInitial, clientMutated, clientMutated],
+      mappingRowByAttempt: [
+        { mapping_id: 'map-a', managed_tenant_id: 'managed-1', client_id: 'client-a', revision: 1 },
+        null,
+      ],
+    });
+    await expect(
+      resolveEntraQueueToExistingContactWithDb(resolveExistingOwned.knex, {
+        tenantId: 'tenant-1',
+        queueItemId: 'q-toctou-client',
+        contactNameId: 'contact-a',
+      })
+    ).rejects.toMatchObject({ code: 'OBSOLETE_MAPPING', httpStatus: 409 });
+    expect(resolveExistingOwned.transactionSpy).toHaveBeenCalledTimes(2);
+    expect(upsertEntraContactLinkActiveMock).not.toHaveBeenCalled();
+    expect(resolveExistingOwned.queueUpdateMock).not.toHaveBeenCalled();
+
+    const resolveNewCallerOwned = buildToctouDb({
+      readsSequence: [clientInitial, clientMutated],
+      mappingRowByAttempt: [
+        { mapping_id: 'map-a', managed_tenant_id: 'managed-1', client_id: 'client-a', revision: 1 },
+      ],
+      callerOwned: true,
+    });
+    await expect(
+      resolveEntraQueueToNewContactWithDb(resolveNewCallerOwned.knex, {
+        tenantId: 'tenant-1',
+        queueItemId: 'q-toctou-client',
+        actor,
+      })
+    ).rejects.toMatchObject({ code: 'QUEUE_ITEM_CONCURRENTLY_MODIFIED', httpStatus: 409 });
+    expect(createContactMock).not.toHaveBeenCalled();
+    expect(upsertEntraContactLinkActiveMock).not.toHaveBeenCalled();
+    expect(resolveNewCallerOwned.queueUpdateMock).not.toHaveBeenCalled();
+
+    // 4. Exhausted retry bound (3 consecutive TOCTOU mutations) rejects with 409 QUEUE_ITEM_CONCURRENTLY_MODIFIED.
+    const exhaustedOwned = buildToctouDb({
+      readsSequence: [
+        clientInitial,
+        { ...clientInitial, payload: { reason: 'multiple_email_matches', mappingId: 'map-a', mappingRevision: 2 } },
+        clientInitial,
+        { ...clientInitial, payload: { reason: 'multiple_email_matches', mappingId: 'map-a', mappingRevision: 3 } },
+        clientInitial,
+        { ...clientInitial, payload: { reason: 'multiple_email_matches', mappingId: 'map-a', mappingRevision: 4 } },
+      ],
+      mappingRowByAttempt: [
+        { mapping_id: 'map-a', managed_tenant_id: 'managed-1', client_id: 'client-a', revision: 1 },
+        { mapping_id: 'map-a', managed_tenant_id: 'managed-1', client_id: 'client-a', revision: 1 },
+        { mapping_id: 'map-a', managed_tenant_id: 'managed-1', client_id: 'client-a', revision: 1 },
+      ],
+    });
+    await expect(
+      resolveEntraQueueToNewContactWithDb(exhaustedOwned.knex, {
+        tenantId: 'tenant-1',
+        queueItemId: 'q-toctou-client',
+        actor,
+      })
+    ).rejects.toMatchObject({ code: 'QUEUE_ITEM_CONCURRENTLY_MODIFIED', httpStatus: 409 });
+    expect(exhaustedOwned.transactionSpy).toHaveBeenCalledTimes(3);
+    expect(createContactMock).not.toHaveBeenCalled();
   });
 });

@@ -931,6 +931,8 @@
       "signingSecretMissing": "Het ondertekeningsgeheim van de webhook ontbreekt. Roteer het ondertekeningsgeheim en probeer het opnieuw.",
       "deliveryNotFound": "Aflevering niet gevonden.",
       "testNotRetryable": "Testafleveringen kunnen niet opnieuw worden geprobeerd.",
+      "managedByMcp": "Deze webhook wordt beheerd door een MCP-client. U kunt deze alleen pauzeren, hervatten of verwijderen.",
+      "tenantImportActive": "Er wordt geen webhook verzonden totdat de volledige import in deze werkruimte is bevestigd.",
       "payloadInvalid": "Deze aflevering kan niet opnieuw worden geprobeerd omdat de opgeslagen payload ongeldig is.",
       "unsupportedEventType": "Niet-ondersteund gebeurtenistype: {{eventTypes}}",
       "validation": {

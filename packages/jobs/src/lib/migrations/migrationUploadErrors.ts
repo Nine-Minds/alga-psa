@@ -6,6 +6,8 @@
  */
 export const MIGRATION_UPLOAD_ERROR_CODES = [
   'IMPORT_EXPORT_PERMISSION_DENIED',
+  /** The tenant is held for a full import; no other import can run beside it. */
+  'TENANT_IMPORT_ACTIVE',
   'AMP_SPREADSHEET_INVALID',
   'PRICE_BOOK_INVALID',
   'PRICE_BOOK_PERMISSION_DENIED',

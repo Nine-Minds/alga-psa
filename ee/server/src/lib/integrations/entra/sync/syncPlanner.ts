@@ -42,6 +42,10 @@ import {
 } from './clientPortalEntitlementResolution';
 import type { EntraSyncUser } from './types';
 import {
+  buildExpectedSiblingMappings,
+  type EntraExpectedSiblingMapping,
+} from './transitionCommitGuards';
+import {
   EMPTY_ENTRA_USER_FILTER_CONFIG,
   mergeEntraUserFilterConfig,
   parseEntraUserFilterConfig,
@@ -98,12 +102,37 @@ export interface EntraSyncJoinTransition {
   readonly targetClientId: string;
   readonly targetMappingId: string;
   readonly owner: EntraOwnershipMatch;
-  /**
-   * Present when the identity currently has an active link in a different client.
-   * S6 intentionally does not perform cross-client transfer mutations here so S5's
-   * FOREIGN_OWNER guard and prior owner links remain intact until S7.
-   */
-  readonly priorOwner: EntraPriorCanonicalLink | null;
+  readonly priorOwner: null;
+  readonly user: EntraSyncUser;
+}
+
+export interface EntraSyncTransferTransition {
+  readonly kind: 'transfer';
+  readonly identity: EntraDirectoryIdentityKey;
+  readonly fromClientId: string;
+  readonly fromContactNameId: string;
+  readonly fromLinkId: string;
+  readonly fromMappingId: string | null;
+  readonly fromMappingRevision: number | null;
+  readonly deactivateSourceContact: boolean;
+  readonly toClientId: string;
+  readonly toMappingId: string;
+  readonly toMappingRevision: number;
+  readonly targetClientId: string;
+  readonly targetMappingId: string;
+  readonly owner: EntraOwnershipMatch;
+  readonly priorOwner: EntraPriorCanonicalLink;
+  readonly user: EntraSyncUser;
+}
+
+export interface EntraSyncReturnTransition {
+  readonly kind: 'return';
+  readonly identity: EntraDirectoryIdentityKey;
+  readonly targetClientId: string;
+  readonly targetMappingId: string;
+  readonly targetMappingRevision: number;
+  readonly owner: EntraOwnershipMatch;
+  readonly priorLink: EntraPriorCanonicalLink;
   readonly user: EntraSyncUser;
 }
 
@@ -122,9 +151,12 @@ export interface EntraSyncExclusionTransition {
   readonly identity: EntraDirectoryIdentityKey;
   readonly targetClientId: string;
   readonly targetMappingId: string | null;
+  readonly targetMappingRevision: number | null;
   readonly priorOwner: EntraPriorCanonicalLink;
   readonly unassignedReason: 'excluded' | 'no_matching_rule';
   readonly exclusionReason: EntraFilterExclusionReason | 'no_matching_rule';
+  /** Prior mapping's effective `deactivateExcludedContacts` policy (inherited or explicit). */
+  readonly priorMappingDeactivatePolicy: boolean;
   /** Effective prior-mapping deactivation policy combined with reason eligibility. */
   readonly deactivateExcludedContacts: boolean;
   readonly user: EntraSyncUser;
@@ -145,6 +177,7 @@ export interface EntraSyncDepartureTransition {
   readonly departureReason: 'disabled' | 'deleted';
   readonly targetClientId: string | null;
   readonly targetMappingId: string | null;
+  readonly targetMappingRevision: number | null;
   readonly priorOwner: EntraPriorCanonicalLink | null;
   readonly user: EntraSyncUser;
 }
@@ -180,6 +213,8 @@ export type EntraSyncHeldTransition =
 
 export type EntraSyncIdentityTransition =
   | EntraSyncJoinTransition
+  | EntraSyncTransferTransition
+  | EntraSyncReturnTransition
   | EntraSyncSameOwnerTransition
   | EntraSyncExclusionTransition
   | EntraSyncUnassignedTransition
@@ -216,6 +251,11 @@ export interface EntraClientSyncPlanSlice {
   readonly mapping: EntraSyncPlannedMapping;
   readonly transitions: readonly EntraSyncIdentityTransition[];
   readonly users: EntraSyncUser[];
+  readonly returnTransitions: readonly EntraSyncReturnTransition[];
+  readonly exclusionTransitions: readonly EntraSyncExclusionTransition[];
+  readonly departureTransitions: readonly EntraSyncDepartureTransition[];
+  readonly transfersOut: readonly EntraSyncTransferTransition[];
+  readonly transfersIn: readonly EntraSyncTransferTransition[];
   readonly disabledIdentities: EntraSyncIdentityRefSummary[];
   readonly deletedIdentities: EntraSyncIdentityRefSummary[];
   readonly excludedIdentities: EntraSyncExcludedIdentitySummary[];
@@ -237,12 +277,16 @@ export interface EntraDirectorySyncPlan {
   readonly entraTenantId: string;
   readonly snapshotId: string;
   readonly snapshotRevision: string;
+  readonly snapshotCollectedAt: string;
   readonly snapshotComplete: boolean;
   readonly snapshotIncompleteReasons: readonly EntraSnapshotIncompleteReason[];
   readonly sharedMailboxDetectionKnown: boolean;
   readonly effectiveFilterConfig: EntraUserFilterConfig;
   readonly mappings: readonly EntraSyncPlannedMapping[];
+  readonly expectedSiblingMappings: readonly EntraExpectedSiblingMapping[];
   readonly transitions: readonly EntraSyncIdentityTransition[];
+  readonly transferTransitions: readonly EntraSyncTransferTransition[];
+  readonly returnTransitions: readonly EntraSyncReturnTransition[];
   readonly conflictTransitions: readonly EntraSyncHeldConflictTransition[];
   readonly deferredTransitions: readonly EntraSyncHeldDeferredTransition[];
   /**
@@ -518,6 +562,8 @@ export function planDirectorySyncTransitions(
   const allClientIds = sortedMappings.map((m) => m.clientId);
 
   const transitions: EntraSyncIdentityTransition[] = [];
+  const transferTransitions: EntraSyncTransferTransition[] = [];
+  const returnTransitions: EntraSyncReturnTransition[] = [];
   const conflictTransitions: EntraSyncHeldConflictTransition[] = [];
   const deferredTransitions: EntraSyncHeldDeferredTransition[] = [];
   const resolvedNonConflictIdentities: EntraResolvedConflictCandidate[] = [];
@@ -528,6 +574,11 @@ export function planDirectorySyncTransitions(
     mapping: EntraSyncPlannedMapping;
     transitions: EntraSyncIdentityTransition[];
     users: EntraSyncUser[];
+    returnTransitions: EntraSyncReturnTransition[];
+    exclusionTransitions: EntraSyncExclusionTransition[];
+    departureTransitions: EntraSyncDepartureTransition[];
+    transfersOut: EntraSyncTransferTransition[];
+    transfersIn: EntraSyncTransferTransition[];
     disabledIdentities: EntraSyncIdentityRefSummary[];
     deletedIdentities: EntraSyncIdentityRefSummary[];
     excludedIdentities: EntraSyncExcludedIdentitySummary[];
@@ -542,6 +593,11 @@ export function planDirectorySyncTransitions(
       mapping,
       transitions: [],
       users: [],
+      returnTransitions: [],
+      exclusionTransitions: [],
+      departureTransitions: [],
+      transfersOut: [],
+      transfersIn: [],
       disabledIdentities: [],
       deletedIdentities: [],
       excludedIdentities: [],
@@ -576,29 +632,128 @@ export function planDirectorySyncTransitions(
       }
 
       const slice = sliceByClientId.get(decision.owner.clientId);
-      const isSameOwner =
-        activePriorOwner !== null && activePriorOwner.clientId === decision.owner.clientId;
+      const targetMapping = mappingByClientId.get(decision.owner.clientId) ?? null;
 
-      const transition: EntraSyncJoinTransition | EntraSyncSameOwnerTransition = isSameOwner
-        ? {
-            kind: 'same_owner',
-            identity: decision.identity,
-            targetClientId: decision.owner.clientId,
-            targetMappingId: decision.owner.mappingId,
-            owner: decision.owner,
-            priorOwner: activePriorOwner,
-            user: syncUser,
-          }
-        : {
-            kind: 'join',
-            identity: decision.identity,
-            targetClientId: decision.owner.clientId,
-            targetMappingId: decision.owner.mappingId,
-            owner: decision.owner,
-            priorOwner: activePriorOwner,
-            user: syncUser,
-          };
+      if (activePriorOwner !== null && activePriorOwner.clientId === decision.owner.clientId) {
+        const transition: EntraSyncSameOwnerTransition = {
+          kind: 'same_owner',
+          identity: decision.identity,
+          targetClientId: decision.owner.clientId,
+          targetMappingId: decision.owner.mappingId,
+          owner: decision.owner,
+          priorOwner: activePriorOwner,
+          user: syncUser,
+        };
+        transitions.push(transition);
+        if (slice) {
+          slice.transitions.push(transition);
+          slice.users.push(syncUser);
+        }
+        continue;
+      }
 
+      if (activePriorOwner !== null && activePriorOwner.clientId !== decision.owner.clientId) {
+        const sourceMapping = mappingByClientId.get(activePriorOwner.clientId) ?? null;
+        const deactivateSourceContact = sourceMapping
+          ? sourceMapping.effectiveDeactivateExcludedContacts
+          : input.effectiveFilterConfig.deactivateExcludedContacts;
+        const transition: EntraSyncTransferTransition = {
+          kind: 'transfer',
+          identity: decision.identity,
+          fromClientId: activePriorOwner.clientId,
+          fromContactNameId: activePriorOwner.contactNameId,
+          fromLinkId: activePriorOwner.linkId,
+          fromMappingId: sourceMapping?.mappingId ?? null,
+          fromMappingRevision: sourceMapping?.revision ?? null,
+          deactivateSourceContact,
+          toClientId: decision.owner.clientId,
+          toMappingId: decision.owner.mappingId,
+          toMappingRevision: targetMapping?.revision ?? 1,
+          targetClientId: decision.owner.clientId,
+          targetMappingId: decision.owner.mappingId,
+          owner: decision.owner,
+          priorOwner: activePriorOwner,
+          user: syncUser,
+        };
+        transitions.push(transition);
+        transferTransitions.push(transition);
+
+        const sourceSlice = sliceByClientId.get(activePriorOwner.clientId);
+        if (sourceSlice) {
+          sourceSlice.transitions.push(transition);
+          sourceSlice.transfersOut.push(transition);
+        }
+        if (slice) {
+          slice.transitions.push(transition);
+          slice.transfersIn.push(transition);
+        }
+        continue;
+      }
+
+      if (priorLink !== null && !priorLink.isActive && priorLink.clientId === decision.owner.clientId) {
+        const transition: EntraSyncReturnTransition = {
+          kind: 'return',
+          identity: decision.identity,
+          targetClientId: decision.owner.clientId,
+          targetMappingId: decision.owner.mappingId,
+          targetMappingRevision: targetMapping?.revision ?? 1,
+          owner: decision.owner,
+          priorLink,
+          user: syncUser,
+        };
+        transitions.push(transition);
+        returnTransitions.push(transition);
+        if (slice) {
+          slice.transitions.push(transition);
+          slice.returnTransitions.push(transition);
+        }
+        continue;
+      }
+
+      if (priorLink !== null && !priorLink.isActive && priorLink.clientId !== decision.owner.clientId) {
+        const sourceMapping = mappingByClientId.get(priorLink.clientId) ?? null;
+        const transition: EntraSyncTransferTransition = {
+          kind: 'transfer',
+          identity: decision.identity,
+          fromClientId: priorLink.clientId,
+          fromContactNameId: priorLink.contactNameId,
+          fromLinkId: priorLink.linkId,
+          fromMappingId: sourceMapping?.mappingId ?? null,
+          fromMappingRevision: sourceMapping?.revision ?? null,
+          deactivateSourceContact: false,
+          toClientId: decision.owner.clientId,
+          toMappingId: decision.owner.mappingId,
+          toMappingRevision: targetMapping?.revision ?? 1,
+          targetClientId: decision.owner.clientId,
+          targetMappingId: decision.owner.mappingId,
+          owner: decision.owner,
+          priorOwner: priorLink,
+          user: syncUser,
+        };
+        transitions.push(transition);
+        transferTransitions.push(transition);
+
+        const sourceSlice = sliceByClientId.get(priorLink.clientId);
+        if (sourceSlice) {
+          sourceSlice.transitions.push(transition);
+          sourceSlice.transfersOut.push(transition);
+        }
+        if (slice) {
+          slice.transitions.push(transition);
+          slice.transfersIn.push(transition);
+        }
+        continue;
+      }
+
+      const transition: EntraSyncJoinTransition = {
+        kind: 'join',
+        identity: decision.identity,
+        targetClientId: decision.owner.clientId,
+        targetMappingId: decision.owner.mappingId,
+        owner: decision.owner,
+        priorOwner: null,
+        user: syncUser,
+      };
       transitions.push(transition);
       if (slice) {
         slice.transitions.push(transition);
@@ -637,9 +792,11 @@ export function planDirectorySyncTransitions(
           identity: decision.identity,
           targetClientId: activePriorOwner.clientId,
           targetMappingId: priorMapping?.mappingId ?? null,
+          targetMappingRevision: priorMapping?.revision ?? null,
           priorOwner: activePriorOwner,
           unassignedReason: decision.reason,
           exclusionReason: reasonKey,
+          priorMappingDeactivatePolicy: effectiveDeactivate,
           deactivateExcludedContacts,
           user: syncUser,
         };
@@ -648,6 +805,7 @@ export function planDirectorySyncTransitions(
         const slice = sliceByClientId.get(activePriorOwner.clientId);
         if (slice) {
           slice.transitions.push(transition);
+          slice.exclusionTransitions.push(transition);
           if (deactivateExcludedContacts) {
             slice.excludedIdentities.push({
               ...toIdentityRefSummary(syncUser),
@@ -711,6 +869,7 @@ export function planDirectorySyncTransitions(
         departureReason: decision.reason,
         targetClientId,
         targetMappingId: targetMapping?.mappingId ?? null,
+        targetMappingRevision: targetMapping?.revision ?? null,
         priorOwner: priorLink,
         user: syncUser,
       };
@@ -720,6 +879,7 @@ export function planDirectorySyncTransitions(
         const slice = sliceByClientId.get(targetClientId);
         if (slice) {
           slice.transitions.push(transition);
+          slice.departureTransitions.push(transition);
           const summary = toIdentityRefSummary(syncUser);
           if (decision.reason === 'disabled') {
             slice.disabledIdentities.push(summary);
@@ -850,6 +1010,11 @@ export function planDirectorySyncTransitions(
       mapping: mutable.mapping,
       transitions: mutable.transitions,
       users: mutable.users,
+      returnTransitions: mutable.returnTransitions,
+      exclusionTransitions: mutable.exclusionTransitions,
+      departureTransitions: mutable.departureTransitions,
+      transfersOut: mutable.transfersOut,
+      transfersIn: mutable.transfersIn,
       disabledIdentities: mutable.disabledIdentities,
       deletedIdentities: mutable.deletedIdentities,
       excludedIdentities: mutable.excludedIdentities,
@@ -869,12 +1034,16 @@ export function planDirectorySyncTransitions(
     entraTenantId: input.entraTenantId,
     snapshotId: resolution.snapshotId,
     snapshotRevision: resolution.snapshotRevision,
+    snapshotCollectedAt: input.snapshot.collectedAt,
     snapshotComplete: resolution.snapshotComplete && input.snapshot.users.status === 'complete',
     snapshotIncompleteReasons: resolution.snapshotIncompleteReasons,
     sharedMailboxDetectionKnown,
     effectiveFilterConfig: input.effectiveFilterConfig,
     mappings: sortedMappings,
+    expectedSiblingMappings: buildExpectedSiblingMappings(sortedMappings),
     transitions,
+    transferTransitions,
+    returnTransitions,
     conflictTransitions,
     deferredTransitions,
     resolvedNonConflictIdentities,

@@ -206,8 +206,15 @@ export async function runEntraPreflight(params: {
         )
       : slice.disabledIdentities;
 
+  const allowedDisabledIds = new Set(disabledIdentities.map((item) => item.entraObjectId));
+  const filteredDepartureTransitions = slice.departureTransitions.filter(
+    (transition) =>
+      transition.departureReason !== 'disabled' ||
+      allowedDisabledIds.has(transition.identity.entraObjectId)
+  );
+
   // Dry run purity: never writes to contacts, entra_contact_links,
-  // entra_contact_reconciliation_queue, or portal tables.
+  // entra_contact_link_transitions, entra_contact_reconciliation_queue, or portal tables.
   const result = await executeEntraSync({
     tenantId: params.tenantId,
     clientId: slice.mapping.clientId,
@@ -215,6 +222,13 @@ export async function runEntraPreflight(params: {
     mappingId: slice.mapping.mappingId,
     expectedMappingRevision: slice.mapping.revision,
     users: slice.users,
+    returnTransitions: slice.returnTransitions,
+    exclusionTransitions: slice.exclusionTransitions,
+    departureTransitions: filteredDepartureTransitions,
+    transfersIn: slice.transfersIn,
+    transfersOut: slice.transfersOut,
+    snapshotId: plan.snapshotId,
+    snapshotRevision: plan.snapshotRevision,
     fieldSyncConfig,
     dryRun: true,
     disabledIdentities,

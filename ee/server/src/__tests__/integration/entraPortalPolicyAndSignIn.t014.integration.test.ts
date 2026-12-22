@@ -1502,7 +1502,7 @@ describe('Entra portal policy, Microsoft sign-in validation, and conflict isolat
         queueItemId: portalConflictItemId,
         contactNameId: conflictingContactId,
       })
-    ).rejects.toMatchObject({ code: 'UNSUPPORTED_QUEUE_REASON', httpStatus: 409 });
+    ).rejects.toMatchObject({ code: 'UNSUPPORTED_QUEUE_ITEM_REASON', httpStatus: 409 });
 
     await expect(
       resolveEntraQueueToNewContact({
@@ -1510,7 +1510,7 @@ describe('Entra portal policy, Microsoft sign-in validation, and conflict isolat
         queueItemId: portalConflictItemId,
         actor: state.activeActor,
       })
-    ).rejects.toMatchObject({ code: 'UNSUPPORTED_QUEUE_REASON', httpStatus: 409 });
+    ).rejects.toMatchObject({ code: 'UNSUPPORTED_QUEUE_ITEM_REASON', httpStatus: 409 });
 
     // Queueing an ambiguous contact match for the same identity must not overwrite the open portal conflict row.
     const dupContactA = randomUUID();

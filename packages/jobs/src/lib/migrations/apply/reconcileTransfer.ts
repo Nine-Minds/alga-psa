@@ -11,9 +11,13 @@ import { AMP_BILLING_TABLES, AMP_ENTITY_TABLES, AMP_ENTITY_REFERENCES, workspace
 import { StorageProviderFactory } from '@alga-psa/storage/StorageProviderFactory';
 import { readPricing } from '../workspacePricing';
 import { PSA_IMPORT_EXTERNAL_SYSTEM_KEY } from '@alga-psa/types';
-import { carriedSourceNumber, carriedTicketDates } from './carriedHistory';
+import { TICKET_RENUMBERED, carriedSourceNumber, carriedTicketDates } from './carriedHistory';
+import { assertFolderPlace } from './documentFolders';
 import { WORKSPACE_MAPPING } from './workspaceMapping';
 import { stagedRecordBatches } from './stagedRecordBatches';
+import { IMPORT_NOTE, MAY_BE_SET_ASIDE, SET_ASIDE, isAligned } from './seededRowMatching';
+import { keptFromBefore, loadBaseline, madeDuringImport } from '../tenantImportFreshness';
+import { tenantImportScope, type TenantImportReport, type TenantImportScope } from '../types';
 import type { ApplierContext } from './context';
 
 const core: Record<string, { table: string; key: string; columns: Record<string, string> }> = {
@@ -48,11 +52,16 @@ function comparable(value: unknown, kind: string) {
   return String(value);
 }
 
+/** The packaged record being compared, so a caller can name the one that differs. */
+export interface ComparedRecord { entity?: string; payload?: Record<string, unknown> }
+
 /** Compare native rows with the immutable package projection, including on
  * resume. A skip is only acceptable when this job already owns the identity. */
-export async function reconcileTransfer(trx: Knex.Transaction, context: ApplierContext) {
+export async function reconcileTransfer(trx: Knex.Transaction, context: ApplierContext, compared: ComparedRecord = {})
+  : Promise<Pick<TenantImportReport, 'sha256' | 'packageId' | 'counts' | 'currencies' | 'adjustments'> & { notCarried?: string[] }> {
   const transfer = context.targetPolicies?.transfer;
   if (!transfer) throw new Error('Transfer admission required');
+  const tenantImport = tenantImportScope(context.targetPolicies);
   const own = tenantDb(trx, context.tenant);
   const job = { migration_job_id: context.migrationJobId };
   const counts: Record<string, number> = {};
@@ -60,20 +69,31 @@ export async function reconcileTransfer(trx: Knex.Transaction, context: ApplierC
   const staged = (entity: string) => own.table('migration_staged_records').where({ ...job, entity_type: entity });
   const mapped = (entity: string) => own.table('migration_identity_mappings').where({ ...job, entity_type: entity });
   for (const entity of [...AMP_ENTITY_TABLES, 'attachment_links'] as const) {
+    Object.assign(compared, { entity, payload: undefined });
     const expected = transfer.counts[entity] ?? 0;
     const count = Number((await mapped(entity).count('* as count').first())?.count);
     if (count !== expected || Number((await staged(entity).count('* as count').first())?.count) !== expected) {
       throw new Error(`Transfer row count mismatch for ${entity}: expected ${expected}, mapped ${count}`);
     }
     const financial = (AMP_BILLING_TABLES as readonly string[]).includes(entity);
-    if (financial && Number((await own.table(WORKSPACE_MAPPING[entity as AmpWorkspaceEntity].table).count('* as count').first())?.count) !== expected) {
+    // A tenant that was already in use by its admin has billing rows of its own; what the
+    // package brought is compared row by row below, and anything made meanwhile is listed.
+    if (financial && !tenantImport && Number((await own.table(WORKSPACE_MAPPING[entity as AmpWorkspaceEntity].table).count('* as count').first())?.count) !== expected) {
       throw new Error(`Unexpected native billing count for ${entity}`);
     }
     if (!count) continue;
+    if (!MAY_BE_SET_ASIDE.has(entity) && await mapped(entity).where({ target_entity_type: SET_ASIDE }).first('target_entity_id')) {
+      throw new Error(`${entity} may not be left out of an import`);
+    }
     counts[entity] = count;
     for await (const batch of stagedRecordBatches(staged(entity))) {
       for (const record of batch) {
         const payload = record.payload;
+        compared.payload = payload;
+        if (MAY_BE_SET_ASIDE.has(entity)) {
+          const mapping = await mapped(entity).where({ namespace: record.namespace, source_record_id: record.source_record_id }).first('target_entity_type');
+          if (mapping?.target_entity_type === SET_ASIDE) continue;
+        }
         const id = await context.resolveReference(trx, entity as AmpEntityType, record.package_record_id);
         if (!id) throw new Error(`Missing transfer identity for ${entity}`);
         if (entity === 'attachment_links') {
@@ -99,10 +119,16 @@ export async function reconcileTransfer(trx: Knex.Transaction, context: ApplierC
         }
         const projection = core[entity] ?? WORKSPACE_MAPPING[entity as AmpWorkspaceEntity];
         const key: Record<string, string> = { [projection.key]: id };
+        // A record matched to a row that was already here: the row keeps its own values, unless they were replaced.
+        if (tenantImport && !('identity' in projection) && !isAligned(entity) && await context.wasThereBefore(trx, projection.table, id)) {
+          if (!await own.table(projection.table).where(key).first(projection.key)) throw new Error(`Matched ${entity} record is gone`);
+          continue;
+        }
         if (entity === 'handoff_activity') {
           if (!await own.table('ticket_audit_logs').where({ audit_id: id }).first()) throw new Error('Missing handoff history');
           continue;
         }
+        if (entity === 'document_folders') { await assertFolderPlace(trx, context, id, payload); continue; }
         const edges = AMP_ENTITY_REFERENCES[entity];
         for (const edge of edges) {
           if (payload[edge.column] == null) continue;
@@ -144,20 +170,22 @@ export async function reconcileTransfer(trx: Knex.Transaction, context: ApplierC
         if (entity === 'workspaces') {
           const policy = workspaceBillingPolicy(payload.extension_json);
           const settings = await own.table('default_billing_settings').first();
-          if ((settings?.default_currency_code ?? null) !== policy.currency) throw new Error('Tenant currency mismatch');
+          // A source that never saved billing settings leaves the destination's as they are.
+          const settled = !tenantImport || policy.defaults !== null;
+          if ((!tenantImport || policy.currency !== null) && (settings?.default_currency_code ?? null) !== policy.currency) throw new Error('Tenant currency mismatch');
           for (const [field, value] of Object.entries(policy.defaults ?? {})) {
             if (!isDeepStrictEqual(settings?.[field] ?? null, value)) throw new Error(`Tenant billing default mismatch for ${field}`);
           }
           for (const [column, target] of Object.entries(tenantBillingDefaultReferences)) {
             const reference = policy.defaultReferences[column as keyof typeof tenantBillingDefaultReferences];
-            if ((settings?.[column] ?? null) !== (reference ? await context.resolveReference(trx, target, reference) : null)) {
+            if (settled && (settings?.[column] ?? null) !== (reference ? await context.resolveReference(trx, target, reference) : null)) {
               throw new Error(`Tenant billing default mismatch for ${column}`);
             }
           }
           const creditTypes = policy.creditServiceTypes && await Promise.all(policy.creditServiceTypes.map(type => context.resolveReference(trx, 'service_types', type)));
-          if (!isDeepStrictEqual(settings?.credit_eligible_service_type_ids ?? null, creditTypes)) throw new Error('Credit eligibility mismatch');
+          if (settled && !isDeepStrictEqual(settings?.credit_eligible_service_type_ids ?? null, creditTypes)) throw new Error('Credit eligibility mismatch');
           const tax = await own.table('tenant_settings').first('default_tax_source', 'default_tax_rate_id');
-          if ((tax?.default_tax_rate_id ?? null) !== (policy.defaultTaxRate ? await context.resolveReference(trx, 'tax_rates', policy.defaultTaxRate) : null)) {
+          if (settled && (tax?.default_tax_rate_id ?? null) !== (policy.defaultTaxRate ? await context.resolveReference(trx, 'tax_rates', policy.defaultTaxRate) : null)) {
             throw new Error('Default tax rate mismatch');
           }
           if (policy.taxSource && (tax?.default_tax_source ?? null) !== policy.taxSource) {
@@ -168,7 +196,10 @@ export async function reconcileTransfer(trx: Knex.Transaction, context: ApplierC
           for (const sequence of policy.numbering) {
             const restored = await own.table('next_number').where({ entity_type: sequence.entity_kind })
               .first('last_number', 'initial_value', 'prefix', 'padding_length');
-            if (!restored || Number(restored.last_number) !== sequence.last_number ||
+            // Somebody may have been given the next number since, but never one that was already used.
+            // Neither is one given to a restored ticket whose own number was in use.
+            const advanced = (tenantImport || sequence.entity_kind === 'TICKET') && Number(restored?.last_number) > sequence.last_number;
+            if (!restored || (Number(restored.last_number) !== sequence.last_number && !advanced) ||
               Number(restored.initial_value) !== sequence.initial_value || (restored.prefix ?? null) !== sequence.prefix) {
               throw new Error(`Numbering sequence mismatch for ${sequence.entity_kind}`);
             }
@@ -191,17 +222,18 @@ export async function reconcileTransfer(trx: Knex.Transaction, context: ApplierC
           if (hash.digest('hex') !== payload.attachment.sha256) throw new Error('Restored file hash mismatch');
         }
         // A restored ticket keeps the day it was raised and the number the
-        // source showed a human; its own number is reallocated here, so the
-        // origin identity is the only thing that still answers to "T-1024".
+        // source showed a human, or says on its outcome why it could not.
         if (entity === 'tickets') {
+          const declared = (warning: string) => own.table('migration_record_outcomes')
+            .where({ ...job, migration_staged_record_id: record.migration_staged_record_id })
+            .whereRaw('warnings::text like ?', [`%${warning}%`]).first('attempt');
           const dates = carriedTicketDates(payload);
-          if (dates && comparable(native.entered_at, 'timestamp') !== comparable(dates.entered_at, 'timestamp')) {
-            const declared = await own.table('migration_record_outcomes')
-              .where({ ...job, migration_staged_record_id: record.migration_staged_record_id })
-              .whereRaw('warnings::text like ?', ['%TICKET_SOURCE_DATES_UNUSABLE%']).first('attempt');
-            if (!declared) throw new Error('Transfer ticket opening date mismatch');
-          }
+          if (dates && comparable(native.entered_at, 'timestamp') !== comparable(dates.entered_at, 'timestamp')
+            && !await declared('TICKET_SOURCE_DATES_UNUSABLE')) throw new Error('Transfer ticket opening date mismatch');
           const sourceNumber = carriedSourceNumber(payload.source_ticket_number);
+          // Transfers applied by an earlier release and not activated yet numbered their tickets themselves.
+          if (sourceNumber && native.ticket_number !== sourceNumber && native.ticket_number !== `AMP-${id}`
+            && !await declared(TICKET_RENUMBERED)) throw new Error('Transfer ticket number mismatch');
           // Absent only when another ticket already claimed the number, which
           // the record's own outcome reports as a conflict.
           if (sourceNumber && !await own.table('external_entity_links')
@@ -259,8 +291,37 @@ export async function reconcileTransfer(trx: Knex.Transaction, context: ApplierC
     total: String(b.total), tax: String(b.tax), paid: String(b.paid), appliedCredit: String(b.credit),
     outstanding: String(b.total - b.credit - b.paid),
   }]));
-  const summary = { sha256: transfer.digest, packageId: transfer.packageId, counts, currencies, notCarried: transfer.notCarried ?? [] };
+  const summary = { sha256: transfer.digest, packageId: transfer.packageId, counts, currencies, adjustments: await importAdjustments(trx, context),
+    ...(tenantImport ? await tenantImportSummary(trx, context, tenantImport) : { notCarried: ('notCarried' in transfer && transfer.notCarried) || [] }) };
   await own.table('migration_reports').where({ ...job, report_type: 'transfer' }).delete();
   await own.table('migration_reports').insert({ ...job, tenant: context.tenant, report_type: 'transfer', summary: JSON.stringify(summary) });
   return summary;
+}
+
+/** What changed on the way, or was left out, so that the records fit here. */
+async function importAdjustments(trx: Knex.Transaction, { tenant, migrationJobId }: ApplierContext): Promise<Record<string, string[]>> {
+  const adjustments: Record<string, string[]> = {};
+  const outcomes = await tenantDb(trx, tenant).table('migration_record_outcomes').where({ migration_job_id: migrationJobId })
+    .whereRaw('warnings::text like ?', [`%${IMPORT_NOTE}:%`]).select('warnings');
+  for (const { warnings } of outcomes) {
+    for (const warning of (typeof warnings === 'string' ? JSON.parse(warnings) : warnings) as string[]) {
+      const [, code, subject] = /^TENANT_IMPORT:([A-Z_]+):(.*)$/s.exec(warning) ?? [];
+      if (code) (adjustments[code] ??= []).push(subject);
+    }
+  }
+  return adjustments;
+}
+
+/** What an admin reads beside the reconciled totals: what did not come across, and what is theirs. */
+async function tenantImportSummary(trx: Knex.Transaction, context: ApplierContext, scope: TenantImportScope)
+  : Promise<Omit<TenantImportReport, 'sha256' | 'packageId' | 'counts' | 'currencies' | 'adjustments'>> {
+  const { tenant, migrationJobId } = context;
+  const baseline = await loadBaseline(trx, tenant, migrationJobId);
+  return {
+    // Accepted omissions never make an import complete.
+    partial: scope.gaps.length > 0,
+    gaps: scope.gaps, acceptedBy: scope.admittedBy, acceptedAt: scope.admittedAt,
+    kept: await keptFromBefore(trx, tenant, migrationJobId, baseline),
+    made: await madeDuringImport(trx, tenant, migrationJobId, baseline),
+  };
 }

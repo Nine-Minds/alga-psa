@@ -155,6 +155,7 @@ export {
 export {
   LAST_MSP_ADMIN_MESSAGE,
   LAST_ROLE_MESSAGE,
+  MSP_ADMIN_SYSTEM_ROLE_KEY,
   USER_ROLE_FLOOR_LOCK_NAMESPACE,
   UserRoleFloorError,
   assertUserRoleFloor,

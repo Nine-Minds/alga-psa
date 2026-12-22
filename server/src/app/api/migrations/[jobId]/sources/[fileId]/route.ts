@@ -6,6 +6,7 @@ import { createTenantKnex, runWithTenant, tenantDb } from '@alga-psa/db';
 import { getCurrentUser } from '@alga-psa/user-composition/actions';
 import { hasPermission } from '@alga-psa/auth';
 import { StorageService } from '@alga-psa/storage/StorageService';
+import { isTenantImportJob } from '@alga-psa/jobs/lib/migrations/types';
 import { logMigrationUploadFailure } from '@alga-psa/jobs/lib/migrations/migrationUploadErrors';
 
 export const runtime = 'nodejs';
@@ -21,8 +22,8 @@ export const runtime = 'nodejs';
  * as not found. Rate-bearing files also require `billing:read`.
  *
  * An AMP upload of a whole Alga tenant is a different kind of evidence: the
- * handoff archive a `transfer_handoff` failure retains holds that tenant's
- * entire book of business, so it is served only to an internal principal who
+ * archive a tenant import (or an earlier `transfer_handoff`) retains holds that
+ * tenant's entire book of business, so it is served only to an internal principal who
  * still holds `import_export:manage`, and every read of it is audited.
  */
 export async function GET(
@@ -40,11 +41,11 @@ export async function GET(
       const job = await tenantDb(knex, user.tenant!)
         .table('migration_jobs')
         .where({ migration_job_id: jobId })
-        .first('source_file_ids', 'source_file_id', 'source_type', 'source_system', 'price_book_id', 'failure_code', 'created_target', 'records_import');
+        .first('source_file_ids', 'source_file_id', 'source_type', 'source_system', 'price_book_id', 'failure_code', 'created_target', 'records_import', 'entity_type');
       // A records import's file may name records this caller cannot see.
       if (!job || job.records_import) return NextResponse.json({ error: 'AMP_SOURCE_FILES_UNKNOWN' }, { status: 404 });
-      // The archive of a whole tenant, whether it was handed off or admitted.
-      const wholeTenant = job.source_type === 'amp' && (job.failure_code === 'transfer_handoff' || job.created_target);
+      // The archive of a whole tenant, whether it is under review, handed off or admitted.
+      const wholeTenant = job.source_type === 'amp' && (job.failure_code === 'transfer_handoff' || job.created_target || isTenantImportJob(job));
       if (wholeTenant && (user.user_type !== 'internal' || !(await hasPermission(user, 'import_export', 'manage')))) {
         return NextResponse.json({ error: 'IMPORT_EXPORT_PERMISSION_DENIED' }, { status: 403 });
       }

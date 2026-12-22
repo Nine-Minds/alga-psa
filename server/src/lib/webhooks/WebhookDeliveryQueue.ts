@@ -2,6 +2,7 @@ import logger from '@alga-psa/core/logger';
 import type { RedisClientGetter, RedisClientLike } from '@alga-psa/email';
 import { computeBackoff } from './backoff';
 import { emitWebhookMetric } from './metrics';
+import { createWebhookMessageId } from './sign';
 
 export type WebhookDeliveryPayload = Record<string, unknown>;
 
@@ -14,6 +15,8 @@ export type WebhookDeliveryJob = {
   payload: WebhookDeliveryPayload;
   attempt: number;
   deliverAt: number;
+  /** Stable across retries of one delivery; stamped by enqueue() when absent. */
+  messageId?: string;
 };
 
 type StoredWebhookDeliveryJob = WebhookDeliveryJob & {
@@ -115,6 +118,7 @@ export class WebhookDeliveryQueue {
     const queuedAt = Date.now();
     const storedJob: StoredWebhookDeliveryJob = {
       ...job,
+      messageId: job.messageId ?? createWebhookMessageId(),
       queuedAt,
     };
 
