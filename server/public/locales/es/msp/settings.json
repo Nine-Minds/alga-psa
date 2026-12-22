@@ -3996,6 +3996,24 @@
       },
       "running": "Se están importando los registros. Puede salir de esta página; la importación continúa. No cree ni cambie registros hasta que se confirme.",
       "stopped": "La importación se detuvo antes de terminar. Lo importado hasta ahora se conserva. Reanúdela: continúa donde se detuvo y nada se importa dos veces.",
+      "stop": {
+        "RECORDS_FAILED": "Algunos registros no se pudieron importar. Se indican abajo con el motivo.",
+        "NOT_RECONCILED": "Lo importado no coincide con el paquete.",
+        "BLOCKED": "La última comprobación antes de la importación determinó que el paquete no se puede importar aquí:",
+        "INTERRUPTED": "Se interrumpió el proceso en segundo plano de la importación, por ejemplo porque se reinició el servidor.",
+        "OTHER": "Un error inesperado detuvo la importación. Si vuelve a detenerse después de reanudarla, envíe a soporte los detalles técnicos de abajo.",
+        "technical": "Detalles técnicos para soporte"
+      },
+      "failures": {
+        "DEPENDENCY": "no se importó un registro al que pertenece",
+        "DUPLICATE": "aquí ya existe un registro con el mismo número, nombre u otro valor único",
+        "MISSING_VALUE": "falta un valor que aquí es obligatorio",
+        "INVALID_VALUE": "contiene un valor que aquí no se acepta",
+        "FILE": "no se pudo leer o guardar el archivo",
+        "OTHER": "se produjo un error inesperado; consulte los detalles técnicos",
+        "title": "Registros aún no importados",
+        "more": "No indicados aquí: {{number}}"
+      },
       "confirm": {
         "intro": "Los registros del paquete se compararon con este espacio de trabajo y sus cantidades, importes y vínculos coinciden. Revise el resultado y confírmelo para abrir el espacio de trabajo al uso normal.",
         "made": "Creado aquí durante la importación",
@@ -4047,7 +4065,8 @@
         "tickets": "Los tickets cuyo número ya existe aquí recibieron uno libre: {{names}}.",
         "folders": "Se omitieron las carpetas de documentos cuyo registro no está en el paquete ({{number}}): {{names}}.",
         "workflowVersions": "Se omitieron las versiones de flujos de trabajo que ya existen aquí, porque los flujos de trabajo de aquí conservan las suyas: {{number}}.",
-        "costRates": "Se omitieron las tarifas de costo laboral de personas que ya tienen las suyas aquí: {{number}}."
+        "costRates": "Se omitieron las tarifas de costo laboral de personas que ya tienen las suyas aquí: {{number}}.",
+        "timeSheets": "Las hojas de horas que ya estaban aquí conservan su propio estado, distinto del que tienen en el paquete: {{names}}."
       },
       "next": {
         "title": "Qué hacer a continuación",

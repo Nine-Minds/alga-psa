@@ -3996,6 +3996,24 @@
       },
       "running": "De records worden geïmporteerd. U kunt deze pagina verlaten; de import gaat door. Maak of wijzig geen records totdat de import is bevestigd.",
       "stopped": "De import is vóór het einde gestopt. Wat tot nu toe is geïmporteerd, blijft behouden. Hervat de import: deze gaat verder waar hij stopte en niets wordt dubbel geïmporteerd.",
+      "stop": {
+        "RECORDS_FAILED": "Sommige records konden niet worden geïmporteerd. Ze staan hieronder met de reden.",
+        "NOT_RECONCILED": "Wat is geïmporteerd, komt niet overeen met het pakket.",
+        "BLOCKED": "Bij de laatste controle vóór de import bleek dat het pakket hier niet kan worden geïmporteerd:",
+        "INTERRUPTED": "Het achtergrondproces van de import is onderbroken, bijvoorbeeld doordat de server opnieuw is gestart.",
+        "OTHER": "Een onverwachte fout heeft de import gestopt. Stopt de import na het hervatten opnieuw, stuur dan de technische details hieronder naar support.",
+        "technical": "Technische details voor support"
+      },
+      "failures": {
+        "DEPENDENCY": "een record waar dit bij hoort, is niet geïmporteerd",
+        "DUPLICATE": "er is hier al een record met hetzelfde nummer, dezelfde naam of een andere unieke waarde",
+        "MISSING_VALUE": "een waarde die hier verplicht is, ontbreekt",
+        "INVALID_VALUE": "een waarde hierin wordt hier niet geaccepteerd",
+        "FILE": "het bestand kon niet worden gelezen of opgeslagen",
+        "OTHER": "er is een onverwachte fout opgetreden; zie de technische details",
+        "title": "Nog niet geïmporteerde records",
+        "more": "Hier niet genoemd: {{number}}"
+      },
       "confirm": {
         "intro": "De records in het pakket zijn met deze werkruimte vergeleken; aantallen, bedragen en koppelingen komen overeen. Bekijk het resultaat en bevestig het om de werkruimte voor normaal gebruik te openen.",
         "made": "Hier gemaakt terwijl de import liep",
@@ -4047,7 +4065,8 @@
         "tickets": "Tickets waarvan het nummer hier al in gebruik is, hebben een vrij nummer gekregen: {{names}}.",
         "folders": "Documentmappen waarvan het record niet in het pakket zit, zijn weggelaten ({{number}}): {{names}}.",
         "workflowVersions": "Versies van workflows die hier al bestaan, zijn weggelaten, omdat de workflows hier hun eigen versies houden: {{number}}.",
-        "costRates": "Tarieven voor arbeidskosten van mensen die hier al eigen tarieven hebben, zijn weggelaten: {{number}}."
+        "costRates": "Tarieven voor arbeidskosten van mensen die hier al eigen tarieven hebben, zijn weggelaten: {{number}}.",
+        "timeSheets": "Urenstaten die hier al waren, houden hun eigen status, die afwijkt van die in het pakket: {{names}}."
       },
       "next": {
         "title": "Volgende stappen",

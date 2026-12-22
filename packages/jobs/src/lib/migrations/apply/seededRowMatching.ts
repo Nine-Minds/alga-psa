@@ -27,7 +27,7 @@ import type { AppliedTarget } from './entityAppliers';
 export const SET_ASIDE = 'set_aside';
 /** Outcome warnings of a tenant admin's import; the final screen lists them. */
 export const IMPORT_NOTE = 'TENANT_IMPORT';
-export type ImportNoteCode = 'CLIENT_RENAMED' | 'CONTACT_EMAIL_TAKEN' | 'TICKET_RENUMBERED' | 'FOLDER_LEFT_OUT' | 'SET_ASIDE';
+export type ImportNoteCode = 'CLIENT_RENAMED' | 'CONTACT_EMAIL_TAKEN' | 'TICKET_RENUMBERED' | 'FOLDER_LEFT_OUT' | 'TIME_SHEET_KEPT' | 'SET_ASIDE';
 export const importNote = (code: ImportNoteCode, subject: string): string => `${IMPORT_NOTE}:${code}:${subject}`;
 
 type Row = Record<string, any>;
@@ -186,12 +186,22 @@ export async function matchSeededRow(
         // No ticket uses this status yet, and the restored ones rely on what it means.
         await own.table(table).where({ [key]: target }).update({ is_closed: flag(native.is_closed) });
       }
+      if (entity === 'time_sheets' && native.approval_status && existing.approval_status !== native.approval_status) {
+        // Its approval is not the package's to give or to take back.
+        return { ...matched(target), warnings: [importNote('TIME_SHEET_KEPT', await sheetName(own, native))] };
+      }
       return matched(target);
     }
   }
   if (entity === 'permissions') return setAside(id, `permissions:${native.resource}:${native.action}`);
   if (entity === 'work_statuses') await placeStatus(own, native);
   return null;
+}
+
+async function sheetName(own: ReturnType<typeof tenantDb>, sheet: Row): Promise<string> {
+  const person = await own.table('users').where({ user_id: sheet.user_id }).first('first_name', 'last_name', 'email');
+  const period = await own.table('time_periods').where({ period_id: sheet.period_id }).first('start_date');
+  return `${[person?.first_name, person?.last_name].filter(Boolean).join(' ') || person?.email} ${day(period?.start_date)}`;
 }
 
 /** What `matchSeededRow` writes over an aligned row: everything the package carries but its identity. */

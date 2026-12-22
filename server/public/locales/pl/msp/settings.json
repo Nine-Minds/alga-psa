@@ -4014,6 +4014,24 @@
       },
       "running": "Trwa importowanie rekordów. Możesz opuścić tę stronę; import będzie trwał. Nie twórz ani nie zmieniaj rekordów, dopóki nie zostanie potwierdzony.",
       "stopped": "Import zatrzymał się przed zakończeniem. To, co już zaimportowano, zostało zachowane. Wznów go: będzie kontynuowany od miejsca zatrzymania i nic nie zostanie zaimportowane dwa razy.",
+      "stop": {
+        "RECORDS_FAILED": "Niektórych rekordów nie udało się zaimportować. Poniżej podano je wraz z przyczyną.",
+        "NOT_RECONCILED": "Zaimportowane dane nie są zgodne z pakietem.",
+        "BLOCKED": "Ostatnie sprawdzenie przed importem wykazało, że tego pakietu nie można tu zaimportować:",
+        "INTERRUPTED": "Proces importu działający w tle został przerwany, na przykład z powodu ponownego uruchomienia serwera.",
+        "OTHER": "Import zatrzymał nieoczekiwany błąd. Jeśli po wznowieniu zatrzyma się ponownie, prześlij poniższe szczegóły techniczne do pomocy technicznej.",
+        "technical": "Szczegóły techniczne dla pomocy technicznej"
+      },
+      "failures": {
+        "DEPENDENCY": "rekord, do którego należy, nie został zaimportowany",
+        "DUPLICATE": "istnieje tu już rekord z tym samym numerem, nazwą lub inną unikatową wartością",
+        "MISSING_VALUE": "brakuje wartości, która jest tu wymagana",
+        "INVALID_VALUE": "zawiera wartość, która nie jest tu akceptowana",
+        "FILE": "nie udało się odczytać lub zapisać pliku",
+        "OTHER": "wystąpił nieoczekiwany błąd; zobacz szczegóły techniczne",
+        "title": "Rekordy jeszcze niezaimportowane",
+        "more": "Niewymienione tutaj: {{number}}"
+      },
       "confirm": {
         "intro": "Rekordy z pakietu porównano z tym obszarem roboczym; ich liczba, kwoty i powiązania są zgodne. Przejrzyj wynik, a potem go potwierdź, aby otworzyć obszar roboczy do normalnego użytku.",
         "made": "Utworzone tutaj w trakcie importu",
@@ -4065,7 +4083,8 @@
         "tickets": "Zgłoszenia, których numer jest tu już zajęty, otrzymały wolny numer: {{names}}.",
         "folders": "Pominięto foldery dokumentów, których rekordu nie ma w pakiecie ({{number}}): {{names}}.",
         "workflowVersions": "Pominięto wersje workflowów, które już tu istnieją, ponieważ tutejsze workflowy zachowują własne: {{number}}.",
-        "costRates": "Pominięto stawki kosztów pracy osób, które mają już tu własne: {{number}}."
+        "costRates": "Pominięto stawki kosztów pracy osób, które mają już tu własne: {{number}}.",
+        "timeSheets": "Arkusze czasu pracy, które już tu były, zachowują własny status, inny niż w pakiecie: {{names}}."
       },
       "next": {
         "title": "Co dalej",

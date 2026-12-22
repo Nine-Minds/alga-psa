@@ -3996,6 +3996,24 @@
       },
       "running": "Les enregistrements sont en cours d’importation. Vous pouvez quitter cette page ; l’importation continue. Veuillez ne pas créer ni modifier d’enregistrements avant sa confirmation.",
       "stopped": "L’importation s’est arrêtée avant la fin. Ce qui a été importé est conservé. Reprenez-la : elle continue là où elle s’est arrêtée et rien n’est importé deux fois.",
+      "stop": {
+        "RECORDS_FAILED": "Certains enregistrements n’ont pas pu être importés. Ils sont indiqués ci-dessous avec la raison.",
+        "NOT_RECONCILED": "Ce qui a été importé ne correspond pas au package.",
+        "BLOCKED": "La dernière vérification avant l’importation a montré que le package ne peut pas être importé ici :",
+        "INTERRUPTED": "Le processus en arrière-plan de l’importation a été interrompu, par exemple par un redémarrage du serveur.",
+        "OTHER": "Une erreur inattendue a arrêté l’importation. Si elle s’arrête de nouveau après la reprise, envoyez les détails techniques ci-dessous au support.",
+        "technical": "Détails techniques pour le support"
+      },
+      "failures": {
+        "DEPENDENCY": "un enregistrement auquel il appartient n’a pas été importé",
+        "DUPLICATE": "un enregistrement avec le même numéro, le même nom ou une autre valeur unique existe déjà ici",
+        "MISSING_VALUE": "une valeur obligatoire ici est absente",
+        "INVALID_VALUE": "une de ses valeurs n’est pas acceptée ici",
+        "FILE": "le fichier n’a pas pu être lu ou stocké",
+        "OTHER": "une erreur inattendue s’est produite ; voir les détails techniques",
+        "title": "Enregistrements pas encore importés",
+        "more": "Non indiqués ici : {{number}}"
+      },
       "confirm": {
         "intro": "Les enregistrements du paquet ont été comparés à cet espace de travail ; leurs nombres, montants et liens concordent. Parcourez le résultat, puis confirmez-le pour ouvrir l’espace de travail à l’utilisation normale.",
         "made": "Créé ici pendant l’importation",
@@ -4047,7 +4065,8 @@
         "tickets": "Les tickets dont le numéro est déjà pris ici ont reçu un numéro libre : {{names}}.",
         "folders": "Les dossiers de documents dont l’enregistrement ne figure pas dans le package ont été omis ({{number}}) : {{names}}.",
         "workflowVersions": "Les versions de workflows déjà présents ici ont été omises, car les workflows d’ici conservent les leurs : {{number}}.",
-        "costRates": "Les taux de coût de la main-d’œuvre des personnes qui ont déjà les leurs ici ont été omis : {{number}}."
+        "costRates": "Les taux de coût de la main-d’œuvre des personnes qui ont déjà les leurs ici ont été omis : {{number}}.",
+        "timeSheets": "Les feuilles de temps déjà présentes ici gardent leur propre statut, différent de celui du package : {{names}}."
       },
       "next": {
         "title": "Étapes suivantes",

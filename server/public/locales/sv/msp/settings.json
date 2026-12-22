@@ -3996,6 +3996,24 @@
       },
       "running": "Posterna importeras. Du kan lämna sidan; importen fortsätter. Skapa eller ändra inga poster förrän den är bekräftad.",
       "stopped": "Importen stannade innan den var klar. Det som hittills har importerats behålls. Återuppta den: den fortsätter där den stannade och inget importeras två gånger.",
+      "stop": {
+        "RECORDS_FAILED": "Vissa poster kunde inte importeras. De visas nedan med orsaken.",
+        "NOT_RECONCILED": "Det som importerades stämmer inte överens med paketet.",
+        "BLOCKED": "Den sista kontrollen före importen visade att paketet inte kan importeras här:",
+        "INTERRUPTED": "Importens bakgrundsprocess avbröts, till exempel för att servern startades om.",
+        "OTHER": "Ett oväntat fel stoppade importen. Om den stoppas igen när du har återupptagit den, skicka de tekniska detaljerna nedan till supporten.",
+        "technical": "Tekniska detaljer för supporten"
+      },
+      "failures": {
+        "DEPENDENCY": "en post som den hör till importerades inte",
+        "DUPLICATE": "det finns redan en post här med samma nummer, namn eller annat unikt värde",
+        "MISSING_VALUE": "ett värde som krävs här saknas",
+        "INVALID_VALUE": "ett värde i den godtas inte här",
+        "FILE": "filen kunde inte läsas eller lagras",
+        "OTHER": "ett oväntat fel inträffade; se de tekniska detaljerna",
+        "title": "Poster som ännu inte importerats",
+        "more": "Ej namngivna här: {{number}}"
+      },
       "confirm": {
         "intro": "Posterna i paketet har jämförts med den här arbetsytan, och antal, belopp och kopplingar stämmer. Gå igenom resultatet och bekräfta det för att öppna arbetsytan för normal användning.",
         "made": "Skapat här medan importen pågick",
@@ -4047,7 +4065,8 @@
         "tickets": "Ärenden vars nummer är upptaget här fick ett ledigt nummer: {{names}}.",
         "folders": "Dokumentmappar vars post inte finns i paketet utelämnades ({{number}}): {{names}}.",
         "workflowVersions": "Versioner av arbetsflöden som redan finns här utelämnades, eftersom arbetsflödena här behåller sina egna: {{number}}.",
-        "costRates": "Arbetskostnadssatser för personer som redan har egna här utelämnades: {{number}}."
+        "costRates": "Arbetskostnadssatser för personer som redan har egna här utelämnades: {{number}}.",
+        "timeSheets": "Tidrapporter som redan fanns här behåller sin egen status, som skiljer sig från den i paketet: {{names}}."
       },
       "next": {
         "title": "Vad du gör härnäst",

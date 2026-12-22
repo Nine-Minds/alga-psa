@@ -26,7 +26,7 @@ import {
 export interface TenantImportDifference { entity: string; name?: string }
 
 /** What a person would find the packaged record by. */
-function differenceOf({ entity, payload = {} }: ComparedRecord): TenantImportDifference | undefined {
+export function differenceOf({ entity, payload = {} }: ComparedRecord): TenantImportDifference | undefined {
   if (!entity) return undefined;
   const text = (...fields: string[]) => fields.map(field => payload[field]).filter(value => typeof value === 'string' && value.trim()).join(' ');
   const name = text('source_ticket_number', 'title') || text('number') || text('name') || text('first_name', 'last_name') || text('email') || text('description');
@@ -41,6 +41,17 @@ export class TenantImportRefusedError extends Error {
     super(`TENANT_IMPORT_${code}`);
     this.name = 'TenantImportRefusedError';
   }
+}
+
+/** How `migration_jobs.error` begins when records failed, and when what was written differs from the package. */
+export const RECORDS_FAILED = 'Transfer incomplete.';
+export const NOT_RECONCILED_PREFIX = 'TENANT_IMPORT_NOT_RECONCILED ';
+
+/** The first difference in a form a screen can state: the job row keeps nothing but this text. */
+export function notReconciled(error: unknown, compared: ComparedRecord): unknown {
+  // An error with a code is the database's or the connection's, not a comparison.
+  if (!(error instanceof Error) || 'code' in error || error.name === 'MigrationApplyInterruptedError') return error;
+  return new Error(NOT_RECONCILED_PREFIX + JSON.stringify({ difference: differenceOf(compared), detail: error.message }), { cause: error });
 }
 
 /** The package creates people, roles and permissions, so the importer must be allowed to do that by hand. */

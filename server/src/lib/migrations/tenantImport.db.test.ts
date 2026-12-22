@@ -55,12 +55,15 @@ import { handleMigrationPrepareJob } from '@alga-psa/jobs/handlers/migrationPrep
 import { handleMigrationApplyJob } from '@alga-psa/jobs/handlers/migrationApplyHandler';
 import { MigrationPlanner } from '@alga-psa/jobs/lib/migrations/apply/MigrationPlanner';
 import { admittedApplyDelivery, admittedTransferDelivery } from '@alga-psa/jobs/lib/migrations/transferDispatch';
+import { createRecordsImport } from '@alga-psa/jobs/lib/migrations/recordsImport/service';
 import { TenantExportJobRepository } from '@alga-psa/jobs/lib/migrations/tenantExportJob';
 import { exportRestoreVerdict } from '@alga-psa/jobs/lib/migrations/transferBlockers';
 import { completeUploadSession, createUploadSession, receiveChunk } from '@alga-psa/documents/lib/documentUploadSessions';
 import { createMigrationJob } from './migrationJobCreation';
 import { cancelMigrationJob, executeMigrationJob, saveMigrationConfiguration } from './migrationActions';
 import { confirmTenantImport, getTenantImport, recheckTenantImport, resumeTenantImport, startTenantImport } from './tenantImportActions';
+import { POST as priceBookUpload } from '@/app/api/migrations/price-books/route';
+import { featureFlags } from '@alga-psa/core/server';
 import { getTenantImportMode } from './tenantImportMode';
 import { tenantImportStages } from './tenantImportStage';
 
@@ -243,7 +246,17 @@ async function fillSource(source: Workspace, sharedEmail: string, options: { gap
   await put('credit_tracking', { credit_id: id.credit, client_id: id.client, transaction_id: id.deposit, billing_profile_id: id.profile, amount: '2500.00', remaining_amount: '1500.00', currency_code: 'USD', is_expired: false });
   await put('next_number', { entity_type: 'INVOICE', prefix: 'INV-', padding_length: 6, initial_value: 1, last_number: 412 });
 
+  // Set up ahead of any time: a period nobody has a sheet in, and a sheet without an entry.
+  await put('time_periods', { period_id: id.nextPeriod, start_date: '2027-02-08', end_date: '2027-02-15' });
+  await put('time_periods', { period_id: id.period, start_date: '2027-02-01', end_date: '2027-02-08' });
+  await put('time_sheets', { id: id.sheet, user_id: id.colleague, period_id: id.period, approval_status: 'APPROVED' });
+
   if (options.gaps) {
+    // On records a packaged calendar entry has no reference for.
+    await put('interactions', { interaction_id: id.call, title: 'Quarterly call', user_id: id.engineer, client_id: id.client, type_id: (await db('system_interaction_types').first()).type_id });
+    for (const [title, work_item_type, work_item_id] of [['Call', 'interaction', id.call], ['On site', 'appointment_request', id.appointment], ['Lunch', 'ad_hoc', null]]) {
+      await put('schedule_entries', { entry_id: randomUUID(), title, work_item_type, work_item_id, scheduled_start: '2026-03-02T10:00:00Z', scheduled_end: '2026-03-02T11:00:00Z', status: 'completed' });
+    }
     // Live in A; an import may not make any of it fire in B.
     await put('schedule_entries', { entry_id: id.visit, title: 'Weekly visit', scheduled_start: '2027-01-04T10:00:00Z', scheduled_end: '2027-01-04T11:00:00Z', status: 'scheduled',
       work_item_type: 'ticket', work_item_id: id.ticket, is_recurring: true, recurrence_pattern: JSON.stringify({ frequency: 'weekly', interval: 1, startDate: '2027-01-04T10:00:00Z' }) });
@@ -396,6 +409,9 @@ describe('a tenant admin restores a full export into their own new tenant', () =
     const before = await Promise.all(accounts.map(user => accountOf(target.tenant, user.user_id)));
     const setup = { client: await only('clients', target.tenant, { client_name: 'Customer organization' }), contact: await only('contacts', target.tenant),
       service: await only('service_catalog', target.tenant, { service_name: 'Support hour' }), team: await only('teams', target.tenant) };
+    // The colleague already has a sheet here, for a week that is in the package too.
+    const [ownPeriod] = await db('time_periods').insert({ tenant: target.tenant, start_date: '2027-02-01', end_date: '2027-02-08' }).returning('period_id');
+    await insert('time_sheets', target.tenant, { user_id: colleague.user_id, period_id: ownPeriod.period_id, approval_status: 'DRAFT' });
     const adminRole = await only('roles', target.tenant, { role_name: 'Admin', msp: true });
     const adminGrants = (await rows('role_permissions', target.tenant, { role_id: adminRole.role_id })).length;
 
@@ -415,10 +431,14 @@ describe('a tenant admin restores a full export into their own new tenant', () =
     expect(review!.gaps.filter(gap => gap.category === 'unknown')).toEqual([]);
     // What arrives cancelled or switched off is part of what the admin accepts, on both sides.
     const changed = review!.gaps.filter(gap => gap.category === 'changed').map(gap => [gap.code, gap.entity, gap.count]);
-    expect(changed).toEqual(expect.arrayContaining([['ARRIVES_UNSCHEDULED', 'calendar_entries', 1], ['ARRIVES_CANCELLED', 'appointments', 1], ['ARRIVES_ENDED', 'meetings', 1],
+    expect(changed).toEqual(expect.arrayContaining([['ARRIVES_UNSCHEDULED', 'calendar_entries', 4], ['ARRIVES_CANCELLED', 'appointments', 1], ['ARRIVES_ENDED', 'meetings', 1],
       ['ARRIVES_OFF', 'checklist_rules', 1], ['ARRIVES_OFF', 'asset_maintenance_rules', 1], ['ARRIVES_OFF', 'time_rules', 1]]));
     expect(verdict.reasons.filter(reason => reason.category === 'changed').map(gap => [gap.code, gap.entity, gap.count])).toEqual(changed);
     expect(review!.gaps.find(gap => gap.code === 'DETAILS_NOT_CARRIED' && gap.entity === 'ticket_comments')!.fields).toContain('scheduled_publication');
+    // Two entries lose what they were made for; the one on a ticket and the ad-hoc one lose nothing.
+    const unlinked = (gap: { entity?: string; fields?: string }) => gap.entity === 'calendar_entries' && gap.fields?.split(',').includes('work_link');
+    expect(review!.gaps.filter(unlinked)).toEqual([expect.objectContaining({ code: 'DETAILS_NOT_CARRIED' })]);
+    expect(verdict.reasons.filter(unlinked)).toHaveLength(1);
     expect(review!.people.matched).toEqual([shared]);
     // A's own people are still signed in to A.
     expect(review!.people.activeElsewhere).toEqual(expect.arrayContaining([source.email, `engineer-${seeded.engineer}@example.test`]));
@@ -445,6 +465,11 @@ describe('a tenant admin restores a full export into their own new tenant', () =
     expect(await jobOf(target, migrationJobId)).toMatchObject({ state: 'failed' });
     expect(await rows('tickets', target.tenant)).toHaveLength(1);
     expect(await confirmTenantImport(migrationJobId)).toEqual({ ok: false, code: 'NOT_READY' });
+    // The screen gets what is missing by type, and the cause by name before what only waited for it.
+    const { stop } = (await getTenantImport(migrationJobId))!;
+    expect(stop).toMatchObject({ code: 'RECORDS_FAILED', detail: null, failed: { tickets: 1 } });
+    expect(stop!.records[0]).toMatchObject({ entity: 'tickets', name: expect.stringMatching(/^TIC007[78] /), reason: 'OTHER', detail: 'worker lost' });
+    expect(stop!.records.slice(1).every(failure => failure.reason === 'DEPENDENCY'), JSON.stringify(stop!.records)).toBe(true);
 
     // Somebody who is signed in makes a record meanwhile.
     await insert('interactions', target.tenant, { interaction_id: randomUUID(), title: 'Called the customer', user_id: colleague.user_id,
@@ -463,6 +488,8 @@ describe('a tenant admin restores a full export into their own new tenant', () =
     expect(finished.report!.made).toEqual([{ area: 'interactions', count: 1, names: ['Called the customer'] }]);
     expect(finished.report!.adjustments.CLIENT_RENAMED!.sort()).toEqual(['Customer organization', 'Moving MSP']);
     expect(finished.report!.adjustments.CONTACT_EMAIL_TAKEN).toEqual(['primary@example.invalid']);
+    expect(finished.stop).toBeNull();
+    expect(finished.report!.adjustments.TIME_SHEET_KEPT).toEqual(['Kim Colleague 2027-02-01']);
     expect(finished.report!.adjustments).not.toHaveProperty('TICKET_RENUMBERED');
     expect(finished.report!.adjustments).not.toHaveProperty('FOLDER_LEFT_OUT');
     expect(finished.report!.kept.find(entry => entry.area === 'teams')).toEqual({ area: 'teams', count: 1, names: ['Service desk'] });
@@ -473,7 +500,12 @@ describe('a tenant admin restores a full export into their own new tenant', () =
     expect(await confirmTenantImport(migrationJobId)).toEqual({ ok: false, code: 'NOT_READY' });
 
     // What the review announced is what was done.
-    for (const [table, state] of [['schedule_entries', { status: 'cancelled', is_recurring: false }], ['appointment_requests', { status: 'cancelled' }], ['online_meetings', { status: 'ended', provider_meeting_id: null }],
+    expect(await only('schedule_entries', target.tenant, { title: 'Weekly visit' })).toMatchObject({ status: 'cancelled', is_recurring: false });
+    expect(await rows('schedule_entries', target.tenant)).toHaveLength(4);
+    // Every period and sheet of A is here; the sheet that was here keeps its own status.
+    expect((await rows('time_periods', target.tenant).select(db.raw('start_date::text')).orderBy('start_date')).map(row => row.start_date)).toEqual(['2027-02-01', '2027-02-08']);
+    expect(await rows('time_sheets', target.tenant)).toEqual([expect.objectContaining({ user_id: colleague.user_id, approval_status: 'DRAFT' })]);
+    for (const [table, state] of [['appointment_requests', { status: 'cancelled' }], ['online_meetings', { status: 'ended', provider_meeting_id: null }],
       ['checklist_template_apply_rules', { is_enabled: false }], ['time_period_settings', { is_active: false }], ['asset_maintenance_schedules', { is_active: false }]] as const) {
       expect(await rows(table, target.tenant), table).toEqual([expect.objectContaining(state)]);
     }
@@ -835,6 +867,7 @@ describe('what a tenant admin cannot import, and who cannot', () => {
       await db.raw(`DROP FUNCTION ${name}()`);
     }
     expect(await jobOf(target, migrationJobId)).toMatchObject({ state: 'failed' });
+    expect((await getTenantImport(migrationJobId))!.stop).toMatchObject({ code: 'OTHER', detail: 'worker lost', failed: {} });
     expect(await only('tenants', target.tenant)).toMatchObject({ suspended_at: null, suspended_reason: null });
 
     // The same stop when the process dies and records nothing: in progress at first, then lost.
@@ -844,6 +877,7 @@ describe('what a tenant admin cannot import, and who cannot', () => {
       expect(await resumeTenantImport(migrationJobId)).toEqual({ ok: false, code: 'NOT_READY' });
       await rows('migration_jobs', target.tenant, { migration_job_id: migrationJobId }).update({ updated_at: new Date(Date.now() - 5 * 60_000) });
       expect(await stage()).toBe('stopped');
+      expect((await getTenantImport(migrationJobId))!.stop!.code).toBe('INTERRUPTED');
     }
     expect(await resumeTenantImport(migrationJobId)).toEqual({ ok: true });
     await work();
@@ -885,11 +919,26 @@ describe('what a tenant admin cannot import, and who cannot', () => {
     await cancelMigrationJob(migrationJobId);
     await work();
     expect(await jobOf(target, migrationJobId)).toMatchObject({ state: 'cancelled' });
+    expect((await getTenantImport(migrationJobId))!.stop).toMatchObject({ code: null, failed: {}, records: [] });
     // The tenant stays held for it, so nothing else can be imported beside it.
     await expect(uploadPackage(target, withoutFiles)).rejects.toMatchObject({ code: 'TENANT_IMPORT_ACTIVE' });
+    await expect(createRecordsImport(db, target.tenant, (await signedIn())!, { recordType: 'contacts', existing: 'skip', fileId: randomUUID(), fileName: 'contacts.csv' }))
+      .rejects.toMatchObject({ code: 'tenant_import_active' });
+    const flags = vi.spyOn(featureFlags, 'isEnabled').mockResolvedValue(true);
+    try {
+      const csv = 'Type,SKU,Name,Price\nproduct,BESIDE,Beside the import,5.00\n';
+      const refused = await priceBookUpload(new Request('http://localhost/api/migrations/price-books', { method: 'POST', body: csv, headers: {
+        'x-amp-file-name': 'prices.csv', 'x-amp-file-size': String(Buffer.byteLength(csv)), 'x-amp-import-profile': 'price_book',
+        'x-amp-price-book-name': 'Beside', 'x-amp-price-book-effective-date': '2099-01-01', 'x-amp-job-currency': 'USD' } }));
+      expect(await refused.json()).toEqual({ error: 'TENANT_IMPORT_ACTIVE' });
+      expect(await rows('catalog_price_books', target.tenant)).toEqual([]);
+    } finally { flags.mockRestore(); }
     expect(await resumeTenantImport(migrationJobId)).toEqual({ ok: true });
     await work();
     expect((await jobOf(target, migrationJobId)).state).toBe('completed');
+    // A sheet without an entry arrives with its period and status.
+    expect(await rows('time_periods', target.tenant)).toHaveLength(2);
+    expect(await rows('time_sheets', target.tenant)).toEqual([expect.objectContaining({ approval_status: 'APPROVED' })]);
 
     await rows('invoices', target.tenant).update({ total_amount: 1 });
     expect(await confirmTenantImport(migrationJobId)).toEqual({ ok: false, code: 'NOT_RECONCILED', difference: { entity: 'invoices', name: 'INV-000412' } });

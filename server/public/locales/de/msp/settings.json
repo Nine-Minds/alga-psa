@@ -3996,6 +3996,24 @@
       },
       "running": "Die Datensätze werden importiert. Sie können diese Seite verlassen; der Import läuft weiter. Bitte erstellen oder ändern Sie keine Datensätze, bis er bestätigt ist.",
       "stopped": "Der Import wurde vor dem Ende angehalten. Was bisher importiert wurde, bleibt erhalten. Setzen Sie ihn fort: Er macht dort weiter, wo er aufgehört hat, und nichts wird doppelt importiert.",
+      "stop": {
+        "RECORDS_FAILED": "Einige Datensätze konnten nicht importiert werden. Sie sind unten mit dem Grund aufgeführt.",
+        "NOT_RECONCILED": "Das Importierte stimmt nicht mit dem Paket überein.",
+        "BLOCKED": "Die letzte Prüfung vor dem Import hat ergeben, dass das Paket hier nicht importiert werden kann:",
+        "INTERRUPTED": "Der Hintergrundprozess des Imports wurde unterbrochen, zum Beispiel durch einen Neustart des Servers.",
+        "OTHER": "Ein unerwarteter Fehler hat den Import angehalten. Wenn er nach dem Fortsetzen erneut anhält, senden Sie die technischen Details unten an den Support.",
+        "technical": "Technische Details für den Support"
+      },
+      "failures": {
+        "DEPENDENCY": "ein Datensatz, zu dem er gehört, wurde nicht importiert",
+        "DUPLICATE": "ein Datensatz mit derselben Nummer, demselben Namen oder einem anderen eindeutigen Wert ist hier bereits vorhanden",
+        "MISSING_VALUE": "ein hier erforderlicher Wert fehlt",
+        "INVALID_VALUE": "ein Wert darin wird hier nicht akzeptiert",
+        "FILE": "die Datei konnte nicht gelesen oder gespeichert werden",
+        "OTHER": "ein unerwarteter Fehler ist aufgetreten; siehe technische Details",
+        "title": "Noch nicht importierte Datensätze",
+        "more": "Hier nicht genannt: {{number}}"
+      },
       "confirm": {
         "intro": "Die Datensätze im Paket wurden mit diesem Arbeitsbereich verglichen; Anzahl, Beträge und Verknüpfungen stimmen überein. Sehen Sie das Ergebnis durch und bestätigen Sie es, um den Arbeitsbereich für den normalen Betrieb zu öffnen.",
         "made": "Während des Imports hier erstellt",
@@ -4047,7 +4065,8 @@
         "tickets": "Tickets, deren Nummer hier vergeben ist, haben eine freie Nummer erhalten: {{names}}.",
         "folders": "Dokumentordner, deren Datensatz nicht im Paket enthalten ist, wurden ausgelassen ({{number}}): {{names}}.",
         "workflowVersions": "Versionen von Workflows, die hier bereits vorhanden sind, wurden ausgelassen, weil die Workflows hier ihre eigenen behalten: {{number}}.",
-        "costRates": "Arbeitskostensätze von Personen, die hier bereits eigene haben, wurden ausgelassen: {{number}}."
+        "costRates": "Arbeitskostensätze von Personen, die hier bereits eigene haben, wurden ausgelassen: {{number}}.",
+        "timeSheets": "Stundenzettel, die hier bereits vorhanden waren, behalten ihren eigenen Status, der von dem im Paket abweicht: {{names}}."
       },
       "next": {
         "title": "Nächste Schritte",

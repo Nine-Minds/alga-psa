@@ -3996,6 +3996,24 @@
       },
       "running": "Die rekords word ingevoer. U kan hierdie bladsy verlaat; die invoer gaan voort. Moet asseblief nie rekords skep of verander totdat dit bevestig is nie.",
       "stopped": "Die invoer het gestop voordat dit klaar was. Wat tot dusver ingevoer is, word behou. Hervat dit: dit gaan voort waar dit gestop het, en niks word twee keer ingevoer nie.",
+      "stop": {
+        "RECORDS_FAILED": "Sommige rekords kon nie ingevoer word nie. Hulle word hieronder met die rede gelys.",
+        "NOT_RECONCILED": "Wat ingevoer is, stem nie met die pakket ooreen nie.",
+        "BLOCKED": "Die laaste kontrole voor die invoer het bevind dat die pakket nie hier ingevoer kan word nie:",
+        "INTERRUPTED": "Die invoer se agtergrondproses is onderbreek, byvoorbeeld omdat die bediener herbegin is.",
+        "OTHER": "’n Onverwagte fout het die invoer gestop. As dit weer stop nadat u dit hervat het, stuur die tegniese besonderhede hieronder aan ondersteuning.",
+        "technical": "Tegniese besonderhede vir ondersteuning"
+      },
+      "failures": {
+        "DEPENDENCY": "’n rekord waaraan dit behoort, is nie ingevoer nie",
+        "DUPLICATE": "’n rekord met dieselfde nommer, naam of ander unieke waarde is reeds hier",
+        "MISSING_VALUE": "’n waarde wat hier vereis word, ontbreek",
+        "INVALID_VALUE": "’n waarde daarin word nie hier aanvaar nie",
+        "FILE": "die lêer kon nie gelees of gestoor word nie",
+        "OTHER": "’n onverwagte fout het voorgekom; sien die tegniese besonderhede",
+        "title": "Rekords wat nog nie ingevoer is nie",
+        "more": "Nie hier genoem nie: {{number}}"
+      },
       "confirm": {
         "intro": "Die rekords in die pakket is met hierdie werkruimte vergelyk, en die getalle, bedrae en skakels stem ooreen. Kyk deur die resultaat en bevestig dit dan om die werkruimte vir normale gebruik oop te maak.",
         "made": "Hier geskep terwyl die invoer geloop het",
@@ -4047,7 +4065,8 @@
         "tickets": "Ondersteuningskaartjies wie se nommer hier reeds gebruik word, het ’n vrye nommer gekry: {{names}}.",
         "folders": "Dokumentvouers waarvan die rekord nie in die pakket is nie, is weggelaat ({{number}}): {{names}}.",
         "workflowVersions": "Weergawes van werkvloeie wat reeds hier is, is weggelaat, omdat die werkvloeie hier hul eie behou: {{number}}.",
-        "costRates": "Arbeidskostetariewe van mense wat reeds hul eie hier het, is weggelaat: {{number}}."
+        "costRates": "Arbeidskostetariewe van mense wat reeds hul eie hier het, is weggelaat: {{number}}.",
+        "timeSheets": "Tydstate wat reeds hier was, behou hul eie status, wat verskil van dié in die pakket: {{names}}."
       },
       "next": {
         "title": "Wat om volgende te doen",

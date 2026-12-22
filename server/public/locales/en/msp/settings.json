@@ -3996,6 +3996,24 @@
       },
       "running": "The records are being imported. You can leave this page; the import goes on. Please do not create or change records until it is confirmed.",
       "stopped": "The import stopped before it was finished. What was imported so far is kept. Resume it: it goes on where it stopped, and nothing is imported twice.",
+      "stop": {
+        "RECORDS_FAILED": "Some records could not be imported. They are listed below with the reason.",
+        "NOT_RECONCILED": "What was imported does not match the package.",
+        "BLOCKED": "The last check before the import found that the package cannot be imported here:",
+        "INTERRUPTED": "The import lost its background worker, for example because the server was restarted.",
+        "OTHER": "An unexpected error stopped the import. If it stops again after you resume it, send the technical details below to support.",
+        "technical": "Technical details for support"
+      },
+      "failures": {
+        "DEPENDENCY": "a record it belongs to was not imported",
+        "DUPLICATE": "a record with the same number, name or other unique value is already here",
+        "MISSING_VALUE": "a value that is required here is missing",
+        "INVALID_VALUE": "a value in it is not accepted here",
+        "FILE": "the file could not be read or stored",
+        "OTHER": "an unexpected error occurred; see the technical details",
+        "title": "Records not imported yet",
+        "more": "Not named here: {{number}}"
+      },
       "confirm": {
         "intro": "The records in the package were compared with this workspace, and their counts, amounts and links match. Look through the result, then confirm it to open the workspace for normal use.",
         "made": "Made here while the import ran",
@@ -4047,7 +4065,8 @@
         "tickets": "Tickets whose number is taken here got a free one: {{names}}.",
         "folders": "Document folders whose record is not in the package were left out ({{number}}): {{names}}.",
         "workflowVersions": "Versions of workflows that are already here were left out, because the workflows here keep their own: {{number}}.",
-        "costRates": "Labor cost rates of people who already have their own here were left out: {{number}}."
+        "costRates": "Labor cost rates of people who already have their own here were left out: {{number}}.",
+        "timeSheets": "Time sheets that were here already keep their own status, which differs from the one in the package: {{names}}."
       },
       "next": {
         "title": "What to do next",

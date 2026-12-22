@@ -12,8 +12,10 @@ import { loadReview } from '@alga-psa/jobs/lib/migrations/tenantImportReview';
 import {
   TenantImportRefusedError, type TenantImportDifference, admitTenantImport, confirmTenantImport as confirmImport, resumeTenantImport as resumeImport,
 } from '@alga-psa/jobs/lib/migrations/tenantImportAdmission';
+import { loadImportStop } from '@alga-psa/jobs/lib/migrations/tenantImportStop';
+import { tenantImportStages } from './tenantImportStage';
 import {
-  CONFIRMATION_REPORT, isTenantImportJob, migrationTargetPolicies, tenantImportScope, type TenantImportReport, type TenantImportReview,
+  CONFIRMATION_REPORT, isTenantImportJob, migrationTargetPolicies, tenantImportScope, type TenantImportReport, type TenantImportReview, type TenantImportStop,
 } from './types';
 
 /**
@@ -31,6 +33,8 @@ export interface TenantImportView {
   started: { by: string; at: string } | null;
   /** The tenant is held for this import: it runs, stopped, or waits to be confirmed. */
   held: boolean;
+  /** Why it stands still, while it does. */
+  stop: TenantImportStop | null;
   /** Whether this user may start, resume and confirm it. */
   canManage: boolean;
   report: TenantImportReport | null;
@@ -87,12 +91,14 @@ export async function getTenantImport(migrationJobId: string): Promise<TenantImp
     return typeof row?.summary === 'string' ? JSON.parse(row.summary) : row?.summary ?? null;
   };
   const [review, transfer, confirmation] = await Promise.all([loadReview(knex, tenant, migrationJobId), report('transfer'), report(CONFIRMATION_REPORT)]);
+  const stopped = (await tenantImportStages(knex, tenant, [job])).get(migrationJobId) === 'stopped';
   const user = await getCurrentUser();
   const names = await userNames(own, [scope?.admittedBy, confirmation?.confirmedBy]);
   return {
     review,
     started: scope ? { by: names[scope.admittedBy] ?? '', at: scope.admittedAt } : null,
     held: Boolean(scope) && target?.suspended_reason === 'amp_tenant_import',
+    stop: stopped ? await loadImportStop(knex, tenant, job) : null,
     canManage: Boolean(user && await hasPermission(user, 'import_export', 'manage')),
     report: transfer,
     confirmed: confirmation ? { by: names[confirmation.confirmedBy] ?? '', at: confirmation.confirmedAt } : null,

@@ -423,6 +423,30 @@ export interface TenantImportBlocker {
   entity?: string;
 }
 
+/** Why one record could not be written, for a screen to state. */
+export type TenantImportFailureReason = 'DEPENDENCY' | 'DUPLICATE' | 'MISSING_VALUE' | 'INVALID_VALUE' | 'FILE' | 'OTHER';
+export interface TenantImportFailedRecord {
+  entity: string;
+  /** What a person finds the record by, or its id at the source. */
+  name: string;
+  reason: TenantImportFailureReason;
+  /** The worker's own words, for whoever supports the installation. */
+  detail: string;
+}
+/** What a stopped import could not do. */
+export interface TenantImportStop {
+  /** Records that are still not written, by type; `records` names the first of them. */
+  failed: Record<string, number>;
+  records: TenantImportFailedRecord[];
+  code: 'RECORDS_FAILED' | 'NOT_RECONCILED' | 'PERMISSION_DENIED' | 'BLOCKED' | 'INTERRUPTED' | 'OTHER' | null;
+  /** NOT_RECONCILED: the first record that differs from the package. */
+  difference?: { entity: string; name?: string };
+  /** BLOCKED: what the check before the first write found. */
+  blockers: TenantImportBlocker[];
+  /** The worker's own words, unless `code` already says all of it. */
+  detail: string | null;
+}
+
 /** Report types of a whole-tenant import: its review, what the tenant held when it started, and who confirmed it. */
 export const REVIEW_REPORT = 'transfer_review';
 export const BASELINE_REPORT = 'transfer_baseline';

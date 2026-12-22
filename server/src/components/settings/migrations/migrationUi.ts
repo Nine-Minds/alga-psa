@@ -26,7 +26,10 @@ import type {
   TenantExportLimitOverage,
   TenantExportState,
   TenantImportBlocker,
+  TenantImportFailedRecord,
+  TenantImportFailureReason,
   TenantImportStage,
+  TenantImportStop,
 } from '@/lib/migrations/types';
 import { FULL_TRANSFER_MINIMUM_MINOR } from '@/lib/migrations/types';
 import type { ExportRestoreVerdict } from '@alga-psa/jobs/lib/migrations/transferBlockers';
@@ -1760,12 +1763,45 @@ export const TENANT_IMPORT_ERROR_COPY: Record<TenantImportErrorCode, string> = {
 };
 
 export function tenantImportErrorMessage({ code, difference }: { code: TenantImportErrorCode; difference?: TenantImportDifference }, translate: MigrationTranslate): string {
-  const message = translate(`importExport.tenantImport.errors.${code}`, { defaultValue: TENANT_IMPORT_ERROR_COPY[code] });
+  return withDifference(translate(`importExport.tenantImport.errors.${code}`, { defaultValue: TENANT_IMPORT_ERROR_COPY[code] }), difference, translate);
+}
+
+function withDifference(message: string, difference: TenantImportDifference | undefined, translate: MigrationTranslate): string {
   if (!difference) return message;
   const area = exclusionSubject(difference.entity, translate);
   return `${message} ${translate('importExport.tenantImport.errors.firstDifference', {
     defaultValue: 'The first one that differs: {{record}}.', record: difference.name ? `${area} – ${difference.name}` : area,
   })}`;
+}
+
+export const TENANT_IMPORT_STOP_COPY: Record<Exclude<TenantImportStop['code'], 'PERMISSION_DENIED' | null>, string> = {
+  RECORDS_FAILED: 'Some records could not be imported. They are listed below with the reason.',
+  NOT_RECONCILED: 'What was imported does not match the package.',
+  BLOCKED: 'The last check before the import found that the package cannot be imported here:',
+  INTERRUPTED: 'The import lost its background worker, for example because the server was restarted.',
+  OTHER: 'An unexpected error stopped the import. If it stops again after you resume it, send the technical details below to support.',
+};
+
+/** Why a started import stands still, or null when it was only paused. */
+export function tenantImportStopMessage({ code, difference }: TenantImportStop, translate: MigrationTranslate): string | null {
+  if (!code) return null;
+  if (code === 'PERMISSION_DENIED') return tenantImportErrorMessage({ code }, translate);
+  return withDifference(translate(`importExport.tenantImport.stop.${code}`, { defaultValue: TENANT_IMPORT_STOP_COPY[code] }), difference, translate);
+}
+
+export const TENANT_IMPORT_FAILURE_COPY: Record<TenantImportFailureReason, string> = {
+  DEPENDENCY: 'a record it belongs to was not imported',
+  DUPLICATE: 'a record with the same number, name or other unique value is already here',
+  MISSING_VALUE: 'a value that is required here is missing',
+  INVALID_VALUE: 'a value in it is not accepted here',
+  FILE: 'the file could not be read or stored',
+  OTHER: 'an unexpected error occurred; see the technical details',
+};
+
+export function tenantImportFailureMessage({ reason, detail }: TenantImportFailedRecord, translate: MigrationTranslate): string {
+  // Some failures carry a code with copy of its own, which says more than the kind of failure does.
+  const own = translateMigrationMessage(detail, translate);
+  return own !== detail ? own : translate(`importExport.tenantImport.failures.${reason}`, { defaultValue: TENANT_IMPORT_FAILURE_COPY[reason] });
 }
 
 function detailNames(fields: string, translate: MigrationTranslate): string {

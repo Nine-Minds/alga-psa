@@ -15,11 +15,11 @@ import {
   confirmTenantImport, getTenantImport, recheckTenantImport, resumeTenantImport, startTenantImport,
   type TenantImportResult, type TenantImportView,
 } from '@/lib/migrations/tenantImportActions';
-import { MIGRATION_PHASE_ORDER, type MigrationJobDetails, type NamedRecords, type TenantImportReport, type TransferGap } from '@/lib/migrations/types';
+import { MIGRATION_PHASE_ORDER, type MigrationJobDetails, type NamedRecords, type TenantImportReport, type TenantImportStop, type TransferGap } from '@/lib/migrations/types';
 import { TENANT_IMPORT_CHANGED } from './TenantImportBanner';
 import {
   exportExclusionDetailMessage, formatMigrationCount, formatMigrationTimestamp, migrationFailureMessage,
-  tenantImportAreaLabel, tenantImportBlockerMessage, tenantImportErrorMessage,
+  tenantImportAreaLabel, tenantImportBlockerMessage, tenantImportErrorMessage, tenantImportFailureMessage, tenantImportStopMessage,
 } from './migrationUi';
 
 const FAILED = { ok: false, code: 'FAILED' } as const;
@@ -188,12 +188,8 @@ const TenantImportPanel = ({ details, onStateChanged }: TenantImportPanelProps):
               {t('importExport.tenantImport.stopped', { defaultValue: 'The import stopped before it was finished. What was imported so far is kept. Resume it: it goes on where it stopped, and nothing is imported twice.' })}
             </AlertDescription>
           </Alert>
+          {view.stop && <StopFindings stop={view.stop} />}
           <EntityProgress details={details} />
-          {details.error && (
-            <Section title={t('importExport.migration.detail.failureDetails', { defaultValue: 'Failure details' })}>
-              <p className="whitespace-pre-wrap break-words text-sm text-muted-foreground">{details.error}</p>
-            </Section>
-          )}
           {canManage && (
             <Button id="tenant-import-resume-button" disabled={busy} onClick={() => void run(() => resumeTenantImport(migrationJobId))}>
               {t('importExport.tenantImport.actions.resume', { defaultValue: 'Resume the import' })}
@@ -386,6 +382,54 @@ const EntityProgress = ({ details }: { details: MigrationJobDetails }): React.JS
   );
 };
 
+/** Why it stopped, how many records of each type are still missing, and the first of them by name. */
+const StopFindings = ({ stop }: { stop: TenantImportStop }): React.JSX.Element => {
+  const { t, i18n } = useTranslation('msp/settings');
+  const message = tenantImportStopMessage(stop, t);
+  // The types whose records are named come first: those hold the cause.
+  const types = [...new Set([...stop.records.map(record => record.entity), ...Object.keys(stop.failed)])];
+  const technical = [stop.detail, ...stop.records.map(record => `${tenantImportAreaLabel(record.entity, t)} – ${record.name}: ${record.detail}`)].filter(Boolean);
+  return (
+    <>
+      {message && <p className="text-sm text-foreground">{message}</p>}
+      {stop.blockers.length > 0 && (
+        <ul className="list-disc space-y-1 pl-5 text-sm">
+          {[...new Set(stop.blockers.map(blocker => tenantImportBlockerMessage(blocker, t)))].map(text => <li key={text}>{text}</li>)}
+        </ul>
+      )}
+      {types.length > 0 && (
+        <Section title={t('importExport.tenantImport.failures.title', { defaultValue: 'Records not imported yet' })}>
+          <ul className="list-disc space-y-1 pl-5 text-sm" data-testid="tenant-import-failures">
+            {types.map(entity => {
+              const named = stop.records.filter(record => record.entity === entity);
+              const more = (stop.failed[entity] ?? named.length) - named.length;
+              return (
+                <li key={entity}>
+                  <span className="font-medium">{tenantImportAreaLabel(entity, t)}: {formatMigrationCount(stop.failed[entity] ?? named.length, i18n.language)}</span>
+                  {named.length > 0 && (
+                    <ul className="mt-1 list-disc space-y-1 break-words pl-5 text-muted-foreground">
+                      {named.map((record, index) => <li key={index}>{record.name}: {tenantImportFailureMessage(record, t)}</li>)}
+                      {more > 0 && <li>{t('importExport.tenantImport.failures.more', { defaultValue: 'Not named here: {{number}}', number: formatMigrationCount(more, i18n.language) })}</li>}
+                    </ul>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </Section>
+      )}
+      {technical.length > 0 && (
+        <details className="text-sm text-muted-foreground">
+          <summary className="cursor-pointer">{t('importExport.tenantImport.stop.technical', { defaultValue: 'Technical details for support' })}</summary>
+          <ul className="mt-2 space-y-1 break-words" lang="en">
+            {technical.map((line, index) => <li key={index}>{line}</li>)}
+          </ul>
+        </details>
+      )}
+    </>
+  );
+};
+
 const Money = ({ report }: { report: TenantImportReport }): React.JSX.Element | null => {
   const { t, i18n } = useTranslation('msp/settings');
   const currencies = Object.entries(report.currencies);
@@ -426,8 +470,8 @@ const Money = ({ report }: { report: TenantImportReport }): React.JSX.Element | 
 /** What the import had to change to fit beside what was here. */
 const Adjustments = ({ report }: { report: TenantImportReport }): React.JSX.Element | null => {
   const { t } = useTranslation('msp/settings');
-  const { CLIENT_RENAMED = [], CONTACT_EMAIL_TAKEN = [], TICKET_RENUMBERED = [], FOLDER_LEFT_OUT = [], SET_ASIDE = [] } = report.adjustments;
-  if (![CLIENT_RENAMED, CONTACT_EMAIL_TAKEN, TICKET_RENUMBERED, FOLDER_LEFT_OUT, SET_ASIDE].some(list => list.length)) return null;
+  const { CLIENT_RENAMED = [], CONTACT_EMAIL_TAKEN = [], TICKET_RENUMBERED = [], FOLDER_LEFT_OUT = [], TIME_SHEET_KEPT = [], SET_ASIDE = [] } = report.adjustments;
+  if (![CLIENT_RENAMED, CONTACT_EMAIL_TAKEN, TICKET_RENUMBERED, FOLDER_LEFT_OUT, TIME_SHEET_KEPT, SET_ASIDE].some(list => list.length)) return null;
   const versions = SET_ASIDE.filter(subject => subject === 'workflow_versions').length, rates = SET_ASIDE.filter(subject => subject === 'labor_cost_rates').length;
   const access = SET_ASIDE.length - versions - rates;
   return (
@@ -444,6 +488,9 @@ const Adjustments = ({ report }: { report: TenantImportReport }): React.JSX.Elem
         )}
         {FOLDER_LEFT_OUT.length > 0 && (
           <li>{t('importExport.tenantImport.adjustments.folders', { defaultValue: 'Document folders whose record is not in the package were left out ({{number}}): {{names}}.', number: FOLDER_LEFT_OUT.length, names: [...new Set(FOLDER_LEFT_OUT)].join(', ') })}</li>
+        )}
+        {TIME_SHEET_KEPT.length > 0 && (
+          <li>{t('importExport.tenantImport.adjustments.timeSheets', { defaultValue: 'Time sheets that were here already keep their own status, which differs from the one in the package: {{names}}.', names: TIME_SHEET_KEPT.join(', ') })}</li>
         )}
         {access > 0 && (
           <li>{t('importExport.tenantImport.adjustments.access', { defaultValue: 'Permissions and role assignments that do not apply here, or would have changed an existing account, were not taken over: {{number}}.', number: access })}</li>

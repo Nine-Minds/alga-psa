@@ -37,13 +37,13 @@ const review = (over: Partial<TenantImportReview> = {}): TenantImportReview => (
 });
 const report: TenantImportReport = {
   sha256: 'a', packageId: 'p', counts: { tickets: 12 }, currencies: { USD: { total: '10500', tax: '500', paid: '3500', appliedCredit: '1000', outstanding: '6000' } },
-  partial: true, gaps, acceptedBy: 'u', acceptedAt: '2026-12-21T10:00:00.000Z', adjustments: { CLIENT_RENAMED: ['Acme'], TICKET_RENUMBERED: ['TIC0078 → TIC0080'], FOLDER_LEFT_OUT: ['/Attachments', '/Attachments'],
+  partial: true, gaps, acceptedBy: 'u', acceptedAt: '2026-12-21T10:00:00.000Z', adjustments: { CLIENT_RENAMED: ['Acme'], TICKET_RENUMBERED: ['TIC0078 → TIC0080'], FOLDER_LEFT_OUT: ['/Attachments', '/Attachments'], TIME_SHEET_KEPT: ['Kim Colleague 2027-02-01'],
     SET_ASIDE: ['person_roles', 'permissions:ticket:read', 'role_grants', 'workflow_versions', 'workflow_versions', 'labor_cost_rates'] }, kept: [],
   made: [{ area: 'tickets', count: 1, names: ['Called in meanwhile'] }],
 };
 const changed = vi.fn();
 async function show(stage: TenantImportStage, view: Partial<TenantImportView>, details: Partial<MigrationJobDetails> = {}) {
-  actions.getTenantImport.mockResolvedValue({ review: null, started: null, held: false, canManage: true, report: null, confirmed: null, ...view });
+  actions.getTenantImport.mockResolvedValue({ review: null, started: null, held: false, stop: null, canManage: true, report: null, confirmed: null, ...view });
   render(<TenantImportPanel onStateChanged={changed} details={{ migrationJobId: 'job', state: 'transfer_review', updatedAt: 'now', tenantImport: stage, entityCounts: {}, failureCode: null, error: null, ...details } as MigrationJobDetails} />);
   await screen.findByTestId('tenant-import-panel');
 }
@@ -95,16 +95,47 @@ describe('the screens of a full tenant import', () => {
 
   it('offers to resume an import that stopped', async () => {
     actions.resumeTenantImport.mockResolvedValue({ ok: false, code: 'NOT_READY' });
-    await show('stopped', { review: review(), held: true }, { state: 'failed', error: 'worker lost' });
+    await show('stopped', { review: review(), held: true, stop: { failed: { ticket_comments: 1200, tickets: 22 }, code: 'RECORDS_FAILED', blockers: [], detail: null, records: [
+      { entity: 'tickets', name: 'TIC0077 Transferred request', reason: 'MISSING_VALUE', detail: 'null value in column "board_id" violates not-null constraint' },
+      { entity: 'tickets', name: 'TIC0078', reason: 'OTHER', detail: 'BOARD_STATUS_INVALID' },
+      { entity: 'ticket_comments', name: 'Customer message', reason: 'DEPENDENCY', detail: 'Unapplied tickets' }] } },
+    { state: 'failed', error: 'Transfer incomplete. Review failed record outcomes and resume with the same package.' });
     expect(said()).toContain('nothing is imported twice');
+    const list = screen.getByTestId('tenant-import-failures').textContent!;
+    expect(list).toContain('Tickets: 22');
+    expect(list).toContain('TIC0077 Transferred request: a value that is required here is missing');
+    // A failure with copy of its own says that instead.
+    expect(list).toContain('TIC0078: The selected status is not valid for the destination board');
+    expect(list).toContain('Not named here: 20');
+    expect(list).toContain('1,200');
+    expect(list).toContain('Customer message: a record it belongs to was not imported');
+    // The worker's own words are only for support.
+    expect(list).not.toContain('violates');
+    expect(said()).not.toContain('Transfer incomplete');
+    expect(document.querySelector('details')!.textContent).toContain('violates not-null constraint');
     fireEvent.click(button('tenant-import-resume-button')!);
     await waitFor(() => expect(said()).toContain('The import moved on in the meantime'));
+  });
+
+  it('says why it stopped when no record failed', async () => {
+    const stop = { failed: {}, records: [], blockers: [], detail: null };
+    await show('stopped', { held: true, stop: { ...stop, code: 'NOT_RECONCILED', difference: { entity: 'invoices', name: 'INV-7' }, detail: 'invoices did not match' } });
+    expect(said()).toContain('What was imported does not match the package. The first one that differs: Invoices – INV-7.');
+    cleanup();
+    await show('stopped', { stop: { ...stop, code: 'BLOCKED', blockers: [{ code: 'TRANSFER_OWNER_MISSING', entity: 'tickets' }] } });
+    expect(said()).toContain('Tickets: some records have no client');
+    cleanup();
+    await show('stopped', { stop: { ...stop, code: 'PERMISSION_DENIED' } });
+    expect(said()).toContain('You need permission to manage imports');
+    cleanup();
+    await show('stopped', { stop: { ...stop, code: null } });
+    expect(document.querySelector('details')).toBeNull();
   });
 
   it('shows the reconciled totals and what was made meanwhile, and calls a partial import partial', async () => {
     actions.confirmTenantImport.mockResolvedValue({ ok: true });
     await show('confirm', { review: review(), report, held: true, started: { by: 'Dana', at: '2026-12-21T10:00:00.000Z' } }, { state: 'completed' });
-    for (const text of ['$105.00', '$60.00', 'Called in meanwhile', 'Accepted by Dana', '(imported)', 'TIC0078 → TIC0080', 'left out (2): /Attachments.',
+    for (const text of ['$105.00', '$60.00', 'Called in meanwhile', 'Accepted by Dana', '(imported)', 'TIC0078 → TIC0080', 'left out (2): /Attachments.', 'Kim Colleague 2027-02-01',
       'were not taken over: 3.', 'the workflows here keep their own: 2.', 'their own here were left out: 1.']) expect(said()).toContain(text);
     fireEvent.click(button('tenant-import-confirm-button')!);
     await waitFor(() => expect(actions.confirmTenantImport).toHaveBeenCalledWith('job'));

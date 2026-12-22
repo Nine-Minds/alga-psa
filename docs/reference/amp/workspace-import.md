@@ -411,7 +411,7 @@ confirmed, and again by the worker before it writes. The target is always the se
 | Workspace in use | `transfer_review` | The tenant holds work of its own; the review names it. **Check again** repeats the check. |
 | Cannot be imported | `blocked` | The package is damaged or does not add up; the review says which part. |
 | Importing | `uploaded` to `applying` | Started. The tenant is held from the first write on. |
-| Stopped | `failed`, `cancelled`, `blocked`, or no progress for two minutes between staging and applying | **Resume** continues with the same package; nothing is imported twice. The tenant is held only once everything the apply needs is stored, so a held import can always be resumed. |
+| Stopped | `failed`, `cancelled`, `blocked`, or no progress for two minutes between staging and applying | **Resume** continues with the same package; nothing is imported twice. The tenant is held only once everything the apply needs is stored, so a held import can always be resumed. The screen says why it stopped, how many records of each type are not imported yet, and names the first five of each type with the reason; the worker's own error text is folded away for support (`tenantImportStop.ts`). |
 | Waiting for you to confirm | `completed` | Everything is restored and reconciled; the tenant is still held. |
 | Imported in part, Imported | `completed` | Confirmed. In part when anything was left behind. |
 
@@ -443,6 +443,10 @@ restorable in part, for the same reason:
 | Workflow tasks and their history | Kept in the audit log only |
 | Ticket comments scheduled for later | Cancelled (listed as a detail of the comments) |
 
+All time periods and time sheets travel, also those without a time entry. A calendar entry keeps its link to a
+ticket or project task; a link to an interaction, appointment request or opportunity step stays behind and is
+listed as a detail of the calendar entries.
+
 An export made without files can be imported the same way. The operator
 command keeps its stricter rule, below.
 
@@ -455,11 +459,13 @@ command keeps its stricter rule, below.
 | Permissions | Only those this installation already has. Others, grants that do not fit a role's side, and assignments to matched people are set aside and counted in the result. So are versions of a workflow that is already here, and labor cost rates of a person who has their own. |
 | Boards, statuses, priorities, categories, tax regions and rates, service types, asset types, default folders and similar settings | Matched by name or code; the rest are created. Case does not matter, unless the package has the exact spelling too: of "High" and "high", the one spelled as it is here is matched and the other is created. The same holds for roles. A new status takes the next free position on its board. |
 | Billing defaults, tax source, number sequences | Replaced by the source's. |
+| Time periods, time sheets | A period is matched by its dates, a sheet by person and period. A matched sheet keeps its status; when the package has another one, the result says so. |
 | Tickets | Keep their number. When a ticket made here during the import has it, the restored one gets the next free number. |
 | Document folders | Belong to the same record as at the source. A folder whose record is not in the package is left out. In a package that does not name the records, folders with the same path become one, hidden from clients unless all of them were visible. |
 | Clients, contacts, teams, services | Never matched. The review warns about equal names. A client whose name is taken gets "(imported)" after it; a contact email that is taken here is left off the imported contact. |
 
-Renumbered tickets (old and new number), folders left out, renamed clients and dropped contact emails are
+Renumbered tickets (old and new number), folders left out, renamed clients, dropped contact emails and time
+sheets that kept another status are
 listed in the result under **Changed to fit this workspace**. Clients, locations, contacts, assets and
 comments keep the date they were created.
 
@@ -469,7 +475,8 @@ never to another record of the package.
 **While it runs** the tenant is suspended with reason `amp_tenant_import`: no email, scheduled job, API key
 or webhook runs for it, and only the admitted `migration_apply` passes the dispatch gates. Everyone signed
 in sees a banner. Records somebody makes meanwhile are kept and listed in the result; they do not prevent
-the confirmation. No other import can be started until this one is confirmed.
+the confirmation. No other import can be started until this one is confirmed,
+including price books and CSV imports of clients or contacts.
 
 **Confirming** compares every record the package carried once more (counts, amounts, links, file hashes).
 A difference refuses the confirmation and names the first record that differs. Then the suspension is lifted, contract assignments that were active

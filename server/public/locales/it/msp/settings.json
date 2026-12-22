@@ -3996,6 +3996,24 @@
       },
       "running": "I record sono in fase di importazione. Può lasciare questa pagina; l’importazione prosegue. Non crei né modifichi record finché non è confermata.",
       "stopped": "L’importazione si è fermata prima della fine. Quanto importato finora viene conservato. La riprenda: continua da dove si è fermata e nulla viene importato due volte.",
+      "stop": {
+        "RECORDS_FAILED": "Alcuni record non sono stati importati. Sono elencati di seguito con il motivo.",
+        "NOT_RECONCILED": "Quanto importato non corrisponde al pacchetto.",
+        "BLOCKED": "L’ultimo controllo prima dell’importazione ha rilevato che il pacchetto non può essere importato qui:",
+        "INTERRUPTED": "Il processo in background dell’importazione è stato interrotto, ad esempio per un riavvio del server.",
+        "OTHER": "Un errore imprevisto ha interrotto l’importazione. Se si interrompe di nuovo dopo la ripresa, invii all’assistenza i dettagli tecnici riportati sotto.",
+        "technical": "Dettagli tecnici per l’assistenza"
+      },
+      "failures": {
+        "DEPENDENCY": "un record a cui appartiene non è stato importato",
+        "DUPLICATE": "qui esiste già un record con lo stesso numero, nome o altro valore univoco",
+        "MISSING_VALUE": "manca un valore che qui è obbligatorio",
+        "INVALID_VALUE": "contiene un valore che qui non è accettato",
+        "FILE": "non è stato possibile leggere o salvare il file",
+        "OTHER": "si è verificato un errore imprevisto; veda i dettagli tecnici",
+        "title": "Record non ancora importati",
+        "more": "Non indicati qui: {{number}}"
+      },
       "confirm": {
         "intro": "I record del pacchetto sono stati confrontati con questo spazio di lavoro: numeri, importi e collegamenti corrispondono. Esamini il risultato, poi lo confermi per aprire lo spazio di lavoro all’uso normale.",
         "made": "Creato qui durante l’importazione",
@@ -4047,7 +4065,8 @@
         "tickets": "I ticket il cui numero è già in uso qui hanno ricevuto un numero libero: {{names}}.",
         "folders": "Le cartelle di documenti il cui record non è nel pacchetto sono state escluse ({{number}}): {{names}}.",
         "workflowVersions": "Le versioni di workflow già presenti qui sono state escluse, perché i workflow di qui mantengono le proprie: {{number}}.",
-        "costRates": "Le tariffe del costo del lavoro delle persone che qui ne hanno già di proprie sono state escluse: {{number}}."
+        "costRates": "Le tariffe del costo del lavoro delle persone che qui ne hanno già di proprie sono state escluse: {{number}}.",
+        "timeSheets": "I fogli ore già presenti qui mantengono il proprio stato, diverso da quello nel pacchetto: {{names}}."
       },
       "next": {
         "title": "Che cosa fare ora",

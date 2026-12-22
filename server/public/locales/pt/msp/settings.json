@@ -3996,6 +3996,24 @@
       },
       "running": "Os registros estão sendo importados. Você pode sair desta página; a importação continua. Não crie nem altere registros até que ela seja confirmada.",
       "stopped": "A importação parou antes de terminar. O que já foi importado é mantido. Retome-a: ela continua de onde parou e nada é importado duas vezes.",
+      "stop": {
+        "RECORDS_FAILED": "Alguns registros não puderam ser importados. Eles estão listados abaixo com o motivo.",
+        "NOT_RECONCILED": "O que foi importado não corresponde ao pacote.",
+        "BLOCKED": "A última verificação antes da importação mostrou que o pacote não pode ser importado aqui:",
+        "INTERRUPTED": "O processo em segundo plano da importação foi interrompido, por exemplo porque o servidor foi reiniciado.",
+        "OTHER": "Um erro inesperado interrompeu a importação. Se ela parar de novo depois de retomada, envie ao suporte os detalhes técnicos abaixo.",
+        "technical": "Detalhes técnicos para o suporte"
+      },
+      "failures": {
+        "DEPENDENCY": "um registro ao qual ele pertence não foi importado",
+        "DUPLICATE": "já existe aqui um registro com o mesmo número, nome ou outro valor único",
+        "MISSING_VALUE": "falta um valor que é obrigatório aqui",
+        "INVALID_VALUE": "contém um valor que não é aceito aqui",
+        "FILE": "não foi possível ler ou armazenar o arquivo",
+        "OTHER": "ocorreu um erro inesperado; consulte os detalhes técnicos",
+        "title": "Registros ainda não importados",
+        "more": "Não listados aqui: {{number}}"
+      },
       "confirm": {
         "intro": "Os registros do pacote foram comparados com este espaço de trabalho, e as quantidades, os valores e os vínculos correspondem. Examine o resultado e confirme-o para abrir o espaço de trabalho ao uso normal.",
         "made": "Criado aqui durante a importação",
@@ -4047,7 +4065,8 @@
         "tickets": "Tickets cujo número já está em uso aqui receberam um número livre: {{names}}.",
         "folders": "Pastas de documentos cujo registro não está no pacote foram omitidas ({{number}}): {{names}}.",
         "workflowVersions": "Versões de fluxos de trabalho que já existem aqui foram omitidas, porque os fluxos de trabalho daqui mantêm as suas: {{number}}.",
-        "costRates": "Taxas de custo de mão de obra de pessoas que já têm as suas aqui foram omitidas: {{number}}."
+        "costRates": "Taxas de custo de mão de obra de pessoas que já têm as suas aqui foram omitidas: {{number}}.",
+        "timeSheets": "As planilhas de horas que já estavam aqui mantêm o próprio status, diferente do que consta no pacote: {{names}}."
       },
       "next": {
         "title": "O que fazer a seguir",

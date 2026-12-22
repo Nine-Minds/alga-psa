@@ -1,9 +1,9 @@
 import { nativeCreditProvenance } from '../workspaceCredit';
 import { billingProfileReference, clientBillingContact, restoredReversalReference, tenantBillingDefaultReferences, workspaceBillingPolicy } from '../workspaceBillingSupport';
 import { jsonReferenceDocuments, nativeJsonDocument } from '../workspaceJsonReferences';
-import { reconcileTransfer } from './reconcileTransfer';
+import { reconcileTransfer, type ComparedRecord } from './reconcileTransfer';
 import { isAligned, restoreMatchedRoleGrants } from './seededRowMatching';
-import { requireTenantImporter } from '../tenantImportAdmission';
+import { notReconciled, requireTenantImporter } from '../tenantImportAdmission';
 import { TECHNICIAN_WARNING, UnmappedTechnicianError } from '../technicianUserMapping';
 import { stagedRecordBatches } from './stagedRecordBatches';
 import { orderedStagedBatches } from './orderedStagedBatches';
@@ -212,7 +212,11 @@ export class MigrationDomainApplier {
       if (context.admittedBy) await withTransaction(this.knex, trx => restoreMatchedRoleGrants(trx, context));
       await this.bindAttachmentOwners(migrationJobId, context);
       await finalizeAmpContent(this.knex, context, this.signal);
-      if (targetPolicies?.transfer) await withTransaction(this.knex, trx => reconcileTransfer(trx, context));
+      if (targetPolicies?.transfer) {
+        const compared: ComparedRecord = {};
+        await withTransaction(this.knex, trx => reconcileTransfer(trx, context, compared))
+          .catch(error => { throw context.admittedBy ? notReconciled(error, compared) : error; });
+      }
       await db.table('migration_staged_attachments').where({ migration_job_id: migrationJobId }).delete();
     }
     return totals;
