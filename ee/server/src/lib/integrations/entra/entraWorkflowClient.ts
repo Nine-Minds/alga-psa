@@ -1,9 +1,8 @@
-import {
-  ENTRA_SYNC_WORKFLOW_INPUT_VERSION,
-  type EntraAllTenantsSyncWorkflowInput,
-  type EntraDiscoveryWorkflowInput,
-  type EntraInitialSyncWorkflowInput,
-  type EntraTenantSyncWorkflowInput,
+import type {
+  EntraAllTenantsSyncWorkflowInput,
+  EntraDiscoveryWorkflowInput,
+  EntraInitialSyncWorkflowInput,
+  EntraTenantSyncWorkflowInput,
 } from '../../../../../temporal-workflows/src/types/entra-sync';
 import { createTenantKnex, runWithTenant } from '@/lib/db';
 import { tenantDb } from '@alga-psa/db';
@@ -13,6 +12,8 @@ const DEFAULT_TEMPORAL_ADDRESS = 'temporal-frontend.temporal.svc.cluster.local:7
 const DEFAULT_TEMPORAL_NAMESPACE = 'default';
 const DEFAULT_TEMPORAL_TASK_QUEUE = 'tenant-workflows';
 const MANUAL_WORKFLOW_DEDUPE_WINDOW_MS = 5 * 60 * 1000;
+/** Must match ENTRA_SYNC_WORKFLOW_INPUT_VERSION in ee/temporal-workflows/src/types/entra-sync.ts. */
+const ENTRA_SYNC_WORKFLOW_INPUT_VERSION = 2;
 
 export interface EntraWorkflowStartResult {
   available: boolean;

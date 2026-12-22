@@ -1305,5 +1305,5 @@ export function selectClientSyncPlanSlice(
   if (requestedClientId) {
     return plan.clientSlicesById[requestedClientId] ?? null;
   }
-  return plan.clientSlices.length === 1 ? plan.clientSlices[0] : (plan.clientSlices[0] ?? null);
+  return plan.clientSlices[0] ?? null;
 }
