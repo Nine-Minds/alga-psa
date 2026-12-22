@@ -142,6 +142,9 @@
     "clearSearch": "Cancella ricerca",
     "exportCsv": "Esporta CSV"
   },
+  "backTo": {
+    "exports": "Torna alle esportazioni"
+  },
   "upgradePrompt": {
     "editionLabel": "Pro",
     "defaultCta": "Scopri Pro"
@@ -998,6 +1001,12 @@
       "message": "Vuoi davvero annullare? Tutte le modifiche non salvate andranno perse.",
       "confirm": "Annulla modifiche",
       "cancel": "Continua a modificare"
+    },
+    "productImage": {
+      "current": "Immagine del prodotto",
+      "deleteMessage": "Sei sicuro di voler eliminare \"{{name}}\"? Questa azione non può essere annullata. I preventivi che usano già questa immagine continueranno a mostrarla.",
+      "use": "Usa come immagine del prodotto",
+      "setFailed": "Impossibile impostare l'immagine del prodotto"
     }
   },
   "surveys": {
@@ -1955,13 +1964,16 @@
   },
   "callLink": {
     "teamsCall": "Chiama in Microsoft Teams",
+    "zoomPhoneCall": "Chiama tramite Zoom Phone",
     "threecxCall": "Chiama tramite 3CX",
     "threecxDialing": "Chiamata in corso dal tuo interno 3CX",
     "threecxFailed": "Il centralino non è riuscito a effettuare la chiamata",
     "yeastarCall": "Chiama tramite Yeastar",
     "yeastarDialing": "Chiamata in corso dal tuo interno Yeastar",
     "yeastarFailed": "Il centralino non è riuscito a effettuare la chiamata",
-    "callMenu": "Chiama questo numero"
+    "callMenu": "Chiama questo numero",
+    "notFiled": "Questa chiamata non verrà aggiunta al ticket",
+    "notFiledOtherClient": "Il numero appartiene a un altro cliente."
   },
   "unsavedChangesGuard": {
     "title": "Annullare le modifiche non salvate?",

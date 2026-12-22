@@ -1680,13 +1680,26 @@
       "title": "Interações recentes",
       "statusesLoadFailed": "Não foi possível carregar os status de interação. Tente novamente."
     },
+    "callJournal": {
+      "unknownNumber": "Número desconhecido",
+      "inbound": "Chamada recebida de {{number}}",
+      "outbound": "Chamada efetuada para {{number}}",
+      "missed": "Chamada perdida de {{number}}",
+      "voicemailTitle": "Mensagem de voz de {{number}}",
+      "from": "De",
+      "to": "Para",
+      "duration": "Duração"
+    },
     "callArtifacts": {
-      "sectionTitle": "Gravação e transcrição da chamada",
+      "sectionTitle": "Áudio e transcrições das chamadas",
       "viewTranscript": "Ver transcrição",
       "downloadRecording": "Baixar gravação",
       "transcriptTitle": "Transcrição da chamada",
       "loading": "Carregando a transcrição…",
-      "loadFailed": "Não foi possível carregar a transcrição."
+      "loadFailed": "Não foi possível carregar a transcrição.",
+      "voicemail": "Mensagem de voz",
+      "downloadVoicemail": "Baixar mensagem de voz",
+      "withheld": "Esta chamada tem gravações ou transcrições, mas foi feita com um cliente diferente do desta interação. Defina novamente o cliente original para as ver."
     },
     "details": {
       "title": "Detalhes da interação",
@@ -2174,6 +2187,7 @@
     "pinGrantsHelp": "Um usuário do portal sem restrição de segmento vê hoje todos os perfis do cliente dele. Depois da mesclagem, seriam todos os perfis do cliente de destino. Deixar esta opção ativa registra os segmentos que ele tem hoje.",
     "pinGrantsCount": "{{count}} usuário(s) do portal afetados",
     "groupRenames": "Grupos de visibilidade renomeados para evitar conflito",
+    "callRecords": "Registros de chamadas",
     "previewHeading": "O que será transferido",
     "profilesHeading": "Perfis de faturamento após a mesclagem",
     "confirmLabel": "Digite “{{name}}” para confirmar",

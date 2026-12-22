@@ -2576,7 +2576,7 @@
   },
   "importExport": {
     "title": "Import & Export werkruimte",
-    "description": "Configureer imports, exports en geautomatiseerde gegevensstromen vanuit één centraal punt.",
+    "description": "Configureer imports en exports van de gegevens van deze tenant vanuit één centraal punt.",
     "history": {
       "title": "Import- & exportgeschiedenis",
       "description": "Bekijk elke import- of exporttaak op één plek.",
@@ -2594,7 +2594,9 @@
     "tabs": {
       "assetImport": "Asset-import",
       "assetExport": "Asset-export",
-      "templatesAutomation": "Sjablonen en automatisering"
+      "templatesAutomation": "Sjablonen en automatisering",
+      "imports": "Imports",
+      "exports": "Exports"
     },
     "import": {
       "fields": {
@@ -2645,7 +2647,222 @@
       }
     },
     "export": {
-      "comingSoon": "Asset-exporttools komen binnenkort beschikbaar. Geplande mogelijkheden omvatten het exporteren van gefilterde assetlijsten, auditgegevens en toewijzingssjablonen rechtstreeks naar CSV/XLSX."
+      "home": {
+        "title": "Exports",
+        "description": "Exporteer de records en bestanden van deze tenant als AMP-pakket, CSV-ZIP of beide. Downloads verlopen na zeven dagen. Geheimen worden uitgesloten. Voeg voor herstel van facturering de bestanden toe en laat de beheerder vooraf de compatibiliteit met AMP {{version}} en de uitsluitingen controleren.",
+        "activeExplanation": "Er loopt één export tegelijk. Wacht tot de huidige klaar is of annuleer die.",
+        "progress": "{{entity}} · {{rows}} records · {{files}} bestanden",
+        "empty": {
+          "title": "Nog geen exports",
+          "amp": "AMP is een gevalideerd archief van records en bestanden. Het importeren van een werkruimte vereist een installatiebeheerder en een nieuwe bestemming. Voeg voor herstel van facturering de bestanden toe en laat de beheerder vooraf de compatibiliteit met AMP {{version}} en de uitsluitingen controleren.",
+          "csv": "Een CSV-pakket is een ZIP met één spreadsheet per recordtype, om dezelfde gegevens buiten Alga te lezen.",
+          "docsLink": "Lees de AMP-pakketreferentie"
+        }
+      },
+      "columns": {
+        "started": "Gestart",
+        "startedBy": "Gestart door",
+        "formats": "Formaten",
+        "state": "Status",
+        "size": "Grootte",
+        "expires": "Verloopt",
+        "actions": "Acties",
+        "sha256": "SHA-256",
+        "downloadedAt": "Gedownload",
+        "downloadedBy": "Door"
+      },
+      "states": {
+        "queued": "In wachtrij",
+        "running": "Bezig",
+        "completed": "Voltooid",
+        "failed": "Mislukt",
+        "cancelled": "Geannuleerd",
+        "expired": "Verlopen"
+      },
+      "formats": {
+        "amp": "AMP-pakket",
+        "csv": "CSV-pakket"
+      },
+      "actions": {
+        "new": "Nieuwe export",
+        "download": "{{format}} downloaden",
+        "runAgain": "Opnieuw uitvoeren"
+      },
+      "dialog": {
+        "title": "Nieuwe export",
+        "scope": "Deze export bevat de hele klantenportefeuille van deze tenant: klanten, contacten, tickets met hun opmerkingen, assets, projecten, documenten, kennisartikelen, contracten, facturen, offertes en factureerbare tijd. Inloggegevens, sessies, verbindingen met andere systemen, logboeken en persoonlijke weergavevoorkeuren worden nooit meegenomen. Alle andere weggelaten bedrijfsrecords of gegevens staan vermeld bij de voltooide export.",
+        "estimateTotals": "{{records}} records · {{files}} bestanden · {{bytes}}",
+        "estimateMore": "en {{types}} andere recordtypen",
+        "recordsOnlyOffer": "Exporteer alleen records en de export past. De bestanden worden als uitsluiting vermeld, zodat niets stil verdwijnt.",
+        "formatLabel": "Formaat",
+        "formatBoth": "AMP-pakket en CSV-pakket",
+        "formatHelp": "Het importeren van een AMP-werkruimte vereist een installatiebeheerder en een nieuwe bestemming. Voeg voor herstel van facturering de bestanden toe en laat de beheerder vooraf de compatibiliteit met AMP {{version}} en de uitsluitingen controleren. CSV bevat één spreadsheet per recordtype.",
+        "includeFilesLabel": "Bestanden meenemen",
+        "includeFilesHelp": "De inhoud van documenten en bijlagen reist mee met de records. Zet dit uit voor een export met alleen records.",
+        "start": "Export starten",
+        "starting": "Starten…"
+      },
+      "detail": {
+        "title": "Export van {{started}}",
+        "startedBy": "Gestart door {{name}}",
+        "formats": "Formaten: {{formats}}",
+        "withFiles": "met bestanden",
+        "recordsOnly": "alleen records",
+        "expires": "Downloads verlopen op {{expires}}",
+        "expired": "De artefacten van deze export zijn verwijderd; de vastlegging van wat is geëxporteerd blijft bewaard.",
+        "artifacts": "Artefacten",
+        "counts": "Geëxporteerde records",
+        "exclusions": "Weggelaten uit deze export",
+        "downloads": "Downloadgeschiedenis",
+        "noDownloads": "Niemand heeft deze export al gedownload."
+      },
+      "exclusionReasons": {
+        "secret": "Geheimen, nooit geëxporteerd",
+        "commercial": "Commerciële en door facturatie gemaakte inhoud",
+        "msp_private": "Privé voor de beherende MSP",
+        "deferred": "Hoort niet bij deze export",
+        "attachment_unreadable": "Bestand kon niet worden gelezen"
+      },
+      "exclusionDetails": {
+        "CREDENTIALS": "De inhoud van de kluis met inloggegevens en verbindingsgeheimen worden nooit geëxporteerd.",
+        "PRODUCT_CATALOG": "De productcatalogus en de prijslijsten van leveranciers maken geen deel uit van deze export.",
+        "PROVIDER_STATE": "Inloggegevens van providers, koppelingen en opnamen die alleen bij de provider staan, worden nooit geëxporteerd; verbindingen moeten opnieuw worden geautoriseerd.",
+        "MSP_PRIVATE_STORES": "Privéopslag van gesprekken en autorisaties van de beherende MSP maken geen deel uit van deze export.",
+        "CROSS_TENANT_STORES": "Gespreksopslag, autorisaties en providerstatus die bij een andere tenant horen, maken geen deel uit van deze export; de eigen privéthreadinhoud van deze tenant reist wel mee.",
+        "FILES_NOT_REQUESTED": "Deze export bevatte alleen records, dus er reist geen bestandsinhoud mee.",
+        "FILE_UNREADABLE": "Een bestand kon niet worden gelezen, was gewijzigd of overschreed een groottelimiet.",
+        "CONVERSATION_FILE_PRIVATE": "Een gespreksbijlage die privé is voor de beherende MSP is weggelaten.",
+        "CONVERSATION_FILE_UNLINKED": "Een gespreksbijlage waarvan het bericht niet in deze export zit, is weggelaten.",
+        "CONVERSATION_FILE_UNREADABLE": "Een gespreksbijlage kon niet worden gelezen of overschreed een groottelimiet.",
+        "DOMAIN_NOT_PROVISIONED": "{{entity}}: deze installatie heeft dit recordtype niet.",
+        "FINANCIAL_HISTORY_UNSUPPORTED": "{{entity}}: het formaat bevat deze factureringsrecords of -gegevens niet. Ze verhinderen een volledige overdracht.",
+        "FIELDS_NOT_PROVISIONED": "{{entity}}: deze installatie slaat sommige gegevens van dit recordtype niet op; die zijn weggelaten.",
+        "COMMERCIAL_TIME": "{{count}} commerciële tijdregistraties zijn weggelaten.",
+        "ASSET_ATTRIBUTE_UNDECLARED": "Een inventariskenmerk zonder gedeclareerd veld is weggelaten.",
+        "DOCUMENTS_COMMERCIAL": "{{count}} documenten die uit de facturatie komen of daaraan gekoppeld zijn, en de inhoud die daarvan afhangt, zijn weggelaten.",
+        "DOCUMENTS_RESTRICTED": "{{count}} privé-, concept-, commerciële of niet-geclassificeerde documenten, en de inhoud die daarvan afhangt, zijn weggelaten.",
+        "CREDIT_HISTORY_MISSING": "De geschiedenis van krediettoewijzingen ontbreekt. Herstel de brongegevens en exporteer opnieuw.",
+        "USAGE_HISTORY_UNSUPPORTED": "{{entity}}: het formaat bevat deze historie van verbruik of terugkerende facturering niet. Die verhindert een volledige overdracht.",
+        "PRODUCT_ARTIFACTS": "{{count}} export- of migratiebestanden uitgesloten.",
+        "MANAGED_ROLES": "{{count}} door het systeem beheerde rol(len) zijn weggelaten. De bestemming maakt ze aan zodra de bijbehorende functie wordt ingesteld.",
+        "FOLDER_RULE_UNCLASSIFIED": "Een opslagregel voor commerciële of niet-geclassificeerde inhoud is weggelaten.",
+        "THREAD_WITHOUT_ROOT": "Gespreksgegevens zonder geëxporteerd eerste bericht zijn weggelaten; de berichten zelf reizen mee.",
+        "CONTENT_TOO_LARGE": "{{entity}}: {{count}} inhoudsveld(en) boven de overdraagbare grootte zijn weggelaten. De records zelf reizen mee.",
+        "TEXT_SHORTENED": "{{entity}}: {{count}} waarde(n) waren langer dan het formaat toestaat en zijn ingekort. De records zelf reizen mee.",
+        "PARENT_UNAVAILABLE": "{{entity}}: records waarvan het verplichte bovenliggende record niet in deze export zit, zijn weggelaten.",
+        "REFERENCE_CLEARED": "{{entity}}: de koppeling met ‘{{target}}’ is gewist omdat het doel niet in deze export zit. De records zelf reizen mee.",
+        "RECORDS_NOT_CARRIED": "{{entity}}: geen onderdeel van deze export. Deze records blijven in deze werkruimte.",
+        "DETAILS_NOT_CARRIED": "{{entity}}: de records gaan mee zonder deze gegevens: {{fields}}.",
+        "unknown": "Dit pakket meldt een uitsluiting die deze versie niet beschrijft: {{detail}}"
+      },
+      "uncarriedAreas": {
+        "contract_pricing": "Contractbundels, blokschema’s en eenheidsprijzen",
+        "marketplace_pricing": "Marketplace-prijsregels en hoeveelheidskoppelingen van contracten",
+        "discounts": "Kortingen",
+        "contract_templates": "Contractsjablonen en voorinstellingen",
+        "materials": "Ticket- en projectmaterialen",
+        "sales_orders": "Verkooporders",
+        "billing_layouts": "Factuur- en offerte-indelingen",
+        "billing_access": "Portaaltoegang tot factureringsprofielen",
+        "external_tax": "Geïmporteerde externe belastingrecords",
+        "special_tax_rules": "Belastingvrije perioden, drempels en samengestelde tarieven",
+        "usage_totals": "Verbruikstotalen en bundelverbruik",
+        "purchasing": "Inkooporders en leveranciersfacturen",
+        "stock": "Voorraad, voorraadmutaties en retouren",
+        "tags": "Labels",
+        "opportunities": "Verkoopkansen",
+        "project_templates": "Projectsjablonen en taaktypen",
+        "ticket_templates": "Ticketsjablonen",
+        "recurring_tickets": "Terugkerende tickets",
+        "ticket_followers": "Volgers, koppelingen en bundels van tickets",
+        "comment_time": "Koppelingen tussen ticketopmerkingen en tijdsvermeldingen",
+        "board_rules": "Regels voor sluiten, melden en escaleren van tickets",
+        "canned_responses": "Standaardantwoorden",
+        "surveys": "Enquêtes en antwoorden",
+        "service_requests": "Serviceaanvraagformulieren en inzendingen",
+        "client_relationships": "Contactlocaties, accountportefeuilles en klantaliassen",
+        "portal_content": "Zichtbaarheidsgroepen en mededelingen van het klantportaal",
+        "asset_tracking": "Toewijzingen, uitleningen, groepen en controles van assets",
+        "software_licenses": "Softwarelicenties",
+        "custom_fields": "Definities van aangepaste velden",
+        "suppliers": "Leveranciers en voorraadlocaties",
+        "marketing": "Marketingcampagnes en socialmediaberichten",
+        "call_records": "Telefoon- en chatgegevens",
+        "assistant_chats": "Gesprekken met de AI-assistent",
+        "saved_views": "Aangepaste rapporten en opgeslagen weergaven",
+        "report_schedules": "Geplande rapporten",
+        "email_setup": "E-mailsjablonen en regels voor inkomende e-mail",
+        "notification_settings": "Meldingsinstellingen",
+        "document_templates": "Documentsjablonen",
+        "access_policies": "Toegangsbeleid en goedkeuringsniveaus",
+        "time_sheet_notes": "Notities bij urenstaten",
+        "shared_calendars": "Agenda’s en gedeelde agenda’s",
+        "technician_capacity": "Vaardigheden en capaciteit van technici",
+        "workflow_data": "Workflowschema’s en opgeslagen gegevens",
+        "extensions": "Geïnstalleerde extensies en hun gegevens",
+        "monitoring_alerts": "Bewakingswaarschuwingen en waarschuwingsregels",
+        "marketplace_renewals": "Regels voor marketplace-verlengingstermijnen",
+        "webhooks": "Webhooks"
+      },
+      "uncarriedDetails": {
+        "notes": "notities",
+        "account_manager": "accountmanager",
+        "profile": "profielgegevens",
+        "automatic_invoicing": "automatische facturering",
+        "routing": "servicebeleid en standaardwaarden voor inkomende tickets",
+        "due_date": "vervaldatum",
+        "start_date": "startdatum",
+        "team": "toegewezen team",
+        "classification": "subcategorie, ernst, urgentie en impact",
+        "escalation": "escalatie",
+        "service_timers": "serviceniveautijden",
+        "bundle": "gebundelde en gedupliceerde tickets",
+        "response_state": "reactiestatus",
+        "opened_closed_by": "wie het heeft geopend en gesloten",
+        "resolution": "oplossingsmarkering",
+        "purchase": "aanschafkosten en bestelling",
+        "holder": "eigendom, houder en controledatums",
+        "number": "projectnummer",
+        "portal": "instellingen van het klantportaal",
+        "settings": "weergave-instellingen en standaardwaarden",
+        "conditions": "voorwaarden",
+        "opportunity": "gekoppelde verkoopkans",
+        "additional_fields": "aanvullende velden"
+      },
+      "limits": {
+        "packageBytes": "De bestanden van deze tenant zijn samen {{actual}} bytes, meer dan de {{value}} bytes die één pakket mag bevatten.",
+        "attachmentBytes": "{{actual}} bestand(en) zijn groter dan de grens van {{value}} bytes per bestand en worden als uitsluiting vermeld.",
+        "zipEntries": "Deze tenant heeft {{actual}} bestanden, meer dan de {{value}} die één pakket mag bevatten.",
+        "rowsPerEntity": "{{entity}} heeft {{actual}} records, meer dan de {{value}} die één entiteit in een pakket mag hebben.",
+        "rowsPerPackage": "Deze tenant heeft {{actual}} records, meer dan de {{value}} die één pakket mag bevatten."
+      },
+      "failures": {
+        "limitRecords": "{{entity}} heeft meer records dan de {{value}} die één pakket mag bevatten, dus deze export is gestopt.",
+        "limitBytes": "De bestanden van deze export zijn voorbij de {{value}} die één pakket mag bevatten. Exporteer alleen records en probeer het opnieuw.",
+        "limitFiles": "Deze export heeft meer bestanden dan de {{value}} die één pakket mag bevatten.",
+        "artifactTooLarge": "Het {{format}} van deze export kwam uit op {{size}}, meer dan de {{limit}} die deze installatie in één bestand bewaart. Exporteer alleen records of vraag uw beheerder de bestandsgroottegrens van de opslag te verhogen.",
+        "tooLarge": "Deze export heeft ongeveer {{required}} geheugen nodig, meer dan de {{available}} die deze installatie aan exports toewijst. {{entity}} is het grootste deel. Vraag uw beheerder de geheugengrens voor exports te verhogen.",
+        "runnerLost": "De worker die deze export uitvoerde meldde een fout. Er is niets opgeslagen; voer de export opnieuw uit.",
+        "noProgress": "Deze export meldde langer dan {{minutes}} minuten geen voortgang en is als mislukt gemarkeerd. Voer hem opnieuw uit.",
+        "unknown": "De export is mislukt voordat hij kon worden geschreven. Probeer het opnieuw; als het blijft mislukken, neem dan contact op met support."
+      },
+      "errors": {
+        "load": "De exports konden niet worden geladen.",
+        "cancel": "De export kon niet worden geannuleerd.",
+        "estimate": "De schatting voor de export kon niet worden geladen.",
+        "start": "De export kon niet worden gestart.",
+        "notFound": "Export niet gevonden.",
+        "slotTaken": "Er loopt al een export voor deze tenant. Wacht tot die klaar is of annuleer die eerst.",
+        "noFormat": "Kies minstens één exportformaat.",
+        "schedulingFailed": "Het inplannen van de export eindigde zonder taak-id.",
+        "cancelState": "Een export met status {{state}} kan niet worden geannuleerd.",
+        "downloadExpired": "Deze export is verlopen. Start een nieuwe export om uw gegevens te downloaden.",
+        "downloadPermission": "U hebt geen toestemming meer om deze export te downloaden. Meld u aan met een bevoegd account.",
+        "downloadSameOrigin": "Download deze export via de instellingen van deze installatie.",
+        "downloadNotReady": "Deze export is nog niet klaar. Wacht tot deze is voltooid en probeer het opnieuw.",
+        "downloadUnavailable": "Deze download is niet meer beschikbaar. Start een nieuwe export.",
+        "downloadFailed": "De download kon niet worden gestart. Probeer het opnieuw. Neem contact op met uw beheerder als het probleem aanhoudt."
+      }
     },
     "templates": {
       "comingSoon": "Toewijzingssjablonen en geplande imports komen hier. Sla kolomtoewijzingen op, deel ze met het team en configureer terugkerende taken."
@@ -2790,7 +3007,8 @@
           "matched": "Gekoppeld",
           "toSkip": "Over te slaan",
           "conflicts": "Conflicten",
-          "blocked": "Geblokkeerd"
+          "blocked": "Geblokkeerd",
+          "carried": "Meegenomen, niet aangemaakt"
         },
         "noStagedRecords": "Het pakket heeft geen records klaargezet.",
         "blockingIssues": "Blokkerende problemen ({{count}})",
@@ -3162,7 +3380,8 @@
         "CATALOG_PRICES_DEFERRED": "De prijzen wachten op een aparte beoordeling in Prijsboeken.",
         "MIGRATION_DIRECT_DATABASE_REQUIRED": "Het toepassen van de migratie vereist een directe PostgreSQL-verbinding. Vraag uw beheerder om DB_HOST_ADMIN en DB_PORT_ADMIN naar PostgreSQL te laten verwijzen en niet naar PgBouncer.",
         "COMMENT_AUTHOR_CONTACT_UNRESOLVED": "Het broncontact is niet geïmporteerd. De reactie behoudt de naam van de oorspronkelijke auteur als tekst.",
-        "COMMENT_AUTHOR_UNAVAILABLE": "Het broncontact is niet geïmporteerd en de bron bevat geen auteursnaam. De reactie heeft geen auteurstoewijzing."
+        "COMMENT_AUTHOR_UNAVAILABLE": "Het broncontact is niet geïmporteerd en de bron bevat geen auteursnaam. De reactie heeft geen auteurstoewijzing.",
+        "RECORD_CARRIED_NOT_APPLIED": "Facturatierecords worden als referentie meegenomen en niet aangemaakt. Dit is een gedeeltelijke import, geen volledige tenantoverdracht. Houd de broninstallatie beschikbaar; gebruik een bestemming die herstel van facturatie ondersteunt voordat u de tenant overdraagt."
       },
       "sourceHistory": {
         "title": "Geschiedenis in het bronpakket",
@@ -3316,7 +3535,58 @@
         "checkouts": "Uitgiftes",
         "licenses": "Licenties",
         "stock_locations": "Voorraadlocaties",
-        "product_stock": "Productvoorraad"
+        "product_stock": "Productvoorraad",
+        "billing_contracts": "Factureringscontracten",
+        "client_contracts": "Klantcontracten",
+        "contract_lines": "Contractregels",
+        "contract_line_services": "Diensten van de contractregel",
+        "contract_line_service_configs": "Dienstconfiguratie van de contractregel",
+        "tax_regions": "Belastingregio’s",
+        "tax_rates": "Belastingtarieven",
+        "tax_rate_components": "Onderdelen van het belastingtarief",
+        "price_books": "Prijsboeken",
+        "service_prices": "Dienstprijzen",
+        "client_billing_cycles": "Factureringscycli van klanten",
+        "client_billing_settings": "Factureringsinstellingen van klanten",
+        "invoices": "Facturen",
+        "invoice_charges": "Factuurregels",
+        "invoice_charge_details": "Details van factuurregels",
+        "quotes": "Offertes",
+        "quote_items": "Offerteregels",
+        "external_identifiers": "Bron-identificaties",
+        "custom_field_values": "Waarden van aangepaste velden",
+        "package_diagnostics": "Pakketnotities",
+        "attachments": "Bijlagen",
+        "exclusions": "Uitsluitingen",
+        "billing_profiles": "Factureringsprofielen",
+        "invoice_payments": "Factuurbetalingen",
+        "financial_transactions": "Financiële transacties",
+        "credits": "Tegoeden",
+        "credit_allocations": "Toewijzingen van tegoeden",
+        "client_tax_settings": "Belastinginstellingen van klanten",
+        "client_tax_rates": "Belastingtarieven van klanten",
+        "recurring_periods": "Terugkerende serviceperioden",
+        "usage_records": "Verbruiksgegevens",
+        "invoice_usage_links": "Koppelingen tussen facturen en verbruik",
+        "invoice_time_links": "Koppelingen tussen facturen en tijdregistraties",
+        "payment_terms": "Betalingsvoorwaarden",
+        "units_of_measure": "Meeteenheden",
+        "service_mode_prices": "Dienstprijzen per factureringsmodus",
+        "labor_cost_rates": "Tarieven voor arbeidskosten",
+        "contract_price_schedules": "Prijsschema's voor contracten",
+        "invoice_charge_fixed_details": "Details van vaste bedragen op facturen",
+        "invoice_notes": "Factuurnotities",
+        "quote_activities": "Offerteactiviteit",
+        "quote_decisions": "Beslissingen over offertes",
+        "hour_blocks": "Vooruitbetaalde urenblokken",
+        "hour_block_allocations": "Gebruikte vooruitbetaalde uren",
+        "hour_block_services": "Services gedekt door vooruitbetaalde uren",
+        "hour_block_history": "Geschiedenis van vooruitbetaalde urenblokken",
+        "project_billing_configs": "Factureringsinstellingen van projecten",
+        "project_billing_entries": "Factureringsmijlpalen van projecten",
+        "project_billing_caps": "Factureringslimieten van projecten",
+        "project_phase_rates": "Tarieven per projectfase",
+        "ticket_fixed_fees": "Services tegen vast tarief op tickets"
       },
       "states": {
         "uploaded": "Geüpload",
@@ -3375,6 +3645,7 @@
         "CATALOG_PRICES_DEFERRED": "Download de prijzen en importeer ze via de prijslijsten om de ingangsdatum te controleren. Deze migratie slaat prijswijzigingen over.",
         "ATTACHMENT_FILES_EXCLUDED": "Ticketbijlagen zijn niet beschikbaar. Download de lijst met uitsluitingen voor bestandsnamen, groottes en tickets.",
         "AMP_23_REQUIRED": "Voor deze tabel is AMP 2.3.0 of hoger vereist.",
+        "AMP_27_REQUIRED": "Voor deze tabel is AMP 2.7.0 of hoger vereist.",
         "CONTRACT_DATE_INVALID": "Gebruik geldige contractdatums in de indeling YYYY-MM-DD.",
         "CONTRACT_DATE_ORDER": "De einddatum van het contract ligt vóór de begindatum.",
         "TIME_ENTRY_DURATION_INVALID": "De duur van de tijdsvermelding moet een geheel aantal minuten tussen 0 en 2147483647 zijn.",
@@ -3385,7 +3656,8 @@
         "CONTRACTS_IMPORTED_AS_DRAFTS": "Contracten worden als inactieve concepten geïmporteerd en moeten handmatig worden geactiveerd.",
         "AMP_UNKNOWN_TABLE": "AMP herkent de tabel ‘{{table}}’ niet.",
         "RECONCILIATION_CONFLICT": "Records met afstemmingsconflicten ({{entity}}): {{count}}. Los deze hieronder op voordat u toepast.",
-        "ASSET_TAG_CONFLICT": "Records met conflicterende asset-tags ({{entity}}): {{count}}. Los deze hieronder op voordat u toepast."
+        "ASSET_TAG_CONFLICT": "Records met conflicterende asset-tags ({{entity}}): {{count}}. Los deze hieronder op voordat u toepast.",
+        "BILLING_CARRIED_NOT_APPLIED": "Facturatierecords die als referentie worden meegenomen en niet aangemaakt: {{count}}. Dit is een gedeeltelijke import, geen volledige tenantoverdracht. Houd de broninstallatie beschikbaar; gebruik een bestemming die herstel van facturatie ondersteunt voordat u de tenant overdraagt."
       },
       "failures": {
         "memoryLimit": "Deze import had meer geheugen nodig dan één conversie mag gebruiken. Splits de export in kleinere bestanden en probeer het opnieuw.",
@@ -3402,6 +3674,7 @@
         "unsupportedFormat": "Dit pakket gebruikt een ouder AMP-formaat (een los SQLite-bestand, AMP 1.x) dat niet meer wordt ondersteund. Exporteer het opnieuw als AMP 2-pakket.",
         "noImportableRecords": "Deze import bevatte geen records die konden worden voorbereid.",
         "checksumMismatch": "Het opgeslagen pakket is na de validatie gewijzigd, dus er is niets voorbereid. Upload het opnieuw.",
+        "transferHandoff": "Dit pakket vereist een nieuwe bestemming. Geef de ID van de importtaak en de SHA-256 van het pakket aan de installatiebeheerder. Deze tenant is ongewijzigd.",
         "stagingFailed": "Het gevalideerde pakket kon niet worden voorbereid. Probeer het opnieuw.",
         "unknown": "Deze import kon niet worden voorbereid.",
         "sourceAuthFailed": "Het bronsysteem heeft deze inloggegevens geweigerd. Controleer ze in de bron en sla de verbinding opnieuw op.",
@@ -4064,7 +4337,8 @@
     "categoryHeading": "{{label}}-integraties",
     "loading": {
       "payments": "Betalingsinstellingen laden...",
-      "hudu": "Instellingen voor de Hudu-integratie laden..."
+      "hudu": "Instellingen voor de Hudu-integratie laden...",
+      "marketplace": "Synchronisatiestatus van Marketplace laden..."
     },
     "categories": {
       "accounting": {
@@ -4101,6 +4375,10 @@
       "payments": {
         "label": "Betalingen",
         "description": "Accepteer online betalingen voor facturen"
+      },
+      "marketplace": {
+        "label": "Marktplaats",
+        "description": "Koppel distributie- en verbruikslezers, bewaak synchronisatiestatus en dekking en herhaal mislukte uitvoeringen."
       }
     },
     "items": {
@@ -4155,12 +4433,93 @@
       "telephony": {
         "name": "Telefonie",
         "description": "Leg gesprekken vast als interacties, herken de beller en maak van een gesprek een ticket"
+      },
+      "marketplace": {
+        "name": "Marketplace-integraties",
+        "description": "Koppel distributie- en verbruikslezers, bewaak synchronisatiestatus en dekking en herhaal mislukte uitvoeringen."
       }
     },
     "addOnRequired": {
       "heading": "{{featureName}} vereist de add-on {{addOnName}}",
       "manageAddOns": "Add-ons beheren",
       "entraDescription": "Schaf de Enterprise-add-on aan om Microsoft Entra Sync te activeren, inclusief tenantdetectie, klantkoppeling, contactsynchronisatie en afstemmingsworkflows."
+    },
+    "marketplace": {
+      "actions": {
+        "addConnection": "Verbinding toevoegen",
+        "addSource": "Bron toevoegen",
+        "close": "Sluiten",
+        "disable": "Uitschakelen",
+        "enable": "Inschakelen",
+        "inspect": "Inspecteren",
+        "refresh": "Vernieuwen",
+        "retry": "Opnieuw proberen"
+      },
+      "affectedBindingsLabel": "{{count}} betrokken koppelingen",
+      "badges": {
+        "fresh": "Actueel",
+        "stale": "Verouderd"
+      },
+      "description": "Configureer distributie- en verbruikslezers met tenant-gebonden geheimverwijzingen, bewaak dekking en veroudering, herhaal mislukte pagina’s en inspecteer waarnemingen.",
+      "emptyConnections": "Er zijn geen Marketplace-verbindingen geconfigureerd voor deze werkruimte.",
+      "errors": {
+        "inspectFailed": "Kon details van de Marketplace-bron niet inspecteren.",
+        "loadFailed": "Kon synchronisatiestatus van Marketplace niet laden."
+      },
+      "inspection": {
+        "affectedBindings": "Betrokken contractkoppelingen",
+        "loading": "Uitvoeringsgeschiedenis, klaargezette pagina’s en waarnemingen laden...",
+        "noObservations": "Nog geen waarnemingen opgeslagen voor deze bron.",
+        "noRuns": "Nog geen opname-uitvoeringen vastgelegd voor deze bron.",
+        "noStagedPages": "Geen klaargezette pagina’s vastgelegd voor de geselecteerde uitvoering.",
+        "observations": "Waarnemingen binnen bereik",
+        "rowRejections": "Afwijzingen op rijniveau",
+        "runHistory": "Geschiedenis van opname-uitvoeringen",
+        "stagedPages": "Klaargezette pagina’s",
+        "title": "Inspectie van bronuitvoering"
+      },
+      "lastSync": "Laatste geslaagde synchronisatie: {{time}}",
+      "loading": "Synchronisatiestatus van Marketplace-bronnen laden...",
+      "noProviders": {
+        "description": "Nieuwe verbindingen kunnen worden gemaakt zodra een inkoop- of verbruiksadapter is geregistreerd in het Enterprise-providerregister. Bestaande verbindingen en historisch bewijs blijven hieronder inzichtelijk.",
+        "title": "Er zijn nog geen Marketplace-provideradapters geregistreerd"
+      },
+      "noSources": "Geen opnamebronnen geconfigureerd op deze verbinding.",
+      "notices": {
+        "connectionCreated": "Marketplace-verbinding aangemaakt.",
+        "connectionDisabled": "Verbinding uitgeschakeld. Bewaard bewijs en geschiedenis blijven behouden.",
+        "connectionEnabled": "Verbinding ingeschakeld.",
+        "retryCompleted": "Opnieuw proberen voltooid met status \"{{status}}\" ({{accepted}} records geaccepteerd).",
+        "sourceCreated": "Bronstroom toegevoegd aan verbinding."
+      },
+      "openIssuesLabel": "{{count}} openstaande problemen",
+      "proFeature": {
+        "description": "Marketplace-bronsynchronisatie en abonnementsfeeds vereisen Alga PSA Pro.",
+        "title": "Enterprise Edition-functie"
+      },
+      "providerUnregistered": "Adapter niet geladen",
+      "readOnlyNotice": "U heeft alleen-lezen toegang tot de Marketplace-synchronisatiestatus. Neem contact op met een beheerder met rechten voor instellingen om verbindingen te configureren of uitvoeringen te herhalen.",
+      "secretRefsLabel": "Geheimverwijzingen: {{slots}}",
+      "setupDialog": {
+        "title": "Marketplace-verbinding toevoegen"
+      },
+      "summary": {
+        "activeConnections": "Actieve verbindingen",
+        "affectedBindings": "Betrokken koppelingen",
+        "failingSources": "Falende bronnen",
+        "openIssues": "Openstaande factureringsproblemen",
+        "providers": "Geregistreerde providers",
+        "staleSources": "Verouderde bronnen"
+      },
+      "table": {
+        "actions": "Acties",
+        "affected": "Betrokken items",
+        "coverage": "Dekking en periode",
+        "health": "Status en fouten",
+        "lastSync": "Laatste geslaagde synchronisatie",
+        "source": "Bron / Stroom"
+      },
+      "title": "Synchronisatiestatus van Marketplace-bronnen"
     }
   },
   "orgChart": {

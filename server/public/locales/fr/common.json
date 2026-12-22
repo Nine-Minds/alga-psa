@@ -142,6 +142,9 @@
     "clearSearch": "Effacer la recherche",
     "exportCsv": "Exporter en CSV"
   },
+  "backTo": {
+    "exports": "Retour aux exportations"
+  },
   "upgradePrompt": {
     "editionLabel": "Pro",
     "defaultCta": "Découvrir Pro"
@@ -879,6 +882,12 @@
       "message": "Voulez-vous vraiment annuler ? Les modifications non enregistrées seront perdues.",
       "confirm": "Abandonner les modifications",
       "cancel": "Continuer la modification"
+    },
+    "productImage": {
+      "current": "Image du produit",
+      "deleteMessage": "Voulez-vous vraiment supprimer \"{{name}}\" ? Cette action est irréversible. Les devis qui utilisent déjà cette image continueront de l’afficher.",
+      "use": "Utiliser comme image du produit",
+      "setFailed": "Impossible de définir l’image du produit"
     }
   },
   "fields": {
@@ -1955,13 +1964,16 @@
   },
   "callLink": {
     "teamsCall": "Appeler dans Microsoft Teams",
+    "zoomPhoneCall": "Appeler via Zoom Phone",
     "threecxCall": "Appeler via 3CX",
     "threecxDialing": "Numérotation depuis votre extension 3CX",
     "threecxFailed": "Le PBX n'a pas pu passer l'appel",
     "yeastarCall": "Appeler via Yeastar",
     "yeastarDialing": "Numérotation depuis votre extension Yeastar",
     "yeastarFailed": "Le PBX n'a pas pu passer l'appel",
-    "callMenu": "Appeler ce numéro"
+    "callMenu": "Appeler ce numéro",
+    "notFiled": "Cet appel ne sera pas ajouté au ticket",
+    "notFiledOtherClient": "Le numéro appartient à un autre client."
   },
   "unsavedChangesGuard": {
     "title": "Abandonner les modifications non enregistrées ?",

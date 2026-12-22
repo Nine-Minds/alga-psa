@@ -199,13 +199,13 @@ describe('runEntraPreflight', () => {
       deactivateExcludedContacts: false,
       unknownFieldCounts: { userType: 0, assignedLicenseCount: 0 },
     });
-    excludeSharedMailboxEntraIdentitiesMock.mockImplementation(async (_tenant: string, refs: Array<{ entraObjectId: string }>) => refs.filter((ref) => ref.entraObjectId !== 'shared-id'));
+    excludeSharedMailboxEntraIdentitiesMock.mockImplementation(async (_tenant: string, _clientId: string, refs: Array<{ entraObjectId: string }>) => refs.filter((ref) => ref.entraObjectId !== 'shared-id'));
     executeEntraSyncMock.mockResolvedValue({ dryRun: true, counters: { created: 0, linked: 0, updated: 0, ambiguous: 0, inactivated: 0 }, preview: [] });
 
     const { runEntraPreflight } = await import('@ee/lib/integrations/entra/sync/preflightService');
     const result = await runEntraPreflight({ tenantId: 'tenant-1', managedTenantId: 'managed-1', userId: 'user-1' });
 
-    expect(excludeSharedMailboxEntraIdentitiesMock).toHaveBeenCalledWith('tenant-1', expect.arrayContaining([
+    expect(excludeSharedMailboxEntraIdentitiesMock).toHaveBeenCalledWith('tenant-1', 'client-1', expect.arrayContaining([
       expect.objectContaining({ entraObjectId: 'shared-id' }),
       expect.objectContaining({ entraObjectId: 'person-id' }),
     ]));

@@ -563,6 +563,18 @@ export function validateCustomThemeContrast(
  */
 export const LIGHT_GROUND_FLOOR = 0.88;
 
+/**
+ * Minimum brightness gap (sum of channels, ~10 per channel) between the dark
+ * info fill and the card before the fill is replaced by a card/primary mix.
+ */
+export const DARK_ALERT_MIN_BRIGHTNESS_GAP = 30;
+
+const ALERT_STATUS_COLORS: Record<'success' | 'warning' | 'destructive', Rgb> = {
+  success: [34, 197, 94],
+  warning: [245, 158, 11],
+  destructive: [239, 68, 68],
+};
+
 function modeBlock(selector: string, tokens: CustomThemeTokens, mode: CustomThemeMode): string {
   const rgb = (key: CustomThemeTokenKey): Rgb => hexToRgbTuple(tokens[key]) ?? [0, 0, 0];
   const background = rgb('background');
@@ -617,6 +629,17 @@ function modeBlock(selector: string, tokens: CustomThemeTokens, mode: CustomThem
   const accentRamp = brandRamp(rgb('accent'), mode);
   const primary = rgb('primary');
 
+  // Alert fills follow the generated theme instead of inheriting the shipped
+  // default pair's. Info uses primary-50; in dark mode that is primary*0.3,
+  // which can sit on top of the card for a dark-primary palette, so fall back
+  // to a tint of the card toward primary when it is too close to read as a fill.
+  const alertMix = mode === 'dark' ? 0.18 : 0.08;
+  const primary50 = primaryRamp[0].split(' ').map(Number) as Rgb;
+  const infoFill = mode === 'dark' && Math.abs(brightness(primary50) - brightness(card)) < DARK_ALERT_MIN_BRIGHTNESS_GAP
+    ? mix(card, primary, 0.18)
+    : primary50;
+  const statusFill = (status: Rgb) => triple(mix(card, status, alertMix));
+
   return `    ${selector} {
       --background: ${background.join(', ')};
       --color-background: ${triple(background)};
@@ -633,6 +656,11 @@ ${paletteVars('primary', primaryRamp)}
 ${paletteVars('secondary', secondaryRamp)}
 
 ${paletteVars('accent', accentRamp)}
+
+      --color-alert-info-bg: ${triple(infoFill)};
+      --color-alert-success-bg: ${statusFill(ALERT_STATUS_COLORS.success)};
+      --color-alert-warning-bg: ${statusFill(ALERT_STATUS_COLORS.warning)};
+      --color-alert-destructive-bg: ${statusFill(ALERT_STATUS_COLORS.destructive)};
 
       --color-table-row-alt: ${triple(surface)};
       --color-table-hover: ${triple(mix(background, primary, 0.12))};

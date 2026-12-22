@@ -1102,6 +1102,7 @@
       "summary": "Please fix the following errors:",
       "serviceNameRequired": "Service name is required",
       "serviceTypeRequired": "Service type is required",
+      "currencyRequired": "Select a currency or wait for the default currency to load.",
       "priceRequired": "At least one price is required",
       "billingMethodRequired": "Billing method is required",
       "skuRequiredForHardware": "SKU is required for Hardware",
@@ -1223,6 +1224,11 @@
       },
       "barcode": {
         "label": "Barcode (UPC/EAN)"
+      },
+      "documents": {
+        "label": "Images and files",
+        "help": "Internal only. Use a JPEG or PNG for the product image; HEIC files cannot be shown.",
+        "saveFirst": "To add images and files, create the product first, then edit it."
       }
     },
     "options": {

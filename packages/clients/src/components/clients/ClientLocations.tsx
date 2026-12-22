@@ -5,7 +5,7 @@ import { displayAddressField, displayCountry } from '@alga-psa/core/formatters';
 import type { IClientLocation } from '@alga-psa/types';
 import { 
   getClientLocations, 
-  getClientLocationContacts,
+  getClientLocationsWithContacts,
   createClientLocation, 
   updateClientLocation, 
   deleteClientLocation,
@@ -536,7 +536,7 @@ export default function ClientLocations({ clientId, isEditing, showContacts = tr
 
   useEffect(() => {
     loadLocations();
-  }, [clientId]);
+  }, [clientId, showContacts]);
 
   // The tax-region / country lists only feed the add/edit dialog (cards render stored
   // names), so they are fetched the first time the dialog opens.
@@ -592,24 +592,33 @@ export default function ClientLocations({ clientId, isEditing, showContacts = tr
   const loadLocations = async () => {
     setIsLocationsLoading(true);
     try {
-      const fetchedLocations = await getClientLocations(clientId);
-      if (isClientLocationActionError(fetchedLocations)) {
-        toast({
-          title: t('status.error', 'Error'),
-          description: getErrorMessage(fetchedLocations),
-          variant: 'destructive',
-        });
-        setLocations([]);
-        return;
-      }
-      setLocations(fetchedLocations);
-
-      // One batched read for the whole tab; a failure leaves the cards without chips rather than
-      // failing the tab, because the chip is informational. Not read at all where the chip is not
-      // shown, so the portal never asks for the client's contact names.
       if (showContacts) {
-        const fetchedContacts = await getClientLocationContacts(clientId);
-        setContactsByLocation(isClientLocationActionError(fetchedContacts) ? {} : fetchedContacts);
+        const bundle = await getClientLocationsWithContacts(clientId);
+        if (isClientLocationActionError(bundle)) {
+          toast({
+            title: t('status.error', 'Error'),
+            description: getErrorMessage(bundle),
+            variant: 'destructive',
+          });
+          setLocations([]);
+          setContactsByLocation({});
+          return;
+        }
+        setLocations(bundle.locations);
+        setContactsByLocation(bundle.contactsByLocation);
+      } else {
+        const fetchedLocations = await getClientLocations(clientId);
+        if (isClientLocationActionError(fetchedLocations)) {
+          toast({
+            title: t('status.error', 'Error'),
+            description: getErrorMessage(fetchedLocations),
+            variant: 'destructive',
+          });
+          setLocations([]);
+          return;
+        }
+        setLocations(fetchedLocations);
+        setContactsByLocation({});
       }
     } catch (error) {
       console.error('Error loading locations:', error);

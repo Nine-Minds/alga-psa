@@ -161,13 +161,18 @@ const billingCycleAlignmentPostInventoryRefs = new Set([
   'packages/billing/src/repositories/contractTemplateLineRepository.ts',
   'server/src/lib/api/openapi/routes/quotesContractsV1.ts',
   'server/src/test/integration/api/contractTemplateLines.integration.test.ts',
-  // Marketplace pricing policy, publication, contract-binding, reconciliation-issue, quantity-application, invoice-protection, evidence-snapshot, workflow-occurrence, S17 UI & customer-presentation DB suites (plan pl-1c2265e9, S6/S7/S8/S9/S10/S11/S12/S14/S17/S18)
+  // Tenant export and transfer (ee/plans/2026-12-07-tenant-data-export) carries the
+  // contract-line alignment setting in the AMP schema and its native mapping.
+  'packages/jobs/src/lib/migrations/apply/workspaceMapping.ts',
+  'packages/migration-spec/src/workspace.ts',
+  // Marketplace pricing policy, publication, contract-binding, reconciliation-issue, quantity-application, invoice-protection, evidence-snapshot, workflow-occurrence, S16 operations, S17 UI & customer-presentation DB suites (plan pl-1c2265e9, S6/S7/S8/S9/S10/S11/S12/S14/S16/S17/S18)
   // seed contract_lines fixtures carrying billing_cycle_alignment after the pass-0 snapshot.
   'server/src/test/integration/marketplaceCatalogAndContractUi.integration.test.ts',
   'server/src/test/integration/marketplaceContractBindings.integration.test.ts',
   'server/src/test/integration/marketplaceInvoiceCustomerPresentation.integration.test.ts',
   'server/src/test/integration/marketplaceInvoiceEvidenceSnapshot.integration.test.ts',
   'server/src/test/integration/marketplaceInvoiceProtection.integration.test.ts',
+  'server/src/test/integration/marketplaceOperationsS16.integration.test.ts',
   'server/src/test/integration/marketplacePricingPolicy.integration.test.ts',
   'server/src/test/integration/marketplacePricingPublication.integration.test.ts',
   'server/src/test/integration/marketplaceQuantityApplication.integration.test.ts',
@@ -490,6 +495,13 @@ const servicePeriodPostInventoryRefs = new Set([
   'server/src/components/settings/billing/PriceBookImportDialog.tsx',
   'server/src/components/settings/billing/PriceBooksTab.tsx',
   'server/src/lib/migrations/priceBookImportActions.ts',
+  // Tenant export and transfer (ee/plans/2026-12-07-tenant-data-export) carries persisted
+  // service periods in the AMP schema, its native mapping, and their fixtures.
+  'packages/jobs/src/lib/migrations/apply/workspaceMapping.ts',
+  'packages/migration-sdk/tests/fixtures/workspace.json',
+  'packages/migration-spec/src/workspace.ts',
+  'server/src/lib/migrations/ampWorkspace.db.test.ts',
+  'server/src/test/unit/migrations/csvBundle.test.ts',
   'server/src/test/infrastructure/billing/catalogPricing/catalogPriceResolution.test.ts',
   'server/src/test/integration/ampMigrationPipeline.integration.test.ts',
   'server/src/test/integration/billing/priceBookLifecycle.integration.test.ts',

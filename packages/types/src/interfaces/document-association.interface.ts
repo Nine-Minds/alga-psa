@@ -1,6 +1,6 @@
 import { TenantEntity } from ".";
 
-export type DocumentAssociationEntityType = 'user' | 'ticket' | 'client' | 'contact' | 'asset' | 'project_task' | 'contract' | 'tenant' | 'quote' | 'invoice' | 'sales_order' | 'document' | 'opportunity';
+export type DocumentAssociationEntityType = 'user' | 'ticket' | 'client' | 'contact' | 'asset' | 'project_task' | 'contract' | 'tenant' | 'quote' | 'invoice' | 'sales_order' | 'document' | 'opportunity' | 'product';
 
 /** Logo slot for entity logos: light/dark mark, landscape wordmark, or favicon. */
 export type EntityLogoVariant = 'default' | 'dark' | 'wide' | 'wide-dark' | 'favicon';
@@ -27,6 +27,7 @@ export interface IDocumentAssociation extends TenantEntity {
     created_at?: Date;
     notes?: string;
     created_by?: string;
+    /** The entity's logo or avatar; for `product`, the image shown as its picture. */
     is_entity_logo?: boolean;
     entity_logo_variant?: EntityLogoVariant;
 }

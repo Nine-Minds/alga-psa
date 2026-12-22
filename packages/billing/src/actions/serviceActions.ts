@@ -26,6 +26,8 @@ import {
   InvalidDefaultTaxRateError,
   InvalidTaxRateSelectionError,
 } from '@alga-psa/shared/billingClients/defaultTaxRate';
+import { detachProductDocuments, findProductImages } from '@alga-psa/shared/lib/productDocuments';
+import { resolveDocumentReadScope } from '@alga-psa/shared/lib/documentAuthorization';
 import { publishEvent } from '@alga-psa/event-bus/publishers';
 import {
   isServiceCatalogPricingError,
@@ -200,6 +202,8 @@ export interface CatalogPickerSearchOptions {
   billing_methods?: Array<'fixed' | 'hourly' | 'usage'>;
   /** When provided, includes the currency-specific rate from service_prices (if available). */
   currency_code?: string;
+  /** Adds `image_document_id` to products that have a picture the caller may read. */
+  include_images?: boolean;
 }
 
 export type CatalogPickerItem = Pick<
@@ -215,6 +219,8 @@ export type CatalogPickerItem = Pick<
   cost?: number | null;
   /** ISO 4217 currency code for the cost field. */
   cost_currency?: string | null;
+  /** Document whose thumbnail shows the product; only with `include_images`. */
+  image_document_id?: string | null;
 };
 
 export const searchServiceCatalogForPicker = withAuth(async (
@@ -227,6 +233,7 @@ export const searchServiceCatalogForPicker = withAuth(async (
   }
   // Cost is internal: only callers who can edit the catalog may see it.
   const canViewCost = await hasPermission(user, 'service', 'update');
+  const canReadImages = options.include_images === true && await hasPermission(user, 'document', 'read');
 
   const { knex: db } = await createTenantKnex();
 
@@ -294,6 +301,15 @@ export const searchServiceCatalogForPicker = withAuth(async (
       .orderBy('sc.service_name', 'asc')
       .limit(limit)
       .offset(offset);
+
+    const productIds = canReadImages
+      ? rows.filter((row) => row.item_kind === 'product').map((row) => row.service_id)
+      : [];
+    if (productIds.length > 0) {
+      const readScope = await resolveDocumentReadScope(trx, tenant, user);
+      const images = await findProductImages(trx, tenant, productIds, (query) => readScope?.apply(query, 'documents'));
+      for (const row of rows) row.image_document_id = images.get(row.service_id)?.document_id ?? null;
+    }
 
     const maskedRows = canViewCost
       ? rows
@@ -1189,6 +1205,7 @@ export const deleteProductPermanently = withAuth(async (
             if (deletedCount === 0) {
                 return actionError('Product not found', 'msp/service-catalog:errors.product.notFound');
             }
+            await detachProductDocuments(trx, tenant, serviceId);
 
             await publishServiceCatalogSearchEvent('SERVICE_CATALOG_DELETED', tenant, serviceId, {
                 userId: user.user_id,

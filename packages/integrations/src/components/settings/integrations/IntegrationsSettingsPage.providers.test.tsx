@@ -10,6 +10,9 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams('category=providers'),
 }));
 vi.mock('next/dynamic', () => ({ default: () => () => null }));
+vi.mock('@alga-psa/ui/hooks', () => ({
+  useFeatureFlag: () => ({ enabled: false, loading: false, error: null, resolved: true }),
+}));
 vi.mock('@alga-psa/core', () => ({
   get isEnterprise() { return process.env.NEXT_PUBLIC_EDITION === 'enterprise'; },
 }));

@@ -53,7 +53,8 @@
       "serviceCategories": "Catégories de service",
       "serviceCatalog": "Services",
       "products": "Produits",
-      "payments": "Paiements"
+      "payments": "Paiements",
+      "marketplaceIssues": "File d’anomalies"
     }
   },
   "overview": {
@@ -924,6 +925,8 @@
       "abandonedBody": "La session d'intégration précédente a été abandonnée avant approbation. Relancez l'intégration dès que vous êtes prêt à vous connecter."
     },
     "pendingRequirements": {
+      "reviewTitle": "Vérification en cours d’examen",
+      "reviewDescription": "AlgaPay examine les informations de vérification transmises. Actualisez le statut pour consulter les dernières informations.",
       "title": "Vérification supplémentaire requise",
       "description": "Complétez les exigences de vérification restantes dans AlgaPay avant le démarrage des encaissements réels."
     },
@@ -1233,5 +1236,34 @@
       "queued": "Demande de remboursement soumise à AlgaPay.",
       "error": "Impossible de soumettre la demande de remboursement."
     }
+  },
+  "marketplaceIssues": {
+    "accessDeniedDescription": "Vous n’avez pas l’autorisation de consulter la file d’anomalies de facturation Marketplace.",
+    "actions": {
+      "refresh": "Actualiser"
+    },
+    "description": "Comparez les quantités achetées, attribuées/consommées et facturées au contrat sur des périodes compatibles, corrigez les éléments non mappés et levez les blocages sans perturber les autres clients.",
+    "errors": {
+      "loadFailed": "Impossible de charger la file d’anomalies de facturation Marketplace."
+    },
+    "loading": "Chargement de la file d’anomalies de facturation...",
+    "notices": {
+      "acknowledged": "Anomalie acquittée. Tout blocage de facturation actif reste en vigueur jusqu’à la correction des données sous-jacentes.",
+      "mapped": "Mappage mis à jour. {{evaluated}} liaison(s) affectée(s) réévaluée(s) et {{resolved}} anomalie(s) résolue(s) ; les autres clients et brouillons n’ont pas été modifiés.",
+      "resolved": "Anomalie résolue et enregistrée dans l’historique d’audit.",
+      "retryCleared": "Nouvelle tentative terminée : {{count}} anomalie(s) levée(s) après réévaluation.",
+      "retryRefreshed": "Nouvelle tentative terminée : les preuves de l’anomalie ont été réévaluées."
+    },
+    "proFeature": {
+      "description": "La file d’anomalies de facturation Marketplace nécessite Alga PSA Pro.",
+      "title": "Fonctionnalité Enterprise Edition"
+    },
+    "readOnlyNotice": "Vue en lecture seule : vous pouvez consulter les anomalies, les liens de preuve et l’historique d’audit, mais des droits de modification de facturation sont requis pour mapper, relancer, acquitter ou résoudre les exceptions.",
+    "sections": {
+      "actionable": "Exceptions de facturation à traiter",
+      "expectedVariances": "Écarts attendus et capacité inutilisée normale du pool",
+      "mappingReviews": "Éléments non mappés et ambigus"
+    },
+    "title": "File d’anomalies de facturation Marketplace"
   }
 }

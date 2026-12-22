@@ -1104,6 +1104,7 @@
       "summary": "Proszę naprawić następujące błędy:",
       "serviceNameRequired": "Nazwa usługi jest wymagana",
       "serviceTypeRequired": "Typ usługi jest wymagany",
+      "currencyRequired": "Wybierz walutę lub poczekaj na załadowanie domyślnej waluty.",
       "priceRequired": "Wymagana jest co najmniej jedna cena",
       "billingMethodRequired": "Metoda rozliczeniowa jest wymagana",
       "skuRequiredForHardware": "W przypadku sprzętu wymagana jest jednostka SKU",
@@ -1225,6 +1226,11 @@
       },
       "barcode": {
         "label": "Kod kreskowy (UPC/EAN)"
+      },
+      "documents": {
+        "label": "Obrazy i pliki",
+        "help": "Tylko do użytku wewnętrznego. Jako zdjęcia produktu użyj pliku JPEG lub PNG; plików HEIC nie można wyświetlić.",
+        "saveFirst": "Aby dodać obrazy i pliki, najpierw utwórz produkt, a następnie go edytuj."
       }
     },
     "options": {

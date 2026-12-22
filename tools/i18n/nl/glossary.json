@@ -2547,6 +2547,7 @@
       "Xero CSV",
       "XML",
       "Zoom",
+      "Zoom Phone",
       "{{count}} apps",
       "{{count}} asset",
       "{{count}} assets",
@@ -2613,7 +2614,10 @@
       "Xcitium",
       "{{devices}}; {{contacts}}.",
       "Segment",
-      "Action1"
+      "Action1",
+      "SHA-256",
+      "Imports",
+      "Exports"
     ],
     "caseInsensitive": [
       "account",

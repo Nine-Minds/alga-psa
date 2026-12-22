@@ -15,8 +15,9 @@ import { canAccessAttachmentTicket } from './ticketCommentAttachments';
 import { authorizeAndRedactDocumentsForAction } from './documentAuthorization';
 import { getClientContactVisibilityContext } from '@alga-psa/authorization/portal/visibility.server';
 import { applyTicketVisibilityFilter } from '@alga-psa/authorization/portal/visibility';
+import { lockProductForDocuments } from './productDocuments';
 
-type AssociationSearchEntity = 'client' | 'contact' | 'ticket' | 'asset' | 'project_task' | 'contract' | 'opportunity' | 'quote';
+type AssociationSearchEntity = 'client' | 'contact' | 'ticket' | 'asset' | 'project_task' | 'contract' | 'opportunity' | 'quote' | 'product';
 type AssociationTargetEntity = AssociationSearchEntity | 'invoice' | 'sales_order' | 'user' | 'team' | 'tenant' | 'document';
 type TargetAction = 'read' | 'create' | 'update';
 
@@ -405,6 +406,20 @@ const adapters: Record<AssociationTargetEntity, AssociationTargetAdapter> = {
       return row?.client_id;
     }),
   },
+  // Catalog products belong to no client: portal users never reach them, as a search result or as a target.
+  product: {
+    permissionResource: 'service',
+    scopeSearch: async (query, _conn, _tenant, user, alias) => {
+      query.where(`${alias}.item_kind`, 'product');
+      if (!isMspPrincipalUserType(user.user_type)) query.whereRaw('1 = 0');
+    },
+    assertTarget: async (conn, tenant, user, id, action) => {
+      if (!isMspPrincipalUserType(user.user_type) || !await hasTargetPermission(user, 'service', action, conn)) return false;
+      if (action !== 'read') return lockProductForDocuments(conn, tenant, id);
+      return Boolean(await dbTable(conn, tenant, 'service_catalog')
+        .where({ service_id: id, item_kind: 'product' }).first('service_id'));
+    },
+  },
   invoice: {
     permissionResource: 'invoice',
     assertTarget: (conn, tenant, user, id, action) => assertOwnedRecord(conn, tenant, user, action, 'invoice', async () => {
@@ -451,7 +466,7 @@ const adapters: Record<AssociationTargetEntity, AssociationTargetAdapter> = {
 
 /** Entity types a document can be associated with from the documents screens (the upload and filter pickers). */
 export const PICKABLE_ASSOCIATION_ENTITY_TYPES: readonly AssociationTargetEntity[] = Object.freeze([
-  'client', 'contact', 'ticket', 'asset', 'project_task', 'contract', 'quote', 'opportunity', 'invoice', 'sales_order',
+  'client', 'contact', 'ticket', 'asset', 'project_task', 'contract', 'quote', 'opportunity', 'invoice', 'sales_order', 'product',
 ]);
 
 /**

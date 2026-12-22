@@ -713,7 +713,7 @@
       "Hudu", "Huntress", "Keycloak", "Keycloak / OpenID Connect", "Knox", "Linux", "Meta", "Microsoft",
       "Microsoft 365", "Microsoft 365 (Microsoft Graph)", "Microsoft Entra", "Microsoft Entra ID", "Microsoft OAuth",
       "Microsoft Teams", "NinjaOne", "NinjaOne Remote", "Outlook", "QuickBooks", "QuickBooks CSV", "QuickBooks Online", "Stripe",
-      "Tactical RMM", "Tanium", "Teams", "Teams Phone", "Temporal", "Windows", "Xero", "Xero CSV", "Yeastar", "Zoom", "iOS", "macOS",
+      "Tactical RMM", "Tanium", "Teams", "Teams Phone", "Temporal", "Windows", "Xero", "Xero CSV", "Yeastar", "Zoom", "Zoom Phone", "iOS", "macOS",
       "AI", "API", "CPU", "CSV", "Cron", "DNS", "GB", "GHz", "GPU", "HMAC-SHA256", "HTML", "HTTP", "HTTPS",
       "ID", "IIF", "IMAP", "IMEI", "IP", "IT", "ITIL", "JSON", "KB", "LAN", "MAC", "MB", "MHz", "MRR", "MSP",
       "NRR", "NVMe", "OAuth", "OAuth2 (XOAUTH2)", "OK", "OpenID Connect", "PDF", "PSA", "RAM", "RAM (GB)",
@@ -760,7 +760,8 @@
       "{{devices}}; {{contacts}}.",
       "Segment",
       "Action1",
-      "Region: {{region}}"
+      "Region: {{region}}",
+      "SHA-256"
     ],
     "caseInsensitive": [
       "adapter", "budget", "fax", "filter", "kanban", "layout", "offline", "online", "prefix", "router", "server", "status", "support", "team", "webhook"

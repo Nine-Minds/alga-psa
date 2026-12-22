@@ -1102,6 +1102,7 @@
       "summary": "Stel die volgende foute reg:",
       "serviceNameRequired": "’n Diensnaam word vereis.",
       "serviceTypeRequired": "’n Dienstipe word vereis.",
+      "currencyRequired": "Kies ’n geldeenheid of wag totdat die verstekgeldeenheid gelaai is.",
       "priceRequired": "Minstens een prys word vereis.",
       "billingMethodRequired": "’n Faktureringsmetode word vereis.",
       "skuRequiredForHardware": "’n SKU word vir hardeware vereis.",
@@ -1223,6 +1224,11 @@
       },
       "barcode": {
         "label": "Strepieskode (UPC/EAN)"
+      },
+      "documents": {
+        "label": "Beelde en lêers",
+        "help": "Slegs intern. Gebruik 'n JPEG of PNG vir die produkbeeld; HEIC-lêers kan nie vertoon word nie.",
+        "saveFirst": "Om beelde en lêers by te voeg, skep eers die produk en wysig dit dan."
       }
     },
     "options": {

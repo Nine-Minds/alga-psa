@@ -142,6 +142,9 @@
     "clearSearch": "Clear search",
     "exportCsv": "Export CSV"
   },
+  "backTo": {
+    "exports": "Back to exports"
+  },
   "upgradePrompt": {
     "editionLabel": "Pro",
     "defaultCta": "Explore Pro"
@@ -1056,6 +1059,12 @@
       "message": "Are you sure you want to cancel? Any unsaved changes will be lost.",
       "confirm": "Discard changes",
       "cancel": "Continue editing"
+    },
+    "productImage": {
+      "current": "Product image",
+      "deleteMessage": "Are you sure you want to delete \"{{name}}\"? This action cannot be undone. Quotes that already use this picture keep showing it.",
+      "use": "Use as product image",
+      "setFailed": "Failed to set the product image"
     }
   },
   "surveys": {
@@ -1955,13 +1964,16 @@
   },
   "callLink": {
     "teamsCall": "Call in Microsoft Teams",
+    "zoomPhoneCall": "Call via Zoom Phone",
     "threecxCall": "Call via 3CX",
     "threecxDialing": "Dialing from your 3CX extension",
     "threecxFailed": "The PBX could not place the call",
     "yeastarCall": "Call via Yeastar",
     "yeastarDialing": "Dialing from your Yeastar extension",
     "yeastarFailed": "The PBX could not place the call",
-    "callMenu": "Call this number"
+    "callMenu": "Call this number",
+    "notFiled": "This call will not be added to the ticket",
+    "notFiledOtherClient": "The number belongs to another client."
   },
   "unsavedChangesGuard": {
     "title": "Discard unsaved changes?",

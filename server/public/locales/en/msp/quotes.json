@@ -262,7 +262,8 @@
       "resent": "Quote resent.",
       "sent": "Quote sent to the client.",
       "submittedForApproval": "Quote submitted for internal approval.",
-      "markedAccepted": "Quote marked as accepted."
+      "markedAccepted": "Quote marked as accepted.",
+      "imagesLeftOut": "The quote was sent without a picture for: {{lines}}"
     },
     "readOnlyNotice": "This quote is read-only. To make changes, create a new revision.",
     "validation": {
@@ -607,6 +608,11 @@
       "needMoreLocations": "This client only has one active location. Add a second location in Client settings to enable multi-site quoting.",
       "allLocationsInUse": "Every active location for this client already has a group on this quote.",
       "emptyGroup": "No items yet for this location."
+    },
+    "image": {
+      "afterSave": "The current product image is used after saving.",
+      "none": "No image",
+      "useProduct": "Use current product image"
     }
   },
   "quoteRecipients": {
