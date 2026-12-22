@@ -310,7 +310,7 @@
           "whereSet": "MSP-instellingen → Taal"
         },
         "systemDefault": {
-          "source": "Systeemstandaard (engels)",
+          "source": "Systeemstandaard (Engels)",
           "appliesTo": "Terugval",
           "whereSet": "Systeemgedefinieerd"
         }

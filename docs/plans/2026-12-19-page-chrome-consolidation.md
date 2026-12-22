@@ -279,6 +279,10 @@ title-case tab name until part 2.
 
 ### Languages after review
 
+On 2026-12-22 the operator extended the same nine namespaces to every
+translation. Eight languages received case changes. German stays unchanged
+and has a separate review list below.
+
 The original `--locales` count compared each translation to the English at
 `fa064f5b9c` across the whole tree. It included proper names, quoted references
 and German nouns. The next two columns use the reviewed rules on the nine
@@ -289,16 +293,16 @@ These still need review for names, saved values and local grammar.
 |---|---:|---:|---:|---|
 | English | — | 1,690 | 0 | 5,258 outside scope |
 | Afrikaans | 453 | 3 | 0 | 325 outside scope. Preserve the capital after an initial ’n. |
-| Dutch | 711 | 52 | 0 | 589 outside scope. Check geographical adjectives. |
+| Dutch | 711 | 51 | 0 | 589 outside scope. Check geographical adjectives. |
 | French | 744 | 59 | 0 | 591 outside scope. Preserve spaced guillemets and place names. |
 | Italian | 774 | 46 | 0 | 676 outside scope. Check abbreviations and keys. |
-| Polish | 730 | 51 | 0 | 743 outside scope. Preserve polite forms of address. |
+| Polish | 730 | 48 | 0 | 743 outside scope. Preserve polite forms of address. |
 | Portuguese | 1,186 | 209 | 0 | 975 outside scope. Check plan names and product references. |
 | Spanish | 753 | 56 | 0 | 627 outside scope. Check named actions and keys. |
 | Swedish | 605 | 6 | 0 | 476 outside scope. Keep label starts inside ”quotes”. |
 | German | 3,655 | 11 for review | 11 for review | Manual review only. The English heuristic counts nouns. |
 
-The 482 translated edits and 1,690 English edits change case only. Two English
+The 478 translated edits and 1,690 English edits change case only. Two English
 values from the first pass were restored for the import column and the matching
 contact role examples. The reviewed counts exclude exceptions, including the
 following texts left for a person.

@@ -179,7 +179,7 @@
     "es": ["Brasil", "California", "Cco", "Mayús"],
     "fr": ["Brésil", "Californie", "Cci", "Enterprise", "Maj", "États-Unis"],
     "it": ["Brasile", "California", "Ccn", "Maiusc", "Mln"],
-    "nl": ["Australische", "Braziliaanse", "Brazilië", "Britse", "Californië", "Canadese", "Duitse", "Franse", "Indiase", "Italiaanse", "Japanse", "Nederlandse", "Spaanse", "Zwitserse"],
+    "nl": ["Afrikaans", "Australische", "Braziliaanse", "Brazilië", "Britse", "Californië", "Canadese", "Duits", "Duitse", "Engels", "Frans", "Franse", "Indiase", "Italiaans", "Italiaanse", "Japanse", "Nederlands", "Nederlandse", "Pools", "Portugees", "Spaans", "Spaanse", "Zweeds", "Zwitserse"],
     "pl": ["Brazylia", "Ciebie", "Cię", "Dw", "Kalifornii", "Kanbana", "Twoja", "Twoje", "Twojego", "Twojej", "Twoją", "Ty", "Udw"],
     "pt": ["Brasil", "Califórnia", "Cco"],
     "sv": ["Brasilien", "Kalifornien", "Skift"]
@@ -540,6 +540,9 @@
       },
       "msp/clients": {
         "clientBillingProfiles.addPlaceholder": ["Północ"],
+        "clientsList.selectClient": ["Klient"],
+        "clientTaxRates.selectChange": ["Nowa"],
+        "clientTaxRates.selectNewDefaultRate": ["Nowa"],
         "clientDetails.checklists.description": ["Ustawienia"],
         "clients.locations.form.locationNameHelper": ["Magazyn"],
         "taxSettingsForm.taxSourceHelp": ["Rozliczenia", "Ustawienia"],

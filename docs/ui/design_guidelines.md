@@ -261,11 +261,12 @@ again with a capital: `Create + View ticket`, `Click "Add status" to start`.
 Follow each language’s spelling rules. Keep product names, acronyms, keys and
 tenant-entered names intact in every language. For example, use "Guardar cambios"
 in Spanish. Use lower case for months, weekdays and language names within labels
-in Spanish, French, Italian, Portuguese, Dutch, Swedish and Polish. Afrikaans and
-German capitalise them. In Afrikaans the first word after an initial ’n takes a
-capital. German also capitalises nouns and nominalised verbs, as in "Neues Ticket"
-and "Ohne Speichern verlassen". Other verbs take lower case within the label,
-as in "Änderungen speichern".
+in Spanish, French, Italian, Portuguese, Swedish and Polish. Dutch uses lower case
+for months and weekdays but capitalises language names, as in "Systeemstandaard
+(Engels)". Afrikaans and German capitalise all three. In Afrikaans the first
+word after an initial ’n takes a capital. German also capitalises nouns and
+nominalised verbs, as in "Neues Ticket" and "Ohne Speichern verlassen". Other
+verbs take lower case within the label, as in "Änderungen speichern".
 
 `tools/i18n/sentence-case.cjs --check` checks each language except German, which
 needs human review. Shared names and language-specific exceptions live in

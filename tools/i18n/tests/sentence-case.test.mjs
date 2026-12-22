@@ -243,7 +243,7 @@ test('uses the spelling rules and the names of the selected language', () => {
     ['es', 'Guardar Cambios en Microsoft Teams', 'Guardar cambios en Microsoft Teams'],
     ['fr', 'Choisir « Créer Un Ticket » aux États-Unis', 'Choisir « Créer un ticket » aux États-Unis'],
     ['it', 'Lingua Italiano', 'Lingua italiano'],
-    ['nl', 'Systeemstandaard (Engels)', 'Systeemstandaard (engels)'],
+    ['nl', 'Kies Taal (Nederlands)', 'Kies taal (Nederlands)'],
     ['pl', 'Wybierz Język', 'Wybierz język'],
     ['pt', 'Gerenciar Usuários no Brasil', 'Gerenciar usuários no Brasil'],
     ['sv', 'Välj ”Skapa Ärende” i April', 'Välj ”Skapa ärende” i april'],
@@ -252,6 +252,19 @@ test('uses the spelling rules and the names of the selected language', () => {
     assert.equal(findTitleCaseValues(locale, compileNames(names, language))[0]?.rewrite, expected, language);
   }
   assert.throws(() => compileNames(names, 'de'), /Unsupported/);
+});
+
+test('preserves Dutch language names and Polish references to named options', () => {
+  const names = require('../sentence-case-names.json');
+  const nl = { common: new Map([['source', 'Systeemstandaard (Engels)']]) };
+  assert.deepEqual(findTitleCaseValues(nl, compileNames(names, 'nl')), []);
+  const pl = { 'msp/clients': new Map([
+    ['clientTaxRates.selectChange', 'Wybierz opcję Nowa stawka domyślna'],
+    ['clientTaxRates.selectNewDefaultRate', 'Wybierz opcję Nowa stawka domyślna'],
+    ['clientsList.selectClient', 'Wybierz opcję Klient'],
+    ['other', 'Wybierz Klient'],
+  ]) };
+  assert.deepEqual(findTitleCaseValues(pl, compileNames(names, 'pl')).map(({ rewrite }) => rewrite), ['Wybierz klient']);
 });
 
 test('keeps separate ceilings, limits writes to one language and never scans German', (t) => {
