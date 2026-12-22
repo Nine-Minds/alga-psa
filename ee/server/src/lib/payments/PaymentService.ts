@@ -1605,11 +1605,16 @@ export class PaymentService {
       .orderBy('created_at', 'desc')
       .first();
 
-    if (!link) {
+    if (!link || STRIPE_CHECKOUT_CREATION_STATES.includes(link.status)) {
       return null;
     }
 
-    return this.provider.getPaymentLinkStatus(link.external_link_id);
+    const details = await this.provider.getPaymentLinkStatus(link.external_link_id);
+    if (!details) return null;
+
+    // Checkout evidence includes a payable URL. Only the verified link paths may return it.
+    const { checkout, ...status } = details;
+    return status;
   }
 
   /**

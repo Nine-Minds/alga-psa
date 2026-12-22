@@ -1671,6 +1671,9 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
 
       expect(await service.getOrCreatePaymentLink(invoiceId)).toBeNull();
       expect(await service.getActivePaymentLink(invoiceId)).toBeNull();
+      const paymentStatus = await service.getInvoicePaymentStatus(invoiceId);
+      expect(paymentStatus).toMatchObject({ status: 'pending', paymentId: sessionId });
+      expect(paymentStatus).not.toHaveProperty('checkout');
       const active = await links().first();
       expect(active).toMatchObject({ external_link_id: sessionId, status: 'active', amount: 45_000 });
       const net = openCheckout(tenant, invoiceId, sessionId, 45_000, url);
@@ -1691,6 +1694,7 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
         expect(await links().first()).toMatchObject({ link_id: active.link_id, status: 'active' });
       }
       directPayment.linkStatus.mockResolvedValue(net);
+      expect(await service.getInvoicePaymentStatus(invoiceId)).not.toHaveProperty('checkout');
       expect(await service.getActivePaymentLink(invoiceId)).toMatchObject({ link_id: active.link_id, url });
       expect(await service.getOrCreatePaymentLink(invoiceId)).toMatchObject({ paymentLinkId: active.link_id, url });
       expect(await links()).toHaveLength(1);
@@ -2187,6 +2191,8 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
       const { tenant, invoiceId, autopay, service, attemptId } = await recoveredCheckoutFixture();
       const claim = await seedCheckout(tenant, invoiceId, status);
       featureFlags.setOverride(ALGAPAY_FEATURE_FLAG, false);
+      expect(await service.getInvoicePaymentStatus(invoiceId)).toBeNull();
+      expect(directPayment.linkStatus).not.toHaveBeenCalled();
       expect(await service.getOrCreatePaymentLink(invoiceId)).toBeNull();
       await expect(autopay.executeAttempt(attemptId)).rejects.toThrow(/Checkout/);
       expect(directPayment.reserveLink).not.toHaveBeenCalled();
