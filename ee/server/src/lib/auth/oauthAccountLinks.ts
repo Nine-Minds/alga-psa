@@ -151,6 +151,14 @@ async function withProviderAccountLock<T>(
 ): Promise<T> {
   const run = async (trx: KnexLike): Promise<T> => {
     if (typeof (trx as any).raw === 'function') {
+      // Acquire advisory locks in a fixed hierarchy (user slot -> provider account)
+      // so concurrent upgrades/first-time links for the same user cannot race or deadlock.
+      const userSlotLockKey = `${input.tenant}:${input.provider}:${input.userId.trim().toLowerCase()}`;
+      await (trx as any).raw(
+        'select pg_advisory_xact_lock(hashtext(?), hashtext(?))',
+        ['oauth_account_link_user', userSlotLockKey]
+      );
+
       const normalizedAccountId = normalizeProviderAccountIdForLookup(
         input.provider,
         input.providerAccountId,
@@ -205,7 +213,8 @@ export async function upsertOAuthAccountLink(
         });
     };
 
-    await withProviderAccountLock(knex, input, writeLink, !connection);
+    const shouldStartTransaction = !connection || !(connection as any).isTransaction;
+    await withProviderAccountLock(knex, input, writeLink, shouldStartTransaction);
   } catch (error: any) {
     if (error?.code === '23505') {
       logger.warn('[oauthAccountLinks] conflict while linking account', {

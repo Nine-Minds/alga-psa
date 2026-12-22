@@ -2512,4 +2512,312 @@ describe('Entra portal policy, Microsoft sign-in validation, and conflict isolat
       .first();
     expect(unmappedRowAfterMissingOid?.provider_account_id).toBe(unmappedUserId.toUpperCase());
   }, 60_000);
+
+  it('T014/legacy-placeholder-repair: upgrades legacy placeholders via built-in provisioning and serializes concurrent placeholder/first-time upgrades in Postgres', async () => {
+    const fixture = await seedTenantFixture();
+    const { tenantId } = fixture;
+
+    // 1. Built-in provisioning upgrades a legacy placeholder row in place while preserving reverse & genuine forward conflict guards.
+    const provClientId = await seedClient(tenantId, 'Provisioning Placeholder Client');
+    const provEntraTid = randomUUID();
+    const provManagedTenantId = await seedManagedDirectory(
+      tenantId,
+      provEntraTid,
+      'Provisioning Placeholder Dir'
+    );
+    const provMappingId = await seedMapping({
+      tenantId,
+      managedTenantId: provManagedTenantId,
+      clientId: provClientId,
+      partitionCriteria: { version: 1, emailDomains: ['prov-legacy.test'] },
+      provisioningMode: 'built_in',
+      entitlementGroupId: 'grp-prov-legacy',
+      defaultRoleName: 'User',
+    });
+
+    const provContactId = randomUUID();
+    const provUserId = randomUUID();
+    const provEmail = 'placeholder-prov@prov-legacy.test';
+    const provPlaceholder = `  ${provUserId.toUpperCase()}  `;
+    await db('contacts').insert({
+      tenant: tenantId,
+      contact_name_id: provContactId,
+      client_id: provClientId,
+      full_name: 'Placeholder Prov Contact',
+      email: provEmail,
+      is_inactive: false,
+    });
+    await db('users').insert({
+      tenant: tenantId,
+      user_id: provUserId,
+      username: provEmail,
+      email: provEmail,
+      hashed_password: 'hashed-password',
+      first_name: 'Placeholder',
+      last_name: 'Prov',
+      user_type: 'client',
+      contact_id: provContactId,
+      is_inactive: false,
+    });
+    await db('user_auth_accounts').insert({
+      tenant: tenantId,
+      user_id: provUserId,
+      provider: 'microsoft',
+      provider_account_id: provPlaceholder,
+      provider_email: provEmail,
+      metadata: JSON.stringify({ legacyMarker: 'built-in-preserved' }),
+    });
+
+    // Seed another user owning a separate OID to verify reverse conflict stays blocked even when target holds a legacy placeholder.
+    const otherUserId = randomUUID();
+    const takenOid = randomUUID();
+    await db('users').insert({
+      tenant: tenantId,
+      user_id: otherUserId,
+      username: 'other-owner@prov-legacy.test',
+      email: 'other-owner@prov-legacy.test',
+      hashed_password: 'hashed-password',
+      first_name: 'Other',
+      last_name: 'Owner',
+      user_type: 'client',
+      is_inactive: false,
+    });
+    await db('user_auth_accounts').insert({
+      tenant: tenantId,
+      user_id: otherUserId,
+      provider: 'microsoft',
+      provider_account_id: takenOid,
+      provider_email: 'other-owner@prov-legacy.test',
+      metadata: JSON.stringify({ source: 'seed' }),
+    });
+
+    const provContext = {
+      tenantId,
+      clientId: provClientId,
+      managedTenantId: provManagedTenantId,
+      mappingId: provMappingId,
+      contactNameId: provContactId,
+      defaultRoleName: 'User',
+    };
+
+    const reverseConflictResult = await handleEligibleClientPortalProvisioning(provContext, {
+      entraTenantId: provEntraTid,
+      entraObjectId: takenOid,
+      userPrincipalName: provEmail,
+      email: provEmail,
+      displayName: 'Placeholder Prov',
+      givenName: 'Placeholder',
+      surname: 'Prov',
+      accountEnabled: true,
+      jobTitle: null,
+      mobilePhone: null,
+      businessPhones: [],
+      raw: {},
+      clientPortalEntitlement: {
+        groupId: 'grp-prov-legacy',
+        membershipMode: 'transitive',
+        isMember: true,
+      },
+    });
+    expect(reverseConflictResult).toEqual({
+      outcome: 'skipped_conflict',
+      reason: 'oauth_link_conflict',
+    });
+    const rowAfterReverseConflict = await db('user_auth_accounts')
+      .where({ tenant: tenantId, user_id: provUserId, provider: 'microsoft' })
+      .first();
+    expect(rowAfterReverseConflict?.provider_account_id).toBe(provPlaceholder);
+
+    const realProvOid = randomUUID();
+    const upgradeResult = await handleEligibleClientPortalProvisioning(provContext, {
+      entraTenantId: provEntraTid,
+      entraObjectId: realProvOid,
+      userPrincipalName: provEmail,
+      email: provEmail,
+      displayName: 'Placeholder Prov',
+      givenName: 'Placeholder',
+      surname: 'Prov',
+      accountEnabled: true,
+      jobTitle: null,
+      mobilePhone: null,
+      businessPhones: [],
+      raw: {},
+      clientPortalEntitlement: {
+        groupId: 'grp-prov-legacy',
+        membershipMode: 'transitive',
+        isMember: true,
+      },
+    });
+    expect(upgradeResult).toEqual({ outcome: 'provisioned' });
+    const rowAfterUpgrade = await db('user_auth_accounts')
+      .where({ tenant: tenantId, user_id: provUserId, provider: 'microsoft' })
+      .first();
+    expect(rowAfterUpgrade?.provider_account_id).toBe(realProvOid);
+    expect(rowAfterUpgrade?.metadata).toMatchObject({
+      legacyMarker: 'built-in-preserved',
+      source: 'entra_sync',
+      clientId: provClientId,
+      mappingId: provMappingId,
+    });
+
+    // Once upgraded to a real OID, a genuinely different OID must still be rejected as oauth_link_conflict.
+    const genuineDifferentOid = randomUUID();
+    const forwardConflictResult = await handleEligibleClientPortalProvisioning(provContext, {
+      entraTenantId: provEntraTid,
+      entraObjectId: genuineDifferentOid,
+      userPrincipalName: provEmail,
+      email: provEmail,
+      displayName: 'Placeholder Prov',
+      givenName: 'Placeholder',
+      surname: 'Prov',
+      accountEnabled: true,
+      jobTitle: null,
+      mobilePhone: null,
+      businessPhones: [],
+      raw: {},
+      clientPortalEntitlement: {
+        groupId: 'grp-prov-legacy',
+        membershipMode: 'transitive',
+        isMember: true,
+      },
+    });
+    expect(forwardConflictResult).toEqual({
+      outcome: 'skipped_conflict',
+      reason: 'oauth_link_conflict',
+    });
+    const rowAfterForwardConflict = await db('user_auth_accounts')
+      .where({ tenant: tenantId, user_id: provUserId, provider: 'microsoft' })
+      .first();
+    expect(rowAfterForwardConflict?.provider_account_id).toBe(realProvOid);
+
+    // 2. Concurrent placeholder upgrades targeting two different real OIDs for the same user:
+    //    exactly one succeeds, the other rejects with OAuthAccountLinkConflictError, and the winner is preserved.
+    const raceUserId = randomUUID();
+    const raceEmail = 'race-placeholder@s9-msp.test';
+    await db('users').insert({
+      tenant: tenantId,
+      user_id: raceUserId,
+      username: raceEmail,
+      email: raceEmail,
+      hashed_password: 'hashed-password',
+      first_name: 'Race',
+      last_name: 'Placeholder',
+      user_type: 'client',
+      is_inactive: false,
+    });
+    await db('user_auth_accounts').insert({
+      tenant: tenantId,
+      user_id: raceUserId,
+      provider: 'microsoft',
+      provider_account_id: raceUserId,
+      provider_email: raceEmail,
+      metadata: JSON.stringify({ legacyMarker: 'race-preserved' }),
+    });
+
+    const raceOidA = randomUUID();
+    const raceOidB = randomUUID();
+    const placeholderRaceResults = await Promise.allSettled([
+      upsertOAuthAccountLink(
+        {
+          tenant: tenantId,
+          userId: raceUserId,
+          provider: 'microsoft',
+          providerAccountId: raceOidA,
+          providerEmail: raceEmail,
+          metadata: { raceWinner: 'A' },
+        },
+        db
+      ),
+      upsertOAuthAccountLink(
+        {
+          tenant: tenantId,
+          userId: raceUserId,
+          provider: 'microsoft',
+          providerAccountId: raceOidB,
+          providerEmail: raceEmail,
+          metadata: { raceWinner: 'B' },
+        },
+        db
+      ),
+    ]);
+
+    const fulfilledPlaceholder = placeholderRaceResults.filter(
+      (r): r is PromiseFulfilledResult<void> => r.status === 'fulfilled'
+    );
+    const rejectedPlaceholder = placeholderRaceResults.filter(
+      (r): r is PromiseRejectedResult => r.status === 'rejected'
+    );
+    expect(fulfilledPlaceholder).toHaveLength(1);
+    expect(rejectedPlaceholder).toHaveLength(1);
+    expect(rejectedPlaceholder[0].reason).toBeInstanceOf(OAuthAccountLinkConflictError);
+
+    const winnerIsA = placeholderRaceResults[0].status === 'fulfilled';
+    const expectedWinningOid = winnerIsA ? raceOidA : raceOidB;
+    const expectedWinningTag = winnerIsA ? 'A' : 'B';
+
+    const raceRowAfter = await db('user_auth_accounts')
+      .where({ tenant: tenantId, user_id: raceUserId, provider: 'microsoft' })
+      .first();
+    expect(raceRowAfter?.provider_account_id).toBe(expectedWinningOid);
+    expect(raceRowAfter?.metadata).toMatchObject({
+      legacyMarker: 'race-preserved',
+      raceWinner: expectedWinningTag,
+    });
+
+    // 3. Concurrent first-time Microsoft links (no existing row) for the same user targeting two different OIDs:
+    //    exactly one succeeds, the other rejects with OAuthAccountLinkConflictError, and the winner is preserved.
+    const firstRaceUserId = randomUUID();
+    const firstRaceEmail = 'race-first-time@s9-msp.test';
+    await db('users').insert({
+      tenant: tenantId,
+      user_id: firstRaceUserId,
+      username: firstRaceEmail,
+      email: firstRaceEmail,
+      hashed_password: 'hashed-password',
+      first_name: 'Race',
+      last_name: 'FirstTime',
+      user_type: 'client',
+      is_inactive: false,
+    });
+
+    const firstOidA = randomUUID();
+    const firstOidB = randomUUID();
+    const firstRaceResults = await Promise.allSettled([
+      upsertOAuthAccountLink({
+        tenant: tenantId,
+        userId: firstRaceUserId,
+        provider: 'microsoft',
+        providerAccountId: firstOidA,
+        providerEmail: firstRaceEmail,
+        metadata: { firstWinner: 'A' },
+      }),
+      upsertOAuthAccountLink({
+        tenant: tenantId,
+        userId: firstRaceUserId,
+        provider: 'microsoft',
+        providerAccountId: firstOidB,
+        providerEmail: firstRaceEmail,
+        metadata: { firstWinner: 'B' },
+      }),
+    ]);
+
+    const fulfilledFirst = firstRaceResults.filter(
+      (r): r is PromiseFulfilledResult<void> => r.status === 'fulfilled'
+    );
+    const rejectedFirst = firstRaceResults.filter(
+      (r): r is PromiseRejectedResult => r.status === 'rejected'
+    );
+    expect(fulfilledFirst).toHaveLength(1);
+    expect(rejectedFirst).toHaveLength(1);
+    expect(rejectedFirst[0].reason).toBeInstanceOf(OAuthAccountLinkConflictError);
+
+    const firstWinnerIsA = firstRaceResults[0].status === 'fulfilled';
+    const firstRaceRowAfter = await db('user_auth_accounts')
+      .where({ tenant: tenantId, user_id: firstRaceUserId, provider: 'microsoft' })
+      .first();
+    expect(firstRaceRowAfter?.provider_account_id).toBe(firstWinnerIsA ? firstOidA : firstOidB);
+    expect(firstRaceRowAfter?.metadata).toMatchObject({
+      firstWinner: firstWinnerIsA ? 'A' : 'B',
+    });
+  }, 60_000);
 });

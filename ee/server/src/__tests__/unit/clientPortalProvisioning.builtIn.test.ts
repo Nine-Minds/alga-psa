@@ -901,4 +901,64 @@ describe('clientPortalProvisioning built-in mutations', () => {
     expect(harness.inserts).toEqual([]);
     expect(upsertOAuthAccountLinkMock).not.toHaveBeenCalled();
   });
+
+  it('S9/legacy-placeholder: upgrades an existing portal user holding a legacy Microsoft user_id placeholder in place', async () => {
+    const harness = setupKnexHarness({
+      existingContactUsers: [{ user_id: 'portal-user-legacy', email: 'legacy@example.com' }],
+      emailMatches: [],
+      existingUserMicrosoftAccountId: '  PORTAL-USER-LEGACY  ',
+    });
+
+    const { handleEligibleClientPortalProvisioning } = await import('@ee/lib/integrations/entra/sync/clientPortalProvisioning');
+    const result = await handleEligibleClientPortalProvisioning(
+      {
+        tenantId: 'tenant-s9',
+        clientId: 'client-alpha',
+        managedTenantId: 'managed-shared',
+        mappingId: 'mapping-alpha',
+        contactNameId: 'contact-alpha',
+        defaultRoleName: 'User',
+      },
+      buildUser({ entraObjectId: 'entra-oid-real-upgrade', email: 'legacy@example.com' })
+    );
+
+    expect(result).toEqual({ outcome: 'provisioned' });
+    expect(harness.updates).toHaveLength(1);
+    expect(upsertOAuthAccountLinkMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        tenant: 'tenant-s9',
+        userId: 'portal-user-legacy',
+        provider: 'microsoft',
+        providerAccountId: 'entra-oid-real-upgrade',
+      }),
+      expect.any(Function)
+    );
+  });
+
+  it('S9/legacy-placeholder: still rejects reverse oauth_link_conflict when a placeholder-holding user targets an entraObjectId owned by another user', async () => {
+    const harness = setupKnexHarness({
+      existingContactUsers: [{ user_id: 'portal-user-legacy', email: 'legacy@example.com' }],
+      emailMatches: [],
+      existingUserMicrosoftAccountId: '  PORTAL-USER-LEGACY  ',
+      existingMicrosoftLinkUserId: 'other-user-owning-oid',
+    });
+
+    const { handleEligibleClientPortalProvisioning } = await import('@ee/lib/integrations/entra/sync/clientPortalProvisioning');
+    const result = await handleEligibleClientPortalProvisioning(
+      {
+        tenantId: 'tenant-s9',
+        clientId: 'client-alpha',
+        managedTenantId: 'managed-shared',
+        mappingId: 'mapping-alpha',
+        contactNameId: 'contact-alpha',
+        defaultRoleName: 'User',
+      },
+      buildUser({ entraObjectId: 'entra-oid-owned-by-other', email: 'legacy@example.com' })
+    );
+
+    expect(result).toEqual({ outcome: 'skipped_conflict', reason: 'oauth_link_conflict' });
+    expect(harness.updates).toEqual([]);
+    expect(harness.inserts).toEqual([]);
+    expect(upsertOAuthAccountLinkMock).not.toHaveBeenCalled();
+  });
 });

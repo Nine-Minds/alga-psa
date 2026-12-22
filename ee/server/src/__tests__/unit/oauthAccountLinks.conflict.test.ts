@@ -427,4 +427,61 @@ describe('upsertOAuthAccountLink conflict detection', () => {
     ).rejects.toBeInstanceOf(OAuthAccountLinkConflictError);
     expect(genuineDifferentHarness.insertMock).not.toHaveBeenCalled();
   });
+
+  it('S9/concurrency: acquires user-slot advisory lock before provider-account lock and opens a transaction for non-transactional connections while joining existing transactions', async () => {
+    const { upsertOAuthAccountLink } = await import('@ee/lib/auth/oauthAccountLinks');
+
+    // 1. Explicit non-transactional Knex pool (`isTransaction` unset): opens a transaction and acquires locks in strict order.
+    const poolHarness = buildKnexHarness(null, '  TARGET-USER  ');
+    await expect(
+      upsertOAuthAccountLink(
+        {
+          tenant: 'tenant-1',
+          userId: '  TARGET-USER  ',
+          provider: 'microsoft',
+          providerAccountId: 'OID-REAL-1',
+        },
+        poolHarness.knex
+      )
+    ).resolves.toBeUndefined();
+
+    expect(poolHarness.knex.transaction).toHaveBeenCalledTimes(1);
+    expect(poolHarness.rawMock.mock.calls).toEqual([
+      [
+        'select pg_advisory_xact_lock(hashtext(?), hashtext(?))',
+        ['oauth_account_link_user', 'tenant-1:microsoft:target-user'],
+      ],
+      [
+        'select pg_advisory_xact_lock(hashtext(?), hashtext(?))',
+        ['oauth_account_link', 'tenant-1:microsoft:oid-real-1'],
+      ],
+    ]);
+
+    // 2. Existing Knex transaction (`isTransaction = true`): joins directly without starting a nested transaction while preserving lock order.
+    const trxHarness = buildKnexHarness(null, 'target-user');
+    trxHarness.knex.isTransaction = true;
+    await expect(
+      upsertOAuthAccountLink(
+        {
+          tenant: 'tenant-1',
+          userId: 'target-user',
+          provider: 'microsoft',
+          providerAccountId: 'OID-REAL-2',
+        },
+        trxHarness.knex
+      )
+    ).resolves.toBeUndefined();
+
+    expect(trxHarness.knex.transaction).not.toHaveBeenCalled();
+    expect(trxHarness.rawMock.mock.calls).toEqual([
+      [
+        'select pg_advisory_xact_lock(hashtext(?), hashtext(?))',
+        ['oauth_account_link_user', 'tenant-1:microsoft:target-user'],
+      ],
+      [
+        'select pg_advisory_xact_lock(hashtext(?), hashtext(?))',
+        ['oauth_account_link', 'tenant-1:microsoft:oid-real-2'],
+      ],
+    ]);
+  });
 });

@@ -1,5 +1,6 @@
 import type { EntraSyncUser } from './types';
 import { randomBytes } from 'node:crypto';
+import { resolveEffectiveMicrosoftProviderAccountId } from '@alga-psa/auth/lib/sso/microsoftOAuthLinkIdentity';
 import { hashPassword } from '@alga-psa/core/encryption';
 import { createTenantKnex, runWithTenant } from '@/lib/db';
 import {
@@ -414,9 +415,10 @@ export async function handleEligibleClientPortalProvisioning(
             })
             .first(['provider_account_id']);
           const existingProviderAccountId = normalizeEntraId(
-            typeof existingUserMicrosoftLink?.provider_account_id === 'string'
-              ? existingUserMicrosoftLink.provider_account_id
-              : null
+            resolveEffectiveMicrosoftProviderAccountId(
+              existingUserMicrosoftLink?.provider_account_id,
+              userId
+            ) ?? null
           );
           const expectedObjectId = normalizeEntraId(user.entraObjectId);
           if (
