@@ -777,11 +777,12 @@ describeDb('AlgaPay adjustment quote (T006)', () => {
   });
 
   it.each((['posted refund ID', 'bridge first', 'refund-only first'] as const).flatMap(evidence => [
-    { evidence, failureCommand: false },
-    { evidence, failureCommand: true },
+    { evidence, failureIdentity: 'metadata' },
+    { evidence, failureIdentity: 'metadata and command' },
+    { evidence, failureIdentity: 'command' },
   ]))(
-    'rejects contradictory refund outcomes on both invoices ($evidence, failure command: $failureCommand)',
-    async ({ evidence, failureCommand }) => {
+    'rejects contradictory refund outcomes on both invoices ($evidence, failure command: $failureIdentity)',
+    async ({ evidence, failureIdentity }) => {
       const f = await fixture();
       const refund = await f.settle(3000, 'refund', f.ids);
       let bridgeCommandId: string | undefined;
@@ -821,18 +822,36 @@ describeDb('AlgaPay adjustment quote (T006)', () => {
       for (const isolated of [otherTenant, otherConnection]) {
         const isolatedReq = request('credit', 50000, 0, isolated.itemId);
         const isolatedBefore = success(await isolated.quote(isolatedReq));
-        await recordFailure(isolated);
+        const { failureId } = await recordFailure(isolated);
+        if (failureIdentity === 'command') {
+          await isolated.db.table('algapay_transaction_identities')
+            .where({ connection_id: isolated.ids.connectionId, transaction_id: failureId })
+            .update({ metadata: { payment_id: isolated.ids.remotePaymentId, status: 'failed' } });
+          await isolated.command(3000, 'succeeded', {
+            remote_transaction_id: failureId, remote_refund_id: refund.refundId,
+          });
+        }
         expect(success(await isolated.quote(isolatedReq))).toEqual(isolatedBefore);
         expect(success(await f.quote(req))).toEqual(before);
       }
       const { failureId, metadata } = await recordFailure(otherInvoice, refund.refundId.toUpperCase());
-      if (failureCommand) await otherInvoice.command(3000, 'succeeded', { remote_transaction_id: failureId });
+      if (failureIdentity === 'metadata and command') {
+        await otherInvoice.command(3000, 'succeeded', { remote_transaction_id: failureId });
+      }
       expect(success(await f.quote(req))).toEqual(before);
       expect(success(await otherInvoice.quote(failureReq))).toEqual(failureBefore);
 
       const failure = f.db.table('algapay_transaction_identities')
         .where({ connection_id: f.ids.connectionId, transaction_id: failureId });
-      await failure.clone().update({ metadata: { ...metadata, refund_id: ` ${refund.refundId}\t` } });
+      let failureCommandId: string | undefined;
+      if (failureIdentity === 'command') {
+        await failure.clone().update({ metadata: { payment_id: metadata.payment_id, status: metadata.status } });
+        failureCommandId = await otherInvoice.command(3000, 'succeeded', {
+          remote_transaction_id: ` ${failureId}\t`, remote_refund_id: ` ${refund.refundId}\t`,
+        });
+      } else {
+        await failure.clone().update({ metadata: { ...metadata, refund_id: ` ${refund.refundId}\t` } });
+      }
       for (const conflict of [await f.quote(req), await otherInvoice.quote(failureReq)]) {
         expect.soft(conflict).toMatchObject({ kind: 'unavailable', code: 'unresolved_evidence' });
         expect.soft(conflict).not.toHaveProperty('quote');
@@ -853,7 +872,23 @@ describeDb('AlgaPay adjustment quote (T006)', () => {
         await bridgeCommand.update({ payload });
       }
 
-      await failure.update({ metadata: { ...metadata, refund_id: randomUUID() } });
+      if (failureCommandId) {
+        const command = f.db.table('algapay_command_outbox')
+          .where({ connection_id: f.ids.connectionId, command_id: failureCommandId });
+        const { payload } = await command.clone().first();
+        for (const inconsistent of [
+          { amount: 6000 },
+          { payment_id: randomUUID() },
+          { original_transaction_id: randomUUID() },
+          { remote_transaction_id: randomUUID() },
+        ]) {
+          await command.clone().update({ payload: { ...payload, ...inconsistent } });
+          expect(success(await f.quote(req))).toEqual(before);
+        }
+        await command.update({ payload: { ...payload, remote_refund_id: refund.refundId.toUpperCase() } });
+      } else {
+        await failure.update({ metadata: { ...metadata, refund_id: randomUUID() } });
+      }
       expect(success(await f.quote(req))).toEqual(before);
       expect(success(await otherInvoice.quote(failureReq))).toEqual(failureBefore);
     },
