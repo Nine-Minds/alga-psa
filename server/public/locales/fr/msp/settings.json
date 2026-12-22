@@ -4111,6 +4111,7 @@
         "CHANGED": "La vérification a changé depuis que vous l’avez ouverte. Relisez-la, puis lancez l’importation.",
         "NOT_ACCEPTED": "Acceptez ce qui ne sera pas repris avant de lancer l’importation.",
         "NOT_FRESH": "Des enregistrements ont été créés dans cet espace de travail depuis la vérification. Ils sont indiqués ci-dessous.",
+        "ON_HOLD": "Rien n’a démarré, car cet espace de travail est en attente ou une autre importation complète n’y est pas terminée. Terminez d’abord cette importation, puis vérifiez à nouveau ce paquet.",
         "NOT_READY": "L’importation a avancé entre-temps. Son état actuel est indiqué ci-dessous.",
         "NOT_RECONCILED": "Des enregistrements importés ne correspondent plus au paquet ; l’importation ne peut donc pas être confirmée. Annulez les modifications apportées aux enregistrements importés, puis confirmez à nouveau.",
         "firstDifference": "Première différence : {{record}}.",

@@ -4111,6 +4111,7 @@
         "CHANGED": "Die oorsig het verander sedert u dit oopgemaak het. Lees dit weer en begin dan die invoer.",
         "NOT_ACCEPTED": "Aanvaar wat nie oorkom nie voordat u die invoer begin.",
         "NOT_FRESH": "Rekords is sedert die oorsig in hierdie werkruimte geskep. Hulle is hieronder gelys.",
+        "ON_HOLD": "Niks is begin nie, want hierdie werkruimte is opgeskort of ’n ander volledige invoer is nie klaar nie. Voltooi eers daardie invoer en gaan dan hierdie pakket weer na.",
         "NOT_READY": "Die invoer het intussen verder gegaan. Sy huidige toestand word hieronder gewys.",
         "NOT_RECONCILED": "Ingevoerde rekords stem nie meer met die pakket ooreen nie, dus kan die invoer nie bevestig word nie. Maak die veranderinge aan ingevoerde rekords ongedaan en bevestig weer.",
         "firstDifference": "Die eerste verskil: {{record}}.",

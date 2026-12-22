@@ -4111,6 +4111,7 @@
         "CHANGED": "A revisão mudou desde que você a abriu. Leia-a novamente e inicie a importação.",
         "NOT_ACCEPTED": "Aceite o que não será transferido antes de iniciar a importação.",
         "NOT_FRESH": "Registros foram criados neste espaço de trabalho desde a revisão. Eles estão listados abaixo.",
+        "ON_HOLD": "Nada foi iniciado, porque este espaço de trabalho está em espera ou outra importação completa não foi concluída. Conclua primeiro essa importação e depois verifique este pacote novamente.",
         "NOT_READY": "A importação avançou nesse meio-tempo. O estado atual é mostrado abaixo.",
         "NOT_RECONCILED": "Os registros importados não correspondem mais ao pacote, portanto a importação não pode ser confirmada. Desfaça as alterações feitas nos registros importados e confirme novamente.",
         "firstDifference": "A primeira diferença: {{record}}.",

@@ -642,6 +642,51 @@ describe('what a tenant admin cannot import, and who cannot', () => {
     expect(await rows('invoices', target.tenant)).toHaveLength(0);
   });
 
+  it('says that the tenant is on hold when a second reviewed package is started, and lets it be checked again', async () => {
+    const target = await freshTarget();
+    const first = await uploadPackage(target, bytes), second = await uploadPackage(target, bytes), queued = await uploadPackage(target, bytes);
+    const unread = await uploadPackage(target, bytes);
+    const stageOf = async (id: string) => (await tenantImportStages(db, target.tenant, [await jobOf(target, id)])).get(id);
+    const onHold = { started: null, held: false, review: { state: 'blocked', blockers: [{ code: 'TENANT_SUSPENDED' }], found: [] } };
+    expect([await stageOf(first), await stageOf(second), await stageOf(queued)]).toEqual(['review', 'review', 'review']);
+
+    // The hold begins between the start and the last check before the first write.
+    expect(await start(second)).toEqual({ ok: true });
+    const planned = vi.spyOn(MigrationPlanner.prototype, 'preflight').mockImplementationOnce(async () => {
+      await rows('tenants', target.tenant).update({ suspended_at: new Date(), suspended_reason: 'amp_tenant_import' });
+      return { state: 'ready', plan: [], preflightedAt: '', issues: [] };
+    });
+    try { await work(); } finally { planned.mockRestore(); }
+    expect([await stageOf(second), await getTenantImport(second)]).toEqual(['blocked', expect.objectContaining({ started: null, review: expect.objectContaining(onHold.review) })]);
+    expect(await recheckTenantImport(second)).toEqual({ ok: false, code: 'ON_HOLD' });
+    expect(await stageOf(second)).toBe('blocked');
+    await rows('tenants', target.tenant).update({ suspended_at: null, suspended_reason: null });
+    expect(await recheckTenantImport(second)).toEqual({ ok: true });
+    await work();
+    expect(await stageOf(second)).toBe('review');
+
+    // One is started and one is not even read when the hold begins; the other is started during it.
+    await rows('migration_jobs', target.tenant, { migration_job_id: unread }).update({ state: 'uploaded', entity_type: null });
+    expect(await start(first)).toEqual({ ok: true });
+    expect(await start(queued)).toEqual({ ok: true });
+    await work();
+    expect(await jobOf(target, unread)).toMatchObject({ state: 'failed', failure_code: 'preparation_abandoned' });
+    expect((await jobOf(target, first)).state).toBe('completed');
+    expect(await start(second)).toEqual({ ok: false, code: 'ON_HOLD' });
+    for (const id of [second, queued]) {
+      expect(await stageOf(id)).toBe('blocked');
+      expect(await getTenantImport(id)).toMatchObject(onHold);
+      expect(await rows('migration_identity_mappings', target.tenant, { migration_job_id: id })).toHaveLength(0);
+    }
+
+    // Checking again finds the restored work once the first import is confirmed.
+    expect(await recheckTenantImport(second)).toEqual({ ok: false, code: 'ON_HOLD' });
+    expect(await confirmTenantImport(first)).toEqual({ ok: true });
+    expect(await recheckTenantImport(second)).toEqual({ ok: true });
+    await work();
+    expect(await stageOf(second)).toBe('not_fresh');
+  });
+
   it('gives a restored ticket a free number when its own is taken, and keeps the folders of a record opened meanwhile', async () => {
     const target = await freshTarget();
     // One more ticket in the package holds the number that would be next.

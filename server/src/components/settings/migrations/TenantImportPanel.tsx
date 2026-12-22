@@ -73,6 +73,7 @@ const TenantImportPanel = ({ details, onStateChanged }: TenantImportPanelProps):
   const { review, report, canManage } = view;
   const count = (value: number) => formatMigrationCount(value, i18n.language);
   const when = (value: string | null | undefined) => formatMigrationTimestamp(value, i18n.language);
+  const onHold = review?.blockers.length === 1 && review.blockers[0].code === 'TENANT_SUSPENDED';
   const recheck = canManage && (
     <Button id="tenant-import-recheck-button" variant="outline" disabled={busy} onClick={() => void run(() => recheckTenantImport(migrationJobId))}>
       {t('importExport.tenantImport.actions.recheck', { defaultValue: 'Check again' })}
@@ -100,12 +101,17 @@ const TenantImportPanel = ({ details, onStateChanged }: TenantImportPanelProps):
 
       {stage === 'blocked' && review && (
         <>
-          <Section title={t('importExport.tenantImport.blocked.title', { defaultValue: 'This package cannot be imported' })}
-            text={t('importExport.tenantImport.blocked.description', { defaultValue: 'Nothing was imported and this workspace is unchanged.' })}>
-            <ul className="list-disc space-y-1 pl-5 text-sm">
-              {[...new Set(review.blockers.map(blocker => tenantImportBlockerMessage(blocker, t)))].map(message => <li key={message}>{message}</li>)}
-            </ul>
-          </Section>
+          {onHold ? (
+            // Nothing is wrong with the package: it waits for the tenant.
+            <Alert variant="warning"><AlertDescription>{tenantImportBlockerMessage(review.blockers[0], t)}</AlertDescription></Alert>
+          ) : (
+            <Section title={t('importExport.tenantImport.blocked.title', { defaultValue: 'This package cannot be imported' })}
+              text={t('importExport.tenantImport.blocked.description', { defaultValue: 'Nothing was imported and this workspace is unchanged.' })}>
+              <ul className="list-disc space-y-1 pl-5 text-sm">
+                {[...new Set(review.blockers.map(blocker => tenantImportBlockerMessage(blocker, t)))].map(message => <li key={message}>{message}</li>)}
+              </ul>
+            </Section>
+          )}
           {recheck}
         </>
       )}

@@ -93,6 +93,15 @@ describe('the screens of a full tenant import', () => {
     expect(said()).not.toMatch(/fail/i);
   });
 
+  it('says that the workspace is on hold without blaming the package, and offers to check again', async () => {
+    actions.recheckTenantImport.mockResolvedValue({ ok: false, code: 'ON_HOLD' });
+    await show('blocked', { review: review({ state: 'blocked', blockers: [{ code: 'TENANT_SUSPENDED' }] }) });
+    expect(said()).toContain(TENANT_IMPORT_BLOCKER_COPY.TENANT_SUSPENDED);
+    expect(said()).not.toContain('This package cannot be imported');
+    fireEvent.click(button('tenant-import-recheck-button')!);
+    await waitFor(() => expect(said()).toContain('Finish that import first, then check this package again.'));
+  });
+
   it('offers to resume an import that stopped', async () => {
     actions.resumeTenantImport.mockResolvedValue({ ok: false, code: 'NOT_READY' });
     await show('stopped', { review: review(), held: true, stop: { failed: { ticket_comments: 1200, tickets: 22 }, code: 'RECORDS_FAILED', blockers: [], detail: null, records: [

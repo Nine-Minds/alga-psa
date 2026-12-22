@@ -35,7 +35,7 @@ export function differenceOf({ entity, payload = {} }: ComparedRecord): TenantIm
 
 /** A refusal the screen states in the reader's language, by its code. */
 export class TenantImportRefusedError extends Error {
-  constructor(readonly code: 'PERMISSION_DENIED' | 'NOT_FOUND' | 'CHANGED' | 'NOT_ACCEPTED' | 'NOT_FRESH' | 'NOT_READY' | 'NOT_RECONCILED',
+  constructor(readonly code: 'PERMISSION_DENIED' | 'NOT_FOUND' | 'CHANGED' | 'NOT_ACCEPTED' | 'NOT_FRESH' | 'ON_HOLD' | 'NOT_READY' | 'NOT_RECONCILED',
     /** The first record that no longer matches the package. */
     readonly difference?: TenantImportDifference) {
     super(`TENANT_IMPORT_${code}`);
@@ -79,16 +79,49 @@ async function lockedJob(trx: Knex.Transaction, tenant: string, jobId: string): 
   return job;
 }
 
-async function refuseUsedTenant(knex: Knex, tenant: string, jobId: string, review: TenantImportReview): Promise<boolean> {
+/** Stores why this tenant cannot take the package now, as a new check would find it, and withdraws the start. */
+async function refuseUnusableTenant(knex: Knex, tenant: string, jobId: string, review: TenantImportReview): Promise<'ON_HOLD' | 'NOT_FRESH' | null> {
   const own = tenantDb(knex, tenant);
   const target = await own.table('tenants').first('suspended_at');
   const found = await findOwnWork(knex, tenant);
-  if (!target?.suspended_at && !found.length) return false;
-  await saveReport(knex, tenant, jobId, REVIEW_REPORT, target?.suspended_at
-    ? { ...review, state: 'blocked', blockers: [{ code: 'TENANT_SUSPENDED' }] } : { ...review, state: 'not_fresh', found });
+  const held = Boolean(target?.suspended_at);
+  if (!held && !found.length) return null;
+  await saveReport(knex, tenant, jobId, REVIEW_REPORT, held
+    ? { ...review, state: 'blocked', blockers: [{ code: 'TENANT_SUSPENDED' }], found: [] } : { ...review, state: 'not_fresh', found });
   await own.table('migration_jobs').where({ migration_job_id: jobId })
-    .update({ state: 'transfer_review', target_policies: '{}', error: null, updated_at: knex.fn.now() });
-  return true;
+    .update({ state: held ? 'blocked' : 'transfer_review', target_policies: '{}', error: null, updated_at: knex.fn.now() });
+  return held ? 'ON_HOLD' : 'NOT_FRESH';
+}
+
+/** Check the package against this tenant again; the caller schedules it. */
+export async function reopenTenantImportReview(knex: Knex, tenant: string, migrationJobId: string): Promise<void> {
+  await knex.transaction(async trx => {
+    await lockTenant(trx, tenant);
+    const job = await lockedJob(trx, tenant, migrationJobId);
+    // Only a review: an import that was started is resumed, never read again from the start.
+    if (migrationTargetPolicies(job) || !['transfer_review', 'blocked', 'failed'].includes(job.state)) throw new TenantImportRefusedError('NOT_READY');
+    const own = tenantDb(trx, tenant);
+    // A held tenant runs no preparation: the check would never finish.
+    if ((await own.table('tenants').first('suspended_at'))?.suspended_at) throw new TenantImportRefusedError('ON_HOLD');
+    await own.table('migration_jobs').where({ migration_job_id: migrationJobId })
+      .update({ state: 'uploaded', failure_code: null, error: null, updated_at: trx.fn.now() });
+  });
+}
+
+/** Preparations still waiting are skipped while the tenant is held, so each says so instead of appearing to run. */
+async function withdrawWaiting(trx: Knex.Transaction, tenant: string, heldFor: string): Promise<void> {
+  const own = tenantDb(trx, tenant);
+  const waiting = await own.table('migration_jobs').where({ state: 'uploaded' }).whereNull('records_import')
+    .whereNot({ migration_job_id: heldFor }).forUpdate().select('migration_job_id', 'source_type', 'entity_type', 'created_target');
+  for (const job of waiting) {
+    const review = isTenantImportJob(job) ? await loadReview(trx, tenant, job.migration_job_id) : null;
+    if (review) await saveReport(trx, tenant, job.migration_job_id, REVIEW_REPORT, { ...review, state: 'blocked', blockers: [{ code: 'TENANT_SUSPENDED' }], found: [] });
+    await own.table('migration_jobs').where({ migration_job_id: job.migration_job_id }).update({
+      ...(review ? { state: 'blocked', target_policies: '{}' }
+        : { state: 'failed', failure_code: 'preparation_abandoned', error: 'A full import put the tenant on hold before this was prepared', completed_at: trx.fn.now() }),
+      updated_at: trx.fn.now(),
+    });
+  }
 }
 
 /**
@@ -110,7 +143,8 @@ export async function admitTenantImport(knex: Knex, input: {
     if (job.state !== 'transfer_review' || review?.state !== 'ready' || review.fingerprint !== input.fingerprint
       || !job.package_sha256 || review.digest !== job.package_sha256) throw new TenantImportRefusedError('CHANGED');
     if (review.gaps.length && !input.acceptGaps) throw new TenantImportRefusedError('NOT_ACCEPTED');
-    if (await refuseUsedTenant(trx, tenant, migrationJobId, review)) return true;
+    const reason = await refuseUnusableTenant(trx, tenant, migrationJobId, review);
+    if (reason) return reason;
     const policies: TenantImportTargetPolicies = {
       existingTarget: true, deactivateImportedUsers: true, requireReauthForConnections: true, pauseDispatch: true,
       transfer: {
@@ -121,17 +155,17 @@ export async function admitTenantImport(knex: Knex, input: {
     await tenantDb(trx, tenant).table('migration_jobs').where({ migration_job_id: migrationJobId }).update({
       state: 'uploaded', owner_user_id: userId, target_policies: JSON.stringify(policies), error: null, failure_code: null, updated_at: trx.fn.now(),
     });
-    return false;
+    return null;
   });
   // The finding is stored, so the screen names what is in the way.
-  if (refused) throw new TenantImportRefusedError('NOT_FRESH');
+  if (refused) throw new TenantImportRefusedError(refused);
 }
 
 /**
  * The last check before the first write, under the tenant's lock. From here until the admin
  * confirms, the tenant is held: no email, scheduled job, API key or webhook runs for it.
  * All the apply needs is stored with the hold, so a held tenant can always be resumed.
- * Returns false when the tenant was put to use since the admin started the import.
+ * Returns false when the tenant was put to use or on hold since the admin started the import.
  */
 export async function beginTenantImport(knex: Knex, tenant: string, migrationJobId: string): Promise<boolean> {
   return knex.transaction(async trx => {
@@ -142,12 +176,13 @@ export async function beginTenantImport(knex: Knex, tenant: string, migrationJob
     if (!scope || !review || scope.target !== tenant || scope.digest !== job.package_sha256 || scope.packageId !== job.package_id) {
       throw new Error('This import was not admitted for this tenant and package');
     }
-    if (await refuseUsedTenant(trx, tenant, migrationJobId, review)) return false;
+    if (await refuseUnusableTenant(trx, tenant, migrationJobId, review)) return false;
     await saveReport(trx, tenant, migrationJobId, BASELINE_REPORT, { rows: await readBaselineRows(trx, tenant) });
     await configureTicketReferences(trx, tenant, migrationJobId, { reuse: true });
     // The clock now, not when this transaction began: a resume that waited for the lock must see a live import.
     await tenantDb(trx, tenant).table('migration_jobs').where({ migration_job_id: migrationJobId }).update({ updated_at: new Date() });
     await tenantDb(trx, tenant).table('tenants').update({ suspended_at: trx.fn.now(), suspended_reason: 'amp_tenant_import' });
+    await withdrawWaiting(trx, tenant, migrationJobId);
     return true;
   });
 }
@@ -183,7 +218,8 @@ export async function resumeTenantImport(knex: Knex, input: { tenant: string; us
     }
     // Stopped before anything was written, so the package is staged again.
     const unfinished = lost && ['needs_configuration', 'ready', 'blocked'].includes(job.state);
-    if (target?.suspended_at || !(unfinished || job.state === 'failed')) throw new TenantImportRefusedError('NOT_READY');
+    if (!(unfinished || job.state === 'failed')) throw new TenantImportRefusedError('NOT_READY');
+    if (target?.suspended_at) throw new TenantImportRefusedError('ON_HOLD');
     await next('uploaded');
     return 'prepare';
   });

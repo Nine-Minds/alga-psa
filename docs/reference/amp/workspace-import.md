@@ -409,7 +409,7 @@ confirmed, and again by the worker before it writes. The target is always the se
 | Checking | `uploaded` to `inspecting` | `migration_prepare` validates the package and compares it with the tenant. |
 | Ready to review | `transfer_review` | Nothing is staged. The review waits for the admin. |
 | Workspace in use | `transfer_review` | The tenant holds work of its own; the review names it. **Check again** repeats the check. |
-| Cannot be imported | `blocked` | The package is damaged or does not add up; the review says which part. |
+| Cannot be imported | `blocked` | The package is damaged or does not add up, or the tenant is on hold; the review says which. **Check again** repeats the check once the hold is over. |
 | Importing | `uploaded` to `applying` | Started. The tenant is held from the first write on. |
 | Stopped | `failed`, `cancelled`, `blocked`, or no progress for two minutes between staging and applying | **Resume** continues with the same package; nothing is imported twice. The tenant is held only once everything the apply needs is stored, so a held import can always be resumed. The screen says why it stopped, how many records of each type are not imported yet, and names the first five of each type with the reason; the worker's own error text is folded away for support (`tenantImportStop.ts`). |
 | Waiting for you to confirm | `completed` | Everything is restored and reconciled; the tenant is still held. |
@@ -476,7 +476,8 @@ never to another record of the package.
 or webhook runs for it, and only the admitted `migration_apply` passes the dispatch gates. Everyone signed
 in sees a banner. Records somebody makes meanwhile are kept and listed in the result; they do not prevent
 the confirmation. No other import can be started until this one is confirmed,
-including price books and CSV imports of clients or contacts.
+including price books and CSV imports of clients or contacts. Imports that were waiting to be prepared when
+the hold began are withdrawn: a reviewed package reads as on hold, and any other upload has to be made again.
 
 **Confirming** compares every record the package carried once more (counts, amounts, links, file hashes).
 A difference refuses the confirmation and names the first record that differs. Then the suspension is lifted, contract assignments that were active

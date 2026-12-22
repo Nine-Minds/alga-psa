@@ -4111,6 +4111,7 @@
         "CHANGED": "De controle is gewijzigd sinds u haar opende. Lees haar opnieuw en start daarna de import.",
         "NOT_ACCEPTED": "Accepteer wat niet meekomt voordat u de import start.",
         "NOT_FRESH": "Sinds de controle zijn in deze werkruimte records gemaakt. Ze staan hieronder.",
+        "ON_HOLD": "Er is niets gestart, omdat deze werkruimte in de wacht staat of een andere volledige import nog niet klaar is. Rond eerst die import af en controleer dit pakket daarna opnieuw.",
         "NOT_READY": "De import is intussen verder. De huidige status staat hieronder.",
         "NOT_RECONCILED": "Geïmporteerde records komen niet meer overeen met het pakket, dus de import kan niet worden bevestigd. Maak de wijzigingen aan geïmporteerde records ongedaan en bevestig opnieuw.",
         "firstDifference": "Het eerste verschil: {{record}}.",

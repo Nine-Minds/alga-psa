@@ -10,7 +10,8 @@ import { dispatchMigrationApply } from '@alga-psa/jobs/lib/migrations/applyDispa
 import { MIGRATION_PREPARE_JOB } from '@alga-psa/jobs/lib/migrations/migrationJobNames';
 import { loadReview } from '@alga-psa/jobs/lib/migrations/tenantImportReview';
 import {
-  TenantImportRefusedError, type TenantImportDifference, admitTenantImport, confirmTenantImport as confirmImport, resumeTenantImport as resumeImport,
+  TenantImportRefusedError, type TenantImportDifference, admitTenantImport, confirmTenantImport as confirmImport, reopenTenantImportReview,
+  resumeTenantImport as resumeImport,
 } from '@alga-psa/jobs/lib/migrations/tenantImportAdmission';
 import { loadImportStop } from '@alga-psa/jobs/lib/migrations/tenantImportStop';
 import { tenantImportStages } from './tenantImportStage';
@@ -127,14 +128,7 @@ export async function recheckTenantImport(migrationJobId: string): Promise<Tenan
   return attempt(async () => {
     const { tenant, userId } = await session('manage');
     const { knex } = await createTenantKnex(tenant);
-    const own = tenantDb(knex, tenant);
-    const job = await own.table('migration_jobs').where({ migration_job_id: migrationJobId }).first();
-    if (!job || !isTenantImportJob(job)) throw new TenantImportRefusedError('NOT_FOUND');
-    // Only a review: an import that was started is resumed, never read again from the start.
-    const reset = migrationTargetPolicies(job) ? 0 : await own.table('migration_jobs')
-      .where({ migration_job_id: migrationJobId }).whereIn('state', ['transfer_review', 'blocked', 'failed'])
-      .update({ state: 'uploaded', failure_code: null, error: null, updated_at: knex.fn.now() });
-    if (!reset) throw new TenantImportRefusedError('NOT_READY');
+    await reopenTenantImportReview(knex, tenant, migrationJobId);
     await schedulePreparation(tenant, userId, migrationJobId);
   });
 }

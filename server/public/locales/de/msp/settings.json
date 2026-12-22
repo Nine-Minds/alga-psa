@@ -4111,6 +4111,7 @@
         "CHANGED": "Die Prüfung hat sich geändert, seit Sie sie geöffnet haben. Lesen Sie sie erneut und starten Sie dann den Import.",
         "NOT_ACCEPTED": "Akzeptieren Sie, was nicht übernommen wird, bevor Sie den Import starten.",
         "NOT_FRESH": "Seit der Prüfung wurden in diesem Arbeitsbereich Datensätze erstellt. Sie sind unten aufgeführt.",
+        "ON_HOLD": "Es wurde nichts gestartet, weil dieser Arbeitsbereich gesperrt ist oder ein anderer vollständiger Import noch nicht abgeschlossen ist. Schließen Sie zuerst diesen Import ab und prüfen Sie dann dieses Paket erneut.",
         "NOT_READY": "Der Import ist inzwischen weiter. Sein aktueller Stand steht unten.",
         "NOT_RECONCILED": "Importierte Datensätze stimmen nicht mehr mit dem Paket überein, daher kann der Import nicht bestätigt werden. Machen Sie die Änderungen an importierten Datensätzen rückgängig und bestätigen Sie erneut.",
         "firstDifference": "Die erste Abweichung: {{record}}.",

@@ -1757,6 +1757,7 @@ export const TENANT_IMPORT_ERROR_COPY: Record<TenantImportErrorCode, string> = {
   CHANGED: 'The review changed since you opened it. Read it again, then start the import.',
   NOT_ACCEPTED: 'Accept what will not come across before you start the import.',
   NOT_FRESH: 'Records were made in this workspace since the review. They are listed below.',
+  ON_HOLD: 'Nothing was started, because this workspace is on hold or another full import into it is not finished. Finish that import first, then check this package again.',
   NOT_READY: 'The import moved on in the meantime. Its current state is shown below.',
   NOT_RECONCILED: 'Imported records no longer match the package, so the import cannot be confirmed. Undo the changes made to imported records since the import, then confirm again.',
   FAILED: 'Something went wrong. Check the state shown below, then try again.',

@@ -4129,6 +4129,7 @@
         "CHANGED": "Przegląd zmienił się od czasu jego otwarcia. Przeczytaj go ponownie, a potem rozpocznij import.",
         "NOT_ACCEPTED": "Zanim rozpoczniesz import, zaakceptuj to, co nie zostanie przeniesione.",
         "NOT_FRESH": "Od czasu przeglądu w tym obszarze roboczym utworzono rekordy. Wymieniono je poniżej.",
+        "ON_HOLD": "Nic nie zostało rozpoczęte, ponieważ ten obszar roboczy jest wstrzymany lub inny pełny import nie został zakończony. Najpierw zakończ tamten import, a potem sprawdź ten pakiet ponownie.",
         "NOT_READY": "Import w międzyczasie postąpił. Jego bieżący stan widać poniżej.",
         "NOT_RECONCILED": "Zaimportowane rekordy nie są już zgodne z pakietem, więc importu nie można potwierdzić. Cofnij zmiany wprowadzone w zaimportowanych rekordach, a potem potwierdź ponownie.",
         "firstDifference": "Pierwsza różnica: {{record}}.",

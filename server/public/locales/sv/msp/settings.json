@@ -4111,6 +4111,7 @@
         "CHANGED": "Granskningen har ändrats sedan du öppnade den. Läs den igen och starta sedan importen.",
         "NOT_ACCEPTED": "Godta det som inte följer med innan du startar importen.",
         "NOT_FRESH": "Poster har skapats i den här arbetsytan sedan granskningen. De listas nedan.",
+        "ON_HOLD": "Inget startades, eftersom den här arbetsytan är spärrad eller en annan fullständig import inte är klar. Slutför den importen först och kontrollera sedan det här paketet igen.",
         "NOT_READY": "Importen har gått vidare under tiden. Dess aktuella läge visas nedan.",
         "NOT_RECONCILED": "Importerade poster stämmer inte längre med paketet, så importen kan inte bekräftas. Ångra ändringarna i importerade poster och bekräfta igen.",
         "firstDifference": "Den första skillnaden: {{record}}.",

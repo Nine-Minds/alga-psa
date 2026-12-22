@@ -4111,6 +4111,7 @@
         "CHANGED": "La verifica è cambiata da quando l’ha aperta. La rilegga, poi avvii l’importazione.",
         "NOT_ACCEPTED": "Accetti ciò che non verrà trasferito prima di avviare l’importazione.",
         "NOT_FRESH": "Dopo la verifica sono stati creati record in questo spazio di lavoro. Sono elencati di seguito.",
+        "ON_HOLD": "Non è stato avviato nulla, perché questo spazio di lavoro è in attesa oppure un’altra importazione completa non è terminata. Completi prima quell’importazione, poi verifichi di nuovo questo pacchetto.",
         "NOT_READY": "Nel frattempo l’importazione è andata avanti. Il suo stato attuale è mostrato di seguito.",
         "NOT_RECONCILED": "I record importati non corrispondono più al pacchetto, quindi l’importazione non può essere confermata. Annulli le modifiche apportate ai record importati, poi confermi di nuovo.",
         "firstDifference": "La prima differenza: {{record}}.",
