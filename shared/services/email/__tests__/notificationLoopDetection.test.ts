@@ -324,6 +324,78 @@ describe('detectOutboundNotificationLoop', () => {
   });
 });
 
+describe('detectOutboundNotificationLoop: notification addressed to a group or forwarding address', () => {
+  const TOKEN = 'group-recipient-token';
+  const OUTBOUND_FROM = 'hello@msp.test';
+  const SUBJECT = 'Ticket Updated: TK-300';
+  const STAMPED = { 'Auto-Submitted': 'auto-generated' };
+
+  const run = async (
+    { senderEmail = OUTBOUND_FROM, providerMailboxEmail = 'inbox@msp.test', ...email }:
+      Partial<EmailMessageDetails> & { senderEmail?: string; providerMailboxEmail?: string },
+  ) => {
+    const { detectOutboundNotificationLoop } = await import('../notificationLoopDetection');
+    return detectOutboundNotificationLoop({
+      tenantId: 'tenant-1',
+      emailData: buildEmailData({ from: { email: senderEmail }, to: [{ email: 'group@client.example' }], subject: SUBJECT, ...email }),
+      senderEmail,
+      providerMailboxEmail,
+      conversationToken: TOKEN,
+      now: new Date('2026-02-11T00:00:00.000Z'),
+    });
+  };
+
+  beforeEach(() => {
+    seededRows = [
+      {
+        id: 20,
+        tenant: 'tenant-1',
+        status: 'sent',
+        from_address: OUTBOUND_FROM,
+        to_addresses: ['group@client.example'],
+        entity_type: 'ticket',
+        entity_id: 'ticket-300',
+        subject: SUBJECT,
+        created_at: '2026-02-10T00:00:00.000Z',
+        reply_token_hash: replyTokenHash(TOKEN),
+      },
+    ];
+  });
+
+  it.each([
+    ['Auto-Submitted', { headers: STAMPED }, 'auto-submitted'],
+    ['an outbound From on another domain than the mailbox', { headers: STAMPED, providerMailboxEmail: 'support@example.com' }, 'auto-submitted'],
+    ['only X-Auto-Response-Suppress', { headers: { 'X-Auto-Response-Suppress': 'OOF, AutoReply' } }, 'x-auto-response-suppress'],
+    [
+      'X-Auto-Response-Suppress and Precedence: list',
+      { headers: { Precedence: 'list', 'X-Auto-Response-Suppress': 'OOF, AutoReply' } },
+      'x-auto-response-suppress',
+    ],
+  ])('suppresses with %s', async (_label, input, notificationStamp) => {
+    const result = await run(input);
+    expect(result).toMatchObject({ isLoop: true, tier: 'reply_token_ledger', matchedLogId: 20 });
+    expect(result.evidence).toMatchObject({
+      recipientMatchedLoggedSend: false,
+      recipientIndependentMatch: true,
+      notificationStamp,
+    });
+  });
+
+  it.each([
+    ['a "Re:" reply from the shared From address', { subject: `Re: ${SUBJECT}`, headers: {} }],
+    ['an unstamped message with the subject unchanged', { headers: {} }],
+    ['a group-delivered "Re:" reply', { subject: `Re: ${SUBJECT}`, headers: { Precedence: 'list' } }],
+    ['a group-delivered reply with the subject unchanged', { headers: { Precedence: 'list' } }],
+    ['Auto-Submitted: no', { headers: { 'Auto-Submitted': 'no' } }],
+    ['a stamped message with a different subject', { subject: `Automatic reply: ${SUBJECT}`, headers: STAMPED }],
+    ['a client auto-reply quoting the token', { senderEmail: 'client@client.example', headers: { 'Auto-Submitted': 'auto-replied' } }],
+  ])('does not suppress %s', async (_label, input) => {
+    const result = await run(input);
+    expect(result.isLoop).toBe(false);
+    expect(result.evidence).toMatchObject({ tokenHashMatched: true, recipientIndependentMatch: false });
+  });
+});
+
 describe('detectThreadHeaderSelfAutomatedLoop', () => {
   const ticketLog = (overrides: Partial<FakeLogRow> = {}): FakeLogRow => ({
     id: 10,

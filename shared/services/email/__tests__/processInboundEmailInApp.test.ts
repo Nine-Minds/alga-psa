@@ -1707,6 +1707,166 @@ describe('processInboundEmailInApp', () => {
     expect(createTicketFromEmailMock).toHaveBeenCalled();
   });
 
+  describe('our own notification returning through a group or forwarding address', () => {
+    const OUTBOUND_FROM = 'hello@msp.test';
+    const GROUP_ADDRESS = 'helpdesk-group@client.example';
+    const SUBJECT = 'New Comment on: TK-300';
+    const TOKEN = 'forwarded-echo-token';
+    const BANNER = '--- Please reply above this line ---';
+    const INLINE_IMAGE = [{ id: 'att-inline', name: 'logo.png', contentType: 'image/png', size: 512, contentId: 'logo', isInline: true }];
+    // Microsoft 365 outbound arrives without Auto-Submitted.
+    const MICROSOFT_OUTBOUND_HEADERS = { 'X-Auto-Response-Suppress': 'OOF, AutoReply' };
+
+    /** Same layout as sendEventEmail.ts applyReplyMarkers. `above` is what sits above our reply boundary. */
+    const notificationBody = (above: { text?: string; html?: string } = {}) => ({
+      text: `${above.text ?? ''}${BANNER}\n\nA new comment has been added to your ticket.\n\n[ALGA-REPLY-TOKEN ${TOKEN} ticketId=ticket-300]\nALGA-TICKET-ID:ticket-300`,
+      html:
+        `<html><body>${above.html ?? ''}`
+        + '<div data-alga-preheader="true" style="display:none;max-height:0;overflow:hidden;">A new comment has been added</div>'
+        + `<div data-alga-reply-token="${TOKEN}" data-alga-ticket-id="ticket-300" style="display:none;max-height:0;overflow:hidden;"></div>`
+        + '<div data-alga-reply-boundary="true" style="display:none;max-height:0;overflow:hidden;"></div>'
+        + `<p>A new comment has been added to your ticket.</p><p>${BANNER}</p></body></html>`,
+    });
+    const GATEWAY_WARNING = {
+      text: 'External Email Notice: This message came from outside your organization.\n\n',
+      html: '<p><strong>External Email Notice:</strong> This message came from outside your organization.</p>',
+    };
+
+    const run = async (overrides: Partial<EmailMessageDetails> = {}) => {
+      const { processInboundEmailInApp } = await import('../processInboundEmailInApp');
+      return processInboundEmailInApp(
+        {
+          tenantId: 'tenant-1',
+          providerId: 'provider-1',
+          emailData: buildEmailData({
+            id: 'forwarded-echo-1',
+            from: { email: OUTBOUND_FROM },
+            to: [{ email: GROUP_ADDRESS }],
+            subject: SUBJECT,
+            body: notificationBody(),
+            headers: LOOPED_NOTIFICATION_HEADERS,
+            ...overrides,
+          }),
+        },
+        { collectDiagnostics: true },
+      );
+    };
+
+    const expectNoTrace = (result: Awaited<ReturnType<typeof run>>) => {
+      expect(result).toMatchObject({ outcome: 'skipped', reason: 'notification_loop' });
+      expect(result.diagnostics?.notificationLoop).toMatchObject({
+        tier: 'reply_token_ledger',
+        evidence: { recipientMatchedLoggedSend: false, recipientIndependentMatch: true },
+      });
+      expect(findTicketByReplyTokenMock).not.toHaveBeenCalled();
+      // The comment writer is also what moves the ticket's response state.
+      expect(createCommentFromEmailMock).not.toHaveBeenCalled();
+      expect(createTicketFromEmailMock).not.toHaveBeenCalled();
+      expect(upsertTicketWatchListRecipientsMock).not.toHaveBeenCalled();
+      expect(processInboundEmailArtifactsBestEffortMock).not.toHaveBeenCalled();
+    };
+
+    beforeEach(() => {
+      parseEmailReplyBodyMock.mockImplementation(async (body: any) => parseEmailReply(body));
+      findTicketByReplyTokenMock.mockResolvedValue({ ticketId: 'ticket-300' });
+      reopenPolicyRows.ticket = { ticket_id: 'ticket-300', board_id: 'board-1', client_id: 'client-1', is_closed: false };
+      emailSendingLogsState.row = {
+        id: 9500,
+        from_address: OUTBOUND_FROM,
+        to_addresses: [GROUP_ADDRESS],
+        cc_addresses: null,
+        bcc_addresses: null,
+        entity_type: 'ticket',
+        entity_id: 'ticket-300',
+        subject: SUBJECT,
+        created_at: '2026-02-10T00:00:00.000Z',
+        reply_token_hash: replyTokenHash(TOKEN),
+      };
+    });
+
+    // The connected mailbox is support@example.com, so the outbound From is on another domain here.
+    it.each([
+      ['with an inline image', { attachments: INLINE_IMAGE }],
+      ['without attachments', {}],
+      ['sent through Microsoft 365, with an inline image', { attachments: INLINE_IMAGE, headers: MICROSOFT_OUTBOUND_HEADERS }],
+    ])('skips the notification %s', async (_label, overrides) => {
+      expectNoTrace(await run(overrides));
+    });
+
+    it('skips the notification when the outbound From shares the connected mailbox domain', async () => {
+      findEmailProviderMailboxAddressMock.mockResolvedValue('inbox@msp.test');
+      expectNoTrace(await run({ attachments: INLINE_IMAGE }));
+    });
+
+    // A mail gateway that prepends a warning leaves text above our reply boundary, so the
+    // token-only guard sees "reply content" even without attachments.
+    it.each([
+      ['resolves to a ticket', { ticketId: 'ticket-300' }],
+      ['does not resolve to a ticket', null],
+    ])('skips a gateway-stamped notification whose token %s', async (_label, tokenMatch) => {
+      findTicketByReplyTokenMock.mockResolvedValue(tokenMatch);
+      const body = notificationBody(GATEWAY_WARNING);
+      expect(parseEmailReply(body).sanitizedText).toContain('External Email Notice');
+      expectNoTrace(await run({ body }));
+    });
+
+    it.each([
+      ['directly', `Re: ${SUBJECT}`, {}],
+      ['through a group', `Re: ${SUBJECT}`, { precedence: 'list' }],
+      ['through a group with the subject unchanged', SUBJECT, { precedence: 'list' }],
+    ])('keeps a human reply from the shared From address delivered %s', async (_label, subject, headers) => {
+      findContactByEmailMock.mockResolvedValue({
+        user_id: 'internal-user-hello',
+        user_type: 'internal',
+        email: OUTBOUND_FROM,
+        name: 'Shared Support Mailbox',
+      });
+      const result = await run({
+        subject,
+        body: notificationBody({ text: 'I called them, please close it.\n\n', html: '<p>I called them, please close it.</p>' }),
+        headers: { ...headers, 'authentication-results': 'mx.msp.test; dmarc=pass header.from=msp.test' },
+      });
+
+      expect(result).toMatchObject({ outcome: 'replied', matchedBy: 'reply_token', ticketId: 'ticket-300' });
+      expect(createCommentFromEmailMock).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps a client out-of-office that quotes the token on its existing path', async () => {
+      findContactByEmailMock.mockResolvedValue({ contact_id: 'contact-1', client_id: 'client-1', email: 'client@example.com' });
+      const result = await run({
+        from: { email: 'client@example.com', name: 'Client User' },
+        to: [{ email: OUTBOUND_FROM }],
+        subject: `Automatic reply: ${SUBJECT}`,
+        body: notificationBody({ text: 'I am out of the office until Monday.\n\n', html: '<p>I am out of the office until Monday.</p>' }),
+        headers: {
+          'auto-submitted': 'auto-replied',
+          'authentication-results': 'mx.example; dmarc=pass header.from=example.com',
+        },
+      });
+
+      expect(result).toMatchObject({ outcome: 'replied', matchedBy: 'reply_token', ticketId: 'ticket-300' });
+      expect(createCommentFromEmailMock).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps an attachment-only client reply to a logged notification', async () => {
+      findContactByEmailMock.mockResolvedValue({ contact_id: 'contact-1', client_id: 'client-1', email: 'client@example.com' });
+      const attachments = [{ id: 'att-1', name: 'diagnostics.txt', contentType: 'text/plain', size: 128 }];
+      const result = await run({
+        from: { email: 'client@example.com', name: 'Client User' },
+        to: [{ email: OUTBOUND_FROM }],
+        subject: `Re: ${SUBJECT}`,
+        headers: { 'authentication-results': 'mx.example; dmarc=pass header.from=example.com' },
+        attachments,
+      });
+
+      expect(result).toMatchObject({ outcome: 'replied', matchedBy: 'reply_token', ticketId: 'ticket-300' });
+      expect(createCommentFromEmailMock).toHaveBeenCalledTimes(1);
+      expect(processInboundEmailArtifactsBestEffortMock).toHaveBeenCalledWith(
+        expect.objectContaining({ ticketId: 'ticket-300', scopeLabel: 'reply', emailData: expect.objectContaining({ attachments }) }),
+      );
+    });
+  });
+
   // alga-2026-0003353: the parser's safety net hands back the text result when it rejects its
   // own HTML trim. The comment must then be built from that text, never from the original body,
   // which still carries every level of quoted history.
