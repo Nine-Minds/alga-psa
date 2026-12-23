@@ -555,7 +555,11 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
     }
   }, 60_000);
 
-  it.each(['deliver', 'bank pending', 'delivery failure', 'legacy unpaid', 'legacy partial payment', 'legacy full payment', 'legacy abandoned read', 'active abandoned read'])(
+  it.each([
+    'deliver', 'bank pending', 'delivery failure', 'legacy unpaid', 'legacy partial payment', 'legacy full payment',
+    'legacy abandoned read', 'active abandoned read',
+    'legacy abandoned read with pending completion', 'active abandoned read with pending completion',
+  ])(
     'T022 clears the original email hold after credit recovery (%s)', async (scenario) => {
     const tenant = await createTenant(db, 'T022 Local Reminder');
     const userId = await seedTenantUser(tenant);
@@ -564,8 +568,10 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
     await seedLocalSmtpSender(tenant);
     const { connectionId, remoteConnectionId } = await connectTenant(tenant, { card: true });
     const legacy = scenario.startsWith('legacy');
-    const abandonedRead = scenario.endsWith('abandoned read');
-    const paid = scenario === 'legacy full payment' ? 50_000 : scenario === 'legacy partial payment' ? 15_000 : 0;
+    const abandonedRead = scenario.includes('abandoned read');
+    const pendingCompletion = scenario.endsWith('pending completion');
+    const paid = scenario === 'legacy full payment' ? 50_000
+      : scenario === 'legacy partial payment' || (legacy && pendingCompletion) ? 15_000 : 0;
     const { invoiceId, clientId, invoiceNumber } = await seedDraftInvoice(tenant, {
       billingEmail: 'credit-reminder@example.test',
       totalAmount: 50_000,
@@ -691,7 +697,8 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
         await db('invoice_payment_links').insert({
           tenant, link_id: linkId, invoice_id: invoiceId, provider_type: 'stripe',
           external_link_id: sessionId, url: 'https://checkout.stripe.com/t022-delivery',
-          status: legacy ? 'cancelled' : 'active', amount: paid || 50_000, currency: 'USD',
+          status: legacy ? 'cancelled' : 'active',
+          amount: abandonedRead ? 50_000 : paid || 50_000, currency: 'USD',
           metadata: legacy ? { replaced: true } : {},
         });
         const syncDue = async () => {
@@ -745,11 +752,13 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
           const secret = 'whsec_t022_delivery_' + tenant;
           vi.stubEnv(`TENANT_${tenant}_stripe_payment_webhook_secret`, secret);
           const { POST } = await import('../../app/api/webhooks/stripe/payments/[tenantId]/route');
-          const deliverExpiration = async (paymentLinkId: string) => {
+          const deliverCheckoutEvent = async (paymentLinkId: string, pendingIntent?: string) => {
             const body = JSON.stringify({
-              id: `evt_${randomUUID()}`, object: 'event', type: 'checkout.session.expired',
+              id: `evt_${randomUUID()}`, object: 'event',
+              type: pendingIntent ? 'checkout.session.completed' : 'checkout.session.expired',
               data: { object: {
-                id: sessionId, status: 'expired', payment_status: 'unpaid', payment_intent: null,
+                id: sessionId, status: pendingIntent ? 'complete' : 'expired',
+                payment_status: 'unpaid', payment_intent: pendingIntent ?? null,
                 amount_total: 50_000, currency: 'usd', metadata: { ...checkoutMetadata, payment_link_id: paymentLinkId },
               } },
             });
@@ -758,12 +767,12 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
               headers: { 'stripe-signature': Stripe.webhooks.generateTestHeaderString({ payload: body, secret }) },
             }), { params: Promise.resolve({ tenantId: tenant }) });
           };
-          expect((await deliverExpiration(randomUUID())).status).toBe(legacy ? 503 : 200);
+          expect((await deliverCheckoutEvent(randomUUID())).status).toBe(legacy ? 503 : 200);
           await syncDue();
           await expectDelayed();
 
           stripe.lookup.mockRejectedValue(new Error('Stripe unavailable'));
-          expect((await deliverExpiration(linkId)).status).toBe(503);
+          expect((await deliverCheckoutEvent(linkId)).status).toBe(503);
           await syncDue();
           await expectDelayed();
 
@@ -774,11 +783,39 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
           await expectDelayed();
 
           stripe.lookup.mockResolvedValue(closed);
+          if (pendingCompletion) {
+            expect((await deliverCheckoutEvent(linkId, 'pi_pending_bank')).status).toBe(200);
+            expect(await db('payment_webhook_events').where({
+              tenant, invoice_id: invoiceId, event_type: 'checkout.session.completed',
+            }).first()).toMatchObject({
+              processed: true,
+              event_data: { data: { object: { payment_status: 'unpaid', payment_intent: 'pi_pending_bank' } } },
+            });
+            await syncDue();
+            await expectDelayed();
+
+            const cancellation = {
+              ...closed, checkout: { ...closed.checkout!, intentStatus: 'canceled' },
+            };
+            stripe.lookup.mockResolvedValue({ ...cancellation, paymentId: 'pi_unrelated' });
+            await syncDue();
+            await expectDelayed();
+
+            if (paid) {
+              stripe.lookup.mockResolvedValue(closed);
+              const paymentService = await PaymentService.create(tenant);
+              expect(await paymentService.processWebhookEvent({
+                eventId: `evt_${randomUUID()}`, eventType: 'payment_intent.succeeded', provider: 'stripe',
+                payload: {}, invoiceId, paymentIntentId: 'pi_pending_bank',
+                amount: paid, currency: 'USD', status: 'succeeded',
+              })).toMatchObject({ paymentRecorded: true });
+            } else {
+              stripe.lookup.mockResolvedValue({ ...cancellation, paymentId: 'pi_pending_bank' });
+            }
+          }
           await syncDue();
-          expect(await link()).toMatchObject({ status: 'expired', external_link_id: sessionId });
+          expect(await link()).toMatchObject({ status: paid ? 'completed' : 'expired', external_link_id: sessionId });
           expect(await receipts()).toHaveLength(2);
-          const allocations = await db('credit_allocations').where({ tenant, invoice_id: invoiceId });
-          expect(allocations.map((entry) => Number(entry.amount))).toEqual([5_000]);
         } else {
           stripe.lookup.mockReset().mockResolvedValue({
             paymentId: sessionId, amount: paid || 50_000, currency: 'USD', status: 'pending', createdAt: host.clock.now(),
@@ -848,6 +885,12 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
         await InvoiceEmailHandler.handle('pg-t022-batch', job);
         await InvoiceEmailHandler.handle('pg-t022-batch', job);
         const balance = paid === 50_000 ? 0 : 45_000 - paid;
+        if (abandonedRead) {
+          const allocations = await db('credit_allocations').where({ tenant, invoice_id: invoiceId });
+          expect(allocations.map((entry) => Number(entry.amount))).toEqual([5_000]);
+          const payments = await db('invoice_payments').where({ tenant, invoice_id: invoiceId });
+          expect(payments.map((entry) => Number(entry.amount))).toEqual(paid ? [paid] : []);
+        }
         expect(await requests()).toEqual(balance ? [expect.objectContaining({ amount: balance })] : []);
         expect(testRuntime.sentEmails.map((email) => email.entityId)).toEqual([unrelated.invoiceId, invoiceId]);
         expect(await delayedDetail()).toEqual([expect.objectContaining({

@@ -698,11 +698,13 @@ export class PaymentService {
   }
 
   private checkoutIntentReceipts(link: CheckoutReceiptOwner, sessionId: string) {
+    // A completed Checkout can still be awaiting async settlement.
     return this.checkoutReceiptRows(link, sessionId).whereRaw(`(
       event_type = ?
       OR (${EXPIRATION_RECEIPT_INTENT} IS NOT NULL AND (
         (event_type = 'checkout.session.expired' AND event_data #>> '{data,object,status}' = 'expired')
-        OR (event_type = 'checkout.session.completed' AND event_data #>> '{data,object,payment_status}' = 'paid')
+        OR (event_type = 'checkout.session.completed'
+          AND event_data #>> '{data,object,payment_status}' IN ('paid', 'unpaid'))
       ))
     )`, [SCHEDULED_CHECKOUT_READ]);
   }
