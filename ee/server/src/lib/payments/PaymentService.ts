@@ -102,6 +102,12 @@ type CheckoutExpirationProtection = {
 };
 
 const PROTECTED_EXPIRATION_SESSION = 'psa_credit_protected_checkout_session';
+const EXPIRATION_RECEIPT_INTENT = `NULLIF(CASE
+  WHEN jsonb_typeof(event_data #> '{data,object,payment_intent}') = 'string'
+    THEN event_data #>> '{data,object,payment_intent}'
+  WHEN jsonb_typeof(event_data #> '{data,object,payment_intent,id}') = 'string'
+    THEN event_data #>> '{data,object,payment_intent,id}'
+END, '')`;
 
 export class PaymentService {
   private tenantId: string;
@@ -574,25 +580,62 @@ export class PaymentService {
     await this.recoverExpiredCheckoutCreations(invoiceId);
   }
 
+  private legacyCheckoutIntentReceipts(link: CreditRecoveryLink, sessionId: string) {
+    // The signed event is committed before the link write. Match the original
+    // session even if the current link now points to a replacement.
+    return this.tenantTable<IPaymentWebhookEvent>('payment_webhook_events')
+      .where({ provider_type: 'stripe', event_type: 'checkout.session.expired', invoice_id: link.invoice_id })
+      .whereRaw('event_data @> ?::jsonb', [JSON.stringify({
+        data: { object: { id: sessionId, status: 'expired', metadata: {
+          tenant_id: this.tenantId, invoice_id: link.invoice_id,
+        } } },
+      })])
+      .whereRaw(`(
+        event_data #> '{data,object,metadata,payment_link_id}' IS NULL
+        OR event_data #>> '{data,object,metadata,payment_link_id}' = ?
+      ) AND (
+        event_data #> '{data,object,metadata,psa_checkout_reservation}' IS NULL
+        OR event_data #>> '{data,object,metadata,psa_checkout_reservation}' = ?
+      )`, [link.link_id, link.link_id])
+      .whereRaw(`${EXPIRATION_RECEIPT_INTENT} IS NOT NULL`);
+  }
+
   private async reconcileLegacyCheckoutForCredit(
     link: CreditRecoveryLink,
     obligation: CreditRecoveryCheckout,
+    postedIntent?: string,
   ): Promise<void> {
     const sameSession = link.external_link_id === obligation.session_id;
     const canUpdateLink = sameSession && ['cancelled', 'active', 'expire_pending'].includes(link.status);
     const currentIntent = sameSession ? link.metadata?.payment_intent : undefined;
     if (currentIntent != null && typeof currentIntent !== 'string') return;
-    const intent = obligation.payment_intent ?? (typeof currentIntent === 'string' ? currentIntent : undefined);
-    if (currentIntent && currentIntent !== intent) return;
+    const recordedIntent = obligation.payment_intent ?? (typeof currentIntent === 'string' ? currentIntent : undefined);
+    if (currentIntent && currentIntent !== recordedIntent) return;
+
+    const receipts = recordedIntent ? undefined : this.legacyCheckoutIntentReceipts(link, obligation.session_id);
+    const [observed, conflicting] = receipts
+      ? await receipts.clone().distinct<{ payment_intent: string }[]>(
+        this.knex.raw(`${EXPIRATION_RECEIPT_INTENT} AS payment_intent`),
+      ).limit(2)
+      : [];
+    const intent = recordedIntent ?? observed?.payment_intent;
+    if (conflicting || (postedIntent && intent !== postedIntent)) return;
 
     const row = this.checkoutLinkSnapshot(link)
       .whereRaw('credit_recovery_checkout = ?::jsonb', [JSON.stringify(obligation)]);
+    if (receipts) {
+      // Stripe is read outside the transaction. Reject a stale decision if a
+      // receipt recorded another intent while reconciliation was in flight.
+      row.whereNotExists(receipts.select(this.knex.raw('1'))
+        .whereRaw(`${EXPIRATION_RECEIPT_INTENT} IS DISTINCT FROM ?`, [intent ?? null]));
+    }
     if (intent && await this.hasPostedStripePayment(link.invoice_id, intent)) {
       const resolved = { credit_recovery_checkout: null };
       if (canUpdateLink) await this.completeCheckoutLink(row, intent, resolved);
       else await row.update(resolved);
       return;
     }
+    if (postedIntent) return;
 
     const sessionLink = {
       ...link,
@@ -1498,11 +1541,12 @@ export class PaymentService {
       // Reconcile its exact obligation as part of post-commit terminal cleanup.
       const settled = await this.tenantTable<CreditRecoveryLink>('invoice_payment_links')
         .where({ invoice_id: invoiceId, provider_type: 'stripe' })
-        .whereRaw("credit_recovery_checkout->>'payment_intent' = ?", [settledIntent]);
+        .whereNotNull('credit_recovery_checkout')
+        .whereRaw("(credit_recovery_checkout->>'payment_intent' = ? OR credit_recovery_checkout->>'payment_intent' IS NULL)", [settledIntent]);
       if (settled.length && await this.hasPostedStripePayment(invoiceId, settledIntent)) {
         for (const link of settled) {
           const obligation = link.credit_recovery_checkout;
-          if (obligation) await this.reconcileLegacyCheckoutForCredit(link, obligation);
+          if (obligation) await this.reconcileLegacyCheckoutForCredit(link, obligation, settledIntent);
         }
       }
     }
