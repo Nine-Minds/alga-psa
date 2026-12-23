@@ -9,6 +9,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { Card, CardContent, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
@@ -740,13 +741,14 @@ export const EmailSettings: React.FC<EmailSettingsProps> = () => {
             />
 
             {/* Save Button */}
-            <div className="flex justify-end">
-              <Button id="save-email-settings" onClick={saveSettings} disabled={saving || !!ticketIdentityError}>
-                {saving
-                  ? t('common.actions.saving', { defaultValue: 'Saving...' })
-                  : t('common.actions.save', { defaultValue: 'Save Settings' })}
-              </Button>
-            </div>
+            <FormActions
+              id="email-settings"
+              saveId="save-email-settings"
+              mode="edit"
+              isSaving={saving}
+              saveDisabled={!!ticketIdentityError}
+              onSave={saveSettings}
+            />
           </>
       </TabsContent>
 

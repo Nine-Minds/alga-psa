@@ -8,6 +8,7 @@ const sharedDialogProps = vi.hoisted(() => ({ current: null as Record<string, un
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(),
 }));
 
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({

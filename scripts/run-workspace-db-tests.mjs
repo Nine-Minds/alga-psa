@@ -19,6 +19,17 @@ const testsPath = path.join(output, 'collected-tests.json');
 const progressPath = path.join(output, 'progress.jsonl');
 const evidencePath = path.join(output, 'evidence.json');
 const discoveryPath = path.join(output, 'discovery.json');
+// A checkout running this lane locally pins its own Postgres with TEST_DB_PORT;
+// CI sets the DB_* contract itself.
+if (process.env.TEST_DB_PORT) {
+  const secret = (name) => readFileSync(path.join(root, 'secrets', name), 'utf8').trim();
+  process.env.DB_HOST = '127.0.0.1';
+  process.env.DB_PORT = process.env.TEST_DB_PORT;
+  process.env.DB_USER_ADMIN = 'postgres';
+  process.env.DB_PASSWORD_ADMIN = secret('postgres_password');
+  process.env.DB_USER_SERVER = 'app_user';
+  process.env.DB_PASSWORD_SERVER = secret('db_password_server');
+}
 const databaseName = process.env.TEST_DB_NAME || process.env.DB_NAME_SERVER || 'test_database';
 // Remove stale evidence even if the next process cannot start.
 for (const file of [collectedPath, testsPath, progressPath, reportPath, evidencePath, discoveryPath]) writeFileSync(file, 'null\n');

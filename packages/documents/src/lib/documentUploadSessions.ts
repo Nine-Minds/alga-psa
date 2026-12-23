@@ -141,6 +141,7 @@ const TARGET_OPTION_BY_ENTITY_TYPE = {
   project_task: 'projectTaskId',
   contract: 'contractId',
   opportunity: 'opportunityId',
+  product: 'productId',
   document: 'parentDocumentId',
 } as const;
 
@@ -763,10 +764,13 @@ export async function completeUploadSession(input: CompleteUploadInput): Promise
       { storagePath: storedPath, originalName: session.file_name, mime: session.mime_type, size: session.declared_size },
       // A source file is not a document and never becomes one, so it must
       // not announce itself as one either: no DOCUMENT_UPLOADED for bytes a
-      // tenant's document workflows have no business seeing.
+      // tenant's document workflows have no business seeing. Mark the file
+      // before recording its session so an overlapping export cannot read the
+      // archive or trigger a file workflow.
       {
         uploaded_by_id: user.user_id,
         isDerivedArtifact: sourceFile,
+        ...(session.purpose === 'migration-source' ? { migrationSource: true, metadata: { alga_artifact: 'migration-source' } } : {}),
         ...(session.purpose === 'records-import' ? { metadata: { ...RECORDS_IMPORT_FILE_METADATA } } : {}),
       },
     );

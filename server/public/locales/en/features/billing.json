@@ -18,8 +18,6 @@
     "edit": "Edit",
     "archive": "Archive",
     "archived": "Archived",
-    "save": "Save",
-    "cancel": "Cancel",
     "invalid": "Choose a unique name and a valid rule.",
     "loadFailed": "Could not load payment terms. Check the client and billing profile, then try again.",
     "failed": "Could not save the payment term.",
@@ -78,6 +76,8 @@
     "partial": "Partial",
     "draft": "Draft",
     "finalized": "Finalized",
+    "voided": "Voided",
+    "voidedNotPayable": "Voided – not payable",
     "sendEmail": "Send as Email",
     "sendEmailFailed": "Failed to send invoice email. Please try again.",
     "loadFailed": "Failed to load invoice details. Please try again.",
@@ -222,7 +222,6 @@
     "locations": {
       "primaryLocationHeading": "Quote location",
       "changeButton": "Change",
-      "cancelChange": "Cancel",
       "notSet": "No location selected",
       "groupHeading": "Location",
       "pickerPlaceholder": "Select a location",
@@ -243,7 +242,6 @@
       "acceptQuote": "Accept Quote",
       "acceptedBanner": "Quote accepted.",
       "acceptedBannerOptional": "Quote accepted. Your selected optional items have been shared with the MSP.",
-      "backToQuotes": "Back to Quotes",
       "cancel": "Cancel",
       "columns": {
         "amount": "Amount",
@@ -391,10 +389,8 @@
       "pdf": "PDF",
       "duplicate": "Duplicate",
       "back": "Back",
-      "cancel": "Cancel",
       "previewPdf": "Preview PDF",
       "moreActions": "More actions",
-      "saving": "Saving…",
       "saveQuote": "Save quote",
       "saveTemplate": "Save template",
       "sendToClient": "Send to client",
@@ -464,7 +460,6 @@
     },
     "footer": {
       "savedAgo": "Changes saved · {{ago}}",
-      "saving": "Saving…",
       "unsaved": "Unsaved changes"
     },
     "sidebar": {

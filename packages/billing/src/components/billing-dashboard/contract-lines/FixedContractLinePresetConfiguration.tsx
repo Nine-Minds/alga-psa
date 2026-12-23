@@ -6,6 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@alga-psa/ui/component
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { AlertCircle, Package, Clock, Activity } from 'lucide-react';
 import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Label } from '@alga-psa/ui/components/Label';
 import { Input } from '@alga-psa/ui/components/Input';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
@@ -36,6 +37,7 @@ const isReturnedActionError = (value: unknown) =>
 
 interface FixedPresetConfigurationProps {
   presetId: string;
+  back?: React.ReactNode;
   className?: string;
 }
 
@@ -55,6 +57,7 @@ const BILLING_TIMING_OPTIONS = [
 
 export function FixedPresetConfiguration({
   presetId,
+  back,
   className = '',
 }: FixedPresetConfigurationProps) {
   const { t } = useTranslation('msp/contract-lines');
@@ -232,16 +235,20 @@ export function FixedPresetConfiguration({
 
   if (error) {
     return (
-      <Alert variant="destructive" className={`m-4 ${className}`}>
-        <AlertCircle className="h-4 w-4" />
-        <AlertDescription>{error}</AlertDescription>
-      </Alert>
+      <div className={`m-4 flex items-start gap-3 ${className}`}>
+        {back}
+        <Alert variant="destructive" className="min-w-0 flex-1">
+          <AlertCircle className="h-4 w-4" />
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      </div>
     );
   }
 
   if (!plan) {
       return (
-        <div className="p-4">
+        <div className="flex items-center gap-3 p-4">
+          {back}
           {t('preset.fixed.errors.contractLineNotFoundOrInvalidType', {
             defaultValue: 'Contract line not found or invalid type.',
           })}
@@ -253,12 +260,15 @@ export function FixedPresetConfiguration({
     <div className={`space-y-6 ${className}`}>
       <Card>
         <CardHeader>
-          <CardTitle>
-            {t('preset.fixed.cardTitle', {
-              defaultValue: 'Edit Contract Line Preset: {{name}} (Fixed)',
-              name: plan?.preset_name || '...',
-            })}
-          </CardTitle>
+          <div className="flex items-center gap-3">
+            {back}
+            <CardTitle>
+              {t('preset.fixed.cardTitle', {
+                defaultValue: 'Edit Contract Line Preset: {{name}} (Fixed)',
+                name: plan?.preset_name || '...',
+              })}
+            </CardTitle>
+          </div>
         </CardHeader>
         <CardContent className="space-y-6">
           {validationErrors.length > 0 && (
@@ -467,7 +477,15 @@ export function FixedPresetConfiguration({
             </div>
           </section>
 
-          <div className="flex justify-end gap-2 pt-4 border-t">
+          <FormActions
+            id="plan-basics"
+            saveId="save-plan-basics"
+            mode="edit"
+            isSaving={isSaving}
+            saveDisabled={!isDirty}
+            onSave={handleSave}
+            className="pt-4 border-t"
+          >
             <Button
               id="reset-plan-basics"
               variant="outline"
@@ -476,16 +494,7 @@ export function FixedPresetConfiguration({
             >
               {t('common.actions.reset', { defaultValue: 'Reset' })}
             </Button>
-            <Button
-              id="save-plan-basics"
-              onClick={handleSave}
-              disabled={isSaving || !isDirty}
-            >
-              {isSaving
-                ? t('common.actions.saving', { defaultValue: 'Saving...' })
-                : t('common.actions.saveChanges', { defaultValue: 'Save Changes' })}
-            </Button>
-          </div>
+          </FormActions>
         </CardContent>
       </Card>
 

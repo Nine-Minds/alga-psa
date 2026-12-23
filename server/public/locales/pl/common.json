@@ -117,7 +117,7 @@
     "duplicate": "Duplikuj",
     "openMenu": "Otwórz menu",
     "confirmDeletion": "Potwierdź usunięcie",
-    "saving": "Zapisywanie...",
+    "saving": "Zapisywanie…",
     "print": "Drukuj",
     "printSelected_one": "Drukuj zaznaczone ({{count}})",
     "printSelected_other": "Drukuj zaznaczone ({{count}})",
@@ -148,7 +148,6 @@
   },
   "status": {
     "loading": "Ładowanie...",
-    "saving": "Zapisywanie...",
     "processing": "Przetwarzanie...",
     "success": "Sukces",
     "error": "Błąd",
@@ -859,7 +858,6 @@
       "searchPlaceholder": "Szukaj dokumentów...",
       "foldersLabel": "Foldery",
       "folderHint": "w folderze \"{{folder}}\"",
-      "saving": "Zapisywanie...",
       "selectDocument": "Wybierz dokument",
       "associateSelected": "Powiąż zaznaczone",
       "errors": {
@@ -987,9 +985,7 @@
       "edit": "Edytuj",
       "upload": "Prześlij",
       "closePreview": "Zamknij podgląd",
-      "cancel": "Anuluj",
-      "save": "Zapisz",
-      "saving": "Zapisywanie..."
+      "cancel": "Anuluj"
     },
     "viewMode": {
       "grid": "Siatka",
@@ -1000,6 +996,12 @@
       "message": "Czy na pewno chcesz anulować? Wszystkie niezapisane zmiany zostaną utracone.",
       "confirm": "Odrzuć zmiany",
       "cancel": "Kontynuuj edycję"
+    },
+    "productImage": {
+      "current": "Zdjęcie produktu",
+      "deleteMessage": "Czy na pewno chcesz usunąć \"{{name}}\"? Tej operacji nie można cofnąć. Wyceny, które już używają tego zdjęcia, nadal będą je pokazywać.",
+      "use": "Użyj jako zdjęcia produktu",
+      "setFailed": "Nie udało się ustawić zdjęcia produktu"
     }
   },
   "surveys": {
@@ -1072,7 +1074,6 @@
         },
         "actions": {
           "create": "Utwórz szablon",
-          "save": "Zapisz zmiany",
           "delete": "Usuń szablon"
         }
       },
@@ -1134,7 +1135,6 @@
         },
         "actions": {
           "create": "Utwórz wyzwalacz",
-          "save": "Zapisz zmiany",
           "delete": "Usuń wyzwalacz"
         },
         "triggerTypes": {
@@ -1305,7 +1305,6 @@
     "loading": "Ładowanie...",
     "uploading": "Przesyłanie...",
     "error": "Wystąpił błąd",
-    "save": "Zapisz",
     "cancel": "Anuluj",
     "delete": "Usuń",
     "edit": "Edytuj",
@@ -1343,8 +1342,7 @@
     "deleteCommentConfirmation": "Czy na pewno chcesz usunąć ten komentarz? Tej operacji nie można cofnąć.",
     "update": "Zaktualizuj",
     "create": "Utwórz",
-    "replyComment": "Odpowiedz na komentarz",
-    "saving": "Zapisywanie..."
+    "replyComment": "Odpowiedz na komentarz"
   },
   "sessionManagement": {
     "title": "Aktywne sesje",
@@ -2038,7 +2036,6 @@
       "setDefault": "Ustaw jako mój domyślny",
       "clearDefault": "Wyczyść mój domyślny",
       "copyLink": "Kopiuj link",
-      "saveChanges": "Zapisz zmiany",
       "saveChangesTo": "Zapisz zmiany w „{{name}}”",
       "saveAsNew": "Zapisz jako nowy widok…",
       "discardChanges": "Odrzuć zmiany"
@@ -2444,5 +2441,71 @@
       "notImported": "Nie zaimportowano",
       "message": "Komunikat"
     }
+  },
+  "backTo": {
+    "previous": "Wstecz",
+    "tickets": "Wróć do zgłoszeń",
+    "cannedResponses": "Wróć do gotowych odpowiedzi",
+    "ticketTemplates": "Wróć do szablonów zgłoszeń",
+    "recurringTickets": "Wróć do zgłoszeń cyklicznych",
+    "customerTickets": "Wróć do zgłoszeń klientów",
+    "boards": "Wróć do tablic",
+    "clients": "Wróć do klientów",
+    "contacts": "Wróć do kontaktów",
+    "assets": "Wróć do zasobów",
+    "siteAudits": "Wróć do audytów lokalizacji",
+    "licenses": "Wróć do licencji",
+    "projects": "Wróć do projektów",
+    "project": "Wróć do projektu",
+    "sharedTasks": "Wróć do udostępnionych zadań",
+    "projectTemplates": "Wróć do szablonów projektów",
+    "contracts": "Wróć do umów",
+    "contractTemplates": "Wróć do wzorów umów",
+    "contractLinePresets": "Wróć do ustawień linii kontraktu",
+    "invoiceLayouts": "Wróć do układów faktur",
+    "quoteLayouts": "Wróć do układów wycen",
+    "salesOrderLayouts": "Wróć do układów zamówień sprzedaży",
+    "packingSlipLayouts": "Wróć do układów dokumentów dostawy",
+    "pickListLayouts": "Wróć do układów list kompletacyjnych",
+    "workTagLayouts": "Wróć do układów etykiet roboczych",
+    "rmaReturnSlipLayouts": "Wróć do układów dokumentów zwrotu RMA",
+    "packingManifestLayouts": "Wróć do układów list pakowych",
+    "documentLayouts": "Wróć do układów dokumentów",
+    "quotes": "Wróć do wycen",
+    "portalQuotes": "Wróć do ofert",
+    "quoteTemplates": "Wróć do szablonów wycen",
+    "quoteApprovals": "Wróć do akceptacji wycen",
+    "taxRates": "Wróć do stawek podatkowych",
+    "quickBooksSettings": "Wróć do ustawień QuickBooks",
+    "serviceRequests": "Wróć do zgłoszeń serwisowych",
+    "myRequests": "Wróć do moich zgłoszeń",
+    "knowledgeBase": "Wróć do bazy wiedzy",
+    "articles": "Wróć do artykułów",
+    "appointments": "Wróć do wizyt",
+    "appointmentRequests": "Wróć do próśb o spotkanie",
+    "timeEntry": "Wróć do ewidencji czasu",
+    "opportunities": "Wróć do szans sprzedaży",
+    "opportunity": "Wróć do szansy sprzedaży",
+    "notification": "Wróć do powiadomienia",
+    "dashboard": "Wróć do panelu",
+    "integrations": "Wróć do integracji",
+    "rmmIntegrations": "Wróć do integracji RMM",
+    "emailSettings": "Wróć do ustawień e-mail",
+    "extensions": "Wróć do rozszerzeń",
+    "extension": "Wróć do rozszerzenia",
+    "credentials": "Wróć do haseł",
+    "authorizationBundles": "Wróć do pakietów autoryzacji",
+    "slaPolicies": "Wróć do polityk SLA",
+    "webhooks": "Wróć do webhooków",
+    "inboundWebhooks": "Wróć do webhooków przychodzących",
+    "migrations": "Wróć do migracji",
+    "exports": "Wróć do eksportów",
+    "coManaged": "Wróć do IT we współzarządzaniu",
+    "archives": "Wróć do archiwów",
+    "workflows": "Wróć do listy workflow",
+    "workflow": "Wróć do workflow",
+    "workflowEvents": "Wróć do zdarzeń",
+    "deadLetter": "Wróć do kolejki martwych komunikatów",
+    "tasks": "Wróć do zadań"
   }
 }

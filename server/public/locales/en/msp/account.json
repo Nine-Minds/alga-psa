@@ -412,8 +412,7 @@
       "pack": "Pack to purchase",
       "selectPack": "Select a pack",
       "save": "Save auto top-up",
-      "saved": "Auto top-up settings saved",
-      "saving": "Saving…"
+      "saved": "Auto top-up settings saved"
     },
     "history": {
       "title": "Usage history",

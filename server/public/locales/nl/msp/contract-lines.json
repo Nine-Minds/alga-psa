@@ -2,17 +2,12 @@
   "common": {
     "actions": {
       "add": "Toevoegen",
-      "cancel": "Annuleren",
       "configure": "Configureer",
       "delete": "Verwijderen",
       "edit": "Bewerking",
       "openMenu": "Menu openen",
       "remove": "Verwijderen",
-      "reset": "Opnieuw instellen",
-      "save": "Redden",
-      "saveChanges": "Wijzigingen opslaan",
-      "saveChangesDirty": "Wijzigingen opslaan *",
-      "saving": "Opslaan..."
+      "reset": "Opnieuw instellen"
     },
     "errors": {
       "errorWithMessage": "Fout: {{message}}"
@@ -217,7 +212,6 @@
     "actions": {
       "cancel": "Annuleren",
       "createPreset": "Contractregelvoorinstelling maken",
-      "saving": "Opslaan...",
       "updatePreset": "Contractregelvoorinstelling bijwerken"
     },
     "basics": {

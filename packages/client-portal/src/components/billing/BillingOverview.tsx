@@ -15,6 +15,7 @@ import {
   getCurrentUsage,
   getClientPortalAutopayProfile,
   getClientPortalAlgaPayOverviewAction,
+  type ClientQuoteListItem,
 } from '@alga-psa/client-portal/actions';
 import { useFeatureFlag } from '@alga-psa/ui/hooks/useFeatureFlag';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
@@ -34,7 +35,7 @@ import {
   IService
 } from '@alga-psa/types';
 import { getInvoiceForRendering } from '@alga-psa/billing/actions/invoiceQueries';
-import type { InvoiceViewModel, IQuoteWithClient } from '@alga-psa/types';
+import type { InvoiceViewModel } from '@alga-psa/types';
 import dynamic from 'next/dynamic';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { getErrorMessage, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
@@ -173,7 +174,7 @@ export default function BillingOverview() {
   // limited to selected billing profiles. That is not an error or an empty
   // result: the usage card and tabs are simply not offered.
   const [usageRestricted, setUsageRestricted] = useState(false);
-  const [quotes, setQuotes] = useState<IQuoteWithClient[]>([]);
+  const [quotes, setQuotes] = useState<ClientQuoteListItem[]>([]);
   const [hasInvoiceAccess, setHasInvoiceAccess] = useState(true); // Default to true to avoid hydration mismatch
   // Segment count drives the D6 invisibility rule on the portal (F072/F077): a
   // client with one billing profile sees exactly the portal it saw before.

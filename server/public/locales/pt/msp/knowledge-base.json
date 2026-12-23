@@ -135,17 +135,14 @@
   },
   "editor": {
     "header": {
-      "untitled": "Artigo sem título",
-      "back": "Voltar"
+      "untitled": "Artigo sem título"
     },
     "actions": {
       "submitForReview": "Enviar para revisão",
       "publish": "Publicar",
       "archive": "Arquivo",
       "delete": "Excluir permanentemente",
-      "saveMetadata": "Salvar metadados",
-      "saving": "Salvando...",
-      "saveContent": "Salvar"
+      "saveMetadata": "Salvar metadados"
     },
     "feedback": {
       "permissionDenied": "Permissão negada",

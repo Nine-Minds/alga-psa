@@ -92,7 +92,6 @@
       },
       "actions": {
         "create": "Crear plantilla",
-        "save": "Guardar cambios",
         "delete": "Eliminar plantilla"
       },
       "delete": {
@@ -176,7 +175,6 @@
       },
       "actions": {
         "create": "Crear activador",
-        "save": "Guardar cambios",
         "delete": "Eliminar activador"
       },
       "noTemplates": "Cree una plantilla de encuesta antes de agregar activadores.",

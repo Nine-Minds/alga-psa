@@ -5,9 +5,11 @@ import dynamic from 'next/dynamic';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@alga-psa/ui/components/Tabs';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
-import { AlertCircle, CalendarClock, FileText, Layers3, Package, Users, Save, Pencil, X, Check, ArrowLeft, File, Upload, Trash2, Eye } from 'lucide-react';
+import { AlertCircle, CalendarClock, FileText, Layers3, Package, Users, Save, Pencil, X, Check, File, Upload, Trash2, Eye } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { Badge } from '@alga-psa/ui/components/Badge';
+import BackNav from '@alga-psa/ui/components/BackNav';
+import { useRecordCrumb } from '@alga-psa/ui/components/RecordCrumb';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Label } from '@alga-psa/ui/components/Label';
 import { Input } from '@alga-psa/ui/components/Input';
@@ -257,6 +259,7 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
   const { getDocumentsByContractId, renderDocuments } = useDocumentsCrossFeature();
 
   const [contract, setContract] = useState<IContract | null>(null);
+  useRecordCrumb(contract?.contract_name);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const validTabs = useMemo(() => new Set(['edit', 'lines', 'pricing', 'discounts', 'documents', 'invoices', 'simulator']), []);
@@ -1456,18 +1459,9 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
 
   if (error || !contract) {
     return (
-      <div className="p-4 space-y-4">
-        <Button
-          id="back-to-contracts-error"
-          variant="soft"
-          size="sm"
-          onClick={() => router.push(contractsListUrl)}
-          className="gap-2"
-        >
-          <ArrowLeft className="h-4 w-4" />
-          ← Back to Contracts
-        </Button>
-        <Alert variant="destructive">
+      <div className="flex items-start gap-3 p-4">
+        <BackNav id="back-to-contracts-error" href={contractsListUrl} backTo="contracts" />
+        <Alert variant="destructive" className="min-w-0 flex-1">
           <AlertCircle className="h-4 w-4" />
           <AlertDescription>
             {error || t('contractDetail.notFound', { defaultValue: 'Contract not found' })}
@@ -1480,17 +1474,14 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
   return (
     <div className="space-y-6">
       <div className="flex flex-col gap-4">
-        <Button
-          id="back-to-contracts"
-          variant="soft"
-          size="sm"
-          onClick={() => router.push(contractsListUrl)}
-          className="gap-2 self-start"
-        >
-          <ArrowLeft className="h-4 w-4" />
-          {t('contractDetail.backToContracts', { defaultValue: 'Back to Contracts' })}
-        </Button>
         <ContractHeader
+          back={
+            <BackNav
+              id="back-to-contracts"
+              href={contractsListUrl}
+              backTo={contract.is_template ? 'contractTemplates' : 'contracts'}
+            />
+          }
           contract={contract}
           summary={summary}
           liveStatus={primaryAssignmentStatus}
@@ -1557,7 +1548,7 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
               <Alert variant="warning">
                 <AlertDescription>
                   {t('contractDetail.alerts.unsavedChanges', {
-                    defaultValue: 'You have unsaved changes. Click "Save Changes" to apply them.',
+                    defaultValue: 'You have unsaved changes. Click "Save changes" to apply them.',
                   })}
                 </AlertDescription>
               </Alert>
@@ -2175,16 +2166,6 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
                             {isEditing ? (
                               <div className="flex gap-2">
                                 <Button
-                                  id={`confirm-assignment-${assignment.client_contract_id}`}
-                                  type="button"
-                                  size="sm"
-                                  onClick={handleConfirmEditAssignment}
-                                  className="gap-2"
-                                >
-                                  <Check className="h-4 w-4" />
-                                  {t('common.actions.save', { defaultValue: 'Save' })}
-                                </Button>
-                                <Button
                                   id={`cancel-assignment-${assignment.client_contract_id}`}
                                   type="button"
                                   size="sm"
@@ -2194,6 +2175,16 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
                                 >
                                   <X className="h-4 w-4" />
                                   {t('common.actions.cancel', { defaultValue: 'Cancel' })}
+                                </Button>
+                                <Button
+                                  id={`confirm-assignment-${assignment.client_contract_id}`}
+                                  type="button"
+                                  size="sm"
+                                  onClick={handleConfirmEditAssignment}
+                                  className="gap-2"
+                                >
+                                  <Check className="h-4 w-4" />
+                                  {t('common:actions.save')}
                                 </Button>
                               </div>
                             ) : (
@@ -2799,10 +2790,10 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
                 >
                   <span className={hasUnsavedChanges ? 'font-bold' : ''}>
                     {isSaving
-                      ? t('common.actions.saving', { defaultValue: 'Saving...' })
+                      ? t('common:actions.saving')
                       : hasUnsavedChanges
-                        ? t('common.actions.saveChangesDirty', { defaultValue: 'Save Changes *' })
-                        : t('common.actions.saveChanges', { defaultValue: 'Save Changes' })}
+                        ? `${t('common:actions.saveChanges')} *`
+                        : t('common:actions.saveChanges')}
                   </span>
                   {!isSaving && <Save className="ml-2 h-4 w-4" />}
                 </Button>

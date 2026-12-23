@@ -520,7 +520,7 @@ const EntityImageUpload = ({
 
   return (
     <div className={`flex flex-col ${className || ''}`}>
-      <div className="flex items-start space-x-4">
+      <div className="flex flex-wrap items-start gap-x-4 gap-y-2">
         {/* Avatar with Edit Button, and the stored file's name under it */}
         <div className="flex flex-col items-start">
           <div className="relative">
@@ -553,8 +553,8 @@ const EntityImageUpload = ({
 
         {/* Edit Controls */}
         {canModifyImage && isEditing && (
-          <div className="flex flex-col space-y-1">
-            <div className="flex flex-row space-x-2 items-center">
+          <div className="flex min-w-0 flex-col space-y-1">
+            <div className="flex flex-wrap items-center gap-2">
               {/* Upload Button */}
               <Button
                 id={`upload-${entityType}-image-button`}

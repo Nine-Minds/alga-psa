@@ -240,7 +240,6 @@
         "arcSealed": "Alga checks the message's ARC seals itself. A listed gateway is trusted only when the seal verifies, the seal's signing domain is the gateway's authserv-id or a parent domain of it, and the gateway reports an aligned SPF or DKIM pass.",
         "mtaArcPass": "Alga does not check the ARC seal itself. It relies on your receiving mail server reporting arc=pass. A listed gateway is trusted only when the seal's signing domain is its authserv-id or a parent domain of it, and it reports an aligned SPF or DKIM pass."
       },
-      "save": "Save",
       "saved": "Trusted gateway settings saved",
       "saveFailed": "Failed to save trusted gateway settings"
     }
@@ -249,7 +248,6 @@
     "common": {
       "actions": {
         "cancel": "Cancel",
-        "saving": "Saving...",
         "updateProvider": "Update Provider",
         "addProvider": "Add Provider",
         "createProvider": "Create Provider",
@@ -615,7 +613,6 @@
     },
     "actions": {
       "cancel": "Cancel",
-      "saving": "Saving...",
       "updateProvider": "Update Provider",
       "createProvider": "Create Provider"
     },
@@ -695,7 +692,6 @@
       "addProvider": "Add Provider",
       "manageDefaults": "Manage defaults",
       "refreshList": "Refresh list",
-      "cancel": "Cancel",
       "completeSetupSuffix": "& Complete Setup",
       "settingUp": "Setting up Microsoft 365 integration..."
     },
@@ -841,7 +837,6 @@
           "verifyCert": "Verify server certificate",
           "verifyCertHint": "Turn this off only for a trusted relay on your own network that uses a self-signed certificate."
         },
-        "savingButton": "Saving...",
         "saveButton": "Save SMTP Settings",
         "test": {
           "title": "Test Outbound Email",
@@ -875,7 +870,6 @@
         "warningTitle": "Heads up",
         "errorTitle": "Fix the from address",
         "clearButton": "Clear From Address",
-        "savingButton": "Saving...",
         "saveButton": "Save From Address"
       },
       "microsoft": {
@@ -1060,7 +1054,6 @@
       "onNoMatch": "If no client matches",
       "pattern": "Pattern (capture group 1 is the client name)",
       "regexPlaceholder": "Regular expression",
-      "saving": "Saving…",
       "startDelimiter": "Start delimiter",
       "update": "Update rule",
       "valuePlaceholder": "Value",

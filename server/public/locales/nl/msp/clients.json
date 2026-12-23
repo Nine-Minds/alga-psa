@@ -14,8 +14,6 @@
       "import": "Importeren",
       "remove": "Verwijderen",
       "retry": "Opnieuw proberen",
-      "save": "Opslaan",
-      "saving": "Opslaan...",
       "search": "Zoekopdracht",
       "select": "Selecteer",
       "update": "Bijwerken",
@@ -203,7 +201,6 @@
     "clientSinceHelper": "Begin van de relatie. Als dit veld leeg blijft, wordt de datum gebruikt waarop deze klant hier is toegevoegd.",
     "clientSincePlaceholder": "Datum waarop deze klant is toegevoegd",
     "title": "Klantgegevens",
-    "backToClients": "Terug naar Klanten",
     "openInNewTab": "Openen in nieuw tabblad",
     "addTicket": "Ticket toevoegen",
     "details": "Details",
@@ -275,7 +272,6 @@
     "taxSettings": "Belastinginstellingen",
     "additionalInfo": "Aanvullende informatie",
     "tickets": "Tickets",
-    "saveChanges": "Wijzigingen opslaan",
     "requiredFields": "Vul alle verplichte velden in",
     "syncEntraNow": "Synchroniseer Entra nu",
     "deactivateClient": "Deactiveer Klant",
@@ -967,7 +963,6 @@
     "clientSpecificEnabled": "Klantspecifieke instellingen voor het verlopen van het krediet zijn ingeschakeld.",
     "notificationsUpdatedSuccess": "De meldingsdagen zijn bijgewerkt.",
     "periodUpdatedSuccess": "De vervalperiode van het krediet is bijgewerkt.",
-    "save": "Opslaan",
     "updatedSuccess": "Instellingen voor het verlopen van tegoeden zijn bijgewerkt.",
     "updateError": "Kan de instellingen niet updaten",
     "useDefaultSuccess": "Klant gebruikt nu de standaardinstellingen voor het verlopen van het krediet."
@@ -1012,7 +1007,6 @@
     "enableHelp": "Voor klanten van wie het tegoed in QuickBooks staat (bijvoorbeeld vooruitbetaald per cheque). Toont een melding op de facturatiepagina van hun portaal zodat openstaande facturen niet worden aangezien voor wanbetaling.",
     "note": "Notitie die aan de klant wordt getoond",
     "notePlaceholder": "bijvoorbeeld betaald tot december 2026",
-    "save": "Opslaan",
     "loadError": "Kan instellingen niet laden",
     "saveError": "Kan instellingen niet opslaan",
     "updatedSuccess": "De instelling voor extern tegoed is bijgewerkt.",
@@ -1108,7 +1102,6 @@
     "na": "N.v.t.",
     "noDefaultAssigned": "Er is geen standaardbelastingtarief toegewezen.",
     "noDescription": "Geen beschrijving",
-    "saving": "Opslaan...",
     "selectNewDefaultRate": "Selecteer Nieuw standaardtarief",
     "selectRateToAssign": "Selecteer het belastingtarief dat u wilt toewijzen",
     "taxRateCreatedSuccess": "Belastingtarief is succesvol aangemaakt.",
@@ -1239,7 +1232,6 @@
     "startDate": "Startdatum",
     "endDate": "Einddatum",
     "ongoing": "Lopend",
-    "cancel": "Annuleren",
     "title": "Selecteer een contractregel"
   },
   "contractLines": {
@@ -1327,7 +1319,6 @@
     "reverseChargeApplicable": "Omgekeerde lading van toepassing",
     "reverseChargeHelp": "Door de verlegging verschuift de belastingplicht naar de koper (gebruikelijk bij grensoverschrijdende B2B-transacties).",
     "noSettings": "Er zijn geen belastinginstellingen gevonden voor deze klant.",
-    "save": "Belastinginstellingen opslaan",
     "saveSuccess": "Belastinginstellingen zijn bijgewerkt",
     "defaultCreatedSuccess": "Standaardbelastinginstellingen zijn succesvol aangemaakt",
     "taxExemptSuccess": "Status van belastingvrijstelling is succesvol bijgewerkt",
@@ -1342,8 +1333,6 @@
     "fetchError": "Fout bij ophalen van belastinginstellingen",
     "reverseCharge": "Omgekeerde lading van toepassing",
     "reverseChargeTooltip": "Door de verlegging verschuift de belastingplicht naar de koper (gebruikelijk bij grensoverschrijdende B2B-transacties).",
-    "saveTaxSettings": "Belastinginstellingen opslaan",
-    "saving": "Opslaan...",
     "taxCalculationDescription": "Configureer hoe belastingen worden berekend voor deze klant.",
     "taxCalculationSettings": "Instellingen voor belastingberekening",
     "taxExemptDescription": "Markeer deze klant als belastingvrijgesteld en sla eventueel een certificaatnummer op.",
@@ -1358,7 +1347,6 @@
     "title": "Notities",
     "initialNote": "Eerste opmerking",
     "lastUpdated": "Laatst bijgewerkt: {{value}}",
-    "save": "Opslaan",
     "retry": "Opnieuw proberen",
     "loadError": "Notities kunnen niet worden geladen",
     "unknownError": "Onbekende fout",
@@ -1501,7 +1489,6 @@
   },
   "status": {
     "error": "Fout",
-    "saving": "Opslaan...",
     "success": "Succes"
   },
   "notes": {
@@ -1769,10 +1756,6 @@
           "label": "Interactie verwijderen",
           "helper": "Deze interactie definitief verwijderen"
         },
-        "back": {
-          "label": "Terug",
-          "helper": "Terug naar de vorige weergave"
-        },
         "addTicket": {
           "label": "Ticket toevoegen",
           "helper": "Een nieuw ticket aanmaken voor deze interactie"
@@ -2022,7 +2005,6 @@
     "replenishmentMinutesError": "Voer een positief geheel aantal minuten in",
     "replenishmentHorizon": "Aanvulling overslaan binnen dit aantal dagen voor het einde van het contract",
     "replenishmentHorizonError": "Voer een aantal dagen van 0 tot 3650 in",
-    "save": "Opslaan",
     "saveSuccess": "Prepaid-saldomeldinginstellingen opgeslagen",
     "saveError": "Prepaid-saldomeldinginstellingen konden niet worden opgeslagen",
     "loadError": "Prepaid-saldomeldinginstellingen konden niet worden geladen",

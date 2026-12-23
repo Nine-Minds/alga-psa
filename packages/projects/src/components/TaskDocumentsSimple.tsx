@@ -7,6 +7,7 @@ import type { IDocument } from '@alga-psa/types';
 import { useDocumentsCrossFeature } from '@alga-psa/core/context/DocumentsCrossFeatureContext';
 import { getCurrentUser } from '@alga-psa/user-composition/actions';
 import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import Drawer from '@alga-psa/ui/components/Drawer';
 import { Input } from '@alga-psa/ui/components/Input';
 import { RichTextViewer, TextEditor } from '@alga-psa/ui/editor';
@@ -830,32 +831,26 @@ export default function TaskDocumentsSimple({
 
           {/* Actions */}
           {(isCreatingNew || isEditMode) && (
-            <div className="flex justify-end gap-2 pt-4 border-t border-[rgb(var(--color-border-200))]">
-              <Button
-                id="task-document-cancel-btn"
-                onClick={() => {
-                  if (isCreatingNew) {
-                    handleCloseDrawer();
-                  } else {
-                    setIsEditMode(false);
-                    setHasContentChanged(false);
-                    // Reload original content
-                    handleDocumentClick(selectedDocument!);
-                  }
-                }}
-                variant="outline"
-              >
-                {t('common:actions.cancel', 'Cancel')}
-              </Button>
-              <Button
-                id="task-document-save-btn"
-                onClick={isCreatingNew ? handleSaveNewDocument : handleSaveChanges}
-                disabled={isSaving || (isCreatingNew && !newDocumentName.trim())}
-                variant="default"
-              >
-                {isSaving ? docT('saving', 'Saving...') : docT('save', 'Save')}
-              </Button>
-            </div>
+            <FormActions
+              id="task-document"
+              cancelId="task-document-cancel-btn"
+              saveId="task-document-save-btn"
+              mode={isCreatingNew ? 'create' : 'edit'}
+              isSaving={isSaving}
+              saveDisabled={isCreatingNew && !newDocumentName.trim()}
+              onCancel={() => {
+                if (isCreatingNew) {
+                  handleCloseDrawer();
+                } else {
+                  setIsEditMode(false);
+                  setHasContentChanged(false);
+                  // Reload original content
+                  handleDocumentClick(selectedDocument!);
+                }
+              }}
+              onSave={isCreatingNew ? handleSaveNewDocument : handleSaveChanges}
+              className="pt-4 border-t border-[rgb(var(--color-border-200))]"
+            />
           )}
         </div>
       </Drawer>

@@ -68,6 +68,10 @@ vi.mock('@alga-psa/db', () => {
         return builder;
       },
       whereNull: () => builder,
+      whereNotNull: (column: string) => {
+        group.bounds.push([column, 'is not null']);
+        return builder;
+      },
       whereRaw: (sql: string) => {
         group.predicates.push(sql);
         return builder;
@@ -284,5 +288,83 @@ describe('a pull\'s stored parts', () => {
         expect(states).not.toContain('connecting');
       }
     }
+  });
+});
+
+/**
+ * The archive a refused whole-tenant handoff holds.
+ *
+ * An AMP upload of an entire Alga tenant is not imported into the receiving
+ * tenant: it is refused with `transfer_handoff` and handed to an authorized
+ * installation, which reads an operator-supplied package rather than this row.
+ * So nothing can ever use those bytes again, and they are somebody's whole book
+ * of business — the sweep that keeps every other source honest has to take the
+ * package too, and the row has to stop naming it, because the audited download
+ * route decides what it serves from exactly that column.
+ */
+describe('a refused whole-tenant handoff', () => {
+  beforeEach(() => {
+    hoisted.jobs.length = 0;
+    hoisted.updates.length = 0;
+    hoisted.deletedPaths.length = 0;
+    hoisted.softDeleted.length = 0;
+    hoisted.files.clear();
+    hoisted.groups.length = 0;
+    hoisted.recorded.length = 0;
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  });
+
+  it('removes the handoff archive and stops naming it', async () => {
+    hoisted.jobs.push({
+      migration_job_id: 'job-h1',
+      owner_user_id: 'user-1',
+      failure_code: 'transfer_handoff',
+      source_file_id: 'file-amp',
+      // The upload parts were swept long ago; the archive alone is left.
+      source_file_ids: JSON.stringify([]),
+      pull_progress: null,
+    });
+    hoisted.files.set('file-amp', { file_id: 'file-amp', storage_path: 'tenant/file-amp.amp' });
+
+    expect(await sweep()).toBe(1);
+    expect(hoisted.deletedPaths).toEqual(['tenant/file-amp.amp']);
+    expect(hoisted.updates[0]).toMatchObject({ jobId: 'job-h1', update: { source_file_id: null } });
+    // Reached by the package alone, which is the only thing the row still has.
+    const handoff = hoisted.groups.find((group) =>
+      group.bounds.some(([column, value]) => column === 'failure_code' && value === 'transfer_handoff'));
+    expect(handoff).toBeDefined();
+  });
+
+  it('removes the archive of a full tenant import only after its window, and never under one that runs', async () => {
+    const month = 31 * 24 * 60 * 60 * 1000;
+    const archive = (id: string, state: string, age: number) => {
+      hoisted.jobs.push({ migration_job_id: id, owner_user_id: 'user-1', failure_code: null, source_type: 'amp', entity_type: 'workspaces',
+        state, updated_at: new Date(Date.now() - age), source_file_id: `file-${id}`, source_file_ids: JSON.stringify([`file-${id}`]), pull_progress: null });
+      hoisted.files.set(`file-${id}`, { file_id: `file-${id}`, storage_path: `tenant/${id}.amp` });
+    };
+    archive('reviewed', 'transfer_review', 1000);
+    archive('abandoned', 'transfer_review', month);
+    archive('finished', 'completed', month);
+    archive('running', 'applying', month);
+    expect(await sweep()).toBe(2);
+    expect(hoisted.deletedPaths.sort()).toEqual(['tenant/abandoned.amp', 'tenant/finished.amp']);
+    expect(hoisted.updates.every(({ update }) => update.source_file_id === null)).toBe(true);
+  });
+
+  it('still keeps the package of an ordinary failed import', async () => {
+    hoisted.jobs.push({
+      migration_job_id: 'job-h2',
+      owner_user_id: 'user-1',
+      failure_code: 'apply_failed',
+      source_file_id: 'file-pkg',
+      source_file_ids: JSON.stringify(['file-pkg']),
+      pull_progress: null,
+    });
+    hoisted.files.set('file-pkg', { file_id: 'file-pkg', storage_path: 'tenant/file-pkg.amp' });
+
+    // A retry inside the window restages that package, so it stays.
+    expect(await sweep()).toBe(0);
+    expect(hoisted.deletedPaths).toEqual([]);
+    expect(hoisted.updates).toEqual([]);
   });
 });

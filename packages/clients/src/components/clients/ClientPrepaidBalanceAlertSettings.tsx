@@ -5,6 +5,7 @@ import { Input } from '@alga-psa/ui/components/Input';
 import { Switch } from '@alga-psa/ui/components/Switch';
 import { Label } from '@alga-psa/ui/components/Label';
 import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import CurrencyPicker from '@alga-psa/ui/components/CurrencyPicker';
 import { currencyFractionDigits } from '@alga-psa/core/formatters';
@@ -398,9 +399,13 @@ const ClientPrepaidBalanceAlertSettings: React.FC<ClientPrepaidBalanceAlertSetti
                 })}
               </p>
             )}
-            <Button id="save-prepaid-balance-alert-settings" disabled>
-              {t('clientPrepaidBalanceAlertSettings.save', { defaultValue: 'Save' })}
-            </Button>
+            <FormActions
+              id="prepaid-balance-alert-settings"
+              saveId="save-prepaid-balance-alert-settings"
+              mode="edit"
+              saveDisabled
+              className="justify-start"
+            />
           </div>
         </div>
       </div>
@@ -645,7 +650,7 @@ const ClientPrepaidBalanceAlertSettings: React.FC<ClientPrepaidBalanceAlertSetti
                 </>
               )}
               <Button id="save-prepaid-contract-replenishment" onClick={handleContractOverrideSave} disabled={savingContract}>
-                {savingContract ? t('common.actions.saving', { defaultValue: 'Saving...' }) : t('clientPrepaidBalanceAlertSettings.saveContractOverride', { defaultValue: 'Save contract override' })}
+                {savingContract ? t('common:actions.saving') : t('clientPrepaidBalanceAlertSettings.saveContractOverride', { defaultValue: 'Save contract override' })}
               </Button>
             </div>
           )}
@@ -670,17 +675,15 @@ const ClientPrepaidBalanceAlertSettings: React.FC<ClientPrepaidBalanceAlertSetti
             </div>
           </div>
 
-          <div>
-            <Button
-              id="save-prepaid-balance-alert-settings"
-              onClick={handleSave}
-              disabled={saving || !settingsLoadedForClient || !formIsValid}
-            >
-              {saving
-                ? t('common.actions.saving', { defaultValue: 'Saving...' })
-                : t('clientPrepaidBalanceAlertSettings.save', { defaultValue: 'Save' })}
-            </Button>
-          </div>
+          <FormActions
+            id="prepaid-balance-alert-settings"
+            saveId="save-prepaid-balance-alert-settings"
+            mode="edit"
+            isSaving={saving}
+            saveDisabled={!settingsLoadedForClient || !formIsValid}
+            onSave={handleSave}
+            className="justify-start"
+          />
         </div>
       </div>
     </div>

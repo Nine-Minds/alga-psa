@@ -4,12 +4,16 @@ import {
   deleteMigrationSourceObject,
   listMigrationPullPartObjects,
 } from '@alga-psa/jobs/lib/migrations/migrationSourceObjects';
+import { WHOLE_TENANT_ENTITY, isTenantImportJob } from '@alga-psa/jobs/lib/migrations/types';
 import { AMP_RETENTION } from '@alga-psa/migration-spec';
 
 /** Failed imports retain verified source bytes for 30 days; a retry after expiry restages the
  * original AMP package. Never touches committed native files or another tenant's staging. */
 export async function cleanupAmpStaging(knex: Knex, tenant: string): Promise<number> {
   if (!await knex.schema.hasTable('migration_staged_attachments')) return 0;
+  // A tenant admin's import that stopped holds the tenant until it is resumed, and it
+  // resumes from these bytes: they stay for as long as it does.
+  if (await tenantDb(knex, tenant).table('tenants').where({ suspended_reason: 'amp_tenant_import' }).first('tenant')) return 0;
   return tenantDb(knex, tenant).table('migration_staged_attachments').where('expires_at', '<=', knex.fn.now()).delete();
 }
 
@@ -26,6 +30,10 @@ const PREPARED_STATES = [
 /** States where the sources are still the only way to try again. */
 const RETRY_FROM_SOURCE_STATES = ['rejected', 'failed'];
 
+/** The refusal a whole-tenant AMP upload is answered with: it is handed to an
+ * authorized installation instead of imported into the receiving tenant. */
+const TRANSFER_HANDOFF_FAILURE = 'transfer_handoff';
+
 /**
  * A pull parked at its review step, with nobody coming back to it.
  *
@@ -37,6 +45,12 @@ const RETRY_FROM_SOURCE_STATES = ['rejected', 'failed'];
  * still finds the counts and can start the copy.
  */
 const ABANDONED_PULL_STATES = ['pull_review'];
+
+/**
+ * A whole-tenant archive goes once its import is over or was given up on. `completed`
+ * needs it no longer, and one that stopped halfway resumes from its staged records.
+ */
+const FINISHED_ARCHIVE_STATES = ['transfer_review', 'blocked', 'rejected', 'failed', 'cancelled', 'completed'];
 
 /**
  * Remove the uploaded source files of migration jobs that no longer need them
@@ -72,6 +86,7 @@ export async function cleanupMigrationSources(knex: Knex, tenant: string): Promi
   if (!await knex.schema.hasColumn('migration_jobs', 'source_file_ids')) return 0;
   const pulls = await knex.schema.hasColumn('migration_jobs', 'pull_progress');
   const recordsImports = await knex.schema.hasColumn('migration_jobs', 'records_import');
+  const handoffs = await knex.schema.hasColumn('migration_jobs', 'failure_code');
   const expiry = new Date(Date.now() - AMP_RETENTION.sourcePackageDays * 24 * 60 * 60 * 1000);
   const storedParts = `jsonb_array_length(coalesce(pull_progress -> 'storedParts', '[]'::jsonb)) > 0`;
   const ordinary = tenantDb(knex, tenant).table('migration_jobs');
@@ -80,6 +95,14 @@ export async function cleanupMigrationSources(knex: Knex, tenant: string): Promi
   const jobs = await ordinary
     .where((builder) => {
       builder.whereRaw(`jsonb_array_length(coalesce(source_file_ids, '[]'::jsonb)) > 0`);
+      // A handoff row may already have had its upload parts swept and still
+      // hold the archive itself, so it is reached by the package alone.
+      if (handoffs) {
+        builder.orWhere((handoff) => handoff
+          .where((archive) => archive.where('failure_code', TRANSFER_HANDOFF_FAILURE)
+            .orWhere({ source_type: 'amp', entity_type: WHOLE_TENANT_ENTITY }))
+          .whereNotNull('source_file_id'));
+      }
       if (pulls) builder.orWhereRaw(storedParts);
       // A pull whose row names nothing at all, left alone for the whole
       // retention window: either it has nothing (the ordinary case, and asking
@@ -97,9 +120,13 @@ export async function cleanupMigrationSources(knex: Knex, tenant: string): Promi
       .whereIn('state', PREPARED_STATES)
       .orWhere((expired) => expired
         .whereIn('state', pulls ? [...RETRY_FROM_SOURCE_STATES, ...ABANDONED_PULL_STATES] : RETRY_FROM_SOURCE_STATES)
+        .where('updated_at', '<=', expiry))
+      .orWhere((archive) => archive
+        .where({ source_type: 'amp', entity_type: WHOLE_TENANT_ENTITY })
+        .whereIn('state', FINISHED_ARCHIVE_STATES)
         .where('updated_at', '<=', expiry)))
     .select('migration_job_id', 'owner_user_id', 'source_file_id', 'source_file_ids',
-      ...(pulls ? ['pull_progress'] : []));
+      ...(handoffs ? ['failure_code', 'state', 'source_type', 'entity_type', 'updated_at'] : []), ...(pulls ? ['pull_progress'] : []));
 
   let removed = 0;
   // The file store resolves its tenant from the ambient context, as every
@@ -115,8 +142,20 @@ export async function cleanupMigrationSources(knex: Knex, tenant: string): Promi
         ? (await listMigrationPullPartObjects(knex, tenant, job.migration_job_id).catch(() => []))
           .map((object) => object.fileId)
         : [];
-      const fileIds = [...new Set([...(Array.isArray(raw) ? raw : []), ...parts, ...orphans])].filter(
-        (fileId): fileId is string => typeof fileId === 'string' && fileId !== job.source_file_id,
+      // The package of an ordinary job is what every later step reads, so it
+      // survives this sweep. A refused whole-tenant handoff is the exception:
+      // its package is an archive of somebody's entire book of business that no
+      // retry can ever use — the authorized installation path reads an operator
+      // -supplied package, never this row — so once the window closes the
+      // archive goes out with the rest of the sources.
+      const expiredArchive = isTenantImportJob(job) && FINISHED_ARCHIVE_STATES.includes(job.state) && new Date(job.updated_at) <= expiry;
+      // Until then the archive is what the review, the start of the import and a recheck read.
+      if (isTenantImportJob(job) && !expiredArchive) continue;
+      const handoff = (expiredArchive || job.failure_code === TRANSFER_HANDOFF_FAILURE) && typeof job.source_file_id === 'string'
+        ? job.source_file_id as string
+        : null;
+      const fileIds = [...new Set([...(Array.isArray(raw) ? raw : []), ...parts, ...orphans, ...(handoff ? [handoff] : [])])].filter(
+        (fileId): fileId is string => typeof fileId === 'string' && (fileId === handoff || fileId !== job.source_file_id),
       );
       // A sweep that deletes nothing rewrites nothing: the row's lists are
       // already true, and the stale pulls this reaches on every sweep from now
@@ -139,6 +178,9 @@ export async function cleanupMigrationSources(knex: Knex, tenant: string): Promi
         .where({ migration_job_id: job.migration_job_id })
         .update({
           source_file_ids: JSON.stringify([]),
+          // The handoff archive is gone, so the row must stop naming it: the
+          // audited download route reads this column to decide what it serves.
+          ...(handoff ? { source_file_id: null } : {}),
           // Emptied rather than removed: the feed table, the counts and the
           // options the operator reads stay, and only the list of objects that
           // no longer exist goes.

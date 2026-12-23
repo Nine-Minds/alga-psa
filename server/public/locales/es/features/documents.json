@@ -175,7 +175,6 @@
     "searchPlaceholder": "Buscar documentos...",
     "foldersLabel": "Carpetas",
     "folderHint": "en la carpeta \"{{folder}}\"",
-    "saving": "Guardando...",
     "selectDocument": "Seleccionar documento",
     "associateSelected": "Asociar selección",
     "errors": {
@@ -243,7 +242,6 @@
     "loadError": "Error al cargar los artículos. Inténtelo de nuevo.",
     "noContent": "Sin contenido disponible",
     "articleNotFound": "Artículo no encontrado",
-    "backToArticles": "Volver a los artículos",
     "views": "vistas",
     "wasHelpful": "¿Le resultó útil este artículo?",
     "yes": "Sí",
@@ -310,8 +308,6 @@
     "edit": "Editar",
     "upload": "Subir",
     "closePreview": "Cerrar vista previa",
-    "save": "Guardar",
-    "saving": "Guardando...",
     "cancel": "Cancelar"
   },
   "card": {

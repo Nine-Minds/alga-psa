@@ -33,9 +33,6 @@
         "label": "Fuseau horaire"
       }
     },
-    "actions": {
-      "saveChanges": "Enregistrer les modifications"
-    },
     "notifications": {
       "title": "Préférences de notification",
       "viewSwitcher": {
@@ -262,7 +259,6 @@
           "editTitle": "Modifier le webhook entrant",
           "cancel": "Annuler",
           "create": "Créer le webhook",
-          "save": "Enregistrer les modifications",
           "saveUnavailable": "Continuer"
         },
         "identity": {
@@ -592,8 +588,6 @@
         "retryConfig": "Configuration des nouvelles tentatives (JSON)",
         "verifySsl": "Vérifier les certificats SSL",
         "webhookActive": "Le webhook est actif",
-        "save": "Enregistrer les modifications",
-        "saving": "Enregistrement…",
         "create": "Créer le webhook",
         "clear": "Effacer",
         "delete": "Supprimer",
@@ -630,8 +624,7 @@
         "rotateSecret": "Faire tourner la clé",
         "rotating": "Rotation…",
         "retryFailed": "Réessayer les livraisons échouées",
-        "retryingFailed": "Nouvelle tentative…",
-        "back": "Retour aux webhooks"
+        "retryingFailed": "Nouvelle tentative…"
       },
       "deliveries": {
         "title": "Historique des livraisons",
@@ -650,7 +643,31 @@
         "noResponseBody": "Aucun corps de réponse capturé.",
         "retry": "Réessayer",
         "previous": "Précédent",
-        "next": "Suivant"
+        "next": "Suivant",
+        "skipReasons": {
+          "connection_inactive": "Le client a été déconnecté ou sa clé n'est plus valide.",
+          "user_inactive": "Le compte du propriétaire est inactif.",
+          "user_type_refused": "Ce type d'utilisateur ne peut pas recevoir d'événements.",
+          "principal_tier": "Le forfait actuel ne couvre pas ce principal de service.",
+          "principal_archived": "Le principal de service est archivé.",
+          "credentials_refused": "Le propriétaire ne peut plus utiliser d'identifiants API.",
+          "ticket_read_refused": "Le propriétaire ne peut plus lire les tickets.",
+          "edition_unavailable": "MCP n'est pas disponible dans cette édition.",
+          "events_disabled": "Les notifications d'événements MCP ont été désactivées.",
+          "tenant_suspended": "L'espace de travail est suspendu.",
+          "tenant_awaiting_acceptance": "L'espace de travail cogéré n'a pas encore été accepté.",
+          "product_unavailable": "Les tickets ne sont pas disponibles dans ce produit.",
+          "unsupported_event": "Les abonnements MCP ne prennent pas en charge ce type d'événement.",
+          "ticket_missing": "Le ticket n'existe plus.",
+          "board_refused": "Le propriétaire ne peut pas lire le tableau de ce ticket.",
+          "ticket_refused": "Le propriétaire ne peut pas lire ce ticket.",
+          "comment_refused": "Le propriétaire ne peut pas lire ce commentaire.",
+          "subscription_expired": "L'abonnement avait expiré."
+        },
+        "waitReasons": {
+          "rate_limited": "Le webhook est resté trop longtemps au-dessus de sa limite par minute ; l'événement n'a donc pas été envoyé.",
+          "lease_held": "Une autre livraison du même événement l'a retenu trop longtemps ; celle-ci a donc été abandonnée."
+        }
       },
       "messages": {
         "loadFailed": "Impossible de charger les paramètres du webhook.",
@@ -689,7 +706,38 @@
         "delivered": "livré",
         "retrying": "nouvelle tentative",
         "abandoned": "abandonné",
-        "pending": "en attente"
+        "pending": "en attente",
+        "failed": "échoué",
+        "rejected": "rejeté",
+        "skipped_access": "ignoré, aucun accès",
+        "wait_expired": "non envoyé, attente trop longue"
+      },
+      "mcp": {
+        "title": "Abonnements MCP",
+        "description": "Notifications d'événements de tickets demandées par les clients MCP. AlgaPSA les envoie à l'adresse indiquée pour chaque abonnement, située en dehors de votre espace de travail.",
+        "total": "Total des abonnements",
+        "empty": "Aucun abonnement MCP.",
+        "ownerFilter": "Propriétaire",
+        "allOwners": "Tous les propriétaires",
+        "unknownOwner": "Propriétaire inconnu",
+        "expired": "Expiré le {{date}}",
+        "readOnly": "Un client MCP gère cet abonnement. Vous pouvez le suspendre, le reprendre ou le supprimer, mais pas le modifier.",
+        "accessPaused": "Suspendu le {{date}} car le propriétaire a perdu l'accès. Rétablissez l'accès avant de le reprendre.",
+        "scope": {
+          "label": "Type de webhook",
+          "webhooks": "Webhooks",
+          "subscriptions": "Abonnements MCP"
+        },
+        "columns": {
+          "owner": "Propriétaire",
+          "connection": "Connexion du client",
+          "expires": "Expire"
+        },
+        "ownerKind": {
+          "mcp_user": "Utilisateur",
+          "mcp_agent": "Agent d'IA",
+          "mcp_api_key": "Clé API"
+        }
       }
     },
     "apiKeys": {
@@ -708,7 +756,6 @@
         "actions": {
           "edit": "Modifier",
           "override": "Remplacer",
-          "save": "Enregistrer",
           "cancel": "Annuler",
           "reset": "Réinitialiser"
         },
@@ -849,7 +896,6 @@
   },
   "platformUpdates": {
     "detail": {
-      "back": "Retour",
       "labels": {
         "info": "Info",
         "warning": "Avertissement",
@@ -933,6 +979,8 @@
       "signingSecretMissing": "Le secret de signature du webhook est manquant. Renouvelez le secret de signature et réessayez.",
       "deliveryNotFound": "Livraison introuvable.",
       "testNotRetryable": "Les livraisons de test ne peuvent pas être relancées.",
+      "managedByMcp": "Ce webhook est géré par un client MCP. Vous pouvez uniquement le mettre en pause, le réactiver ou le supprimer.",
+      "tenantImportActive": "Aucun webhook n'est envoyé tant que l'importation complète dans cet espace de travail n'est pas confirmée.",
       "payloadInvalid": "Cette livraison ne peut pas être relancée car la charge utile enregistrée n'est pas valide.",
       "unsupportedEventType": "Type d'événement non pris en charge : {{eventTypes}}",
       "validation": {

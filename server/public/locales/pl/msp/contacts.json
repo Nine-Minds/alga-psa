@@ -13,8 +13,6 @@
       "reactivate": "Ponownie aktywuj",
       "remove": "Usuń",
       "retry": "Spróbuj ponownie",
-      "save": "Zapisz",
-      "saving": "Zapisywanie...",
       "search": "Szukaj",
       "select": "Wybierz",
       "update": "Zaktualizuj",
@@ -100,11 +98,9 @@
   "contactDetails": {
     "title": "Szczegóły kontaktu",
     "description": "Widok szczegółów kontaktu z kartami, edycją inline, dostępem do portalu, tagami i notatkami",
-    "backToContacts": "Powrót do kontaktów",
     "inactiveBadge": "nieaktywny",
     "actions": {
-      "goToContact": "Przejdź do kontaktu",
-      "saveChanges": "Zapisz zmiany"
+      "goToContact": "Przejdź do kontaktu"
     },
     "tabs": {
       "details": "Szczegóły",

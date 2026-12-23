@@ -57,6 +57,7 @@ export const uploadContactAvatar = withAuth(async (
     }
 
     revalidatePath(`/contacts/${contactId}`);
+    revalidatePath(`/msp/contacts/${contactId}`);
     revalidatePath('/contacts');
     revalidatePath('/client/profile');
 
@@ -94,6 +95,7 @@ export const deleteContactAvatar = withAuth(async (
     await deleteEntityImage('contact', contactId, currentUser.user_id, tenant);
 
     revalidatePath(`/contacts/${contactId}`);
+    revalidatePath(`/msp/contacts/${contactId}`);
     revalidatePath('/contacts');
     revalidatePath('/client/profile');
 

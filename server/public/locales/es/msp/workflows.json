@@ -570,8 +570,7 @@
       "exportCsv": "Exportar CSV",
       "exportJson": "Exportar JSON",
       "close": "Cerrar",
-      "viewRunDetails": "Ver detalles de la ejecución",
-      "backToEvents": "Volver a eventos"
+      "viewRunDetails": "Ver detalles de la ejecución"
     },
     "table": {
       "schemaConflict": "catálogo ≠ envío",
@@ -633,8 +632,7 @@
     },
     "actions": {
       "refresh": "Actualizar",
-      "loadMore": "Cargar más",
-      "backToList": "Volver a mensajes fallidos"
+      "loadMore": "Cargar más"
     },
     "table": {
       "columns": {
@@ -724,10 +722,8 @@
       }
     },
     "toolbar": {
-      "backToList": "Volver a flujos de trabajo",
       "newWorkflow": "Nuevo flujo de trabajo",
       "saveDraft": "Guardar borrador",
-      "saving": "Guardando...",
       "publish": "Publicar",
       "publishing": "Publicando...",
       "run": "Ejecutar",
@@ -841,7 +837,6 @@
       "statusAgeRepeatEvery": "Repetir cada (días)",
       "statusAgeNoActivity": "Solo si no ha habido actividad (comentarios o cambios de personas) durante ese tiempo",
       "statusAgeSummary": "Se ejecuta a diario a las {{time}} ({{timezone}}) para cada ticket que lleve el número de días indicado en el estado elegido",
-      "saving": "Guardando...",
       "saveSettings": "Guardar configuración"
     },
     "stepPanel": {
@@ -1842,7 +1837,6 @@
   },
   "taskInbox": {
     "title": "Bandeja de tareas",
-    "backToList": "← Volver a la lista",
     "tabs": {
       "pending": "Pendiente",
       "claimed": "Reclamado",
@@ -1937,8 +1931,7 @@
   },
   "embeddedTaskInbox": {
     "title": "Mis tareas",
-    "viewAll": "Ver todo",
-    "backToTasks": "← Volver a las tareas"
+    "viewAll": "Ver todo"
   },
   "actionButton": {
     "processing": "Procesando...",
@@ -2369,7 +2362,6 @@
     },
     "actions": {
       "replay": "Repetir",
-      "cancel": "Cancelar",
       "refresh": "Actualizar"
     },
     "status": {
@@ -2540,8 +2532,7 @@
       "workflows": "Flujos de trabajo",
       "runs": "Ejecuciones",
       "currentRunOf": "Ejecución de {{workflow}}",
-      "currentRun": "Ejecución {{id}}",
-      "backToWorkflow": "Volver al flujo de trabajo"
+      "currentRun": "Ejecución {{id}}"
     },
     "title": "Estudio de ejecuciones de flujo de trabajo",
     "communityEdition": {
@@ -2567,8 +2558,6 @@
       "resume": "Reanudar",
       "delete": "Eliminar",
       "cancel": "Cancelar",
-      "saving": "Guardando…",
-      "saveChanges": "Guardar cambios",
       "create": "Crear programación",
       "rowMenu": "Acciones de programación para {{name}}"
     },

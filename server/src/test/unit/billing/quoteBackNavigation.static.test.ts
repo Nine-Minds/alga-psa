@@ -12,21 +12,17 @@ const quoteDetailPath = path.resolve(
 );
 
 describe('quote back navigation affordances', () => {
-  it('shows a contract-detail-style back button on the quote form', () => {
+  it('returns from the quote form to where it was opened, else to quotes or quote templates', () => {
     const source = fs.readFileSync(quoteFormPath, 'utf8');
 
     expect(source).toContain('id="quote-form-back-to-list"');
-    expect(source).toContain('variant="soft"');
-    expect(source).toContain('Back to Quotes');
-    expect(source).toContain('Back to Quote Templates');
-    expect(source).toContain('<ArrowLeft className="h-4 w-4" />');
+    expect(source).toContain("backTo={backTo ?? (isTemplate ? 'quoteTemplates' : 'quotes')}");
   });
 
-  it('shows a contract-detail-style back button on quote detail', () => {
+  it('returns from quote detail to the list it was opened from', () => {
     const source = fs.readFileSync(quoteDetailPath, 'utf8');
 
-    expect(source).toContain('id="quote-detail-back"');
-    expect(source).toContain('variant="soft"');
-    expect(source).toContain('<ArrowLeft className="h-4 w-4" />');
+    expect(source).toContain('<BackNav id="quote-detail-back" onBack={onBack} backTo={backTo} />');
+    expect(source).toContain("backTo = 'quotes'");
   });
 });

@@ -13,8 +13,6 @@
       "reactivate": "Riattiva",
       "remove": "Rimuovi",
       "retry": "Riprova",
-      "save": "Salva",
-      "saving": "Salvataggio...",
       "search": "Cerca",
       "select": "Seleziona",
       "update": "Aggiorna",
@@ -100,11 +98,9 @@
   "contactDetails": {
     "title": "Dettagli contatto",
     "description": "Vista dettagli del contatto con schede, modifica inline, accesso al portale, tag e note",
-    "backToContacts": "Indietro ai contatti",
     "inactiveBadge": "inattivo",
     "actions": {
-      "goToContact": "Vai al contatto",
-      "saveChanges": "Salva modifiche"
+      "goToContact": "Vai al contatto"
     },
     "tabs": {
       "details": "Dettagli",

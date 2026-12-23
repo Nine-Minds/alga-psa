@@ -13,8 +13,6 @@
       "reactivate": "Reaktivieren",
       "remove": "Entfernen",
       "retry": "Erneut versuchen",
-      "save": "Speichern",
-      "saving": "Speichern...",
       "search": "Suchen",
       "select": "Auswählen",
       "update": "Aktualisieren",
@@ -98,11 +96,9 @@
   "contactDetails": {
     "title": "Kontaktdetails",
     "description": "Kontakt-Detailansicht mit Tabs, Inline-Bearbeitung, Portalzugriff, Tags und Notizen",
-    "backToContacts": "Zurück zu Kontakten",
     "inactiveBadge": "inaktiv",
     "actions": {
-      "goToContact": "Zum Kontakt",
-      "saveChanges": "Änderungen speichern"
+      "goToContact": "Zum Kontakt"
     },
     "tabs": {
       "details": "Details",

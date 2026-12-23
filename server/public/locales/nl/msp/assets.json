@@ -13,8 +13,6 @@
       "refresh": "Vernieuwen",
       "remove": "Verwijderen",
       "retry": "Opnieuw proberen",
-      "save": "Opslaan",
-      "saving": "Opslaan...",
       "search": "Zoekopdracht",
       "select": "Selecteer",
       "update": "Bijwerken",
@@ -516,7 +514,6 @@
   "assetDetailHeader": {
     "title": "Koptekst itemdetails",
     "description": "Header chroom voor de itemdetailervaring, inclusief identiteit, badges en vernieuwingsacties",
-    "backToAssets": "Terug naar assets",
     "assetTag": "Itemtag: {{tag}}",
     "actions": {
       "createTicket": "Ticket aanmaken",
@@ -693,7 +690,6 @@
     "actions": {
       "viewClient": "Klant bekijken",
       "manageClientLocations": "Beheer klantlocaties",
-      "saveChanges": "Wijzigingen opslaan",
       "createVendor": "Leverancier aanmaken",
       "clearHolder": "Houder wissen"
     },
@@ -935,7 +931,6 @@
       "addTitle": "Koppeling voor toegang op afstand toevoegen",
       "editTitle": "Koppeling voor toegang op afstand bewerken",
       "cancel": "Annuleren",
-      "save": "Opslaan",
       "label": "Knoptekst",
       "template": "URL-sjabloon",
       "ninjaExample": "Voorbeeld van het NinjaOne-apparaatdashboard: https://app.ninjarmm.com/#/deviceDashboard/{asset.rmm_device_id}/overview. Vervang app in de host door uw NinjaOne-regio: app, eu, ca, oc of us2.",
@@ -1827,8 +1822,6 @@
     "dialog": {
       "addTitle": "Software toevoegen",
       "editTitle": "Software bewerken",
-      "cancel": "Annuleren",
-      "save": "Opslaan",
       "clear": "Wissen",
       "clearHint": "Een leeg veld wist de opgeslagen waarde voor dit apparaat.",
       "installDatePlaceholder": "Selecteer een datum",
@@ -2323,7 +2316,6 @@
     },
     "actions": {
       "cancel": "Annuleren",
-      "saving": "Opslaan...",
       "move": "Verplaatsen",
       "handOff": "Overdragen",
       "ship": "Verzenden naar leverancier",
@@ -2363,8 +2355,7 @@
       "collectedBy": "Opgehaald door (optioneel)"
     },
     "edit": {
-      "title": "Bewaringsgegevens bewerken",
-      "submit": "Opslaan"
+      "title": "Bewaringsgegevens bewerken"
     },
     "open": {
       "title": "In bewaring nemen",
@@ -2609,8 +2600,7 @@
   },
   "fullIntake": {
     "title": "Asset toevoegen",
-    "description": "Kies een tenantnummer of behoud een bestaand afgedrukt label.",
-    "back": "Terug naar assets"
+    "description": "Kies een tenantnummer of behoud een bestaand afgedrukt label."
   },
   "labelFirstIntake": {
     "start": "Inname met vooraf gedrukt label",
@@ -2677,8 +2667,6 @@
       "title": "Verwachte terugname bewerken",
       "dateLabel": "Verwachte terugnamedatum",
       "heldBy": "In bezit van:",
-      "submit": "Opslaan",
-      "submitting": "Opslaan...",
       "success": "Verwachte terugnamedatum bijgewerkt",
       "errors": {
         "dateRequired": "Kies een verwachte terugnamedatum.",
@@ -2794,7 +2782,6 @@
       "notePlaceholder": "Hoe heeft de houder geaccepteerd? Bijvoorbeeld mondeling ter plaatse.",
       "noteRequired": "Voer een notitie in over hoe de houder heeft geaccepteerd.",
       "markAcceptedSubmit": "Markeren als geaccepteerd",
-      "markAcceptedSubmitting": "Opslaan...",
       "markAcceptedSuccess": "Uitgifte gemarkeerd als geaccepteerd",
       "markAcceptedFailed": "De uitgifte kon niet als geaccepteerd worden gemarkeerd."
     }
@@ -2830,7 +2817,6 @@
     "sheet": {
       "title": "Uitrusting in gebruik — {{name}}",
       "fallbackTitle": "Uitrusting in gebruik",
-      "back": "Terug",
       "previewCaption": "Afdrukbaar overzicht van uitrusting in gebruik",
       "direct": "Rechtstreeks",
       "holderKinds": {
@@ -2880,7 +2866,6 @@
     "title": "Licenties",
     "mspInternal": "MSP-intern",
     "loading": "Licentie laden...",
-    "backToList": "Alle licenties",
     "search": "Licenties zoeken",
     "empty": "Geen licenties gevonden.",
     "noExpiry": "Geen vervaldatum",
@@ -2929,8 +2914,6 @@
       "createTitle": "Licentie maken",
       "editTitle": "Licentie bewerken",
       "create": "Licentie maken",
-      "save": "Wijzigingen opslaan",
-      "saving": "Opslaan...",
       "name": "Licentienaam",
       "client": "Klant",
       "clientPlaceholder": "MSP-intern (geen klant)",

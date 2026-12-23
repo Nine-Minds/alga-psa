@@ -21,6 +21,10 @@ import { registerTicketAutoCloseWarningSubscriber, unregisterTicketAutoCloseWarn
 import { registerWebhookSubscriber, unregisterWebhookSubscriber } from './webhookSubscriber';
 import { registerSearchIndexSubscriber, unregisterSearchIndexSubscriber } from './searchIndexSubscriber';
 import { registerInventoryNotificationSubscriber, unregisterInventoryNotificationSubscriber } from './inventoryNotificationSubscriber';
+import {
+  registerMcpSubscriptionLifecycleSubscriber,
+  unregisterMcpSubscriptionLifecycleSubscriber,
+} from './mcpSubscriptionLifecycleSubscriber';
 import { registerProjectWebhookSubscriber, unregisterProjectWebhookSubscriber } from './projectWebhookSubscriber';
 import { registerRmmAlertTicketClosedSubscriber, unregisterRmmAlertTicketClosedSubscriber } from './rmmAlertTicketClosedSubscriber';
 import { registerRmmAlertNotificationSubscriber, unregisterRmmAlertNotificationSubscriber } from './rmmAlertNotificationSubscriber';
@@ -71,6 +75,7 @@ const REGISTRATIONS: SubscriberRegistration[] = [
   { name: 'hourBlockExpiring', register: registerHourBlockExpiringSubscriber },
   { name: 'ticketAutoCloseWarning', register: registerTicketAutoCloseWarningSubscriber },
   { name: 'webhook', register: registerWebhookSubscriber },
+  { name: 'mcpSubscriptionLifecycle', register: registerMcpSubscriptionLifecycleSubscriber },
   { name: 'searchIndex', register: registerSearchIndexSubscriber },
   { name: 'inventoryNotification', register: registerInventoryNotificationSubscriber },
   { name: 'projectWebhook', register: registerProjectWebhookSubscriber },
@@ -110,6 +115,7 @@ const UNREGISTRATIONS: SubscriberRegistration[] = [
   { name: 'inboundQuarantineNotification', register: unregisterInboundQuarantineNotificationSubscriber },
   { name: 'workflowInAppNotification', register: unregisterWorkflowInAppNotificationSubscriber },
   { name: 'webhook', register: unregisterWebhookSubscriber },
+  { name: 'mcpSubscriptionLifecycle', register: unregisterMcpSubscriptionLifecycleSubscriber },
   { name: 'searchIndex', register: unregisterSearchIndexSubscriber },
   { name: 'inventoryNotification', register: unregisterInventoryNotificationSubscriber },
   { name: 'projectWebhook', register: unregisterProjectWebhookSubscriber },

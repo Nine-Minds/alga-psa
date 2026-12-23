@@ -4,6 +4,7 @@ import { resolveCatalogUnitForCreate, resolveCatalogUnitForUpdate } from '@alga-
 import { onlyPublishedPriceBookRows } from '@alga-psa/billing/lib/catalog/priceBooks';
 import { splitServicePricesByEffectiveDate } from '@alga-psa/billing/models/service';
 import { resolveCatalogTaxRateIdForCreate } from '@alga-psa/shared/billingClients/defaultTaxRate';
+import { detachProductDocuments } from '@alga-psa/shared/lib/productDocuments';
 import {
   isServiceCatalogPricingError,
   writeServiceCatalogPricing,
@@ -371,9 +372,12 @@ export class ServiceCatalogService extends BaseService<IService> {
       .select('item_kind')
       .first();
 
-    await tenantDb(knex, tenant).table('service_catalog')
-      .where('service_id', id)
-      .delete();
+    await withTransaction(knex, async (trx) => {
+      await tenantDb(trx, tenant).table('service_catalog')
+        .where('service_id', id)
+        .delete();
+      await detachProductDocuments(trx, tenant, id);
+    });
 
     await publishServiceCatalogSearchEvent('SERVICE_CATALOG_DELETED', tenant, id, {
       userId: context.userId,

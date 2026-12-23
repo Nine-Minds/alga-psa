@@ -161,7 +161,6 @@
       "internalHelper": "Hoppar även över deras e-postmeddelanden och aviseringar i appen"
     }
   },
-  "backToTickets": "Tillbaka till ärenden",
   "createNew": "Skapa nytt ärende",
   "createButton": "Skapa supportärende",
   "viewAll": "Visa alla ärenden",
@@ -341,7 +340,6 @@
     "uploadFile": "Ladda upp fil",
     "changeStatus": "Ändra status",
     "confirmStatusChange": "Vill du verkligen ändra status för det här ärendet?",
-    "save": "Spara",
     "cancel": "Avbryt",
     "delete": "Radera",
     "confirm": "Bekräfta",
@@ -489,7 +487,6 @@
     "typeComment": "Skriv din kommentar här…",
     "submit": "Skicka in",
     "cancel": "Avbryt",
-    "save": "Spara",
     "edit": "Redigera",
     "delete": "Radera",
     "reply": "Svara",
@@ -540,6 +537,7 @@
     "ccBcc": "Kopia/Hemlig kopia",
     "cc": "Kopia",
     "bcc": "Hemlig kopia",
+    "sentTo": "Skickat till",
     "ccBccInvalid": "Rätta de markerade adresserna innan du skickar.",
     "ccBccTooMany": "Högst {{max}} mottagare med kopia och hemlig kopia kan kopieras på en kommentar.",
     "ccBccNotSentOnInternal": "Kopia och hemlig kopia skickas inte med en intern anteckning. Stäng av Intern för att använda dem.",
@@ -563,8 +561,7 @@
         "audienceUnresolved": "Välj vem som kan se den här kommentaren innan du publicerar den.",
         "unknownOutcome": "Vi kunde inte bekräfta att kommentaren publicerades. Kontrollera konversationen innan du skickar den igen."
       },
-      "unavailable": "Det här ärendet är inte tillgängligt.",
-      "back": "Tillbaka till kundärenden"
+      "unavailable": "Det här ärendet är inte tillgängligt."
     },
     "opener": {
       "openedBy": "Öppnad via e-post från {{sender}}",
@@ -1188,8 +1185,6 @@
   "info": {
     "saveTitle": "Spara titel",
     "editTitle": "Redigera titel",
-    "saveChanges": "Spara ändringar",
-    "saving": "Sparar…",
     "unsavedChanges": "Du har osparade ändringar. Klicka på ”Spara ändringar” för att tillämpa dem.",
     "saveSuccess": "Ändringarna har sparats.",
     "discardChangesTitle": "Kasta ändringar",
@@ -1416,7 +1411,6 @@
       "displayInSeparateColumn": "Visa i separat kolumn",
       "saveSuccess": "Visningsinställningarna för ärenden har sparats",
       "saveFailed": "Det gick inte att spara visningsinställningarna",
-      "saving": "Sparar…",
       "preferencesTitle": "Visningsinställningar för ärenden",
       "preferencesDescription": "Konfigurera hur kolumner och tidsstämplar visas för ditt team i ärendeöversikten.",
       "columnsTitle": "Kolumner i ärendelistan",
@@ -1613,8 +1607,7 @@
   "navigation": {
     "previousTicket": "Föregående ärende",
     "nextTicket": "Nästa ärende",
-    "backTo": "Tillbaka till",
-    "tickets": "Ärenden"
+    "backTo": "Tillbaka till"
   },
   "debug": {
     "commentMetadata": "Kommentarsmetadata",
@@ -2271,7 +2264,6 @@
       "selectOrChangeContact": "Välj eller ändra kontakt",
       "clearContact": "Rensa kontakt",
       "cancel": "Avbryt",
-      "save": "Spara",
       "addContact": "Lägg till kontakt",
       "setClientToAddContact": "Ange en kund först för att lägga till en kontakt",
       "logInteraction": "Registrera samtal eller e-post",
@@ -2419,7 +2411,6 @@
       "edit": "Redigera",
       "remove": "Ta bort",
       "cancel": "Avbryt",
-      "save": "Spara",
       "menu": "Länkåtgärder",
       "openRecord": "Öppna extern post"
     },
@@ -2522,8 +2513,6 @@
     "actions": {
       "done": "Klar",
       "cancel": "Avbryt",
-      "saving": "Sparar…",
-      "save": "Spara",
       "pause": "Pausa",
       "resume": "Återuppta",
       "archive": "Arkivera"
@@ -2645,7 +2634,6 @@
     "editor": {
       "created": "Det återkommande ärendet har skapats. Lägg till de kunder det ska gälla för.",
       "saved": "Det återkommande ärendet har sparats",
-      "back": "Återkommande ärenden",
       "newTitle": "Nytt återkommande ärende",
       "archivedNotice": "Det här återkommande ärendet är arkiverat och kan inte längre ändras.",
       "clientsAfterSave": "Spara först det återkommande ärendet och lägg sedan till de kunder det ska gälla för.",
@@ -2971,12 +2959,9 @@
       "add": "Lägg till fält"
     },
     "editor": {
-      "back": "Ärendemallar",
       "newTitle": "Ny ärendemall",
       "created": "Mallen har skapats",
       "saved": "Mallen har sparats",
-      "saving": "Sparar…",
-      "save": "Spara",
       "fromTicket": "Förifyllt från ärende #{{number}}. Inget sparas förrän du klickar på Spara.",
       "inlineImages": "Beskrivningen innehåller bilder som tillhör källärendet. De kan sluta visas om ärendet tas bort. Ta bort dem eller ladda upp dem igen om mallen ska finnas kvar efter ärendet.",
       "viewOnly": "Du kan visa den här mallen men inte ändra den.",
@@ -3122,10 +3107,7 @@
     },
     "loading": "Läser in…",
     "editor": {
-      "back": "Färdiga svar",
       "newTitle": "Nytt färdigt svar",
-      "save": "Spara",
-      "saving": "Sparar…",
       "saved": "Färdigt svar sparat",
       "created": "Färdigt svar skapat",
       "viewOnly": "Du kan visa det här färdiga svaret men inte ändra det."
@@ -3501,7 +3483,6 @@
   },
   "chargeEdit": {
     "title": "Redigera ärendeavgift",
-    "save": "Spara ändringar",
     "edit": "Redigera avgift",
     "errors": {
       "save": "Det gick inte att spara denna avgift. Försök igen.",

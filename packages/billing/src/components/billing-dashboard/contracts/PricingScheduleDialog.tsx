@@ -289,7 +289,7 @@ export function PricingScheduleDialog({
             disabled={isSaving || !canSave}
           >
             {isSaving
-              ? t('pricingSchedules.dialog.actions.saving', { defaultValue: 'Saving...' })
+              ? t('common:actions.saving')
               : schedule
                 ? t('pricingSchedules.dialog.actions.updateSchedule', { defaultValue: 'Update Schedule' })
                 : t('pricingSchedules.dialog.actions.addSchedule', { defaultValue: 'Add Schedule' })}

@@ -42,6 +42,7 @@ import {
 import { resolveAuthorizationSubject } from '@alga-psa/authorization/subject';
 import { getAuthorizationKernel } from 'server/src/lib/authorization/kernel';
 import { applyTicketVisibilityFilter, type ContactVisibilityContext } from '@alga-psa/tickets/lib';
+import { redactCommentMetadataForClient } from '@alga-psa/tickets/lib/commentVisibility';
 import { displayTagKey, loadDisplayTagsForEntities } from '@alga-psa/tags/lib/loadDisplayTags';
 import { displayAudienceForUser } from '@alga-psa/tags/lib/tagDisplayRules';
 import { getClientContactVisibilityContext } from '@alga-psa/tickets/lib/clientPortalVisibility.server';
@@ -129,7 +130,6 @@ import {
   CommentEmailRecipientsError,
   prepareCommentEmailRecipients,
   readCommentEmailRecipients,
-  stripCommentBccFromMetadata,
 } from '@shared/lib/tickets/commentEmailRecipients';
 import {
   TICKET_ACTIVITY_ACTOR,
@@ -2701,6 +2701,7 @@ export class TicketService extends BaseService<ITicket> {
             ticketId: ticket.ticket_id,
             closedByUserId: (ticket.closed_by as string | null | undefined) ?? context.userId,
             closedAt: (closedAt ?? new Date()).toISOString(),
+            changes: { status_id: { old: currentTicket.status_id, new: ticket.status_id } },
             suppressContactNotifications,
             suppressInternalNotifications,
           }));
@@ -3091,12 +3092,12 @@ export class TicketService extends BaseService<ITicket> {
         };
       }
 
-      // Bcc is MSP-only. The raw row is spread below, so a client-visible
-      // caller gets the metadata with the bcc list emptied before anything
-      // reads it — the mask lives here rather than at the route so no future
+      // Bcc and inbound-email provenance (senders, recipients) are MSP-only.
+      // The raw row is spread below, so a client-visible caller gets the
+      // metadata redacted before anything reads it — the mask lives here rather than at the route so no future
       // client-facing caller of this service can leak it.
       const metadata = clientVisibility
-        ? stripCommentBccFromMetadata(comment.metadata)
+        ? redactCommentMetadataForClient(comment.metadata)
         : comment.metadata;
 
       // Full branch: select('tc.*') above means ...comment already carries

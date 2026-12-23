@@ -185,7 +185,6 @@
       "internalHelper": "Hulle ontvang ook geen e-posboodskappe of kennisgewings in die toepassing nie."
     }
   },
-  "backToTickets": "Terug na ondersteuningskaartjies",
   "createNew": "Skep nuwe ondersteuningskaartjie",
   "createButton": "Skep ondersteuningskaartjie",
   "viewAll": "Bekyk alle ondersteuningskaartjies",
@@ -365,7 +364,6 @@
     "uploadFile": "Laai lêer op",
     "changeStatus": "Verander status",
     "confirmStatusChange": "Is u seker u wil die status van hierdie ondersteuningskaartjie verander?",
-    "save": "Stoor",
     "cancel": "Kanselleer",
     "delete": "Skrap",
     "confirm": "Bevestig",
@@ -523,7 +521,6 @@
     "typeComment": "Tik u opmerking hier...",
     "submit": "Dien in",
     "cancel": "Kanselleer",
-    "save": "Stoor",
     "edit": "Wysig",
     "delete": "Skrap",
     "reply": "Antwoord",
@@ -574,6 +571,7 @@
     "ccBcc": "Cc/Bcc",
     "cc": "Cc",
     "bcc": "Bcc",
+    "sentTo": "Gestuur aan",
     "ccBccInvalid": "Korrigeer die gemerkte adresse voordat u die boodskap stuur.",
     "ccBccTooMany": "U kan hoogstens {{max}} ontvangers in totaal by Cc en Bcc vir een opmerking insluit.",
     "ccBccNotSentOnInternal": "Ontvangers in Cc en Bcc kry geen kopie van ’n interne nota nie. Skakel “Intern” af om Cc en Bcc te gebruik.",
@@ -597,8 +595,7 @@
         "audienceUnresolved": "Kies wie hierdie opmerking kan sien voordat u dit plaas.",
         "unknownOutcome": "Ons kon nie bevestig dat die opmerking geplaas is nie. Gaan die gesprek na voordat u dit weer stuur."
       },
-      "unavailable": "Hierdie ondersteuningskaartjie is nie beskikbaar nie.",
-      "back": "Terug na kliënte se ondersteuningskaartjies"
+      "unavailable": "Hierdie ondersteuningskaartjie is nie beskikbaar nie."
     },
     "opener": {
       "openedBy": "Geopen deur ’n e-posboodskap van {{sender}}",
@@ -1292,8 +1289,6 @@
   "info": {
     "saveTitle": "Stoor titel",
     "editTitle": "Wysig titel",
-    "saveChanges": "Stoor wysigings",
-    "saving": "Stoor tans...",
     "unsavedChanges": "U het wysigings wat nog nie gestoor is nie. Klik op “Stoor wysigings” om dit toe te pas.",
     "saveSuccess": "U wysigings is suksesvol gestoor!",
     "discardChangesTitle": "Verwerp wysigings",
@@ -1522,7 +1517,6 @@
       "displayInSeparateColumn": "Wys in ’n afsonderlike kolom",
       "saveSuccess": "Die vertooninstellings vir ondersteuningskaartjies is gestoor.",
       "saveFailed": "Kon nie die vertooninstellings stoor nie.",
-      "saving": "Stoor tans…",
       "preferencesTitle": "Vertoonvoorkeure vir ondersteuningskaartjies",
       "preferencesDescription": "Stel in hoe die kontrolepaneel vir ondersteuningskaartjies kolomme en tydstempels aan u span vertoon.",
       "columnsTitle": "Kolomme in die lys ondersteuningskaartjies",
@@ -1743,8 +1737,7 @@
   "navigation": {
     "previousTicket": "Vorige ondersteuningskaartjie",
     "nextTicket": "Volgende ondersteuningskaartjie",
-    "backTo": "Terug na",
-    "tickets": "Ondersteuningskaartjies"
+    "backTo": "Terug na"
   },
   "debug": {
     "commentMetadata": "Metadata van opmerking",
@@ -2407,7 +2400,6 @@
       "selectOrChangeContact": "Kies of verander kontakpersoon",
       "clearContact": "Verwyder kontakpersoon",
       "cancel": "Kanselleer",
-      "save": "Stoor",
       "addContact": "Voeg kontakpersoon by",
       "setClientToAddContact": "Kies eers ’n kliënt om ’n kontakpersoon by te voeg",
       "logInteraction": "Teken oproep of e-posboodskap aan",
@@ -2557,7 +2549,6 @@
       "edit": "Wysig",
       "remove": "Verwyder",
       "cancel": "Kanselleer",
-      "save": "Stoor",
       "menu": "Skakelaksies",
       "openRecord": "Maak eksterne rekord oop"
     },
@@ -2660,8 +2651,6 @@
     "actions": {
       "done": "Klaar",
       "cancel": "Kanselleer",
-      "saving": "Stoor tans…",
-      "save": "Stoor",
       "pause": "Onderbreek",
       "resume": "Hervat",
       "archive": "Argiveer"
@@ -2783,7 +2772,6 @@
     "editor": {
       "created": "Die herhalende ondersteuningskaartjie is geskep. Voeg die kliënte by vir wie dit moet geld.",
       "saved": "Die herhalende ondersteuningskaartjie is gestoor.",
-      "back": "Herhalende ondersteuningskaartjies",
       "newTitle": "Nuwe herhalende ondersteuningskaartjie",
       "archivedNotice": "Hierdie herhalende ondersteuningskaartjie is geargiveer en kan nie meer verander word nie.",
       "clientsAfterSave": "Stoor eers die herhalende ondersteuningskaartjie en voeg dan die kliënte by vir wie dit moet geld.",
@@ -3109,12 +3097,9 @@
       "add": "Voeg veld by"
     },
     "editor": {
-      "back": "Sjablone vir ondersteuningskaartjies",
       "newTitle": "Nuwe sjabloon vir ondersteuningskaartjies",
       "created": "Die sjabloon is geskep.",
       "saved": "Die sjabloon is gestoor.",
-      "saving": "Stoor tans…",
-      "save": "Stoor",
       "fromTicket": "Vooraf uit ondersteuningskaartjie #{{number}} ingevul. Niks word gestoor voordat u op “Stoor” klik nie.",
       "inlineImages": "Die beskrywing bevat prente wat aan die oorspronklike ondersteuningskaartjie behoort. As dié ondersteuningskaartjie geskrap word, sal die prente dalk nie meer vertoon word nie. Verwyder die prente of laai dit weer op as u die sjabloon daarna wil gebruik.",
       "viewOnly": "U kan hierdie sjabloon bekyk, maar u kan dit nie verander nie.",
@@ -3260,10 +3245,7 @@
     },
     "loading": "Laai tans…",
     "editor": {
-      "back": "Standaardantwoorde",
       "newTitle": "Nuwe standaardantwoord",
-      "save": "Stoor",
-      "saving": "Stoor tans…",
       "saved": "Die standaardantwoord is gestoor.",
       "created": "Die standaardantwoord is geskep.",
       "viewOnly": "U kan hierdie standaardantwoord bekyk, maar u kan dit nie verander nie."
@@ -3639,7 +3621,6 @@
   },
   "chargeEdit": {
     "title": "Wysig heffing op ondersteuningskaartjie",
-    "save": "Stoor wysigings",
     "edit": "Wysig heffing",
     "errors": {
       "save": "Kon nie hierdie heffing stoor nie. Probeer weer.",

@@ -64,7 +64,7 @@ describe('tenant suspension chokepoint gates', () => {
 
     const activities = read('ee/temporal-workflows/src/activities/entra-sync-activities.ts');
     expect(activities).toContain('isTenantSuspended(await getAdminConnection(), input.tenantId)');
-    expect(activities).toContain('return { mappings: [] }');
+    expect(activities).toContain('return { mappings: [], directories: [] }');
   });
 
   it('T022: time-period chain is owned by the maintenance fan-out, which skips suspended tenants', () => {

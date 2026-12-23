@@ -109,14 +109,10 @@
     "saveDocumentError": "Document kon niet worden opgeslagen",
     "timeEntryUpdatedSuccess": "Tijdregistratie succesvol bijgewerkt",
     "timeEntryUpdatedError": "Tijdregistratie kon niet worden bijgewerkt",
-    "backToNotification": "Terug naar melding",
     "documentTitleEdit": "Document bewerken",
     "documentTitleViewer": "Documentviewer",
     "actions": {
-      "edit": "Bewerken",
-      "cancel": "Annuleren",
-      "save": "Opslaan",
-      "saving": "Opslaan..."
+      "edit": "Bewerken"
     },
     "menu": {
       "openMenu": "Menu openen",

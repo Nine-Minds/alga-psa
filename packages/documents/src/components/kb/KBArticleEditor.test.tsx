@@ -228,9 +228,8 @@ describe('KBArticleEditor', () => {
       />
     );
 
-    await waitFor(() => {
-      expect(screen.getByRole('button', { name: '' })).toBeInTheDocument();
-    });
+    fireEvent.click(await screen.findByRole('button', { name: 'backTo.knowledgeBase' }));
+    expect(onBack).toHaveBeenCalledTimes(1);
   });
 
   // A refused write comes back as a value, not a throw. A co-managed seat technician may read a client

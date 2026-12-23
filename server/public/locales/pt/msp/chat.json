@@ -53,9 +53,7 @@
     "rename": {
       "dialogTitle": "Renomear bate-papo",
       "inputLabel": "Título do bate-papo",
-      "inputPlaceholder": "Insira o título do bate-papo",
-      "cancel": "Cancelar",
-      "save": "Salvar"
+      "inputPlaceholder": "Insira o título do bate-papo"
     }
   },
   "chat": {

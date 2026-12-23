@@ -54,10 +54,6 @@ vi.mock('@alga-psa/tags/actions', () => ({
 }));
 vi.mock('@alga-psa/tags/context', () => ({ useTags: () => ({ tags: [] }) }));
 vi.mock('@alga-psa/tags/components', () => ({ TagManager: () => null }));
-vi.mock('../../lib/usersHelpers', () => ({
-  getContactAvatarUrlActionAsync: vi.fn().mockResolvedValue(null),
-}));
-vi.mock('./ContactAvatarUpload', () => ({ default: () => null }));
 
 const triage: any = { client_id: 'triage-id', client_name: 'Unmatched Email', is_inactive: false, client_type: 'company', logoUrl: null };
 const life: any = { client_id: 'life-id', client_name: 'Life Landscaping', is_inactive: false, client_type: 'company', logoUrl: null };

@@ -452,11 +452,8 @@ describe.each<Provider>(['s3', 'local'])('resumable document uploads (%s storage
       // Nothing was filed as a document, and no preview job was queued for one.
       expect(await tenantDb(db, fx.tenant).table('documents').where({ file_id: body.file.file_id })).toHaveLength(0);
       expect(jobs.scheduleJob).not.toHaveBeenCalled();
-      // And nothing told the tenant's workflows a document had arrived: the
-      // file is announced as a file, which is what it is.
-      const published = events.workflow.mock.calls.map(([event]: any) => event.eventType);
-      expect(published).not.toContain('DOCUMENT_UPLOADED');
-      expect(published).toContain('FILE_UPLOADED');
+      // Staged migration files must never trigger tenant workflows.
+      expect(events.workflow).not.toHaveBeenCalled();
 
       // Completing again returns the same file instead of storing the bytes twice.
       const again = await complete(json.sessionId);
@@ -464,6 +461,7 @@ describe.each<Provider>(['s3', 'local'])('resumable document uploads (%s storage
       const againBody = await again.json();
       expect(againBody.alreadyCompleted).toBe(true);
       expect(againBody.file.file_id).toBe(body.file.file_id);
+      expect(events.workflow).not.toHaveBeenCalled();
       expect(await tenantDb(db, fx.tenant).table('external_files').where({ original_name: 'companies.csv' })).toHaveLength(1);
     } finally {
       delete process.env.STORAGE_LOCAL_ALLOWED_MIME_TYPES;
@@ -562,6 +560,7 @@ describe.each<Provider>(['s3', 'local'])('resumable document uploads (%s storage
     expect(body.purpose).toBe('document');
     expect(body.file).toBeUndefined();
     expect(await storedDocument(body.document.document_id)).toMatchObject({ tenant: fx.tenant });
+    expect(events.workflow).toHaveBeenCalledWith(expect.objectContaining({ eventType: 'FILE_UPLOADED' }));
   }, HOOK_TIMEOUT);
 
   it('completes into a ticket document with its association, queuing previews once', async () => {
