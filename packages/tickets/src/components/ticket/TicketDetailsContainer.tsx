@@ -102,6 +102,7 @@ interface TicketDetailsContainerProps {
   renderCreateProjectTask?: React.ComponentProps<typeof TicketDetails>['renderCreateProjectTask'];
   renderQuickInvoice?: React.ComponentProps<typeof TicketDetails>['renderQuickInvoice'];
   renderReceiveEquipment?: React.ComponentProps<typeof TicketDetails>['renderReceiveEquipment'];
+  renderAssociatedAssets?: React.ComponentProps<typeof TicketDetails>['renderAssociatedAssets'];
   renderCreateWorkflowFromTicket?: React.ComponentProps<typeof TicketDetails>['renderCreateWorkflowFromTicket'];
   renderClientDetails?: React.ComponentProps<typeof TicketDetails>['renderClientDetails'];
   isAlgaDeskMode?: boolean;
@@ -139,6 +140,7 @@ export default function TicketDetailsContainer({
   renderCreateProjectTask,
   renderQuickInvoice,
   renderReceiveEquipment,
+  renderAssociatedAssets,
   renderCreateWorkflowFromTicket,
   renderClientDetails,
   isAlgaDeskMode = false,
@@ -361,6 +363,7 @@ export default function TicketDetailsContainer({
       renderCreateProjectTask={renderCreateProjectTask}
       renderQuickInvoice={renderQuickInvoice}
       renderReceiveEquipment={renderReceiveEquipment}
+      renderAssociatedAssets={renderAssociatedAssets}
       renderCreateWorkflowFromTicket={renderCreateWorkflowFromTicket}
       renderClientDetails={renderClientDetails}
       isAlgaDeskMode={isAlgaDeskMode}
