@@ -3503,7 +3503,9 @@ const handleClose = () => {
                 const result = await updateTicket(ticket.ticket_id!, {
                     client_id: newClientId,
                     contact_name_id: null, // Reset contact when client changes
-                    location_id: null // Reset location when client changes
+                    location_id: null, // Reset location when client changes
+                    // A billing profile belongs to one client, so the previous client's profile must not follow the ticket.
+                    ...(newClientId !== ticket.client_id ? { billing_profile_id: null } : {})
                 });
                 if (isReturnedActionError(result)) {
                     throw result;

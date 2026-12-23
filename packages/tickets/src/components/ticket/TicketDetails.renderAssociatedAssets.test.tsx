@@ -34,7 +34,8 @@ const h = vi.hoisted(() => {
         return async () => undefined;
       },
     });
-  return { autoMock, NullComponent };
+  const updateTicket = vi.fn(async (..._args: any[]) => 'success');
+  return { autoMock, NullComponent, updateTicket };
 });
 
 // ---- the dialog under test ----
@@ -135,9 +136,9 @@ vi.mock('../../actions/ticketDisplaySettings', h.autoMock());
 vi.mock('../../actions/board-actions/boardActions', h.autoMock());
 vi.mock('../../actions/comment-actions/commentActions', h.autoMock({ findCommentsByTicketId: async () => [] }));
 vi.mock('../../actions/comment-actions/clipboardImageDraftActions', h.autoMock());
-vi.mock('../../actions/clientLookupActions', h.autoMock({ getClientById: async () => ({ client_id: 'client-new' }), getContactsByClient: async () => [], getClientLocations: async () => [] }));
+vi.mock('../../actions/clientLookupActions', h.autoMock({ getClientById: async () => ({ client_id: 'client-new' }), getContactsByClient: async () => [{ contact_name_id: 'contact-new' }], getClientLocations: async () => [{ location_id: 'location-new' }] }));
 vi.mock('../../actions/optimizedTicketActions', h.autoMock());
-vi.mock('../../actions/ticketActions', h.autoMock({ updateTicket: async () => 'success', getTicketById: async () => ({ ticket_id: 'ticket-42', client_id: 'client-new', board_id: 'board-1', tenant: 'tenant-1' }) }));
+vi.mock('../../actions/ticketActions', h.autoMock({ updateTicket: h.updateTicket, getTicketById: async () => ({ ticket_id: 'ticket-42', client_id: 'client-new', board_id: 'board-1', tenant: 'tenant-1' }) }));
 vi.mock('../../actions/close-rules/closeRuleActions', h.autoMock());
 vi.mock('../../actions/checklists/ticketChecklistActions', h.autoMock({ getTicketChecklistItems: async () => [] }));
 vi.mock('../../actions/ticketBundleActions', h.autoMock());
@@ -147,11 +148,25 @@ vi.mock('../../actions/ticketLayoutPreference', h.autoMock({ getTicketLayoutPref
 vi.mock('../../actions/recurringTicketActions', h.autoMock());
 
 // ---- sibling components ----
-vi.mock('./TicketInfo', h.autoMock());
+vi.mock('./TicketInfo', h.autoMock({ default: (props: any) => <>{props.renderReceiveEquipmentActions?.({ ticket: props.ticket })}</> }));
 vi.mock('./TicketNotificationSuppressionControl', h.autoMock());
-vi.mock('./TicketProperties', h.autoMock({ default: (props: any) => (<button id="change-client" onClick={() => props.onChangeClient?.('client-new')}>change</button>) }));
+const Probe = (props: any) => (
+  <div>
+    <button id="change-client" onClick={() => props.onChangeClient?.('client-new')}>change</button>
+    {props.receiveEquipmentActions}
+    <div
+      data-testid="client-scoped"
+      data-client={props.client?.client_id}
+      data-contacts={JSON.stringify((props.contacts ?? []).map((c: any) => c.contact_name_id))}
+      data-locations={JSON.stringify((props.locations ?? []).map((l: any) => l.location_id))}
+      data-billing-profile={props.ticket?.billing_profile_id ?? ''}
+      data-ticket-client={props.ticket?.client_id}
+    />
+  </div>
+);
+vi.mock('./TicketProperties', h.autoMock({ default: (props: any) => <Probe {...props} /> }));
 vi.mock('./TicketDocumentsSection', h.autoMock());
-vi.mock('./TicketCredentialsSection', h.autoMock());
+vi.mock('./TicketCredentialsSection', h.autoMock({ TicketCredentialsSection: (props: any) => <div data-testid="credentials" data-client={props.clientId} /> }));
 vi.mock('./TicketExternalLinksSection', h.autoMock());
 vi.mock('./TicketEmailNotifications', h.autoMock());
 vi.mock('./TicketConversation', h.autoMock());
@@ -160,7 +175,7 @@ vi.mock('./TicketChecklistSection', h.autoMock({ summarizeChecklist: () => ({ to
 vi.mock('./AgentScheduleDrawer', h.autoMock());
 vi.mock('./TicketNavigation', h.autoMock());
 vi.mock('./bento/LayoutToggle', h.autoMock());
-vi.mock('./bento/TicketBentoLayout', h.autoMock({ TicketBentoLayout: (props: any) => (<button id="change-client" onClick={() => props.onChangeClient?.('client-new')}>change</button>) }));
+vi.mock('./bento/TicketBentoLayout', h.autoMock({ TicketBentoLayout: (props: any) => <Probe {...props} /> }));
 vi.mock('../TicketOriginBadge', h.autoMock());
 vi.mock('../BundleStatusPropagationDialog', h.autoMock());
 vi.mock('./ClosedMasterChoiceFields', h.autoMock());
@@ -204,5 +219,52 @@ describe('TicketDetails renderAssociatedAssets', () => {
   it('falls back to the static associatedAssets node when no render prop is given', async () => {
     renderDetails({ associatedAssets: <div data-testid="static-assets" /> });
     expect(await screen.findByTestId('static-assets')).toBeTruthy();
+  });
+
+  it('hands every client-scoped control the new client after a client change', async () => {
+    const renderReceiveEquipment = vi.fn(({ ticket }: any) => <div data-testid="receive" data-client={ticket.client_id} />);
+    renderDetails({
+      renderReceiveEquipment,
+      initialClient: { client_id: 'client-old' },
+      initialContacts: [{ contact_name_id: 'contact-old' }],
+      initialLocations: [{ location_id: 'location-old' }],
+      initialTicket: { ticket_id: 'ticket-42', ticket_number: 'T-42', title: 'x', tenant: 'tenant-1', client_id: 'client-old', board_id: 'board-1', billing_profile_id: 'profile-old' },
+    });
+
+    const scoped = await screen.findByTestId('client-scoped');
+    expect(scoped.getAttribute('data-client')).toBe('client-old');
+    expect(scoped.getAttribute('data-contacts')).toBe('["contact-old"]');
+    expect(scoped.getAttribute('data-billing-profile')).toBe('profile-old');
+    expect(screen.getByTestId('credentials').getAttribute('data-client')).toBe('client-old');
+    expect(screen.getByTestId('receive').getAttribute('data-client')).toBe('client-old');
+
+    h.updateTicket.mockClear();
+    await userEvent.click(document.getElementById('change-client')!);
+    await waitFor(() => expect(screen.getByTestId('client-scoped').getAttribute('data-client')).toBe('client-new'));
+
+    // Contact and location pickers get the new client's lists; the billing picker's client and the other panels follow.
+    const after = screen.getByTestId('client-scoped');
+    expect(after.getAttribute('data-contacts')).toBe('["contact-new"]');
+    expect(after.getAttribute('data-locations')).toBe('["location-new"]');
+    expect(after.getAttribute('data-ticket-client')).toBe('client-new');
+    expect(screen.getByTestId('credentials').getAttribute('data-client')).toBe('client-new');
+    expect(screen.getByTestId('receive').getAttribute('data-client')).toBe('client-new');
+
+    // The previous client's billing profile must not follow the ticket to the new client.
+    expect(h.updateTicket).toHaveBeenCalledWith('ticket-42', {
+      client_id: 'client-new', contact_name_id: null, location_id: null, billing_profile_id: null,
+    });
+  });
+
+  it('leaves the billing profile alone when the "new" client is the current one', async () => {
+    renderDetails({ initialClient: { client_id: 'client-old' } });
+    await screen.findByTestId('client-scoped');
+    h.updateTicket.mockClear();
+    await userEvent.click(document.getElementById('change-client')!); // switches to client-new first
+    await waitFor(() => expect(screen.getByTestId('client-scoped').getAttribute('data-client')).toBe('client-new'));
+    h.updateTicket.mockClear();
+    await userEvent.click(document.getElementById('change-client')!); // same client again
+    await waitFor(() => expect(h.updateTicket).toHaveBeenCalled());
+    expect(h.updateTicket.mock.calls[0][1]).not.toHaveProperty('billing_profile_id');
   });
 });
