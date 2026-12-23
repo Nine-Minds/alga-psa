@@ -143,8 +143,6 @@
       }
     },
     "actions": {
-      "save": "Enregistrer",
-      "saving": "Enregistrement...",
       "retry": "Réessayer"
     },
     "loading": "Chargement des fonctionnalités expérimentales...",
@@ -411,9 +409,7 @@
       "addRole": "Ajouter un rôle",
       "selectRoleToAdd": "Sélectionner un rôle à ajouter",
       "removeRole": "Supprimer",
-      "setPassword": "Définir le mot de passe",
-      "cancel": "Annuler",
-      "saveChanges": "Enregistrer les modifications"
+      "setPassword": "Définir le mot de passe"
     },
     "dialog": {
       "setPassword": {
@@ -484,7 +480,6 @@
       },
       "actions": {
         "discard": "Abandonner",
-        "saveChanges": "Enregistrer les modifications",
         "saveName": "Enregistrer le nom",
         "saveDescription": "Enregistrer la description",
         "cancel": "Annuler",
@@ -556,10 +551,6 @@
           "label": "Aperçu du prochain numéro de ticket",
           "help": "C'est le numéro qui sera attribué au prochain ticket"
         }
-      },
-      "actions": {
-        "saveChanges": "Enregistrer les modifications",
-        "cancel": "Annuler"
       },
       "dialog": {
         "title": "Mettre à jour les paramètres de numérotation des tickets",
@@ -987,7 +978,6 @@
           "notificationsChatChannelOpenIntegrationSettings": "Paramètres → Intégrations → Communication",
           "notificationsChatChannelsPrivacyNote": "Les notifications de canal publient un résumé du ticket dans un canal partagé dont les membres sont gérés dans la plateforme de discussion."
         },
-        "saveChanges": "Enregistrer les modifications",
         "unsaved": "Non enregistré",
         "unsavedShort": "Modifications non enregistrées",
         "unsavedBanner": "Vous avez des modifications non enregistrées. Cliquez sur « Enregistrer les modifications » pour les appliquer.",
@@ -1348,8 +1338,7 @@
       "actions": {
         "edit": "Modifier",
         "delete": "Supprimer",
-        "cancel": "Annuler",
-        "save": "Enregistrer"
+        "cancel": "Annuler"
       },
       "fields": {
         "key": "Clé",
@@ -1872,7 +1861,6 @@
         "cardTitle": "Imprimante hors ligne à l’accueil",
         "cardBody": "Attribué à Dana Reyes",
         "cardMuted": "Mis à jour il y a 2 heures",
-        "primaryAction": "Enregistrer",
         "secondaryAction": "Attribuer",
         "ghostAction": "Annuler",
         "surface": "Activité récente"
@@ -2005,8 +1993,6 @@
       },
       "loading": "Chargement des paramètres de notification...",
       "loadError": "Échec du chargement des paramètres",
-      "save": "Enregistrer les modifications",
-      "saving": "Enregistrement...",
       "saveError": "Impossible d'enregistrer les paramètres de notification"
     },
     "emailTemplatesUi": {
@@ -2046,9 +2032,6 @@
         "sending": "Envoi...",
         "sendTest": "Envoyer un e-mail de test",
         "close": "Fermer",
-        "cancel": "Annuler",
-        "saving": "Enregistrement...",
-        "save": "Enregistrer",
         "variableReference": "Référence des variables"
       },
       "description": "Chaque type d'événement dispose d'un modèle standard personnalisable. Vous pouvez utiliser le modèle standard ou créer une version personnalisée.",
@@ -2116,7 +2099,6 @@
       },
       "actions": {
         "save": "Enregistrer la palette",
-        "saving": "Enregistrement...",
         "useSuggested": "Utiliser les couleurs suggérées",
         "adjust": "Ajuster les couleurs dérivées",
         "apply": "Appliquer aux modèles",
@@ -2227,8 +2209,6 @@
         "disableDefault": "Désactiver par défaut",
         "enableDefault": "Activer par défaut",
         "discardChanges": "Annuler les modifications",
-        "saving": "Enregistrement...",
-        "saveChanges": "Enregistrer les modifications",
         "cancel": "Annuler"
       },
       "help": {
@@ -2271,8 +2251,6 @@
         "disableDefault": "Désactiver par défaut",
         "enableDefault": "Activer par défaut",
         "discardChanges": "Annuler les modifications",
-        "saving": "Enregistrement...",
-        "saveChanges": "Enregistrer les modifications",
         "cancel": "Annuler",
         "resetToDefault": "Réinitialiser par défaut"
       },
@@ -2551,7 +2529,6 @@
         "create": "Créer le secret",
         "update": "Mettre à jour le secret",
         "delete": "Supprimer le secret",
-        "saving": "Enregistrement...",
         "deleting": "Suppression..."
       }
     },
@@ -2625,7 +2602,6 @@
         "startingImport": "Démarrage de l'importation...",
         "refresh": "Actualiser",
         "refreshing": "Actualisation...",
-        "cancel": "Annuler",
         "importSelected": "Importer la sélection"
       },
       "preview": {
@@ -3282,7 +3258,6 @@
           "clearDefaultClient": "Effacer"
         },
         "saved": "Configuration enregistrée. Exécutez la vérification préalable pour la valider par rapport aux enregistrements préparés.",
-        "saving": "Enregistrement…",
         "save": "Enregistrer la configuration",
         "assetStatusMapping": {
           "title": "Correspondance des statuts d'actifs",
@@ -4486,9 +4461,6 @@
         "label": "Fuseau horaire"
       }
     },
-    "actions": {
-      "saveChanges": "Enregistrer les modifications"
-    },
     "notifications": {
       "title": "Préférences de notification",
       "viewSwitcher": {
@@ -4777,14 +4749,11 @@
       "specialActions": "Actions spéciales"
     },
     "actions": {
-      "cancel": "Annuler",
-      "saveChanges": "Enregistrer les modifications",
-      "saving": "Enregistrement..."
+      "cancel": "Annuler"
     },
     "confirm": {
       "title": "Confirmer les modifications d’autorisations",
-      "message": "Voulez-vous vraiment enregistrer ces modifications d’autorisations ?",
-      "confirmLabel": "Enregistrer les modifications"
+      "message": "Voulez-vous vraiment enregistrer ces modifications d’autorisations ?"
     },
     "stats": {
       "empty": "Sélectionnez un rôle ou une ressource pour consulter les autorisations",
@@ -4917,8 +4886,6 @@
         "modifiedCount_other": "{{count}} statuts modifiés",
         "noUnsavedChanges": "Aucune modification non enregistrée",
         "resetChanges": "Réinitialiser les modifications",
-        "saveChanges": "Enregistrer les modifications",
-        "saving": "Enregistrement...",
         "title": "Configuration des pauses par statut",
         "modifiedCount_few": "{{count}} statuts modifiés",
         "modifiedCount_many": "{{count}} statuts modifiés"
@@ -4928,9 +4895,7 @@
     "policyForm": {
       "actions": {
         "cancel": "Annuler",
-        "create": "Créer la politique",
-        "saveChanges": "Enregistrer les modifications",
-        "saving": "Enregistrement..."
+        "create": "Créer la politique"
       },
       "basics": {
         "assignBoards": "Attribuer aux tableaux",
@@ -5140,7 +5105,6 @@
         "close": "Fermer",
         "create": "Créer",
         "update": "Mettre à jour",
-        "saving": "Enregistrement...",
         "adding": "Ajout...",
         "createDefault": "Créer le planning par défaut",
         "createCustom": "Créer un planning personnalisé",
@@ -5219,7 +5183,6 @@
         "edit": "Modifier",
         "delete": "Supprimer",
         "cancel": "Annuler",
-        "save": "Enregistrer",
         "create": "Créer",
         "confirmDelete": "Supprimer"
       },
@@ -5476,6 +5439,43 @@
         "load": "Impossible de charger les hôtes de téléchargement autorisés.",
         "save": "Impossible d'enregistrer la modification."
       }
+    },
+    "events": {
+      "title": "Notifications d'événements",
+      "description": "Activez cette option pour que les clients MCP reçoivent des notifications d'événements de tickets à leur propre URL de rappel. Cette adresse se trouve en dehors d'AlgaPSA.",
+      "switch": "Autoriser les notifications d'événements",
+      "active": "Abonnements actifs : {{total}}",
+      "view": "Voir les abonnements",
+      "errors": {
+        "load": "Échec du chargement du paramètre de notifications d'événements.",
+        "save": "Échec de la modification du paramètre de notifications d'événements."
+      },
+      "disableDialog": {
+        "title": "Désactiver les notifications d'événements",
+        "message": "Tous les abonnements MCP de cet espace de travail seront suspendus. Ni la réactivation des notifications ni un renouvellement par le client ne les reprend. Un administrateur doit reprendre chacun d'eux, ou le client doit se désabonner puis s'abonner de nouveau.",
+        "confirm": "Désactiver"
+      }
+    },
+    "subscriptions": {
+      "title": "Vos abonnements aux événements",
+      "description": "Événements de tickets que vos clients MCP reçoivent en votre nom. Pour relancer un abonnement suspendu, désabonnez-vous puis abonnez-vous de nouveau dans le client.",
+      "expires": "Expire le {{date}}",
+      "pause": "Suspendre",
+      "stop": "Arrêter",
+      "status": {
+        "active": "Actif",
+        "paused": "Suspendu",
+        "expired": "Expiré"
+      },
+      "errors": {
+        "load": "Échec du chargement de vos abonnements aux événements.",
+        "change": "Échec de la modification de l'abonnement."
+      },
+      "stopDialog": {
+        "title": "Arrêter l'abonnement",
+        "message": "Arrêter « {{event}} » ? Le client ne recevra plus d'événements tant qu'il ne se sera pas abonné de nouveau.",
+        "confirm": "Arrêter"
+      }
     }
   },
   "errors": {
@@ -5661,7 +5661,6 @@
     }
   },
   "common": {
-    "saving": "Enregistrement…",
     "cancel": "Annuler"
   },
   "loginPolicy": {
@@ -5924,7 +5923,6 @@
       "editTitle": "Modifier le principal de service",
       "createTitle": "Nouveau principal de service",
       "cancel": "Annuler",
-      "save": "Enregistrer",
       "name": "Nom",
       "description": "Description",
       "roles": "Rôles",

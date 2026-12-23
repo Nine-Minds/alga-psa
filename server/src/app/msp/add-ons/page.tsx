@@ -2,6 +2,7 @@ import React from 'react';
 import AccountManagement from '@/empty/components/settings/account/AccountManagement';
 import { ADD_ONS, type AddOnKey } from '@alga-psa/types';
 import { getServerTranslation } from '@alga-psa/ui/lib/i18n/serverOnly';
+import { PageHeader } from '@alga-psa/ui/components/PageHeader';
 
 type AddOnsPageProps = {
   searchParams: Promise<{ addon?: string | string[] }>;
@@ -19,7 +20,7 @@ export default async function AddOnsPage({ searchParams }: AddOnsPageProps) {
 
   return (
     <div className="container mx-auto p-4">
-      <h1 className="text-3xl font-bold mb-6">{t('addOns.title')}</h1>
+      <PageHeader className="mb-6" title={t('addOns.title')} />
       <AccountManagement selectedAddOn={selectedAddOn} />
     </div>
   );

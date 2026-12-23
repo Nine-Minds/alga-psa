@@ -490,7 +490,7 @@ export function TemplateWizard({ open, onOpenChange, onComplete }: TemplateWizar
       nextLabel={t('templateWizard.actions.continue', { defaultValue: 'Continue' })}
       skipLabel={t('wizard.nav.skip', { defaultValue: 'Skip' })}
       finishLabel={t('templateWizard.actions.publishTemplate', { defaultValue: 'Publish Template' })}
-      savingLabel={t('wizard.nav.saving', { defaultValue: 'Saving...' })}
+      savingLabel={t('common:actions.saving')}
       completingLabel={t('wizard.nav.completing', { defaultValue: 'Completing...' })}
     />
   );

@@ -412,8 +412,7 @@
       "pack": "Pack à acheter",
       "selectPack": "Sélectionnez un pack",
       "save": "Enregistrer la recharge automatique",
-      "saved": "Paramètres de recharge automatique enregistrés",
-      "saving": "Enregistrement…"
+      "saved": "Paramètres de recharge automatique enregistrés"
     },
     "history": {
       "title": "Historique d'utilisation",

@@ -4,6 +4,7 @@ import React, { useState, useCallback, useEffect, useRef } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Input } from '@alga-psa/ui/components/Input';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 import { Label } from '@alga-psa/ui/components/Label';
@@ -23,6 +24,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@alga-psa/ui/components/DropdownMenu';
+import { PageHeader } from '@alga-psa/ui/components/PageHeader';
 import { ChevronDown, MoreHorizontal, RotateCcw, Trash2 } from 'lucide-react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { usePageCreateShortcut, useDialogSubmitShortcut } from '@alga-psa/ui/keyboard-shortcuts';
@@ -745,12 +747,14 @@ export function SalesOrdersManager({
 
   return (
     <div className="p-6 space-y-4" id="sales-orders-page">
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-semibold">{t('salesOrders.title', 'Sales Orders')}</h1>
-        <Button id="sales-orders-add-button" onClick={openCreate}>
-          {t('salesOrders.addSalesOrder', 'Add Sales Order')}
-        </Button>
-      </div>
+      <PageHeader
+        title={t('salesOrders.title', 'Sales Orders')}
+        actions={
+          <Button id="sales-orders-add-button" onClick={openCreate}>
+            {t('salesOrders.addSalesOrder', 'Add Sales Order')}
+          </Button>
+        }
+      />
 
       {showInvoiceableOnly && (
         <div className="flex items-center gap-3 rounded-md border border-amber-200 bg-amber-50 px-3 py-2">
@@ -1031,14 +1035,15 @@ export function SalesOrdersManager({
             </span>
           </div>
 
-          <div className="flex justify-end gap-2 pt-1">
-            <Button id="sales-order-cancel" variant="outline" onClick={() => setDialogOpen(false)}>
-              {t('common.cancel', 'Cancel')}
-            </Button>
-            <Button id="sales-order-save" onClick={save} disabled={!canSave}>
-              {saving ? t('common.saving', 'Saving…') : t('common.save', 'Save')}
-            </Button>
-          </div>
+          <FormActions
+            id="sales-order"
+            mode="create"
+            isSaving={saving}
+            saveDisabled={!canSave}
+            onCancel={() => setDialogOpen(false)}
+            onSave={save}
+            className="pt-1"
+          />
         </div>
       </Dialog>
 

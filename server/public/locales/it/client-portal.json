@@ -197,8 +197,7 @@
       "commentPlaceholder": "Spiega al tuo fornitore perché rifiuti (facoltativo)",
       "confirmAccept": "Accetta attrezzatura",
       "confirmDecline": "Rifiuta attrezzatura",
-      "cancel": "Annulla",
-      "saving": "Salvataggio…"
+      "cancel": "Annulla"
     },
     "toast": {
       "accepted": "Grazie, hai accettato questa attrezzatura.",
@@ -839,8 +838,6 @@
       "unreadCount_many": "{{count}} notifiche non lette"
     },
     "actions": {
-      "save": "Salva modifiche",
-      "cancel": "Annulla",
       "edit": "Modifica profilo",
       "uploadPhoto": "Carica foto",
       "removePhoto": "Rimuovi foto"
@@ -1017,7 +1014,6 @@
       }
     },
     "messages": {
-      "saveChanges": "Salva modifiche",
       "failedToLoad": "Impossibile caricare le informazioni dell'account",
       "updateSuccess": "Impostazioni aziendali aggiornate correttamente",
       "userAdded": "Utente aggiunto correttamente",

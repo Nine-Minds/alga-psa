@@ -381,7 +381,6 @@
       "addCharge": "Voeg kosten toe",
       "addDiscount": "Korting toevoegen",
       "generate": "Factuur genereren",
-      "saveChanges": "Wijzigingen opslaan",
       "processing": "Verwerken...",
       "generateSalesOrderInvoice": "Verkooporderfactuur genereren",
       "clearSalesOrderSource": "Bronverkooporder wissen",
@@ -989,7 +988,6 @@
       "refreshing": "Vernieuwen...",
       "statusRefreshed": "AlgaPay-statusvernieuwing in wachtrij geplaatst.",
       "markReconciled": "Als afgestemd markeren",
-      "reconciling": "Opslaan...",
       "reconciled": "AlgaPay-verschil als afgestemd gemarkeerd.",
       "renewAuthority": "Machtiging verlengen",
       "renewing": "Verlengen...",
@@ -1023,9 +1021,7 @@
   },
   "templateEditor": {
     "actions": {
-      "cancel": "Annuleren",
       "save": "Sjabloon opslaan",
-      "saving": "Opslaan...",
       "close": "Sluiten"
     },
     "titles": {
@@ -1445,7 +1441,6 @@
       "openMenu": "Menu openen",
       "refresh": "Vernieuwen",
       "retry": "Opnieuw proberen",
-      "save": "Opslaan",
       "search": "Zoeken"
     },
     "labels": {
@@ -2998,9 +2993,6 @@
     "sessionExpired": "Uw sessie is verlopen tijdens het laden van de factuurgegevens. Meld u opnieuw aan en laad de gegevens opnieuw.",
     "title": "Factuurgegevens",
     "description": "Bewerk de metagegevens van de conceptfactuur voordat u deze definitief maakt.",
-    "actions": {
-      "saving": "Opslaan..."
-    },
     "errors": {
       "invoiceNumberRequired": "Het factuurnummer is verplicht.",
       "invoiceDateRequired": "De factuurdatum is verplicht."
@@ -3227,9 +3219,7 @@
     "correct": "Corrigeer het doorgegeven aantal van {{quantity}} voor {{service}} ({{periodStart}} tot {{periodEnd}})",
     "report": "Geef een periodeaantal door voor {{service}} ({{periodStart}} tot {{periodEnd}})",
     "quantityLabel": "Periodeaantal voor {{service}}",
-    "saving": "Opslaan…",
-    "saveCorrection": "Correctie opslaan",
-    "save": "Opslaan"
+    "saveCorrection": "Correctie opslaan"
   },
   "draftInvoiceAdjustments": {
     "sessionExpired": "Uw sessie is verlopen tijdens het laden van factuuraanpassingen. Meld u opnieuw aan en laad deze factuur opnieuw.",

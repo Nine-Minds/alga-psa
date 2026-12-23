@@ -511,7 +511,7 @@ export function EmailBrandingPanel({
             onClick={handleSave}
           >
             {saving
-              ? t('notifications.emailBranding.actions.saving', 'Saving...')
+              ? t('common:actions.saving')
               : t('notifications.emailBranding.actions.save', 'Save palette')}
           </Button>
 

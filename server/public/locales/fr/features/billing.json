@@ -18,8 +18,6 @@
     "edit": "Modifier",
     "archive": "Archiver",
     "archived": "Archivée",
-    "save": "Enregistrer",
-    "cancel": "Annuler",
     "invalid": "Choisissez un nom unique et une règle valide.",
     "loadFailed": "Impossible de charger les conditions de paiement. Vérifiez le client et le profil de facturation, puis réessayez.",
     "failed": "Impossible d’enregistrer la condition de paiement.",
@@ -224,7 +222,6 @@
     "locations": {
       "primaryLocationHeading": "Emplacement du devis",
       "changeButton": "Modifier",
-      "cancelChange": "Annuler",
       "notSet": "Aucun emplacement sélectionné",
       "groupHeading": "Emplacement",
       "pickerPlaceholder": "Sélectionnez un emplacement",
@@ -462,10 +459,8 @@
       "pdf": "PDF",
       "duplicate": "Dupliquer",
       "back": "Retour",
-      "cancel": "Annuler",
       "previewPdf": "Aperçu PDF",
       "moreActions": "Plus d'actions",
-      "saving": "Enregistrement…",
       "saveQuote": "Enregistrer le devis",
       "saveTemplate": "Enregistrer le modèle",
       "sendToClient": "Envoyer au client",
@@ -535,7 +530,6 @@
     },
     "footer": {
       "savedAgo": "Modifications enregistrées · {{ago}}",
-      "saving": "Enregistrement…",
       "unsaved": "Modifications non enregistrées"
     },
     "sidebar": {

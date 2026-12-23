@@ -13,8 +13,6 @@
       "refresh": "Verfris",
       "remove": "Verwyder",
       "retry": "Probeer weer",
-      "save": "Stoor",
-      "saving": "Stoor tans...",
       "search": "Soek",
       "select": "Kies",
       "update": "Werk by",
@@ -692,7 +690,6 @@
     "actions": {
       "viewClient": "Bekyk kliënt",
       "manageClientLocations": "Bestuur kliëntliggings",
-      "saveChanges": "Stoor wysigings",
       "createVendor": "Skep verskaffer",
       "clearHolder": "Verwyder houer"
     },
@@ -934,7 +931,6 @@
       "addTitle": "Voeg skakel vir afstandtoegang by",
       "editTitle": "Wysig skakel vir afstandtoegang",
       "cancel": "Kanselleer",
-      "save": "Stoor",
       "label": "Knoppie-etiket",
       "template": "URL-sjabloon",
       "ninjaExample": "Voorbeeld van ’n NinjaOne-toestelkontrolepaneel: https://app.ninjarmm.com/#/deviceDashboard/{asset.rmm_device_id}/overview. Vervang app in die gasheernaam met u NinjaOne-streek: app, eu, ca, oc of us2.",
@@ -1826,8 +1822,6 @@
     "dialog": {
       "addTitle": "Voeg sagteware by",
       "editTitle": "Wysig sagteware",
-      "cancel": "Kanselleer",
-      "save": "Stoor",
       "clear": "Vee uit",
       "clearHint": "As u ’n veld leeg laat, word die gestoorde waarde vir hierdie toestel uitgevee.",
       "installDatePlaceholder": "Kies datum",
@@ -2322,7 +2316,6 @@
     },
     "actions": {
       "cancel": "Kanselleer",
-      "saving": "Stoor tans...",
       "move": "Verskuif",
       "handOff": "Oorhandig",
       "ship": "Versend aan verskaffer",
@@ -2362,8 +2355,7 @@
       "collectedBy": "Afgehaal deur (opsioneel)"
     },
     "edit": {
-      "title": "Wysig bewaringsbesonderhede",
-      "submit": "Stoor"
+      "title": "Wysig bewaringsbesonderhede"
     },
     "open": {
       "title": "Neem in bewaring",
@@ -2675,8 +2667,6 @@
       "title": "Wysig verwagte terugbesorging",
       "dateLabel": "Verwagte terugbesorgingsdatum",
       "heldBy": "In besit van:",
-      "submit": "Stoor",
-      "submitting": "Stoor tans...",
       "success": "Verwagte terugbesorgingsdatum bygewerk",
       "errors": {
         "dateRequired": "Kies ’n verwagte terugbesorgingsdatum.",
@@ -2792,7 +2782,6 @@
       "notePlaceholder": "Hoe het die houer aanvaar? Byvoorbeeld mondeling ter plaatse.",
       "noteRequired": "Voer ’n nota in wat verduidelik hoe die houer aanvaar het.",
       "markAcceptedSubmit": "Merk as aanvaar",
-      "markAcceptedSubmitting": "Stoor tans...",
       "markAcceptedSuccess": "Uitreiking as aanvaar gemerk",
       "markAcceptedFailed": "Kon nie die uitreiking as aanvaar merk nie."
     }
@@ -2925,8 +2914,6 @@
       "createTitle": "Skep lisensie",
       "editTitle": "Wysig lisensie",
       "create": "Skep lisensie",
-      "save": "Stoor wysigings",
-      "saving": "Stoor tans…",
       "name": "Lisensienaam",
       "client": "Kliënt",
       "clientPlaceholder": "Intern by die MSP (geen kliënt nie)",

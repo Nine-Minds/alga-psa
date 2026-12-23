@@ -132,7 +132,7 @@ describe('AccountingMappingDialog explicit target-kind selection', () => {
     await choose('Select Xero Item or Account...', 'Consulting Services');
     fireEvent.click(screen.getByRole('button', { name: 'Save Mapping' }));
     rerender(<AccountingMappingDialog {...props} onSubmit={onSubmit} externalEntities={[...props.externalEntities]} />);
-    expect(screen.getByRole('button', { name: 'Saving…' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'common:actions.saving' })).toBeDisabled();
     expect(onSubmit).toHaveBeenCalledTimes(1);
     await act(async () => { finish(); await pending; });
     expect(props.onClose).toHaveBeenCalledTimes(1);

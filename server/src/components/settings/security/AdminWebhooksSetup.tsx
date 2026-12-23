@@ -1,6 +1,7 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
 import BackNav from '@alga-psa/ui/components/BackNav';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Card } from '@alga-psa/ui/components/Card';
@@ -41,6 +42,7 @@ import {
 import {
   deleteWebhook,
   getWebhookStatsSnapshot,
+  listMcpSubscriptionOwners,
   listWebhookDeliveries,
   listWebhookEvents,
   listWebhooks,
@@ -50,6 +52,7 @@ import {
   sendWebhookTest,
   setWebhookActiveState,
   upsertWebhook,
+  type McpSubscriptionOwnerOption,
   type WebhookDeliveryPage,
   type WebhookDeliveryView,
   type WebhookSettingsView,
@@ -77,11 +80,13 @@ import type {
   InboundWebhookDelivery,
   InboundWebhookDispatchStatus,
 } from '@/lib/inboundWebhooks/types';
+import { McpSubscriptionExpiry, McpSubscriptionOwner, McpSubscriptionSummary } from './McpSubscriptionSummary';
 import { InboundWebhookMappingField } from './inbound/InboundWebhookMappingField';
 import { InboundWebhookMappingFieldRow } from './inbound/InboundWebhookMappingFieldRow';
 import { parseFieldMappingValue } from '@/lib/inboundWebhooks/fieldMappingMode';
 
 const inboundWebhookWorkflowHandlersEnabled = isEnterprise;
+const ALL_OWNERS = 'all';
 
 function isServerActionError(value: unknown): value is ActionMessageError | ActionPermissionError {
   return isActionMessageError(value) || isActionPermissionError(value);
@@ -322,7 +327,7 @@ function getDeliveryBadgeClasses(status: string): string {
   if (status === 'delivered') {
     return 'bg-green-100 text-green-800';
   }
-  if (status === 'retrying') {
+  if (status === 'retrying' || status === 'wait_expired') {
     return 'bg-amber-100 text-amber-800';
   }
   if (status === 'abandoned') {
@@ -1945,7 +1950,7 @@ function InboundWebhooksListView() {
           >
             {t(
               identityForm.inboundWebhookId
-                ? 'security.webhooks.inbound.dialog.save'
+                ? 'common:actions.saveChanges'
                 : 'security.webhooks.inbound.dialog.create',
             )}
           </Button>
@@ -2105,6 +2110,12 @@ function InboundWebhooksListView() {
 function OutboundWebhooksSetup() {
   const { t } = useTranslation('msp/profile');
   const { locale } = useFormatters();
+  const searchParams = useSearchParams();
+  const [ownerScope, setOwnerScope] = useState<'tenant' | 'mcp'>(() =>
+    isEnterprise && searchParams?.get('owner') === 'mcp' ? 'mcp' : 'tenant');
+  const [ownerUserId, setOwnerUserId] = useState(ALL_OWNERS);
+  const [owners, setOwners] = useState<McpSubscriptionOwnerOption[]>([]);
+  const latestLoad = useRef(0);
   const [webhooks, setWebhooks] = useState<WebhookSettingsView[]>([]);
   const [eventOptions, setEventOptions] = useState<string[]>([]);
   const [stats, setStats] = useState<WebhookStatsSnapshot | null>(null);
@@ -2126,6 +2137,7 @@ function OutboundWebhooksSetup() {
   const [tableCurrentPage, setTableCurrentPage] = useState(1);
   const [tablePageSize, setTablePageSize] = useState(10);
 
+  const isMcpView = ownerScope === 'mcp';
   const neverLabel = t('security.webhooks.common.never');
   const noResponseCodeLabel = t('security.webhooks.deliveries.noResponseCode');
 
@@ -2155,13 +2167,18 @@ function OutboundWebhooksSetup() {
   }, []);
 
   const loadData = useCallback(async (preferredWebhookId?: string | null) => {
+    const load = ++latestLoad.current;
+    const owner = ownerUserId === ALL_OWNERS ? undefined : ownerUserId;
     setLoading(true);
     try {
-      const [nextWebhooks, nextEventOptions, nextStats] = await Promise.all([
-        listWebhooks(),
+      const [nextWebhooks, nextEventOptions, nextStats, nextOwners] = await Promise.all([
+        listWebhooks({ scope: ownerScope, ownerUserId: owner }),
         listWebhookEvents(),
-        getWebhookStatsSnapshot(),
+        getWebhookStatsSnapshot(ownerScope, owner),
+        ownerScope === 'mcp' ? listMcpSubscriptionOwners() : [],
       ]);
+      // The view was switched meanwhile; the newer load fills it.
+      if (load !== latestLoad.current) return;
       if (isServerActionError(nextWebhooks)) {
         setError(getErrorMessage(nextWebhooks));
         setWebhooks([]);
@@ -2175,6 +2192,14 @@ function OutboundWebhooksSetup() {
       if (isServerActionError(nextStats)) {
         setError(getErrorMessage(nextStats));
         return;
+      }
+      if (isServerActionError(nextOwners)) {
+        setError(getErrorMessage(nextOwners));
+        return;
+      }
+      setOwners(nextOwners);
+      if (owner && !nextOwners.some((option) => option.ownerUserId === owner)) {
+        setOwnerUserId(ALL_OWNERS);
       }
       setWebhooks(nextWebhooks);
       setEventOptions(nextEventOptions);
@@ -2196,16 +2221,29 @@ function OutboundWebhooksSetup() {
 
       setError(null);
     } catch (loadError) {
+      if (load !== latestLoad.current) return;
       console.error('Failed to load webhook settings:', loadError);
       setError(t('security.webhooks.messages.loadFailed'));
     } finally {
-      setLoading(false);
+      if (load === latestLoad.current) setLoading(false);
     }
-  }, [loadDeliveries, resetForm, t]);
+  }, [loadDeliveries, ownerScope, ownerUserId, resetForm, t]);
 
   useEffect(() => {
     void loadData(null);
   }, [loadData]);
+
+  const showOwner = useCallback((scope: 'tenant' | 'mcp', owner: string = ALL_OWNERS) => {
+    setOwnerScope(scope);
+    setOwnerUserId(owner);
+    setTableCurrentPage(1);
+    setStatusMessage(null);
+    if (scope !== ownerScope) {
+      setWebhooks([]);
+      setStats(null);
+      setLoading(true);
+    }
+  }, [ownerScope]);
 
   const handleNewClick = useCallback(() => {
     resetForm();
@@ -2254,6 +2292,7 @@ function OutboundWebhooksSetup() {
         setError(getErrorMessage(result));
         return;
       }
+      setViewMode('list');
       await loadData(null);
       setStatusMessage(t('security.webhooks.messages.deleteSuccess'));
       setError(null);
@@ -2534,9 +2573,11 @@ function OutboundWebhooksSetup() {
             <DropdownMenuItem onClick={() => handleViewClick(webhook)}>
               {t('security.webhooks.list.actions.view')}
             </DropdownMenuItem>
-            <DropdownMenuItem onClick={() => handleEditClick(webhook)}>
-              {t('security.webhooks.list.actions.edit')}
-            </DropdownMenuItem>
+            {!webhook.isMcpManaged && (
+              <DropdownMenuItem onClick={() => handleEditClick(webhook)}>
+                {t('security.webhooks.list.actions.edit')}
+              </DropdownMenuItem>
+            )}
             <DropdownMenuItem onClick={() => void handleToggleActiveFor(webhook)}>
               {webhook.isActive
                 ? t('security.webhooks.list.actions.pause')
@@ -2554,6 +2595,30 @@ function OutboundWebhooksSetup() {
     },
   ], [handleDeleteFromRow, handleEditClick, handleToggleActiveFor, eventOptions, handleViewClick, locale, neverLabel, t]);
 
+  const visibleColumns = useMemo<ColumnDefinition<WebhookSettingsView>[]>(() => {
+    if (!isMcpView) return webhookColumns;
+    const [nameColumn, ...otherColumns] = webhookColumns;
+    return [
+      nameColumn,
+      {
+        title: t('security.webhooks.mcp.columns.owner'),
+        dataIndex: 'ownerName',
+        render: (_value, webhook) => <McpSubscriptionOwner subscription={webhook} />,
+      },
+      {
+        title: t('security.webhooks.mcp.columns.connection'),
+        dataIndex: 'connectionName',
+        render: (value) => (value as string | null) ?? '—',
+      },
+      {
+        title: t('security.webhooks.mcp.columns.expires'),
+        dataIndex: 'expiresAt',
+        render: (value) => <McpSubscriptionExpiry expiresAt={value as string | null} />,
+      },
+      ...otherColumns.filter((column) => column.dataIndex !== 'successRate'),
+    ];
+  }, [isMcpView, t, webhookColumns]);
+
   const handleTablePageSizeChange = useCallback((newPageSize: number) => {
     setTablePageSize(newPageSize);
     setTableCurrentPage(1);
@@ -2563,26 +2628,56 @@ function OutboundWebhooksSetup() {
     <div className="space-y-6">
       {viewMode === 'list' ? (
       <>
+      {isEnterprise ? (
+        <div id="webhooks-owner-scope" className="inline-block">
+          <ViewSwitcher
+            currentView={ownerScope}
+            onChange={(scope) => showOwner(scope)}
+            options={[
+              { value: 'tenant', label: t('security.webhooks.mcp.scope.webhooks'), id: 'webhooks-owner-scope-tenant' },
+              { value: 'mcp', label: t('security.webhooks.mcp.scope.subscriptions'), id: 'webhooks-owner-scope-mcp' },
+            ]}
+            className="inline-flex"
+            aria-label={t('security.webhooks.mcp.scope.label')}
+          />
+        </div>
+      ) : null}
       <Card className="p-6">
         <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
           <div>
-            <h2 className="text-2xl font-semibold">{t('security.webhooks.title')}</h2>
+            <h2 className="text-2xl font-semibold">{t(isMcpView ? 'security.webhooks.mcp.title' : 'security.webhooks.title')}</h2>
             <p className="mt-1 max-w-2xl text-sm text-gray-600">
-              {t('security.webhooks.description')}
+              {t(isMcpView ? 'security.webhooks.mcp.description' : 'security.webhooks.description')}
             </p>
           </div>
-          <Button
-            id="admin-webhooks-new"
-            onClick={handleNewClick}
-          >
-            {t('security.webhooks.newWebhook')}
-          </Button>
+          {isMcpView ? (
+            <CustomSelect
+              id="webhooks-owner-filter"
+              label={t('security.webhooks.mcp.ownerFilter')}
+              value={ownerUserId}
+              onValueChange={(owner) => showOwner('mcp', owner)}
+              options={[
+                { value: ALL_OWNERS, label: t('security.webhooks.mcp.allOwners') },
+                ...owners.map((owner) => ({
+                  value: owner.ownerUserId,
+                  label: owner.ownerName ?? t('security.webhooks.mcp.unknownOwner'),
+                })),
+              ]}
+            />
+          ) : (
+            <Button
+              id="admin-webhooks-new"
+              onClick={handleNewClick}
+            >
+              {t('security.webhooks.newWebhook')}
+            </Button>
+          )}
         </div>
 
         {stats ? (
           <div className="mt-6 grid gap-4 md:grid-cols-3">
             <div className="rounded-lg border border-gray-200 p-4">
-              <div className="text-sm text-gray-500">{t('security.webhooks.stats.total')}</div>
+              <div className="text-sm text-gray-500">{t(isMcpView ? 'security.webhooks.mcp.total' : 'security.webhooks.stats.total')}</div>
               <div className="mt-2 text-2xl font-semibold">{stats.total}</div>
             </div>
             <div className="rounded-lg border border-gray-200 p-4">
@@ -2681,23 +2776,27 @@ function OutboundWebhooksSetup() {
 
       <Card className="p-6">
         <div className="mb-4 flex items-center justify-between">
-          <h3 className="text-lg font-semibold">{t('security.webhooks.list.title')}</h3>
+          <h3 className="text-lg font-semibold">{t(isMcpView ? 'security.webhooks.mcp.title' : 'security.webhooks.list.title')}</h3>
           <div className="text-sm text-gray-500">
             {loading
               ? t('security.webhooks.list.loading')
-              : t('security.webhooks.list.configuredCount', { count: webhooks.length })}
+              : isMcpView
+                ? null
+                : t('security.webhooks.list.configuredCount', { count: webhooks.length })}
           </div>
         </div>
 
         {webhooks.length === 0 && !loading ? (
           <div className="rounded-lg border border-dashed border-gray-300 px-4 py-8 text-center text-sm text-gray-500">
-            {t('security.webhooks.list.empty')}
+            {t(isMcpView ? 'security.webhooks.mcp.empty' : 'security.webhooks.list.empty')}
           </div>
         ) : (
           <DataTable<WebhookSettingsView>
+            // Each view has its own columns, so sorting must not carry over.
+            key={ownerScope}
             id="admin-webhooks-table"
             data={webhooks}
-            columns={webhookColumns}
+            columns={visibleColumns}
             pagination
             currentPage={tableCurrentPage}
             onPageChange={setTableCurrentPage}
@@ -2740,6 +2839,7 @@ function OutboundWebhooksSetup() {
             onSendTest={handleSendTest}
             onRotateSecret={handleRotateSecret}
             onToggleActive={handleToggleActive}
+            onDelete={handleDeleteFromRow}
             onRetry={handleRetryDelivery}
             onRetryFailed={handleRetryFailedDeliveries}
             onLoadDeliveries={(webhookId, page) => {
@@ -2784,9 +2884,9 @@ function OutboundWebhooksSetup() {
             disabled={saving}
           >
             {saving
-              ? t('security.webhooks.form.saving')
+              ? t('common:actions.saving')
               : formState.webhookId
-                ? t('security.webhooks.form.save')
+                ? t('common:actions.saveChanges')
                 : t('security.webhooks.form.create')}
           </Button>
         </DialogFooter>
@@ -3056,6 +3156,17 @@ function ConfigurationTabBody(props: {
   );
 }
 
+/** Deliveries that were never sent store the reason as a code. */
+function deliveryMessage(delivery: WebhookDeliveryView, t: TFunc): string | null {
+  if (delivery.status === 'skipped_access' && delivery.errorMessage) {
+    return t(`security.webhooks.deliveries.skipReasons.${delivery.errorMessage}`, { defaultValue: delivery.errorMessage });
+  }
+  if (delivery.status === 'wait_expired' && delivery.errorMessage) {
+    return t(`security.webhooks.deliveries.waitReasons.${delivery.errorMessage}`, { defaultValue: delivery.errorMessage });
+  }
+  return delivery.errorMessage;
+}
+
 function DeliveriesTabBody(props: {
   selectedWebhook: WebhookSettingsView | null;
   deliveries: WebhookDeliveryPage | null;
@@ -3070,6 +3181,7 @@ function DeliveriesTabBody(props: {
   onSendTest: () => void | Promise<void>;
   onRotateSecret: () => void | Promise<void>;
   onToggleActive: () => void | Promise<void>;
+  onDelete: (webhook: WebhookSettingsView) => void | Promise<void>;
   onRetry: (delivery: WebhookDeliveryView) => void | Promise<void>;
   onRetryFailed: () => void | Promise<void>;
   onLoadDeliveries: (webhookId: string, page?: number) => void | Promise<void>;
@@ -3078,12 +3190,12 @@ function DeliveriesTabBody(props: {
   const {
     selectedWebhook, deliveries, deliveryPage, totalDeliveryPages,
     testing, rotating, saving, retryingFailed, neverLabel, noResponseCodeLabel,
-    onSendTest, onRotateSecret, onToggleActive, onRetry, onRetryFailed, onLoadDeliveries, t,
+    onSendTest, onRotateSecret, onToggleActive, onDelete, onRetry, onRetryFailed, onLoadDeliveries, t,
   } = props;
   const { locale } = useFormatters();
 
   const hasRetryableDeliveries = (deliveries?.data ?? []).some(
-    (delivery) => !delivery.isTest && (delivery.status === 'failed' || delivery.status === 'abandoned'),
+    (delivery) => !delivery.isTest && ['failed', 'abandoned', 'wait_expired'].includes(delivery.status),
   );
 
   if (!selectedWebhook) return null;
@@ -3103,39 +3215,43 @@ function DeliveriesTabBody(props: {
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button
-            id="webhook-test"
-            size="sm"
-            variant="ghost"
-            onClick={() => void onSendTest()}
-            disabled={testing}
-          >
-            {testing
-              ? t('security.webhooks.detail.sending')
-              : t('security.webhooks.detail.sendTest')}
-          </Button>
-          <Button
-            id="webhook-retry-failed"
-            size="sm"
-            variant="ghost"
-            onClick={() => void onRetryFailed()}
-            disabled={retryingFailed || !hasRetryableDeliveries}
-          >
-            {retryingFailed
-              ? t('security.webhooks.detail.retryingFailed')
-              : t('security.webhooks.detail.retryFailed')}
-          </Button>
-          <Button
-            id="webhook-rotate-secret"
-            size="sm"
-            variant="ghost"
-            onClick={() => void onRotateSecret()}
-            disabled={rotating}
-          >
-            {rotating
-              ? t('security.webhooks.detail.rotating')
-              : t('security.webhooks.detail.rotateSecret')}
-          </Button>
+          {!selectedWebhook.isMcpManaged && (
+            <>
+              <Button
+                id="webhook-test"
+                size="sm"
+                variant="ghost"
+                onClick={() => void onSendTest()}
+                disabled={testing}
+              >
+                {testing
+                  ? t('security.webhooks.detail.sending')
+                  : t('security.webhooks.detail.sendTest')}
+              </Button>
+              <Button
+                id="webhook-retry-failed"
+                size="sm"
+                variant="ghost"
+                onClick={() => void onRetryFailed()}
+                disabled={retryingFailed || !hasRetryableDeliveries}
+              >
+                {retryingFailed
+                  ? t('security.webhooks.detail.retryingFailed')
+                  : t('security.webhooks.detail.retryFailed')}
+              </Button>
+              <Button
+                id="webhook-rotate-secret"
+                size="sm"
+                variant="ghost"
+                onClick={() => void onRotateSecret()}
+                disabled={rotating}
+              >
+                {rotating
+                  ? t('security.webhooks.detail.rotating')
+                  : t('security.webhooks.detail.rotateSecret')}
+              </Button>
+            </>
+          )}
           <Button
             id="webhook-pause-resume"
             size="sm"
@@ -3147,8 +3263,21 @@ function DeliveriesTabBody(props: {
               ? t('security.webhooks.list.actions.pause')
               : t('security.webhooks.list.actions.resume')}
           </Button>
+          {selectedWebhook.isMcpManaged && (
+            <Button
+              id="webhook-delete"
+              size="sm"
+              variant="ghost"
+              onClick={() => void onDelete(selectedWebhook)}
+              disabled={saving}
+            >
+              {t('security.webhooks.form.delete')}
+            </Button>
+          )}
         </div>
       </div>
+
+      {selectedWebhook.isMcpManaged && <McpSubscriptionSummary subscription={selectedWebhook} />}
 
       <div className="mt-6">
         <div className="mb-3 flex items-center justify-between">
@@ -3204,11 +3333,11 @@ function DeliveriesTabBody(props: {
                           {delivery.durationMs !== null ? ` • ${delivery.durationMs} ms` : ''}
                         </div>
                         <div className="mt-1 max-w-md whitespace-pre-wrap break-words text-xs text-gray-500">
-                          {delivery.errorMessage ?? delivery.responseBody ?? t('security.webhooks.deliveries.noResponseBody')}
+                          {deliveryMessage(delivery, t) ?? delivery.responseBody ?? t('security.webhooks.deliveries.noResponseBody')}
                         </div>
                       </td>
                       <td className="py-3 pr-0 align-top">
-                        {!delivery.isTest ? (
+                        {!delivery.isTest && !selectedWebhook.isMcpManaged ? (
                           <Button
                             id={`retry-delivery-${delivery.deliveryId}`}
                             size="sm"

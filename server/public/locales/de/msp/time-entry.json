@@ -7,9 +7,6 @@
   "common": {
     "actions": {
       "view": "Anzeigen",
-      "save": "Eintrag speichern",
-      "saveGeneric": "Speichern",
-      "saving": "Wird gespeichert...",
       "cancel": "Abbrechen",
       "reset": "Zurücksetzen",
       "delete": "Löschen",

@@ -15,6 +15,7 @@ import {
 import { MoreVertical, PlusCircle, Info, Calendar, CalendarDays } from 'lucide-react';
 
 import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { Input } from '@alga-psa/ui/components/Input';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
@@ -510,16 +511,15 @@ export function TaxHolidayManager({ taxRateId, taxRateName, isReadOnly = false }
             )}
           </div>
 
-          <div className="flex justify-end space-x-2 pt-4">
-            <Button type="button" variant="outline" onClick={handleCloseDialog} id="tax-holiday-dialog-cancel-button">
-              {t('tax.holidays.actions.cancel', { defaultValue: 'Cancel' })}
-            </Button>
-            <Button type="submit" disabled={isSubmitting} id="tax-holiday-dialog-save-button">
-              {isSubmitting
-                ? t('tax.holidays.actions.saving', { defaultValue: 'Saving...' })
-                : t('tax.holidays.actions.save', { defaultValue: 'Save' })}
-            </Button>
-          </div>
+          <FormActions
+            id="tax-holiday-dialog"
+            cancelId="tax-holiday-dialog-cancel-button"
+            saveId="tax-holiday-dialog-save-button"
+            mode={editingHoliday ? 'edit' : 'create'}
+            isSaving={isSubmitting}
+            onCancel={handleCloseDialog}
+            className="pt-4"
+          />
         </form>
       </GenericDialog>
 

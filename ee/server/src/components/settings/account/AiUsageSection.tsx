@@ -694,7 +694,7 @@ export default function AiUsageSection({ packs: propPacks }: AiUsageSectionProps
                 {savingAuto ? (
                   <>
                     <RefreshCw className="h-4 w-4 mr-2 animate-spin" />
-                    {t('aiUsage.autoTopup.saving', { defaultValue: 'Saving…' })}
+                    {t('common:actions.saving')}
                   </>
                 ) : (
                   t('aiUsage.autoTopup.save', { defaultValue: 'Save auto top-up' })

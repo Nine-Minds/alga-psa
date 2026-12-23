@@ -1545,7 +1545,7 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
               <Alert variant="warning">
                 <AlertDescription>
                   {t('contractDetail.alerts.unsavedChanges', {
-                    defaultValue: 'You have unsaved changes. Click "Save Changes" to apply them.',
+                    defaultValue: 'You have unsaved changes. Click "Save changes" to apply them.',
                   })}
                 </AlertDescription>
               </Alert>
@@ -2163,16 +2163,6 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
                             {isEditing ? (
                               <div className="flex gap-2">
                                 <Button
-                                  id={`confirm-assignment-${assignment.client_contract_id}`}
-                                  type="button"
-                                  size="sm"
-                                  onClick={handleConfirmEditAssignment}
-                                  className="gap-2"
-                                >
-                                  <Check className="h-4 w-4" />
-                                  {t('common.actions.save', { defaultValue: 'Save' })}
-                                </Button>
-                                <Button
                                   id={`cancel-assignment-${assignment.client_contract_id}`}
                                   type="button"
                                   size="sm"
@@ -2182,6 +2172,16 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
                                 >
                                   <X className="h-4 w-4" />
                                   {t('common.actions.cancel', { defaultValue: 'Cancel' })}
+                                </Button>
+                                <Button
+                                  id={`confirm-assignment-${assignment.client_contract_id}`}
+                                  type="button"
+                                  size="sm"
+                                  onClick={handleConfirmEditAssignment}
+                                  className="gap-2"
+                                >
+                                  <Check className="h-4 w-4" />
+                                  {t('common:actions.save')}
                                 </Button>
                               </div>
                             ) : (
@@ -2787,10 +2787,10 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
                 >
                   <span className={hasUnsavedChanges ? 'font-bold' : ''}>
                     {isSaving
-                      ? t('common.actions.saving', { defaultValue: 'Saving...' })
+                      ? t('common:actions.saving')
                       : hasUnsavedChanges
-                        ? t('common.actions.saveChangesDirty', { defaultValue: 'Save Changes *' })
-                        : t('common.actions.saveChanges', { defaultValue: 'Save Changes' })}
+                        ? `${t('common:actions.saveChanges')} *`
+                        : t('common:actions.saveChanges')}
                   </span>
                   {!isSaving && <Save className="ml-2 h-4 w-4" />}
                 </Button>

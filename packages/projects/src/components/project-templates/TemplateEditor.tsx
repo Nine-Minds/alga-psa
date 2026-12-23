@@ -106,6 +106,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@alga-psa/ui/components/DropdownMenu';
+import { PageHeader } from '@alga-psa/ui/components/PageHeader';
 import { getUserAvatarUrlsBatchAction } from '@alga-psa/user-composition/actions';
 import { useTranslation } from 'react-i18next';
 import { useTaskTypeLabel } from '../../lib/useTaskTypeLabel';
@@ -1181,76 +1182,76 @@ export default function TemplateEditor({ template: initialTemplate, onTemplateUp
       <div className={styles.pageContainer}>
         {/* Template Header */}
         <div className="border-b px-6 py-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-4">
-              <BackNav id="back-to-templates" href="/msp/projects/templates" backTo="projectTemplates" />
-              <div className="flex items-center gap-3">
-                <Badge variant="secondary" className="flex items-center gap-1">
-                  <FileText className="h-3 w-3" />
-                  {t('templates.editor.templateBadge', 'Template')}
-                </Badge>
-                <h1 className="text-2xl font-bold">{template.template_name}</h1>
-              </div>
-            </div>
-            <div className="flex gap-2 items-center">
-              <ViewSwitcher
-                currentView={viewMode}
-                onChange={handleViewModeChange}
-                options={viewOptions}
-              />
-              {unresolvedStatusMappingCount > 0 ? (
-                <div className="flex items-center gap-2">
-                  <span className="text-sm text-destructive font-medium">
-                    {t('templates.statuses.unresolved_apply_guard', {
-                      count: unresolvedStatusMappingCount,
-                    })}
-                  </span>
-                  <Button
-                    id="repair-status-columns"
-                    variant="outline"
-                    onClick={() => setShowStatusManager(true)}
-                  >
-                    {t('templates.statuses.repair_status_columns')}
+          <PageHeader
+            back={<BackNav id="back-to-templates" href="/msp/projects/templates" backTo="projectTemplates" />}
+            title={template.template_name}
+            badges={
+              <Badge variant="secondary" className="flex items-center gap-1">
+                <FileText className="h-3 w-3" />
+                {t('templates.editor.templateBadge', 'Template')}
+              </Badge>
+            }
+            actions={
+              <>
+                <ViewSwitcher
+                  currentView={viewMode}
+                  onChange={handleViewModeChange}
+                  options={viewOptions}
+                />
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button
+                      id="template-actions-button"
+                      variant="outline"
+                      className="flex items-center gap-2"
+                    >
+                      <MoreVertical className="h-4 w-4" />
+                      {t('projectList.columns.actions', 'Actions')}
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    <DropdownMenuItem onSelect={() => setShowStatusManager(true)}>
+                      <Settings className="h-4 w-4 mr-2" />
+                      {t('templates.editor.statusColumnsLabel', 'Status Columns')}
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onSelect={() => setShowClientPortalConfig(true)}>
+                      <Users className="h-4 w-4 mr-2" />
+                      {t('templates.editor.clientPortalVisibility', 'Client Portal Visibility')}
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      onSelect={() => setShowDeleteTemplateConfirmation(true)}
+                      disabled={isDeleting}
+                      className="text-destructive focus:text-destructive focus:bg-destructive/10"
+                    >
+                      <Trash className="h-4 w-4 mr-2" />
+                      {t('templates.editor.deleteTemplateTitle', 'Delete Template')}
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+                {unresolvedStatusMappingCount > 0 ? (
+                  <div className="flex items-center gap-2">
+                    <span className="text-sm text-destructive font-medium">
+                      {t('templates.statuses.unresolved_apply_guard', {
+                        count: unresolvedStatusMappingCount,
+                      })}
+                    </span>
+                    <Button
+                      id="repair-status-columns"
+                      variant="outline"
+                      onClick={() => setShowStatusManager(true)}
+                    >
+                      {t('templates.statuses.repair_status_columns')}
+                    </Button>
+                  </div>
+                ) : (
+                  <Button id="use-template" onClick={() => setShowApplyDialog(true)}>
+                    <Rocket className="h-4 w-4 mr-2" />
+                    {t('templates.editor.useTemplate', 'Use Template')}
                   </Button>
-                </div>
-              ) : (
-                <Button id="use-template" onClick={() => setShowApplyDialog(true)}>
-                  <Rocket className="h-4 w-4 mr-2" />
-                  {t('templates.editor.useTemplate', 'Use Template')}
-                </Button>
-              )}
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button
-                    id="template-actions-button"
-                    variant="outline"
-                    className="flex items-center gap-2"
-                  >
-                    <MoreVertical className="h-4 w-4" />
-                    {t('projectList.columns.actions', 'Actions')}
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                  <DropdownMenuItem onSelect={() => setShowStatusManager(true)}>
-                    <Settings className="h-4 w-4 mr-2" />
-                    {t('templates.editor.statusColumnsLabel', 'Status Columns')}
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onSelect={() => setShowClientPortalConfig(true)}>
-                    <Users className="h-4 w-4 mr-2" />
-                    {t('templates.editor.clientPortalVisibility', 'Client Portal Visibility')}
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    onSelect={() => setShowDeleteTemplateConfirmation(true)}
-                    disabled={isDeleting}
-                    className="text-destructive focus:text-destructive focus:bg-destructive/10"
-                  >
-                    <Trash className="h-4 w-4 mr-2" />
-                    {t('templates.editor.deleteTemplateTitle', 'Delete Template')}
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            </div>
-          </div>
+                )}
+              </>
+            }
+          />
 
           {/* Template metadata */}
           <div className="mt-2 flex items-center justify-between gap-4">

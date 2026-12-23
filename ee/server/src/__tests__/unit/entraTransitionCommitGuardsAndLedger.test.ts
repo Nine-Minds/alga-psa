@@ -17,11 +17,15 @@ import {
   mergeSnapshotWatermarkIntoLinkMetadata,
 } from '@ee/lib/integrations/entra/sync/transitionCommitGuards';
 import {
+  ENTRA_CO_MANAGED_SEAT_RECONCILIATION_EFFECT_TYPE,
+} from '@ee/lib/integrations/entra/sync/coManagedSeatTransitionEffect';
+import {
   EntraTransitionEffectRegistry,
   defaultEntraTransitionEffectRegistry,
   drainPendingEntraTransitionEffectsWithDb,
   listIncompleteEntraTransitionReconciliationsWithDb,
   persistPlannedEntraTransitionEffectsInTrx,
+  registerEntraCoManagedSeatTransitionEffect,
   type EntraTransitionEffectPlanContext,
 } from '@ee/lib/integrations/entra/sync/transitionEffectsLedger';
 import {
@@ -705,9 +709,14 @@ describe('S8 Commit Guards (F024, F031)', () => {
 });
 
 describe('S8 Effect Registry, Ledger, Drainage, and Incomplete Reconciliation Reader (F031)', () => {
-  it('keeps defaultEntraTransitionEffectRegistry empty by default (dark S8 posture) and validates registration', () => {
-    expect(defaultEntraTransitionEffectRegistry.size).toBe(0);
-    expect(defaultEntraTransitionEffectRegistry.listEffectTypes()).toEqual([]);
+  it('registers the built-in S11 co-managed seat reconciliation handler on defaultEntraTransitionEffectRegistry and validates registration', () => {
+    expect(defaultEntraTransitionEffectRegistry.size).toBe(1);
+    expect(defaultEntraTransitionEffectRegistry.listEffectTypes()).toEqual([
+      ENTRA_CO_MANAGED_SEAT_RECONCILIATION_EFFECT_TYPE,
+    ]);
+    expect(registerEntraCoManagedSeatTransitionEffect(defaultEntraTransitionEffectRegistry)).toBe(
+      false
+    );
 
     const registry = new EntraTransitionEffectRegistry();
     expect(() =>
@@ -791,6 +800,7 @@ describe('S8 Effect Registry, Ledger, Drainage, and Incomplete Reconciliation Re
     });
 
     const onConflictSpy = vi.fn();
+    const insertedRows: Array<Record<string, unknown>> = [];
     const seenKeys = new Set<string>();
     const trx = Object.assign(
       vi.fn((table: string) => {
@@ -798,21 +808,24 @@ describe('S8 Effect Registry, Ledger, Drainage, and Incomplete Reconciliation Re
           throw new Error(`Unexpected table ${table}`);
         }
         return withTenantScope({
-          insert: vi.fn((row: Record<string, unknown>) => ({
-            onConflict: vi.fn((cols: string[]) => {
-              onConflictSpy(cols);
-              return {
-                ignore: vi.fn(() => ({
-                  returning: vi.fn(async () => {
-                    const key = `${row.tenant}|${row.dedupe_key}`;
-                    if (seenKeys.has(key)) return [];
-                    seenKeys.add(key);
-                    return [{ effect_id: row.effect_id }];
-                  }),
-                })),
-              };
-            }),
-          })),
+          insert: vi.fn((row: Record<string, unknown>) => {
+            insertedRows.push(row);
+            return {
+              onConflict: vi.fn((cols: string[]) => {
+                onConflictSpy(cols);
+                return {
+                  ignore: vi.fn(() => ({
+                    returning: vi.fn(async () => {
+                      const key = `${row.tenant}|${row.dedupe_key}`;
+                      if (seenKeys.has(key)) return [];
+                      seenKeys.add(key);
+                      return [{ effect_id: row.effect_id }];
+                    }),
+                  })),
+                };
+              }),
+            };
+          }),
         });
       }),
       {
@@ -832,6 +845,7 @@ describe('S8 Effect Registry, Ledger, Drainage, and Incomplete Reconciliation Re
     expect(first.insertedCount).toBe(2);
     expect(first.hasBlockEffects).toBe(true);
     expect(onConflictSpy).toHaveBeenCalledWith(['tenant', 'dedupe_key']);
+    expect(insertedRows.map((row) => row.sync_run_id)).toEqual([null, null]);
 
     // Replay of the exact same dedupe keys inserts 0 duplicates.
     const replay = await persistPlannedEntraTransitionEffectsInTrx(trx, {
@@ -843,6 +857,24 @@ describe('S8 Effect Registry, Ledger, Drainage, and Incomplete Reconciliation Re
     });
     expect(replay.insertedCount).toBe(0);
     expect(replay.insertedEffectIds).toEqual([]);
+
+    // Non-UUID syncRunId is sanitized to null (preventing PostgreSQL 22P02),
+    // while a valid UUID syncRunId is preserved (trimmed) verbatim.
+    const validUuidSyncRunId = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee';
+    insertedRows.length = 0;
+    await persistPlannedEntraTransitionEffectsInTrx(trx, {
+      context: { ...ctx, syncRunId: 'legacy-non-uuid-run-42' },
+      plannedEffects: [
+        { effectType: 'block_portal', phase: 'block', dedupeKey: 'tr-non-uuid:block_portal' },
+      ],
+    });
+    await persistPlannedEntraTransitionEffectsInTrx(trx, {
+      context: { ...ctx, syncRunId: `  ${validUuidSyncRunId}  ` },
+      plannedEffects: [
+        { effectType: 'block_portal', phase: 'block', dedupeKey: 'tr-uuid:block_portal' },
+      ],
+    });
+    expect(insertedRows.map((row) => row.sync_run_id)).toEqual([null, validUuidSyncRunId]);
   });
 
   it('enforces strict block-before-enable ordering, never holds DB trx across handler.execute, and deduplicates retries', async () => {
@@ -1197,6 +1229,20 @@ describe('S8 Effect Registry, Ledger, Drainage, and Incomplete Reconciliation Re
             where: vi.fn(() => chain),
             andWhere: vi.fn(() => chain),
             whereRaw: vi.fn(() => chain),
+            leftJoin: vi.fn(() => chain),
+            join: vi.fn(() => chain),
+            select: vi.fn(() => chain),
+            orderBy: vi.fn(() => chain),
+            limit: vi.fn(() => chain),
+            then: (resolve: (v: unknown) => unknown) => Promise.resolve([]).then(resolve),
+          };
+          return withTenantScope(chain);
+        }
+        if (table.startsWith('entra_legacy_co_managed_seat_reviews')) {
+          const chain: any = {
+            where: vi.fn(() => chain),
+            whereIn: vi.fn(() => chain),
+            andWhere: vi.fn(() => chain),
             leftJoin: vi.fn(() => chain),
             join: vi.fn(() => chain),
             select: vi.fn(() => chain),
@@ -2314,6 +2360,20 @@ describe('S8 Effect Registry, Ledger, Drainage, and Incomplete Reconciliation Re
                   managed_tenant_id: 'mt-1',
                 },
               ]).then(resolve),
+          };
+          return withTenantScope(chain);
+        }
+        if (table.startsWith('entra_legacy_co_managed_seat_reviews')) {
+          const chain: any = {
+            where: vi.fn(() => chain),
+            whereIn: vi.fn(() => chain),
+            andWhere: vi.fn(() => chain),
+            leftJoin: vi.fn(() => chain),
+            join: vi.fn(() => chain),
+            select: vi.fn(() => chain),
+            orderBy: vi.fn(() => chain),
+            limit: vi.fn(() => chain),
+            then: (resolve: (v: unknown) => unknown) => Promise.resolve([]).then(resolve),
           };
           return withTenantScope(chain);
         }

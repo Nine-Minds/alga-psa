@@ -401,7 +401,6 @@
       "addCharge": "Dodaj opłatę",
       "addDiscount": "Dodaj rabat",
       "generate": "Wygeneruj fakturę",
-      "saveChanges": "Zapisz zmiany",
       "processing": "Przetwarzanie...",
       "generateSalesOrderInvoice": "Utwórz fakturę z zamówienia sprzedaży",
       "clearSalesOrderSource": "Wyczyść źródłowe zamówienie sprzedaży",
@@ -1019,7 +1018,6 @@
       "refreshing": "Odświeżanie...",
       "statusRefreshed": "Odświeżenie statusu AlgaPay zostało dodane do kolejki.",
       "markReconciled": "Oznacz jako uzgodnione",
-      "reconciling": "Zapisywanie...",
       "reconciled": "Rozbieżność AlgaPay oznaczono jako uzgodnioną.",
       "renewAuthority": "Odnów upoważnienie",
       "renewing": "Odnawianie...",
@@ -1053,9 +1051,7 @@
   },
   "templateEditor": {
     "actions": {
-      "cancel": "Anuluj",
       "save": "Zapisz szablon",
-      "saving": "Zapisywanie...",
       "close": "Zamknij"
     },
     "titles": {
@@ -1499,7 +1495,6 @@
       "openMenu": "Otwórz menu",
       "refresh": "Odśwież",
       "retry": "Spróbuj ponownie",
-      "save": "Zapisz",
       "search": "Szukaj"
     },
     "labels": {
@@ -3052,9 +3047,6 @@
     "sessionExpired": "Sesja wygasła podczas wczytywania szczegółów faktury. Zaloguj się ponownie, a następnie ponów ładowanie szczegółów.",
     "title": "Szczegóły faktury",
     "description": "Przed finalizacją edytuj metadane wersji roboczej faktury.",
-    "actions": {
-      "saving": "Zapisywanie..."
-    },
     "errors": {
       "invoiceNumberRequired": "Numer faktury jest wymagany.",
       "invoiceDateRequired": "Data faktury jest wymagana."
@@ -3281,9 +3273,7 @@
     "correct": "Popraw zgłoszoną liczbę {{quantity}} dla usługi {{service}} (od {{periodStart}} do {{periodEnd}})",
     "report": "Zgłoś liczbę dla okresu usługi {{service}} (od {{periodStart}} do {{periodEnd}})",
     "quantityLabel": "Liczba dla okresu usługi {{service}}",
-    "saving": "Zapisywanie…",
-    "saveCorrection": "Zapisz korektę",
-    "save": "Zapisz"
+    "saveCorrection": "Zapisz korektę"
   },
   "draftInvoiceAdjustments": {
     "sessionExpired": "Sesja wygasła podczas wczytywania korekt faktury. Zaloguj się ponownie, a następnie ponów ładowanie tej faktury.",

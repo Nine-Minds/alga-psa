@@ -5,6 +5,7 @@ const state = vi.hoisted(() => ({
   webhook: null as Record<string, any> | null,
   secrets: [] as string[],
   send: vi.fn(),
+  tryConsume: vi.fn(),
   recordDelivery: vi.fn(),
   updateStats: vi.fn(),
   autoDisable: vi.fn(),
@@ -15,8 +16,9 @@ vi.mock('../deliveryReceipt', () => ({
   withWebhookDeliveryReceipt: async (_db: unknown, _job: unknown, deliver: () => Promise<unknown>) => deliver(),
 }));
 vi.mock('@alga-psa/core/rateLimit', () => ({
-  TokenBucketRateLimiter: { getInstance: () => ({ tryConsume: async () => ({ allowed: true }) }) },
+  TokenBucketRateLimiter: { getInstance: () => ({ tryConsume: state.tryConsume }) },
 }));
+vi.mock('../ownerAccess', () => ({ checkOwnerAccess: async () => ({ outcome: 'allow' }) }));
 vi.mock('../autoDisable', () => ({ maybeAutoDisable: state.autoDisable }));
 vi.mock('../transport', () => ({ sendWithValidatedRedirects: state.send }));
 vi.mock('../webhookModel', () => ({
@@ -75,6 +77,7 @@ beforeEach(() => {
   vi.useFakeTimers({ now: START });
   for (const mock of [state.send, state.recordDelivery, state.updateStats, state.autoDisable]) mock.mockReset();
   state.updateStats.mockResolvedValue({ webhookId: 'webhook-1' });
+  state.tryConsume.mockReset().mockResolvedValue({ allowed: true });
   state.secrets = [CURRENT];
   state.webhook = {
     tenant: 'tenant-a',
@@ -166,6 +169,37 @@ describe('mcp_events delivery', () => {
     expect(state.recordDelivery.mock.calls.map(([d]) => d.status)).toEqual(['retrying', 'retrying', 'abandoned']);
   });
 
+  it('keeps its three real attempts however often it had to wait', async () => {
+    const wait = { allowed: false, remaining: 0, retryAfterMs: 600 };
+    const go = { allowed: true, remaining: 0 };
+    for (const answer of [wait, wait, wait, go, wait, wait, go, go]) state.tryConsume.mockResolvedValueOnce(answer);
+    respond(500);
+
+    WebhookDeliveryQueue.resetInstance();
+    const queue = WebhookDeliveryQueue.getInstance({ checkIntervalMs: 999_999 });
+    const redis = memoryRedis();
+    await queue.initialize(async () => redis, processWebhookDeliveryJob);
+    try {
+      await queue.enqueue(job({ messageId: undefined }));
+      for (let i = 0; i < 300 && state.recordDelivery.mock.calls.length < 3; i += 1) {
+        vi.setSystemTime(Date.now() + 2_000);
+        await queue.process();
+        await vi.advanceTimersByTimeAsync(0);
+      }
+      await vi.advanceTimersByTimeAsync(0);
+      expect(await redis.zCard('')).toBe(0);
+    } finally {
+      await queue.shutdown();
+    }
+
+    const log = state.recordDelivery.mock.calls.map(([d]) => d);
+    expect(log.map((d) => [d.status, d.attemptNumber])).toEqual([['retrying', 1], ['retrying', 2], ['abandoned', 3]]);
+    expect(log.map((d) => d.nextRetryAt && d.nextRetryAt - d.attemptedAt)).toEqual([60_000, 5 * 60_000, null]);
+    expect(state.tryConsume).toHaveBeenCalledTimes(8);
+    expect(state.send).toHaveBeenCalledTimes(3);
+    expect(new Set(state.send.mock.calls.map(([request]) => request.headers['webhook-id'])).size).toBe(1);
+  });
+
   it('drops a 410 delivery without touching the subscription', async () => {
     respond(410);
     await expect(processWebhookDeliveryJob(job())).resolves.toMatchObject({ outcome: 'abandoned' });
@@ -199,7 +233,9 @@ describe('mcp_events delivery', () => {
 
   it('drops a queued job once the subscription has expired', async () => {
     state.webhook!.expiresAt = START;
-    await expect(processWebhookDeliveryJob(job({ attempt: 2 }))).resolves.toMatchObject({ outcome: 'abandoned' });
+    await expect(processWebhookDeliveryJob(job({ attempt: 2 }))).resolves.toEqual({ outcome: 'skipped', reason: 'subscription_expired' });
+    expect(recorded()).toMatchObject({ status: 'skipped_access', errorMessage: 'subscription_expired', attemptNumber: 2 });
+    expect(state.updateStats).not.toHaveBeenCalled();
     expect(state.send).not.toHaveBeenCalled();
   });
 

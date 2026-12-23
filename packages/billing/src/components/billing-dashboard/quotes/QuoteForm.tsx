@@ -1517,7 +1517,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
       return {
         id: 'quote-form-save',
         label: isSaving
-          ? t('quoteForm.actions.saving', { defaultValue: 'Saving…' })
+          ? t('common:actions.saving')
           : t('quoteForm.actions.saveTemplate', { defaultValue: 'Save template' }),
         onClick: () => void handleSubmit(),
         disabled: isSaving,
@@ -1528,7 +1528,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
       return {
         id: 'quote-form-save',
         label: isSaving
-          ? t('quoteForm.actions.saving', { defaultValue: 'Saving…' })
+          ? t('common:actions.saving')
           : t('quoteForm.actions.saveQuote', { defaultValue: 'Save quote' }),
         onClick: () => void handleSubmit(),
         disabled: isSaving,
@@ -1599,7 +1599,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
       return {
         id: 'quote-form-save',
         label: isSaving
-          ? t('quoteForm.actions.saving', { defaultValue: 'Saving…' })
+          ? t('common:actions.saving')
           : t('quoteForm.actions.saveQuote', { defaultValue: 'Save quote' }),
         onClick: () => void handleSubmit(),
         disabled: isSaving,
@@ -2226,7 +2226,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
                 {lastSavedAt
                   ? t('quoteForm.footer.savedAgo', { defaultValue: 'Changes saved · {{ago}}', ago: formatRelativeMinutes(lastSavedAt) ?? '' })
                   : isSaving
-                    ? t('quoteForm.footer.saving', { defaultValue: 'Saving…' })
+                    ? t('common:actions.saving')
                     : t('quoteForm.footer.unsaved', { defaultValue: 'Unsaved changes' })}
               </div>
               <div className="flex flex-wrap items-center justify-end gap-2">

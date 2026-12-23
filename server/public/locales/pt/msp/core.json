@@ -128,7 +128,6 @@
   "marketing": {
     "dialogs": {
       "cancel": "Cancelar",
-      "save": "Salvar",
       "create": "Criar"
     },
     "actions": {
@@ -967,7 +966,6 @@
       "assignedTo": "Atribuído a",
       "timeMinutes": "Tempo a registrar (minutos)",
       "timeFromCall": "Pré-preenchido a partir da chamada. Defina 0 para não registrar tempo.",
-      "save": "Salvar",
       "saveAndClose": "Salvar e fechar",
       "saveFailed": "Não foi possível salvar a chamada.",
       "ticketExists": "O ticket {{number}} foi salvo — pressione Salvar para concluir o resto.",

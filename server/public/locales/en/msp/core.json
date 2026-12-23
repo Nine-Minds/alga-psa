@@ -128,7 +128,6 @@
   "marketing": {
     "dialogs": {
       "cancel": "Cancel",
-      "save": "Save",
       "create": "Create"
     },
     "actions": {
@@ -967,7 +966,6 @@
       "assignedTo": "Assigned to",
       "timeMinutes": "Time to log (minutes)",
       "timeFromCall": "Prefilled from the call. Set 0 to log nothing.",
-      "save": "Save",
       "saveAndClose": "Save and close",
       "saveFailed": "The call could not be saved.",
       "ticketExists": "Ticket {{number}} is saved — press Save to finish the rest.",

@@ -369,7 +369,7 @@ export function AlgaPayReviewQueuePanel({
               onClick={() => void handleConfirmResolve()}
             >
               {submitting
-                ? t('payments.reviewQueue.resolving', { defaultValue: 'Saving...' })
+                ? t('common:actions.saving')
                 : t('payments.reviewQueue.confirmResolve', { defaultValue: 'Mark resolved' })}
             </Button>
           </div>

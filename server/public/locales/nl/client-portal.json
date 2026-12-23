@@ -664,8 +664,6 @@
       "unreadCount_many": "{{count}} ongelezen meldingen"
     },
     "actions": {
-      "save": "Wijzigingen opslaan",
-      "cancel": "Annuleren",
       "edit": "Profiel bewerken",
       "uploadPhoto": "Foto uploaden",
       "removePhoto": "Foto verwijderen"
@@ -897,7 +895,6 @@
       "scopeSummaryOwn": "Eigen"
     },
     "messages": {
-      "saveChanges": "Wijzigingen opslaan",
       "failedToLoad": "Accountinformatie laden is mislukt",
       "updateSuccess": "Bedrijfsinstellingen succesvol bijgewerkt",
       "userAdded": "Gebruiker succesvol toegevoegd",
@@ -1130,8 +1127,7 @@
       "commentPlaceholder": "Laat uw provider weten waarom u weigert (optioneel)",
       "confirmAccept": "Uitrusting accepteren",
       "confirmDecline": "Uitrusting weigeren",
-      "cancel": "Annuleren",
-      "saving": "Opslaan…"
+      "cancel": "Annuleren"
     },
     "toast": {
       "accepted": "Bedankt, u hebt deze uitrusting geaccepteerd.",

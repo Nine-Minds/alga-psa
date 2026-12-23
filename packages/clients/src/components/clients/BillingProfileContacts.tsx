@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
-import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { toast } from 'react-hot-toast';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -204,14 +204,14 @@ export function BillingProfileContacts({ billingProfileId }: BillingProfileConta
         </tbody>
       </table>
 
-      <Button
-        id="save-billing-profile-contacts"
-        variant="secondary"
-        disabled={isSaving}
-        onClick={() => void save()}
-      >
-        {t('common.actions.save', { defaultValue: 'Save' })}
-      </Button>
+      <FormActions
+        id="billing-profile-contacts"
+        saveId="save-billing-profile-contacts"
+        mode="edit"
+        isSaving={isSaving}
+        onSave={() => void save()}
+        className="justify-start"
+      />
     </div>
   );
 }

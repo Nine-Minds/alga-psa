@@ -175,7 +175,6 @@
     "searchPlaceholder": "Dokumente durchsuchen...",
     "foldersLabel": "Ordner",
     "folderHint": "im Ordner \"{{folder}}\"",
-    "saving": "Wird gespeichert...",
     "selectDocument": "Dokument auswählen",
     "associateSelected": "Auswahl verknüpfen",
     "errors": {
@@ -309,8 +308,6 @@
     "edit": "Bearbeiten",
     "upload": "Hochladen",
     "closePreview": "Vorschau schließen",
-    "save": "Speichern",
-    "saving": "Wird gespeichert...",
     "cancel": "Abbrechen"
   },
   "card": {

@@ -3,9 +3,7 @@
     "back": "Terug",
     "cancel": "Annuleren",
     "delete": "Verwijderen",
-    "edit": "Bewerken",
-    "save": "Opslaan",
-    "saveChanges": "Wijzigingen opslaan"
+    "edit": "Bewerken"
   },
   "opportunities": {
     "board": {
@@ -585,7 +583,6 @@
       "sourcesLoading": "Bronnen laden…",
       "addSource": "Bron toevoegen",
       "noSourcesAvailable": "Geen andere interacties of documenten bij deze deal",
-      "save": "Opslaan",
       "editEvidence": "Onderbouwing bewerken",
       "addEvidence": "Onderbouwing toevoegen"
     }

@@ -423,7 +423,7 @@ const FixedContractLinePresetServicesList: React.FC<FixedContractLinePresetServi
         <Alert variant="warning" className="mb-4">
           <AlertDescription>
             {t('presetServices.warnings.unsavedChanges', {
-              defaultValue: 'You have unsaved changes. Click "Save Changes" to apply them.',
+              defaultValue: 'You have unsaved changes. Click "Save changes" to apply them.',
             })}
           </AlertDescription>
         </Alert>
@@ -553,10 +553,10 @@ const FixedContractLinePresetServicesList: React.FC<FixedContractLinePresetServi
             >
               <span className={hasUnsavedChanges ? 'font-bold' : ''}>
                 {isSaving
-                  ? t('presetServices.actions.saving', { defaultValue: 'Saving...' })
+                  ? t('common:actions.saving')
                   : hasUnsavedChanges
-                    ? t('presetServices.actions.saveChangesDirty', { defaultValue: 'Save Changes *' })
-                    : t('presetServices.actions.saveChanges', { defaultValue: 'Save Changes' })}
+                    ? `${t('common:actions.saveChanges')} *`
+                    : t('common:actions.saveChanges')}
               </span>
               {!isSaving && <Save className="ml-2 h-4 w-4" />}
             </Button>

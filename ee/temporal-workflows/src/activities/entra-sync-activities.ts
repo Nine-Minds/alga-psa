@@ -30,7 +30,12 @@ import {
 } from '@ee/lib/integrations/entra/sync/transitionCommitGuards';
 import {
   drainPendingEntraTransitionEffectsWithDb,
+  registerEntraCoManagedSeatTransitionEffect,
 } from '@ee/lib/integrations/entra/sync/transitionEffectsLedger';
+
+// Ensure the S11 co-managed seat reconciliation effect handler is registered on
+// the process-wide ledger whenever Temporal Entra sync activities load.
+registerEntraCoManagedSeatTransitionEffect();
 import {
   executeManagedDirectorySyncWithReevaluation,
 } from '@ee/lib/integrations/entra/sync/directorySyncOrchestrator';
@@ -387,6 +392,7 @@ async function executePlannedClientSyncSlice(params: {
   managedTenantId: string;
   entraTenantId: string;
   dryRun: boolean;
+  dryRunDirectoryClientIds?: readonly string[];
   slice: EntraClientSyncPlanSlice;
   callerRef?: EntraManagedTenantRef;
   fieldSyncConfig: Record<string, unknown>;
@@ -560,6 +566,9 @@ async function executePlannedClientSyncSlice(params: {
     departureTransitions: filteredDepartureTransitions,
     transfersIn: params.dryRun ? slice.transfersIn : [],
     transfersOut: params.dryRun ? slice.transfersOut : [],
+    ...(params.dryRunDirectoryClientIds
+      ? { dryRunDirectoryClientIds: params.dryRunDirectoryClientIds }
+      : {}),
     snapshotId: params.snapshotId,
     snapshotRevision: params.snapshotRevision,
     snapshotCollectedAt: params.snapshotCollectedAt,
@@ -855,6 +864,9 @@ export async function syncManagedDirectoryActivity(
       const targetSlices = targetClientId
         ? plan.clientSlices.filter((slice) => slice.mapping.clientId === targetClientId)
         : plan.clientSlices;
+      const dryRunDirectoryClientIds = dryRun
+        ? targetSlices.map((slice) => slice.mapping.clientId)
+        : undefined;
 
       const groupMembershipResolver = new GroupMembershipResolver({
         tenant: input.tenantId,
@@ -875,6 +887,7 @@ export async function syncManagedDirectoryActivity(
             managedTenantId: context.managedTenantId,
             entraTenantId: context.entraTenantId,
             dryRun,
+            dryRunDirectoryClientIds,
             slice,
             callerRef:
               callerRefByMappingId.get(slice.mapping.mappingId) ??

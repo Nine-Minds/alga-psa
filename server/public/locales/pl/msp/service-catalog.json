@@ -264,7 +264,6 @@
     },
     "actions": {
       "cancel": "Anuluj",
-      "saving": "Zapisywanie...",
       "save": "Zapisz konfigurację"
     },
     "title": "Konfiguracja usługi",
@@ -393,7 +392,6 @@
       "unlimited": "Nieograniczony"
     },
     "actions": {
-      "saving": "Zapisywanie...",
       "addTier": "Dodaj poziom",
       "save": "Zapisz poziomy stawek"
     },
@@ -428,7 +426,6 @@
       "save": "Nie udało się zapisać ustawień podatkowych"
     },
     "actions": {
-      "saving": "Zapisywanie...",
       "save": "Zapisz ustawienia podatkowe"
     },
     "title": "Ustawienia podatkowe",

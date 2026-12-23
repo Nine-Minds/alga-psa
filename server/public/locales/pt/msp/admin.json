@@ -1,8 +1,6 @@
 {
   "common": {
     "actions": {
-      "save": "Salvar configurações",
-      "saving": "Salvando...",
       "reset": "Reiniciar",
       "refresh": "Atualizar",
       "close": "Fechar",
@@ -561,8 +559,7 @@
       "groupEmpty": "Nenhuma designação {{target}}.",
       "statusActions": {
         "disable": "Desativar",
-        "enable": "Habilitar",
-        "saving": "Salvando..."
+        "enable": "Habilitar"
       },
       "statusLabels": {
         "active": "ativo",
@@ -676,7 +673,6 @@
       "empty": "Sem clientes. Um usuário com a carteira vazia não tem acesso a nada do que uma regra de carteira de clientes abrange.",
       "removeClient": "Remover {{client}}",
       "save": "Salvar carteira",
-      "saving": "Salvando...",
       "saved": "Carteira de clientes salva.",
       "errors": {
         "load": "Não foi possível carregar a carteira de clientes.",

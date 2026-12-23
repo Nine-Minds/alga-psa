@@ -494,7 +494,6 @@
   "marketing": {
     "dialogs": {
       "cancel": "Anuluj",
-      "save": "Zapisz",
       "create": "Utwórz"
     },
     "actions": {
@@ -967,7 +966,6 @@
       "assignedTo": "Przypisane do",
       "timeMinutes": "Czas do zapisania (minuty)",
       "timeFromCall": "Wypełnione na podstawie rozmowy. Wpisz 0, aby nie zapisywać czasu.",
-      "save": "Zapisz",
       "saveAndClose": "Zapisz i zamknij",
       "saveFailed": "Nie udało się zapisać rozmowy.",
       "ticketExists": "Zgłoszenie {{number}} jest zapisane — naciśnij Zapisz, aby dokończyć resztę.",

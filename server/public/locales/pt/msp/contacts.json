@@ -13,8 +13,6 @@
       "reactivate": "Reativar",
       "remove": "Remover",
       "retry": "Tentar novamente",
-      "save": "Salvar",
-      "saving": "Salvando...",
       "search": "Procurar",
       "select": "Selecione",
       "update": "Atualizar",
@@ -102,8 +100,7 @@
     "description": "Visualização de detalhes do contato com guias, edição em linha, acesso ao portal, tags e notas",
     "inactiveBadge": "inativo",
     "actions": {
-      "goToContact": "Vá para contato",
-      "saveChanges": "Salvar alterações"
+      "goToContact": "Vá para contato"
     },
     "tabs": {
       "details": "Detalhes",

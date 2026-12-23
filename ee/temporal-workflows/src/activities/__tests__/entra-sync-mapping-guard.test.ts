@@ -826,4 +826,64 @@ describe('Entra sync activity mapping guard propagation and directory planning',
     expect(hoisted.executeInputs).toHaveLength(1);
     expect(hoisted.executeInputs[0].maxSnapshotAgeMs).toBe(90_000);
   });
+
+  it('forwards dryRunDirectoryClientIds across all directory slices on multi-client dry runs so ambiguous transfers are counted once', async () => {
+    hoisted.mappingRows = [
+      {
+        managed_tenant_id: 'managed-1',
+        mapping_id: 'map-a',
+        revision: 1,
+        entra_tenant_id: 'entra-tenant-1',
+        client_id: 'client-a',
+        mapping_state: 'mapped',
+        partition_criteria: { version: 1, emailDomains: ['alpha.test'] },
+        deactivate_excluded_contacts: true,
+        display_name: 'Shared Corp',
+        primary_domain: 'shared.test',
+        client_portal_entra_provisioning_mode: null,
+        client_portal_entitlement_group_id: null,
+        client_portal_entitlement_membership_mode: null,
+        client_portal_default_role_name: null,
+        client_portal_workflow_target: null,
+        client_portal_workflow_config: null,
+      },
+      {
+        managed_tenant_id: 'managed-1',
+        mapping_id: 'map-b',
+        revision: 1,
+        entra_tenant_id: 'entra-tenant-1',
+        client_id: 'client-b',
+        mapping_state: 'mapped',
+        partition_criteria: { version: 1, emailDomains: ['beta.test'] },
+        deactivate_excluded_contacts: false,
+        display_name: 'Shared Corp',
+        primary_domain: 'shared.test',
+        client_portal_entra_provisioning_mode: null,
+        client_portal_entitlement_group_id: null,
+        client_portal_entitlement_membership_mode: null,
+        client_portal_default_role_name: null,
+        client_portal_workflow_target: null,
+        client_portal_workflow_config: null,
+      },
+    ];
+
+    const { loadMappedTenantsActivity, syncManagedDirectoryActivity } = await import(
+      '../entra-sync-activities'
+    );
+    const loaded = await loadMappedTenantsActivity({ tenantId: 'tenant-1' });
+    await syncManagedDirectoryActivity({
+      tenantId: 'tenant-1',
+      runId: 'run-dir-dry',
+      managedTenantId: 'managed-1',
+      entraTenantId: 'entra-tenant-1',
+      mappings: loaded.mappings,
+      dryRun: true,
+    });
+
+    expect(hoisted.executeInputs).toHaveLength(2);
+    for (const call of hoisted.executeInputs) {
+      expect(call.dryRun).toBe(true);
+      expect(call.dryRunDirectoryClientIds).toEqual(['client-a', 'client-b']);
+    }
+  });
 });

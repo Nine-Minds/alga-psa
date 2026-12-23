@@ -421,7 +421,7 @@ export function GoogleCalendarProviderForm({
           disabled={isSubmitting || oauthStatus === 'authorizing'}
         >
           {isSubmitting
-            ? t('calendar.providers.common.actions.saving', { defaultValue: 'Saving...' })
+            ? t('common:actions.saving')
             : isEditing
               ? t('calendar.providers.common.actions.updateProvider', { defaultValue: 'Update Provider' })
               : t('calendar.providers.common.actions.createProvider', { defaultValue: 'Create Provider' })}

@@ -175,7 +175,6 @@
     "searchPlaceholder": "Rechercher des documents...",
     "foldersLabel": "Dossiers",
     "folderHint": "dans le dossier \"{{folder}}\"",
-    "saving": "Enregistrement...",
     "selectDocument": "Sélectionner un document",
     "associateSelected": "Associer la sélection",
     "errors": {
@@ -309,8 +308,6 @@
     "edit": "Modifier",
     "upload": "Téléverser",
     "closePreview": "Fermer l’aperçu",
-    "save": "Enregistrer",
-    "saving": "Enregistrement...",
     "cancel": "Annuler"
   },
   "card": {

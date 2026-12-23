@@ -3,6 +3,7 @@
 
 import { useState, useEffect, useCallback } from "react";
 import { Button } from "@alga-psa/ui/components/Button";
+import { FormActions } from "@alga-psa/ui/components/FormActions";
 import { Switch } from "@alga-psa/ui/components/Switch";
 import CustomSelect from "@alga-psa/ui/components/CustomSelect";
 import { DataTable } from "@alga-psa/ui/components/DataTable";
@@ -652,7 +653,13 @@ function InternalNotificationCategoriesContent({
           </ul>
         </div>
         {hasUnsavedChanges && (
-          <div className="flex gap-2">
+          <FormActions
+            id="internal-notification-changes"
+            saveId="save-internal-notification-changes"
+            mode="edit"
+            isSaving={isSaving}
+            onSave={handleSave}
+          >
             <Button
               id="discard-internal-notification-changes"
               variant="outline"
@@ -661,21 +668,14 @@ function InternalNotificationCategoriesContent({
             >
               {t('notifications.internalCategoriesUi.actions.discardChanges', 'Discard Changes')}
             </Button>
-            <Button
-              id="save-internal-notification-changes"
-              onClick={handleSave}
-              disabled={isSaving}
-            >
-              {isSaving ? t('notifications.internalCategoriesUi.actions.saving', 'Saving...') : t('notifications.internalCategoriesUi.actions.saveChanges', 'Save Changes')}
-            </Button>
-          </div>
+          </FormActions>
         )}
       </div>
 
       {hasUnsavedChanges && (
         <Alert variant="info">
           <AlertDescription>
-            {t('notifications.internalCategoriesUi.unsavedChangesAlert', 'You have unsaved changes. Click "Save Changes" to apply them.')}
+            {t('notifications.internalCategoriesUi.unsavedChangesAlert', 'You have unsaved changes. Click "Save changes" to apply them.')}
           </AlertDescription>
         </Alert>
       )}

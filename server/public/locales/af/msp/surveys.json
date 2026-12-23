@@ -92,7 +92,6 @@
       },
       "actions": {
         "create": "Skep sjabloon",
-        "save": "Stoor wysigings",
         "delete": "Skrap sjabloon"
       },
       "delete": {
@@ -176,7 +175,6 @@
       },
       "actions": {
         "create": "Skep sneller",
-        "save": "Stoor wysigings",
         "delete": "Skrap sneller"
       },
       "noTemplates": "Skep ’n opnamesjabloon voordat u snellers byvoeg.",

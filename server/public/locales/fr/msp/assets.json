@@ -13,8 +13,6 @@
       "refresh": "Rafraîchir",
       "remove": "Retirer",
       "retry": "Réessayer",
-      "save": "Sauvegarder",
-      "saving": "Économie...",
       "search": "Recherche",
       "select": "Sélectionner",
       "update": "Mise à jour",
@@ -692,7 +690,6 @@
     "actions": {
       "viewClient": "Afficher le client",
       "manageClientLocations": "Gérer les emplacements des clients",
-      "saveChanges": "Enregistrer les modifications",
       "createVendor": "Créer un fournisseur",
       "clearHolder": "Retirer le détenteur"
     },
@@ -934,7 +931,6 @@
       "addTitle": "Ajouter un lien d’accès à distance",
       "editTitle": "Modifier le lien d’accès à distance",
       "cancel": "Annuler",
-      "save": "Enregistrer",
       "label": "Libellé du bouton",
       "template": "Modèle d’URL",
       "ninjaExample": "Exemple de tableau de bord d’appareil NinjaOne : https://app.ninjarmm.com/#/deviceDashboard/{asset.rmm_device_id}/overview. Remplacez app dans l’hôte par votre région NinjaOne : app, eu, ca, oc ou us2.",
@@ -1826,8 +1822,6 @@
     "dialog": {
       "addTitle": "Ajouter un logiciel",
       "editTitle": "Modifier le logiciel",
-      "cancel": "Annuler",
-      "save": "Enregistrer",
       "clear": "Effacer",
       "clearHint": "Un champ vide efface la valeur enregistrée pour cet appareil.",
       "installDatePlaceholder": "Sélectionnez une date",
@@ -2322,7 +2316,6 @@
     },
     "actions": {
       "cancel": "Annuler",
-      "saving": "Enregistrement...",
       "move": "Déplacer",
       "handOff": "Transmettre",
       "ship": "Expédier au fournisseur",
@@ -2362,8 +2355,7 @@
       "collectedBy": "Récupéré par (facultatif)"
     },
     "edit": {
-      "title": "Modifier les détails de garde",
-      "submit": "Enregistrer"
+      "title": "Modifier les détails de garde"
     },
     "open": {
       "title": "Prendre en garde",
@@ -2675,8 +2667,6 @@
       "title": "Modifier le retour prévu",
       "dateLabel": "Date de retour prévue",
       "heldBy": "Détenu par :",
-      "submit": "Enregistrer",
-      "submitting": "Enregistrement...",
       "success": "Date de retour prévue mise à jour",
       "errors": {
         "dateRequired": "Choisissez une date de retour prévue.",
@@ -2792,7 +2782,6 @@
       "notePlaceholder": "Comment le détenteur a-t-il accepté ? Par exemple, oralement sur place.",
       "noteRequired": "Saisissez une note expliquant comment le détenteur a accepté.",
       "markAcceptedSubmit": "Marquer comme accepté",
-      "markAcceptedSubmitting": "Enregistrement...",
       "markAcceptedSuccess": "Prêt marqué comme accepté",
       "markAcceptedFailed": "Échec du marquage du prêt comme accepté."
     }
@@ -2925,8 +2914,6 @@
       "createTitle": "Créer une licence",
       "editTitle": "Modifier la licence",
       "create": "Créer la licence",
-      "save": "Enregistrer les modifications",
-      "saving": "Enregistrement...",
       "name": "Nom de la licence",
       "client": "Client",
       "clientPlaceholder": "Interne MSP (aucun client)",

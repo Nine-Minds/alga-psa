@@ -92,7 +92,6 @@
       },
       "actions": {
         "create": "Créer le modèle",
-        "save": "Enregistrer les modifications",
         "delete": "Supprimer le modèle"
       },
       "delete": {
@@ -176,7 +175,6 @@
       },
       "actions": {
         "create": "Créer le déclencheur",
-        "save": "Enregistrer les modifications",
         "delete": "Supprimer le déclencheur"
       },
       "noTemplates": "Créez un modèle d'enquête avant d'ajouter des déclencheurs.",

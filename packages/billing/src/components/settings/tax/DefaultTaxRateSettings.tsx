@@ -209,7 +209,7 @@ export function DefaultTaxRateSettings({
               disabled={isSaving || !hasChanges}
             >
               {isSaving
-                ? t('tax.defaultRate.actions.saving', { defaultValue: 'Saving...' })
+                ? t('common:actions.saving')
                 : t('tax.defaultRate.actions.save', { defaultValue: 'Save Default Rate' })}
             </Button>
           </div>
