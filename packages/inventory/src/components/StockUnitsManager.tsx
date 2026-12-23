@@ -16,6 +16,7 @@ import { EmptyState } from '@alga-psa/ui/components/EmptyState';
 import { AsyncSearchableSelect, type SelectOption } from '@alga-psa/ui/components/AsyncSearchableSelect';
 import { PageHeader } from '@alga-psa/ui/components/PageHeader';
 import { PackageSearch } from 'lucide-react';
+import { stockUnitCsvHeaders } from './stockUnitsCsv';
 import { UnitHistoryDialog, type UnitDetail } from './UnitHistoryDialog';
 import { useCurrencyFormat } from '@alga-psa/ui/lib';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -518,16 +519,7 @@ export function StockUnitsManager({
   const exportCsv = useCallback(() => {
     // Export exactly what the table shows: resolved names, humanized status —
     // not raw FK UUIDs or enum values.
-    const headers = [
-      t('stockUnits.columns.serialNumber', 'Serial number'),
-      t('stockUnits.columns.product', 'Product'),
-      t('stockUnits.columns.macAddress', 'MAC address'),
-      t('common.status', 'Status'),
-      t('stockUnits.columns.location', 'Location'),
-      t('stockUnits.columns.client', 'Client'),
-      t('stockUnits.columns.warrantyExpires', 'Warranty expires'),
-      t('stockUnits.columns.unitCost', 'Unit cost'),
-    ];
+    const headers = stockUnitCsvHeaders(t);
     const rows = visibleUnits.map((unit) => [
       unit.serial_number,
       unit.product_name,
