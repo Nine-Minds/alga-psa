@@ -2081,6 +2081,7 @@
   ],
   "identicalAllowlist": {
     "exact": [
+      "Teams app ID URI",
       "{{name}} (standard)",
       "true",
       "A4",

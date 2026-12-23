@@ -23,7 +23,7 @@
     "timeEntry": "Inserimento ore",
     "billing": "Fatturazione",
     "secrets": "Segreti",
-    "importExport": "Importa/Esporta",
+    "importExport": "Importa/esporta",
     "email": "E-mail",
     "integrations": "Integrazioni",
     "extensions": "Estensioni",
@@ -61,20 +61,20 @@
     },
     "clients": {
       "title": "La tua azienda",
-      "help": "Il cliente contrassegnato come la tua azienda rappresenta la tua organizzazione. Nome, indirizzo e logo di questo cliente compaiono su fatture, preventivi e comunicazioni ai clienti, e il Paese della sua sede determina il formato delle date e il Paese preselezionato nei nuovi record.",
+      "help": "Il cliente contrassegnato come la tua azienda rappresenta la tua organizzazione. Nome, indirizzo e logo di questo cliente compaiono su fatture, preventivi e comunicazioni ai clienti, e il paese della sua sede determina il formato delle date e il paese preselezionato nei nuovi record.",
       "currentDefault": "Attualmente la tua azienda è {{name}}.",
       "defaults": {
         "title": "Cosa determina la tua azienda",
-        "intro": "Il Paese della sede di {{name}} determina quanto segue per tutta la app MSP:",
+        "intro": "Il paese della sede di {{name}} determina quanto segue per tutta la app MSP:",
         "country": "Nuovi clienti, contatti e sedi preselezionano {{country}}.",
-        "countryMissing": "Nuovi clienti, contatti e sedi non preselezionano alcun Paese.",
+        "countryMissing": "Nuovi clienti, contatti e sedi non preselezionano alcun paese.",
         "phoneCode": "I numeri di telefono iniziano con il prefisso {{code}}.",
         "phoneCodeMissing": "I numeri di telefono iniziano senza prefisso.",
         "dateFormat": "Le date si scrivono {{pattern}} — {{example}} — con orologio a {{clock}}.",
         "clock12": "12 ore",
         "clock24": "24 ore",
-        "noCountry": "{{name}} non ha un Paese nella sede, quindi tutti e tre tornano al valore predefinito {{pattern}}. Aggiungi a {{name}} una sede con un Paese per modificarli: non esiste un'impostazione separata per il formato della data.",
-        "portalNote": "Nel portale clienti le date seguono il formato del cliente stesso, ricavato dal Paese della sua sede e non dalla tua.",
+        "noCountry": "{{name}} non ha un paese nella sede, quindi tutti e tre tornano al valore predefinito {{pattern}}. Aggiungi a {{name}} una sede con un paese per modificarli: non esiste un'impostazione separata per il formato della data.",
+        "portalNote": "Nel portale clienti le date seguono il formato del cliente stesso, ricavato dal paese della sua sede e non dalla tua.",
         "changeIntro": "Passare a {{name}} modifica anche questi valori predefiniti:"
       },
       "yourCompanyBadge": "La tua azienda",
@@ -138,7 +138,7 @@
     "features": {
       "aiAssistant": {
         "name": "Assistente IA",
-        "description": "Abilita Quick Ask e barra laterale Chat basati sull'intelligenza artificiale.",
+        "description": "Abilita Quick ask e barra laterale Chat basati sull'intelligenza artificiale.",
         "restriction": "Disponibile solo per il tenant di fatturazione principale."
       }
     },
@@ -413,7 +413,7 @@
     },
     "dialog": {
       "setPassword": {
-        "title": "Imposta password utente (Amministratore)"
+        "title": "Imposta password utente (amministratore)"
       }
     },
     "messages": {
@@ -1616,7 +1616,7 @@
       "createTicket": "Crea ticket",
       "viewProjects": "Visualizza progetti",
       "activeDevices": "Dispositivi attivi",
-      "basicSupport": "Supporto Base",
+      "basicSupport": "Supporto base",
       "dashboardTitle": "Dashboard",
       "greeting": "Buongiorno, Alex 👋",
       "navAppointments": "Appuntamenti",
@@ -2624,7 +2624,7 @@
     "export": {
       "home": {
         "title": "Esportazioni",
-        "description": "Esporti i record e i file di questo spazio di lavoro come pacchetto AMP, ZIP CSV o entrambi. I download scadono dopo sette giorni. I segreti sono esclusi. Per passare a un nuovo spazio di lavoro, includa i file e carichi lì il pacchetto AMP {{version}} in Impostazioni > Importa/Esporta.",
+        "description": "Esporti i record e i file di questo spazio di lavoro come pacchetto AMP, ZIP CSV o entrambi. I download scadono dopo sette giorni. I segreti sono esclusi. Per passare a un nuovo spazio di lavoro, includa i file e carichi lì il pacchetto AMP {{version}} in Impostazioni > Importa/esporta.",
         "activeExplanation": "Viene eseguita una sola esportazione alla volta. Attenda il termine di quella in corso oppure la annulli.",
         "progress": "{{entity}} · {{rows}} record · {{files}} file",
         "empty": {
@@ -2839,7 +2839,7 @@
         "tooLarge": "Questa esportazione richiede circa {{required}} di memoria, più dei {{available}} che questa installazione assegna alle esportazioni. {{entity}} è la parte più grande. Chiedi all’amministratore di aumentare il limite di memoria per le esportazioni.",
         "runnerLost": "Il worker che eseguiva questa esportazione ha segnalato un errore. Non è stato salvato nulla; esegui di nuovo l’esportazione.",
         "noProgress": "Questa esportazione non ha segnalato progressi per più di {{minutes}} minuti ed è stata contrassegnata come non riuscita. Eseguila di nuovo.",
-        "tenantImportActive": "Un’importazione completa in questo spazio di lavoro non è terminata, quindi non è possibile eseguire esportazioni. Riprenda o confermi l’importazione in Impostazioni > Importa/Esporta > Importazioni, poi avvii di nuovo l’esportazione.",
+        "tenantImportActive": "Un’importazione completa in questo spazio di lavoro non è terminata, quindi non è possibile eseguire esportazioni. Riprenda o confermi l’importazione in Impostazioni > Importa/esporta > Importazioni, poi avvii di nuovo l’esportazione.",
         "unknown": "L’esportazione non è riuscita prima di poter essere scritta. Riprova; se continua a non riuscire, contatta l’assistenza."
       },
       "errors": {
@@ -2970,7 +2970,7 @@
         "snipeItPullFailed": "Impossibile estrarre i dati da Snipe-IT. Verifica URL di base, connettività e token API.",
         "recordTypeInvalid": "Scegli i tipi di record disponibili per questa origine.",
         "recordTypeRequired": "Non puoi escludere un tipo di record obbligatorio.",
-        "tenantImportActive": "Un’importazione completa in questo spazio di lavoro non è terminata. La apra in Impostazioni > Importa/Esporta > Importazioni per riprenderla o confermarla, poi avvii un’altra importazione."
+        "tenantImportActive": "Un’importazione completa in questo spazio di lavoro non è terminata. La apra in Impostazioni > Importa/esporta > Importazioni per riprenderla o confermarla, poi avvii un’altra importazione."
       },
       "carried": {
         "title": "Cronologia conservata",
@@ -3076,9 +3076,9 @@
           "phone": "Telefono",
           "client_since": "Cliente dal",
           "address_line2": "Indirizzo riga 2",
-          "state_province": "Provincia / Regione",
+          "state_province": "Provincia / regione",
           "postal_code": "CAP",
-          "role": "Ruolo / Titolo",
+          "role": "Ruolo / titolo",
           "work_phone": "Telefono ufficio",
           "mobile_phone": "Telefono cellulare",
           "customAttribute": "Campo personalizzato: {{name}}"
@@ -4063,7 +4063,7 @@
         "TENANT_SUSPENDED": "Questo spazio di lavoro è in attesa, oppure un’altra importazione completa non è terminata. Apra quell’importazione nell’elenco per riprenderla o confermarla.",
         "SOURCE_ALREADY_IMPORTED": "Questo spazio di lavoro ha già ricevuto record dalla stessa origine in un’importazione precedente. Una seconda importazione da quell’origine non può essere completata qui, anche se quei record sono stati eliminati. Crei un altro spazio di lavoro nuovo e importi lì il pacchetto.",
         "TENANT_PRODUCT_UNSUPPORTED": "Questo spazio di lavoro usa AlgaDesk. Un’importazione completa richiede uno spazio di lavoro con AlgaPSA.",
-        "TRANSFER_SOURCE_UNSUPPORTED": "Il pacchetto non proviene dall’esportazione di uno spazio di lavoro Alga. Esporti di nuovo lo spazio di lavoro in Impostazioni > Importa/Esporta > Esportazioni.",
+        "TRANSFER_SOURCE_UNSUPPORTED": "Il pacchetto non proviene dall’esportazione di uno spazio di lavoro Alga. Esporti di nuovo lo spazio di lavoro in Impostazioni > Importa/esporta > Esportazioni.",
         "TRANSFER_SOURCE_EQUALS_TARGET": "Il pacchetto è stato esportato da questo stesso spazio di lavoro. Acceda al nuovo spazio di lavoro e lo carichi lì.",
         "TRANSFER_CAPABILITY_MISSING": "Il pacchetto è stato creato con una versione precedente e manca di ciò che serve a un’importazione completa. Aggiorni l’installazione esportata, poi esporti di nuovo.",
         "TRANSFER_DEFAULTS_MISSING": "Nel pacchetto mancano o sono danneggiate impostazioni di fatturazione di clienti, sedi o contatti. Esporti di nuovo lo spazio di lavoro.",
@@ -4124,7 +4124,7 @@
     },
     "links": {
       "needLogs": "Servono i log delle estensioni?",
-      "debugConsole": "Apri console di debug demo Service Proxy"
+      "debugConsole": "Apri console di debug demo Service proxy"
     },
     "loading": {
       "extensions": "Caricamento estensioni...",
@@ -4427,7 +4427,7 @@
       "workflowManagedInfo": "La modalità gestita da workflow pubblica solo gli eventi di accesso Entra. Il workflow selezionato gestisce il provisioning degli utenti del portale clienti, l'assegnazione dei ruoli, gli inviti e le modifiche del ciclo di vita."
     },
     "proFeature": {
-      "title": "Assegnazione in blocco del Single Sign-On",
+      "title": "Assegnazione in blocco del single sign-on",
       "description": "Questa funzionalità è disponibile in Pro. Passa a Pro per gestire le assegnazioni SSO di Google Workspace e Microsoft 365 direttamente dalla pagina delle impostazioni di sicurezza."
     }
   },
@@ -4514,7 +4514,7 @@
       "payments": "Caricamento impostazioni di pagamento...",
       "hudu": "Caricamento delle impostazioni di integrazione Hudu...",
       "salesbuildr": "Caricamento delle impostazioni di Salesbuildr...",
-      "marketplace": "Caricamento stato sincronizzazione Marketplace..."
+      "marketplace": "Caricamento stato sincronizzazione marketplace..."
     },
     "categories": {
       "accounting": {
@@ -4619,14 +4619,14 @@
         "description": "Mantieni aggiornati in Salesbuildr aziende, contatti, prodotti e giacenze da AlgaPSA."
       },
       "marketplace": {
-        "name": "Integrazioni Marketplace",
+        "name": "Integrazioni marketplace",
         "description": "Collega lettori di distribuzione e consumo, monitora stato e copertura della sincronizzazione e riprova le esecuzioni non riuscite."
       }
     },
     "addOnRequired": {
       "heading": "{{featureName}} richiede il componente aggiuntivo {{addOnName}}",
       "manageAddOns": "Gestisci componenti aggiuntivi",
-      "entraDescription": "Acquista il componente aggiuntivo Enterprise per attivare Microsoft Entra Sync, che include il rilevamento dei tenant, l'associazione dei clienti, la sincronizzazione dei contatti e i workflow di riconciliazione."
+      "entraDescription": "Acquista il componente aggiuntivo Enterprise per attivare Microsoft Entra sync, che include il rilevamento dei tenant, l'associazione dei clienti, la sincronizzazione dei contatti e i workflow di riconciliazione."
     },
     "marketplace": {
       "actions": {
@@ -4645,10 +4645,10 @@
         "stale": "Obsoleto"
       },
       "description": "Configura lettori di distribuzione e consumo con riferimenti ai segreti per tenant, monitora copertura e obsolescenza, riprova le pagine non riuscite e ispeziona le osservazioni.",
-      "emptyConnections": "Nessuna connessione Marketplace configurata per questo spazio di lavoro.",
+      "emptyConnections": "Nessuna connessione marketplace configurata per questo spazio di lavoro.",
       "errors": {
-        "inspectFailed": "Impossibile ispezionare i dettagli dell’origine Marketplace.",
-        "loadFailed": "Impossibile caricare lo stato di sincronizzazione Marketplace."
+        "inspectFailed": "Impossibile ispezionare i dettagli dell’origine marketplace.",
+        "loadFailed": "Impossibile caricare lo stato di sincronizzazione marketplace."
       },
       "inspection": {
         "affectedBindings": "Collegamenti contrattuali interessati",
@@ -4663,14 +4663,14 @@
         "title": "Ispezione esecuzione origine"
       },
       "lastSync": "Ultima sincronizzazione riuscita: {{time}}",
-      "loading": "Caricamento stato sincronizzazione origini Marketplace...",
+      "loading": "Caricamento stato sincronizzazione origini marketplace...",
       "noProviders": {
         "description": "È possibile creare nuove connessioni una volta registrato un adattatore di acquisto o consumo nel registro provider Enterprise. Le connessioni esistenti e le evidenze storiche restano ispezionabili sotto.",
-        "title": "Nessun adattatore provider Marketplace ancora registrato"
+        "title": "Nessun adattatore provider marketplace ancora registrato"
       },
       "noSources": "Nessuna origine di acquisizione configurata su questa connessione.",
       "notices": {
-        "connectionCreated": "Connessione Marketplace creata.",
+        "connectionCreated": "Connessione marketplace creata.",
         "connectionDisabled": "Connessione disattivata. Le evidenze e la cronologia archiviate vengono conservate.",
         "connectionEnabled": "Connessione attivata.",
         "retryCompleted": "Nuovo tentativo terminato con stato \"{{status}}\" ({{accepted}} record accettati).",
@@ -4678,14 +4678,14 @@
       },
       "openIssuesLabel": "{{count}} anomalie aperte",
       "proFeature": {
-        "description": "Lo stato di sincronizzazione delle origini Marketplace e i feed di abbonamento richiedono Alga PSA Pro.",
+        "description": "Lo stato di sincronizzazione delle origini marketplace e i feed di abbonamento richiedono Alga PSA Pro.",
         "title": "Funzionalità Enterprise Edition"
       },
       "providerUnregistered": "Adattatore non caricato",
-      "readOnlyNotice": "Hai accesso in sola lettura allo stato di sincronizzazione Marketplace. Contatta un amministratore con permessi di modifica impostazioni per configurare connessioni o riprovare esecuzioni.",
+      "readOnlyNotice": "Hai accesso in sola lettura allo stato di sincronizzazione marketplace. Contatta un amministratore con permessi di modifica impostazioni per configurare connessioni o riprovare esecuzioni.",
       "secretRefsLabel": "Riferimenti segreti: {{slots}}",
       "setupDialog": {
-        "title": "Aggiungi connessione Marketplace"
+        "title": "Aggiungi connessione marketplace"
       },
       "summary": {
         "activeConnections": "Connessioni attive",
@@ -4701,9 +4701,9 @@
         "coverage": "Copertura e periodo",
         "health": "Stato ed errori",
         "lastSync": "Ultima sincronizzazione riuscita",
-        "source": "Origine / Flusso"
+        "source": "Origine / flusso"
       },
-      "title": "Stato sincronizzazione origini Marketplace"
+      "title": "Stato sincronizzazione origini marketplace"
     }
   },
   "orgChart": {
@@ -5239,7 +5239,7 @@
           "date": "Data",
           "select": "Selezione",
           "url": "URL",
-          "boolean": "Sì / No"
+          "boolean": "Sì / no"
         },
         "errors": {
           "invalidKey": "La chiave deve iniziare con una lettera minuscola e usare solo lettere minuscole, numeri e trattini bassi.",
@@ -5667,9 +5667,9 @@
     "title": "Criteri di accesso",
     "description": "Controlla come il personale e gli utenti del portale clienti possono accedere, con una password o con il single sign-on. Queste regole vengono applicate sul server.",
     "requireSso": {
-      "title": "Richiedi il Single Sign-On per il personale MSP",
+      "title": "Richiedi il single sign-on per il personale MSP",
       "body": "Gli utenti interni devono accedere con Google, Microsoft o il tuo provider Keycloak. L’accesso con password e il ripristino della password sono bloccati, tranne per gli amministratori di emergenza indicati sotto.",
-      "signOutWarning": "Attivando «Richiedi il Single Sign-On» vengono disconnessi tutti gli utenti interni che hanno effettuato l’accesso con una password, tranne gli amministratori di emergenza. Attivare un requisito a due fattori non disconnette nessuno; si applica al successivo accesso."
+      "signOutWarning": "Attivando «Richiedi il single sign-on» vengono disconnessi tutti gli utenti interni che hanno effettuato l’accesso con una password, tranne gli amministratori di emergenza. Attivare un requisito a due fattori non disconnette nessuno; si applica al successivo accesso."
     },
     "require2faInternal": {
       "title": "Richiedi l’autenticazione a due fattori per l’accesso con password del personale MSP",
@@ -5677,7 +5677,7 @@
     },
     "require2faClient": {
       "title": "Richiedi l’autenticazione a due fattori per l’accesso con password al portale clienti",
-      "body": "Agli utenti del portale clienti senza autenticatore verrà chiesto di configurarne uno al successivo accesso. Il requisito Single Sign-On non si applica mai agli utenti del portale clienti."
+      "body": "Agli utenti del portale clienti senza autenticatore verrà chiesto di configurarne uno al successivo accesso. Il requisito single sign-on non si applica mai agli utenti del portale clienti."
     },
     "knownDeviceSkip": {
       "title": "Consenti ai dispositivi noti di saltare il codice",
@@ -5685,7 +5685,7 @@
     },
     "breakGlass": {
       "title": "Amministratori di emergenza",
-      "body": "Questi amministratori possono continuare ad accedere con una password quando il Single Sign-On è obbligatorio. Devono essere amministratori attivi con l’autenticazione a due fattori abilitata e hanno sempre bisogno di un codice.",
+      "body": "Questi amministratori possono continuare ad accedere con una password quando il single sign-on è obbligatorio. Devono essere amministratori attivi con l’autenticazione a due fattori abilitata e hanno sempre bisogno di un codice.",
       "noEligible": "Nessun amministratore idoneo. Un amministratore deve essere attivo e avere l’autenticazione a due fattori abilitata.",
       "noLongerEligible": "Non più idoneo.",
       "remove": "Rimuovi",
@@ -5708,8 +5708,8 @@
       "noneAvailable": "Nessun provider di single sign-on è configurato per la tua organizzazione. Configurane uno nelle impostazioni del single sign-on per offrirlo nel portale clienti."
     },
     "guard": {
-      "sso_provider_required": "Configura almeno un provider Single Sign-On prima di richiederlo.",
-      "break_glass_required": "Seleziona almeno un amministratore di emergenza prima di richiedere il Single Sign-On.",
+      "sso_provider_required": "Configura almeno un provider single sign-on prima di richiederlo.",
+      "break_glass_required": "Seleziona almeno un amministratore di emergenza prima di richiedere il single sign-on.",
       "break_glass_invalid_user": "Gli utenti di emergenza devono essere amministratori attivi con l’autenticazione a due fattori abilitata.",
       "client_portal_sso_provider_invalid": "Scegli solo provider di single sign-on supportati."
     },

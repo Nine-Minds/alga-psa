@@ -40,7 +40,7 @@ export default function ClientLoginForm({ callbackUrl, onError, onTwoFactorRequi
   const updateForm = useRegisterUIComponent<FormComponent>({
     id: 'client-login-form',
     type: 'form',
-    label: 'Client Login'
+    label: 'Client login'
   });
 
   // Register email field as child of form

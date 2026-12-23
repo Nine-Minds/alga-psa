@@ -201,7 +201,7 @@ const SetNewPasswordClient: React.FC<SetNewPasswordClientProps> = ({ branding, p
           <div className="text-center mb-6">
           <h2 className="text-2xl font-bold text-[rgb(var(--color-text-900))] text-center mb-2 flex items-center justify-center gap-2">
             <Lock className="w-6 h-6" />
-              {t('passwordReset.setNew.title', 'Reset Your Password')}</h2>
+              {t('passwordReset.setNew.title', 'Reset your password')}</h2>
             <p className="text-[rgb(var(--color-text-600))] mt-1">{t('passwordReset.setNew.subtitle', 'Set a new password for your account')}</p>
           </div>
 
@@ -210,7 +210,7 @@ const SetNewPasswordClient: React.FC<SetNewPasswordClientProps> = ({ branding, p
             <UIAlert variant="info" className="mb-6">
               <User className="h-4 w-4" />
               <AlertDescription>
-                <h3 className="font-semibold mb-3">{t('passwordReset.setNew.accountInformation', 'Account Information')}</h3>
+                <h3 className="font-semibold mb-3">{t('passwordReset.setNew.accountInformation', 'Account information')}</h3>
                 <div className="space-y-2 text-sm">
                   <div className="flex">
                     <span className="text-[rgb(var(--color-text-500))] w-28">{t('passwordReset.setNew.nameLabel', 'Name:')}</span>
@@ -225,7 +225,7 @@ const SetNewPasswordClient: React.FC<SetNewPasswordClientProps> = ({ branding, p
                     <span className="font-medium">{accountInfo.username}</span>
                   </div>
                   <div className="flex">
-                    <span className="text-[rgb(var(--color-text-500))] w-28">{t('passwordReset.setNew.accountTypeLabel', 'Account Type:')}</span>
+                    <span className="text-[rgb(var(--color-text-500))] w-28">{t('passwordReset.setNew.accountTypeLabel', 'Account type:')}</span>
                     <span className="font-medium">{accountInfo.accountType}</span>
                   </div>
                 </div>
@@ -239,7 +239,7 @@ const SetNewPasswordClient: React.FC<SetNewPasswordClientProps> = ({ branding, p
               <div className="space-y-2">
                 <Label
                 className="text-sm font-medium text-[rgb(var(--color-text-700))]" htmlFor="password">
-                  {t('passwordReset.setNew.newPasswordLabel', 'New Password')}
+                  {t('passwordReset.setNew.newPasswordLabel', 'New password')}
                 </Label>
                 <div className="relative">
                   <Form.Control asChild>
@@ -275,7 +275,7 @@ const SetNewPasswordClient: React.FC<SetNewPasswordClientProps> = ({ branding, p
               <div className="space-y-2">
                 <Label
                  className="text-sm font-medium text-[rgb(var(--color-text-700))]" htmlFor="confirmPassword">
-                  {t('passwordReset.setNew.confirmPasswordLabel', 'Confirm New Password')}
+                  {t('passwordReset.setNew.confirmPasswordLabel', 'Confirm new password')}
                 </Label>
                 <div className="relative">
                   <Form.Control asChild>
@@ -308,7 +308,7 @@ const SetNewPasswordClient: React.FC<SetNewPasswordClientProps> = ({ branding, p
 
             {/* Password Requirements */}
             <div className="space-y-2">
-              <Label className="text-sm font-medium">{t('passwordReset.setNew.passwordRequirements', 'Password Requirements')}</Label>
+              <Label className="text-sm font-medium">{t('passwordReset.setNew.passwordRequirements', 'Password requirements')}</Label>
               <div className="space-y-1 text-xs">
                 <div className={`flex items-center gap-2 ${passwordRequirements.minLength ? 'text-success' : 'text-[rgb(var(--color-text-500))]'}`}>
                   <div className={`w-2 h-2 rounded-full ${passwordRequirements.minLength ? 'bg-success' : 'bg-[rgb(var(--color-border-300))]'}`}></div>
@@ -345,7 +345,7 @@ const SetNewPasswordClient: React.FC<SetNewPasswordClientProps> = ({ branding, p
                 className="w-full"
                 disabled={!allCriteriaMet || !passwordsMatch || !formData.confirmPassword}
               >
-                {t('passwordReset.setNew.submit', 'Reset Password')}
+                {t('passwordReset.setNew.submit', 'Reset password')}
               </Button>
             </Form.Submit>
           </Form.Root>

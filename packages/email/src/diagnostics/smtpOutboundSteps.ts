@@ -104,9 +104,9 @@ export function buildSmtpOutboundSteps(): OutboundStepDefinition[] {
             data: { missingOrInvalid: problems },
             error: { message: 'The SMTP settings are incomplete.' },
             recommendations: problems.map((problem) => {
-              if (problem === 'host') return 'Enter SMTP Host in email settings.';
-              if (problem === 'port') return 'Enter SMTP Port in email settings.';
-              if (problem === 'from') return 'Set the From Address in email settings.';
+              if (problem === 'host') return 'Enter SMTP host in email settings.';
+              if (problem === 'port') return 'Enter SMTP port in email settings.';
+              if (problem === 'from') return 'Set the From address in email settings.';
               return 'Enter both a username and password, or leave both blank if your mail server allows sending without signing in.';
             }),
           };
@@ -183,7 +183,7 @@ export function buildSmtpOutboundSteps(): OutboundStepDefinition[] {
             },
             recommendations: [
               failure.phase === 'connection'
-                ? 'AlgaPSA could not reach the mail server. Check SMTP Host and Port. If they are correct, ask your network administrator to check access to the server.'
+                ? 'AlgaPSA could not reach the mail server. Check SMTP host and Port. If they are correct, ask your network administrator to check access to the server.'
                 : failure.phase === 'tls'
                   ? 'AlgaPSA could not establish a secure connection to the mail server. Check the encryption settings and ask your mail administrator to check the server certificate.'
                   : failure.phase === 'auth'

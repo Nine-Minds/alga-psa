@@ -2218,6 +2218,13 @@
   ],
   "identicalAllowlist": {
     "exact": [
+      "Modern dashboard",
+      "Single sign-on",
+      "Open status",
+      "Publishable key",
+      "Secret key",
+      "Teams app ID URI",
+      "Teams application ID URI",
       "Best practices",
       ".",
       "{{amount}} MRR",
@@ -2442,7 +2449,7 @@
       "Prospect",
       "QBO #",
       "QuickBooks",
-      "QuickBooks Client ID",
+      "QuickBooks client ID",
       "QuickBooks CSV",
       "QuickBooks Online",
       "RAM (GB)",

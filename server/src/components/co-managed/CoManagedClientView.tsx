@@ -63,7 +63,7 @@ export default function CoManagedClientView({ view, clientId, clientName, idPref
                   : phase.kind === 'selection_required' && phase.multiple
                     ? t('coManaged.client.selectionRequired', { defaultValue: 'Select a co-managed relationship' })
                     : notEnabledHeading === 'trialEnables'
-                      ? t('coManaged.client.notEnabledTrialEnables', { defaultValue: 'Co-managed IT is not enabled yet. Starting the free 15-day Seat trial enables it for this client.' })
+                      ? t('coManaged.client.notEnabledTrialEnables', { defaultValue: 'Co-managed IT is not enabled yet. Starting the free 15-day seat trial enables it for this client.' })
                       : t('coManaged.client.notEnabled', { defaultValue: 'Co-managed IT not enabled' })}
             </h3>
             {endedOn && <p id={`${idPrefix}-ended-on`} className="text-sm text-[rgb(var(--color-text-600))]">{endedOn}</p>}

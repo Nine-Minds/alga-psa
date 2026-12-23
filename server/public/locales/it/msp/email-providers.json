@@ -434,7 +434,7 @@
         "passwordOption": "Password",
         "oauth2Option": "OAuth2 (XOAUTH2)",
         "username": "Nome utente",
-        "password": "Password/Password dell'app",
+        "password": "Password/password dell'app",
         "passwordHelp": "Le password vengono archiviate in modo sicuro e non verranno visualizzate. Lascia vuoto per mantenere la password esistente.",
         "oauthStatus": "Stato OAuth",
         "connected": "Collegato",
@@ -511,7 +511,7 @@
       },
       "client": {
         "label": "Cliente *",
-        "placeholder": "Seleziona Cliente",
+        "placeholder": "Seleziona cliente",
         "help": "Obbligatorio: utilizzato come catch-all quando non è possibile abbinare alcun client dall'e-mail."
       },
       "category": {
@@ -570,7 +570,7 @@
       "allowStarttls": "Consenti aggiornamento STARTTLS",
       "authenticationType": "Tipo di autenticazione",
       "username": "Nome utente",
-      "passwordLabel": "Password / Password dell'app",
+      "passwordLabel": "Password / password dell'app",
       "authorizeUrl": "Autorizza l'URL",
       "tokenUrl": "URL del token",
       "oauthClientId": "ID cliente OAuth",

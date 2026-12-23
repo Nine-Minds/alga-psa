@@ -174,7 +174,7 @@
     "unavailable": "Il designer di workflow richiede Pro. Esegua l'upgrade per accedere a questa funzionalità."
   },
   "runStudio": {
-    "unavailable": "Workflow Run Studio non è disponibile in questa edizione. (runId: {{runId}})"
+    "unavailable": "Workflow run studio non è disponibile in questa edizione. (runId: {{runId}})"
   },
   "aiConsent": {
     "title": "Condivisione dei dati IA",
@@ -454,7 +454,7 @@
       "error": {
         "operationConflict": "Questa richiesta è già stata inviata con dettagli diversi. Aggiorna e ricomincia.",
         "trialClaimUnavailable": "Questa prova è già in uso o è stata avviata per un altro cliente. Aggiorna e riprova.",
-        "trialSponsorNotEligible": "Questo spazio di lavoro non è idoneo a una prova Seat. Controlla il piano e lo stato di fatturazione dell’account.",
+        "trialSponsorNotEligible": "Questo spazio di lavoro non è idoneo a una prova seat. Controlla il piano e lo stato di fatturazione dell’account.",
         "invalidSeats": "Inserisci un numero intero di postazioni, almeno 1.",
         "invalidInvitation": "Scegli un contatto da invitare.",
         "contactNotFound": "Questo contatto non è più disponibile. Scegli un altro contatto.",

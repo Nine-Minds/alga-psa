@@ -572,7 +572,7 @@ export default function XeroIntegrationSettings({ syncHealthSlot }: { syncHealth
               <Button id="xero-open-accounting-exports" asChild>
                 <Link href="/msp/billing?tab=accounting-exports" className="inline-flex items-center gap-2">
                   {t('integrations.csv.settings.exports.openButton', {
-                    defaultValue: 'Open Accounting Exports'
+                    defaultValue: 'Open Accounting exports'
                   })}
                   <ExternalLink className="h-4 w-4 opacity-80" />
                 </Link>
@@ -597,13 +597,13 @@ export default function XeroIntegrationSettings({ syncHealthSlot }: { syncHealth
             {disconnectPending ? (
               <Button id="xero-retry-disconnect-button" type="button" variant="outline" disabled={disconnecting || !canManageConnections} onClick={() => void handleRetryDisconnect()}>
                 {t('integrations.xero.settings.actions.retryDisconnect', {
-                  defaultValue: 'Retry Disconnect'
+                  defaultValue: 'Retry disconnect'
                 })}
               </Button>
             ) : null}
             {disconnectFailedPermanent ? (
               <Button id="xero-force-finalize-disconnect-button" type="button" variant="destructive" disabled={disconnecting || !canManageConnections} onClick={() => void handleForceFinalize()}>
-                {t('integrations.xero.settings.actions.forceFinalizeDisconnect', { defaultValue: 'Force Finalize' })}
+                {t('integrations.xero.settings.actions.forceFinalizeDisconnect', { defaultValue: 'Force finalize' })}
               </Button>
             ) : null}
             {defaultConnection || disconnectPending ? (
@@ -690,7 +690,7 @@ export default function XeroIntegrationSettings({ syncHealthSlot }: { syncHealth
                       <p className="font-medium text-foreground">{t('integrations.xero.settings.badges.credentialsReady', { defaultValue: 'Credentials saved' })}</p>
                       <p className="mt-1 text-sm text-muted-foreground">
                         {t('integrations.xero.settings.credentialsStoredDescription', {
-                          defaultValue: 'The Client ID and Client Secret are stored securely.'
+                          defaultValue: 'The Client ID and Client secret are stored securely.'
                         })}
                       </p>
                     </div>
@@ -733,7 +733,7 @@ export default function XeroIntegrationSettings({ syncHealthSlot }: { syncHealth
                     <div className="space-y-2">
                       <Label htmlFor="xero-client-secret">
                         {t('integrations.xero.settings.clientSecretLabel', {
-                          defaultValue: 'Client Secret'
+                          defaultValue: 'Client secret'
                         })}
                       </Label>
                       <Input
@@ -844,7 +844,7 @@ export default function XeroIntegrationSettings({ syncHealthSlot }: { syncHealth
           <CardHeader>
             <CardTitle>
               {t('integrations.xero.settings.mapping.title', {
-                defaultValue: 'Live Xero Mapping & Configuration'
+                defaultValue: 'Live Xero mapping & configuration'
               })}
             </CardTitle>
             <CardDescription>
@@ -881,7 +881,7 @@ export default function XeroIntegrationSettings({ syncHealthSlot }: { syncHealth
           <CardHeader>
             <CardTitle>
               {t('integrations.xero.settings.mapping.title', {
-                defaultValue: 'Live Xero Mapping & Configuration'
+                defaultValue: 'Live Xero mapping & configuration'
               })}
             </CardTitle>
             <CardDescription>

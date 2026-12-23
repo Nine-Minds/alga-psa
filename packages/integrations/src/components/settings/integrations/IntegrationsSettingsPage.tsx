@@ -463,7 +463,7 @@ const IntegrationsSettingsPage: React.FC<IntegrationsSettingsPageProps> = ({
                   featureName={t('integrations.items.entra.name')}
                   addOn={ADD_ONS.ENTERPRISE}
                   addOnName="Enterprise"
-                  description={t('integrations.addOnRequired.entraDescription', { defaultValue: 'Purchase the Enterprise add-on to activate Microsoft Entra Sync, including tenant discovery, client mapping, contact sync, and reconciliation workflows.' })}
+                  description={t('integrations.addOnRequired.entraDescription', { defaultValue: 'Purchase the Enterprise add-on to activate Microsoft Entra sync, including tenant discovery, client mapping, contact sync, and reconciliation workflows.' })}
                 />
               ),
           isEE: true,
@@ -497,7 +497,7 @@ const IntegrationsSettingsPage: React.FC<IntegrationsSettingsPageProps> = ({
         {
           id: 'marketplace-sync-health',
           name: t('integrations.items.marketplace.name', {
-            defaultValue: 'Marketplace Source Sync Health',
+            defaultValue: 'Marketplace source sync health',
           }),
           description: t('integrations.items.marketplace.description', {
             defaultValue:

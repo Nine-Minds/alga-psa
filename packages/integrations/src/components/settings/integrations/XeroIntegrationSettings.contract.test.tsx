@@ -149,7 +149,7 @@ describe('XeroIntegrationSettings contracts', () => {
     const { default: XeroIntegrationSettings } = await import('./XeroIntegrationSettings');
 
     render(<XeroIntegrationSettings />);
-    expect(await screen.findByRole('link', { name: 'Open Accounting Exports' })).toHaveAttribute('href', '/msp/billing?tab=accounting-exports');
+    expect(await screen.findByRole('link', { name: 'Open Accounting exports' })).toHaveAttribute('href', '/msp/billing?tab=accounting-exports');
 
     cleanup();
     accountingCapsState.current = {
@@ -159,7 +159,7 @@ describe('XeroIntegrationSettings contracts', () => {
     render(<XeroIntegrationSettings />);
 
     await waitFor(() => expect(getXeroConnectionStatusMock).toHaveBeenCalled());
-    expect(screen.queryByRole('link', { name: 'Open Accounting Exports' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Open Accounting exports' })).not.toBeInTheDocument();
   });
 
   it('T021: renders the live Xero mapping area only when a default connected organisation exists', async () => {
@@ -195,7 +195,7 @@ describe('XeroIntegrationSettings contracts', () => {
     render(<XeroIntegrationSettings />);
 
     expect(await screen.findByTestId('xero-live-mapping-manager')).toHaveTextContent('connection-1');
-    expect(screen.getByText('Live Xero Mapping & Configuration')).toBeInTheDocument();
+    expect(screen.getByText('Live Xero mapping & configuration')).toBeInTheDocument();
 
     cleanup();
 

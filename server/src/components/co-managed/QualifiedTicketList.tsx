@@ -282,7 +282,7 @@ export default function QualifiedTicketList({ scope, presentation, idPrefix = 'c
   return (
     <div id={idPrefix} data-automation-id={idPrefix} className="p-6">
       <ListPageHeading
-        title={t('coManaged.customerTickets.title', 'Customer Tickets')}
+        title={t('coManaged.customerTickets.title', 'Customer tickets')}
         subtitle={t(`coManaged.queue.${scope.view}Description`)}
         actions={(
           <ShareActionsMenu

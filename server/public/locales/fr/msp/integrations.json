@@ -93,7 +93,7 @@
         "metadataLabel": "Métadonnées (JSON)",
         "metadataPlaceholder": "Métadonnées optionnelles au format JSON",
         "noKindOptions": "Aucun enregistrement utilisable de ce type n'a été trouvé dans l'organisation connectée.",
-        "realmIdLabel": "ID du Realm",
+        "realmIdLabel": "ID du realm",
         "saveMapping": "Enregistrer le mappage",
         "selectPlaceholder": "Sélectionner {{field}}..."
       },
@@ -169,7 +169,7 @@
       "modules": {
         "tabs": {
           "clients": "Clients",
-          "itemsServices": "Articles / Services",
+          "itemsServices": "Articles / services",
           "taxCodes": "Codes fiscaux",
           "paymentTerms": "Conditions de paiement",
           "discounts": "Remises"
@@ -374,7 +374,7 @@
           "errorsTitle": "Erreurs ({{count}})",
           "matched": "Rapproché",
           "matchedInvoices": "Factures rapprochées",
-          "notPendingDescription": "Ces factures ont été créées avec un calcul fiscal interne. Pour importer des taxes depuis Xero, les factures doivent être configurées avec la source fiscale « Pending External » à l'export.",
+          "notPendingDescription": "Ces factures ont été créées avec un calcul fiscal interne. Pour importer des taxes depuis Xero, les factures doivent être configurées avec la source fiscale « Pending external » à l'export.",
           "notPendingSkip": "{{count}} facture(s) n'ont pas de taxe externe en attente et seront ignorées.",
           "notPendingTitle": "{{count}} facture(s) n'utilisent pas de calcul fiscal externe.",
           "showingFirst20": "Affichage des 20 premières lignes sur {{count}}",
@@ -858,13 +858,13 @@
         "actions": {
           "cancel": "Annuler",
           "disconnect": "Déconnecter",
-          "hideReviewRemap": "Masquer Vérifier / Remapper",
+          "hideReviewRemap": "Masquer Vérifier / remapper",
           "reconnect": "Reconnecter {{connectionType}}",
           "reconnecting": "Reconnexion…",
           "refresh": "Actualiser",
           "resetFieldSync": "Réinitialiser",
           "reviewMappings": "Vérifier les mappages",
-          "reviewRemap": "Vérifier / Remapper",
+          "reviewRemap": "Vérifier / remapper",
           "runDiscovery": "Exécuter la découverte",
           "runDiscoveryAgain": "Réexécuter la découverte",
           "runDiscoveryRunning": "Découverte en cours…",
@@ -1396,8 +1396,8 @@
           "calendarClientId": "ID client OAuth de Calendar",
           "calendarClientSecret": "Secret client OAuth de Calendar",
           "enterSecret": "Saisir le client secret",
-          "gmailClientId": "Gmail OAuth Client ID",
-          "gmailClientSecret": "Gmail OAuth Client Secret",
+          "gmailClientId": "Gmail OAuth client ID",
+          "gmailClientSecret": "Gmail OAuth client secret",
           "sectionTitle": "Application OAuth",
           "shareApp": "Utiliser la même application OAuth pour Gmail et Calendar",
           "shareAppHelp": "Recommandé. Vous pouvez toujours autoriser des comptes Google distincts par intégration.",
@@ -1921,7 +1921,7 @@
         "complete": {
           "consentDone": "Votre administrateur Microsoft 365 a donné son approbation. Vous pouvez maintenant connecter une boîte aux lettres.",
           "consentPending": "Un administrateur Microsoft 365 de votre organisation doit approuver l'accès avant que les boîtes aux lettres puissent se connecter.",
-          "profileCreated": "Microsoft Email profile created and bound",
+          "profileCreated": "Microsoft email profile created and bound",
           "ready": "Microsoft est prêt",
           "waiting": "En attente de l'approbation de l'administrateur"
         },
@@ -1941,9 +1941,9 @@
           "platform": "Impossible de configurer l'application Microsoft de la plateforme.",
           "popupBlocked": "Autorisez les fenêtres contextuelles pour ce site, puis réessayez.",
           "popupClosed": "La fenêtre Microsoft a été fermée avant la fin de la configuration. Réessayez ou choisissez une autre option de configuration.",
-          "tenantRequired": "Saisissez votre Tenant ID Microsoft ou votre domaine vérifié.",
+          "tenantRequired": "Saisissez votre tenant ID Microsoft ou votre domaine vérifié.",
           "manual": "Impossible de configurer l'application Microsoft.",
-          "manualRequired": "Saisissez le nom d'affichage, l'ID client, le secret client et le Tenant ID Microsoft.",
+          "manualRequired": "Saisissez le nom d'affichage, l'ID client, le secret client et le tenant ID Microsoft.",
           "pendingProfileMissing": "L'application Microsoft en attente est introuvable.",
           "approvalLink": "Impossible de créer le lien d'approbation Microsoft.",
           "consentDenied": "La connexion à Microsoft ou le consentement administrateur a été refusé. Choisissez une autre option de configuration ou réessayez.",
@@ -2120,7 +2120,7 @@
           "mspSsoTitle": "Guide MSP SSO",
           "notConfigured": "Non configuré",
           "redirectUri": "URI de redirection",
-          "requiresBaseUrl": "Nécessite une URL de base et un Client ID",
+          "requiresBaseUrl": "Nécessite une URL de base et un client ID",
           "scopes": "Étendues",
           "teamsBotRedirect": "Redirect URI du bot personnel",
           "teamsMessageRedirect": "Redirect URI de message extension",
@@ -2155,9 +2155,9 @@
         },
         "readiness": {
           "archived": "Les profils archivés ne peuvent pas être utilisés pour de nouvelles liaisons Microsoft.",
-          "clientIdMissing": "Le Client ID est manquant.",
+          "clientIdMissing": "Le client ID est manquant.",
           "clientSecretMissing": "Le client secret n'a pas été configuré.",
-          "tenantIdMissing": "Ajoutez un Tenant ID Microsoft.",
+          "tenantIdMissing": "Ajoutez un tenant ID Microsoft.",
           "adminConsentPending": "Demandez à un administrateur Microsoft 365 d'approuver l'accès à l'e-mail."
         },
         "statusBadges": {
@@ -2188,10 +2188,10 @@
           "setDefaultFailedTitle": "Impossible de définir le profil par défaut"
         },
         "validation": {
-          "clientIdRequired": "Le Microsoft OAuth Client ID est requis",
-          "clientSecretRequired": "Le Microsoft OAuth Client Secret est requis",
+          "clientIdRequired": "Le Microsoft OAuth client ID est requis",
+          "clientSecretRequired": "Le Microsoft OAuth client secret est requis",
           "displayNameRequired": "Le nom affiché du profil Microsoft est requis",
-          "tenantIdRequired": "Le Tenant ID Microsoft est obligatoire"
+          "tenantIdRequired": "Le tenant ID Microsoft est obligatoire"
         },
         "disconnectDialog": {
           "cancel": "Garder les fournisseurs connectés",
@@ -2725,9 +2725,9 @@
           "title": "Identifiants API",
           "saved": "Identifiants enregistrés",
           "clientIdLabel": "ID client",
-          "clientIdPlaceholder": "Saisissez votre Client ID NinjaOne",
+          "clientIdPlaceholder": "Saisissez votre client ID NinjaOne",
           "clientSecretLabel": "Secret client",
-          "clientSecretPlaceholder": "Saisissez votre Client Secret NinjaOne",
+          "clientSecretPlaceholder": "Saisissez votre client secret NinjaOne",
           "clientSecretUpdatePlaceholder": "Saisissez un nouveau secret pour mettre à jour",
           "secretMaskedLabel": "Secret",
           "save": "Enregistrer les identifiants"
@@ -2759,8 +2759,8 @@
           "connectFailedWithDetail": "Échec de la connexion NinjaOne : {{detail}}",
           "disconnectSuccess": "Connexion NinjaOne déconnectée avec succès.",
           "credentialsSaved": "Identifiants API NinjaOne enregistrés avec succès.",
-          "orgSyncSuccess": "Synchronisation des organisations terminée. Traitées : {{processed}}, Créées : {{created}}, Mises à jour : {{updated}}",
-          "deviceSyncSuccess": "Synchronisation des appareils terminée. Traités : {{processed}}, Créés : {{created}}, Mis à jour : {{updated}}"
+          "orgSyncSuccess": "Synchronisation des organisations terminée. Traitées : {{processed}}, créées : {{created}}, mises à jour : {{updated}}",
+          "deviceSyncSuccess": "Synchronisation des appareils terminée. Traités : {{processed}}, créés : {{created}}, mis à jour : {{updated}}"
         },
         "errors": {
           "loadStatus": "Échec du chargement du statut de connexion NinjaOne.",
@@ -2925,13 +2925,13 @@
           "notConfigured": "Statut : Non configuré"
         },
         "success": {
-          "alertBackfillCompleted": "Backfill des alertes terminé. Traitées : {{processed}}, Créées : {{created}}, Mises à jour : {{updated}}, Échecs : {{failed}}",
+          "alertBackfillCompleted": "Backfill des alertes terminé. Traitées : {{processed}}, créées : {{created}}, mises à jour : {{updated}}, échecs : {{failed}}",
           "connection": "Connexion réussie.",
-          "deviceSyncCompleted": "Synchronisation des appareils terminée. Traités : {{processed}}, Créés : {{created}}, Mis à jour : {{updated}}, Supprimés : {{deleted}}, Échecs : {{failed}}",
+          "deviceSyncCompleted": "Synchronisation des appareils terminée. Traités : {{processed}}, créés : {{created}}, mis à jour : {{updated}}, supprimés : {{deleted}}, échecs : {{failed}}",
           "disconnected": "Déconnecté.",
-          "orgSyncCompleted": "Synchronisation des organisations terminée. Traitées : {{processed}}, Créées : {{created}}, Mises à jour : {{updated}}, Échecs : {{failed}}",
+          "orgSyncCompleted": "Synchronisation des organisations terminée. Traitées : {{processed}}, créées : {{created}}, mises à jour : {{updated}}, échecs : {{failed}}",
           "saved": "Configuration Tactical RMM enregistrée.",
-          "softwareIngestionCompleted": "Ingestion des logiciels terminée. Traités : {{processed}}, Installés/Mis à jour : {{created}}, Actifs mis à jour : {{updated}}, Échecs : {{failed}}"
+          "softwareIngestionCompleted": "Ingestion des logiciels terminée. Traités : {{processed}}, installés/mis à jour : {{created}}, actifs mis à jour : {{updated}}, échecs : {{failed}}"
         },
         "tacticalIdLabel": "ID Tactical : {{id}}",
         "title": "Tactical RMM",
@@ -3030,13 +3030,13 @@
         "success": {
           "saved": "Configuration Datto RMM enregistrée. Lancez « Tester la connexion » pour l’activer.",
           "unnamedAccount": "votre compte",
-          "connection": "Connexion réussie. Compte : {{account}}. Sites : {{sites}}, Appareils : {{devices}}.",
+          "connection": "Connexion réussie. Compte : {{account}}. Sites : {{sites}}, appareils : {{devices}}.",
           "disconnected": "Déconnecté.",
-          "siteSyncCompleted": "Synchronisation des sites terminée. Traités : {{processed}}, Créés : {{created}}, Mis à jour : {{updated}}, Échecs : {{failed}}",
-          "deviceSyncCompleted": "Synchronisation des appareils terminée. Traités : {{processed}}, Créés : {{created}}, Mis à jour : {{updated}}, Échecs : {{failed}}",
-          "alertBackfillCompleted": "Backfill des alertes terminé. Traitées : {{processed}}, Créées : {{created}}, Mises à jour : {{updated}}, Échecs : {{failed}}",
-          "softwareIngestionCompleted": "Ingestion des logiciels terminée. Traités : {{processed}}, Installés/Mis à jour : {{created}}, Actifs mis à jour : {{updated}}, Échecs : {{failed}}",
-          "clientsCreated": "{{created}} clients créés et {{linked}} clients existants associés. Ignorés : {{skipped}}, Échecs : {{failed}}"
+          "siteSyncCompleted": "Synchronisation des sites terminée. Traités : {{processed}}, créés : {{created}}, mis à jour : {{updated}}, échecs : {{failed}}",
+          "deviceSyncCompleted": "Synchronisation des appareils terminée. Traités : {{processed}}, créés : {{created}}, mis à jour : {{updated}}, échecs : {{failed}}",
+          "alertBackfillCompleted": "Backfill des alertes terminé. Traitées : {{processed}}, créées : {{created}}, mises à jour : {{updated}}, échecs : {{failed}}",
+          "softwareIngestionCompleted": "Ingestion des logiciels terminée. Traités : {{processed}}, installés/mis à jour : {{created}}, actifs mis à jour : {{updated}}, échecs : {{failed}}",
+          "clientsCreated": "{{created}} clients créés et {{linked}} clients existants associés. Ignorés : {{skipped}}, échecs : {{failed}}"
         },
         "mappings": {
           "site": "Site Datto",
@@ -3238,8 +3238,8 @@
           "configurationSaved": "Configuration Tanium enregistrée.",
           "connectionTestSucceeded": "Test de connexion Tanium réussi.",
           "disconnected": "Intégration Tanium déconnectée.",
-          "inventorySyncCompleted": "Synchronisation de l'inventaire terminée. Traités : {{processed}}, Créés : {{created}}, Mis à jour : {{updated}}",
-          "scopeDiscoveryCompleted": "Découverte des portées terminée. Traitées : {{processed}}, Créées : {{created}}, Mises à jour : {{updated}}"
+          "inventorySyncCompleted": "Synchronisation de l'inventaire terminée. Traités : {{processed}}, créés : {{created}}, mis à jour : {{updated}}",
+          "scopeDiscoveryCompleted": "Découverte des portées terminée. Traitées : {{processed}}, créées : {{created}}, mises à jour : {{updated}}"
         },
         "sync": {
           "description": "Découvrez les portées depuis les groupes d'ordinateurs Tanium, mappez-les aux clients, puis exécutez la synchronisation de l'inventaire.",
@@ -3632,7 +3632,7 @@
           "suggest": "Suggérer",
           "auto": "Attribution automatique"
         },
-        "updateFailed": "Impossible de mettre à jour le mode Personnes"
+        "updateFailed": "Impossible de mettre à jour le mode personnes"
       },
       "signedInUsers": {
         "title": "Utilisateurs connectés",
@@ -3927,7 +3927,7 @@
           "rejected": "Rejeté",
           "revoked": "Révoqué",
           "verified": "Vérifié",
-          "verifiedLegacy": "Vérifié (Legacy)"
+          "verifiedLegacy": "Vérifié (legacy)"
         },
         "descriptionCe": "Enregistrez des domaines consultatifs pour la découverte du SSO de connexion MSP. La vérification de propriété n'est pas imposée dans l'édition Community, et les domaines non gérés basculent vers les fournisseurs au niveau application de Nine Minds.",
         "descriptionEe": "Gérez le cycle de vie des revendications de domaine pour la découverte des fournisseurs SSO de connexion MSP. Les domaines non revendiqués ou non éligibles basculent vers les fournisseurs au niveau application de Nine Minds.",
@@ -4051,7 +4051,7 @@
           },
           "needsAction": "Action requise",
           "profileReady": {
-            "completed": "Le profil sélectionné possède un Client ID, un Tenant ID et du matériel de secret enregistré.",
+            "completed": "Le profil sélectionné possède un client ID, un tenant ID et du matériel de secret enregistré.",
             "label": "Profil prêt pour l'installation Teams",
             "pending": "Aucun profil Teams sélectionné n'est encore prêt."
           },
@@ -4076,7 +4076,7 @@
           "personalTab": "Onglet personnel",
           "redirectUris": "URI de redirection",
           "requiredScopes": "Scopes requis",
-          "teamsAppIdUri": "Teams App ID URI",
+          "teamsAppIdUri": "Teams app ID URI",
           "unavailable": "Indisponible"
         },
         "installStatus": {
@@ -4557,8 +4557,8 @@
           "dateFormat": "Format de date",
           "dateFormatHelp": "Faites correspondre ceci aux paramètres régionaux de votre Xero.",
           "dateFormatOptions": {
-            "dmy": "JJ/MM/AAAA (Jour/Mois/Année)",
-            "mdy": "MM/JJ/AAAA (Mois/Jour/Année)"
+            "dmy": "JJ/MM/AAAA (jour/mois/année)",
+            "mdy": "MM/JJ/AAAA (mois/jour/année)"
           },
           "defaultCurrency": "Devise par défaut",
           "defaultCurrencyHelp": "Laissez vide pour utiliser la devise de la facture.",
@@ -4704,7 +4704,7 @@
           "load": "Échec du chargement des paramètres Xero.",
           "saveCredentials": "Échec de l'enregistrement des identifiants Xero."
         },
-        "howItWorksDescription": "Enregistrez ici un Xero Client ID et un Client Secret propres au tenant, terminez le flux OAuth Xero et AlgaPSA utilisera l'organisation Xero sélectionnée comme organisation par défaut pour les exports et la synchronisation live.",
+        "howItWorksDescription": "Enregistrez ici un Xero client ID et un client secret propres au tenant, terminez le flux OAuth Xero et AlgaPSA utilisera l'organisation Xero sélectionnée comme organisation par défaut pour les exports et la synchronisation live.",
         "howItWorksTitle": "Comment fonctionne Xero live dans cette version",
         "loading": "Chargement des paramètres Xero…",
         "mapping": {
@@ -4830,7 +4830,7 @@
         "label": "Microsoft"
       },
       "selectorLabel": "Provider credential paths",
-      "title": "Provider Credentials"
+      "title": "Provider credentials"
     },
     "telephony": {
       "status": {
@@ -5296,7 +5296,7 @@
         "rate_limited": "Salesbuildr limite les requêtes. Réessayez dans quelques minutes.",
         "rejected": "Salesbuildr a refusé l’enregistrement.",
         "unavailable": "Salesbuildr est injoignable.",
-        "address_refused": "L’adresse Salesbuildr ne mène pas à une adresse Internet publique.",
+        "address_refused": "L’adresse Salesbuildr ne mène pas à une adresse internet publique.",
         "bad_response": "Salesbuildr a envoyé une réponse qu’AlgaPSA n’a pas pu lire.",
         "conflict": "Cet enregistrement Salesbuildr est déjà lié à un autre enregistrement.",
         "already_running": "Une synchronisation est encore en cours. Réessayez quand elle sera terminée.",

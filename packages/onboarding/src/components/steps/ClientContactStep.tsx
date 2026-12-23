@@ -43,7 +43,7 @@ export function ClientContactStep({ data, updateData }: StepProps) {
         <div className="space-y-2">
           <h2 className="text-xl font-semibold">
             {t('clientContactStep.empty.title', {
-              defaultValue: 'Client Contact'
+              defaultValue: 'Client contact'
             })}
           </h2>
           <p className="text-sm text-gray-600">
@@ -61,7 +61,7 @@ export function ClientContactStep({ data, updateData }: StepProps) {
       <div className="space-y-2">
         <h2 className="text-xl font-semibold">
           {t('clientContactStep.header.title', {
-            defaultValue: 'Add Contact for {{clientName}}',
+            defaultValue: 'Add contact for {{clientName}}',
             clientName: data.clientName || t('clientContactStep.header.clientFallback', {
               defaultValue: 'Client'
             })
@@ -101,7 +101,7 @@ export function ClientContactStep({ data, updateData }: StepProps) {
         <div className="space-y-2">
           <Label htmlFor="contactName">
             {t('clientContactStep.fields.contactName.label', {
-              defaultValue: 'Contact Name'
+              defaultValue: 'Contact name'
             })}
           </Label>
           <Input
@@ -117,7 +117,7 @@ export function ClientContactStep({ data, updateData }: StepProps) {
         <div className="space-y-2">
           <Label htmlFor="contactEmail">
             {t('clientContactStep.fields.contactEmail.label', {
-              defaultValue: 'Contact Email'
+              defaultValue: 'Contact email'
             })}
           </Label>
           <Input
@@ -148,7 +148,7 @@ export function ClientContactStep({ data, updateData }: StepProps) {
         <div className="space-y-2">
           <Label htmlFor="contactRole">
             {t('clientContactStep.fields.contactRole.label', {
-              defaultValue: 'Role/Title'
+              defaultValue: 'Role/title'
             })}
           </Label>
           <Input
@@ -156,7 +156,7 @@ export function ClientContactStep({ data, updateData }: StepProps) {
             value={data.contactRole}
             onChange={(e) => updateData({ contactRole: e.target.value })}
             placeholder={t('clientContactStep.fields.contactRole.placeholder', {
-              defaultValue: 'IT Manager'
+              defaultValue: 'IT manager'
             })}
           />
         </div>

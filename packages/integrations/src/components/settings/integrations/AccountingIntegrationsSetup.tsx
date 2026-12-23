@@ -292,7 +292,7 @@ export default function AccountingIntegrationsSetup({ canUseLiveIntegrations = t
                   id={`accounting-integration-configure-${option.id}`}
                 >
                   {isDisabled
-                    ? t('integrations.accounting.setup.comingSoon', { defaultValue: 'Coming Soon' })
+                    ? t('integrations.accounting.setup.comingSoon', { defaultValue: 'Coming soon' })
                     : isSelected
                       ? t('integrations.accounting.setup.selectedAction', { defaultValue: 'Selected' })
                       : t('integrations.accounting.setup.configure', { defaultValue: 'Configure' })}

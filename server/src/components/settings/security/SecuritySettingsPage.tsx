@@ -33,7 +33,7 @@ const PermissionsMatrix = dynamic(() => import('@alga-psa/auth/components/settin
 
 function UserRolesLoading() {
   const { t } = useTranslation('msp/profile');
-  return <SettingsTabSkeleton title={t('security.tabs.userRoles', { defaultValue: 'User Roles' })} description={t('security.loading.userRoles', { defaultValue: 'Loading user role configuration...' })} showDropdowns={true} />;
+  return <SettingsTabSkeleton title={t('security.tabs.userRoles', { defaultValue: 'User roles' })} description={t('security.loading.userRoles', { defaultValue: 'Loading user role configuration...' })} showDropdowns={true} />;
 }
 
 const UserRoleAssignment = dynamic(() => import('./UserRoleAssignment'), {
@@ -53,7 +53,7 @@ const PolicyManagement = dynamic(() => import('@enterprise/components/settings/p
 
 function ApiKeysLoading() {
   const { t } = useTranslation('msp/profile');
-  return <SettingsTabSkeleton title={t('security.tabs.apiKeys', { defaultValue: 'API Keys' })} description={t('security.loading.apiKeys', { defaultValue: 'Loading API key configuration...' })} />;
+  return <SettingsTabSkeleton title={t('security.tabs.apiKeys', { defaultValue: 'API keys' })} description={t('security.loading.apiKeys', { defaultValue: 'Loading API key configuration...' })} />;
 }
 
 const AdminApiKeysSetup = dynamic(() => import('./AdminApiKeysSetup'), {
@@ -75,7 +75,7 @@ function SsoLoading() {
   const { t } = useTranslation('msp/profile');
   return (
     <SettingsTabSkeleton
-      title={t('security.tabs.sso', { defaultValue: 'Single Sign-On' })}
+      title={t('security.tabs.sso', { defaultValue: 'Single sign-on' })}
       description={t('security.loading.sso', { defaultValue: 'Loading SSO management tools...' })}
       showTable
     />
@@ -219,7 +219,7 @@ const SecuritySettingsPage = (): React.JSX.Element => {
     },
     {
       id: 'single-sign-on',
-      label: t('security.tabs.sso', { defaultValue: 'Single Sign-On' }),
+      label: t('security.tabs.sso', { defaultValue: 'Single sign-on' }),
       content: (
         <>
           <Suspense fallback={<SsoLoading />}>
@@ -257,7 +257,7 @@ const SecuritySettingsPage = (): React.JSX.Element => {
     },
     {
       id: 'user-roles',
-      label: t('security.tabs.userRoles', { defaultValue: 'User Roles' }),
+      label: t('security.tabs.userRoles', { defaultValue: 'User roles' }),
       content: (
         <Suspense fallback={<UserRolesLoading />}>
           <UserRoleAssignment />
@@ -275,7 +275,7 @@ const SecuritySettingsPage = (): React.JSX.Element => {
     },
     {
       id: 'api-keys',
-      label: t('security.tabs.apiKeys', { defaultValue: 'API Keys' }),
+      label: t('security.tabs.apiKeys', { defaultValue: 'API keys' }),
       content: (
         <Suspense fallback={<ApiKeysLoading />}>
           <AdminApiKeysSetup />

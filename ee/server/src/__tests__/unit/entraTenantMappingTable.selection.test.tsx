@@ -219,7 +219,7 @@ describe('EntraTenantMappingTable client selection', () => {
     await screen.findByText('Auto Tenant One');
     await screen.findByText('Auto Tenant Two');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Preselect Exact Matches' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Preselect exact matches' }));
 
     const rowOne = screen.getByText('Auto Tenant One').closest('tr') as HTMLElement;
     const rowTwo = screen.getByText('Auto Tenant Two').closest('tr') as HTMLElement;
@@ -264,7 +264,7 @@ describe('EntraTenantMappingTable client selection', () => {
     // No tenant is pre-mapped, so nothing is looked up, and no client list is loaded for the pickers.
     expect(searchClientsMock).not.toHaveBeenCalled();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm Selected Mappings' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm selected mappings' }));
     await waitFor(() => {
       expect(confirmEntraMappingsMock).toHaveBeenCalledWith({
         mappings: [
@@ -315,7 +315,7 @@ describe('EntraTenantMappingTable client selection', () => {
     expect(modeSelect).toBeTruthy();
     fireEvent.change(modeSelect as HTMLSelectElement, { target: { value: 'workflow_managed' } });
 
-    const confirmButton = screen.getByRole('button', { name: 'Confirm Selected Mappings' });
+    const confirmButton = screen.getByRole('button', { name: 'Confirm selected mappings' });
     fireEvent.click(confirmButton);
 
     await waitFor(() => {
@@ -522,7 +522,7 @@ describe('EntraTenantMappingTable client selection', () => {
       (row.querySelector('#entra-default-role-managed-saved-override') as HTMLInputElement).value
     ).toBe('Finance');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm Selected Mappings' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm selected mappings' }));
 
     await waitFor(() => {
       expect(confirmEntraMappingsMock).toHaveBeenCalledWith({

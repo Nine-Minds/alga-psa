@@ -299,7 +299,7 @@ export const EmailSettings: React.FC<EmailSettingsProps> = () => {
       <div className="space-y-4">
         <div className="grid grid-cols-2 gap-4">
           <div>
-            <Label htmlFor="smtp-host">{t('email.smtp.host.label', { defaultValue: 'SMTP Host' })}</Label>
+            <Label htmlFor="smtp-host">{t('email.smtp.host.label', { defaultValue: 'SMTP host' })}</Label>
             <Input
               id="smtp-host"
               value={config.config.host || ''}
@@ -358,7 +358,7 @@ export const EmailSettings: React.FC<EmailSettingsProps> = () => {
 
         <div className="border-t pt-4 space-y-4">
           <h4 className="text-sm font-medium">
-            {t('email.smtp.security.title', { defaultValue: 'Connection Security' })}
+            {t('email.smtp.security.title', { defaultValue: 'Connection security' })}
           </h4>
 
           <div className="flex items-center space-x-2">
@@ -410,7 +410,7 @@ export const EmailSettings: React.FC<EmailSettingsProps> = () => {
     return (
       <div className="space-y-4">
         <div>
-          <Label htmlFor="resend-api-key">{t('email.resend.apiKey.label', { defaultValue: 'Resend API Key' })}</Label>
+          <Label htmlFor="resend-api-key">{t('email.resend.apiKey.label', { defaultValue: 'Resend API key' })}</Label>
           <div className="relative">
             <Input
               id="resend-api-key"
@@ -445,7 +445,7 @@ export const EmailSettings: React.FC<EmailSettingsProps> = () => {
       <div className="space-y-3">
         <div>
           <Label htmlFor="microsoft-outbound-mailbox">
-            {t('email.microsoft.mailbox.label', { defaultValue: 'Sending Mailbox' })}
+            {t('email.microsoft.mailbox.label', { defaultValue: 'Sending mailbox' })}
           </Label>
           <CustomSelect
             id="microsoft-outbound-mailbox"
@@ -463,7 +463,7 @@ export const EmailSettings: React.FC<EmailSettingsProps> = () => {
         ) : microsoftMailboxes.length === 0 ? (
           <p className="text-sm text-muted-foreground">
             {t('email.microsoft.mailbox.none', {
-              defaultValue: 'Add and authorize a Microsoft 365 provider on the Inbound Email tab first.',
+              defaultValue: 'Add and authorize a Microsoft 365 provider on the Inbound email tab first.',
             })}
           </p>
         ) : (
@@ -522,7 +522,7 @@ export const EmailSettings: React.FC<EmailSettingsProps> = () => {
         {domain.dnsRecords && domain.status !== 'verified' && (
           <div className="mt-3">
             <p className="text-sm text-muted-foreground mb-2">
-              {t('email.domains.requiredDnsRecords', { defaultValue: 'Required DNS Records:' })}
+              {t('email.domains.requiredDnsRecords', { defaultValue: 'Required DNS records:' })}
             </p>
             <div className="space-y-2 text-sm">
               {domain.dnsRecords.map((record, idx) => (
@@ -571,11 +571,11 @@ export const EmailSettings: React.FC<EmailSettingsProps> = () => {
       <TabsList className="grid w-full grid-cols-2 mb-6">
         <TabsTrigger value="inbound" className="flex items-center gap-2">
           <Inbox className="h-4 w-4" />
-          {t('email.tabs.inbound', { defaultValue: 'Inbound Email' })}
+          {t('email.tabs.inbound', { defaultValue: 'Inbound email' })}
         </TabsTrigger>
         <TabsTrigger value="outbound" className="flex items-center gap-2">
           <Send className="h-4 w-4" />
-          {t('email.tabs.outbound', { defaultValue: 'Outbound Email' })}
+          {t('email.tabs.outbound', { defaultValue: 'Outbound email' })}
         </TabsTrigger>
       </TabsList>
 
@@ -592,14 +592,14 @@ export const EmailSettings: React.FC<EmailSettingsProps> = () => {
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 <Mail className="h-5 w-5" />
-                {t('email.providerConfig.title', { defaultValue: 'Email Provider Configuration' })}
+                {t('email.providerConfig.title', { defaultValue: 'Email provider configuration' })}
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-6">
               {/* Provider Selection */}
               <div>
                 <Label htmlFor="provider-select">
-                  {t('email.providerConfig.providerLabel', { defaultValue: 'Email Provider' })}
+                  {t('email.providerConfig.providerLabel', { defaultValue: 'Email provider' })}
                 </Label>
                 <CustomSelect
                   id="provider-select"
@@ -608,11 +608,11 @@ export const EmailSettings: React.FC<EmailSettingsProps> = () => {
                   options={[
                     {
                       value: 'smtp',
-                      label: t('email.providerConfig.options.smtp', { defaultValue: 'SMTP (Traditional Email Server)' })
+                      label: t('email.providerConfig.options.smtp', { defaultValue: 'SMTP (traditional email server)' })
                     },
                     {
                       value: 'resend',
-                      label: t('email.providerConfig.options.resend', { defaultValue: 'Resend (Modern API Service)' })
+                      label: t('email.providerConfig.options.resend', { defaultValue: 'Resend (modern API service)' })
                     },
                     {
                       value: 'microsoft',
@@ -646,7 +646,7 @@ export const EmailSettings: React.FC<EmailSettingsProps> = () => {
                 </Badge>
                 <span className="text-sm text-muted-foreground">
                   {t('email.providerConfig.status.provider', {
-                    defaultValue: '{{provider}} Provider',
+                    defaultValue: '{{provider}} provider',
                     provider: selectedProvider.toUpperCase(),
                   })}
                 </span>
@@ -660,7 +660,7 @@ export const EmailSettings: React.FC<EmailSettingsProps> = () => {
               {/* General Settings */}
               <div className="border-t pt-6">
                 <h3 className="text-lg font-medium mb-4">
-                  {t('email.general.title', { defaultValue: 'General Settings' })}
+                  {t('email.general.title', { defaultValue: 'General settings' })}
                 </h3>
                 <div className="space-y-4">
                   <div className="flex items-center space-x-2">
@@ -674,13 +674,13 @@ export const EmailSettings: React.FC<EmailSettingsProps> = () => {
                       }}
                     />
                     <Label htmlFor="tracking-enabled">
-                      {t('email.general.trackingEnabled', { defaultValue: 'Enable Email Tracking' })}
+                      {t('email.general.trackingEnabled', { defaultValue: 'Enable email tracking' })}
                     </Label>
                   </div>
 
                   <div>
                     <Label htmlFor="daily-limit">
-                      {t('email.general.dailyLimit', { defaultValue: 'Daily Email Limit' })}
+                      {t('email.general.dailyLimit', { defaultValue: 'Daily email limit' })}
                     </Label>
                     <Input
                       id="daily-limit"
@@ -713,7 +713,7 @@ export const EmailSettings: React.FC<EmailSettingsProps> = () => {
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
                   <Send className="h-5 w-5" />
-                  {t('email.test.title', { defaultValue: 'Test Outbound Email' })}
+                  {t('email.test.title', { defaultValue: 'Test outbound email' })}
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-4">
@@ -729,7 +729,7 @@ export const EmailSettings: React.FC<EmailSettingsProps> = () => {
                   disabled={!settings}
                 >
                   <Send className="h-4 w-4 mr-2" />
-                  {t('email.test.run', { defaultValue: 'Test Connection' })}
+                  {t('email.test.run', { defaultValue: 'Test connection' })}
                 </Button>
               </CardContent>
             </Card>

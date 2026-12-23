@@ -172,7 +172,7 @@ export function BillingSetupStep({ data, updateData, attemptedToProceed = false 
       <div className="space-y-2">
         <h2 className="text-xl font-semibold">
           {t('billingSetupStep.header.title', {
-            defaultValue: 'Billing Setup'
+            defaultValue: 'Billing setup'
           })}
         </h2>
         <p className="text-sm text-gray-600">
@@ -185,7 +185,7 @@ export function BillingSetupStep({ data, updateData, attemptedToProceed = false 
       <div className="space-y-2">
         <Label htmlFor="default-currency">
           {t('billingSetupStep.fields.defaultCurrency.label', {
-            defaultValue: 'Default Currency *'
+            defaultValue: 'Default currency *'
           })}
         </Label>
         <CurrencyPicker
@@ -206,7 +206,7 @@ export function BillingSetupStep({ data, updateData, attemptedToProceed = false 
       <div className="space-y-2">
         <h3 className="text-lg font-medium">
           {t('billingSetupStep.header.serviceTitle', {
-            defaultValue: 'Create Your First Service'
+            defaultValue: 'Create your first service'
           })}
         </h3>
         <p className="text-sm text-gray-600">
@@ -241,7 +241,7 @@ export function BillingSetupStep({ data, updateData, attemptedToProceed = false 
         <div className="space-y-2">
           <Label htmlFor="serviceTypeId">
             {t('billingSetupStep.fields.serviceType.label', {
-              defaultValue: 'Service Type *'
+              defaultValue: 'Service type *'
             })}
             {(!data.serviceTypeId && attemptedToProceed) && (
               <span className="text-xs text-red-600 ml-2">
@@ -276,7 +276,7 @@ export function BillingSetupStep({ data, updateData, attemptedToProceed = false 
               <Settings className="w-4 h-4" />
               <span>
                 {t('billingSetupStep.serviceTypes.actions.manage', {
-                  defaultValue: 'Manage Service Types'
+                  defaultValue: 'Manage service types'
                 })}
               </span>
             </Button>
@@ -326,7 +326,7 @@ export function BillingSetupStep({ data, updateData, attemptedToProceed = false 
               >
                 <Plus className="w-4 h-4 mr-2" />
                 {t('billingSetupStep.serviceTypes.actions.add', {
-                  defaultValue: 'Add New'
+                  defaultValue: 'Add new'
                 })}
               </Button>
             </div>
@@ -336,7 +336,7 @@ export function BillingSetupStep({ data, updateData, attemptedToProceed = false 
               <div className="border rounded-lg p-4 bg-gray-50 space-y-4">
                 <h4 className="font-medium">
                   {t('billingSetupStep.serviceTypes.addForm.title', {
-                    defaultValue: 'Add New Service Type'
+                    defaultValue: 'Add new service type'
                   })}
                 </h4>
                 
@@ -352,7 +352,7 @@ export function BillingSetupStep({ data, updateData, attemptedToProceed = false 
                       value={serviceTypeForm.name}
                       onChange={(e) => setServiceTypeForm(prev => ({ ...prev, name: e.target.value }))}
                       placeholder={t('billingSetupStep.serviceTypes.addForm.fields.name.placeholder', {
-                        defaultValue: 'e.g., Premium Support'
+                        defaultValue: 'e.g., Premium support'
                       })}
                     />
                   </div>
@@ -377,7 +377,7 @@ export function BillingSetupStep({ data, updateData, attemptedToProceed = false 
                   <div>
                     <Label htmlFor="displayOrder">
                       {t('billingSetupStep.serviceTypes.addForm.fields.displayOrder.label', {
-                        defaultValue: 'Display Order'
+                        defaultValue: 'Display order'
                       })}
                     </Label>
                     <Input
@@ -501,7 +501,7 @@ export function BillingSetupStep({ data, updateData, attemptedToProceed = false 
                     disabled={!serviceTypeForm.name.trim()}
                   >
                     {t('billingSetupStep.serviceTypes.actions.confirmAdd', {
-                      defaultValue: 'Add Service Type'
+                      defaultValue: 'Add service type'
                     })}
                   </Button>
                 </div>
@@ -515,7 +515,7 @@ export function BillingSetupStep({ data, updateData, attemptedToProceed = false 
               <div className="border rounded-lg p-4 bg-gray-50 space-y-4">
                 <h4 className="font-medium">
                   {t('billingSetupStep.serviceTypes.import.title', {
-                    defaultValue: 'Suggested Service Types'
+                    defaultValue: 'Suggested service types'
                   })}
                 </h4>
 
@@ -614,7 +614,7 @@ export function BillingSetupStep({ data, updateData, attemptedToProceed = false 
                         defaultValue: 'Adding...'
                       })
                     : t('billingSetupStep.serviceTypes.import.actions.importSelected', {
-                        defaultValue: 'Confirm & Add ({{count}})',
+                        defaultValue: 'Confirm & add ({{count}})',
                         count: selectedTypes.length
                       })}
                 </Button>
@@ -626,7 +626,7 @@ export function BillingSetupStep({ data, updateData, attemptedToProceed = false 
               <div className="mt-4">
                 <Label className="mb-2 block">
                   {t('billingSetupStep.serviceTypes.current.title', {
-                    defaultValue: 'Current Service Types'
+                    defaultValue: 'Current service types'
                   })}
                 </Label>
                 <div className="border rounded-lg overflow-hidden">
@@ -686,7 +686,7 @@ export function BillingSetupStep({ data, updateData, attemptedToProceed = false 
         <div className="space-y-2">
           <Label htmlFor="serviceName">
             {t('billingSetupStep.fields.serviceName.label', {
-              defaultValue: 'Service Name *'
+              defaultValue: 'Service name *'
             })}
           </Label>
           <Input
@@ -694,7 +694,7 @@ export function BillingSetupStep({ data, updateData, attemptedToProceed = false 
             value={data.serviceName}
             onChange={(e) => updateData({ serviceName: e.target.value })}
             placeholder={t('billingSetupStep.fields.serviceName.placeholder', {
-              defaultValue: 'Managed IT Services'
+              defaultValue: 'Managed IT services'
             })}
           />
         </div>
@@ -702,7 +702,7 @@ export function BillingSetupStep({ data, updateData, attemptedToProceed = false 
         <div>
           <Label htmlFor="serviceDescription" className="block mb-2">
             {t('billingSetupStep.fields.serviceDescription.label', {
-              defaultValue: 'Service Description'
+              defaultValue: 'Service description'
             })}
           </Label>
           <TextArea
@@ -720,7 +720,7 @@ export function BillingSetupStep({ data, updateData, attemptedToProceed = false 
         <div className="space-y-2">
           <Label htmlFor="serviceBillingMode">
             {t('billingSetupStep.fields.billingMode.label', {
-              defaultValue: 'Billing Mode'
+              defaultValue: 'Billing mode'
             })}
           </Label>
           <CustomSelect
@@ -738,7 +738,7 @@ export function BillingSetupStep({ data, updateData, attemptedToProceed = false 
         <div className="space-y-2">
           <Label htmlFor="servicePrice">
             {t('billingSetupStep.fields.defaultRate.label', {
-              defaultValue: 'Default Rate'
+              defaultValue: 'Default rate'
             })}
           </Label>
           <div className="relative">
@@ -763,7 +763,7 @@ export function BillingSetupStep({ data, updateData, attemptedToProceed = false 
           <AlertDescription>
             <span className="font-semibold">
               {t('billingSetupStep.validation.actionRequiredLabel', {
-                defaultValue: 'Action Required:'
+                defaultValue: 'Action required:'
               })}
             </span>{' '}
             {t('billingSetupStep.validation.actionRequiredDescription', {

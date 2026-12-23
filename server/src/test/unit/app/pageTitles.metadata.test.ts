@@ -404,10 +404,10 @@ describe('route title metadata coverage', () => {
   it('T024b: license purchase layouts translate their title via generateMetadata', () => {
     // CE and EE share the same license purchase layouts, which localize the browser
     // title through getServerTranslation and pass the English copy as `defaultValue`.
-    expectTranslatedTitle('server/src/app/msp/licenses/purchase/layout.tsx', 'Purchase Licenses');
-    expectTranslatedTitle('server/src/app/msp/licenses/purchase/success/layout.tsx', 'Purchase Success');
-    expectTranslatedTitle('ee/server/src/app/msp/licenses/purchase/layout.tsx', 'Purchase Licenses');
-    expectTranslatedTitle('ee/server/src/app/msp/licenses/purchase/success/layout.tsx', 'Purchase Success');
+    expectTranslatedTitle('server/src/app/msp/licenses/purchase/layout.tsx', 'Purchase licenses');
+    expectTranslatedTitle('server/src/app/msp/licenses/purchase/success/layout.tsx', 'Purchase success');
+    expectTranslatedTitle('ee/server/src/app/msp/licenses/purchase/layout.tsx', 'Purchase licenses');
+    expectTranslatedTitle('ee/server/src/app/msp/licenses/purchase/success/layout.tsx', 'Purchase success');
   });
 
   it('T025: EE Client Portal extension route translates its title', () => {

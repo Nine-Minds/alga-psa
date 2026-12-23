@@ -54,12 +54,12 @@ if (process.env.E2E_EDITION !== 'enterprise') {
     await expect(connection).toContainText(organisation.tenantName);
 
     await page.locator('#add-xero-live-item-mapping-button').click();
-    const mappingDialog = page.getByRole('dialog', { name: 'Add Live Xero Service Mapping' });
+    const mappingDialog = page.getByRole('dialog', { name: 'Add live Xero service mapping' });
     await mappingDialog.locator('#xero-live-service-mappings-alga-select').click();
     await page.getByRole('option', { name: service.name, exact: true }).click();
     await mappingDialog.locator('#xero-live-service-mappings-external-select').click();
     await page.getByRole('option', { name: 'Item · Consulting Services (CONSULT)', exact: true }).click();
-    await mappingDialog.getByRole('button', { name: 'Save Mapping', exact: true }).click();
+    await mappingDialog.getByRole('button', { name: 'Save mapping', exact: true }).click();
     await expect(mappingDialog).toBeHidden();
     await page.reload();
     await expect(page.locator('[data-automation-id="xero-live-item-mappings-table"]')).toContainText(service.name);

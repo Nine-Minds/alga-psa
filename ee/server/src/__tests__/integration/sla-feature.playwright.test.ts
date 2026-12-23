@@ -338,16 +338,16 @@ test.describe('SLA Settings Page Tests', () => {
       // Click on Policies tab
       const policiesTab = page.locator('[id="sla-settings-tab-Policies"]');
       await policiesTab.click();
-      await expect(page.getByText('SLA Policies')).toBeVisible({ timeout: 10_000 });
+      await expect(page.getByText('SLA policies')).toBeVisible({ timeout: 10_000 });
 
       // Click on Business Hours tab
-      const businessHoursTab = page.locator('[id="sla-settings-tab-Business Hours"]');
+      const businessHoursTab = page.getByRole('tab', { name: 'Business hours', exact: true });
       await businessHoursTab.click();
       // Business Hours tab should be active
       await page.waitForTimeout(1000);
 
       // Click on Pause Rules tab
-      const pauseRulesTab = page.locator('[id="sla-settings-tab-Pause Rules"]');
+      const pauseRulesTab = page.getByRole('tab', { name: 'Pause rules', exact: true });
       await pauseRulesTab.click();
       await page.waitForTimeout(1000);
 

@@ -359,7 +359,7 @@ export default function ExtensionDebugPage({
     <div className="flex flex-col gap-4 h-full p-4">
       <div className="flex flex-col gap-1">
         <h1 className="text-xl font-semibold text-slate-900">
-          Extension Debug Console
+          Extension debug console
         </h1>
         <p className="text-sm text-slate-600">
           Live stdout/stderr and structured logs streamed from the runner for this

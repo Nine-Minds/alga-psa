@@ -16,7 +16,7 @@ type Translate = (key: string, options?: Record<string, unknown>) => string;
 export function coManagedPurchaseErrorMessage(error: string | null, t: Translate): string | null {
   const blockedMessages: Record<string, { key: string; fallback: string }> = {
     customer_unverified: { key: 'billingCustomerUnlinked', fallback: 'We could not verify a Stripe billing account for this workspace. Contact support to have it linked.' },
-    no_current_pro: { key: 'proSubscriptionRequired', fallback: 'Co-managed seats require a current Pro subscription. Check your subscription in Account Management.' },
+    no_current_pro: { key: 'proSubscriptionRequired', fallback: 'Co-managed seats require a current Pro subscription. Check your subscription in Account management.' },
     offer_paused: { key: 'offerPaused', fallback: 'New seat purchases are paused. Contact your account manager for an update.' },
     offer_changed: { key: 'termsChanged', fallback: 'The price changed after you reviewed it. Review the updated terms before confirming.' },
     misconfigured: { key: 'offerMisconfigured', fallback: 'The co-managed seat offer is not configured correctly. Contact support for help.' },

@@ -381,7 +381,7 @@ export default function HuduIntegrationSettings() {
               <Button id="hudu-test-connection-button" variant="outline" onClick={handleTestConnection} disabled={busy}>
                 {isTesting
                   ? t('integrations.hudu.settings.buttons.testing', { defaultValue: 'Testing...' })
-                  : t('integrations.hudu.settings.buttons.test', { defaultValue: 'Test Connection' })}
+                  : t('integrations.hudu.settings.buttons.test', { defaultValue: 'Test connection' })}
               </Button>
               <Button id="hudu-connect-button" onClick={handleConnect} disabled={busy}>
                 {isConnecting

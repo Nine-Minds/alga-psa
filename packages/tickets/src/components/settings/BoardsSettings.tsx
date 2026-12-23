@@ -1399,7 +1399,7 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
             case 'notificationsDeliveryPathRequired':
               message = t(
                 'ticketing.boards.editor.sections.notificationsDeliveryPathRequired',
-                'Each notification rule needs an active delivery channel for its recipients (enable Email or In-App & Mobile Push, or add a chat channel).'
+                'Each notification rule needs an active delivery channel for its recipients (enable Email or In-app & mobile push, or add a chat channel).'
               );
               break;
           }

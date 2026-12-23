@@ -232,14 +232,14 @@ export default function ClientPortalSignIn({ branding, portalDomain, tenantSlug:
             <>
               <img
                 src={branding.logoUrl}
-                alt={branding.clientName || 'Client Logo'}
+                alt={branding.clientName || 'Client logo'}
                 width={50}
                 height={50}
                 className="rounded-full mr-4 object-contain dark:hidden"
               />
               <img
                 src={branding.logoDarkUrl}
-                alt={branding.clientName || 'Client Logo'}
+                alt={branding.clientName || 'Client logo'}
                 width={50}
                 height={50}
                 className="rounded-full mr-4 object-contain hidden dark:block"
@@ -248,7 +248,7 @@ export default function ClientPortalSignIn({ branding, portalDomain, tenantSlug:
           ) : branding?.logoUrl ? (
             <img
               src={branding.logoUrl}
-              alt={branding.clientName || 'Client Logo'}
+              alt={branding.clientName || 'Client logo'}
               width={50}
               height={50}
               className="rounded-full mr-4 object-contain"
@@ -281,19 +281,19 @@ export default function ClientPortalSignIn({ branding, portalDomain, tenantSlug:
                 <>
                   <img
                     src={branding.logoUrl}
-                    alt={branding.clientName || 'Client Logo'}
+                    alt={branding.clientName || 'Client logo'}
                     className="w-24 h-24 object-contain dark:hidden"
                   />
                   <img
                     src={branding.logoDarkUrl}
-                    alt={branding.clientName || 'Client Logo'}
+                    alt={branding.clientName || 'Client logo'}
                     className="w-24 h-24 object-contain hidden dark:block"
                   />
                 </>
               ) : branding?.logoUrl ? (
                 <img
                   src={branding.logoUrl}
-                  alt={branding.clientName || 'Client Logo'}
+                  alt={branding.clientName || 'Client logo'}
                   className="w-24 h-24 object-contain"
                 />
               ) : (

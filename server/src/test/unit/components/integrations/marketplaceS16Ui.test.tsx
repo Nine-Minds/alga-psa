@@ -595,7 +595,7 @@ describe('S16 T016 Interactive UI Flows (Sync Health & Billing Issue Queue)', ()
     await screen.findByRole('button', { name: /Page 2 timed out/i, pressed: true });
 
     // Retry the failed page
-    fireEvent.click(screen.getByRole('button', { name: /Retry Page/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Retry page/i }));
     await waitFor(() => {
       expect(screen.getByText(/Retry finished with status "completed"/i)).toBeInTheDocument();
       expect(screen.getAllByText('complete').length).toBeGreaterThanOrEqual(1);
@@ -944,7 +944,7 @@ describe('S16 T016 Interactive UI Flows (Sync Health & Billing Issue Queue)', ()
     await waitFor(() => {
       expect(screen.getByText(/read-only access to marketplace sync health/i)).toBeInTheDocument();
     });
-    expect(screen.queryByRole('button', { name: /Add Connection/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Add connection/i })).not.toBeInTheDocument();
     unmount();
 
     render(<MarketplaceBillingIssueQueueTab />);

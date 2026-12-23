@@ -121,7 +121,7 @@ export default function SlaSettingsPage() {
           <div className="flex items-center gap-2">
             <BackNav id="back-to-policies-list" onBack={handleFormCancel} backTo="slaPolicies" />
             <h2 className="text-lg font-medium">
-              {editingPolicy ? 'Edit SLA Policy' : 'Create SLA Policy'}
+              {editingPolicy ? 'Edit SLA policy' : 'Create SLA policy'}
             </h2>
           </div>
           <SlaPolicyForm
@@ -165,7 +165,7 @@ export default function SlaSettingsPage() {
     },
     {
       id: 'business-hours',
-      label: 'Business Hours',
+      label: 'Business hours',
       content: (
         <Suspense fallback={
           <div className="flex items-center justify-center py-8">
@@ -182,7 +182,7 @@ export default function SlaSettingsPage() {
     },
     {
       id: 'pause-rules',
-      label: 'Pause Rules',
+      label: 'Pause rules',
       content: (
         <Suspense fallback={
           <div className="flex items-center justify-center py-8">

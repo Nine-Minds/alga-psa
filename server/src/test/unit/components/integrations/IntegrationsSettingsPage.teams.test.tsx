@@ -120,7 +120,7 @@ vi.mock('@alga-psa/integrations/components/settings/integrations/MicrosoftIntegr
 
 vi.mock('@alga-psa/integrations/components/settings/integrations/MspSsoLoginDomainsSettings', () => ({
   __esModule: true,
-  MspSsoLoginDomainsSettings: () => <div data-testid="msp-sso-domains-stub">MSP SSO Login Domains</div>,
+  MspSsoLoginDomainsSettings: () => <div data-testid="msp-sso-domains-stub">MSP SSO login domains</div>,
 }));
 
 vi.mock('@alga-psa/integrations/components', () => ({
@@ -195,8 +195,8 @@ describe('IntegrationsSettingsPage Teams placement', () => {
 
     render(<IntegrationsSettingsPage />);
 
-    expect(screen.getByText('Communication Integrations')).toBeInTheDocument();
-    expect(screen.getByText('Inbound Email Integration')).toBeInTheDocument();
+    expect(screen.getByText('Communication integrations')).toBeInTheDocument();
+    expect(screen.getByText('Inbound email integration')).toBeInTheDocument();
     expect(screen.queryByTestId('teams-integration-settings-shell')).not.toBeInTheDocument();
   });
 
@@ -213,11 +213,11 @@ describe('IntegrationsSettingsPage Teams placement', () => {
     render(<IntegrationsSettingsPage />);
 
     // The simplified Providers tab renders no category heading banner.
-    expect(screen.queryByText('Providers Integrations')).not.toBeInTheDocument();
+    expect(screen.queryByText('Providers integrations')).not.toBeInTheDocument();
     expect(screen.getByText('Google Integration Settings')).toBeInTheDocument();
     expect(screen.getByText('Microsoft Integration Settings')).toBeInTheDocument();
     // MSP SSO login-domain management moved to Settings -> Security (MspSsoAdvancedSection).
-    expect(screen.queryByText('MSP SSO Login Domains')).not.toBeInTheDocument();
+    expect(screen.queryByText('MSP SSO login domains')).not.toBeInTheDocument();
     expect(screen.queryByTestId('teams-integration-settings-shell')).not.toBeInTheDocument();
   });
 
@@ -230,8 +230,8 @@ describe('IntegrationsSettingsPage Teams placement', () => {
 
     render(<IntegrationsSettingsPage />);
 
-    expect(screen.getByText('Communication Integrations')).toBeInTheDocument();
-    expect(screen.getByText('Inbound Email Integration')).toBeInTheDocument();
+    expect(screen.getByText('Communication integrations')).toBeInTheDocument();
+    expect(screen.getByText('Inbound email integration')).toBeInTheDocument();
     expect(
       screen.queryByTestId('teams-integration-settings-shell') ||
         screen.queryByText('Loading Microsoft Teams settings...')

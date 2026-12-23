@@ -123,7 +123,7 @@ const ExportsHome = ({ onSelectExport, startNewExport, onNewExportHandled }: Exp
           <div>
             <CardTitle>{t('importExport.export.home.title', { defaultValue: 'Exports' })}</CardTitle>
             <CardDescription>
-              {t('importExport.export.home.description', { version: AMP_TRANSFER_VERSION, defaultValue: 'Export this workspace’s records and files as an AMP package, a CSV ZIP, or both. Downloads expire after seven days. Secrets are excluded. To move to a new workspace, include files, then upload the AMP {{version}} package there under Settings > Import/Export.' })}
+              {t('importExport.export.home.description', { version: AMP_TRANSFER_VERSION, defaultValue: 'Export this workspace’s records and files as an AMP package, a CSV ZIP, or both. Downloads expire after seven days. Secrets are excluded. To move to a new workspace, include files, then upload the AMP {{version}} package there under Settings > Import/export.' })}
             </CardDescription>
           </div>
           {canManage && (

@@ -119,7 +119,7 @@ function diagnosticsReport(overrides: Record<string, unknown> = {}) {
 
 async function renderSettings() {
   render(<TeamsIntegrationSettings />);
-  await waitFor(() => expect(screen.getByText('Diagnostics & Test Message')).toBeInTheDocument());
+  await waitFor(() => expect(screen.getByText('Diagnostics & test message')).toBeInTheDocument());
 }
 
 describe('TeamsIntegrationSettings diagnostics panel', () => {

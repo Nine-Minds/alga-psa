@@ -201,7 +201,7 @@ export function OutboundEmailDiagnosticsDialog({
     <Dialog
       isOpen={isOpen}
       onClose={onClose}
-      title={t('outboundDiagnostics.title', { defaultValue: 'Outbound Email Diagnostics' })}
+      title={t('outboundDiagnostics.title', { defaultValue: 'Outbound email diagnostics' })}
       id="outbound-email-diagnostics"
       className="max-w-4xl"
       footer={footer}

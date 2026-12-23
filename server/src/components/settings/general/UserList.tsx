@@ -123,7 +123,7 @@ const UserList: React.FC<UserListProps> = ({ users, onDeleteSuccess, onUpdate, s
         const map: Record<string, { client_id: string; client_name: string } | null> = {};
         result.forEach((row) => {
           map[row.user_id] = row.client_id
-            ? { client_id: row.client_id, client_name: row.client_name || 'Unnamed Client' }
+            ? { client_id: row.client_id, client_name: row.client_name || 'Unnamed client' }
             : null;
         });
         setUserClients((prev) => ({ ...prev, ...map }));

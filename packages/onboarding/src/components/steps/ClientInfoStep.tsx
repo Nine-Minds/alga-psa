@@ -50,7 +50,7 @@ export function ClientInfoStep({ data, updateData, isRevisit = false }: ClientIn
       <div className="space-y-1">
         <h3 className="text-lg font-medium">
           {t('clientInfoStep.address.title', {
-            defaultValue: 'Company Address'
+            defaultValue: 'Company address'
           })}
         </h3>
         <p className="text-sm text-gray-600">
@@ -70,7 +70,7 @@ export function ClientInfoStep({ data, updateData, isRevisit = false }: ClientIn
       <div className="space-y-2">
         <Label htmlFor="companyAddressLine1">
           {t('clientInfoStep.address.fields.addressLine1.label', {
-            defaultValue: 'Address Line 1'
+            defaultValue: 'Address line 1'
           })}
         </Label>
         <Input
@@ -86,7 +86,7 @@ export function ClientInfoStep({ data, updateData, isRevisit = false }: ClientIn
       <div className="space-y-2">
         <Label htmlFor="companyAddressLine2">
           {t('clientInfoStep.address.fields.addressLine2.label', {
-            defaultValue: 'Address Line 2'
+            defaultValue: 'Address line 2'
           })}
         </Label>
         <Input
@@ -116,7 +116,7 @@ export function ClientInfoStep({ data, updateData, isRevisit = false }: ClientIn
         <div className="space-y-2">
           <Label htmlFor="companyStateProvince">
             {t('clientInfoStep.address.fields.stateProvince.label', {
-              defaultValue: 'State/Province'
+              defaultValue: 'State/province'
             })}
           </Label>
           <Input
@@ -129,7 +129,7 @@ export function ClientInfoStep({ data, updateData, isRevisit = false }: ClientIn
         <div className="space-y-2">
           <Label htmlFor="companyPostalCode">
             {t('clientInfoStep.address.fields.postalCode.label', {
-              defaultValue: 'Postal Code'
+              defaultValue: 'Postal code'
             })}
           </Label>
           <Input
@@ -157,7 +157,7 @@ export function ClientInfoStep({ data, updateData, isRevisit = false }: ClientIn
           labelStyle="none"
           buttonWidth="full"
           placeholder={t('clientInfoStep.address.fields.country.placeholder', {
-            defaultValue: 'Select Country'
+            defaultValue: 'Select country'
           })}
         />
       </div>
@@ -274,7 +274,7 @@ export function ClientInfoStep({ data, updateData, isRevisit = false }: ClientIn
         <div className="space-y-2">
           <h2 className="text-xl font-semibold">
             {t('clientInfoStep.revisit.title', {
-              defaultValue: 'Company Information'
+              defaultValue: 'Company information'
             })}
           </h2>
           <p className="text-sm text-gray-600">
@@ -287,7 +287,7 @@ export function ClientInfoStep({ data, updateData, isRevisit = false }: ClientIn
         <div className="space-y-2">
           <Label htmlFor="tenantName">
             {t('clientInfoStep.revisit.fields.companyName.label', {
-              defaultValue: 'Company Name'
+              defaultValue: 'Company name'
             })} <span className="text-red-500">*</span>
           </Label>
           <Input
@@ -348,7 +348,7 @@ export function ClientInfoStep({ data, updateData, isRevisit = false }: ClientIn
       <div className="space-y-2">
         <h2 className="text-xl font-semibold">
           {t('clientInfoStep.header.title', {
-            defaultValue: 'Your Company & Admin Account'
+            defaultValue: 'Your company & admin account'
           })}
         </h2>
         <p className="text-sm text-gray-600">
@@ -362,7 +362,7 @@ export function ClientInfoStep({ data, updateData, isRevisit = false }: ClientIn
         <div className="space-y-2">
           <Label htmlFor="firstName">
             {t('clientInfoStep.fields.firstName.label', {
-              defaultValue: 'First Name'
+              defaultValue: 'First name'
             })} <span className="text-red-500">*</span>
           </Label>
           <Input
@@ -379,7 +379,7 @@ export function ClientInfoStep({ data, updateData, isRevisit = false }: ClientIn
         <div className="space-y-2">
           <Label htmlFor="lastName">
             {t('clientInfoStep.fields.lastName.label', {
-              defaultValue: 'Last Name'
+              defaultValue: 'Last name'
             })} <span className="text-red-500">*</span>
           </Label>
           <Input
@@ -397,7 +397,7 @@ export function ClientInfoStep({ data, updateData, isRevisit = false }: ClientIn
       <div className="space-y-2">
         <Label htmlFor="tenantName">
           {t('clientInfoStep.fields.companyName.label', {
-            defaultValue: 'Company Name'
+            defaultValue: 'Company name'
           })} <span className="text-red-500">*</span>
         </Label>
         <Input
@@ -437,7 +437,7 @@ export function ClientInfoStep({ data, updateData, isRevisit = false }: ClientIn
       <div className="space-y-2">
         <Label htmlFor="email">
           {t('clientInfoStep.fields.email.label', {
-            defaultValue: 'Email Address'
+            defaultValue: 'Email address'
           })} <span className="text-red-500">*</span>
         </Label>
         <Input
@@ -481,7 +481,7 @@ export function ClientInfoStep({ data, updateData, isRevisit = false }: ClientIn
           <AlertDescription>
             <p className="font-semibold">
               {t('clientInfoStep.password.resetRequired.title', {
-                defaultValue: 'Password Reset Required'
+                defaultValue: 'Password reset required'
               })}
             </p>
             <p className="mt-1 text-sm">
@@ -495,7 +495,7 @@ export function ClientInfoStep({ data, updateData, isRevisit = false }: ClientIn
         <div className="space-y-2">
           <h3 className="text-lg font-medium">
             {t('clientInfoStep.password.title', {
-              defaultValue: 'Set Your Password'
+              defaultValue: 'Set your password'
             })}
           </h3>
           <p className="text-sm text-gray-600">
@@ -508,7 +508,7 @@ export function ClientInfoStep({ data, updateData, isRevisit = false }: ClientIn
         <div className="space-y-2">
           <Label htmlFor="newPassword">
             {t('clientInfoStep.password.fields.newPassword.label', {
-              defaultValue: 'New Password'
+              defaultValue: 'New password'
             })} <span className="text-red-500">*</span>
           </Label>
           <div className="relative">
@@ -594,7 +594,7 @@ export function ClientInfoStep({ data, updateData, isRevisit = false }: ClientIn
         <div className="space-y-2">
           <Label htmlFor="confirmPassword">
             {t('clientInfoStep.password.fields.confirmPassword.label', {
-              defaultValue: 'Confirm Password'
+              defaultValue: 'Confirm password'
             })} <span className="text-red-500">*</span>
           </Label>
           <div className="relative">

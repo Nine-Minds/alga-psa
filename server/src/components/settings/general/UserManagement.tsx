@@ -1121,7 +1121,7 @@ const UserManagement = (): React.JSX.Element => {
                 ? t('users.actions.createUser')
                 : portalType === 'client'
                   ? t('users.actions.sendInvitation')
-                  : t('users.actions.sendTeamInvitation', { defaultValue: 'Send Invitation' })}
+                  : t('users.actions.sendTeamInvitation', { defaultValue: 'Send invitation' })}
           </Button>
           <Button
             id={`cancel-new-${portalType}-user-btn`}
@@ -1290,7 +1290,7 @@ const UserManagement = (): React.JSX.Element => {
               <div className="mb-4 border rounded-lg p-4 space-y-3">
                 <div>
                   <h4 className="text-sm font-medium">
-                    {t('users.invitations.title', { defaultValue: 'Pending Invitations' })}
+                    {t('users.invitations.title', { defaultValue: 'Pending invitations' })}
                   </h4>
                   <p className="text-sm text-muted-foreground">
                     {t('users.invitations.description', { defaultValue: "Invited team members who haven't set up their account yet." })}

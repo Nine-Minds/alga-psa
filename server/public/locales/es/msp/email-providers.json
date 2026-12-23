@@ -111,7 +111,7 @@
     "actions": {
       "cancel": "Cancelar"
     },
-    "help": "Elija el proveedor que su organización ya utiliza. Si utiliza Google Workspace, elija Gmail; Si usa Microsoft 365, elija Microsoft 365. Puede cambiar esto más adelante eliminando y reconfigurando su proveedor de correo electrónico."
+    "help": "Elija el proveedor que su organización ya utiliza. Si utiliza Google Workspace, elija Gmail; si usa Microsoft 365, elija Microsoft 365. Puede cambiar esto más adelante eliminando y reconfigurando su proveedor de correo electrónico."
   },
   "wizard": {
     "title": {
@@ -151,7 +151,7 @@
       "edit": "Editar configuración",
       "testing": "Pruebas…",
       "testConnection": "Conexión de prueba",
-      "refreshWatch": "Actualizar Pub/Sub y Ver",
+      "refreshWatch": "Actualizar Pub/Sub y ver",
       "retryRenewal": "Reintentar la renovación",
       "runDiagnostics": "Ejecutar diagnósticos de Microsoft 365",
       "reconnectOauth": "Reconectar OAuth",
@@ -217,11 +217,11 @@
     },
     "gmailWatch": {
       "expiredTitle": "Gmail ya no envía correo nuevo aquí",
-      "expiredDescription": "La vigilancia de Gmail para {{mailbox}} caducó, así que Google dejó de publicar notificaciones. Los mensajes no se pierden: permanecen en el buzón. Use Actualizar Pub/Sub y Ver para reanudar la entrega.",
+      "expiredDescription": "La vigilancia de Gmail para {{mailbox}} caducó, así que Google dejó de publicar notificaciones. Los mensajes no se pierden: permanecen en el buzón. Use Actualizar Pub/Sub y ver para reanudar la entrega.",
       "missingTitle": "La entrega push de Gmail no está registrada",
-      "missingDescription": "No hay ninguna vigilancia de Gmail registrada para {{mailbox}}, por lo que no llegará correo entrante. Use Actualizar Pub/Sub y Ver para registrar una.",
+      "missingDescription": "No hay ninguna vigilancia de Gmail registrada para {{mailbox}}, por lo que no llegará correo entrante. Use Actualizar Pub/Sub y ver para registrar una.",
       "expiringTitle": "La entrega push de Gmail caduca en menos de un día",
-      "expiringDescription": "Las vigilancias de Gmail duran siete días. Use Actualizar Pub/Sub y Ver antes de que caduque, o el correo entrante se detendrá sin más aviso."
+      "expiringDescription": "Las vigilancias de Gmail duran siete días. Use Actualizar Pub/Sub y ver antes de que caduque, o el correo entrante se detendrá sin más aviso."
     },
     "trustedGateway": {
       "title": "Puerta de enlace de entrada de confianza",
@@ -434,7 +434,7 @@
         "passwordOption": "Contraseña",
         "oauth2Option": "OAuth2 (XOAUTH2)",
         "username": "Nombre de usuario",
-        "password": "Contraseña / Contraseña de la aplicación",
+        "password": "Contraseña / contraseña de la aplicación",
         "passwordHelp": "Las contraseñas se almacenan de forma segura y no se mostrarán. Déjelo en blanco para conservar la contraseña existente.",
         "oauthStatus": "Estado de OAuth",
         "connected": "Conectado",
@@ -511,7 +511,7 @@
       },
       "client": {
         "label": "Cliente *",
-        "placeholder": "Seleccionar Cliente",
+        "placeholder": "Seleccionar cliente",
         "help": "Obligatorio: se utiliza como un todo cuando no se puede encontrar ningún cliente en el correo electrónico."
       },
       "category": {
@@ -570,7 +570,7 @@
       "allowStarttls": "Permitir actualización STARTTLS",
       "authenticationType": "Tipo de autenticación",
       "username": "Nombre de usuario",
-      "passwordLabel": "Contraseña / Contraseña de la aplicación",
+      "passwordLabel": "Contraseña / contraseña de la aplicación",
       "authorizeUrl": "URL de autorización",
       "tokenUrl": "URL del token",
       "oauthClientId": "ID de cliente de OAuth",

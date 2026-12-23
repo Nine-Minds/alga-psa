@@ -219,7 +219,7 @@ test.describe('AlgaPSA Login Integration Tests', () => {
       await page.waitForTimeout(3000);
       
       // Check if onboarding wizard modal is visible
-      const wizardTitle = page.locator('text="Setup Your System"');
+      const wizardTitle = page.locator('text="Setup your system"');
       await expect(wizardTitle).toBeVisible({ timeout: 10000 });
       
       console.log('Onboarding wizard is visible, starting flow test...');
@@ -266,7 +266,7 @@ test.describe('AlgaPSA Login Integration Tests', () => {
       await page.waitForTimeout(3000);
       
       // Verify wizard appears
-      const wizardTitle = page.locator('text="Setup Your System"');
+      const wizardTitle = page.locator('text="Setup your system"');
       await expect(wizardTitle).toBeVisible({ timeout: 10000 });
       
       console.log('Starting complete onboarding wizard flow...');

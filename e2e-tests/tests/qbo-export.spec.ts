@@ -49,7 +49,7 @@ if (process.env.E2E_EDITION !== 'enterprise') {
     await page.locator('#qbo-client-id').fill(clientId);
     await page.locator('#qbo-client-secret').fill(clientSecret);
     await page.locator('#qbo-settings-save').click();
-    await expect(page.getByText('Credentials Ready', { exact: true })).toBeVisible();
+    await expect(page.getByText('Credentials ready', { exact: true })).toBeVisible();
     await page.locator('#qbo-connect-button').click();
     await expect(page).toHaveURL(/qbo_status=success/);
     const connection = page.locator('#qbo-integration-connection-card');
@@ -58,12 +58,12 @@ if (process.env.E2E_EDITION !== 'enterprise') {
     await expect(connection).toContainText(provider.realmId);
 
     await page.locator('#add-qbo-live-item-mapping-button').click();
-    const mappingDialog = page.getByRole('dialog', { name: 'Add Live QuickBooks Item Mapping' });
+    const mappingDialog = page.getByRole('dialog', { name: 'Add live QuickBooks item mapping' });
     await mappingDialog.locator('#qbo-live-service-mappings-alga-select').click();
     await page.getByRole('option', { name: service.name, exact: true }).click();
     await mappingDialog.locator('#qbo-live-service-mappings-external-select').click();
     await page.getByRole('option', { name: item.Name!, exact: true }).click();
-    await mappingDialog.getByRole('button', { name: 'Save Mapping', exact: true }).click();
+    await mappingDialog.getByRole('button', { name: 'Save mapping', exact: true }).click();
     await expect(mappingDialog).toBeHidden();
     await page.reload();
     await expect(page.locator('[data-automation-id="qbo-live-item-mappings-table"]')).toContainText(service.name);

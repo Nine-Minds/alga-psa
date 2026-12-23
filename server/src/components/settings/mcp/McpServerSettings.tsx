@@ -539,7 +539,7 @@ export default function McpServerSettings() {
     <div id="mcp-server-settings" className="space-y-6">
       <div>
         <h2 className="text-xl font-semibold text-[rgb(var(--color-text-900))]">
-          {t('mcpServer.title', { defaultValue: 'MCP Server' })}
+          {t('mcpServer.title', { defaultValue: 'MCP server' })}
         </h2>
         <p className="text-sm text-[rgb(var(--color-text-600))]">
           {t('mcpServer.description', {
