@@ -179,7 +179,7 @@ describe('ContactEmailAddressesEditor', () => {
 
     await user.click(screen.getByRole('button', { name: /add email/i }));
     const additionalRow = screen.getByTestId('contact-email-editor-additional-row-0');
-    await user.type(within(additionalRow).getByLabelText('Email Address'), 'billing@example.com');
+    await user.type(within(additionalRow).getByLabelText('Email address'), 'billing@example.com');
     await user.selectOptions(screen.getByLabelText('contact-email-editor-additional-type-0'), 'billing');
 
     await waitFor(() => {
@@ -211,7 +211,7 @@ describe('ContactEmailAddressesEditor', () => {
     expect(screen.queryByText('Additional email 1: Enter a valid email address.')).not.toBeInTheDocument();
 
     const additionalRow = screen.getByTestId('contact-email-editor-additional-row-0');
-    const additionalEmailInput = within(additionalRow).getByLabelText('Email Address');
+    const additionalEmailInput = within(additionalRow).getByLabelText('Email address');
     await user.click(additionalEmailInput);
     fireEvent.blur(additionalEmailInput);
 
@@ -365,12 +365,12 @@ describe('ContactEmailAddressesEditor', () => {
 
     const additionalRow = screen.getByTestId('contact-email-editor-additional-row-0');
     expect(within(additionalRow).getByText('billing@example.com')).toBeInTheDocument();
-    expect(within(additionalRow).queryByLabelText('Email Address')).not.toBeInTheDocument();
+    expect(within(additionalRow).queryByLabelText('Email address')).not.toBeInTheDocument();
 
     await user.click(within(additionalRow).getByRole('button', { name: /edit/i }));
 
     await waitFor(() => {
-      expect(within(additionalRow).getByLabelText('Email Address')).toBeInTheDocument();
+      expect(within(additionalRow).getByLabelText('Email address')).toBeInTheDocument();
     });
   });
 });

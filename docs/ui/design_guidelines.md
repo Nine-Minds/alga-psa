@@ -101,8 +101,8 @@ its own. The arrow icon belongs to the control; callers never add one or type "�
 
 The full label, "Back to \<destination\>", is the button's accessible name and its
 tooltip, on hover and on keyboard focus. It is never visible text on the page. Each
-destination is one full string under `common:backTo.*`: "Back to Tickets", "Back to
-Contracts". Never interpolate "Back to {{name}}": Polish and German decline the noun.
+destination is one full string under `common:backTo.*`: "Back to tickets", "Back to
+contracts". Never interpolate "Back to {{name}}": Polish and German decline the noun.
 
 Use `BackNav` from `@alga-psa/ui/components/BackNav`. It is a 32 px square button in
 the `soft` variant (tinted fill, neutral arrow) on every screen.
@@ -132,7 +132,7 @@ message.
 
 | Prop | Meaning |
 |---|---|
-| `backTo` | The destination, a key of `common:backTo`. The tooltip and accessible name are the destination page's own title with only the first word capitalised: "Back to Quote templates". |
+| `backTo` | The destination, a key of `common:backTo`. The label names the destination page in lower case, except for names and acronyms: "Back to quote templates", "Back to SLA policies". |
 | `href` | Goes to this address. Asks first when the screen has unsaved changes. |
 | `onBack` | Runs a callback, for a panel that goes back without changing the page. The callback does its own unsaved-changes check. |
 | `id`, `className` | A stable id, and spacing. The look is not configurable. |
@@ -175,7 +175,7 @@ only `<h1>`, in one size on every screen.
 `ListPageHeading` is a `PageHeader` with the spacing of the ticket list.
 
 **Save actions.** "Save" when creating an entry, "Save changes" when editing one,
-"Saving…" (the single ellipsis character) while pending. Sentence case. Cancel
+"Saving…" (the single ellipsis character) while pending. Cancel
 sits to the left of the primary button.
 
 Use `FormActions` from `@alga-psa/ui/components/FormActions`. It holds the Cancel
@@ -215,18 +215,25 @@ takes the labels from `common:actions.*`.
   primary action) keeps its own buttons and uses `common:actions.*` for the labels.
 
 **Breadcrumbs.** The last crumb is the page you are on, as bold text. On a record
-page it is the record: Home > Tickets > All Tickets > **#TIC001047**. Every crumb
+page it is the record: Home > Tickets > All tickets > **#TIC001047**. Every crumb
 before it is a link, with two exceptions that stay plain text:
 
 - A crumb never links to the page a later crumb names, or to the open page. "Tickets"
-  and "All Tickets" open the same list, so only "All Tickets" is a link (changed on
+  and "All tickets" open the same list, so only "All tickets" is a link (changed on
   2026-12-22, after the operator's review).
 - A crumb never links to a page the install does not have (License on hosted AlgaPSA).
 
 A nav group with no page of its own links to its first page that the user's product
 and edition include.
 
-The top bar builds the trail from the menu. A page adds only its own name:
+The top bar builds the trail from the menu and the page's full address, `?tab=` included.
+Every billing, inventory, extensions and settings page starts with its area: Home >
+Settings > **Users**, Home > Billing > **Invoicing**. A section title in the sidebar
+("QUOTES") has no page and is not a crumb. A new menu entry needs no breadcrumb code:
+`Header.breadcrumb.test.ts` walks every entry and fails when one has no full trail. A page
+that no menu entry names shows its own heading.
+
+A page adds only its own name:
 
 - **A page with `PageHeader` needs no change.** A text title is handed to the top bar.
   It is used only below the pages the menu names, so a list page does not repeat itself.
@@ -235,10 +242,19 @@ The top bar builds the trail from the menu. A page adds only its own name:
   (`?article=…`).
 - **A record page with its own header** calls `useRecordCrumb(label)`
   (`@alga-psa/ui/components/RecordCrumb`).
+- **A record that opens on another list's address** also names its own list, as a menu
+  link: `useRecordCrumb(label, { under })`, or `crumbUnder` on `PageHeader`. A quote
+  template opens on the Quotes address and passes the Quote Templates link.
+- **A billing or settings page with tabs** calls `useTabCrumb(label)` with the open tab's
+  label: Home > Settings > Security > **Sessions**. Do this only for a tab kept in the
+  address, so that a reload or a shared link opens the same tab. The first tab is named
+  too. A page that returns early while it loads renders `<TabCrumb label={…} />` instead.
 
-Use the record's number or short name, and pass nothing while it loads. The name
-follows the record and clears when the page is left. Inside a `Drawer` or `Dialog`
-both do nothing, so a quick view never changes the trail of the page under it.
+Use the record's number or short name, and pass nothing while it loads. A new, unsaved
+record is named by what it is, in sentence case: "New quote". An open record is always
+the last crumb, so its tabs are not named. The name follows the record and clears when
+the page is left. Inside a `Drawer` or `Dialog` none of these do anything, so a quick
+view never changes the trail of the page under it.
 
 Render a trail with `Breadcrumbs` (`@alga-psa/ui/components/Breadcrumbs`). Its `items`
 list the crumbs in order, and `iconOnly` shows a crumb's `icon` alone with its label
@@ -248,7 +264,7 @@ only the last crumb is left. The full text of a cut crumb shows on hover.
 
 ### How the rules are enforced
 
-Two ratchets run in the required check "Run ext-v2 guard and ESLint". Each holds
+Three ratchets run in the required check "Run ext-v2 guard and ESLint". Each holds
 today's count as a ceiling that may fall but never rise. The same check runs the
 ratchets' own tests.
 
@@ -258,13 +274,15 @@ ratchets' own tests.
 | `custom-rules/ui-page-heading` | `<h1>` | `PageHeader` | same file |
 | `custom-rules/ui-raw-button` | `<button>` | `Button` | same file |
 | `tools/i18n/check-chrome-labels.cjs` | English values outside `common.json` that read "Save", "Save changes", "Saving…" or "Cancel", start with the word "Back", or contain "←" (any letter case) | `common:actions.*` | per namespace, `tools/i18n/chrome-labels-baseline.json` |
+| `tools/i18n/sentence-case.cjs --check` | Title case in supported languages except German, and code fallbacks that differ from their English labels | See [Capitalisation](#capitalisation) | per language and namespace, `tools/i18n/sentence-case-baseline.json` |
 
 A file or namespace that is not in its baseline has a ceiling of zero. The lint
 rules skip `packages/ui`, `packages/ui-kit`, tests and stories.
 
 - **You removed one.** The check asks for a lower ceiling. Run
-  `npm run lint:ui-chrome:baseline` or
-  `node tools/i18n/check-chrome-labels.cjs --write-baseline` and commit the result.
+  `npm run lint:ui-chrome:baseline`,
+  `node tools/i18n/check-chrome-labels.cjs --write-baseline` or
+  `node tools/i18n/sentence-case.cjs --write-baseline` and commit the result.
 - **You moved or renamed a listed file.** Run
   `npm run lint:ui-chrome:baseline -- --allow-raise` in the same change.
 - **You have a justified exception**, such as a sign-in page that needs its own
@@ -272,10 +290,59 @@ rules skip `packages/ui`, `packages/ui-kit`, tests and stories.
   request, where the reviewer sees it. Comments that switch these rules off are
   rejected by `npm run lint:ui-chrome:check`.
 
+## Capitalisation
+
+Use sentence case throughout the UI. In English, capitalise the first word and use
+lower case for the rest, as in "Create ticket", "Print page" and "Save changes".
+
+The rule covers every kind of text: buttons, menu items, links, tabs, page and dialog
+titles, column headers, field labels, badges, built-in statuses, empty states. The
+names of the app's own areas follow it too, as a page title, a tab or a menu entry:
+"Service requests", "User activities", "Time entry".
+
+These keep their capitals:
+
+| What | Example |
+|---|---|
+| Product, company and plan names | "Connect Microsoft Teams", "Sync with QuickBooks", "Upgrade to Pro" |
+| Acronyms | "SLA policy", "Import CSV", "API keys" |
+| Keyboard keys | "Type a tag and press Enter" |
+| Other proper nouns: weekdays, months, languages, Kanban, Markdown, ITIL | "Every second Monday", "Kanban board" |
+| Names a tenant typed in: boards, statuses, categories, locations | A board named "Service Desk" stays "Service Desk" |
+| A screen, button or status that a sentence mentions by name: its first word only | "Go to Settings → Time entry", "press Save", "back to Changes requested" |
+
+A new sentence, a separator (`→`, `·`, `—`, ` - `, `+`) and an opening quote start
+again with a capital: `Create + View ticket`, `Click "Add status" to start`.
+
+Follow each language’s spelling rules. Keep product names, acronyms, keys and
+tenant-entered names intact in every language. For example, use "Guardar cambios"
+in Spanish. Use lower case for months, weekdays and language names within labels
+in Spanish, French, Italian, Portuguese, Swedish and Polish. Dutch uses lower case
+for months and weekdays but capitalises language names, as in "Systeemstandaard
+(Engels)". Afrikaans and German capitalise all three. In Afrikaans the first
+word after an initial ’n takes a capital. German also capitalises nouns and
+nominalised verbs, as in "Neues Ticket" and "Ohne Speichern verlassen". Other
+verbs take lower case within the label, as in "Änderungen speichern".
+
+`tools/i18n/sentence-case.cjs --check` checks each language except German, which
+needs human review. Shared names and language-specific exceptions live in
+`tools/i18n/sentence-case-names.json`. A fallback in code is a character-for-character
+copy of the English label in `server/public/locales/en`.
+`tools/i18n/sentence-case.cjs --check` enforces this rule, and
+`--write-defaults` copies labels into code without changing locale files.
+
+```sh
+node tools/i18n/sentence-case.cjs --write-defaults msp/settings  # copy current English labels
+node tools/i18n/sentence-case.cjs --report es msp/settings  # Spanish preview
+node tools/i18n/sentence-case.cjs --write msp/settings    # change it, then read the review list
+npm run generate:pseudo-locales
+node tools/i18n/sentence-case.cjs --write-baseline
+```
+
 ## Voice and microcopy
 
 - Sentence case everywhere: "Customer feedback", "Team and watchers",
-  "Time logged" — not Title Case.
+  "Time logged". See [Capitalisation](#capitalisation).
 - Empty states are short human sentences with a next step: "Nothing scheduled"
   + "Schedule a visit"; "No documents yet" + "Add a document"; "Nothing yet.
   The ticket was opened {date}."

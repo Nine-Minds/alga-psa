@@ -1224,7 +1224,7 @@
         "status": "Estado",
         "date": "Fecha"
       },
-      "draftQuote": "Cotización en borrador {{count}}",
+      "draftQuote": "Cotización en borrador {{quoteId}}",
       "empty": "No se encontraron cotizaciones",
       "errors": {
         "loadFailed": "No se pudieron cargar las cotizaciones"

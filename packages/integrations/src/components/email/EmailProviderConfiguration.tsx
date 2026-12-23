@@ -443,7 +443,7 @@ function EmailProviderConfigurationContent({
         <div className="space-y-4">
           <div>
             <h2 className="text-xl font-semibold">{t('configuration.editDrawer.title', {
-              defaultValue: 'Edit Email Provider',
+              defaultValue: 'Edit email provider',
             })}</h2>
             <p className="text-sm text-muted-foreground">{t('configuration.editDrawer.description', {
               defaultValue: 'Update configuration for {{providerName}}',
@@ -510,7 +510,7 @@ function EmailProviderConfigurationContent({
         <div className="flex items-center justify-between">
           <div>
             <h2 className="text-2xl font-bold tracking-tight">{t('configuration.header.title', {
-              defaultValue: 'Email Provider Configuration',
+              defaultValue: 'Email provider configuration',
             })}</h2>
             <p className="text-muted-foreground">
               {t('configuration.header.description', {
@@ -532,7 +532,7 @@ function EmailProviderConfigurationContent({
           >
             <Plus className="h-4 w-4 mr-2" />
             {t('configuration.actions.addProvider', {
-              defaultValue: 'Add Email Provider',
+              defaultValue: 'Add email provider',
             })}
           </Button>
         </div>
@@ -564,13 +564,13 @@ function EmailProviderConfigurationContent({
         <Card>
           <CardHeader>
             <CardTitle>{t('configuration.setup.title', {
-              defaultValue: 'Setup Instructions',
+              defaultValue: 'Setup instructions',
             })}</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="space-y-2">
               <h4 className="font-medium mb-2">{t('configuration.setup.microsoft.title', {
-                defaultValue: 'Microsoft 365 Setup',
+                defaultValue: 'Microsoft 365 setup',
               })}</h4>
               <p className="text-sm text-muted-foreground">
                 {t('configuration.setup.microsoft.ownApp', {
@@ -596,7 +596,7 @@ function EmailProviderConfigurationContent({
             </div>
             <div>
               <h4 className="font-medium mb-2">{t('configuration.setup.gmail.title', {
-                defaultValue: 'Gmail Setup',
+                defaultValue: 'Gmail setup',
               })}</h4>
               <p className="text-sm text-muted-foreground">
                 {process.env.NEXT_PUBLIC_EDITION === 'enterprise' ? (
@@ -683,7 +683,7 @@ function EmailProviderConfigurationContent({
             onClick={() => setActiveSection('rules')}
           >
             {t('configuration.nav.inboundRules', {
-              defaultValue: 'Inbound Rules',
+              defaultValue: 'Inbound rules',
             })}
           </Button>
           <Button

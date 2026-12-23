@@ -288,7 +288,7 @@ export default function QboIntegrationSettings({ syncHealthSlot, onboardingSlot 
     try {
       const result = await forceFinalizeQboDisconnect({ reason: reason.trim() });
       if (!result.success) {
-        setError(result.error ?? t('integrations.qbo.settings.errors.disconnect', { defaultValue: 'Failed to finalize the QuickBooks disconnect.' }));
+        setError(result.error ?? t('integrations.qbo.settings.errors.disconnect', { defaultValue: 'Failed to disconnect QuickBooks.' }));
         return;
       }
       setSuccessMessage(t('integrations.qbo.settings.disconnectForceFinalized', { defaultValue: 'The QuickBooks disconnect was force-finalized. Provider cleanup could not be confirmed, so the credentials were removed locally with an audit record.' }));
@@ -380,7 +380,7 @@ export default function QboIntegrationSettings({ syncHealthSlot, onboardingSlot 
           <div className="rounded-lg border bg-muted/20 p-4 text-sm text-muted-foreground">
             <p className="font-medium text-foreground">{t('integrations.qbo.settings.howItWorksTitle', { defaultValue: 'How live QuickBooks works in this release' })}</p>
             <p className="mt-2">
-              {t('integrations.qbo.settings.howItWorksDescription', { defaultValue: 'Connect your QuickBooks company by signing in to Intuit, and AlgaPSA will use it as the default live context for exports and mappings. The Intuit App card below tells you whether your deployment already provides the app that sign-in goes through, or whether you need to register one first.' })}
+              {t('integrations.qbo.settings.howItWorksDescription', { defaultValue: 'Connect your QuickBooks company by signing in to Intuit, and AlgaPSA will use it as the default live context for exports and mappings. The Intuit app card below tells you whether your deployment already provides the app that sign-in goes through, or whether you need to register one first.' })}
             </p>
             <p className="mt-3">
               <a
@@ -399,11 +399,11 @@ export default function QboIntegrationSettings({ syncHealthSlot, onboardingSlot 
           <Alert variant="info" id="qbo-integration-manual-alternative-alert">
             <AlertTitle>{t('integrations.qbo.settings.csvAvailableTitle', { defaultValue: 'QuickBooks CSV remains available' })}</AlertTitle>
             <AlertDescription>
-              {t('integrations.qbo.settings.csvAvailablePrefix', { defaultValue: 'If you prefer a manual workflow, keep using' })}{' '}
+              {t('integrations.qbo.settings.csvAvailablePrefix', { defaultValue: 'Prefer a file-based workflow?' })}{' '}
               <strong>{t('integrations.qbo.settings.quickbooksCsv', { defaultValue: 'QuickBooks CSV' })}</strong>{' '}
               {t('integrations.qbo.settings.csvAvailableMiddle', { defaultValue: 'in this same Accounting section and manage exports from' })}{' '}
               <Link href="/msp/billing?tab=accounting-exports" className="font-medium underline underline-offset-4">
-                {t('integrations.csv.settings.exports.path', { defaultValue: 'Billing → Accounting Exports' })}
+                {t('integrations.csv.settings.exports.path', { defaultValue: 'Billing → Accounting exports' })}
               </Link>.
             </AlertDescription>
           </Alert>
@@ -412,7 +412,7 @@ export default function QboIntegrationSettings({ syncHealthSlot, onboardingSlot 
 
       <Card id="qbo-integration-credentials-card">
         <CardHeader>
-          <CardTitle>{t('integrations.qbo.settings.tenantOauthTitle', { defaultValue: 'Intuit App' })}</CardTitle>
+          <CardTitle>{t('integrations.qbo.settings.tenantOauthTitle', { defaultValue: 'Intuit app' })}</CardTitle>
           <CardDescription>
             {t('integrations.qbo.settings.tenantOauthDescription', { defaultValue: 'AlgaPSA reaches QuickBooks through an Intuit app: a developer registration at developer.intuit.com, not a setting inside QuickBooks or AlgaPSA. This card tells you whether one is already provided for you.' })}
           </CardDescription>
@@ -465,9 +465,9 @@ export default function QboIntegrationSettings({ syncHealthSlot, onboardingSlot 
                         </a>{' '}
                         {t('integrations.qbo.settings.registerSteps.createAppSuffix', { defaultValue: 'and create an app for QuickBooks Online and Payments with the Accounting scope. Your QuickBooks login works there.' })}
                       </li>
-                      <li>{t('integrations.qbo.settings.registerSteps.openKeys', { defaultValue: 'Open the app\'s Keys & credentials page. Use the Development keys when the Intuit Environment below says Sandbox, or the Production keys when it says Production.' })}</li>
+                      <li>{t('integrations.qbo.settings.registerSteps.openKeys', { defaultValue: 'Open the app\'s Keys & credentials page. Use the Development keys when the Intuit environment below says Sandbox, or the Production keys when it says Production.' })}</li>
                       <li>{t('integrations.qbo.settings.registerSteps.addRedirect', { defaultValue: 'Add the Redirect URI shown below to the app\'s redirect URI list, exactly as displayed.' })}</li>
-                      <li>{t('integrations.qbo.settings.registerSteps.pasteKeys', { defaultValue: 'Copy the Client ID and Client Secret from that page into the two fields below, then click Save QuickBooks Credentials.' })}</li>
+                      <li>{t('integrations.qbo.settings.registerSteps.pasteKeys', { defaultValue: 'Copy the Client ID and Client Secret from that page into the two fields below, then click Save QuickBooks credentials.' })}</li>
                       <li>{t('integrations.qbo.settings.registerSteps.connect', { defaultValue: 'Click Connect QuickBooks and sign in to the QuickBooks company you want to link.' })}</li>
                     </ol>
                   </AlertDescription>
@@ -479,7 +479,7 @@ export default function QboIntegrationSettings({ syncHealthSlot, onboardingSlot 
                   the same deployment stays on production. */}
               <div className="rounded-lg border bg-muted/20 p-4 space-y-2" id="qbo-environment-section">
                 <Label htmlFor="qbo-environment-select" className="text-sm font-medium text-foreground">
-                  {t('integrations.qbo.settings.environment', { defaultValue: 'Intuit Environment' })}
+                  {t('integrations.qbo.settings.environment', { defaultValue: 'Intuit environment' })}
                 </Label>
                 <p className="text-xs text-muted-foreground">
                   {t('integrations.qbo.settings.environmentHint', { defaultValue: 'Production connects to real QuickBooks companies. Sandbox connects to an Intuit test company, so you can try exports without touching real books.' })}
@@ -544,7 +544,7 @@ export default function QboIntegrationSettings({ syncHealthSlot, onboardingSlot 
                     </div>
 
                     <div>
-                      <p className="text-sm font-medium text-foreground">{t('integrations.qbo.settings.requiredScopes', { defaultValue: 'Required Scopes' })}</p>
+                      <p className="text-sm font-medium text-foreground">{t('integrations.qbo.settings.requiredScopes', { defaultValue: 'Required scopes' })}</p>
                       <div className="mt-2 flex flex-wrap gap-2">
                         {status?.scopes?.map((scope) => (
                           <Badge key={scope} variant="secondary">
@@ -557,7 +557,7 @@ export default function QboIntegrationSettings({ syncHealthSlot, onboardingSlot 
 
                   <div className="grid gap-4 md:grid-cols-2">
                     <div className="space-y-2">
-                      <Label htmlFor="qbo-client-id">{t('integrations.qbo.settings.clientIdLabel', { defaultValue: 'QuickBooks Client ID' })}</Label>
+                      <Label htmlFor="qbo-client-id">{t('integrations.qbo.settings.clientIdLabel', { defaultValue: 'QuickBooks client ID' })}</Label>
                       <Input
                         id="qbo-client-id"
                         value={clientId}
@@ -577,7 +577,7 @@ export default function QboIntegrationSettings({ syncHealthSlot, onboardingSlot 
                     </div>
 
                     <div className="space-y-2">
-                      <Label htmlFor="qbo-client-secret">{t('integrations.qbo.settings.clientSecretLabel', { defaultValue: 'QuickBooks Client Secret' })}</Label>
+                      <Label htmlFor="qbo-client-secret">{t('integrations.qbo.settings.clientSecretLabel', { defaultValue: 'QuickBooks client secret' })}</Label>
                       <Input
                         id="qbo-client-secret"
                         type="password"
@@ -603,19 +603,19 @@ export default function QboIntegrationSettings({ syncHealthSlot, onboardingSlot 
               <div className="flex flex-wrap items-center gap-2">
                 <Badge variant={status?.credentials.ready ? 'default' : 'secondary'}>
                   {credentialSource === 'app'
-                    ? t('integrations.qbo.settings.badges.sharedApp', { defaultValue: 'Shared Intuit App' })
+                    ? t('integrations.qbo.settings.badges.sharedApp', { defaultValue: 'Shared Intuit app' })
                     : status?.credentials.ready
-                      ? t('integrations.qbo.settings.badges.credentialsReady', { defaultValue: 'Credentials Ready' })
-                      : t('integrations.qbo.settings.badges.credentialsRequired', { defaultValue: 'Credentials Required' })}
+                      ? t('integrations.qbo.settings.badges.credentialsReady', { defaultValue: 'Credentials ready' })
+                      : t('integrations.qbo.settings.badges.credentialsRequired', { defaultValue: 'Credentials required' })}
                 </Badge>
                 {defaultConnection ? (
                   <Badge variant={statusBadgeVariant(defaultConnection.status)}>
                     {defaultConnection.status === 'active'
-                      ? t('integrations.qbo.settings.badges.defaultConnected', { defaultValue: 'Company Connected' })
-                      : t('integrations.qbo.settings.badges.connectionExpired', { defaultValue: 'Connection Needs Attention' })}
+                      ? t('integrations.qbo.settings.badges.defaultConnected', { defaultValue: 'Company connected' })
+                      : t('integrations.qbo.settings.badges.connectionExpired', { defaultValue: 'Connection needs attention' })}
                   </Badge>
                 ) : (
-                  <Badge variant="secondary">{t('integrations.qbo.settings.badges.noCompany', { defaultValue: 'No Company Connected' })}</Badge>
+                  <Badge variant="secondary">{t('integrations.qbo.settings.badges.noCompany', { defaultValue: 'No company connected' })}</Badge>
                 )}
               </div>
 
@@ -640,7 +640,7 @@ export default function QboIntegrationSettings({ syncHealthSlot, onboardingSlot 
                   >
                     {saving
                       ? t('common:actions.saving')
-                      : t('integrations.qbo.settings.actions.saveCredentials', { defaultValue: 'Save QuickBooks Credentials' })}
+                      : t('integrations.qbo.settings.actions.saveCredentials', { defaultValue: 'Save QuickBooks credentials' })}
                   </Button>
                 ) : null}
               </div>
@@ -651,11 +651,11 @@ export default function QboIntegrationSettings({ syncHealthSlot, onboardingSlot 
 
       <Card id="qbo-integration-connection-card">
         <CardHeader>
-          <CardTitle>{t('integrations.qbo.settings.connection.title', { defaultValue: 'Live QuickBooks Connection' })}</CardTitle>
+          <CardTitle>{t('integrations.qbo.settings.connection.title', { defaultValue: 'Live QuickBooks connection' })}</CardTitle>
           <CardDescription>
             {credentialSource === 'app'
               ? t('integrations.qbo.settings.connection.descriptionShared', { defaultValue: 'Click Connect QuickBooks, sign in to Intuit, and choose the company to link. Nothing else needs to be configured first. Disconnecting removes the stored QuickBooks access tokens.' })
-              : t('integrations.qbo.settings.connection.description', { defaultValue: 'Connect QuickBooks becomes available once an Intuit app is in place (see the Intuit App card above). Disconnecting removes stored QuickBooks access tokens but keeps this tenant\'s own Intuit app credentials in place.' })}
+              : t('integrations.qbo.settings.connection.description', { defaultValue: 'Connect QuickBooks becomes available once an Intuit app is in place (see the Intuit app card above). Disconnecting removes stored QuickBooks access tokens but keeps this tenant\'s own Intuit app credentials in place.' })}
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -765,7 +765,7 @@ export default function QboIntegrationSettings({ syncHealthSlot, onboardingSlot 
                 disabled={disconnecting || !canManageConnections}
                 onClick={() => void handleRetryDisconnect()}
               >
-                {t('integrations.qbo.settings.actions.retryDisconnect', { defaultValue: 'Retry Disconnect' })}
+                {t('integrations.qbo.settings.actions.retryDisconnect', { defaultValue: 'Retry disconnect' })}
               </Button>
             ) : null}
             {disconnectFailedPermanent ? (
@@ -776,7 +776,7 @@ export default function QboIntegrationSettings({ syncHealthSlot, onboardingSlot 
                 disabled={disconnecting || !canManageConnections}
                 onClick={() => void handleForceFinalize()}
               >
-                {t('integrations.qbo.settings.actions.forceFinalizeDisconnect', { defaultValue: 'Force Finalize' })}
+                {t('integrations.qbo.settings.actions.forceFinalizeDisconnect', { defaultValue: 'Force finalize' })}
               </Button>
             ) : null}
             <Button
@@ -794,7 +794,7 @@ export default function QboIntegrationSettings({ syncHealthSlot, onboardingSlot 
             {caps.exportsExecute && (
               <Button id="qbo-open-accounting-exports" asChild variant="outline">
                 <Link href="/msp/billing?tab=accounting-exports" className="inline-flex items-center gap-2">
-                  {t('integrations.csv.settings.exports.openButton', { defaultValue: 'Open Accounting Exports' })}
+                  {t('integrations.csv.settings.exports.openButton', { defaultValue: 'Open Accounting exports' })}
                   <ExternalLink className="h-4 w-4 opacity-80" />
                 </Link>
               </Button>
@@ -810,7 +810,7 @@ export default function QboIntegrationSettings({ syncHealthSlot, onboardingSlot 
       {defaultConnection ? (
         <Card id="qbo-integration-mapping-card">
           <CardHeader>
-            <CardTitle>{t('integrations.qbo.settings.mapping.title', { defaultValue: 'Live QuickBooks Mapping & Configuration' })}</CardTitle>
+            <CardTitle>{t('integrations.qbo.settings.mapping.title', { defaultValue: 'Live QuickBooks mapping & configuration' })}</CardTitle>
             <CardDescription>
               {t('integrations.qbo.settings.mapping.descriptionPrefix', { defaultValue: 'Configure live QuickBooks mappings for the connected company. These mappings are scoped to' })}{' '}
               <strong>{defaultConnection.displayName || defaultConnection.realmId}</strong>.
@@ -836,7 +836,7 @@ export default function QboIntegrationSettings({ syncHealthSlot, onboardingSlot 
       ) : (
         <Card id="qbo-integration-mapping-placeholder-card">
           <CardHeader>
-            <CardTitle>{t('integrations.qbo.settings.mapping.title', { defaultValue: 'Live QuickBooks Mapping & Configuration' })}</CardTitle>
+            <CardTitle>{t('integrations.qbo.settings.mapping.title', { defaultValue: 'Live QuickBooks mapping & configuration' })}</CardTitle>
             <CardDescription>
               {t('integrations.qbo.settings.mapping.placeholderDescription', { defaultValue: 'Connect a QuickBooks company before configuring live QuickBooks item and tax mappings.' })}
             </CardDescription>

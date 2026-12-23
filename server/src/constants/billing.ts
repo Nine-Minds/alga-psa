@@ -1,7 +1,7 @@
 export const CONTRACT_LINE_TYPE_DISPLAY: Record<string, string> = {
   Fixed: 'Fixed',
   Hourly: 'Hourly',
-  Usage: 'Usage Based'
+  Usage: 'Usage based'
 };
 
 export const CONTRACT_LINE_TYPE_OPTIONS = Object.entries(CONTRACT_LINE_TYPE_DISPLAY).map(([value, label]) => ({

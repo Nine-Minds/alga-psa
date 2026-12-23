@@ -543,7 +543,7 @@ export function SalesOrderDetail({
     <Dialog
       isOpen={soId !== null}
       onClose={onClose}
-      title={so ? t('salesOrders.detailTitle', 'Sales Order {{number}}', { number: so.so_number }) : t('salesOrders.detailTitleFallback', 'Sales Order')}
+      title={so ? t('salesOrders.detailTitle', 'Sales order {{number}}', { number: so.so_number }) : t('salesOrders.detailTitleFallback', 'Sales order')}
       id="sales-order-detail-dialog"
       className="max-w-4xl"
     >

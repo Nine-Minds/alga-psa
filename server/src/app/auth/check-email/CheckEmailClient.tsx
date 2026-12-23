@@ -92,7 +92,7 @@ const CheckEmailClient: React.FC<CheckEmailClientProps> = ({ branding, portalDom
           {/* Title */}
           <h2 className="text-2xl font-bold text-[rgb(var(--color-text-900))] text-center mb-2 flex items-center justify-center gap-2">
             <Mail className="w-6 h-6" />
-            Check Your Email
+            Check your email
           </h2>
           <p className="text-[rgb(var(--color-text-600))] text-center mb-6">
             We've sent you a password reset link
@@ -142,7 +142,7 @@ const CheckEmailClient: React.FC<CheckEmailClientProps> = ({ branding, portalDom
               disabled={isResending}
               className="w-full"
             >
-              {isResending ? 'Sending...' : 'Request Another Link'}
+              {isResending ? 'Sending...' : 'Request another link'}
             </Button>
 
             <Button
@@ -151,7 +151,7 @@ const CheckEmailClient: React.FC<CheckEmailClientProps> = ({ branding, portalDom
               onClick={handleBackToSignIn}
               className="w-full"
             >
-              Back to Sign In
+              Back to Sign in
             </Button>
           </div>
         </div>

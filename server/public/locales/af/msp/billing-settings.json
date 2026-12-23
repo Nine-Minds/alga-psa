@@ -1672,7 +1672,7 @@
         "secretKeyLabel": "Geheime sleutel",
         "secretKeyPlaceholder": "sk_live_... of sk_test_...",
         "secretKeyHelpPrefix": "U kry dit in u",
-        "secretKeyHelpLink": "Stripe Dashboard → API Keys",
+        "secretKeyHelpLink": "Stripe Dashboard → API keys",
         "publishableKeyLabel": "Publiseerbare sleutel",
         "publishableKeyPlaceholder": "pk_live_... of pk_test_...",
         "connecting": "Word gekoppel...",
@@ -2011,9 +2011,9 @@
         "columns": {
           "product": "Produk",
           "offer": "Verskafferaanbod",
-          "wholesale": "Groothandelkoste (Aanbod)",
-          "msrp": "Voorgestelde kleinhandelprys (Slegs verwysing)",
-          "sell": "MSP-verkoopprys (Katalogus)",
+          "wholesale": "Groothandelkoste (aanbod)",
+          "msrp": "Voorgestelde kleinhandelprys (slegs verwysing)",
+          "sell": "MSP-verkoopprys (katalogus)",
           "authority": "Bron van gesag"
         },
         "competingBadge": "Mededingend: {{sources}}",

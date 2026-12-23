@@ -50,11 +50,14 @@ vi.mock('@alga-psa/workflows/actions', () => ({
 vi.mock('../../workflow-graph/WorkflowGraph', () => ({ default: () => <div /> }));
 vi.mock('../WorkflowRunDetailsPanel', () => ({ default: () => <div /> }));
 
+import { usePageCrumb } from '@alga-psa/ui/components/RecordCrumb';
 import RunStudioShell from '../RunStudioShell';
 
+const TopBar = () => <output>{JSON.stringify(usePageCrumb())}</output>;
+
 describe('RunStudioShell navigation', () => {
-  it('shows a Workflows › Runs › run breadcrumb and links back to the workflow', async () => {
-    render(<RunStudioShell runId="run-123456789" />);
+  it('names the run and its list in the top bar and links back to the workflow', async () => {
+    render(<><TopBar /><RunStudioShell runId="run-123456789" /></>);
 
     const back = await waitFor(() => {
       const link = document.getElementById('workflow-run-studio-back-to-workflow');
@@ -65,10 +68,11 @@ describe('RunStudioShell navigation', () => {
     expect(pushMock).toHaveBeenCalledWith('/msp/workflow-editor/wf%2F1');
     expect(back).toHaveAccessibleName('backTo.workflow');
 
-    const breadcrumb = document.getElementById('workflow-run-studio-breadcrumb')!;
-    expect(document.getElementById('workflow-run-studio-breadcrumb-workflows')).toHaveAttribute('href', '/msp/workflow-editor');
-    expect(document.getElementById('workflow-run-studio-breadcrumb-runs')).toHaveAttribute('href', '/msp/workflow-control?section=runs');
-    await waitFor(() => expect(breadcrumb).toHaveTextContent('Ticket triage run'));
-    expect(screen.queryByText(/Control Panel/)).not.toBeInTheDocument();
+    await waitFor(() => expect(JSON.parse(document.querySelector('output')!.textContent!)).toMatchObject({
+      record: 'Ticket triage run',
+      under: '/msp/workflow-control?section=runs',
+    }));
+    // The trail is the top bar's alone; the page draws none of its own.
+    expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
   });
 });

@@ -13,7 +13,7 @@ describe('small ticket component i18n wiring contract', () => {
     const source = read('./TicketEmailNotifications.tsx');
 
     expect(source).toContain("const { t, i18n } = useTranslation('features/tickets');");
-    expect(source).toContain("t('emailNotifications.title', 'Email Notifications')");
+    expect(source).toContain("t('emailNotifications.title', 'Email notifications')");
     expect(source).toContain("t('emailNotifications.time', 'Time')");
     expect(source).toContain("t('emailNotifications.recipient', 'Recipient')");
     expect(source).toContain("t('emailNotifications.subject', 'Subject')");
@@ -29,11 +29,11 @@ describe('small ticket component i18n wiring contract', () => {
     const source = read('../ResponseStateSelect.tsx');
 
     expect(source).toContain("const { t } = useTranslation('features/tickets');");
-    expect(source).toContain("t('responseState.awaitingClient', 'Awaiting Client')");
-    expect(source).toContain("t('responseState.awaitingInternal', 'Awaiting Internal')");
+    expect(source).toContain("t('responseState.awaitingClient', 'Awaiting client')");
+    expect(source).toContain("t('responseState.awaitingInternal', 'Awaiting internal')");
     expect(source).toContain("t('responseState.clear', 'Clear')");
-    expect(source).toContain("t('responseState.setResponseState', 'Set Response State')");
-    expect(source).toContain("t('responseState.label', 'Response State')");
+    expect(source).toContain("t('responseState.setResponseState', 'Set response state')");
+    expect(source).toContain("t('responseState.label', 'Response state')");
     expect(source).toContain("t('responseState.notSet', 'Not set')");
   });
 
@@ -41,8 +41,8 @@ describe('small ticket component i18n wiring contract', () => {
     const source = read('../QuickAddCategory.tsx');
 
     expect(source).toContain("const { t } = useTranslation('features/tickets');");
-    expect(source).toContain("t('settings.categories.addCategory', 'Add Category')");
-    expect(source).toContain("t('settings.categories.categoryName', 'Category Name *')");
+    expect(source).toContain("t('settings.categories.addCategory', 'Add category')");
+    expect(source).toContain("t('settings.categories.categoryName', 'Category name *')");
     expect(source).toContain("t('settings.categories.enterCategoryName', 'Enter category name')");
     expect(source).toContain("t('settings.categories.selectBoard', 'Select a board')");
     expect(source).toContain("t('settings.categories.selectParentCategory', 'Select parent category')");
@@ -79,12 +79,12 @@ describe('small ticket component i18n wiring contract', () => {
     const source = read('../CategoryPicker.tsx');
 
     expect(source).toContain("const { t } = useTranslation('features/tickets');");
-    expect(source).toContain("t('categoryPicker.title', 'Category Picker')");
+    expect(source).toContain("t('categoryPicker.title', 'Category picker')");
     expect(source).toContain("t('categoryPicker.placeholder', 'Select categories...')");
-    expect(source).toContain("t('categoryPicker.noCategory', 'No Category')");
+    expect(source).toContain("t('categoryPicker.noCategory', 'No category')");
     expect(source).toContain("t('categoryPicker.itilBadge', 'ITIL')");
     expect(source).toContain("t('categoryPicker.selectedCount', {");
-    expect(source).toContain("t('categoryPicker.excludingNoCategory', 'excluding No Category')");
+    expect(source).toContain("t('categoryPicker.excludingNoCategory', 'excluding No category')");
     expect(source).toContain("t('categoryPicker.excludingPrefix', {");
     expect(source).toContain("t('categoryPicker.excludingCount', {");
     expect(source).toContain("t('categoryPicker.addNew', 'Add new category')");

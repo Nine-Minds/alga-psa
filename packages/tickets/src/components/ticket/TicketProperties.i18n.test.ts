@@ -27,15 +27,15 @@ describe('ticket properties i18n wiring contract', () => {
     const source = read('./TicketProperties.tsx');
 
     expect(source).toContain("const { t } = useTranslation('features/tickets');");
-    expect(source).toContain("t('properties.timeEntry', 'Time Entry')");
+    expect(source).toContain("t('properties.timeEntry', 'Time entry')");
     expect(source).toContain("t('fields.description', 'Description')");
-    expect(source).toContain("t('properties.contactInfo', 'Contact Info')");
+    expect(source).toContain("t('properties.contactInfo', 'Contact info')");
     expect(source).toContain("t('properties.location', 'Location')");
     expect(source).toContain("t('properties.agentTeam', 'Agent team')");
-    expect(source).toContain("t('properties.primaryAgent', 'Primary Agent')");
-    expect(source).toContain("t('properties.additionalAgents', 'Additional Agents')");
+    expect(source).toContain("t('properties.primaryAgent', 'Primary agent')");
+    expect(source).toContain("t('properties.additionalAgents', 'Additional agents')");
     expect(source).toContain("t('properties.selectAdditionalAgents', 'Select additional agents...')");
-    expect(source).toContain("t('quickAdd.addTeamMembers', 'Add Team Members')");
+    expect(source).toContain("t('quickAdd.addTeamMembers', 'Add team members')");
   });
 
   it('T041: routes the interactive team-assignment confirmation dialog through translations', () => {

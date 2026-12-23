@@ -1,14 +1,14 @@
 {
   "nav": {
     "home": "Home",
-    "userActivities": "User Activities",
+    "userActivities": "User activities",
     "tickets": "Tickets",
-    "serviceRequests": "Service Requests",
-    "serviceRequestsManage": "Manage Requests",
+    "serviceRequests": "Service requests",
+    "serviceRequestsManage": "Manage requests",
     "serviceRequestsSubmit": "Submit on behalf of…",
     "surveys": "Surveys",
     "projects": "Projects",
-    "projectsAll": "All Projects",
+    "projectsAll": "All projects",
     "projectsTemplates": "Templates",
     "clients": "Clients",
     "opportunities": "Opportunities",
@@ -25,10 +25,10 @@
     "contacts": "Contacts",
     "interactions": "Interactions",
     "documents": "Documents",
-    "documentsAll": "All Documents",
-    "knowledgeBase": "Knowledge Base",
+    "documentsAll": "All documents",
+    "knowledgeBase": "Knowledge base",
     "assets": "Assets",
-    "assetsAll": "All Assets",
+    "assetsAll": "All assets",
     "assetsMaintenance": "Maintenance",
     "passwords": "Passwords",
     "inventory": {
@@ -37,30 +37,30 @@
         "overview": "Overview",
         "stock": "Stock",
         "purchasing": "Purchasing",
-        "salesFulfillment": "Sales & Fulfillment",
+        "salesFulfillment": "Sales & fulfillment",
         "analytics": "Analytics"
       }
     },
     "inventoryDashboard": "Dashboard",
     "inventoryStock": "Stock",
-    "inventoryLocations": "Stock Locations",
-    "inventoryUnits": "Stock Units",
+    "inventoryLocations": "Stock locations",
+    "inventoryUnits": "Stock units",
     "inventoryVendors": "Vendors",
-    "inventoryPurchaseOrders": "Purchase Orders",
-    "inventoryVendorBills": "Vendor Bills",
-    "inventorySalesOrders": "Sales Orders",
-    "inventoryDocumentLayouts": "Document Layouts",
+    "inventoryPurchaseOrders": "Purchase orders",
+    "inventoryVendorBills": "Vendor bills",
+    "inventorySalesOrders": "Sales orders",
+    "inventoryDocumentLayouts": "Document layouts",
     "inventoryTransfers": "Transfers",
-    "inventoryCounts": "Cycle Counts",
+    "inventoryCounts": "Cycle counts",
     "inventoryWriteOffs": "Write-offs",
     "inventoryMargin": "Margin",
-    "inventoryGhostUsage": "Ghost Usage",
-    "inventoryValue": "Inventory Value",
+    "inventoryGhostUsage": "Ghost usage",
+    "inventoryValue": "Inventory value",
     "inventoryRma": "RMA",
     "inventoryLoaners": "Loaners",
     "inventoryKits": "Kits",
-    "timeManagement": "Time Management",
-    "timeEntry": "Time Entry",
+    "timeManagement": "Time management",
+    "timeEntry": "Time entry",
     "approvals": "Approvals",
     "billing": {
       "label": "Billing",
@@ -69,53 +69,53 @@
         "invoicing": "Invoicing",
         "quotes": "Quotes",
         "pricing": "Pricing",
-        "trackingReports": "Tracking & Reports"
+        "trackingReports": "Tracking & reports"
       },
-      "contractTemplates": "Contract Templates",
-      "clientContracts": "Client Contracts",
+      "contractTemplates": "Contract templates",
+      "clientContracts": "Client contracts",
       "quotes": "Quotes",
-      "quoteBusinessTemplates": "Quote Templates",
-      "quoteLayouts": "Quote Layouts",
-      "contractLinePresets": "Contract Line Presets",
+      "quoteBusinessTemplates": "Quote templates",
+      "quoteLayouts": "Quote layouts",
+      "contractLinePresets": "Contract line presets",
       "invoicing": "Invoicing",
-      "invoiceLayouts": "Invoice Layouts",
-      "billingCycles": "Billing Cycles",
-      "servicePeriods": "Service Periods",
+      "invoiceLayouts": "Invoice layouts",
+      "billingCycles": "Billing cycles",
+      "servicePeriods": "Service periods",
       "credits": "Credits",
-      "serviceTypes": "Service Types",
-      "serviceCategories": "Service Categories",
+      "serviceTypes": "Service types",
+      "serviceCategories": "Service categories",
       "serviceCatalog": "Services",
       "products": "Products",
       "taxRates": "Tax",
-      "usageTracking": "Usage Tracking",
+      "usageTracking": "Usage tracking",
       "reports": "Reports",
-      "accountingExports": "Accounting Exports",
+      "accountingExports": "Accounting exports",
       "payments": "Payments",
-      "marketplaceIssues": "Issue Queue"
+      "marketplaceIssues": "Issue queue"
     },
     "schedule": "Schedule",
-    "technicianDispatch": "Technician Dispatch",
+    "technicianDispatch": "Technician dispatch",
     "automationHub": "Workflows",
     "workflows": "Workflows",
-    "controlPanel": "Control Panel",
-    "workflowEditor": "Workflow Editor",
+    "controlPanel": "Control panel",
+    "workflowEditor": "Workflow editor",
     "runs": "Runs",
     "events": "Events",
-    "deadLetter": "Dead Letter",
-    "systemMonitor": "System Monitor",
-    "systemMonitoring": "System Monitoring",
-    "jobMonitoring": "Job Monitoring",
+    "deadLetter": "Dead letter",
+    "systemMonitor": "System monitor",
+    "systemMonitoring": "System monitoring",
+    "jobMonitoring": "Job monitoring",
     "jobs": "Jobs",
-    "emailLogs": "Email Logs",
+    "emailLogs": "Email logs",
     "extensions": "Extensions",
-    "ticketsAll": "All Tickets",
-    "ticketsRecurring": "Recurring Tickets",
-    "ticketsTemplates": "Ticket Templates",
+    "ticketsAll": "All tickets",
+    "ticketsRecurring": "Recurring tickets",
+    "ticketsTemplates": "Ticket templates",
     "assetsCustody": "Equipment in custody",
     "assetsLicenses": "Licenses",
     "assetsCheckouts": "Checkouts",
-    "ticketsCannedResponses": "Canned Responses",
-    "ticketsCustomer": "Customer Tickets",
+    "ticketsCannedResponses": "Canned responses",
+    "ticketsCustomer": "Customer tickets",
     "profile": "Profile",
     "signOut": "Sign out",
     "coManaged": "Co-managed IT",
@@ -471,32 +471,32 @@
     "boundary": {
       "disabledTitle": "Marketing is not enabled",
       "disabledDescription": "The marketing module is not enabled for this account.",
-      "permissionTitle": "No access to Marketing",
+      "permissionTitle": "No access to marketing",
       "permissionDescription": "You do not have permission to view marketing. Ask an administrator for the marketing read permission.",
       "backToDashboard": "Go to dashboard"
     }
   },
   "sidebar": {
-    "backToMain": "Back to Main",
+    "backToMain": "Back to main",
     "searchPlaceholder": "Search",
     "settings": "Settings",
     "support": "Support",
     "goToDashboard": "Go to dashboard",
-    "logoAlt": "AlgaPSA Logo",
+    "logoAlt": "AlgaPSA logo",
     "expandSidebar": "Expand sidebar",
     "collapseSidebar": "Collapse sidebar",
     "collapseSection": "Collapse {{section}}",
     "expandSection": "Expand {{section}}",
-    "appLogoAlt": "{{appName}} Logo",
+    "appLogoAlt": "{{appName}} logo",
     "poweredBy": "Powered by"
   },
   "settings": {
     "sections": {
-      "organizationAccess": "Organization & Access",
-      "workManagement": "Work Management",
-      "timeBilling": "Time & Billing",
+      "organizationAccess": "Organization & access",
+      "workManagement": "Work management",
+      "timeBilling": "Time & billing",
       "communication": "Communication",
-      "dataIntegration": "Data & Integration",
+      "dataIntegration": "Data & integration",
       "experimental": "Experimental"
     },
     "tabs": {
@@ -505,7 +505,7 @@
       "teams": "Teams",
       "language": "Language",
       "appearance": "Appearance",
-      "clientPortal": "Client Portal",
+      "clientPortal": "Client portal",
       "license": "License",
       "ticketing": "Ticketing",
       "sla": "SLA",
@@ -514,21 +514,21 @@
       "interactions": "Interactions",
       "opportunities": "Opportunities",
       "notifications": "Notifications",
-      "timeEntry": "Time Entry",
+      "timeEntry": "Time entry",
       "billing": "Billing",
       "secrets": "Secrets",
-      "importExport": "Import/Export",
+      "importExport": "Import/export",
       "email": "Email",
       "integrations": "Integrations",
       "extensions": "Extensions",
-      "experimentalFeatures": "Experimental Features",
+      "experimentalFeatures": "Experimental features",
       "profile": "Profile",
       "security": "Security",
       "tags": "Tags"
     }
   },
   "dashboard": {
-    "onboardingWizard": "Onboarding Wizard"
+    "onboardingWizard": "Onboarding wizard"
   },
   "header": {
     "userFallback": "User",
@@ -539,11 +539,11 @@
     "quickAsk": {
       "ariaLabel": "Ask AI about this workflow",
       "title": "Ask AI",
-      "shortcutHint": "Open Quick Ask for workflow guidance"
+      "shortcutHint": "Open Quick ask for workflow guidance"
     },
     "quickCreate": {
       "ariaLabel": "Open quick create",
-      "title": "Quick Create",
+      "title": "Quick create",
       "heading": "Create",
       "options": {
         "opportunity": {
@@ -588,7 +588,7 @@
       "ariaLabel": "Resources and help",
       "title": "Resources",
       "documentation": "Documentation",
-      "support": "Contact Support",
+      "support": "Contact support",
       "submitTicket": "Submit a ticket to Nine Minds"
     },
     "supportDialog": {
@@ -621,12 +621,12 @@
     },
     "jobs": {
       "ariaLabel": "View background job activity",
-      "title": "Background Jobs",
+      "title": "Background jobs",
       "description": "Track imports, automation runs, and scheduled work.",
       "active": "Active jobs",
       "queued": "Queued jobs",
       "failedLast24h": "Failed last 24h",
-      "openJobCenter": "Open Job Center"
+      "openJobCenter": "Open job center"
     },
     "breadcrumb": {
       "dashboard": "Dashboard",
@@ -677,14 +677,14 @@
     "trial": {
       "dayLeft": "1 day left",
       "daysLeft": "{{count}} days left",
-      "stripeTrial": "{{tier}} Trial: {{daysLabel}}"
+      "stripeTrial": "{{tier}} trial: {{daysLabel}}"
     },
     "paymentFailed": {
       "message": "Payment failed — Update payment method",
       "portalError": "Failed to open billing portal"
     },
     "platformNotification": {
-      "learnMore": "Learn More",
+      "learnMore": "Learn more",
       "dismiss": "Dismiss notification"
     },
     "integrationHealth": {
@@ -727,10 +727,10 @@
       "loadServiceTypes": "Failed to load service types"
     },
     "dialogTitles": {
-      "contact": "Add New Contact",
-      "opportunity": "New Opportunity",
-      "project": "Add New Project",
-      "service": "Add New Service"
+      "contact": "Add new contact",
+      "opportunity": "New opportunity",
+      "project": "Add new project",
+      "service": "Add new service"
     }
   },
   "rightSidebar": {
@@ -847,17 +847,17 @@
   },
   "chatContext": {
     "screens": {
-      "portal": "MSP Portal",
+      "portal": "MSP portal",
       "dashboard": "Dashboard",
-      "ticketDetails": "Ticket Details",
+      "ticketDetails": "Ticket details",
       "tickets": "Tickets",
-      "projectDetails": "Project Details",
+      "projectDetails": "Project details",
       "projects": "Projects",
-      "clientDetails": "Client Details",
+      "clientDetails": "Client details",
       "clients": "Clients",
-      "contactDetails": "Contact Details",
+      "contactDetails": "Contact details",
       "contacts": "Contacts",
-      "assetDetails": "Asset Details",
+      "assetDetails": "Asset details",
       "assets": "Assets",
       "billing": "Billing",
       "settings": "Settings",
@@ -867,8 +867,8 @@
   },
   "chat": {
     "page": {
-      "title": "Pro Feature",
-      "description": "AI Chat features require Pro. Please upgrade to access this feature."
+      "title": "Pro feature",
+      "description": "AI chat features require Pro. Please upgrade to access this feature."
     },
     "messages": {
       "proRequired": "Message features require Pro."
@@ -891,12 +891,12 @@
         "Note": "Note",
         "General": "General",
         "Chat": "Chat",
-        "OnlineMeeting": "Online Meeting",
-        "MarketingPostPublished": "Marketing: Post Published",
-        "MarketingEmailSent": "Marketing: Email Sent",
-        "MarketingEmailOpened": "Marketing: Email Opened",
-        "MarketingEmailClicked": "Marketing: Email Clicked",
-        "MarketingFormSubmitted": "Marketing: Form Submitted"
+        "OnlineMeeting": "Online meeting",
+        "MarketingPostPublished": "Marketing: Post published",
+        "MarketingEmailSent": "Marketing: Email sent",
+        "MarketingEmailOpened": "Marketing: Email opened",
+        "MarketingEmailClicked": "Marketing: Email clicked",
+        "MarketingFormSubmitted": "Marketing: Form submitted"
       },
       "title": "Incoming call",
       "unknownCaller": "Unknown caller",

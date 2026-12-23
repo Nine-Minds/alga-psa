@@ -13,14 +13,14 @@ describe('ticket export dialog i18n wiring contract', () => {
     const source = read('./TicketExportDialog.tsx');
 
     expect(source).toContain("const { t } = useTranslation('features/tickets');");
-    expect(source).toContain("t('export.title', 'Export Tickets')");
+    expect(source).toContain("t('export.title', 'Export tickets')");
     expect(source).toContain("t('export.selectedTicketsSummary', 'Exporting {{count}} selected ticket'");
     expect(source).toContain("t('export.appliedFiltersSummary', '(of {{count}} ticket matching applied filters)'");
     expect(source).toContain("t('export.fieldsTitle', 'Fields to export')");
     expect(source).toContain("t('export.selectAll', 'Select all')");
     expect(source).toContain("t('export.deselectAll', 'Deselect all')");
     expect(source).toContain("t('export.selectedCount', '{{selected}} of {{total}} fields selected'");
-    expect(source).toContain("t('export.confirm', 'Export {{count}} Ticket', { count: exportCount })");
+    expect(source).toContain("t('export.confirm', 'Export {{count}} ticket', { count: exportCount })");
     expect(source).toContain("labelKey: 'fields.ticketNumber'");
     expect(source).toContain("labelKey: 'properties.contact'");
     expect(source).toContain("labelKey: 'settings.display.columns.tags'");
@@ -32,7 +32,7 @@ describe('ticket export dialog i18n wiring contract', () => {
     expect(source).toContain("t('export.failed', 'Failed to export tickets')");
     expect(source).toContain("handleError(err, t('export.failed', 'Failed to export tickets'))");
     expect(source).toContain("t('export.exporting', 'Exporting tickets...')");
-    expect(source).toContain("t('export.completeTitle', 'Export Complete')");
+    expect(source).toContain("t('export.completeTitle', 'Export complete')");
     expect(source).toContain("t('export.completeMessage', 'Successfully exported {{count}} ticket to CSV.'");
     expect(source).toContain("t('export.done', 'Done')");
     expect(source).toContain("t('actions.cancel', 'Cancel')");

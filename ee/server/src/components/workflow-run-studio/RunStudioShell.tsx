@@ -1,8 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import Link from 'next/link';
-import { ChevronRight, RefreshCw } from 'lucide-react';
+import { RefreshCw } from 'lucide-react';
 import BackNav from '@alga-psa/ui/components/BackNav';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Card } from '@alga-psa/ui/components/Card';
@@ -196,30 +195,7 @@ const RunStudioShell: React.FC<RunStudioShellProps> = ({ runId }) => {
   return (
     <div className="flex h-screen min-h-0 flex-col overflow-hidden bg-[rgb(var(--color-background))] p-6">
       <div className="mb-4">
-        <nav
-          id="workflow-run-studio-breadcrumb"
-          aria-label={t('runStudio.navigation.breadcrumbLabel', { defaultValue: 'Run location' })}
-        >
-          <ol className="flex flex-wrap items-center gap-1 text-sm text-[rgb(var(--color-text-500))]">
-            <li>
-              <Link id="workflow-run-studio-breadcrumb-workflows" className="text-primary-600 hover:text-primary-700" href="/msp/workflow-editor">
-                {t('runStudio.navigation.workflows', { defaultValue: 'Workflows' })}
-              </Link>
-            </li>
-            <li aria-hidden="true"><ChevronRight className="h-3.5 w-3.5" /></li>
-            <li>
-              <Link id="workflow-run-studio-breadcrumb-runs" className="text-primary-600 hover:text-primary-700" href="/msp/workflow-control?section=runs">
-                {t('runStudio.navigation.runs', { defaultValue: 'Runs' })}
-              </Link>
-            </li>
-            <li aria-hidden="true"><ChevronRight className="h-3.5 w-3.5" /></li>
-            <li aria-current="page" className="min-w-0 truncate text-[rgb(var(--color-text-700))]">
-              {runName}
-            </li>
-          </ol>
-        </nav>
         <PageHeader
-          className="mt-2"
           back={run?.workflow_id ? (
             <BackNav
               id="workflow-run-studio-back-to-workflow"
@@ -229,6 +205,7 @@ const RunStudioShell: React.FC<RunStudioShellProps> = ({ runId }) => {
           ) : null}
           title={t('runStudio.title', { defaultValue: 'Workflow Run Studio' })}
           crumb={runName}
+          crumbUnder="/msp/workflow-control?section=runs"
           badges={
             <Badge className={statusBadgeClasses[runStatus] ?? 'bg-gray-100 text-gray-600'}>
               {run?.status ? formatWorkflowRunStatus(run.status) : t('runStudio.status.loading', { defaultValue: 'Loading' })}

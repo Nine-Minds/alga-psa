@@ -784,7 +784,7 @@ export function QuickAddAsset({ clientId, onAssetAdded, onClose, defaultOpen = f
       <Dialog
         isOpen={open}
         onClose={handleClose}
-        title={t('quickAddAsset.title', { defaultValue: 'Add New Asset' })}
+        title={t('quickAddAsset.title', { defaultValue: 'Quick Add Asset' })}
         className="max-w-[480px]"
         id="quick-add-asset"
         footer={quickAddAssetFooter}
@@ -965,7 +965,7 @@ export function QuickAddAsset({ clientId, onAssetAdded, onClose, defaultOpen = f
 
             <div {...withDataAutomationId({ id: 'asset-tag-container' })}>
               <div className="mb-2 flex items-center justify-between gap-3">
-                <label className="block text-sm font-medium text-gray-700">{t('quickAddAsset.fields.assetTagRequired', { defaultValue: 'Asset Tag' })}</label>
+                <label className="block text-sm font-medium text-gray-700">{t('quickAddAsset.fields.assetTagRequired', { defaultValue: 'Asset Tag *' })}</label>
                 <label className="flex items-center gap-2 text-xs text-[rgb(var(--color-text-600))]">
                   <input id="quick-add-asset-auto-tag" type="checkbox" checked={automaticTag} onChange={(event) => setAutomaticTag(event.target.checked)} />
                   {t('quickAddAsset.fields.autoAssetTag', { defaultValue: 'Assign automatically' })}
@@ -978,7 +978,7 @@ export function QuickAddAsset({ clientId, onAssetAdded, onClose, defaultOpen = f
                 {...withDataAutomationId({ id: 'asset-tag-input' })}
                 value={formData.asset_tag}
                 onChange={(e) => { setFormData(prev => ({ ...prev, asset_tag: e.target.value })); clearErrorIfSubmitted(); }}
-                placeholder={t('quickAddAsset.placeholders.assetTag', { defaultValue: 'Enter existing or scanned tag' })}
+                placeholder={t('quickAddAsset.placeholders.assetTag', { defaultValue: 'Enter asset tag' })}
                 className={hasAttemptedSubmit && !formData.asset_tag.trim() ? 'border-red-500' : ''}
                 required
               />}

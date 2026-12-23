@@ -609,7 +609,7 @@ const UploadPackageDialog = ({ isOpen, onClose, onCreated }: UploadPackageDialog
             <p className="text-xs text-muted-foreground">
               {limitMegabytes === null
                 ? t('importExport.migration.upload.fileHintNoLimit', { defaultValue: 'AMP (.amp) or CSV/XLSX. Spreadsheets and source exports are converted in the background; nothing is imported until you run the migration.' })
-                : t('importExport.migration.upload.fileHint', { defaultValue: 'AMP (.amp) or CSV/XLSX, up to {{megabytes}} MB per file. Spreadsheets become an AMP package before staging; nothing is imported until you run the migration.', megabytes: limitMegabytes })}
+                : t('importExport.migration.upload.fileHint', { defaultValue: 'AMP (.amp) or CSV/XLSX, up to {{megabytes}} MB per file. Spreadsheets and source exports are converted in the background; nothing is imported until you run the migration.', megabytes: limitMegabytes })}
             </p>
           </div>
           {spreadsheetSelected && (

@@ -431,7 +431,7 @@ export function StockLocationsManager({
   return (
     <div className="p-6 space-y-4" id="stock-locations-page">
       <PageHeader
-        title={t('locations.title', 'Stock Locations')}
+        title={t('locations.title', 'Stock locations')}
         subtitle={!loadFailed && visible.length > 0 && (
           visible.length === 1
             ? t('locations.count', '{{n}} location', { n: visible.length })
@@ -439,7 +439,7 @@ export function StockLocationsManager({
         )}
         actions={
           <Button id="add-stock-location-button" onClick={openCreate}>
-            {t('locations.addLocation', 'Add Location')}
+            {t('locations.addLocation', 'Add location')}
           </Button>
         }
       />
@@ -486,7 +486,7 @@ export function StockLocationsManager({
           description={t('locations.emptyDescription', 'Add a warehouse, van, or office to track where stock lives.')}
           action={
             <Button id="stock-locations-empty-add" onClick={openCreate}>
-              {t('locations.addLocation', 'Add Location')}
+              {t('locations.addLocation', 'Add location')}
             </Button>
           }
         />
@@ -518,7 +518,7 @@ export function StockLocationsManager({
       <Dialog
         isOpen={dialogOpen}
         onClose={() => setDialogOpen(false)}
-        title={editing ? t('locations.editLocation', 'Edit Location') : t('locations.addLocation', 'Add Location')}
+        title={editing ? t('locations.editLocation', 'Edit location') : t('locations.addLocation', 'Add location')}
         id="stock-location-dialog"
       >
         <div className="space-y-4 p-1">

@@ -2,7 +2,7 @@
 
 import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { signOut } from 'next-auth/react';
-import { usePathname, useRouter } from 'next/navigation';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import {
   Activity,
   BookOpen,
@@ -31,7 +31,16 @@ import ContactAvatar from '@alga-psa/ui/components/ContactAvatar';
 import { NotificationBell } from '@alga-psa/notifications/components/NotificationBell';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { isLicensedUserType } from '@alga-psa/types';
-import { menuItems, bottomMenuItems, settingsNavigationSections, MenuItem } from '@/config/menuConfig';
+import {
+  billingNavigationSections,
+  bottomMenuItems,
+  extensionsNavigationSections,
+  inventoryNavigationSections,
+  menuItems,
+  settingsNavigationSections,
+  type MenuItem,
+  type NavigationSection,
+} from '@/config/menuConfig';
 import { filterMenuItemsByEdition } from './SidebarWithFeatureFlags';
 import { CO_MANAGED_BREADCRUMB_ONLY_ITEMS, CO_MANAGED_MENU_GROUP } from '@/config/coManagedMenu';
 import { getCurrentUser } from '@alga-psa/user-composition/actions/userQueryActions';
@@ -196,11 +205,105 @@ export interface BreadcrumbTrailItem {
   href?: string;
 }
 
+/** The tab these pages open when their address names none. Each of their tabs is a menu entry of its own. */
+export const DEFAULT_TAB_BY_PATH: Readonly<Record<string, string>> = {
+  '/msp/billing': 'quotes',
+  '/msp/settings': 'general',
+};
+
+/** The areas whose pages the sidebar lists in a mode of their own, by the area's translation key. */
+const AREA_SECTIONS: Readonly<Record<string, readonly NavigationSection[]>> = {
+  'nav.billing.label': billingNavigationSections,
+  'nav.inventory.label': inventoryNavigationSections,
+  'nav.extensions': extensionsNavigationSections,
+  'sidebar.settings': settingsNavigationSections,
+};
+
+interface TrailNode {
+  item: MenuItem;
+  children: TrailNode[];
+  /** Paths that belong to the item beside its own `href`. */
+  relatedPaths: readonly string[];
+}
+
+const pathOf = (href: string): string => href.split('?')[0];
+
+/** Section titles ("QUOTES") have no page, so a section's items go directly under the area. */
+const toTrailNode = (item: MenuItem, sections: readonly NavigationSection[] = []): TrailNode => ({
+  item,
+  children: [...(item.subItems ?? []), ...sections.flatMap((section) => section.items)].map((child) => toTrailNode(child)),
+  // An area holds every page below its path, also one that no menu entry names.
+  relatedPaths: [...(item.relatedPaths ?? []), ...(sections.length > 0 && item.href ? [pathOf(item.href)] : [])],
+});
+
+const TRAIL_TREE: readonly TrailNode[] = [
+  ...[...menuItems, ...bottomMenuItems].map((item) => toTrailNode(item, AREA_SECTIONS[item.translationKey ?? ''])),
+  // Contributed through the UI slot rather than menuConfig, but still a titled route.
+  ...[...CO_MANAGED_MENU_GROUP.items, ...CO_MANAGED_BREADCRUMB_ONLY_ITEMS].map((item) => toTrailNode(item)),
+];
+
+interface PageAddress {
+  path: string;
+  query: URLSearchParams;
+}
+
+const toAddress = (href: string): PageAddress => {
+  const path = pathOf(href);
+  const query = new URLSearchParams(href.slice(path.length));
+  const defaultTab = DEFAULT_TAB_BY_PATH[path];
+  if (defaultTab && !query.get('tab')) query.set('tab', defaultTab);
+  // BillingDashboard still opens the former consolidated contracts tab, and links to it remain.
+  if (path === '/msp/billing' && query.get('tab') === 'contracts') {
+    query.set('tab', query.get('subtab') === 'templates' ? 'contract-templates' : 'client-contracts');
+  }
+  query.sort();
+  return { path, query };
+};
+
+/** Two addresses that a menu entry cannot tell apart, such as a list and a record open on the list's address. */
+const isSamePage = (left: PageAddress, right: PageAddress): boolean => left.path === right.path
+  && (!DEFAULT_TAB_BY_PATH[left.path] || left.query.get('tab') === right.query.get('tab'));
+
+const isSameAddress = (left: PageAddress, right: PageAddress): boolean =>
+  left.path === right.path && left.query.toString() === right.query.toString();
+
+const isWithin = (path: string, base: string): boolean => path === base || path.startsWith(`${base}/`);
+
+interface TrailMatch {
+  /** The matched entry, last, after its parents. */
+  nodes: TrailNode[];
+  path: string;
+  queryPairs: number;
+  /** False when only a related path matched, so the open page is not the entry's own. */
+  byHref: boolean;
+}
+
+const findTrailMatches = (nodes: readonly TrailNode[], address: PageAddress, parents: TrailNode[] = []): TrailMatch[] =>
+  nodes.flatMap((node) => {
+    const branch = [...parents, node];
+    const matches: TrailMatch[] = [];
+    const { href } = node.item;
+    if (href) {
+      const target = toAddress(href);
+      const pairs = [...target.query];
+      // An entry chosen by its query, or one that opens its parent's page, does not own the pages below its path.
+      const ownsPagesBelow = pairs.length === 0 && href !== parents.at(-1)?.item.href;
+      const matchesPath = ownsPagesBelow ? isWithin(address.path, target.path) : address.path === target.path;
+      if (matchesPath && pairs.every(([key, value]) => address.query.get(key) === value)) {
+        matches.push({ nodes: branch, path: target.path, queryPairs: pairs.length, byHref: true });
+      }
+    }
+    for (const path of node.relatedPaths) {
+      if (isWithin(address.path, path)) matches.push({ nodes: branch, path, queryPairs: 0, byHref: false });
+    }
+    return [...matches, ...findTrailMatches(node.children, address, branch)];
+  });
+
 /**
- * Walks the menu tree for `path` and returns the deepest match preceded by its
- * parent sections, so a collapsed-nav user still reads where they are
- * ("Assets > Equipment in custody" rather than a bare leaf label). The record or
- * page title the open page published (`page`) follows as the current page.
+ * Walks the menu tree for the open address and returns the deepest match preceded by its parent
+ * sections, so a collapsed-nav user still reads where they are ("Assets > Equipment in custody"
+ * rather than a bare leaf label). What the open page published (`page`) follows: its record, or
+ * else its title where the menu does not name the page, and its open tab.
  *
  * `isReachable` says whether the user's product, edition and install include a page,
  * so no crumb links to one they do not have. The open page itself always counts.
@@ -210,61 +313,52 @@ export const getBreadcrumbTrailByPath = (
   t: HeaderTranslator,
   isReachable: (item: MenuItem) => boolean = () => true,
   page: PageCrumb = {},
+  query?: URLSearchParams | string | null,
 ): BreadcrumbTrailItem[] => {
   const label = (item: MenuItem): string =>
     item.translationKey ? t(item.translationKey, { defaultValue: item.name }) : item.name;
-  const fallback = [{ name: page.record || t('header.breadcrumb.dashboard', { defaultValue: 'Dashboard' }) }];
+  const fallback = [{
+    name: page.record || page.title || t('header.breadcrumb.dashboard', { defaultValue: 'Dashboard' }),
+  }];
 
   if (!path) {
     return fallback;
   }
 
-  const allMenuItems = [
-    ...menuItems,
-    ...bottomMenuItems,
-    ...settingsNavigationSections.flatMap((section) => section.items),
-    // Contributed through the UI slot rather than menuConfig, but still a titled route.
-    ...CO_MANAGED_MENU_GROUP.items,
-    ...CO_MANAGED_BREADCRUMB_ONLY_ITEMS,
-  ];
-
-  const segments = path.split('/');
-  const topLevelPath = segments.length > 1 ? '/' + segments[1] : '/';
-
-  type MenuMatch = { item: MenuItem; parents: MenuItem[] };
-
-  const matchingItems = (items: MenuItem[], parents: MenuItem[] = []): MenuMatch[] => items.flatMap((item) => {
-    const matchesPath = item.href === path
-      || (item.href !== undefined && (item.href === topLevelPath || path.startsWith(item.href)))
-      || (item.relatedPaths?.some((relatedPath) => path.startsWith(relatedPath)) ?? false);
-    return [
-      ...(matchesPath ? [{ item, parents }] : []),
-      ...(item.subItems ? matchingItems(item.subItems, [...parents, item]) : []),
-    ];
-  });
-
-  const match = matchingItems(allMenuItems)
-    .sort((left, right) => (right.item.href?.length ?? 0) - (left.item.href?.length ?? 0))[0];
+  const address = toAddress(`${path}?${query ?? ''}`);
+  const listHref = page.record ? page.under : null;
+  const [match] = findTrailMatches(TRAIL_TREE, listHref ? toAddress(listHref) : address).sort((left, right) =>
+    right.path.length - left.path.length
+    || right.nodes.length - left.nodes.length
+    || right.queryPairs - left.queryPairs);
 
   if (!match) {
     return fallback;
   }
 
   // A nav group has no page of its own, so it leads to the first of its pages the user has.
-  const targetOf = (item: MenuItem): string | undefined =>
-    [item, ...(item.subItems ?? [])].find((entry) => entry.href && (entry.href === path || isReachable(entry)))?.href;
-  const crumbs = [...match.parents, match.item].map((item) => ({ name: label(item), target: targetOf(item) }));
+  const targetOf = ({ item, children }: TrailNode): string | undefined =>
+    [item, ...children.map((child) => child.item)]
+      .find((entry) => entry.href && (isSamePage(toAddress(entry.href), address) || isReachable(entry)))?.href;
+  const crumbs = match.nodes.map((node, index) => {
+    const target = targetOf(node);
+    const href = target && listHref && index === match.nodes.length - 1 ? listHref : target;
+    return { name: label(node.item), href, target: href ? toAddress(href) : null };
+  });
 
   // A page with its own menu entry is named already, so only a page below one adds its title.
-  const titleAddsName = match.item.href !== path && page.title !== label(match.item);
+  const titleAddsName = match.path !== address.path && page.title !== crumbs[crumbs.length - 1].name;
   const pageName = page.record || (titleAddsName ? page.title : null);
+  const tab = page.record || !match.byHref ? null : page.tab;
 
-  const trail = crumbs.map(({ name, target }, index): BreadcrumbTrailItem => {
-    const isOpenPage = !pageName && target === path;
-    const isNamedAgain = crumbs.slice(index + 1).some((later) => later.target === target);
-    return { name, href: isOpenPage || isNamedAgain ? undefined : target };
+  const trail = crumbs.map(({ name, href, target }, index): BreadcrumbTrailItem => {
+    if (!target) return { name, href: undefined };
+    // A tab's page is one step back, unless the address is already the page's own.
+    const isOpenPage = !pageName && (tab ? isSameAddress(target, address) : isSamePage(target, address));
+    const isNamedAgain = crumbs.slice(index + 1).some((later) => later.target && isSamePage(later.target, target));
+    return { name, href: isOpenPage || isNamedAgain ? undefined : href };
   });
-  return pageName ? [...trail, { name: pageName }] : trail;
+  return [...trail, ...[pageName, tab].flatMap((name) => (name ? [{ name }] : []))];
 };
 
 export const getMenuItemNameByPath = (
@@ -387,7 +481,7 @@ const QuickCreateMenu: React.FC<{
           >
             <PlusCircle className="h-5 w-5" />
             <span className="hidden lg:inline text-sm font-medium">
-              {t('header.quickCreate.title', { defaultValue: 'Quick Create' })}
+              {t('header.quickCreate.title', { defaultValue: 'Quick create' })}
             </span>
           </Button>
         </DropdownMenuTrigger>
@@ -434,7 +528,7 @@ const RESOURCE_LINKS = [
     href: 'https://www.nineminds.com/support',
     icon: LifeBuoy,
     labelKey: 'header.resources.support',
-    labelDefault: 'Contact Support',
+    labelDefault: 'Contact support',
   },
 ] as const;
 
@@ -556,7 +650,7 @@ const JobActivityIndicator: React.FC<{
       <DropdownMenuContent align="end" className="w-72">
         <div className="px-3 py-2">
           <p className="text-sm font-semibold text-gray-900">
-            {t('header.jobs.title', { defaultValue: 'Background Jobs' })}
+            {t('header.jobs.title', { defaultValue: 'Background jobs' })}
           </p>
           <p className="text-xs text-gray-500">
             {t('header.jobs.description', {
@@ -593,7 +687,7 @@ const JobActivityIndicator: React.FC<{
             router.push('/msp/jobs');
           }}
         >
-          {t('header.jobs.openJobCenter', { defaultValue: 'Open Job Center' })}
+          {t('header.jobs.openJobCenter', { defaultValue: 'Open job center' })}
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
@@ -661,12 +755,13 @@ export default function Header({
   };
 
   const pathname = usePathname();
+  const searchParams = useSearchParams();
   const showWorkflowQuickAsk = aiAssistantAvailable && Boolean(pathname?.startsWith('/msp/workflow-editor'));
   const handleWorkflowQuickAskOpen = () => {
     analytics.capture('ui.workflow_designer.quick_ask.opened', { source: 'header' });
     openQuickAsk();
   };
-  const { record, title } = usePageCrumb();
+  const { record, under, title, tab } = usePageCrumb();
   const { productCode, surfaceKind, edition } = useProduct();
   const breadcrumbItems = useMemo(() => {
     const items: BreadcrumbItem[] = [{
@@ -681,9 +776,9 @@ export default function Header({
       { productCode, surfaceKind },
       [{ items: filterMenuItemsByEdition([item], edition) }],
     ).length > 0;
-    const trail = getBreadcrumbTrailByPath(pathname, t, isReachable, { record, title });
+    const trail = getBreadcrumbTrailByPath(pathname, t, isReachable, { record, under, title, tab }, searchParams);
     return [...items, ...trail.map(({ name, href }) => ({ label: name, href }))];
-  }, [pathname, t, record, title, productCode, surfaceKind, edition, isOnPrem]);
+  }, [pathname, searchParams, t, record, under, title, tab, productCode, surfaceKind, edition, isOnPrem]);
   const tenantBadgeAriaLabel = userData?.tenant
     ? t('header.tenantBadge.ariaLabel', {
         defaultValue: 'Active tenant {{tenant}}',
@@ -708,7 +803,7 @@ export default function Header({
             type="button"
             className="inline-flex items-center gap-2 rounded-md px-2 py-1.5 text-sm font-medium text-[rgb(var(--color-primary-600))] transition-colors hover:bg-[rgb(var(--color-primary-50))] hover:text-[rgb(var(--color-primary-700))] focus:outline-none focus:ring-2 focus:ring-[rgb(var(--color-primary-500))] focus:ring-offset-2"
             aria-label={t('header.quickAsk.ariaLabel', { defaultValue: 'Ask AI about this workflow' })}
-            title={t('header.quickAsk.shortcutHint', { defaultValue: 'Open Quick Ask for workflow guidance' })}
+            title={t('header.quickAsk.shortcutHint', { defaultValue: 'Open Quick ask for workflow guidance' })}
             onClick={handleWorkflowQuickAskOpen}
           >
             <Sparkles className="h-5 w-5" />

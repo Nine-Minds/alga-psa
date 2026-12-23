@@ -174,7 +174,7 @@ describe('purchase-only co-managed overview', () => {
         .mockResolvedValueOnce({ rejected: true, errorCode: 'EMAIL_IN_USE' });
       renderOnMspRoute(<CoManagedSeatTrial clientId="pilot-client" />, '/msp/clients/pilot-client');
       fireEvent.click(await screen.findByRole('button', { name: /cancel/i }));
-      expect(await screen.findByRole('alert')).toHaveTextContent('not eligible for a Seat trial');
+      expect(await screen.findByRole('alert')).toHaveTextContent('not eligible for a seat trial');
       fireEvent.click(screen.getByRole('button', { name: /cancel/i }));
       await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('already belongs to a user account'));
     });

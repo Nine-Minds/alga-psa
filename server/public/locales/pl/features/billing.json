@@ -490,7 +490,7 @@
       "title": "Podstawy",
       "subtitle": "Widoczne dla klienta w dokumencie oferty.",
       "titleField": "Tytuł",
-      "descriptionField": "Opis / Zakres",
+      "descriptionField": "Opis / zakres",
       "descriptionHelp": "Krótki akapit wyświetlany tuż pod tytułem na PDF.",
       "client": "Klient",
       "clientPlaceholder": "Wybierz klienta",

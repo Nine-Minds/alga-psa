@@ -331,7 +331,7 @@ describe('QuickAddContact hybrid email and phone payloads', () => {
 
     await waitFor(() => {
       expect(toastMock).toHaveBeenCalledWith(expect.objectContaining({
-        title: 'Email Already Exists',
+        title: 'Email already exists',
         variant: 'destructive',
       }));
     });

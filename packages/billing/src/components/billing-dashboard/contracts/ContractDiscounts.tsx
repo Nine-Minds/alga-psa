@@ -171,7 +171,7 @@ export function ContractDiscounts({ contractId, clientContractId, isReadOnly = f
             onClick={() => { setEditing(null); setDialogOpen(true); }}
           >
             <Plus className="h-4 w-4 mr-2" />
-            {t('contractDiscounts.actions.add', { defaultValue: 'Add Discount' })}
+            {t('contractDiscounts.actions.add', { defaultValue: 'Add discount' })}
           </Button>
           </div>
         )}
@@ -487,7 +487,7 @@ function ContractDiscountDialog({
               placeholder={t('contractDiscounts.fields.linePlaceholder', { defaultValue: 'Optional: keep this discount line-scoped' })}
             />
             {editing?.attachment_kind === 'contract' && <p className="text-xs text-muted-foreground">
-              {t('contractDiscounts.dialog.contractAttachmentLineScopeLocked', { defaultValue: 'This discount is attached to this client contract. To make it line-scoped, detach it and create a line-scoped attachment.' })}
+              {t('contractDiscounts.dialog.contractAttachmentLineScopeLocked', { defaultValue: 'This discount is attached to this client contract. To make it line-scoped, detach it and create a line-scoped discount.' })}
             </p>}
           </div>}
 
@@ -540,7 +540,7 @@ function ContractDiscountDialog({
           {form.scope === 'line' && (
             <div>
               <Label htmlFor="contract-discount-line">{t('contractDiscounts.fields.line', { defaultValue: 'Contract line' })}</Label>
-              <CustomSelect id="contract-discount-line" value={form.contract_line_id} onValueChange={(value) => update('contract_line_id', value)} options={lines} placeholder={t('contractDiscounts.fields.linePlaceholder', { defaultValue: 'Select a contract line' })} />
+              <CustomSelect id="contract-discount-line" value={form.contract_line_id} onValueChange={(value) => update('contract_line_id', value)} options={lines} placeholder={t('contractDiscounts.fields.linePlaceholder', { defaultValue: 'Optional: keep this discount line-scoped' })} />
             </div>
           )}
 

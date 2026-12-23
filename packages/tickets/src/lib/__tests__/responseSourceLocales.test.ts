@@ -14,10 +14,10 @@ describe('response source locale keys', () => {
     const locale = JSON.parse(fs.readFileSync(clientPortalLocalePath, 'utf8'));
 
     expect(locale?.responseSource?.clientPortal).toBe(
-      'Received via Client Portal'
+      'Received via client portal'
     );
     expect(locale?.responseSource?.inboundEmail).toBe(
-      'Received via Inbound Email'
+      'Received via inbound email'
     );
 
     // Guard existing response-state translations in the same area.

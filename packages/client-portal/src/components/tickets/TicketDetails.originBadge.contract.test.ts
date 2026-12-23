@@ -28,9 +28,9 @@ describe('client portal TicketDetails origin badge contract', () => {
     expect(getTicketOrigin({ ticket_origin: 'client_portal' })).toBe(TICKET_ORIGINS.CLIENT_PORTAL);
     expect(getTicketOrigin({ ticket_origin: 'inbound_email' })).toBe(TICKET_ORIGINS.INBOUND_EMAIL);
 
-    expect(source).toContain("internal: t('origin.internal', 'Created Internally')");
-    expect(source).toContain("clientPortal: t('origin.clientPortal', 'Created via Client Portal')");
-    expect(source).toContain("inboundEmail: t('origin.inboundEmail', 'Created via Inbound Email')");
+    expect(source).toContain("internal: t('origin.internal', 'Created internally')");
+    expect(source).toContain("clientPortal: t('origin.clientPortal', 'Created via client portal')");
+    expect(source).toContain("inboundEmail: t('origin.inboundEmail', 'Created via inbound email')");
   });
 
   it('T071: existing response-state badge behavior remains unchanged in client portal ticket details', () => {

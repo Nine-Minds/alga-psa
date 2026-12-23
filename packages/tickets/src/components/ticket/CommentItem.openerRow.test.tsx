@@ -19,7 +19,7 @@ const strings: Record<string, string> = {
   'conversation.opener.attachments_other': '{{count}} attachments',
   'conversation.opener.show': 'Show original email',
   'conversation.opener.hide': 'Hide original email',
-  'conversation.unknownUser': 'Unknown User',
+  'conversation.unknownUser': 'Unknown user',
 };
 function interpolate(template: string, vars: Record<string, unknown>) {
   return template.replace(/\{\{(\w+)\}\}/g, (_m, k) => String(vars[k]));

@@ -377,7 +377,7 @@ const ContactDetailsEdit: React.FC<ContactDetailsEditProps> = ({
     <ReflectionContainer
       id={id}
       label={t('contactDetailsEdit.title', {
-        defaultValue: 'Edit Contact - {{name}}',
+        defaultValue: 'Edit contact - {{name}}',
         name: contact.full_name
       })}
     >
@@ -390,7 +390,7 @@ const ContactDetailsEdit: React.FC<ContactDetailsEditProps> = ({
         <div className="flex justify-between items-center mb-4">
           <h2 className="text-2xl font-semibold">
             {t('contactDetailsEdit.heading', {
-              defaultValue: 'Edit Contact: {{name}}',
+              defaultValue: 'Edit contact: {{name}}',
               name: contact.full_name
             })}
           </h2>
@@ -399,7 +399,7 @@ const ContactDetailsEdit: React.FC<ContactDetailsEditProps> = ({
           <tbody>
             <TableRow 
               id={`${id}-full-name`}
-              label={t('contactDetailsEdit.fields.fullName', { defaultValue: 'Full Name' })} 
+              label={t('contactDetailsEdit.fields.fullName', { defaultValue: 'Full name' })} 
               value={contact.full_name} 
               onChange={(value) => handleInputChange('full_name', value)} 
             />

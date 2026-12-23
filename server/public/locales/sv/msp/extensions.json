@@ -23,7 +23,7 @@
     },
     "links": {
       "needLogs": "Behöver du tilläggsloggar?",
-      "debugConsole": "Öppna felsökningskonsolen för Service Proxy Demo"
+      "debugConsole": "Öppna felsökningskonsolen för Service proxy demo"
     },
     "loading": {
       "extensions": "Läser in tillägg…",

@@ -159,7 +159,7 @@ describe('Users screen at the license limit', () => {
     expect((byId('first-name') as HTMLInputElement).value).toBe('Ada');
 
     const submit = byId('submit-new-msp-user-btn')!;
-    expect(submit.textContent).toBe('Send Invitation');
+    expect(submit.textContent).toBe('Send invitation');
     fireEvent.click(submit);
     await waitFor(() => expect(actions.invite).toHaveBeenCalled());
     await waitFor(() => expect(byId('new-user-error-add-licenses-btn')).not.toBeNull());

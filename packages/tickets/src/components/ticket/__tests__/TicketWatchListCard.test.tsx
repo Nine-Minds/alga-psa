@@ -179,14 +179,14 @@ function renderWatchListCard(args?: {
   const utils = render(<Wrapper />);
 
   if (!screen.queryByRole('tab', { name: 'Contact' })) {
-    fireEvent.click(screen.getByRole('button', { name: 'Watch List' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Watch list' }));
   }
 
   return utils;
 }
 
 describe('TicketWatchListCard', () => {
-  it('T011: renders Watch List card and existing watchers', () => {
+  it('T011: renders Watch list card and existing watchers', () => {
     renderWatchListCard({
       initialAttributes: {
         watch_list: [
@@ -196,7 +196,7 @@ describe('TicketWatchListCard', () => {
       },
     });
 
-    expect(screen.getByText('Watch List')).toBeInTheDocument();
+    expect(screen.getByText('Watch list')).toBeInTheDocument();
     expect(screen.getByText('active@example.com')).toBeInTheDocument();
     expect(screen.getByText('inactive@example.com')).toBeInTheDocument();
     const checkboxes = screen.getAllByRole('checkbox');
@@ -215,7 +215,7 @@ describe('TicketWatchListCard', () => {
 
     await user.click(screen.getByRole('tab', { name: 'Email' }));
     await user.type(screen.getByPlaceholderText('name@example.com'), 'newwatch@example.com');
-    await user.click(screen.getByRole('button', { name: 'Add Email' }));
+    await user.click(screen.getByRole('button', { name: 'Add email' }));
 
     await waitFor(() => {
       expect(onPersist).toHaveBeenCalledWith([
@@ -236,7 +236,7 @@ describe('TicketWatchListCard', () => {
 
     await user.click(screen.getByRole('tab', { name: 'Email' }));
     await user.type(screen.getByPlaceholderText('name@example.com'), 'not-an-email');
-    await user.click(screen.getByRole('button', { name: 'Add Email' }));
+    await user.click(screen.getByRole('button', { name: 'Add email' }));
 
     expect(screen.getByText('Enter a valid email address.')).toBeInTheDocument();
     expect(onPersist).not.toHaveBeenCalled();
@@ -255,7 +255,7 @@ describe('TicketWatchListCard', () => {
 
     await user.click(screen.getByRole('tab', { name: 'Email' }));
     await user.type(screen.getByPlaceholderText('name@example.com'), 'REACTIVATE@example.com');
-    await user.click(screen.getByRole('button', { name: 'Add Email' }));
+    await user.click(screen.getByRole('button', { name: 'Add email' }));
 
     await waitFor(() => {
       expect(onPersist).toHaveBeenCalledWith([
@@ -335,7 +335,7 @@ describe('TicketWatchListCard', () => {
     await user.click(screen.getByRole('checkbox'));
 
     expect(screen.getByPlaceholderText('name@example.com')).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Add Email' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Add email' })).toBeDisabled();
     expect(screen.getByRole('checkbox')).toBeDisabled();
     expect(screen.getByRole('button', { name: /remove/i })).toBeDisabled();
 
@@ -358,7 +358,7 @@ describe('TicketWatchListCard', () => {
 
     await user.click(screen.getByRole('tab', { name: 'Email' }));
     await user.type(screen.getByPlaceholderText('name@example.com'), 'tech@internal.example');
-    await user.click(screen.getByRole('button', { name: 'Add Email' }));
+    await user.click(screen.getByRole('button', { name: 'Add email' }));
 
     await waitFor(() => {
       expect(onPersist).toHaveBeenCalledWith([
@@ -370,7 +370,7 @@ describe('TicketWatchListCard', () => {
     expect(screen.getByRole('checkbox')).toBeChecked();
   });
 
-  it('T048: Watch List uses one source toggle with client contact as the default quick-add path', () => {
+  it('T048: Watch list uses one source toggle with client contact as the default quick-add path', () => {
     renderWatchListCard({
       initialAttributes: { watch_list: [] },
       internalUsers: [
@@ -388,7 +388,7 @@ describe('TicketWatchListCard', () => {
     expect(screen.getByRole('tab', { name: 'Internal' })).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: 'Email' })).toBeInTheDocument();
     expect(screen.getByLabelText('Select contact')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Add Contact' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Add contact' })).toBeInTheDocument();
     expect(screen.queryByLabelText('Select user')).not.toBeInTheDocument();
     expect(screen.queryByPlaceholderText('name@example.com')).not.toBeInTheDocument();
   });
@@ -426,7 +426,7 @@ describe('TicketWatchListCard', () => {
 
     await user.click(screen.getByRole('tab', { name: 'Internal' }));
     await user.selectOptions(screen.getByLabelText('Select user'), 'user-42');
-    await user.click(screen.getByRole('button', { name: 'Add User' }));
+    await user.click(screen.getByRole('button', { name: 'Add user' }));
 
     await waitFor(() => {
       expect(onPersist).toHaveBeenCalledWith([
@@ -442,7 +442,7 @@ describe('TicketWatchListCard', () => {
     });
   });
 
-  it('T050: Watch List renders client-scoped contact quick-add controls using ticket client contacts by default', () => {
+  it('T050: Watch list renders client-scoped contact quick-add controls using ticket client contacts by default', () => {
     renderWatchListCard({
       initialAttributes: { watch_list: [] },
       clientContacts: [
@@ -594,7 +594,7 @@ describe('TicketWatchListCard', () => {
 
     await user.click(screen.getByRole('tab', { name: 'Internal' }));
     await user.selectOptions(screen.getByLabelText('Select user'), 'user-no-email');
-    await user.click(screen.getByRole('button', { name: 'Add User' }));
+    await user.click(screen.getByRole('button', { name: 'Add user' }));
 
     expect(screen.getByText('Selected user does not have a valid email address.')).toBeInTheDocument();
     expect(onPersist).not.toHaveBeenCalled();
@@ -646,12 +646,12 @@ describe('TicketWatchListCard', () => {
 
     await user.click(screen.getByRole('tab', { name: 'Email' }));
     await user.type(screen.getByPlaceholderText('name@example.com'), 'dup.user@example.com');
-    await user.click(screen.getByRole('button', { name: 'Add Email' }));
+    await user.click(screen.getByRole('button', { name: 'Add email' }));
     await waitFor(() => expect(onPersist).toHaveBeenCalledTimes(1));
 
     await user.click(screen.getByRole('tab', { name: 'Internal' }));
     expect(screen.queryByRole('option', { name: 'Dup User' })).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Add User' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Add user' })).toBeDisabled();
     expect(onPersist).toHaveBeenCalledTimes(1);
     expect(screen.getAllByText('dup.user@example.com')).toHaveLength(1);
   });

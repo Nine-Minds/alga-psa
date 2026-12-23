@@ -1019,9 +1019,9 @@ async function createMicrosoftProfileInternal(
   );
 
   if (!displayName) return { success: false, error: 'Microsoft profile display name is required' };
-  if (!clientId) return { success: false, error: 'Microsoft OAuth Client ID is required' };
-  if (!clientSecret) return { success: false, error: 'Microsoft OAuth Client Secret is required' };
-  if (!tenantIdProvided) return { success: false, error: 'Microsoft Tenant ID is required' };
+  if (!clientId) return { success: false, error: 'Microsoft OAuth client ID is required' };
+  if (!clientSecret) return { success: false, error: 'Microsoft OAuth client secret is required' };
+  if (!tenantIdProvided) return { success: false, error: 'Microsoft tenant ID is required' };
 
   let createdProfileId: string | null = null;
   let createdSecretRef: string | null = null;
@@ -1284,8 +1284,8 @@ async function updateMicrosoftProfileInternal(
       : normalizeMicrosoftProfileCapabilities(input.capabilities, []);
 
     if (!nextDisplayName) return { success: false, error: 'Microsoft profile display name is required' };
-    if (!nextClientId) return { success: false, error: 'Microsoft OAuth Client ID is required' };
-    if (!nextTenantId) return { success: false, error: 'Microsoft Tenant ID is required' };
+    if (!nextClientId) return { success: false, error: 'Microsoft OAuth client ID is required' };
+    if (!nextTenantId) return { success: false, error: 'Microsoft tenant ID is required' };
 
     const allRows = await getTenantMicrosoftProfiles(knex, tenant);
     if (getDuplicateProfileName(allRows, nextDisplayName, existing.profile_id)) {
@@ -1938,10 +1938,10 @@ export const saveMicrosoftIntegrationSettings = withAuth(async (
     if (!(await canManageMicrosoftSettings(user))) return { success: false, error: 'Forbidden' };
 
     const clientId = normalizeMicrosoftClientId(input.clientId ?? '');
-    if (!clientId) return { success: false, error: 'Microsoft OAuth Client ID is required' };
+    if (!clientId) return { success: false, error: 'Microsoft OAuth client ID is required' };
 
     const clientSecret = (input.clientSecret || '').trim();
-    if (!clientSecret) return { success: false, error: 'Microsoft OAuth Client Secret is required' };
+    if (!clientSecret) return { success: false, error: 'Microsoft OAuth client secret is required' };
 
     const tenantId = normalizeTenantId(input.tenantId);
 

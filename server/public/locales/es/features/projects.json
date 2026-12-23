@@ -9,7 +9,7 @@
   "onHold": "En espera",
   "timeline": "Cronograma",
   "milestones": "Hitos",
-  "phasesAndTasks": "Fases y Tareas",
+  "phasesAndTasks": "Fases y tareas",
   "kanbanView": "Kanban",
   "listView": "Lista",
   "ganttView": "Cronograma",
@@ -857,12 +857,12 @@
       "openFailed": "Error al abrir la tarea",
       "task": "Tarea",
       "tasks": "Tareas",
-      "badgeCount_other": "{{count}} Tareas",
-      "badgeCount_one": "{{count}} Tarea",
+      "badgeCount_other": "{{count}} tareas",
+      "badgeCount_one": "{{count}} tarea",
       "billsToProject": "El tiempo se factura como tiempo del proyecto",
       "billsToClient": "El tiempo se factura a nivel de cliente",
-      "badgeCount_few": "{{count}} Tareas",
-      "badgeCount_many": "{{count}} Tareas"
+      "badgeCount_few": "{{count}} tareas",
+      "badgeCount_many": "{{count}} tareas"
     },
     "bulkMoveTask": {
       "title": "Mover tareas",
@@ -1958,7 +1958,7 @@
   },
   "gantt": {
     "title": "Cronograma",
-    "taskColumn": "Fase / Tarea",
+    "taskColumn": "Fase / tarea",
     "zoomLabel": "Escala del cronograma",
     "zoomDay": "Día",
     "zoomWeek": "Semana",

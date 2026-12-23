@@ -195,7 +195,7 @@ function PbxSection({ state, t, busy, canManage, runBusy, error, setError, reloa
           id="yeastar-pbx-client-secret"
           type="password"
           autoComplete="new-password"
-          label={t('integrations.telephony.providers.yeastar.pbx.clientSecret', { defaultValue: 'Client Secret' })}
+          label={t('integrations.telephony.providers.yeastar.pbx.clientSecret', { defaultValue: 'Client secret' })}
           value={clientSecret}
           disabled={!canManage || busy}
           onChange={(event) => setClientSecret(event.target.value)}
@@ -203,7 +203,7 @@ function PbxSection({ state, t, busy, canManage, runBusy, error, setError, reloa
       ) : (
         <div className="flex items-center gap-2">
           <span className="font-medium text-foreground/80">
-            {t('integrations.telephony.providers.yeastar.pbx.clientSecret', { defaultValue: 'Client Secret' })}
+            {t('integrations.telephony.providers.yeastar.pbx.clientSecret', { defaultValue: 'Client secret' })}
           </span>
           <code id="yeastar-pbx-client-secret-masked" className="rounded bg-muted px-2 py-1">••••••••</code>
           <Button

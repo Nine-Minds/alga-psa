@@ -180,7 +180,7 @@ export function VisibilityGroupsSettings() {
       if (isReturnedActionError(group)) {
         toast({
           variant: 'destructive',
-          title: t('clientSettings.visibilityGroups.loadError', 'Unable to load contact group'),
+          title: t('clientSettings.visibilityGroups.loadError', 'Unable to load contact groups'),
           description: getErrorMessage(group),
         });
         return;
@@ -201,7 +201,7 @@ export function VisibilityGroupsSettings() {
       console.error('Failed to load contact group', error);
       toast({
         variant: 'destructive',
-        title: t('clientSettings.visibilityGroups.loadError', 'Unable to load contact group')
+        title: t('clientSettings.visibilityGroups.loadError', 'Unable to load contact groups')
       });
     } finally {
       setIsSaving(false);
@@ -619,7 +619,7 @@ export function VisibilityGroupsSettings() {
         </CardHeader>
         <CardContent className="space-y-2">
           {isLoading ? (
-            <p className="text-sm text-muted-foreground">{t('clientSettings.visibilityGroups.loading', 'Loading assignments...')}</p>
+            <p className="text-sm text-muted-foreground">{t('clientSettings.visibilityGroups.loading', 'Loading groups...')}</p>
           ) : contacts.length === 0 ? (
             <p className="text-sm text-muted-foreground">{t('clientSettings.visibilityGroups.noContacts', 'No contacts available.')}</p>
           ) : (

@@ -87,7 +87,7 @@ const PrepaymentInvoices: React.FC<PrepaymentInvoicesProps> = ({ onGenerateSucce
     <Card>
       <div className="p-6">
         <h2 className="text-lg font-semibold mb-4">
-          {t('prepayment.titles.prepayment', { defaultValue: 'Generate Prepayment Invoice' })}
+          {t('prepayment.titles.prepayment', { defaultValue: 'Generate prepayment invoice' })}
         </h2>
         <p className="mb-4 text-sm text-muted-foreground">
           {t('prepayment.descriptions.prepayment', {
@@ -158,7 +158,7 @@ const PrepaymentInvoices: React.FC<PrepaymentInvoicesProps> = ({ onGenerateSucce
             {isGenerating
               ? t('prepayment.actions.generating', { defaultValue: 'Generating...' })
               : t('prepayment.actions.generatePrepayment', {
-                  defaultValue: 'Generate Prepayment Invoice',
+                  defaultValue: 'Generate prepayment invoice',
                 })}
           </Button>
         </form>

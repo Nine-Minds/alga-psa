@@ -105,7 +105,7 @@ export function AlgaPayPayoutsPanel({
                   <TableRow>
                     <TableHead>{t('payments.payouts.columns.reference', { defaultValue: 'Payout' })}</TableHead>
                     <TableHead>{t('payments.payouts.columns.status', { defaultValue: 'Status' })}</TableHead>
-                    <TableHead>{t('payments.payouts.columns.arrival', { defaultValue: 'Arrival / Paid' })}</TableHead>
+                    <TableHead>{t('payments.payouts.columns.arrival', { defaultValue: 'Arrival / paid' })}</TableHead>
                     <TableHead>{t('payments.payouts.columns.gross', { defaultValue: 'Gross' })}</TableHead>
                     <TableHead>{t('payments.payouts.columns.fees', { defaultValue: 'Fees' })}</TableHead>
                     <TableHead>{t('payments.payouts.columns.net', { defaultValue: 'Net' })}</TableHead>

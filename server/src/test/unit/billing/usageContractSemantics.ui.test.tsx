@@ -293,7 +293,7 @@ describe('usage tracking deep-link prefill', () => {
     );
 
     await waitFor(() => {
-      expect(screen.getAllByText('All Services').length).toBeGreaterThan(0);
+      expect(screen.getAllByText('All services').length).toBeGreaterThan(0);
     });
 
     rerender(

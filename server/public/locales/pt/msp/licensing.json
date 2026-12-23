@@ -65,7 +65,7 @@
       "currentLicenseCount": "Contagem de licenças atuais",
       "newMonthlyCost": "Novo custo mensal",
       "newLicenseCount": "Nova contagem de licenças",
-      "monthlyIncrease": "Aumento Mensal",
+      "monthlyIncrease": "Aumento mensal",
       "paymentMethod": "Método de pagamento",
       "changePaymentMethod": "Mudar",
       "immediateChargeTitle": "Cobrança imediata",
@@ -93,7 +93,7 @@
       "newTotal": "Novo total:"
     },
     "actions": {
-      "creatingCheckout": "Criando Check-out...",
+      "creatingCheckout": "Criando check-out...",
       "addLicenses": "Adicionar {{count}} {{licenseLabel}}"
     },
     "info": {
@@ -144,7 +144,7 @@
       "currentLicenseCount": "Contagem de licenças atuais",
       "newMonthlyCost": "Novo custo mensal",
       "newLicenseCount": "Nova contagem de licenças",
-      "monthlySavings": "Poupança Mensal",
+      "monthlySavings": "Poupança mensal",
       "creditNotice": "As alterações entrarão em vigor no final do período de faturamento atual. Você receberá um crédito proporcional em sua próxima fatura."
     },
     "errors": {
@@ -174,7 +174,7 @@
     "unavailable": "O designer de fluxo de trabalho requer Pro. Atualize para acessar esse recurso."
   },
   "runStudio": {
-    "unavailable": "Workflow Run Studio não está disponível nesta edição. (ID de execução: {{runId}})"
+    "unavailable": "Workflow run studio não está disponível nesta edição. (ID de execução: {{runId}})"
   },
   "aiConsent": {
     "title": "Compartilhamento de dados de IA",
@@ -454,7 +454,7 @@
       "error": {
         "operationConflict": "Esta solicitação já foi enviada com detalhes diferentes. Atualize e comece novamente.",
         "trialClaimUnavailable": "Este teste já está em uso ou foi iniciado para outro cliente. Atualize e tente novamente.",
-        "trialSponsorNotEligible": "Este espaço de trabalho não é elegível para um teste de Seat. Verifique o plano e o estado de faturação da conta.",
+        "trialSponsorNotEligible": "Este espaço de trabalho não é elegível para um teste de seat. Verifique o plano e o estado de faturação da conta.",
         "invalidSeats": "Informe um número inteiro de lugares, no mínimo 1.",
         "invalidInvitation": "Escolha um contato para convidar.",
         "contactNotFound": "Este contato não está mais disponível. Escolha outro contato.",

@@ -379,7 +379,7 @@ describe('ClientDocumentsPage', () => {
     await waitFor(() => expect(getClientDocumentContent).toHaveBeenCalledTimes(2));
     act(() => secondContent.resolve({ document: { document_id: 'doc-2' }, content: { kind: 'file' } }));
     await waitFor(() => expect(fetch).toHaveBeenCalledWith('/api/client-portal/documents/doc-2/file?disposition=inline', { credentials: 'include' }));
-    expect(screen.getByRole('status', { name: 'Loading preview' })).toBeInTheDocument();
+    expect(screen.getByRole('status', { name: 'Loading preview…' })).toBeInTheDocument();
     expect(screen.queryByAltText('Network Diagram.png')).not.toBeInTheDocument();
     act(() => secondBytes.resolve(new Response(new Blob(['image bytes']))));
     await waitFor(() => expect(screen.getByAltText('Network Diagram.png')).toHaveAttribute('src', createUrl.mock.results[0]?.value));

@@ -15,7 +15,7 @@ describe('interactions feeds i18n wiring', () => {
     expect(source).toContain("t('interactions.feed.title'");
     expect(source).toContain("t('interactions.feed.searchPlaceholder'");
     expect(source).toContain("t('interactions.feed.applyFilters'");
-    expect(source).not.toMatch(/>\s*Add Interaction\s*</);
+    expect(source).not.toMatch(/>\s*Add interaction\s*</);
     expect(source).not.toMatch(/placeholder="Search interactions"/);
   });
 
@@ -26,7 +26,7 @@ describe('interactions feeds i18n wiring', () => {
     expect(source).toContain("t('interactions.overall.columns.title'");
     expect(source).toContain("t('interactions.overall.empty'");
     expect(source).toContain("t('interactions.feed.filter'");
-    expect(source).not.toMatch(/>\s*Recent Interactions\s*</);
+    expect(source).not.toMatch(/>\s*Recent interactions\s*</);
   });
 
   it('feed keys exist in en and all production locales', () => {

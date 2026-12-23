@@ -252,7 +252,7 @@ const RUNNERS: Record<NativeReportId, Pick<SchedulableReportRunner, 'run'>> = {
             { label: t('reportsPage.metrics.failedEmails', { defaultValue: 'Failed emails' }), value: report.summary.failedEmails },
           ],
           tables: [
-            bucketTable(t('reportsPage.sections.emailProcessingStatus', { defaultValue: 'Email processing status' }), report.byStatus.map((bucket: any) => ({ ...bucket, label: t(`reportsPage.statusValues.${bucket.label}`, { defaultValue: bucket.label }) })), t),
+            bucketTable(t('msp/reports:reportsPage.sections.emailProcessingStatus', { defaultValue: 'Processing status' }), report.byStatus.map((bucket: any) => ({ ...bucket, label: t(`reportsPage.statusValues.${bucket.label}`, { defaultValue: bucket.label }) })), t),
             {
               title: t('reportsPage.sections.emailChannels', { defaultValue: 'Email channels' }),
               columns: [
@@ -383,7 +383,7 @@ const RUNNERS: Record<NativeReportId, Pick<SchedulableReportRunner, 'run'>> = {
             { label: t('reportsPage.metrics.workedHours', { defaultValue: 'Worked hours' }), value: hours(report.summary.totalWorkedHours, context.locale) },
             { label: t('reportsPage.metrics.capacityHours', { defaultValue: 'Capacity hours' }), value: hours(report.summary.totalCapacityHours, context.locale) },
             { label: t('reportsPage.metrics.utilization', { defaultValue: 'Utilization' }), value: percent(report.summary.overallUtilizationPercent, na, context.locale) },
-            { label: t('reportsPage.metrics.usersWithoutCapacity', { defaultValue: 'Without capacity' }), value: report.summary.usersWithoutCapacity },
+            { label: t('msp/reports:reportsPage.metrics.usersWithoutCapacity', { defaultValue: 'Missing capacity' }), value: report.summary.usersWithoutCapacity },
           ],
           tables: [
             {
@@ -437,8 +437,8 @@ const RUNNERS: Record<NativeReportId, Pick<SchedulableReportRunner, 'run'>> = {
                 t('reportsPage.table.project', { defaultValue: 'Project' }),
                 t('reportsPage.table.client', { defaultValue: 'Client' }),
                 t('reportsPage.table.budgetedHours', { defaultValue: 'Budgeted' }),
-                t('reportsPage.table.estimatedHours', { defaultValue: 'Estimated hours' }),
-                t('reportsPage.table.actualHours', { defaultValue: 'Actual hours' }),
+                t('msp/reports:reportsPage.table.estimatedHours', { defaultValue: 'Estimated' }),
+                t('msp/reports:reportsPage.table.actualHours', { defaultValue: 'Actual' }),
                 t('reportsPage.table.variance', { defaultValue: 'Variance' }),
                 t('reportsPage.table.estimateUsed', { defaultValue: 'Estimate used' }),
                 t('reportsPage.table.openTasks', { defaultValue: 'Open tasks' }),
@@ -463,8 +463,8 @@ const RUNNERS: Record<NativeReportId, Pick<SchedulableReportRunner, 'run'>> = {
                 t('reportsPage.table.task', { defaultValue: 'Task' }),
                 t('reportsPage.table.project', { defaultValue: 'Project' }),
                 t('reportsPage.table.phase', { defaultValue: 'Phase' }),
-                t('reportsPage.table.estimatedHours', { defaultValue: 'Estimated hours' }),
-                t('reportsPage.table.actualHours', { defaultValue: 'Actual hours' }),
+                t('msp/reports:reportsPage.table.estimatedHours', { defaultValue: 'Estimated' }),
+                t('msp/reports:reportsPage.table.actualHours', { defaultValue: 'Actual' }),
                 t('reportsPage.table.variance', { defaultValue: 'Variance' }),
               ],
               rows: report.topOverruns.map((row: any) => [

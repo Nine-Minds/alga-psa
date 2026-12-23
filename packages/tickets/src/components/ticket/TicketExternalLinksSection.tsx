@@ -328,7 +328,7 @@ const TicketExternalLinksSection: React.FC<TicketExternalLinksSectionProps> = ({
         return;
       }
       if (!form.externalId.trim()) {
-        setDialogError(t('externalLinks.errors.externalIdRequired', 'External ID is required.'));
+        setDialogError(t('externalLinks.errors.externalIdRequired', 'External ID is required'));
         return;
       }
     }

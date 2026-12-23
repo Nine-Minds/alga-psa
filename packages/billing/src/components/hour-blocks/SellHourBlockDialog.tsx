@@ -245,7 +245,7 @@ export default function SellHourBlockDialog({ clientId, currencyCode, isOpen, on
               />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="hb-rate">{t('sell.rateLabel', { defaultValue: 'Rate per hour' })}</Label>
+              <Label htmlFor="hb-rate">{t('sell.rateLabel', { defaultValue: 'Rate per hour ({{currency}})', currency: currencyCode })}</Label>
               <CurrencyInput
                 id="hb-rate"
                 currencyCode={currencyCode}

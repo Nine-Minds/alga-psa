@@ -1209,7 +1209,7 @@
         "status": "Status",
         "date": "Data"
       },
-      "draftQuote": "Rascunho da cotação {{count}}",
+      "draftQuote": "Rascunho da cotação {{quoteId}}",
       "empty": "Nenhuma cotação encontrada",
       "errors": {
         "loadFailed": "Falha ao carregar cotações"

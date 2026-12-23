@@ -7,13 +7,14 @@ import '@testing-library/jest-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import Header from '../../../components/layout/Header';
-import { useRecordCrumb } from '@alga-psa/ui/components/RecordCrumb';
+import { useRecordCrumb, useTabCrumb } from '@alga-psa/ui/components/RecordCrumb';
 import { QuickAskProvider } from '../../../components/layout/QuickAskContext';
 
 const routerPush = vi.fn();
 const signOut = vi.fn();
 const themeToggleSpy = vi.fn();
 let pathname = '/msp/tickets';
+let search = '';
 let translations: Record<string, string> = {};
 let isAlgaDeskProduct = false;
 
@@ -22,6 +23,7 @@ const interpolate = (template: string, values: Record<string, unknown> = {}) =>
 
 vi.mock('next/navigation', () => ({
   usePathname: () => pathname,
+  useSearchParams: () => new URLSearchParams(search),
   useRouter: () => ({
     push: routerPush,
   }),
@@ -199,6 +201,7 @@ describe('Header i18n wiring', () => {
 
   beforeEach(() => {
     pathname = '/msp/tickets';
+    search = '';
     routerPush.mockReset();
     signOut.mockReset();
     themeToggleSpy.mockReset();
@@ -465,6 +468,26 @@ describe('Header i18n wiring', () => {
 
     expect(screen.getByRole('link', { name: 'Co-managed archive' })).toHaveAttribute('href', '/msp/co-managed/archive');
     expect(screen.getByText('Emerald City')).toHaveAttribute('aria-current', 'page');
+  });
+
+  it('names the screen and the tab the query string opens', () => {
+    pathname = '/msp/settings';
+    search = 'tab=ticketing&section=boards';
+    const Page = () => { useTabCrumb('Boards'); return null; };
+    render(
+      <>
+        <Page />
+        <Header
+          sidebarOpen={true}
+          setSidebarOpen={vi.fn()}
+          rightSidebarOpen={false}
+          setRightSidebarOpen={vi.fn()}
+        />
+      </>
+    );
+
+    expect(screen.getByRole('link', { name: 'Ticketing' })).toHaveAttribute('href', '/msp/settings?tab=ticketing');
+    expect(screen.getByText('Boards')).toHaveAttribute('aria-current', 'page');
   });
 
   it('T030: theme toggle labels are translated before being passed to the shared toggle', () => {

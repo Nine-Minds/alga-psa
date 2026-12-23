@@ -255,13 +255,13 @@ async function resolveConfiguredDefaultTaxRateLocked(
   const rate = await lockTaxRateRow(conn, tenant, configuredId);
   if (!rate) {
     throw new InvalidDefaultTaxRateError(
-      'The configured default tax rate is no longer valid: it is missing, inactive, its region is inactive, or it does not apply on the assignment date. Select a different default tax rate in Billing Settings.'
+      'The configured default tax rate is no longer valid: it is missing, inactive, its region is inactive, or it does not apply on the assignment date. Select a different default tax rate in Billing settings.'
     );
   }
   await lockTaxRegionRow(conn, tenant, rate.region_code);
   if (!(await isTaxRateUsableAsDefault(conn, tenant, rate, date))) {
     throw new InvalidDefaultTaxRateError(
-      'The configured default tax rate is no longer valid: it is missing, inactive, its region is inactive, or it does not apply on the assignment date. Select a different default tax rate in Billing Settings.'
+      'The configured default tax rate is no longer valid: it is missing, inactive, its region is inactive, or it does not apply on the assignment date. Select a different default tax rate in Billing settings.'
     );
   }
   return rate;
@@ -288,7 +288,7 @@ export async function resolveConfiguredDefaultTaxRate(
   const rate = await loadEligibleRateById(conn, tenant, configuredId, date);
   if (!rate) {
     throw new InvalidDefaultTaxRateError(
-      'The configured default tax rate is no longer valid: it is missing, inactive, its region is inactive, or it does not apply on the assignment date. Select a different default tax rate in Billing Settings.'
+      'The configured default tax rate is no longer valid: it is missing, inactive, its region is inactive, or it does not apply on the assignment date. Select a different default tax rate in Billing settings.'
     );
   }
   return rate;

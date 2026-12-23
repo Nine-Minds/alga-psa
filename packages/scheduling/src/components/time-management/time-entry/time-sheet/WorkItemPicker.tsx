@@ -314,7 +314,7 @@ export function WorkItemPicker({ onSelect, availableWorkItems, initialWorkItemId
               className="text-sm"
               id="create-adhoc-entry-btn"
             >
-              {t('workItemPicker.actions.createAdHocEntry', { defaultValue: 'Create Ad-hoc Entry' })}
+              {t('workItemPicker.actions.createAdHocEntry', { defaultValue: 'Create ad-hoc entry' })}
             </Button>
           ) : (
             <div className="flex items-center gap-2">
@@ -554,11 +554,11 @@ export function WorkItemPicker({ onSelect, availableWorkItems, initialWorkItemId
                     loadWorkItems(searchTerm, 1);
                   }}
                   options={[
-                    { value: 'all', label: t('common.types.all', { defaultValue: 'All Types' }) },
+                    { value: 'all', label: t('common.types.all', { defaultValue: 'All types' }) },
                     { value: 'ticket', label: t('common.types.tickets', { defaultValue: 'Tickets' }) },
-                    { value: 'project_task', label: t('common.types.projectTasks', { defaultValue: 'Project Tasks' }) },
+                    { value: 'project_task', label: t('common.types.projectTasks', { defaultValue: 'Project tasks' }) },
                     { value: 'interaction', label: t('common.types.interactions', { defaultValue: 'Interactions' }) },
-                    { value: 'ad_hoc', label: t('common.types.adHocEntries', { defaultValue: 'Ad-hoc Entries' }) }
+                    { value: 'ad_hoc', label: t('common.types.adHocEntries', { defaultValue: 'Ad-hoc entries' }) }
                   ].filter((option) => option.value === 'all' || offered.types.includes(option.value as WorkItemType))}
                 />
               </div>

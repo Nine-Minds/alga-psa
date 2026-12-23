@@ -97,7 +97,7 @@ describe('AccountingMappingDialog explicit target-kind selection', () => {
 
     // A background catalog fetch returns a fresh array while the user edits.
     rerender(<AccountingMappingDialog {...props} externalEntities={[...props.externalEntities]} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Save Mapping' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save mapping' }));
     await waitFor(() => expect(onSubmit).toHaveBeenCalledWith({
       algaEntityId: 'svc-1', externalEntityId: 'item:CONSULT', metadata: { accountCode: '200' }, mappingId: undefined,
     }));
@@ -112,11 +112,11 @@ describe('AccountingMappingDialog explicit target-kind selection', () => {
     const catalog = [{ id: 'item:NEW', name: 'Replacement Service', kind: 'item' }];
     rerender(<AccountingMappingDialog {...props} externalEntities={catalog} />);
     expect(screen.getByTestId('xero-live-service-mappings-stale-target-notice')).toBeVisible();
-    fireEvent.click(screen.getByRole('button', { name: 'Save Mapping' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save mapping' }));
     expect(props.onSubmit).not.toHaveBeenCalled();
     await choose('Select Xero Item or Account...', 'Replacement Service');
     expect(screen.queryByTestId('xero-live-service-mappings-stale-target-notice')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Save Mapping' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save mapping' }));
     await waitFor(() => expect(props.onSubmit).toHaveBeenCalledWith({
       algaEntityId: 'svc-1', externalEntityId: 'item:NEW', metadata: { accountCode: '200' }, mappingId: undefined,
     }));
@@ -130,7 +130,7 @@ describe('AccountingMappingDialog explicit target-kind selection', () => {
     const { rerender } = render(<AccountingMappingDialog {...props} onSubmit={onSubmit} />);
     await choose('Select Alga Service...', 'IT Professional Services');
     await choose('Select Xero Item or Account...', 'Consulting Services');
-    fireEvent.click(screen.getByRole('button', { name: 'Save Mapping' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save mapping' }));
     rerender(<AccountingMappingDialog {...props} onSubmit={onSubmit} externalEntities={[...props.externalEntities]} />);
     expect(screen.getByRole('button', { name: 'common:actions.saving' })).toBeDisabled();
     expect(onSubmit).toHaveBeenCalledTimes(1);
@@ -154,7 +154,7 @@ describe('AccountingMappingDialog explicit target-kind selection', () => {
     expect(screen.getByText('Select Alga Service...')).toBeInTheDocument();
     expect(screen.getByText('Select Xero Item or Account...')).toBeInTheDocument();
     expect(screen.getByPlaceholderText('Optional metadata as JSON')).toHaveValue('');
-    fireEvent.click(screen.getByRole('button', { name: 'Save Mapping' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save mapping' }));
     expect(props.onSubmit).not.toHaveBeenCalled();
   });
 

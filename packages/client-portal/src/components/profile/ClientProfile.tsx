@@ -127,8 +127,8 @@ export function ClientProfile() {
       toast.success(tProfile('profile.messages.updateSuccess'));
 
     } catch (err) {
-      toast.error(tProfile('profile.messages.updateError', 'Failed to save profile'));
-      handleError(err, tProfile('profile.messages.updateError', 'Failed to save profile'));
+      toast.error(tProfile('profile.messages.updateError', 'Failed to update profile'));
+      handleError(err, tProfile('profile.messages.updateError', 'Failed to update profile'));
     }
   };
 

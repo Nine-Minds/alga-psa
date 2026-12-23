@@ -781,7 +781,7 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
       }
       if (result.code === 'IS_DEFAULT') {
         return t('clientsPage.defaultClientDeleteError', {
-          defaultValue: 'Cannot delete the default client. Please set another client as default in General Settings first.',
+          defaultValue: 'Cannot delete the default client. Please set another client as default in General settings first.',
         });
       }
       if (result.code === 'NOT_FOUND') {
@@ -806,7 +806,7 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
         if (alternative.action === 'deactivate_client_only') {
           return {
             ...alternative,
-            label: t('clientDetails.clientOnly', { defaultValue: 'Client Only' }),
+            label: t('clientDetails.clientOnly', { defaultValue: 'Client only' }),
             description: t('clientDetails.deactivateClientOnlyDescription', {
               defaultValue: 'Deactivate the client but leave its contacts active.',
             }),
@@ -817,8 +817,8 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
           return {
             ...alternative,
             label: hasClientOnlyAlternative
-              ? t('clientDetails.clientAndContacts', { defaultValue: 'Client & Contacts' })
-              : t('clientsPage.markAsInactive', { defaultValue: 'Mark as Inactive' }),
+              ? t('clientDetails.clientAndContacts', { defaultValue: 'Client & contacts' })
+              : t('clientsPage.markAsInactive', { defaultValue: 'Mark as inactive' }),
             description: t('clientDetails.deactivateClientDescription', {
               defaultValue: 'Deactivates the record without deleting its data.',
             }),
@@ -1013,7 +1013,7 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
   }
 
   return (
-    <ReflectionContainer id={id} label={t('clientDetails.title', { defaultValue: 'Client Details' })}>
+    <ReflectionContainer id={id} label={t('clientDetails.title', { defaultValue: 'Client details' })}>
       <div className="flex items-center space-x-5 mb-4 pt-2">
         <div className="flex items-center space-x-3">
           <EntityImageUpload
@@ -1068,7 +1068,7 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
                   ) : (
                     <RefreshCw className="h-4 w-4 mr-2" />
                   )}
-                  {t('clientDetails.syncEntraNow', { defaultValue: 'Sync Entra Now' })}
+                  {t('clientDetails.syncEntraNow', { defaultValue: 'Sync Entra now' })}
                 </Button>
                 {entraSyncStatus ? (
                   <p
@@ -1172,7 +1172,7 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
             setIsLocationsDialogOpen(false);
             setLocationsRefreshKey((prev) => prev + 1);
           }}
-          title={t('clientDetails.manageLocations', { defaultValue: 'Manage Locations' })}
+          title={t('clientDetails.manageLocations', { defaultValue: 'Manage locations' })}
         >
           <DialogContent className="max-w-4xl">
             <ClientLocations clientId={editedClient.client_id} isEditing={true} />
@@ -1196,7 +1196,7 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
           isOpen={isDeactivateDialogOpen}
           onClose={() => setIsDeactivateDialogOpen(false)}
           onConfirm={() => handleDeactivateClient(true)}
-          title={t('clientDetails.deactivateClient', { defaultValue: 'Deactivate Client' })}
+          title={t('clientDetails.deactivateClient', { defaultValue: 'Deactivate client' })}
           message={
             <div className="space-y-3">
               <p>
@@ -1221,8 +1221,8 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
               )}
             </div>
           }
-          confirmLabel={t('clientDetails.deactivateClientAndContacts', { defaultValue: 'Deactivate Client & Contacts' })}
-          cancelLabel={t('clientDetails.clientOnly', { defaultValue: 'Client Only' })}
+          confirmLabel={t('clientDetails.deactivateClientAndContacts', { defaultValue: 'Deactivate client & contacts' })}
+          cancelLabel={t('clientDetails.clientOnly', { defaultValue: 'Client only' })}
           onCancel={() => handleDeactivateClient(false)}
         />
 
@@ -1231,7 +1231,7 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
           isOpen={isReactivateDialogOpen}
           onClose={() => setIsReactivateDialogOpen(false)}
           onConfirm={() => handleReactivateClient(true)}
-          title={t('clientDetails.reactivateClient', { defaultValue: 'Reactivate Client' })}
+          title={t('clientDetails.reactivateClient', { defaultValue: 'Reactivate client' })}
           message={
             <div className="space-y-3">
               <p>
@@ -1256,8 +1256,8 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
               )}
             </div>
           }
-          confirmLabel={t('clientDetails.reactivateClientAndContacts', { defaultValue: 'Reactivate Client & Contacts' })}
-          cancelLabel={t('clientDetails.clientOnly', { defaultValue: 'Client Only' })}
+          confirmLabel={t('clientDetails.reactivateClientAndContacts', { defaultValue: 'Reactivate client & contacts' })}
+          cancelLabel={t('clientDetails.clientOnly', { defaultValue: 'Client only' })}
           onCancel={() => handleReactivateClient(false)}
         />
       </div>

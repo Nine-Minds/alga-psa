@@ -84,6 +84,11 @@
       "closed": "Gesloten ({{count}})",
       "sent": "Verzonden ({{count}})"
     },
+    "tabCrumbs": {
+      "active": "Actief",
+      "sent": "Verzonden",
+      "closed": "Gesloten"
+    },
     "filters": {
       "allClients": "Alle klanten",
       "client": "Klant"
@@ -275,10 +280,8 @@
       "quoteTotalLabel": "Offertetotaal"
     },
     "breadcrumb": {
-      "billing": "Facturering",
-      "quoteTemplates": "Offertesjablonen",
-      "quotes": "Offertes",
-      "newQuote": "Nieuwe offerte"
+      "newQuote": "Nieuwe offerte",
+      "newQuoteTemplate": "Nieuwe offertesjabloon"
     },
     "subtitle": {
       "template": "Sjabloon · {{description}}",
@@ -300,7 +303,7 @@
       "title": "Basis",
       "subtitle": "Getoond aan de klant op het offertedocument.",
       "titleField": "Titel",
-      "descriptionField": "Beschrijving / Scope",
+      "descriptionField": "Beschrijving / scope",
       "descriptionHelp": "Een korte alinea die direct onder de titel in de pdf verschijnt.",
       "client": "Klant",
       "clientPlaceholder": "Klant selecteren",
@@ -544,7 +547,7 @@
       "itemCountOther": "{{count}} artikelen",
       "noPriceInCurrency": "Geen prijs in {{currencyCode}}",
       "optional": "Optioneel",
-      "phaseSection": "Fase / Sectie",
+      "phaseSection": "Fase / sectie",
       "preselected": "Vooraf geselecteerd",
       "recurring": "Terugkerend",
       "service": "dienst",
@@ -659,7 +662,7 @@
       "invoiceItems": "Factuurartikelen",
       "itemMappingPreview": "Voorbeeld van itemtoewijzing",
       "onSalesOrder": "Op verkooporder {{soNumber}}",
-      "quoteTotal": "Offerte Totaal",
+      "quoteTotal": "Offerte totaal",
       "salesOrderItems": "Verkooporderregels",
       "statusAfterConversion": "Status na conversie",
       "willBecomeContractLines": "Worden contractregels",

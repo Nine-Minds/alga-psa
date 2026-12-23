@@ -20,7 +20,7 @@ describe('RMM default contact mapping UI contracts', () => {
     expect(source).toContain("import { ContactPicker } from '@alga-psa/ui/components/ContactPicker'");
     expect(source).toContain('getAllContacts');
     expect(source).toContain('const [contacts, setContacts] = useState<IContact[]>([])');
-    expect(source).toContain('Default Contact');
+    expect(source).toContain('Default contact');
     expect(source).toContain('id={`huntress-default-contact-picker-${mapping.mapping_id}`}');
     expect(source).toContain('contacts={contacts}');
     expect(source).toContain("value={mapping.default_contact_id ?? ''}");
@@ -36,7 +36,7 @@ describe('RMM default contact mapping UI contracts', () => {
     expect(source).toContain("import { ContactPicker } from '@alga-psa/ui/components/ContactPicker'");
     expect(source).toContain('getAllContacts');
     expect(source).toContain('const [contacts, setContacts] = useState<IContact[]>([])');
-    expect(source).toContain('Default Contact');
+    expect(source).toContain('Default contact');
     expect(source).toContain('id={`ninjaone-default-contact-picker-${mapping.mapping_id}`}');
     expect(source).toContain('contacts={contacts}');
     expect(source).toContain("value={mapping.default_contact_id ?? ''}");

@@ -157,7 +157,7 @@ export function ClientPortalSidebar({
     : [
         { key: 'dashboard', href: '/client-portal/dashboard', label: t('nav.dashboard', 'Dashboard'), icon: Home },
         { key: 'tickets', href: '/client-portal/tickets', label: t('nav.tickets', 'Tickets'), icon: Ticket },
-        { key: 'request-services', href: '/client-portal/request-services', label: t('nav.requestServices', 'Request Services'), icon: LayoutTemplate },
+        { key: 'request-services', href: '/client-portal/request-services', label: t('nav.requestServices', 'Service Requests'), icon: LayoutTemplate },
         // Projects and Documents are role-gated; the routes enforce the same
         // permissions server-side, so the links only appear once granted.
         ...(permissions.hasProjectAccess

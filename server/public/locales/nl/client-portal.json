@@ -1209,7 +1209,7 @@
         "status": "Status",
         "date": "Datum"
       },
-      "draftQuote": "Conceptofferte {{count}}",
+      "draftQuote": "Conceptofferte {{quoteId}}",
       "empty": "Geen offertes gevonden",
       "errors": {
         "loadFailed": "Offertes laden is mislukt"

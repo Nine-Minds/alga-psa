@@ -42,7 +42,7 @@ function claimStatusLabel(status: ClaimStatus, t: TranslateFn): string {
     case 'verified':
       return t('integrations.sso.msp.claimStatus.verified', { defaultValue: 'Verified' });
     case 'verified_legacy':
-      return t('integrations.sso.msp.claimStatus.verifiedLegacy', { defaultValue: 'Verified (Legacy)' });
+      return t('integrations.sso.msp.claimStatus.verifiedLegacy', { defaultValue: 'Verified (legacy)' });
     case 'rejected':
       return t('integrations.sso.msp.claimStatus.rejected', { defaultValue: 'Rejected' });
     case 'revoked':
@@ -271,7 +271,7 @@ export function MspSsoLoginDomainsSettings() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>{t('integrations.sso.msp.title', { defaultValue: 'MSP SSO Login Domains' })}</CardTitle>
+        <CardTitle>{t('integrations.sso.msp.title', { defaultValue: 'MSP SSO login domains' })}</CardTitle>
         <CardDescription>
           {isEnterprise
             ? t('integrations.sso.msp.descriptionEe', { defaultValue: 'Manage domain claim lifecycle for MSP login SSO provider discovery. Unclaimed or ineligible domains fall back to Nine Minds app-level providers.' })
@@ -311,7 +311,7 @@ export function MspSsoLoginDomainsSettings() {
                   disabled={!newDomain.trim() || Boolean(claimActionKey)}
                 >
                   <Plus className="h-4 w-4 mr-1" />
-                  {t('integrations.sso.msp.requestClaim', { defaultValue: 'Request Claim' })}
+                  {t('integrations.sso.msp.requestClaim', { defaultValue: 'Request claim' })}
                 </Button>
               </div>
             </div>
@@ -380,7 +380,7 @@ export function MspSsoLoginDomainsSettings() {
                             onClick={() => handleRefreshChallenge(claim.id)}
                             disabled={Boolean(claimActionKey)}
                           >
-                            {t('integrations.sso.msp.actions.resetChallenge', { defaultValue: 'Reset Challenge' })}
+                            {t('integrations.sso.msp.actions.resetChallenge', { defaultValue: 'Reset challenge' })}
                           </Button>
                         </>
                       )}
@@ -494,7 +494,7 @@ export function MspSsoLoginDomainsSettings() {
               >
                 {saving
                   ? t('common:actions.saving')
-                  : t('integrations.sso.msp.actions.saveDomains', { defaultValue: 'Save Domains' })}
+                  : t('integrations.sso.msp.actions.saveDomains', { defaultValue: 'Save domains' })}
               </Button>
             </div>
           </>

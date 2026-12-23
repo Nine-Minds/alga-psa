@@ -796,11 +796,11 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
     },
     {
       addOn: ADD_ONS.ENTERPRISE,
-      description: 'Activate Microsoft Entra Sync for tenant discovery, client mapping, contact synchronization, field sync, and reconciliation workflows.',
+      description: 'Activate Microsoft Entra sync for tenant discovery, client mapping, contact synchronization, field sync, and reconciliation workflows.',
       addTitle: 'Add Enterprise',
-      addBody: 'Purchase the Enterprise add-on to activate Microsoft Entra Sync for this tenant.',
+      addBody: 'Purchase the Enterprise add-on to activate Microsoft Entra sync for this tenant.',
       activeTitle: 'Enterprise add-on active',
-      activeBody: 'Microsoft Entra Sync is available for this tenant.',
+      activeBody: 'Microsoft Entra sync is available for this tenant.',
     },
   ].filter((card) => card.addOn !== ADD_ONS.ENTERPRISE || hasAddOn(ADD_ONS.ENTERPRISE));
 

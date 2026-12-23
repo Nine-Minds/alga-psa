@@ -147,7 +147,7 @@
         "fields": {
           "name": {
             "label": "Nombre *",
-            "placeholder": "p. ej., Soporte Premium"
+            "placeholder": "p. ej., Soporte premium"
           },
           "description": {
             "label": "Descripción",
@@ -273,7 +273,7 @@
         "placeholder": "john.smith@ejemplo.com"
       },
       "contactRole": {
-        "label": "Rol/Título",
+        "label": "Rol/título",
         "placeholder": "Responsable de TI"
       }
     },
@@ -346,7 +346,7 @@
           "label": "Ciudad"
         },
         "stateProvince": {
-          "label": "Estado/Provincia"
+          "label": "Estado/provincia"
         },
         "postalCode": {
           "label": "Código postal"
@@ -887,9 +887,9 @@
         "urgency": {
           "high": "Alta",
           "label": "Urgencia",
-          "mediumHigh": "Media-Alta",
+          "mediumHigh": "Media-alta",
           "medium": "Media",
-          "mediumLow": "Media-Baja",
+          "mediumLow": "Media-baja",
           "low": "Baja"
         },
         "impact": {

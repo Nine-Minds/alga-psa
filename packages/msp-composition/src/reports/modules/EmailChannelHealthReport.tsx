@@ -225,13 +225,13 @@ export function buildCsv(report: EmailChannelHealthReport, t: TranslateFn): CsvD
             report.summary.avgProcessingMinutes ?? empty,
           ],
           [
-            t('reportsPage.metrics.avgTicketCreationTime', { defaultValue: 'Avg. ticket creation time' }),
+            t('msp/reports:reportsPage.metrics.avgTicketCreationTime', { defaultValue: 'Avg. email-to-ticket time' }),
             report.summary.avgTicketCreationMinutes ?? empty,
           ],
         ],
       },
       {
-        title: t('reportsPage.sections.emailProcessingStatus', { defaultValue: 'Email processing status' }),
+        title: t('msp/reports:reportsPage.sections.emailProcessingStatus', { defaultValue: 'Processing status' }),
         headers: [t('reportsPage.table.label', { defaultValue: 'Label' }), t('reportsPage.table.count', { defaultValue: 'Count' })],
         rows: report.byStatus.map((bucket) => [t(`reportsPage.statusValues.${bucket.label}`, { defaultValue: bucket.label }), bucket.count]),
       },

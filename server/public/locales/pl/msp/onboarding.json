@@ -275,7 +275,7 @@
         "placeholder": "jan.kowalski@przyklad.pl"
       },
       "contactRole": {
-        "label": "Rola/Tytuł",
+        "label": "Rola/tytuł",
         "placeholder": "Kierownik IT"
       }
     },
@@ -348,7 +348,7 @@
           "label": "Miasto"
         },
         "stateProvince": {
-          "label": "Województwo/Region"
+          "label": "Województwo/region"
         },
         "postalCode": {
           "label": "Kod pocztowy"
@@ -885,7 +885,7 @@
         }
       },
       "matrix": {
-        "title": "Matryca priorytetów ITIL (Wpływ × Pilność)",
+        "title": "Matryca priorytetów ITIL (wpływ × pilność)",
         "urgency": {
           "high": "Wysoka",
           "label": "Pilność",
@@ -911,7 +911,7 @@
         "explanation": {
           "impact": "Wpływ: Ilu użytkowników/funkcji biznesowych to dotyczy?",
           "urgency": "Pilność: Jak szybko należy to rozwiązać?",
-          "priority": "Priorytet: Automatycznie obliczany na podstawie matrycy Wpływ × Pilność powyżej."
+          "priority": "Priorytet: Automatycznie obliczany na podstawie matrycy wpływ × pilność powyżej."
         }
       }
     },

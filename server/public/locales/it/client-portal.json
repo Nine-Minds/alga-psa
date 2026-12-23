@@ -1224,7 +1224,7 @@
         "status": "Stato",
         "date": "Data"
       },
-      "draftQuote": "Preventivo in bozza {{count}}",
+      "draftQuote": "Preventivo in bozza {{quoteId}}",
       "empty": "Nessun preventivo trovato",
       "errors": {
         "loadFailed": "Impossibile caricare i preventivi"

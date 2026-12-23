@@ -1224,7 +1224,7 @@
         "status": "Status",
         "date": "Date"
       },
-      "draftQuote": "Draft {{count}}",
+      "draftQuote": "Draft {{quoteId}}",
       "empty": "No quotes found",
       "errors": {
         "loadFailed": "Failed to load quotes"

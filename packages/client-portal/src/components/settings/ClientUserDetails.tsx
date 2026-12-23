@@ -153,7 +153,7 @@ const ClientUserDetails: React.FC<ClientUserDetailsProps> = ({ userId, onUpdate 
       }
     } catch (err) {
       console.error('Error fetching user details:', err);
-      setError(tProfile('clientSettings.users.failedToLoad', 'Failed to load user details. Please try again.'));
+      setError(tProfile('clientSettings.users.failedToLoad', 'Failed to load user details'));
     } finally {
       setLoading(false);
     }
@@ -184,11 +184,11 @@ const ClientUserDetails: React.FC<ClientUserDetailsProps> = ({ userId, onUpdate 
           onUpdate();
           closeDrawer();
         } else {
-          setError(tProfile('clientSettings.users.failedToUpdate', 'Failed to update user. User not found.'));
+          setError(tProfile('clientSettings.users.failedToUpdate', 'Failed to update user'));
         }
       } catch (err) {
         console.error('Error updating user:', err);
-        setError(tProfile('clientSettings.users.failedToUpdate', 'Failed to update user. Please try again.'));
+        setError(tProfile('clientSettings.users.failedToUpdate', 'Failed to update user'));
       }
     }
   };
@@ -280,7 +280,7 @@ const ClientUserDetails: React.FC<ClientUserDetailsProps> = ({ userId, onUpdate 
     return (
       <Card className="p-6">
         <CardContent>
-          <div className="text-sm">{tProfile('clientSettings.users.userNotFound', 'No user found')}</div>
+          <div className="text-sm">{tProfile('clientSettings.users.userNotFound', 'User not found')}</div>
         </CardContent>
       </Card>
     );
@@ -533,7 +533,7 @@ const ClientUserDetails: React.FC<ClientUserDetailsProps> = ({ userId, onUpdate 
                     </div>
                   </div>
                   <Button id='reset-password-btn' type="submit" variant="default">
-                    {tProfile('clientSettings.users.resetPassword', 'Reset Password')}
+                    {tProfile('clientSettings.users.resetPassword', 'Reset User Password')}
                   </Button>
                 </form>
               </CardContent>

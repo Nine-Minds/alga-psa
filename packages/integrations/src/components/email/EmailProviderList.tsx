@@ -179,7 +179,7 @@ export function EmailProviderList({
       {/* Header */}
       <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
         <h3 className="text-lg font-medium">{t('list.header.title', {
-          defaultValue: 'Email Providers ({{count}})',
+          defaultValue: 'Email providers ({{count}})',
           count: filteredProviders.length,
         })}</h3>
         <div className="flex flex-col gap-2 md:flex-row md:items-center">
@@ -198,7 +198,7 @@ export function EmailProviderList({
             value={providerFilter}
             onValueChange={(v) => setProviderFilter(v as any)}
             options={[
-              { value: 'all', label: t('list.filters.allProviders', { defaultValue: 'All Providers' }) },
+              { value: 'all', label: t('list.filters.allProviders', { defaultValue: 'All providers' }) },
               { value: 'google', label: t('providerCard.types.google', { defaultValue: 'Gmail' }) },
               { value: 'microsoft', label: t('providerCard.types.microsoft', { defaultValue: 'Microsoft 365' }) },
               { value: 'imap', label: t('providerCard.types.imap', { defaultValue: 'IMAP' }) },

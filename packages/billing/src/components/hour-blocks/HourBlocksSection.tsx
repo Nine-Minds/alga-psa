@@ -204,7 +204,7 @@ export default function HourBlocksSection({ clientId, currencyCode = 'USD' }: Ho
               </p>
               {record.invoice_number ? (
                 <p className="truncate text-xs text-[rgb(var(--color-text-500))]">
-                  {t('detail.sourceInvoice', { defaultValue: 'Invoice' })} #{record.invoice_number}
+                  {t('detail.sourceInvoice', { defaultValue: 'Source invoice' })} #{record.invoice_number}
                 </p>
               ) : null}
             </div>
@@ -213,7 +213,7 @@ export default function HourBlocksSection({ clientId, currencyCode = 'USD' }: Ho
         if (record.invoice_number) {
           return (
             <span className="text-sm text-[rgb(var(--color-text-900))]">
-              {t('detail.sourceInvoice', { defaultValue: 'Invoice' })} #{record.invoice_number}
+              {t('detail.sourceInvoice', { defaultValue: 'Source invoice' })} #{record.invoice_number}
             </span>
           );
         }

@@ -134,7 +134,7 @@ export default function KBArticleList({
         return t('list.clientScope.none', { defaultValue: 'No client' });
       }
       if (clients.length === 1) {
-        return clients[0].client_name || t('list.clientScope.oneClient', { defaultValue: '1 client' });
+        return clients[0].client_name || t('list.clientScope.oneClient', { defaultValue: '1 selected client' });
       }
       return t('list.clientScope.clientCount', { count: clients.length, defaultValue: '{{count}} clients' });
     },

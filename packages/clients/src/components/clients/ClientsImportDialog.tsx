@@ -75,22 +75,22 @@ interface ImportOptions {
 const EXISTING_CHECK_CHUNK = 1000;
 
 const COMPANY_FIELDS: Record<MappableClientField, string> = {
-  client_name: 'Client Name *',
+  client_name: 'Client name *',
   email: 'Email',
-  phone_number: 'Phone Number',
+  phone_number: 'Phone number',
   phone_extension: 'Extension',
   website: 'Website',
-  client_type: 'Client Type',
-  is_inactive: 'Is Inactive',
+  client_type: 'Client type',
+  is_inactive: 'Is inactive',
   notes: 'Notes',
-  client_since: 'Client Since',
+  client_since: 'Client since',
   tags: 'Tags',
-  location_name: 'Location Name',
-  address_line1: 'Address Line 1',
-  address_line2: 'Address Line 2',
+  location_name: 'Location name',
+  address_line1: 'Address line 1',
+  address_line2: 'Address line 2',
   city: 'City',
-  state_province: 'State/Province',
-  postal_code: 'Postal Code',
+  state_province: 'State/province',
+  postal_code: 'Postal code',
   country: 'Country'
 } as const;
 
@@ -418,7 +418,7 @@ const ClientsImportDialog: React.FC<ClientsImportDialogProps> = ({
           <Button id="mapping-preview-btn" onClick={handlePreview} disabled={isProcessing}>
             {isProcessing
               ? t('clientsImportDialog.processing', { defaultValue: 'Processing...' })
-              : t('clientsImportDialog.previewTitle', { defaultValue: 'Preview Import' })}
+              : t('clientsImportDialog.previewTitle', { defaultValue: 'Preview import' })}
           </Button>
         </div>
       )}
@@ -455,7 +455,7 @@ const ClientsImportDialog: React.FC<ClientsImportDialogProps> = ({
       <Dialog
         isOpen={isOpen}
         onClose={handleClose}
-        title={t('clientsImportDialog.title', { defaultValue: 'Import Clients' })}
+        title={t('clientsImportDialog.title', { defaultValue: 'Import clients' })}
         className="max-w-5xl"
         footer={run.shown
           ? <RecordsImportFooter idPrefix="clients" run={run} onClose={handleClose} />
@@ -478,7 +478,7 @@ const ClientsImportDialog: React.FC<ClientsImportDialogProps> = ({
             <RecordsImportProgress
               idPrefix="clients"
               run={run}
-              name={{ label: t('clientsImportDialog.clientName', { defaultValue: 'Client Name' }), field: 'client_name' }}
+              name={{ label: t('clientsImportDialog.clientName', { defaultValue: 'Client name' }), field: 'client_name' }}
             />
           )}
 
@@ -519,7 +519,7 @@ const ClientsImportDialog: React.FC<ClientsImportDialogProps> = ({
                   }}
                   className="w-full"
                 >
-                  {t('clientsImportDialog.downloadTemplate', { defaultValue: 'Download CSV Template' })}
+                  {t('clientsImportDialog.downloadTemplate', { defaultValue: 'Download CSV template' })}
                 </Button>
                 <PreviousRecordsImportButton idPrefix="clients" run={run} />
               </div>
@@ -529,7 +529,7 @@ const ClientsImportDialog: React.FC<ClientsImportDialogProps> = ({
           {!run.shown && step === 'mapping' && previewData && (
             <div>
               <h3 className="text-lg font-medium mb-4">
-                {t('clientsImportDialog.mapFieldsTitle', { defaultValue: 'Map Client Fields to CSV Columns' })}
+                {t('clientsImportDialog.mapFieldsTitle', { defaultValue: 'Map client fields to CSV columns' })}
               </h3>
               <p className="text-sm text-gray-600 mb-4">
                 {t('clientsImportDialog.mapFieldsDescription', {
@@ -538,8 +538,8 @@ const ClientsImportDialog: React.FC<ClientsImportDialogProps> = ({
               </p>
               <div className="max-h-[60vh] overflow-y-auto pr-2">
                 <div className="mb-2 flex items-center gap-4 text-sm font-semibold text-gray-700">
-                  <span className="w-1/3">{t('clientsImportDialog.clientField', { defaultValue: 'Client Field' })}</span>
-                  <span className="w-2/3">{t('clientsImportDialog.selectCsvColumn', { defaultValue: 'Select CSV Column' })}</span>
+                  <span className="w-1/3">{t('clientsImportDialog.clientField', { defaultValue: 'Client field' })}</span>
+                  <span className="w-2/3">{t('clientsImportDialog.selectCsvColumn', { defaultValue: 'Select CSV column' })}</span>
                 </div>
                 <div className="border-t pt-4 space-y-3">
                   {Object.entries(COMPANY_FIELDS).map(([fieldKey, fieldLabel]: [string, string]): React.JSX.Element => {
@@ -611,7 +611,7 @@ const ClientsImportDialog: React.FC<ClientsImportDialogProps> = ({
           {!run.shown && step === 'preview' && validationResults.length > 0 && (
             <div>
               <h3 className="text-lg font-medium mb-4">
-                {t('clientsImportDialog.previewTitle', { defaultValue: 'Preview Import' })}
+                {t('clientsImportDialog.previewTitle', { defaultValue: 'Preview import' })}
               </h3>
               <Alert variant="info" className="mb-4">
                 <AlertDescription>
@@ -709,7 +709,7 @@ const ClientsImportDialog: React.FC<ClientsImportDialogProps> = ({
                       ),
                     },
                     {
-                      title: t('clientsImportDialog.clientName', { defaultValue: 'Client Name' }),
+                      title: t('clientsImportDialog.clientName', { defaultValue: 'Client name' }),
                       dataIndex: 'client_name',
                     },
                     {
@@ -769,7 +769,7 @@ const ClientsImportDialog: React.FC<ClientsImportDialogProps> = ({
           setImportOptions(prev => ({ ...prev, updateExisting: true }));
           setStep('preview');
         }}
-        title={t('clientsImportDialog.updateExistingTitle', { defaultValue: 'Update Existing Clients' })}
+        title={t('clientsImportDialog.updateExistingTitle', { defaultValue: 'Update existing clients' })}
         message={t('clientsImportDialog.updateExistingMessage', {
           defaultValue: '{{count}} clients already exist. Do you want to update them with the new data?',
           count: existingClientsCount,

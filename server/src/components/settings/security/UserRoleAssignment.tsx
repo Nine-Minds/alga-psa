@@ -165,7 +165,7 @@ export default function UserRoleAssignment() {
       render: (_, record) => {
         const displayName = `${record.first_name || ''} ${record.last_name || ''}`.trim()
           || record.username
-          || t('security.userRoles.unnamedUser', { defaultValue: 'Unnamed User' });
+          || t('security.userRoles.unnamedUser', { defaultValue: 'Unnamed user' });
         return (
           <div className="flex items-center gap-2">
             <span>{displayName}</span>
@@ -309,7 +309,7 @@ export default function UserRoleAssignment() {
               {t('security.userRoles.emptyState.noUsers', {
                 type: viewMode === 'msp'
                   ? t('security.userRoles.viewSwitcher.msp', { defaultValue: 'MSP' })
-                  : t('security.userRoles.viewSwitcher.clientPortal', { defaultValue: 'Client Portal' }),
+                  : t('security.userRoles.viewSwitcher.clientPortal', { defaultValue: 'Client portal' }),
               })}
               {!showInactiveUsers && ` ${t('security.userRoles.emptyState.inactiveHidden')}`}
             </div>

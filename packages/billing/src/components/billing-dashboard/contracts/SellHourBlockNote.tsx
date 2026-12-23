@@ -27,7 +27,7 @@ export function SellHourBlockNote({ id, className }: SellHourBlockNoteProps) {
       <span>
         {t('sellHourBlockNote.text', {
           defaultValue:
-            "A contract hour bucket bills only the overage. To charge for a block of hours up front, add a Prepaid Block line to the contract and issue it every billing period.",
+            "A contract hour bucket bills only the overage. To charge for a block of hours up front, add a Prepaid block line to the contract and issue it every billing period.",
         })}
       </span>
     </p>

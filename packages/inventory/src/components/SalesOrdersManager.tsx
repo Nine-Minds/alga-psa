@@ -260,9 +260,9 @@ export function SalesOrdersManager({
   );
   const requestedService = requestedServiceId ? serviceById.get(requestedServiceId) : undefined;
   const documentLabels: Record<string, string> = {
-    'sales-order': t('salesOrders.documents.salesOrder', 'Order Confirmation'),
-    'packing-slip': t('salesOrders.documents.packingSlip', 'Packing Slip'),
-    'pick-list': t('salesOrders.documents.pickList', 'Pick List'),
+    'sales-order': t('salesOrders.documents.salesOrder', 'Order confirmation'),
+    'packing-slip': t('salesOrders.documents.packingSlip', 'Packing slip'),
+    'pick-list': t('salesOrders.documents.pickList', 'Pick list'),
   };
   const statusLabel = (status: string): string => {
     switch (status) {
@@ -580,7 +580,7 @@ export function SalesOrdersManager({
 
   const columns: ColumnDefinition<ISalesOrder>[] = [
     {
-      title: t('salesOrders.columns.soNumber', 'SO Number'),
+      title: t('salesOrders.columns.soNumber', 'SO number'),
       dataIndex: 'so_number',
       render: (_: any, rec: ISalesOrder) => (
         <button
@@ -656,7 +656,7 @@ export function SalesOrdersManager({
         );
       },
     },
-    { title: t('salesOrders.columns.invoiceMode', 'Invoice Mode'), dataIndex: 'invoice_mode' },
+    { title: t('salesOrders.columns.invoiceMode', 'Invoice mode'), dataIndex: 'invoice_mode' },
     { title: t('salesOrders.columns.currency', 'Currency'), dataIndex: 'currency_code' },
     {
       title: t('common.actions', 'Actions'),
@@ -748,10 +748,10 @@ export function SalesOrdersManager({
   return (
     <div className="p-6 space-y-4" id="sales-orders-page">
       <PageHeader
-        title={t('salesOrders.title', 'Sales Orders')}
+        title={t('salesOrders.title', 'Sales orders')}
         actions={
           <Button id="sales-orders-add-button" onClick={openCreate}>
-            {t('salesOrders.addSalesOrder', 'Add Sales Order')}
+            {t('salesOrders.addSalesOrder', 'Add sales order')}
           </Button>
         }
       />
@@ -785,7 +785,7 @@ export function SalesOrdersManager({
       <Dialog
         isOpen={dialogOpen}
         onClose={() => setDialogOpen(false)}
-        title={t('salesOrders.addSalesOrder', 'Add Sales Order')}
+        title={t('salesOrders.addSalesOrder', 'Add sales order')}
         id="sales-order-dialog"
       >
         <div className="space-y-4 p-1">
@@ -844,7 +844,7 @@ export function SalesOrdersManager({
             <div className="flex items-center justify-between">
               <label className="block text-sm font-medium">{t('salesOrders.fields.items', 'Items')}</label>
               <Button id="sales-order-add-line" variant="outline" size="sm" onClick={addLine}>
-                {t('salesOrders.actions.addLine', 'Add Line')}
+                {t('salesOrders.actions.addLine', 'Add line')}
               </Button>
             </div>
             {/* Column headers once, so each row carries inputs only. */}
@@ -1094,7 +1094,7 @@ export function SalesOrdersManager({
           emailTarget
             ? t(
                 'salesOrders.emailDialog.message',
-                "Email the Order Confirmation for {{number}} to the client's billing contact?",
+                "Email the Order confirmation for {{number}} to the client's billing contact?",
                 { number: emailTarget.so_number },
               )
             : ''

@@ -109,7 +109,7 @@ describe('ShareLandingPage', () => {
       expect(screen.getByText('Important Report.pdf')).toBeInTheDocument();
     });
 
-    expect(screen.getByText(/Download File/)).toBeInTheDocument();
+    expect(screen.getByText(/Download file/)).toBeInTheDocument();
   });
 
   it('shows password input for password-protected links', async () => {
@@ -165,7 +165,7 @@ describe('ShareLandingPage', () => {
     render(<ShareLandingPage />);
 
     await waitFor(() => {
-      const downloadButton = screen.getByText(/Download File/).closest('button');
+      const downloadButton = screen.getByText(/Download file/).closest('button');
       expect(downloadButton).toBeDisabled();
     });
   });
@@ -186,7 +186,7 @@ describe('ShareLandingPage', () => {
       target: { value: 'secret123' },
     });
 
-    const downloadButton = screen.getByText(/Download File/).closest('button');
+    const downloadButton = screen.getByText(/Download file/).closest('button');
     expect(downloadButton).not.toBeDisabled();
   });
 
@@ -213,7 +213,7 @@ describe('ShareLandingPage', () => {
     render(<ShareLandingPage />);
 
     await waitFor(() => {
-      expect(screen.getByText('Link Not Available')).toBeInTheDocument();
+      expect(screen.getByText('Link not available')).toBeInTheDocument();
     });
   });
 
