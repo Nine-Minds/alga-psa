@@ -1,19 +1,23 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Knex } from 'knex';
-import fs from 'node:fs';
-import path from 'node:path';
+import knex, { type Knex } from 'knex';
+import { randomUUID } from 'node:crypto';
 import { v4 as uuidv4 } from 'uuid';
-import {
-  createTenant,
-  createTestDbConnection,
-  createUser,
-} from '../../../../shared/workflow/runtime/actions/__tests__/_dbTestUtils';
+import { createTestDbConnection, wireLocalTestDbEnv } from '../../../test-utils/dbConfig';
+import { getSecret } from '../../lib/utils/getSecret';
 import { ensureDefaultContractForClient } from '@alga-psa/shared/billingClients/defaultContract';
 
 const runtimeState = vi.hoisted(() => ({
   db: null as Knex | null,
   tenantId: '',
   actorUserId: '',
+}));
+
+vi.mock('@alga-psa/db', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@alga-psa/db')>()),
+  createTenantKnex: async (requestedTenant?: string) => ({
+    knex: runtimeState.db!,
+    tenant: requestedTenant ?? runtimeState.tenantId,
+  }),
 }));
 
 vi.mock('@alga-psa/auth', async (importOriginal) => ({
@@ -99,23 +103,37 @@ import { ConflictError } from '../../lib/api/middleware/apiMiddleware';
 import { getActionRegistryV2 } from '@alga-psa/shared/workflow/runtime/registries/actionRegistry';
 import { registerClientActions } from '@alga-psa/shared/workflow/runtime/actions/businessOperations/clients';
 
-function wireLocalSecretsIfNeeded(): void {
-  if (process.env.CI) return;
-  const repoRoot = path.resolve(__dirname, '../../../..');
-  const readSecret = (name: string): string | undefined => {
-    try {
-      return fs.readFileSync(path.join(repoRoot, 'secrets', name), 'utf8').trim();
-    } catch {
-      return undefined;
-    }
-  };
-  process.env.DB_HOST = '127.0.0.1';
-  process.env.DB_PORT = process.env.TEST_DB_PORT || '5432';
-  process.env.DB_USER_ADMIN = 'postgres';
-  process.env.DB_USER_SERVER = 'app_user';
-  process.env.DB_PASSWORD_ADMIN = readSecret('postgres_password') || 'postpass123';
-  process.env.DB_PASSWORD_SERVER = readSecret('db_password_server') || 'postpass123';
-  process.env.DB_NAME_SERVER = process.env.TEST_DB_NAME || 'test_client_writers_currency';
+const databaseName = `client_currency_sync_test_${randomUUID().replaceAll('-', '')}`;
+
+async function seedTenant(db: Knex, name: string): Promise<string> {
+  const tenantId = uuidv4();
+  await db('tenants').insert({
+    tenant: tenantId,
+    client_name: name,
+    email: `tenant-${tenantId.slice(0, 8)}@example.test`,
+    created_at: db.fn.now(),
+    updated_at: db.fn.now(),
+  });
+  return tenantId;
+}
+
+async function seedUser(db: Knex, tenantId: string): Promise<string> {
+  const userId = uuidv4();
+  const email = `writer-${userId.slice(0, 8)}@example.test`;
+  await db('users').insert({
+    tenant: tenantId,
+    user_id: userId,
+    username: email,
+    email,
+    first_name: 'Writer',
+    last_name: 'User',
+    user_type: 'internal',
+    hashed_password: 'unused',
+    is_inactive: false,
+    created_at: db.fn.now(),
+    updated_at: db.fn.now(),
+  });
+  return userId;
 }
 
 describe('single-client default_currency_code writers sync default contract (DB-backed)', () => {
@@ -164,8 +182,8 @@ describe('single-client default_currency_code writers sync default contract (DB-
   };
 
   beforeAll(async () => {
-    wireLocalSecretsIfNeeded();
-    db = await createTestDbConnection();
+    wireLocalTestDbEnv();
+    db = await createTestDbConnection({ databaseName, runSeeds: false });
     runtimeState.db = db;
     if (!getActionRegistryV2().get('clients.update', 1)) {
       registerClientActions();
@@ -173,8 +191,8 @@ describe('single-client default_currency_code writers sync default contract (DB-
   }, 180_000);
 
   beforeEach(async () => {
-    tenantId = await createTenant(db, `Client Writers ${uuidv4().slice(0, 6)}`);
-    actorUserId = await createUser(db, tenantId, { user_type: 'internal', first_name: 'Writer', last_name: 'User' });
+    tenantId = await seedTenant(db, `Client Writers ${uuidv4().slice(0, 6)}`);
+    actorUserId = await seedUser(db, tenantId);
     runtimeState.tenantId = tenantId;
     runtimeState.actorUserId = actorUserId;
   });
@@ -182,6 +200,26 @@ describe('single-client default_currency_code writers sync default contract (DB-
   afterAll(async () => {
     await db?.destroy().catch(() => undefined);
     runtimeState.db = null;
+    const admin = knex({
+      client: 'pg',
+      connection: {
+        host: process.env.DB_HOST || '127.0.0.1',
+        port: Number(process.env.DB_PORT || 5432),
+        user: process.env.DB_USER_ADMIN || 'postgres',
+        password: await getSecret('postgres_password', 'DB_PASSWORD_ADMIN', 'postpass123'),
+        database: 'postgres',
+      },
+      pool: { min: 0, max: 1 },
+    });
+    try {
+      await admin.raw(
+        'SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = ? AND pid <> pg_backend_pid()',
+        [databaseName]
+      );
+      await admin.raw('DROP DATABASE IF EXISTS ??', [databaseName]);
+    } finally {
+      await admin.destroy().catch(() => undefined);
+    }
   });
 
   it('packages/clients updateClient syncs eligible default contract and returns actionError + rolls back when blocked', async () => {

@@ -9,6 +9,19 @@ import {
 } from '../../../../../shared/workflow/runtime/actions/__tests__/_dbTestUtils';
 import { ensureDefaultContractForClient } from '@alga-psa/shared/billingClients/defaultContract';
 
+const dbContext = vi.hoisted(() => ({
+  db: null as Knex | null,
+  tenantId: '',
+}));
+
+vi.mock('@alga-psa/db', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@alga-psa/db')>()),
+  createTenantKnex: async (requestedTenant?: string) => ({
+    knex: dbContext.db!,
+    tenant: requestedTenant ?? dbContext.tenantId,
+  }),
+}));
+
 vi.mock('@alga-psa/auth', () => ({
   withAuth: (fn: unknown) => fn,
   hasPermission: vi.fn(async () => true),
@@ -58,10 +71,12 @@ describe('onboarding setupBilling currency propagation (DB-backed)', () => {
   beforeAll(async () => {
     wireLocalSecretsIfNeeded();
     db = await createTestDbConnection();
+    dbContext.db = db;
   }, 180_000);
 
   beforeEach(async () => {
     tenantId = await createTenant(db, `Onboarding AUD Tenant ${uuidv4().slice(0, 6)}`);
+    dbContext.tenantId = tenantId;
     serviceTypeId = uuidv4();
     await db('service_types').insert({
       tenant: tenantId,
@@ -74,6 +89,7 @@ describe('onboarding setupBilling currency propagation (DB-backed)', () => {
 
   afterAll(async () => {
     await db?.destroy().catch(() => undefined);
+    dbContext.db = null;
   });
 
   it('updates an existing USD MSP system client and its USD system-managed default contract to AUD while preserving ineligible and distinct-currency clients', async () => {
