@@ -197,14 +197,47 @@ test('accepts a default that matches any namespace the key could belong to', (t)
   assert.equal(defaultsIn(t, locale, 'function f(t) { return t(\'shared\', \'No Client\'); }').drift.length, 0);
 });
 
-test('rewrites a default to its value, and only the case of one with other words', (t) => {
+test('copies the label even when the words differ, only in the requested namespace', (t) => {
   const { drift, file } = defaultsIn(t, LOCALE, `
     const { t } = useTranslation('msp/x');
     const { t: tCommon } = useTranslation('common');
     export const labels = [t('title', "All Tickets"), t('title', 'Every Ticket'), t('title', 'Tickets'), tCommon('save', 'Save All')];
   `);
-  for (const [path, edits] of planDefaultEdits(drift, ['msp/x'], RULES)) applyEdits(path, edits);
-  assert.match(readFileSync(file, 'utf8'), /\[t\('title', "All tickets"\), t\('title', 'Every ticket'\), t\('title', 'Tickets'\), tCommon\('save', 'Save All'\)\]/);
+  for (const [path, edits] of planDefaultEdits(drift, ['msp/x']).edits) applyEdits(path, edits);
+  assert.match(readFileSync(file, 'utf8'), /\[t\('title', "All tickets"\), t\('title', 'All tickets'\), t\('title', 'All tickets'\), tCommon\('save', 'Save All'\)\]/);
+});
+
+test('copies variables and explicit plurals but leaves mismatched variables and bare plurals for review', (t) => {
+  const { drift, file, locale } = defaultsIn(t, LOCALE, `
+    const { t } = useTranslation('msp/x');
+    t('count', { count, defaultValue_one: 'One: {{count}}', defaultValue_other: 'Many: {{count}}' });
+    t('count', { count, defaultValue: '{{count}} things' });
+    t('title', 'Every {{name}}');
+  `);
+  const { edits, manual } = planDefaultEdits(drift, ['msp/x']);
+  assert.deepEqual(manual.map(({ text }) => text), ['{{count}} things', 'Every {{name}}']);
+  applyEdits(file, edits.get(file));
+  assert.match(readFileSync(file, 'utf8'), /defaultValue_one: '{{count}} ticket', defaultValue_other: '{{count}} tickets'/);
+  assert.deepEqual(findDefaults([file], locale).drift.map(({ text }) => text), manual.map(({ text }) => text));
+  const [message] = compareFindings(groupFindings([], drift), {});
+  assert.match(message, /--write-defaults msp\/x/);
+  assert.match(message, /server\/public\/locales\/en\/msp\/x.json/);
+  assert.match(message, /code.tsx:5 title: code "Every {{name}}", label "All tickets".*by hand/);
+});
+
+test('keeps each quote style and round-trips escapes, line breaks and literal interpolation', (t) => {
+  const value = "Élodie's \"file\" \\path\r\n`name` ${name} {{count}}";
+  const { drift, file, locale } = defaultsIn(t, { common: { example: value } }, `
+    const { t } = useTranslation('common');
+    t('example', 'Old {{count}}');
+    t('example', "Old {{count}}");
+    t('example', \`Old {{count}}\`);
+  `);
+  applyEdits(file, planDefaultEdits(drift, ['common']).edits.get(file));
+  const result = findDefaults([file], locale);
+  assert.equal(result.checked, 3);
+  assert.deepEqual(result.drift, []);
+  for (const quote of ['"', "'", '`']) assert.ok(readFileSync(file, 'utf8').includes("t('example', " + quote + 'Élodie'));
 });
 
 const finding = (namespace, value) => ({ namespace, key: 'a', value, rewrite: sentence(value) });
@@ -315,9 +348,13 @@ test('keeps separate ceilings, limits writes to one language and never scans Ger
   // A default matching the original English will need an edit when the label changes.
   const english = 'server/public/locales/en/common.json';
   writeFileSync(join(dir, english), '{"save":"Save Changes"}');
+  writeFileSync(join(dir, 'server/src/app.ts'), "t('common:save', 'Old wording')");
+  assert.match(run('--write-defaults').stdout, /Rewrote 0 values and 1 defaults/);
+  assert.equal(read(english), '{"save":"Save Changes"}');
+  assert.equal(read('server/src/app.ts'), "t('common:save', 'Save Changes')");
   const preview = run('--report', 'common');
   assert.match(preview.stdout, /Would rewrite 1 values and 1 defaults in 1 code files/);
-  assert.match(preview.stdout, /app.ts:1 save: "Save Changes", value "Save changes"/);
+  assert.match(preview.stdout, /app.ts:1 save: code "Save Changes", label "Save changes"/);
   assert.equal(read(english), '{"save":"Save Changes"}');
   assert.equal(read('server/src/app.ts'), "t('common:save', 'Save Changes')");
   assert.match(run('--write', 'common').stdout, /Rewrote 1 values and 1 defaults in 1 code files/);

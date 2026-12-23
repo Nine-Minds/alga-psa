@@ -8,6 +8,7 @@
  *   node tools/i18n/sentence-case.cjs --check                 # the CI gate
  *   node tools/i18n/sentence-case.cjs --report [language] [namespace…]   # dry run
  *   node tools/i18n/sentence-case.cjs --write [language] <namespace…>    # rewrite values and defaults
+ *   node tools/i18n/sentence-case.cjs --write-defaults [namespace…]     # copy current English labels
  *   node tools/i18n/sentence-case.cjs --write-baseline        # deliberate, reviewed
  *   node tools/i18n/sentence-case.cjs --locales es,pt,it,fr   # count copies of English title case
  *
@@ -377,13 +378,13 @@ function findDefaults(files, locale) {
       result.checked += 1;
       if (values.includes(node.text)) return;
       const sameWords = values.find((value) => value.toLowerCase() === node.text.toLowerCase());
-      result.drift.push({ ...entry, namespace, value: sameWords ?? values[0], caseOnly: sameWords !== undefined });
+      result.drift.push({ ...entry, namespace, value: sameWords ?? values[0], caseOnly: sameWords !== undefined, pluralOnly: !locale[namespace].has(key) });
       return;
     }
     const sameWords = (byKey.get(key) ?? []).filter((candidate) => (!prefix || candidate.namespace === prefix)
       && candidate.value[0] === node.text[0] && candidate.value.toLowerCase() === node.text.toLowerCase());
     if (sameWords.length === 0) {
-      if (translates && byKey.has(key)) result.unresolved.push(entry);
+      if (translates && byKey.has(key)) result.unresolved.push({ ...entry, candidates: byKey.get(key) });
       return;
     }
     result.checked += 1;
@@ -427,10 +428,18 @@ function recaseLiteral(raw, target) {
   return out + raw[raw.length - 1];
 }
 
+function replacementLiteral(quote, target) {
+  let text = target.replaceAll('\\', '\\\\').replaceAll(quote, '\\' + quote)
+    .replaceAll('\r', '\\r').replaceAll('\n', '\\n');
+  if (quote === '`') text = text.replaceAll('${', '\\${');
+  return quote + text + quote;
+}
+
 function applyEdits(file, edits) {
   let text = fs.readFileSync(file, 'utf8');
-  for (const { start, end, target } of [...edits].sort((a, b) => b.start - a.start)) {
-    text = text.slice(0, start) + recaseLiteral(text.slice(start, end), target) + text.slice(end);
+  for (const { start, end, target, replace } of [...edits].sort((a, b) => b.start - a.start)) {
+    const literal = replace ? replacementLiteral(text[start], target) : recaseLiteral(text.slice(start, end), target);
+    text = text.slice(0, start) + literal + text.slice(end);
   }
   fs.writeFileSync(file, text);
 }
@@ -453,19 +462,30 @@ function rewriteLocaleFile(file, rewrites) {
   applyEdits(file, edits);
 }
 
-/** The edits that bring the drifting defaults of `namespaces` in line. */
-function planDefaultEdits(drift, namespaces, rules) {
+function variables(text) {
+  return new Set([...text.matchAll(/{{-?\s*([^},]+)(?:,[^}]*)?}}/g)].map((match) => match[1].trim()));
+}
+
+function needsReview({ text, value, pluralOnly }) {
+  const before = variables(text);
+  const after = variables(value);
+  return pluralOnly || before.size !== after.size || [...before].some((name) => !after.has(name));
+}
+
+/** Only copy a label when the call can use it without changing its arguments. */
+function planDefaultEdits(drift, namespaces) {
   const edits = new Map();
+  const manual = [];
   for (const entry of drift) {
     if (!namespaces.includes(entry.namespace)) continue;
-    // Other words than the value: users never see them, so only their case changes here.
-    const target = entry.caseOnly ? entry.value
-      : toSentenceCase(entry.text, rules.matcher, keptPhrases(rules, entry.namespace, entry.key, entry.text));
-    if (target === entry.text) continue;
+    if (needsReview(entry)) {
+      manual.push(entry);
+      continue;
+    }
     if (!edits.has(entry.file)) edits.set(entry.file, []);
-    edits.get(entry.file).push({ start: entry.start, end: entry.end, target });
+    edits.get(entry.file).push({ start: entry.start, end: entry.end, target: entry.value, replace: !entry.caseOnly });
   }
-  return edits;
+  return { edits, manual };
 }
 
 // ---------------------------------------------------------------------------
@@ -475,13 +495,17 @@ function planDefaultEdits(drift, namespaces, rules) {
 const MEASURES = {
   titleCase: {
     label: 'title-case values',
-    fix: 'Write them in sentence case, or add a name to tools/i18n/sentence-case-names.json',
+    fix: () => 'Write them in sentence case, or add a name to tools/i18n/sentence-case-names.json',
     describe: ({ key, value, rewrite }) => `${key} = ${JSON.stringify(value)} -> ${JSON.stringify(rewrite)}`,
   },
   defaults: {
     label: 'in-code defaults that differ from the English value',
-    fix: 'Make the default read like the value of its key',
-    describe: ({ file, line, key, text, value }) => `${path.relative(ROOT, file)}:${line} ${key}: ${JSON.stringify(text)}, value ${JSON.stringify(value)}`,
+    fix: (namespace) => `Run node tools/i18n/sentence-case.cjs --write-defaults ${namespace} or, if the code is correct, change server/public/locales/en/${namespace}.json`,
+    describe: (entry) => {
+      const { file, line, key, text, value } = entry;
+      return `${path.relative(ROOT, file)}:${line} ${key}: code ${JSON.stringify(text)}, label ${JSON.stringify(value)}`
+        + (needsReview(entry) ? ' (check variables or plural forms by hand)' : '');
+    },
   },
 };
 
@@ -512,7 +536,7 @@ function compareFindings(findings, baseline) {
       const ceiling = baseline[namespace]?.[measure] ?? 0;
       if (found.length > ceiling) {
         problems.push([
-          `${namespace}: ${found.length} ${label}, baseline allows ${ceiling}. ${fix}. Candidates:`,
+          `${namespace}: ${found.length} ${label}, baseline allows ${ceiling}. ${fix(namespace)}. Candidates:`,
           ...found.map((entry) => `    ${describe(entry)}`),
         ].join('\n'));
       } else if (found.length < ceiling) {
@@ -545,6 +569,7 @@ const USAGE = `Usage: node tools/i18n/sentence-case.cjs <command>
   --check                  compare with sentence-case-baseline.json
   --report [language] [namespace…]    show what --write would change, and what needs a person
   --write [language] <namespace…>     rewrite values (and code defaults for English)
+  --write-defaults [namespace…]      copy current English labels into code only
   --write-baseline         record the current counts
   --locales <code,…>       count translations that copy English title case`;
 
@@ -556,7 +581,7 @@ function scan(names, language) {
 }
 
 /** What a person has to read after a rewrite. */
-function printReviewList({ locale, rules }, titleCase, defaults, namespaces) {
+function printReviewList({ locale, rules }, titleCase, defaults, namespaces, manual) {
   const inScope = ({ namespace }) => namespaces.includes(namespace);
   const print = (title, lines) => {
     if (lines.length > 0) console.log(`\n${title} (${lines.length})\n${lines.map((line) => `  ${line}`).join('\n')}`);
@@ -567,11 +592,14 @@ function printReviewList({ locale, rules }, titleCase, defaults, namespaces) {
   print('A standalone "A", left alone', namespaces.flatMap((namespace) => [...(locale[namespace] ?? [])]
     .filter(([key, value]) => findTitleCase(value, rules.matcher, keptPhrases(rules, namespace, key, value), rules.language).standaloneA.length > 0)
     .map(([key, value]) => `${namespace}:${key} = ${value}`)));
-  print('Defaults with other words than the value', defaults.drift.filter(inScope).filter(({ caseOnly }) => !caseOnly)
-    .map((entry) => `${entry.namespace} ${MEASURES.defaults.describe(entry)}`));
-  print('Defaults whose namespace the code does not say, in title case', defaults.unresolved
-    .filter(({ text }) => findTitleCase(text, rules.matcher).flagged.length > 0)
-    .map(({ file, line, key, text }) => `${path.relative(ROOT, file)}:${line} ${key}: ${JSON.stringify(text)}`));
+  const describe = (entry) => `${entry.namespace} ${MEASURES.defaults.describe(entry)}`;
+  print('Defaults with other words than the value, automatic', defaults.drift.filter(inScope)
+    .filter((entry) => !entry.caseOnly && !needsReview(entry)).map(describe));
+  print('Different variables or plural forms, by hand', manual.map(describe));
+  print('Defaults whose namespace the code does not say', defaults.unresolved
+    .filter(({ candidates }) => candidates.some(inScope))
+    .map(({ file, line, key, text, candidates }) => `${path.relative(ROOT, file)}:${line} ${key}: code ${JSON.stringify(text)}, `
+      + candidates.map(({ namespace, value }) => `${namespace} label ${JSON.stringify(value)}`).join(', ')));
 }
 
 function languageFindings({ rules, locale, titleCase, files }) {
@@ -582,7 +610,7 @@ function languageFindings({ rules, locale, titleCase, files }) {
 function main(args) {
   const [command, ...operands] = args;
   const relative = (file) => path.relative(process.cwd(), file);
-  if (!['--check', '--report', '--write', '--write-baseline', '--locales'].includes(command)
+  if (!['--check', '--report', '--write', '--write-defaults', '--write-baseline', '--locales'].includes(command)
     || (['--write', '--locales'].includes(command) && operands.length === 0)) {
     console.error(USAGE);
     return 2;
@@ -605,14 +633,14 @@ function main(args) {
     return 0;
   }
 
-  if (editing) {
+  if (editing || command === '--write-defaults') {
     const namespaces = operands.length > 0 ? operands : Object.keys(locale);
     const unknown = namespaces.filter((namespace) => !locale[namespace]);
     if (unknown.length > 0) {
       console.error(`No ${language} namespace: ${unknown.join(', ')}`);
       return 2;
     }
-    const changes = titleCase.filter(({ namespace }) => namespaces.includes(namespace));
+    const changes = command === '--write-defaults' ? [] : titleCase.filter(({ namespace }) => namespaces.includes(namespace));
     if (command === '--write') {
       for (const namespace of namespaces) {
         const rewrites = changes.filter((change) => change.namespace === namespace);
@@ -625,19 +653,19 @@ function main(args) {
     // Preview and write must compare defaults against the same proposed labels.
     for (const { namespace, key, rewrite } of changes) locale[namespace].set(key, rewrite);
     const defaults = language === 'en' ? findDefaults(state.files(), locale) : { drift: [], unresolved: [] };
-    const edits = planDefaultEdits(defaults.drift, namespaces, rules);
-    if (command === '--write') {
+    const { edits, manual } = planDefaultEdits(defaults.drift, namespaces);
+    if (command !== '--report') {
       for (const [file, fileEdits] of edits) applyEdits(file, fileEdits);
     } else {
       for (const entry of defaults.drift) {
-        if (entry.caseOnly && namespaces.includes(entry.namespace)) {
+        if (entry.caseOnly && !needsReview(entry) && namespaces.includes(entry.namespace)) {
           console.log(`${entry.namespace} ${MEASURES.defaults.describe(entry)}`);
         }
       }
     }
-    printReviewList(state, changes, defaults, namespaces);
+    printReviewList(state, changes, defaults, namespaces, manual);
     const editCount = [...edits.values()].reduce((sum, fileEdits) => sum + fileEdits.length, 0);
-    console.log(`\n${command === '--write' ? 'Rewrote' : 'Would rewrite'} ${changes.length} values and ${editCount} defaults in ${edits.size} code files.`);
+    console.log(`\n${command !== '--report' ? 'Rewrote' : 'Would rewrite'} ${changes.length} values and ${editCount} defaults in ${edits.size} code files.`);
     if (command === '--write' && language === 'en') console.log('Next: npm run generate:pseudo-locales, then --write-baseline.');
     return 0;
   }
