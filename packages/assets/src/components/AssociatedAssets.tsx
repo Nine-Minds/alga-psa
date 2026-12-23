@@ -187,6 +187,20 @@ export default function AssociatedAssets({ id, entityId, entityType, clientId, d
         }
     }, [clientId, currentPage, pageSize, searchTerm, associatedAssetIds, t]);
 
+    // A different client has a different asset list: drop the picker's page, filter and
+    // selection so a stale page number or search can't hide the new client's assets.
+    // Already-linked assets are left alone — they belong to the entity, not the client.
+    const previousClientIdRef = useRef(clientId);
+    useEffect(() => {
+        if (previousClientIdRef.current === clientId) return;
+        previousClientIdRef.current = clientId;
+        setCurrentPage(1);
+        setSearchTerm('');
+        setSelectedAssets(new Map());
+        setAvailableAssets([]);
+        setTotalAssets(0);
+    }, [clientId]);
+
     // Load available assets when dialog opens or search/pagination changes
     useEffect(() => {
         if (isAddDialogOpen) {

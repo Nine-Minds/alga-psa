@@ -2,7 +2,7 @@
 
 import { MspProjectDataSourceProvider } from '../projects/MspProjectDataSourceProvider';
 
-import React, { useCallback } from 'react';
+import React, { Suspense, useCallback } from 'react';
 import TicketDetailsContainer from '@alga-psa/tickets/components/ticket/TicketDetailsContainer';
 import { useTicketDataSource } from '@alga-psa/tickets/components/ticket/TicketDataSourceContext';
 import ContactDetailsView from '@alga-psa/clients/components/contacts/ContactDetailsView';
@@ -12,6 +12,8 @@ import CreateTaskFromTicketDialog from '@alga-psa/projects/components/CreateTask
 import LinkTicketToTaskDialog from '@alga-psa/projects/components/LinkTicketToTaskDialog';
 import TicketLinkedTasksBadge from '@alga-psa/projects/components/TicketLinkedTasksBadge';
 import QuickInvoiceTicketDialog from '@alga-psa/billing/components/ticket/QuickInvoiceTicketDialog';
+import type { Asset } from '@alga-psa/types';
+import TicketAssociatedAssets from './TicketAssociatedAssets';
 import { ReceiveEquipmentDialog } from './ReceiveEquipmentDialog';
 import { TicketIntegrationProvider } from '@alga-psa/projects/context/TicketIntegrationContext';
 import { useTicketIntegrationValue } from '../projects/useTicketIntegrationValue';
@@ -29,11 +31,13 @@ import { resolveTicketAttachmentViewUrl } from './ticketAttachmentViewUrl';
 
 type MspTicketDetailsContainerClientProps = Omit<
   React.ComponentProps<typeof TicketDetailsContainer>,
-  'renderContactDetails' | 'renderClientDetails' | 'surveySummaryCard' | 'renderQuickInvoice' | 'renderReceiveEquipment' | 'renderCreateWorkflowFromTicket'
+  'renderContactDetails' | 'renderClientDetails' | 'surveySummaryCard' | 'renderQuickInvoice' | 'renderReceiveEquipment' | 'renderAssociatedAssets' | 'renderCreateWorkflowFromTicket'
 > & {
   surveySummary?: SurveyTicketSatisfactionSummary | null;
   isAlgaDeskMode?: boolean;
   /** Server-started linked-tasks promise for the TicketLinkedTasksBadge. */
+  /** Server-started linked-assets promise; linked assets belong to the ticket, so it stays valid after a client change. */
+  associatedAssetsStream?: Promise<Asset[]>;
   linkedTasksStream?: Promise<ITicketLinkedTask[] | { actionError: string } | { permissionError: string }>;
 };
 
@@ -41,6 +45,7 @@ export default function MspTicketDetailsContainerClient({
   surveySummary,
   isAlgaDeskMode = false,
   linkedTasksStream,
+  associatedAssetsStream,
   ...props
 }: MspTicketDetailsContainerClientProps) {
   const ticketIntegrationValue = useTicketIntegrationValue();
@@ -95,6 +100,22 @@ export default function MspTicketDetailsContainerClient({
     []
   );
 
+  const renderAssociatedAssets = useCallback(
+    ({ ticketId, clientId, boardId }: { ticketId: string; clientId: string; boardId?: string | null }) => (
+      <Suspense fallback={<div id="associated-assets-skeleton" className="animate-pulse skeleton-fill h-32 rounded-lg"></div>}>
+        <TicketAssociatedAssets
+          id="ticket-details-associated-assets"
+          entityId={ticketId}
+          entityType="ticket"
+          clientId={clientId}
+          defaultBoardId={boardId ?? undefined}
+          initialAssets={associatedAssetsStream}
+        />
+      </Suspense>
+    ),
+    [associatedAssetsStream]
+  );
+
   const renderCreateWorkflowFromTicket = useCallback(
     (args: React.ComponentProps<typeof CreateWorkflowFromTicketDialog>) => (
       <CreateWorkflowFromTicketDialog {...args} />
@@ -126,6 +147,7 @@ export default function MspTicketDetailsContainerClient({
         renderCreateProjectTask={isAlgaDeskMode ? undefined : renderCreateProjectTask}
         renderQuickInvoice={isAlgaDeskMode ? undefined : renderQuickInvoice}
         renderReceiveEquipment={isAlgaDeskMode ? undefined : renderReceiveEquipment}
+        renderAssociatedAssets={isAlgaDeskMode ? undefined : renderAssociatedAssets}
         renderCreateWorkflowFromTicket={
           createWorkflowFromTicketEnabled && !isAlgaDeskMode ? renderCreateWorkflowFromTicket : undefined
         }

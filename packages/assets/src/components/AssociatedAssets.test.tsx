@@ -302,3 +302,22 @@ describe('AssociatedAssets linking a device to a ticket (S30, F075)', () => {
     expect(linkAssetToTicket).not.toHaveBeenCalled();
   });
 });
+
+describe('AssociatedAssets when the ticket client changes', () => {
+  it('re-queries available assets for the new client and starts from page 1', async () => {
+    vi.mocked(listAssets).mockReset();
+    vi.mocked(listAssets).mockResolvedValue({ assets: [], total: 0 } as any);
+    vi.mocked(getAssetSurfaceAccess).mockReset().mockResolvedValue({ closedActions: [], closedOperations: [], closedFields: [] });
+    const ui = (clientId: string) => (
+      <SWRConfig value={{ provider: () => new Map() }}>
+        <AssociatedAssets id="ticket-assets" entityId="client-change-ticket" entityType="ticket" clientId={clientId} initialAssets={Promise.resolve([])} />
+      </SWRConfig>
+    );
+    const { rerender } = render(ui('c-old'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Add Asset' }));
+    await waitFor(() => expect(listAssets).toHaveBeenCalledWith(expect.objectContaining({ client_id: 'c-old', page: 1 })));
+
+    rerender(ui('c-new'));
+    await waitFor(() => expect(listAssets).toHaveBeenCalledWith(expect.objectContaining({ client_id: 'c-new', page: 1 })));
+  });
+});
