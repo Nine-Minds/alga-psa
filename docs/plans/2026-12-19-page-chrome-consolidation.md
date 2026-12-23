@@ -20,6 +20,7 @@ decisions behind each control are in the [leverage ledger](./leverage-ledger.md)
 | 5 | Render the header breadcrumb through the shared `Breadcrumbs`. | In review |
 | 8 | Sentence case, part 1: the written rule, `tools/i18n/sentence-case.cjs` with a CI check, and the most-used screens converted. | In review |
 | 9 | Sentence case for billing, contracts, invoicing, quotes, inventory and client portal billing. | Implemented |
+| 12 | Copy English labels into code fallbacks and supply missing values. | Implemented |
 
 Every later card updates this table and lowers the baselines it affects:
 
@@ -271,10 +272,10 @@ The trail follows the width of the top bar, not of the screen. On the ticket pag
 The rule is in [Capitalisation](../ui/design_guidelines.md#capitalisation). Only
 letter case changed: no wording, key or layout.
 
-| Measure | Start | After card 8 |
-|---|---|---|
-| English values in title case | 6,948 in 51 namespaces | 5,255 in 42 namespaces |
-| In-code defaults that differ from the English value | 416 | 385 |
+| Measure | Start | After card 8 | After card 12 |
+|---|---|---|---|
+| English values in title case | 6,948 in 51 namespaces | 5,255 in 42 namespaces | 1,449 in 20 namespaces |
+| In-code defaults that differ from the English value | 416 | 385 | 7 |
 
 CI checks each language and namespace separately, except for German, which
 gets [human review](#german-labels-for-human-review). English also has a ceiling
@@ -282,20 +283,20 @@ for defaults.
 
 ### Namespaces converted
 
-| Namespace | Title case before | Defaults still worded differently |
+| Namespace | Title case before | Defaults after card 12 |
 |---|---|---|
-| `common` | 325 | 23 |
-| `features/tickets` | 402 | 19 |
-| `features/projects` | 372 | 23 |
-| `msp/clients` | 330 | 20 |
-| `msp/contacts` | 86 | 7 |
-| `msp/core` | 84 | 2 |
+| `common` | 325 | 0 |
+| `features/tickets` | 402 | 0 |
+| `features/projects` | 372 | 0 |
+| `msp/clients` | 330 | 0 |
+| `msp/contacts` | 86 | 3 |
+| `msp/core` | 84 | 0 |
 | `msp/time-entry` | 64 | 0 |
-| `msp/dashboard` | 24 | 2 |
+| `msp/dashboard` | 24 | 0 |
 | `projects` | 3 | 0 |
 
-The defaults in the last column differ in wording, not only in case, so a person
-has to choose the text. Users see the English value, not the default.
+Card 12 aligned the defaults in these namespaces except for three developer
+descriptions in `msp/contacts`.
 
 Three more English values in `msp/settings:dashboardWelcome` quote the dashboard
 heading. The Appearance help and both previews now match the default and branded
@@ -402,21 +403,21 @@ A reference to a control keeps its first capital, as in “Contract lines tab”
 
 The table counts case edits after reviewing names and references. All ten
 namespaces have zero title-case findings in all nine languages. The last column
-counts English defaults with different wording, left for a separate decision.
+shows the remaining defaults after card 12 aligned all ten namespaces.
 
-| Namespace | en | af | es | fr | it | nl | pl | pt | sv | Defaults left |
+| Namespace | en | af | es | fr | it | nl | pl | pt | sv | Defaults after card 12 |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| `msp/contracts` | 460 | 1 | 4 | 4 | 12 | 10 | 8 | 41 | 0 | 29 |
-| `msp/invoicing` | 307 | 4 | 14 | 7 | 7 | 7 | 11 | 20 | 4 | 13 |
-| `msp/billing-settings` | 221 | 4 | 9 | 11 | 7 | 4 | 7 | 25 | 3 | 26 |
-| `msp/contract-lines` | 190 | 0 | 3 | 4 | 4 | 7 | 2 | 26 | 0 | 2 |
-| `msp/quotes` | 126 | 0 | 3 | 3 | 3 | 3 | 5 | 12 | 0 | 9 |
+| `msp/contracts` | 460 | 1 | 4 | 4 | 12 | 10 | 8 | 41 | 0 | 0 |
+| `msp/invoicing` | 307 | 4 | 14 | 7 | 7 | 7 | 11 | 20 | 4 | 0 |
+| `msp/billing-settings` | 221 | 4 | 9 | 11 | 7 | 4 | 7 | 25 | 3 | 0 |
+| `msp/contract-lines` | 190 | 0 | 3 | 4 | 4 | 7 | 2 | 26 | 0 | 0 |
+| `msp/quotes` | 126 | 0 | 3 | 3 | 3 | 3 | 5 | 12 | 0 | 0 |
 | `msp/billing` | 120 | 2 | 8 | 3 | 4 | 4 | 4 | 21 | 4 | 0 |
 | `msp/service-catalog` | 94 | 0 | 1 | 0 | 3 | 4 | 1 | 13 | 0 | 0 |
-| `features/billing` | 77 | 0 | 1 | 1 | 1 | 1 | 1 | 5 | 0 | 5 |
-| `features/inventory` | 38 | 0 | 1 | 0 | 0 | 0 | 0 | 31 | 0 | 5 |
-| `msp/credits` | 40 | 0 | 0 | 0 | 0 | 0 | 0 | 3 | 0 | 3 |
-| Total | 1,673 | 11 | 44 | 33 | 41 | 40 | 39 | 197 | 11 | 92 |
+| `features/billing` | 77 | 0 | 1 | 1 | 1 | 1 | 1 | 5 | 0 | 0 |
+| `features/inventory` | 38 | 0 | 1 | 0 | 0 | 0 | 0 | 31 | 0 | 0 |
+| `msp/credits` | 40 | 0 | 0 | 0 | 0 | 0 | 0 | 3 | 0 | 0 |
+| Total | 1,673 | 11 | 44 | 33 | 41 | 40 | 39 | 197 | 11 | 0 |
 
 ### Whole-tree totals
 
@@ -520,24 +521,23 @@ in other products, including “Sales Tax Liability” and “APIs & Services”
 
 All twelve namespaces have zero title-case findings in all nine languages.
 The counts below compare the locale values with `5c29c6abdf`. The final
-column counts English defaults whose wording differs from the displayed
-text. All 85 remain unchanged.
+column reflects card 12, which aligned all 85 defaults in these namespaces.
 
-| Namespace | en | af | es | fr | it | nl | pl | pt | sv | Defaults left |
+| Namespace | en | af | es | fr | it | nl | pl | pt | sv | Defaults after card 12 |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| `msp/integrations` | 376 | 6 | 33 | 41 | 36 | 39 | 44 | 44 | 0 | 17 |
-| `msp/settings` | 508 | 5 | 26 | 26 | 38 | 23 | 27 | 60 | 9 | 12 |
-| `msp/email-providers` | 170 | 0 | 8 | 2 | 3 | 5 | 0 | 4 | 0 | 4 |
-| `msp/onboarding` | 148 | 0 | 5 | 4 | 5 | 5 | 4 | 24 | 0 | 10 |
-| `msp/admin` | 63 | 1 | 1 | 2 | 3 | 1 | 4 | 4 | 0 | 4 |
+| `msp/integrations` | 376 | 6 | 33 | 41 | 36 | 39 | 44 | 44 | 0 | 0 |
+| `msp/settings` | 508 | 5 | 26 | 26 | 38 | 23 | 27 | 60 | 9 | 0 |
+| `msp/email-providers` | 170 | 0 | 8 | 2 | 3 | 5 | 0 | 4 | 0 | 0 |
+| `msp/onboarding` | 148 | 0 | 5 | 4 | 5 | 5 | 4 | 24 | 0 | 0 |
+| `msp/admin` | 63 | 1 | 1 | 2 | 3 | 1 | 4 | 4 | 0 | 0 |
 | `msp/profile` | 83 | 0 | 0 | 0 | 1 | 0 | 0 | 6 | 0 | 0 |
 | `msp/account` | 61 | 1 | 6 | 2 | 54 | 2 | 55 | 11 | 0 | 0 |
 | `msp/extensions` | 56 | 1 | 0 | 0 | 1 | 1 | 1 | 2 | 1 | 0 |
-| `msp/licensing` | 48 | 1 | 2 | 2 | 2 | 2 | 1 | 5 | 1 | 34 |
-| `msp/auth` | 34 | 0 | 0 | 0 | 3 | 0 | 0 | 2 | 0 | 4 |
+| `msp/licensing` | 48 | 1 | 2 | 2 | 2 | 2 | 1 | 5 | 1 | 0 |
+| `msp/auth` | 34 | 0 | 0 | 0 | 3 | 0 | 0 | 2 | 0 | 0 |
 | `msp/jobs` | 17 | 0 | 1 | 0 | 0 | 0 | 0 | 3 | 0 | 0 |
 | `msp/credentials` | 4 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| Total | 1,568 | 15 | 82 | 79 | 146 | 78 | 136 | 165 | 11 | 85 |
+| Total | 1,568 | 15 | 82 | 79 | 146 | 78 | 136 | 165 | 11 | 0 |
 
 ### Whole-tree totals
 
@@ -619,3 +619,22 @@ their capitals.
 Browser tab titles from `metadata` stay in title case until the next card.
 The purchase layouts already use `msp/licensing` for their titles, so they
 follow the licensing labels.
+
+## After card 12
+
+The starting count was 376 defaults across 154 files. Of those, 364 had
+different wording and 12 differed only in case. Another 27 calls left
+the namespace unstated. Of these 403 findings, 340 were aligned automatically
+and 52 by hand. The custom table page size also now uses the same label as
+the four preset sizes. English title-case counts stayed at 1,449 in 20 namespaces.
+
+Seven defaults await a wording decision, two in `msp/assets`, three in
+`msp/contacts` and two in `msp/workflows`. All other ceilings are zero.
+Four smart search calls still choose between ticket and project labels at
+runtime. See [Label may be the wrong one](./2026-12-23-sentence-case-fallbacks.md) for each original text.
+
+The hour block rate now gets the currency, the tax backfill gets its eligible
+count and quote lines get their phase. Draft quotes use `quoteId` in all
+languages. Tax rate creation, contacts CSV reading and task dismissal pass
+the error message. Invoice preview supplies the missing template explanation.
+Client tax settings also display the translated effective source.

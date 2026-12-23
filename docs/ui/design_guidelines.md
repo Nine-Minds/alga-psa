@@ -258,7 +258,7 @@ ratchets' own tests.
 | `custom-rules/ui-page-heading` | `<h1>` | `PageHeader` | same file |
 | `custom-rules/ui-raw-button` | `<button>` | `Button` | same file |
 | `tools/i18n/check-chrome-labels.cjs` | English values outside `common.json` that read "Save", "Save changes", "Saving…" or "Cancel", start with the word "Back", or contain "←" (any letter case) | `common:actions.*` | per namespace, `tools/i18n/chrome-labels-baseline.json` |
-| `tools/i18n/sentence-case.cjs --check` | Title case in supported languages except German, and `t()` defaults that differ from the English value of their key | See [Capitalisation](#capitalisation) | per language and namespace, `tools/i18n/sentence-case-baseline.json` |
+| `tools/i18n/sentence-case.cjs --check` | Title case in supported languages except German, and code fallbacks that differ from their English labels | See [Capitalisation](#capitalisation) | per language and namespace, `tools/i18n/sentence-case-baseline.json` |
 
 A file or namespace that is not in its baseline has a ceiling of zero. The lint
 rules skip `packages/ui`, `packages/ui-kit`, tests and stories.
@@ -310,10 +310,13 @@ verbs take lower case within the label, as in "Änderungen speichern".
 
 `tools/i18n/sentence-case.cjs --check` checks each language except German, which
 needs human review. Shared names and language-specific exceptions live in
-`tools/i18n/sentence-case-names.json`. The `t('key', 'Default')` text in code
-must read like the English value of its key.
+`tools/i18n/sentence-case-names.json`. A fallback in code is a character-for-character
+copy of the English label in `server/public/locales/en`.
+`tools/i18n/sentence-case.cjs --check` enforces this rule, and
+`--write-defaults` copies labels into code without changing locale files.
 
 ```sh
+node tools/i18n/sentence-case.cjs --write-defaults msp/settings  # copy current English labels
 node tools/i18n/sentence-case.cjs --report es msp/settings  # Spanish preview
 node tools/i18n/sentence-case.cjs --write msp/settings    # change it, then read the review list
 npm run generate:pseudo-locales
