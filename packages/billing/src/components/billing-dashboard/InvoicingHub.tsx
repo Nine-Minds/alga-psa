@@ -3,6 +3,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { CustomTabs } from '@alga-psa/ui/components/CustomTabs';
+import { useTabCrumb } from '@alga-psa/ui/components/RecordCrumb';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { Coins, FileText, Receipt } from 'lucide-react';
 import type { IService } from '@alga-psa/types';
@@ -131,6 +132,15 @@ const InvoicingHub: React.FC<InvoicingHubProps> = ({ initialServices }) => {
     </div>
   ) : null;
 
+  // Plain text for the top bar: the Project Billing tab also carries a count pill.
+  const tabLabels: Record<InvoicingSubTab, string> = {
+    generate: t('hub.tabs.generate', { defaultValue: 'Generate' }),
+    drafts: t('hub.tabs.drafts', { defaultValue: 'Drafts' }),
+    finalized: t('hub.tabs.finalized', { defaultValue: 'Finalized' }),
+    'project-billing': t('hub.tabs.projectBilling', { defaultValue: 'Project Billing' }),
+  };
+  useTabCrumb(tabLabels[activeSubTab]);
+
   // The page title shares the tab-bar row (data-first chrome) instead of taking
   // its own line above the tabs.
   const titleHeading = (
@@ -146,7 +156,7 @@ const InvoicingHub: React.FC<InvoicingHubProps> = ({ initialServices }) => {
         tabs={[
           {
             id: 'generate',
-            label: t('hub.tabs.generate', { defaultValue: 'Generate' }),
+            label: tabLabels.generate,
             content: (
               <GenerateTab
                 initialServices={initialServices}
@@ -159,7 +169,7 @@ const InvoicingHub: React.FC<InvoicingHubProps> = ({ initialServices }) => {
           },
           {
             id: 'drafts',
-            label: t('hub.tabs.drafts', { defaultValue: 'Drafts' }),
+            label: tabLabels.drafts,
             content: (
               <DraftsTab
                 onRefreshNeeded={handleRefreshData}
@@ -169,7 +179,7 @@ const InvoicingHub: React.FC<InvoicingHubProps> = ({ initialServices }) => {
           },
           {
             id: 'finalized',
-            label: t('hub.tabs.finalized', { defaultValue: 'Finalized' }),
+            label: tabLabels.finalized,
             content: (
               <FinalizedTab
                 onRefreshNeeded={handleRefreshData}
@@ -181,7 +191,7 @@ const InvoicingHub: React.FC<InvoicingHubProps> = ({ initialServices }) => {
             id: 'project-billing',
             label: (
               <span className="flex items-center gap-1.5">
-                {t('hub.tabs.projectBilling', { defaultValue: 'Project Billing' })}
+                {tabLabels['project-billing']}
                 {readyProjectBillingCount > 0 && (
                   <span className="px-1.5 py-0.5 text-xs bg-primary-100 text-primary-700 rounded-full">
                     {readyProjectBillingCount}

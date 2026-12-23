@@ -4777,6 +4777,13 @@
     }
   },
   "sla": {
+    "tabs": {
+      "dashboard": "Översikt",
+      "policies": "Policyer",
+      "businessHours": "Öppettider",
+      "pauseRules": "Pausregler",
+      "escalation": "Eskalering"
+    },
     "messages": {
       "scheduleNotFound": "Schemat hittades inte",
       "scheduleUpdated": "Schemat har uppdaterats",

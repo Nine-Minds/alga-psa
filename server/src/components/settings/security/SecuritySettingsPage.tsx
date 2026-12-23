@@ -8,6 +8,7 @@ import CustomTabs, { TabContent } from "@alga-psa/ui/components/CustomTabs";
 import { useSearchParams } from 'next/navigation';
 import SettingsTabSkeleton from '@alga-psa/ui/components/skeletons/SettingsTabSkeleton';
 import { PageHeader } from '@alga-psa/ui/components/PageHeader';
+import { useTabCrumb } from '@alga-psa/ui/components/RecordCrumb';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
 function RoleManagementLoading() {
@@ -326,6 +327,8 @@ const SecuritySettingsPage = (): React.JSX.Element => {
       ),
     } */
   ];
+
+  useTabCrumb(tabContent.find((tab) => tab.id === activeTab)?.label);
 
   return (
     <div className="container mx-auto p-4">

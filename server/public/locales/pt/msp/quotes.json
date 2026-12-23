@@ -84,6 +84,11 @@
       "closed": "Fechado ({{count}})",
       "sent": "Enviado ({{count}})"
     },
+    "tabCrumbs": {
+      "active": "Ativo",
+      "sent": "Enviado",
+      "closed": "Fechado"
+    },
     "filters": {
       "allClients": "Todos os clientes",
       "client": "Cliente"
@@ -275,10 +280,8 @@
       "quoteTotalLabel": "Cotação total"
     },
     "breadcrumb": {
-      "billing": "Faturamento",
-      "quoteTemplates": "Modelos de cotação",
-      "quotes": "Cotações",
-      "newQuote": "Nova cotação"
+      "newQuote": "Nova cotação",
+      "newQuoteTemplate": "Novo modelo de cotação"
     },
     "subtitle": {
       "template": "Modelo · {{description}}",

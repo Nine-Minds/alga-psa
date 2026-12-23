@@ -9,6 +9,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@alga
 import { Skeleton } from '@alga-psa/ui/components/Skeleton';
 import Spinner from '@alga-psa/ui/components/Spinner';
 import CustomTabs, { TabContent } from '@alga-psa/ui/components/CustomTabs';
+import { useTabCrumb } from '@alga-psa/ui/components/RecordCrumb';
 import NumberingSettings from '@alga-psa/reference-data/components/settings/NumberingSettings';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import DefaultCurrencySettings from './DefaultCurrencySettings';
@@ -427,6 +428,7 @@ const BillingSettings: React.FC<BillingSettingsProps> = ({ priceBooksTab }) => {
         }]
       : []),
   ];
+  useTabCrumb(tabContent.find((tab) => tab.id === activeTab)?.label);
 
   return (
     <CustomTabs

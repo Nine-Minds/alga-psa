@@ -11,6 +11,7 @@ import React, { useState, useMemo, useEffect } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import CustomTabs, { TabContent } from '@alga-psa/ui/components/CustomTabs';
+import { useTabCrumb } from '@alga-psa/ui/components/RecordCrumb';
 import { ADD_ONS, type AddOnKey } from '@alga-psa/types';
 import {
   Building2,
@@ -517,6 +518,7 @@ const IntegrationsSettingsPage: React.FC<IntegrationsSettingsPageProps> = ({
 
   // Get current category
   const currentCategory = visibleCategories.find(cat => cat.id === selectedCategory) || visibleCategories[0];
+  useTabCrumb(currentCategory?.label);
 
   // Shared credentials are prerequisites for email, so they cannot inherit the
   // paid integration gate. Accounting applies its gate only to live connectors.

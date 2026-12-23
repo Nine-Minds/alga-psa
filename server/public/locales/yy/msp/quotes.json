@@ -84,6 +84,11 @@
       "closed": "〖Ƈŀȯşḗḓ ({{count}}) ········〗",
       "sent": "〖Şḗƞŧ ({{count}}) ·······〗"
     },
+    "tabCrumbs": {
+      "active": "〖Ȧƈŧīṽḗ ···〗",
+      "sent": "〖Şḗƞŧ ··〗",
+      "closed": "〖Ƈŀȯşḗḓ ···〗"
+    },
     "filters": {
       "allClients": "〖Ȧŀŀ ƈŀīḗƞŧş ·····〗",
       "client": "〖Ƈŀīḗƞŧ ···〗"
@@ -275,10 +280,8 @@
       "quoteTotalLabel": "〖Ɋŭȯŧḗ ŧȯŧȧŀ ·····〗"
     },
     "breadcrumb": {
-      "billing": "〖Ɓīŀŀīƞɠ ···〗",
-      "quoteTemplates": "〖Ɋŭȯŧḗ Ŧḗḿƥŀȧŧḗş ······〗",
-      "quotes": "〖Ɋŭȯŧḗş ···〗",
-      "newQuote": "〖Ƞḗẇ ʠŭȯŧḗ ····〗"
+      "newQuote": "〖Ƞḗẇ ʠŭȯŧḗ ····〗",
+      "newQuoteTemplate": "〖Ƞḗẇ ʠŭȯŧḗ ŧḗḿƥŀȧŧḗ ········〗"
     },
     "subtitle": {
       "template": "〖Ŧḗḿƥŀȧŧḗ · {{description}} ···········〗",

@@ -1,9 +1,27 @@
 import { describe, expect, it, vi } from 'vitest';
 vi.mock('server-only', () => ({}));
-import { getBreadcrumbTrailByPath, getMenuItemNameByPath } from '../../../components/layout/Header';
-import { bottomMenuItems, menuItems } from '../../../config/menuConfig';
+import { DEFAULT_TAB_BY_PATH, getBreadcrumbTrailByPath, getMenuItemNameByPath } from '../../../components/layout/Header';
+import { CO_MANAGED_BREADCRUMB_ONLY_ITEMS, CO_MANAGED_MENU_GROUP } from '../../../config/coManagedMenu';
+import {
+  billingNavigationSections,
+  bottomMenuItems,
+  extensionsNavigationSections,
+  inventoryNavigationSections,
+  menuItems,
+  settingsNavigationSections,
+  type MenuItem,
+  type NavigationSection,
+} from '../../../config/menuConfig';
+import { billingTabDefinitions } from '@alga-psa/billing/components/billing-dashboard/billingTabsConfig';
+import type { PageCrumb } from '@alga-psa/ui/components/RecordCrumb';
 
 const translate = (_key: string, options?: Record<string, unknown>) => String(options?.defaultValue ?? '');
+
+/** The trail for a full address, query included. */
+const trailAt = (address: string, page?: PageCrumb, t = translate) => {
+  const [path, query] = address.split('?');
+  return getBreadcrumbTrailByPath(path, t, undefined, page, query);
+};
 
 const trailNames = (path: string | null | undefined) =>
   getBreadcrumbTrailByPath(path, translate).map((crumb) => crumb.name);
@@ -51,7 +69,7 @@ describe('getBreadcrumbTrailByPath', () => {
 
   it('leaves a top-level page as a single crumb', () => {
     expect(trailNames('/msp/clients')).toEqual(['Clients']);
-    expect(trailNames('/msp/settings/integrations')).toEqual(['Integrations']);
+    expect(trailNames('/msp/reports')).toEqual(['Reports']);
   });
 
   it.each([
@@ -87,8 +105,9 @@ describe('getBreadcrumbTrailByPath', () => {
   });
 
   it.each(['/msp/licenses/purchase', '/msp/licenses/purchase/success'])('links License on %s only where its page exists', (path) => {
-    expect(getBreadcrumbTrailByPath(path, translate)).toEqual([{ name: 'License', href: '/msp/licenses' }]);
-    expect(getBreadcrumbTrailByPath(path, translate, (item) => !item.requiresSelfHost)).toEqual([{ name: 'License' }]);
+    const settings = { name: 'Settings', href: '/msp/settings' };
+    expect(getBreadcrumbTrailByPath(path, translate)).toEqual([settings, { name: 'License', href: '/msp/licenses' }]);
+    expect(getBreadcrumbTrailByPath(path, translate, (item) => !item.requiresSelfHost)).toEqual([settings, { name: 'License' }]);
   });
 
   it('never links a crumb to the page a later crumb names, or to the open page', () => {
@@ -128,12 +147,16 @@ describe('getBreadcrumbTrailByPath', () => {
     expect(trailWithTitle('/msp/assets/asset-1', 'LAPTOP-7').at(-1)).toEqual({ name: 'LAPTOP-7' });
     expect(trailWithTitle('/msp/contacts', 'People')).toEqual([{ name: 'Contacts' }]);
     expect(trailWithTitle('/msp/reports/sla', 'Reports')).toEqual([{ name: 'Reports', href: '/msp/reports' }]);
-    expect(trailWithTitle('/msp/billing', 'Billing')).toEqual([{ name: 'Dashboard' }]);
+    expect(trailWithTitle('/msp/billing', 'Billing').map(({ name }) => name)).toEqual(['Billing', 'Quotes']);
+    expect(trailWithTitle('/msp/settings/mcp-server', 'MCP Server'))
+      .toEqual([{ name: 'Settings', href: '/msp/settings' }, { name: 'MCP Server' }]);
+    expect(trailWithTitle('/msp/extensions/ext-1', 'Backup'))
+      .toEqual([{ name: 'Extensions', href: '/msp/extensions' }, { name: 'Backup' }]);
   });
 
-  it('names a record on a page the menu does not know by the record alone', () => {
-    expect(getBreadcrumbTrailByPath('/msp/billing', translate, undefined, { record: 'Managed IT', title: 'Billing' }))
-      .toEqual([{ name: 'Managed IT' }]);
+  it('names a page the menu does not know by its record or its title alone', () => {
+    expect(trailAt('/msp/account', { title: 'Account' })).toEqual([{ name: 'Account' }]);
+    expect(trailAt('/msp/quote-approvals', { record: 'Q-0012', title: 'Quote approvals' })).toEqual([{ name: 'Q-0012' }]);
   });
 
   it('links a group matched through its related paths to its first page', () => {
@@ -145,5 +168,143 @@ describe('getBreadcrumbTrailByPath', () => {
   it('falls back to the dashboard label for unknown routes', () => {
     expect(getBreadcrumbTrailByPath('/msp/not-a-route', translate)).toEqual([{ name: 'Dashboard' }]);
     expect(trailNames(null)).toEqual(['Dashboard']);
+  });
+});
+
+describe('screens chosen by the query string', () => {
+  const settings = { name: 'Settings', href: '/msp/settings' };
+  const billing = { name: 'Billing', href: '/msp/billing?tab=client-contracts' };
+
+  it.each([
+    ['/msp/billing?tab=invoicing', [billing, { name: 'Invoicing' }]],
+    ['/msp/billing/credits', [billing, { name: 'Credits' }]],
+    ['/msp/billing?tab=client-contracts', [{ name: 'Billing' }, { name: 'Client Contracts' }]],
+    ['/msp/settings?tab=teams', [settings, { name: 'Teams' }]],
+    ['/msp/settings?tab=ticketing&section=boards', [settings, { name: 'Ticketing' }]],
+    ['/msp/settings?tab=notifications', [settings, { name: 'Notifications' }]],
+    ['/msp/settings/users', [settings, { name: 'Users' }]],
+  ])('names the open screen of %s', (address, trail) => {
+    expect(trailAt(address)).toEqual(trail);
+  });
+
+  it('names the screen an address without a tab opens', () => {
+    expect(trailAt('/msp/billing')).toEqual([billing, { name: 'Quotes' }]);
+    expect(trailAt('/msp/settings')).toEqual([{ name: 'Settings' }, { name: 'General' }]);
+    expect(DEFAULT_TAB_BY_PATH['/msp/billing']).toBe(billingTabDefinitions[0].value);
+  });
+
+  it('names only the area for a tab no entry names', () => {
+    const page = { title: 'Billing', tab: 'Active' };
+    expect(trailAt('/msp/billing?tab=unknown', page)).toEqual([billing]);
+    expect(trailAt('/msp/settings?tab=unknown', { title: 'Settings' })).toEqual([settings]);
+  });
+
+  it('names the list that a former contracts address opens', () => {
+    expect(trailAt('/msp/billing?tab=contracts')).toEqual([{ name: 'Billing' }, { name: 'Client Contracts' }]);
+    expect(trailAt('/msp/billing?tab=contracts&contractId=c-1', { record: 'Emerald City', title: 'Billing' })).toEqual([
+      { name: 'Billing' },
+      { name: 'Client Contracts', href: '/msp/billing?tab=client-contracts' },
+      { name: 'Emerald City' },
+    ]);
+    expect(trailAt('/msp/billing?tab=contracts&subtab=templates&contractId=c-2', { record: 'Managed IT', title: 'Billing' }))
+      .toEqual([
+        billing,
+        { name: 'Contract Templates', href: '/msp/billing?tab=contract-templates' },
+        { name: 'Managed IT' },
+      ]);
+  });
+
+  it('links the list of a record that opens on the list\'s address', () => {
+    expect(trailAt('/msp/billing?tab=quotes&quoteId=q-1&mode=edit', { record: 'Q-0012', title: 'Billing' }))
+      .toEqual([billing, { name: 'Quotes', href: '/msp/billing?tab=quotes' }, { name: 'Q-0012' }]);
+  });
+
+  it('puts a record under the list it names rather than the list in its address', () => {
+    expect(trailAt('/msp/billing?tab=quotes&quoteId=q-2&mode=edit', {
+      record: 'Managed IT', under: '/msp/billing?tab=quote-business-templates', title: 'Billing',
+    })).toEqual([
+      billing,
+      { name: 'Quote Templates', href: '/msp/billing?tab=quote-business-templates' },
+      { name: 'Managed IT' },
+    ]);
+    const run = { record: 'Ticket triage run', under: '/msp/workflow-control?section=runs', title: 'Workflow Run Studio' };
+    expect(trailAt('/msp/workflows/runs/run-1', run)).toEqual([
+      { name: 'Workflows' },
+      { name: 'Control Panel', href: '/msp/workflow-control?section=runs' },
+      { name: 'Ticket triage run' },
+    ]);
+    expect(getBreadcrumbTrailByPath('/msp/workflows/runs/run-1', translate, () => false, run))
+      .toEqual([{ name: 'Workflows' }, { name: 'Control Panel' }, { name: 'Ticket triage run' }]);
+  });
+
+  it('ends at the open tab, and links its page unless the address is the page\'s own', () => {
+    expect(trailAt('/msp/security-settings?tab=sessions', { title: 'Security Settings', tab: 'Sessions' }))
+      .toEqual([settings, { name: 'Security', href: '/msp/security-settings' }, { name: 'Sessions' }]);
+    expect(trailAt('/msp/security-settings', { title: 'Security Settings', tab: 'Roles' }))
+      .toEqual([settings, { name: 'Security' }, { name: 'Roles' }]);
+    expect(trailAt('/msp/settings?tab=ticketing&section=boards', { title: 'Settings', tab: 'Boards' }))
+      .toEqual([settings, { name: 'Ticketing', href: '/msp/settings?tab=ticketing' }, { name: 'Boards' }]);
+    expect(trailAt('/msp/billing', { title: 'Billing', tab: 'Active' }))
+      .toEqual([billing, { name: 'Quotes' }, { name: 'Active' }]);
+  });
+
+  it('ends at the record when a tab is open too', () => {
+    expect(trailAt('/msp/billing?tab=quotes&subtab=sent&quoteId=q-1', { record: 'Q-0012', tab: 'Sent' }).at(-1))
+      .toEqual({ name: 'Q-0012' });
+  });
+
+  it('matches whole path segments', () => {
+    expect(trailNames('/msp/tickets-archive')).toEqual(['Dashboard']);
+  });
+});
+
+describe('every menu entry', () => {
+  const key = (item: MenuItem) => item.translationKey ?? item.name;
+  const byKey = (translationKey: string) =>
+    [...menuItems, ...bottomMenuItems].find((item) => item.translationKey === translationKey)!;
+
+  type Entry = { href: string; trail: string[] };
+  const entriesOf = (items: readonly MenuItem[], parents: string[] = []): Entry[] => items.flatMap((item) => {
+    const trail = [...parents, key(item)];
+    return [
+      ...(item.href?.startsWith('/') ? [{ href: item.href, trail }] : []),
+      ...entriesOf(item.subItems ?? [], trail),
+    ];
+  });
+  const sectionEntries = (area: MenuItem, sections: readonly NavigationSection[]) =>
+    entriesOf(sections.flatMap((section) => section.items), [key(area)]);
+
+  const areas = {
+    billing: byKey('nav.billing.label'),
+    inventory: byKey('nav.inventory.label'),
+    extensions: byKey('nav.extensions'),
+    settings: byKey('sidebar.settings'),
+  };
+  const areaEntries = [
+    ...sectionEntries(areas.billing, billingNavigationSections),
+    ...sectionEntries(areas.inventory, inventoryNavigationSections),
+    ...sectionEntries(areas.extensions, extensionsNavigationSections),
+    ...sectionEntries(areas.settings, settingsNavigationSections),
+    ...entriesOf([areas.settings]),
+  ];
+  // An area's own link opens the first page listed under it with the same address, so that page is named too.
+  const areaPages = new Set(areaEntries.map(({ href }) => href));
+  const otherEntries = [
+    ...entriesOf([...menuItems, ...bottomMenuItems]),
+    ...entriesOf(CO_MANAGED_MENU_GROUP.items),
+    ...entriesOf(CO_MANAGED_BREADCRUMB_ONLY_ITEMS),
+  ].filter(({ href }) => !areaPages.has(href));
+
+  // The translation key stands for the label, so a change of label text does not touch this table.
+  it.each([...areaEntries, ...otherEntries])('$href reads $trail', ({ href, trail }) => {
+    const crumbs = trailAt(href, undefined, (translationKey) => translationKey);
+    expect(crumbs.map(({ name }) => name)).toEqual(trail);
+    expect(crumbs.at(-1)!.href).toBeUndefined();
+    expect(crumbs[0].name).not.toBe('header.breadcrumb.dashboard');
+  });
+
+  it('puts every billing, inventory, extensions and settings page under its area', () => {
+    expect(areaEntries.filter(({ trail }) => trail.length < 2)).toEqual([]);
+    for (const { href } of [areas.billing, areas.inventory, areas.extensions]) expect(areaPages).toContain(href);
   });
 });

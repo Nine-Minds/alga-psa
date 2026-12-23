@@ -84,6 +84,11 @@
       "closed": "Closed ({{count}})",
       "sent": "Sent ({{count}})"
     },
+    "tabCrumbs": {
+      "active": "Active",
+      "sent": "Sent",
+      "closed": "Closed"
+    },
     "filters": {
       "allClients": "All clients",
       "client": "Client"
@@ -275,10 +280,8 @@
       "quoteTotalLabel": "Quote total"
     },
     "breadcrumb": {
-      "billing": "Billing",
-      "quoteTemplates": "Quote Templates",
-      "quotes": "Quotes",
-      "newQuote": "New quote"
+      "newQuote": "New quote",
+      "newQuoteTemplate": "New quote template"
     },
     "subtitle": {
       "template": "Template · {{description}}",

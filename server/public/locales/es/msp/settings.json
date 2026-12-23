@@ -4777,6 +4777,13 @@
     }
   },
   "sla": {
+    "tabs": {
+      "dashboard": "Panel",
+      "policies": "Políticas",
+      "businessHours": "Horario de atención",
+      "pauseRules": "Reglas de pausa",
+      "escalation": "Escalación"
+    },
     "messages": {
       "scheduleNotFound": "Horario no encontrado",
       "scheduleUpdated": "Horario actualizado correctamente",
