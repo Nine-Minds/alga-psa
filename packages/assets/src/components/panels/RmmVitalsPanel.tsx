@@ -190,8 +190,8 @@ export const RmmVitalsPanel: React.FC<RmmVitalsPanelProps> = ({
             <VitalRow
               label={t('rmmVitalsPanel.fields.taniumCriticality', { defaultValue: 'Tanium criticality' })}
               value={
-                <Badge variant={criticalityBadgeVariant} className="capitalize">
-                  {criticalityLabel || (taniumCriticalityFact.value_number != null ? String(taniumCriticalityFact.value_number) : 'Unknown')}
+                <Badge variant={criticalityBadgeVariant}>
+                  {criticalityLabel?.replace(/^./, (letter) => letter.toUpperCase()) || (taniumCriticalityFact.value_number != null ? String(taniumCriticalityFact.value_number) : 'Unknown')}
                 </Badge>
               }
             />

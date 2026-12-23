@@ -68,19 +68,17 @@ export default function AssetDetails({ asset, maintenanceReport: initialMaintena
   const [maintenanceReport, setMaintenanceReport] = React.useState<AssetMaintenanceReport | null>(initialMaintenanceReport || null);
   const [isLoading, setIsLoading] = React.useState(!initialMaintenanceReport);
 
-  const toTitleCase = (value: string) =>
-    value
-      .replace(/_/g, ' ')
-      .replace(/\b\w/g, (match) => match.toUpperCase());
+  const formatLabel = (value: string) =>
+    value.replace(/_/g, ' ').replace(/^./, (match) => match.toUpperCase());
 
   const getAssetStatusLabel = useAssetStatusLabel();
 
   const getDeviceTypeLabel = (deviceType: NetworkDeviceAsset['device_type']) =>
-    t(`assetDetails.deviceTypes.${deviceType}`, { defaultValue: toTitleCase(deviceType) });
+    t(`assetDetails.deviceTypes.${deviceType}`, { defaultValue: formatLabel(deviceType) });
 
   const getRelationshipLabel = (relationshipType: AssetRelationship['relationship_type']) =>
     t(`assetDetails.relationshipTypes.${relationshipType}`, {
-      defaultValue: toTitleCase(relationshipType)
+      defaultValue: formatLabel(relationshipType)
     });
 
   React.useEffect(() => {

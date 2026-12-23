@@ -26,6 +26,7 @@ import { Badge } from '@alga-psa/ui/components/Badge';
 import { Monitor, Server, Smartphone, Printer, Network, Boxes } from 'lucide-react';
 import { getIconComponent } from '@alga-psa/ui/components/IconPicker';
 import { useAssetStatusLabel } from '../lib/assetStatus';
+import { resolveAssetTypeLabel } from '../lib/assetTypeDisplay';
 import { useAssetTypeRegistry } from './shared/useAssetTypeOptions';
 import { ContentCard } from '@alga-psa/ui/components';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -117,7 +118,7 @@ export default function AssociatedAssets({ id, entityId, entityType, clientId, d
     const isLoading = linkedAssets === undefined && !linkedAssetsError;
     const loadAssociatedAssets = () => revalidateLinkedAssets();
 
-    // The type registry only informs CUSTOM asset-type icons; builtin types
+    // The type registry supplies custom asset-type names and icons. Builtin types
     // render local icons. Fetch it lazily, and only when a custom-typed asset
     // is actually on screen — most tickets never pay this request.
     const needsTypeRegistry = associatedAssets.some((association) => {
@@ -151,10 +152,7 @@ export default function AssociatedAssets({ id, entityId, entityType, clientId, d
 
     const getAssetTypeLabel = (type: string) =>
         t(`associatedAssets.assetTypes.${type}`, {
-            defaultValue: type
-                .split('_')
-                .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-                .join(' ')
+            defaultValue: resolveAssetTypeLabel(assetTypeEntries, type)
         });
 
     const getRelationshipTypeLabel = (type: string) =>
@@ -575,7 +573,7 @@ export default function AssociatedAssets({ id, entityId, entityType, clientId, d
                                         {association.asset ? getAssetTypeLabel(association.asset.asset_type) : ''}
                                     </span>
                                     <span className="flex-shrink-0">•</span>
-                                    <span className="min-w-0 truncate capitalize" title={getRelationshipTypeLabel(association.relationship_type)}>
+                                    <span className="min-w-0 truncate" title={getRelationshipTypeLabel(association.relationship_type)}>
                                         {getRelationshipTypeLabel(association.relationship_type)}
                                     </span>
                                 </div>
@@ -724,7 +722,7 @@ export default function AssociatedAssets({ id, entityId, entityType, clientId, d
                                                     <td className="px-4 py-3 text-gray-600">
                                                         {asset.asset_tag}
                                                     </td>
-                                                    <td className="px-4 py-3 text-gray-600 capitalize">
+                                                    <td className="px-4 py-3 text-gray-600">
                                                         {getAssetTypeLabel(asset.asset_type)}
                                                     </td>
                                                     <td className="px-4 py-3" onClick={(e) => e.stopPropagation()}>

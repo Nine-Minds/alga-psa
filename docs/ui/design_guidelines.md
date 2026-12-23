@@ -277,6 +277,8 @@ rules skip `packages/ui`, `packages/ui-kit`, tests and stories.
 
 Use sentence case throughout the UI. In English, capitalise the first word and use
 lower case for the rest, as in "Create ticket", "Print page" and "Save changes".
+Do not put `capitalize` on labels because it brings title case back and the
+sentence-case check cannot see it.
 
 The rule covers buttons, menu items, links, tabs, page and dialog titles, browser
 tab titles, column headers, field labels, badges, built-in statuses and empty states. The

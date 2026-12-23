@@ -48,6 +48,7 @@ import { Skeleton } from '@alga-psa/ui/components/Skeleton';
 import { DateTimePicker } from '@alga-psa/ui/components/DateTimePicker';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import type { TFunction } from 'i18next';
+import { humanizeWorkflowFieldName } from './workflowFieldNames';
 import { isWorkflowSessionExpiredError, mapWorkflowServerError } from './workflowServerErrors';
 import { analytics } from '@alga-psa/analytics/client';
 import WorkflowRunList from './WorkflowRunList';
@@ -8151,9 +8152,7 @@ const getFieldMeta = (
       advanced: defaults.advanced,
     };
   }
-  // Convert camelCase to Title Case as fallback
-  const fallbackLabel = key.replace(/([A-Z])/g, ' $1').replace(/^./, s => s.toUpperCase()).trim();
-  return { label: fallbackLabel };
+  return { label: humanizeWorkflowFieldName(key) };
 };
 
 const getSchemaFormVisibleEntries = (

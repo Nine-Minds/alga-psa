@@ -19,6 +19,7 @@ import { DocumentTemplatesSettings } from './settings';
 import { ChevronRight, Settings2 } from 'lucide-react';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { CustomTabs } from '@alga-psa/ui/components/CustomTabs';
+import { formatEntityTypeLabel } from '../lib/documentUtils';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { useUserPreference } from '@alga-psa/user-composition/hooks';
@@ -74,13 +75,6 @@ export default function DocumentsPage() {
 
   // Documents.tsx handles its own fetching in folder mode - no need for useDocuments here
   // This avoids duplicate fetching since Documents.tsx calls getDocumentsByFolder internally
-
-  const formatEntityTypeLabel = (entityType: string) => {
-    return entityType
-      .split('_')
-      .map((segment) => segment.charAt(0).toUpperCase() + segment.slice(1))
-      .join(' ');
-  };
 
   const handleFiltersChange = (newFilters: DocumentFilterType) => {
     setFilterInputs(newFilters);

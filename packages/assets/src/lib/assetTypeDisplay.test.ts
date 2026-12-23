@@ -20,10 +20,10 @@ function entry(overrides: Partial<AssetTypeRegistryEntry>): AssetTypeRegistryEnt
 
 describe('assetTypeDisplay (T317, F314)', () => {
   describe('fallbackAssetTypeLabel', () => {
-    it('title-cases slug segments like the historical inline fallback', () => {
-      expect(fallbackAssetTypeLabel('door_access')).toBe('Door Access');
+    it('uses sentence case for slug labels', () => {
+      expect(fallbackAssetTypeLabel('door_access')).toBe('Door access');
       expect(fallbackAssetTypeLabel('workstation')).toBe('Workstation');
-      expect(fallbackAssetTypeLabel('mystery_thing_v2')).toBe('Mystery Thing V2');
+      expect(fallbackAssetTypeLabel('mystery_thing_v2')).toBe('Mystery thing v2');
     });
 
     it('handles empty and degenerate slugs gracefully', () => {
@@ -43,20 +43,20 @@ describe('assetTypeDisplay (T317, F314)', () => {
       expect(resolveAssetTypeLabel(registry, 'workstation')).toBe('PC');
     });
 
-    it('falls back to the title-cased slug for an unregistered slug', () => {
+    it('falls back to the sentence-case slug for an unregistered slug', () => {
       const registry = [entry({})];
-      expect(resolveAssetTypeLabel(registry, 'mystery_thing')).toBe('Mystery Thing');
+      expect(resolveAssetTypeLabel(registry, 'mystery_thing')).toBe('Mystery thing');
     });
 
     it('falls back when the registry is null, undefined, or empty', () => {
-      expect(resolveAssetTypeLabel(null, 'door_access')).toBe('Door Access');
-      expect(resolveAssetTypeLabel(undefined, 'door_access')).toBe('Door Access');
-      expect(resolveAssetTypeLabel([], 'door_access')).toBe('Door Access');
+      expect(resolveAssetTypeLabel(null, 'door_access')).toBe('Door access');
+      expect(resolveAssetTypeLabel(undefined, 'door_access')).toBe('Door access');
+      expect(resolveAssetTypeLabel([], 'door_access')).toBe('Door access');
     });
 
     it('falls back when the matched entry has a blank name', () => {
       const registry = [entry({ name: '   ' })];
-      expect(resolveAssetTypeLabel(registry, 'door_access')).toBe('Door Access');
+      expect(resolveAssetTypeLabel(registry, 'door_access')).toBe('Door access');
     });
   });
 });

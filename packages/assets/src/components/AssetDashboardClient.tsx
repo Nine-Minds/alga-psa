@@ -1079,7 +1079,7 @@ export default function AssetDashboardClient({ initialAssets }: AssetDashboardCl
 
   const getAssetTypeLabel = useCallback((type: string) => {
     // Built-ins keep their existing i18n labels; custom slugs resolve to the
-    // registry name; unknown slugs keep the historical title-cased fallback.
+    // registry name; unknown slugs use sentence case.
     if (isBuiltinAssetTypeSlug(type)) {
       return t(`assetDashboardClient.types.${type}`, {
         defaultValue: fallbackAssetTypeLabel(type)
@@ -1841,7 +1841,7 @@ export default function AssetDashboardClient({ initialAssets }: AssetDashboardCl
                           onChange={() => toggleFilterValue(statusFilters, status, setStatusFilters)}
                           className="mr-2"
                         />
-                        <span className="capitalize">{getAssetStatusLabel(status)}</span>
+                        <span>{getAssetStatusLabel(status)}</span>
                       </DropdownMenuItem>
                     ))}
                   </DropdownMenuContent>
@@ -1952,7 +1952,7 @@ export default function AssetDashboardClient({ initialAssets }: AssetDashboardCl
                           onChange={() => toggleFilterValue(typeFilters, type, setTypeFilters)}
                           className="mr-2"
                         />
-                        <span className="capitalize">{getAssetTypeLabel(type)}</span>
+                        <span>{getAssetTypeLabel(type)}</span>
                       </DropdownMenuItem>
                     ))}
                   </DropdownMenuContent>
@@ -2009,7 +2009,7 @@ export default function AssetDashboardClient({ initialAssets }: AssetDashboardCl
                           onChange={() => toggleColumn(key)}
                           className="mr-2"
                         />
-                        <span className="capitalize">
+                        <span className="inline-block first-letter:uppercase">
                           {t(`assetDashboardClient.columns.${key}`, {
                             defaultValue: key.replace('_', ' ')
                           })}

@@ -46,6 +46,7 @@ import { AssetTimeline } from './AssetTimeline';
 import { AssetSoftwareInventory } from './AssetSoftwareInventory';
 import { ASSET_DRAWER_TABS, type AssetDrawerTab } from './AssetDetailDrawer.types';
 import { useAssetStatusRegistry } from './shared/useAssetStatusOptions';
+import { fallbackAssetTypeLabel } from '../lib/assetTypeDisplay';
 import { assetStatusLabel } from '../lib/assetStatus';
 import { useFeatureFlag } from '@alga-psa/ui/hooks/useFeatureFlag';
 import { getAssetCheckouts } from '../actions/assetCheckoutActions';
@@ -72,10 +73,6 @@ interface AssetDetailDrawerClientProps {
 }
 
 type TranslationFn = (key: string, options?: Record<string, unknown>) => string;
-
-function formatTitleCase(value: string) {
-  return value.replace(/_/g, ' ').replace(/\b\w/g, match => match.toUpperCase());
-}
 
 const TAB_ORDER: AssetDrawerTab[] = [
   ASSET_DRAWER_TABS.OVERVIEW,
@@ -125,7 +122,7 @@ export function AssetDetailDrawerClient({
   // F021: a custom status reads as its registry label, not its slug.
   const { statuses: assetStatuses } = useAssetStatusRegistry();
   const translateStatus = useCallback(
-    (status: string) => assetStatusLabel(t, status, assetStatuses) || formatTitleCase(status),
+    (status: string) => assetStatusLabel(t, status, assetStatuses),
     [assetStatuses, t]
   );
 
@@ -325,7 +322,7 @@ function renderOverviewTab({ asset, maintenanceReport, history, router, statusBa
             {t('assetDetailDrawer.overview.assetTag', {
               defaultValue: 'Asset tag {{tag}} • {{type}}',
               tag: asset.asset_tag,
-              type: formatTitleCase(asset.asset_type)
+              type: fallbackAssetTypeLabel(asset.asset_type)
             })}
           </p>
           {asset.client?.client_name && (

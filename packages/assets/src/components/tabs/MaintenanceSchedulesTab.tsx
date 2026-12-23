@@ -147,9 +147,9 @@ export const MaintenanceSchedulesTab: React.FC<MaintenanceSchedulesTabProps> = (
                         <TableCell className="font-medium text-[rgb(var(--color-text-900))]">
                           {schedule.schedule_name}
                         </TableCell>
-                        <TableCell className="text-[rgb(var(--color-text-500))] capitalize">
+                        <TableCell className="text-[rgb(var(--color-text-500))]">
                           {t(`maintenanceSchedulesTab.types.${schedule.maintenance_type}`, {
-                            defaultValue: schedule.maintenance_type
+                            defaultValue: schedule.maintenance_type.replace(/^./, (letter) => letter.toUpperCase())
                           })}
                         </TableCell>
                         <TableCell className="text-[rgb(var(--color-text-500))]">

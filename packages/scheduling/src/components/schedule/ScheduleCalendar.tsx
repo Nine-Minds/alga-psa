@@ -8,6 +8,7 @@ import dynamic from 'next/dynamic';
 import { momentLocalizer, NavigateAction, View, ToolbarProps } from 'react-big-calendar';
 import moment from 'moment';
 import CalendarSkeleton from '@alga-psa/ui/components/skeletons/CalendarSkeleton';
+import { useScheduleWorkItemLabel } from './useScheduleWorkItemLabel';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
 // Dynamic import for react-big-calendar
@@ -275,26 +276,7 @@ const ScheduleCalendar: React.FC<ScheduleCalendarProps> = ({ headerActionsSlot, 
       : fallbackMap[calendarView];
   }, [t]);
 
-  const getWorkItemLabel = useCallback((type: WorkItemType) => {
-    switch (type) {
-      case 'ticket':
-        return t('calendar.legend.types.ticket', { defaultValue: 'Ticket' });
-      case 'project_task':
-        return t('calendar.legend.types.projectTask', { defaultValue: 'Project task' });
-      case 'non_billable_category':
-        return t('calendar.legend.types.nonBillableCategory', { defaultValue: 'Non-billable category' });
-      case 'ad_hoc':
-        return t('calendar.legend.types.adHoc', { defaultValue: 'Ad-hoc entry' });
-      case 'interaction':
-        return t('calendar.legend.types.interaction', { defaultValue: 'Interaction' });
-      case 'appointment_request':
-        return t('calendar.legend.types.appointmentRequest', { defaultValue: 'Appointment request' });
-      case 'opportunity_step':
-        return t('calendar.legend.types.opportunityStep', { defaultValue: 'Deal step' });
-      default:
-        return type;
-    }
-  }, [t]);
+  const getWorkItemLabel = useScheduleWorkItemLabel();
 
   const Legend = () => (
     <div className="flex justify-between items-center mb-4 p-2 rounded-lg bg-opacity-50">
@@ -305,7 +287,7 @@ const ScheduleCalendar: React.FC<ScheduleCalendarProps> = ({ headerActionsSlot, 
               className="w-4 h-4 mr-2 rounded"
               style={{ backgroundColor: `rgb(var(${fill}))` }}
             ></div>
-            <span className="capitalize text-sm font-medium text-[rgb(var(--color-text-900))]">
+            <span className="text-sm font-medium text-[rgb(var(--color-text-900))]">
               {getWorkItemLabel(type as WorkItemType)}
             </span>
           </div>

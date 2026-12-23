@@ -28,7 +28,7 @@ function formatDate(value?: string | null): string | null {
 
 function humanize(value?: string | null): string {
   if (!value) return '';
-  return value.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+  return value.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase());
 }
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {

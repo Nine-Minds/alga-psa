@@ -48,6 +48,7 @@ import {
   isActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
 import { Label } from '@alga-psa/ui/components/Label';
+import { useScheduleWorkItemLabel } from './useScheduleWorkItemLabel';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
 const EntryPopupContext = React.createContext<EntryPopupProps | null>(null);
@@ -238,6 +239,7 @@ const EntryPopup: React.FC<EntryPopupProps> = ({
   // the stale virtual occurrence id it was opened with.
   const [materializedEntryId, setMaterializedEntryId] = useState<string | null>(null);
   const { t } = useTranslation('msp/schedule');
+  const getWorkItemLabel = useScheduleWorkItemLabel();
   const { formatDate } = useFormatters();
 
   const endsBeforeStart = useMemo(() => {
@@ -1434,7 +1436,7 @@ const EntryPopup: React.FC<EntryPopupProps> = ({
                     {!hideWorkItemRow && (
                     <div className="flex items-center justify-between gap-3">
                       <div className="min-w-0 truncate">
-                        <span className="capitalize">{selectedWorkItem.type.replace('_', ' ')}</span>
+                        <span>{getWorkItemLabel(selectedWorkItem.type)}</span>
                         <span aria-hidden="true"> · </span>
                         <span className="text-[rgb(var(--color-text-800))]">{selectedWorkItem.name}</span>
                       </div>
@@ -1456,9 +1458,7 @@ const EntryPopup: React.FC<EntryPopupProps> = ({
                   <div>
                     <div className="font-medium">{entryData.title}</div>
                     <div className="text-sm text-gray-500">
-                      {t('calendar.legend.types.opportunityStep', {
-                        defaultValue: 'Deal step',
-                      })}
+                      {getWorkItemLabel(entryData.work_item_type)}
                     </div>
                   </div>
                 ) : entryData.work_item_id && !ENTRY_OWNED_WORK_ITEM_TYPES.has(entryData.work_item_type) ? (

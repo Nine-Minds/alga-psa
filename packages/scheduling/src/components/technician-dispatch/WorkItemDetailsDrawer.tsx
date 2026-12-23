@@ -327,7 +327,7 @@ export function WorkItemDetailsDrawer({
                                         <div className="font-semibold text-gray-700">
                                             {t('details.fields.status', { defaultValue: 'Status' })}
                                         </div>
-                                        <div className="capitalize">{String(appointmentRequest.status || t('details.messages.notAvailable', { defaultValue: 'N/A' }))}</div>
+                                        <div className="first-letter:uppercase">{String(appointmentRequest.status || t('details.messages.notAvailable', { defaultValue: 'N/A' }))}</div>
                                     </div>
                                     {appointmentRequest.is_authenticated ? (
                                         <>

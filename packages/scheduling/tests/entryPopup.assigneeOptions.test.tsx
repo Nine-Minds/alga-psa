@@ -57,6 +57,7 @@ vi.mock('@alga-psa/user-composition/actions', () => ({
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
   useTranslation: () => ({
     t: (key: string, options?: string | Record<string, any>) => {
+      if (key === 'calendar.legend.types.nonBillableCategory') return 'Categoria não faturável';
       if (typeof options === 'string') return options;
       const template = options?.defaultValue ?? key;
       return template.replace(/\{\{(\w+)\}\}/g, (_match: string, name: string) =>
@@ -304,6 +305,22 @@ describe('EntryPopup assignee options', () => {
       screen.getByTestId('user-picker-options').querySelectorAll('li')
     ).toHaveLength(3);
     expect(pickerValue()).toBe('Tin Woodman');
+  });
+
+  it('shows the translated legend label for a locked work item', async () => {
+    render(
+      <EntryPopup
+        {...baseProps}
+        event={null}
+        slot={{ start: START, end: END }}
+        users={[VIEWER]}
+        lockWorkItem
+        initialWorkItem={{ type: 'non_billable_category', work_item_id: 'training', name: 'Training', description: '' }}
+      />
+    );
+
+    const label = await screen.findByText('Categoria não faturável');
+    expect(label.closest('.capitalize')).toBeNull();
   });
 
   it('shows the stored assignee and a View Entry title on a read-only entry', async () => {

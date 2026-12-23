@@ -17,7 +17,6 @@ function statusBadge(status: string, label: string) {
     <span style={{
       display: 'inline-block', padding: '0.15rem 0.5rem', borderRadius: '9999px',
       background: c.bg, color: c.text, fontSize: '0.78rem', fontWeight: 600,
-      textTransform: 'capitalize',
     }}>
       {label}
     </span>
@@ -122,7 +121,7 @@ export default function ClientLicensesPage() {
                     </div>
                   </div>
                   <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
-                    {statusBadge(lic.status, statusLabels[lic.status] ?? lic.status)}
+                    {statusBadge(lic.status, statusLabels[lic.status] ?? lic.status.replace(/^./, (letter) => letter.toUpperCase()))}
                     {lic.licenseDocumentId && (
                       <a
                         href={`/client-portal/documents?highlight=${lic.licenseDocumentId}`}
@@ -150,7 +149,7 @@ export default function ClientLicensesPage() {
                     )}
                   </dd>
                   <dt style={{ color: '#6b7280' }}>{t('licenses.renewal', 'Renewal')}</dt>
-                  <dd style={{ textTransform: 'capitalize' }}>{lic.renewalMode === 'auto' ? t('licenses.renewalModes.auto', 'Auto-renews') : lic.renewalMode === 'manual' ? t('licenses.renewalModes.manual', 'Manual renewal') : '—'}</dd>
+                  <dd>{lic.renewalMode === 'auto' ? t('licenses.renewalModes.auto', 'Auto-renews') : lic.renewalMode === 'manual' ? t('licenses.renewalModes.manual', 'Manual renewal') : '—'}</dd>
                 </dl>
               </div>
             );

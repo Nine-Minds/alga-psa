@@ -648,6 +648,28 @@ Client tax settings also display the translated effective source.
 follow the same rule as page titles. The four English feature references
 use “AI Assistant”. The greeting still says “Your favorite AI assistant”.
 
+### Title case applied at render time
+
+The schedule legend and entry popup now share the translated work item
+labels. CSS and formatting helpers can bring title case back even when the
+locale check passes. The following places outside card 13 still use
+`capitalize` or capitalise each word in code. Review them on a later card,
+keeping tenant names and exported data intact.
+
+| Area | Places to review |
+|---|---|
+| Time entry | `SelectedWorkItem.tsx:32`, `time-sheet/utils.ts:211` (`formatWorkItemType`), `TimeSheetApproval.tsx:151,399` |
+| Priorities and permissions | `PrioritySettings.tsx:246`, `PermissionsMatrix.tsx:73,575,648,741` |
+| Clients | `ServiceCatalog.tsx:95`, `OverallInteractionsFeed.tsx:371`, `QuickAddInteraction.tsx:992` |
+| Tickets | `TicketEmailNotifications.tsx:99`, `TicketDetails.tsx:4025,4055`, `TicketExternalLinksSection.tsx:85` |
+| Inventory | `PoLandedCostDialog.tsx:232,237` |
+| Projects | `TemplateTasksStep.tsx:602`, `projectTaskExportActions.ts:91` (export) |
+| Billing | `TransformsWorkspace.tsx:1303`, `QuoteExternalSourceLine.tsx:13`, `quoteItemCadence.ts:116`, `QuoteDocumentTemplateEditor.tsx:355`, `documentBindingCatalog.ts:460` |
+| Marketplace billing | `MarketplaceBillingIssueQueueTab.tsx:84`, `marketplace/operationsService.ts:165` |
+| Email log and migration | `EmailLogsClient.tsx:216`, `MigrationRunPanel.tsx:115` |
+| Account and profile settings | `AccountManagement.tsx:887`, `AiUsageSection.tsx:83`, `ConnectSsoClient.tsx:552` |
+| Core chat context | `product-chat/context.tsx:50` (screen names in `msp/core`) |
+
 ### Values changed by namespace
 
 These counts compare the locale files with `f8b324f490`. They include the

@@ -1639,7 +1639,7 @@ export const Chat: React.FC<ChatProps> = ({
   const formatArgumentKey = (key: string) =>
     key
       .replace(/_/g, ' ')
-      .replace(/\b\w/g, (char) => char.toUpperCase());
+      .replace(/^./, (char) => char.toUpperCase());
 
   const formatArgumentValue = (value: unknown): string => {
     if (value === null || value === undefined) {
