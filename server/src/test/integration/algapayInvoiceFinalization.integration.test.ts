@@ -1433,6 +1433,28 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
       return { autopay, paymentMethodId, createCard, enroll };
     }
 
+    it('keeps ordinary flag-off legacy Stripe status reads free of recovery state', async () => {
+      const { PaymentService } = await import('../../../../ee/server/src/lib/payments/PaymentService');
+      vi.stubEnv('EDITION', 'enterprise');
+      featureFlags.setOverride(ALGAPAY_FEATURE_FLAG, false);
+      const tenant = await createTenant(db, 'Ordinary legacy Stripe status');
+      const { invoiceId } = await seedCreditInvoice(tenant);
+      await db('payment_provider_configs').insert({ tenant, provider_type: 'stripe', is_enabled: true });
+      const { externalLinkId, link } = await seedCheckout(tenant, invoiceId, 'cancelled');
+      await link().update({ metadata: { replaced: true } });
+      const open = openCheckout(tenant, invoiceId, externalLinkId, 45_000, 'https://checkout.stripe.com/ordinary');
+      directPayment.linkStatus.mockResolvedValue({
+        ...open, paymentId: 'pi_ordinary_legacy', status: 'processing',
+        checkout: { ...open.checkout!, status: 'complete', intentStatus: 'processing' },
+      });
+
+      const status = await (await PaymentService.create(tenant)).getInvoicePaymentStatus(invoiceId);
+      expect(status).toMatchObject({ paymentId: 'pi_ordinary_legacy', status: 'processing' });
+      expect(status).not.toHaveProperty('checkout');
+      expect(await link()).toMatchObject({ status: 'cancelled', credit_recovery_checkout: null });
+      expect(await db('payment_webhook_events').where({ tenant, invoice_id: invoiceId })).toHaveLength(0);
+    });
+
     it.each(['pending', 'awaiting_checkout_outcome'])(
       'retires an ordinary flag-off Stripe session after verified closure (prior state %s)',
       async (expireState) => {

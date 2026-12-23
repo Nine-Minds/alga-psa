@@ -562,14 +562,11 @@ export class PaymentService {
     }
   }
 
-  /** Reconcile existing Stripe evidence before scheduled credit recovery takes the invoice lock. */
-  async reconcileCheckoutBeforeCreditRecovery(invoiceId: string): Promise<void> {
-    const stripeLinks = this.tenantTable<CreditRecoveryLink>('invoice_payment_links')
-      .where({ invoice_id: invoiceId, provider_type: 'stripe' });
-
+  private registerLegacyCheckoutRecovery(invoiceId: string) {
     // Register the exact legacy session before calling Stripe. The replacement
     // marker can change during a read, including just before a worker exits.
-    await stripeLinks.clone().where({ status: 'cancelled' })
+    return this.tenantTable<CreditRecoveryLink>('invoice_payment_links')
+      .where({ invoice_id: invoiceId, provider_type: 'stripe', status: 'cancelled' })
       .whereRaw("metadata->>'replaced' = 'true'")
       .whereNull('credit_recovery_checkout')
       .update({
@@ -577,7 +574,13 @@ export class PaymentService {
           "jsonb_build_object('session_id', external_link_id, 'payment_intent', metadata->>'payment_intent')",
         ),
       });
+  }
 
+  /** Reconcile existing Stripe evidence before scheduled credit recovery takes the invoice lock. */
+  async reconcileCheckoutBeforeCreditRecovery(invoiceId: string): Promise<void> {
+    await this.registerLegacyCheckoutRecovery(invoiceId);
+    const stripeLinks = this.tenantTable<CreditRecoveryLink>('invoice_payment_links')
+      .where({ invoice_id: invoiceId, provider_type: 'stripe' });
     const links = await stripeLinks.where((query) => query
       .whereIn('status', ['active', 'expire_pending'])
       .orWhereNotNull('credit_recovery_checkout'));
@@ -610,6 +613,14 @@ export class PaymentService {
     }
 
     const payment = await this.recordCheckoutObservation(link, async (trx) => {
+      if (options?.obligation) {
+        // Once the receipt is reserved, recheck that recovery has kept this session.
+        const registered = await tenantDb(trx, this.tenantId).table('invoice_payment_links')
+          .where({ invoice_id: link.invoice_id, link_id: link.link_id, provider_type: 'stripe' })
+          .whereRaw('credit_recovery_checkout = ?::jsonb', [JSON.stringify(options.obligation)])
+          .first('link_id');
+        if (!registered) return { result: null };
+      }
       const current = options?.activeVerification
         ? await this.checkoutLinkRow(link).whereIn('status', ['active', 'expire_pending']).transacting(trx).first()
         : link;
@@ -2442,7 +2453,7 @@ export class PaymentService {
       return null;
     }
 
-    const link = await this.tenantTable<CreditRecoveryLink>('invoice_payment_links')
+    let link = await this.tenantTable<CreditRecoveryLink>('invoice_payment_links')
       .where({
         invoice_id: invoiceId,
         provider_type: this.provider.providerType,
@@ -2452,6 +2463,18 @@ export class PaymentService {
 
     if (!link || STRIPE_CHECKOUT_CREATION_STATES.includes(link.status)) {
       return null;
+    }
+
+    if (link.provider_type === 'stripe' && link.status === 'cancelled' &&
+        String(link.metadata?.replaced) === 'true' && await this.isProtectedStripeCheckout(link)) {
+      if (!link.credit_recovery_checkout) {
+        // A status read can be the first observer, before the scheduled worker.
+        const [registered] = await this.registerLegacyCheckoutRecovery(invoiceId)
+          .where({ link_id: link.link_id, external_link_id: link.external_link_id }).returning('*');
+        if (!registered) return null;
+        link = registered;
+      }
+      if (link.credit_recovery_checkout?.session_id !== link.external_link_id) return null;
     }
 
     const obligation = link.credit_recovery_checkout?.session_id === link.external_link_id
