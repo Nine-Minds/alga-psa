@@ -618,14 +618,23 @@ function main(args) {
         const rewrites = changes.filter((change) => change.namespace === namespace);
         if (!rewrites.length) continue;
         rewriteLocaleFile(path.join(LOCALES_DIR, language, `${namespace}.json`), rewrites);
-        for (const { key, rewrite } of rewrites) locale[namespace].set(key, rewrite);
       }
     } else {
       for (const change of changes) console.log(`${change.namespace} ${MEASURES.titleCase.describe(change)}`);
     }
+    // Preview and write must compare defaults against the same proposed labels.
+    for (const { namespace, key, rewrite } of changes) locale[namespace].set(key, rewrite);
     const defaults = language === 'en' ? findDefaults(state.files(), locale) : { drift: [], unresolved: [] };
     const edits = planDefaultEdits(defaults.drift, namespaces, rules);
-    if (command === '--write') for (const [file, fileEdits] of edits) applyEdits(file, fileEdits);
+    if (command === '--write') {
+      for (const [file, fileEdits] of edits) applyEdits(file, fileEdits);
+    } else {
+      for (const entry of defaults.drift) {
+        if (entry.caseOnly && namespaces.includes(entry.namespace)) {
+          console.log(`${entry.namespace} ${MEASURES.defaults.describe(entry)}`);
+        }
+      }
+    }
     printReviewList(state, changes, defaults, namespaces);
     const editCount = [...edits.values()].reduce((sum, fileEdits) => sum + fileEdits.length, 0);
     console.log(`\n${command === '--write' ? 'Rewrote' : 'Would rewrite'} ${changes.length} values and ${editCount} defaults in ${edits.size} code files.`);

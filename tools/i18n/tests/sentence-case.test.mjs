@@ -311,4 +311,16 @@ test('keeps separate ceilings, limits writes to one language and never scans Ger
   assert.match(run('--check').stderr, /es\/common: .*Lower the baseline/);
   writeFileSync(join(dir, 'server/public/locales/es/common.json'), '{"button":"Pulse Crear","sample":{"name":"Casa Blanca"}}');
   assert.match(run('--check').stderr, /es\/common: .*Guardar.*no longer/);
+
+  // A default matching the original English will need an edit when the label changes.
+  const english = 'server/public/locales/en/common.json';
+  writeFileSync(join(dir, english), '{"save":"Save Changes"}');
+  const preview = run('--report', 'common');
+  assert.match(preview.stdout, /Would rewrite 1 values and 1 defaults in 1 code files/);
+  assert.match(preview.stdout, /app.ts:1 save: "Save Changes", value "Save changes"/);
+  assert.equal(read(english), '{"save":"Save Changes"}');
+  assert.equal(read('server/src/app.ts'), "t('common:save', 'Save Changes')");
+  assert.match(run('--write', 'common').stdout, /Rewrote 1 values and 1 defaults in 1 code files/);
+  assert.equal(read(english), '{"save":"Save changes"}');
+  assert.equal(read('server/src/app.ts'), "t('common:save', 'Save changes')");
 });
