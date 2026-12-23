@@ -110,7 +110,7 @@ export interface EntraClientPortalTransitionEffectDeps {
   readonly findSourcePortalUsers?: typeof findVerifiedSourcePortalUsersForContact;
   readonly hasSourcePortalCleanupWork?: typeof hasPendingSourcePortalCleanupInTrx;
   readonly resolveMappingPortalPolicy?: typeof resolveMappingPortalPolicyInTrx;
-  readonly publishWorkflowEvent?: typeof publishWorkflowManagedPortalProvisioningEvent;
+  readonly publishWorkflowManagedPortalEvent?: typeof publishWorkflowManagedPortalProvisioningEvent;
   readonly queuePortalConflict?: typeof QueueEntraPortalConflictWithDbFn;
 }
 
@@ -966,8 +966,6 @@ export async function executeSourceClientPortalBlockWithDb(
     params.user.mailboxKind !== 'shared' &&
     Boolean(params.user.email || params.user.userPrincipalName)
   ) {
-    const publishWorkflow =
-      deps?.publishWorkflowEvent ?? publishWorkflowManagedPortalProvisioningEvent;
     const removalUser = toEntraSyncUser(
       {
         ...params.user,
@@ -980,20 +978,20 @@ export async function executeSourceClientPortalBlockWithDb(
         isMember: false,
       }
     );
-    workflowEventPublished = await publishWorkflow(
-      {
-        tenantId: params.tenantId,
-        clientId: sourceClientId,
-        managedTenantId: params.managedTenantId,
-        mappingId: params.sourceMappingId,
-        contactNameId: sourceContactNameId,
-        defaultRoleName: sourcePolicy.defaultRoleName,
-        syncRunId: params.syncRunId ?? undefined,
-        workflowTarget: sourcePolicy.workflowTarget,
-        workflowConfig: sourcePolicy.workflowConfig,
-      },
-      removalUser
-    );
+    const removalContext = {
+      tenantId: params.tenantId,
+      clientId: sourceClientId,
+      managedTenantId: params.managedTenantId,
+      mappingId: params.sourceMappingId,
+      contactNameId: sourceContactNameId,
+      defaultRoleName: sourcePolicy.defaultRoleName,
+      syncRunId: params.syncRunId ?? undefined,
+      workflowTarget: sourcePolicy.workflowTarget,
+      workflowConfig: sourcePolicy.workflowConfig,
+    };
+    workflowEventPublished = deps?.publishWorkflowManagedPortalEvent
+      ? await deps.publishWorkflowManagedPortalEvent(removalContext, removalUser)
+      : await publishWorkflowManagedPortalProvisioningEvent(removalContext, removalUser);
   }
 
   return {
@@ -1087,22 +1085,23 @@ export async function executeDestinationClientPortalEnableWithDb(
     if (!destinationPolicy.entitlementGroupId) {
       return { outcome: 'denied', reason: 'missing_group' };
     }
-    const publishWorkflow =
-      deps?.publishWorkflowEvent ?? publishWorkflowManagedPortalProvisioningEvent;
-    const eventType = await publishWorkflow(
-      {
-        tenantId: params.tenantId,
-        clientId: destinationClientId,
-        managedTenantId: params.managedTenantId,
-        mappingId: destinationMappingId,
-        contactNameId: destinationContactNameId,
-        defaultRoleName: destinationPolicy.defaultRoleName,
-        syncRunId: params.syncRunId ?? undefined,
-        workflowTarget: destinationPolicy.workflowTarget,
-        workflowConfig: destinationPolicy.workflowConfig,
-      },
-      destinationSyncUser
-    );
+    const destinationContext = {
+      tenantId: params.tenantId,
+      clientId: destinationClientId,
+      managedTenantId: params.managedTenantId,
+      mappingId: destinationMappingId,
+      contactNameId: destinationContactNameId,
+      defaultRoleName: destinationPolicy.defaultRoleName,
+      syncRunId: params.syncRunId ?? undefined,
+      workflowTarget: destinationPolicy.workflowTarget,
+      workflowConfig: destinationPolicy.workflowConfig,
+    };
+    const eventType = deps?.publishWorkflowManagedPortalEvent
+      ? await deps.publishWorkflowManagedPortalEvent(destinationContext, destinationSyncUser)
+      : await publishWorkflowManagedPortalProvisioningEvent(
+          destinationContext,
+          destinationSyncUser
+        );
     return {
       outcome: 'workflow_published',
       workflowEventPublished: eventType,

@@ -547,7 +547,7 @@ describe('S10 clientPortalTransitionEffect — block-phase and enable-phase exec
           },
         ],
         revokeAllSessionsForUser: hoisted.revokeAllSessionsMock,
-        publishWorkflowEvent: hoisted.publishWorkflowEventMock,
+        publishWorkflowManagedPortalEvent: hoisted.publishWorkflowEventMock,
       }
     );
 
@@ -672,7 +672,7 @@ describe('S10 clientPortalTransitionEffect — block-phase and enable-phase exec
           },
         }),
       },
-      { publishWorkflowEvent: hoisted.publishWorkflowEventMock }
+      { publishWorkflowManagedPortalEvent: hoisted.publishWorkflowEventMock }
     );
 
     expect(res).toEqual({
