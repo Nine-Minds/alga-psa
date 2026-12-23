@@ -761,7 +761,7 @@ async function resolvePortalInvitationBatchContext(
 
   if (!supportEmail) {
     throw new PortalInvitationError(
-      'A support email must be configured in Client Portal settings, or on the default client\'s location',
+      'A support email must be configured in Client portal settings, or on the default client\'s location',
       'NO_LOCATION_EMAIL'
     );
   }
