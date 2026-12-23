@@ -1116,6 +1116,17 @@ Failed non-test deliveries are retried with this schedule:
 
 After the fifth failed attempt, the delivery is abandoned.
 
+Waiting does not use up attempts. A delivery held back by the per-webhook
+outbound rate limit, or by another delivery of the same event still in
+progress, keeps its attempt number and is sent as soon as its turn comes.
+Waiting deliveries of one webhook are released one by one at its rate limit.
+
+A delivery that is still held back after one hour of waiting is given up and
+recorded with the status `wait_expired`. No request was sent for that attempt,
+and `error_message` holds the reason: `rate_limited` or `lease_held`. These
+records do not count as failures: they change neither the webhook statistics
+nor the auto-disable window. Retry them like any failed delivery.
+
 ### Retrying Failed Deliveries
 
 #### Per-delivery retry
@@ -1142,8 +1153,8 @@ rate limiting, backoff, and auto-disable behavior.
 
 #### Bulk retry
 
-Re-queue all failed or abandoned non-test deliveries for a webhook in one
-call:
+Re-queue all failed, abandoned or `wait_expired` non-test deliveries for a
+webhook in one call:
 
 ```http
 POST /api/v1/webhooks/{id}/retry-failed
@@ -1168,7 +1179,7 @@ Returns `202`:
 
 - `queued` — deliveries re-queued in this call.
 - `skipped` — candidates already in a pending retry attempt.
-- `total_candidates` — total matching failed/abandoned deliveries found.
+- `total_candidates` — total matching failed, abandoned or `wait_expired` deliveries found.
 - `truncated` — `true` when `total_candidates` exceeded `limit`; call again
   with a later `since` to page through the remainder.
 

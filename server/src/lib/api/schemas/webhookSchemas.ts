@@ -73,7 +73,8 @@ export const deliveryStatusSchema = z.enum([
   'retrying',
   'abandoned',
   'rejected',
-  'skipped_access'
+  'skipped_access',
+  'wait_expired'
 ]);
 
 // Webhook retry strategies

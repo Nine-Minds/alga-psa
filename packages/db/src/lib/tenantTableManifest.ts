@@ -888,6 +888,7 @@ export const TENANT_TABLE_MANIFEST: readonly TenantTableEntry[] = [
   { table: 'client_name_aliases', deletion: 'ordered', clientKeyed: { by: 'column', column: 'client_id', enforced: false } },
   { table: 'tenant_companies', deletion: 'ordered', clientKeyed: { by: 'column', column: 'client_id' } },
   { table: 'entra_contact_reconciliation_queue', deletion: 'ordered', clientKeyed: { by: 'column', column: 'client_id' } },
+  { table: 'entra_legacy_co_managed_seat_reviews', deletion: 'ordered' },
   { table: 'entra_transition_pending_effects', deletion: 'ordered' },
   { table: 'entra_contact_link_transitions', deletion: 'ordered' },
   { table: 'entra_contact_links', deletion: 'ordered', clientKeyed: { by: 'column', column: 'client_id' } },

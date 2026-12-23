@@ -49390,7 +49390,8 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
             "retrying",
             "abandoned",
             "rejected",
-            "skipped_access"
+            "skipped_access",
+            "wait_expired"
           ]
         }
       },
@@ -49656,7 +49657,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/webhooks/{id}/retry-failed",
     "displayName": "Retry failed deliveries",
     "summary": "Retry failed deliveries",
-    "description": "Re-queues every failed/abandoned non-test delivery of the webhook, oldest first, collapsing repeated attempts of the same event to a single enqueue. Accepts an optional since/limit body (default limit 500, max 1000) and never performs the HTTP calls in-band.",
+    "description": "Re-queues every failed, abandoned or wait_expired non-test delivery of the webhook, oldest first, collapsing repeated attempts of the same event to a single enqueue. Accepts an optional since/limit body (default limit 500, max 1000) and never performs the HTTP calls in-band.",
     "tags": [
       "Webhooks"
     ],
