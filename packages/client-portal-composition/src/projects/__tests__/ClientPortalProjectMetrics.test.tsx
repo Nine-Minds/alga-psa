@@ -102,8 +102,8 @@ describe('ClientPortalProjectMetrics — Budget hours visibility', () => {
 
     // Card header is gone.
     expect(screen.queryByText('Budget hours')).not.toBeInTheDocument();
-    // % of Budget Used line is gone.
-    expect(screen.queryByText(/of Budget Used/i)).not.toBeInTheDocument();
+    // % of budget used line is gone.
+    expect(screen.queryByText(/of budget used/i)).not.toBeInTheDocument();
 
     // CRITICAL — the actual hour numbers are absent from the DOM.
     // Budgeted total (budget):

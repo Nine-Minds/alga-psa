@@ -43,7 +43,7 @@ function board(overrides: Partial<IBoard> & { board_id: string }): IBoard {
 // two sentinel entries that buildTicketStatusFilterOptions always re-adds.
 const STATUS_OPTIONS: TicketStatusFilterOption[] = [
   { value: TICKET_STATUS_FILTER_OPEN, label: 'All open statuses' },
-  { value: TICKET_STATUS_FILTER_ALL, label: 'All Statuses' },
+  { value: TICKET_STATUS_FILTER_ALL, label: 'All statuses' },
   { value: 'status-a-triage', label: 'Triage', statusName: 'Triage', boardId: BOARD_A, isClosed: false },
   { value: 'status-a-done', label: 'Done', statusName: 'Done', boardId: BOARD_A, isClosed: true },
   { value: 'status-b-waiting', label: 'Waiting on vendor', statusName: 'Waiting on vendor', boardId: BOARD_B, isClosed: false },

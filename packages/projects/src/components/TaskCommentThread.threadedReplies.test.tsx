@@ -231,7 +231,7 @@ describe('TaskCommentThread threaded replies', () => {
     await user.click(screen.getByRole('button', { name: 'Reply to comment' }));
 
     expect(screen.getByTestId('task-comment-editor')).toBeInTheDocument();
-    expect(screen.queryByText('Mark as Internal')).not.toBeInTheDocument();
+    expect(screen.queryByText('Mark as internal')).not.toBeInTheDocument();
   });
 
   it('T068: legacy flat task comments render without thread bars or indentation', async () => {

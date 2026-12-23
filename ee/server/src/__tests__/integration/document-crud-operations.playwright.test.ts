@@ -302,7 +302,7 @@ test.describe('Document CRUD operations', () => {
     // Handle folder selector modal if it appears
     await page.waitForTimeout(1000);
     const folderModal = page.locator('[role="dialog"]').filter({
-      has: page.getByText(/Select Destination Folder/i)
+      has: page.getByText(/Select destination folder/i)
     });
     const modalVisible = await folderModal.isVisible({ timeout: 3000 }).catch(() => false);
     if (modalVisible) {
@@ -312,7 +312,7 @@ test.describe('Document CRUD operations', () => {
     }
 
     // Wait for upload interface to close
-    const uploadLabel = page.locator('text=Document Upload');
+    const uploadLabel = page.locator('text=Document upload');
     await uploadLabel.waitFor({ state: 'detached', timeout: 20_000 }).catch(() => {});
 
     // Search for the document
