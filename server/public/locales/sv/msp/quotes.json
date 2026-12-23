@@ -19,7 +19,6 @@
       "requestChanges": "Begär ändringar",
       "resend": "Skicka igen",
       "revise": "Revidera",
-      "save": "Spara",
       "saveQuote": "Spara offert",
       "saveTemplate": "Spara mall",
       "send": "Skicka",
@@ -71,7 +70,6 @@
     "states": {
       "generating": "Genererar…",
       "loading": "Läser in…",
-      "saving": "Sparar…",
       "sending": "Skickar…"
     }
   },
@@ -140,7 +138,6 @@
       "convertToInvoice": "Konvertera till faktura",
       "createNewRevision": "Skapa ny version",
       "sendQuote": "Skicka offert",
-      "saving": "Sparar…",
       "saveTemplate": "Spara mall",
       "saveQuote": "Spara offert",
       "requestApproval": "Begär godkännande",
@@ -156,8 +153,6 @@
       "moreActions": "Fler åtgärder",
       "cancel": "Avbryt",
       "previewPdf": "Förhandsgranska PDF",
-      "backToQuotes": "Tillbaka till offerter",
-      "backToTemplates": "Tillbaka till offertmallar",
       "convertToSalesOrder": "Konvertera till försäljningsorder",
       "convert": "Konvertera till…",
       "markAccepted": "Markera som accepterad"
@@ -364,7 +359,6 @@
     },
     "footer": {
       "savedAgo": "Ändringar sparade · {{ago}}",
-      "saving": "Sparar…",
       "unsaved": "Osparade ändringar"
     },
     "sidebar": {
@@ -408,7 +402,6 @@
       "openConvertedInvoice": "Öppna konverterad faktura",
       "preview": "Förhandsgranska",
       "saveAsTemplate": "Spara som mall",
-      "back": "Tillbaka",
       "openConvertedSalesOrder": "Konverterad till {{number}}"
     },
     "sections": {
@@ -720,9 +713,6 @@
   "quoteApproval": {
     "title": "Offertgodkännanden",
     "description": "Granska offerter som väntar på chefens godkännande innan de kan skickas till kunder.",
-    "actions": {
-      "backToQuotes": "Tillbaka till offerter"
-    },
     "settings": {
       "label": "Godkännande krävs innan offerten skickas",
       "enabled": "Offertutkast måste godkännas innan de skickas.",
@@ -803,7 +793,6 @@
   },
   "templateEditor": {
     "actions": {
-      "back": "Tillbaka till offertlayouter",
       "rerun": "Kör igen",
       "saveLayout": "Spara layout"
     },

@@ -7,10 +7,6 @@
   "common": {
     "actions": {
       "view": "Zobacz",
-      "back": "Wstecz",
-      "save": "Zapisz wpis",
-      "saveGeneric": "Zapisz",
-      "saving": "Zapisywanie...",
       "cancel": "Anuluj",
       "reset": "Resetuj",
       "delete": "Usuń",

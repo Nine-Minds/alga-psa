@@ -197,8 +197,7 @@
       "commentPlaceholder": "Berätta för din IT-leverantör varför du avböjer (valfritt)",
       "confirmAccept": "Godkänn utrustning",
       "confirmDecline": "Avböj utrustning",
-      "cancel": "Avbryt",
-      "saving": "Sparar…"
+      "cancel": "Avbryt"
     },
     "toast": {
       "accepted": "Tack, du har godkänt den här utrustningen.",
@@ -839,8 +838,6 @@
       "unreadCount_many": "{{count}} olästa aviseringar"
     },
     "actions": {
-      "save": "Spara ändringar",
-      "cancel": "Avbryt",
       "edit": "Redigera profil",
       "uploadPhoto": "Ladda upp foto",
       "removePhoto": "Ta bort foto"
@@ -1017,7 +1014,6 @@
       }
     },
     "messages": {
-      "saveChanges": "Spara ändringar",
       "failedToLoad": "Det gick inte att läsa in kontouppgifterna",
       "updateSuccess": "Kundinställningarna har uppdaterats",
       "userAdded": "Användaren har lagts till",
@@ -1458,7 +1454,6 @@
       "truncated": "Visar {{count}} enheter, saknade och oväntade först; antalen ovan omfattar hela inventeringen.",
       "noLocation": "Alla platser",
       "auditedOn": "Inventerad {{date}}",
-      "backToList": "Tillbaka till inventeringar på plats",
       "unavailable": "Den här inventeringen på plats är inte längre tillgänglig.",
       "sectionEmpty": "Inget i den här listan.",
       "redactedDevice": "En enhet som inte finns i ditt register",

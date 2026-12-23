@@ -35,9 +35,8 @@ describe('FixedContractLinePresetServicesList i18n wiring contract', () => {
     expect(source).toContain("t('presetServices.table.actions', { defaultValue: 'Actions' })");
     expect(source).toContain("t('presetServices.actions.remove', { defaultValue: 'Remove' })");
     expect(source).toContain("t('presetServices.actions.reset', { defaultValue: 'Reset' })");
-    expect(source).toContain("t('presetServices.actions.saving', { defaultValue: 'Saving...' })");
-    expect(source).toContain("t('presetServices.actions.saveChanges', { defaultValue: 'Save Changes' })");
-    expect(source).toContain("t('presetServices.actions.saveChangesDirty', { defaultValue: 'Save Changes *' })");
+    expect(source).toContain("t('common:actions.saving')");
+    expect(source).toContain("t('common:actions.saveChanges')");
     expect(source).toContain("t('contractLineServices.billingMethods.fixed', { defaultValue: 'Fixed Price' })");
     expect(source).toContain("t('contractLineServices.billingMethods.hourly', { defaultValue: 'Hourly' })");
     expect(source).toContain("t('contractLineServices.billingMethods.usageBased', { defaultValue: 'Usage Based' })");
@@ -61,9 +60,6 @@ describe('FixedContractLinePresetServicesList i18n wiring contract', () => {
     const pseudoKeys = [
       'presetServices.table.serviceName',
       'presetServices.table.defaultRate',
-      'presetServices.actions.saveChanges',
-      'presetServices.actions.saveChangesDirty',
-      'presetServices.actions.saving',
       'presetServices.actions.reset',
       'presetServices.warnings.unsavedChanges',
       'presetServices.navigationDialog.title',

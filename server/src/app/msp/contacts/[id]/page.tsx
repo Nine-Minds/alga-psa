@@ -15,7 +15,7 @@ import {
   getInteractionsForEntity,
 } from '@alga-psa/clients/actions';
 import { getClientById } from '@alga-psa/clients/actions';
-import { getContactPortalPermissions } from '@alga-psa/auth/actions';
+import { checkCurrentUserPermission, getContactPortalPermissions } from '@alga-psa/auth/actions';
 import { buildCreateTicketHref } from '@alga-psa/tickets/lib/createTicketRoute';
 import { findTagsByEntityIds, isTagActionError } from '@alga-psa/tags/actions';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
@@ -83,9 +83,10 @@ const ContactDetailPage = async ({ params }: ContactDetailPageProps) => {
       return notFound();
     }
 
-    const [contactClient, permissions, documentsResponse, interactions, tags, stats, ticketsSummary, relatedWork, portalSummary] = await Promise.all([
+    const [contactClient, permissions, canUpdateContact, documentsResponse, interactions, tags, stats, ticketsSummary, relatedWork, portalSummary] = await Promise.all([
       contact.client_id ? settledValue(getClientById(contact.client_id), null) : Promise.resolve(null),
       getContactPortalPermissions(),
+      settledValue(checkCurrentUserPermission('contact', 'update'), false),
       isAlgaDesk ? Promise.resolve([]) : settledValue(getDocumentsByEntity(id, 'contact'), [] as any),
       settledValue(getInteractionsForEntity(id, 'contact'), []),
       settledValue(findTagsByEntityIds([id], 'contact'), []),
@@ -156,6 +157,7 @@ const ContactDetailPage = async ({ params }: ContactDetailPageProps) => {
             }
             userId={currentUser.user_id}
             userPermissions={permissions}
+            canUpdateContact={canUpdateContact}
           />
           {/* Marketing-module surface; self-gates on the marketing-module flag. */}
           <ContactMarketingGate contactId={id} />

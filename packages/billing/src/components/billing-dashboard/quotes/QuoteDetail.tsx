@@ -6,6 +6,8 @@ import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { Card } from '@alga-psa/ui/components/Card';
 import { Alert, AlertDescription, AlertTitle } from '@alga-psa/ui/components/Alert';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
+import BackNav, { type BackToKey } from '@alga-psa/ui/components/BackNav';
+import { useRecordCrumb } from '@alga-psa/ui/components/RecordCrumb';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@alga-psa/ui/components/Dialog';
 import LoadingIndicator from '@alga-psa/ui/components/LoadingIndicator';
@@ -32,13 +34,14 @@ import QuoteMarkAcceptedDialog from './QuoteMarkAcceptedDialog';
 import QuoteSoleApproverNotice from './QuoteSoleApproverNotice';
 import QuoteStatusBadge from './QuoteStatusBadge';
 import { QuoteTermsContent } from '@alga-psa/ui/editor';
-import { ArrowLeft } from 'lucide-react';
 import { QuoteSendDialog, type QuoteSendDialogPayload } from './QuoteSendDialog';
 import { isQuoteItemIncluded } from '../../../lib/quoteItemInclusion';
 
 interface QuoteDetailProps {
   quoteId: string;
   onBack: () => void;
+  /** Where onBack leads; the quote list unless the caller says otherwise. */
+  backTo?: BackToKey;
   onEdit?: () => void;
   onSelectVersion?: (quoteId: string) => void;
 }
@@ -165,11 +168,12 @@ function viewedViaEmailLinkRecipient(metadata: unknown): string | null {
   return typeof email === 'string' && email.trim() ? email.trim() : null;
 }
 
-const QuoteDetail: React.FC<QuoteDetailProps> = ({ quoteId, onBack, onEdit, onSelectVersion }) => {
+const QuoteDetail: React.FC<QuoteDetailProps> = ({ quoteId, onBack, backTo = 'quotes', onEdit, onSelectVersion }) => {
   const { t } = useTranslation('msp/quotes');
   const { formatCurrency, formatDate, formatCalendarDate } = useFormatters();
   const router = useRouter();
   const [quote, setQuote] = useState<IQuote | null>(null);
+  useRecordCrumb(quote && (quote.is_template ? quote.title : formatQuoteNumber(quote, quote.title)));
   const [clientLocations, setClientLocations] = useState<BillingLocationSummary[]>([]);
   const [versions, setVersions] = useState<IQuote[]>([]);
   const [contacts, setContacts] = useState<IContact[]>([]);
@@ -1006,12 +1010,9 @@ const QuoteDetail: React.FC<QuoteDetailProps> = ({ quoteId, onBack, onEdit, onSe
   if (error || !quote) {
     return (
       <Card>
-        <div className="p-4 space-y-4">
-          <Button id="quote-detail-back-error" variant="soft" size="sm" onClick={onBack} className="gap-2">
-            <ArrowLeft className="h-4 w-4" />
-            {t('quoteDetail.actions.back', { defaultValue: 'Back' })}
-          </Button>
-          <Alert variant="destructive">
+        <div className="flex items-start gap-3 p-4">
+          <BackNav id="quote-detail-back-error" onBack={onBack} backTo={backTo} />
+          <Alert variant="destructive" className="min-w-0 flex-1">
             <AlertTitle>{t('quoteDetail.title', { defaultValue: 'Quote Detail' })}</AlertTitle>
             <AlertDescription>{error || t('quoteDetail.errors.notFound', { defaultValue: 'Quote not found' })}</AlertDescription>
           </Alert>
@@ -1028,15 +1029,13 @@ const QuoteDetail: React.FC<QuoteDetailProps> = ({ quoteId, onBack, onEdit, onSe
   return (
     <Card>
       <div className="p-4 space-y-6">
-        <Button id="quote-detail-back" variant="soft" size="sm" onClick={onBack} className="gap-2">
-          <ArrowLeft className="h-4 w-4" />
-          {t('quoteDetail.actions.back', { defaultValue: 'Back' })}
-        </Button>
-
         <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
           <div className="space-y-1">
             <div className="text-sm text-muted-foreground">{formatQuoteNumber(quote, t('quoteDetail.labels.templateQuote', { defaultValue: 'Template quote' }))}</div>
-            <h2 className="text-2xl font-semibold text-foreground">{quote.title}</h2>
+            <div className="flex items-start gap-3">
+              <BackNav id="quote-detail-back" onBack={onBack} backTo={backTo} />
+              <h2 className="min-w-0 text-2xl font-semibold text-foreground">{quote.title}</h2>
+            </div>
             <div>
               <QuoteStatusBadge status={quote.status || 'draft'} />
             </div>

@@ -7,10 +7,6 @@
   "common": {
     "actions": {
       "view": "View",
-      "back": "Back",
-      "save": "Save Entry",
-      "saveGeneric": "Save",
-      "saving": "Saving...",
       "cancel": "Cancel",
       "reset": "Reset",
       "delete": "Delete",

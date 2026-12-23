@@ -207,7 +207,6 @@
       "internalHelper": "Skips their emails and in-app notifications too"
     }
   },
-  "backToTickets": "Back to Tickets",
   "createNew": "Create New Ticket",
   "createButton": "Create Support Ticket",
   "viewAll": "View All Tickets",
@@ -387,7 +386,6 @@
     "uploadFile": "Upload File",
     "changeStatus": "Change Status",
     "confirmStatusChange": "Are you sure you want to change the status of this ticket?",
-    "save": "Save",
     "cancel": "Cancel",
     "delete": "Delete",
     "confirm": "Confirm",
@@ -545,7 +543,6 @@
     "typeComment": "Type your comment here...",
     "submit": "Submit",
     "cancel": "Cancel",
-    "save": "Save",
     "edit": "Edit",
     "delete": "Delete",
     "reply": "Reply",
@@ -596,6 +593,7 @@
     "ccBcc": "Cc/Bcc",
     "cc": "Cc",
     "bcc": "Bcc",
+    "sentTo": "Sent to",
     "ccBccInvalid": "Fix the highlighted addresses before sending.",
     "ccBccTooMany": "At most {{max}} Cc and Bcc recipients can be copied on one comment.",
     "ccBccNotSentOnInternal": "Cc and Bcc are not sent with an internal note. Turn Internal off to use them.",
@@ -619,8 +617,7 @@
         "audienceUnresolved": "Choose who can see this comment before posting it.",
         "unknownOutcome": "We could not confirm the comment was posted. Check the conversation before sending it again."
       },
-      "unavailable": "This ticket is not available.",
-      "back": "Back to Customer Tickets"
+      "unavailable": "This ticket is not available."
     },
     "opener": {
       "openedBy": "Opened by email from {{sender}}",
@@ -1314,9 +1311,7 @@
   "info": {
     "saveTitle": "Save title",
     "editTitle": "Edit title",
-    "saveChanges": "Save Changes",
-    "saving": "Saving...",
-    "unsavedChanges": "You have unsaved changes. Click \"Save Changes\" to apply them.",
+    "unsavedChanges": "You have unsaved changes. Click \"Save changes\" to apply them.",
     "saveSuccess": "Changes saved successfully!",
     "discardChangesTitle": "Discard Changes",
     "discardChangesMessage": "You have unsaved changes. Are you sure you want to discard them?",
@@ -1544,7 +1539,6 @@
       "displayInSeparateColumn": "Display in separate column",
       "saveSuccess": "Ticket display settings saved",
       "saveFailed": "Failed to save display settings",
-      "saving": "Saving…",
       "preferencesTitle": "Ticket Display Preferences",
       "preferencesDescription": "Configure how your Ticketing dashboard displays columns and timestamps for your team.",
       "columnsTitle": "Ticket List Columns",
@@ -1765,8 +1759,7 @@
   "navigation": {
     "previousTicket": "Previous ticket",
     "nextTicket": "Next ticket",
-    "backTo": "Back to",
-    "tickets": "Tickets"
+    "backTo": "Back to"
   },
   "debug": {
     "commentMetadata": "Comment metadata",
@@ -2417,7 +2410,6 @@
       "selectOrChangeContact": "Select or change contact",
       "clearContact": "Clear contact",
       "cancel": "Cancel",
-      "save": "Save",
       "addContact": "Add contact",
       "setClientToAddContact": "Set a client first to add a contact",
       "logInteraction": "Log call or email",
@@ -2567,7 +2559,6 @@
       "edit": "Edit",
       "remove": "Remove",
       "cancel": "Cancel",
-      "save": "Save",
       "menu": "Link actions",
       "openRecord": "Open external record"
     },
@@ -2670,8 +2661,6 @@
     "actions": {
       "done": "Done",
       "cancel": "Cancel",
-      "saving": "Saving…",
-      "save": "Save",
       "pause": "Pause",
       "resume": "Resume",
       "archive": "Archive"
@@ -2793,7 +2782,6 @@
     "editor": {
       "created": "Recurring ticket created. Add the clients it should run for.",
       "saved": "Recurring ticket saved",
-      "back": "Recurring tickets",
       "newTitle": "New recurring ticket",
       "archivedNotice": "This recurring ticket is archived and can no longer be changed.",
       "clientsAfterSave": "Save the recurring ticket first, then add the clients it should run for.",
@@ -3119,12 +3107,9 @@
       "add": "Add field"
     },
     "editor": {
-      "back": "Ticket templates",
       "newTitle": "New ticket template",
       "created": "Template created",
       "saved": "Template saved",
-      "saving": "Saving…",
-      "save": "Save",
       "fromTicket": "Prefilled from ticket #{{number}}. Nothing is saved until you click Save.",
       "inlineImages": "The description contains images that belong to the source ticket. They may stop displaying if that ticket is deleted. Remove them or re-upload them if the template should outlive the ticket.",
       "viewOnly": "You can view this template but not change it.",
@@ -3270,10 +3255,7 @@
     },
     "loading": "Loading…",
     "editor": {
-      "back": "Canned responses",
       "newTitle": "New canned response",
-      "save": "Save",
-      "saving": "Saving…",
       "saved": "Canned response saved",
       "created": "Canned response created",
       "viewOnly": "You can view this canned response but not change it."
@@ -3649,7 +3631,6 @@
   },
   "chargeEdit": {
     "title": "Edit ticket charge",
-    "save": "Save changes",
     "edit": "Edit charge",
     "errors": {
       "save": "Unable to save this charge. Please try again.",

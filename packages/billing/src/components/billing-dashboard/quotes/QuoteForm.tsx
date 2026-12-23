@@ -5,6 +5,8 @@ import { toast } from 'react-hot-toast';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { Card } from '@alga-psa/ui/components/Card';
 import { Alert, AlertDescription, AlertTitle } from '@alga-psa/ui/components/Alert';
+import BackNav, { type BackToKey } from '@alga-psa/ui/components/BackNav';
+import { useRecordCrumb } from '@alga-psa/ui/components/RecordCrumb';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Input } from '@alga-psa/ui/components/Input';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
@@ -23,7 +25,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@alga-psa/ui/components/DropdownMenu';
-import { ArrowLeft, ChevronDown, ChevronRight, MoreVertical } from 'lucide-react';
+import { ChevronDown, ChevronRight, MoreVertical } from 'lucide-react';
 import type { IClient, IContact, IQuote, IQuoteDocumentTemplate, IQuoteListItem, QuoteConversionPreview, QuoteStatus } from '@alga-psa/types';
 import { isActionMessageError, isActionPermissionError, getErrorMessage } from '@alga-psa/ui/lib/errorHandling';
 import { getDefaultBillingSettings } from '@alga-psa/billing/actions/billingSettingsActions';
@@ -84,6 +86,8 @@ interface QuoteFormProps {
     sourceTemplateId?: string;
   };
   onCancel: () => void;
+  /** Where `onCancel` leads; defaults to the quote or quote template list. */
+  backTo?: BackToKey;
   onSaved: (quoteId: string) => void;
   /**
    * Notifies the owning list that a successful in-form workflow action changed
@@ -224,6 +228,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
   initialIsTemplate = false,
   initialContext,
   onCancel,
+  backTo,
   onSaved,
   onQuoteStatusChanged,
 }) => {
@@ -303,6 +308,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
 
   // Workflow state — sourced from the persisted quote for status-based actions
   const [quote, setQuote] = useState<IQuote | null>(null);
+  useRecordCrumb(quote && (quote.is_template ? quote.title : quote.quote_number));
   const [isWorking, setIsWorking] = useState(false);
   const [approvalRequired, setApprovalRequired] = useState(false);
   // Current user is the tenant's only possible approver (may approve own quotes).
@@ -1513,7 +1519,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
       return {
         id: 'quote-form-save',
         label: isSaving
-          ? t('quoteForm.actions.saving', { defaultValue: 'Saving…' })
+          ? t('common:actions.saving')
           : t('quoteForm.actions.saveTemplate', { defaultValue: 'Save template' }),
         onClick: () => void handleSubmit(),
         disabled: isSaving,
@@ -1524,7 +1530,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
       return {
         id: 'quote-form-save',
         label: isSaving
-          ? t('quoteForm.actions.saving', { defaultValue: 'Saving…' })
+          ? t('common:actions.saving')
           : t('quoteForm.actions.saveQuote', { defaultValue: 'Save quote' }),
         onClick: () => void handleSubmit(),
         disabled: isSaving,
@@ -1595,7 +1601,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
       return {
         id: 'quote-form-save',
         label: isSaving
-          ? t('quoteForm.actions.saving', { defaultValue: 'Saving…' })
+          ? t('common:actions.saving')
           : t('quoteForm.actions.saveQuote', { defaultValue: 'Save quote' }),
         onClick: () => void handleSubmit(),
         disabled: isSaving,
@@ -1711,19 +1717,6 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
   return (
     <Card>
       <div className="p-4 space-y-6">
-        <Button
-          id="quote-form-back-to-list"
-          variant="soft"
-          size="sm"
-          onClick={onCancel}
-          className="gap-2"
-        >
-          <ArrowLeft className="h-4 w-4" />
-          {isTemplate
-            ? t('quoteForm.actions.backToTemplates', { defaultValue: 'Back to Quote Templates' })
-            : t('quoteForm.actions.backToQuotes', { defaultValue: 'Back to Quotes' })}
-        </Button>
-
         {/* ============ TOP HEADER BAR ============ */}
         <header className="flex flex-col gap-3 border-b border-border pb-4 md:flex-row md:items-start md:justify-between">
           <div className="min-w-0 flex-1 space-y-2">
@@ -1735,18 +1728,25 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
                 </span>
               ))}
             </nav>
-            <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-xl font-semibold text-foreground">{headerTitle}</h2>
-              {isEditMode && quote && !isTemplate && (
-                <>
-                  <QuoteStatusBadge status={quoteStatus} />
-                  {quote.version > 1 && (
-                    <span className="text-xs text-muted-foreground">
-                      {t('quoteForm.header.version', { defaultValue: 'v{{version}}', version: quote.version })}
-                    </span>
-                  )}
-                </>
-              )}
+            <div className="flex items-start gap-3">
+              <BackNav
+                id="quote-form-back-to-list"
+                onBack={onCancel}
+                backTo={backTo ?? (isTemplate ? 'quoteTemplates' : 'quotes')}
+              />
+              <div className="flex min-h-8 min-w-0 flex-1 flex-wrap items-center gap-2">
+                <h2 className="min-w-0 text-xl font-semibold text-foreground">{headerTitle}</h2>
+                {isEditMode && quote && !isTemplate && (
+                  <>
+                    <QuoteStatusBadge status={quoteStatus} />
+                    {quote.version > 1 && (
+                      <span className="text-xs text-muted-foreground">
+                        {t('quoteForm.header.version', { defaultValue: 'v{{version}}', version: quote.version })}
+                      </span>
+                    )}
+                  </>
+                )}
+              </div>
             </div>
             {subtitleLine && (
               <p className="text-sm text-muted-foreground">{subtitleLine}</p>
@@ -2229,7 +2229,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
                 {lastSavedAt
                   ? t('quoteForm.footer.savedAgo', { defaultValue: 'Changes saved · {{ago}}', ago: formatRelativeMinutes(lastSavedAt) ?? '' })
                   : isSaving
-                    ? t('quoteForm.footer.saving', { defaultValue: 'Saving…' })
+                    ? t('common:actions.saving')
                     : t('quoteForm.footer.unsaved', { defaultValue: 'Unsaved changes' })}
               </div>
               <div className="flex flex-wrap items-center justify-end gap-2">

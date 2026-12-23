@@ -2687,8 +2687,10 @@
       "{{devices}}; {{contacts}}.",
       "Segment",
       "Action1",
+      "Salesbuildr",
       "Region: {{region}}",
-      "{{kilobytes}} KB"
+      "{{kilobytes}} KB",
+      "SHA-256"
     ],
     "caseInsensitive": [
       "api",

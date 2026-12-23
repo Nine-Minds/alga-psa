@@ -66,6 +66,7 @@ import { useUserPreference } from '@alga-psa/user-composition/hooks';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { ShortcutActiveRegion, usePageCreateShortcut } from '@alga-psa/ui/keyboard-shortcuts';
 import { PhoneText } from '@alga-psa/ui/components/PhoneText';
+import { PageHeader } from '@alga-psa/ui/components/PageHeader';
 import { useListViews } from '@alga-psa/list-views/hooks';
 import { ListViewPicker } from '@alga-psa/list-views/components';
 import {
@@ -81,38 +82,6 @@ const QuickAddContact = lazy(() => import('./QuickAddContact'));
 const ContactsImportDialog = lazy(() => import('./ContactsImportDialog'));
 const ContactQuickView = lazy(() => import('./bento/ContactQuickView'));
 const ClientQuickView = lazy(() => import('../clients/ClientQuickView'));
-
-/**
- * Folds contacts returned by a CSV import into the list: a contact the import
- * updated is merged over its existing row in place, and only contacts with new
- * ids are appended.
- *
- * The import returns bare contact rows, without the list-only fields
- * `getAllContacts` adds (`avatarUrl`, `client_name`). Merging rather than
- * replacing keeps the existing avatar. The import dialog adds resolved client
- * names so re-assigned and new contacts stay searchable by client.
- */
-function mergeContactsById(
-  current: IContact[],
-  imported: IContact[],
-): IContact[] {
-  const importedById = new Map(imported.map((contact) => [contact.contact_name_id, contact]));
-  const merged = current.map((contact) => {
-    const replacement = importedById.get(contact.contact_name_id);
-    if (!replacement) return contact;
-    importedById.delete(contact.contact_name_id);
-    const sameClient = contact.client_id === replacement.client_id;
-    return {
-      ...contact,
-      ...replacement,
-      client_name: replacement.client_id
-        ? replacement.client_name ?? (sameClient ? contact.client_name : null)
-        : null,
-      client_logo_url: sameClient ? contact.client_logo_url : null,
-    };
-  });
-  return [...merged, ...importedById.values()];
-}
 
 /**
  * The clients saved views may name when the list opens. Only the opening view's clients were checked
@@ -508,10 +477,8 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage, clien
     }
   };
 
-  const handleImportComplete = (importedContacts: IContact[]) => {
-    if (paginated) setRefreshKey((previous) => previous + 1);
-    else setContacts(prev => mergeContactsById(prev, importedContacts));
-    setIsImportDialogOpen(false);
+  const handleImportComplete = () => {
+    setRefreshKey((previous) => previous + 1);
     tagChoices.invalidate();
   };
 
@@ -988,66 +955,67 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage, clien
 
   return (
     <div className="p-6">
-        <div className="flex justify-between items-center mb-4">
-          <h1 className="text-2xl font-bold">
-            {t('contactsPage.heading', { defaultValue: 'Contacts' })}
-          </h1>
-          <div className="flex items-center gap-2">
-            <Button
-              id="new-contact-dialog-button"
-              onClick={openQuickAddContact}
-            >
-              {t('contactsPage.addContact', { defaultValue: '+ Add Contact' })}
-            </Button>
-            <DropdownMenu.Root>
-              <Tooltip content={t('contactsPage.shareTooltip', { defaultValue: 'Print, import and export' })}>
-                <DropdownMenu.Trigger asChild>
-                  <Button
-                    id="contacts-actions-button"
-                    variant="outline"
-                    size="default"
-                    className="w-10 px-0"
-                    aria-label={t('contactsPage.shareTooltip', { defaultValue: 'Print, import and export' })}
+        <PageHeader
+          className="mb-4"
+          title={t('contactsPage.heading', { defaultValue: 'Contacts' })}
+          actions={
+            <>
+              <DropdownMenu.Root>
+                <Tooltip content={t('contactsPage.shareTooltip', { defaultValue: 'Print, import and export' })}>
+                  <DropdownMenu.Trigger asChild>
+                    <Button
+                      id="contacts-actions-button"
+                      variant="outline"
+                      size="default"
+                      className="w-10 px-0"
+                      aria-label={t('contactsPage.shareTooltip', { defaultValue: 'Print, import and export' })}
+                    >
+                      <Share2 className="h-4 w-4" />
+                    </Button>
+                  </DropdownMenu.Trigger>
+                </Tooltip>
+                <StyledDropdownMenuContent align="end" className="w-56">
+                  <StyledDropdownMenuItem
+                    onSelect={(event) => { event.preventDefault(); void triggerPrintContacts(); }}
+                    disabled={isPreparingContactPrint}
+                    className="gap-2"
                   >
-                    <Share2 className="h-4 w-4" />
-                  </Button>
-                </DropdownMenu.Trigger>
-              </Tooltip>
-              <StyledDropdownMenuContent align="end" className="w-56">
-                <StyledDropdownMenuItem
-                  onSelect={(event) => { event.preventDefault(); void triggerPrintContacts(); }}
-                  disabled={isPreparingContactPrint}
-                  className="gap-2"
-                >
-                  <Printer className="h-4 w-4 text-[rgb(var(--color-text-500))]" />
-                  <span className="flex-1">{t('actions.print', { defaultValue: 'Print' })}</span>
-                </StyledDropdownMenuItem>
-                <StyledDropdownMenuItem
-                  onSelect={(event) => { event.preventDefault(); setIsPrintOptionsOpen(true); }}
-                  className="gap-2"
-                >
-                  <Settings2 className="h-4 w-4 text-[rgb(var(--color-text-500))]" />
-                  <span className="flex-1">{t('actions.printOptions', { defaultValue: 'Print options' })}</span>
-                </StyledDropdownMenuItem>
-                <StyledDropdownMenuSeparator />
-                <StyledDropdownMenuItem
-                  onSelect={() => setIsImportDialogOpen(true)}
-                  className="gap-2"
-                >
-                  <Upload className="h-4 w-4 text-[rgb(var(--color-text-500))]" />
-                  <span className="flex-1">{t('common.actions.uploadCsv', { defaultValue: 'Upload CSV' })}</span>
-                </StyledDropdownMenuItem>
-                <StyledDropdownMenuItem
-                  onSelect={() => void handleExportToCSV()}
-                  className="gap-2"
-                >
-                  <CloudDownload className="h-4 w-4 text-[rgb(var(--color-text-500))]" />
-                  <span className="flex-1">{t('common.actions.downloadCsv', { defaultValue: 'Download CSV' })}</span>
-                </StyledDropdownMenuItem>
-              </StyledDropdownMenuContent>
-            </DropdownMenu.Root>
-          </div>
-        </div>
+                    <Printer className="h-4 w-4 text-[rgb(var(--color-text-500))]" />
+                    <span className="flex-1">{t('actions.print', { defaultValue: 'Print' })}</span>
+                  </StyledDropdownMenuItem>
+                  <StyledDropdownMenuItem
+                    onSelect={(event) => { event.preventDefault(); setIsPrintOptionsOpen(true); }}
+                    className="gap-2"
+                  >
+                    <Settings2 className="h-4 w-4 text-[rgb(var(--color-text-500))]" />
+                    <span className="flex-1">{t('actions.printOptions', { defaultValue: 'Print options' })}</span>
+                  </StyledDropdownMenuItem>
+                  <StyledDropdownMenuSeparator />
+                  <StyledDropdownMenuItem
+                    onSelect={() => setIsImportDialogOpen(true)}
+                    className="gap-2"
+                  >
+                    <Upload className="h-4 w-4 text-[rgb(var(--color-text-500))]" />
+                    <span className="flex-1">{t('common.actions.uploadCsv', { defaultValue: 'Upload CSV' })}</span>
+                  </StyledDropdownMenuItem>
+                  <StyledDropdownMenuItem
+                    onSelect={() => void handleExportToCSV()}
+                    className="gap-2"
+                  >
+                    <CloudDownload className="h-4 w-4 text-[rgb(var(--color-text-500))]" />
+                    <span className="flex-1">{t('common.actions.downloadCsv', { defaultValue: 'Download CSV' })}</span>
+                  </StyledDropdownMenuItem>
+                </StyledDropdownMenuContent>
+              </DropdownMenu.Root>
+              <Button
+                id="new-contact-dialog-button"
+                onClick={openQuickAddContact}
+              >
+                {t('contactsPage.addContact', { defaultValue: '+ Add Contact' })}
+              </Button>
+            </>
+          }
+        />
         <div className="bg-white shadow rounded-lg p-4">
           <ReflectionContainer id='filters'>
             <div className="flex items-center mb-4 gap-4">

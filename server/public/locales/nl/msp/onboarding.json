@@ -9,8 +9,6 @@
       "invite": "Uitnodigen",
       "next": "Volgende",
       "retry": "Opnieuw proberen",
-      "save": "Opslaan",
-      "saving": "Opslaan...",
       "skip": "Overslaan",
       "submit": "Verzenden"
     },
@@ -61,7 +59,6 @@
     },
     "actions": {
       "finish": "Configuratie afronden",
-      "saving": "Opslaan...",
       "completing": "Afronden..."
     },
     "shell": {
@@ -442,8 +439,6 @@
       "createdBadge": "Aangemaakt",
       "invitedBadge": "Uitgenodigd",
       "actions": {
-        "saving": "Opslaan...",
-        "save": "Opslaan",
         "sending": "Bezig met versturen...",
         "sendInvite": "Uitnodiging versturen"
       }

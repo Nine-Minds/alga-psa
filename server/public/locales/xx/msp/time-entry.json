@@ -7,10 +7,6 @@
   "common": {
     "actions": {
       "view": "⟦Ṽīḗẇ⟧",
-      "back": "⟦Ɓȧƈķ⟧",
-      "save": "⟦Şȧṽḗ Ḗƞŧřẏ⟧",
-      "saveGeneric": "⟦Şȧṽḗ⟧",
-      "saving": "⟦Şȧṽīƞɠ...⟧",
       "cancel": "⟦Ƈȧƞƈḗŀ⟧",
       "reset": "⟦Řḗşḗŧ⟧",
       "delete": "⟦Ḓḗŀḗŧḗ⟧",

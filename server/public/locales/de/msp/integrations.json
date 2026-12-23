@@ -95,7 +95,6 @@
         "noKindOptions": "In der verbundenen Organisation wurden keine verwendbaren Datensätze dieses Typs gefunden.",
         "realmIdLabel": "Realm-ID",
         "saveMapping": "Zuordnung speichern",
-        "saving": "Wird gespeichert…",
         "selectPlaceholder": "{{field}} auswählen..."
       },
       "manager": {
@@ -748,7 +747,6 @@
           "saveFailed": "Der Zeitplan konnte nicht gespeichert werden.",
           "saved": "Zeitplan gespeichert.",
           "savedPending": "Einstellung gespeichert. Der Zeitplan wird beim nächsten Abgleich des Workers aktualisiert.",
-          "saving": "Wird gespeichert…",
           "title": "Automatische Synchronisierung"
         },
         "sideRail": {
@@ -873,7 +871,6 @@
           "runInitialSync": "Initiale Synchronisation ausführen",
           "runInitialSyncRunning": "Initiale Synchronisation wird gestartet…",
           "saveFieldSync": "Feldsynchronisationssteuerung speichern",
-          "savingFieldSync": "Wird gespeichert…",
           "syncAll": "Alle Mandanten jetzt synchronisieren",
           "syncAllStarting": "Wird gestartet…"
         },
@@ -1001,7 +998,6 @@
           "save": "Regeln speichern",
           "saveFailed": "Die Feldregeln konnten nicht gespeichert werden.",
           "saved": "Feldregeln gespeichert.",
-          "saving": "Wird gespeichert…",
           "title": "Feldregeln"
         },
         "guidedStep": {
@@ -1214,7 +1210,6 @@
         "title": "Microsoft Entra einrichten"
       },
       "summary": {
-        "backToIntegrations": "Zurück zu Integrationen",
         "description": "Verwaltete Mandanten ermitteln, Clients zuordnen und Kontakte im Gleichschritt halten.",
         "open": "Öffnen",
         "title": "Microsoft Entra"
@@ -1261,7 +1256,6 @@
       },
       "tenantMapping": {
         "actions": {
-          "cancel": "Abbrechen",
           "confirmSelected": "Ausgewählte Zuordnungen bestätigen",
           "confirming": "Wird bestätigt…",
           "import": "Als neuen Kunden importieren",
@@ -1352,7 +1346,6 @@
         "invalidPattern": "Ungültiger regulärer Ausdruck.",
         "addPattern": "Muster hinzufügen",
         "remove": "Entfernen",
-        "saving": "Wird gespeichert…",
         "saveFailed": "Importfilter konnte nicht gespeichert werden.",
         "broadGroupWarning": "Dieser Filter schließt eine breite Gruppe wie „Alle Benutzer“ ein oder aus. Prüfen Sie die Auswirkungen vor dem Speichern.",
         "deactivateExcludedContacts": "Verknüpfte Kontakte deaktivieren, die durch diesen Filter ausgeschlossen werden",
@@ -1383,8 +1376,6 @@
           "refresh": "Aktualisieren",
           "resetProviders": "Google-Provider zurücksetzen",
           "resetting": "Wird zurückgesetzt…",
-          "save": "Speichern",
-          "saving": "Speichern…",
           "disconnectProviders": "Google-Anbieter trennen"
         },
         "afterSaveNotice": "Gehen Sie nach dem Speichern zu den Integrationen für eingehende E-Mails und Kalender und autorisieren Sie die Provider erneut. Bestehende Google-Provider werden nicht migriert.",
@@ -1500,7 +1491,6 @@
           "import": "Importieren",
           "importing": "Wird importiert...",
           "save": "Zuordnungen speichern",
-          "saving": "Wird gespeichert...",
           "discard": "Verwerfen"
         },
         "counters": {
@@ -1601,7 +1591,6 @@
           "refresh": "Unternehmen aktualisieren",
           "refreshing": "Wird aktualisiert...",
           "save": "Zuordnungen speichern",
-          "saving": "Wird gespeichert...",
           "discard": "Verwerfen"
         },
         "counters": {
@@ -1677,8 +1666,7 @@
         },
         "excludeOption": "Nicht importieren",
         "buttons": {
-          "save": "Layout-Zuordnung speichern",
-          "saving": "Wird gespeichert..."
+          "save": "Layout-Zuordnung speichern"
         },
         "success": {
           "saved": "Asset-Layout-Zuordnung gespeichert."
@@ -1813,7 +1801,6 @@
           "suggest": "Aus Layout vorschlagen",
           "suggesting": "Wird vorgeschlagen...",
           "save": "Kontaktsynchronisierung speichern",
-          "saving": "Wird gespeichert...",
           "run": "Kontakte jetzt synchronisieren",
           "running": "Wird synchronisiert...",
           "clear": "Verknüpfung lösen",
@@ -1871,7 +1858,6 @@
         },
         "buttons": {
           "save": "Wissensdatenbank-Synchronisierung speichern",
-          "saving": "Wird gespeichert...",
           "run": "Wissensdatenbank jetzt synchronisieren",
           "running": "Wird synchronisiert...",
           "clear": "Verknüpfung lösen",
@@ -2032,7 +2018,6 @@
           "boundProfileLabel": "Gebundenes Profil",
           "createFirst": "Erstellen Sie zuerst ein Profil",
           "needsAttention": "Erfordert Aufmerksamkeit",
-          "saving": "Speichern…",
           "selectProfile": "Profil auswählen",
           "unbound": "Nicht gebunden",
           "noCapablePlaceholder": "No enabled profile"
@@ -2095,8 +2080,6 @@
           "displayName": "Anzeigename",
           "displayNamePlaceholder": "Acme Produktionsmandant",
           "editTitle": "Microsoft-Profil bearbeiten",
-          "saveChanges": "Änderungen speichern",
-          "saving": "Speichern…",
           "setDefault": "Dieses Profil als Standard-Microsoft-Profil festlegen",
           "setDefaultHelp": "Standardprofile stehen für Profilverwaltungs-Workflows und migrations­sichere Metadaten zur Verfügung, jedoch nicht für das Consumer-Routing.",
           "storedSecretHint": "Gespeichertes Secret: {{secret}}. Lassen Sie dieses Feld leer, um es unverändert zu lassen.",
@@ -2233,7 +2216,6 @@
           "reconnect": "QuickBooks erneut verbinden",
           "refresh": "Aktualisieren",
           "saveCredentials": "QuickBooks-Anmeldedaten speichern",
-          "saving": "Speichern…",
           "retryDisconnect": "Trennung wiederholen",
           "forceFinalizeDisconnect": "Abschluss erzwingen"
         },
@@ -2398,7 +2380,6 @@
         "depositAccount": "Einzahlungskonto",
         "makeDefault": "Als Standard festlegen",
         "noDefault": "Kein Standard",
-        "saving": "Speichern…",
         "undepositedFunds": "Nicht eingezahlte Mittel (Standard)",
         "catalogLoadError": "Die Konfigurationsoptionen für die QuickBooks-Synchronisierung konnten nicht geladen werden.",
         "healthCardTitleProvider": "{{provider}}-Synchronisierungsstatus",
@@ -2526,8 +2507,7 @@
           "moveUp": "Nach oben verschieben",
           "savePolling": "Abfrageeinstellungen speichern",
           "saveRule": "Regel speichern",
-          "saveWindow": "Fenster speichern",
-          "saving": "Wird gespeichert…"
+          "saveWindow": "Fenster speichern"
         },
         "days": {
           "sun": "So",
@@ -2750,7 +2730,6 @@
           "clientSecretPlaceholder": "Geben Sie Ihr NinjaOne Client Secret ein",
           "clientSecretUpdatePlaceholder": "Neues Secret eingeben, um zu aktualisieren",
           "secretMaskedLabel": "Schlüssel",
-          "saving": "Wird gespeichert...",
           "save": "Anmeldedaten speichern"
         },
         "region": {
@@ -2845,7 +2824,6 @@
         "configure": "Integration konfigurieren",
         "selected": "{{title}} ausgewählt",
         "title": "RMM-Integrationen",
-        "backToList": "Alle RMM-Integrationen",
         "loadingProvider": "{{title}}-Integrationseinstellungen werden geladen...",
         "status": {
           "connected": "Verbunden",
@@ -2862,8 +2840,6 @@
           "ingestSoftware": "Software erfassen",
           "ingesting": "Wird erfasst...",
           "refresh": "Aktualisieren",
-          "save": "Speichern",
-          "saving": "Speichern...",
           "syncAlerts": "Alarme synchronisieren",
           "syncClients": "Kunden synchronisieren",
           "syncDevices": "Geräte synchronisieren",
@@ -3108,8 +3084,6 @@
         "actions": {
           "disconnect": "Trennen",
           "refresh": "Aktualisieren",
-          "saving": "Speichern...",
-          "save": "Speichern",
           "testing": "Wird getestet...",
           "testConnection": "Verbindung testen",
           "disconnecting": "Wird getrennt...",
@@ -3576,8 +3550,7 @@
           "ingestEscalationsHelp": "Eskalationen verwenden dieselben Board-, Kategorie-, Prioritätszuordnungs- und Auto-Schließen-Einstellungen wie Vorfälle. Eine Eskalation, die mehrere Organisationen betrifft, erstellt ein Ticket pro Organisation.",
           "closedStatus": "Status für geschlossene Tickets",
           "selectStatus": "Status auswählen",
-          "save": "Routing-Konfiguration speichern",
-          "saving": "Wird gespeichert…"
+          "save": "Routing-Konfiguration speichern"
         },
         "messages": {
           "connected": "Mit dem Huntress-Konto \"{{account}}\" verbunden. Vervollständigen Sie die Routing-Konfiguration unten, um mit der Ticketerstellung zu beginnen.",
@@ -3643,8 +3616,7 @@
         "lastAnySyncNever": "Es wurde noch keine Gerätesynchronisierung jeglicher Art ausgeführt.",
         "lastSyncError": "Die letzte Synchronisierung ist fehlgeschlagen: {{error}}",
         "actions": {
-          "save": "Synchronisierungszeitplan speichern",
-          "saving": "Wird gespeichert..."
+          "save": "Synchronisierungszeitplan speichern"
         },
         "success": {
           "saved": "Zeitplan für die Gerätesynchronisierung gespeichert. Der Scheduler wendet ihn innerhalb weniger Minuten an."
@@ -3945,7 +3917,6 @@
           "resetChallenge": "Challenge zurücksetzen",
           "revoke": "Widerrufen",
           "saveDomains": "Domänen speichern",
-          "saving": "Speichern…",
           "verify": "Verifizieren"
         },
         "addDomainLabel": "Anmeldedomäne hinzufügen",
@@ -4033,9 +4004,7 @@
             "description": "Für Kunden sichtbare Antwort-Schnellaktionen zulassen.",
             "label": "Auf Kontakt antworten"
           },
-          "saveChanges": "Änderungen speichern",
           "saveDraft": "Entwurf speichern",
-          "saving": "Speichern...",
           "teamsActive": "Teams aktiv",
           "changeStatus": {
             "label": "Status ändern",
@@ -4675,7 +4644,6 @@
           "reconnect": "Xero erneut verbinden",
           "refresh": "Aktualisieren",
           "saveCredentials": "Xero-Anmeldedaten speichern",
-          "saving": "Speichern…",
           "retryDisconnect": "Trennung wiederholen",
           "forceFinalizeDisconnect": "Abschluss erzwingen",
           "disconnectAll": "Alle Xero-Organisationen trennen",
@@ -5170,6 +5138,173 @@
           "nonInventory": "Nicht-Lagerartikel",
           "inventory": "Lagerartikel"
         }
+      }
+    },
+    "salesbuildr": {
+      "proFeature": {
+        "description": "Die Salesbuildr-Integration ist in der Enterprise Edition verfügbar."
+      },
+      "title": "Salesbuildr",
+      "description": "AlgaPSA sendet Kunden, Kontakte, Produkte mit Preisen und Bestände an Ihr Salesbuildr-Konto. Außer zum Abgleich von Datensätzen wird nichts zurückgelesen.",
+      "loading": "Salesbuildr-Einstellungen werden geladen...",
+      "connection": {
+        "active": "Verbunden",
+        "inactive": "Nicht verbunden",
+        "host": "Salesbuildr-Adresse",
+        "hostHelp": "Ihre Salesbuildr-Adresse, zum Beispiel https://yourcompany.salesbuildr.com, oder https://yourcompany.eu1-salesbuildr.com für EU-Konten. Sie können auch die API-Adresse einfügen, die auf /public-api endet.",
+        "apiKey": "API-Schlüssel",
+        "apiKeyStored": "Ein Schlüssel ist gespeichert. Geben Sie einen neuen ein, um ihn zu ersetzen.",
+        "apiKeyHelp": "Erstellen Sie in Salesbuildr einen Schlüssel für die öffentliche API. Er wird als Geheimnis gespeichert und nie wieder angezeigt.",
+        "saved": "Verbindung gespeichert. Testen Sie sie, um die Integration einzuschalten.",
+        "test": "Verbindung testen",
+        "tested": "Verbunden. AlgaPSA sucht jetzt nach passenden Datensätzen.",
+        "disconnect": "Trennen",
+        "disconnected": "Die Verbindung zu Salesbuildr ist getrennt.",
+        "disconnectTitle": "Verbindung zu Salesbuildr trennen?",
+        "disconnectMessage": "Der API-Schlüssel wird gelöscht und die Synchronisierung endet. Datensätze in Salesbuildr bleiben unverändert. Die Verknüpfungen bleiben erhalten, falls Sie dasselbe Konto erneut verbinden."
+      },
+      "phases": {
+        "client": "Firmen",
+        "contact": "Kontakte",
+        "service": "Produkte",
+        "stock": "Bestand"
+      },
+      "status": {
+        "title": "Synchronisierungsstatus",
+        "running": "Eine Synchronisierung läuft oder beginnt in Kürze.",
+        "lastRun": "Letzter Lauf {{time}}: {{result}}",
+        "never": "Es wurde noch keine Synchronisierung ausgeführt.",
+        "syncNow": "Jetzt synchronisieren",
+        "queued": "Die Synchronisierung beginnt in Kürze.",
+        "partialHelp": "Der letzte Lauf wurde vorzeitig beendet, meist wegen des Anfragelimits von Salesbuildr. Der nächste Lauf setzt dort fort.",
+        "states": {
+          "idle": "nicht gestartet",
+          "running": "läuft",
+          "completed": "abgeschlossen",
+          "partial": "teilweise abgeschlossen",
+          "failed": "fehlgeschlagen"
+        },
+        "outcomes": {
+          "ok": "Abgeschlossen",
+          "partial": "Teilweise abgeschlossen",
+          "failed": "Fehlgeschlagen",
+          "skipped": "Nicht ausgeführt"
+        },
+        "columns": {
+          "type": "Typ",
+          "result": "Ergebnis",
+          "checked": "Geprüft",
+          "sent": "Gesendet",
+          "attention": "Zu prüfen",
+          "finished": "Beendet"
+        }
+      },
+      "setup": {
+        "help": "Prüfen Sie zuerst die Treffer unten. In Salesbuildr wird nichts erstellt oder geändert, bis Sie die Einrichtung abschließen.",
+        "finish": "Einrichtung abschließen",
+        "finished": "Die Einrichtung ist abgeschlossen. Die erste vollständige Synchronisierung beginnt in Kürze.",
+        "finishTitle": "Einrichtung abschließen und synchronisieren?",
+        "finishMessage": "AlgaPSA erstellt neue Datensätze in Salesbuildr ({{create}}) und aktualisiert die verknüpften. Noch nicht geprüfte Treffer ({{review}}) werden erst gesendet, wenn Sie entschieden haben."
+      },
+      "settings": {
+        "title": "Synchronisierungseinstellungen",
+        "description": "Was an Salesbuildr gesendet wird und wie oft.",
+        "interval": "Synchronisieren alle",
+        "intervalOption": "{{minutes}} Minuten",
+        "defaultCategory": "Standardkategorie in Salesbuildr",
+        "defaultCategoryHelp": "Salesbuildr benötigt für jedes neue Produkt eine Kategorie. Laden Sie die Liste, um eine auszuwählen, und optional eine andere je AlgaPSA-Kategorie.",
+        "noCategory": "Keine Standardkategorie",
+        "useDefault": "Standardkategorie verwenden",
+        "loadCategories": "Kategorien laden",
+        "includeServices": "Auch Dienste senden",
+        "includeServicesHelp": "Dienste werden als Produkte gesendet. Dienste mit Festpreis werden als monatlich gekennzeichnet.",
+        "stock": "Bestände senden",
+        "stockHelp": "Für Produkte mit Bestandsführung. Reservierter und zurückgehaltener Bestand zählt nicht, ebenso wenig Bestand, der für einen Kunden gelagert wird.",
+        "mode": "So wird der Bestand gesendet",
+        "modeTotal": "Eine Summe für die ausgewählten Standorte",
+        "modePerLocation": "Getrennt für jeden Standort",
+        "locationIdsHelp": "Salesbuildr listet seine Standorte nicht auf. Fragen Sie Salesbuildr nach der ID jedes Standorts. Standorte ohne ID werden nicht gesendet.",
+        "locationIdPlaceholder": "Standort-ID in Salesbuildr",
+        "save": "Einstellungen speichern",
+        "saved": "Einstellungen gespeichert."
+      },
+      "records": {
+        "title": "Datensatzzuordnung",
+        "description": "Wie AlgaPSA-Datensätze mit Salesbuildr verknüpft sind. Änderungen gelten ab der nächsten Synchronisierung.",
+        "counts": "Verknüpft: {{linked}} · Wartet auf Versand: {{pending}} · Zu prüfen: {{review}} · Probleme: {{failed}} · Ausgeschlossen: {{excluded}}",
+        "search": "Nach Name suchen",
+        "empty": "Keine passenden Datensätze.",
+        "companyNumberNote": "Salesbuildr verlangt eine Firmennummer und zeigt die aktuelle nicht an. Beim Verknüpfen einer Firma wird ihre Nummer durch eine aus AlgaPSA ersetzt.",
+        "confirmAll": "Alle eindeutigen Treffer bestätigen",
+        "confirmedCount": "Bestätigte Treffer: {{confirmed}}.",
+        "saved": "Gespeichert. Gilt ab der nächsten Synchronisierung.",
+        "filters": {
+          "all": "Alle Datensätze",
+          "review": "Zu prüfen",
+          "pending": "Wartet auf Versand",
+          "linked": "Verknüpft",
+          "attention": "Probleme",
+          "excluded": "Ausgeschlossen"
+        },
+        "columns": {
+          "name": "AlgaPSA-Datensatz",
+          "match": "Salesbuildr-Datensatz",
+          "status": "Status",
+          "actions": "Aktionen"
+        },
+        "statuses": {
+          "proposed": "Treffer prüfen",
+          "create": "Wird erstellt",
+          "confirmed": "Wird verknüpft",
+          "excluded": "Ausgeschlossen",
+          "synced": "Synchronisiert",
+          "error": "Mit Problem",
+          "inactive": "In Salesbuildr inaktiv"
+        },
+        "actions": {
+          "confirm": "Bestätigen",
+          "create": "In Salesbuildr erstellen",
+          "exclude": "Ausschließen",
+          "include": "Wieder einschließen",
+          "change": "Anderen auswählen",
+          "retry": "Erneut versuchen"
+        },
+        "issues": {
+          "no_price": "Heute gilt kein Preis in Ihrer Standardwährung, daher wird das Produkt nicht angeboten.",
+          "no_category": "Wählen Sie eine Standardkategorie in Salesbuildr, bevor dieses Produkt erstellt werden kann."
+        },
+        "stockIssues": {
+          "no_cost": "Der Bestand wird nicht gesendet: Das Produkt hat keine Kosten in Ihrer Standardwährung.",
+          "rejected": "Salesbuildr hat die Bestandsaktualisierung abgelehnt. Sie wird bei der nächsten Synchronisierung erneut versucht."
+        },
+        "dialog": {
+          "title": "{{name}} verknüpfen",
+          "help": "Suchen Sie in Salesbuildr und wählen Sie den Datensatz, mit dem dieser verknüpft werden soll.",
+          "search": "In Salesbuildr suchen",
+          "noResults": "Nichts gefunden.",
+          "select": "Verknüpfen"
+        }
+      },
+      "errors": {
+        "not_configured": "Salesbuildr ist noch nicht eingerichtet.",
+        "invalid_host": "Geben Sie eine Adresse wie https://yourcompany.salesbuildr.com oder https://yourcompany.eu1-salesbuildr.com ein.",
+        "invalid_settings": "Diese Einstellungen sind ungültig. Prüfen Sie, ob mindestens ein Lagerstandort ausgewählt ist.",
+        "missing_api_key": "Geben Sie den Salesbuildr-API-Schlüssel ein. Eine andere Adresse benötigt einen eigenen Schlüssel.",
+        "unauthorized": "Salesbuildr hat den API-Schlüssel abgelehnt.",
+        "forbidden": "Sie haben dafür keine Berechtigung, oder dem API-Schlüssel fehlt der Zugriff.",
+        "not_found": "Der Datensatz ist in Salesbuildr nicht mehr vorhanden.",
+        "rate_limited": "Salesbuildr begrenzt die Anfragen. Versuchen Sie es in einigen Minuten erneut.",
+        "rejected": "Salesbuildr hat den Datensatz abgelehnt.",
+        "unavailable": "Salesbuildr war nicht erreichbar.",
+        "address_refused": "Die Salesbuildr-Adresse führt nicht zu einer öffentlichen Internetadresse.",
+        "bad_response": "Salesbuildr hat eine Antwort gesendet, die AlgaPSA nicht lesen konnte.",
+        "conflict": "Dieser Salesbuildr-Datensatz ist bereits mit einem anderen Datensatz verknüpft.",
+        "already_running": "Eine Synchronisierung läuft noch. Versuchen Sie es erneut, wenn sie beendet ist.",
+        "configuration_changed": "Die Verbindung wurde während des Tests geändert. Testen Sie sie erneut.",
+        "inactive": "Testen Sie zuerst die Verbindung.",
+        "tier": "Für Salesbuildr ist der Pro-Tarif erforderlich.",
+        "cancelled": "Die Anfrage wurde abgebrochen.",
+        "internal": "Etwas ist schiefgelaufen. Versuchen Sie es erneut."
       }
     }
   },

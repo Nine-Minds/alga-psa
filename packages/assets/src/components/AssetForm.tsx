@@ -50,6 +50,7 @@ import { buildAssetTypeOptions, useAssetTypeRegistry } from './shared/useAssetTy
 import { buildAssetStatusOptions, useAssetStatusRegistry } from './shared/useAssetStatusOptions';
 import { CustomTypeFieldsPanel } from './shared/CustomTypeFieldsPanel';
 import { AssetSpecSelect } from '@alga-psa/ui/components/BuiltinAssetSpecFields';
+import { PageHeader } from '@alga-psa/ui/components/PageHeader';
 import {
   getClientBillingProfilesForAssets,
   getClientContactsForAssets,
@@ -1567,11 +1568,9 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
 
   return (
     <div id="asset-form-container" className="space-y-4">
-      <div id="asset-form-header" className="flex justify-between items-center">
-        <h1 className="text-2xl font-bold text-[rgb(var(--color-text-900))]">
-          {createMode ? t('fullIntake.title', { defaultValue: 'Add asset' }) : t('assetForm.heading', { defaultValue: 'Edit Asset' })}
-        </h1>
-      </div>
+      {!createMode && (
+        <PageHeader id="asset-form-header" title={t('assetForm.heading', { defaultValue: 'Edit Asset' })} />
+      )}
 
       <form
         id="asset-edit-form"
@@ -2110,8 +2109,8 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
               disabled={saving}
             >
               {saving
-                ? t('common.actions.saving', { defaultValue: 'Saving...' })
-                : (createMode ? t('assetForm.create.submit', { defaultValue: 'Create asset' }) : t('assetForm.actions.saveChanges', { defaultValue: 'Save Changes' }))}
+                ? t('common:actions.saving')
+                : (createMode ? t('assetForm.create.submit', { defaultValue: 'Create asset' }) : t('common:actions.saveChanges'))}
             </Button>
           </div>
         )}

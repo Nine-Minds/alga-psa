@@ -90,9 +90,6 @@
     }
   },
   "taxRateDetail": {
-    "actions": {
-      "back": "Terug na belastingtariewe"
-    },
     "subtitle": "{{regionCode}} - {{percentage}}%",
     "tabs": {
       "details": "Besonderhede",
@@ -286,8 +283,7 @@
     },
     "actions": {
       "cancel": "Kanselleer",
-      "save": "Stoor opstelling",
-      "saving": "Word gestoor..."
+      "save": "Stoor opstelling"
     }
   },
   "fixedConfig": {
@@ -469,8 +465,7 @@
     },
     "actions": {
       "addTier": "Voeg vlak by",
-      "save": "Stoor tariefvlakke",
-      "saving": "Word gestoor..."
+      "save": "Stoor tariefvlakke"
     }
   },
   "serviceTaxSettings": {
@@ -492,8 +487,7 @@
       "save": "Die belastinginstellings kon nie gestoor word nie."
     },
     "actions": {
-      "save": "Stoor belastinginstellings",
-      "saving": "Word gestoor..."
+      "save": "Stoor belastinginstellings"
     }
   },
   "serviceDetail": {

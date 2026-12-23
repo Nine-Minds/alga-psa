@@ -3410,6 +3410,7 @@
       "Xcitium",
       "{{devices}}; {{contacts}}.",
       "Action1",
+      "Salesbuildr",
       "scheduler@acme.com",
       "Bot",
       "External Invoice ID",
@@ -3465,6 +3466,7 @@
       "QBO",
       "Data",
       "{{kilobytes}} KB",
+      "SHA-256",
       "Later",
       "{{location}} — {{date}}"
     ],

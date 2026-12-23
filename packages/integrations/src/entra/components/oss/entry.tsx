@@ -16,6 +16,11 @@ const EnterpriseOnlyNotice = () => {
     );
 };
 
-export const EntraIntegrationPage = (_props: { canUseCipp?: boolean }) => <EnterpriseOnlyNotice />;
+export const EntraIntegrationPage = ({ back }: { canUseCipp?: boolean; back?: React.ReactNode }) => (
+    <div className="flex items-start gap-3">
+        {back}
+        <div className="min-w-0 flex-1"><EnterpriseOnlyNotice /></div>
+    </div>
+);
 
 export const EntraIntegrationSummaryCard = () => <EnterpriseOnlyNotice />;

@@ -109,14 +109,10 @@
     "saveDocumentError": "Falha ao salvar o documento",
     "timeEntryUpdatedSuccess": "Entrada de hora atualizada com sucesso",
     "timeEntryUpdatedError": "Falha ao atualizar a entrada de horário",
-    "backToNotification": "Voltar para notificação",
     "documentTitleEdit": "Editar documento",
     "documentTitleViewer": "Visualizador de documentos",
     "actions": {
-      "edit": "Editar",
-      "cancel": "Cancelar",
-      "save": "Salvar",
-      "saving": "Salvando..."
+      "edit": "Editar"
     },
     "menu": {
       "openMenu": "Abrir menu",

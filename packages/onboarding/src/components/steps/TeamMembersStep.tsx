@@ -418,10 +418,10 @@ export function TeamMembersStep({ data, updateData }: StepProps) {
                   {isSaving
                     ? (inviteMode === 'email'
                         ? t('teamMembersStep.member.actions.sending', { defaultValue: 'Sending...' })
-                        : t('teamMembersStep.member.actions.saving', { defaultValue: 'Saving...' }))
+                        : t('common:actions.saving'))
                     : (inviteMode === 'email'
                         ? t('teamMembersStep.member.actions.sendInvite', { defaultValue: 'Send Invite' })
-                        : t('teamMembersStep.member.actions.save', { defaultValue: 'Save' }))}
+                        : t('common:actions.save'))}
                 </Button>
               )}
               {data.teamMembers.length > 1 && (

@@ -19,7 +19,6 @@
       "requestChanges": "Solicitar alterações",
       "resend": "Reenviar",
       "revise": "Rever",
-      "save": "Salvar",
       "saveQuote": "Salvar cotação",
       "saveTemplate": "Salvar modelo",
       "send": "Enviar",
@@ -71,7 +70,6 @@
     "states": {
       "generating": "Gerando...",
       "loading": "Carregando...",
-      "saving": "Salvando...",
       "sending": "Enviando..."
     }
   },
@@ -140,7 +138,6 @@
       "convertToInvoice": "Converter em fatura",
       "createNewRevision": "Criar nova revisão",
       "sendQuote": "Enviar cotação",
-      "saving": "Salvando…",
       "saveTemplate": "Salvar modelo",
       "saveQuote": "Salvar cotação",
       "requestApproval": "Solicitar aprovação",
@@ -156,8 +153,6 @@
       "moreActions": "Mais ações",
       "cancel": "Cancelar",
       "previewPdf": "Visualizar PDF",
-      "backToQuotes": "Voltar para cotações",
-      "backToTemplates": "Voltar aos modelos de cotação",
       "convertToSalesOrder": "Converter em pedido de venda",
       "convert": "Converter em…",
       "markAccepted": "Marcar como aceita"
@@ -364,7 +359,6 @@
     },
     "footer": {
       "savedAgo": "Alterações salvas · {{ago}}",
-      "saving": "Salvando…",
       "unsaved": "Alterações não salvas"
     },
     "sidebar": {
@@ -408,7 +402,6 @@
       "openConvertedInvoice": "Abrir fatura convertida",
       "preview": "Visualização",
       "saveAsTemplate": "Salvar como modelo",
-      "back": "Voltar",
       "openConvertedSalesOrder": "Convertido em {{number}}"
     },
     "sections": {
@@ -720,9 +713,6 @@
   "quoteApproval": {
     "title": "Aprovações de cotação",
     "description": "Revise as cotações que aguardam a aprovação do gerente antes de serem enviadas aos clientes.",
-    "actions": {
-      "backToQuotes": "Voltar para cotações"
-    },
     "settings": {
       "label": "Aprovação necessária antes do envio",
       "enabled": "Os rascunhos de cotações devem ser aprovados antes do envio.",
@@ -803,7 +793,6 @@
   },
   "templateEditor": {
     "actions": {
-      "back": "Voltar para Layouts de cotação",
       "rerun": "Executar novamente",
       "saveLayout": "Salvar layout"
     },

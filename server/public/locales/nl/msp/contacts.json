@@ -13,8 +13,6 @@
       "reactivate": "Opnieuw activeren",
       "remove": "Verwijderen",
       "retry": "Opnieuw proberen",
-      "save": "Opslaan",
-      "saving": "Opslaan...",
       "search": "Zoeken",
       "select": "Selecteren",
       "update": "Bijwerken",
@@ -98,11 +96,9 @@
   "contactDetails": {
     "title": "Contactdetails",
     "description": "Detailweergave van contact met tabbladen, inline bewerken, portaaltoegang, tags en notities",
-    "backToContacts": "Terug naar contacten",
     "inactiveBadge": "inactief",
     "actions": {
-      "goToContact": "Ga naar contact",
-      "saveChanges": "Wijzigingen opslaan"
+      "goToContact": "Ga naar contact"
     },
     "tabs": {
       "details": "Details",
@@ -199,8 +195,7 @@
       "nameRequired": "Naam is verplicht",
       "emailRequired": "E-mailadres is verplicht",
       "invalidEmail": "Ongeldig e-mailformaat",
-      "processingCsv": "Fout bij het verwerken van CSV-gegevens",
-      "importFailed": "Importeren mislukt"
+      "processingCsv": "Fout bij het verwerken van CSV-gegevens"
     },
     "importOptions": {
       "updateExisting": {
@@ -213,20 +208,16 @@
       }
     },
     "results": {
-      "title": "Importresultaten",
       "downloadFailedRecords": "Mislukte records downloaden"
     },
     "table": {
       "status": "Status",
       "name": "Naam",
       "email": "E-mail",
-      "message": "Bericht",
       "exists": "Bestaat",
       "issues": "Problemen"
     },
     "tooltips": {
-      "importSuccessful": "Import geslaagd",
-      "importFailed": "Import mislukt",
       "validReady": "Geldig - klaar om te importeren",
       "invalidHasErrors": "Ongeldig - bevat fouten"
     },
@@ -260,15 +251,6 @@
       "totalRecords": "Totaal records:",
       "valid": "Geldig:",
       "invalid": "Ongeldig:"
-    },
-    "importing": {
-      "title": "Contacten importeren",
-      "processing": "Bezig met verwerken: {{current}} van {{total}}",
-      "currentItem": "Momenteel verwerken: {{item}}"
-    },
-    "complete": {
-      "title": "Import voltooid",
-      "successMessage": "Succesvol {{count}} contacten geïmporteerd"
     },
     "confirmUpdate": {
       "title": "Bestaande contacten bijwerken",
@@ -991,6 +973,7 @@
       "groupInUse": "De zichtbaarheidsgroep kan niet worden verwijderd zolang deze aan contacten is toegewezen",
       "importEmailInvalid": "Ongeldig e-mailformaat voor contact: {{name}}",
       "importClientMissing": "Klant niet gevonden voor contact: {{name}}",
+      "importClientAmbiguous": "Meerdere klanten heten {{name}}, met verschillende hoofdletters",
       "invalidEmailValue": "Ongeldig e-mailformaat: {{email}}",
       "invalidData": "Ongeldige contactgegevens",
       "phoneExtensionInvalid": "Telefoon {{index}}: voer een geldig toestelnummer in",
@@ -1025,6 +1008,8 @@
       "locationClientMismatch": "Die locatie hoort bij een andere klant.",
       "importLocationUnknown": "{{name}} kan niet worden geïmporteerd: de locatie ‘{{location}}’ bestaat niet voor die klant",
       "importLocationNoClient": "{{name}} kan niet worden geïmporteerd: locaties vereisen een klant op dezelfde regel",
+      "importWorkArrangementInvalid": "De werkvorm moet 'on_site', 'hybrid' of 'remote' zijn",
+      "importEmailLabelRepeated": "Het e-mailtype '{{label}}' komt meer dan één keer voor in deze rij",
       "emailInUse": "Dit e-mailadres is al in gebruik."
     }
   },

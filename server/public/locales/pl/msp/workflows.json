@@ -570,8 +570,7 @@
       "exportCsv": "Eksportuj CSV",
       "exportJson": "Eksportuj JSON",
       "close": "Zamknij",
-      "viewRunDetails": "Zobacz szczegóły uruchomienia",
-      "backToEvents": "Wróć do zdarzeń"
+      "viewRunDetails": "Zobacz szczegóły uruchomienia"
     },
     "table": {
       "schemaConflict": "katalog ≠ zgłoszenie",
@@ -633,8 +632,7 @@
     },
     "actions": {
       "refresh": "Odśwież",
-      "loadMore": "Załaduj więcej",
-      "backToList": "Wróć do kolejki martwych komunikatów"
+      "loadMore": "Załaduj więcej"
     },
     "table": {
       "columns": {
@@ -724,10 +722,8 @@
       }
     },
     "toolbar": {
-      "backToList": "Wróć do workflow",
       "newWorkflow": "Nowy workflow",
       "saveDraft": "Zapisz wersję roboczą",
-      "saving": "Zapisywanie...",
       "publish": "Opublikuj",
       "publishing": "Publikowanie...",
       "run": "Uruchom",
@@ -841,7 +837,6 @@
       "statusAgeRepeatEvery": "Powtarzaj co (dni)",
       "statusAgeNoActivity": "Tylko jeśli w tym czasie nie było aktywności (komentarzy ani zmian wprowadzonych przez osoby)",
       "statusAgeSummary": "Uruchamiany codziennie o {{time}} ({{timezone}}) dla każdego zgłoszenia, które jest w wybranym statusie przez ustaloną liczbę dni",
-      "saving": "Zapisywanie...",
       "saveSettings": "Zapisz ustawienia"
     },
     "stepPanel": {
@@ -1842,7 +1837,6 @@
   },
   "taskInbox": {
     "title": "Skrzynka zadań",
-    "backToList": "← Wróć do listy zadań",
     "tabs": {
       "pending": "Oczekujący",
       "claimed": "Przypisane",
@@ -1937,8 +1931,7 @@
   },
   "embeddedTaskInbox": {
     "title": "Moje zadania",
-    "viewAll": "Zobacz wszystko",
-    "backToTasks": "← Wróć do zadań"
+    "viewAll": "Zobacz wszystko"
   },
   "actionButton": {
     "processing": "Przetwarzanie...",
@@ -2369,7 +2362,6 @@
     },
     "actions": {
       "replay": "Powtórz",
-      "cancel": "Anuluj",
       "refresh": "Odśwież"
     },
     "status": {
@@ -2540,8 +2532,7 @@
       "workflows": "Workflow",
       "runs": "Uruchomienia",
       "currentRunOf": "Uruchomienie: {{workflow}}",
-      "currentRun": "Uruchomienie {{id}}",
-      "backToWorkflow": "Wróć do workflow"
+      "currentRun": "Uruchomienie {{id}}"
     },
     "title": "Studio uruchamiania workflow",
     "communityEdition": {
@@ -2567,8 +2558,6 @@
       "resume": "Wznów",
       "delete": "Usuń",
       "cancel": "Anuluj",
-      "saving": "Zapisywanie…",
-      "saveChanges": "Zapisz zmiany",
       "create": "Utwórz harmonogram",
       "rowMenu": "Akcje harmonogramu dla {{name}}"
     },

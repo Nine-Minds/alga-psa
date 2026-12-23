@@ -135,17 +135,14 @@
   },
   "editor": {
     "header": {
-      "untitled": "Untitled Article",
-      "back": "Back"
+      "untitled": "Untitled Article"
     },
     "actions": {
       "submitForReview": "Submit for Review",
       "publish": "Publish",
       "archive": "Archive",
       "delete": "Delete permanently",
-      "saveMetadata": "Save Metadata",
-      "saving": "Saving...",
-      "saveContent": "Save"
+      "saveMetadata": "Save Metadata"
     },
     "feedback": {
       "permissionDenied": "Permission denied",

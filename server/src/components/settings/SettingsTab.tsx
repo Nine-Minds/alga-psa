@@ -4,6 +4,7 @@ import React, { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { UnsavedChangesProvider } from '@alga-psa/ui';
 import { FeatureUpgradeNotice } from '@alga-psa/ui/components/tier-gating/FeatureUpgradeNotice';
+import { PageHeader } from '@alga-psa/ui/components/PageHeader';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { FEATURE_MINIMUM_TIER } from '@alga-psa/types';
 import { useTier } from '@/context/TierContext';
@@ -65,9 +66,7 @@ export function SettingsTab({ tabId, children }: SettingsTabProps): React.JSX.El
       dialogMessage={t('unsavedChanges.message')}
     >
       <div className="h-full overflow-y-auto p-6">
-        <h1 className="text-3xl font-bold mb-6">
-          {meta ? t(meta.labelKey, { defaultValue: meta.title }) : t('page.title')}
-        </h1>
+        <PageHeader className="mb-6" title={meta ? t(meta.labelKey, { defaultValue: meta.title }) : t('page.title')} />
         {body}
       </div>
     </UnsavedChangesProvider>

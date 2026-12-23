@@ -8,6 +8,7 @@ import { TagManager } from '@alga-psa/tags/components';
 import { getUserAvatarUrlsBatchAction } from '@alga-psa/user-composition/actions';
 import { translateFieldValidation, validateAnnualRevenueField, validateClientNameField, validateCompanySizeField, validateIndustryField, validateWebsiteUrlField, type FieldValidation } from '@alga-psa/validation';
 import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { ContactPicker } from '@alga-psa/ui/components/ContactPicker';
 import CustomSelect, { SelectOption } from '@alga-psa/ui/components/CustomSelect';
 import { DrawerFooter } from '@alga-psa/ui/components/Drawer';
@@ -702,15 +703,13 @@ export function ClientDetailsTabContent({
             {t('clientDetails.requiredFields', { defaultValue: 'Please fill in all required fields' })}
           </span>
         )}
-        <Button
-          id="save-client-changes-btn"
-          onClick={onSave}
-          disabled={isSaving}
-        >
-          {isSaving
-            ? t('common.actions.saving', { defaultValue: 'Saving...' })
-            : t('clientDetails.saveChanges', { defaultValue: 'Save' })}
-        </Button>
+        <FormActions
+          id="client-changes"
+          saveId="save-client-changes-btn"
+          mode="edit"
+          isSaving={isSaving}
+          onSave={onSave}
+        />
         <Button
           id="add-ticket-btn"
           onClick={onAddTicket}

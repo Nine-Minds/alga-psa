@@ -5,7 +5,15 @@ import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { ITimeEntry, ITimeEntryWithWorkItem, ITimePeriod, ITimePeriodView } from '@alga-psa/types';
 import { IExtendedWorkItem } from '@alga-psa/types';
 import { TaxRegion } from '@alga-psa/types';
-import { fetchClientTaxRateForWorkItem, fetchScheduleEntryForWorkItem, fetchServicesForTimeEntry, fetchTaxRegions, fetchTimeEntryServiceScopeFlags, resolveDefaultTicketTimeEntryService } from '../../../../actions/timeEntryActions';
+import {
+  fetchClientTaxRateForWorkItem,
+  fetchScheduleEntryForWorkItem,
+  fetchServicesForTimeEntry,
+  fetchTaxRegions,
+  fetchTimeEntryServiceScopeFlags,
+  resolveDefaultTicketTimeEntryService,
+  type TimeEntryBootstrapCommercialData,
+} from '../../../../actions/timeEntryActions';
 import { getClientIdForWorkItem } from '../../../../lib/contractLineDisambiguation';
 import { formatISO, parseISO } from 'date-fns';
 import { generateUUID } from '@alga-psa/core';
@@ -135,6 +143,7 @@ interface InitializeEntriesParams {
   defaultTaxRegion?: string;
   workItem: Omit<IExtendedWorkItem, 'tenant'>;
   date: Date;
+  initialBootstrap?: TimeEntryBootstrapCommercialData | null;
 }
 
 interface TimeEntryContextType extends TimeEntryState {
@@ -160,6 +169,7 @@ export function TimeEntryProvider({ children }: { children: React.ReactNode }): 
     defaultTaxRegion,
     workItem,
     date,
+    initialBootstrap,
   }: InitializeEntriesParams): Promise<void> => {
     try {
       dispatch({ type: 'SET_LOADING', payload: true });
@@ -167,23 +177,40 @@ export function TimeEntryProvider({ children }: { children: React.ReactNode }): 
       // Operational mode (seat technician): no service catalog, tax, client-billing or contract reads at all.
       // The server actions are not invoked, so there is nothing to hide. Every other value below is derived
       // from local state exactly as the commercial path derives it.
-      const clientId = !operational && (workItem.type === 'ticket' || workItem.type === 'project_task')
-        ? await getClientIdForWorkItem(workItem.work_item_id, workItem.type)
-        : null;
+      let clientId: string | null = null;
+      let services: Service[] = [];
+      let taxRegions: TaxRegion[] = [];
+      let clientRegionCode: string | null = null;
+      let ticketDefaultServiceId = '';
 
-      const [services, taxRegions, client] = operational
-        ? [[] as Service[], [] as TaxRegion[], null]
-        : await Promise.all([
-          fetchServicesForTimeEntry(workItem.type),
-          fetchTaxRegions(),
-          clientId ? getSchedulingClientById(clientId) : Promise.resolve(null)
-        ]);
+      if (!operational) {
+        if (initialBootstrap) {
+          clientId = initialBootstrap.clientId;
+          services = initialBootstrap.services;
+          taxRegions = [];
+          clientRegionCode = initialBootstrap.clientRegionCode;
+        } else {
+          clientId = (workItem.type === 'ticket' || workItem.type === 'project_task')
+            ? await getClientIdForWorkItem(workItem.work_item_id, workItem.type)
+            : null;
 
-      if (isActionMessageError(services) || isActionPermissionError(services)) {
-        throw new Error(getErrorMessage(services));
-      }
-      if (isActionMessageError(taxRegions) || isActionPermissionError(taxRegions)) {
-        throw new Error(getErrorMessage(taxRegions));
+          const [fetchedServices, fetchedTaxRegions, client] = await Promise.all([
+            fetchServicesForTimeEntry(workItem.type),
+            fetchTaxRegions(),
+            clientId ? getSchedulingClientById(clientId) : Promise.resolve(null),
+          ]);
+
+          if (isActionMessageError(fetchedServices) || isActionPermissionError(fetchedServices)) {
+            throw new Error(getErrorMessage(fetchedServices));
+          }
+          if (isActionMessageError(fetchedTaxRegions) || isActionPermissionError(fetchedTaxRegions)) {
+            throw new Error(getErrorMessage(fetchedTaxRegions));
+          }
+
+          services = fetchedServices;
+          taxRegions = fetchedTaxRegions;
+          clientRegionCode = client?.region_code ?? null;
+        }
       }
 
       // Tickets: split the picker into client-scoped services and (when the
@@ -220,10 +247,13 @@ export function TimeEntryProvider({ children }: { children: React.ReactNode }): 
       // the configured client/tenant defaults as fallback. Existing entries
       // and an explicitly supplied service are never overwritten.
       const serviceIds = new Set(services.map((service) => service.id));
-      let ticketDefaultServiceId = '';
       if (!operational && workItem.type === 'ticket' && !existingEntries?.length && clientId) {
         if (workItem.service_id && serviceIds.has(workItem.service_id)) {
           ticketDefaultServiceId = workItem.service_id;
+        } else if (initialBootstrap) {
+          if (initialBootstrap.defaultTicketServiceId && serviceIds.has(initialBootstrap.defaultTicketServiceId)) {
+            ticketDefaultServiceId = initialBootstrap.defaultTicketServiceId;
+          }
         } else {
           try {
             const resolved = await resolveDefaultTicketTimeEntryService({
@@ -265,7 +295,7 @@ export function TimeEntryProvider({ children }: { children: React.ReactNode }): 
           end_time: formatISO(parseISO(rest.end_time)),
           created_at: formatISO(parseISO(rest.created_at)),
           updated_at: formatISO(parseISO(rest.updated_at)),
-          tax_region: rest.tax_region || defaultTaxRegion || client?.region_code || '',
+          tax_region: rest.tax_region || defaultTaxRegion || clientRegionCode || '',
           isNew: false,
           isDirty: false,
           client_id: clientId || undefined,
@@ -298,7 +328,7 @@ export function TimeEntryProvider({ children }: { children: React.ReactNode }): 
             updated_at: formatISO(new Date()),
             approval_status: 'DRAFT',
             service_id: prefilledServiceId,
-            tax_region: defaultTaxRegion || client?.region_code || '',
+            tax_region: defaultTaxRegion || clientRegionCode || '',
             isNew: true,
             tempId: generateUUID(),
             client_id: clientId || undefined,

@@ -81,9 +81,6 @@
           "help": "Giorni prima della scadenza per l'invio delle notifiche (separati da virgole)"
         }
       },
-      "actions": {
-        "save": "Salva"
-      },
       "toast": {
         "updated": "Le impostazioni di scadenza del credito sono state aggiornate."
       },
@@ -157,10 +154,6 @@
       "states": {
         "unnamedBoard": "Bacheca senza nome"
       },
-      "actions": {
-        "save": "Salva",
-        "saving": "Salvataggio..."
-      },
       "toast": {
         "updated": "Le impostazioni di automazione del rinnovo sono state aggiornate."
       },
@@ -193,9 +186,6 @@
           "help": "I nuovi preventivi sono validi per questo numero di giorni."
         }
       },
-      "actions": {
-        "save": "Salva"
-      },
       "toast": {
         "updated": "Impostazioni dei preventivi aggiornate."
       },
@@ -213,9 +203,6 @@
           "label": "Termini di pagamento",
           "help": "Si applica solo alle nuove fatture. Le fatture esistenti e i clienti con termini propri li mantengono."
         }
-      },
-      "actions": {
-        "save": "Salva"
       },
       "toast": {
         "updated": "I termini di pagamento predefiniti sono stati aggiornati."
@@ -253,8 +240,7 @@
       },
       "help": "Se non impostata, le nuove voci restano non imponibili e i clienti usano l'aliquota attiva meno recente, se presente.",
       "actions": {
-        "save": "Salva predefinita",
-        "saving": "Salvataggio..."
+        "save": "Salva predefinita"
       },
       "toast": {
         "saved": "Aliquota predefinita salvata."
@@ -324,8 +310,7 @@
       "loading": "Caricamento impostazioni...",
       "actions": {
         "cancel": "Cancellare",
-        "save": "Salva impostazioni",
-        "saving": "Salvataggio..."
+        "save": "Salva impostazioni"
       },
       "toast": {
         "saved": "Impostazioni dell'origine fiscale salvate correttamente."
@@ -360,10 +345,7 @@
         "add": "Aggiungi regione fiscale",
         "edit": "Modificare",
         "activate": "Attivare",
-        "deactivate": "Disattivare",
-        "cancel": "Cancellare",
-        "save": "Salva modifiche",
-        "saving": "Salvataggio..."
+        "deactivate": "Disattivare"
       },
       "toast": {
         "created": "Regione fiscale creata con successo.",
@@ -478,8 +460,6 @@
         "edit": "Modificare",
         "delete": "Eliminare",
         "cancel": "Cancellare",
-        "save": "Salva",
-        "saving": "Salvataggio...",
         "deleting": "Eliminazione..."
       },
       "delete": {
@@ -548,8 +528,6 @@
         "edit": "Modificare",
         "delete": "Eliminare",
         "cancel": "Cancellare",
-        "save": "Salva",
-        "saving": "Salvataggio...",
         "deleting": "Eliminazione..."
       },
       "delete": {
@@ -600,8 +578,6 @@
         "edit": "Modificare",
         "delete": "Eliminare",
         "cancel": "Cancellare",
-        "save": "Salva",
-        "saving": "Salvataggio...",
         "deleting": "Eliminazione..."
       },
       "delete": {
@@ -763,7 +739,6 @@
     "actions": {
       "add": "Aggiungi tipo personalizzato",
       "importFromStandard": "Importa da tipi di servizio standard",
-      "save": "Salva",
       "close": "Vicino"
     },
     "validation": {
@@ -881,8 +856,7 @@
       "delete": "Eliminare",
       "addCurrency": "+ Aggiungi valuta",
       "remove": "Rimuovere",
-      "cancel": "Cancellare",
-      "saveChanges": "Salva modifiche"
+      "cancel": "Cancellare"
     },
     "bulk": {
       "selectedCount": "{{count}} selezionati",
@@ -1102,6 +1076,7 @@
       "summary": "Correggi i seguenti errori:",
       "serviceNameRequired": "Il nome del servizio è obbligatorio",
       "serviceTypeRequired": "Il tipo di servizio è obbligatorio",
+      "currencyRequired": "Seleziona una valuta o attendi il caricamento della valuta predefinita.",
       "priceRequired": "È richiesto almeno un prezzo",
       "billingMethodRequired": "Il metodo di fatturazione è obbligatorio",
       "skuRequiredForHardware": "Lo SKU è richiesto per l'hardware",
@@ -1124,8 +1099,7 @@
       "addCurrency": "+ Aggiungi valuta",
       "remove": "Rimuovere",
       "cancel": "Cancellare",
-      "create": "Creare",
-      "save": "Salva"
+      "create": "Creare"
     },
     "fields": {
       "productName": {
@@ -1297,8 +1271,7 @@
       },
       "actions": {
         "cancel": "Cancellare",
-        "save": "Salva lo stato di esenzione fiscale",
-        "saving": "Salvataggio..."
+        "save": "Salva lo stato di esenzione fiscale"
       }
     },
     "advanced": {
@@ -1351,7 +1324,6 @@
       "importWithResolutions": "Importa con risoluzioni",
       "remove": "Rimuovere",
       "reset": "Ripristina",
-      "save": "Salva",
       "update": "Aggiornamento"
     },
     "columns": {
@@ -1496,10 +1468,6 @@
         "label": "Anteprima del prossimo numero",
         "help": "Questo è il numero che verrà assegnato al prossimo record."
       }
-    },
-    "actions": {
-      "save": "Salva modifiche",
-      "cancel": "Annulla"
     },
     "dialog": {
       "title": "Aggiorna impostazioni di numerazione",
@@ -1666,8 +1634,7 @@
         "description": "Per quanto tempo funziona il link di pagamento nelle email delle fatture (da 1 ora a 30 giorni). Ogni clic apre un nuovo pagamento sicuro finché la fattura non è pagata."
       },
       "actions": {
-        "save": "Salva impostazioni",
-        "saving": "Salvataggio in corso..."
+        "save": "Salva impostazioni"
       },
       "autopay": {
         "label": "Consenti il pagamento automatico",
@@ -1774,8 +1741,6 @@
       "edit": "Modifica",
       "delete": "Elimina",
       "cancel": "Annulla",
-      "save": "Salva",
-      "saving": "Salvataggio...",
       "continue": "Continua"
     },
     "warning": {
@@ -1812,7 +1777,6 @@
     "previewFailed": "Impossibile caricare l'anteprima della modifica di prezzo.",
     "skip": "Salva solo il prezzo",
     "apply": "Applica alle righe ereditate",
-    "applying": "Salvataggio…",
     "effectiveDate": "Data di decorrenza",
     "effectiveDateHint": "Predefinita al prossimo confine del periodo di fatturazione.",
     "willChange": "Cambierà",

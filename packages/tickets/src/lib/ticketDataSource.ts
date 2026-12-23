@@ -26,6 +26,7 @@
  */
 import type React from 'react';
 import type { CommentAudience, ITicket, TicketTimeEntriesSummary, WorkItemType } from '@alga-psa/types';
+import type { BackToKey } from '@alga-psa/ui/components/BackNav';
 
 // Types only: `typeof` on a type-only import erases at runtime, so this
 // module never loads an action. The native implementation owns the runtime
@@ -365,8 +366,10 @@ export interface TicketScreenBehavior {
    * `window.location.reload()` for `reload`.
    */
   refresh?: (mode: TicketRefreshMode) => void | Promise<void>;
-  /** Where the header "Back to Tickets" control goes. Native: `/msp/tickets`. */
+  /** Where the header back control goes. Native: `/msp/tickets`. Set `backTo` with it so the label names that page. */
   backHref?: string;
+  /** The page the header back control names. Native: `tickets`. */
+  backTo?: BackToKey;
   /**
    * Lets an app layer tell the screen "the comment list changed outside the composer" (for example a
    * message published from a panel beside the screen). The screen subscribes once and, on each signal,

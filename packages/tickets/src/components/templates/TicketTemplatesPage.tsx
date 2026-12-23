@@ -20,6 +20,7 @@ import {
 } from '@alga-psa/ui/components/DropdownMenu';
 import DataTableSkeleton from '@alga-psa/ui/components/skeletons/DataTableSkeleton';
 import { SwitchWithLabel } from '@alga-psa/ui/components/SwitchWithLabel';
+import { PageHeader } from '@alga-psa/ui/components/PageHeader';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { checkCurrentUserPermissions } from '@alga-psa/auth/actions';
 import {
@@ -219,44 +220,46 @@ export function TicketTemplatesPage({ isAlgaDeskMode = false }: { isAlgaDeskMode
 
   return (
     <div id="ticket-templates-page" className="space-y-4 p-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-bold">{t('templates.list.title', 'Ticket templates')}</h1>
-        <div className="flex items-center gap-4">
-          <div className="flex items-center gap-2">
-            <div className="w-64">
-              <ClientPicker
-                id="ticket-templates-client-filter"
-                searchClients={searchClientsForPicker}
-                selectedClientId={clientFilter}
-                onSelect={setClientFilter}
-                filterState={clientFilterState}
-                onFilterStateChange={setClientFilterState}
-                clientTypeFilter={clientTypeFilter}
-                onClientTypeFilterChange={setClientTypeFilter}
-                placeholder={t('templates.list.clientFilter', 'All clients')}
-              />
+      <PageHeader
+        title={t('templates.list.title', 'Ticket templates')}
+        actions={
+          <>
+            <div className="flex items-center gap-2">
+              <div className="w-64">
+                <ClientPicker
+                  id="ticket-templates-client-filter"
+                  searchClients={searchClientsForPicker}
+                  selectedClientId={clientFilter}
+                  onSelect={setClientFilter}
+                  filterState={clientFilterState}
+                  onFilterStateChange={setClientFilterState}
+                  clientTypeFilter={clientTypeFilter}
+                  onClientTypeFilterChange={setClientTypeFilter}
+                  placeholder={t('templates.list.clientFilter', 'All clients')}
+                />
+              </div>
+              {/* The picker has no empty entry, so clearing the filter needs its own control. */}
+              {clientFilter && (
+                <Button id="ticket-templates-client-filter-clear" type="button" variant="outline" size="sm"
+                  onClick={() => setClientFilter(null)}>
+                  {t('templates.list.allClients', 'All clients')}
+                </Button>
+              )}
             </div>
-            {/* The picker has no empty entry, so clearing the filter needs its own control. */}
-            {clientFilter && (
-              <Button id="ticket-templates-client-filter-clear" type="button" variant="outline" size="sm"
-                onClick={() => setClientFilter(null)}>
-                {t('templates.list.allClients', 'All clients')}
+            <SwitchWithLabel
+              id="ticket-templates-show-inactive"
+              label={t('templates.list.showInactive', 'Show inactive')}
+              checked={includeInactive}
+              onCheckedChange={setIncludeInactive}
+            />
+            {permissions.create && (
+              <Button id="ticket-templates-new" type="button" onClick={openNew}>
+                {t('templates.list.new', 'New template')}
               </Button>
             )}
-          </div>
-          <SwitchWithLabel
-            id="ticket-templates-show-inactive"
-            label={t('templates.list.showInactive', 'Show inactive')}
-            checked={includeInactive}
-            onCheckedChange={setIncludeInactive}
-          />
-          {permissions.create && (
-            <Button id="ticket-templates-new" type="button" onClick={openNew}>
-              {t('templates.list.new', 'New template')}
-            </Button>
-          )}
-        </div>
-      </div>
+          </>
+        }
+      />
 
       {error && <Alert id="ticket-templates-error" variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
 

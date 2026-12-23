@@ -1,0 +1,33 @@
+{
+  "name": "@alga-psa/ee-salesbuildr",
+  "$schema": "../../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "ee/packages/salesbuildr/src",
+  "projectType": "library",
+  "tags": [
+    "scope:ee-salesbuildr",
+    "type:vertical"
+  ],
+  "targets": {
+    "build": {
+      "executor": "nx:noop"
+    },
+    "test": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "vitest run",
+        "cwd": "{projectRoot}"
+      }
+    },
+    "lint": {
+      "executor": "@nx/eslint:lint",
+      "outputs": [
+        "{options.outputFile}"
+      ],
+      "options": {
+        "lintFilePatterns": [
+          "ee/packages/salesbuildr/**/*.ts"
+        ]
+      }
+    }
+  }
+}

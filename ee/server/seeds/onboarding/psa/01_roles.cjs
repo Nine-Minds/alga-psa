@@ -19,7 +19,7 @@ exports.seed = async function (knex, tenantId) {
 
     const rolesToInsert = [
         // MSP Roles (based on permissions_list.md)
-        { tenant: tenantId, role_name: 'Admin', description: 'Full system administrator access', msp: true, client: false },
+        { tenant: tenantId, role_name: 'Admin', description: 'Full system administrator access', msp: true, client: false, system_role_key: 'msp_admin' },
         { tenant: tenantId, role_name: 'Finance', description: 'Financial operations and billing management', msp: true, client: false },
         { tenant: tenantId, role_name: 'Technician', description: 'Technical support and service delivery', msp: true, client: false },
         { tenant: tenantId, role_name: 'Project Manager', description: 'Project oversight and team coordination', msp: true, client: false },
