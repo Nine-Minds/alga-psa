@@ -604,7 +604,10 @@ export class PaymentService {
   }
 
   private async readScheduledStripeCheckout(link: IInvoicePaymentLink, obligation?: CreditRecoveryCheckout) {
-    const corroboratedReads = await this.fenceAbandonedCheckoutReads(link, link.external_link_id);
+    const storedIntent = link.metadata?.payment_intent;
+    const corroboratedReads = await this.fenceAbandonedCheckoutReads(
+      link, link.external_link_id, typeof storedIntent === 'string' ? storedIntent : undefined,
+    );
     if (link.metadata?.payment_intent) {
       return { payment: await this.verifiedStripeCheckout(link), corroboratedReads };
     }
@@ -670,7 +673,11 @@ export class PaymentService {
     return { payment: observation.payment, corroboratedReads };
   }
 
-  private async fenceAbandonedCheckoutReads(link: CheckoutReceiptOwner, sessionId: string) {
+  private async fenceAbandonedCheckoutReads(
+    link: CheckoutReceiptOwner,
+    sessionId: string,
+    storedIntent?: string | null,
+  ) {
     const expiration = this.checkoutReceiptRows(link, sessionId)
       .where({ event_type: 'checkout.session.expired' })
       .whereRaw("event_data #>> '{data,object,status}' = 'expired'")
@@ -681,7 +688,7 @@ export class PaymentService {
       const signedExpiration = await expiration.transacting(trx).first('event_id');
       const reads = this.checkoutReceiptRows(link, sessionId)
         .where({ event_type: SCHEDULED_CHECKOUT_READ, processed: false });
-      if (!signedExpiration) {
+      if (!signedExpiration && !storedIntent) {
         reads.whereExists(this.checkoutIntentReceipts(link, sessionId)
           .whereRaw(`${EXPIRATION_RECEIPT_INTENT} IS NOT NULL`).select(this.knex.raw('1')));
       }
@@ -781,7 +788,7 @@ export class PaymentService {
     link: CheckoutReceiptOwner,
     sessionId: string,
     intent?: string,
-    unpaid?: { corroboratedReads?: string[] },
+    options?: { storedIntent?: string | null; unpaid?: boolean; corroboratedReads?: string[] },
   ) {
     // Recheck in the closing statement. A matching intent cannot resolve a
     // separate reserved read that still has permission to write evidence.
@@ -792,15 +799,18 @@ export class PaymentService {
         .whereRaw("processing_status IS DISTINCT FROM 'failed'")
         .select(this.knex.raw('1')));
       receipts.havingRaw(`count(*) > 0 AND bool_and(${EXPIRATION_RECEIPT_INTENT} = ?) IS NOT TRUE`, [intent]);
-    } else if (unpaid?.corroboratedReads?.length) {
-      const { corroboratedReads } = unpaid;
-      // Exempt only fenced reads corroborated by this verification. Keep their
-      // receipts so future retries still require signed and fresh evidence.
-      receipts.whereNot((read) => read.whereIn('event_id', corroboratedReads)
-        .where({ event_type: SCHEDULED_CHECKOUT_READ, processed: false, processing_status: 'failed' })
-        .whereRaw(`${EXPIRATION_RECEIPT_INTENT} IS NULL`));
     }
-    if (unpaid && intent) {
+    const corroboratedReads = intent ? undefined : options?.corroboratedReads;
+    if ((intent && intent === options?.storedIntent) || corroboratedReads?.length) {
+      // A fenced read cannot contribute intent evidence. An exact durable
+      // intent can resolve it, while omission still needs signed expiry.
+      receipts.whereNot((read) => {
+        read.where({ event_type: SCHEDULED_CHECKOUT_READ, processed: false, processing_status: 'failed' })
+          .whereRaw(`${EXPIRATION_RECEIPT_INTENT} IS NULL`);
+        if (corroboratedReads) read.whereIn('event_id', corroboratedReads);
+      });
+    }
+    if (options?.unpaid && intent) {
       row.whereNotExists(this.checkoutIntentReceipts(link, sessionId)
         .whereRaw("event_data #>> '{data,object,payment_status}' = 'paid'")
         .select(this.knex.raw('1')));
@@ -856,12 +866,13 @@ export class PaymentService {
     const { intent, conflict } = await this.readCheckoutReceiptIntent(link, obligation.session_id, recordedIntent);
     if (conflict || (postedIntent && intent !== postedIntent)) return;
 
-    const guardedRow = (expectedIntent?: string, unpaid?: { corroboratedReads?: string[] }) => this.guardCheckoutReceiptIntent(
-      this.checkoutLinkSnapshot(link).whereRaw('credit_recovery_checkout = ?::jsonb', [JSON.stringify(obligation)]),
-      link, obligation.session_id, expectedIntent, unpaid,
-    );
+    const guardedRow = (expectedIntent?: string, unpaid = false, corroboratedReads?: string[]) =>
+      this.guardCheckoutReceiptIntent(
+        this.checkoutLinkSnapshot(link).whereRaw('credit_recovery_checkout = ?::jsonb', [JSON.stringify(obligation)]),
+        link, obligation.session_id, expectedIntent, { storedIntent: recordedIntent, unpaid, corroboratedReads },
+      );
     if (intent && await this.hasPostedStripePayment(link.invoice_id, intent)) {
-      if (scheduled) await this.fenceAbandonedCheckoutReads(link, obligation.session_id);
+      if (scheduled) await this.fenceAbandonedCheckoutReads(link, obligation.session_id, recordedIntent);
       const row = guardedRow(intent);
       const resolved = { credit_recovery_checkout: null };
       if (canUpdateLink) await this.completeCheckoutLink(row, intent, resolved);
@@ -887,7 +898,7 @@ export class PaymentService {
 
     const decisionIntent = intent ?? (payment.checkout.intentStatus ? payment.paymentId : undefined);
     if (this.isUnpaidClosedCheckout(sessionLink, payment)) {
-      await guardedRow(decisionIntent, { corroboratedReads }).update({
+      await guardedRow(decisionIntent, true, corroboratedReads).update({
         credit_recovery_checkout: null,
         ...(canUpdateLink ? { status: 'expired' } : {}),
       });
@@ -2205,21 +2216,24 @@ export class PaymentService {
     creditProtected = true,
     corroboratedReads?: string[],
   ): Promise<boolean> {
-    const storedIntent = link.metadata?.payment_intent;
-    if (storedIntent != null && typeof storedIntent !== 'string') return false;
+    const intentMetadata = link.metadata?.payment_intent;
+    if (intentMetadata != null && typeof intentMetadata !== 'string') return false;
+    const storedIntent = typeof intentMetadata === 'string' ? intentMetadata : undefined;
 
     const payment = evidence === null ? null : await this.verifiedStripeCheckout(link, evidence);
     if (creditProtected && payment && this.isProcessingCheckout(payment) && !storedIntent) {
       await this.observeCheckoutIntent(link, payment.paymentId);
       return false;
     }
-    let intent = typeof storedIntent === 'string' ? storedIntent : undefined;
+    let intent = storedIntent;
     if (creditProtected) {
       const receipt = await this.readCheckoutReceiptIntent(link, link.external_link_id, intent);
       if (receipt.conflict) return false;
       intent = receipt.intent;
       if (intent && await this.hasPostedStripePayment(link.invoice_id, intent)) {
-        const row = this.guardCheckoutReceiptIntent(this.checkoutLinkSnapshot(link), link, link.external_link_id, intent);
+        const row = this.guardCheckoutReceiptIntent(
+          this.checkoutLinkSnapshot(link), link, link.external_link_id, intent, { storedIntent },
+        );
         return Number(await this.completeCheckoutLink(row, intent)) > 0;
       }
     }
@@ -2230,7 +2244,9 @@ export class PaymentService {
     if (creditProtected) {
       const decisionIntent = intent ?? (payment.checkout.intentStatus ? payment.paymentId : undefined);
       this.guardCheckoutReceiptIntent(
-        row, link, link.external_link_id, decisionIntent, unpaidClosed ? { corroboratedReads } : undefined,
+        row, link, link.external_link_id, decisionIntent, {
+          storedIntent, unpaid: unpaidClosed, corroboratedReads: unpaidClosed ? corroboratedReads : undefined,
+        },
       );
     }
     if (this.isPaidCheckout(payment)) {

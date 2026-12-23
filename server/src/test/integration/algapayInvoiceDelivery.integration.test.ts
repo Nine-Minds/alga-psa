@@ -562,6 +562,10 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
     'legacy live Checkout read', 'active live Checkout read',
     'legacy live Checkout read with conflicting completion', 'active live Checkout read with conflicting completion',
     'active completed unpaid Checkout', 'active completed unpaid Checkout then paid',
+    'active completed unpaid Checkout with receipt fallback',
+    'active completed unpaid Checkout with receipt fallback then paid',
+    'legacy completed unpaid Checkout with receipt fallback',
+    'legacy completed unpaid Checkout with receipt fallback then paid',
     'legacy abandoned read', 'active abandoned read',
     'legacy abandoned read with pending completion', 'active abandoned read with pending completion',
   ])(
@@ -576,6 +580,7 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
     const liveRead = scenario.includes('live Checkout read');
     const conflictingCompletion = scenario.endsWith('conflicting completion');
     const completedUnpaid = scenario.includes('completed unpaid Checkout');
+    const receiptFallback = scenario.includes('receipt fallback');
     const abandonedRead = scenario.includes('abandoned read');
     const pendingCompletion = scenario.endsWith('pending completion');
     const paid = scenario === 'legacy full payment' ? 50_000
@@ -706,7 +711,7 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
           tenant, link_id: linkId, invoice_id: invoiceId, provider_type: 'stripe',
           external_link_id: sessionId, url: 'https://checkout.stripe.com/t022-delivery',
           status: legacy ? 'cancelled' : 'active',
-          amount: abandonedRead ? 50_000 : paid || 50_000, currency: 'USD',
+          amount: abandonedRead || completedUnpaid ? 50_000 : paid || 50_000, currency: 'USD',
           metadata: legacy ? { replaced: true } : {},
         });
         const syncDue = async () => {
@@ -849,8 +854,39 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
             const retrieve = vi.fn().mockResolvedValue({ ...session, payment_intent: intent });
             Object.assign(adapter, { stripe: { checkout: { sessions: { retrieve } } } });
             stripe.lookup.mockReset().mockImplementation(adapter.getPaymentLinkStatus.bind(adapter));
-            await syncDue();
-            expect(await link()).toMatchObject({ metadata: { payment_intent: intentId } });
+            if (receiptFallback) {
+              // Leave the first reservation abandoned, then persist the
+              // processing intent only through the link-write fallback.
+              const interrupted = vi.spyOn(PaymentService.prototype as unknown as {
+                verifiedStripeCheckout: () => Promise<PaymentDetails | null>;
+              }, 'verifiedStripeCheckout').mockRejectedValueOnce(new Error('T022 stopped before Stripe lookup'));
+              try {
+                await syncDue();
+                expect(retrieve).not.toHaveBeenCalled();
+              } finally {
+                interrupted.mockRestore();
+              }
+              await amountlessHold();
+              await db.raw(`
+                CREATE FUNCTION fail_t022_receipt_write() RETURNS trigger LANGUAGE plpgsql AS $$
+                BEGIN RAISE EXCEPTION 'T022 receipt unavailable'; END; $$;
+                CREATE TRIGGER fail_t022_receipt_write AFTER UPDATE ON payment_webhook_events
+                FOR EACH ROW WHEN (NEW.event_type = 'psa.checkout.credit_recovery_read' AND NEW.processed)
+                EXECUTE FUNCTION fail_t022_receipt_write();
+              `);
+              try {
+                await syncDue();
+              } finally {
+                await db.raw('DROP FUNCTION fail_t022_receipt_write() CASCADE');
+              }
+              expect(await db('payment_webhook_events').where({ tenant, invoice_id: invoiceId }))
+                .toMatchObject([{ event_type: 'psa.checkout.credit_recovery_read', processed: false, processing_status: 'processing' }]);
+            } else {
+              await syncDue();
+            }
+            expect(await link()).toMatchObject(legacy
+              ? { credit_recovery_checkout: { session_id: sessionId, payment_intent: intentId } }
+              : { status: 'expire_pending', metadata: { payment_intent: intentId } });
             await amountlessHold();
 
             const canceled = { ...intent, status: 'canceled' };
