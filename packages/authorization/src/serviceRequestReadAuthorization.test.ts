@@ -1,0 +1,119 @@
+import { afterAll, describe, expect, it } from 'vitest';
+import knexFactory from 'knex';
+import {
+  compileResourceReadAuthorizationSql,
+  RequestLocalAuthorizationCache,
+  type AuthorizationSubject,
+  type BundleNarrowingRule,
+} from './kernel';
+import {
+  createServiceRequestRelationshipSqlAdapter,
+  narrowServiceRequestQueryToReadable,
+  projectReadableServiceRequestRows,
+  serviceRequestHasRowPolicies,
+  toServiceRequestAuthorizationRecord,
+  type ServiceRequestReadScope,
+} from './serviceRequestReadAuthorization';
+
+const db = knexFactory({ client: 'pg' });
+afterAll(async () => {
+  await db.destroy();
+});
+
+const subject: AuthorizationSubject = {
+  tenant: 'tenant-1',
+  userId: 'user-1',
+  userType: 'client',
+  clientId: 'client-1',
+};
+
+const contactVisibility = {
+  ticketScope: 'contact' as const,
+  effectiveTicketScope: 'contact' as const,
+  serviceRequestScope: 'group' as const,
+  effectiveServiceRequestScope: 'group' as const,
+  isClientAdmin: false,
+  contactId: 'contact-1',
+  clientId: 'client-1',
+  visibilityGroupId: 'group-1',
+  visibleBoardIds: null,
+  visibleContactIds: ['contact-1', 'contact-2'],
+  groupContactIds: ['contact-1', 'contact-2', 'contact-3'],
+};
+
+const scope = (overrides: Partial<ServiceRequestReadScope> = {}): ServiceRequestReadScope => ({
+  tenant: 'tenant-1',
+  subject: null,
+  rules: [],
+  contactVisibility,
+  requestCache: new RequestLocalAuthorizationCache(),
+  ...overrides,
+});
+
+describe('service request read authorization helper', () => {
+  it('maps ownership with submitted_by taking precedence over requester', () => {
+    expect(toServiceRequestAuthorizationRecord({
+      submission_id: 's1',
+      client_id: 'client-1',
+      contact_id: 'contact-1',
+      submitted_by_user_id: 'msp-1',
+      requester_user_id: 'client-user-1',
+    })).toMatchObject({ id: 's1', ownerUserId: 'msp-1', clientId: 'client-1', contactId: 'contact-1' });
+    expect(toServiceRequestAuthorizationRecord({
+      submission_id: 's2',
+      requester_user_id: 'client-user-1',
+    })).toMatchObject({ ownerUserId: 'client-user-1' });
+  });
+
+  it('compiles own and same_visibility_group bundle rules with the service-request adapter', () => {
+    const rules: BundleNarrowingRule[] = [
+      { id: 'own', resource: 'service_request_submission', action: 'read', templateKey: 'own' },
+      { id: 'group', resource: 'service_request_submission', action: 'read', templateKey: 'same_visibility_group' },
+    ];
+    const builder = db('service_request_submissions as submission').select('*');
+    const result = compileResourceReadAuthorizationSql(builder, {
+      resourceType: 'service_request_submission',
+      action: 'read',
+      builtinRules: [],
+      bundleRules: rules,
+      ctx: {
+        subject,
+        contactVisibility,
+        adapter: createServiceRequestRelationshipSqlAdapter('submission'),
+      },
+    });
+    expect(result.supported).toBe(true);
+    const sql = builder.toString();
+    expect(sql).toContain('"submission"."submitted_by_user_id"');
+    expect(sql).toContain('"submission"."contact_id" in (\'contact-1\', \'contact-2\', \'contact-3\')');
+  });
+
+  it('narrows SQL for contact/group visibility client-side without a subject', async () => {
+    const builder = db('service_request_submissions as submission').select('*');
+    await narrowServiceRequestQueryToReadable(db as any, scope(), builder, 'submission');
+    const sql = builder.toString();
+    expect(sql).toContain('"submission"."client_id" = \'client-1\'');
+    expect(sql).toContain('"submission"."contact_id" in (\'contact-1\', \'contact-2\', \'contact-3\')');
+  });
+
+  it('drops out-of-scope rows and projects redacted fields via the shared helper', async () => {
+    const rules: BundleNarrowingRule[] = [{
+      id: 'redact',
+      resource: 'service_request_submission',
+      action: 'read',
+      templateKey: null,
+      constraintKey: 'hide_sensitive_fields',
+      redactedFields: ['submitted_payload'],
+    }];
+    const scoped = scope({ subject, rules });
+    expect(serviceRequestHasRowPolicies(scoped)).toBe(true);
+    const rows = [
+      { submission_id: 's1', client_id: 'client-1', contact_id: 'contact-1', request_name: 'Ours', submitted_payload: { secret: true } },
+      { submission_id: 's2', client_id: 'client-1', contact_id: 'contact-9', request_name: 'Theirs', submitted_payload: { secret: true } },
+    ];
+    const visible = await projectReadableServiceRequestRows({} as any, scoped, rows);
+    expect(visible).toHaveLength(1);
+    expect(visible[0]).toMatchObject({ submission_id: 's1', request_name: 'Ours' });
+    expect(visible[0]).not.toHaveProperty('submitted_payload');
+  });
+});

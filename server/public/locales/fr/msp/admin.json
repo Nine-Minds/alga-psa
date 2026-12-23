@@ -377,7 +377,8 @@
       "clientPortfolio": "enregistrements pour le portefeuille client du principal",
       "selectedClients": "enregistrements dans les portées client sélectionnées",
       "sameTeam": "enregistrements appartenant à la même équipe",
-      "selectedBoards": "enregistrements dans les tableaux sélectionnés"
+      "selectedBoards": "enregistrements dans les tableaux sélectionnés",
+      "sameVisibilityGroup": "records from the same visibility group"
     },
     "constraintSummaries": {
       "notSelfApprover": "bloque l'auto-approbation",
@@ -656,7 +657,8 @@
       "client": "Clients",
       "contact": "Contacts",
       "interaction": "Interactions",
-      "schedule_entry": "Entrées de planning"
+      "schedule_entry": "Entrées de planning",
+      "service_request_submission": "Service requests"
     },
     "actions": {
       "read": "Lire",

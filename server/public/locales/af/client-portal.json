@@ -1063,7 +1063,7 @@
       "scopeContact": "Slegs eie ondersteuningskaartjies",
       "scopeClientDescription": "Lede sien elke ondersteuningskaartjie vir hierdie kliënt op die gekose borde.",
       "scopeContactDescription": "Lede sien ondersteuningskaartjies waarvoor hulle die kontakpersoon is, dié van mense wat aan hulle rapporteer en dié wat hulle volg. Kliëntadministrateurs sien altyd alles op die gekose borde, ook ondersteuningskaartjies sonder ’n kontakpersoon.",
-      "assignmentHelp": "Wys ’n groep toe om te beperk watter borde, ondersteuningskaartjies, toestelle en projekte hierdie persoon kan sien. U kan die persoon ook volle toegang tot die kliënt se rekords laat behou.",
+      "assignmentHelp": "Assign a group to limit boards and what this person sees of tickets, devices, projects and service requests, or keep full client access.",
       "boardHiddenFromPortal": "Versteek op die kliënteportaal",
       "assetScopeLabel": "Sigbaarheid van toestelle",
       "assetScopeClient": "Alle toestelle van hierdie kliënt",
@@ -1075,9 +1075,17 @@
       "projectScopeContact": "Slegs eie projekte",
       "projectScopeClientDescription": "Lede sien elke projek vir hierdie kliënt.",
       "projectScopeContactDescription": "Lede sien slegs projekte waarvoor hulle self of iemand wat aan hulle rapporteer, die kontakpersoon is. Projekte sonder ’n kontakpersoon word versteek. Kliëntadministrateurs sien altyd alles.",
-      "scopeSummary": "Ondersteuningskaartjies: {{tickets}} · Toestelle: {{devices}} · Projekte: {{projects}}",
+      "scopeSummary": "Tickets: {{tickets}} · Devices: {{devices}} · Projects: {{projects}} · Service requests: {{serviceRequests}}",
       "scopeSummaryAll": "Alles",
-      "scopeSummaryOwn": "Eie"
+      "scopeSummaryOwn": "Eie",
+      "serviceRequestScopeLabel": "Service request visibility",
+      "serviceRequestScopeClient": "All of this client’s service requests",
+      "serviceRequestScopeContact": "Only their own and their reports’ service requests",
+      "serviceRequestScopeGroup": "Their visibility group’s service requests",
+      "serviceRequestScopeClientDescription": "Members see every service request submitted for this client. Client admins always see everything.",
+      "serviceRequestScopeContactDescription": "Members see service requests submitted by them or by people who report to them. Client admins always see everything.",
+      "serviceRequestScopeGroupDescription": "Members see service requests from contacts in the same visibility group, plus people who report to them. Client admins always see everything.",
+      "scopeSummaryGroup": "Group"
     },
     "domain": {
       "title": "Pasgemaakte domein",

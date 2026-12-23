@@ -377,7 +377,8 @@
       "clientPortfolio": "registros del portafolio de clientes del principal",
       "selectedClients": "registros en los ámbitos de cliente seleccionados",
       "sameTeam": "registros propiedad del mismo equipo",
-      "selectedBoards": "registros en los tableros seleccionados"
+      "selectedBoards": "registros en los tableros seleccionados",
+      "sameVisibilityGroup": "records from the same visibility group"
     },
     "constraintSummaries": {
       "notSelfApprover": "bloquea la autoaprobación",
@@ -656,7 +657,8 @@
       "client": "Clientes",
       "contact": "Contactos",
       "interaction": "Interacciones",
-      "schedule_entry": "Entradas de agenda"
+      "schedule_entry": "Entradas de agenda",
+      "service_request_submission": "Service requests"
     },
     "actions": {
       "read": "Leer",

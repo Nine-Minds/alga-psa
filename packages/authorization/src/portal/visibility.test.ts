@@ -3,6 +3,10 @@ import knexFactory from 'knex';
 import {
   applyAssetVisibilityFilter,
   applyProjectVisibilityFilter,
+  applyServiceRequestVisibilityFilter,
+  resolveServiceRequestAllowedContactIds,
+  serviceRequestMatchesVisibility,
+  type ServiceRequestVisibilityScope,
   assetMatchesVisibility,
   projectMatchesVisibility,
   applyTicketVisibilityFilter,
@@ -470,5 +474,86 @@ describe('applyProjectVisibilityFilter: shared-workspace projects (FR-E7)', () =
     expect(sql({ ...contactScoped, workspaceProjectIds: [] })).toBe(narrowed);
     // Device membership is not project membership.
     expect(sql({ ...contactScoped, workspaceAssetIds: ['a1'] })).toBe(narrowed);
+  });
+});
+
+
+describe('service request visibility predicates', () => {
+  const serviceColumns = { clientColumn: 's.client_id', contactColumn: 's.contact_id' };
+  const serviceSql = (scope: ServiceRequestVisibilityScope) =>
+    applyServiceRequestVisibilityFilter(db('service_request_submissions as s').select('*'), scope, serviceColumns).toString();
+
+  const clientScope: ServiceRequestVisibilityScope = {
+    contactId: 'c1',
+    clientId: 'cl1',
+    effectiveServiceRequestScope: 'client',
+    visibleContactIds: ['c1', 'c2'],
+  };
+  const contactScope: ServiceRequestVisibilityScope = {
+    contactId: 'c1',
+    clientId: 'cl1',
+    effectiveServiceRequestScope: 'contact',
+    visibleContactIds: ['c1', 'c2'],
+  };
+  const groupScope: ServiceRequestVisibilityScope = {
+    contactId: 'c1',
+    clientId: 'cl1',
+    effectiveServiceRequestScope: 'group',
+    visibleContactIds: ['c1', 'c2'],
+    groupContactIds: ['c1', 'c2', 'c3'],
+  };
+
+  it('client scope restricts to the client only', () => {
+    expect(serviceSql(clientScope)).toBe(
+      `select * from "service_request_submissions" as "s" where "s"."client_id" = 'cl1'`
+    );
+  });
+
+  it('contact scope restricts to the contact and reporting tree', () => {
+    expect(serviceSql(contactScope)).toBe(
+      `select * from "service_request_submissions" as "s" where "s"."client_id" = 'cl1' and "s"."contact_id" in ('c1', 'c2')`
+    );
+    expect(serviceSql({ ...contactScope, visibleContactIds: [] })).toBe(
+      `select * from "service_request_submissions" as "s" where "s"."client_id" = 'cl1' and "s"."contact_id" = 'c1'`
+    );
+  });
+
+  it('group scope includes same-group contacts and narrows when the group list is absent', () => {
+    expect(serviceSql(groupScope)).toBe(
+      `select * from "service_request_submissions" as "s" where "s"."client_id" = 'cl1' and "s"."contact_id" in ('c1', 'c2', 'c3')`
+    );
+    expect(serviceSql({ ...groupScope, groupContactIds: undefined })).toBe(
+      `select * from "service_request_submissions" as "s" where "s"."client_id" = 'cl1' and "s"."contact_id" in ('c1', 'c2')`
+    );
+  });
+
+  it('missing/invalid scope narrows to contact and unusable contexts deny', () => {
+    expect(serviceSql({ ...contactScope, effectiveServiceRequestScope: undefined })).toContain(`"s"."contact_id" in ('c1', 'c2')`);
+    expect(serviceSql({ ...contactScope, effectiveServiceRequestScope: 'bogus' as never })).toContain(`"s"."contact_id" in ('c1', 'c2')`);
+    expect(serviceSql({ ...contactScope, clientId: '' })).toBe(
+      `select * from "service_request_submissions" as "s" where 1 = 0`
+    );
+    expect(serviceSql({ ...contactScope, contactId: '' })).toBe(
+      `select * from "service_request_submissions" as "s" where "s"."client_id" = 'cl1' and 1 = 0`
+    );
+  });
+
+  it('resolves allowed contact ids without widening to client scope', () => {
+    expect(resolveServiceRequestAllowedContactIds(contactScope)).toEqual(['c1', 'c2']);
+    expect(resolveServiceRequestAllowedContactIds(groupScope)).toEqual(['c1', 'c2', 'c3']);
+    expect(resolveServiceRequestAllowedContactIds({ ...groupScope, groupContactIds: undefined })).toEqual(['c1', 'c2']);
+  });
+
+  it('JS serviceRequestMatchesVisibility mirrors the SQL predicate', () => {
+    expect(serviceRequestMatchesVisibility({ clientId: 'cl1', contactId: null }, clientScope)).toBe(true);
+    expect(serviceRequestMatchesVisibility({ clientId: 'other', contactId: 'c1' }, clientScope)).toBe(false);
+    expect(serviceRequestMatchesVisibility({ clientId: 'cl1', contactId: 'c2' }, contactScope)).toBe(true);
+    expect(serviceRequestMatchesVisibility({ clientId: 'cl1', contactId: 'c9' }, contactScope)).toBe(false);
+    expect(serviceRequestMatchesVisibility({ clientId: 'cl1', contactId: null }, contactScope)).toBe(false);
+    expect(serviceRequestMatchesVisibility({ clientId: 'cl1', contactId: 'c3' }, groupScope)).toBe(true);
+    expect(serviceRequestMatchesVisibility({ clientId: 'cl1', contactId: 'c3' }, contactScope)).toBe(false);
+    expect(serviceRequestMatchesVisibility({ clientId: 'cl1', contactId: 'c3' }, { ...groupScope, groupContactIds: undefined })).toBe(false);
+    expect(serviceRequestMatchesVisibility(null, contactScope)).toBe(false);
+    expect(serviceRequestMatchesVisibility({ clientId: 'cl1', contactId: 'c1' }, null)).toBe(false);
   });
 });

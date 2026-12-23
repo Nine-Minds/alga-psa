@@ -1020,7 +1020,7 @@
       "scopeContact": "Slegs eie ondersteuningskaartjies",
       "scopeClientDescription": "Lede sien elke ondersteuningskaartjie vir hierdie kliënt op die gekose borde.",
       "scopeContactDescription": "Lede sien ondersteuningskaartjies waarop hulle as kontakpersoon aangedui word, dié van persone wat aan hulle rapporteer en dié wat hulle volg. Kliëntadministrateurs sien altyd alles op die gekose borde, ook ondersteuningskaartjies sonder ’n kontakpersoon.",
-      "assignmentHelp": "Wys ’n groep toe om te beperk watter borde, ondersteuningskaartjies, toestelle en projekte hierdie persoon kan sien, of behou volle toegang tot die kliënt se data.",
+      "assignmentHelp": "Assign a group to limit boards and what this person sees of tickets, devices, projects and service requests, or keep full client access.",
       "assetScopeLabel": "Sigbaarheid van toestelle",
       "assetScopeClient": "Alle toestelle van hierdie kliënt",
       "assetScopeContact": "Slegs eie toestelle",
@@ -1031,7 +1031,7 @@
       "projectScopeContact": "Slegs eie projekte",
       "projectScopeClientDescription": "Lede sien elke projek vir hierdie kliënt.",
       "projectScopeContactDescription": "Lede sien slegs projekte waarvoor hulle self of iemand wat aan hulle rapporteer, as kontakpersoon aangewys is. Projekte sonder ’n kontakpersoon word versteek. Kliëntadministrateurs sien altyd alles.",
-      "scopeSummary": "Ondersteuningskaartjies: {{tickets}} · Toestelle: {{devices}} · Projekte: {{projects}}",
+      "scopeSummary": "Tickets: {{tickets}} · Devices: {{devices}} · Projects: {{projects}} · Service requests: {{serviceRequests}}",
       "scopeSummaryAll": "Alles",
       "scopeSummaryOwn": "Eie",
       "managerScopeNote_one": "Die aansig bevat ook die rekords van {{count}} persoon wat aan hierdie bestuurder rapporteer.",
@@ -1058,7 +1058,15 @@
       "saveFailed": "Die sigbaarheidsgroep kon nie gestoor word nie.",
       "loadFailed": "Die sigbaarheidsgroep kon nie vir redigering gelaai word nie.",
       "empty": "Nog geen sigbaarheidsgroepe nie",
-      "fullAccess": "Volle toegang"
+      "fullAccess": "Volle toegang",
+      "serviceRequestScopeLabel": "Service request visibility",
+      "serviceRequestScopeClient": "All of this client’s service requests",
+      "serviceRequestScopeContact": "Only their own and their reports’ service requests",
+      "serviceRequestScopeGroup": "Their visibility group’s service requests",
+      "serviceRequestScopeClientDescription": "Members see every service request submitted for this client. Client admins always see everything.",
+      "serviceRequestScopeContactDescription": "Members see service requests submitted by them or by people who report to them. Client admins always see everything.",
+      "serviceRequestScopeGroupDescription": "Members see service requests from contacts in the same visibility group, plus people who report to them. Client admins always see everything.",
+      "scopeSummaryGroup": "Group"
     }
   },
   "messages": {

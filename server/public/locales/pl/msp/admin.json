@@ -377,7 +377,8 @@
       "clientPortfolio": "rekordy dla portfolio klientów użytkownika",
       "selectedClients": "rekordy w wybranych zakresach klientów",
       "sameTeam": "rekordy należące do tego samego zespołu",
-      "selectedBoards": "rekordy na wybranych tablicach"
+      "selectedBoards": "rekordy na wybranych tablicach",
+      "sameVisibilityGroup": "records from the same visibility group"
     },
     "constraintSummaries": {
       "notSelfApprover": "blokuje samozatwierdzenie",
@@ -656,7 +657,8 @@
       "client": "Klienci",
       "contact": "Kontakty",
       "interaction": "Interakcje",
-      "schedule_entry": "Wpisy harmonogramu"
+      "schedule_entry": "Wpisy harmonogramu",
+      "service_request_submission": "Service requests"
     },
     "actions": {
       "read": "Odczyt",

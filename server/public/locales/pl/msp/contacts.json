@@ -1034,7 +1034,7 @@
       "scopeContact": "Tylko własne zgłoszenia",
       "scopeClientDescription": "Członkowie widzą wszystkie zgłoszenia tego klienta na wybranych tablicach.",
       "scopeContactDescription": "Członkowie widzą zgłoszenia, w których są kontaktem, zgłoszenia osób im podlegających oraz zgłoszenia, które obserwują. Administratorzy klienta zawsze widzą wszystko na wybranych tablicach, także zgłoszenia bez kontaktu.",
-      "assignmentHelp": "Przypisz grupę, aby ograniczyć tablice oraz zgłoszenia, urządzenia i projekty widoczne dla tej osoby, albo zachowaj pełny dostęp do klienta.",
+      "assignmentHelp": "Assign a group to limit boards and what this person sees of tickets, devices, projects and service requests, or keep full client access.",
       "assetScopeLabel": "Widoczność urządzeń",
       "assetScopeClient": "Wszystkie urządzenia tego klienta",
       "assetScopeContact": "Tylko własne urządzenia",
@@ -1045,7 +1045,7 @@
       "projectScopeContact": "Tylko własne projekty",
       "projectScopeClientDescription": "Członkowie widzą wszystkie projekty tego klienta.",
       "projectScopeContactDescription": "Członkowie widzą tylko projekty, w których kontaktem są oni sami lub osoba im podlegająca. Projekty bez kontaktu są ukryte. Administratorzy klienta zawsze widzą wszystko.",
-      "scopeSummary": "Zgłoszenia: {{tickets}} · Urządzenia: {{devices}} · Projekty: {{projects}}",
+      "scopeSummary": "Tickets: {{tickets}} · Devices: {{devices}} · Projects: {{projects}} · Service requests: {{serviceRequests}}",
       "scopeSummaryAll": "Wszystkie",
       "scopeSummaryOwn": "Własne",
       "managerScopeNote_one": "Jego widok obejmuje także dane {{count}} podlegającej mu osoby.",
@@ -1074,7 +1074,15 @@
       "saveFailed": "Nie udało się zapisać grupy widoczności",
       "loadFailed": "Nie udało się załadować grupy widoczności do edycji",
       "empty": "Brak grup widoczności",
-      "fullAccess": "Pełny dostęp"
+      "fullAccess": "Pełny dostęp",
+      "serviceRequestScopeLabel": "Service request visibility",
+      "serviceRequestScopeClient": "All of this client’s service requests",
+      "serviceRequestScopeContact": "Only their own and their reports’ service requests",
+      "serviceRequestScopeGroup": "Their visibility group’s service requests",
+      "serviceRequestScopeClientDescription": "Members see every service request submitted for this client. Client admins always see everything.",
+      "serviceRequestScopeContactDescription": "Members see service requests submitted by them or by people who report to them. Client admins always see everything.",
+      "serviceRequestScopeGroupDescription": "Members see service requests from contacts in the same visibility group, plus people who report to them. Client admins always see everything.",
+      "scopeSummaryGroup": "Group"
     }
   },
   "messages": {

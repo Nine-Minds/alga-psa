@@ -6,6 +6,29 @@ import { createTestDbConnection } from '../../../test-utils/dbConfig';
 import { submitPortalServiceRequest } from '../../lib/service-requests/submissionService';
 import { getClientServiceRequestSubmissionDetail } from '../../lib/service-requests/submissionHistory';
 
+
+function clientReadScope(tenant: string, clientId: string): any {
+  return {
+    tenant,
+    subject: null,
+    rules: [],
+    requestCache: null,
+    contactVisibility: {
+      ticketScope: 'client',
+      effectiveTicketScope: 'client',
+      isClientAdmin: false,
+      contactId: 'test-contact',
+      clientId,
+      visibilityGroupId: null,
+      visibleBoardIds: null,
+      grantedTicketProfileIds: [],
+      defaultBillingProfileId: null,
+      serviceRequestScope: 'client',
+      effectiveServiceRequestScope: 'client',
+    },
+  };
+}
+
 type ColumnInfoMap = Record<string, unknown>;
 
 interface TicketFixture {
@@ -584,7 +607,7 @@ describe('service request ticket-only execution', () => {
     const detail = await getClientServiceRequestSubmissionDetail(
       db,
       fixture.tenant,
-      fixture.clientId,
+      clientReadScope(fixture.tenant, fixture.clientId),
       result.submissionId
     );
     expect(detail).toBeTruthy();

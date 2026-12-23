@@ -28,6 +28,7 @@ const ALL_TEMPLATES: RelationshipTemplateKey[] = [
   'same_team',
   'selected_boards',
   'contact_visibility',
+  'same_visibility_group',
 ];
 
 const subject: AuthorizationSubject = {
@@ -90,6 +91,30 @@ describe('relationship template SQL compiler', () => {
     expect(sql((b) => compileRelationshipTemplateSql(b, 'selected_clients', ctx({ selectedClientIds: ['client-9'] })))).toContain(
       '"t"."client_id" in (\'client-9\')'
     );
+  });
+
+  it('compiles same_visibility_group from the resolved group contact list and denies without it', () => {
+    const contactVisibility = {
+      ticketScope: 'contact' as const,
+      effectiveTicketScope: 'contact' as const,
+      serviceRequestScope: 'group' as const,
+      effectiveServiceRequestScope: 'group' as const,
+      isClientAdmin: false,
+      contactId: 'c1',
+      clientId: 'client-1',
+      visibilityGroupId: 'group-1',
+      visibleBoardIds: null,
+      groupContactIds: ['c1', 'c2'],
+    };
+    const grouped = sql((b) => compileRelationshipTemplateSql(b, 'same_visibility_group', ctx({
+      contactVisibility,
+      adapter: { ...adapter, contactColumn: 't.contact_name_id' },
+    })));
+    expect(grouped).toContain('"t"."contact_name_id" in (\'c1\', \'c2\')');
+    const missing = sql((b) => compileRelationshipTemplateSql(b, 'same_visibility_group', ctx({
+      contactVisibility: { ...contactVisibility, groupContactIds: undefined },
+    })));
+    expect(missing).toContain('1 = 0');
   });
 
   it('denies (1 = 0) when a template has nothing to match', () => {

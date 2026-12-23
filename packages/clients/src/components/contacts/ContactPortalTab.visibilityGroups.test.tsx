@@ -296,6 +296,7 @@ describe('ContactPortalTab visibility groups', () => {
       ticket_scope: 'contact',
       asset_scope: 'contact',
       project_scope: 'client',
+      service_request_scope: 'contact',
     });
     updateClientPortalVisibilityGroupForContactMock.mockResolvedValue(undefined);
 
@@ -324,6 +325,7 @@ describe('ContactPortalTab visibility groups', () => {
         ticketScope: 'client',
         assetScope: 'client',
         projectScope: 'client',
+        serviceRequestScope: 'contact',
       });
     });
 
@@ -356,6 +358,7 @@ describe('ContactPortalTab visibility groups', () => {
           ticketScope: 'contact',
           assetScope: 'contact',
           projectScope: 'client',
+          serviceRequestScope: 'contact',
         }
       );
     });

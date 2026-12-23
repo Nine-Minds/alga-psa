@@ -83,6 +83,7 @@ interface VisibilityGroup {
   ticket_scope: 'client' | 'contact';
   asset_scope: 'client' | 'contact';
   project_scope: 'client' | 'contact';
+  service_request_scope: 'client' | 'contact' | 'group';
   group_id: string;
   name: string;
   description: string | null;
@@ -167,6 +168,7 @@ export function ContactPortalTab({
   const [ticketScope, setTicketScope] = useState<'client' | 'contact'>('client');
   const [assetScope, setAssetScope] = useState<'client' | 'contact'>('client');
   const [projectScope, setProjectScope] = useState<'client' | 'contact'>('client');
+  const [serviceRequestScope, setServiceRequestScope] = useState<'client' | 'contact' | 'group'>('contact');
   const [visibilityGroupBoardIds, setVisibilityGroupBoardIds] = useState<string[]>([]);
   const [editingVisibilityGroupId, setEditingVisibilityGroupId] = useState<string | null>(null);
   const { toast } = useToast();
@@ -284,6 +286,7 @@ export function ContactPortalTab({
     setTicketScope('client');
     setAssetScope('client');
     setProjectScope('client');
+    setServiceRequestScope('contact');
   };
 
   const handleVisibilityGroupSelect = async (selectedValue: string) => {
@@ -344,7 +347,8 @@ export function ContactPortalTab({
           boardIds: visibilityGroupBoardIds,
           ticketScope,
           assetScope,
-          projectScope
+          projectScope,
+          serviceRequestScope
         });
         if (isReturnedActionError(result)) {
           showReturnedActionError(result);
@@ -358,7 +362,8 @@ export function ContactPortalTab({
           boardIds: visibilityGroupBoardIds,
           ticketScope,
           assetScope,
-          projectScope
+          projectScope,
+          serviceRequestScope
         });
         if (isReturnedActionError(result)) {
           showReturnedActionError(result);
@@ -400,6 +405,7 @@ export function ContactPortalTab({
       setTicketScope(group.ticket_scope);
       setAssetScope(group.asset_scope ?? 'client');
       setProjectScope(group.project_scope ?? 'client');
+      setServiceRequestScope(group.service_request_scope ?? 'contact');
     } catch (error) {
       console.error('Failed to load visibility group:', error);
       toast({
@@ -603,7 +609,9 @@ export function ContactPortalTab({
   const selectedGroupIsContactScoped =
     selectedGroup?.ticket_scope === 'contact' ||
     selectedGroup?.asset_scope === 'contact' ||
-    selectedGroup?.project_scope === 'contact';
+    selectedGroup?.project_scope === 'contact' ||
+    selectedGroup?.service_request_scope === 'contact' ||
+    selectedGroup?.service_request_scope === 'group';
 
   useEffect(() => {
     let cancelled = false;
@@ -1176,6 +1184,20 @@ export function ContactPortalTab({
                     { value: 'contact', label: t('portal.visibilityGroups.projectScopeContact'), description: t('portal.visibilityGroups.projectScopeContactDescription') },
                   ]}
                 />
+                <RadioGroup
+                  id="contact-visibility-service-request-scope"
+                  name="contact-visibility-service-request-scope"
+                  label={t('portal.visibilityGroups.serviceRequestScopeLabel')}
+                  value={serviceRequestScope}
+                  onChange={(value) => setServiceRequestScope(value as 'client' | 'contact' | 'group')}
+                  disabled={isUpdating}
+                  orientation="vertical"
+                  options={[
+                    { value: 'client', label: t('portal.visibilityGroups.serviceRequestScopeClient'), description: t('portal.visibilityGroups.serviceRequestScopeClientDescription') },
+                    { value: 'contact', label: t('portal.visibilityGroups.serviceRequestScopeContact'), description: t('portal.visibilityGroups.serviceRequestScopeContactDescription') },
+                    { value: 'group', label: t('portal.visibilityGroups.serviceRequestScopeGroup'), description: t('portal.visibilityGroups.serviceRequestScopeGroupDescription') },
+                  ]}
+                />
                 <div className="flex items-end justify-end gap-2">
                   {editingVisibilityGroupId && (
                     <Button
@@ -1211,10 +1233,17 @@ export function ContactPortalTab({
                         <p className="text-sm font-medium">{group.name}</p>
                         <p className="text-xs text-muted-foreground">
                           {t('portal.visibilityGroups.scopeSummary', {
-                            defaultValue: 'Tickets: {{tickets}} · Devices: {{devices}} · Projects: {{projects}}',
+                            defaultValue: 'Tickets: {{tickets}} · Devices: {{devices}} · Projects: {{projects}} · Service requests: {{serviceRequests}}',
                             tickets: t(group.ticket_scope === 'contact' ? 'portal.visibilityGroups.scopeSummaryOwn' : 'portal.visibilityGroups.scopeSummaryAll'),
                             devices: t(group.asset_scope === 'contact' ? 'portal.visibilityGroups.scopeSummaryOwn' : 'portal.visibilityGroups.scopeSummaryAll'),
                             projects: t(group.project_scope === 'contact' ? 'portal.visibilityGroups.scopeSummaryOwn' : 'portal.visibilityGroups.scopeSummaryAll'),
+                            serviceRequests: t(
+                              group.service_request_scope === 'contact'
+                                ? 'portal.visibilityGroups.scopeSummaryOwn'
+                                : group.service_request_scope === 'group'
+                                  ? 'portal.visibilityGroups.scopeSummaryGroup'
+                                  : 'portal.visibilityGroups.scopeSummaryAll'
+                            ),
                           })} · {t('contactPortalTab.boardCount', { defaultValue: '{{count}} boards', count: group.board_count })}
                         </p>
                         {group.description ? (

@@ -17,6 +17,7 @@ import type { Knex } from 'knex';
 // ---------------------------------------------------------------------------
 
 export type PortalVisibilityScope = 'client' | 'contact';
+export type ServiceRequestVisibilityScopeType = 'client' | 'contact' | 'group';
 
 /** The part of the context the ticket predicates need. */
 export interface TicketVisibilityScope {
@@ -74,6 +75,13 @@ export interface ContactVisibilityContext extends TicketVisibilityScope, Contact
   effectiveAssetScope?: PortalVisibilityScope;
   projectScope?: PortalVisibilityScope;
   effectiveProjectScope?: PortalVisibilityScope;
+  serviceRequestScope?: ServiceRequestVisibilityScopeType;
+  effectiveServiceRequestScope?: ServiceRequestVisibilityScopeType;
+  /**
+   * Contacts admitted under 'group' service-request scope: same visibility
+   * group as the viewer plus the viewer's self/reports tree. Absent narrows.
+   */
+  groupContactIds?: string[];
 }
 
 /** What the asset / project predicates need from a context. */
@@ -434,4 +442,112 @@ export function projectMatchesVisibility(
   visibility: ContactOwnedContext | null | undefined
 ): boolean {
   return contactOwnedMatches(record, visibility, visibility?.effectiveProjectScope);
+}
+
+
+// ---------------------------------------------------------------------------
+// Service requests: each submission belongs to one client and is attributed to
+// the requester contact (`service_request_submissions.contact_id`).
+//
+// 'client' admits every submission of the client. 'contact' admits the contact
+// and their manager reporting tree. 'group' additionally admits contacts in
+// the same portal_visibility_group_id; the resolver precomputes that id list
+// once per request so the predicate stays a plain IN clause (Citus-safe).
+// Missing/invalid scope narrows to 'contact'; missing context fails closed.
+// ---------------------------------------------------------------------------
+
+export interface ServiceRequestVisibilityScope {
+  contactId: string;
+  clientId: string;
+  effectiveServiceRequestScope?: ServiceRequestVisibilityScopeType;
+  serviceRequestScope?: ServiceRequestVisibilityScopeType;
+  visibleContactIds?: string[];
+  groupContactIds?: string[];
+}
+
+export interface ServiceRequestVisibilityColumns {
+  clientColumn: string;
+  contactColumn: string;
+}
+
+export interface ServiceRequestVisibilityRecord {
+  clientId?: string | null;
+  contactId?: string | null;
+}
+
+function effectiveServiceRequestScopeOf(
+  scope: ServiceRequestVisibilityScope
+): ServiceRequestVisibilityScopeType {
+  const raw = scope.effectiveServiceRequestScope ?? scope.serviceRequestScope ?? 'contact';
+  return raw === 'client' || raw === 'contact' || raw === 'group' ? raw : 'contact';
+}
+
+/** Contact ids admitted under contact/group service-request scope. Always includes the contact. */
+export function resolveServiceRequestAllowedContactIds(
+  scope: ServiceRequestVisibilityScope
+): string[] {
+  const ids = new Set<string>();
+  if (typeof scope.contactId === 'string' && scope.contactId.length > 0) {
+    ids.add(scope.contactId);
+  }
+  for (const id of scope.visibleContactIds ?? []) {
+    if (typeof id === 'string' && id.length > 0) ids.add(id);
+  }
+  if (effectiveServiceRequestScopeOf(scope) === 'group') {
+    for (const id of scope.groupContactIds ?? []) {
+      if (typeof id === 'string' && id.length > 0) ids.add(id);
+    }
+  }
+  return Array.from(ids);
+}
+
+/**
+ * SQL restriction for client-portal service-request reads. Applies the client
+ * restriction as well as the contact/group restriction, so every read path
+ * has one choke point.
+ */
+export function applyServiceRequestVisibilityFilter(
+  query: Knex.QueryBuilder,
+  visibility: ServiceRequestVisibilityScope,
+  { clientColumn, contactColumn }: ServiceRequestVisibilityColumns
+): Knex.QueryBuilder {
+  if (!visibility || !visibility.clientId || !clientColumn || !contactColumn) {
+    query.whereRaw('1 = 0');
+    return query;
+  }
+  query.where(clientColumn, visibility.clientId);
+
+  const effective = effectiveServiceRequestScopeOf(visibility);
+  if (effective === 'client') return query;
+  if (!visibility.contactId) {
+    query.whereRaw('1 = 0');
+    return query;
+  }
+
+  const contactIds = resolveServiceRequestAllowedContactIds(visibility);
+  if (contactIds.length === 0) {
+    query.whereRaw('1 = 0');
+  } else if (contactIds.length === 1) {
+    query.where(contactColumn, contactIds[0]);
+  } else {
+    query.whereIn(contactColumn, contactIds);
+  }
+  return query;
+}
+
+/**
+ * In-memory twin of `applyServiceRequestVisibilityFilter` (client restriction
+ * included). Never throws; an unusable context matches nothing.
+ */
+export function serviceRequestMatchesVisibility(
+  record: ServiceRequestVisibilityRecord | null | undefined,
+  scope: ServiceRequestVisibilityScope | null | undefined
+): boolean {
+  if (!record || !scope || !scope.clientId) return false;
+  if (record.clientId !== scope.clientId) return false;
+
+  const effective = effectiveServiceRequestScopeOf(scope);
+  if (effective === 'client') return true;
+  if (!scope.contactId || !record.contactId) return false;
+  return resolveServiceRequestAllowedContactIds(scope).includes(record.contactId);
 }

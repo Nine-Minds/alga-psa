@@ -37,6 +37,12 @@ vi.mock('./clientBillingPermissions', () => ({
   getClientIdFromPortalUser: vi.fn(),
 }));
 
+vi.mock('@alga-psa/authorization/serviceRequestReadAuthorization', () => ({
+  createServiceRequestReadScope: vi.fn().mockResolvedValue({}),
+  narrowServiceRequestQueryToReadable: vi.fn().mockResolvedValue(undefined),
+  serviceRequestHasRowPolicies: vi.fn().mockReturnValue(false),
+}));
+
 function buildChain(result: any) {
   const builder: any = {};
   builder.select = vi.fn(() => builder);
@@ -73,6 +79,9 @@ function buildTrx(invoiceRows: any[]) {
           where: vi.fn(() => ({
             select: vi.fn(() => ({
               first: vi.fn().mockResolvedValue(contactRow),
+            })),
+            whereNotNull: vi.fn(() => ({
+              select: vi.fn().mockResolvedValue([]),
             })),
             first: vi.fn().mockResolvedValue(contactRow),
           })),

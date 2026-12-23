@@ -6,6 +6,12 @@ import {
   type ClientVisibleSubmissionAuditOperation,
 } from './submissionAudit';
 import { normalizeBasicFormSchema } from './formSchema';
+import {
+  narrowServiceRequestQueryToReadable,
+  projectReadableServiceRequestRows,
+  serviceRequestHasRowPolicies,
+  type ServiceRequestReadScope,
+} from '@alga-psa/authorization/serviceRequestReadAuthorization';
 
 export interface ServiceRequestSubmissionHistoryDetail {
   tenant: string;
@@ -382,7 +388,7 @@ export async function getServiceRequestSubmissionHistoryDetail(
 export async function listClientServiceRequestSubmissions(
   knex: Knex,
   tenant: string,
-  clientId: string
+  readScope: ServiceRequestReadScope
 ): Promise<ServiceRequestClientSubmissionListRow[]> {
   const db = tenantDb(knex, tenant);
   const query = db.table('service_request_submissions as submission');
@@ -390,10 +396,8 @@ export async function listClientServiceRequestSubmissions(
     type: 'left',
     rootTenantColumn: 'submission.tenant',
   });
-  const rows = await query
-    .where({
-      'submission.client_id': clientId,
-    })
+  await narrowServiceRequestQueryToReadable(knex, readScope, query, 'submission');
+  const rawRows = (await query
     .orderBy('submission.created_at', 'desc')
     .select(
       'submission.submission_id',
@@ -401,10 +405,27 @@ export async function listClientServiceRequestSubmissions(
       'submission.execution_status',
       'submission.created_at as submitted_at',
       'submission.created_ticket_id',
-      'ticket.ticket_number'
-    );
+      'ticket.ticket_number',
+      'submission.client_id',
+      'submission.contact_id',
+      'submission.requester_user_id',
+      'submission.submitted_by_user_id'
+    )) as Array<Record<string, any>>;
 
-  return rows as unknown as ServiceRequestClientSubmissionListRow[];
+  const authorizedRows = serviceRequestHasRowPolicies(readScope)
+    ? await projectReadableServiceRequestRows(knex, readScope, rawRows as any)
+    : rawRows;
+
+  return authorizedRows.map((row) => {
+    const {
+      client_id: _clientId,
+      contact_id: _contactId,
+      requester_user_id: _requesterUserId,
+      submitted_by_user_id: _submittedByUserId,
+      ...dto
+    } = row;
+    return dto as unknown as ServiceRequestClientSubmissionListRow;
+  });
 }
 
 /**
@@ -415,7 +436,7 @@ export async function listClientServiceRequestSubmissions(
 export async function getClientServiceRequestSubmissionSuccessMessage(
   knex: Knex,
   tenant: string,
-  clientId: string,
+  readScope: ServiceRequestReadScope,
   submissionId: string
 ): Promise<string | null> {
   const db = tenantDb(knex, tenant);
@@ -427,14 +448,27 @@ export async function getClientServiceRequestSubmissionSuccessMessage(
     'submission.definition_version_id',
     { rootTenantColumn: 'submission.tenant' }
   );
-  const row = (await query
-    .where({
-      'submission.client_id': clientId,
-      'submission.submission_id': submissionId,
-    })
-    .first('version.form_schema_snapshot')) as { form_schema_snapshot: unknown } | undefined;
+  query.where({
+    'submission.submission_id': submissionId,
+  });
+  await narrowServiceRequestQueryToReadable(knex, readScope, query, 'submission');
+  const rawRow = (await query
+    .first(
+      'submission.submission_id',
+      'submission.client_id',
+      'submission.contact_id',
+      'submission.requester_user_id',
+      'submission.submitted_by_user_id',
+      'version.form_schema_snapshot'
+    )) as Record<string, any> | undefined;
 
-  if (!row) {
+  if (!rawRow) {
+    return null;
+  }
+  const row = serviceRequestHasRowPolicies(readScope)
+    ? (await projectReadableServiceRequestRows(knex, readScope, [rawRow] as any))[0]
+    : rawRow;
+  if (!row || !Object.prototype.hasOwnProperty.call(row, 'form_schema_snapshot')) {
     return null;
   }
 
@@ -446,7 +480,7 @@ export async function getClientServiceRequestSubmissionSuccessMessage(
 export async function getClientServiceRequestSubmissionDetail(
   knex: Knex,
   tenant: string,
-  clientId: string,
+  readScope: ServiceRequestReadScope,
   submissionId: string
 ): Promise<ServiceRequestClientSubmissionDetail | null> {
   const db = tenantDb(knex, tenant);
@@ -458,26 +492,36 @@ export async function getClientServiceRequestSubmissionDetail(
     type: 'left',
     rootTenantColumn: 'submission.tenant',
   });
-  const row = await query
-    .where({
-      'submission.client_id': clientId,
-      'submission.submission_id': submissionId,
-    })
+  query.where({
+    'submission.submission_id': submissionId,
+  });
+  await narrowServiceRequestQueryToReadable(knex, readScope, query, 'submission');
+  const rawRow = (await query
     .first(
       'submission.submission_id',
       'submission.request_name',
       'submission.submitted_payload',
       'submission.contact_id',
+      'submission.client_id',
+      'submission.requester_user_id',
+      'submission.submitted_by_user_id',
       'submission.execution_status',
       'submission.created_ticket_id',
       'ticket.ticket_number',
       'submission.created_at as submitted_at',
       'version.form_schema_snapshot'
-    );
+    )) as Record<string, any> | undefined;
 
-  if (!row) {
+  if (!rawRow) {
     return null;
   }
+  const authorizedRow = serviceRequestHasRowPolicies(readScope)
+    ? (await projectReadableServiceRequestRows(knex, readScope, [rawRow] as any))[0]
+    : rawRow;
+  if (!authorizedRow) {
+    return null;
+  }
+  const row = authorizedRow;
 
   const attachments = await listSubmissionAttachments(db, submissionId);
 
@@ -492,17 +536,29 @@ export async function getClientServiceRequestSubmissionDetail(
     timestamp: event.timestamp,
   }));
 
-  // `contact_id` is selected only to scope label resolution; it is not part of the portal DTO.
-  const { contact_id: submissionContactId, ...clientRow } = row as unknown as Omit<
+  // `contact_id`/`client_id`/requester fields are selected to scope authorization and
+  // label resolution; they are not part of the portal DTO.
+  const {
+    contact_id: submissionContactId,
+    client_id: rowClientId,
+    requester_user_id: _requesterUserId,
+    submitted_by_user_id: _submittedByUserId,
+    ...clientRow
+  } = row as unknown as Omit<
     ServiceRequestClientSubmissionDetail,
     'attachments' | 'audit_events' | 'lookup_labels'
-  > & { contact_id: string | null };
+  > & {
+    contact_id: string | null;
+    client_id: string | null;
+    requester_user_id?: string | null;
+    submitted_by_user_id?: string | null;
+  };
   const lookupLabels = await resolveLookupLabels(
     knex,
     tenant,
     clientRow.form_schema_snapshot?.fields,
     clientRow.submitted_payload ?? {},
-    { clientId, contactId: submissionContactId }
+    { clientId: rowClientId ?? readScope.contactVisibility?.clientId ?? '', contactId: submissionContactId }
   );
 
   return {

@@ -318,6 +318,20 @@ const RELATIONSHIP_TEMPLATES: Record<RelationshipTemplateKey, RelationshipTempla
       });
     },
   },
+  same_visibility_group: {
+    matches: ({ record, contactVisibility: scope }) => {
+      if (!record?.contactId || !scope?.groupContactIds?.length) return false;
+      return scope.groupContactIds.includes(record.contactId);
+    },
+    compileSql: (builder, ctx) => {
+      const groupIds = uniqueNonEmpty(ctx.contactVisibility?.groupContactIds);
+      if (groupIds.length === 0 || !ctx.adapter.contactColumn) {
+        deny(builder);
+        return;
+      }
+      whereInOrDeny(builder, ctx.adapter.contactColumn, groupIds);
+    },
+  },
   selected_boards: {
     matches: (input) =>
       Boolean(input.record?.boardId && input.selectedBoardIds?.includes(input.record.boardId)),

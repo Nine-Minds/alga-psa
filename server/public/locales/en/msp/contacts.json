@@ -1024,7 +1024,7 @@
       "scopeContact": "Only their own tickets",
       "scopeClientDescription": "Members see every ticket for this client on the selected boards.",
       "scopeContactDescription": "Members see tickets they are the contact on, tickets of people who report to them, and tickets they watch. Client admins always see everything on the selected boards, including tickets with no contact.",
-      "assignmentHelp": "Assign a group to limit boards and what this person sees of tickets, devices and projects, or keep full client access.",
+      "assignmentHelp": "Assign a group to limit boards and what this person sees of tickets, devices, projects and service requests, or keep full client access.",
       "assetScopeLabel": "Device visibility",
       "assetScopeClient": "All of this client’s devices",
       "assetScopeContact": "Only their own devices",
@@ -1035,7 +1035,7 @@
       "projectScopeContact": "Only their own projects",
       "projectScopeClientDescription": "Members see every project for this client.",
       "projectScopeContactDescription": "Members see only projects whose contact is them or someone who reports to them. Projects with no contact are hidden. Client admins always see everything.",
-      "scopeSummary": "Tickets: {{tickets}} · Devices: {{devices}} · Projects: {{projects}}",
+      "scopeSummary": "Tickets: {{tickets}} · Devices: {{devices}} · Projects: {{projects}} · Service requests: {{serviceRequests}}",
       "scopeSummaryAll": "All",
       "scopeSummaryOwn": "Own",
       "managerScopeNote_one": "Their view also includes records of {{count}} person who reports to them.",
@@ -1064,7 +1064,15 @@
       "saveFailed": "Failed to save visibility group",
       "loadFailed": "Failed to load visibility group for editing",
       "empty": "No visibility groups yet",
-      "fullAccess": "Full access"
+      "fullAccess": "Full access",
+      "serviceRequestScopeLabel": "Service request visibility",
+      "serviceRequestScopeClient": "All of this client’s service requests",
+      "serviceRequestScopeContact": "Only their own and their reports’ service requests",
+      "serviceRequestScopeGroup": "Their visibility group’s service requests",
+      "serviceRequestScopeClientDescription": "Members see every service request submitted for this client. Client admins always see everything.",
+      "serviceRequestScopeContactDescription": "Members see service requests submitted by them or by people who report to them. Client admins always see everything.",
+      "serviceRequestScopeGroupDescription": "Members see service requests from contacts in the same visibility group, plus people who report to them. Client admins always see everything.",
+      "scopeSummaryGroup": "Group"
     }
   },
   "messages": {

@@ -12,7 +12,17 @@ import {
   applyTicketVisibilityFilter,
 } from '@alga-psa/tickets/lib';
 import { getClientContactVisibilityContext } from '@alga-psa/tickets/lib/clientPortalVisibility.server';
-import { applyAssetVisibilityFilter, applyProjectVisibilityFilter } from '@alga-psa/authorization/portal/visibility';
+import {
+  applyAssetVisibilityFilter,
+  applyProjectVisibilityFilter,
+} from '@alga-psa/authorization/portal/visibility';
+import {
+  createServiceRequestReadScope,
+  narrowServiceRequestQueryToReadable,
+  projectReadableServiceRequestRows,
+  serviceRequestHasRowPolicies,
+  type ServiceRequestAuthorizationRow,
+} from '@alga-psa/authorization/serviceRequestReadAuthorization';
 import { listDeployableStatusSlugs } from '@alga-psa/assets/lib/assetStatusRegistry';
 import { clientPortalActionErrorFrom, type ClientPortalActionError } from './clientPortalActionErrors';
 import { hasClientProjectReadPermission } from './clientProjectPermissions';
@@ -26,7 +36,7 @@ export interface DashboardMetrics {
   pendingInvoices: number;
   activeAssets: number;
   /**
-   * Total service request submissions for this client. The execution_status
+   * Total readable service request submissions for this client. The execution_status
    * column flips from 'pending' → 'succeeded' almost immediately on the default
    * provider, so a "pending only" count would almost always read 0; total is
    * the more useful at-a-glance number.
@@ -98,10 +108,10 @@ type RecentProjectActivityRow = {
   timestamp: string | Date;
 };
 
-type RecentServiceRequestActivityRow = {
-  name: string;
-  status: string;
-  timestamp: string | Date;
+type RecentServiceRequestActivityRow = ServiceRequestAuthorizationRow & {
+  request_name?: string | null;
+  execution_status?: string | null;
+  created_at?: string | Date;
 };
 
 type RecentAppointmentActivityRow = {
@@ -213,6 +223,7 @@ export const getDashboardMetrics = withAuth(async (
 
       const clientId = contact.client_id;
       const visibility = await getClientContactVisibilityContext(trx, tenant, userContactId);
+      const readScope = await createServiceRequestReadScope(trx, tenant, user, { contactVisibility: visibility });
       // The portal billing surfaces use this same check (client-billing-metrics,
       // client-billing-segments), so the invoice tile follows it.
       const canReadBilling = await hasClientBillingReadPermission(trx, user, tenant);
@@ -283,12 +294,15 @@ export const getDashboardMetrics = withAuth(async (
             .count('* as count') as unknown as Promise<Array<{ count: string }>>;
         })(),
 
-        // Total service request submissions for this client (any status).
-        scopedDb.table('service_request_submissions')
-          .where({
-            'client_id': clientId,
-          })
-          .count('* as count') as unknown as Promise<Array<{ count: string }>>,
+        // Total visible service request submissions for this client (any status).
+        (async () => {
+          const query = scopedDb.table('service_request_submissions')
+            .where({
+              'client_id': clientId,
+            });
+          await narrowServiceRequestQueryToReadable(trx, readScope, query, 'service_request_submissions');
+          return query.count('* as count') as unknown as Promise<Array<{ count: string }>>;
+        })(),
       ]);
 
       return {
@@ -349,6 +363,7 @@ export const getRecentActivity = withAuth(async (
 
       const clientId = contact.client_id;
       const visibility = await getClientContactVisibilityContext(trx, tenant, userContactId);
+      const readScope = await createServiceRequestReadScope(trx, tenant, user, { contactVisibility: visibility });
       // The portal billing surfaces use this same check (client-billing-metrics,
       // client-billing-segments), so invoice and quote activity follows it.
       const canReadBilling = await hasClientBillingReadPermission(trx, user, tenant);
@@ -467,13 +482,20 @@ export const getRecentActivity = withAuth(async (
             .limit(3)
         : [];
 
-      // Recent service request submissions.
-      const serviceRequests = await scopedDb.table('service_request_submissions')
-        .where({ client_id: clientId })
+      // Recent visible service request submissions.
+      const serviceRequestQuery = scopedDb.table('service_request_submissions')
+        .where({ client_id: clientId });
+      await narrowServiceRequestQueryToReadable(trx, readScope, serviceRequestQuery, 'service_request_submissions');
+      const serviceRequests: RecentServiceRequestActivityRow[] = await serviceRequestQuery
         .select([
-          'request_name as name',
-          'execution_status as status',
-          'created_at as timestamp',
+          'submission_id',
+          'client_id',
+          'contact_id',
+          'submitted_by_user_id',
+          'requester_user_id',
+          'request_name',
+          'execution_status',
+          'created_at',
         ])
         .orderBy('created_at', 'desc')
         .limit(3);
@@ -498,7 +520,9 @@ export const getRecentActivity = withAuth(async (
         assetActivities: assetActivities as RecentAssetActivityRow[],
         quotes: quotes as RecentQuoteActivityRow[],
         projects: projects as RecentProjectActivityRow[],
-        serviceRequests: serviceRequests as RecentServiceRequestActivityRow[],
+        serviceRequests: serviceRequestHasRowPolicies(readScope)
+          ? await projectReadableServiceRequestRows(trx, readScope, serviceRequests)
+          : serviceRequests,
         appointments: appointments as RecentAppointmentActivityRow[],
       };
     });
@@ -550,16 +574,16 @@ export const getRecentActivity = withAuth(async (
         timestamp: p.timestamp instanceof Date ? p.timestamp.toISOString() : p.timestamp,
         description: p.description ?? '',
       })),
-      ...result.serviceRequests.map((s): RecentActivity => ({
+      ...result.serviceRequests.flatMap((s): RecentActivity[] => s.created_at ? [{
         type: 'service_request',
-        name: s.name,
-        title: `Service request: ${s.name}`,
-        status: s.status,
-        timestamp: s.timestamp instanceof Date ? s.timestamp.toISOString() : s.timestamp,
+        name: s.request_name ?? '',
+        title: s.request_name ? `Service request: ${s.request_name}` : 'Service request',
+        status: s.execution_status ?? undefined,
+        timestamp: s.created_at instanceof Date ? s.created_at.toISOString() : s.created_at,
         // Raw execution error text is internal; the dashboard shows a translated
         // generic description instead (see ClientDashboard).
         description: '',
-      })),
+      }] : []),
       ...result.appointments.map((a): RecentActivity => ({
         type: 'appointment',
         name: a.name || '',
@@ -575,7 +599,8 @@ export const getRecentActivity = withAuth(async (
         description: a.status === 'declined' ? (a.declined_reason || '') : '',
       })),
     ]
-      .filter((entry) => entry.name) // drop rows with no display name
+      // A service request can remain readable with its name redacted.
+      .filter((entry) => entry.name || entry.type === 'service_request')
       .sort((a, b) =>
         new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()
       )

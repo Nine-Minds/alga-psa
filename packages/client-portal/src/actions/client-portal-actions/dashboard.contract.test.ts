@@ -22,6 +22,11 @@ describe('dashboard action contract', () => {
     expect(source).not.toMatch(/'execution_status':\s*['"]pending['"]/);
   });
 
+  it('keeps service request fields in their canonical form through projection', () => {
+    expect(source).toContain('projectReadableServiceRequestRows(trx, readScope, serviceRequests)');
+    expect(source).not.toMatch(/request_name as name|execution_status as status/i);
+  });
+
   it('extracts plain text from BlockNote JSON for ticket activity descriptions', () => {
     expect(source).toContain('extractPlainTextFromBlockNote');
     expect(source).toContain('summarizeForActivity');

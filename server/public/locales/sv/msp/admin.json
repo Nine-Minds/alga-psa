@@ -377,7 +377,8 @@
       "clientPortfolio": "poster för säkerhetsobjektets kundportfölj",
       "selectedClients": "poster för valda kunder",
       "sameTeam": "poster som ägs av samma team",
-      "selectedBoards": "poster på valda tavlor"
+      "selectedBoards": "poster på valda tavlor",
+      "sameVisibilityGroup": "records from the same visibility group"
     },
     "constraintSummaries": {
       "notSelfApprover": "blockerar självgodkännande",
@@ -656,7 +657,8 @@
       "client": "Kunder",
       "contact": "Kontakter",
       "interaction": "Interaktioner",
-      "schedule_entry": "Schemaposter"
+      "schedule_entry": "Schemaposter",
+      "service_request_submission": "Service requests"
     },
     "actions": {
       "read": "Läs",

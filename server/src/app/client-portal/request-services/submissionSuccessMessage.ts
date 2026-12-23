@@ -2,7 +2,7 @@ import { withAuth, type AuthContext } from '@alga-psa/auth';
 import { createTenantKnex, withTransaction } from '@alga-psa/db';
 import type { IUserWithRoles } from '@alga-psa/types';
 import { isClientUserType } from '@alga-psa/types';
-import { getAuthenticatedClientId } from '@alga-psa/client-portal/lib/clientAuth';
+import { createServiceRequestReadScope } from '@alga-psa/authorization/serviceRequestReadAuthorization';
 import { getClientServiceRequestSubmissionSuccessMessage } from '../../../lib/service-requests';
 
 /**
@@ -25,7 +25,7 @@ export const getMyServiceRequestSubmissionSuccessMessage = withAuth(async (
 
   const { knex } = await createTenantKnex();
   return withTransaction(knex, async (trx) => {
-    const clientId = await getAuthenticatedClientId(trx, currentUser.user_id, tenant);
-    return getClientServiceRequestSubmissionSuccessMessage(trx, tenant, clientId, submissionId);
+    const readScope = await createServiceRequestReadScope(trx, tenant, currentUser);
+    return getClientServiceRequestSubmissionSuccessMessage(trx, tenant, readScope, submissionId);
   });
 });

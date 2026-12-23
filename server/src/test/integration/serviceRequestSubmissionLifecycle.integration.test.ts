@@ -20,6 +20,28 @@ import {
   serviceRequestSubmissionBelongsToDefinition,
 } from '../../lib/service-requests/submissionHistory';
 
+function clientReadScope(tenant: string, clientId: string): any {
+  return {
+    tenant,
+    subject: null,
+    rules: [],
+    requestCache: null,
+    contactVisibility: {
+      ticketScope: 'client',
+      effectiveTicketScope: 'client',
+      isClientAdmin: false,
+      contactId: 'test-contact',
+      clientId,
+      visibilityGroupId: null,
+      visibleBoardIds: null,
+      grantedTicketProfileIds: [],
+      defaultBillingProfileId: null,
+      serviceRequestScope: 'client',
+      effectiveServiceRequestScope: 'client',
+    },
+  };
+}
+
 /**
  * Cancel and delete for a stored submission. Cancel keeps the row and tells the requester;
  * delete removes it and every child row Citus will not cascade for us, and only then can the
@@ -238,11 +260,11 @@ describe('service request submission lifecycle (cancel + delete)', () => {
 
     await cancelServiceRequestSubmission({ knex: db, tenant, submissionId, cancelledBy: actorUserId });
 
-    const portalRows = await listClientServiceRequestSubmissions(db, tenant, clientId);
+    const portalRows = await listClientServiceRequestSubmissions(db, tenant, clientReadScope(tenant, clientId));
     expect(portalRows).toHaveLength(1);
     expect(portalRows[0]).toMatchObject({ submission_id: submissionId, execution_status: 'cancelled' });
 
-    const detail = await getClientServiceRequestSubmissionDetail(db, tenant, clientId, submissionId);
+    const detail = await getClientServiceRequestSubmissionDetail(db, tenant, clientReadScope(tenant, clientId), submissionId);
     expect(detail?.execution_status).toBe('cancelled');
     expect(detail?.audit_events.map((event) => event.operation)).toContain(
       'service_request_submission_cancelled'
@@ -388,7 +410,7 @@ describe('service request submission lifecycle (cancel + delete)', () => {
     expect(auditOps).toContain('service_request_submission_deleted');
 
     // The requester stops seeing it, and the submission beside it is untouched.
-    const portalRows = await listClientServiceRequestSubmissions(db, tenant, clientId);
+    const portalRows = await listClientServiceRequestSubmissions(db, tenant, clientReadScope(tenant, clientId));
     expect(portalRows.map((row) => row.submission_id)).toEqual([keptSubmissionId]);
     expect(await deleteServiceRequestSubmission({ knex: db, tenant, submissionId })).toBe(false);
 

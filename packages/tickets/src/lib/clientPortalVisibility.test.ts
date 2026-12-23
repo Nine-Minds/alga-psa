@@ -36,7 +36,7 @@ function capturedGroupedPredicate(query: any) {
 
 function buildTrx(params: {
   contact?: { contact_name_id: string; client_id: string | null; portal_visibility_group_id: string | null; is_client_admin?: boolean };
-  group?: { group_id: string; client_id: string; ticket_scope?: string; asset_scope?: string; project_scope?: string };
+  group?: { group_id: string; client_id: string; ticket_scope?: string; asset_scope?: string; project_scope?: string; service_request_scope?: string };
   boardIds?: string[];
   boards?: Array<{ board_id: string; client_portal_visible: boolean }>;
   profiles?: Array<{ billing_profile_id: string; is_default: boolean }>;
@@ -47,6 +47,8 @@ function buildTrx(params: {
   workspaceTickets?: string[];
   /** Assets the shared-workspace resolver finds for the contact subtree. */
   workspaceAssets?: string[];
+  /** Contacts that share the viewing contact's portal_visibility_group_id. */
+  groupMembers?: string[];
 }) {
   return ((table: string) => {
     if (table === 'boards') {
@@ -72,14 +74,17 @@ function buildTrx(params: {
     }
 
     if (table === 'contacts') {
-      return {
-        where: vi.fn().mockReturnValue({
-          first: vi.fn().mockResolvedValue(params.contact),
-          whereNotNull: vi.fn().mockReturnValue({
-            select: vi.fn().mockResolvedValue(params.reports ?? []),
-          }),
+      const builder: any = {
+        first: vi.fn().mockResolvedValue(params.contact),
+        whereNotNull: vi.fn().mockReturnValue({
+          select: vi.fn().mockResolvedValue(params.reports ?? []),
         }),
+        select: vi.fn().mockResolvedValue(
+          (params.groupMembers ?? []).map((id) => ({ contact_name_id: id }))
+        ),
       };
+      builder.where = vi.fn().mockReturnValue(builder);
+      return builder;
     }
 
     if (table === 'client_portal_visibility_groups') {
@@ -143,11 +148,14 @@ describe('client portal visibility resolver', () => {
       effectiveAssetScope: 'client',
       projectScope: 'client',
       effectiveProjectScope: 'client',
+      serviceRequestScope: 'contact',
+      effectiveServiceRequestScope: 'contact',
       isClientAdmin: false,
       contactId: 'contact-1',
       clientId: 'client-1',
       visibilityGroupId: null,
       visibleBoardIds: null,
+      visibleContactIds: ['contact-1'],
       grantedTicketProfileIds: [],
       defaultBillingProfileId: null,
     });
@@ -176,6 +184,8 @@ describe('client portal visibility resolver', () => {
       effectiveAssetScope: 'client',
       projectScope: 'client',
       effectiveProjectScope: 'client',
+      serviceRequestScope: 'client',
+      effectiveServiceRequestScope: 'client',
       isClientAdmin: false,
       contactId: 'contact-1',
       clientId: 'client-1',
@@ -227,6 +237,8 @@ describe('client portal visibility resolver', () => {
       effectiveAssetScope: 'client',
       projectScope: 'client',
       effectiveProjectScope: 'client',
+      serviceRequestScope: 'client',
+      effectiveServiceRequestScope: 'client',
       isClientAdmin: false,
       contactId: 'contact-1',
       clientId: 'client-1',
@@ -351,11 +363,21 @@ describe('contact scope', () => {
     expect(result.visibleContactIds).toEqual(['contact-1', 'contact-2', 'contact-3']);
   });
 
-  it('a contact with no group, a client-scoped group, or the admin override gets no hierarchy or watcher grant', async () => {
+  it('a contact with no group, a client-scoped group, or the admin override gets no ticket hierarchy or watcher grant', async () => {
     const contact = { contact_name_id: 'contact-1', client_id: 'client-1', portal_visibility_group_id: 'g' };
     const reports = [{ contact_name_id: 'contact-2', manager_contact_id: 'contact-1' }];
+    const ungrouped = await getClientContactVisibilityContext(
+      buildTrx({ contact: { ...contact, portal_visibility_group_id: null }, reports }),
+      'tenant-1',
+      'contact-1'
+    );
+    // The locked service-request fallback is contact scope, so the ungrouped
+    // non-admin resolves the reporting tree for service requests only.
+    expect(ungrouped.effectiveServiceRequestScope).toBe('contact');
+    expect(ungrouped.visibleContactIds).toEqual(['contact-1', 'contact-2']);
+    expect(ungrouped.watchGrant).toBeUndefined();
+
     const results = await Promise.all([
-      getClientContactVisibilityContext(buildTrx({ contact: { ...contact, portal_visibility_group_id: null }, reports }), 'tenant-1', 'contact-1'),
       getClientContactVisibilityContext(buildTrx({ contact, group: { group_id: 'g', client_id: 'client-1', ticket_scope: 'client' }, boardIds: ['b'], reports }), 'tenant-1', 'contact-1'),
       getClientContactVisibilityContext(buildTrx({ contact: { ...contact, is_client_admin: true }, group: { group_id: 'g', client_id: 'client-1', ticket_scope: 'contact' }, boardIds: ['b'], reports }), 'tenant-1', 'contact-1'),
     ]);
@@ -485,6 +507,67 @@ describe('contact scope', () => {
     const contact = { contact_name_id: 'contact-1', client_id: 'client-1', portal_visibility_group_id: 'g' };
     await expect(getClientContactVisibilityContext(buildTrx({ contact }), 'tenant-1', 'contact-1')).rejects.toThrow('missing or inaccessible');
     await expect(getClientContactVisibilityContext(buildTrx({ contact, group: { group_id: 'g', client_id: 'client-1', ticket_scope: 'bad' as any } }), 'tenant-1', 'contact-1')).rejects.toThrow('invalid ticket scope');
+  });
+});
+
+describe('service request scope resolution', () => {
+  it('resolves group scope with same-group contacts plus the reporting tree', async () => {
+    const result = await getClientContactVisibilityContext(buildTrx({
+      contact: { contact_name_id: 'contact-1', client_id: 'client-1', portal_visibility_group_id: 'g' },
+      group: { group_id: 'g', client_id: 'client-1', ticket_scope: 'client', service_request_scope: 'group' },
+      boardIds: ['b'],
+      reports: [{ contact_name_id: 'contact-2', manager_contact_id: 'contact-1' }],
+      groupMembers: ['contact-1', 'contact-4'],
+    }), 'tenant-1', 'contact-1');
+
+    expect(result).toMatchObject({
+      serviceRequestScope: 'group',
+      effectiveServiceRequestScope: 'group',
+      visibleContactIds: ['contact-1', 'contact-2'],
+      groupContactIds: ['contact-1', 'contact-2', 'contact-4'],
+    });
+  });
+
+  it('client admins force service request scope to client and skip group contact resolution', async () => {
+    const result = await getClientContactVisibilityContext(buildTrx({
+      contact: { contact_name_id: 'contact-1', client_id: 'client-1', portal_visibility_group_id: 'g', is_client_admin: true },
+      group: { group_id: 'g', client_id: 'client-1', ticket_scope: 'contact', service_request_scope: 'group' },
+      boardIds: ['b'],
+    }), 'tenant-1', 'contact-1');
+    expect(result).toMatchObject({
+      serviceRequestScope: 'group',
+      effectiveServiceRequestScope: 'client',
+    });
+    expect(result.groupContactIds).toBeUndefined();
+  });
+
+  it('ungrouped non-admins default to contact scope; admins resolve to client', async () => {
+    const nonAdmin = await getClientContactVisibilityContext(buildTrx({
+      contact: { contact_name_id: 'contact-1', client_id: 'client-1', portal_visibility_group_id: null },
+      reports: [{ contact_name_id: 'contact-2', manager_contact_id: 'contact-1' }],
+    }), 'tenant-1', 'contact-1');
+    expect(nonAdmin).toMatchObject({
+      serviceRequestScope: 'contact',
+      effectiveServiceRequestScope: 'contact',
+      visibleContactIds: ['contact-1', 'contact-2'],
+    });
+
+    const admin = await getClientContactVisibilityContext(buildTrx({
+      contact: { contact_name_id: 'contact-1', client_id: 'client-1', portal_visibility_group_id: null, is_client_admin: true },
+    }), 'tenant-1', 'contact-1');
+    expect(admin).toMatchObject({
+      serviceRequestScope: 'contact',
+      effectiveServiceRequestScope: 'client',
+    });
+    expect(admin.visibleContactIds).toBeUndefined();
+  });
+
+  it('rejects an invalid stored service request scope', async () => {
+    await expect(getClientContactVisibilityContext(buildTrx({
+      contact: { contact_name_id: 'contact-1', client_id: 'client-1', portal_visibility_group_id: 'g' },
+      group: { group_id: 'g', client_id: 'client-1', ticket_scope: 'client', service_request_scope: 'everything' },
+      boardIds: ['b'],
+    }), 'tenant-1', 'contact-1')).rejects.toThrow('invalid service request scope');
   });
 });
 

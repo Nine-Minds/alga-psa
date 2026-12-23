@@ -88,6 +88,7 @@ const TEMPLATE_SUMMARY_KEYS: Record<string, string> = {
   selected_clients: 'policyManagement.templateSummaries.selectedClients',
   same_team: 'policyManagement.templateSummaries.sameTeam',
   selected_boards: 'policyManagement.templateSummaries.selectedBoards',
+  same_visibility_group: 'policyManagement.templateSummaries.sameVisibilityGroup',
 };
 
 const CONSTRAINT_SUMMARY_KEYS: Record<string, string> = {

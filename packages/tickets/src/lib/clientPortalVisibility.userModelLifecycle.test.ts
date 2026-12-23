@@ -331,6 +331,8 @@ describe('portal user creation preserves client portal visibility assignments', 
       effectiveAssetScope: 'client',
       projectScope: 'client',
       effectiveProjectScope: 'client',
+      serviceRequestScope: ticketScope,
+      effectiveServiceRequestScope: effectiveTicketScope,
       // Contact scope adds the (empty) hierarchy, the watcher grant and the
       // (empty) shared-workspace ticket list; admins and client-scoped users
       // get none of them.
