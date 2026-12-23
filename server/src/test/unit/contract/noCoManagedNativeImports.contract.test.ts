@@ -17,7 +17,8 @@ function grep(pattern: string, paths: string[]): string[] {
 // registration data, not coupling; a manifest registration line may also carry its `client_id` ownership
 // (required by tenantLifecycleLists), or the parent chain through which its rows reach a client: the seat
 // arrangement tables reach theirs through `co_managed_seat_arrangements` (S39). Either is a declaration
-// inside the registration itself. Any other mention (imports, product probes, logic) still fails.
+// inside the registration itself. `entra_legacy_co_managed_seat_reviews` (shipped in S12) is explicitly
+// allowlisted as bare registration data only; all other mentions (imports, product probes, logic) still fail.
 const OWNERSHIP_HOP = String.raw`\{ column: '[a-z_]+', table: '[a-z_]+'(, enforced: false)? \}`;
 const OWNERSHIP_CHAIN = String.raw`\[${OWNERSHIP_HOP}(, ${OWNERSHIP_HOP})*\]`;
 const OWNERSHIP = [
@@ -26,7 +27,7 @@ const OWNERSHIP = [
   String.raw`\{ by: 'alternatives', parents: \[${OWNERSHIP_CHAIN}(, ${OWNERSHIP_CHAIN})+\] \}`,
 ].join('|');
 const TABLE_REGISTRATION = new RegExp(
-  String.raw`^[^:]+:\d+:\s*(\{ table: )?'co_manage(d|ment)_[a-z_]+'(, deletion: 'ordered'(, clientKeyed: (${OWNERSHIP}))? \},?|,)\s*$`);
+  String.raw`^[^:]+:\d+:\s*(\{ table: )?'(co_manage(d|ment)_[a-z_]+|entra_legacy_co_managed_seat_reviews)'(, deletion: 'ordered'(, clientKeyed: (${OWNERSHIP}))? \},?|,)\s*$`);
 const isTableRegistration = (line: string) => TABLE_REGISTRATION.test(line);
 
 // The Temporal worker's provisioning slice is co-managed by definition: it runs the sponsor's
