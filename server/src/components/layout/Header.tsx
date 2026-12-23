@@ -288,19 +288,21 @@ const TenantIdCopyBlock: React.FC<{ tenant: string }> = ({ tenant }) => {
         >
           {tenant}
         </span>
-        <button
-          type="button"
+        {/* A menu item so arrow keys reach it; preventDefault keeps the menu open for the Copied feedback. */}
+        <DropdownMenuItem
           id="user-tenant-id-copy-button"
           aria-label={t('header.tenantId.copyAriaLabel', { defaultValue: 'Copy tenant ID' })}
-          onClick={handleCopy}
-          onKeyDown={(e) => e.stopPropagation()}
-          className="inline-flex shrink-0 items-center gap-1 rounded border border-[rgb(var(--color-border-200))] px-1.5 py-0.5 text-xs text-[rgb(var(--color-text-600))] hover:bg-[rgb(var(--color-border-100))] focus:outline-none focus-visible:ring-2 focus-visible:ring-[rgb(var(--color-primary-500))]"
+          onSelect={(event) => {
+            event.preventDefault();
+            void handleCopy();
+          }}
+          className="shrink-0 gap-1 rounded border border-[rgb(var(--color-border-200))] px-1.5 py-0.5 text-xs text-[rgb(var(--color-text-600))] hover:bg-[rgb(var(--color-border-100))] focus:bg-[rgb(var(--color-border-100))] focus:ring-2 focus:ring-[rgb(var(--color-primary-500))]"
         >
           {copied ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
           <span aria-live="polite">
             {copied ? t('header.tenantId.copied', { defaultValue: 'Copied' }) : ''}
           </span>
-        </button>
+        </DropdownMenuItem>
       </div>
     </div>
   );

@@ -59,10 +59,10 @@ vi.mock('@alga-psa/ui/components/DropdownMenu', () => ({
     ...props
   }: {
     children: React.ReactNode;
-    onSelect?: () => void;
+    onSelect?: (event: Event) => void;
     asChild?: boolean;
   }) => (asChild ? <>{children}</> : (
-    <button type="button" onClick={onSelect} {...props}>
+    <button type="button" onClick={(event) => onSelect?.(event.nativeEvent)} {...props}>
       {children}
     </button>
   )),
