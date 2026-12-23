@@ -77,9 +77,10 @@ function makeBuilder(table: string) {
       return builder;
     },
     whereRaw(expression: string, [intent]: [string?] = []) {
-      if (table === 'payment_webhook_events' && rows(table).every((row) => row.event_type !== 'checkout.session.expired')) {
-        // These settlement fixtures have no expiration receipts. PostgreSQL
-        // integration tests exercise the receipt JSON predicates.
+      if (table === 'payment_webhook_events' && rows(table).every((row) => !row.event_data?.data?.object)) {
+        // Synthetic events here have no provider payload. Exercise receipt
+        // matching against the actual JSONB in the migrated PostgreSQL suite.
+        if (expression === 'event_data @> ?::jsonb') predicates.push(() => false);
         return builder;
       }
       if (expression !== "(metadata->>'payment_intent' IS NULL OR metadata->>'payment_intent' = ?)") {

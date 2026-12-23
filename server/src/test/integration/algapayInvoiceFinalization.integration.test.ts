@@ -139,6 +139,12 @@ vi.mock('@alga-psa/auth/rbac', () => ({
   hasPermission: vi.fn(async () => true),
 }));
 
+const sendInvoiceEmail = vi.hoisted(() => vi.fn(() => { throw new Error('Unexpected amount-bearing email'); }));
+vi.mock('@alga-psa/email', async (importOriginal) => ({
+  ...await importOriginal<typeof import('@alga-psa/email')>(),
+  TenantEmailService: { getInstance: () => ({ sendEmail: sendInvoiceEmail }) },
+}));
+
 import {
   AlgaPayConnectionService,
   AlgaPaySyncEngine,
@@ -161,6 +167,7 @@ import { resolveInvoiceCollectionOwner } from '@alga-psa/billing/services/invoic
 import { finalizeInvoiceWithKnex } from '@alga-psa/billing/actions/invoiceModification';
 import { withdrawAlgaPayInvoiceDelegationAction } from '@alga-psa/billing/actions/algapayDelegationActions';
 import { getInvoiceEmailLinkContext } from '@alga-psa/billing/actions/invoiceEmailLinkContext';
+import { sendInvoiceEmailAction } from '@alga-psa/billing/actions/invoiceJobActions';
 import { resolveInitialInvoiceEmailBalance } from '@alga-psa/billing/services/algapay/invoiceDeliveryService';
 import { issuePaymentLinkToken } from '@alga-psa/billing/lib/payments/paymentLinkToken';
 import { resolvePayLink } from '@alga-psa/billing/actions/payLinkResolver';
@@ -1929,6 +1936,127 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
             ? 'Checkout payment outcome is still uncertain'
             : expect.stringMatching(/^select .*unavailable_expiration_link_lookup/),
         });
+      });
+
+      it.each([
+        { status: 'creating', paid: 0, collectible: 45_000, duringRead: false },
+        { status: 'checkout_creating', paid: 15_000, collectible: 30_000, duringRead: true },
+        { status: 'creating', paid: 50_000, collectible: 0, duringRead: false },
+        { status: 'checkout_creating', paid: 0, collectible: 45_000, duringRead: false, signedOmission: true },
+      ])('T022 recovers a $status claim after a failed signed intent write ($collectible cents, signed omission $signedOmission)', async ({
+        status, paid, collectible, duringRead, signedOmission,
+      }) => {
+        const tenant = await createTenant(db, 'T022 protected Stripe creation receipt');
+        authContext.tenant = tenant;
+        sendInvoiceEmail.mockClear();
+        const { remoteConnectionId } = await connectTenant(tenant);
+        const { invoiceId, creditId, clientId, profileId } = await seedCreditInvoice(tenant, { profile: true });
+        await db.transaction((trx) => finalizeInvoiceWithKnex(invoiceId, trx, tenant, null));
+        const { autopay, paymentMethodId } = await seedDirectEnrollment(tenant, clientId, profileId!);
+        const { externalLinkId, link } = await seedCheckout(tenant, invoiceId, status);
+        const { link_id: linkId } = await link();
+        const request = { expires_at: 1, metadata: { tenant_id: tenant, invoice_id: invoiceId, psa_checkout_reservation: linkId } };
+        const row = () => db('invoice_payment_links').where({ tenant, link_id: linkId });
+        await row().update({
+          external_link_id: `creating:${linkId}`, amount: 50_000, expires_at: new Date(0),
+          metadata: { request },
+        });
+        const intent = 'pi_t022_creation_receipt';
+        const { deliver, events } = await expirationDelivery(tenant, invoiceId, externalLinkId, intent, {
+          linkId, amount: 50_000,
+        });
+        const failWrite = async () => {
+          await db.raw(`
+            CREATE FUNCTION fail_t022_creation_intent() RETURNS trigger LANGUAGE plpgsql AS $$
+            BEGIN RAISE EXCEPTION 'T022 interrupted creation intent write'; END; $$;
+            CREATE TRIGGER fail_t022_creation_intent AFTER UPDATE OF metadata ON invoice_payment_links
+            FOR EACH ROW WHEN (NEW.metadata->>'payment_intent' = 'pi_t022_creation_receipt')
+            EXECUTE FUNCTION fail_t022_creation_intent();
+          `);
+          try {
+            expect((await deliver()).status).toBe(503);
+            expect(await events()).toMatchObject([{
+              processed: false, processing_status: 'failed',
+              processing_error: expect.stringContaining('T022 interrupted creation intent write'),
+              event_data: { data: { object: { id: externalLinkId, payment_intent: intent } } },
+            }]);
+            expect(await row().first()).toMatchObject({ status, metadata: { request } });
+          } finally {
+            await db.raw('DROP FUNCTION fail_t022_creation_intent() CASCADE');
+          }
+        };
+        const omitted = {
+          id: externalLinkId, status: 'expired', payment_status: 'unpaid', payment_intent: null,
+          amount_total: 50_000, currency: 'usd', metadata: request.metadata,
+        };
+        directPayment.reserveLink.mockResolvedValue(omitted);
+        const cancellation = expiredCheckoutEvidence(tenant, invoiceId, externalLinkId, intent);
+        const omission = {
+          ...cancellation, paymentId: externalLinkId,
+          checkout: { ...cancellation.checkout!, intentStatus: undefined },
+        };
+        directPayment.linkStatus.mockResolvedValue(omission);
+        if (duringRead) {
+          directPayment.reserveLink.mockImplementationOnce(async () => {
+            await failWrite();
+            featureFlags.setOverride(ALGAPAY_FEATURE_FLAG, false);
+            return omitted;
+          });
+        } else {
+          await failWrite();
+          featureFlags.setOverride(ALGAPAY_FEATURE_FLAG, false);
+        }
+        const sync = async () => {
+          host.clock.advance(60_001);
+          await makeEngine().runTenantSync(tenant);
+        };
+        if (signedOmission) {
+          const unpaid = await expirationDelivery(tenant, invoiceId, externalLinkId, null, { linkId, amount: 50_000 });
+          expect((await unpaid.deliver()).status).toBe(503);
+        }
+        await sync();
+        if (signedOmission) expect(directPayment.reserveLink).not.toHaveBeenCalled();
+        else expect(directPayment.reserveLink).toHaveBeenCalledExactlyOnceWith(request, linkId, true);
+        const attemptId = randomUUID();
+        await db('invoice_autopay_attempts').insert({
+          tenant, invoice_id: invoiceId, attempt_id: attemptId, billing_profile_id: profileId,
+          payment_method_id: paymentMethodId, attempt_number: 1, status: 'scheduled',
+          scheduled_for: new Date(), amount: 50_000, currency: 'USD', provider_type: 'stripe', idempotency_key: attemptId,
+        });
+        const { PaymentService } = await import('../../../../ee/server/src/lib/payments/PaymentService');
+        const service = await PaymentService.create(tenant);
+        const expectHeld = async () => {
+          await expectNoCollectionEffects(tenant, invoiceId, remoteConnectionId);
+          expect(await service.getOrCreatePaymentLink(invoiceId)).toBeNull();
+          await expect(autopay.executeAttempt(attemptId)).rejects.toThrow(/credit resolution/);
+          expect(await runWithTenant(tenant, () => sendInvoiceEmailAction([invoiceId])))
+            .toMatchObject({ results: [{ success: false, reason: 'algapay-credit-resolution-pending' }] });
+          expect(sendInvoiceEmail).not.toHaveBeenCalled();
+          expect(directPayment.createLink).not.toHaveBeenCalled();
+          expect(directPayment.charge).not.toHaveBeenCalled();
+        };
+        await expectHeld();
+        directPayment.linkStatus.mockResolvedValue({ ...cancellation, paymentId: 'pi_unrelated' });
+        await sync();
+        await expectHeld();
+        await autopay.disenroll(profileId!, 'test_revoked', null);
+        await autopay.cancelAttemptById(attemptId);
+
+        if (paid) {
+          await postCheckout(tenant, invoiceId, externalLinkId, intent, paid);
+          directPayment.linkStatus.mockResolvedValue(omission);
+        } else {
+          directPayment.linkStatus.mockResolvedValue(cancellation);
+        }
+        await sync();
+        await sync();
+        expect(await events()).toMatchObject([{ processed: false, processing_status: 'failed' }]);
+        expect(await readRequests(remoteConnectionId)).toEqual(collectible
+          ? [expect.objectContaining({ amount: collectible, amount_remaining: collectible })] : []);
+        const allocations = await db('credit_allocations').where({ tenant, invoice_id: invoiceId });
+        expect(allocations.map((entry) => Number(entry.amount))).toEqual(collectible ? [5_000] : []);
+        const credit = await db('credit_tracking').where({ tenant, credit_id: creditId }).first();
+        expect(Number(credit.remaining_amount)).toBe(collectible ? 0 : 5_000);
       });
 
       describe.each(['active', 'expire_pending'])('T022 %s Checkout receipt recovery', (status) => {
