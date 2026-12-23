@@ -366,7 +366,7 @@
         "title": "Configurar postos recorrentes",
         "explanation": "Os postos recorrentes faturam quantidade × tarifa unitária em cada período sem registos de consumo, pelo que pertencem a uma linha de contrato fixa precificada por postos/unidades recorrentes — não a esta linha de consumo.",
         "nextStep": "Vai a Linhas de contrato, adiciona (ou abre) uma linha fixa, adiciona este serviço e escolhe «Postos/unidades recorrentes»; depois confirma a quantidade e a tarifa unitária. A alteração passa a valer no próximo período de serviço não faturado; esta linha de consumo e o seu histórico mantêm-se até a removeres.",
-        "manualHandoff": "Acesse Linhas de contrato → Criar personalizada, escolha Taxa Fixa, adicione este serviço e selecione “Postos/unidades recorrentes”. Revise a quantidade, a taxa unitária e o cronograma de cobrança antes de salvar. Isso cria um compromisso recorrente separado; não converte nem encerra este serviço baseado em uso. Coordene o início dele com o fim do faturamento por uso e revise o uso pendente antes de habilitar os dois para o mesmo período."
+        "manualHandoff": "Acesse Linhas de contrato → Criar personalizada, escolha Taxa fixa, adicione este serviço e selecione “Postos/unidades recorrentes”. Revise a quantidade, a taxa unitária e o cronograma de cobrança antes de salvar. Isso cria um compromisso recorrente separado; não converte nem encerra este serviço baseado em uso. Coordene o início dele com o fim do faturamento por uso e revise o uso pendente antes de habilitar os dois para o mesmo período."
       },
       "periodCount": {
         "title": "Informar uma contagem do período",
@@ -1575,7 +1575,7 @@
       },
       "createContract": {
         "description": "Clique em “Novo contrato” para iniciar o assistente. Escolha um cliente e nomeie seu contrato.",
-        "requiredFields": "Obrigatório: Cliente, Nome do Contrato, Data de Início",
+        "requiredFields": "Obrigatório: Cliente, Nome do contrato, Data de início",
         "title": "Crie um contrato"
       },
       "reviewCreate": {
