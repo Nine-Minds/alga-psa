@@ -560,6 +560,7 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
   it.each([
     'deliver', 'bank pending', 'delivery failure', 'legacy unpaid', 'legacy partial payment', 'legacy full payment',
     'legacy live Checkout read', 'active live Checkout read',
+    'legacy live Checkout read with conflicting completion', 'active live Checkout read with conflicting completion',
     'active completed unpaid Checkout', 'active completed unpaid Checkout then paid',
     'legacy abandoned read', 'active abandoned read',
     'legacy abandoned read with pending completion', 'active abandoned read with pending completion',
@@ -573,6 +574,7 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
     const { connectionId, remoteConnectionId } = await connectTenant(tenant, { card: true });
     const legacy = scenario.startsWith('legacy');
     const liveRead = scenario.includes('live Checkout read');
+    const conflictingCompletion = scenario.endsWith('conflicting completion');
     const completedUnpaid = scenario.includes('completed unpaid Checkout');
     const abandonedRead = scenario.includes('abandoned read');
     const pendingCompletion = scenario.endsWith('pending completion');
@@ -801,6 +803,19 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
               await syncDue();
               expect(stripe.lookup).toHaveBeenCalledWith(sessionId);
               await amountlessHold();
+              if (conflictingCompletion) {
+                const otherIntent = 'pi_other_bank';
+                expect((await deliverCheckoutEvent(linkId, otherIntent)).status).toBe(200);
+                stripe.lookup.mockResolvedValue({
+                  ...processing, paymentId: otherIntent, status: 'cancelled',
+                  checkout: { ...processing.checkout!, intentStatus: 'canceled' },
+                });
+                await syncDue();
+                expect(await db('payment_webhook_events').where({
+                  tenant, invoice_id: invoiceId, event_type: 'psa.checkout.credit_recovery_read',
+                })).toMatchObject([{ processed: false, processing_status: 'processing' }]);
+                await amountlessHold();
+              }
             } finally {
               releaseBarrier();
               await workerA;
@@ -816,6 +831,11 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
             stripe.lookup.mockResolvedValue({
               ...omitted, paymentId: intentId, checkout: { ...omitted.checkout!, intentStatus: 'canceled' },
             });
+            if (conflictingCompletion) {
+              await syncDue();
+              await amountlessHold();
+              return;
+            }
           } else {
             const { StripePaymentProvider } = await import('../../../../ee/server/src/lib/payments/StripePaymentProvider');
             const adapter = new StripePaymentProvider(tenant);

@@ -604,11 +604,10 @@ export class PaymentService {
   }
 
   private async readScheduledStripeCheckout(link: IInvoicePaymentLink, obligation?: CreditRecoveryCheckout) {
-    if (link.metadata?.payment_intent) return { payment: await this.verifiedStripeCheckout(link) };
-
-    // Only a fresh read following a signed unpaid expiration can corroborate
-    // that an interrupted lookup of this same session never hid a payment.
-    const corroboratedReads = await this.checkoutReadsBeforeUnpaidVerification(link);
+    const corroboratedReads = await this.fenceAbandonedCheckoutReads(link, link.external_link_id);
+    if (link.metadata?.payment_intent) {
+      return { payment: await this.verifiedStripeCheckout(link), corroboratedReads };
+    }
 
     const externalEventId = `psa:checkout-read:${randomUUID()}`;
     const session = {
@@ -671,24 +670,29 @@ export class PaymentService {
     return { payment: observation.payment, corroboratedReads };
   }
 
-  private async checkoutReadsBeforeUnpaidVerification(link: IInvoicePaymentLink) {
-    const expiration = this.checkoutReceiptRows(link, link.external_link_id)
+  private async fenceAbandonedCheckoutReads(link: CheckoutReceiptOwner, sessionId: string) {
+    const expiration = this.checkoutReceiptRows(link, sessionId)
       .where({ event_type: 'checkout.session.expired' })
       .whereRaw("event_data #>> '{data,object,status}' = 'expired'")
       .whereRaw("event_data #>> '{data,object,payment_status}' = 'unpaid'")
       .whereRaw(`(event_data #> '{data,object,payment_intent}' IS NULL
         OR event_data #> '{data,object,payment_intent}' = 'null'::jsonb)`);
     return this.knex.transaction(async (trx) => {
-      const reads = this.checkoutReceiptRows(link, link.external_link_id)
-        .where({ event_type: SCHEDULED_CHECKOUT_READ, processed: false })
-        .whereExists(expiration.select(this.knex.raw('1')));
+      const signedExpiration = await expiration.transacting(trx).first('event_id');
+      const reads = this.checkoutReceiptRows(link, sessionId)
+        .where({ event_type: SCHEDULED_CHECKOUT_READ, processed: false });
+      if (!signedExpiration) {
+        reads.whereExists(this.checkoutIntentReceipts(link, sessionId)
+          .whereRaw(`${EXPIRATION_RECEIPT_INTENT} IS NOT NULL`).select(this.knex.raw('1')));
+      }
       const abandoned = await reads.clone().transacting(trx).forUpdate().skipLocked().pluck('event_id');
       if (abandoned.length) {
         // Fence any reserver that hasn't acquired its receipt lock yet. A
         // worker that lost its transaction also lost the ability to write.
         await reads.whereIn('event_id', abandoned).transacting(trx).update({ processing_status: 'failed' });
       }
-      return abandoned as string[];
+      // Only signed unpaid expiry can corroborate a later lookup with no intent.
+      return signedExpiration ? abandoned as string[] : [];
     });
   }
 
@@ -779,10 +783,14 @@ export class PaymentService {
     intent?: string,
     unpaid?: { corroboratedReads?: string[] },
   ) {
-    // Recheck in the closing statement. Any known intent must agree, and
-    // an unfinished read alone cannot establish a cancelled intent.
+    // Recheck in the closing statement. A matching intent cannot resolve a
+    // separate reserved read that still has permission to write evidence.
     const receipts = this.checkoutIntentReceipts(link, sessionId).select(this.knex.raw('1'));
     if (intent) {
+      row.whereNotExists(this.checkoutReceiptRows(link, sessionId)
+        .where({ event_type: SCHEDULED_CHECKOUT_READ, processed: false })
+        .whereRaw("processing_status IS DISTINCT FROM 'failed'")
+        .select(this.knex.raw('1')));
       receipts.havingRaw(`count(*) > 0 AND bool_and(${EXPIRATION_RECEIPT_INTENT} = ?) IS NOT TRUE`, [intent]);
     } else if (unpaid?.corroboratedReads?.length) {
       const { corroboratedReads } = unpaid;
@@ -853,6 +861,7 @@ export class PaymentService {
       link, obligation.session_id, expectedIntent, unpaid,
     );
     if (intent && await this.hasPostedStripePayment(link.invoice_id, intent)) {
+      if (scheduled) await this.fenceAbandonedCheckoutReads(link, obligation.session_id);
       const row = guardedRow(intent);
       const resolved = { credit_recovery_checkout: null };
       if (canUpdateLink) await this.completeCheckoutLink(row, intent, resolved);
