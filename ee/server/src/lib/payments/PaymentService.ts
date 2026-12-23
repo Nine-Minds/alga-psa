@@ -1678,11 +1678,15 @@ export class PaymentService {
       ? link.credit_recovery_checkout : undefined;
     const creditProtected = link.provider_type === 'stripe' &&
       (Boolean(recovery) || await this.hasProtectedCheckoutOwner(link.invoice_id));
-    const storedIntent = link.metadata?.payment_intent;
+    const storedIntent = creditProtected ? link.metadata?.payment_intent : undefined;
+    if (storedIntent != null && typeof storedIntent !== 'string') {
+      throw new Error('Checkout has an invalid stored payment intent');
+    }
     if (storedIntent && recovery?.payment_intent && storedIntent !== recovery.payment_intent) {
       throw new Error('Checkout expiration refers to a different payment intent');
     }
-    const expectedPaymentIntentId = storedIntent ?? recovery?.payment_intent ?? undefined;
+    const expectedPaymentIntentId = typeof storedIntent === 'string'
+      ? storedIntent : recovery?.payment_intent ?? undefined;
     let expiration: PaymentLinkExpirationResult | void;
     try {
       expiration = await this.provider.expirePaymentLink(link.external_link_id, creditProtected
