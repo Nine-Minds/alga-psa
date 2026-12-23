@@ -290,6 +290,9 @@ export function mapEntraClientTenantMappingRow(row: DbRow): EntraClientTenantMap
     provisioningModeRaw === 'workflow_managed'
       ? provisioningModeRaw
       : 'inherit';
+  const membershipModeRaw = toNullableStringValue(row.client_portal_entitlement_membership_mode);
+  const clientPortalEntitlementMembershipMode: 'direct' | 'transitive' =
+    membershipModeRaw === 'direct' ? 'direct' : 'transitive';
   return {
     tenant: toStringValue(row.tenant, 'tenant'),
     mapping_id: toStringValue(row.mapping_id, 'mapping_id'),
@@ -305,7 +308,7 @@ export function mapEntraClientTenantMappingRow(row: DbRow): EntraClientTenantMap
     revision: toPositiveIntegerValue(row.revision, 'revision', 1),
     client_portal_entra_provisioning_mode: clientPortalEntraProvisioningMode,
     client_portal_entitlement_group_id: toNullableStringValue(row.client_portal_entitlement_group_id),
-    client_portal_entitlement_membership_mode: 'transitive',
+    client_portal_entitlement_membership_mode: clientPortalEntitlementMembershipMode,
     client_portal_default_role_name: toNullableStringValue(row.client_portal_default_role_name),
     client_portal_workflow_target: toNullableStringValue(row.client_portal_workflow_target),
     client_portal_workflow_config: toNullableObjectValue(row.client_portal_workflow_config),

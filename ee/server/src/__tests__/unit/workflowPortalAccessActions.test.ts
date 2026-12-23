@@ -185,4 +185,43 @@ describe('workflow portal access actions', () => {
     expect(reactivate).toEqual({ outcome: 'reactivated' });
     expect(updateMock).toHaveBeenCalledTimes(2);
   });
+
+  it('F032: skips portal state mutation when workflowSetEntraManagedPortalAccessState targets a different owning client', async () => {
+    const updateMock = vi.fn(async () => 1);
+    const trxMock: any = vi.fn((table: string) => {
+      if (table === 'users') {
+        const chain: any = {
+          andWhereRaw: vi.fn(() => chain),
+          first: vi.fn(async () => ({
+            user_id: 'user-sibling-beta',
+            contact_id: 'contact-beta',
+            is_inactive: false,
+            client_portal_entra_metadata: { managed: true, clientId: 'client-beta' },
+          })),
+          update: updateMock,
+        };
+        return { where: vi.fn(() => chain) };
+      }
+      throw new Error(`Unexpected table ${table}`);
+    });
+    trxMock.fn = { now: vi.fn(() => 'db-now') };
+
+    createTenantKnexMock.mockResolvedValue({
+      knex: { transaction: vi.fn(async (cb: (trx: any) => Promise<unknown>) => cb(trxMock)) },
+    });
+
+    const { workflowSetEntraManagedPortalAccessState } = await import('@ee/lib/integrations/entra/sync/workflowPortalAccessActions');
+    const result = await workflowSetEntraManagedPortalAccessState({
+      tenantId: 'tenant-404',
+      entraTenantId: 'entra-tenant-404',
+      entraObjectId: 'entra-object-404',
+      clientId: 'client-alpha',
+      contactNameId: 'contact-alpha',
+      active: false,
+      reason: 'removed',
+    });
+
+    expect(result).toEqual({ outcome: 'none' });
+    expect(updateMock).not.toHaveBeenCalled();
+  });
 });

@@ -17,8 +17,13 @@ import {
   evaluateClientPortalProvisioningEligibility,
   handleEligibleClientPortalProvisioning,
   handleIneligibleClientPortalLifecycle,
+  type ClientPortalProvisioningResult,
 } from './clientPortalProvisioning';
 import { publishWorkflowManagedPortalProvisioningEvent } from './workflowManagedProvisioning';
+import {
+  queueEntraPortalConflict,
+  type EntraPortalConflictType,
+} from '../reconciliationQueueService';
 import {
   excludeForeignOwnedEntraIdentities,
   excludeSharedMailboxEntraIdentities,
@@ -139,7 +144,7 @@ export interface ExecuteEntraSyncInput {
   portalEntitlement?: {
     provisioningMode: 'disabled' | 'built_in' | 'workflow_managed';
     groupId: string | null;
-    membershipMode: 'transitive';
+    membershipMode: 'direct' | 'transitive';
     defaultRoleName?: string | null;
     workflowTarget?: string | null;
     workflowConfig?: Record<string, unknown> | null;
@@ -263,6 +268,129 @@ function phoneNoticeIssues(
   }));
 }
 
+function describePortalConflict(
+  reason: NonNullable<ClientPortalProvisioningResult['reason']>
+): string {
+  switch (reason) {
+    case 'email_conflict':
+      return 'Client portal provisioning skipped due to email conflict with another account; routed to review.';
+    case 'oauth_link_conflict':
+      return 'Client portal provisioning skipped due to conflicting Microsoft OAuth account link; routed to review.';
+    case 'contact_conflict':
+      return 'Client portal provisioning skipped because multiple client portal users map to this contact; routed to review.';
+    case 'role_conflict':
+      return 'Client portal provisioning skipped because the configured default portal role could not be resolved; routed to review.';
+  }
+}
+
+async function reconcilePortalAccessForContact(params: {
+  input: ExecuteEntraSyncInput;
+  userWithEntitlement: EntraSyncUser;
+  contactNameId: string;
+  stage: EntraSyncUserIssueStage;
+  counters: EntraSyncResultAggregator;
+  issues: EntraSyncUserIssue[];
+}): Promise<void> {
+  const { input, userWithEntitlement, contactNameId, stage, counters, issues } = params;
+  const eligibility = evaluateClientPortalProvisioningEligibility(
+    userWithEntitlement,
+    input.portalEntitlement
+  );
+  // A shared mailbox is never eligible for portal provisioning, including
+  // workflow-managed provisioning and existing-contact lifecycle actions.
+  if (userWithEntitlement.mailboxKind === 'shared') {
+    return;
+  }
+
+  if (eligibility.eligible) {
+    const provisioning = await handleEligibleClientPortalProvisioning(
+      {
+        tenantId: input.tenantId,
+        clientId: input.clientId,
+        managedTenantId: input.managedTenantId,
+        mappingId: input.mappingId ?? null,
+        contactNameId,
+        defaultRoleName: input.portalEntitlement?.defaultRoleName || 'User',
+      },
+      userWithEntitlement
+    );
+    if (provisioning.outcome === 'skipped_conflict') {
+      const conflictReason: EntraPortalConflictType = provisioning.reason ?? 'email_conflict';
+      const message = describePortalConflict(provisioning.reason ?? 'email_conflict');
+      counters.increment('skipped');
+      issues.push({
+        severity: 'notice',
+        stage,
+        entraObjectId: userWithEntitlement.entraObjectId,
+        userPrincipalName: userWithEntitlement.userPrincipalName,
+        displayName: userWithEntitlement.displayName,
+        contactNameId,
+        message,
+      });
+      await queueEntraPortalConflict({
+        tenantId: input.tenantId,
+        managedTenantId: input.managedTenantId,
+        clientId: input.clientId,
+        mappingId: input.mappingId ?? null,
+        contactNameId,
+        entraTenantId: userWithEntitlement.entraTenantId,
+        entraObjectId: userWithEntitlement.entraObjectId,
+        userPrincipalName: userWithEntitlement.userPrincipalName,
+        displayName: userWithEntitlement.displayName,
+        email: userWithEntitlement.email,
+        conflictType: conflictReason,
+        source: 'entra_sync',
+        message,
+        evidence: {
+          reason: conflictReason,
+          stage,
+          groupId: input.portalEntitlement?.groupId ?? null,
+          membershipMode: input.portalEntitlement?.membershipMode ?? 'transitive',
+          defaultRoleName: input.portalEntitlement?.defaultRoleName ?? 'User',
+        },
+      });
+    }
+    return;
+  }
+
+  if (eligibility.reason === 'workflow_managed') {
+    await publishWorkflowManagedPortalProvisioningEvent(
+      {
+        tenantId: input.tenantId,
+        clientId: input.clientId,
+        managedTenantId: input.managedTenantId,
+        mappingId: input.mappingId ?? null,
+        contactNameId,
+        defaultRoleName: input.portalEntitlement?.defaultRoleName || 'User',
+        syncRunId: input.syncRunId,
+        workflowTarget: input.portalEntitlement?.workflowTarget,
+        workflowConfig: input.portalEntitlement?.workflowConfig || null,
+      },
+      userWithEntitlement
+    );
+    return;
+  }
+
+  const lifecycle = await handleIneligibleClientPortalLifecycle(
+    {
+      tenantId: input.tenantId,
+      clientId: input.clientId,
+      managedTenantId: input.managedTenantId,
+      mappingId: input.mappingId ?? null,
+      contactNameId,
+      defaultRoleName: input.portalEntitlement?.defaultRoleName || 'User',
+    },
+    userWithEntitlement,
+    eligibility,
+    {
+      deactivateOnEntitlementRemoval: input.portalEntitlement?.deactivateOnEntitlementRemoval,
+    }
+  );
+  if (lifecycle.outcome === 'deactivated') {
+    counters.increment('inactivated');
+  }
+}
+
 /**
  * Syncs one user. Throws on any failure; the caller records it and moves on.
  * `ctx.progress` tells the caller how far this user got before a throw.
@@ -283,16 +411,25 @@ async function syncOneEntraUser(
   }
 ): Promise<void> {
   const { dryRun, counters, preview, issues, userTransition, snapshotFreshness } = ctx;
-  const userWithEntitlement: EntraSyncUser = input.portalEntitlement
-    ? {
-        ...user,
-        clientPortalEntitlement: {
-          groupId: input.portalEntitlement.groupId,
-          membershipMode: input.portalEntitlement.membershipMode,
-          isMember: user.clientPortalEntitlement?.isMember ?? null,
-        },
-      }
-    : user;
+  let userWithEntitlement: EntraSyncUser = user;
+  if (input.portalEntitlement) {
+    const normalizedInputGroupId = normalizeEntraId(input.portalEntitlement.groupId);
+    const normalizedUserGroupId = normalizeEntraId(user.clientPortalEntitlement?.groupId ?? null);
+    const inputMembershipMode = input.portalEntitlement.membershipMode;
+    const userMembershipMode = user.clientPortalEntitlement?.membershipMode ?? 'transitive';
+    const entitlementMatchesInput =
+      normalizedInputGroupId !== null &&
+      normalizedUserGroupId === normalizedInputGroupId &&
+      userMembershipMode === inputMembershipMode;
+    userWithEntitlement = {
+      ...user,
+      clientPortalEntitlement: {
+        groupId: input.portalEntitlement.groupId,
+        membershipMode: input.portalEntitlement.membershipMode,
+        isMember: entitlementMatchesInput ? (user.clientPortalEntitlement?.isMember ?? null) : null,
+      },
+    };
+  }
   ctx.progress.stage = 'match';
   const linkGuard: EntraContactLinkWriteGuard = {
     managedTenantId: input.managedTenantId,
@@ -413,60 +550,14 @@ async function syncOneEntraUser(
         userWithEntitlement
       );
       if (linkedContact.fieldsUpdated || linkedContact.recovered || reactivatedExcluded) counters.increment('updated');
-      const eligibility = evaluateClientPortalProvisioningEligibility(
+      await reconcilePortalAccessForContact({
+        input,
         userWithEntitlement,
-        input.portalEntitlement
-      );
-      // A shared mailbox is never eligible for portal provisioning, including
-      // workflow-managed provisioning and existing-contact lifecycle actions.
-      if (userWithEntitlement.mailboxKind !== 'shared' && eligibility.eligible) {
-        const provisioning = await handleEligibleClientPortalProvisioning(
-          {
-            tenantId: input.tenantId,
-            clientId: input.clientId,
-            managedTenantId: input.managedTenantId,
-            contactNameId: linkedContact.contactNameId,
-            defaultRoleName: input.portalEntitlement?.defaultRoleName || 'User',
-          },
-          userWithEntitlement
-        );
-        if (provisioning.outcome === 'skipped_conflict') {
-          counters.increment('skipped');
-        }
-      } else if (userWithEntitlement.mailboxKind !== 'shared' && eligibility.reason === 'workflow_managed') {
-        await publishWorkflowManagedPortalProvisioningEvent(
-          {
-            tenantId: input.tenantId,
-            clientId: input.clientId,
-            managedTenantId: input.managedTenantId,
-            contactNameId: linkedContact.contactNameId,
-            defaultRoleName: input.portalEntitlement?.defaultRoleName || 'User',
-            syncRunId: input.syncRunId,
-            workflowTarget: input.portalEntitlement?.workflowTarget,
-            workflowConfig: input.portalEntitlement?.workflowConfig || null,
-          },
-          userWithEntitlement
-        );
-      } else if (userWithEntitlement.mailboxKind !== 'shared') {
-        const lifecycle = await handleIneligibleClientPortalLifecycle(
-          {
-            tenantId: input.tenantId,
-            clientId: input.clientId,
-            managedTenantId: input.managedTenantId,
-            contactNameId: linkedContact.contactNameId,
-            defaultRoleName: input.portalEntitlement?.defaultRoleName || 'User',
-          },
-          userWithEntitlement,
-          eligibility,
-          {
-            deactivateOnEntitlementRemoval:
-              input.portalEntitlement?.deactivateOnEntitlementRemoval,
-          }
-        );
-        if (lifecycle.outcome === 'deactivated') {
-          counters.increment('inactivated');
-        }
-      }
+        contactNameId: linkedContact.contactNameId,
+        stage: 'link',
+        counters,
+        issues,
+      });
     }
     return;
   }
@@ -506,58 +597,14 @@ async function syncOneEntraUser(
         issues.push(...phoneNoticeIssues(user, 'create', createdContact.contactNameId));
       }
     }
-    const eligibility = evaluateClientPortalProvisioningEligibility(
+    await reconcilePortalAccessForContact({
+      input,
       userWithEntitlement,
-      input.portalEntitlement
-    );
-    if (userWithEntitlement.mailboxKind !== 'shared' && eligibility.eligible) {
-      const provisioning = await handleEligibleClientPortalProvisioning(
-        {
-          tenantId: input.tenantId,
-          clientId: input.clientId,
-          managedTenantId: input.managedTenantId,
-          contactNameId: createdContact.contactNameId,
-          defaultRoleName: input.portalEntitlement?.defaultRoleName || 'User',
-        },
-        userWithEntitlement
-      );
-      if (provisioning.outcome === 'skipped_conflict') {
-        counters.increment('skipped');
-      }
-    } else if (userWithEntitlement.mailboxKind !== 'shared' && eligibility.reason === 'workflow_managed') {
-      await publishWorkflowManagedPortalProvisioningEvent(
-        {
-          tenantId: input.tenantId,
-          clientId: input.clientId,
-          managedTenantId: input.managedTenantId,
-          contactNameId: createdContact.contactNameId,
-          defaultRoleName: input.portalEntitlement?.defaultRoleName || 'User',
-          syncRunId: input.syncRunId,
-          workflowTarget: input.portalEntitlement?.workflowTarget,
-          workflowConfig: input.portalEntitlement?.workflowConfig || null,
-        },
-        userWithEntitlement
-      );
-    } else if (userWithEntitlement.mailboxKind !== 'shared') {
-      const lifecycle = await handleIneligibleClientPortalLifecycle(
-        {
-          tenantId: input.tenantId,
-          clientId: input.clientId,
-          managedTenantId: input.managedTenantId,
-          contactNameId: createdContact.contactNameId,
-          defaultRoleName: input.portalEntitlement?.defaultRoleName || 'User',
-        },
-        userWithEntitlement,
-        eligibility,
-        {
-          deactivateOnEntitlementRemoval:
-            input.portalEntitlement?.deactivateOnEntitlementRemoval,
-        }
-      );
-      if (lifecycle.outcome === 'deactivated') {
-        counters.increment('inactivated');
-      }
-    }
+      contactNameId: createdContact.contactNameId,
+      stage: 'create',
+      counters,
+      issues,
+    });
   }
   return;
 }
