@@ -231,7 +231,7 @@ The top bar builds the trail from the menu. A page adds only its own name:
 - **A page with `PageHeader` needs no change.** A text title is handed to the top bar.
   It is used only below the pages the menu names, so a list page does not repeat itself.
 - **Pass `crumb` to `PageHeader`** when the title is not plain text, when it is a
-  sentence ("Activity Feed for …"), or when the record opens on its list's URL
+  sentence ("Activity feed for …"), or when the record opens on its list's URL
   (`?article=…`).
 - **A record page with its own header** calls `useRecordCrumb(label)`
   (`@alga-psa/ui/components/RecordCrumb`).

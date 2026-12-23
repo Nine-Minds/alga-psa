@@ -172,7 +172,7 @@ const workflowOnlyExecutionProvider: ServiceRequestExecutionProvider = {
 
 const ticketPlusWorkflowExecutionProvider: ServiceRequestExecutionProvider = {
   key: 'ticket-plus-workflow',
-  displayName: 'Ticket + Workflow',
+  displayName: 'Ticket + workflow',
   executionMode: SERVICE_REQUEST_EXECUTION_MODES.TICKET_PLUS_WORKFLOW,
   validateConfig: (config) => validateWorkflowConfig(getWorkflowConfig(config)),
   async execute(context) {
