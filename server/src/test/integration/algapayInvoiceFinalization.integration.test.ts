@@ -1426,6 +1426,47 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
       return { autopay, paymentMethodId, createCard, enroll };
     }
 
+    it.each(['pending', 'awaiting_checkout_outcome'])(
+      'retires an ordinary flag-off Stripe session after verified closure (prior state %s)',
+      async (expireState) => {
+        const { PaymentService } = await import('../../../../ee/server/src/lib/payments/PaymentService');
+        vi.stubEnv('EDITION', 'enterprise');
+        featureFlags.setOverride(ALGAPAY_FEATURE_FLAG, false);
+        const tenant = await createTenant(db, 'Ordinary Stripe expiration retry');
+        const { invoiceId } = await seedCreditInvoice(tenant);
+        await db('payment_provider_configs').insert({ tenant, provider_type: 'stripe', is_enabled: true });
+        const { externalLinkId, link } = await seedCheckout(tenant, invoiceId, 'expire_pending');
+        const intentId = 'pi_ordinary_expiration';
+        await link().update({ metadata: {
+          expire_state: expireState,
+          ...(expireState === 'awaiting_checkout_outcome' ? { payment_intent: intentId } : {}),
+        } });
+        directPayment.expireLink.mockRejectedValue(new Error('Session already expired'));
+        const payment = {
+          paymentId: intentId, status: 'cancelled' as const, amount: 45_000, currency: 'USD', createdAt: new Date(),
+          checkout: {
+            sessionId: externalLinkId, status: 'expired' as const, paymentStatus: 'unpaid' as const,
+            intentStatus: 'canceled', metadata: {},
+          },
+        };
+        directPayment.linkStatus
+          .mockResolvedValueOnce({ ...payment, checkout: { ...payment.checkout, sessionId: 'cs_other' } })
+          .mockResolvedValueOnce({ ...payment, checkout: { ...payment.checkout, status: 'open' } })
+          .mockResolvedValue(payment);
+        const service = await PaymentService.create(tenant);
+
+        for (let attempt = 0; attempt < 2; attempt++) {
+          await service.expireActiveLinksForInvoice(invoiceId);
+          expect(await link()).toMatchObject({ status: 'expire_pending', metadata: { expire_state: expireState } });
+        }
+        await service.expireActiveLinksForInvoice(invoiceId);
+        await service.expireActiveLinksForInvoice(invoiceId);
+        expect(await link()).toMatchObject({ status: 'expired' });
+        expect(directPayment.linkStatus.mock.calls).toEqual(Array.from({ length: 3 }, () => [externalLinkId]));
+        expect(directPayment.expireLink).toHaveBeenCalledTimes(expireState === 'pending' ? 3 : 0);
+      },
+    );
+
     async function seedHeldDirectInvoice() {
       const tenant = await createTenant(db, 'T022 direct handoff');
       const { connectionId, remoteConnectionId } = await connectTenant(tenant, {

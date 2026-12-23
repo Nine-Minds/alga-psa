@@ -1667,10 +1667,6 @@ export class PaymentService {
     const link = await this.checkoutLinkRow(candidate).where({ status: 'expire_pending' }).first();
     if (!link) return;
 
-    if (link.metadata?.expire_state === 'awaiting_checkout_outcome') {
-      if (!await this.reconcileCheckoutExpiration(link)) throw new Error('Checkout payment outcome is still uncertain');
-      return;
-    }
     if (!this.provider?.expirePaymentLink || this.provider.providerType !== link.provider_type) {
       throw new Error('Checkout provider is unavailable for expiration');
     }
@@ -1678,6 +1674,13 @@ export class PaymentService {
       ? link.credit_recovery_checkout : undefined;
     const creditProtected = link.provider_type === 'stripe' &&
       (Boolean(recovery) || await this.hasProtectedCheckoutOwner(link.invoice_id));
+    if (link.metadata?.expire_state === 'awaiting_checkout_outcome') {
+      const reconciled = creditProtected
+        ? await this.reconcileCheckoutExpiration(link)
+        : await this.reconcileOrdinaryCheckoutExpiration(link, await this.providerSessionStatus(link.external_link_id));
+      if (!reconciled) throw new Error('Checkout payment outcome is still uncertain');
+      return;
+    }
     const storedIntent = creditProtected ? link.metadata?.payment_intent : undefined;
     if (storedIntent != null && typeof storedIntent !== 'string') {
       throw new Error('Checkout has an invalid stored payment intent');
@@ -1701,9 +1704,8 @@ export class PaymentService {
           const intent = checkout.checkout.intentStatus ? checkout.paymentId : expectedPaymentIntentId;
           if (await this.holdAndReconcileCheckoutExpiration(link, intent, checkout)) return;
         }
-      } else if (payment?.checkout?.status === 'expired' && payment.checkout.intentStatus) {
-        if (await this.holdAndReconcileCheckoutExpiration(link, payment.paymentId, payment)) return;
-        throw error;
+      } else if (link.provider_type === 'stripe' && payment?.checkout) {
+        if (await this.reconcileOrdinaryCheckoutExpiration(link, payment)) return;
       } else if (payment?.status === 'succeeded' && payment.paymentId) {
         await this.finalizeCompleted(link, payment.paymentId);
         return;
@@ -1737,6 +1739,23 @@ export class PaymentService {
     } else {
       await this.finalizeExpired(link);
     }
+  }
+
+  private async reconcileOrdinaryCheckoutExpiration(link: IInvoicePaymentLink, payment: PaymentDetails | null): Promise<boolean> {
+    const checkout = payment?.checkout;
+    const intent = link.metadata?.payment_intent;
+    // Older Checkout sessions can have empty metadata. The configured provider's
+    // exact session and any stored intent still have to match the pending link.
+    if (link.provider_type !== 'stripe' || !payment || checkout?.sessionId !== link.external_link_id ||
+        (intent && payment.paymentId !== intent)) return false;
+
+    const row = this.checkoutLinkSnapshot(link)
+      .whereRaw("credit_recovery_checkout->>'session_id' IS DISTINCT FROM ?", [link.external_link_id]);
+    if (this.isPaidCheckout(payment)) {
+      return Number(await this.completeCheckoutLink(row, payment.paymentId)) > 0;
+    }
+    if (!this.isUnpaidExpiredCheckout(link, { ...payment, checkout })) return false;
+    return Number(await row.update({ status: 'expired' })) > 0;
   }
 
   /**
