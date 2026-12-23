@@ -91,6 +91,9 @@ import {
 } from '../../../lib/service-requests/ticketTextTemplate';
 import { filterPrioritiesForBoard, getDefaultPriorityId } from '@alga-psa/tickets/lib/boardDefaultPriority';
 
+// Run ids are UUIDs; other providers (e.g. Stripe) store non-UUID references in the same column.
+const WORKFLOW_RUN_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 interface EditorData {
   definitionId: string;
   lifecycleState: 'draft' | 'published' | 'archived';
@@ -1821,7 +1824,23 @@ export default function ServiceRequestDefinitionEditorPage() {
                 )
               }
             />
-            <FieldRow label={t('editor.submissions.workflowReference')} value={selectedSubmissionDetail.workflow_execution_id ?? '-'} />
+            <FieldRow
+              label={t('editor.submissions.workflowReference')}
+              value={
+                selectedSubmissionDetail.workflow_execution_id &&
+                WORKFLOW_RUN_ID_PATTERN.test(selectedSubmissionDetail.workflow_execution_id) ? (
+                  <Link
+                    id={`service-request-submission-workflow-run-${selectedSubmissionDetail.submission_id}`}
+                    href={`/msp/workflows/runs/${selectedSubmissionDetail.workflow_execution_id}`}
+                    className="text-[rgb(var(--color-primary-600))] hover:underline"
+                  >
+                    {selectedSubmissionDetail.workflow_execution_id}
+                  </Link>
+                ) : (
+                  selectedSubmissionDetail.workflow_execution_id ?? '-'
+                )
+              }
+            />
             <FieldRow
               label={t('editor.submissions.executionError')}
               value={selectedSubmissionDetail.execution_error_summary ?? '-'}

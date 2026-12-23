@@ -284,6 +284,10 @@ async function recordSubmissionExecutionOutcome(
     | {
         executionStatus: 'failed';
         errorSummary: string;
+        /** Left behind by a partial failure (e.g. ticket created, workflow launch failed). */
+        createdTicketId?: string | null;
+        /** The FAILED run a launch error left behind, so it can be found. */
+        workflowExecutionId?: string | null;
       }
   )
 ): Promise<void> {
@@ -318,12 +322,18 @@ async function recordSubmissionExecutionOutcome(
       .update({
         execution_status: 'failed',
         execution_error_summary: args.errorSummary,
+        ...(args.createdTicketId ? { created_ticket_id: args.createdTicketId } : {}),
+        ...(args.workflowExecutionId ? { workflow_execution_id: args.workflowExecutionId } : {}),
         updated_at: trx.fn.now(),
       });
     await recordServiceRequestSubmissionAudit(trx, tenant, 'service_request_submission_execution_failed', {
       submissionId: args.submissionId,
       userId: args.actorUserId,
-      changedData: { execution_status: 'failed' },
+      changedData: {
+        execution_status: 'failed',
+        ...(args.createdTicketId ? { created_ticket_id: args.createdTicketId } : {}),
+        ...(args.workflowExecutionId ? { workflow_execution_id: args.workflowExecutionId } : {}),
+      },
       details: { error_summary: args.errorSummary },
     });
   });
@@ -819,6 +829,8 @@ export async function submitPortalServiceRequest(
     executionProvider: definitionDetail.executionProvider,
     executionStatus: 'failed',
     errorSummary: executionResult.errorSummary ?? 'Execution failed.',
+    createdTicketId: executionResult.createdTicketId ?? null,
+    workflowExecutionId: executionResult.workflowExecutionId ?? null,
   });
   await publishServiceRequestSubmissionSearchEvent(
     'SERVICE_REQUEST_SUBMISSION_UPDATED',
@@ -829,7 +841,12 @@ export async function submitPortalServiceRequest(
       clientId,
       requesterUserId: actorUserId ?? undefined,
       executionStatus: 'failed',
-      changedFields: ['execution_status', 'execution_error_summary'],
+      changedFields: [
+        'execution_status',
+        'execution_error_summary',
+        ...(executionResult.createdTicketId ? ['created_ticket_id'] : []),
+        ...(executionResult.workflowExecutionId ? ['workflow_execution_id'] : []),
+      ],
     },
   );
   await publishServiceRequestSubmittedWorkflowEvent({
