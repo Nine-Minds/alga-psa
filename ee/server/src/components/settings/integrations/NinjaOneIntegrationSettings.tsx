@@ -528,7 +528,7 @@ const NinjaOneIntegrationSettings: React.FC = () => {
                     {isSavingCredentials ? (
                       <>
                         <RefreshCw className="mr-2 h-4 w-4 animate-spin" />
-                        {t('integrations.rmm.ninjaOne.credentials.saving', { defaultValue: 'Saving...' })}
+                        {t('common:actions.saving')}
                       </>
                     ) : (
                       <>

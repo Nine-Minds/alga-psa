@@ -211,10 +211,10 @@ export function AppointmentRequestDetailsPage() {
   if (error || !appointment) {
     return (
       <div className="w-full">
-        <BackNav id="back-to-appointments-button" onBack={handleClose} backTo="appointments" className="mb-4" />
         <Card>
           <CardContent className="p-6">
             <div className="flex items-center gap-3 text-red-600">
+              <BackNav id="back-to-appointments-button" onBack={handleClose} backTo="appointments" />
               <AlertCircle className="h-6 w-6" />
               <p>{error || t('errors.notFound', 'Appointment request not found')}</p>
             </div>
@@ -234,16 +234,17 @@ export function AppointmentRequestDetailsPage() {
 
   return (
     <div className="w-full space-y-4">
-      <BackNav id="back-to-appointments-button" onBack={handleClose} backTo="appointments" />
-
       <Card>
         <CardContent className="p-6">
           <div className="space-y-6">
             {/* Header with status */}
             <div className="flex items-center justify-between">
-              <h1 className="text-2xl font-semibold text-[rgb(var(--color-text-900))]">
-                {appointment.service_name}
-              </h1>
+              <div className="flex min-w-0 items-start gap-3">
+                <BackNav id="back-to-appointments-button" onBack={handleClose} backTo="appointments" />
+                <h1 className="min-w-0 text-2xl font-semibold text-[rgb(var(--color-text-900))]">
+                  {appointment.service_name}
+                </h1>
+              </div>
               {getStatusBadge(appointment.status)}
             </div>
 

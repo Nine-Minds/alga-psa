@@ -403,9 +403,10 @@ export function validateAmpPackage(
     validateAuxiliaryTables(reader, presentTables, idsByTable, limits, diagnostics);
 
     for (const [table, reference] of Object.entries(AMP_POLYMORPHIC_REFERENCES)) for (const row of entityRows[table] ?? []) {
+      if (reference.optional && row[reference.typeColumn] == null && row[reference.idColumn] == null) continue;
       const rawType = String(row[reference.typeColumn]);
       const targetTable = (reference.typeToTable?.[rawType] ?? rawType) as AmpEntityType;
-      if (!reference.targetTables.includes(targetTable) || !idsByTable[targetTable]?.has(String(row[reference.idColumn]))) diagnostics.push({ code: 'AMP_INVALID_REFERENCE', message: reference.typeToTable ? `"${reference.idColumn}" must resolve to an included ${rawType} record.` : 'Link target must resolve to an included AMP entity.', table, recordId: String(row.package_record_id), ...(reference.typeToTable ? { field: reference.idColumn } : {}) });
+      if (!reference.targetTables.includes(targetTable) || (reference.optional ? row[reference.idColumn] == null : !idsByTable[targetTable]?.has(String(row[reference.idColumn])))) diagnostics.push({ code: 'AMP_INVALID_REFERENCE', message: reference.typeToTable ? `"${reference.idColumn}" must resolve to an included ${rawType} record.` : 'Link target must resolve to an included AMP entity.', table, recordId: String(row.package_record_id), ...(reference.typeToTable ? { field: reference.idColumn } : {}) });
     }
 
     for (const row of entityRows.conversation_threads ?? []) {

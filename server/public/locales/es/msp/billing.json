@@ -17,8 +17,6 @@
     "refresh": "Refrescar",
     "remove": "Eliminar",
     "reset": "Reiniciar",
-    "save": "Guardar",
-    "saving": "Guardando...",
     "success": "Éxito",
     "update": "Actualizar",
     "yes": "Sí",
@@ -373,9 +371,6 @@
       "remove": "Eliminar",
       "addSelectedServices": "Agregar servicios seleccionados",
       "addSelectedServicesWithCount": "Agregar servicios seleccionados ({{count}})",
-      "saveChanges": "Guardar cambios",
-      "saveChangesDirty": "Guardar cambios *",
-      "saving": "Guardando...",
       "reset": "Reiniciar"
     },
     "navigationDialog": {
@@ -574,8 +569,7 @@
     },
     "actions": {
       "cancel": "Cancelar",
-      "saveQuantity": "Guardar cantidad",
-      "saving": "Guardando..."
+      "saveQuantity": "Guardar cantidad"
     },
     "errors": {
       "saveFailed": "No se pudo actualizar la cantidad. Por favor inténtelo de nuevo."
@@ -1201,7 +1195,6 @@
       "resolveDialogBody": "Registre cómo se revisó y resolvió este conflicto. El historial previo y los registros contables permanecen inmutables.",
       "resolveNoteLabel": "Nota de resolución",
       "resolveNotePlaceholder": "p. ej., Se verificó el reembolso del pago en moneda incorrecta en la consola del comercio",
-      "resolving": "Guardando...",
       "confirmResolve": "Marcar como resuelto",
       "filters": {
         "open": "Abiertos",

@@ -42827,7 +42827,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/webhooks",
     "displayName": "List webhooks",
     "summary": "List webhooks",
-    "description": "Lists tenant webhooks with pagination and filter query fields.",
+    "description": "Lists tenant webhooks with pagination and filter query fields. MCP event subscriptions are left out unless owner_kind or owner_user_id asks for them.",
     "tags": [
       "Webhooks"
     ],
@@ -42973,6 +42973,35 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
         "required": false,
         "schema": {
           "type": "string"
+        }
+      },
+      {
+        "name": "owner_kind",
+        "in": "query",
+        "required": false,
+        "description": "Whose webhooks to list. Defaults to tenant; mcp is every MCP event subscription.",
+        "schema": {
+          "type": "string",
+          "enum": [
+            "tenant",
+            "mcp",
+            "mcp_user",
+            "mcp_agent",
+            "mcp_api_key",
+            "all"
+          ],
+          "description": "Whose webhooks to list. Defaults to tenant; mcp is every MCP event subscription."
+        }
+      },
+      {
+        "name": "owner_user_id",
+        "in": "query",
+        "required": false,
+        "description": "Only MCP event subscriptions of this user. Implies owner_kind=mcp when that is omitted.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Only MCP event subscriptions of this user. Implies owner_kind=mcp when that is omitted."
         }
       },
       {
@@ -43130,6 +43159,10 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
                   "new_response_state",
                   "priority_id",
                   "priority_name",
+                  "previous_priority_id",
+                  "previous_priority_name",
+                  "new_priority_id",
+                  "new_priority_name",
                   "client_id",
                   "client_name",
                   "contact_name_id",
@@ -43137,7 +43170,15 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
                   "contact_email",
                   "assigned_to",
                   "assigned_to_name",
+                  "previous_assigned_to",
+                  "previous_assigned_to_name",
                   "assigned_team_id",
+                  "sla_policy_id",
+                  "sla_policy_name",
+                  "sla_stage",
+                  "sla_target_at",
+                  "sla_breached_at",
+                  "sla_overdue_seconds",
                   "board_id",
                   "board_name",
                   "category_id",
@@ -43379,7 +43420,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
               }
             }
           },
-          "description": "Per-entity payload allowlist. null/{} = full payload everywhere. { ticket: null } = full ticket payload. { ticket: [] } = required-only. { ticket: [a,b] } = explicit allowlist plus required keys. Unknown entities and fields are rejected by WEBHOOK_PAYLOAD_FIELDS_BY_ENTITY in lib/webhooks/payloadFields. Supported fields: ticket: ticket_number, title, url, status_id, status_name, is_closed, response_state, previous_status_id, previous_status_name, previous_response_state, new_response_state, priority_id, priority_name, client_id, client_name, contact_name_id, contact_name, contact_email, assigned_to, assigned_to_name, assigned_team_id, board_id, board_name, category_id, subcategory_id, entered_at, updated_at, closed_at, due_date, ticket_origin, source, tags, comment, changes, comments; project: project_name, wbs_code, description, status_id, status_name, is_closed, previous_status_id, previous_status_name, client_id, client_name, contact_name_id, contact_name, contact_email, assigned_to, assigned_to_name, start_date, end_date, budgeted_hours, url, changes, phases, task_counts, task_id, phase_id, phase_name, task_name, estimated_hours, actual_hours, due_date, priority_id, priority_name, tags; client: changed_fields; contact: client_id, changed_fields; client_location: client_id, changed_fields; quote: client_id, quote_number, version, contact_id, opportunity_id, previous_status, new_status, currency_code, total_amount, performed_by_type, performed_by_id, sent_at, viewed_at, approved_at, accepted_at, rejected_at, expired_at, converted_at, conversion_reverted_at, superseded_at, cancelled_at, accepted_by_name, accepted_on_behalf, selected_optional_item_ids, rejection_reason, conversion_targets, contract_id, invoice_id, sales_order_id, released_invoice_id, superseded_by_quote_id, next_version; asset: name, asset_tag, serial_number, asset_type, status, previous_status, location_id, changed_fields, created_at, updated_at, deleted_at, client_id, checkout_id, item_kind, item_id, quantity, holder_kind, holder_id, holder_name, expected_checkin_at, checked_out_at, checked_in_at, source, acceptance_state, note, transfer, previous_checkout_id, purchase_cost, purchase_cost_currency, purchase_date, order_number, vendor_id; checkout: asset_id, name, asset_tag, serial_number, asset_type, status, previous_status, location_id, changed_fields, created_at, updated_at, deleted_at, client_id, item_kind, item_id, quantity, holder_kind, holder_id, holder_name, expected_checkin_at, checked_out_at, checked_in_at, source, acceptance_state, note, requested_by_user_id, requested_at, approved_by_user_id, approved_at, rejected_by_user_id, rejected_at, rejection_note, checkin_requested_by_user_id, checkin_requested_at, method, signer_name, accepted_at, declined_at, transfer, previous_checkout_id, purchase_cost, purchase_cost_currency, purchase_date, order_number, vendor_id."
+          "description": "Per-entity payload allowlist. null/{} = full payload everywhere. { ticket: null } = full ticket payload. { ticket: [] } = required-only. { ticket: [a,b] } = explicit allowlist plus required keys. Unknown entities and fields are rejected by WEBHOOK_PAYLOAD_FIELDS_BY_ENTITY in lib/webhooks/payloadFields. Supported fields: ticket: ticket_number, title, url, status_id, status_name, is_closed, response_state, previous_status_id, previous_status_name, previous_response_state, new_response_state, priority_id, priority_name, previous_priority_id, previous_priority_name, new_priority_id, new_priority_name, client_id, client_name, contact_name_id, contact_name, contact_email, assigned_to, assigned_to_name, previous_assigned_to, previous_assigned_to_name, assigned_team_id, sla_policy_id, sla_policy_name, sla_stage, sla_target_at, sla_breached_at, sla_overdue_seconds, board_id, board_name, category_id, subcategory_id, entered_at, updated_at, closed_at, due_date, ticket_origin, source, tags, comment, changes, comments; project: project_name, wbs_code, description, status_id, status_name, is_closed, previous_status_id, previous_status_name, client_id, client_name, contact_name_id, contact_name, contact_email, assigned_to, assigned_to_name, start_date, end_date, budgeted_hours, url, changes, phases, task_counts, task_id, phase_id, phase_name, task_name, estimated_hours, actual_hours, due_date, priority_id, priority_name, tags; client: changed_fields; contact: client_id, changed_fields; client_location: client_id, changed_fields; quote: client_id, quote_number, version, contact_id, opportunity_id, previous_status, new_status, currency_code, total_amount, performed_by_type, performed_by_id, sent_at, viewed_at, approved_at, accepted_at, rejected_at, expired_at, converted_at, conversion_reverted_at, superseded_at, cancelled_at, accepted_by_name, accepted_on_behalf, selected_optional_item_ids, rejection_reason, conversion_targets, contract_id, invoice_id, sales_order_id, released_invoice_id, superseded_by_quote_id, next_version; asset: name, asset_tag, serial_number, asset_type, status, previous_status, location_id, changed_fields, created_at, updated_at, deleted_at, client_id, checkout_id, item_kind, item_id, quantity, holder_kind, holder_id, holder_name, expected_checkin_at, checked_out_at, checked_in_at, source, acceptance_state, note, transfer, previous_checkout_id, purchase_cost, purchase_cost_currency, purchase_date, order_number, vendor_id; checkout: asset_id, name, asset_tag, serial_number, asset_type, status, previous_status, location_id, changed_fields, created_at, updated_at, deleted_at, client_id, item_kind, item_id, quantity, holder_kind, holder_id, holder_name, expected_checkin_at, checked_out_at, checked_in_at, source, acceptance_state, note, requested_by_user_id, requested_at, approved_by_user_id, approved_at, rejected_by_user_id, rejected_at, rejection_note, checkin_requested_by_user_id, checkin_requested_at, method, signer_name, accepted_at, declined_at, transfer, previous_checkout_id, purchase_cost, purchase_cost_currency, purchase_date, order_number, vendor_id."
         },
         "payload_transformation": {
           "type": "object",
@@ -43475,6 +43516,21 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
         "schema": {
           "type": "string",
           "format": "date-time"
+        }
+      },
+      {
+        "name": "owner_kind",
+        "in": "query",
+        "required": false,
+        "description": "Whose deliveries to count. Defaults to tenant, which leaves out MCP event subscriptions. Ignored with webhook_id.",
+        "schema": {
+          "type": "string",
+          "enum": [
+            "tenant",
+            "mcp",
+            "all"
+          ],
+          "description": "Whose deliveries to count. Defaults to tenant, which leaves out MCP event subscriptions. Ignored with webhook_id."
         }
       }
     ],
@@ -44085,6 +44141,10 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
                   "new_response_state",
                   "priority_id",
                   "priority_name",
+                  "previous_priority_id",
+                  "previous_priority_name",
+                  "new_priority_id",
+                  "new_priority_name",
                   "client_id",
                   "client_name",
                   "contact_name_id",
@@ -44092,7 +44152,15 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
                   "contact_email",
                   "assigned_to",
                   "assigned_to_name",
+                  "previous_assigned_to",
+                  "previous_assigned_to_name",
                   "assigned_team_id",
+                  "sla_policy_id",
+                  "sla_policy_name",
+                  "sla_stage",
+                  "sla_target_at",
+                  "sla_breached_at",
+                  "sla_overdue_seconds",
                   "board_id",
                   "board_name",
                   "category_id",
@@ -44334,7 +44402,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
               }
             }
           },
-          "description": "Per-entity payload allowlist. null/{} = full payload everywhere. { ticket: null } = full ticket payload. { ticket: [] } = required-only. { ticket: [a,b] } = explicit allowlist plus required keys. Unknown entities and fields are rejected by WEBHOOK_PAYLOAD_FIELDS_BY_ENTITY in lib/webhooks/payloadFields. Supported fields: ticket: ticket_number, title, url, status_id, status_name, is_closed, response_state, previous_status_id, previous_status_name, previous_response_state, new_response_state, priority_id, priority_name, client_id, client_name, contact_name_id, contact_name, contact_email, assigned_to, assigned_to_name, assigned_team_id, board_id, board_name, category_id, subcategory_id, entered_at, updated_at, closed_at, due_date, ticket_origin, source, tags, comment, changes, comments; project: project_name, wbs_code, description, status_id, status_name, is_closed, previous_status_id, previous_status_name, client_id, client_name, contact_name_id, contact_name, contact_email, assigned_to, assigned_to_name, start_date, end_date, budgeted_hours, url, changes, phases, task_counts, task_id, phase_id, phase_name, task_name, estimated_hours, actual_hours, due_date, priority_id, priority_name, tags; client: changed_fields; contact: client_id, changed_fields; client_location: client_id, changed_fields; quote: client_id, quote_number, version, contact_id, opportunity_id, previous_status, new_status, currency_code, total_amount, performed_by_type, performed_by_id, sent_at, viewed_at, approved_at, accepted_at, rejected_at, expired_at, converted_at, conversion_reverted_at, superseded_at, cancelled_at, accepted_by_name, accepted_on_behalf, selected_optional_item_ids, rejection_reason, conversion_targets, contract_id, invoice_id, sales_order_id, released_invoice_id, superseded_by_quote_id, next_version; asset: name, asset_tag, serial_number, asset_type, status, previous_status, location_id, changed_fields, created_at, updated_at, deleted_at, client_id, checkout_id, item_kind, item_id, quantity, holder_kind, holder_id, holder_name, expected_checkin_at, checked_out_at, checked_in_at, source, acceptance_state, note, transfer, previous_checkout_id, purchase_cost, purchase_cost_currency, purchase_date, order_number, vendor_id; checkout: asset_id, name, asset_tag, serial_number, asset_type, status, previous_status, location_id, changed_fields, created_at, updated_at, deleted_at, client_id, item_kind, item_id, quantity, holder_kind, holder_id, holder_name, expected_checkin_at, checked_out_at, checked_in_at, source, acceptance_state, note, requested_by_user_id, requested_at, approved_by_user_id, approved_at, rejected_by_user_id, rejected_at, rejection_note, checkin_requested_by_user_id, checkin_requested_at, method, signer_name, accepted_at, declined_at, transfer, previous_checkout_id, purchase_cost, purchase_cost_currency, purchase_date, order_number, vendor_id."
+          "description": "Per-entity payload allowlist. null/{} = full payload everywhere. { ticket: null } = full ticket payload. { ticket: [] } = required-only. { ticket: [a,b] } = explicit allowlist plus required keys. Unknown entities and fields are rejected by WEBHOOK_PAYLOAD_FIELDS_BY_ENTITY in lib/webhooks/payloadFields. Supported fields: ticket: ticket_number, title, url, status_id, status_name, is_closed, response_state, previous_status_id, previous_status_name, previous_response_state, new_response_state, priority_id, priority_name, previous_priority_id, previous_priority_name, new_priority_id, new_priority_name, client_id, client_name, contact_name_id, contact_name, contact_email, assigned_to, assigned_to_name, previous_assigned_to, previous_assigned_to_name, assigned_team_id, sla_policy_id, sla_policy_name, sla_stage, sla_target_at, sla_breached_at, sla_overdue_seconds, board_id, board_name, category_id, subcategory_id, entered_at, updated_at, closed_at, due_date, ticket_origin, source, tags, comment, changes, comments; project: project_name, wbs_code, description, status_id, status_name, is_closed, previous_status_id, previous_status_name, client_id, client_name, contact_name_id, contact_name, contact_email, assigned_to, assigned_to_name, start_date, end_date, budgeted_hours, url, changes, phases, task_counts, task_id, phase_id, phase_name, task_name, estimated_hours, actual_hours, due_date, priority_id, priority_name, tags; client: changed_fields; contact: client_id, changed_fields; client_location: client_id, changed_fields; quote: client_id, quote_number, version, contact_id, opportunity_id, previous_status, new_status, currency_code, total_amount, performed_by_type, performed_by_id, sent_at, viewed_at, approved_at, accepted_at, rejected_at, expired_at, converted_at, conversion_reverted_at, superseded_at, cancelled_at, accepted_by_name, accepted_on_behalf, selected_optional_item_ids, rejection_reason, conversion_targets, contract_id, invoice_id, sales_order_id, released_invoice_id, superseded_by_quote_id, next_version; asset: name, asset_tag, serial_number, asset_type, status, previous_status, location_id, changed_fields, created_at, updated_at, deleted_at, client_id, checkout_id, item_kind, item_id, quantity, holder_kind, holder_id, holder_name, expected_checkin_at, checked_out_at, checked_in_at, source, acceptance_state, note, transfer, previous_checkout_id, purchase_cost, purchase_cost_currency, purchase_date, order_number, vendor_id; checkout: asset_id, name, asset_tag, serial_number, asset_type, status, previous_status, location_id, changed_fields, created_at, updated_at, deleted_at, client_id, item_kind, item_id, quantity, holder_kind, holder_id, holder_name, expected_checkin_at, checked_out_at, checked_in_at, source, acceptance_state, note, requested_by_user_id, requested_at, approved_by_user_id, approved_at, rejected_by_user_id, rejected_at, rejection_note, checkin_requested_by_user_id, checkin_requested_at, method, signer_name, accepted_at, declined_at, transfer, previous_checkout_id, purchase_cost, purchase_cost_currency, purchase_date, order_number, vendor_id."
         },
         "payload_transformation": {
           "type": "object",
@@ -44462,6 +44530,21 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
           "type": "string",
           "format": "date-time"
         }
+      },
+      {
+        "name": "owner_kind",
+        "in": "query",
+        "required": false,
+        "description": "Whose deliveries to count. Defaults to tenant, which leaves out MCP event subscriptions. Ignored with webhook_id.",
+        "schema": {
+          "type": "string",
+          "enum": [
+            "tenant",
+            "mcp",
+            "all"
+          ],
+          "description": "Whose deliveries to count. Defaults to tenant, which leaves out MCP event subscriptions. Ignored with webhook_id."
+        }
       }
     ],
     "responseBodySchema": {
@@ -44530,7 +44613,10 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
             "delivered",
             "failed",
             "retrying",
-            "abandoned"
+            "abandoned",
+            "rejected",
+            "skipped_access",
+            "wait_expired"
           ]
         }
       },
@@ -44752,7 +44838,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/webhooks/{id}/retry-failed",
     "displayName": "Retry failed deliveries",
     "summary": "Retry failed deliveries",
-    "description": "Re-queues every failed/abandoned non-test delivery of the webhook, oldest first, collapsing repeated attempts of the same event to a single enqueue. Accepts an optional since/limit body (default limit 500, max 1000) and never performs the HTTP calls in-band.",
+    "description": "Re-queues every failed, abandoned or wait_expired non-test delivery of the webhook, oldest first, collapsing repeated attempts of the same event to a single enqueue. Accepts an optional since/limit body (default limit 500, max 1000) and never performs the HTTP calls in-band.",
     "tags": [
       "Webhooks"
     ],

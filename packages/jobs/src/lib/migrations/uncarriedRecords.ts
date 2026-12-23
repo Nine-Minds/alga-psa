@@ -128,8 +128,25 @@ export function uncarriedArea(name: string): { key: string; label: string } | un
   return key ? { key, label: AREAS[key].label } : undefined;
 }
 
+/** The same for billing records, whose missing details an admin reads among the money. */
+const BILLING_DETAIL_LABELS = {
+  billing_layout: 'chosen layout',
+  contract_template: 'source contract template',
+  refund_origin: 'link to the online refund',
+  prepaid_origin: 'link to the prepaid hours purchase',
+  pricing_snapshot: 'stored price calculation',
+  adjustment_source: 'link to the adjusted charge',
+  sales_order_line: 'link to the sales order',
+  custom_field_values: 'custom field values',
+  line_images: 'pictures',
+  catalog_information: 'manufacturer, vendor, barcode and license information',
+  record_links: 'some links to other records',
+} as const;
+export type BillingDetail = keyof typeof BILLING_DETAIL_LABELS;
+
 /** Fields a carried record travels without, grouped the way a person would name them. */
 export const UNCARRIED_DETAIL_LABELS = {
+  ...BILLING_DETAIL_LABELS,
   notes: 'notes',
   account_manager: 'account manager',
   profile: 'profile details',
@@ -145,6 +162,7 @@ export const UNCARRIED_DETAIL_LABELS = {
   response_state: 'response state',
   opened_closed_by: 'who opened and closed it',
   resolution: 'resolution mark',
+  scheduled_publication: 'scheduled publication (comments not published yet arrive cancelled)',
   purchase: 'purchase cost and order',
   holder: 'ownership, holder and audit dates',
   number: 'project number',
@@ -152,6 +170,7 @@ export const UNCARRIED_DETAIL_LABELS = {
   settings: 'display settings and defaults',
   conditions: 'conditions',
   opportunity: 'linked opportunity',
+  work_link: 'link to the interaction, appointment request or opportunity step they belong to',
   additional_fields: 'additional fields',
 } as const;
 export type UncarriedDetail = keyof typeof UNCARRIED_DETAIL_LABELS;

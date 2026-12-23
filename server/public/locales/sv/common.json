@@ -206,7 +206,6 @@
   },
   "status": {
     "loading": "Läser in…",
-    "saving": "Sparar…",
     "processing": "Bearbetar…",
     "success": "Lyckades",
     "error": "Fel",
@@ -915,7 +914,6 @@
       "searchPlaceholder": "Sök dokument…",
       "foldersLabel": "Mappar",
       "folderHint": "i mappen ”{{folder}}”",
-      "saving": "Sparar…",
       "selectDocument": "Välj dokument",
       "associateSelected": "Koppla markerade",
       "errors": {
@@ -1043,9 +1041,7 @@
       "edit": "Redigera",
       "upload": "Ladda upp",
       "closePreview": "Stäng förhandsgranskning",
-      "cancel": "Avbryt",
-      "save": "Spara",
-      "saving": "Sparar…"
+      "cancel": "Avbryt"
     },
     "viewMode": {
       "grid": "Rutnät",
@@ -1134,7 +1130,6 @@
         },
         "actions": {
           "create": "Skapa mall",
-          "save": "Spara ändringar",
           "delete": "Radera mall"
         }
       },
@@ -1196,7 +1191,6 @@
         },
         "actions": {
           "create": "Skapa utlösare",
-          "save": "Spara ändringar",
           "delete": "Radera utlösare"
         },
         "triggerTypes": {
@@ -1367,7 +1361,6 @@
     "loading": "Läser in…",
     "uploading": "Laddar upp…",
     "error": "Ett fel uppstod",
-    "save": "Spara",
     "cancel": "Avbryt",
     "delete": "Radera",
     "edit": "Redigera",
@@ -1405,8 +1398,7 @@
     "deleteCommentConfirmation": "Vill du radera den här kommentaren? Åtgärden går inte att ångra.",
     "update": "Uppdatera",
     "create": "Skapa",
-    "replyComment": "Svara på kommentar",
-    "saving": "Sparar…"
+    "replyComment": "Svara på kommentar"
   },
   "sessionManagement": {
     "title": "Aktiva sessioner",
@@ -2015,7 +2007,6 @@
       "setDefault": "Ange som min standardvy",
       "clearDefault": "Rensa min standardvy",
       "copyLink": "Kopiera länk",
-      "saveChanges": "Spara ändringar",
       "saveChangesTo": "Spara ändringar i ”{{name}}”",
       "saveAsNew": "Spara som ny vy…",
       "discardChanges": "Kasta ändringar"

@@ -638,7 +638,7 @@ const DocumentTemplateEditor: React.FC<DocumentTemplateEditorProps> = ({
             </Button>
             <Button id="document-template-editor-save" onClick={() => void handleSave()} disabled={isSaving}>
               {isSaving
-                ? t('templateEditor.actions.saving', { defaultValue: 'Saving...' })
+                ? t('common:actions.saving')
                 : t('documentTemplates.editor.actions.save', { defaultValue: 'Save Layout' })}
             </Button>
           </div>

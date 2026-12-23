@@ -170,7 +170,7 @@ export function ServiceTaxSettings({ service, onUpdate }: ServiceTaxSettingsProp
           disabled={isSaving}
         >
           {isSaving
-            ? t('serviceTaxSettings.actions.saving', { defaultValue: 'Saving...' })
+            ? t('common:actions.saving')
             : t('serviceTaxSettings.actions.save', {
                 defaultValue: 'Save Tax Settings',
               })}

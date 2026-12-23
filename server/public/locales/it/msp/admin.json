@@ -1,8 +1,6 @@
 {
   "common": {
     "actions": {
-      "save": "Salva impostazioni",
-      "saving": "Salvataggio in corso...",
       "reset": "Reimposta",
       "refresh": "Aggiorna",
       "close": "Chiudi",
@@ -561,8 +559,7 @@
       "groupEmpty": "Nessuna assegnazione {{target}}.",
       "statusActions": {
         "disable": "Disabilita",
-        "enable": "Abilita",
-        "saving": "Salvataggio..."
+        "enable": "Abilita"
       },
       "statusLabels": {
         "active": "attiva",
@@ -676,7 +673,6 @@
       "empty": "Nessun cliente. A un utente con portafoglio vuoto viene negato tutto ciò che una regola di portafoglio clienti copre.",
       "removeClient": "Rimuovi {{client}}",
       "save": "Salva portafoglio",
-      "saving": "Salvataggio...",
       "saved": "Portafoglio clienti salvato.",
       "errors": {
         "load": "Impossibile caricare il portafoglio clienti.",

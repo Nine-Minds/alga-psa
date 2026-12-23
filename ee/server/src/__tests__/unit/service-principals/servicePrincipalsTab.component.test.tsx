@@ -144,7 +144,7 @@ describe('T030 service principals tab', () => {
     fireEvent.change(name, { target: { value: 'Reporting bot' } });
     fireEvent.click(screen.getByLabelText('Dispatcher'));
     fireEvent.click(document.getElementById('service-principal-allow-act-as') as HTMLElement);
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    fireEvent.click(screen.getByRole('button', { name: 'actions.save' }));
     await waitFor(() => expect(m.create).toHaveBeenCalledTimes(1));
     expect(m.create).toHaveBeenCalledWith(
       expect.objectContaining({ kind: 'api', name: 'Reporting bot', roleIds: ['role-2'], allowActAs: true }),
@@ -294,7 +294,7 @@ describe('T036 tier changes', () => {
     m.hasFeature.mockReturnValue(true);
     rerender(<ServicePrincipalsSettingsTab />);
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'actions.save' })).toBeNull();
     expect(m.update).not.toHaveBeenCalled();
     expect(m.setRoles).not.toHaveBeenCalled();
   });

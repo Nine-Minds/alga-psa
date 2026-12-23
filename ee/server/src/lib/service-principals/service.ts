@@ -3,6 +3,7 @@ import type { Knex } from 'knex';
 import { servicePrincipalDb as tenantDb } from './tables';
 import { TIER_FEATURES } from '@alga-psa/types';
 import { assertTenantTierAccess } from 'server/src/lib/tier-gating/assertTierAccess';
+import { deleteMcpWebhooksForOwner } from 'server/src/lib/webhooks/ownerLifecycle';
 import {
   assertServicePrincipalLimit,
   rateLimitCeiling,
@@ -374,6 +375,7 @@ export async function setServicePrincipalActive(
     }
     await db.table('service_principals').where({ user_id: userId }).update({ updated_at: trx.fn.now() });
   });
+  if (!active) await deleteMcpWebhooksForOwner(tenant, { ownerUserId: userId });
 }
 
 // Columns that may reference a user without a database foreign key (or with a
@@ -430,7 +432,7 @@ export async function archiveOrDeleteServicePrincipal(
   tenant: string,
   userId: string,
 ): Promise<ArchiveOrDeleteOutcome> {
-  return knex.transaction(async (trx) => {
+  const outcome = await knex.transaction(async (trx): Promise<ArchiveOrDeleteOutcome> => {
     const db = tenantDb(trx, tenant);
     const existing = await db.table('service_principals').where({ user_id: userId }).first();
     if (!existing) throw notFound();
@@ -482,6 +484,8 @@ export async function archiveOrDeleteServicePrincipal(
       return archive();
     }
   });
+  await deleteMcpWebhooksForOwner(tenant, { ownerUserId: userId });
+  return outcome;
 }
 
 export interface IssuedServicePrincipalKey {
@@ -589,4 +593,5 @@ export async function revokeServicePrincipalKey(
     .where({ api_key_id: apiKeyId, user_id: userId, purpose: 'service' })
     .update({ active: false, updated_at: knex.fn.now() });
   if (!updated) throw new ServicePrincipalError('API_KEY_NOT_FOUND', 'Key not found', 404);
+  await deleteMcpWebhooksForOwner(tenant, { ownerKind: 'mcp_api_key', connectionId: apiKeyId });
 }

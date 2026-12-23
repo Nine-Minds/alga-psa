@@ -134,7 +134,8 @@ export function workspaceBillingPolicy(extension: unknown): WorkspaceBillingPoli
     throw new Error('Missing tenant billing defaults');
   }
   return {
-    defaults: parsed.defaults,
+    // By name, never as a whole: the row it becomes part of also has a tenant column.
+    defaults: parsed.defaults && Object.fromEntries(tenantBillingDefaultFields.map(field => [field, parsed.defaults[field]])),
     defaultReferences: parsed.defaultReferences ?? {},
     creditServiceTypes: parsed.creditServiceTypes ?? null,
     defaultTaxRate: parsed.defaultTaxRate ?? null,

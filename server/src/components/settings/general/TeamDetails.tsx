@@ -25,6 +25,7 @@ import { Input } from '@alga-psa/ui/components/Input';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import { Label } from '@alga-psa/ui/components/Label';
 import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Separator } from '@alga-psa/ui/components/Separator';
@@ -571,7 +572,14 @@ const TeamDetails: React.FC<TeamDetailsProps> = ({ teamId, onUpdate }): React.JS
         <Alert variant="info" id="unsaved-changes-alert">
           <AlertDescription className="flex items-center justify-between">
             <span>{t('teams.details.alert.unsavedChanges')}</span>
-            <div className="flex gap-2">
+            <FormActions
+              id="team-changes"
+              saveId="save-team-changes-btn"
+              mode="edit"
+              isSaving={isSaving}
+              onSave={() => void handleSaveAll()}
+              size="sm"
+            >
               <Button
                 id="discard-changes-btn"
                 variant="outline"
@@ -581,15 +589,7 @@ const TeamDetails: React.FC<TeamDetailsProps> = ({ teamId, onUpdate }): React.JS
               >
                 {t('teams.details.actions.discard')}
               </Button>
-              <Button
-                id="save-team-changes-btn"
-                size="sm"
-                onClick={() => void handleSaveAll()}
-                disabled={isSaving}
-              >
-                {isSaving ? t('experimentalFeatures.actions.saving') : t('teams.details.actions.saveChanges')}
-              </Button>
-            </div>
+            </FormActions>
           </AlertDescription>
         </Alert>
       )}

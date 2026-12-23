@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { Input } from '@alga-psa/ui/components/Input';
@@ -168,10 +169,13 @@ function EditDialog({ relationshipId, grant, operationName, onClose, onDone }: {
     await onDone(result?.ok ? undefined : result?.errorCode ?? 'NOT_AVAILABLE');
   };
   return <Dialog id="co-managed-delegation-edit-dialog" isOpen onClose={onClose} title={operationName(grant.operation as Operation)} hasUnsavedChanges={Object.keys(patch).length > 0}
-    footer={<div className="flex justify-end gap-2">
-      <Button id="co-managed-delegation-edit-cancel" variant="outline" onClick={onClose}>{t('common.cancel', { defaultValue: 'Cancel' })}</Button>
-      <Button id="co-managed-delegation-edit-save" disabled={!Object.keys(patch).length} onClick={() => void save()}>{t('common.save', { defaultValue: 'Save' })}</Button>
-    </div>}>
+    footer={<FormActions
+      id="co-managed-delegation-edit"
+      mode="edit"
+      saveDisabled={!Object.keys(patch).length}
+      onCancel={onClose}
+      onSave={() => void save()}
+    />}>
     <div className="space-y-3">
       {fields.map(field => field.type === 'boolean'
         ? <div key={field.key} className="flex items-center gap-2">

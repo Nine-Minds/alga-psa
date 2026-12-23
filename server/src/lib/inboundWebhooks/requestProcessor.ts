@@ -5,6 +5,7 @@ import {
   runWithEvaluationRequestBudget,
 } from '@alga-psa/workflows/runtime/expressionEngine';
 import { installExpressionAdmissionTelemetry } from '@alga-psa/workflows/runtime/expressionAdmissionTelemetry';
+import { isTenantSuspended } from '@alga-psa/db';
 
 import { getConnection } from '@/lib/db/db';
 import { runWithTenant } from '@/lib/db';
@@ -170,6 +171,11 @@ export async function processInboundWebhookRequest(input: ProcessInboundWebhookR
           headers: rateLimit.retryAfterMs ? { 'retry-after': String(Math.ceil(rateLimit.retryAfterMs / 1000)) } : undefined,
         },
       );
+    }
+
+    // Nothing runs for a suspended tenant (cancelled, or held for a full import); the sender may try again later.
+    if (await isTenantSuspended(knex, tenant)) {
+      return NextResponse.json({ error: 'temporarily_unavailable' }, { status: 503, headers: { 'retry-after': '3600' } });
     }
 
     return runWithEvaluationRequestBudget(WEBHOOK_REQUEST_BUDGET, async () => {

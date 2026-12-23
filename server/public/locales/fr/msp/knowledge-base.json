@@ -142,9 +142,7 @@
       "publish": "Publier",
       "archive": "Archiver",
       "saveMetadata": "Enregistrer les métadonnées",
-      "saving": "Économie...",
-      "delete": "Supprimer définitivement",
-      "saveContent": "Enregistrer"
+      "delete": "Supprimer définitivement"
     },
     "feedback": {
       "permissionDenied": "Autorisation refusée",

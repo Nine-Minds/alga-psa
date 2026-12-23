@@ -95,7 +95,6 @@
         "noKindOptions": "Nenhum registro utilizável desse tipo foi encontrado na organização conectada.",
         "realmIdLabel": "ID do reino",
         "saveMapping": "Salvar mapeamento",
-        "saving": "A guardar…",
         "selectPlaceholder": "Selecione {{field}}..."
       },
       "manager": {
@@ -748,7 +747,6 @@
           "saveFailed": "Não foi possível salvar o agendamento.",
           "saved": "Agendamento salvo.",
           "savedPending": "Configuração salva. O agendamento será atualizado na próxima reconciliação do worker.",
-          "saving": "Salvando…",
           "title": "Sincronização automática"
         },
         "sideRail": {
@@ -873,7 +871,6 @@
           "runInitialSync": "Execute a sincronização inicial",
           "runInitialSyncRunning": "Iniciando a sincronização inicial…",
           "saveFieldSync": "Salvar controles de sincronização de campo",
-          "savingFieldSync": "Salvando…",
           "syncAll": "Sincronize todos os locatários agora",
           "syncAllStarting": "Começando…"
         },
@@ -1001,7 +998,6 @@
           "save": "Salvar regras",
           "saveFailed": "Não foi possível salvar as regras de campo.",
           "saved": "Regras de campo salvas.",
-          "saving": "Salvando…",
           "title": "Regras de campos"
         },
         "guidedStep": {
@@ -1260,7 +1256,6 @@
       },
       "tenantMapping": {
         "actions": {
-          "cancel": "Cancelar",
           "confirmSelected": "Confirmar mapeamentos selecionados",
           "confirming": "Confirmando…",
           "import": "Importar como novo cliente",
@@ -1351,7 +1346,6 @@
         "invalidPattern": "Expressão regular inválida.",
         "addPattern": "Adicionar padrão",
         "remove": "Remover",
-        "saving": "A guardar…",
         "saveFailed": "Não foi possível guardar o filtro de importação.",
         "broadGroupWarning": "Este filtro inclui ou exclui um grupo abrangente, como Todos os usuários. Verifique o impacto antes de salvar.",
         "deactivateExcludedContacts": "Desativar contatos vinculados excluídos por este filtro",
@@ -1382,9 +1376,7 @@
           "disconnectProviders": "Desconectar provedores do Google",
           "refresh": "Atualizar",
           "resetProviders": "Redefinir provedores do Google",
-          "resetting": "Redefinindo…",
-          "save": "Salvar",
-          "saving": "Salvando…"
+          "resetting": "Redefinindo…"
         },
         "afterSaveNotice": "Depois de salvar, vá para Integrações de e-mail de entrada e calendário e autorize novamente os provedores. Os provedores existentes do Google não são migrados.",
         "consoleLink": "Console do Google Cloud",
@@ -1499,7 +1491,6 @@
           "import": "Importar",
           "importing": "Importando...",
           "save": "Salvar mapeamentos",
-          "saving": "Salvando...",
           "discard": "Descartar"
         },
         "counters": {
@@ -1600,7 +1591,6 @@
           "refresh": "Atualizar empresas",
           "refreshing": "Refrescante...",
           "save": "Salvar mapeamentos",
-          "saving": "Salvando...",
           "discard": "Descartar"
         },
         "counters": {
@@ -1676,8 +1666,7 @@
         },
         "excludeOption": "Não importe",
         "buttons": {
-          "save": "Salvar mapa de layout",
-          "saving": "Salvando..."
+          "save": "Salvar mapa de layout"
         },
         "success": {
           "saved": "Mapa de layout de ativos salvo."
@@ -1812,7 +1801,6 @@
           "suggest": "Sugerir a partir do layout",
           "suggesting": "Sugerindo...",
           "save": "Salvar sincronização de contatos",
-          "saving": "Salvando...",
           "run": "Sincronizar contatos agora",
           "running": "Sincronizando...",
           "clear": "Desvincular",
@@ -1870,7 +1858,6 @@
         },
         "buttons": {
           "save": "Salvar sincronização da base de conhecimento",
-          "saving": "Salvando...",
           "run": "Sincronizar a base de conhecimento agora",
           "running": "Sincronizando...",
           "clear": "Desvincular",
@@ -2031,7 +2018,6 @@
           "boundProfileLabel": "Perfil vinculado",
           "createFirst": "Crie um perfil primeiro",
           "needsAttention": "Precisa de atenção",
-          "saving": "Salvando…",
           "selectProfile": "Selecione um perfil",
           "unbound": "Não vinculado",
           "noCapablePlaceholder": "Nenhum aplicativo ativado"
@@ -2099,8 +2085,6 @@
           "displayName": "Nome de exibição",
           "displayNamePlaceholder": "Inquilino de produção Acme",
           "editTitle": "Editar perfil da Microsoft",
-          "saveChanges": "Salvar alterações",
-          "saving": "Salvando…",
           "setDefault": "Defina este perfil como o perfil padrão da Microsoft",
           "setDefaultHelp": "Os perfis padrão permanecem disponíveis para fluxos de trabalho de gerenciamento de perfis e metadados seguros para migração, e não para roteamento do consumidor.",
           "storedSecretHint": "Segredo armazenado: {{secret}}. Deixe este campo vazio para mantê-lo inalterado.",
@@ -2255,7 +2239,6 @@
           "reconnect": "Reconectar QuickBooks",
           "refresh": "Atualizar",
           "saveCredentials": "Salvar credenciais do QuickBooks",
-          "saving": "Salvando…",
           "retryDisconnect": "Tentar desconectar novamente",
           "forceFinalizeDisconnect": "Finalizar à força"
         },
@@ -2420,7 +2403,6 @@
         "depositAccount": "Conta de Depósito",
         "makeDefault": "Tornar padrão",
         "noDefault": "Sem padrão",
-        "saving": "Salvando…",
         "undepositedFunds": "Fundos não depositados (padrão)",
         "catalogLoadError": "Falha ao carregar as opções de configuração da sincronização com o QuickBooks.",
         "healthCardTitleProvider": "Status de sincronização do {{provider}}",
@@ -2548,8 +2530,7 @@
           "moveUp": "Mover para cima",
           "savePolling": "Salvar configurações de consulta",
           "saveRule": "Salvar regra",
-          "saveWindow": "Salvar janela",
-          "saving": "Salvando…"
+          "saveWindow": "Salvar janela"
         },
         "days": {
           "sun": "Dom",
@@ -2772,7 +2753,6 @@
           "clientSecretPlaceholder": "Insira o segredo do seu cliente NinjaOne",
           "clientSecretUpdatePlaceholder": "Insira o novo segredo para atualizar",
           "secretMaskedLabel": "Segredo",
-          "saving": "Salvando...",
           "save": "Salvar credenciais"
         },
         "region": {
@@ -2883,8 +2863,6 @@
           "ingestSoftware": "Ingerir software",
           "ingesting": "Ingerindo...",
           "refresh": "Atualizar",
-          "save": "Salvar",
-          "saving": "Salvando...",
           "syncAlerts": "Alertas de sincronização",
           "syncClients": "Sincronizar clientes",
           "syncDevices": "Sincronizar dispositivos",
@@ -3129,8 +3107,6 @@
         "actions": {
           "disconnect": "Desconectar",
           "refresh": "Atualizar",
-          "saving": "Salvando...",
-          "save": "Salvar",
           "testing": "Testando...",
           "testConnection": "Testar conexão",
           "disconnecting": "Desconectando...",
@@ -3597,8 +3573,7 @@
           "ingestEscalationsHelp": "As escalações usam as mesmas configurações de quadro, categoria, mapeamento de prioridades e fechamento automático dos incidentes. Uma escalação que abrange várias organizações cria um ticket por organização.",
           "closedStatus": "Status de encerramento",
           "selectStatus": "Selecionar status",
-          "save": "Salvar configuração de roteamento",
-          "saving": "Salvando…"
+          "save": "Salvar configuração de roteamento"
         },
         "messages": {
           "connected": "Conectado à conta da Huntress \"{{account}}\". Conclua a configuração de roteamento abaixo para iniciar a criação de tickets.",
@@ -3664,8 +3639,7 @@
         "lastAnySyncNever": "Nenhuma sincronização de dispositivos de qualquer tipo foi executada ainda.",
         "lastSyncError": "A última sincronização falhou: {{error}}",
         "actions": {
-          "save": "Salvar programação de sincronização",
-          "saving": "Salvando..."
+          "save": "Salvar programação de sincronização"
         },
         "success": {
           "saved": "Programação de sincronização de dispositivos salva. O agendador a aplica em alguns minutos."
@@ -3966,7 +3940,6 @@
           "resetChallenge": "Redefinir desafio",
           "revoke": "Revogar",
           "saveDomains": "Salvar domínios",
-          "saving": "Salvando…",
           "verify": "Verificar"
         },
         "addDomainLabel": "Adicionar domínio de login",
@@ -4054,9 +4027,7 @@
             "description": "Permita ações rápidas de resposta visíveis ao cliente.",
             "label": "Responder ao contato"
           },
-          "saveChanges": "Salvar alterações",
           "saveDraft": "Salvar rascunho",
-          "saving": "Salvando...",
           "teamsActive": "Equipes ativas",
           "changeStatus": {
             "label": "Alterar status",
@@ -4697,7 +4668,6 @@
           "reconnect": "Reconectar o Xero",
           "refresh": "Atualizar",
           "saveCredentials": "Salvar credenciais Xero",
-          "saving": "Salvando…",
           "retryDisconnect": "Tentar desconectar novamente",
           "forceFinalizeDisconnect": "Finalizar à força",
           "replaceCredentials": "Substituir credenciais"
@@ -5168,6 +5138,173 @@
           "nonInventory": "Peça sem estoque",
           "inventory": "Peça de estoque"
         }
+      }
+    },
+    "salesbuildr": {
+      "proFeature": {
+        "description": "A integração com o Salesbuildr está disponível na Enterprise Edition."
+      },
+      "title": "Salesbuildr",
+      "description": "O AlgaPSA envia clientes, contatos, produtos com preços e níveis de estoque para a sua conta do Salesbuildr. Nada é lido de volta, exceto para encontrar registros correspondentes.",
+      "loading": "Carregando as configurações do Salesbuildr...",
+      "connection": {
+        "active": "Conectado",
+        "inactive": "Não conectado",
+        "host": "Endereço do Salesbuildr",
+        "hostHelp": "Seu endereço do Salesbuildr, por exemplo https://yourcompany.salesbuildr.com, ou https://yourcompany.eu1-salesbuildr.com para contas da UE. Você também pode colar o endereço da API que termina em /public-api.",
+        "apiKey": "Chave de API",
+        "apiKeyStored": "Há uma chave salva. Insira uma nova para substituí-la.",
+        "apiKeyHelp": "Crie uma chave da API pública no Salesbuildr. Ela é salva como segredo e não é exibida novamente.",
+        "saved": "Conexão salva. Teste-a para ativar a integração.",
+        "test": "Testar conexão",
+        "tested": "Conectado. O AlgaPSA está procurando registros correspondentes.",
+        "disconnect": "Desconectar",
+        "disconnected": "O Salesbuildr está desconectado.",
+        "disconnectTitle": "Desconectar o Salesbuildr?",
+        "disconnectMessage": "A chave de API é excluída e a sincronização é interrompida. Os registros no Salesbuildr permanecem como estão, e os vínculos são mantidos caso você conecte a mesma conta novamente."
+      },
+      "phases": {
+        "client": "Empresas",
+        "contact": "Contatos",
+        "service": "Produtos",
+        "stock": "Estoque"
+      },
+      "status": {
+        "title": "Status da sincronização",
+        "running": "Uma sincronização está em andamento ou prestes a começar.",
+        "lastRun": "Última execução {{time}}: {{result}}",
+        "never": "Nenhuma sincronização foi executada ainda.",
+        "syncNow": "Sincronizar agora",
+        "queued": "A sincronização começará em instantes.",
+        "partialHelp": "A última execução parou antes do fim, geralmente por causa do limite de solicitações do Salesbuildr. A próxima continua de onde ela parou.",
+        "states": {
+          "idle": "não iniciada",
+          "running": "em andamento",
+          "completed": "concluída",
+          "partial": "concluída em parte",
+          "failed": "com falha"
+        },
+        "outcomes": {
+          "ok": "Concluído",
+          "partial": "Concluído em parte",
+          "failed": "Falhou",
+          "skipped": "Não executado"
+        },
+        "columns": {
+          "type": "Tipo",
+          "result": "Resultado",
+          "checked": "Verificados",
+          "sent": "Enviados",
+          "attention": "Precisam de atenção",
+          "finished": "Término"
+        }
+      },
+      "setup": {
+        "help": "Revise primeiro as correspondências abaixo. Nada é criado nem alterado no Salesbuildr até você concluir a configuração.",
+        "finish": "Concluir configuração",
+        "finished": "A configuração foi concluída. A primeira sincronização completa começará em instantes.",
+        "finishTitle": "Concluir a configuração e começar a sincronizar?",
+        "finishMessage": "O AlgaPSA criará novos registros no Salesbuildr ({{create}}) e atualizará os que você vinculou. As correspondências que ainda aguardam revisão ({{review}}) só são enviadas depois que você decidir."
+      },
+      "settings": {
+        "title": "Configurações de sincronização",
+        "description": "O que é enviado ao Salesbuildr e com que frequência.",
+        "interval": "Sincronizar a cada",
+        "intervalOption": "{{minutes}} minutos",
+        "defaultCategory": "Categoria padrão do Salesbuildr",
+        "defaultCategoryHelp": "O Salesbuildr exige uma categoria para cada produto novo. Carregue a lista para escolher uma e, se quiser, outra para cada categoria do AlgaPSA.",
+        "noCategory": "Sem categoria padrão",
+        "useDefault": "Usar a categoria padrão",
+        "loadCategories": "Carregar categorias",
+        "includeServices": "Enviar também os serviços",
+        "includeServicesHelp": "Os serviços são enviados como produtos. Os de preço fixo são marcados como mensais.",
+        "stock": "Enviar níveis de estoque",
+        "stockHelp": "Para produtos com controle de estoque. O estoque reservado ou retido não é contado, nem o estoque guardado para um cliente.",
+        "mode": "Como o estoque é enviado",
+        "modeTotal": "Um total para os locais selecionados",
+        "modePerLocation": "Separadamente para cada local",
+        "locationIdsHelp": "O Salesbuildr não lista os locais dele; peça ao Salesbuildr o ID de cada um. Locais sem ID não são enviados.",
+        "locationIdPlaceholder": "ID do local no Salesbuildr",
+        "save": "Salvar configurações",
+        "saved": "Configurações salvas."
+      },
+      "records": {
+        "title": "Mapeamento de registros",
+        "description": "Como os registros do AlgaPSA estão vinculados ao Salesbuildr. As alterações entram em vigor na próxima sincronização.",
+        "counts": "Vinculados: {{linked}} · Aguardando envio: {{pending}} · Para revisar: {{review}} · Problemas: {{failed}} · Excluídos: {{excluded}}",
+        "search": "Pesquisar por nome",
+        "empty": "Nenhum registro correspondente.",
+        "companyNumberNote": "O Salesbuildr exige um número de empresa e não mostra o atual. Ao vincular uma empresa, o número dela é substituído por um do AlgaPSA.",
+        "confirmAll": "Confirmar todas as correspondências únicas",
+        "confirmedCount": "Correspondências confirmadas: {{confirmed}}.",
+        "saved": "Salvo. Entra em vigor na próxima sincronização.",
+        "filters": {
+          "all": "Todos os registros",
+          "review": "Para revisar",
+          "pending": "Aguardando envio",
+          "linked": "Vinculados",
+          "attention": "Precisam de atenção",
+          "excluded": "Excluídos"
+        },
+        "columns": {
+          "name": "Registro do AlgaPSA",
+          "match": "Registro do Salesbuildr",
+          "status": "Status",
+          "actions": "Ações"
+        },
+        "statuses": {
+          "proposed": "Revisar correspondência",
+          "create": "Será criado",
+          "confirmed": "Será vinculado",
+          "excluded": "Excluído",
+          "synced": "Sincronizado",
+          "error": "Problema",
+          "inactive": "Inativo no Salesbuildr"
+        },
+        "actions": {
+          "confirm": "Confirmar",
+          "create": "Criar no Salesbuildr",
+          "exclude": "Excluir da sincronização",
+          "include": "Incluir novamente",
+          "change": "Escolher outro",
+          "retry": "Tentar novamente"
+        },
+        "issues": {
+          "no_price": "Nenhum preço se aplica hoje na sua moeda padrão, portanto o produto não é oferecido.",
+          "no_category": "Escolha uma categoria padrão do Salesbuildr para que este produto possa ser criado."
+        },
+        "stockIssues": {
+          "no_cost": "O estoque não é enviado: o produto não tem custo na sua moeda padrão.",
+          "rejected": "O Salesbuildr recusou a atualização do estoque. Uma nova tentativa será feita na próxima sincronização."
+        },
+        "dialog": {
+          "title": "Vincular {{name}}",
+          "help": "Pesquise no Salesbuildr e escolha o registro ao qual este deve ser vinculado.",
+          "search": "Pesquisar no Salesbuildr",
+          "noResults": "Nada encontrado.",
+          "select": "Vincular"
+        }
+      },
+      "errors": {
+        "not_configured": "O Salesbuildr ainda não foi configurado.",
+        "invalid_host": "Insira um endereço como https://yourcompany.salesbuildr.com ou https://yourcompany.eu1-salesbuildr.com.",
+        "invalid_settings": "Essas configurações não são válidas. Verifique se há pelo menos um local de estoque selecionado.",
+        "missing_api_key": "Insira a chave de API do Salesbuildr. Um endereço diferente precisa da própria chave.",
+        "unauthorized": "O Salesbuildr recusou a chave de API.",
+        "forbidden": "Você não tem permissão para fazer isso, ou a chave de API não tem acesso.",
+        "not_found": "O registro não existe mais no Salesbuildr.",
+        "rate_limited": "O Salesbuildr está limitando as solicitações. Tente novamente em alguns minutos.",
+        "rejected": "O Salesbuildr recusou o registro.",
+        "unavailable": "Não foi possível acessar o Salesbuildr.",
+        "address_refused": "O endereço do Salesbuildr não leva a um endereço público da internet.",
+        "bad_response": "O Salesbuildr enviou uma resposta que o AlgaPSA não conseguiu ler.",
+        "conflict": "Este registro do Salesbuildr já está vinculado a outro registro.",
+        "already_running": "Uma sincronização ainda está em andamento. Tente novamente quando ela terminar.",
+        "configuration_changed": "A conexão mudou durante o teste. Teste-a novamente.",
+        "inactive": "Teste primeiro a conexão.",
+        "tier": "O Salesbuildr requer o plano Pro.",
+        "cancelled": "A solicitação foi cancelada.",
+        "internal": "Algo deu errado. Tente novamente."
       }
     }
   },

@@ -9,6 +9,8 @@ import {
   ExternalLinkValidationError,
   assertNoLinkConflict,
 } from '@alga-psa/shared/services/tickets/externalLinkPersistence';
+import { SharedNumberingService } from '@alga-psa/shared/services/numberingService';
+import { importNote } from './seededRowMatching';
 import type { ApplierContext } from './context';
 
 /**
@@ -58,8 +60,8 @@ export function carriedSourceNumber(value: unknown): string | null {
 
 /**
  * Record the source system's own ticket number as an `origin` external link,
- * in the applier's transaction. Alga's `ticket_number` is never overwritten:
- * the old number lives beside it, rendered by the ticket's origin badge and
+ * in the applier's transaction. Outside a whole-tenant transfer it is the only
+ * place for that number, because Alga's `ticket_number` is its own: it is rendered by the ticket's origin badge and
  * external-links section and indexed for search.
  *
  * A uniqueness conflict (the same source number already claimed by another
@@ -112,6 +114,28 @@ export async function recordSourceTicketNumber(
     created_by: context.actorUserId,
   }).onConflict().ignore().returning('link_id');
   return inserted.length ? [] : ['SOURCE_NUMBER_CONFLICT'];
+}
+
+/** The warning that names a restored ticket whose own number was in use here. */
+export const TICKET_RENUMBERED = 'TICKET_RENUMBERED';
+
+/**
+ * The number of a ticket in a whole-tenant transfer. The ticket is the same one, so it keeps
+ * the number customers quote. Only when a ticket here has that number already does it get the
+ * next free one, never a number another packaged ticket still needs.
+ */
+export async function restoredTicketNumber(trx: Knex.Transaction, context: ApplierContext, sourceNumber: string | null)
+  : Promise<{ number: string; warnings: string[] }> {
+  const own = tenantDb(trx, context.tenant);
+  const taken = async (number: string) => Boolean(await own.table('tickets').where({ ticket_number: number }).first('ticket_id'));
+  if (sourceNumber && !await taken(sourceNumber)) return { number: sourceNumber, warnings: [] };
+  const packaged = async (number: string) => Boolean(await own.table('migration_staged_records')
+    .where({ migration_job_id: context.migrationJobId, entity_type: 'tickets' })
+    .whereRaw("payload->>'source_ticket_number' = ?", [number]).first('package_record_id'));
+  let number: string;
+  do number = await SharedNumberingService.getNextNumber('TICKET', { knex: trx, tenant: context.tenant });
+  while (await taken(number) || await packaged(number));
+  return { number, warnings: sourceNumber ? [importNote(TICKET_RENUMBERED, `${sourceNumber} → ${number}`)] : [] };
 }
 
 export interface CarriedCommentAuthor {

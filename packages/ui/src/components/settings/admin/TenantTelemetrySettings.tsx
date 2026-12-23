@@ -6,6 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@alga
 import { Switch } from "@alga-psa/ui/components/Switch";
 import { Label } from "@alga-psa/ui/components/Label";
 import { Button } from "@alga-psa/ui/components/Button";
+import { FormActions } from '../../FormActions';
 import CustomSelect from "@alga-psa/ui/components/CustomSelect";
 import { Alert, AlertDescription } from "@alga-psa/ui/components/Alert";
 import type { TenantTelemetrySettings, AnonymizationLevel } from "@alga-psa/types";
@@ -315,7 +316,13 @@ export function TenantTelemetrySettings({ onSettingsUpdate }: TenantTelemetrySet
             {settings.updatedBy && t('telemetry.footer.updatedBy', { defaultValue: ' by {{user}}', user: settings.updatedBy })}
           </div>
           
-          <div className="flex space-x-3">
+          <FormActions
+            id="telemetry-settings"
+            saveId="save-telemetry-settings"
+            mode="edit"
+            isSaving={saving}
+            onSave={handleSave}
+          >
             <Button
               id="reset-telemetry-settings"
               variant="outline"
@@ -324,16 +331,7 @@ export function TenantTelemetrySettings({ onSettingsUpdate }: TenantTelemetrySet
             >
               {t('common.actions.reset', { defaultValue: 'Reset' })}
             </Button>
-            <Button
-              id="save-telemetry-settings"
-              onClick={handleSave}
-              disabled={saving}
-            >
-              {saving
-                ? t('common.actions.saving', { defaultValue: 'Saving...' })
-                : t('common.actions.save', { defaultValue: 'Save Settings' })}
-            </Button>
-          </div>
+          </FormActions>
         </div>
       </CardContent>
     </Card>

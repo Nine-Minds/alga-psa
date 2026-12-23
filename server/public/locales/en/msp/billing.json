@@ -17,8 +17,6 @@
     "refresh": "Refresh",
     "remove": "Remove",
     "reset": "Reset",
-    "save": "Save",
-    "saving": "Saving...",
     "success": "Success",
     "update": "Update",
     "yes": "Yes",
@@ -344,7 +342,7 @@
   },
   "presetServices": {
     "warnings": {
-      "unsavedChanges": "You have unsaved changes. Click \"Save Changes\" to apply them."
+      "unsavedChanges": "You have unsaved changes. Click \"Save changes\" to apply them."
     },
     "table": {
       "serviceName": "Service Name",
@@ -373,9 +371,6 @@
       "remove": "Remove",
       "addSelectedServices": "Add Selected Services",
       "addSelectedServicesWithCount": "Add Selected Services ({{count}})",
-      "saveChanges": "Save Changes",
-      "saveChangesDirty": "Save Changes *",
-      "saving": "Saving...",
       "reset": "Reset"
     },
     "navigationDialog": {
@@ -574,8 +569,7 @@
     },
     "actions": {
       "cancel": "Cancel",
-      "saveQuantity": "Save Quantity",
-      "saving": "Saving..."
+      "saveQuantity": "Save Quantity"
     },
     "errors": {
       "saveFailed": "Failed to update quantity. Please try again."
@@ -1201,7 +1195,6 @@
       "resolveDialogBody": "Record how this conflict was reviewed and resolved. Prior history and financial ledger records remain immutable.",
       "resolveNoteLabel": "Resolution note",
       "resolveNotePlaceholder": "e.g. Verified wrong-currency payment refunded in merchant console",
-      "resolving": "Saving...",
       "confirmResolve": "Mark resolved",
       "filters": {
         "open": "Open",

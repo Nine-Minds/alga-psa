@@ -105,7 +105,7 @@ export const UsagePeriodTotalQuickEntry: React.FC<{
         disabled={isSaving}
         onClick={() => void save()}
       >
-        {isSaving ? t('periodTotal.saving', {defaultValue: 'Saving…'}) : existing ? t('periodTotal.saveCorrection', {defaultValue: 'Save correction'}) : t('periodTotal.save', {defaultValue: 'Save'})}
+        {isSaving ? t('common:actions.saving') : existing ? t('periodTotal.saveCorrection', {defaultValue: 'Save correction'}) : t('common:actions.save')}
       </Button>
       {saveError && <span className="text-xs text-[rgb(var(--badge-danger-text))]">{saveError}</span>}
     </li>

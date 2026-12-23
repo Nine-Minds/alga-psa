@@ -492,6 +492,23 @@ The customer-facing guide is in the website docs: [Customize Email Templates wit
 | `{{company_name}}` | string | Name of the client company associated with the ticket. | `Acme Corporation` |
 | `{{expires_at}}` | date | Timestamp when the survey invitation link expires (send time + 7 days by default). | `2026-05-19T19:09:00.000Z` |
 
+## System
+
+### user-mentioned
+
+| Variable | Type | Description | Example |
+| --- | --- | --- | --- |
+| `{{mention.author}}` | string | Name of the person who @-mentioned the recipient. | `Jordan Lee` |
+| `{{mention.entityName}}` | string | What the mention is on: the ticket number with a leading #, the task name, or the document name. | `#TIC-1042` |
+| `{{mention.contextName}}` | string | Ticket title for a ticket mention, project name for a task mention; empty for a document. | `Email not syncing on front desk PC` |
+| `{{mention.isTicket}}` | boolean | True when the mention is in a ticket comment. | `true` |
+| `{{mention.isTask}}` | boolean | True when the mention is in a project task comment. | `false` |
+| `{{mention.isDocument}}` | boolean | True when the mention is in a document. | `false` |
+| `{{{comment.contentHtml}}}` | raw-html | The full comment containing the mention, rendered as email HTML; empty for documents. | `<p>@Sam can you check the mailbox quota on this one before we call the client back?</p>` |
+| `{{{comment.content}}}` | raw-html | Same comment HTML as `comment.contentHtml`, under the name the ticket comment emails use; empty for documents. | `<p>@Sam can you check the mailbox quota on this one before we call the client back?</p>` |
+| `{{mention.commentText}}` | string | The full comment containing the mention as plain text, for the text part; empty for documents. | `@Sam can you check the mailbox quota on this one before we call the client back?` |
+| `{{mention.url}}` | url | Deep link that opens the ticket, task, or document where the mention was made. | `https://app.example.com/msp/tickets/sample-ticket-id` |
+
 ## Tickets
 
 ### ticket-agent-assigned-client

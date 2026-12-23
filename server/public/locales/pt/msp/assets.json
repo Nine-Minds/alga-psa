@@ -13,8 +13,6 @@
       "refresh": "Atualizar",
       "remove": "Remover",
       "retry": "Tentar novamente",
-      "save": "Salvar",
-      "saving": "Salvando...",
       "search": "Procurar",
       "select": "Selecione",
       "update": "Atualizar",
@@ -692,7 +690,6 @@
     "actions": {
       "viewClient": "Ver cliente",
       "manageClientLocations": "Gerenciar locais de clientes",
-      "saveChanges": "Salvar alterações",
       "createVendor": "Criar fornecedor",
       "clearHolder": "Remover responsável"
     },
@@ -934,7 +931,6 @@
       "addTitle": "Adicionar link de acesso remoto",
       "editTitle": "Editar link de acesso remoto",
       "cancel": "Cancelar",
-      "save": "Salvar",
       "label": "Rótulo do botão",
       "template": "Modelo de URL",
       "ninjaExample": "Exemplo do painel de dispositivo do NinjaOne: https://app.ninjarmm.com/#/deviceDashboard/{asset.rmm_device_id}/overview. Substitua app no host pela sua região do NinjaOne: app, eu, ca, oc ou us2.",
@@ -1826,8 +1822,6 @@
     "dialog": {
       "addTitle": "Adicionar software",
       "editTitle": "Editar software",
-      "cancel": "Cancelar",
-      "save": "Salvar",
       "clear": "Limpar",
       "clearHint": "Um campo vazio limpa o valor armazenado para este dispositivo.",
       "installDatePlaceholder": "Selecione uma data",
@@ -2322,7 +2316,6 @@
     },
     "actions": {
       "cancel": "Cancelar",
-      "saving": "A guardar...",
       "move": "Mover",
       "handOff": "Passar",
       "ship": "Enviar ao fornecedor",
@@ -2362,8 +2355,7 @@
       "collectedBy": "Levantado por (opcional)"
     },
     "edit": {
-      "title": "Editar detalhes da custódia",
-      "submit": "Guardar"
+      "title": "Editar detalhes da custódia"
     },
     "open": {
       "title": "Receber sob custódia",
@@ -2675,8 +2667,6 @@
       "title": "Editar devolução prevista",
       "dateLabel": "Data prevista de devolução",
       "heldBy": "Em posse de:",
-      "submit": "Salvar",
-      "submitting": "Salvando...",
       "success": "Data prevista de devolução atualizada",
       "errors": {
         "dateRequired": "Escolha uma data prevista de devolução.",
@@ -2792,7 +2782,6 @@
       "notePlaceholder": "Como o responsável aceitou? Por exemplo, verbalmente no local.",
       "noteRequired": "Digite uma nota explicando como o responsável aceitou.",
       "markAcceptedSubmit": "Marcar como aceito",
-      "markAcceptedSubmitting": "Salvando...",
       "markAcceptedSuccess": "Retirada marcada como aceita",
       "markAcceptedFailed": "Falha ao marcar a retirada como aceita."
     }
@@ -2925,8 +2914,6 @@
       "createTitle": "Criar licença",
       "editTitle": "Editar licença",
       "create": "Criar licença",
-      "save": "Guardar alterações",
-      "saving": "A guardar...",
       "name": "Nome da licença",
       "client": "Cliente",
       "clientPlaceholder": "Interna do MSP (sem cliente)",

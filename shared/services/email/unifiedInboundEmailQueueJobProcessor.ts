@@ -1,8 +1,10 @@
 import { buildSenderAuthEvidenceFromParsedMime } from '../../lib/email/senderAuthVerification';
 import { withContactDkimEvidence } from '../../lib/email/contactDkimEvidence';
+import { buildImapMailboxOriginEvidence } from '../../lib/email/mailboxOrigin';
 import type { DKIMVerifyOptions } from 'mailauth';
 import { normalizeTrustedAuthservIds } from '../../lib/email/trustedAuthservIds';
 import { isInboundRetryLaterError } from './inboundRetryLaterError';
+import { nextTicketWaitMs } from './ownerReplyTicketWait';
 import { ImapFlow } from 'imapflow';
 import { simpleParser } from 'mailparser';
 import { INBOUND_MIME_PARSE_OPTIONS } from './inboundMimeParseOptions';
@@ -52,11 +54,13 @@ export class SourceMessageUnavailableError extends Error {
 }
 
 export interface UnifiedInboundEmailQueueProcessResult {
-  outcome: 'processed' | 'skipped';
+  /** `deferred`: nothing failed; run the same job again after `retryAfterMs`. */
+  outcome: 'processed' | 'skipped' | 'deferred';
   processedCount: number;
   dedupedCount: number;
   skippedCount: number;
   reason?: string;
+  retryAfterMs?: number;
 }
 
 const DEFAULT_IMAP_CONNECTION_TIMEOUT_MS = 10_000;
@@ -322,6 +326,8 @@ export function mapParsedMimeToEmailMessageDetails(params: {
   fallbackMessageId: string;
   /** IMAP only: authserv-ids the mailbox configuration vouches for. Empty = trust nothing. */
   imapTrustedAuthservIds?: ReadonlyArray<string>;
+  /** IMAP only: X-GM-LABELS as fetched; absent on servers without the Gmail extension. */
+  gmailLabels?: Iterable<string> | null;
 }): EmailMessageDetails {
   const to = params.parsed.to?.value || [];
   const cc = params.parsed.cc?.value || [];
@@ -398,6 +404,9 @@ export function mapParsedMimeToEmailMessageDetails(params: {
     ...replyIdentity,
     rawMimeBase64: params.rawMimeBuffer.toString('base64'),
     senderAuth,
+    mailboxOrigin: params.provider === 'imap'
+      ? buildImapMailboxOriginEvidence({ parsed: params.parsed, gmailLabels: params.gmailLabels })
+      : undefined,
     // Diagnostics only: trust decisions use `senderAuth`, never these raw values.
     headers: resolved.headers,
   };
@@ -737,7 +746,7 @@ export async function fetchImapMessageForPointer(job: UnifiedInboundEmailQueueJo
             let matched: any | null = null;
             for await (const msg of client.fetch(
               `${pointerUid}:${pointerUid}`,
-              { uid: true, source: true },
+              { uid: true, source: true, labels: true },
               { uid: true }
             )) {
               if (Number(msg?.uid) === pointerUid && msg?.source) {
@@ -771,6 +780,7 @@ export async function fetchImapMessageForPointer(job: UnifiedInboundEmailQueueJo
           parsed,
           fallbackMessageId: `imap-uid-${pointerUid}`,
           imapTrustedAuthservIds: normalizeTrustedAuthservIds(provider.trusted_authserv_ids),
+          gmailLabels: fetched.labels,
         });
       } finally {
         lock.release();
@@ -917,6 +927,25 @@ async function insertProcessingRecord(params: {
   }
 }
 
+/**
+ * A message put aside for its ticket keeps its record as the skip it ends as if no ticket comes, so
+ * losing the job loses nothing. True when that record is this job's own: look at the message again.
+ */
+async function hasOwnWaitingRecord(params: { job: UnifiedInboundEmailQueueJob; externalIdentity: string }): Promise<boolean> {
+  if (!params.job.ticketWaits) return false;
+  const db = await getAdminConnection();
+  const row = await tenantDb(db, params.job.tenantId).table('email_processed_messages')
+    .where({
+      message_id: params.externalIdentity,
+      provider_id: params.job.providerId,
+      processing_status: 'partial',
+      error_message: 'skipped:self_notification',
+    })
+    .whereRaw("metadata->>'queueJobId' = ?", [params.job.jobId])
+    .first('message_id');
+  return Boolean(row);
+}
+
 async function releaseProcessingRecord(params: { job: UnifiedInboundEmailQueueJob; externalIdentity: string }): Promise<void> {
   const db = await getAdminConnection();
   await tenantDb(db, params.job.tenantId).table('email_processed_messages')
@@ -978,6 +1007,7 @@ function buildProcessingMetadata(params: {
             subject: params.emailData.subject ?? null,
             relevantHeaders: extractRelevantInboundHeaders(params.emailData),
           },
+          ...(params.emailData.mailboxOrigin ? { mailboxOrigin: params.emailData.mailboxOrigin } : {}),
         }
       : {}),
     ...(params.diagnostics ?? {}),
@@ -1155,6 +1185,7 @@ export async function processUnifiedInboundEmailQueueJob(
 
   let processedCount = 0;
   let dedupedCount = 0;
+  let retryAfterMs: number | null = null;
   for (const emailData of payloads) {
     // The provider identity + MIME digest are the database idempotency key.
     // RFC Message-ID is retained solely as a legacy fallback when a provider
@@ -1163,12 +1194,12 @@ export async function processUnifiedInboundEmailQueueJob(
       provider: job.provider,
       messageId: asNonEmptyString(emailData.id) || `${job.jobId}:${processedCount}`,
     });
-    const inserted = await insertProcessingRecord({
+    const inserted = (await hasOwnWaitingRecord({ job, externalIdentity })) || (await insertProcessingRecord({
       job,
       externalIdentity,
       emailData,
       metadata: buildProcessingMetadata({ job, emailData }),
-    });
+    }));
     if (!inserted) {
       dedupedCount += 1;
       recordMessageOutcome({
@@ -1215,6 +1246,13 @@ export async function processUnifiedInboundEmailQueueJob(
         }),
       });
       processedCount += 1;
+      const ticketWaitMs = result.outcome === 'skipped' && result.ticketMayFollow
+        ? nextTicketWaitMs(job.ticketWaits ?? 0)
+        : null;
+      if (ticketWaitMs !== null) {
+        retryAfterMs = ticketWaitMs;
+        continue; // counted once, when the outcome is final
+      }
       // LEVERAGE: pattern inbound-message-outcome-metric — same shape in inboundEmailCoreProcessor.ts
       recordMessageOutcome({
         providerType: job.provider,
@@ -1253,6 +1291,10 @@ export async function processUnifiedInboundEmailQueueJob(
   if (payloads.length > 0) {
     await persistGoogleHistoryCursor(job);
     await recordSuccessfulProviderSync(job);
+  }
+
+  if (retryAfterMs !== null) {
+    return { outcome: 'deferred', retryAfterMs, processedCount, dedupedCount, skippedCount: 0, reason: 'waiting_for_ticket' };
   }
 
   return {

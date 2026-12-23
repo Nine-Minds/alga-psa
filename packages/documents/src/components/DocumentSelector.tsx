@@ -257,7 +257,7 @@ export default function DocumentSelector({
             {isSaving && (
                 <div className="flex justify-center mb-3">
                     <LoadingIndicator
-                        text={t('documents.selector.saving', 'Saving...')}
+                        text={t('actions.saving')}
                         spinnerProps={{ size: 'sm' }}
                     />
                 </div>

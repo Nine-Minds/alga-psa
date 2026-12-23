@@ -19,7 +19,6 @@
       "requestChanges": "Demander des modifications",
       "resend": "Renvoyer",
       "revise": "Réviser",
-      "save": "Sauvegarder",
       "saveQuote": "Enregistrer le devis",
       "saveTemplate": "Enregistrer le modèle",
       "send": "Envoyer",
@@ -71,7 +70,6 @@
     "states": {
       "generating": "Générateur...",
       "loading": "Chargement...",
-      "saving": "Économie...",
       "sending": "Envoi..."
     }
   },
@@ -140,7 +138,6 @@
       "convertToInvoice": "Convertir en facture",
       "createNewRevision": "Créer une nouvelle révision",
       "sendQuote": "Envoyer un devis",
-      "saving": "Enregistrement…",
       "saveTemplate": "Enregistrer le modèle",
       "saveQuote": "Enregistrer le devis",
       "requestApproval": "Demander l'approbation",
@@ -362,7 +359,6 @@
     },
     "footer": {
       "savedAgo": "Modifications enregistrées · {{ago}}",
-      "saving": "Enregistrement…",
       "unsaved": "Modifications non enregistrées"
     },
     "sidebar": {

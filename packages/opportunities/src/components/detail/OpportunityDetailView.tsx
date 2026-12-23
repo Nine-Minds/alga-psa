@@ -28,6 +28,8 @@ const OPPORTUNITY_TYPE_DEFAULTS = {
 
 export interface OpportunityDetailViewProps {
   detail: IOpportunityDetail;
+  /** The back control of the page, first in the title row. Absent in the drawer. */
+  back?: React.ReactNode;
   /** The plan: timeline of what happened plus the greyed-out steps ahead. */
   timeline?: React.ReactNode;
   /** EE commitments ledger, injected by the host app when the management tier allows it. */
@@ -58,6 +60,7 @@ export interface OpportunityDetailViewProps {
  */
 export function OpportunityDetailView({
   detail,
+  back,
   timeline,
   commitments,
   activity,
@@ -303,34 +306,37 @@ export function OpportunityDetailView({
   return (
     <div id={`opportunity-detail-${detail.opportunity_id}`} className="min-w-0">
       <header className="mb-4">
-        <div className="flex flex-wrap items-center gap-2.5">
-          <h1 className="text-xl font-semibold text-[rgb(var(--color-text-900))]">{detail.title}</h1>
-          {detail.status === 'won' ? (
-            <Badge variant="success">{t('opportunities.status.won', 'Won')}</Badge>
-          ) : detail.status === 'lost' ? (
-            <Badge variant="error">{t('opportunities.status.lost', 'Lost')}</Badge>
-          ) : null}
-          <span className="font-mono text-xs text-[rgb(var(--color-text-400))]">{detail.opportunity_number}</span>
-          {open && onEditDetails ? (
-            <Button
-              id="opportunity-detail-edit"
-              size="xs"
-              variant="ghost"
-              onClick={() => onEditDetails(detail.opportunity_id)}
-            >
-              {t('common.edit', 'Edit')}
-            </Button>
-          ) : null}
-          {open && onDraftFollowUp ? (
-            <Button
-              id="opportunity-detail-draft"
-              size="xs"
-              variant="soft"
-              onClick={() => onDraftFollowUp(detail.opportunity_id)}
-            >
-              {t('opportunities.detail.draftFollowUp', 'Draft the follow-up')}
-            </Button>
-          ) : null}
+        <div className="flex items-start gap-3">
+          {back}
+          <div className="flex min-h-8 min-w-0 flex-1 flex-wrap items-center gap-2.5">
+            <h1 className="text-xl font-semibold text-[rgb(var(--color-text-900))]">{detail.title}</h1>
+            {detail.status === 'won' ? (
+              <Badge variant="success">{t('opportunities.status.won', 'Won')}</Badge>
+            ) : detail.status === 'lost' ? (
+              <Badge variant="error">{t('opportunities.status.lost', 'Lost')}</Badge>
+            ) : null}
+            <span className="font-mono text-xs text-[rgb(var(--color-text-400))]">{detail.opportunity_number}</span>
+            {open && onEditDetails ? (
+              <Button
+                id="opportunity-detail-edit"
+                size="xs"
+                variant="ghost"
+                onClick={() => onEditDetails(detail.opportunity_id)}
+              >
+                {t('common.edit', 'Edit')}
+              </Button>
+            ) : null}
+            {open && onDraftFollowUp ? (
+              <Button
+                id="opportunity-detail-draft"
+                size="xs"
+                variant="soft"
+                onClick={() => onDraftFollowUp(detail.opportunity_id)}
+              >
+                {t('opportunities.detail.draftFollowUp', 'Draft the follow-up')}
+              </Button>
+            ) : null}
+          </div>
         </div>
         <div className="mt-0.5 text-sm text-[rgb(var(--color-text-500))]">
           {clientDrawer ? (

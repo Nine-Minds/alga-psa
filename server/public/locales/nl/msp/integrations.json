@@ -95,7 +95,6 @@
         "noKindOptions": "Er zijn geen bruikbare records van dit type gevonden in de gekoppelde organisatie.",
         "realmIdLabel": "Realm-ID",
         "saveMapping": "Toewijzing opslaan",
-        "saving": "Opslaan…",
         "selectPlaceholder": "{{field}} selecteren..."
       },
       "manager": {
@@ -748,7 +747,6 @@
           "saveFailed": "De planning kon niet worden opgeslagen.",
           "saved": "Planning opgeslagen.",
           "savedPending": "Instelling opgeslagen. De planning wordt bijgewerkt bij de volgende reconciliatie door de worker.",
-          "saving": "Opslaan…",
           "title": "Automatische synchronisatie"
         },
         "sideRail": {
@@ -873,7 +871,6 @@
           "runInitialSync": "Initiële synchronisatie uitvoeren",
           "runInitialSyncRunning": "Initiële synchronisatie starten…",
           "saveFieldSync": "Veldsynchronisatiebesturingselementen opslaan",
-          "savingFieldSync": "Opslaan…",
           "syncAll": "Alle tenants nu synchroniseren",
           "syncAllStarting": "Starten…"
         },
@@ -1001,7 +998,6 @@
           "save": "Regels opslaan",
           "saveFailed": "De veldregels konden niet worden opgeslagen.",
           "saved": "Veldregels opgeslagen.",
-          "saving": "Opslaan…",
           "title": "Veldregels"
         },
         "guidedStep": {
@@ -1260,7 +1256,6 @@
       },
       "tenantMapping": {
         "actions": {
-          "cancel": "Annuleren",
           "confirmSelected": "Geselecteerde toewijzingen bevestigen",
           "confirming": "Bevestigen…",
           "import": "Importeren als nieuwe klant",
@@ -1351,7 +1346,6 @@
         "invalidPattern": "Ongeldige reguliere expressie.",
         "addPattern": "Patroon toevoegen",
         "remove": "Verwijderen",
-        "saving": "Opslaan…",
         "saveFailed": "Het importfilter kon niet worden opgeslagen.",
         "broadGroupWarning": "Dit filter bevat of sluit een brede groep uit, zoals Alle gebruikers. Controleer de gevolgen voordat u opslaat.",
         "deactivateExcludedContacts": "Gekoppelde contacten deactiveren die door dit filter worden uitgesloten",
@@ -1382,8 +1376,6 @@
           "refresh": "Vernieuwen",
           "resetProviders": "Google-providers resetten",
           "resetting": "Resetten…",
-          "save": "Opslaan",
-          "saving": "Opslaan…",
           "disconnectProviders": "Verbinding met Google-aanbieders verbreken"
         },
         "afterSaveNotice": "Ga na het opslaan naar de integraties voor inkomende e-mail en agenda en autoriseer de providers opnieuw. Bestaande Google-providers worden niet gemigreerd.",
@@ -1499,7 +1491,6 @@
           "import": "Importeren",
           "importing": "Bezig met importeren...",
           "save": "Toewijzingen opslaan",
-          "saving": "Opslaan...",
           "discard": "Verwerpen"
         },
         "counters": {
@@ -1600,7 +1591,6 @@
           "refresh": "Bedrijven vernieuwen",
           "refreshing": "Vernieuwen...",
           "save": "Toewijzingen opslaan",
-          "saving": "Opslaan...",
           "discard": "Verwerpen"
         },
         "counters": {
@@ -1676,8 +1666,7 @@
         },
         "excludeOption": "Niet importeren",
         "buttons": {
-          "save": "Layout-toewijzing opslaan",
-          "saving": "Opslaan..."
+          "save": "Layout-toewijzing opslaan"
         },
         "success": {
           "saved": "Asset-layout-toewijzing opgeslagen."
@@ -1812,7 +1801,6 @@
           "suggest": "Voorstellen op basis van layout",
           "suggesting": "Voorstel wordt gemaakt...",
           "save": "Contactsynchronisatie opslaan",
-          "saving": "Opslaan...",
           "run": "Contacten nu synchroniseren",
           "running": "Synchroniseren...",
           "clear": "Ontkoppelen",
@@ -1870,7 +1858,6 @@
         },
         "buttons": {
           "save": "Kennisbanksynchronisatie opslaan",
-          "saving": "Opslaan...",
           "run": "Kennisbank nu synchroniseren",
           "running": "Synchroniseren...",
           "clear": "Ontkoppelen",
@@ -2031,7 +2018,6 @@
           "boundProfileLabel": "Gekoppeld profiel",
           "createFirst": "Maak eerst een profiel aan",
           "needsAttention": "Vereist aandacht",
-          "saving": "Opslaan…",
           "selectProfile": "Selecteer een profiel",
           "unbound": "Niet gekoppeld",
           "noCapablePlaceholder": "No enabled profile"
@@ -2094,8 +2080,6 @@
           "displayName": "Weergavenaam",
           "displayNamePlaceholder": "Acme productie-tenant",
           "editTitle": "Microsoft-profiel bewerken",
-          "saveChanges": "Wijzigingen opslaan",
-          "saving": "Opslaan…",
           "setDefault": "Dit profiel instellen als standaard Microsoft-profiel",
           "setDefaultHelp": "Standaardprofielen blijven beschikbaar voor profielbeheer-workflows en migratieveilige metadata, niet voor consumer-routing.",
           "storedSecretHint": "Opgeslagen secret: {{secret}}. Laat dit veld leeg om het ongewijzigd te houden.",
@@ -2232,7 +2216,6 @@
           "reconnect": "QuickBooks opnieuw verbinden",
           "refresh": "Vernieuwen",
           "saveCredentials": "QuickBooks-inloggegevens opslaan",
-          "saving": "Opslaan…",
           "retryDisconnect": "Ontkoppeling opnieuw proberen",
           "forceFinalizeDisconnect": "Geforceerd afronden"
         },
@@ -2397,7 +2380,6 @@
         "depositAccount": "Stortingsrekening",
         "makeDefault": "Als standaard instellen",
         "noDefault": "Geen standaard",
-        "saving": "Opslaan…",
         "undepositedFunds": "Niet-gestorte middelen (standaard)",
         "catalogLoadError": "Configuratieopties voor QuickBooks-synchronisatie laden mislukt.",
         "healthCardTitleProvider": "{{provider}}-synchronisatiestatus",
@@ -2525,8 +2507,7 @@
           "moveUp": "Omhoog verplaatsen",
           "savePolling": "Pollinginstellingen opslaan",
           "saveRule": "Regel opslaan",
-          "saveWindow": "Venster opslaan",
-          "saving": "Opslaan…"
+          "saveWindow": "Venster opslaan"
         },
         "days": {
           "sun": "Zo",
@@ -2749,7 +2730,6 @@
           "clientSecretPlaceholder": "Voer uw NinjaOne Client Secret in",
           "clientSecretUpdatePlaceholder": "Voer nieuw secret in om bij te werken",
           "secretMaskedLabel": "Geheim",
-          "saving": "Opslaan...",
           "save": "Inloggegevens opslaan"
         },
         "region": {
@@ -2860,8 +2840,6 @@
           "ingestSoftware": "Software opnemen",
           "ingesting": "Opnemen...",
           "refresh": "Vernieuwen",
-          "save": "Opslaan",
-          "saving": "Opslaan...",
           "syncAlerts": "Waarschuwingen synchroniseren",
           "syncClients": "Klanten synchroniseren",
           "syncDevices": "Apparaten synchroniseren",
@@ -3106,8 +3084,6 @@
         "actions": {
           "disconnect": "Verbinding verbreken",
           "refresh": "Vernieuwen",
-          "saving": "Opslaan...",
-          "save": "Opslaan",
           "testing": "Testen...",
           "testConnection": "Verbinding testen",
           "disconnecting": "Verbinding verbreken...",
@@ -3574,8 +3550,7 @@
           "ingestEscalationsHelp": "Escalaties gebruiken dezelfde instellingen voor bord, categorie, prioriteitstoewijzing en automatisch sluiten als incidenten. Een escalatie die meerdere organisaties betreft, maakt één ticket per organisatie aan.",
           "closedStatus": "Status Gesloten",
           "selectStatus": "Status selecteren",
-          "save": "Routeringsconfiguratie opslaan",
-          "saving": "Opslaan…"
+          "save": "Routeringsconfiguratie opslaan"
         },
         "messages": {
           "connected": "Verbonden met Huntress-account \"{{account}}\". Voltooi de onderstaande routeringsconfiguratie om tickets te laten aanmaken.",
@@ -3641,8 +3616,7 @@
         "lastAnySyncNever": "Er is nog geen enkele apparaatsynchronisatie uitgevoerd.",
         "lastSyncError": "De laatste synchronisatie is mislukt: {{error}}",
         "actions": {
-          "save": "Synchronisatieschema opslaan",
-          "saving": "Opslaan..."
+          "save": "Synchronisatieschema opslaan"
         },
         "success": {
           "saved": "Schema voor apparaatsynchronisatie opgeslagen. De planner past het binnen enkele minuten toe."
@@ -3943,7 +3917,6 @@
           "resetChallenge": "Challenge resetten",
           "revoke": "Intrekken",
           "saveDomains": "Domeinen opslaan",
-          "saving": "Opslaan…",
           "verify": "Verifiëren"
         },
         "addDomainLabel": "Aanmeldingsdomein toevoegen",
@@ -4031,9 +4004,7 @@
             "description": "Voor de klant zichtbare snelle antwoordacties toestaan.",
             "label": "Antwoord naar contact"
           },
-          "saveChanges": "Wijzigingen opslaan",
           "saveDraft": "Concept opslaan",
-          "saving": "Opslaan...",
           "teamsActive": "Teams actief",
           "changeStatus": {
             "label": "Status wijzigen",
@@ -4673,7 +4644,6 @@
           "reconnect": "Xero opnieuw verbinden",
           "refresh": "Vernieuwen",
           "saveCredentials": "Xero-inloggegevens opslaan",
-          "saving": "Opslaan…",
           "retryDisconnect": "Ontkoppeling opnieuw proberen",
           "forceFinalizeDisconnect": "Geforceerd afronden",
           "disconnectAll": "Alle Xero-organisaties ontkoppelen",
@@ -5168,6 +5138,173 @@
           "nonInventory": "Niet-voorraadartikel",
           "inventory": "Voorraadartikel"
         }
+      }
+    },
+    "salesbuildr": {
+      "proFeature": {
+        "description": "De Salesbuildr-integratie is beschikbaar in Enterprise Edition."
+      },
+      "title": "Salesbuildr",
+      "description": "AlgaPSA stuurt klanten, contacten, producten met prijzen en voorraadniveaus naar uw Salesbuildr-account. Er wordt niets teruggelezen, behalve om records te koppelen.",
+      "loading": "Salesbuildr-instellingen laden...",
+      "connection": {
+        "active": "Verbonden",
+        "inactive": "Niet verbonden",
+        "host": "Salesbuildr-adres",
+        "hostHelp": "Uw Salesbuildr-adres, bijvoorbeeld https://yourcompany.salesbuildr.com, of https://yourcompany.eu1-salesbuildr.com voor EU-accounts. U kunt ook het API-adres plakken dat eindigt op /public-api.",
+        "apiKey": "API-sleutel",
+        "apiKeyStored": "Er is een sleutel opgeslagen. Voer een nieuwe in om deze te vervangen.",
+        "apiKeyHelp": "Maak in Salesbuildr een sleutel voor de openbare API. Deze wordt als geheim opgeslagen en nooit meer getoond.",
+        "saved": "Verbinding opgeslagen. Test deze om de integratie in te schakelen.",
+        "test": "Verbinding testen",
+        "tested": "Verbonden. AlgaPSA zoekt nu naar overeenkomende records.",
+        "disconnect": "Verbinding verbreken",
+        "disconnected": "De verbinding met Salesbuildr is verbroken.",
+        "disconnectTitle": "Verbinding met Salesbuildr verbreken?",
+        "disconnectMessage": "De API-sleutel wordt verwijderd en de synchronisatie stopt. Records in Salesbuildr blijven zoals ze zijn en de koppelingen blijven bewaard voor het geval u hetzelfde account opnieuw verbindt."
+      },
+      "phases": {
+        "client": "Bedrijven",
+        "contact": "Contacten",
+        "service": "Producten",
+        "stock": "Voorraad"
+      },
+      "status": {
+        "title": "Synchronisatiestatus",
+        "running": "Er loopt een synchronisatie of deze begint zo.",
+        "lastRun": "Laatste keer {{time}}: {{result}}",
+        "never": "Er is nog geen synchronisatie uitgevoerd.",
+        "syncNow": "Nu synchroniseren",
+        "queued": "De synchronisatie begint zo.",
+        "partialHelp": "De laatste keer is voortijdig gestopt, meestal vanwege de aanvraaglimiet van Salesbuildr. De volgende keer gaat verder waar deze stopte.",
+        "states": {
+          "idle": "niet gestart",
+          "running": "bezig",
+          "completed": "voltooid",
+          "partial": "deels voltooid",
+          "failed": "mislukt"
+        },
+        "outcomes": {
+          "ok": "Voltooid",
+          "partial": "Deels voltooid",
+          "failed": "Mislukt",
+          "skipped": "Niet uitgevoerd"
+        },
+        "columns": {
+          "type": "Type",
+          "result": "Resultaat",
+          "checked": "Gecontroleerd",
+          "sent": "Verzonden",
+          "attention": "Vereist aandacht",
+          "finished": "Afgerond"
+        }
+      },
+      "setup": {
+        "help": "Controleer eerst de overeenkomsten hieronder. In Salesbuildr wordt niets aangemaakt of gewijzigd totdat u de configuratie afrondt.",
+        "finish": "Configuratie afronden",
+        "finished": "De configuratie is afgerond. De eerste volledige synchronisatie begint zo.",
+        "finishTitle": "Configuratie afronden en synchroniseren?",
+        "finishMessage": "AlgaPSA maakt nieuwe records aan in Salesbuildr ({{create}}) en werkt de records bij die u hebt gekoppeld. Overeenkomsten die nog op controle wachten ({{review}}) worden pas verzonden als u hebt beslist."
+      },
+      "settings": {
+        "title": "Synchronisatie-instellingen",
+        "description": "Wat er naar Salesbuildr wordt gestuurd, en hoe vaak.",
+        "interval": "Synchroniseren elke",
+        "intervalOption": "{{minutes}} minuten",
+        "defaultCategory": "Standaardcategorie in Salesbuildr",
+        "defaultCategoryHelp": "Salesbuildr heeft voor elk nieuw product een categorie nodig. Laad de lijst om er een te kiezen en eventueel een andere per AlgaPSA-categorie.",
+        "noCategory": "Geen standaardcategorie",
+        "useDefault": "Standaardcategorie gebruiken",
+        "loadCategories": "Categorieën laden",
+        "includeServices": "Ook services verzenden",
+        "includeServicesHelp": "Services worden als producten verzonden. Services met een vaste prijs worden als maandelijks gemarkeerd.",
+        "stock": "Voorraadniveaus verzenden",
+        "stockHelp": "Voor producten met voorraadbeheer. Gereserveerde en vastgehouden voorraad telt niet mee, net als voorraad die voor een klant wordt bewaard.",
+        "mode": "Hoe voorraad wordt verzonden",
+        "modeTotal": "Eén totaal voor de geselecteerde locaties",
+        "modePerLocation": "Afzonderlijk voor elke locatie",
+        "locationIdsHelp": "Salesbuildr toont geen lijst van zijn locaties. Vraag Salesbuildr om de ID van elke locatie. Locaties zonder ID worden niet verzonden.",
+        "locationIdPlaceholder": "Locatie-ID in Salesbuildr",
+        "save": "Instellingen opslaan",
+        "saved": "Instellingen opgeslagen."
+      },
+      "records": {
+        "title": "Recordkoppeling",
+        "description": "Hoe AlgaPSA-records aan Salesbuildr zijn gekoppeld. Wijzigingen gaan in bij de volgende synchronisatie.",
+        "counts": "Gekoppeld: {{linked}} · Wacht op verzending: {{pending}} · Te controleren: {{review}} · Problemen: {{failed}} · Uitgesloten: {{excluded}}",
+        "search": "Zoeken op naam",
+        "empty": "Geen overeenkomende records.",
+        "companyNumberNote": "Salesbuildr vereist een bedrijfsnummer en toont het huidige niet. Als u een bedrijf koppelt, wordt het nummer vervangen door een nummer uit AlgaPSA.",
+        "confirmAll": "Alle unieke overeenkomsten bevestigen",
+        "confirmedCount": "Bevestigde overeenkomsten: {{confirmed}}.",
+        "saved": "Opgeslagen. Dit gaat in bij de volgende synchronisatie.",
+        "filters": {
+          "all": "Alle records",
+          "review": "Te controleren",
+          "pending": "Wacht op verzending",
+          "linked": "Gekoppeld",
+          "attention": "Vereist aandacht",
+          "excluded": "Uitgesloten"
+        },
+        "columns": {
+          "name": "AlgaPSA-record",
+          "match": "Salesbuildr-record",
+          "status": "Status",
+          "actions": "Acties"
+        },
+        "statuses": {
+          "proposed": "Overeenkomst controleren",
+          "create": "Wordt aangemaakt",
+          "confirmed": "Wordt gekoppeld",
+          "excluded": "Uitgesloten",
+          "synced": "Gesynchroniseerd",
+          "error": "Probleem",
+          "inactive": "Inactief in Salesbuildr"
+        },
+        "actions": {
+          "confirm": "Bevestigen",
+          "create": "Aanmaken in Salesbuildr",
+          "exclude": "Uitsluiten",
+          "include": "Weer opnemen",
+          "change": "Een andere kiezen",
+          "retry": "Opnieuw proberen"
+        },
+        "issues": {
+          "no_price": "Vandaag geldt er geen prijs in uw standaardvaluta, dus het product wordt niet aangeboden.",
+          "no_category": "Kies een standaardcategorie in Salesbuildr voordat dit product kan worden aangemaakt."
+        },
+        "stockIssues": {
+          "no_cost": "De voorraad wordt niet verzonden: het product heeft geen kosten in uw standaardvaluta.",
+          "rejected": "Salesbuildr heeft de voorraadupdate geweigerd. Bij de volgende synchronisatie wordt het opnieuw geprobeerd."
+        },
+        "dialog": {
+          "title": "{{name}} koppelen",
+          "help": "Zoek in Salesbuildr en kies het record waaraan dit moet worden gekoppeld.",
+          "search": "Zoeken in Salesbuildr",
+          "noResults": "Niets gevonden.",
+          "select": "Koppelen"
+        }
+      },
+      "errors": {
+        "not_configured": "Salesbuildr is nog niet ingesteld.",
+        "invalid_host": "Voer een adres in zoals https://yourcompany.salesbuildr.com of https://yourcompany.eu1-salesbuildr.com.",
+        "invalid_settings": "Deze instellingen zijn niet geldig. Controleer of er ten minste één voorraadlocatie is geselecteerd.",
+        "missing_api_key": "Voer de API-sleutel van Salesbuildr in. Een ander adres heeft een eigen sleutel nodig.",
+        "unauthorized": "Salesbuildr heeft de API-sleutel geweigerd.",
+        "forbidden": "U hebt hiervoor geen toestemming, of de API-sleutel heeft geen toegang.",
+        "not_found": "Het record bestaat niet meer in Salesbuildr.",
+        "rate_limited": "Salesbuildr beperkt het aantal aanvragen. Probeer het over enkele minuten opnieuw.",
+        "rejected": "Salesbuildr heeft het record geweigerd.",
+        "unavailable": "Salesbuildr is niet bereikbaar.",
+        "address_refused": "Het Salesbuildr-adres leidt niet naar een openbaar internetadres.",
+        "bad_response": "Salesbuildr stuurde een antwoord dat AlgaPSA niet kon lezen.",
+        "conflict": "Dit Salesbuildr-record is al aan een ander record gekoppeld.",
+        "already_running": "Er loopt nog een synchronisatie. Probeer het opnieuw als deze klaar is.",
+        "configuration_changed": "De verbinding is tijdens de test gewijzigd. Test deze opnieuw.",
+        "inactive": "Test eerst de verbinding.",
+        "tier": "Voor Salesbuildr is het Pro-abonnement nodig.",
+        "cancelled": "De aanvraag is geannuleerd.",
+        "internal": "Er is iets misgegaan. Probeer het opnieuw."
       }
     }
   },

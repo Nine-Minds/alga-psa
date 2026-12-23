@@ -253,7 +253,7 @@
     "prdRefs": [
       "7. Portal and co-managed authority"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F033",
@@ -261,7 +261,7 @@
     "prdRefs": [
       "7. Portal and co-managed authority"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F034",
@@ -277,7 +277,7 @@
     "prdRefs": [
       "7. Portal and co-managed authority"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F036",
@@ -285,7 +285,7 @@
     "prdRefs": [
       "7. Portal and co-managed authority"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F037",
@@ -293,7 +293,7 @@
     "prdRefs": [
       "7. Portal and co-managed authority"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F038",
@@ -301,7 +301,7 @@
     "prdRefs": [
       "7. Portal and co-managed authority"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F039",
@@ -309,7 +309,7 @@
     "prdRefs": [
       "7. Portal and co-managed authority"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F040",

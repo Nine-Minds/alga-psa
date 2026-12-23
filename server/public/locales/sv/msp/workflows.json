@@ -724,7 +724,6 @@
     "toolbar": {
       "newWorkflow": "Nytt arbetsflöde",
       "saveDraft": "Spara utkast",
-      "saving": "Sparar…",
       "publish": "Publicera",
       "publishing": "Publicerar…",
       "run": "Kör",
@@ -838,7 +837,6 @@
       "statusAgeRepeatEvery": "Upprepa var (dagar)",
       "statusAgeNoActivity": "Endast om det inte har förekommit någon aktivitet (kommentarer eller ändringar av personer) under den tiden",
       "statusAgeSummary": "Körs dagligen kl. {{time}} ({{timezone}}) för varje ärende som har varit i den valda statusen under det angivna antalet dagar",
-      "saving": "Sparar…",
       "saveSettings": "Spara inställningar"
     },
     "stepPanel": {
@@ -2242,7 +2240,6 @@
     },
     "actions": {
       "replay": "Kör om",
-      "cancel": "Avbryt",
       "refresh": "Uppdatera"
     },
     "status": {
@@ -2439,8 +2436,6 @@
       "resume": "Återuppta",
       "delete": "Radera",
       "cancel": "Avbryt",
-      "saving": "Sparar…",
-      "saveChanges": "Spara ändringar",
       "create": "Skapa schema",
       "rowMenu": "Schemaåtgärder för {{name}}"
     },

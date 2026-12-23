@@ -17,8 +17,6 @@
     "refresh": "Vernieuwen",
     "remove": "Verwijderen",
     "reset": "Opnieuw instellen",
-    "save": "Opslaan",
-    "saving": "Opslaan...",
     "success": "Succes",
     "update": "Bijwerken",
     "yes": "Ja",
@@ -373,9 +371,6 @@
       "remove": "Verwijderen",
       "addSelectedServices": "Voeg geselecteerde services toe",
       "addSelectedServicesWithCount": "Geselecteerde services toevoegen ({{count}})",
-      "saveChanges": "Wijzigingen opslaan",
-      "saveChangesDirty": "Wijzigingen opslaan *",
-      "saving": "Opslaan...",
       "reset": "Opnieuw instellen"
     },
     "navigationDialog": {
@@ -574,8 +569,7 @@
     },
     "actions": {
       "cancel": "Annuleren",
-      "saveQuantity": "Hoeveelheid opslaan",
-      "saving": "Opslaan..."
+      "saveQuantity": "Hoeveelheid opslaan"
     },
     "errors": {
       "saveFailed": "Kan aantal niet updaten. Probeer het opnieuw."
@@ -1201,7 +1195,6 @@
       "resolveDialogBody": "Leg vast hoe dit conflict is beoordeeld en opgelost. Eerdere geschiedenis en grootboekmutaties blijven onveranderlijk.",
       "resolveNoteLabel": "Oplossingsnotitie",
       "resolveNotePlaceholder": "bijv. Terugbetaling in verkeerde valuta geverifieerd in handelaarsconsole",
-      "resolving": "Opslaan...",
       "confirmResolve": "Als opgelost markeren",
       "filters": {
         "open": "Open",

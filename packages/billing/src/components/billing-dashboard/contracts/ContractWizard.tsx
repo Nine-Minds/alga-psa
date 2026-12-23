@@ -1835,7 +1835,7 @@ export function ContractWizard({
       saveDraftLabel={t("wizard.nav.saveDraft", {
         defaultValue: "Save as Draft",
       })}
-      savingLabel={t("wizard.nav.saving", { defaultValue: "Saving..." })}
+      savingLabel={t("common:actions.saving")}
       completingLabel={t("wizard.nav.completing", {
         defaultValue: "Completing...",
       })}

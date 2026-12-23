@@ -77,11 +77,9 @@ export default async function MyRequestDetailPage(props: MyRequestDetailPageProp
 
   return (
     <div className="space-y-4">
-      <div className="mb-1">
+      <div className="flex items-start gap-3">
         <BackNav href="/client-portal/request-services/my-requests" backTo="myRequests" />
-      </div>
-      <div>
-        <h1 className="text-2xl font-semibold">{submission.request_name}</h1>
+        <h1 className="min-w-0 text-2xl font-semibold">{submission.request_name}</h1>
       </div>
 
       <section className="rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-4">

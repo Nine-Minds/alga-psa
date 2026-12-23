@@ -227,7 +227,7 @@ export function TemplateForm({ template, onSuccess, onDeleteSuccess, onCancel }:
   };
 
   const submitLabel = template
-    ? t('settings.templateForm.actions.save', { defaultValue: 'Save changes' })
+    ? t('common:actions.saveChanges')
     : t('settings.templateForm.actions.create', { defaultValue: 'Create template' });
 
   return (

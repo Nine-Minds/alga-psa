@@ -42,7 +42,7 @@ describe('EditContractLineServiceQuantityDialog i18n wiring contract', () => {
 
     expect(source).toContain("t('editQuantityDialog.actions.cancel', { defaultValue: 'Cancel' })");
     expect(source).toContain("t('editQuantityDialog.actions.saveQuantity', { defaultValue: 'Save Quantity' })");
-    expect(source).toContain("t('editQuantityDialog.actions.saving', { defaultValue: 'Saving...' })");
+    expect(source).toContain("t('common:actions.saving')");
 
     const pseudoKeys = [
       'editQuantityDialog.fields.quantity',
@@ -50,7 +50,6 @@ describe('EditContractLineServiceQuantityDialog i18n wiring contract', () => {
       'editQuantityDialog.validation.positiveWholeNumber',
       'editQuantityDialog.actions.cancel',
       'editQuantityDialog.actions.saveQuantity',
-      'editQuantityDialog.actions.saving',
     ];
 
     for (const key of pseudoKeys) {

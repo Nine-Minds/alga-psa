@@ -19,7 +19,6 @@
       "requestChanges": "Solicitar cambios",
       "resend": "Reenviar",
       "revise": "Revisar",
-      "save": "Guardar",
       "saveQuote": "Guardar cotización",
       "saveTemplate": "Guardar plantilla",
       "send": "Enviar",
@@ -71,7 +70,6 @@
     "states": {
       "generating": "Generando...",
       "loading": "Cargando...",
-      "saving": "Guardando...",
       "sending": "Envío..."
     }
   },
@@ -140,7 +138,6 @@
       "convertToInvoice": "Convertir a factura",
       "createNewRevision": "Crear nueva revisión",
       "sendQuote": "Enviar cotización",
-      "saving": "Guardando…",
       "saveTemplate": "Guardar plantilla",
       "saveQuote": "Guardar cotización",
       "requestApproval": "Solicitar aprobación",
@@ -362,7 +359,6 @@
     },
     "footer": {
       "savedAgo": "Cambios guardados · {{ago}}",
-      "saving": "Guardando…",
       "unsaved": "Cambios sin guardar"
     },
     "sidebar": {

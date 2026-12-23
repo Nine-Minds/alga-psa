@@ -381,7 +381,6 @@
       "addCharge": "Gebühr hinzufügen",
       "addDiscount": "Rabatt hinzufügen",
       "generate": "Rechnung erstellen",
-      "saveChanges": "Änderungen speichern",
       "processing": "Wird verarbeitet...",
       "generateSalesOrderInvoice": "Kundenauftragsrechnung erstellen",
       "clearSalesOrderSource": "Kundenauftrag als Quelle entfernen",
@@ -989,7 +988,6 @@
       "refreshing": "Aktualisiere...",
       "statusRefreshed": "AlgaPay-Statusaktualisierung wurde eingereiht.",
       "markReconciled": "Als abgestimmt markieren",
-      "reconciling": "Speichere...",
       "reconciled": "AlgaPay-Abweichung wurde als abgestimmt markiert.",
       "renewAuthority": "Berechtigung verlängern",
       "renewing": "Verlängere...",
@@ -1023,9 +1021,7 @@
   },
   "templateEditor": {
     "actions": {
-      "cancel": "Abbrechen",
       "save": "Vorlage speichern",
-      "saving": "Wird gespeichert...",
       "close": "Schließen"
     },
     "titles": {
@@ -1463,7 +1459,6 @@
       "openMenu": "Menü öffnen",
       "refresh": "Aktualisieren",
       "retry": "Erneut versuchen",
-      "save": "Speichern",
       "search": "Suchen"
     },
     "labels": {
@@ -3016,9 +3011,6 @@
     "sessionExpired": "Ihre Sitzung ist beim Laden der Rechnungsdetails abgelaufen. Melden Sie sich erneut an und laden Sie die Details erneut.",
     "title": "Rechnungsdetails",
     "description": "Bearbeiten Sie vor dem Abschluss die Metadaten des Rechnungsentwurfs.",
-    "actions": {
-      "saving": "Wird gespeichert..."
-    },
     "errors": {
       "invoiceNumberRequired": "Die Rechnungsnummer ist erforderlich.",
       "invoiceDateRequired": "Das Rechnungsdatum ist erforderlich."
@@ -3249,9 +3241,7 @@
     "correct": "Gemeldete Menge von {{quantity}} für {{service}} korrigieren ({{periodStart}} bis {{periodEnd}})",
     "report": "Zeitraummenge für {{service}} melden ({{periodStart}} bis {{periodEnd}})",
     "quantityLabel": "Zeitraummenge für {{service}}",
-    "saving": "Wird gespeichert …",
-    "saveCorrection": "Korrektur speichern",
-    "save": "Speichern"
+    "saveCorrection": "Korrektur speichern"
   },
   "draftInvoiceAdjustments": {
     "sessionExpired": "Ihre Sitzung ist beim Laden der Rechnungsanpassungen abgelaufen. Melden Sie sich erneut an und laden Sie diese Rechnung anschließend erneut.",

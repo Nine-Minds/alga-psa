@@ -154,7 +154,7 @@ describe('ClientPrepaidBalanceAlertSettings e2e journey (Billing > General)', ()
       await userEvent.click(screen.getByRole('switch', { name: /bucket usage alerts/i }));
       await userEvent.type(screen.getByPlaceholderText('e.g. 80'), '85');
       await userEvent.click(screen.getByRole('switch', { name: /client billing recipient/i }));
-      await userEvent.click(screen.getByRole('button', { name: /^save$/i }));
+      await userEvent.click(screen.getByRole('button', { name: 'actions.saveChanges' }));
 
       await waitFor(() =>
         expect(updatePrepaidSettingsMock).toHaveBeenCalledWith({

@@ -381,7 +381,6 @@
       "addCharge": "Voeg heffing by",
       "addDiscount": "Voeg afslag by",
       "generate": "Genereer faktuur",
-      "saveChanges": "Stoor wysigings",
       "processing": "Word verwerk…",
       "generateSalesOrderInvoice": "Genereer faktuur vir verkoopsbestelling",
       "clearSalesOrderSource": "Maak seleksie skoon",
@@ -989,7 +988,6 @@
       "refreshing": "Verfris tans...",
       "statusRefreshed": "AlgaPay-statusverfrissing is in die tou geplaas.",
       "markReconciled": "Merk as gerekonsilieer",
-      "reconciling": "Stoor tans...",
       "reconciled": "AlgaPay-verskil is as gerekonsilieer gemerk.",
       "renewAuthority": "Hernu magtiging",
       "renewing": "Hernu tans...",
@@ -1023,9 +1021,7 @@
   },
   "templateEditor": {
     "actions": {
-      "cancel": "Kanselleer",
       "save": "Stoor sjabloon",
-      "saving": "Word gestoor…",
       "close": "Sluit"
     },
     "titles": {
@@ -1463,7 +1459,6 @@
       "openMenu": "Maak kieslys oop",
       "refresh": "Verfris",
       "retry": "Probeer weer",
-      "save": "Stoor",
       "search": "Soek"
     },
     "labels": {
@@ -3016,9 +3011,6 @@
     "sessionExpired": "U sessie het verval terwyl die faktuurbesonderhede gelaai is. Meld weer aan en probeer dit dan weer laai.",
     "title": "Faktuurbesonderhede",
     "description": "Wysig die konsepfaktuur se metadata voordat u dit finaliseer.",
-    "actions": {
-      "saving": "Word gestoor…"
-    },
     "errors": {
       "invoiceNumberRequired": "’n Faktuurnommer word vereis.",
       "invoiceDateRequired": "’n Faktuurdatum word vereis."
@@ -3249,9 +3241,7 @@
     "correct": "Stel die gerapporteerde hoeveelheid van {{quantity}} vir {{service}} reg ({{periodStart}} tot {{periodEnd}})",
     "report": "Rapporteer die hoeveelheid vir {{service}} ({{periodStart}} tot {{periodEnd}})",
     "quantityLabel": "Hoeveelheid vir {{service}} in die tydperk",
-    "saving": "Word gestoor…",
-    "saveCorrection": "Stoor regstelling",
-    "save": "Stoor"
+    "saveCorrection": "Stoor regstelling"
   },
   "draftInvoiceAdjustments": {
     "sessionExpired": "U sessie het verval terwyl die faktuuraanpassings gelaai is. Meld weer aan en probeer dan weer hierdie faktuur laai.",

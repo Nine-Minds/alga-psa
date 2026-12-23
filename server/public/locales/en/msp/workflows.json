@@ -724,7 +724,6 @@
     "toolbar": {
       "newWorkflow": "New Workflow",
       "saveDraft": "Save Draft",
-      "saving": "Saving...",
       "publish": "Publish",
       "publishing": "Publishing...",
       "run": "Run",
@@ -838,7 +837,6 @@
       "statusAgeRepeatEvery": "Repeat every (days)",
       "statusAgeNoActivity": "Only if there has been no activity (comments or changes by people) for that long",
       "statusAgeSummary": "Runs daily at {{time}} ({{timezone}}) for each ticket that has been in the chosen status for the set number of days",
-      "saving": "Saving...",
       "saveSettings": "Save Settings"
     },
     "stepPanel": {
@@ -2242,7 +2240,6 @@
     },
     "actions": {
       "replay": "Replay",
-      "cancel": "Cancel",
       "refresh": "Refresh"
     },
     "status": {
@@ -2439,8 +2436,6 @@
       "resume": "Resume",
       "delete": "Delete",
       "cancel": "Cancel",
-      "saving": "Saving…",
-      "saveChanges": "Save Changes",
       "create": "Create Schedule",
       "rowMenu": "Schedule actions for {{name}}"
     },

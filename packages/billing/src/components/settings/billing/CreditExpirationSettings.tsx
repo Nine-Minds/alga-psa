@@ -176,7 +176,7 @@ const CreditExpirationSettings = (): React.JSX.Element => {
                 className="max-w-xs"
               />
               <Button onClick={saveSettings} id="save-notification-days">
-                {t('general.creditExpiration.actions.save', { defaultValue: 'Save' })}
+                {t('common:actions.save')}
               </Button>
             </div>
             <p className="text-sm text-muted-foreground">

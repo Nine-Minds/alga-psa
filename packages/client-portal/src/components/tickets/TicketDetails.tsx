@@ -60,6 +60,7 @@ interface TicketDetailsProps {
   isOpen: boolean;
   onClose: () => void;
   asStandalone?: boolean; // When true, renders without Dialog wrapper
+  back?: React.ReactNode; // The page's back control, first in the header row
   // Pre-fetched data from server component (required)
   initialTicket: ClientTicketDetailResponse;
   initialDocuments: ClientTicketDocument[];
@@ -77,6 +78,7 @@ export function TicketDetails({
   isOpen,
   onClose,
   asStandalone = false,
+  back,
   initialTicket,
   initialDocuments,
   initialStatusOptions,
@@ -619,7 +621,8 @@ export function TicketDetails({
         <div className="space-y-4">
           {/* Header with number and dates */}
           <div className="flex items-start justify-between mb-2">
-            <div className="flex-1">
+            <div className="flex flex-1 items-center gap-3">
+              {back}
               <span className="text-xs text-gray-500">#{ticket.ticket_number}</span>
             </div>
             <div className="text-right text-xs text-gray-500 ml-4">

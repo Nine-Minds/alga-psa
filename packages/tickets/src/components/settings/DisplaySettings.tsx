@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Switch } from '@alga-psa/ui/components/Switch';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { toast } from 'react-hot-toast';
@@ -233,17 +233,15 @@ const DisplaySettings = (): React.JSX.Element => {
         </div>
       </div>
 
-      <div className="mt-6">
-        <Button
-          id="save-display-settings"
-          variant="default"
-          onClick={handleSaveDisplaySettings}
-          disabled={isSavingDisplay || !hasUnsavedChanges()}>
-          {isSavingDisplay
-            ? t('settings.display.saving', 'Saving…')
-            : t('actions.save', 'Save')}
-        </Button>
-      </div>
+      <FormActions
+        id="display-settings"
+        saveId="save-display-settings"
+        mode="edit"
+        isSaving={isSavingDisplay}
+        saveDisabled={!hasUnsavedChanges()}
+        onSave={handleSaveDisplaySettings}
+        className="justify-start mt-6"
+      />
       </div>
     </div>
   );

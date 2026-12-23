@@ -8,6 +8,7 @@ import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { DrawerFooter } from '@alga-psa/ui/components/Drawer';
 import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Input } from '@alga-psa/ui/components/Input';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
@@ -1873,21 +1874,12 @@ const EntryPopup: React.FC<EntryPopupProps> = ({
             {t('entryPopup.actions.close', { defaultValue: 'Close' })}
           </Button>
         ) : (
-          <Button
-            id="save-entry-btn"
-            type="submit"
-            className={`${
-              (entryData.work_item_type === 'ad_hoc' && !entryData.title?.trim()) ||
-              !entryData.scheduled_start ||
-              !entryData.scheduled_end ||
-              (!entryData.calendar_id && entryData.assigned_user_ids.length === 0)
-                ? 'opacity-50' : ''
-            }`}
-            // Disable save only if editing AND user lacks permission to edit these fields
-            disabled={isEditing && !canEditFields}
-          >
-            {t('entryPopup.actions.save', { defaultValue: 'Save' })}
-          </Button>
+          <FormActions
+            id="schedule-entry"
+            saveId="save-entry-btn"
+            mode={isEditing ? 'edit' : 'create'}
+            saveDisabled={isEditing && !canEditFields}
+          />
         )}
       </DrawerFooter>
     </form>

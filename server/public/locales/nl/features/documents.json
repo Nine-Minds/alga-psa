@@ -175,7 +175,6 @@
     "searchPlaceholder": "Documenten zoeken...",
     "foldersLabel": "Mappen",
     "folderHint": "in map \"{{folder}}\"",
-    "saving": "Bezig met opslaan...",
     "selectDocument": "Document selecteren",
     "associateSelected": "Selectie koppelen",
     "errors": {
@@ -309,8 +308,6 @@
     "edit": "Bewerken",
     "upload": "Uploaden",
     "closePreview": "Voorbeeld sluiten",
-    "save": "Opslaan",
-    "saving": "Opslaan...",
     "cancel": "Annuleren"
   },
   "card": {

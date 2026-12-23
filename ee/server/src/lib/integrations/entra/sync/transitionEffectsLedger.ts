@@ -9,6 +9,16 @@ import {
   normalizeJsonbObject,
   selectCanonicalEntraLinkForUpdate,
 } from './transitionCommitGuards';
+import {
+  ENTRA_CO_MANAGED_SEAT_RECONCILIATION_EFFECT_TYPE,
+  entraCoManagedSeatTransitionEffectHandler,
+  registerEntraCoManagedContactAuthorityGuard,
+} from './coManagedSeatTransitionEffect';
+import {
+  ENTRA_LEGACY_CO_MANAGED_SEAT_REVIEW_EFFECT_TYPE,
+  type EntraLegacyCoManagedSeatReviewStatus,
+  type EntraLegacyCoManagedSeatReviewTriggerKind,
+} from './legacyCoManagedSeatReview';
 
 export type EntraTransitionEffectKind =
   | 'join'
@@ -104,6 +114,19 @@ export interface EntraTransitionEffectHandler {
   readonly effectType: string;
   plan(context: EntraTransitionEffectPlanContext): readonly EntraPlannedTransitionEffect[];
   /**
+   * Optional transaction-scoped read-only precheck (plain `SELECT` / `ACCESS SHARE`
+   * only — MUST NEVER take row locks like `FOR UPDATE` / `FOR SHARE`, preserving
+   * the canonical 5-stage Entra lock order).
+   *
+   * Used by `planEffectsInTrx` so transitions without matching cross-boundary
+   * state (e.g. non-seat contacts) avoid emitting spurious ledger rows or
+   * holding canonical links in `pending_reconciliation`.
+   */
+  planInTrx?(
+    trx: Knex.Transaction,
+    context: EntraTransitionEffectPlanContext
+  ): Promise<readonly EntraPlannedTransitionEffect[]>;
+  /**
    * Executes the persisted cross-boundary side effect outside any open DB transaction.
    *
    * **Idempotency requirement (S10, S11):** Concrete handlers MUST be idempotent
@@ -125,8 +148,7 @@ export interface EntraTransitionEffectHandler {
 /**
  * Injectable registry for cross-boundary Entra transition effect handlers.
  *
- * In Slice S8 (`dark` posture), `defaultEntraTransitionEffectRegistry` starts
- * intentionally empty. Downstream slices register concrete handlers here:
+ * Downstream slices register concrete handlers on `defaultEntraTransitionEffectRegistry`:
  *   - S10: portal access block/enable effects
  *   - S11: co-managed invitation withdrawal & seat revocation effects
  */
@@ -152,6 +174,9 @@ export class EntraTransitionEffectRegistry {
     this.handlers.set(effectType, {
       effectType,
       plan: handler.plan.bind(handler),
+      ...(typeof handler.planInTrx === 'function'
+        ? { planInTrx: handler.planInTrx.bind(handler) }
+        : {}),
       execute: handler.execute.bind(handler),
     });
   }
@@ -188,6 +213,55 @@ export class EntraTransitionEffectRegistry {
     return this.handlers.size;
   }
 
+  private collectPlannedEffects(
+    deduped: Map<string, EntraPlannedTransitionEffect>,
+    defaultEffectType: string,
+    produced: readonly EntraPlannedTransitionEffect[]
+  ): void {
+    for (const item of produced) {
+      const resolvedType =
+        typeof item?.effectType === 'string' && item.effectType.trim().length > 0
+          ? item.effectType.trim()
+          : defaultEffectType;
+      if (item.phase !== 'block' && item.phase !== 'enable') {
+        throw new Error(
+          `Entra transition effect "${resolvedType}" planned invalid phase "${String(item.phase)}".`
+        );
+      }
+      const dedupeKey =
+        typeof item.dedupeKey === 'string' ? item.dedupeKey.trim() : '';
+      if (!dedupeKey) {
+        throw new Error(
+          `Entra transition effect "${resolvedType}" must provide a non-empty dedupeKey.`
+        );
+      }
+      if (!deduped.has(dedupeKey)) {
+        deduped.set(dedupeKey, {
+          effectType: resolvedType,
+          phase: item.phase,
+          dedupeKey,
+          payload: item.payload ? { ...item.payload } : {},
+          maxAttempts:
+            Number.isInteger(item.maxAttempts) && (item.maxAttempts ?? 0) >= 1
+              ? item.maxAttempts
+              : DEFAULT_ENTRA_TRANSITION_EFFECT_MAX_ATTEMPTS,
+        });
+      }
+    }
+  }
+
+  private sortPlannedEffects(
+    deduped: Map<string, EntraPlannedTransitionEffect>
+  ): EntraPlannedTransitionEffect[] {
+    return Array.from(deduped.values()).sort((a, b) => {
+      if (a.phase !== b.phase) {
+        return a.phase === 'block' ? -1 : 1;
+      }
+      const typeDiff = compareCanonical(a.effectType, b.effectType);
+      return typeDiff !== 0 ? typeDiff : compareCanonical(a.dedupeKey, b.dedupeKey);
+    });
+  }
+
   /**
    * Purely plans cross-boundary effects across all registered handlers in
    * deterministic order, deduplicating by `dedupeKey` and ordering `'block'`
@@ -204,53 +278,72 @@ export class EntraTransitionEffectRegistry {
     for (const effectType of this.listEffectTypes()) {
       const handler = this.handlers.get(effectType)!;
       const produced = handler.plan(context) ?? [];
-      for (const item of produced) {
-        const resolvedType =
-          typeof item?.effectType === 'string' && item.effectType.trim().length > 0
-            ? item.effectType.trim()
-            : effectType;
-        if (item.phase !== 'block' && item.phase !== 'enable') {
-          throw new Error(
-            `Entra transition effect "${resolvedType}" planned invalid phase "${String(item.phase)}".`
-          );
-        }
-        const dedupeKey =
-          typeof item.dedupeKey === 'string' ? item.dedupeKey.trim() : '';
-        if (!dedupeKey) {
-          throw new Error(
-            `Entra transition effect "${resolvedType}" must provide a non-empty dedupeKey.`
-          );
-        }
-        if (!deduped.has(dedupeKey)) {
-          deduped.set(dedupeKey, {
-            effectType: resolvedType,
-            phase: item.phase,
-            dedupeKey,
-            payload: item.payload ? { ...item.payload } : {},
-            maxAttempts:
-              Number.isInteger(item.maxAttempts) && (item.maxAttempts ?? 0) >= 1
-                ? item.maxAttempts
-                : DEFAULT_ENTRA_TRANSITION_EFFECT_MAX_ATTEMPTS,
-          });
-        }
-      }
+      this.collectPlannedEffects(deduped, effectType, produced);
     }
 
-    return Array.from(deduped.values()).sort((a, b) => {
-      if (a.phase !== b.phase) {
-        return a.phase === 'block' ? -1 : 1;
-      }
-      const typeDiff = compareCanonical(a.effectType, b.effectType);
-      return typeDiff !== 0 ? typeDiff : compareCanonical(a.dedupeKey, b.dedupeKey);
-    });
+    return this.sortPlannedEffects(deduped);
+  }
+
+  /**
+   * Plans cross-boundary effects inside a transition's DB transaction, invoking
+   * each handler's optional read-only `planInTrx(trx, context)` when present
+   * and falling back to pure `plan(context)` otherwise.
+   */
+  public async planEffectsInTrx(
+    trx: Knex.Transaction,
+    context: EntraTransitionEffectPlanContext
+  ): Promise<EntraPlannedTransitionEffect[]> {
+    if (this.handlers.size === 0) {
+      return [];
+    }
+
+    const deduped = new Map<string, EntraPlannedTransitionEffect>();
+    for (const effectType of this.listEffectTypes()) {
+      const handler = this.handlers.get(effectType)!;
+      const produced =
+        typeof handler.planInTrx === 'function'
+          ? (await handler.planInTrx(trx, context)) ?? []
+          : handler.plan(context) ?? [];
+      this.collectPlannedEffects(deduped, effectType, produced);
+    }
+
+    return this.sortPlannedEffects(deduped);
   }
 }
 
 /**
- * Default process-wide effect handler registry. Intentionally starts empty in
- * Slice S8 so no concrete portal or co-managed side effects execute by default.
+ * Default process-wide effect handler registry. Includes the built-in Slice S11
+ * co-managed seat reconciliation handler automatically.
  */
 export const defaultEntraTransitionEffectRegistry = new EntraTransitionEffectRegistry();
+
+/**
+ * Idempotently registers the built-in S11 co-managed seat reconciliation effect
+ * handler onto `registry` (defaults to `defaultEntraTransitionEffectRegistry`).
+ * Returns `true` when newly registered and `false` when already registered.
+ */
+export function registerEntraCoManagedSeatTransitionEffect(
+  registry: EntraTransitionEffectRegistry = defaultEntraTransitionEffectRegistry
+): boolean {
+  registerEntraCoManagedContactAuthorityGuard();
+  if (registry.has(ENTRA_CO_MANAGED_SEAT_RECONCILIATION_EFFECT_TYPE)) {
+    return false;
+  }
+  registry.register(entraCoManagedSeatTransitionEffectHandler);
+  return true;
+}
+
+registerEntraCoManagedSeatTransitionEffect(defaultEntraTransitionEffectRegistry);
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function normalizeOptionalUuid(value: string | null | undefined): string | null {
+  if (typeof value !== 'string') {
+    return null;
+  }
+  const trimmed = value.trim();
+  return UUID_RE.test(trimmed) ? trimmed : null;
+}
 
 function toIsoOrNull(value: unknown): string | null {
   if (!value) {
@@ -337,6 +430,7 @@ export async function persistPlannedEntraTransitionEffectsInTrx(
 
   const db = tenantDb(trx, context.tenantId);
   const now = trx.fn.now();
+  const persistedSyncRunId = normalizeOptionalUuid(context.syncRunId);
   const insertedEffectIds: string[] = [];
 
   for (const effect of plannedEffects) {
@@ -364,7 +458,7 @@ export async function persistPlannedEntraTransitionEffectsInTrx(
         payload: trx.raw('?::jsonb', [JSON.stringify(effect.payload ?? {})]),
         snapshot_id: context.snapshotId ?? null,
         snapshot_revision: context.snapshotRevision ?? null,
-        sync_run_id: context.syncRunId ?? null,
+        sync_run_id: persistedSyncRunId,
         status: 'pending',
         attempt_count: 0,
         max_attempts: effect.maxAttempts ?? DEFAULT_ENTRA_TRANSITION_EFFECT_MAX_ATTEMPTS,
@@ -1295,10 +1389,14 @@ export interface ListIncompleteEntraTransitionReconciliationsInput {
   readonly limit?: number;
 }
 
+export type EntraIncompleteReconciliationTransitionKind =
+  | EntraTransitionEffectKind
+  | 'overlap';
+
 export interface IncompleteEntraTransitionReconciliationSummary {
   readonly effectId: string;
   readonly transitionId: string | null;
-  readonly transitionKind: EntraTransitionEffectKind;
+  readonly transitionKind: EntraIncompleteReconciliationTransitionKind;
   readonly linkId: string | null;
   readonly linkStatus: string | null;
   readonly linkIsActive: boolean | null;
@@ -1323,6 +1421,7 @@ export interface IncompleteEntraTransitionReconciliationSummary {
   readonly syncRunId: string | null;
   readonly payload: Record<string, unknown>;
   readonly blockedByIncompleteBlockPhase: boolean;
+  readonly manualReviewRequired: boolean;
   readonly nextAttemptAt: string | null;
   readonly lastAttemptedAt: string | null;
   readonly createdAt: string;
@@ -1345,6 +1444,9 @@ export async function listIncompleteEntraTransitionReconciliationsWithDb(
   knex: Knex,
   input: ListIncompleteEntraTransitionReconciliationsInput
 ): Promise<IncompleteEntraTransitionReconciliationSummary[]> {
+  if (input.limit !== undefined && input.limit <= 0) {
+    return [];
+  }
   const db = tenantDb(knex, input.tenantId);
   const statuses =
     input.statuses && input.statuses.length > 0
@@ -1497,7 +1599,7 @@ export async function listIncompleteEntraTransitionReconciliationsWithDb(
     }
   }
 
-  const summaries: IncompleteEntraTransitionReconciliationSummary[] = rows.map((row) => {
+  const effectSummaries: IncompleteEntraTransitionReconciliationSummary[] = rows.map((row) => {
     const entraTenantId = String(row.entra_tenant_id);
     const entraObjectId = String(row.entra_object_id);
     const identityKey = `${normalizeEntraId(entraTenantId) ?? entraTenantId}|${normalizeEntraId(entraObjectId) ?? entraObjectId}`;
@@ -1539,6 +1641,7 @@ export async function listIncompleteEntraTransitionReconciliationsWithDb(
       payload: normalizeJsonbObject(row.payload),
       blockedByIncompleteBlockPhase:
         phase === 'enable' && identitiesWithUnfinishedBlock.has(identityKey),
+      manualReviewRequired: false,
       nextAttemptAt: toIsoOrNull(row.next_attempt_at),
       lastAttemptedAt: toIsoOrNull(row.last_attempted_at),
       createdAt: toIsoOrNull(row.created_at) ?? new Date().toISOString(),
@@ -1549,7 +1652,7 @@ export async function listIncompleteEntraTransitionReconciliationsWithDb(
   // Also surface canonical links still stuck in `pending_reconciliation` whose
   // effect rows already completed pre-crash (e.g., crash right before final
   // link promotion), deduplicated against identities already represented above.
-  const remainingLimit = limit - summaries.length;
+  const remainingLimit = limit - effectSummaries.length;
   if (remainingLimit > 0 && statuses.includes('pending')) {
     const stuckLinksQuery = db
       .table('entra_contact_links as l')
@@ -1644,7 +1747,7 @@ export async function listIncompleteEntraTransitionReconciliationsWithDb(
 
       const seenStuckLinkIds = new Set<string>();
       for (const linkRow of candidateStuckLinks) {
-        if (summaries.length >= limit) {
+        if (effectSummaries.length >= limit) {
           break;
         }
         const linkId = String(linkRow.link_id);
@@ -1671,7 +1774,7 @@ export async function listIncompleteEntraTransitionReconciliationsWithDb(
         }
 
         const watermark = extractSnapshotWatermarkFromMetadataObj(linkMeta);
-        summaries.push({
+        effectSummaries.push({
           effectId: `pending_link_promotion:${linkId}`,
           transitionId: pendingTransitionId,
           transitionKind: 'transfer',
@@ -1710,6 +1813,7 @@ export async function listIncompleteEntraTransitionReconciliationsWithDb(
           syncRunId: null,
           payload: { reason: 'pending_link_promotion' },
           blockedByIncompleteBlockPhase: false,
+          manualReviewRequired: false,
           nextAttemptAt: null,
           lastAttemptedAt: null,
           createdAt: toIsoOrNull(linkRow.created_at) ?? new Date().toISOString(),
@@ -1719,7 +1823,260 @@ export async function listIncompleteEntraTransitionReconciliationsWithDb(
     }
   }
 
-  return summaries;
+  // S12 (F038): Surface unresolved legacy co-managed seat manual-review items
+  // (`contact_id IS NULL`) with joined client display names so S15 can render
+  // them without raw UUIDs and without involving the automated effect drainer.
+  // Query independently of effect backlog size so a full or newer pending-effect
+  // queue can never starve open manual reviews.
+  const reviewStatuses: EntraLegacyCoManagedSeatReviewStatus[] = [];
+  if (statuses.includes('pending')) {
+    reviewStatuses.push('open');
+  }
+  if (statuses.includes('completed')) {
+    reviewStatuses.push('resolved');
+  }
+  if (statuses.includes('cancelled')) {
+    reviewStatuses.push('dismissed');
+  }
+
+  const reviewSummaries: IncompleteEntraTransitionReconciliationSummary[] = [];
+  if (reviewStatuses.length > 0) {
+    const reviewQuery = db
+      .table('entra_legacy_co_managed_seat_reviews as r')
+      .whereIn('r.status', reviewStatuses)
+      .select({
+        review_id: 'r.review_id',
+        managed_tenant_id: 'r.managed_tenant_id',
+        client_id: 'r.client_id',
+        legacy_client_name: 'lc.client_name',
+        entra_tenant_id: 'r.entra_tenant_id',
+        entra_object_id: 'r.entra_object_id',
+        assignment_id: 'r.assignment_id',
+        arrangement_id: 'r.arrangement_id',
+        assignment_state: 'r.assignment_state',
+        user_id: 'r.user_id',
+        invitation_id: 'r.invitation_id',
+        trigger_kind: 'r.trigger_kind',
+        transition_id: 'r.transition_id',
+        link_id: 'r.link_id',
+        source_client_id: 'r.source_client_id',
+        source_client_name: 'sc.client_name',
+        source_contact_name_id: 'r.source_contact_name_id',
+        destination_client_id: 'r.destination_client_id',
+        destination_client_name: 'dc.client_name',
+        destination_contact_name_id: 'r.destination_contact_name_id',
+        matched_email: 'r.matched_email',
+        matched_signal: 'r.matched_signal',
+        entra_display_name: 'r.entra_display_name',
+        entra_email: 'r.entra_email',
+        entra_user_principal_name: 'r.entra_user_principal_name',
+        snapshot_id: 'r.snapshot_id',
+        snapshot_revision: 'r.snapshot_revision',
+        sync_run_id: 'r.sync_run_id',
+        status: 'r.status',
+        payload: 'r.payload',
+        created_at: 'r.created_at',
+        updated_at: 'r.updated_at',
+        link_status: 'l.link_status',
+        link_is_active: 'l.is_active',
+      });
+
+    db.tenantJoin(reviewQuery, 'clients as lc', 'lc.client_id', 'r.client_id', {
+      type: 'left',
+      rootTenantColumn: 'r.tenant',
+    });
+    db.tenantJoin(reviewQuery, 'clients as sc', 'sc.client_id', 'r.source_client_id', {
+      type: 'left',
+      rootTenantColumn: 'r.tenant',
+    });
+    db.tenantJoin(reviewQuery, 'clients as dc', 'dc.client_id', 'r.destination_client_id', {
+      type: 'left',
+      rootTenantColumn: 'r.tenant',
+    });
+    db.tenantJoin(reviewQuery, 'entra_contact_links as l', 'l.link_id', 'r.link_id', {
+      type: 'left',
+      rootTenantColumn: 'r.tenant',
+    });
+
+    if (directoryScope.managedTenantId) {
+      reviewQuery.andWhere('r.managed_tenant_id', directoryScope.managedTenantId);
+    }
+    if (input.clientId) {
+      const scopedClientId = input.clientId.trim();
+      if (scopedClientId) {
+        reviewQuery.andWhere((qb) => {
+          qb.where('r.client_id', scopedClientId)
+            .orWhere('r.source_client_id', scopedClientId)
+            .orWhere('r.destination_client_id', scopedClientId);
+        });
+      }
+    }
+    if (directoryScope.entraTenantId) {
+      const normalizedDirTenantId =
+        normalizeEntraId(directoryScope.entraTenantId) ??
+        directoryScope.entraTenantId.trim().toLowerCase();
+      reviewQuery.andWhere('r.entra_tenant_id', normalizedDirTenantId);
+    }
+    if (input.entraObjectId) {
+      const normalizedObjId =
+        normalizeEntraId(input.entraObjectId) ?? input.entraObjectId.trim().toLowerCase();
+      reviewQuery.andWhere('r.entra_object_id', normalizedObjId);
+    }
+    if (scopedTransitionId) {
+      reviewQuery.andWhere('r.transition_id', scopedTransitionId);
+    }
+    if (typeof reviewQuery.orderBy === 'function') {
+      reviewQuery.orderBy('r.updated_at', 'desc').orderBy('r.review_id', 'asc');
+    }
+    if (typeof reviewQuery.limit === 'function') {
+      reviewQuery.limit(limit);
+    }
+
+    const rawReviews = (await reviewQuery) as Array<Record<string, unknown>>;
+    const reviewRows = Array.isArray(rawReviews) ? rawReviews : [];
+
+    for (const reviewRow of reviewRows) {
+      if (reviewSummaries.length >= limit) {
+        break;
+      }
+      if (!reviewRow?.review_id) {
+        continue;
+      }
+
+      const reviewId = String(reviewRow.review_id);
+      const triggerKind = String(
+        reviewRow.trigger_kind
+      ) as EntraLegacyCoManagedSeatReviewTriggerKind;
+      const legacyClientId = String(reviewRow.client_id);
+      const legacyClientName = reviewRow.legacy_client_name
+        ? String(reviewRow.legacy_client_name)
+        : null;
+      const rawSourceClientId = reviewRow.source_client_id
+        ? String(reviewRow.source_client_id)
+        : null;
+      const rawSourceClientName = reviewRow.source_client_name
+        ? String(reviewRow.source_client_name)
+        : null;
+      const rawDestClientId = reviewRow.destination_client_id
+        ? String(reviewRow.destination_client_id)
+        : null;
+      const rawDestClientName = reviewRow.destination_client_name
+        ? String(reviewRow.destination_client_name)
+        : null;
+
+      let sourceClientId = rawSourceClientId;
+      let sourceClientName = rawSourceClientName;
+      let destinationClientId = rawDestClientId;
+      let destinationClientName = rawDestClientName;
+
+      if (triggerKind === 'join' || triggerKind === 'return') {
+        if (!destinationClientId) {
+          destinationClientId = legacyClientId;
+          destinationClientName = legacyClientName;
+        }
+      } else if (!sourceClientId) {
+        sourceClientId = legacyClientId;
+        sourceClientName = legacyClientName;
+      }
+
+      const reviewStatus = String(reviewRow.status) as EntraLegacyCoManagedSeatReviewStatus;
+      const mappedStatus: EntraTransitionEffectStatus =
+        reviewStatus === 'resolved'
+          ? 'completed'
+          : reviewStatus === 'dismissed'
+            ? 'cancelled'
+            : 'pending';
+
+      const storedPayload = normalizeJsonbObject(reviewRow.payload);
+      const mergedPayload: Record<string, unknown> = {
+        ...storedPayload,
+        manualReviewRequired: true,
+        reviewId,
+        reviewStatus,
+        triggerKind,
+        clientId: legacyClientId,
+        clientName: legacyClientName,
+        assignmentId: String(reviewRow.assignment_id),
+        arrangementId: String(reviewRow.arrangement_id),
+        assignmentState: reviewRow.assignment_state === 'active' ? 'active' : 'invited',
+        userId: reviewRow.user_id ? String(reviewRow.user_id) : null,
+        invitationId: reviewRow.invitation_id ? String(reviewRow.invitation_id) : null,
+        matchedEmail: String(reviewRow.matched_email),
+        matchedSignal: String(reviewRow.matched_signal),
+        displayName: reviewRow.entra_display_name ? String(reviewRow.entra_display_name) : null,
+        email: reviewRow.entra_email ? String(reviewRow.entra_email) : null,
+        userPrincipalName: reviewRow.entra_user_principal_name
+          ? String(reviewRow.entra_user_principal_name)
+          : null,
+      };
+
+      reviewSummaries.push({
+        effectId: `${ENTRA_LEGACY_CO_MANAGED_SEAT_REVIEW_EFFECT_TYPE}:${reviewId}`,
+        transitionId: reviewRow.transition_id ? String(reviewRow.transition_id) : null,
+        transitionKind: triggerKind,
+        linkId: reviewRow.link_id ? String(reviewRow.link_id) : null,
+        linkStatus: reviewRow.link_status ? String(reviewRow.link_status) : null,
+        linkIsActive:
+          reviewRow.link_is_active === undefined || reviewRow.link_is_active === null
+            ? null
+            : Boolean(reviewRow.link_is_active),
+        managedTenantId:
+          directoryScope.managedTenantId ??
+          (reviewRow.managed_tenant_id ? String(reviewRow.managed_tenant_id) : null),
+        entraTenantId: String(reviewRow.entra_tenant_id),
+        entraObjectId: String(reviewRow.entra_object_id),
+        phase: 'block',
+        effectType: ENTRA_LEGACY_CO_MANAGED_SEAT_REVIEW_EFFECT_TYPE,
+        status: mappedStatus,
+        attemptCount: 0,
+        maxAttempts: 0,
+        lastError: null,
+        lastErrorCode: null,
+        sourceClientId,
+        sourceClientName,
+        destinationClientId,
+        destinationClientName,
+        sourceContactNameId: reviewRow.source_contact_name_id
+          ? String(reviewRow.source_contact_name_id)
+          : null,
+        destinationContactNameId: reviewRow.destination_contact_name_id
+          ? String(reviewRow.destination_contact_name_id)
+          : null,
+        snapshotId: reviewRow.snapshot_id ? String(reviewRow.snapshot_id) : null,
+        snapshotRevision: reviewRow.snapshot_revision ? String(reviewRow.snapshot_revision) : null,
+        syncRunId: reviewRow.sync_run_id ? String(reviewRow.sync_run_id) : null,
+        payload: mergedPayload,
+        blockedByIncompleteBlockPhase: false,
+        manualReviewRequired: true,
+        nextAttemptAt: null,
+        lastAttemptedAt: null,
+        createdAt: toIsoOrNull(reviewRow.created_at) ?? new Date().toISOString(),
+        updatedAt: toIsoOrNull(reviewRow.updated_at) ?? new Date().toISOString(),
+      });
+    }
+  }
+
+  if (effectSummaries.length + reviewSummaries.length <= limit) {
+    return [...effectSummaries, ...reviewSummaries];
+  }
+  if (reviewSummaries.length === 0) {
+    return effectSummaries.slice(0, limit);
+  }
+  if (effectSummaries.length === 0) {
+    return reviewSummaries.slice(0, limit);
+  }
+
+  // Reserve guaranteed slots for manual-review items when `limit >= 2` so a
+  // large automated effect backlog cannot starve unresolved legacy seat reviews,
+  // while `limit === 1` still surfaces an automated effect instead of hiding it.
+  const minReviewSlots = Math.min(reviewSummaries.length, Math.floor(limit / 2));
+  const effectTake = Math.min(effectSummaries.length, limit - minReviewSlots);
+  const reviewTake = Math.min(reviewSummaries.length, limit - effectTake);
+
+  return [
+    ...effectSummaries.slice(0, effectTake),
+    ...reviewSummaries.slice(0, reviewTake),
+  ];
 }
 
 function extractSnapshotWatermarkFromMetadataObj(meta: Record<string, unknown>): {

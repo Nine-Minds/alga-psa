@@ -441,7 +441,7 @@ const AssetTypesManager: React.FC = () => {
       </Button>
       <Button id="assets-types-save-button" onClick={handleSave} disabled={isSaving}>
         {editingType
-          ? t('settings.assetTypes.actions.save', { defaultValue: 'Save' })
+          ? t('common:actions.saveChanges')
           : t('settings.assetTypes.actions.create', { defaultValue: 'Create' })}
       </Button>
     </div>

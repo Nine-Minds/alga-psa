@@ -9,8 +9,6 @@
       "invite": "Invite",
       "next": "Next",
       "retry": "Retry",
-      "save": "Save",
-      "saving": "Saving...",
       "skip": "Skip",
       "submit": "Submit"
     },
@@ -61,7 +59,6 @@
     },
     "actions": {
       "finish": "Finish Setup",
-      "saving": "Saving...",
       "completing": "Completing..."
     },
     "shell": {
@@ -442,8 +439,6 @@
       "createdBadge": "Created",
       "invitedBadge": "Invited",
       "actions": {
-        "saving": "Saving...",
-        "save": "Save",
         "sending": "Sending...",
         "sendInvite": "Send Invite"
       }

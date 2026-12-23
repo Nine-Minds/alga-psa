@@ -3,9 +3,7 @@
     "back": "Back",
     "cancel": "Cancel",
     "delete": "Delete",
-    "edit": "Edit",
-    "save": "Save",
-    "saveChanges": "Save changes"
+    "edit": "Edit"
   },
   "opportunities": {
     "board": {
@@ -585,7 +583,6 @@
       "sourcesLoading": "Loading sources…",
       "addSource": "Add a source",
       "noSourcesAvailable": "No other interactions or documents on this deal",
-      "save": "Save",
       "editEvidence": "Edit evidence",
       "addEvidence": "Add evidence"
     }

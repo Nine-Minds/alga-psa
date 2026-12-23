@@ -17,8 +17,6 @@
     "refresh": "Aggiorna",
     "remove": "Rimuovi",
     "reset": "Reimposta",
-    "save": "Salva",
-    "saving": "Salvataggio...",
     "success": "Successo",
     "update": "Aggiorna",
     "yes": "Sì",
@@ -373,9 +371,6 @@
       "remove": "Rimuovi",
       "addSelectedServices": "Aggiungi servizi selezionati",
       "addSelectedServicesWithCount": "Aggiungi servizi selezionati ({{count}})",
-      "saveChanges": "Salva modifiche",
-      "saveChangesDirty": "Salva modifiche *",
-      "saving": "Salvataggio...",
       "reset": "Ripristina"
     },
     "navigationDialog": {
@@ -574,8 +569,7 @@
     },
     "actions": {
       "cancel": "Annulla",
-      "saveQuantity": "Salva quantità",
-      "saving": "Salvataggio..."
+      "saveQuantity": "Salva quantità"
     },
     "errors": {
       "saveFailed": "Impossibile aggiornare la quantità. Per favore riprova."
@@ -1201,7 +1195,6 @@
       "resolveDialogBody": "Registra come questo conflitto è stato esaminato e risolto. La cronologia precedente e le registrazioni contabili restano immutabili.",
       "resolveNoteLabel": "Nota di risoluzione",
       "resolveNotePlaceholder": "es. Verificato rimborso del pagamento in valuta errata nella console esercente",
-      "resolving": "Salvataggio...",
       "confirmResolve": "Segna come risolto",
       "filters": {
         "open": "Aperti",

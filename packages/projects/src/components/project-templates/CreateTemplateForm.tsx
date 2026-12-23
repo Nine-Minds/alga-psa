@@ -6,6 +6,7 @@ import { Button } from '@alga-psa/ui/components/Button';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { Input } from '@alga-psa/ui/components/Input';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
+import { PageHeader } from '@alga-psa/ui/components/PageHeader';
 import { IProject } from '@alga-psa/types';
 import { toast } from 'react-hot-toast';
 import {
@@ -70,9 +71,7 @@ export default function CreateTemplateForm({ projects, categories }: CreateTempl
 
   return (
     <div className="p-6 max-w-2xl mx-auto">
-      <h1 className="text-2xl font-bold mb-6">
-        {t('templates.create.title', 'Create Template from Project')}
-      </h1>
+      <PageHeader className="mb-6" title={t('templates.create.title', 'Create Template from Project')} />
 
       <form onSubmit={handleSubmit} className="space-y-6">
         <div>
