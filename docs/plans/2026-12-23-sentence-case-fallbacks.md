@@ -7,11 +7,14 @@ Locations refer to `e3dd9cb563` before the edits. Repeated locations are
 separate branches of the same call. The label column records the original
 English, including both forms of counted labels.
 
-## Held for the operator
+## Held for the operator (resolved in card 13)
 
 The asset title names a component. The asset and contact descriptions
 describe implementation details. The two event filters contain example
-identifiers. Both texts stay as they were until the final sentence-case card.
+identifiers. The operator approved the code wording for all six keys on
+23 December. All seven calls now match the English labels, including
+“Asset workspace”. The nine translations use the same meaning. The table
+keeps the original values for reference.
 
 | File and line | Namespace and key | Old code text | English label |
 |---|---|---|---|

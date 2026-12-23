@@ -638,3 +638,88 @@ count and quote lines get their phase. Draft quotes use `quoteId` in all
 languages. Tax rate creation, contacts CSV reading and task dismissal pass
 the error message. Invoice preview supplies the missing template explanation.
 Client tax settings also display the translated effective source.
+
+## After card 13
+
+“Manage Requests” now reads “Manage requests” and “Asset Tag” reads
+“Asset tag”. The asset list opens with “Asset workspace”. Browser tabs
+follow the same rule as page titles. The four English feature references
+use “AI Assistant”. The greeting still says “Your favorite AI assistant”.
+
+### Values changed by namespace
+
+These counts compare the locale files with `f8b324f490`. They include the
+[six approved wording changes](./2026-12-23-sentence-case-fallbacks.md#held-for-the-operator-resolved-in-card-13)
+in each language. All other changes to language packs are case only.
+The generated `xx` and `yy` packs follow English.
+
+| Namespace | en | af | es | fr | it | nl | pl | pt | sv | de |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `client-portal` | 190 | 0 | 4 | 1 | 5 | 1 | 0 | 13 | 0 | 0 |
+| `client-portal/service-requests` | 7 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| `common` | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| `documents` | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| `features/appointments` | 31 | 0 | 1 | 1 | 1 | 1 | 0 | 2 | 0 | 0 |
+| `features/documents` | 61 | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 0 |
+| `metadata` | 133 | 0 | 0 | 0 | 2 | 0 | 0 | 10 | 0 | 0 |
+| `msp/assets` | 249 | 2 | 20 | 17 | 10 | 14 | 6 | 30 | 2 | 2 |
+| `msp/calendar` | 32 | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 0 |
+| `msp/chat` | 9 | 0 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| `msp/contacts` | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 |
+| `msp/dispatch` | 21 | 0 | 0 | 0 | 0 | 0 | 0 | 4 | 0 | 0 |
+| `msp/hour-blocks` | 2 | 0 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 0 |
+| `msp/keyboard-shortcuts` | 4 | 0 | 0 | 0 | 0 | 0 | 0 | 3 | 0 | 0 |
+| `msp/knowledge-base` | 41 | 0 | 0 | 0 | 0 | 1 | 0 | 1 | 0 | 0 |
+| `msp/opportunities` | 3 | 0 | 2 | 1 | 1 | 1 | 1 | 7 | 0 | 0 |
+| `msp/reports` | 63 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| `msp/schedule` | 105 | 0 | 1 | 1 | 4 | 2 | 2 | 8 | 0 | 0 |
+| `msp/service-requests` | 72 | 0 | 11 | 11 | 11 | 11 | 1 | 13 | 0 | 0 |
+| `msp/settings` | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| `msp/surveys` | 49 | 0 | 2 | 2 | 2 | 2 | 2 | 10 | 0 | 0 |
+| `msp/user-activities` | 48 | 0 | 0 | 0 | 0 | 0 | 0 | 7 | 0 | 0 |
+| `msp/workflows` | 223 | 5 | 6 | 7 | 6 | 5 | 6 | 41 | 4 | 2 |
+| **Total** | 1347 | 9 | 51 | 44 | 45 | 41 | 21 | 156 | 9 | 6 |
+
+The check now requires zero findings in every namespace. It checks English
+and eight translations, plus English code defaults, including calendar and
+workflow components under `ee/packages`. The baseline has been removed.
+The four claim and unclaim messages now include the error returned by the
+action. The four shared smart search calls described in card 12 still choose
+a namespace at runtime.
+
+### Capitals kept
+
+[The names list](../../tools/i18n/sentence-case-names.json) records the exact
+keys and spellings for English and each translation.
+
+| Where | Reason |
+|---|---|
+| `documents` under `labels.*` and `time.quantityHours` | The 34 English findings and their translations are printed on customer documents, including invoices, quotes, sales orders and packing slips. The screen namespace `features/documents` follows sentence case. |
+| Assets and service request examples | Dell Latitude, MacBook Air, Galaxy, Monterey, Windows Server, Ubuntu Server and NinjaOne Remote are product names. Customer Success is a sample department. |
+| Calendar, schedule and appointments | Microsoft Outlook Calendar, Google Calendar, Teams, Graph, Application Access Policy and OnlineMeetings.ReadWrite.All refer to products, a policy or a permission. References to Providers, Settings, Calendar, Authorize, User hours, Service rules, Verify and Scheduling name controls or sections. |
+| Client portal, assets, dispatch and opportunities | Settings, Documents, Technician dispatch, Create opportunity, Proposed, Mark lost and Opportunities name destinations, controls or a stage. Dana is a person. MSP Admin names a role. |
+| Service requests and surveys | Answer mapping, Publish validation and Add tab name controls. The form builder and survey creation paths save the rating defaults as authored text. Both sets keep “Very Poor”, “Below Average”, “Above Average” and “Very Good”. The example rating list mirrors those values. |
+| Workflows | JSON Schema names the standard. Ada Lovelace and the example roles are names. Delete and Backspace are keys. Workflow control panel, Form builder, Advanced, Try, Catch, Then, Else, Run, Transform and its listed actions, List, Quick ask, Settings and Insert field identify controls or steps. A new sentence follows the issues placeholder. |
+| Other languages | Localised references retain the first word of the named control. Keyboard keys, units such as French “Go”, inflected names, Polish forms of address and Italian “Le” follow local usage. |
+
+### German labels for human review
+
+Only the six approved wording changes were translated. Review the following
+capitalisation separately. German nouns and nominalised verbs keep capitals.
+
+| Namespace and key | Text to review |
+|---|---|
+| `msp/assets:assetDashboardClient.filters.rmmManaged.managed` | RMM Verwaltet |
+| `msp/assets:assetMetricsBanner.securityStatuses.missingPatches` | {{count}} Fehlende Patches |
+| `msp/assets:assetMetricsBanner.openTickets.active` | [{{count}} Aktiv] |
+| `msp/assets:securityPatchingPanel.patchStatus.missingPatches` | - {{count}} Kritisch OS Patches fehlen. |
+| `msp/service-requests:editor.execution.itilImpact` and `itilUrgency`, options 2 and 4 | Mittel-Hoch and Mittel-Niedrig |
+| `itilImpact`, options 1, 2, 4 and 5, and `itilUrgency`, option 4 | Check Kritische, Wichtige, Minimale, Keine and Geringfügige inside the parentheses. |
+| `msp/schedule:availabilitySettings.exceptions.form.user.label` and `features/appointments:step1.ticketLabel` | Check Optional inside the parentheses. |
+| `msp/workflows:schedules.dialog.fields.nonBusinessDaysOnly` | Confirm the compound noun in “Nur Nicht-Werktage”. |
+
+### Wording for human review
+
+Portuguese still refers to Tanium as “Tânio” in the asset vitals panel and
+Teams as “Equipes” in the tab title. The portal sign-in link reads “Acesse o
+portal entrar”. These translations need a wording review separate from casing.
