@@ -195,8 +195,23 @@ describe('screens chosen by the query string', () => {
 
   it('names only the area for a tab no entry names', () => {
     const page = { title: 'Billing', tab: 'Active' };
-    expect(trailAt('/msp/billing?tab=contracts', page)).toEqual([billing]);
+    expect(trailAt('/msp/billing?tab=unknown', page)).toEqual([billing]);
     expect(trailAt('/msp/settings?tab=unknown', { title: 'Settings' })).toEqual([settings]);
+  });
+
+  it('names the list that a former contracts address opens', () => {
+    expect(trailAt('/msp/billing?tab=contracts')).toEqual([{ name: 'Billing' }, { name: 'Client Contracts' }]);
+    expect(trailAt('/msp/billing?tab=contracts&contractId=c-1', { record: 'Emerald City', title: 'Billing' })).toEqual([
+      { name: 'Billing' },
+      { name: 'Client Contracts', href: '/msp/billing?tab=client-contracts' },
+      { name: 'Emerald City' },
+    ]);
+    expect(trailAt('/msp/billing?tab=contracts&subtab=templates&contractId=c-2', { record: 'Managed IT', title: 'Billing' }))
+      .toEqual([
+        billing,
+        { name: 'Contract Templates', href: '/msp/billing?tab=contract-templates' },
+        { name: 'Managed IT' },
+      ]);
   });
 
   it('links the list of a record that opens on the list\'s address', () => {

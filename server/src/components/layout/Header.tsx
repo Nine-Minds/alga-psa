@@ -252,6 +252,10 @@ const toAddress = (href: string): PageAddress => {
   const query = new URLSearchParams(href.slice(path.length));
   const defaultTab = DEFAULT_TAB_BY_PATH[path];
   if (defaultTab && !query.get('tab')) query.set('tab', defaultTab);
+  // BillingDashboard still opens the former consolidated contracts tab, and links to it remain.
+  if (path === '/msp/billing' && query.get('tab') === 'contracts') {
+    query.set('tab', query.get('subtab') === 'templates' ? 'contract-templates' : 'client-contracts');
+  }
   query.sort();
   return { path, query };
 };
