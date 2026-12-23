@@ -1262,7 +1262,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
     try {
       const updatedClient = await updateClient(client.client_id, updatedBillingConfig);
       if (isClientActionError(updatedClient)) {
-        throw new Error(getErrorMessage(updatedClient));
+        throw updatedClient;
       }
 
       setEditedClient(prevClient => {

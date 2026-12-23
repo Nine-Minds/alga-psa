@@ -40,6 +40,7 @@ import {
   handleError,
   isActionMessageError,
   isActionPermissionError,
+  userFacingErrorMessage,
 } from '@alga-psa/ui/lib/errorHandling';
 import { ClientBillingSchedule } from './ClientBillingSchedule';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -193,9 +194,9 @@ const BillingConfiguration: React.FC<BillingConfigurationProps> = ({ client, onS
 
             toast.success(t('billingConfiguration.saveSuccess', { defaultValue: 'Billing configuration saved successfully' }));
         } catch (error) {
-            const message = t('billingConfiguration.saveError', { defaultValue: 'Failed to save billing configuration' });
-            setErrorMessage(message);
-            handleError(error, message);
+            const fallbackMessage = t('billingConfiguration.saveError', { defaultValue: 'Failed to save billing configuration' });
+            setErrorMessage(userFacingErrorMessage(error, fallbackMessage));
+            handleError(error, isReturnedActionError(error) ? undefined : fallbackMessage);
         } finally {
             setIsSavingBillingConfig(false);
         }
