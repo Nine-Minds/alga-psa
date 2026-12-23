@@ -130,6 +130,10 @@
       "import": "./src/lib/sso/linkStateCookie.ts",
       "types": "./src/lib/sso/linkStateCookie.ts"
     },
+    "./lib/sso/microsoftOAuthLinkIdentity": {
+      "import": "./src/lib/sso/microsoftOAuthLinkIdentity.ts",
+      "types": "./src/lib/sso/microsoftOAuthLinkIdentity.ts"
+    },
     "./lib/signInUserResolution": {
       "import": "./src/lib/signInUserResolution.ts",
       "types": "./src/lib/signInUserResolution.ts"

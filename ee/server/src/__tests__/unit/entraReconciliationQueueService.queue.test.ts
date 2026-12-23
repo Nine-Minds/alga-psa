@@ -308,4 +308,74 @@ describe('queueAmbiguousEntraMatch', () => {
 
     expect(createTenantKnexMock).not.toHaveBeenCalled();
   });
+
+  it('S9: restricts open/dismissed ambiguous-match lookups to multiple_email_matches so portal_identity_conflict, ownership_conflict, and excluded_contact_retained rows stay isolated', async () => {
+    const rawFilters: Array<{ sql: string; bindings: unknown[] }> = [];
+    const firstMock = vi.fn(async () => null);
+    const insertMock = vi.fn(async () => 1);
+    const rawMock = vi.fn((sql: string, args: unknown[]) => ({ sql, args }));
+
+    const knexMock = Object.assign(
+      vi.fn(() => {
+        const chain: any = {
+          whereRaw: vi.fn((sql: string, bindings: unknown[]) => {
+            rawFilters.push({ sql, bindings });
+            return chain;
+          }),
+          andWhereRaw: vi.fn((sql: string, bindings: unknown[]) => {
+            rawFilters.push({ sql, bindings });
+            return chain;
+          }),
+          whereNull: vi.fn(() => chain),
+          first: firstMock,
+        };
+        return withTenantScope({
+          where: vi.fn(() => chain),
+          insert: insertMock,
+        });
+      }),
+      { fn: { now: vi.fn(() => 'db-now') }, raw: rawMock }
+    );
+    createTenantKnexMock.mockResolvedValue({ knex: knexMock });
+
+    const { queueAmbiguousEntraMatch } = await import(
+      '@ee/lib/integrations/entra/reconciliationQueueService'
+    );
+
+    await queueAmbiguousEntraMatch({
+      tenantId: 'tenant-1',
+      managedTenantId: 'managed-1',
+      clientId: 'client-a',
+      user: {
+        entraTenantId: 'entra-tenant-1',
+        entraObjectId: 'entra-object-1',
+        userPrincipalName: 'dup@example.com',
+        email: 'dup@example.com',
+        displayName: 'Dup User',
+        givenName: null,
+        surname: null,
+        accountEnabled: true,
+        jobTitle: null,
+        mobilePhone: null,
+        businessPhones: [],
+        raw: {},
+      },
+      candidates: [
+        { contactNameId: 'c1', clientId: 'client-a', email: 'dup@example.com', fullName: 'C1', isInactive: false },
+        { contactNameId: 'c2', clientId: 'client-a', email: 'dup@example.com', fullName: 'C2', isInactive: false },
+      ],
+    });
+
+    expect(rawFilters).toEqual([
+      {
+        sql: "coalesce(payload->>'reason', 'multiple_email_matches') = ?",
+        bindings: ['multiple_email_matches'],
+      },
+      {
+        sql: "coalesce(payload->>'reason', 'multiple_email_matches') = ?",
+        bindings: ['multiple_email_matches'],
+      },
+    ]);
+    expect(insertMock).toHaveBeenCalledTimes(1);
+  });
 });
