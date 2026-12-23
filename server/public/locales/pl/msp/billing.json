@@ -1232,18 +1232,136 @@
   "marketplaceIssues": {
     "accessDeniedDescription": "Nie masz uprawnień do przeglądania kolejki problemów rozliczeniowych Marketplace.",
     "actions": {
-      "refresh": "Odśwież"
+      "refresh": "Odśwież",
+      "history": "Historia ({{entries}})",
+      "map": "Zmapuj",
+      "retry": "Ponów",
+      "acknowledge": "Potwierdź",
+      "resolve": "Rozwiąż",
+      "inspectSource": "Sprawdź źródło",
+      "openContract": "Otwórz umowę"
     },
     "description": "Porównuj ilości zakupione, przypisane/zużyte i rozliczone w umowie w zgodnych okresach, naprawiaj niezmapowane pozycje i rozwiązuj blokady bez wpływu na pozostałych klientów.",
+    "empty": {
+      "issues": "Żadne wyjątki rozliczeniowe wymagające działania nie pasują do bieżących filtrów.",
+      "reviews": "Brak niezmapowanych lub niejednoznacznych pozycji wymagających przeglądu.",
+      "variances": "Brak oczekiwanych odchyleń i niewykorzystanej pojemności puli w aktywnych okresach."
+    },
     "errors": {
-      "loadFailed": "Nie udało się wczytać kolejki problemów rozliczeniowych marketplace."
+      "loadFailed": "Nie udało się wczytać kolejki problemów rozliczeniowych marketplace.",
+      "historyLoadFailed": "Nie udało się załadować historii problemu.",
+      "acknowledgeFailed": "Nie udało się potwierdzić problemu.",
+      "resolveFailed": "Nie udało się rozwiązać problemu.",
+      "retryFailed": "Nie udało się ponowić uzgodnienia.",
+      "mapTargetUnknown": "Nie można ustalić celu mapowania dla tego problemu.",
+      "mapFailed": "Nie udało się zastosować naprawy mapowania."
+    },
+    "filters": {
+      "searchPlaceholder": "Szukaj według klienta, umowy, produktu lub pozycji...",
+      "statusLabel": "Filtr statusu problemu",
+      "severityLabel": "Filtr ważności problemu",
+      "openAndAcknowledged": "Otwarte i potwierdzone",
+      "openOnly": "Tylko otwarte",
+      "acknowledgedOnly": "Tylko potwierdzone",
+      "resolvedOnly": "Tylko rozwiązane",
+      "allStatuses": "Wszystkie statusy",
+      "allSeverities": "Wszystkie poziomy ważności",
+      "blockingHolds": "Blokady",
+      "warnings": "Ostrzeżenia"
+    },
+    "history": {
+      "title": "Historia problemu",
+      "titleFor": "Historia problemu — {{client}} · {{product}}",
+      "summary_one": "Pierwsze wystąpienie {{date}} · Bieżący stan: {{status}} · Ponownie otwarto {{count}} raz",
+      "summary_few": "Pierwsze wystąpienie {{date}} · Bieżący stan: {{status}} · Ponownie otwarto {{count}} razy",
+      "summary_many": "Pierwsze wystąpienie {{date}} · Bieżący stan: {{status}} · Ponownie otwarto {{count}} razy",
+      "summary_other": "Pierwsze wystąpienie {{date}} · Bieżący stan: {{status}} · Ponownie otwarto {{count}} razy",
+      "loading": "Ładowanie chronologicznej historii problemu...",
+      "actor": "Wykonane przez: {{actor}}"
+    },
+    "historyEvents": {
+      "opened": "Otwarto",
+      "acknowledged": "Potwierdzono",
+      "resolved": "Rozwiązano",
+      "reopened": "Otwarto ponownie"
+    },
+    "issue": {
+      "acknowledgedBanner": "Potwierdzone przez: {{actor}}, {{date}}: „{{reason}}”",
+      "acknowledgedHeldBanner": "Potwierdzone przez: {{actor}}, {{date}}: „{{reason}}” — Blokada rozliczeń pozostaje aktywna; potwierdzenie nie uzupełnia kosztu ani nie autoryzuje wstrzymanej opłaty.",
+      "assignedUsage": "Przypisane / zużycie",
+      "billed": "Rozliczone",
+      "billingHold": "Blokada rozliczeń",
+      "contractLink": "Umowa: {{name}}",
+      "contracted": "Według umowy",
+      "derivedRate": "Stawka pochodna",
+      "draft": "Szkic {{number}}",
+      "draftWithAmount": "Szkic {{number}} ({{amount}})",
+      "firstOccurred_few": "Pierwsze wystąpienie: {{date}} ({{count}} wystąpienia)",
+      "firstOccurred_many": "Pierwsze wystąpienie: {{date}} ({{count}} wystąpień)",
+      "firstOccurred_one": "Pierwsze wystąpienie: {{date}} ({{count}} wystąpienie)",
+      "firstOccurred_other": "Pierwsze wystąpienie: {{date}} ({{count}} wystąpienia)",
+      "heldDerivedCharge": "Wstrzymana opłata pochodna",
+      "operator": "użytkownik",
+      "period": "Okres: {{start}} – {{end}}",
+      "procured": "Zakupione",
+      "reopened": "Ponownie otwarto {{times}}×",
+      "resolvedBanner": "Rozwiązane przez: {{actor}}, {{date}}: „{{reason}}”",
+      "resolvedKindBanner": "Rozwiązane ({{kind}}) przez: {{actor}}, {{date}}: „{{reason}}”",
+      "sourceEvidence": "Dane źródłowe ({{source}})",
+      "sourceFallback": "Źródło",
+      "system": "system"
+    },
+    "issueCodes": {
+      "over_allocated": "Nadmierne przypisanie",
+      "billed_quantity_variance": "Odchylenie rozliczonej ilości",
+      "conflicting_identity_claim": "Sprzeczne przypisanie tożsamości",
+      "unallocated_pool_assignment": "Nierozdzielone przypisanie z puli",
+      "missing_evidence": "Brak danych źródłowych",
+      "stale_evidence": "Nieaktualne dane źródłowe",
+      "incomplete_coverage": "Niepełne pokrycie",
+      "missing_price_evidence": "Brak danych o cenie",
+      "stale_price_evidence": "Nieaktualne dane o cenie",
+      "currency_mismatch": "Niezgodność waluty",
+      "ambiguous_cost_basis": "Niejednoznaczna podstawa kosztowa",
+      "unit_mismatch": "Niezgodność jednostki",
+      "overlapping_authority": "Nakładające się źródła nadrzędne"
     },
     "loading": "Ładowanie kolejki problemów rozliczeniowych...",
+    "mapDialog": {
+      "title": "Zmapuj pozycję",
+      "subjectTitle": "Zmapuj pozycję — {{name}}",
+      "offerTitle": "Zmapuj ofertę — {{name}}",
+      "submit": "Zapisz mapowanie i oceń ponownie",
+      "applying": "Stosowanie...",
+      "targetTypeLabel": "Typ celu mapowania",
+      "client": "Klient",
+      "sharedPool": "Współdzielona pula licencji",
+      "product": "Produkt",
+      "supplierOffer": "Oferta dostawcy",
+      "targetClient": "Klient docelowy",
+      "targetSupplierOffer": "Docelowa oferta dostawcy",
+      "targetProduct": "Produkt docelowy",
+      "selectTarget": "Wybierz cel...",
+      "noteLabel": "Notatka o rozwiązaniu (opcjonalnie)",
+      "notePlaceholder": "Zapisz, dlaczego wybrano to mapowanie...",
+      "help": "Zapisanie naprawia to mapowanie, ponownie przetwarza zachowane obserwacje i ocenia ponownie tylko powiązania i szkice objęte zmianą."
+    },
     "notices": {
       "acknowledged": "Problem potwierdzony. Aktywna blokada rozliczeń pozostaje w mocy do czasu naprawienia danych źródłowych.",
-      "mapped": "Mapowanie zaktualizowane. Ponownie oceniono {{evaluated}} powiązań i rozwiązano {{resolved}} problem(ów); pozostali klienci i szkice nie zostały zmienione.",
+      "mapped": "Mapowanie zaktualizowane. Ponownie oceniono: {{bindings}}. Usunięto: {{issues}}. Pozostali klienci i szkice nie zostały zmienione.",
+      "mappedBindings_few": "{{count}} powiązania objęte zmianą",
+      "mappedBindings_many": "{{count}} powiązań objętych zmianą",
+      "mappedBindings_one": "{{count}} powiązanie objęte zmianą",
+      "mappedBindings_other": "{{count}} powiązania objętego zmianą",
+      "mappedIssues_few": "{{count}} problemy",
+      "mappedIssues_many": "{{count}} problemów",
+      "mappedIssues_one": "{{count}} problem",
+      "mappedIssues_other": "{{count}} problemu",
       "resolved": "Problem rozwiązany i zapisany w historii audytu.",
-      "retryCleared": "Ponowienie zakończone: usunięto {{count}} problem(ów) po ponownej ocenie.",
+      "retryCleared_few": "Ponowienie zakończone: usunięto {{count}} problemy po ponownej ocenie.",
+      "retryCleared_many": "Ponowienie zakończone: usunięto {{count}} problemów po ponownej ocenie.",
+      "retryCleared_one": "Ponowienie zakończone: usunięto {{count}} problem po ponownej ocenie.",
+      "retryCleared_other": "Ponowienie zakończone: usunięto {{count}} problemu po ponownej ocenie.",
       "retryRefreshed": "Ponowienie zakończone: dane problemu zostały ponownie ocenione."
     },
     "proFeature": {
@@ -1251,11 +1369,87 @@
       "title": "Funkcja Enterprise Edition"
     },
     "readOnlyNotice": "Widok tylko do odczytu: możesz przeglądać problemy, linki do dowodów i historię audytu, ale do mapowania, ponawiania, potwierdzania i rozwiązywania wyjątków wymagane są uprawnienia edycji rozliczeń.",
+    "reasonDialog": {
+      "acknowledgeTitle": "Potwierdź problem rozliczeniowy",
+      "resolveTitle": "Rozwiąż problem rozliczeniowy",
+      "confirmAcknowledge": "Zatwierdź potwierdzenie",
+      "confirmResolve": "Zatwierdź rozwiązanie",
+      "holdWarning": "Potwierdzenie zapisuje jedynie, że problem został sprawdzony. Nie usuwa aktywnych blokad rozliczeń, nie uzupełnia brakującego kosztu ani nie autoryzuje wstrzymanej opłaty pochodnej.",
+      "reasonLabel": "Powód (wymagany)",
+      "acknowledgePlaceholder": "Wyjaśnij, dlaczego ten wyjątek jest potwierdzany i jakie działania są jeszcze potrzebne...",
+      "resolvePlaceholder": "Wyjaśnij, jak rozwiązano ten wyjątek..."
+    },
+    "resolutionKinds": {
+      "reconciliation_cleared": "Usunięty przez uzgodnienie",
+      "mapping_repaired": "Naprawiono mapowanie",
+      "operator_resolved": "Rozwiązany przez użytkownika"
+    },
+    "reviewStatus": {
+      "unmapped": "Niezmapowane",
+      "ambiguous": "Niejednoznaczne",
+      "resolved": "Rozwiązane",
+      "dismissed": "Odrzucone"
+    },
+    "reviews": {
+      "columns": {
+        "subject": "Pozycja",
+        "kindStatus": "Rodzaj / status",
+        "sourceReason": "Źródło i powód",
+        "affected": "Umowy i szkice objęte zmianą",
+        "action": "Akcja"
+      },
+      "sku": "SKU: {{sku}}",
+      "seen": "Odnotowano {{times}}×",
+      "noneLinked": "Nic jeszcze nie powiązano",
+      "mappedTo": "Zmapowano na: {{target}}"
+    },
     "sections": {
       "actionable": "Wyjątki rozliczeniowe wymagające działania",
+      "actionableDescription": "Wyjątki, które blokują opłaty pochodne, wymagają uzupełnienia brakujących lub nieaktualnych danych albo wskazują na rozbieżności ilości lub cen.",
       "expectedVariances": "Oczekiwane rozbieżności i zwykła niewykorzystana pojemność puli",
-      "mappingReviews": "Niezmapowane i niejednoznaczne pozycje"
+      "expectedVariancesDescription": "Informacje o pozostałościach w pulach, zakontraktowanych minimach i przypisaniach samych kosztów. To normalne różnice operacyjne, a nie wyjątki rozliczeniowe wymagające działania ani blokady.",
+      "mappingReviews": "Niezmapowane i niejednoznaczne pozycje",
+      "mappingReviewsDescription": "Zmapuj niezmapowane lub niejednoznaczne oferty, konta, subskrypcje i pule bezpośrednio z kolejki. Ponownie oceniane są tylko powiązania i szkice objęte zmianą."
     },
-    "title": "Kolejka problemów rozliczeniowych marketplace"
+    "severity": {
+      "blocking": "Blokujący",
+      "warning": "Ostrzeżenie"
+    },
+    "status": {
+      "open": "Otwarty",
+      "acknowledged": "Potwierdzony",
+      "resolved": "Rozwiązany"
+    },
+    "subjectKinds": {
+      "offer": "Oferta",
+      "account": "Konto",
+      "subscription_term": "Okres subskrypcji",
+      "pool": "Pula"
+    },
+    "summary": {
+      "openExceptions": "Otwarte wyjątki",
+      "blockingHolds": "Blokujące wstrzymania rozliczeń",
+      "acknowledgedHeld": "Potwierdzone (wstrzymane)",
+      "unmappedSubjects": "Niezmapowane / niejednoznaczne pozycje",
+      "expectedUnusedCapacity": "Oczekiwana niewykorzystana pojemność"
+    },
+    "title": "Kolejka problemów rozliczeniowych marketplace",
+    "varianceCodes": {
+      "expected_pool_residual": "Oczekiwana pozostałość w puli",
+      "expected_contracted_commitment": "Oczekiwane zobowiązanie umowne",
+      "expected_cost_only_attribution": "Oczekiwane przypisanie samych kosztów"
+    },
+    "variances": {
+      "columns": {
+        "item": "Klient / umowa / produkt",
+        "classification": "Klasyfikacja",
+        "quantities": "Zakupione a przypisane / pozostałość",
+        "period": "Okres",
+        "contract": "Umowa"
+      },
+      "procured": "Zakupione: {{quantity}}",
+      "assigned": "Przypisane: {{quantity}}",
+      "unusedPool": "Niewykorzystana pojemność puli: {{quantity}}"
+    }
   }
 }

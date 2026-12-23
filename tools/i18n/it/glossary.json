@@ -2410,7 +2410,10 @@
       "SHA-256",
       "mx.example.net",
       "{{value}} / 5",
-      "{{value}} h"
+      "{{value}} h",
+      "SKU: {{sku}}",
+      "Pool",
+      "Provider"
     ],
     "caseInsensitive": [
       "account",

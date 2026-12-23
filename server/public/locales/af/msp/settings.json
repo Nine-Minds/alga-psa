@@ -4639,31 +4639,111 @@
         "refresh": "Verfris",
         "retry": "Herprobeer"
       },
-      "affectedBindingsLabel": "{{count}} geraakte bindings",
+      "addSourceDialog": {
+        "titleFor": "Voeg bron by — {{connection}}",
+        "adding": "Voeg tans by..."
+      },
+      "affectedBindingsLabel_one": "{{count}} geraakte binding",
+      "affectedBindingsLabel_other": "{{count}} geraakte bindings",
       "badges": {
         "fresh": "Vars",
-        "stale": "Verouderd"
+        "stale": "Verouderd",
+        "failure": "Mislukking"
+      },
+      "bindingCount_one": "{{count}} binding",
+      "bindingCount_other": "{{count}} bindings",
+      "connectionStatus": {
+        "active": "Aktief",
+        "disabled": "Gedeaktiveer",
+        "error": "Fout",
+        "pending_setup": "Opstelling hangende"
+      },
+      "coverageStatus": {
+        "complete": "Volledig",
+        "none": "Geen",
+        "partial": "Gedeeltelik",
+        "unknown": "Onbekend"
+      },
+      "dateBasis": {
+        "source_effective": "Geldigheidsdatum volgens bron",
+        "first_observed": "Eerste waarneming"
       },
       "description": "Stel verspreider- en verbruikslesers met huurder-gebaseerde geheimverwysings op, monitor dekking en veroudering, herprobeer mislukte bladsye en inspekteer waarnemings.",
       "emptyConnections": "Geen markplekverbindings is vir hierdie werkruimte opgestel nie.",
+      "entityFamilies": {
+        "offer": "Aanbod",
+        "subscription_term": "Intekeningtermyn",
+        "pool": "Poel",
+        "assignment": "Toewysing",
+        "statement": "Staat"
+      },
       "errors": {
         "inspectFailed": "Kon nie markplekbronbesonderhede inspekteer nie.",
-        "loadFailed": "Kon nie markplek-sinkronisasiegesondheid laai nie."
+        "loadFailed": "Kon nie markplek-sinkronisasiegesondheid laai nie.",
+        "createConnectionFailed": "Kon nie markplekverbinding skep nie.",
+        "updateStatusFailed": "Kon nie verbindingstatus opdateer nie.",
+        "addSourceFailed": "Kon nie bronstroom byvoeg nie.",
+        "retryFailed": "Herprobeer het misluk."
+      },
+      "examplePlaceholder": "bv. {{example}}",
+      "failedPages_one": "{{count}} mislukte/gestaakte bladsy",
+      "failedPages_other": "{{count}} mislukte/gestaakte bladsye",
+      "feedModes": {
+        "snapshot": "Momentopname",
+        "delta": "Verskille"
       },
       "inspection": {
         "affectedBindings": "Geraakte kontrakbindings",
+        "bindingColumns": {
+          "authority": "Gesag",
+          "client": "Kliënt",
+          "contract": "Kontrak",
+          "link": "Skakel",
+          "product": "Produk"
+        },
         "loading": "Laai tans loopgeskiedenis, voorbereide bladsye en waarnemings...",
         "noObservations": "Geen waarnemings is nog vir hierdie bron gestoor nie.",
         "noRuns": "Geen innamelopies is nog vir hierdie bron aangeteken nie.",
         "noStagedPages": "Geen voorbereide bladsye is vir die gekose loop aangeteken nie.",
+        "observationColumns": {
+          "subject": "Onderwerp",
+          "measure": "Maatstaf",
+          "quantity": "Hoeveelheid / eenheid",
+          "unitAmount": "Eenheidsbedrag",
+          "status": "Status",
+          "effective": "Geldig / waargeneem"
+        },
         "observations": "Beperkte waarnemings",
+        "observedAt": "Waargeneem: {{time}}",
+        "openContract": "Maak kontrak oop",
+        "pages": {
+          "page": "Bladsy",
+          "status": "Status",
+          "completeness": "Volledigheid",
+          "window": "Venster",
+          "records": "Rekords",
+          "abortReason": "Rede vir staking / mislukking",
+          "action": "Aksie",
+          "counts": "{{accepted}} aanvaar / {{deduplicated}} ontdupliseer / {{rejected}} afgekeur",
+          "retry": "Herprobeer bladsy"
+        },
+        "rejections": {
+          "evidence": "Bewysverwysing",
+          "family": "Familie",
+          "field": "Veld",
+          "reason": "Rede"
+        },
         "rowRejections": "Ryvlak-afkeurings",
         "runHistory": "Innameloop-geskiedenis",
+        "runSummary_one": "{{count}} bladsy · {{accepted}} aanvaar · {{rejected}} afgekeur",
+        "runSummary_other": "{{count}} bladsye · {{accepted}} aanvaar · {{rejected}} afgekeur",
         "stagedPages": "Voorbereide bladsye",
         "title": "Bronloop-inspeksie"
       },
       "lastSync": "Laaste suksesvolle sinkronisasie: {{time}}",
       "loading": "Laai tans markplekbron-sinkronisasiegesondheid...",
+      "never": "Nooit",
+      "noPeriodCovered": "Nog geen tydperk gedek nie",
       "noProviders": {
         "description": "Nuwe verbindings kan geskep word sodra ’n verkrygings- of verbruiksverskaffer-adapter in die Enterprise-verskafferregister geregistreer is. Bestaande verbindings en historiese sinkronisasiebewyse bly hieronder inspekteerbaar.",
         "title": "Geen markplekverskaffer-adapters is nog geregistreer nie"
@@ -4676,16 +4756,62 @@
         "retryCompleted": "Herprobeer voltooi met status \"{{status}}\" ({{accepted}} rekords aanvaar).",
         "sourceCreated": "Bronstroom by verbinding gevoeg."
       },
-      "openIssuesLabel": "{{count}} oop kwessies",
+      "openIssuesLabel_one": "{{count}} oop kwessie",
+      "openIssuesLabel_other": "{{count}} oop kwessies",
+      "pageStatus": {
+        "staged": "Voorberei",
+        "committed": "Vasgelê",
+        "aborted": "Gestaak"
+      },
       "proFeature": {
         "description": "Markplekbron-sinkronisasiegesondheid en intekeningstrome vereis Alga PSA Pro.",
         "title": "Enterprise Edition-funksie"
       },
       "providerUnregistered": "Adapter nie gelaai nie",
+      "quantityAuthority": {
+        "cost_only": "Slegs koste",
+        "contracted": "Gekontrakteer",
+        "procured": "Verkry",
+        "assigned": "Toegewys"
+      },
       "readOnlyNotice": "U het leesalleen-toegang tot markplek-sinkronisasiegesondheid. Kontak ’n administrateur met instelling-opdateringstoestemmings om verbindings op te stel of lopies te herprobeer.",
+      "readerKinds": {
+        "procurement": "Verkryging",
+        "consumption": "Verbruik"
+      },
+      "rejectedRows_one": "{{count}} afgekeurde ry",
+      "rejectedRows_other": "{{count}} afgekeurde rye",
+      "runStatus": {
+        "running": "Loop tans",
+        "completed": "Voltooi",
+        "failed_retryable": "Misluk (kan herprobeer word)",
+        "failed_auth": "Misluk (stawing)",
+        "failed_validation": "Misluk (validering)",
+        "failed_conflict": "Misluk (konflik)",
+        "interrupted": "Onderbreek"
+      },
       "secretRefsLabel": "Geheimverwysings: {{slots}}",
       "setupDialog": {
-        "title": "Voeg markplekverbinding by"
+        "title": "Voeg markplekverbinding by",
+        "create": "Skep verbinding",
+        "provider": "Verskaffer",
+        "connectionName": "Verbindingsnaam",
+        "connectionNamePlaceholder": "bv. Primêre verspreidervoer",
+        "secretRefsNotice": "Slegs name van geheimverwysings binne u huurder — moet nooit rou API-sleutels of wagwoorde plak nie.",
+        "optionalField": "{{label}} (opsioneel)",
+        "initialStream": "Opsionele aanvanklike bronstroom"
+      },
+      "sourceFields": {
+        "stream": "Stroom",
+        "accountScope": "Rekeningbestek",
+        "providerNamespace": "Verskaffernaamruimte"
+      },
+      "stalenessReasons": {
+        "connection_inactive": "Verbinding onaktief",
+        "source_inactive": "Bron onaktief",
+        "never_completed_authoritatively": "Nog nooit volledig gesinkroniseer nie",
+        "stale_window_exceeded": "Nie binne die toegelate tyd gesinkroniseer nie",
+        "explicit_stale_observation": "Deur die verskaffer as verouderd gemerk"
       },
       "summary": {
         "activeConnections": "Aktiewe verbindings",
@@ -4703,7 +4829,15 @@
         "lastSync": "Laaste suksesvolle sinkronisasie",
         "source": "Bron / stroom"
       },
-      "title": "Markplekbron-sinkronisasiegesondheid"
+      "title": "Markplekbron-sinkronisasiegesondheid",
+      "valueStatus": {
+        "present": "Teenwoordig",
+        "explicitZero": "Uitdruklik nul",
+        "missing": "Ontbreek",
+        "unsupported": "Nie ondersteun nie",
+        "stale": "Verouderd",
+        "removed": "Verwyder"
+      }
     }
   },
   "orgChart": {

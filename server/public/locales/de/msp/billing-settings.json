@@ -2020,7 +2020,17 @@
         "chooseAuthority": "Maßgebliche Quelle auswählen",
         "authorityConflictMessage": "Mindestens eine Zeile teilt sich eine Lieferantenangebots-ID mit einer bestehenden API- oder Abrechnungskostenbeobachtung. Wählen Sie vor dem Anwenden die maßgebliche Quelle aus; alle konkurrierenden Beobachtungen bleiben für den Abgleich erhalten.",
         "defaultAuthorityLabel": "Richtlinie für maßgebliche Quelle auf Konfliktzeilen anwenden",
-        "rowsTitle": "Vorschau Einkaufskosten & Referenzpreise der Lieferantenangebote ({{count}} Zeilen)"
+        "rowsTitle_one": "Vorschau Einkaufskosten & Referenzpreise der Lieferantenangebote ({{count}} Zeile)",
+        "rowsTitle_other": "Vorschau Einkaufskosten & Referenzpreise der Lieferantenangebote ({{count}} Zeilen)",
+        "authorityOptions": {
+          "providerApi": "Anbieter-API ist maßgeblich",
+          "csvImport": "CSV-Import ist maßgeblich",
+          "statement": "Abrechnungsbeleg ist maßgeblich",
+          "manual": "Manuell ist maßgeblich",
+          "providerApiRetainCsv": "Anbieter-API ist maßgeblich (CSV für den Abgleich behalten)",
+          "csvImportRetainApi": "CSV-Import ist maßgeblich (API für den Abgleich behalten)",
+          "manualCost": "Manuelle Kosten sind maßgeblich"
+        }
       }
     },
     "reactivate": {
@@ -2111,6 +2121,12 @@
     }
   },
   "marketplace": {
+    "costSources": {
+      "provider_api": "Anbieter-API",
+      "csv_import": "CSV-Import",
+      "statement": "Abrechnungsbeleg",
+      "manual": "Manuell"
+    },
     "errors": {
       "notEnabled": "Der Marktplatz-Kern ist für dieses Konto nicht aktiviert.",
       "permissionDenied": "Berechtigung für die Marktplatz-Konfiguration verweigert."
@@ -2159,7 +2175,11 @@
         "nextBoundary": "Nächste Serviceperiodengrenze"
       },
       "authority": {
-        "inheritOffer": "Vom Angebot übernehmen"
+        "inheritOffer": "Vom Angebot übernehmen",
+        "providerApi": "Anbieter-API",
+        "csvImport": "CSV-/XLSX-Import",
+        "statement": "Abrechnungsbeleg",
+        "manual": "Manuelle Kosten"
       },
       "dialog": {
         "versionTitle": "Neue Version für {{name}}",
@@ -2190,6 +2210,10 @@
       "archive": {
         "title": "Preisrichtlinie archivieren",
         "message": "\"{{name}}\" archivieren? Bestehende historische Preisentscheidungen bleiben erhalten."
+      },
+      "status": {
+        "active": "Aktiv",
+        "archived": "Archiviert"
       }
     },
     "product": {
@@ -2210,6 +2234,7 @@
       },
       "errors": {
         "invalidCost": "Geben Sie nicht-negative Stückkosten ein.",
+        "loadFailed": "Marktplatz-Konfiguration des Produkts konnte nicht geladen werden.",
         "noteRequired": "Geben Sie einen Zuordnungsvermerk zur Begründung der manuellen Einkaufskosten an.",
         "publishBlocked": "Katalogveröffentlichung durch Prüfkonflikt blockiert."
       },
@@ -2270,7 +2295,32 @@
         "effectiveDate": "Gültig ab",
         "note": "Zuordnungsvermerk (erforderlich)",
         "notePlaceholder": "z. B. E-Mail-Angebot des Distributors Ref. #4412"
+      },
+      "costStatus": {
+        "missing": "Fehlt",
+        "authority_conflict": "Autoritätskonflikt",
+        "currency_conflict": "Währungskonflikt"
+      },
+      "previewStatus": {
+        "ready": "Bereit",
+        "already_applied": "Bereits angewendet",
+        "noop_no_policy": "Keine Änderung (keine Richtlinie)",
+        "blocked": "Blockiert"
       }
+    },
+    "reviewIssueCodes": {
+      "missing_cost": "Fehlende Kosten",
+      "unit_mismatch": "Abweichende Einheit",
+      "currency_mismatch": "Abweichende Währung",
+      "invalid_margin": "Ungültige Marge",
+      "ambiguous_authority": "Mehrdeutige Autorität",
+      "competing_price_book": "Konkurrierende Preisliste",
+      "pending_manual_revision": "Ausstehende manuelle Änderung",
+      "concurrent_policy_edit": "Gleichzeitige Richtlinienänderung",
+      "billed_period_protected": "Abgerechneter Zeitraum geschützt",
+      "shared_template_conflict": "Konflikt mit gemeinsamer Vorlage",
+      "unauthorized_auto_apply": "Nicht autorisierte automatische Neupreisberechnung",
+      "ineligible_target": "Nicht berechtigtes Ziel"
     }
   }
 }

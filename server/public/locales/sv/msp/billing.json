@@ -1232,18 +1232,126 @@
   "marketplaceIssues": {
     "accessDeniedDescription": "Du har inte behörighet att visa ärendekön för Marketplace-fakturering.",
     "actions": {
-      "refresh": "Uppdatera"
+      "refresh": "Uppdatera",
+      "history": "Historik ({{entries}})",
+      "map": "Mappa",
+      "retry": "Försök igen",
+      "acknowledge": "Bekräfta",
+      "resolve": "Lös",
+      "inspectSource": "Granska källa",
+      "openContract": "Öppna avtal"
     },
     "description": "Jämför inköpta, tilldelade/förbrukade och avtalsfakturerade kvantiteter över kompatibla perioder, åtgärda omappade objekt och lös faktureringsspärrar utan att påverka andra kunder.",
+    "empty": {
+      "issues": "Inga åtgärdbara faktureringsavvikelser matchar de aktuella filtren.",
+      "reviews": "Inga omappade eller tvetydiga objekt behöver granskas.",
+      "variances": "Inga förväntade avvikelser eller outnyttjad poolkapacitet har registrerats för aktiva perioder."
+    },
     "errors": {
-      "loadFailed": "Kunde inte läsa in ärendekön för marketplace-fakturering."
+      "loadFailed": "Kunde inte läsa in ärendekön för marketplace-fakturering.",
+      "historyLoadFailed": "Det gick inte att läsa in ärendehistoriken.",
+      "acknowledgeFailed": "Det gick inte att bekräfta ärendet.",
+      "resolveFailed": "Det gick inte att lösa ärendet.",
+      "retryFailed": "Det gick inte att försöka igen med avstämningen.",
+      "mapTargetUnknown": "Det gick inte att fastställa mappningsmålet för det här ärendet.",
+      "mapFailed": "Det gick inte att tillämpa mappningskorrigeringen."
+    },
+    "filters": {
+      "searchPlaceholder": "Sök efter kund, avtal, produkt eller objekt...",
+      "statusLabel": "Filter för ärendestatus",
+      "severityLabel": "Filter för allvarlighetsgrad",
+      "openAndAcknowledged": "Öppna och bekräftade",
+      "openOnly": "Endast öppna",
+      "acknowledgedOnly": "Endast bekräftade",
+      "resolvedOnly": "Endast lösta",
+      "allStatuses": "Alla statusar",
+      "allSeverities": "Alla allvarlighetsgrader",
+      "blockingHolds": "Blockerande spärrar",
+      "warnings": "Varningar"
+    },
+    "history": {
+      "title": "Ärendehistorik",
+      "titleFor": "Ärendehistorik — {{client}} · {{product}}",
+      "summary_one": "Inträffade först {{date}} · Aktuell status: {{status}} · Öppnat igen {{count}} gång",
+      "summary_other": "Inträffade först {{date}} · Aktuell status: {{status}} · Öppnat igen {{count}} gånger",
+      "loading": "Läser in kronologisk ärendehistorik...",
+      "actor": "Utfört av: {{actor}}"
+    },
+    "historyEvents": {
+      "opened": "Öppnat",
+      "acknowledged": "Bekräftat",
+      "resolved": "Löst",
+      "reopened": "Öppnat igen"
+    },
+    "issue": {
+      "acknowledgedBanner": "Bekräftat av {{actor}} den {{date}}: ”{{reason}}”",
+      "acknowledgedHeldBanner": "Bekräftat av {{actor}} den {{date}}: ”{{reason}}” — Faktureringsspärren är fortfarande aktiv; bekräftelsen tillför ingen kostnad och godkänner inte en spärrad debitering.",
+      "assignedUsage": "Tilldelat / förbrukning",
+      "billed": "Fakturerat",
+      "billingHold": "Faktureringsspärr",
+      "contractLink": "Avtal: {{name}}",
+      "contracted": "Avtalat",
+      "derivedRate": "Härlett pris",
+      "draft": "Utkast {{number}}",
+      "draftWithAmount": "Utkast {{number}} ({{amount}})",
+      "firstOccurred_one": "Inträffade först: {{date}} ({{count}} förekomst)",
+      "firstOccurred_other": "Inträffade först: {{date}} ({{count}} förekomster)",
+      "heldDerivedCharge": "Spärrad härledd debitering",
+      "operator": "operatör",
+      "period": "Period: {{start}} – {{end}}",
+      "procured": "Inköpt",
+      "reopened": "Öppnat igen {{times}}×",
+      "resolvedBanner": "Löst av {{actor}} den {{date}}: ”{{reason}}”",
+      "resolvedKindBanner": "Löst ({{kind}}) av {{actor}} den {{date}}: ”{{reason}}”",
+      "sourceEvidence": "Källunderlag ({{source}})",
+      "sourceFallback": "Källa",
+      "system": "systemet"
+    },
+    "issueCodes": {
+      "over_allocated": "Övertilldelat",
+      "billed_quantity_variance": "Avvikelse i fakturerad kvantitet",
+      "conflicting_identity_claim": "Motstridigt identitetsanspråk",
+      "unallocated_pool_assignment": "Ofördelad pooltilldelning",
+      "missing_evidence": "Underlag saknas",
+      "stale_evidence": "Inaktuellt underlag",
+      "incomplete_coverage": "Ofullständig täckning",
+      "missing_price_evidence": "Prisunderlag saknas",
+      "stale_price_evidence": "Inaktuellt prisunderlag",
+      "currency_mismatch": "Valutan stämmer inte",
+      "ambiguous_cost_basis": "Tvetydig kostnadsbas",
+      "unit_mismatch": "Enheten stämmer inte",
+      "overlapping_authority": "Överlappande auktoritet"
     },
     "loading": "Läser in ärendekön för fakturering...",
+    "mapDialog": {
+      "title": "Mappa objekt",
+      "subjectTitle": "Mappa objekt — {{name}}",
+      "offerTitle": "Mappa erbjudande — {{name}}",
+      "submit": "Spara mappning och omvärdera",
+      "applying": "Tillämpar...",
+      "targetTypeLabel": "Typ av mappningsmål",
+      "client": "Kund",
+      "sharedPool": "Delad licenspool",
+      "product": "Produkt",
+      "supplierOffer": "Leverantörserbjudande",
+      "targetClient": "Målkund",
+      "targetSupplierOffer": "Målerbjudande från leverantör",
+      "targetProduct": "Målprodukt",
+      "selectTarget": "Välj mål...",
+      "noteLabel": "Lösningsanteckning (valfritt)",
+      "notePlaceholder": "Notera varför den här mappningen valdes...",
+      "help": "När du sparar korrigeras mappningen, lagrade observationer bearbetas igen och endast de berörda bindningarna och utkasten omvärderas."
+    },
     "notices": {
       "acknowledged": "Ärendet har bekräftats. Eventuella aktiva faktureringsspärrar gäller tills underliggande underlag har åtgärdats.",
-      "mapped": "Mappning uppdaterad. Omvärderade {{evaluated}} berörda bindningar och löste {{resolved}} ärenden; orelaterade kunder och utkast ändrades inte.",
+      "mapped": "Mappning uppdaterad. Omvärderat: {{bindings}}. Löst: {{issues}}. Orelaterade kunder och utkast ändrades inte.",
+      "mappedBindings_one": "{{count}} berörd bindning",
+      "mappedBindings_other": "{{count}} berörda bindningar",
+      "mappedIssues_one": "{{count}} ärende",
+      "mappedIssues_other": "{{count}} ärenden",
       "resolved": "Ärendet har lösts och registrerats i granskningshistoriken.",
-      "retryCleared": "Omförsök slutfört: {{count}} ärenden löstes efter omvärdering.",
+      "retryCleared_one": "Omförsök slutfört: {{count}} ärende löstes efter omvärdering.",
+      "retryCleared_other": "Omförsök slutfört: {{count}} ärenden löstes efter omvärdering.",
       "retryRefreshed": "Omförsök slutfört: ärendeunderlaget har omvärderats."
     },
     "proFeature": {
@@ -1251,11 +1359,87 @@
       "title": "Enterprise Edition-funktion"
     },
     "readOnlyNotice": "Skrivskyddad vy: du kan granska ärenden, underlagslänkar och granskningshistorik, men behörighet för faktureringsändringar krävs för att mappa, försöka igen, bekräfta eller lösa avvikelser.",
+    "reasonDialog": {
+      "acknowledgeTitle": "Bekräfta faktureringsärende",
+      "resolveTitle": "Lös faktureringsärende",
+      "confirmAcknowledge": "Bekräfta att du har tagit del",
+      "confirmResolve": "Bekräfta lösningen",
+      "holdWarning": "Bekräftelsen registrerar endast att en operatör har granskat ärendet. Den häver inga aktiva faktureringsspärrar, tillför ingen kostnad som saknas och godkänner inte en spärrad härledd debitering.",
+      "reasonLabel": "Orsak (obligatoriskt)",
+      "acknowledgePlaceholder": "Förklara varför avvikelsen bekräftas och vilken uppföljning som återstår...",
+      "resolvePlaceholder": "Förklara hur avvikelsen löstes..."
+    },
+    "resolutionKinds": {
+      "reconciliation_cleared": "Löst genom avstämning",
+      "mapping_repaired": "Mappning korrigerad",
+      "operator_resolved": "Löst av operatör"
+    },
+    "reviewStatus": {
+      "unmapped": "Omappat",
+      "ambiguous": "Tvetydigt",
+      "resolved": "Löst",
+      "dismissed": "Avfärdat"
+    },
+    "reviews": {
+      "columns": {
+        "subject": "Objekt",
+        "kindStatus": "Typ / status",
+        "sourceReason": "Källa och orsak",
+        "affected": "Berörda avtal och utkast",
+        "action": "Åtgärd"
+      },
+      "sku": "SKU: {{sku}}",
+      "seen": "Sett {{times}}×",
+      "noneLinked": "Inget kopplat ännu",
+      "mappedTo": "Mappat till {{target}}"
+    },
     "sections": {
       "actionable": "Åtgärdbara faktureringsavvikelser",
+      "actionableDescription": "Avvikelser som blockerar härledda debiteringar, kräver att underlag som saknas eller är inaktuellt återställs eller tyder på kvantitets- eller prisskillnader.",
       "expectedVariances": "Förväntade avvikelser och normal outnyttjad poolkapacitet",
-      "mappingReviews": "Omappade och tvetydiga objekt"
+      "expectedVariancesDescription": "Information om outnyttjad poolkapacitet, avtalade minimikvantiteter och rena kostnadsfördelningar. Det här är normala skillnader i driften, inte faktureringsavvikelser eller spärrar som kräver åtgärd.",
+      "mappingReviews": "Omappade och tvetydiga objekt",
+      "mappingReviewsDescription": "Mappa omappade eller tvetydiga erbjudanden, konton, prenumerationer och pooler direkt från kön. Endast berörda bindningar och utkast omvärderas."
     },
-    "title": "Ärendekö för marketplace-fakturering"
+    "severity": {
+      "blocking": "Blockerande",
+      "warning": "Varning"
+    },
+    "status": {
+      "open": "Öppet",
+      "acknowledged": "Bekräftat",
+      "resolved": "Löst"
+    },
+    "subjectKinds": {
+      "offer": "Erbjudande",
+      "account": "Konto",
+      "subscription_term": "Prenumerationsperiod",
+      "pool": "Pool"
+    },
+    "summary": {
+      "openExceptions": "Öppna avvikelser",
+      "blockingHolds": "Blockerande faktureringsspärrar",
+      "acknowledgedHeld": "Bekräftade (spärrade)",
+      "unmappedSubjects": "Omappade / tvetydiga objekt",
+      "expectedUnusedCapacity": "Förväntad outnyttjad kapacitet"
+    },
+    "title": "Ärendekö för marketplace-fakturering",
+    "varianceCodes": {
+      "expected_pool_residual": "Förväntad återstående poolkapacitet",
+      "expected_contracted_commitment": "Förväntat avtalat åtagande",
+      "expected_cost_only_attribution": "Förväntad ren kostnadsfördelning"
+    },
+    "variances": {
+      "columns": {
+        "item": "Kund / avtal / produkt",
+        "classification": "Klassificering",
+        "quantities": "Inköpt jämfört med tilldelat / återstående",
+        "period": "Period",
+        "contract": "Avtal"
+      },
+      "procured": "Inköpt: {{quantity}}",
+      "assigned": "Tilldelat: {{quantity}}",
+      "unusedPool": "Outnyttjad poolkapacitet: {{quantity}}"
+    }
   }
 }

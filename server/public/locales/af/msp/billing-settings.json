@@ -2020,7 +2020,17 @@
         "chooseAuthority": "Kies geldende bron",
         "authorityConflictMessage": "Een of meer rye deel 'n verskafferaanbod-identiteit met 'n bestaande API- of staatkoste-waarneming. Kies watter bron voorrang geniet voordat u toepas; alle mededingende waarnemings bly behoue vir versoening.",
         "defaultAuthorityLabel": "Pas bron-van-gesag-beleid toe op botsende rye",
-        "rowsTitle": "Voorskou van groothandel- en verwysingspryse van verskafferaanbiedings ({{count}} rye)"
+        "rowsTitle_one": "Voorskou van groothandel- en verwysingspryse van verskafferaanbiedings ({{count}} ry)",
+        "rowsTitle_other": "Voorskou van groothandel- en verwysingspryse van verskafferaanbiedings ({{count}} rye)",
+        "authorityOptions": {
+          "providerApi": "Verskaffer-API geld",
+          "csvImport": "CSV-invoer geld",
+          "statement": "Staat geld",
+          "manual": "Handmatig geld",
+          "providerApiRetainCsv": "Verskaffer-API geld (behou CSV vir versoening)",
+          "csvImportRetainApi": "CSV-invoer geld (behou API vir versoening)",
+          "manualCost": "Handmatige koste geld"
+        }
       }
     },
     "reactivate": {
@@ -2111,6 +2121,12 @@
     }
   },
   "marketplace": {
+    "costSources": {
+      "provider_api": "Verskaffer-API",
+      "csv_import": "CSV-invoer",
+      "statement": "Staat",
+      "manual": "Handmatig"
+    },
     "errors": {
       "notEnabled": "Markplek-kern is nie vir hierdie rekening geaktiveer nie.",
       "permissionDenied": "Toestemming geweier vir markplek-konfigurasie."
@@ -2159,7 +2175,11 @@
         "nextBoundary": "Volgende diensperiode-grens"
       },
       "authority": {
-        "inheritOffer": "Van aanbod"
+        "inheritOffer": "Van aanbod",
+        "providerApi": "Verskaffer-API",
+        "csvImport": "CSV- / XLSX-invoer",
+        "statement": "Faktureringstaat",
+        "manual": "Handmatige koste"
       },
       "dialog": {
         "versionTitle": "Nuwe weergawe vir {{name}}",
@@ -2190,6 +2210,10 @@
       "archive": {
         "title": "Argiveer prysbeleid",
         "message": "Argiveer \"{{name}}\"? Bestaande historiese prysbesluite bly behoue."
+      },
+      "status": {
+        "active": "Aktief",
+        "archived": "Geargiveer"
       }
     },
     "product": {
@@ -2210,6 +2234,7 @@
       },
       "errors": {
         "invalidCost": "Voer 'n nie-negatiewe eenheidskoste in.",
+        "loadFailed": "Kon nie die produk se markplekopstelling laai nie.",
         "noteRequired": "Verskaf 'n toeskrywingsnota wat die handmatige groothandelkoste verduidelik.",
         "publishBlocked": "Kataloguspublikasie geblokkeer weens 'n hersieningskonflik."
       },
@@ -2270,7 +2295,32 @@
         "effectiveDate": "Geldig vanaf",
         "note": "Toeskrywingsnota (verpligtend)",
         "notePlaceholder": "bv. Verspreider se e-poskwotasie verw. #4412"
+      },
+      "costStatus": {
+        "missing": "Ontbreek",
+        "authority_conflict": "Gesagskonflik",
+        "currency_conflict": "Geldeenheidskonflik"
+      },
+      "previewStatus": {
+        "ready": "Gereed",
+        "already_applied": "Reeds toegepas",
+        "noop_no_policy": "Geen verandering nie (geen beleid)",
+        "blocked": "Geblokkeer"
       }
+    },
+    "reviewIssueCodes": {
+      "missing_cost": "Ontbrekende koste",
+      "unit_mismatch": "Eenheid stem nie ooreen nie",
+      "currency_mismatch": "Geldeenheid stem nie ooreen nie",
+      "invalid_margin": "Ongeldige marge",
+      "ambiguous_authority": "Dubbelsinnige gesag",
+      "competing_price_book": "Mededingende prysboek",
+      "pending_manual_revision": "Hangende handmatige hersiening",
+      "concurrent_policy_edit": "Gelyktydige beleidswysiging",
+      "billed_period_protected": "Gefaktureerde tydperk beskerm",
+      "shared_template_conflict": "Konflik met gedeelde sjabloon",
+      "unauthorized_auto_apply": "Ongemagtigde outomatiese herprysing",
+      "ineligible_target": "Ongeldige teiken"
     }
   }
 }

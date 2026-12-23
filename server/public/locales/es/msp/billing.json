@@ -1232,18 +1232,126 @@
   "marketplaceIssues": {
     "accessDeniedDescription": "No tiene permiso para ver la cola de incidencias de facturación del Marketplace.",
     "actions": {
-      "refresh": "Actualizar"
+      "refresh": "Actualizar",
+      "history": "Historial ({{entries}})",
+      "map": "Asignar",
+      "retry": "Reintentar",
+      "acknowledge": "Reconocer",
+      "resolve": "Resolver",
+      "inspectSource": "Inspeccionar origen",
+      "openContract": "Abrir contrato"
     },
     "description": "Compara cantidades de adquisición, asignación/uso y facturación contractual en períodos compatibles, corrige elementos sin asignar y resuelve retenciones sin afectar a otros clientes.",
+    "empty": {
+      "issues": "Ninguna excepción de facturación accionable coincide con los filtros actuales.",
+      "reviews": "No hay elementos sin asignar ni ambiguos que requieran revisión.",
+      "variances": "No hay variaciones esperadas ni capacidad de grupo no utilizada registradas para los períodos activos."
+    },
     "errors": {
-      "loadFailed": "No se pudo cargar la cola de incidencias de facturación del marketplace."
+      "loadFailed": "No se pudo cargar la cola de incidencias de facturación del marketplace.",
+      "historyLoadFailed": "No se pudo cargar el historial de la incidencia.",
+      "acknowledgeFailed": "No se pudo reconocer la incidencia.",
+      "resolveFailed": "No se pudo resolver la incidencia.",
+      "retryFailed": "No se pudo reintentar la conciliación.",
+      "mapTargetUnknown": "No se puede determinar el destino de la asignación para esta incidencia.",
+      "mapFailed": "No se pudo aplicar la corrección de la asignación."
+    },
+    "filters": {
+      "searchPlaceholder": "Buscar por cliente, contrato, producto o elemento...",
+      "statusLabel": "Filtro por estado de incidencia",
+      "severityLabel": "Filtro por gravedad de incidencia",
+      "openAndAcknowledged": "Abiertas y reconocidas",
+      "openOnly": "Solo abiertas",
+      "acknowledgedOnly": "Solo reconocidas",
+      "resolvedOnly": "Solo resueltas",
+      "allStatuses": "Todos los estados",
+      "allSeverities": "Todas las gravedades",
+      "blockingHolds": "Retenciones bloqueantes",
+      "warnings": "Advertencias"
+    },
+    "history": {
+      "title": "Historial de la incidencia",
+      "titleFor": "Historial de la incidencia — {{client}} · {{product}}",
+      "summary_one": "Primera aparición: {{date}} · Estado actual: {{status}} · Reabierta {{count}} vez",
+      "summary_other": "Primera aparición: {{date}} · Estado actual: {{status}} · Reabierta {{count}} veces",
+      "loading": "Cargando historial cronológico de la incidencia...",
+      "actor": "Realizado por: {{actor}}"
+    },
+    "historyEvents": {
+      "opened": "Abierta",
+      "acknowledged": "Reconocida",
+      "resolved": "Resuelta",
+      "reopened": "Reabierta"
+    },
+    "issue": {
+      "acknowledgedBanner": "Reconocida por {{actor}} el {{date}}: «{{reason}}»",
+      "acknowledgedHeldBanner": "Reconocida por {{actor}} el {{date}}: «{{reason}}». La retención de facturación sigue activa; el reconocimiento no aporta el coste ni autoriza un cargo retenido.",
+      "assignedUsage": "Asignado / uso",
+      "billed": "Facturado",
+      "billingHold": "Retención de facturación",
+      "contractLink": "Contrato: {{name}}",
+      "contracted": "Contratado",
+      "derivedRate": "Tarifa derivada",
+      "draft": "Borrador {{number}}",
+      "draftWithAmount": "Borrador {{number}} ({{amount}})",
+      "firstOccurred_one": "Primera aparición: {{date}} ({{count}} aparición)",
+      "firstOccurred_other": "Primera aparición: {{date}} ({{count}} apariciones)",
+      "heldDerivedCharge": "Cargo derivado retenido",
+      "operator": "operador",
+      "period": "Período: {{start}} – {{end}}",
+      "procured": "Adquirido",
+      "reopened": "Reabierta {{times}}×",
+      "resolvedBanner": "Resuelta por {{actor}} el {{date}}: «{{reason}}»",
+      "resolvedKindBanner": "Resuelta ({{kind}}) por {{actor}} el {{date}}: «{{reason}}»",
+      "sourceEvidence": "Evidencia de origen ({{source}})",
+      "sourceFallback": "Origen",
+      "system": "sistema"
+    },
+    "issueCodes": {
+      "over_allocated": "Asignación excesiva",
+      "billed_quantity_variance": "Variación en la cantidad facturada",
+      "conflicting_identity_claim": "Reclamación de identidad en conflicto",
+      "unallocated_pool_assignment": "Asignación de grupo sin distribuir",
+      "missing_evidence": "Evidencia ausente",
+      "stale_evidence": "Evidencia obsoleta",
+      "incomplete_coverage": "Cobertura incompleta",
+      "missing_price_evidence": "Evidencia de precio ausente",
+      "stale_price_evidence": "Evidencia de precio obsoleta",
+      "currency_mismatch": "Moneda no coincidente",
+      "ambiguous_cost_basis": "Base de coste ambigua",
+      "unit_mismatch": "Unidad no coincidente",
+      "overlapping_authority": "Autoridades superpuestas"
     },
     "loading": "Cargando cola de incidencias de facturación...",
+    "mapDialog": {
+      "title": "Asignar elemento",
+      "subjectTitle": "Asignar elemento — {{name}}",
+      "offerTitle": "Asignar oferta — {{name}}",
+      "submit": "Guardar asignación y reevaluar",
+      "applying": "Aplicando...",
+      "targetTypeLabel": "Tipo de destino de la asignación",
+      "client": "Cliente",
+      "sharedPool": "Grupo de licencias compartido",
+      "product": "Producto",
+      "supplierOffer": "Oferta del proveedor",
+      "targetClient": "Cliente de destino",
+      "targetSupplierOffer": "Oferta del proveedor de destino",
+      "targetProduct": "Producto de destino",
+      "selectTarget": "Seleccionar destino...",
+      "noteLabel": "Nota de resolución (opcional)",
+      "notePlaceholder": "Indique por qué se eligió esta asignación...",
+      "help": "Al guardar se corrige esta asignación, se vuelven a procesar las observaciones conservadas y se reevalúan solo los vínculos y borradores afectados."
+    },
     "notices": {
       "acknowledged": "Incidencia reconocida. Cualquier retención de facturación activa seguirá vigente hasta corregir la evidencia subyacente.",
-      "mapped": "Asignación actualizada. Se reevaluaron {{evaluated}} vínculo(s) afectado(s) y se resolvieron {{resolved}} incidencia(s); no se modificaron otros clientes ni borradores.",
+      "mapped": "Asignación actualizada. Reevaluado: {{bindings}}. Resuelto: {{issues}}. No se modificaron otros clientes ni borradores.",
+      "mappedBindings_one": "{{count}} vínculo afectado",
+      "mappedBindings_other": "{{count}} vínculos afectados",
+      "mappedIssues_one": "{{count}} incidencia",
+      "mappedIssues_other": "{{count}} incidencias",
       "resolved": "Incidencia resuelta y registrada en el historial de auditoría.",
-      "retryCleared": "Reintento completado: {{count}} incidencia(s) resuelta(s) tras la reevaluación.",
+      "retryCleared_one": "Reintento completado: {{count}} incidencia resuelta tras la reevaluación.",
+      "retryCleared_other": "Reintento completado: {{count}} incidencias resueltas tras la reevaluación.",
       "retryRefreshed": "Reintento completado: se reevaluó la evidencia de la incidencia."
     },
     "proFeature": {
@@ -1251,11 +1359,87 @@
       "title": "Función de Enterprise Edition"
     },
     "readOnlyNotice": "Vista de solo lectura: puede inspeccionar incidencias, enlaces a evidencias e historial de auditoría, pero se requieren permisos de actualización de facturación para asignar, reintentar, reconocer o resolver excepciones.",
+    "reasonDialog": {
+      "acknowledgeTitle": "Reconocer incidencia de facturación",
+      "resolveTitle": "Resolver incidencia de facturación",
+      "confirmAcknowledge": "Confirmar reconocimiento",
+      "confirmResolve": "Confirmar resolución",
+      "holdWarning": "Reconocer la incidencia solo registra que un operador la ha revisado. No levanta retenciones de facturación activas, no aporta el coste ausente ni autoriza un cargo derivado retenido.",
+      "reasonLabel": "Motivo (obligatorio)",
+      "acknowledgePlaceholder": "Explique por qué se reconoce esta excepción y qué seguimiento queda pendiente...",
+      "resolvePlaceholder": "Explique cómo se resolvió esta excepción..."
+    },
+    "resolutionKinds": {
+      "reconciliation_cleared": "Resuelta por la conciliación",
+      "mapping_repaired": "Asignación corregida",
+      "operator_resolved": "Resuelta por un operador"
+    },
+    "reviewStatus": {
+      "unmapped": "Sin asignar",
+      "ambiguous": "Ambiguo",
+      "resolved": "Resuelto",
+      "dismissed": "Descartado"
+    },
+    "reviews": {
+      "columns": {
+        "subject": "Elemento",
+        "kindStatus": "Tipo / estado",
+        "sourceReason": "Origen y motivo",
+        "affected": "Contratos y borradores afectados",
+        "action": "Acción"
+      },
+      "sku": "SKU: {{sku}}",
+      "seen": "Visto {{times}}×",
+      "noneLinked": "Nada vinculado todavía",
+      "mappedTo": "Asignado a {{target}}"
+    },
     "sections": {
       "actionable": "Excepciones de facturación accionables",
+      "actionableDescription": "Excepciones que bloquean cargos derivados, exigen recuperar evidencia ausente u obsoleta o indican diferencias de cantidad o precio.",
       "expectedVariances": "Variaciones esperadas y capacidad normal no utilizada del grupo",
-      "mappingReviews": "Elementos sin asignar y ambiguos"
+      "expectedVariancesDescription": "Información sobre remanentes de grupo, mínimos comprometidos y atribuciones de solo coste. Son diferencias operativas normales, no excepciones de facturación accionables ni retenciones.",
+      "mappingReviews": "Elementos sin asignar y ambiguos",
+      "mappingReviewsDescription": "Asigne ofertas, cuentas, suscripciones y grupos sin asignar o ambiguos directamente desde la cola. Solo se reevalúan los vínculos y borradores afectados."
     },
-    "title": "Cola de incidencias de facturación del marketplace"
+    "severity": {
+      "blocking": "Bloqueante",
+      "warning": "Advertencia"
+    },
+    "status": {
+      "open": "Abierta",
+      "acknowledged": "Reconocida",
+      "resolved": "Resuelta"
+    },
+    "subjectKinds": {
+      "offer": "Oferta",
+      "account": "Cuenta",
+      "subscription_term": "Plazo de suscripción",
+      "pool": "Grupo"
+    },
+    "summary": {
+      "openExceptions": "Excepciones abiertas",
+      "blockingHolds": "Retenciones de facturación bloqueantes",
+      "acknowledgedHeld": "Reconocidas (retenidas)",
+      "unmappedSubjects": "Elementos sin asignar o ambiguos",
+      "expectedUnusedCapacity": "Capacidad no utilizada esperada"
+    },
+    "title": "Cola de incidencias de facturación del marketplace",
+    "varianceCodes": {
+      "expected_pool_residual": "Remanente de grupo esperado",
+      "expected_contracted_commitment": "Compromiso contractual esperado",
+      "expected_cost_only_attribution": "Atribución de solo coste esperada"
+    },
+    "variances": {
+      "columns": {
+        "item": "Cliente / contrato / producto",
+        "classification": "Clasificación",
+        "quantities": "Adquirido frente a asignado / remanente",
+        "period": "Período",
+        "contract": "Contrato"
+      },
+      "procured": "Adquirido: {{quantity}}",
+      "assigned": "Asignado: {{quantity}}",
+      "unusedPool": "Capacidad de grupo no utilizada: {{quantity}}"
+    }
   }
 }

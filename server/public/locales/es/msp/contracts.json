@@ -3299,7 +3299,8 @@
       "subjectRequired": "Seleccione una asignación vinculada de grupo o suscripción para la autoridad de cantidad adquirida/asignada.",
       "policyRequired": "Seleccione una política de precios reutilizable para la anulación del elemento del contrato.",
       "fixedPriceRequired": "Introduzca un precio unitario fijo no negativo.",
-      "applyBlocked": "La publicación de precios del contrato quedó bloqueada por un conflicto de revisión."
+      "applyBlocked": "La publicación de precios del contrato quedó bloqueada por un conflicto de revisión.",
+      "loadFailed": "No se pudieron cargar los controles del marketplace del contrato."
     },
     "toast": {
       "bindingSaved": "Vinculación de autoridad de cantidad guardada para este elemento del contrato.",
@@ -3318,7 +3319,16 @@
       "staleHours": "Umbral de obsolescencia (horas)",
       "effectiveStart": "Inicio de vigencia",
       "effectiveEnd": "Fin de vigencia (opcional)",
-      "save": "Guardar vinculación"
+      "save": "Guardar vinculación",
+      "authorityOptions": {
+        "costOnly": "Solo coste (atribución fija del paquete)",
+        "contracted": "Cantidad contratada",
+        "procured": "Cantidad de suscripción adquirida",
+        "assigned": "Puestos asignados del grupo"
+      },
+      "subjectRequired": "Seleccione el elemento obligatorio...",
+      "subjectNone": "Ninguno",
+      "offerAuto": "Automático / heredar del producto"
     },
     "pricingSection": {
       "title": "2. Control de política de precios (independiente de la cantidad)",
@@ -3329,7 +3339,24 @@
       "costAuthority": "Anulación de autoridad de costes",
       "fixedRate": "Precio unitario fijo acordado",
       "currency": "Moneda del contrato",
-      "save": "Guardar regla de precios"
+      "save": "Guardar regla de precios",
+      "modeOptions": {
+        "inheritNamed": "Heredar política del producto ({{policy}})",
+        "inherit": "Heredar política del producto o valor predeterminado del catálogo",
+        "contractPolicy": "Anulación con política de precios del elemento del contrato",
+        "fixedRate": "Anulación con tarifa fija acordada"
+      },
+      "selectPolicy": "Seleccionar política...",
+      "policyRate": {
+        "markup": "Margen sobre coste {{rate}}",
+        "targetMargin": "Margen objetivo {{rate}}"
+      },
+      "timingOptions": {
+        "policyDefault": "Usar predeterminado de política",
+        "nextBoundary": "Siguiente límite del período de servicio",
+        "renewalOnly": "Solo al renovar"
+      },
+      "costAuthorityDefault": "Usar predeterminado de oferta/política"
     },
     "previewSection": {
       "periodStart": "Inicio del primer período elegible",
@@ -3337,7 +3364,68 @@
       "runPreview": "Previsualizar impacto del primer período elegible",
       "quantityHeading": "Conciliación de cantidades",
       "pricingHeading": "Impacto en precio unitario",
-      "apply": "Activar y aplicar al período elegible"
+      "apply": "Activar y aplicar al período elegible",
+      "held": "Retenido",
+      "authority": "Autoridad:",
+      "contracted": "Contratado:",
+      "proposed": "Propuesto:",
+      "holdActive": "Retención de facturación activa para este elemento",
+      "lastGoodQuantity": "Última evidencia válida de cantidad:",
+      "observedOn": "(observada el {{date}})",
+      "lastGoodPrice": "Última evidencia válida de precio:",
+      "noBinding": "Todavía no hay una vinculación activa de autoridad de cantidad; se aplica la cantidad contratada vigente.",
+      "eligiblePeriod": "Período elegible:",
+      "effectiveDate": "Fecha de vigencia del precio:",
+      "currentPrice": "Precio de venta unitario actual:",
+      "precedence": "Precedencia: {{source}}",
+      "wholesaleCost": "Coste mayorista: {{cost}} ({{source}})",
+      "alreadyApplied": "Ya aplicado para este período elegible (volver a aplicarlo no cambia nada).",
+      "previewOnly": "Solo vista previa: no se escribe ninguna modificación de facturación hasta que haga clic en «{{action}}»."
+    },
+    "quantityAuthority": {
+      "cost_only": "Solo coste",
+      "contracted": "Contratado",
+      "procured": "Adquirido",
+      "assigned": "Asignado"
+    },
+    "precedence": {
+      "catalog_default": "Valor predeterminado del catálogo",
+      "contract_item_fixed": "Tarifa fija del elemento del contrato",
+      "contract_item_override": "Política propia del elemento del contrato",
+      "product_policy": "Política del producto"
+    },
+    "outcomes": {
+      "in_sync": "Sincronizado",
+      "expected_unused_capacity": "Capacidad no utilizada esperada",
+      "actionable_variance": "Variación accionable"
+    },
+    "previewStatus": {
+      "ready": "Listo",
+      "already_applied": "Ya aplicado",
+      "noop_fixed": "Sin cambios (tarifa fija)",
+      "noop_no_policy": "Sin cambios (sin política)",
+      "noop_inherited_product_policy": "Sin cambios (política del producto)",
+      "blocked": "Bloqueado"
+    },
+    "costSources": {
+      "provider_api": "API del proveedor",
+      "csv_import": "Importación CSV",
+      "statement": "Extracto",
+      "manual": "Manual"
+    },
+    "reviewIssueCodes": {
+      "missing_cost": "Coste ausente",
+      "unit_mismatch": "Unidad no coincidente",
+      "currency_mismatch": "Moneda no coincidente",
+      "invalid_margin": "Margen no válido",
+      "ambiguous_authority": "Autoridad ambigua",
+      "competing_price_book": "Lista de precios en conflicto",
+      "pending_manual_revision": "Revisión manual pendiente",
+      "concurrent_policy_edit": "Edición simultánea de la política",
+      "billed_period_protected": "Período facturado protegido",
+      "shared_template_conflict": "Conflicto con plantilla compartida",
+      "unauthorized_auto_apply": "Actualización automática de precios no autorizada",
+      "ineligible_target": "Destino no elegible"
     }
   }
 }

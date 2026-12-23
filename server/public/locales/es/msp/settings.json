@@ -4639,31 +4639,111 @@
         "refresh": "Actualizar",
         "retry": "Reintentar"
       },
-      "affectedBindingsLabel": "{{count}} vínculos afectados",
+      "addSourceDialog": {
+        "titleFor": "Añadir origen — {{connection}}",
+        "adding": "Añadiendo..."
+      },
+      "affectedBindingsLabel_one": "{{count}} vínculo afectado",
+      "affectedBindingsLabel_other": "{{count}} vínculos afectados",
       "badges": {
         "fresh": "Actualizado",
-        "stale": "Obsoleto"
+        "stale": "Obsoleto",
+        "failure": "Fallo"
+      },
+      "bindingCount_one": "{{count}} vínculo",
+      "bindingCount_other": "{{count}} vínculos",
+      "connectionStatus": {
+        "active": "Activa",
+        "disabled": "Desactivada",
+        "error": "Error",
+        "pending_setup": "Configuración pendiente"
+      },
+      "coverageStatus": {
+        "complete": "Completa",
+        "none": "Ninguna",
+        "partial": "Parcial",
+        "unknown": "Desconocida"
+      },
+      "dateBasis": {
+        "source_effective": "Fecha de vigencia según el origen",
+        "first_observed": "Primera observación"
       },
       "description": "Configura lectores de distribución y consumo con referencias de secretos por inquilino, supervisa cobertura y obsolescencia, reintenta páginas fallidas e inspecciona observaciones.",
       "emptyConnections": "No hay conexiones del marketplace configuradas para este espacio de trabajo.",
+      "entityFamilies": {
+        "offer": "Oferta",
+        "subscription_term": "Plazo de suscripción",
+        "pool": "Grupo",
+        "assignment": "Asignación",
+        "statement": "Extracto"
+      },
       "errors": {
         "inspectFailed": "No se pudieron inspeccionar los detalles del origen del marketplace.",
-        "loadFailed": "No se pudo cargar el estado de sincronización del marketplace."
+        "loadFailed": "No se pudo cargar el estado de sincronización del marketplace.",
+        "createConnectionFailed": "No se pudo crear la conexión del marketplace.",
+        "updateStatusFailed": "No se pudo actualizar el estado de la conexión.",
+        "addSourceFailed": "No se pudo añadir el flujo de origen.",
+        "retryFailed": "Error al reintentar."
+      },
+      "examplePlaceholder": "p. ej., {{example}}",
+      "failedPages_one": "{{count}} página fallida o anulada",
+      "failedPages_other": "{{count}} páginas fallidas o anuladas",
+      "feedModes": {
+        "snapshot": "Instantánea",
+        "delta": "Cambios"
       },
       "inspection": {
         "affectedBindings": "Vínculos de contrato afectados",
+        "bindingColumns": {
+          "authority": "Autoridad",
+          "client": "Cliente",
+          "contract": "Contrato",
+          "link": "Enlace",
+          "product": "Producto"
+        },
         "loading": "Cargando historial de ejecuciones, páginas preparadas y observaciones...",
         "noObservations": "Todavía no hay observaciones almacenadas para este origen.",
         "noRuns": "Todavía no hay ejecuciones de ingesta registradas para este origen.",
         "noStagedPages": "No hay páginas preparadas registradas para la ejecución seleccionada.",
+        "observationColumns": {
+          "subject": "Elemento",
+          "measure": "Métrica",
+          "quantity": "Cantidad / unidad",
+          "unitAmount": "Importe unitario",
+          "status": "Estado",
+          "effective": "Vigente / observado"
+        },
         "observations": "Observaciones del ámbito",
+        "observedAt": "Observado: {{time}}",
+        "openContract": "Abrir contrato",
+        "pages": {
+          "page": "Página",
+          "status": "Estado",
+          "completeness": "Integridad",
+          "window": "Intervalo",
+          "records": "Registros",
+          "abortReason": "Motivo de anulación / fallo",
+          "action": "Acción",
+          "counts": "{{accepted}} aceptados / {{deduplicated}} deduplicados / {{rejected}} rechazados",
+          "retry": "Reintentar página"
+        },
+        "rejections": {
+          "evidence": "Referencia de evidencia",
+          "family": "Familia",
+          "field": "Campo",
+          "reason": "Motivo"
+        },
         "rowRejections": "Rechazos a nivel de fila",
         "runHistory": "Historial de ejecuciones de ingesta",
+        "runSummary_one": "{{count}} página · {{accepted}} aceptados · {{rejected}} rechazados",
+        "runSummary_other": "{{count}} páginas · {{accepted}} aceptados · {{rejected}} rechazados",
         "stagedPages": "Páginas preparadas",
         "title": "Inspección de ejecución de origen"
       },
       "lastSync": "Última sincronización correcta: {{time}}",
       "loading": "Cargando estado de sincronización de orígenes del marketplace...",
+      "never": "Nunca",
+      "noPeriodCovered": "Ningún período cubierto todavía",
       "noProviders": {
         "description": "Se podrán crear nuevas conexiones cuando se registre un adaptador de proveedor de adquisición o consumo en el registro Enterprise. Las conexiones existentes y la evidencia histórica siguen disponibles abajo.",
         "title": "Aún no hay adaptadores de proveedores del marketplace registrados"
@@ -4676,16 +4756,62 @@
         "retryCompleted": "Reintento finalizado con estado «{{status}}» ({{accepted}} registros aceptados).",
         "sourceCreated": "Flujo de origen añadido a la conexión."
       },
-      "openIssuesLabel": "{{count}} incidencias abiertas",
+      "openIssuesLabel_one": "{{count}} incidencia abierta",
+      "openIssuesLabel_other": "{{count}} incidencias abiertas",
+      "pageStatus": {
+        "staged": "Preparada",
+        "committed": "Confirmada",
+        "aborted": "Anulada"
+      },
       "proFeature": {
         "description": "La salud de sincronización de orígenes del marketplace y los flujos de suscripción requieren Alga PSA Pro.",
         "title": "Función de Enterprise Edition"
       },
       "providerUnregistered": "Adaptador no cargado",
+      "quantityAuthority": {
+        "cost_only": "Solo coste",
+        "contracted": "Contratado",
+        "procured": "Adquirido",
+        "assigned": "Asignado"
+      },
       "readOnlyNotice": "Tiene acceso de solo lectura al estado de sincronización del marketplace. Comuníquese con un administrador con permisos de actualización de ajustes para configurar conexiones o reintentar ejecuciones.",
+      "readerKinds": {
+        "procurement": "Adquisición",
+        "consumption": "Consumo"
+      },
+      "rejectedRows_one": "{{count}} fila rechazada",
+      "rejectedRows_other": "{{count}} filas rechazadas",
+      "runStatus": {
+        "running": "En ejecución",
+        "completed": "Completada",
+        "failed_retryable": "Fallida (se puede reintentar)",
+        "failed_auth": "Fallida (autenticación)",
+        "failed_validation": "Fallida (validación)",
+        "failed_conflict": "Fallida (conflicto)",
+        "interrupted": "Interrumpida"
+      },
       "secretRefsLabel": "Referencias de secretos: {{slots}}",
       "setupDialog": {
-        "title": "Añadir conexión del marketplace"
+        "title": "Añadir conexión del marketplace",
+        "create": "Crear conexión",
+        "provider": "Proveedor",
+        "connectionName": "Nombre de la conexión",
+        "connectionNamePlaceholder": "p. ej., Feed del distribuidor principal",
+        "secretRefsNotice": "Solo nombres de referencias de secretos del inquilino; nunca pegue claves de API ni contraseñas sin protección.",
+        "optionalField": "{{label}} (opcional)",
+        "initialStream": "Flujo de origen inicial opcional"
+      },
+      "sourceFields": {
+        "stream": "Flujo",
+        "accountScope": "Ámbito de la cuenta",
+        "providerNamespace": "Espacio de nombres del proveedor"
+      },
+      "stalenessReasons": {
+        "connection_inactive": "Conexión inactiva",
+        "source_inactive": "Origen inactivo",
+        "never_completed_authoritatively": "Nunca sincronizado por completo",
+        "stale_window_exceeded": "No sincronizado dentro del plazo permitido",
+        "explicit_stale_observation": "Marcado como obsoleto por el proveedor"
       },
       "summary": {
         "activeConnections": "Conexiones activas",
@@ -4703,7 +4829,15 @@
         "lastSync": "Última sincronización correcta",
         "source": "Origen / flujo"
       },
-      "title": "Salud de sincronización de orígenes del marketplace"
+      "title": "Salud de sincronización de orígenes del marketplace",
+      "valueStatus": {
+        "present": "Presente",
+        "explicitZero": "Cero explícito",
+        "missing": "Ausente",
+        "unsupported": "No compatible",
+        "stale": "Obsoleto",
+        "removed": "Eliminado"
+      }
     }
   },
   "orgChart": {

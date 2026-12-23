@@ -1232,18 +1232,126 @@
   "marketplaceIssues": {
     "accessDeniedDescription": "You do not have permission to view the Marketplace billing issue queue.",
     "actions": {
-      "refresh": "Refresh"
+      "refresh": "Refresh",
+      "history": "History ({{entries}})",
+      "map": "Map",
+      "retry": "Retry",
+      "acknowledge": "Acknowledge",
+      "resolve": "Resolve",
+      "inspectSource": "Inspect source",
+      "openContract": "Open contract"
     },
     "description": "Compare procurement, assignment/usage, and contract-billed quantities over compatible periods, repair unmapped subjects, and resolve billing holds without disturbing unaffected clients.",
+    "empty": {
+      "issues": "No actionable billing exceptions match the current filters.",
+      "reviews": "No unmapped or ambiguous subjects require review.",
+      "variances": "No expected variances or unused pool capacity recorded for active periods."
+    },
     "errors": {
-      "loadFailed": "Failed to load marketplace billing issue queue."
+      "loadFailed": "Failed to load marketplace billing issue queue.",
+      "historyLoadFailed": "Failed to load issue history.",
+      "acknowledgeFailed": "Failed to acknowledge issue.",
+      "resolveFailed": "Failed to resolve issue.",
+      "retryFailed": "Failed to retry reconciliation.",
+      "mapTargetUnknown": "Unable to determine mapping target for this issue.",
+      "mapFailed": "Failed to apply mapping repair."
+    },
+    "filters": {
+      "searchPlaceholder": "Search by client, contract, product, or subject...",
+      "statusLabel": "Issue status filter",
+      "severityLabel": "Issue severity filter",
+      "openAndAcknowledged": "Open & acknowledged",
+      "openOnly": "Open only",
+      "acknowledgedOnly": "Acknowledged only",
+      "resolvedOnly": "Resolved only",
+      "allStatuses": "All statuses",
+      "allSeverities": "All severities",
+      "blockingHolds": "Blocking holds",
+      "warnings": "Warnings"
+    },
+    "history": {
+      "title": "Issue history",
+      "titleFor": "Issue history — {{client}} · {{product}}",
+      "summary_one": "First occurred {{date}} · Current state: {{status}} · Reopened {{count}} time",
+      "summary_other": "First occurred {{date}} · Current state: {{status}} · Reopened {{count}} times",
+      "loading": "Loading chronological issue history...",
+      "actor": "Actor: {{actor}}"
+    },
+    "historyEvents": {
+      "opened": "Opened",
+      "acknowledged": "Acknowledged",
+      "resolved": "Resolved",
+      "reopened": "Reopened"
+    },
+    "issue": {
+      "acknowledgedBanner": "Acknowledged by {{actor}} on {{date}}: “{{reason}}”",
+      "acknowledgedHeldBanner": "Acknowledged by {{actor}} on {{date}}: “{{reason}}” — Billing hold remains active; acknowledgement does not supply cost or authorize a held charge.",
+      "assignedUsage": "Assigned / usage",
+      "billed": "Billed",
+      "billingHold": "Billing hold",
+      "contractLink": "Contract: {{name}}",
+      "contracted": "Contracted",
+      "derivedRate": "Derived rate",
+      "draft": "Draft {{number}}",
+      "draftWithAmount": "Draft {{number}} ({{amount}})",
+      "firstOccurred_one": "First occurred: {{date}} ({{count}} occurrence)",
+      "firstOccurred_other": "First occurred: {{date}} ({{count}} occurrences)",
+      "heldDerivedCharge": "Held derived charge",
+      "operator": "operator",
+      "period": "Period: {{start}} – {{end}}",
+      "procured": "Procured",
+      "reopened": "Reopened {{times}}×",
+      "resolvedBanner": "Resolved by {{actor}} on {{date}}: “{{reason}}”",
+      "resolvedKindBanner": "Resolved ({{kind}}) by {{actor}} on {{date}}: “{{reason}}”",
+      "sourceEvidence": "Source evidence ({{source}})",
+      "sourceFallback": "Source",
+      "system": "system"
+    },
+    "issueCodes": {
+      "over_allocated": "Over-allocated",
+      "billed_quantity_variance": "Billed quantity variance",
+      "conflicting_identity_claim": "Conflicting identity claim",
+      "unallocated_pool_assignment": "Unallocated pool assignment",
+      "missing_evidence": "Missing evidence",
+      "stale_evidence": "Stale evidence",
+      "incomplete_coverage": "Incomplete coverage",
+      "missing_price_evidence": "Missing price evidence",
+      "stale_price_evidence": "Stale price evidence",
+      "currency_mismatch": "Currency mismatch",
+      "ambiguous_cost_basis": "Ambiguous cost basis",
+      "unit_mismatch": "Unit mismatch",
+      "overlapping_authority": "Overlapping authority"
     },
     "loading": "Loading billing issue queue...",
+    "mapDialog": {
+      "title": "Map subject",
+      "subjectTitle": "Map subject — {{name}}",
+      "offerTitle": "Map offer — {{name}}",
+      "submit": "Save mapping & re-evaluate",
+      "applying": "Applying...",
+      "targetTypeLabel": "Mapping target type",
+      "client": "Client",
+      "sharedPool": "Shared licence pool",
+      "product": "Product",
+      "supplierOffer": "Supplier offer",
+      "targetClient": "Target client",
+      "targetSupplierOffer": "Target supplier offer",
+      "targetProduct": "Target product",
+      "selectTarget": "Select target...",
+      "noteLabel": "Resolution note (optional)",
+      "notePlaceholder": "Note why this mapping was selected...",
+      "help": "Saving repairs this mapping, replays retained observations, and re-evaluates only the affected bindings and drafts."
+    },
     "notices": {
       "acknowledged": "Issue acknowledged. Any active billing hold remains in effect until underlying evidence is repaired.",
-      "mapped": "Mapping updated. Re-evaluated {{evaluated}} affected binding(s) and cleared {{resolved}} issue(s); unrelated clients and drafts were not modified.",
+      "mapped": "Mapping updated. Re-evaluated: {{bindings}}. Cleared: {{issues}}. Unrelated clients and drafts were not modified.",
+      "mappedBindings_one": "{{count}} affected binding",
+      "mappedBindings_other": "{{count}} affected bindings",
+      "mappedIssues_one": "{{count}} issue",
+      "mappedIssues_other": "{{count}} issues",
       "resolved": "Issue resolved and recorded in audit history.",
-      "retryCleared": "Retry complete: {{count}} issue(s) cleared after re-evaluation.",
+      "retryCleared_one": "Retry complete: {{count}} issue cleared after re-evaluation.",
+      "retryCleared_other": "Retry complete: {{count}} issues cleared after re-evaluation.",
       "retryRefreshed": "Retry complete: issue evidence re-evaluated."
     },
     "proFeature": {
@@ -1251,11 +1359,87 @@
       "title": "Enterprise Edition feature"
     },
     "readOnlyNotice": "Read-only view: you can inspect issues, evidence links, and audit history, but billing update permissions are required to map, retry, acknowledge, or resolve exceptions.",
+    "reasonDialog": {
+      "acknowledgeTitle": "Acknowledge billing issue",
+      "resolveTitle": "Resolve billing issue",
+      "confirmAcknowledge": "Confirm acknowledgement",
+      "confirmResolve": "Confirm resolution",
+      "holdWarning": "Acknowledging records operator review only. It does not clear active billing holds, supply missing cost, or authorize a held derived charge.",
+      "reasonLabel": "Reason (required)",
+      "acknowledgePlaceholder": "Explain why this exception is acknowledged and what follow-up is pending...",
+      "resolvePlaceholder": "Explain how this exception was resolved..."
+    },
+    "resolutionKinds": {
+      "reconciliation_cleared": "Cleared by reconciliation",
+      "mapping_repaired": "Mapping repaired",
+      "operator_resolved": "Resolved by operator"
+    },
+    "reviewStatus": {
+      "unmapped": "Unmapped",
+      "ambiguous": "Ambiguous",
+      "resolved": "Resolved",
+      "dismissed": "Dismissed"
+    },
+    "reviews": {
+      "columns": {
+        "subject": "Subject",
+        "kindStatus": "Kind / status",
+        "sourceReason": "Source & reason",
+        "affected": "Affected contracts & drafts",
+        "action": "Action"
+      },
+      "sku": "SKU: {{sku}}",
+      "seen": "Seen {{times}}×",
+      "noneLinked": "None linked yet",
+      "mappedTo": "Mapped to {{target}}"
+    },
     "sections": {
       "actionable": "Actionable billing exceptions",
+      "actionableDescription": "Exceptions that block derived charges, require missing/stale evidence recovery, or indicate quantity/pricing discrepancies.",
       "expectedVariances": "Expected variances & normal unused pool capacity",
-      "mappingReviews": "Unmapped & ambiguous subjects"
+      "expectedVariancesDescription": "Informational pool residuals, committed minimums, and cost-only attributions. These are normal operating differences — not actionable billing exceptions or holds.",
+      "mappingReviews": "Unmapped & ambiguous subjects",
+      "mappingReviewsDescription": "Resolve unmapped or ambiguous offers, accounts, subscriptions, and pools directly from the queue. Only affected bindings and drafts are re-evaluated."
     },
-    "title": "Marketplace billing issue queue"
+    "severity": {
+      "blocking": "Blocking",
+      "warning": "Warning"
+    },
+    "status": {
+      "open": "Open",
+      "acknowledged": "Acknowledged",
+      "resolved": "Resolved"
+    },
+    "subjectKinds": {
+      "offer": "Offer",
+      "account": "Account",
+      "subscription_term": "Subscription term",
+      "pool": "Pool"
+    },
+    "summary": {
+      "openExceptions": "Open exceptions",
+      "blockingHolds": "Blocking billing holds",
+      "acknowledgedHeld": "Acknowledged (held)",
+      "unmappedSubjects": "Unmapped / ambiguous subjects",
+      "expectedUnusedCapacity": "Expected unused capacity"
+    },
+    "title": "Marketplace billing issue queue",
+    "varianceCodes": {
+      "expected_pool_residual": "Expected pool residual",
+      "expected_contracted_commitment": "Expected contracted commitment",
+      "expected_cost_only_attribution": "Expected cost-only attribution"
+    },
+    "variances": {
+      "columns": {
+        "item": "Client / contract / product",
+        "classification": "Classification",
+        "quantities": "Procured vs. assigned / residual",
+        "period": "Period",
+        "contract": "Contract"
+      },
+      "procured": "Procured: {{quantity}}",
+      "assigned": "Assigned: {{quantity}}",
+      "unusedPool": "Unused pool capacity: {{quantity}}"
+    }
   }
 }

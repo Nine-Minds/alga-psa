@@ -3469,7 +3469,10 @@
       "{{kilobytes}} KB",
       "SHA-256",
       "Later",
-      "{{location}} — {{date}}"
+      "{{location}} — {{date}}",
+      "SKU: {{sku}}",
+      "{{count}} binding",
+      "{{count}} bindings"
     ],
     "caseInsensitive": [
       "agent",

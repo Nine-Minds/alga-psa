@@ -1232,18 +1232,126 @@
   "marketplaceIssues": {
     "accessDeniedDescription": "Non hai il permesso di visualizzare la coda anomalie di fatturazione Marketplace.",
     "actions": {
-      "refresh": "Aggiorna"
+      "refresh": "Aggiorna",
+      "history": "Cronologia ({{entries}})",
+      "map": "Mappa",
+      "retry": "Riprova",
+      "acknowledge": "Conferma",
+      "resolve": "Risolvi",
+      "inspectSource": "Ispeziona origine",
+      "openContract": "Apri contratto"
     },
     "description": "Confronta quantità acquistate, assegnate/utilizzate e fatturate da contratto su periodi compatibili, correggi gli elementi non mappati e risolvi i blocchi senza impattare altri clienti.",
+    "empty": {
+      "issues": "Nessuna eccezione di fatturazione da gestire corrisponde ai filtri attuali.",
+      "reviews": "Nessun elemento non mappato o ambiguo da verificare.",
+      "variances": "Nessuno scostamento atteso né capacità inutilizzata del pool registrati per i periodi attivi."
+    },
     "errors": {
-      "loadFailed": "Impossibile caricare la coda anomalie di fatturazione marketplace."
+      "loadFailed": "Impossibile caricare la coda anomalie di fatturazione marketplace.",
+      "historyLoadFailed": "Impossibile caricare la cronologia dell’anomalia.",
+      "acknowledgeFailed": "Impossibile confermare l’anomalia.",
+      "resolveFailed": "Impossibile risolvere l’anomalia.",
+      "retryFailed": "Impossibile ripetere la riconciliazione.",
+      "mapTargetUnknown": "Impossibile determinare la destinazione della mappatura per questa anomalia.",
+      "mapFailed": "Impossibile applicare la correzione della mappatura."
+    },
+    "filters": {
+      "searchPlaceholder": "Cerca per cliente, contratto, prodotto o elemento...",
+      "statusLabel": "Filtro per stato dell’anomalia",
+      "severityLabel": "Filtro per gravità dell’anomalia",
+      "openAndAcknowledged": "Aperte e confermate",
+      "openOnly": "Solo aperte",
+      "acknowledgedOnly": "Solo confermate",
+      "resolvedOnly": "Solo risolte",
+      "allStatuses": "Tutti gli stati",
+      "allSeverities": "Tutte le gravità",
+      "blockingHolds": "Con blocco",
+      "warnings": "Avvisi"
+    },
+    "history": {
+      "title": "Cronologia dell’anomalia",
+      "titleFor": "Cronologia dell’anomalia — {{client}} · {{product}}",
+      "summary_one": "Prima occorrenza {{date}} · Stato attuale: {{status}} · Riaperta {{count}} volta",
+      "summary_other": "Prima occorrenza {{date}} · Stato attuale: {{status}} · Riaperta {{count}} volte",
+      "loading": "Caricamento della cronologia dell’anomalia...",
+      "actor": "Eseguito da: {{actor}}"
+    },
+    "historyEvents": {
+      "opened": "Aperta",
+      "acknowledged": "Confermata",
+      "resolved": "Risolta",
+      "reopened": "Riaperta"
+    },
+    "issue": {
+      "acknowledgedBanner": "Confermata da {{actor}} il {{date}}: \"{{reason}}\"",
+      "acknowledgedHeldBanner": "Confermata da {{actor}} il {{date}}: \"{{reason}}\" — Il blocco di fatturazione resta attivo; la conferma non fornisce il costo né autorizza un addebito bloccato.",
+      "assignedUsage": "Assegnato / utilizzo",
+      "billed": "Fatturato",
+      "billingHold": "Blocco di fatturazione",
+      "contractLink": "Contratto: {{name}}",
+      "contracted": "Da contratto",
+      "derivedRate": "Tariffa derivata",
+      "draft": "Bozza {{number}}",
+      "draftWithAmount": "Bozza {{number}} ({{amount}})",
+      "firstOccurred_one": "Prima occorrenza: {{date}} ({{count}} occorrenza)",
+      "firstOccurred_other": "Prima occorrenza: {{date}} ({{count}} occorrenze)",
+      "heldDerivedCharge": "Addebito derivato bloccato",
+      "operator": "operatore",
+      "period": "Periodo: {{start}} – {{end}}",
+      "procured": "Acquistato",
+      "reopened": "Riaperta {{times}}×",
+      "resolvedBanner": "Risolta da {{actor}} il {{date}}: \"{{reason}}\"",
+      "resolvedKindBanner": "Risolta ({{kind}}) da {{actor}} il {{date}}: \"{{reason}}\"",
+      "sourceEvidence": "Evidenza di origine ({{source}})",
+      "sourceFallback": "Origine",
+      "system": "sistema"
+    },
+    "issueCodes": {
+      "over_allocated": "Assegnazione eccessiva",
+      "billed_quantity_variance": "Scostamento della quantità fatturata",
+      "conflicting_identity_claim": "Rivendicazione di identità in conflitto",
+      "unallocated_pool_assignment": "Assegnazione del pool non ripartita",
+      "missing_evidence": "Evidenza mancante",
+      "stale_evidence": "Evidenza obsoleta",
+      "incomplete_coverage": "Copertura incompleta",
+      "missing_price_evidence": "Evidenza di prezzo mancante",
+      "stale_price_evidence": "Evidenza di prezzo obsoleta",
+      "currency_mismatch": "Valuta non corrispondente",
+      "ambiguous_cost_basis": "Base di costo ambigua",
+      "unit_mismatch": "Unità non corrispondente",
+      "overlapping_authority": "Autorità sovrapposte"
     },
     "loading": "Caricamento della coda anomalie di fatturazione...",
+    "mapDialog": {
+      "title": "Mappa elemento",
+      "subjectTitle": "Mappa elemento — {{name}}",
+      "offerTitle": "Mappa offerta — {{name}}",
+      "submit": "Salva mappatura e rivaluta",
+      "applying": "Applicazione in corso...",
+      "targetTypeLabel": "Tipo di destinazione della mappatura",
+      "client": "Cliente",
+      "sharedPool": "Pool di licenze condiviso",
+      "product": "Prodotto",
+      "supplierOffer": "Offerta fornitore",
+      "targetClient": "Cliente di destinazione",
+      "targetSupplierOffer": "Offerta fornitore di destinazione",
+      "targetProduct": "Prodotto di destinazione",
+      "selectTarget": "Seleziona destinazione...",
+      "noteLabel": "Nota di risoluzione (opzionale)",
+      "notePlaceholder": "Annota perché è stata scelta questa mappatura...",
+      "help": "Il salvataggio corregge questa mappatura, rielabora le osservazioni conservate e rivaluta solo i collegamenti e le bozze interessati."
+    },
     "notices": {
       "acknowledged": "Anomalia confermata. Eventuali blocchi di fatturazione attivi restano in vigore fino alla correzione dei dati sottostanti.",
-      "mapped": "Mappatura aggiornata. Rivalutati {{evaluated}} collegamenti interessati e risolte {{resolved}} anomalie; gli altri clienti e le bozze non sono stati modificati.",
+      "mapped": "Mappatura aggiornata. Rivalutato: {{bindings}}. Risolto: {{issues}}. Gli altri clienti e le bozze non sono stati modificati.",
+      "mappedBindings_one": "{{count}} collegamento interessato",
+      "mappedBindings_other": "{{count}} collegamenti interessati",
+      "mappedIssues_one": "{{count}} anomalia",
+      "mappedIssues_other": "{{count}} anomalie",
       "resolved": "Anomalia risolta e registrata nella cronologia di audit.",
-      "retryCleared": "Nuovo tentativo completato: {{count}} anomalie risolte dopo la rivalutazione.",
+      "retryCleared_one": "Nuovo tentativo completato: {{count}} anomalia risolta dopo la rivalutazione.",
+      "retryCleared_other": "Nuovo tentativo completato: {{count}} anomalie risolte dopo la rivalutazione.",
       "retryRefreshed": "Nuovo tentativo completato: evidenze dell’anomalia rivalutate."
     },
     "proFeature": {
@@ -1251,11 +1359,87 @@
       "title": "Funzionalità Enterprise Edition"
     },
     "readOnlyNotice": "Vista in sola lettura: puoi ispezionare anomalie, collegamenti alle evidenze e cronologia di audit, ma sono richiesti i permessi di aggiornamento fatturazione per mappare, riprovare, confermare o risolvere eccezioni.",
+    "reasonDialog": {
+      "acknowledgeTitle": "Conferma anomalia di fatturazione",
+      "resolveTitle": "Risolvi anomalia di fatturazione",
+      "confirmAcknowledge": "Conferma la presa visione",
+      "confirmResolve": "Conferma la risoluzione",
+      "holdWarning": "La conferma registra soltanto che un operatore ha esaminato l’anomalia. Non rimuove i blocchi di fatturazione attivi, non fornisce il costo mancante e non autorizza un addebito derivato bloccato.",
+      "reasonLabel": "Motivo (obbligatorio)",
+      "acknowledgePlaceholder": "Spiega perché confermi questa eccezione e quali attività restano da svolgere...",
+      "resolvePlaceholder": "Spiega come è stata risolta questa eccezione..."
+    },
+    "resolutionKinds": {
+      "reconciliation_cleared": "Risolta dalla riconciliazione",
+      "mapping_repaired": "Mappatura corretta",
+      "operator_resolved": "Risolta da un operatore"
+    },
+    "reviewStatus": {
+      "unmapped": "Non mappato",
+      "ambiguous": "Ambiguo",
+      "resolved": "Risolto",
+      "dismissed": "Ignorato"
+    },
+    "reviews": {
+      "columns": {
+        "subject": "Elemento",
+        "kindStatus": "Tipo / stato",
+        "sourceReason": "Origine e motivo",
+        "affected": "Contratti e bozze interessati",
+        "action": "Azione"
+      },
+      "sku": "SKU: {{sku}}",
+      "seen": "Visto {{times}}×",
+      "noneLinked": "Ancora nessun collegamento",
+      "mappedTo": "Mappato a {{target}}"
+    },
     "sections": {
       "actionable": "Eccezioni di fatturazione da gestire",
+      "actionableDescription": "Eccezioni che bloccano addebiti derivati, richiedono il recupero di evidenze mancanti o obsolete oppure segnalano differenze di quantità o prezzo.",
       "expectedVariances": "Scostamenti attesi e capacità inutilizzata normale del pool",
-      "mappingReviews": "Elementi non mappati e ambigui"
+      "expectedVariancesDescription": "Informazioni su residui dei pool, minimi impegnati e attribuzioni di solo costo. Sono normali differenze operative, non eccezioni di fatturazione da gestire né blocchi.",
+      "mappingReviews": "Elementi non mappati e ambigui",
+      "mappingReviewsDescription": "Mappa direttamente dalla coda offerte, account, abbonamenti e pool non mappati o ambigui. Vengono rivalutati solo i collegamenti e le bozze interessati."
     },
-    "title": "Coda anomalie di fatturazione marketplace"
+    "severity": {
+      "blocking": "Bloccante",
+      "warning": "Avviso"
+    },
+    "status": {
+      "open": "Aperta",
+      "acknowledged": "Confermata",
+      "resolved": "Risolta"
+    },
+    "subjectKinds": {
+      "offer": "Offerta",
+      "account": "Account",
+      "subscription_term": "Durata dell’abbonamento",
+      "pool": "Pool"
+    },
+    "summary": {
+      "openExceptions": "Eccezioni aperte",
+      "blockingHolds": "Blocchi di fatturazione attivi",
+      "acknowledgedHeld": "Confermate (bloccate)",
+      "unmappedSubjects": "Elementi non mappati / ambigui",
+      "expectedUnusedCapacity": "Capacità inutilizzata attesa"
+    },
+    "title": "Coda anomalie di fatturazione marketplace",
+    "varianceCodes": {
+      "expected_pool_residual": "Residuo del pool atteso",
+      "expected_contracted_commitment": "Impegno contrattuale atteso",
+      "expected_cost_only_attribution": "Attribuzione di solo costo attesa"
+    },
+    "variances": {
+      "columns": {
+        "item": "Cliente / contratto / prodotto",
+        "classification": "Classificazione",
+        "quantities": "Acquistato rispetto ad assegnato / residuo",
+        "period": "Periodo",
+        "contract": "Contratto"
+      },
+      "procured": "Acquistato: {{quantity}}",
+      "assigned": "Assegnato: {{quantity}}",
+      "unusedPool": "Capacità inutilizzata del pool: {{quantity}}"
+    }
   }
 }

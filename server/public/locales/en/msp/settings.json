@@ -4639,31 +4639,111 @@
         "refresh": "Refresh",
         "retry": "Retry"
       },
-      "affectedBindingsLabel": "{{count}} affected bindings",
+      "addSourceDialog": {
+        "titleFor": "Add source — {{connection}}",
+        "adding": "Adding..."
+      },
+      "affectedBindingsLabel_one": "{{count}} affected binding",
+      "affectedBindingsLabel_other": "{{count}} affected bindings",
       "badges": {
         "fresh": "Fresh",
-        "stale": "Stale"
+        "stale": "Stale",
+        "failure": "Failure"
+      },
+      "bindingCount_one": "{{count}} binding",
+      "bindingCount_other": "{{count}} bindings",
+      "connectionStatus": {
+        "active": "Active",
+        "disabled": "Disabled",
+        "error": "Error",
+        "pending_setup": "Pending setup"
+      },
+      "coverageStatus": {
+        "complete": "Complete",
+        "none": "None",
+        "partial": "Partial",
+        "unknown": "Unknown"
+      },
+      "dateBasis": {
+        "source_effective": "Effective date from source",
+        "first_observed": "First observed"
       },
       "description": "Configure distributor and consumption readers with tenant-scoped secret references, monitor coverage and staleness, retry failed pages, and inspect scoped observations.",
       "emptyConnections": "No marketplace connections configured for this workspace.",
+      "entityFamilies": {
+        "offer": "Offer",
+        "subscription_term": "Subscription term",
+        "pool": "Pool",
+        "assignment": "Assignment",
+        "statement": "Statement"
+      },
       "errors": {
         "inspectFailed": "Failed to inspect marketplace source details.",
-        "loadFailed": "Failed to load marketplace sync health."
+        "loadFailed": "Failed to load marketplace sync health.",
+        "createConnectionFailed": "Failed to create marketplace connection.",
+        "updateStatusFailed": "Failed to update connection status.",
+        "addSourceFailed": "Failed to add source stream.",
+        "retryFailed": "Retry failed."
+      },
+      "examplePlaceholder": "e.g. {{example}}",
+      "failedPages_one": "{{count}} failed/aborted page",
+      "failedPages_other": "{{count}} failed/aborted pages",
+      "feedModes": {
+        "snapshot": "Snapshot",
+        "delta": "Delta"
       },
       "inspection": {
         "affectedBindings": "Affected contract bindings",
+        "bindingColumns": {
+          "authority": "Authority",
+          "client": "Client",
+          "contract": "Contract",
+          "link": "Link",
+          "product": "Product"
+        },
         "loading": "Loading run history, staged pages, and observations...",
         "noObservations": "No observations stored for this source yet.",
         "noRuns": "No ingestion runs recorded for this source yet.",
         "noStagedPages": "No staged pages recorded for the selected run.",
+        "observationColumns": {
+          "subject": "Subject",
+          "measure": "Measure",
+          "quantity": "Quantity / unit",
+          "unitAmount": "Unit amount",
+          "status": "Status",
+          "effective": "Effective / observed"
+        },
         "observations": "Scoped observations",
+        "observedAt": "Observed: {{time}}",
+        "openContract": "Open contract",
+        "pages": {
+          "page": "Page",
+          "status": "Status",
+          "completeness": "Completeness",
+          "window": "Window",
+          "records": "Records",
+          "abortReason": "Abort / failure reason",
+          "action": "Action",
+          "counts": "{{accepted}} accepted / {{deduplicated}} deduped / {{rejected}} rejected",
+          "retry": "Retry page"
+        },
+        "rejections": {
+          "evidence": "Evidence reference",
+          "family": "Family",
+          "field": "Field",
+          "reason": "Reason"
+        },
         "rowRejections": "Row-level rejections",
         "runHistory": "Ingestion run history",
+        "runSummary_one": "{{count}} page · {{accepted}} accepted · {{rejected}} rejected",
+        "runSummary_other": "{{count}} pages · {{accepted}} accepted · {{rejected}} rejected",
         "stagedPages": "Staged pages",
         "title": "Source run inspection"
       },
       "lastSync": "Last successful sync: {{time}}",
       "loading": "Loading marketplace source sync health...",
+      "never": "Never",
+      "noPeriodCovered": "No period covered yet",
       "noProviders": {
         "description": "New connections can be created once a procurement or consumption provider adapter is registered in the Enterprise provider registry. Any existing connections and historical sync evidence remain inspectable below.",
         "title": "No marketplace provider adapters are registered yet"
@@ -4676,16 +4756,62 @@
         "retryCompleted": "Retry finished with status \"{{status}}\" ({{accepted}} records accepted).",
         "sourceCreated": "Source stream added to connection."
       },
-      "openIssuesLabel": "{{count}} open issues",
+      "openIssuesLabel_one": "{{count}} open issue",
+      "openIssuesLabel_other": "{{count}} open issues",
+      "pageStatus": {
+        "staged": "Staged",
+        "committed": "Committed",
+        "aborted": "Aborted"
+      },
       "proFeature": {
         "description": "Marketplace source sync health and subscription feeds require Alga PSA Pro.",
         "title": "Enterprise Edition feature"
       },
       "providerUnregistered": "Adapter not loaded",
+      "quantityAuthority": {
+        "cost_only": "Cost only",
+        "contracted": "Contracted",
+        "procured": "Procured",
+        "assigned": "Assigned"
+      },
       "readOnlyNotice": "You have read-only access to marketplace sync health. Contact an administrator with settings update permissions to configure connections or retry runs.",
+      "readerKinds": {
+        "procurement": "Procurement",
+        "consumption": "Consumption"
+      },
+      "rejectedRows_one": "{{count}} rejected row",
+      "rejectedRows_other": "{{count}} rejected rows",
+      "runStatus": {
+        "running": "Running",
+        "completed": "Completed",
+        "failed_retryable": "Failed (retryable)",
+        "failed_auth": "Failed (authentication)",
+        "failed_validation": "Failed (validation)",
+        "failed_conflict": "Failed (conflict)",
+        "interrupted": "Interrupted"
+      },
       "secretRefsLabel": "Secret refs: {{slots}}",
       "setupDialog": {
-        "title": "Add marketplace connection"
+        "title": "Add marketplace connection",
+        "create": "Create connection",
+        "provider": "Provider",
+        "connectionName": "Connection name",
+        "connectionNamePlaceholder": "e.g. Primary distributor feed",
+        "secretRefsNotice": "Tenant-scoped secret reference names only — never paste raw API keys or passwords.",
+        "optionalField": "{{label}} (optional)",
+        "initialStream": "Optional initial source stream"
+      },
+      "sourceFields": {
+        "stream": "Stream",
+        "accountScope": "Account scope",
+        "providerNamespace": "Provider namespace"
+      },
+      "stalenessReasons": {
+        "connection_inactive": "Connection inactive",
+        "source_inactive": "Source inactive",
+        "never_completed_authoritatively": "Never fully synced",
+        "stale_window_exceeded": "Not synced within the allowed time",
+        "explicit_stale_observation": "Marked as stale by the provider"
       },
       "summary": {
         "activeConnections": "Active connections",
@@ -4703,7 +4829,15 @@
         "lastSync": "Last successful sync",
         "source": "Source / stream"
       },
-      "title": "Marketplace source sync health"
+      "title": "Marketplace source sync health",
+      "valueStatus": {
+        "present": "Present",
+        "explicitZero": "Explicit zero",
+        "missing": "Missing",
+        "unsupported": "Unsupported",
+        "stale": "Stale",
+        "removed": "Removed"
+      }
     }
   },
   "orgChart": {

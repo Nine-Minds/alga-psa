@@ -4639,31 +4639,111 @@
         "refresh": "Vernieuwen",
         "retry": "Opnieuw proberen"
       },
-      "affectedBindingsLabel": "{{count}} betrokken koppelingen",
+      "addSourceDialog": {
+        "titleFor": "Bron toevoegen — {{connection}}",
+        "adding": "Toevoegen..."
+      },
+      "affectedBindingsLabel_one": "{{count}} betrokken koppeling",
+      "affectedBindingsLabel_other": "{{count}} betrokken koppelingen",
       "badges": {
         "fresh": "Actueel",
-        "stale": "Verouderd"
+        "stale": "Verouderd",
+        "failure": "Fout"
+      },
+      "bindingCount_one": "{{count}} koppeling",
+      "bindingCount_other": "{{count}} koppelingen",
+      "connectionStatus": {
+        "active": "Actief",
+        "disabled": "Uitgeschakeld",
+        "error": "Fout",
+        "pending_setup": "Configuratie in behandeling"
+      },
+      "coverageStatus": {
+        "complete": "Volledig",
+        "none": "Geen",
+        "partial": "Gedeeltelijk",
+        "unknown": "Onbekend"
+      },
+      "dateBasis": {
+        "source_effective": "Ingangsdatum volgens bron",
+        "first_observed": "Eerste waarneming"
       },
       "description": "Configureer distributie- en verbruikslezers met tenant-gebonden geheimverwijzingen, bewaak dekking en veroudering, herhaal mislukte pagina’s en inspecteer waarnemingen.",
       "emptyConnections": "Er zijn geen marketplace-verbindingen geconfigureerd voor deze werkruimte.",
+      "entityFamilies": {
+        "offer": "Aanbieding",
+        "subscription_term": "Abonnementslooptijd",
+        "pool": "Pool",
+        "assignment": "Toewijzing",
+        "statement": "Afschrift"
+      },
       "errors": {
         "inspectFailed": "Kon details van de marketplace-bron niet inspecteren.",
-        "loadFailed": "Kon synchronisatiestatus van marketplace niet laden."
+        "loadFailed": "Kon synchronisatiestatus van marketplace niet laden.",
+        "createConnectionFailed": "Kan marketplace-verbinding niet aanmaken.",
+        "updateStatusFailed": "Kan verbindingsstatus niet bijwerken.",
+        "addSourceFailed": "Kan bronstroom niet toevoegen.",
+        "retryFailed": "Opnieuw proberen mislukt."
+      },
+      "examplePlaceholder": "bijv. {{example}}",
+      "failedPages_one": "{{count}} mislukte/afgebroken pagina",
+      "failedPages_other": "{{count}} mislukte/afgebroken pagina’s",
+      "feedModes": {
+        "snapshot": "Momentopname",
+        "delta": "Wijzigingen"
       },
       "inspection": {
         "affectedBindings": "Betrokken contractkoppelingen",
+        "bindingColumns": {
+          "authority": "Autoriteit",
+          "client": "Klant",
+          "contract": "Contract",
+          "link": "Koppeling",
+          "product": "Product"
+        },
         "loading": "Uitvoeringsgeschiedenis, klaargezette pagina’s en waarnemingen laden...",
         "noObservations": "Nog geen waarnemingen opgeslagen voor deze bron.",
         "noRuns": "Nog geen opname-uitvoeringen vastgelegd voor deze bron.",
         "noStagedPages": "Geen klaargezette pagina’s vastgelegd voor de geselecteerde uitvoering.",
+        "observationColumns": {
+          "subject": "Object",
+          "measure": "Meetgrootheid",
+          "quantity": "Hoeveelheid / eenheid",
+          "unitAmount": "Bedrag per eenheid",
+          "status": "Status",
+          "effective": "Van kracht / waargenomen"
+        },
         "observations": "Waarnemingen binnen bereik",
+        "observedAt": "Waargenomen: {{time}}",
+        "openContract": "Contract openen",
+        "pages": {
+          "page": "Pagina",
+          "status": "Status",
+          "completeness": "Volledigheid",
+          "window": "Venster",
+          "records": "Records",
+          "abortReason": "Reden van afbreken / fout",
+          "action": "Actie",
+          "counts": "{{accepted}} geaccepteerd / {{deduplicated}} ontdubbeld / {{rejected}} afgewezen",
+          "retry": "Pagina opnieuw proberen"
+        },
+        "rejections": {
+          "evidence": "Bewijsreferentie",
+          "family": "Familie",
+          "field": "Veld",
+          "reason": "Reden"
+        },
         "rowRejections": "Afwijzingen op rijniveau",
         "runHistory": "Geschiedenis van opname-uitvoeringen",
+        "runSummary_one": "{{count}} pagina · {{accepted}} geaccepteerd · {{rejected}} afgewezen",
+        "runSummary_other": "{{count}} pagina’s · {{accepted}} geaccepteerd · {{rejected}} afgewezen",
         "stagedPages": "Klaargezette pagina’s",
         "title": "Inspectie van bronuitvoering"
       },
       "lastSync": "Laatste geslaagde synchronisatie: {{time}}",
       "loading": "Synchronisatiestatus van marketplace-bronnen laden...",
+      "never": "Nooit",
+      "noPeriodCovered": "Nog geen periode gedekt",
       "noProviders": {
         "description": "Nieuwe verbindingen kunnen worden gemaakt zodra een inkoop- of verbruiksadapter is geregistreerd in het Enterprise-providerregister. Bestaande verbindingen en historisch bewijs blijven hieronder inzichtelijk.",
         "title": "Er zijn nog geen marketplace-provideradapters geregistreerd"
@@ -4676,16 +4756,62 @@
         "retryCompleted": "Opnieuw proberen voltooid met status \"{{status}}\" ({{accepted}} records geaccepteerd).",
         "sourceCreated": "Bronstroom toegevoegd aan verbinding."
       },
-      "openIssuesLabel": "{{count}} openstaande problemen",
+      "openIssuesLabel_one": "{{count}} openstaand probleem",
+      "openIssuesLabel_other": "{{count}} openstaande problemen",
+      "pageStatus": {
+        "staged": "Klaargezet",
+        "committed": "Vastgelegd",
+        "aborted": "Afgebroken"
+      },
       "proFeature": {
         "description": "Marketplace-bronsynchronisatie en abonnementsfeeds vereisen Alga PSA Pro.",
         "title": "Enterprise Edition-functie"
       },
       "providerUnregistered": "Adapter niet geladen",
+      "quantityAuthority": {
+        "cost_only": "Alleen kosten",
+        "contracted": "Contractueel",
+        "procured": "Ingekocht",
+        "assigned": "Toegewezen"
+      },
       "readOnlyNotice": "U heeft alleen-lezen toegang tot de marketplace-synchronisatiestatus. Neem contact op met een beheerder met rechten voor instellingen om verbindingen te configureren of uitvoeringen te herhalen.",
+      "readerKinds": {
+        "procurement": "Inkoop",
+        "consumption": "Verbruik"
+      },
+      "rejectedRows_one": "{{count}} afgewezen rij",
+      "rejectedRows_other": "{{count}} afgewezen rijen",
+      "runStatus": {
+        "running": "Wordt uitgevoerd",
+        "completed": "Voltooid",
+        "failed_retryable": "Mislukt (opnieuw te proberen)",
+        "failed_auth": "Mislukt (authenticatie)",
+        "failed_validation": "Mislukt (validatie)",
+        "failed_conflict": "Mislukt (conflict)",
+        "interrupted": "Onderbroken"
+      },
       "secretRefsLabel": "Geheimverwijzingen: {{slots}}",
       "setupDialog": {
-        "title": "Marketplace-verbinding toevoegen"
+        "title": "Marketplace-verbinding toevoegen",
+        "create": "Verbinding aanmaken",
+        "provider": "Provider",
+        "connectionName": "Naam van verbinding",
+        "connectionNamePlaceholder": "bijv. Feed van hoofddistributeur",
+        "secretRefsNotice": "Alleen namen van geheimverwijzingen binnen uw tenant — plak nooit onbewerkte API-sleutels of wachtwoorden.",
+        "optionalField": "{{label}} (optioneel)",
+        "initialStream": "Optionele eerste bronstroom"
+      },
+      "sourceFields": {
+        "stream": "Stroom",
+        "accountScope": "Accountbereik",
+        "providerNamespace": "Naamruimte van provider"
+      },
+      "stalenessReasons": {
+        "connection_inactive": "Verbinding inactief",
+        "source_inactive": "Bron inactief",
+        "never_completed_authoritatively": "Nooit volledig gesynchroniseerd",
+        "stale_window_exceeded": "Niet binnen de toegestane tijd gesynchroniseerd",
+        "explicit_stale_observation": "Door de provider als verouderd gemarkeerd"
       },
       "summary": {
         "activeConnections": "Actieve verbindingen",
@@ -4703,7 +4829,15 @@
         "lastSync": "Laatste geslaagde synchronisatie",
         "source": "Bron / stroom"
       },
-      "title": "Synchronisatiestatus van marketplace-bronnen"
+      "title": "Synchronisatiestatus van marketplace-bronnen",
+      "valueStatus": {
+        "present": "Aanwezig",
+        "explicitZero": "Expliciet nul",
+        "missing": "Ontbreekt",
+        "unsupported": "Niet ondersteund",
+        "stale": "Verouderd",
+        "removed": "Verwijderd"
+      }
     }
   },
   "orgChart": {

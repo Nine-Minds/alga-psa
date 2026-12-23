@@ -2020,7 +2020,17 @@
         "chooseAuthority": "Choisir la source faisant foi",
         "authorityConflictMessage": "Une ou plusieurs lignes partagent une identité d'offre fournisseur avec une observation de coût API ou relevé existante. Choisissez la source qui fait foi avant d'appliquer ; toutes les observations concurrentes restent conservées pour le rapprochement.",
         "defaultAuthorityLabel": "Appliquer la politique de source d'autorité aux lignes en conflit",
-        "rowsTitle": "Aperçu des coûts d'achat et prix de référence des offres fournisseur ({{count}} lignes)"
+        "rowsTitle_one": "Aperçu des coûts d’achat et prix de référence des offres fournisseur ({{count}} ligne)",
+        "rowsTitle_other": "Aperçu des coûts d’achat et prix de référence des offres fournisseur ({{count}} lignes)",
+        "authorityOptions": {
+          "providerApi": "L’API du fournisseur fait foi",
+          "csvImport": "L’import CSV fait foi",
+          "statement": "Le relevé fait foi",
+          "manual": "La saisie manuelle fait foi",
+          "providerApiRetainCsv": "L’API du fournisseur fait foi (conserver le CSV pour le rapprochement)",
+          "csvImportRetainApi": "L’import CSV fait foi (conserver l’API pour le rapprochement)",
+          "manualCost": "Le coût manuel fait foi"
+        }
       }
     },
     "reactivate": {
@@ -2111,6 +2121,12 @@
     }
   },
   "marketplace": {
+    "costSources": {
+      "provider_api": "API du fournisseur",
+      "csv_import": "Import CSV",
+      "statement": "Relevé",
+      "manual": "Manuel"
+    },
     "errors": {
       "notEnabled": "Le cœur marketplace n'est pas activé pour ce compte.",
       "permissionDenied": "Autorisation refusée pour la configuration du marketplace."
@@ -2159,7 +2175,11 @@
         "nextBoundary": "Prochaine borne de période de service"
       },
       "authority": {
-        "inheritOffer": "Selon l'offre"
+        "inheritOffer": "Selon l'offre",
+        "providerApi": "API du fournisseur",
+        "csvImport": "Import CSV / XLSX",
+        "statement": "Relevé de facturation",
+        "manual": "Coût manuel"
       },
       "dialog": {
         "versionTitle": "Nouvelle version pour {{name}}",
@@ -2190,6 +2210,10 @@
       "archive": {
         "title": "Archiver la règle de tarification",
         "message": "Archiver « {{name}} » ? Les décisions tarifaires historiques restent conservées."
+      },
+      "status": {
+        "active": "Active",
+        "archived": "Archivée"
       }
     },
     "product": {
@@ -2210,6 +2234,7 @@
       },
       "errors": {
         "invalidCost": "Saisissez un coût unitaire non négatif.",
+        "loadFailed": "Impossible de charger la configuration marketplace du produit.",
         "noteRequired": "Fournissez une note d'attribution expliquant le coût d'achat manuel.",
         "publishBlocked": "Publication au catalogue bloquée par un conflit de révision."
       },
@@ -2270,7 +2295,32 @@
         "effectiveDate": "Effectif à partir du",
         "note": "Note d'attribution (obligatoire)",
         "notePlaceholder": "ex. : Devis e-mail distributeur réf. #4412"
+      },
+      "costStatus": {
+        "missing": "Manquant",
+        "authority_conflict": "Conflit d’autorité",
+        "currency_conflict": "Conflit de devises"
+      },
+      "previewStatus": {
+        "ready": "Prêt",
+        "already_applied": "Déjà appliqué",
+        "noop_no_policy": "Aucun changement (aucune règle)",
+        "blocked": "Bloqué"
       }
+    },
+    "reviewIssueCodes": {
+      "missing_cost": "Coût manquant",
+      "unit_mismatch": "Unité non concordante",
+      "currency_mismatch": "Devise non concordante",
+      "invalid_margin": "Marge non valide",
+      "ambiguous_authority": "Autorité ambiguë",
+      "competing_price_book": "Liste de prix concurrente",
+      "pending_manual_revision": "Révision manuelle en attente",
+      "concurrent_policy_edit": "Modification simultanée de la règle",
+      "billed_period_protected": "Période facturée protégée",
+      "shared_template_conflict": "Conflit de modèle partagé",
+      "unauthorized_auto_apply": "Révision tarifaire automatique non autorisée",
+      "ineligible_target": "Cible non éligible"
     }
   }
 }

@@ -763,7 +763,10 @@
       "Action1",
       "Salesbuildr",
       "Region: {{region}}",
-      "SHA-256"
+      "SHA-256",
+      "Period: {{start}} – {{end}}",
+      "SKU: {{sku}}",
+      "Pool"
     ],
     "caseInsensitive": [
       "adapter", "budget", "fax", "filter", "kanban", "layout", "offline", "online", "prefix", "router", "server", "status", "support", "team", "webhook"

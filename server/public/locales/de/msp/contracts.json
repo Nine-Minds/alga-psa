@@ -3299,7 +3299,8 @@
       "subjectRequired": "Wählen Sie eine verknüpfte Pool- oder Abonnementzuordnung für beschaffte/zugewiesene Mengenautorität.",
       "policyRequired": "Wählen Sie eine wiederverwendbare Preisrichtlinie für die Vertragspositions-Überschreibung.",
       "fixedPriceRequired": "Geben Sie einen nicht-negativen festen Einzelpreis ein.",
-      "applyBlocked": "Vertragspreisveröffentlichung wurde durch einen Prüfkonflikt blockiert."
+      "applyBlocked": "Vertragspreisveröffentlichung wurde durch einen Prüfkonflikt blockiert.",
+      "loadFailed": "Marktplatz-Einstellungen des Vertrags konnten nicht geladen werden."
     },
     "toast": {
       "bindingSaved": "Mengenautoritäts-Verknüpfung für diese Kundenvertragsposition gespeichert.",
@@ -3318,7 +3319,16 @@
       "staleHours": "Veraltungsschwelle (Stunden)",
       "effectiveStart": "Gültig ab",
       "effectiveEnd": "Gültig bis (optional)",
-      "save": "Verknüpfung speichern"
+      "save": "Verknüpfung speichern",
+      "authorityOptions": {
+        "costOnly": "Nur Kosten (feste Bundle-Zuordnung)",
+        "contracted": "Vertraglich vereinbarte Menge",
+        "procured": "Beschaffte Abonnementmenge",
+        "assigned": "Zugewiesene Poolplätze"
+      },
+      "subjectRequired": "Erforderliches Objekt auswählen...",
+      "subjectNone": "Keines",
+      "offerAuto": "Automatisch / vom Produkt übernehmen"
     },
     "pricingSection": {
       "title": "2. Preisrichtlinien-Steuerung (unabhängig von der Menge)",
@@ -3329,7 +3339,24 @@
       "costAuthority": "Kostenautorität überschreiben",
       "fixedRate": "Vereinbarter fester Einzelpreis",
       "currency": "Vertragswährung",
-      "save": "Preisregel speichern"
+      "save": "Preisregel speichern",
+      "modeOptions": {
+        "inheritNamed": "Produktrichtlinie übernehmen ({{policy}})",
+        "inherit": "Produktrichtlinie / Katalogstandard übernehmen",
+        "contractPolicy": "Mit Preisrichtlinie der Vertragsposition überschreiben",
+        "fixedRate": "Mit vereinbartem Festpreis überschreiben"
+      },
+      "selectPolicy": "Richtlinie auswählen...",
+      "policyRate": {
+        "markup": "Aufschlag {{rate}}",
+        "targetMargin": "Zielmarge {{rate}}"
+      },
+      "timingOptions": {
+        "policyDefault": "Richtlinienstandard verwenden",
+        "nextBoundary": "Nächste Serviceperiodengrenze",
+        "renewalOnly": "Nur bei Verlängerung"
+      },
+      "costAuthorityDefault": "Angebots-/Richtlinienstandard verwenden"
     },
     "previewSection": {
       "periodStart": "Beginn der ersten berechtigten Periode",
@@ -3337,7 +3364,68 @@
       "runPreview": "Auswirkung auf erste berechtigte Periode prüfen",
       "quantityHeading": "Mengenabgleich",
       "pricingHeading": "Auswirkung auf Einzelpreis",
-      "apply": "Aktivieren & auf berechtigte Periode anwenden"
+      "apply": "Aktivieren & auf berechtigte Periode anwenden",
+      "held": "Gesperrt",
+      "authority": "Autorität:",
+      "contracted": "Vertraglich vereinbart:",
+      "proposed": "Vorgeschlagen:",
+      "holdActive": "Abrechnungssperre für diese Position aktiv",
+      "lastGoodQuantity": "Letzter gültiger Mengennachweis:",
+      "observedOn": "(beobachtet am {{date}})",
+      "lastGoodPrice": "Letzter gültiger Preisnachweis:",
+      "noBinding": "Noch keine aktive Mengenautorität verknüpft; es gilt die bestehende vertraglich vereinbarte Menge.",
+      "eligiblePeriod": "Berechtigte Periode:",
+      "effectiveDate": "Gültigkeitsdatum des Preises:",
+      "currentPrice": "Aktueller Verkaufspreis je Einheit:",
+      "precedence": "Vorrang: {{source}}",
+      "wholesaleCost": "Einkaufskosten: {{cost}} ({{source}})",
+      "alreadyApplied": "Für diese berechtigte Periode bereits angewendet (erneutes Anwenden ändert nichts).",
+      "previewOnly": "Nur Vorschau – Abrechnungsänderungen werden erst geschrieben, wenn Sie auf „{{action}}“ klicken."
+    },
+    "quantityAuthority": {
+      "cost_only": "Nur Kosten",
+      "contracted": "Vertraglich vereinbart",
+      "procured": "Beschafft",
+      "assigned": "Zugewiesen"
+    },
+    "precedence": {
+      "catalog_default": "Katalogstandard",
+      "contract_item_fixed": "Festpreis der Vertragsposition",
+      "contract_item_override": "Abweichende Richtlinie der Vertragsposition",
+      "product_policy": "Produktrichtlinie"
+    },
+    "outcomes": {
+      "in_sync": "Synchron",
+      "expected_unused_capacity": "Erwartete ungenutzte Kapazität",
+      "actionable_variance": "Handlungsrelevante Abweichung"
+    },
+    "previewStatus": {
+      "ready": "Bereit",
+      "already_applied": "Bereits angewendet",
+      "noop_fixed": "Keine Änderung (Festpreis)",
+      "noop_no_policy": "Keine Änderung (keine Richtlinie)",
+      "noop_inherited_product_policy": "Keine Änderung (Produktrichtlinie)",
+      "blocked": "Blockiert"
+    },
+    "costSources": {
+      "provider_api": "Anbieter-API",
+      "csv_import": "CSV-Import",
+      "statement": "Abrechnungsbeleg",
+      "manual": "Manuell"
+    },
+    "reviewIssueCodes": {
+      "missing_cost": "Fehlende Kosten",
+      "unit_mismatch": "Abweichende Einheit",
+      "currency_mismatch": "Abweichende Währung",
+      "invalid_margin": "Ungültige Marge",
+      "ambiguous_authority": "Mehrdeutige Autorität",
+      "competing_price_book": "Konkurrierende Preisliste",
+      "pending_manual_revision": "Ausstehende manuelle Änderung",
+      "concurrent_policy_edit": "Gleichzeitige Richtlinienänderung",
+      "billed_period_protected": "Abgerechneter Zeitraum geschützt",
+      "shared_template_conflict": "Konflikt mit gemeinsamer Vorlage",
+      "unauthorized_auto_apply": "Nicht autorisierte automatische Neupreisberechnung",
+      "ineligible_target": "Nicht berechtigtes Ziel"
     }
   }
 }

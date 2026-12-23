@@ -2020,7 +2020,17 @@
         "chooseAuthority": "Select governing source",
         "authorityConflictMessage": "One or more rows share a supplier offer identity with an existing API or statement cost observation. Choose which source governs before applying; all competing observations remain preserved for reconciliation.",
         "defaultAuthorityLabel": "Apply source-of-authority policy to conflicting rows",
-        "rowsTitle": "Supplier offer wholesale & reference preview ({{count}} rows)"
+        "rowsTitle_one": "Supplier offer wholesale & reference preview ({{count}} row)",
+        "rowsTitle_other": "Supplier offer wholesale & reference preview ({{count}} rows)",
+        "authorityOptions": {
+          "providerApi": "Provider API governs",
+          "csvImport": "CSV import governs",
+          "statement": "Statement governs",
+          "manual": "Manual governs",
+          "providerApiRetainCsv": "Provider API governs (retain CSV for reconciliation)",
+          "csvImportRetainApi": "CSV import governs (retain API for reconciliation)",
+          "manualCost": "Manual cost governs"
+        }
       }
     },
     "reactivate": {
@@ -2111,6 +2121,12 @@
     }
   },
   "marketplace": {
+    "costSources": {
+      "provider_api": "Provider API",
+      "csv_import": "CSV import",
+      "statement": "Statement",
+      "manual": "Manual"
+    },
     "errors": {
       "notEnabled": "Marketplace core is not enabled for this account.",
       "permissionDenied": "Permission denied for marketplace configuration."
@@ -2159,7 +2175,11 @@
         "nextBoundary": "Next service period boundary"
       },
       "authority": {
-        "inheritOffer": "From offer"
+        "inheritOffer": "From offer",
+        "providerApi": "Provider API",
+        "csvImport": "CSV / XLSX import",
+        "statement": "Billing statement",
+        "manual": "Manual cost"
       },
       "dialog": {
         "versionTitle": "New version for {{name}}",
@@ -2190,6 +2210,10 @@
       "archive": {
         "title": "Archive pricing policy",
         "message": "Archive \"{{name}}\"? Existing historical pricing decisions remain preserved."
+      },
+      "status": {
+        "active": "Active",
+        "archived": "Archived"
       }
     },
     "product": {
@@ -2210,6 +2234,7 @@
       },
       "errors": {
         "invalidCost": "Enter a non-negative unit cost.",
+        "loadFailed": "Unable to load marketplace product configuration.",
         "noteRequired": "Provide an attribution note explaining the manual wholesale cost.",
         "publishBlocked": "Catalogue publication blocked by review conflict."
       },
@@ -2270,7 +2295,32 @@
         "effectiveDate": "Effective start",
         "note": "Attribution note (required)",
         "notePlaceholder": "e.g. Distributor email quote ref #4412"
+      },
+      "costStatus": {
+        "missing": "Missing",
+        "authority_conflict": "Authority conflict",
+        "currency_conflict": "Currency conflict"
+      },
+      "previewStatus": {
+        "ready": "Ready",
+        "already_applied": "Already applied",
+        "noop_no_policy": "No change (no policy)",
+        "blocked": "Blocked"
       }
+    },
+    "reviewIssueCodes": {
+      "missing_cost": "Missing cost",
+      "unit_mismatch": "Unit mismatch",
+      "currency_mismatch": "Currency mismatch",
+      "invalid_margin": "Invalid margin",
+      "ambiguous_authority": "Ambiguous authority",
+      "competing_price_book": "Competing price book",
+      "pending_manual_revision": "Pending manual revision",
+      "concurrent_policy_edit": "Concurrent policy edit",
+      "billed_period_protected": "Billed period protected",
+      "shared_template_conflict": "Shared template conflict",
+      "unauthorized_auto_apply": "Unauthorized automatic repricing",
+      "ineligible_target": "Ineligible target"
     }
   }
 }

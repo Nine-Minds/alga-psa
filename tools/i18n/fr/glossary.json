@@ -2313,7 +2313,10 @@
       "SHA-256",
       "Formats",
       "{{value}} h",
-      "Satisfaction"
+      "Satisfaction",
+      "Pool",
+      "Classification",
+      "Source inactive"
     ],
     "caseInsensitive": [
       "api",

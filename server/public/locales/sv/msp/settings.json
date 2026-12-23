@@ -4639,31 +4639,111 @@
         "refresh": "Uppdatera",
         "retry": "Försök igen"
       },
-      "affectedBindingsLabel": "{{count}} berörda bindningar",
+      "addSourceDialog": {
+        "titleFor": "Lägg till källa — {{connection}}",
+        "adding": "Lägger till..."
+      },
+      "affectedBindingsLabel_one": "{{count}} berörd bindning",
+      "affectedBindingsLabel_other": "{{count}} berörda bindningar",
       "badges": {
         "fresh": "Aktuell",
-        "stale": "Inaktuell"
+        "stale": "Inaktuell",
+        "failure": "Fel"
+      },
+      "bindingCount_one": "{{count}} bindning",
+      "bindingCount_other": "{{count}} bindningar",
+      "connectionStatus": {
+        "active": "Aktiv",
+        "disabled": "Inaktiverad",
+        "error": "Fel",
+        "pending_setup": "Väntar på konfiguration"
+      },
+      "coverageStatus": {
+        "complete": "Fullständig",
+        "none": "Ingen",
+        "partial": "Delvis",
+        "unknown": "Okänd"
+      },
+      "dateBasis": {
+        "source_effective": "Startdatum från källan",
+        "first_observed": "Först observerat"
       },
       "description": "Konfigurera distributions- och förbrukningsläsare med klientbegränsade hemlighetsreferenser, övervaka täckning och inaktualitet, kör om misslyckade sidor och granska observationer.",
       "emptyConnections": "Inga marknadsplatsanslutningar har konfigurerats för den här arbetsytan.",
+      "entityFamilies": {
+        "offer": "Erbjudande",
+        "subscription_term": "Prenumerationsperiod",
+        "pool": "Pool",
+        "assignment": "Tilldelning",
+        "statement": "Kontoutdrag"
+      },
       "errors": {
         "inspectFailed": "Kunde inte granska detaljer för marknadsplatskällan.",
-        "loadFailed": "Kunde inte läsa in synkroniseringsstatus för marketplace."
+        "loadFailed": "Kunde inte läsa in synkroniseringsstatus för marketplace.",
+        "createConnectionFailed": "Det gick inte att skapa marknadsplatsanslutningen.",
+        "updateStatusFailed": "Det gick inte att uppdatera anslutningens status.",
+        "addSourceFailed": "Det gick inte att lägga till källströmmen.",
+        "retryFailed": "Omförsöket misslyckades."
+      },
+      "examplePlaceholder": "t.ex. {{example}}",
+      "failedPages_one": "{{count}} misslyckad/avbruten sida",
+      "failedPages_other": "{{count}} misslyckade/avbrutna sidor",
+      "feedModes": {
+        "snapshot": "Ögonblicksbild",
+        "delta": "Ändringar"
       },
       "inspection": {
         "affectedBindings": "Berörda avtalsbindningar",
+        "bindingColumns": {
+          "authority": "Auktoritet",
+          "client": "Kund",
+          "contract": "Avtal",
+          "link": "Länk",
+          "product": "Produkt"
+        },
         "loading": "Läser in körningshistorik, mellanlagrade sidor och observationer...",
         "noObservations": "Inga observationer har lagrats för den här källan ännu.",
         "noRuns": "Inga inhämtningskörningar har registrerats för den här källan ännu.",
         "noStagedPages": "Inga mellanlagrade sidor har registrerats för den valda körningen.",
+        "observationColumns": {
+          "subject": "Objekt",
+          "measure": "Mått",
+          "quantity": "Kvantitet / enhet",
+          "unitAmount": "Belopp per enhet",
+          "status": "Status",
+          "effective": "Gäller / observerat"
+        },
         "observations": "Avgränsade observationer",
+        "observedAt": "Observerat: {{time}}",
+        "openContract": "Öppna avtal",
+        "pages": {
+          "page": "Sida",
+          "status": "Status",
+          "completeness": "Fullständighet",
+          "window": "Tidsfönster",
+          "records": "Poster",
+          "abortReason": "Orsak till avbrott / fel",
+          "action": "Åtgärd",
+          "counts": "{{accepted}} godkända / {{deduplicated}} deduplicerade / {{rejected}} avvisade",
+          "retry": "Försök igen med sidan"
+        },
+        "rejections": {
+          "evidence": "Underlagsreferens",
+          "family": "Familj",
+          "field": "Fält",
+          "reason": "Orsak"
+        },
         "rowRejections": "Avvisade rader",
         "runHistory": "Historik för inhämtningskörningar",
+        "runSummary_one": "{{count}} sida · {{accepted}} godkända · {{rejected}} avvisade",
+        "runSummary_other": "{{count}} sidor · {{accepted}} godkända · {{rejected}} avvisade",
         "stagedPages": "Mellanlagrade sidor",
         "title": "Granskning av källkörning"
       },
       "lastSync": "Senaste lyckade synkronisering: {{time}}",
       "loading": "Läser in synkroniseringsstatus för marknadsplatskällor...",
+      "never": "Aldrig",
+      "noPeriodCovered": "Ingen period täcks ännu",
       "noProviders": {
         "description": "Nya anslutningar kan skapas när en leverantörsadapter för inköp eller förbrukning har registrerats i Enterprise-registret. Befintliga anslutningar och historiska underlag kan granskas nedan.",
         "title": "Inga leverantörsadaptrar för marknadsplats har registrerats ännu"
@@ -4676,16 +4756,62 @@
         "retryCompleted": "Omförsök slutfört med status \"{{status}}\" ({{accepted}} poster godkända).",
         "sourceCreated": "Källström har lagts till i anslutningen."
       },
-      "openIssuesLabel": "{{count}} öppna ärenden",
+      "openIssuesLabel_one": "{{count}} öppet ärende",
+      "openIssuesLabel_other": "{{count}} öppna ärenden",
+      "pageStatus": {
+        "staged": "Mellanlagrad",
+        "committed": "Bekräftad",
+        "aborted": "Avbruten"
+      },
       "proFeature": {
         "description": "Synkroniseringsstatus för marknadsplatskällor och prenumerationsflöden kräver Alga PSA Pro.",
         "title": "Enterprise Edition-funktion"
       },
       "providerUnregistered": "Adapter ej inläst",
+      "quantityAuthority": {
+        "cost_only": "Endast kostnad",
+        "contracted": "Avtalat",
+        "procured": "Inköpt",
+        "assigned": "Tilldelat"
+      },
       "readOnlyNotice": "Du har skrivskyddad åtkomst till synkroniseringsstatus för marketplace. Kontakta en administratör med behörighet att ändra inställningar för att konfigurera anslutningar eller köra om synkroniseringar.",
+      "readerKinds": {
+        "procurement": "Inköp",
+        "consumption": "Förbrukning"
+      },
+      "rejectedRows_one": "{{count}} avvisad rad",
+      "rejectedRows_other": "{{count}} avvisade rader",
+      "runStatus": {
+        "running": "Körs",
+        "completed": "Slutförd",
+        "failed_retryable": "Misslyckad (kan försökas igen)",
+        "failed_auth": "Misslyckad (autentisering)",
+        "failed_validation": "Misslyckad (validering)",
+        "failed_conflict": "Misslyckad (konflikt)",
+        "interrupted": "Avbruten"
+      },
       "secretRefsLabel": "Hemlighetsreferenser: {{slots}}",
       "setupDialog": {
-        "title": "Lägg till marknadsplatsanslutning"
+        "title": "Lägg till marknadsplatsanslutning",
+        "create": "Skapa anslutning",
+        "provider": "Leverantör",
+        "connectionName": "Anslutningens namn",
+        "connectionNamePlaceholder": "t.ex. Flöde från huvuddistributör",
+        "secretRefsNotice": "Endast namn på hemlighetsreferenser inom din klientorganisation — klistra aldrig in råa API-nycklar eller lösenord.",
+        "optionalField": "{{label}} (valfritt)",
+        "initialStream": "Valfri första källström"
+      },
+      "sourceFields": {
+        "stream": "Ström",
+        "accountScope": "Kontoomfattning",
+        "providerNamespace": "Leverantörens namnrymd"
+      },
+      "stalenessReasons": {
+        "connection_inactive": "Anslutningen är inaktiv",
+        "source_inactive": "Källan är inaktiv",
+        "never_completed_authoritatively": "Aldrig fullständigt synkroniserad",
+        "stale_window_exceeded": "Inte synkroniserad inom tillåten tid",
+        "explicit_stale_observation": "Markerad som inaktuell av leverantören"
       },
       "summary": {
         "activeConnections": "Aktiva anslutningar",
@@ -4703,7 +4829,15 @@
         "lastSync": "Senaste lyckade synkronisering",
         "source": "Källa / ström"
       },
-      "title": "Synkroniseringsstatus för marknadsplatskällor"
+      "title": "Synkroniseringsstatus för marknadsplatskällor",
+      "valueStatus": {
+        "present": "Finns",
+        "explicitZero": "Uttryckligen noll",
+        "missing": "Saknas",
+        "unsupported": "Stöds inte",
+        "stale": "Inaktuell",
+        "removed": "Borttagen"
+      }
     }
   },
   "orgChart": {

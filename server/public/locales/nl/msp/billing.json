@@ -1232,18 +1232,126 @@
   "marketplaceIssues": {
     "accessDeniedDescription": "U heeft geen machtiging om de Marketplace-factureringsprobleemwachtrij te bekijken.",
     "actions": {
-      "refresh": "Vernieuwen"
+      "refresh": "Vernieuwen",
+      "history": "Geschiedenis ({{entries}})",
+      "map": "Koppelen",
+      "retry": "Opnieuw proberen",
+      "acknowledge": "Bevestigen",
+      "resolve": "Oplossen",
+      "inspectSource": "Bron inspecteren",
+      "openContract": "Contract openen"
     },
     "description": "Vergelijk ingekochte, toegewezen/verbruikte en contractueel gefactureerde aantallen over compatibele periodes, herstel niet-gekoppelde objecten en los factureringsblokkades op zonder andere klanten te verstoren.",
+    "empty": {
+      "issues": "Geen factureringsuitzonderingen waarvoor actie nodig is, voldoen aan de huidige filters.",
+      "reviews": "Geen niet-gekoppelde of dubbelzinnige objecten hoeven te worden beoordeeld.",
+      "variances": "Geen verwachte afwijkingen of ongebruikte poolcapaciteit vastgelegd voor actieve periodes."
+    },
     "errors": {
-      "loadFailed": "Kon de marketplace-factureringsprobleemwachtrij niet laden."
+      "loadFailed": "Kon de marketplace-factureringsprobleemwachtrij niet laden.",
+      "historyLoadFailed": "Kan probleemgeschiedenis niet laden.",
+      "acknowledgeFailed": "Kan probleem niet bevestigen.",
+      "resolveFailed": "Kan probleem niet oplossen.",
+      "retryFailed": "Kan reconciliatie niet opnieuw uitvoeren.",
+      "mapTargetUnknown": "Kan het koppelingsdoel voor dit probleem niet bepalen.",
+      "mapFailed": "Kan koppelingsherstel niet toepassen."
+    },
+    "filters": {
+      "searchPlaceholder": "Zoeken op klant, contract, product of object...",
+      "statusLabel": "Filter op probleemstatus",
+      "severityLabel": "Filter op ernst van probleem",
+      "openAndAcknowledged": "Openstaand en bevestigd",
+      "openOnly": "Alleen openstaand",
+      "acknowledgedOnly": "Alleen bevestigd",
+      "resolvedOnly": "Alleen opgelost",
+      "allStatuses": "Alle statussen",
+      "allSeverities": "Alle ernstniveaus",
+      "blockingHolds": "Blokkades",
+      "warnings": "Waarschuwingen"
+    },
+    "history": {
+      "title": "Probleemgeschiedenis",
+      "titleFor": "Probleemgeschiedenis — {{client}} · {{product}}",
+      "summary_one": "Eerste keer {{date}} · Huidige status: {{status}} · {{count}} keer heropend",
+      "summary_other": "Eerste keer {{date}} · Huidige status: {{status}} · {{count}} keer heropend",
+      "loading": "Chronologische probleemgeschiedenis laden...",
+      "actor": "Uitgevoerd door: {{actor}}"
+    },
+    "historyEvents": {
+      "opened": "Geopend",
+      "acknowledged": "Bevestigd",
+      "resolved": "Opgelost",
+      "reopened": "Heropend"
+    },
+    "issue": {
+      "acknowledgedBanner": "Bevestigd door {{actor}} op {{date}}: \"{{reason}}\"",
+      "acknowledgedHeldBanner": "Bevestigd door {{actor}} op {{date}}: \"{{reason}}\" — De factureringsblokkade blijft actief; een bevestiging levert geen kosten aan en keurt geen geblokkeerde kosten goed.",
+      "assignedUsage": "Toegewezen / verbruik",
+      "billed": "Gefactureerd",
+      "billingHold": "Factureringsblokkade",
+      "contractLink": "Contract: {{name}}",
+      "contracted": "Contractueel",
+      "derivedRate": "Afgeleid tarief",
+      "draft": "Concept {{number}}",
+      "draftWithAmount": "Concept {{number}} ({{amount}})",
+      "firstOccurred_one": "Eerste keer: {{date}} ({{count}} voorval)",
+      "firstOccurred_other": "Eerste keer: {{date}} ({{count}} voorvallen)",
+      "heldDerivedCharge": "Geblokkeerde afgeleide kosten",
+      "operator": "medewerker",
+      "period": "Periode: {{start}} – {{end}}",
+      "procured": "Ingekocht",
+      "reopened": "{{times}}× heropend",
+      "resolvedBanner": "Opgelost door {{actor}} op {{date}}: \"{{reason}}\"",
+      "resolvedKindBanner": "Opgelost ({{kind}}) door {{actor}} op {{date}}: \"{{reason}}\"",
+      "sourceEvidence": "Bronbewijs ({{source}})",
+      "sourceFallback": "Bron",
+      "system": "systeem"
+    },
+    "issueCodes": {
+      "over_allocated": "Te veel toegewezen",
+      "billed_quantity_variance": "Afwijking in gefactureerde hoeveelheid",
+      "conflicting_identity_claim": "Conflicterende identiteitsclaim",
+      "unallocated_pool_assignment": "Niet-verdeelde pooltoewijzing",
+      "missing_evidence": "Ontbrekend bewijs",
+      "stale_evidence": "Verouderd bewijs",
+      "incomplete_coverage": "Onvolledige dekking",
+      "missing_price_evidence": "Ontbrekend prijsbewijs",
+      "stale_price_evidence": "Verouderd prijsbewijs",
+      "currency_mismatch": "Afwijkende valuta",
+      "ambiguous_cost_basis": "Dubbelzinnige kostenbasis",
+      "unit_mismatch": "Afwijkende eenheid",
+      "overlapping_authority": "Overlappende autoriteit"
     },
     "loading": "Factureringsprobleemwachtrij laden...",
+    "mapDialog": {
+      "title": "Object koppelen",
+      "subjectTitle": "Object koppelen — {{name}}",
+      "offerTitle": "Aanbieding koppelen — {{name}}",
+      "submit": "Koppeling opslaan en opnieuw evalueren",
+      "applying": "Toepassen...",
+      "targetTypeLabel": "Type koppelingsdoel",
+      "client": "Klant",
+      "sharedPool": "Gedeelde licentiepool",
+      "product": "Product",
+      "supplierOffer": "Leveranciersaanbieding",
+      "targetClient": "Doelklant",
+      "targetSupplierOffer": "Doelaanbieding van leverancier",
+      "targetProduct": "Doelproduct",
+      "selectTarget": "Doel selecteren...",
+      "noteLabel": "Notitie bij oplossing (optioneel)",
+      "notePlaceholder": "Noteer waarom deze koppeling is gekozen...",
+      "help": "Bij opslaan wordt deze koppeling hersteld, worden bewaarde waarnemingen opnieuw verwerkt en worden alleen de betrokken koppelingen en concepten opnieuw geëvalueerd."
+    },
     "notices": {
       "acknowledged": "Probleem bevestigd. Een actieve factureringsblokkade blijft van kracht totdat het onderliggende bewijs is hersteld.",
-      "mapped": "Koppeling bijgewerkt. {{evaluated}} betrokken koppeling(en) opnieuw geëvalueerd en {{resolved}} probleem/problemen opgelost; andere klanten en concepten zijn niet gewijzigd.",
+      "mapped": "Koppeling bijgewerkt. Opnieuw geëvalueerd: {{bindings}}. Opgelost: {{issues}}. Andere klanten en concepten zijn niet gewijzigd.",
+      "mappedBindings_one": "{{count}} betrokken koppeling",
+      "mappedBindings_other": "{{count}} betrokken koppelingen",
+      "mappedIssues_one": "{{count}} probleem",
+      "mappedIssues_other": "{{count}} problemen",
       "resolved": "Probleem opgelost en vastgelegd in de auditgeschiedenis.",
-      "retryCleared": "Opnieuw proberen voltooid: {{count}} probleem/problemen opgelost na herbeoordeling.",
+      "retryCleared_one": "Opnieuw proberen voltooid: {{count}} probleem opgelost na herbeoordeling.",
+      "retryCleared_other": "Opnieuw proberen voltooid: {{count}} problemen opgelost na herbeoordeling.",
       "retryRefreshed": "Opnieuw proberen voltooid: probleembewijs opnieuw geëvalueerd."
     },
     "proFeature": {
@@ -1251,11 +1359,87 @@
       "title": "Enterprise Edition-functie"
     },
     "readOnlyNotice": "Alleen-lezen weergave: u kunt problemen, bewijslinks en auditgeschiedenis inzien, maar rechten voor factureringsbewerking zijn vereist om uitzonderingen te koppelen, opnieuw te proberen, te bevestigen of op te lossen.",
+    "reasonDialog": {
+      "acknowledgeTitle": "Factureringsprobleem bevestigen",
+      "resolveTitle": "Factureringsprobleem oplossen",
+      "confirmAcknowledge": "Kennisneming bevestigen",
+      "confirmResolve": "Oplossing bevestigen",
+      "holdWarning": "Een bevestiging legt alleen vast dat een medewerker het probleem heeft beoordeeld. Actieve factureringsblokkades worden niet opgeheven, ontbrekende kosten worden niet aangevuld en geblokkeerde afgeleide kosten worden niet goedgekeurd.",
+      "reasonLabel": "Reden (verplicht)",
+      "acknowledgePlaceholder": "Leg uit waarom deze uitzondering wordt bevestigd en welke opvolging nog nodig is...",
+      "resolvePlaceholder": "Leg uit hoe deze uitzondering is opgelost..."
+    },
+    "resolutionKinds": {
+      "reconciliation_cleared": "Opgelost door reconciliatie",
+      "mapping_repaired": "Koppeling hersteld",
+      "operator_resolved": "Opgelost door medewerker"
+    },
+    "reviewStatus": {
+      "unmapped": "Niet gekoppeld",
+      "ambiguous": "Dubbelzinnig",
+      "resolved": "Opgelost",
+      "dismissed": "Afgewezen"
+    },
+    "reviews": {
+      "columns": {
+        "subject": "Object",
+        "kindStatus": "Soort / status",
+        "sourceReason": "Bron en reden",
+        "affected": "Betrokken contracten en concepten",
+        "action": "Actie"
+      },
+      "sku": "SKU: {{sku}}",
+      "seen": "{{times}}× gezien",
+      "noneLinked": "Nog niets gekoppeld",
+      "mappedTo": "Gekoppeld aan {{target}}"
+    },
     "sections": {
       "actionable": "Actievereisende factureringsuitzonderingen",
+      "actionableDescription": "Uitzonderingen die afgeleide kosten blokkeren, herstel van ontbrekend of verouderd bewijs vereisen of op verschillen in hoeveelheid of prijs wijzen.",
       "expectedVariances": "Verwachte afwijkingen en normale ongebruikte poolcapaciteit",
-      "mappingReviews": "Niet-gekoppelde en dubbelzinnige objecten"
+      "expectedVariancesDescription": "Informatie over resterende poolcapaciteit, toegezegde minima en toewijzingen van alleen kosten. Dit zijn normale operationele verschillen, geen factureringsuitzonderingen of blokkades waarvoor actie nodig is.",
+      "mappingReviews": "Niet-gekoppelde en dubbelzinnige objecten",
+      "mappingReviewsDescription": "Koppel niet-gekoppelde of dubbelzinnige aanbiedingen, accounts, abonnementen en pools rechtstreeks vanuit de wachtrij. Alleen betrokken koppelingen en concepten worden opnieuw geëvalueerd."
     },
-    "title": "Marketplace-factureringsprobleemwachtrij"
+    "severity": {
+      "blocking": "Blokkerend",
+      "warning": "Waarschuwing"
+    },
+    "status": {
+      "open": "Openstaand",
+      "acknowledged": "Bevestigd",
+      "resolved": "Opgelost"
+    },
+    "subjectKinds": {
+      "offer": "Aanbieding",
+      "account": "Account",
+      "subscription_term": "Abonnementslooptijd",
+      "pool": "Pool"
+    },
+    "summary": {
+      "openExceptions": "Openstaande uitzonderingen",
+      "blockingHolds": "Blokkerende factureringsblokkades",
+      "acknowledgedHeld": "Bevestigd (geblokkeerd)",
+      "unmappedSubjects": "Niet-gekoppelde / dubbelzinnige objecten",
+      "expectedUnusedCapacity": "Verwachte ongebruikte capaciteit"
+    },
+    "title": "Marketplace-factureringsprobleemwachtrij",
+    "varianceCodes": {
+      "expected_pool_residual": "Verwacht poolrestant",
+      "expected_contracted_commitment": "Verwachte contractuele verplichting",
+      "expected_cost_only_attribution": "Verwachte toewijzing van alleen kosten"
+    },
+    "variances": {
+      "columns": {
+        "item": "Klant / contract / product",
+        "classification": "Classificatie",
+        "quantities": "Ingekocht tegenover toegewezen / restant",
+        "period": "Periode",
+        "contract": "Contract"
+      },
+      "procured": "Ingekocht: {{quantity}}",
+      "assigned": "Toegewezen: {{quantity}}",
+      "unusedPool": "Ongebruikte poolcapaciteit: {{quantity}}"
+    }
   }
 }

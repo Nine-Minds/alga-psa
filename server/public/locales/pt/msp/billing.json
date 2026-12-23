@@ -1232,18 +1232,126 @@
   "marketplaceIssues": {
     "accessDeniedDescription": "Você não tem permissão para visualizar a fila de ocorrências de faturamento do Marketplace.",
     "actions": {
-      "refresh": "Atualizar"
+      "refresh": "Atualizar",
+      "history": "Histórico ({{entries}})",
+      "map": "Mapear",
+      "retry": "Tentar novamente",
+      "acknowledge": "Reconhecer",
+      "resolve": "Resolver",
+      "inspectSource": "Inspecionar origem",
+      "openContract": "Abrir contrato"
     },
     "description": "Compare quantidades adquiridas, atribuídas/utilizadas e faturadas em contrato em períodos compatíveis, corrija itens não mapeados e resolva retenções sem afetar outros clientes.",
+    "empty": {
+      "issues": "Nenhuma exceção de faturamento acionável corresponde aos filtros atuais.",
+      "reviews": "Nenhum item não mapeado ou ambíguo precisa de revisão.",
+      "variances": "Nenhuma variação esperada nem capacidade ociosa do pool registrada para os períodos ativos."
+    },
     "errors": {
-      "loadFailed": "Falha ao carregar a fila de ocorrências de faturamento do marketplace."
+      "loadFailed": "Falha ao carregar a fila de ocorrências de faturamento do marketplace.",
+      "historyLoadFailed": "Não foi possível carregar o histórico da ocorrência.",
+      "acknowledgeFailed": "Não foi possível reconhecer a ocorrência.",
+      "resolveFailed": "Não foi possível resolver a ocorrência.",
+      "retryFailed": "Não foi possível repetir a reconciliação.",
+      "mapTargetUnknown": "Não foi possível determinar o destino do mapeamento para esta ocorrência.",
+      "mapFailed": "Não foi possível aplicar a correção do mapeamento."
+    },
+    "filters": {
+      "searchPlaceholder": "Pesquisar por cliente, contrato, produto ou item...",
+      "statusLabel": "Filtro por status da ocorrência",
+      "severityLabel": "Filtro por gravidade da ocorrência",
+      "openAndAcknowledged": "Abertas e reconhecidas",
+      "openOnly": "Somente abertas",
+      "acknowledgedOnly": "Somente reconhecidas",
+      "resolvedOnly": "Somente resolvidas",
+      "allStatuses": "Todos os status",
+      "allSeverities": "Todas as gravidades",
+      "blockingHolds": "Retenções bloqueantes",
+      "warnings": "Avisos"
+    },
+    "history": {
+      "title": "Histórico da ocorrência",
+      "titleFor": "Histórico da ocorrência — {{client}} · {{product}}",
+      "summary_one": "Primeira ocorrência em {{date}} · Estado atual: {{status}} · Reaberta {{count}} vez",
+      "summary_other": "Primeira ocorrência em {{date}} · Estado atual: {{status}} · Reaberta {{count}} vezes",
+      "loading": "Carregando histórico cronológico da ocorrência...",
+      "actor": "Realizado por: {{actor}}"
+    },
+    "historyEvents": {
+      "opened": "Aberta",
+      "acknowledged": "Reconhecida",
+      "resolved": "Resolvida",
+      "reopened": "Reaberta"
+    },
+    "issue": {
+      "acknowledgedBanner": "Reconhecida por {{actor}} em {{date}}: \"{{reason}}\"",
+      "acknowledgedHeldBanner": "Reconhecida por {{actor}} em {{date}}: \"{{reason}}\" — A retenção de faturamento continua ativa; o reconhecimento não fornece o custo nem autoriza uma cobrança retida.",
+      "assignedUsage": "Atribuído / uso",
+      "billed": "Faturado",
+      "billingHold": "Retenção de faturamento",
+      "contractLink": "Contrato: {{name}}",
+      "contracted": "Contratado",
+      "derivedRate": "Tarifa derivada",
+      "draft": "Rascunho {{number}}",
+      "draftWithAmount": "Rascunho {{number}} ({{amount}})",
+      "firstOccurred_one": "Primeira ocorrência: {{date}} ({{count}} vez)",
+      "firstOccurred_other": "Primeira ocorrência: {{date}} ({{count}} vezes)",
+      "heldDerivedCharge": "Cobrança derivada retida",
+      "operator": "operador",
+      "period": "Período: {{start}} – {{end}}",
+      "procured": "Adquirido",
+      "reopened": "Reaberta {{times}}×",
+      "resolvedBanner": "Resolvida por {{actor}} em {{date}}: \"{{reason}}\"",
+      "resolvedKindBanner": "Resolvida ({{kind}}) por {{actor}} em {{date}}: \"{{reason}}\"",
+      "sourceEvidence": "Evidência da origem ({{source}})",
+      "sourceFallback": "Origem",
+      "system": "sistema"
+    },
+    "issueCodes": {
+      "over_allocated": "Atribuição excedente",
+      "billed_quantity_variance": "Variação da quantidade faturada",
+      "conflicting_identity_claim": "Reivindicação de identidade conflitante",
+      "unallocated_pool_assignment": "Atribuição de pool não alocada",
+      "missing_evidence": "Evidência ausente",
+      "stale_evidence": "Evidência desatualizada",
+      "incomplete_coverage": "Cobertura incompleta",
+      "missing_price_evidence": "Evidência de preço ausente",
+      "stale_price_evidence": "Evidência de preço desatualizada",
+      "currency_mismatch": "Moeda incompatível",
+      "ambiguous_cost_basis": "Base de custo ambígua",
+      "unit_mismatch": "Unidade incompatível",
+      "overlapping_authority": "Autoridades sobrepostas"
     },
     "loading": "Carregando fila de ocorrências de faturamento...",
+    "mapDialog": {
+      "title": "Mapear item",
+      "subjectTitle": "Mapear item — {{name}}",
+      "offerTitle": "Mapear oferta — {{name}}",
+      "submit": "Salvar mapeamento e reavaliar",
+      "applying": "Aplicando...",
+      "targetTypeLabel": "Tipo de destino do mapeamento",
+      "client": "Cliente",
+      "sharedPool": "Pool de licenças compartilhado",
+      "product": "Produto",
+      "supplierOffer": "Oferta do fornecedor",
+      "targetClient": "Cliente de destino",
+      "targetSupplierOffer": "Oferta do fornecedor de destino",
+      "targetProduct": "Produto de destino",
+      "selectTarget": "Selecionar destino...",
+      "noteLabel": "Nota de resolução (opcional)",
+      "notePlaceholder": "Registre por que este mapeamento foi escolhido...",
+      "help": "Ao salvar, este mapeamento é corrigido, as observações retidas são processadas novamente e somente os vínculos e rascunhos afetados são reavaliados."
+    },
     "notices": {
       "acknowledged": "Ocorrência reconhecida. Qualquer retenção de faturamento ativa permanece em vigor até que a evidência subjacente seja corrigida.",
-      "mapped": "Mapeamento atualizado. {{evaluated}} vínculo(s) afetado(s) reavaliado(s) e {{resolved}} ocorrência(s) resolvida(s); outros clientes e rascunhos não foram alterados.",
+      "mapped": "Mapeamento atualizado. Reavaliado: {{bindings}}. Resolvido: {{issues}}. Outros clientes e rascunhos não foram alterados.",
+      "mappedBindings_one": "{{count}} vínculo afetado",
+      "mappedBindings_other": "{{count}} vínculos afetados",
+      "mappedIssues_one": "{{count}} ocorrência",
+      "mappedIssues_other": "{{count}} ocorrências",
       "resolved": "Ocorrência resolvida e registrada no histórico de auditoria.",
-      "retryCleared": "Nova tentativa concluída: {{count}} ocorrência(s) resolvida(s) após reavaliação.",
+      "retryCleared_one": "Nova tentativa concluída: {{count}} ocorrência resolvida após reavaliação.",
+      "retryCleared_other": "Nova tentativa concluída: {{count}} ocorrências resolvidas após reavaliação.",
       "retryRefreshed": "Nova tentativa concluída: evidências da ocorrência reavaliadas."
     },
     "proFeature": {
@@ -1251,11 +1359,87 @@
       "title": "Recurso Enterprise Edition"
     },
     "readOnlyNotice": "Visualização somente leitura: você pode inspecionar ocorrências, links de evidências e histórico de auditoria, mas permissões de atualização de faturamento são necessárias para mapear, repetir, reconhecer ou resolver exceções.",
+    "reasonDialog": {
+      "acknowledgeTitle": "Reconhecer ocorrência de faturamento",
+      "resolveTitle": "Resolver ocorrência de faturamento",
+      "confirmAcknowledge": "Confirmar reconhecimento",
+      "confirmResolve": "Confirmar resolução",
+      "holdWarning": "O reconhecimento registra apenas que um operador revisou a ocorrência. Ele não remove retenções de faturamento ativas, não fornece o custo ausente nem autoriza uma cobrança derivada retida.",
+      "reasonLabel": "Motivo (obrigatório)",
+      "acknowledgePlaceholder": "Explique por que esta exceção está sendo reconhecida e qual acompanhamento está pendente...",
+      "resolvePlaceholder": "Explique como esta exceção foi resolvida..."
+    },
+    "resolutionKinds": {
+      "reconciliation_cleared": "Resolvida pela reconciliação",
+      "mapping_repaired": "Mapeamento corrigido",
+      "operator_resolved": "Resolvida por um operador"
+    },
+    "reviewStatus": {
+      "unmapped": "Não mapeado",
+      "ambiguous": "Ambíguo",
+      "resolved": "Resolvido",
+      "dismissed": "Descartado"
+    },
+    "reviews": {
+      "columns": {
+        "subject": "Item",
+        "kindStatus": "Tipo / status",
+        "sourceReason": "Origem e motivo",
+        "affected": "Contratos e rascunhos afetados",
+        "action": "Ação"
+      },
+      "sku": "SKU: {{sku}}",
+      "seen": "Visto {{times}}×",
+      "noneLinked": "Nada vinculado ainda",
+      "mappedTo": "Mapeado para {{target}}"
+    },
     "sections": {
       "actionable": "Exceções de faturamento acionáveis",
+      "actionableDescription": "Exceções que bloqueiam cobranças derivadas, exigem recuperar evidências ausentes ou desatualizadas ou indicam diferenças de quantidade ou preço.",
       "expectedVariances": "Variações esperadas e capacidade ociosa normal do pool",
-      "mappingReviews": "Itens não mapeados e ambíguos"
+      "expectedVariancesDescription": "Informações sobre saldos de pool, mínimos comprometidos e atribuições somente de custo. São diferenças operacionais normais, não exceções de faturamento acionáveis nem retenções.",
+      "mappingReviews": "Itens não mapeados e ambíguos",
+      "mappingReviewsDescription": "Mapeie ofertas, contas, assinaturas e pools não mapeados ou ambíguos diretamente na fila. Somente os vínculos e rascunhos afetados são reavaliados."
     },
-    "title": "Fila de ocorrências de faturamento do marketplace"
+    "severity": {
+      "blocking": "Bloqueante",
+      "warning": "Aviso"
+    },
+    "status": {
+      "open": "Aberta",
+      "acknowledged": "Reconhecida",
+      "resolved": "Resolvida"
+    },
+    "subjectKinds": {
+      "offer": "Oferta",
+      "account": "Conta",
+      "subscription_term": "Prazo da assinatura",
+      "pool": "Pool"
+    },
+    "summary": {
+      "openExceptions": "Exceções abertas",
+      "blockingHolds": "Retenções de faturamento bloqueantes",
+      "acknowledgedHeld": "Reconhecidas (retidas)",
+      "unmappedSubjects": "Itens não mapeados / ambíguos",
+      "expectedUnusedCapacity": "Capacidade ociosa esperada"
+    },
+    "title": "Fila de ocorrências de faturamento do marketplace",
+    "varianceCodes": {
+      "expected_pool_residual": "Saldo de pool esperado",
+      "expected_contracted_commitment": "Compromisso contratual esperado",
+      "expected_cost_only_attribution": "Atribuição somente de custo esperada"
+    },
+    "variances": {
+      "columns": {
+        "item": "Cliente / contrato / produto",
+        "classification": "Classificação",
+        "quantities": "Adquirido em relação a atribuído / saldo",
+        "period": "Período",
+        "contract": "Contrato"
+      },
+      "procured": "Adquirido: {{quantity}}",
+      "assigned": "Atribuído: {{quantity}}",
+      "unusedPool": "Capacidade ociosa do pool: {{quantity}}"
+    }
   }
 }

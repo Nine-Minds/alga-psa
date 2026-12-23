@@ -3299,7 +3299,8 @@
       "subjectRequired": "Seleziona una mappatura di pool o abbonamento collegata per l'autorità di quantità acquisita/assegnata.",
       "policyRequired": "Seleziona una regola di prezzo riutilizzabile per la sovrascrittura della voce di contratto.",
       "fixedPriceRequired": "Inserisci un prezzo unitario fisso non negativo.",
-      "applyBlocked": "La pubblicazione del prezzo contrattuale è stata bloccata da un conflitto di revisione."
+      "applyBlocked": "La pubblicazione del prezzo contrattuale è stata bloccata da un conflitto di revisione.",
+      "loadFailed": "Impossibile caricare i controlli marketplace del contratto."
     },
     "toast": {
       "bindingSaved": "Collegamento autorità di quantità salvato per questa voce del contratto cliente.",
@@ -3318,7 +3319,16 @@
       "staleHours": "Soglia di obsolescenza (ore)",
       "effectiveStart": "Inizio validità",
       "effectiveEnd": "Fine validità (opzionale)",
-      "save": "Salva collegamento"
+      "save": "Salva collegamento",
+      "authorityOptions": {
+        "costOnly": "Solo costo (attribuzione fissa del bundle)",
+        "contracted": "Quantità da contratto",
+        "procured": "Quantità di abbonamento acquistata",
+        "assigned": "Posti del pool assegnati"
+      },
+      "subjectRequired": "Seleziona l’elemento richiesto...",
+      "subjectNone": "Nessuno",
+      "offerAuto": "Auto / eredita dal prodotto"
     },
     "pricingSection": {
       "title": "2. Controllo regole di prezzo (indipendente dalla quantità)",
@@ -3329,7 +3339,24 @@
       "costAuthority": "Sovrascrittura autorità di costo",
       "fixedRate": "Prezzo unitario fisso concordato",
       "currency": "Valuta del contratto",
-      "save": "Salva regola di prezzo"
+      "save": "Salva regola di prezzo",
+      "modeOptions": {
+        "inheritNamed": "Eredita regola del prodotto ({{policy}})",
+        "inherit": "Eredita regola del prodotto / predefinito del catalogo",
+        "contractPolicy": "Sovrascrittura con regola di prezzo della voce di contratto",
+        "fixedRate": "Sovrascrittura con tariffa fissa concordata"
+      },
+      "selectPolicy": "Seleziona regola...",
+      "policyRate": {
+        "markup": "Ricarico {{rate}}",
+        "targetMargin": "Margine target {{rate}}"
+      },
+      "timingOptions": {
+        "policyDefault": "Usa predefinito regola",
+        "nextBoundary": "Prossima scadenza del periodo di servizio",
+        "renewalOnly": "Solo al rinnovo"
+      },
+      "costAuthorityDefault": "Usa predefinito offerta / regola"
     },
     "previewSection": {
       "periodStart": "Inizio del primo periodo idoneo",
@@ -3337,7 +3364,68 @@
       "runPreview": "Anteprima impatto sul primo periodo idoneo",
       "quantityHeading": "Riconciliazione quantità",
       "pricingHeading": "Impatto sul prezzo unitario",
-      "apply": "Attiva e applica al periodo idoneo"
+      "apply": "Attiva e applica al periodo idoneo",
+      "held": "Bloccato",
+      "authority": "Autorità:",
+      "contracted": "Da contratto:",
+      "proposed": "Proposto:",
+      "holdActive": "Blocco di fatturazione attivo per questa voce",
+      "lastGoodQuantity": "Ultima evidenza di quantità valida:",
+      "observedOn": "(osservata il {{date}})",
+      "lastGoodPrice": "Ultima evidenza di prezzo valida:",
+      "noBinding": "Nessun collegamento attivo di autorità di quantità configurato; si applica la quantità da contratto in vigore.",
+      "eligiblePeriod": "Periodo idoneo:",
+      "effectiveDate": "Data di efficacia del prezzo:",
+      "currentPrice": "Prezzo di vendita unitario attuale:",
+      "precedence": "Precedenza: {{source}}",
+      "wholesaleCost": "Costo all'ingrosso: {{cost}} ({{source}})",
+      "alreadyApplied": "Già applicato per questo periodo idoneo (applicarlo di nuovo non cambia nulla).",
+      "previewOnly": "Solo anteprima: nessuna revisione di fatturazione viene scritta finché non fai clic su \"{{action}}\"."
+    },
+    "quantityAuthority": {
+      "cost_only": "Solo costo",
+      "contracted": "Da contratto",
+      "procured": "Acquistato",
+      "assigned": "Assegnato"
+    },
+    "precedence": {
+      "catalog_default": "Predefinito del catalogo",
+      "contract_item_fixed": "Tariffa fissa della voce di contratto",
+      "contract_item_override": "Regola specifica della voce di contratto",
+      "product_policy": "Regola del prodotto"
+    },
+    "outcomes": {
+      "in_sync": "Sincronizzato",
+      "expected_unused_capacity": "Capacità inutilizzata attesa",
+      "actionable_variance": "Scostamento da gestire"
+    },
+    "previewStatus": {
+      "ready": "Pronto",
+      "already_applied": "Già applicato",
+      "noop_fixed": "Nessuna modifica (tariffa fissa)",
+      "noop_no_policy": "Nessuna modifica (nessuna regola)",
+      "noop_inherited_product_policy": "Nessuna modifica (regola del prodotto)",
+      "blocked": "Bloccato"
+    },
+    "costSources": {
+      "provider_api": "API del provider",
+      "csv_import": "Importazione CSV",
+      "statement": "Estratto conto",
+      "manual": "Manuale"
+    },
+    "reviewIssueCodes": {
+      "missing_cost": "Costo mancante",
+      "unit_mismatch": "Unità non corrispondente",
+      "currency_mismatch": "Valuta non corrispondente",
+      "invalid_margin": "Margine non valido",
+      "ambiguous_authority": "Autorità ambigua",
+      "competing_price_book": "Listino prezzi in conflitto",
+      "pending_manual_revision": "Revisione manuale in sospeso",
+      "concurrent_policy_edit": "Modifica simultanea della regola",
+      "billed_period_protected": "Periodo fatturato protetto",
+      "shared_template_conflict": "Conflitto di modello condiviso",
+      "unauthorized_auto_apply": "Aggiornamento prezzi automatico non autorizzato",
+      "ineligible_target": "Destinazione non idonea"
     }
   }
 }

@@ -3299,7 +3299,8 @@
       "subjectRequired": "Sélectionnez un pool ou un abonnement lié pour l'autorité de quantité acquise/attribuée.",
       "policyRequired": "Sélectionnez une règle de tarification réutilisable pour la dérogation de ligne de contrat.",
       "fixedPriceRequired": "Saisissez un prix unitaire fixe non négatif.",
-      "applyBlocked": "La publication tarifaire du contrat a été bloquée par un conflit de révision."
+      "applyBlocked": "La publication tarifaire du contrat a été bloquée par un conflit de révision.",
+      "loadFailed": "Impossible de charger les contrôles marketplace du contrat."
     },
     "toast": {
       "bindingSaved": "Liaison d'autorité de quantité enregistrée pour cette ligne de contrat client.",
@@ -3318,7 +3319,16 @@
       "staleHours": "Seuil d'obsolescence (heures)",
       "effectiveStart": "Début d'effet",
       "effectiveEnd": "Fin d'effet (facultatif)",
-      "save": "Enregistrer la liaison"
+      "save": "Enregistrer la liaison",
+      "authorityOptions": {
+        "costOnly": "Coût uniquement (attribution fixe du bundle)",
+        "contracted": "Quantité contractuelle",
+        "procured": "Quantité d’abonnement achetée",
+        "assigned": "Places de pool attribuées"
+      },
+      "subjectRequired": "Sélectionner l’élément requis...",
+      "subjectNone": "Aucun",
+      "offerAuto": "Auto / hériter du produit"
     },
     "pricingSection": {
       "title": "2. Contrôle des règles tarifaires (indépendant de la quantité)",
@@ -3329,7 +3339,24 @@
       "costAuthority": "Dérogation d'autorité de coût",
       "fixedRate": "Prix unitaire fixe convenu",
       "currency": "Devise du contrat",
-      "save": "Enregistrer la règle tarifaire"
+      "save": "Enregistrer la règle tarifaire",
+      "modeOptions": {
+        "inheritNamed": "Hériter de la règle du produit ({{policy}})",
+        "inherit": "Hériter de la règle du produit / du défaut du catalogue",
+        "contractPolicy": "Règle de tarification propre à la ligne de contrat",
+        "fixedRate": "Tarif fixe convenu propre à la ligne de contrat"
+      },
+      "selectPolicy": "Sélectionner une règle...",
+      "policyRate": {
+        "markup": "Majoration {{rate}}",
+        "targetMargin": "Marge cible {{rate}}"
+      },
+      "timingOptions": {
+        "policyDefault": "Utiliser le défaut de la règle",
+        "nextBoundary": "Prochaine borne de période de service",
+        "renewalOnly": "Au renouvellement uniquement"
+      },
+      "costAuthorityDefault": "Utiliser le défaut offre / règle"
     },
     "previewSection": {
       "periodStart": "Début de la première période éligible",
@@ -3337,7 +3364,68 @@
       "runPreview": "Prévisualiser l'impact sur la première période éligible",
       "quantityHeading": "Rapprochement des quantités",
       "pricingHeading": "Impact sur le prix unitaire",
-      "apply": "Activer et appliquer à la période éligible"
+      "apply": "Activer et appliquer à la période éligible",
+      "held": "Bloqué",
+      "authority": "Autorité :",
+      "contracted": "Contractuel :",
+      "proposed": "Proposé :",
+      "holdActive": "Blocage de facturation actif pour cette ligne",
+      "lastGoodQuantity": "Dernière preuve de quantité valide :",
+      "observedOn": "(observée le {{date}})",
+      "lastGoodPrice": "Dernière preuve de prix valide :",
+      "noBinding": "Aucune liaison d’autorité de quantité active pour le moment ; la quantité contractuelle en vigueur s’applique.",
+      "eligiblePeriod": "Période éligible :",
+      "effectiveDate": "Date d’effet du prix :",
+      "currentPrice": "Prix de vente unitaire actuel :",
+      "precedence": "Priorité : {{source}}",
+      "wholesaleCost": "Coût d’achat : {{cost}} ({{source}})",
+      "alreadyApplied": "Déjà appliqué pour cette période éligible (l’appliquer à nouveau ne change rien).",
+      "previewOnly": "Aperçu uniquement — aucune révision de facturation n’est enregistrée tant que vous ne cliquez pas sur « {{action}} »."
+    },
+    "quantityAuthority": {
+      "cost_only": "Coût uniquement",
+      "contracted": "Contractuel",
+      "procured": "Acheté",
+      "assigned": "Attribué"
+    },
+    "precedence": {
+      "catalog_default": "Défaut du catalogue",
+      "contract_item_fixed": "Tarif fixe de la ligne de contrat",
+      "contract_item_override": "Règle propre à la ligne de contrat",
+      "product_policy": "Règle du produit"
+    },
+    "outcomes": {
+      "in_sync": "Synchronisé",
+      "expected_unused_capacity": "Capacité inutilisée attendue",
+      "actionable_variance": "Écart à traiter"
+    },
+    "previewStatus": {
+      "ready": "Prêt",
+      "already_applied": "Déjà appliqué",
+      "noop_fixed": "Aucun changement (tarif fixe)",
+      "noop_no_policy": "Aucun changement (aucune règle)",
+      "noop_inherited_product_policy": "Aucun changement (règle du produit)",
+      "blocked": "Bloqué"
+    },
+    "costSources": {
+      "provider_api": "API du fournisseur",
+      "csv_import": "Import CSV",
+      "statement": "Relevé",
+      "manual": "Manuel"
+    },
+    "reviewIssueCodes": {
+      "missing_cost": "Coût manquant",
+      "unit_mismatch": "Unité non concordante",
+      "currency_mismatch": "Devise non concordante",
+      "invalid_margin": "Marge non valide",
+      "ambiguous_authority": "Autorité ambiguë",
+      "competing_price_book": "Liste de prix concurrente",
+      "pending_manual_revision": "Révision manuelle en attente",
+      "concurrent_policy_edit": "Modification simultanée de la règle",
+      "billed_period_protected": "Période facturée protégée",
+      "shared_template_conflict": "Conflit de modèle partagé",
+      "unauthorized_auto_apply": "Révision tarifaire automatique non autorisée",
+      "ineligible_target": "Cible non éligible"
     }
   }
 }

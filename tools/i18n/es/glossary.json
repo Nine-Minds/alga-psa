@@ -2452,7 +2452,8 @@
       "Salesbuildr",
       "{{kilobytes}} KB",
       "SHA-256",
-      "{{value}} h"
+      "{{value}} h",
+      "SKU: {{sku}}"
     ],
     "caseInsensitive": [
       "api",

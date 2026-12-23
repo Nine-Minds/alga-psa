@@ -2690,7 +2690,12 @@
       "Salesbuildr",
       "Region: {{region}}",
       "{{kilobytes}} KB",
-      "SHA-256"
+      "SHA-256",
+      "SKU: {{sku}}",
+      "Pool",
+      "Link",
+      "{{label}} (optional)",
+      "Stream"
     ],
     "caseInsensitive": [
       "api",

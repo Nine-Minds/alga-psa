@@ -2020,7 +2020,17 @@
         "chooseAuthority": "Välj styrande källa",
         "authorityConflictMessage": "En eller flera rader delar leverantörserbjudandets identitet med en befintlig API- eller kontoutdragskostnad. Välj vilken källa som styr innan du verkställer; alla konkurrerande observationer bevaras för avstämning.",
         "defaultAuthorityLabel": "Tillämpa policy för styrande källa på konfliktrader",
-        "rowsTitle": "Förhandsgranskning av inköpskostnad och referens för leverantörserbjudanden ({{count}} rader)"
+        "rowsTitle_one": "Förhandsgranskning av inköpskostnad och referens för leverantörserbjudanden ({{count}} rad)",
+        "rowsTitle_other": "Förhandsgranskning av inköpskostnad och referens för leverantörserbjudanden ({{count}} rader)",
+        "authorityOptions": {
+          "providerApi": "Leverantörens API styr",
+          "csvImport": "CSV-import styr",
+          "statement": "Kontoutdrag styr",
+          "manual": "Manuellt värde styr",
+          "providerApiRetainCsv": "Leverantörens API styr (behåll CSV för avstämning)",
+          "csvImportRetainApi": "CSV-import styr (behåll API för avstämning)",
+          "manualCost": "Manuell kostnad styr"
+        }
       }
     },
     "reactivate": {
@@ -2111,6 +2121,12 @@
     }
   },
   "marketplace": {
+    "costSources": {
+      "provider_api": "Leverantörens API",
+      "csv_import": "CSV-import",
+      "statement": "Kontoutdrag",
+      "manual": "Manuell"
+    },
     "errors": {
       "notEnabled": "Marknadsplatskärnan är inte aktiverad för det här kontot.",
       "permissionDenied": "Åtkomst nekad för konfiguration av marknadsplats."
@@ -2159,7 +2175,11 @@
         "nextBoundary": "Nästa tjänsteperiodsgräns"
       },
       "authority": {
-        "inheritOffer": "Från erbjudande"
+        "inheritOffer": "Från erbjudande",
+        "providerApi": "Leverantörens API",
+        "csvImport": "CSV-/XLSX-import",
+        "statement": "Faktureringsutdrag",
+        "manual": "Manuell kostnad"
       },
       "dialog": {
         "versionTitle": "Ny version för {{name}}",
@@ -2190,6 +2210,10 @@
       "archive": {
         "title": "Arkivera prispolicy",
         "message": "Arkivera \"{{name}}\"? Befintliga historiska prisbeslut behålls."
+      },
+      "status": {
+        "active": "Aktiv",
+        "archived": "Arkiverad"
       }
     },
     "product": {
@@ -2210,6 +2234,7 @@
       },
       "errors": {
         "invalidCost": "Ange en icke-negativ enhetskostnad.",
+        "loadFailed": "Det gick inte att läsa in produktens marknadsplatskonfiguration.",
         "noteRequired": "Ange en förklarande kommentar för den manuella inköpskostnaden.",
         "publishBlocked": "Katalogpublicering blockerad av en granskningskonflikt."
       },
@@ -2270,7 +2295,32 @@
         "effectiveDate": "Gäller från",
         "note": "Förklaringsanteckning (krävs)",
         "notePlaceholder": "t.ex. Offert via e-post från distributör ref. #4412"
+      },
+      "costStatus": {
+        "missing": "Saknas",
+        "authority_conflict": "Auktoritetskonflikt",
+        "currency_conflict": "Valutakonflikt"
+      },
+      "previewStatus": {
+        "ready": "Klart",
+        "already_applied": "Redan tillämpat",
+        "noop_no_policy": "Ingen ändring (ingen policy)",
+        "blocked": "Blockerat"
       }
+    },
+    "reviewIssueCodes": {
+      "missing_cost": "Kostnad saknas",
+      "unit_mismatch": "Enheten stämmer inte",
+      "currency_mismatch": "Valutan stämmer inte",
+      "invalid_margin": "Ogiltig marginal",
+      "ambiguous_authority": "Tvetydig auktoritet",
+      "competing_price_book": "Konkurrerande prislista",
+      "pending_manual_revision": "Väntande manuell ändring",
+      "concurrent_policy_edit": "Samtidig policyredigering",
+      "billed_period_protected": "Fakturerad period är skyddad",
+      "shared_template_conflict": "Konflikt med delad mall",
+      "unauthorized_auto_apply": "Obehörig automatisk omprissättning",
+      "ineligible_target": "Målet är inte berättigat"
     }
   }
 }

@@ -1232,18 +1232,126 @@
   "marketplaceIssues": {
     "accessDeniedDescription": "Sie haben keine Berechtigung, die Marktplatz-Abrechnungsproblemwarteschlange anzuzeigen.",
     "actions": {
-      "refresh": "Aktualisieren"
+      "refresh": "Aktualisieren",
+      "history": "Verlauf ({{entries}})",
+      "map": "Zuordnen",
+      "retry": "Wiederholen",
+      "acknowledge": "Bestätigen",
+      "resolve": "Lösen",
+      "inspectSource": "Quelle prüfen",
+      "openContract": "Vertrag öffnen"
     },
     "description": "Vergleichen Sie Beschaffungs-, Zuweisungs-/Nutzungs- und vertraglich abgerechnete Mengen über kompatible Zeiträume, reparieren Sie nicht zugeordnete Objekte und heben Sie Abrechnungssperren auf, ohne unbeteiligte Kunden zu beeinträchtigen.",
+    "empty": {
+      "issues": "Keine handlungsrelevanten Abrechnungsausnahmen entsprechen den aktuellen Filtern.",
+      "reviews": "Keine nicht zugeordneten oder mehrdeutigen Objekte müssen geprüft werden.",
+      "variances": "Für aktive Zeiträume sind keine erwarteten Abweichungen oder ungenutzten Poolkapazitäten erfasst."
+    },
     "errors": {
-      "loadFailed": "Marktplatz-Abrechnungsproblemwarteschlange konnte nicht geladen werden."
+      "loadFailed": "Marktplatz-Abrechnungsproblemwarteschlange konnte nicht geladen werden.",
+      "historyLoadFailed": "Problemverlauf konnte nicht geladen werden.",
+      "acknowledgeFailed": "Problem konnte nicht bestätigt werden.",
+      "resolveFailed": "Problem konnte nicht gelöst werden.",
+      "retryFailed": "Abgleich konnte nicht wiederholt werden.",
+      "mapTargetUnknown": "Das Zuordnungsziel für dieses Problem konnte nicht ermittelt werden.",
+      "mapFailed": "Korrektur der Zuordnung konnte nicht angewendet werden."
+    },
+    "filters": {
+      "searchPlaceholder": "Nach Kunde, Vertrag, Produkt oder Objekt suchen...",
+      "statusLabel": "Filter nach Problemstatus",
+      "severityLabel": "Filter nach Schweregrad",
+      "openAndAcknowledged": "Offen und bestätigt",
+      "openOnly": "Nur offene",
+      "acknowledgedOnly": "Nur bestätigte",
+      "resolvedOnly": "Nur gelöste",
+      "allStatuses": "Alle Status",
+      "allSeverities": "Alle Schweregrade",
+      "blockingHolds": "Blockierende Sperren",
+      "warnings": "Warnungen"
+    },
+    "history": {
+      "title": "Problemverlauf",
+      "titleFor": "Problemverlauf – {{client}} · {{product}}",
+      "summary_one": "Erstmals aufgetreten {{date}} · Aktueller Status: {{status}} · {{count}} Mal wieder geöffnet",
+      "summary_other": "Erstmals aufgetreten {{date}} · Aktueller Status: {{status}} · {{count}} Mal wieder geöffnet",
+      "loading": "Chronologischer Problemverlauf wird geladen...",
+      "actor": "Ausgeführt von: {{actor}}"
+    },
+    "historyEvents": {
+      "opened": "Geöffnet",
+      "acknowledged": "Bestätigt",
+      "resolved": "Gelöst",
+      "reopened": "Wieder geöffnet"
+    },
+    "issue": {
+      "acknowledgedBanner": "Bestätigt von {{actor}} am {{date}}: „{{reason}}“",
+      "acknowledgedHeldBanner": "Bestätigt von {{actor}} am {{date}}: „{{reason}}“ – Die Abrechnungssperre bleibt aktiv; die Bestätigung liefert keine Kosten und gibt keine gesperrte Gebühr frei.",
+      "assignedUsage": "Zugewiesen / Nutzung",
+      "billed": "Abgerechnet",
+      "billingHold": "Abrechnungssperre",
+      "contractLink": "Vertrag: {{name}}",
+      "contracted": "Vertraglich vereinbart",
+      "derivedRate": "Abgeleiteter Satz",
+      "draft": "Entwurf {{number}}",
+      "draftWithAmount": "Entwurf {{number}} ({{amount}})",
+      "firstOccurred_one": "Erstmals aufgetreten: {{date}} ({{count}} Vorkommen)",
+      "firstOccurred_other": "Erstmals aufgetreten: {{date}} ({{count}} Vorkommen)",
+      "heldDerivedCharge": "Gesperrte abgeleitete Gebühr",
+      "operator": "Benutzer",
+      "period": "Zeitraum: {{start}} – {{end}}",
+      "procured": "Beschafft",
+      "reopened": "{{times}}× wieder geöffnet",
+      "resolvedBanner": "Gelöst von {{actor}} am {{date}}: „{{reason}}“",
+      "resolvedKindBanner": "Gelöst ({{kind}}) von {{actor}} am {{date}}: „{{reason}}“",
+      "sourceEvidence": "Quellnachweis ({{source}})",
+      "sourceFallback": "Quelle",
+      "system": "System"
+    },
+    "issueCodes": {
+      "over_allocated": "Überbelegt",
+      "billed_quantity_variance": "Abweichung der abgerechneten Menge",
+      "conflicting_identity_claim": "Widersprüchlicher Identitätsanspruch",
+      "unallocated_pool_assignment": "Nicht zugeteilte Poolzuweisung",
+      "missing_evidence": "Fehlende Nachweise",
+      "stale_evidence": "Veraltete Nachweise",
+      "incomplete_coverage": "Unvollständige Abdeckung",
+      "missing_price_evidence": "Fehlende Preisnachweise",
+      "stale_price_evidence": "Veraltete Preisnachweise",
+      "currency_mismatch": "Abweichende Währung",
+      "ambiguous_cost_basis": "Mehrdeutige Kostenbasis",
+      "unit_mismatch": "Abweichende Einheit",
+      "overlapping_authority": "Überlappende Autorität"
     },
     "loading": "Abrechnungsproblemwarteschlange wird geladen...",
+    "mapDialog": {
+      "title": "Objekt zuordnen",
+      "subjectTitle": "Objekt zuordnen – {{name}}",
+      "offerTitle": "Angebot zuordnen – {{name}}",
+      "submit": "Zuordnung speichern und neu bewerten",
+      "applying": "Wird angewendet...",
+      "targetTypeLabel": "Art des Zuordnungsziels",
+      "client": "Kunde",
+      "sharedPool": "Gemeinsamer Lizenzpool",
+      "product": "Produkt",
+      "supplierOffer": "Lieferantenangebot",
+      "targetClient": "Zielkunde",
+      "targetSupplierOffer": "Ziel-Lieferantenangebot",
+      "targetProduct": "Zielprodukt",
+      "selectTarget": "Ziel auswählen...",
+      "noteLabel": "Lösungsnotiz (optional)",
+      "notePlaceholder": "Notieren Sie, warum diese Zuordnung gewählt wurde...",
+      "help": "Beim Speichern wird diese Zuordnung korrigiert, gespeicherte Beobachtungen werden erneut verarbeitet und nur die betroffenen Bindungen und Entwürfe neu bewertet."
+    },
     "notices": {
       "acknowledged": "Problem bestätigt. Eine aktive Abrechnungssperre bleibt bestehen, bis die zugrunde liegenden Nachweise korrigiert sind.",
-      "mapped": "Zuordnung aktualisiert. {{evaluated}} betroffene Bindung(en) neu bewertet und {{resolved}} Problem(e) behoben; unbeteiligte Kunden und Entwürfe blieben unverändert.",
+      "mapped": "Zuordnung aktualisiert. Neu bewertet: {{bindings}}. Behoben: {{issues}}. Unbeteiligte Kunden und Entwürfe blieben unverändert.",
+      "mappedBindings_one": "{{count}} betroffene Bindung",
+      "mappedBindings_other": "{{count}} betroffene Bindungen",
+      "mappedIssues_one": "{{count}} Problem",
+      "mappedIssues_other": "{{count}} Probleme",
       "resolved": "Problem gelöst und im Prüfprotokoll erfasst.",
-      "retryCleared": "Wiederholung abgeschlossen: {{count}} Problem(e) nach Neubewertung behoben.",
+      "retryCleared_one": "Wiederholung abgeschlossen: {{count}} Problem nach Neubewertung behoben.",
+      "retryCleared_other": "Wiederholung abgeschlossen: {{count}} Probleme nach Neubewertung behoben.",
       "retryRefreshed": "Wiederholung abgeschlossen: Problemnachweise wurden neu bewertet."
     },
     "proFeature": {
@@ -1251,11 +1359,87 @@
       "title": "Enterprise-Edition-Funktion"
     },
     "readOnlyNotice": "Schreibgeschützte Ansicht: Sie können Probleme, Nachweislinks und Prüfprotokolle einsehen, benötigen jedoch Bearbeitungsrechte für die Abrechnung, um Ausnahmen zuzuordnen, zu wiederholen, zu bestätigen oder zu lösen.",
+    "reasonDialog": {
+      "acknowledgeTitle": "Abrechnungsproblem bestätigen",
+      "resolveTitle": "Abrechnungsproblem lösen",
+      "confirmAcknowledge": "Kenntnisnahme bestätigen",
+      "confirmResolve": "Lösung bestätigen",
+      "holdWarning": "Die Bestätigung hält nur fest, dass das Problem geprüft wurde. Sie hebt keine aktiven Abrechnungssperren auf, liefert keine fehlenden Kosten und gibt keine gesperrte abgeleitete Gebühr frei.",
+      "reasonLabel": "Grund (erforderlich)",
+      "acknowledgePlaceholder": "Erläutern Sie, warum diese Ausnahme bestätigt wird und was noch zu tun ist...",
+      "resolvePlaceholder": "Erläutern Sie, wie diese Ausnahme gelöst wurde..."
+    },
+    "resolutionKinds": {
+      "reconciliation_cleared": "Durch Abgleich behoben",
+      "mapping_repaired": "Zuordnung korrigiert",
+      "operator_resolved": "Von Benutzer gelöst"
+    },
+    "reviewStatus": {
+      "unmapped": "Nicht zugeordnet",
+      "ambiguous": "Mehrdeutig",
+      "resolved": "Gelöst",
+      "dismissed": "Verworfen"
+    },
+    "reviews": {
+      "columns": {
+        "subject": "Objekt",
+        "kindStatus": "Art / Status",
+        "sourceReason": "Quelle und Grund",
+        "affected": "Betroffene Verträge und Entwürfe",
+        "action": "Aktion"
+      },
+      "sku": "SKU: {{sku}}",
+      "seen": "{{times}}× gesehen",
+      "noneLinked": "Noch nichts verknüpft",
+      "mappedTo": "Zugeordnet zu {{target}}"
+    },
     "sections": {
       "actionable": "Handlungsrelevante Abrechnungsausnahmen",
+      "actionableDescription": "Ausnahmen, die abgeleitete Gebühren blockieren, fehlende oder veraltete Nachweise betreffen oder auf Mengen- bzw. Preisabweichungen hinweisen.",
       "expectedVariances": "Erwartete Abweichungen und normale ungenutzte Poolkapazität",
-      "mappingReviews": "Nicht zugeordnete und mehrdeutige Objekte"
+      "expectedVariancesDescription": "Informative Angaben zu ungenutzter Poolkapazität, zugesagten Mindestmengen und reinen Kostenzuordnungen. Das sind normale betriebliche Abweichungen – keine handlungsrelevanten Abrechnungsausnahmen oder Sperren.",
+      "mappingReviews": "Nicht zugeordnete und mehrdeutige Objekte",
+      "mappingReviewsDescription": "Ordnen Sie nicht zugeordnete oder mehrdeutige Angebote, Konten, Abonnements und Pools direkt in der Warteschlange zu. Nur betroffene Bindungen und Entwürfe werden neu bewertet."
     },
-    "title": "Marktplatz-Abrechnungsproblemwarteschlange"
+    "severity": {
+      "blocking": "Blockierend",
+      "warning": "Warnung"
+    },
+    "status": {
+      "open": "Offen",
+      "acknowledged": "Bestätigt",
+      "resolved": "Gelöst"
+    },
+    "subjectKinds": {
+      "offer": "Angebot",
+      "account": "Konto",
+      "subscription_term": "Abonnementlaufzeit",
+      "pool": "Pool"
+    },
+    "summary": {
+      "openExceptions": "Offene Ausnahmen",
+      "blockingHolds": "Blockierende Abrechnungssperren",
+      "acknowledgedHeld": "Bestätigt (gesperrt)",
+      "unmappedSubjects": "Nicht zugeordnete / mehrdeutige Objekte",
+      "expectedUnusedCapacity": "Erwartete ungenutzte Kapazität"
+    },
+    "title": "Marktplatz-Abrechnungsproblemwarteschlange",
+    "varianceCodes": {
+      "expected_pool_residual": "Erwartete Poolrestmenge",
+      "expected_contracted_commitment": "Erwartete vertragliche Mindestabnahme",
+      "expected_cost_only_attribution": "Erwartete reine Kostenzuordnung"
+    },
+    "variances": {
+      "columns": {
+        "item": "Kunde / Vertrag / Produkt",
+        "classification": "Klassifizierung",
+        "quantities": "Beschafft gegenüber zugewiesen / Rest",
+        "period": "Zeitraum",
+        "contract": "Vertrag"
+      },
+      "procured": "Beschafft: {{quantity}}",
+      "assigned": "Zugewiesen: {{quantity}}",
+      "unusedPool": "Ungenutzte Poolkapazität: {{quantity}}"
+    }
   }
 }

@@ -2627,7 +2627,10 @@
       "Salesbuildr",
       "SHA-256",
       "Imports",
-      "Exports"
+      "Exports",
+      "SKU: {{sku}}",
+      "Pool",
+      "Provider"
     ],
     "caseInsensitive": [
       "account",

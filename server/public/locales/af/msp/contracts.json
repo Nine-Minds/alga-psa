@@ -3299,7 +3299,8 @@
       "subjectRequired": "Kies 'n gekoppelde poel- of intekeningkartering vir aangeskafte/toegekende hoeveelheidsgesag.",
       "policyRequired": "Kies 'n herbruikbare prysbeleid vir die kontrakitem-oorheersing.",
       "fixedPriceRequired": "Voer 'n nie-negatiewe vaste eenheidsprys in.",
-      "applyBlocked": "Kontrakpryspublikasie is deur 'n hersieningskonflik geblokkeer."
+      "applyBlocked": "Kontrakpryspublikasie is deur 'n hersieningskonflik geblokkeer.",
+      "loadFailed": "Kon nie kontrak se markplekkontroles laai nie."
     },
     "toast": {
       "bindingSaved": "Hoeveelheidsgesag-koppeling vir hierdie kliëntkontrak-item gestoor.",
@@ -3318,7 +3319,16 @@
       "staleHours": "Verouderingsdrempel (uur)",
       "effectiveStart": "Geldige begin",
       "effectiveEnd": "Geldige einde (opsioneel)",
-      "save": "Stoor koppeling"
+      "save": "Stoor koppeling",
+      "authorityOptions": {
+        "costOnly": "Slegs koste (vaste bundeltoeskrywing)",
+        "contracted": "Gekontrakteerde hoeveelheid",
+        "procured": "Verkrygde intekeninghoeveelheid",
+        "assigned": "Toegewysde poelplekke"
+      },
+      "subjectRequired": "Kies vereiste onderwerp...",
+      "subjectNone": "Geen",
+      "offerAuto": "Outo / neem van produk oor"
     },
     "pricingSection": {
       "title": "2. Prysbeleid-beheer (onafhanklik van hoeveelheid)",
@@ -3329,7 +3339,24 @@
       "costAuthority": "Kostegesag-oorheersing",
       "fixedRate": "Ooreengekome vaste eenheidsprys",
       "currency": "Kontrakgeldeenheid",
-      "save": "Stoor prysreël"
+      "save": "Stoor prysreël",
+      "modeOptions": {
+        "inheritNamed": "Neem produkbeleid oor ({{policy}})",
+        "inherit": "Neem produkbeleid / katalogusstandaard oor",
+        "contractPolicy": "Prysbeleid-oorheersing vir kontrakitem",
+        "fixedRate": "Oorheersing met ooreengekome vaste tarief"
+      },
+      "selectPolicy": "Kies beleid...",
+      "policyRate": {
+        "markup": "Opslag {{rate}}",
+        "targetMargin": "Teikenmarge {{rate}}"
+      },
+      "timingOptions": {
+        "policyDefault": "Gebruik beleidstandaard",
+        "nextBoundary": "Volgende diensperiode-grens",
+        "renewalOnly": "Slegs by hernuwing"
+      },
+      "costAuthorityDefault": "Gebruik aanbod- / beleidstandaard"
     },
     "previewSection": {
       "periodStart": "Begin van eerste geldige periode",
@@ -3337,7 +3364,68 @@
       "runPreview": "Voorskou impak op eerste geldige periode",
       "quantityHeading": "Hoeveelheidsversoening",
       "pricingHeading": "Eenheidsprys-impak",
-      "apply": "Aktiveer en pas toe op geldige periode"
+      "apply": "Aktiveer en pas toe op geldige periode",
+      "held": "Geblokkeer",
+      "authority": "Gesag:",
+      "contracted": "Gekontrakteer:",
+      "proposed": "Voorgestel:",
+      "holdActive": "Faktureringsblokkasie aktief vir hierdie item",
+      "lastGoodQuantity": "Jongste geldige hoeveelheidsbewys:",
+      "observedOn": "(waargeneem {{date}})",
+      "lastGoodPrice": "Jongste geldige prysbewys:",
+      "noBinding": "Nog geen aktiewe hoeveelheidsgesag-koppeling opgestel nie; die staande gekontrakteerde hoeveelheid geld.",
+      "eligiblePeriod": "Geldige periode:",
+      "effectiveDate": "Geldigheidsdatum van prys:",
+      "currentPrice": "Huidige eenheidsverkoopprys:",
+      "precedence": "Voorrang: {{source}}",
+      "wholesaleCost": "Groothandelkoste: {{cost}} ({{source}})",
+      "alreadyApplied": "Reeds vir hierdie geldige periode toegepas (om dit weer toe te pas, verander niks nie).",
+      "previewOnly": "Slegs voorskou — geen faktureringswysigings word geskryf voordat u op “{{action}}” klik nie."
+    },
+    "quantityAuthority": {
+      "cost_only": "Slegs koste",
+      "contracted": "Gekontrakteer",
+      "procured": "Verkry",
+      "assigned": "Toegewys"
+    },
+    "precedence": {
+      "catalog_default": "Katalogusstandaard",
+      "contract_item_fixed": "Vaste tarief vir kontrakitem",
+      "contract_item_override": "Beleidsoorheersing vir kontrakitem",
+      "product_policy": "Produkbeleid"
+    },
+    "outcomes": {
+      "in_sync": "In pas",
+      "expected_unused_capacity": "Verwagte ongebruikte kapasiteit",
+      "actionable_variance": "Aksiebare afwyking"
+    },
+    "previewStatus": {
+      "ready": "Gereed",
+      "already_applied": "Reeds toegepas",
+      "noop_fixed": "Geen verandering nie (vaste tarief)",
+      "noop_no_policy": "Geen verandering nie (geen beleid)",
+      "noop_inherited_product_policy": "Geen verandering nie (produkbeleid)",
+      "blocked": "Geblokkeer"
+    },
+    "costSources": {
+      "provider_api": "Verskaffer-API",
+      "csv_import": "CSV-invoer",
+      "statement": "Staat",
+      "manual": "Handmatig"
+    },
+    "reviewIssueCodes": {
+      "missing_cost": "Ontbrekende koste",
+      "unit_mismatch": "Eenheid stem nie ooreen nie",
+      "currency_mismatch": "Geldeenheid stem nie ooreen nie",
+      "invalid_margin": "Ongeldige marge",
+      "ambiguous_authority": "Dubbelsinnige gesag",
+      "competing_price_book": "Mededingende prysboek",
+      "pending_manual_revision": "Hangende handmatige hersiening",
+      "concurrent_policy_edit": "Gelyktydige beleidswysiging",
+      "billed_period_protected": "Gefaktureerde tydperk beskerm",
+      "shared_template_conflict": "Konflik met gedeelde sjabloon",
+      "unauthorized_auto_apply": "Ongemagtigde outomatiese herprysing",
+      "ineligible_target": "Ongeldige teiken"
     }
   }
 }

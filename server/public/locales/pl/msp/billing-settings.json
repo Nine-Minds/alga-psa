@@ -2022,7 +2022,19 @@
         "chooseAuthority": "Wybierz źródło nadrzędne",
         "authorityConflictMessage": "Co najmniej jeden wiersz ma tę samą tożsamość oferty dostawcy co istniejąca obserwacja kosztu z API lub wyciągu. Wybierz źródło nadrzędne przed zastosowaniem; wszystkie konkurujące obserwacje pozostają zachowane do uzgodnienia.",
         "defaultAuthorityLabel": "Zastosuj zasadę źródła nadrzędnego do wierszy w konflikcie",
-        "rowsTitle": "Podgląd cen hurtowych i referencyjnych ofert dostawców ({{count}} wierszy)"
+        "rowsTitle_one": "Podgląd cen hurtowych i referencyjnych ofert dostawców ({{count}} wiersz)",
+        "rowsTitle_few": "Podgląd cen hurtowych i referencyjnych ofert dostawców ({{count}} wiersze)",
+        "rowsTitle_many": "Podgląd cen hurtowych i referencyjnych ofert dostawców ({{count}} wierszy)",
+        "rowsTitle_other": "Podgląd cen hurtowych i referencyjnych ofert dostawców ({{count}} wiersza)",
+        "authorityOptions": {
+          "providerApi": "Nadrzędne API dostawcy",
+          "csvImport": "Nadrzędny import CSV",
+          "statement": "Nadrzędne zestawienie",
+          "manual": "Nadrzędna wartość ręczna",
+          "providerApiRetainCsv": "Nadrzędne API dostawcy (zachowaj CSV do uzgodnienia)",
+          "csvImportRetainApi": "Nadrzędny import CSV (zachowaj API do uzgodnienia)",
+          "manualCost": "Nadrzędny koszt ręczny"
+        }
       }
     },
     "reactivate": {
@@ -2113,6 +2125,12 @@
     }
   },
   "marketplace": {
+    "costSources": {
+      "provider_api": "API dostawcy",
+      "csv_import": "Import CSV",
+      "statement": "Zestawienie",
+      "manual": "Ręcznie"
+    },
     "errors": {
       "notEnabled": "Rdzeń marketplace nie jest włączony dla tego konta.",
       "permissionDenied": "Brak uprawnień do konfiguracji marketplace."
@@ -2161,7 +2179,11 @@
         "nextBoundary": "Następna granica okresu usługi"
       },
       "authority": {
-        "inheritOffer": "Z oferty"
+        "inheritOffer": "Z oferty",
+        "providerApi": "API dostawcy",
+        "csvImport": "Import CSV / XLSX",
+        "statement": "Zestawienie rozliczeniowe",
+        "manual": "Koszt ręczny"
       },
       "dialog": {
         "versionTitle": "Nowa wersja dla {{name}}",
@@ -2192,6 +2214,10 @@
       "archive": {
         "title": "Archiwizuj zasadę cenową",
         "message": "Zarchiwizować „{{name}}”? Istniejące historyczne decyzje cenowe zostaną zachowane."
+      },
+      "status": {
+        "active": "Aktywna",
+        "archived": "Zarchiwizowana"
       }
     },
     "product": {
@@ -2212,6 +2238,7 @@
       },
       "errors": {
         "invalidCost": "Podaj nieujemny koszt jednostkowy.",
+        "loadFailed": "Nie udało się załadować konfiguracji marketplace produktu.",
         "noteRequired": "Podaj notatkę wyjaśniającą ręcznie wprowadzony koszt hurtowy.",
         "publishBlocked": "Publikacja w katalogu zablokowana przez konflikt weryfikacji."
       },
@@ -2272,7 +2299,32 @@
         "effectiveDate": "Obowiązuje od",
         "note": "Notatka przypisania (wymagana)",
         "notePlaceholder": "np. Wycena e-mailowa dystrybutora nr #4412"
+      },
+      "costStatus": {
+        "missing": "Brak",
+        "authority_conflict": "Konflikt źródeł nadrzędnych",
+        "currency_conflict": "Konflikt walut"
+      },
+      "previewStatus": {
+        "ready": "Gotowe",
+        "already_applied": "Już zastosowano",
+        "noop_no_policy": "Bez zmian (brak zasady)",
+        "blocked": "Zablokowane"
       }
+    },
+    "reviewIssueCodes": {
+      "missing_cost": "Brak kosztu",
+      "unit_mismatch": "Niezgodność jednostki",
+      "currency_mismatch": "Niezgodność waluty",
+      "invalid_margin": "Nieprawidłowa marża",
+      "ambiguous_authority": "Niejednoznaczne źródło nadrzędne",
+      "competing_price_book": "Konkurujący cennik",
+      "pending_manual_revision": "Oczekująca ręczna zmiana",
+      "concurrent_policy_edit": "Równoczesna edycja zasady",
+      "billed_period_protected": "Rozliczony okres jest chroniony",
+      "shared_template_conflict": "Konflikt współdzielonego szablonu",
+      "unauthorized_auto_apply": "Nieautoryzowana automatyczna aktualizacja cen",
+      "ineligible_target": "Cel nie kwalifikuje się"
     }
   }
 }

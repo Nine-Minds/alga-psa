@@ -2389,7 +2389,9 @@
       "Region: {{region}}",
       "{{kilobytes}} KB",
       "SHA-256",
-      "Format"
+      "Format",
+      "SKU: {{sku}}",
+      "Link"
     ],
     "caseInsensitive": [
       "api",

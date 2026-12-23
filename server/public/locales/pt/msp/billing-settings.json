@@ -2020,7 +2020,17 @@
         "chooseAuthority": "Selecionar fonte prevalecente",
         "authorityConflictMessage": "Uma ou mais linhas partilham uma identidade de oferta de fornecedor com uma observação de custo de API ou extrato existente. Escolha a fonte prevalecente antes de aplicar; todas as observações concorrentes permanecem preservadas para reconciliação.",
         "defaultAuthorityLabel": "Aplicar política de fonte de autoridade às linhas em conflito",
-        "rowsTitle": "Pré-visualização de custo grossista e referência de ofertas ({{count}} linhas)"
+        "rowsTitle_one": "Pré-visualização de custo grossista e referência de ofertas ({{count}} linha)",
+        "rowsTitle_other": "Pré-visualização de custo grossista e referência de ofertas ({{count}} linhas)",
+        "authorityOptions": {
+          "providerApi": "API do provedor prevalece",
+          "csvImport": "Importação CSV prevalece",
+          "statement": "Extrato prevalece",
+          "manual": "Valor manual prevalece",
+          "providerApiRetainCsv": "API do provedor prevalece (manter CSV para reconciliação)",
+          "csvImportRetainApi": "Importação CSV prevalece (manter API para reconciliação)",
+          "manualCost": "Custo manual prevalece"
+        }
       }
     },
     "reactivate": {
@@ -2111,6 +2121,12 @@
     }
   },
   "marketplace": {
+    "costSources": {
+      "provider_api": "API do provedor",
+      "csv_import": "Importação CSV",
+      "statement": "Extrato",
+      "manual": "Manual"
+    },
     "errors": {
       "notEnabled": "O núcleo de marketplace não está ativado para esta conta.",
       "permissionDenied": "Permissão recusada para a configuração de marketplace."
@@ -2159,7 +2175,11 @@
         "nextBoundary": "Próximo limite do período de serviço"
       },
       "authority": {
-        "inheritOffer": "Da oferta"
+        "inheritOffer": "Da oferta",
+        "providerApi": "API do provedor",
+        "csvImport": "Importação CSV / XLSX",
+        "statement": "Extrato de faturamento",
+        "manual": "Custo manual"
       },
       "dialog": {
         "versionTitle": "Nova versão para {{name}}",
@@ -2190,6 +2210,10 @@
       "archive": {
         "title": "Arquivar política de preços",
         "message": "Arquivar \"{{name}}\"? As decisões de preço históricas existentes permanecem preservadas."
+      },
+      "status": {
+        "active": "Ativa",
+        "archived": "Arquivada"
       }
     },
     "product": {
@@ -2210,6 +2234,7 @@
       },
       "errors": {
         "invalidCost": "Introduza um custo unitário não negativo.",
+        "loadFailed": "Não foi possível carregar a configuração de marketplace do produto.",
         "noteRequired": "Forneça uma nota de atribuição a explicar o custo grossista manual.",
         "publishBlocked": "Publicação no catálogo bloqueada por um conflito de revisão."
       },
@@ -2270,7 +2295,32 @@
         "effectiveDate": "Vigor desde",
         "note": "Nota de atribuição (obrigatória)",
         "notePlaceholder": "ex.: Orçamento por e-mail do distribuidor ref. #4412"
+      },
+      "costStatus": {
+        "missing": "Ausente",
+        "authority_conflict": "Conflito de autoridade",
+        "currency_conflict": "Conflito de moeda"
+      },
+      "previewStatus": {
+        "ready": "Pronto",
+        "already_applied": "Já aplicado",
+        "noop_no_policy": "Sem alteração (sem política)",
+        "blocked": "Bloqueado"
       }
+    },
+    "reviewIssueCodes": {
+      "missing_cost": "Custo ausente",
+      "unit_mismatch": "Unidade incompatível",
+      "currency_mismatch": "Moeda incompatível",
+      "invalid_margin": "Margem inválida",
+      "ambiguous_authority": "Autoridade ambígua",
+      "competing_price_book": "Lista de preços concorrente",
+      "pending_manual_revision": "Revisão manual pendente",
+      "concurrent_policy_edit": "Edição simultânea da política",
+      "billed_period_protected": "Período faturado protegido",
+      "shared_template_conflict": "Conflito de modelo compartilhado",
+      "unauthorized_auto_apply": "Atualização automática de preço não autorizada",
+      "ineligible_target": "Destino não elegível"
     }
   }
 }

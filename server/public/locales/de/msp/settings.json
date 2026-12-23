@@ -4639,31 +4639,111 @@
         "refresh": "Aktualisieren",
         "retry": "Wiederholen"
       },
-      "affectedBindingsLabel": "{{count}} betroffene Bindungen",
+      "addSourceDialog": {
+        "titleFor": "Quelle hinzufügen – {{connection}}",
+        "adding": "Wird hinzugefügt..."
+      },
+      "affectedBindingsLabel_one": "{{count}} betroffene Bindung",
+      "affectedBindingsLabel_other": "{{count}} betroffene Bindungen",
       "badges": {
         "fresh": "Aktuell",
-        "stale": "Veraltet"
+        "stale": "Veraltet",
+        "failure": "Fehler"
+      },
+      "bindingCount_one": "{{count}} Bindung",
+      "bindingCount_other": "{{count}} Bindungen",
+      "connectionStatus": {
+        "active": "Aktiv",
+        "disabled": "Deaktiviert",
+        "error": "Fehler",
+        "pending_setup": "Einrichtung ausstehend"
+      },
+      "coverageStatus": {
+        "complete": "Vollständig",
+        "none": "Keine",
+        "partial": "Teilweise",
+        "unknown": "Unbekannt"
+      },
+      "dateBasis": {
+        "source_effective": "Gültigkeitsdatum laut Quelle",
+        "first_observed": "Erstmals beobachtet"
       },
       "description": "Konfigurieren Sie Distributions- und Verbrauchsleser mit mandantenbezogenen Geheimnisreferenzen, überwachen Sie Abdeckung und Aktualität, wiederholen Sie fehlgeschlagene Seiten und prüfen Sie Beobachtungen.",
       "emptyConnections": "Für diesen Arbeitsbereich sind keine Marktplatz-Verbindungen konfiguriert.",
+      "entityFamilies": {
+        "offer": "Angebot",
+        "subscription_term": "Abonnementlaufzeit",
+        "pool": "Pool",
+        "assignment": "Zuweisung",
+        "statement": "Abrechnungsbeleg"
+      },
       "errors": {
         "inspectFailed": "Details der Marktplatz-Quelle konnten nicht geprüft werden.",
-        "loadFailed": "Marktplatz-Synchronisierungsstatus konnte nicht geladen werden."
+        "loadFailed": "Marktplatz-Synchronisierungsstatus konnte nicht geladen werden.",
+        "createConnectionFailed": "Marktplatz-Verbindung konnte nicht erstellt werden.",
+        "updateStatusFailed": "Verbindungsstatus konnte nicht aktualisiert werden.",
+        "addSourceFailed": "Quellenstream konnte nicht hinzugefügt werden.",
+        "retryFailed": "Wiederholung fehlgeschlagen."
+      },
+      "examplePlaceholder": "z. B. {{example}}",
+      "failedPages_one": "{{count}} fehlgeschlagene/abgebrochene Seite",
+      "failedPages_other": "{{count}} fehlgeschlagene/abgebrochene Seiten",
+      "feedModes": {
+        "snapshot": "Momentaufnahme",
+        "delta": "Änderungen"
       },
       "inspection": {
         "affectedBindings": "Betroffene Vertragsbindungen",
+        "bindingColumns": {
+          "authority": "Autorität",
+          "client": "Kunde",
+          "contract": "Vertrag",
+          "link": "Link",
+          "product": "Produkt"
+        },
         "loading": "Laufhistorie, zwischengespeicherte Seiten und Beobachtungen werden geladen...",
         "noObservations": "Für diese Quelle sind noch keine Beobachtungen gespeichert.",
         "noRuns": "Für diese Quelle wurden noch keine Erfassungsläufe aufgezeichnet.",
         "noStagedPages": "Für den ausgewählten Lauf wurden keine zwischengespeicherten Seiten aufgezeichnet.",
+        "observationColumns": {
+          "subject": "Objekt",
+          "measure": "Messgröße",
+          "quantity": "Menge / Einheit",
+          "unitAmount": "Betrag je Einheit",
+          "status": "Status",
+          "effective": "Gültig / beobachtet"
+        },
         "observations": "Bereichsbezogene Beobachtungen",
+        "observedAt": "Beobachtet: {{time}}",
+        "openContract": "Vertrag öffnen",
+        "pages": {
+          "page": "Seite",
+          "status": "Status",
+          "completeness": "Vollständigkeit",
+          "window": "Zeitfenster",
+          "records": "Datensätze",
+          "abortReason": "Abbruch- / Fehlergrund",
+          "action": "Aktion",
+          "counts": "{{accepted}} akzeptiert / {{deduplicated}} dedupliziert / {{rejected}} abgelehnt",
+          "retry": "Seite wiederholen"
+        },
+        "rejections": {
+          "evidence": "Nachweisreferenz",
+          "family": "Familie",
+          "field": "Feld",
+          "reason": "Grund"
+        },
         "rowRejections": "Abgelehnte Zeilen",
         "runHistory": "Verlauf der Erfassungsläufe",
+        "runSummary_one": "{{count}} Seite · {{accepted}} akzeptiert · {{rejected}} abgelehnt",
+        "runSummary_other": "{{count}} Seiten · {{accepted}} akzeptiert · {{rejected}} abgelehnt",
         "stagedPages": "Zwischengespeicherte Seiten",
         "title": "Prüfung des Quellenlaufs"
       },
       "lastSync": "Letzte erfolgreiche Synchronisierung: {{time}}",
       "loading": "Synchronisierungsstatus der Marktplatz-Quellen wird geladen...",
+      "never": "Nie",
+      "noPeriodCovered": "Noch kein Zeitraum abgedeckt",
       "noProviders": {
         "description": "Neue Verbindungen können erstellt werden, sobald ein Beschaffungs- oder Verbrauchsanbieter-Adapter in der Enterprise-Anbieterregistrierung eingetragen ist. Bestehende Verbindungen und historische Nachweise bleiben unten einsehbar.",
         "title": "Noch keine Marktplatz-Anbieteradapter registriert"
@@ -4676,16 +4756,62 @@
         "retryCompleted": "Wiederholung abgeschlossen mit Status „{{status}}“ ({{accepted}} Datensätze akzeptiert).",
         "sourceCreated": "Quellenstream zur Verbindung hinzugefügt."
       },
-      "openIssuesLabel": "{{count}} offene Probleme",
+      "openIssuesLabel_one": "{{count}} offenes Problem",
+      "openIssuesLabel_other": "{{count}} offene Probleme",
+      "pageStatus": {
+        "staged": "Zwischengespeichert",
+        "committed": "Übernommen",
+        "aborted": "Abgebrochen"
+      },
       "proFeature": {
         "description": "Marktplatz-Synchronisierungsstatus und Abonnement-Feeds erfordern Alga PSA Pro.",
         "title": "Enterprise-Edition-Funktion"
       },
       "providerUnregistered": "Adapter nicht geladen",
+      "quantityAuthority": {
+        "cost_only": "Nur Kosten",
+        "contracted": "Vertraglich vereinbart",
+        "procured": "Beschafft",
+        "assigned": "Zugewiesen"
+      },
       "readOnlyNotice": "Sie haben schreibgeschützten Zugriff auf den Marktplatz-Synchronisierungsstatus. Wenden Sie sich an einen Administrator mit Einstellungsrechten, um Verbindungen zu konfigurieren oder Läufe zu wiederholen.",
+      "readerKinds": {
+        "procurement": "Beschaffung",
+        "consumption": "Verbrauch"
+      },
+      "rejectedRows_one": "{{count}} abgelehnte Zeile",
+      "rejectedRows_other": "{{count}} abgelehnte Zeilen",
+      "runStatus": {
+        "running": "Läuft",
+        "completed": "Abgeschlossen",
+        "failed_retryable": "Fehlgeschlagen (wiederholbar)",
+        "failed_auth": "Fehlgeschlagen (Authentifizierung)",
+        "failed_validation": "Fehlgeschlagen (Validierung)",
+        "failed_conflict": "Fehlgeschlagen (Konflikt)",
+        "interrupted": "Unterbrochen"
+      },
       "secretRefsLabel": "Geheimnisreferenzen: {{slots}}",
       "setupDialog": {
-        "title": "Marktplatz-Verbindung hinzufügen"
+        "title": "Marktplatz-Verbindung hinzufügen",
+        "create": "Verbindung erstellen",
+        "provider": "Anbieter",
+        "connectionName": "Name der Verbindung",
+        "connectionNamePlaceholder": "z. B. Haupt-Distributor-Feed",
+        "secretRefsNotice": "Nur Namen von Geheimnisreferenzen dieses Mandanten – fügen Sie niemals API-Schlüssel oder Passwörter im Klartext ein.",
+        "optionalField": "{{label}} (optional)",
+        "initialStream": "Optionaler erster Quellenstream"
+      },
+      "sourceFields": {
+        "stream": "Stream",
+        "accountScope": "Kontobereich",
+        "providerNamespace": "Anbieter-Namespace"
+      },
+      "stalenessReasons": {
+        "connection_inactive": "Verbindung inaktiv",
+        "source_inactive": "Quelle inaktiv",
+        "never_completed_authoritatively": "Noch nie vollständig synchronisiert",
+        "stale_window_exceeded": "Nicht innerhalb der zulässigen Zeit synchronisiert",
+        "explicit_stale_observation": "Vom Anbieter als veraltet markiert"
       },
       "summary": {
         "activeConnections": "Aktive Verbindungen",
@@ -4703,7 +4829,15 @@
         "lastSync": "Letzte erfolgreiche Synchronisierung",
         "source": "Quelle / Stream"
       },
-      "title": "Synchronisierungsstatus der Marktplatz-Quellen"
+      "title": "Synchronisierungsstatus der Marktplatz-Quellen",
+      "valueStatus": {
+        "present": "Vorhanden",
+        "explicitZero": "Ausdrücklich null",
+        "missing": "Fehlt",
+        "unsupported": "Nicht unterstützt",
+        "stale": "Veraltet",
+        "removed": "Entfernt"
+      }
     }
   },
   "orgChart": {
