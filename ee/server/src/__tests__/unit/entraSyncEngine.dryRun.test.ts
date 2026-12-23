@@ -50,6 +50,12 @@ vi.mock('@ee/lib/integrations/entra/sync/contactReconciler', () => ({
 }));
 
 vi.mock('@ee/lib/integrations/entra/sync/disableHandler', () => ({
+  excludeForeignOwnedEntraIdentities: vi.fn(
+    async (_tenantId: string, _clientId: string, refs: unknown[]) => refs
+  ),
+  excludeSharedMailboxEntraIdentities: vi.fn(
+    async (_tenantId: string, _clientId: string, refs: unknown[]) => refs
+  ),
   markDisabledEntraUsersInactive: markDisabledEntraUsersInactiveMock,
   markExcludedEntraUsersInactive: markExcludedEntraUsersInactiveMock,
   selectLinkedEntraIdentities: selectLinkedEntraIdentitiesMock,
@@ -65,6 +71,17 @@ vi.mock('@ee/lib/integrations/entra/sync/workflowManagedProvisioning', () => ({
   publishWorkflowManagedPortalProvisioningEvent:
     publishWorkflowManagedPortalProvisioningEventMock,
 }));
+
+vi.mock('@ee/lib/integrations/entra/sync/legacyCoManagedSeatReview', async (importOriginal) => {
+  const actual = (await importOriginal()) as Record<string, unknown>;
+  return {
+    ...actual,
+    previewSuspectLegacyCoManagedSeatReviewsForCandidates: vi.fn(async () => ({
+      count: 0,
+      items: [],
+    })),
+  };
+});
 
 function buildUser(seed: string): EntraSyncUser {
   return {
@@ -826,7 +843,15 @@ describe('executeEntraSync inactivation is inside the dry-run guard', () => {
     expect(markDisabledEntraUsersInactiveMock).toHaveBeenCalledWith(
       'tenant-333',
       'client-333',
-      [{ entraTenantId: 'entra-tenant-111', entraObjectId: 'entra-object-disabled' }],
+      [
+        {
+          entraTenantId: 'entra-tenant-111',
+          entraObjectId: 'entra-object-disabled',
+          displayName: 'Disabled User',
+          email: 'disabled@example.com',
+          userPrincipalName: 'disabled@example.com',
+        },
+      ],
       expect.objectContaining({
         managedTenantId: 'managed-333',
         onPendingReconciliation: expect.any(Function),

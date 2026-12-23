@@ -16978,6 +16978,7 @@ components:
             - abandoned
             - rejected
             - skipped_access
+            - wait_expired
         from_date:
           type: string
           format: date-time
@@ -18104,6 +18105,7 @@ components:
             - abandoned
             - rejected
             - skipped_access
+            - wait_expired
         attempt_number:
           type: integer
         duration_ms:
@@ -18288,8 +18290,8 @@ components:
             event, or an unusable stored envelope."
         total_candidates:
           type: integer
-          description: All failed/abandoned non-test deliveries matching the filter,
-            before the limit.
+          description: All failed, abandoned or wait_expired non-test deliveries matching
+            the filter, before the limit.
         truncated:
           type: boolean
           description: True when total_candidates exceeded the limit.
@@ -93120,6 +93122,7 @@ paths:
               - abandoned
               - rejected
               - skipped_access
+              - wait_expired
           required: false
           name: status
           in: query
@@ -93565,10 +93568,10 @@ paths:
   /api/v1/webhooks/{id}/retry-failed:
     post:
       summary: Retry failed deliveries
-      description: Re-queues every failed/abandoned non-test delivery of the webhook,
-        oldest first, collapsing repeated attempts of the same event to a single
-        enqueue. Accepts an optional since/limit body (default limit 500, max
-        1000) and never performs the HTTP calls in-band.
+      description: Re-queues every failed, abandoned or wait_expired non-test delivery
+        of the webhook, oldest first, collapsing repeated attempts of the same
+        event to a single enqueue. Accepts an optional since/limit body (default
+        limit 500, max 1000) and never performs the HTTP calls in-band.
       tags:
         - Webhooks
       security:

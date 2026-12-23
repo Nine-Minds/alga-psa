@@ -593,6 +593,7 @@
     "ccBcc": "Cc/Cco",
     "cc": "Cc",
     "bcc": "Cco",
+    "sentTo": "Enviado a",
     "ccBccInvalid": "Corrige las direcciones resaltadas antes de enviar.",
     "ccBccTooMany": "Como máximo se pueden copiar {{max}} destinatarios Cc y Cco en un comentario.",
     "ccBccNotSentOnInternal": "Cc y Cco no se envían con una nota interna. Desactiva Interna para usarlos.",
