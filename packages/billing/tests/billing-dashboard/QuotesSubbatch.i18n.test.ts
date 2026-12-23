@@ -409,6 +409,7 @@ describe('Quotes i18n wiring contract', () => {
       'quoteLineItems.columns.move',
       'quoteLineItems.columns.unitPrice',
       'quoteLineItems.labels.phaseSection',
+      'quoteLineItems.labels.ungroupedItems',
       'quoteLineItems.labels.optional',
       'quoteLineItems.labels.recurring',
       'quoteLineItems.actions.addDiscount',

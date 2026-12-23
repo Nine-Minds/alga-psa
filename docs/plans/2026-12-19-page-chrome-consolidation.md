@@ -410,19 +410,19 @@ counts English defaults with different wording, left for a separate decision.
 | `msp/invoicing` | 307 | 4 | 14 | 7 | 7 | 7 | 11 | 20 | 4 | 13 |
 | `msp/billing-settings` | 221 | 4 | 9 | 11 | 7 | 4 | 7 | 25 | 3 | 26 |
 | `msp/contract-lines` | 190 | 0 | 3 | 4 | 4 | 7 | 2 | 26 | 0 | 2 |
-| `msp/quotes` | 127 | 1 | 3 | 3 | 3 | 3 | 5 | 12 | 0 | 9 |
+| `msp/quotes` | 126 | 0 | 3 | 3 | 3 | 3 | 5 | 12 | 0 | 9 |
 | `msp/billing` | 120 | 2 | 8 | 3 | 4 | 4 | 4 | 21 | 4 | 0 |
 | `msp/service-catalog` | 94 | 0 | 1 | 0 | 3 | 4 | 1 | 13 | 0 | 0 |
 | `features/billing` | 77 | 0 | 1 | 1 | 1 | 1 | 1 | 5 | 0 | 5 |
 | `features/inventory` | 38 | 0 | 1 | 0 | 0 | 0 | 0 | 31 | 0 | 5 |
 | `msp/credits` | 40 | 0 | 0 | 0 | 0 | 0 | 0 | 3 | 0 | 3 |
-| Total | 1,674 | 12 | 44 | 33 | 41 | 40 | 39 | 197 | 11 | 92 |
+| Total | 1,673 | 11 | 44 | 33 | 41 | 40 | 39 | 197 | 11 | 92 |
 
 ### Whole-tree totals
 
 The first column of counts records `--locales` at `2a67a91b6f`, before the
 English pass. It counts matches to English title case. The baseline columns
-count each language independently. Review excluded 79 English and 409
+count each language independently. Review excluded 80 English and 410
 translated candidates from rewriting, including keyboard keys, examples,
 named controls and saved text.
 
@@ -441,7 +441,10 @@ named controls and saved text.
 
 The new printed column header, saved copy suffix and default quote template
 name keep their original case. The ghost usage and margin CSV section titles
-follow their screens. Their column headers are unchanged.
+follow their screens. Their column headers are unchanged. The stock units CSV
+keeps its original English and Portuguese column headers even where the table
+now uses sentence case. “Standard Quote Grouped” keeps the template name
+stored in the layout metadata.
 
 ### German labels for human review
 
@@ -459,6 +462,7 @@ glossary and excluding nouns, nominalised verbs and formal pronouns.
 
 ### Wording for human review
 
+- Portuguese uses “Husa.” in `msp/contracts:contractOverview.stats.estimatedMonthlyValue`.
 - French uses “Algue PSA” in `msp/billing-settings:tax.source.options.internal.label`
   and `msp/invoicing:externalTax.reconciliationView.summary.internal`.
 - Polish uses “Algi” and Swedish uses “Algas” in

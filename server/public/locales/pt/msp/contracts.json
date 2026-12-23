@@ -354,7 +354,7 @@
     },
     "stats": {
       "contractLines": "Linhas de contrato",
-      "estimatedMonthlyValue": "Husa. Valor mensal",
+      "estimatedMonthlyValue": "Husa. valor mensal",
       "totalServices": "Serviços totais",
       "variable": "Variável",
       "variableSuffix": "+ variável (por hora/uso)",

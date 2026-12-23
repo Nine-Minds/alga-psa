@@ -354,7 +354,7 @@
     },
     "stats": {
       "contractLines": "Contract lines",
-      "estimatedMonthlyValue": "Est. Monthly value",
+      "estimatedMonthlyValue": "Est. monthly value",
       "totalServices": "Total services",
       "variable": "Variable",
       "variableSuffix": "+ variable (hourly/usage)",

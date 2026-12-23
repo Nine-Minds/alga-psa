@@ -271,7 +271,7 @@
     },
     "msp/quotes": {
       "quoteForm.dialogs.markAccepted.description": ["Accepted"],
-      "quoteForm.sectionTitles.description": ["Standard"],
+      "quoteForm.sectionTitles.description": ["Standard", "Quote", "Grouped"],
       "quoteLineItems.placeholders.phaseSection": ["Rollout", "Ongoing"],
       "quoteLineItems.locations.needMoreLocations": ["Client"],
       "quoteApproval.soleApprover.pendingDescription": ["Approve"],
@@ -381,6 +381,7 @@
         "invoicePreview.syncFeedback.cycleFailed": ["Die"]
       },
       "msp/quotes": {
+        "quoteForm.sectionTitles.description": ["Standard", "Quote", "Grouped"],
         "quoteLineItems.placeholders.phaseSection": ["Uitrol", "Deurlopend"]
       }
     },

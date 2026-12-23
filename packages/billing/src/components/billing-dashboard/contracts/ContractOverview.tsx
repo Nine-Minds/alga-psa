@@ -515,7 +515,7 @@ export const ContractOverview: React.FC<ContractOverviewProps> = ({
           <div className="bg-success/10 border border-success/30 rounded-lg p-3">
             <div className="flex items-center gap-2 text-sm text-success mb-1">
               <Coins className="h-4 w-4" />
-              <span>{t('contractOverview.stats.estimatedMonthlyValue', { defaultValue: 'Est. Monthly value' })}</span>
+              <span>{t('contractOverview.stats.estimatedMonthlyValue', { defaultValue: 'Est. monthly value' })}</span>
             </div>
             <div className="text-xl font-bold text-foreground">
               {overview.totalEstimatedMonthlyValue !== null ? (

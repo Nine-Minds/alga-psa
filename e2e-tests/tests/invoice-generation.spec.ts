@@ -99,7 +99,7 @@ test('a manual invoice preserves its entered number, finalizes and downloads wit
   const amountCents = 3750;
   await signIn(page, { email: operator.email, password: credentials.password });
   await page.goto('/msp/billing?tab=invoicing&subtab=generate');
-  await page.getByRole('combobox').filter({ hasText: 'Automatic Invoice' }).click();
+  await page.getByRole('combobox').filter({ hasText: 'Automatic invoice' }).click();
   await page.getByRole('option', { name: 'Manual invoice', exact: true }).click();
   await page.locator('#client-picker-trigger').click();
   await page.locator(`#client-picker-option-${client.id}`).click();

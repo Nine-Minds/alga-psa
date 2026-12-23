@@ -2112,7 +2112,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
             <section className="rounded-lg border border-border bg-background p-5 shadow-sm">
               <header className="mb-4 space-y-1">
                 <h3 className="text-base font-semibold">{t('quoteForm.sectionTitles.title', { defaultValue: 'Grouped quote section titles' })}</h3>
-                <p className="text-xs text-muted-foreground">{t('quoteForm.sectionTitles.description', { defaultValue: 'Optional headings used by the Standard quote grouped layout.' })}</p>
+                <p className="text-xs text-muted-foreground">{t('quoteForm.sectionTitles.description', { defaultValue: 'Optional headings used by the Standard Quote Grouped layout.' })}</p>
               </header>
               <div className="grid gap-4 sm:grid-cols-2">
                 <label className="flex flex-col gap-1 text-sm font-medium">

@@ -272,7 +272,6 @@ function computeMarkupPercent(
 const UNGROUPED_PHASE_KEY = '__ungrouped__';
 
 const getPhaseKey = (phase?: string | null): string => phase?.trim() || UNGROUPED_PHASE_KEY;
-const getPhaseLabel = (phase?: string | null): string => phase?.trim() || 'Ungrouped Items';
 
 /**
  * Discounts are deliberately never sited, so a band holding nothing but
@@ -787,7 +786,9 @@ const QuoteLineItemsEditor: React.FC<QuoteLineItemsEditorProps> = ({
               onClick={() => toggleSection(sectionKey)}
             >
               <div>
-                <div className="text-sm font-semibold text-foreground">{section.label}</div>
+                <div className="text-sm font-semibold text-foreground">
+                  {section.label || t('quoteLineItems.labels.ungroupedItems', { defaultValue: 'Ungrouped items' })}
+                </div>
                 <div className="text-xs text-muted-foreground">
                   {section.items.length} {section.items.length === 1 ? 'item' : 'items'}
                 </div>
@@ -1108,7 +1109,7 @@ function buildPhaseSections(items: DraftQuoteItem[]): QuotePhaseSection[] {
     if (!grouped.has(key)) {
       grouped.set(key, {
         key,
-        label: getPhaseLabel(item.phase),
+        label: item.phase?.trim() || '',
         items: [],
       });
     }

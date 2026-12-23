@@ -62,7 +62,7 @@ test('an administrator authors a billed-time date sort and reopens its persisted
   // table so billed time does not replace the invoice's charge presentation.
   await page.locator('#designer-palette-add-table').click();
   await page.locator('#designer-palette-add-dynamic-table').click();
-  await choose('#designer-table-source-binding', `${outputBinding} (Transforms output)`);
+  await choose('#designer-table-source-binding', `${outputBinding} (transforms output)`);
   const removeColumns = page.locator('button[id^="designer-remove-column-"]');
   for (let remaining = await removeColumns.count(); remaining > 0; remaining--) {
     await removeColumns.first().click();
