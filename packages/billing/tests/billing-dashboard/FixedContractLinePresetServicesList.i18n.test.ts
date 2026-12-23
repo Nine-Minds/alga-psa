@@ -27,19 +27,19 @@ describe('FixedContractLinePresetServicesList i18n wiring contract', () => {
     const source = read('../../src/components/billing-dashboard/FixedContractLinePresetServicesList.tsx');
 
     expect(source).toContain("const { t } = useTranslation('msp/billing');");
-    expect(source).toContain("t('presetServices.table.serviceName', { defaultValue: 'Service Name' })");
+    expect(source).toContain("t('presetServices.table.serviceName', { defaultValue: 'Service name' })");
     expect(source).toContain("t('presetServices.table.category', { defaultValue: 'Category' })");
-    expect(source).toContain("t('presetServices.table.billingMethod', { defaultValue: 'Billing Method' })");
+    expect(source).toContain("t('presetServices.table.billingMethod', { defaultValue: 'Billing method' })");
     expect(source).toContain("t('presetServices.table.quantity', { defaultValue: 'Quantity' })");
-    expect(source).toContain("t('presetServices.table.defaultRate', { defaultValue: 'Default Rate' })");
+    expect(source).toContain("t('presetServices.table.defaultRate', { defaultValue: 'Default rate' })");
     expect(source).toContain("t('presetServices.table.actions', { defaultValue: 'Actions' })");
     expect(source).toContain("t('presetServices.actions.remove', { defaultValue: 'Remove' })");
     expect(source).toContain("t('presetServices.actions.reset', { defaultValue: 'Reset' })");
     expect(source).toContain("t('common:actions.saving')");
     expect(source).toContain("t('common:actions.saveChanges')");
-    expect(source).toContain("t('contractLineServices.billingMethods.fixed', { defaultValue: 'Fixed Price' })");
+    expect(source).toContain("t('contractLineServices.billingMethods.fixed', { defaultValue: 'Fixed price' })");
     expect(source).toContain("t('contractLineServices.billingMethods.hourly', { defaultValue: 'Hourly' })");
-    expect(source).toContain("t('contractLineServices.billingMethods.usageBased', { defaultValue: 'Usage Based' })");
+    expect(source).toContain("t('contractLineServices.billingMethods.usageBased', { defaultValue: 'Usage based' })");
   });
 
   it('T022: wires the unsaved changes warning and navigation warning dialog through msp/billing translations', () => {
@@ -49,13 +49,13 @@ describe('FixedContractLinePresetServicesList i18n wiring contract', () => {
     );
 
     expect(source).toContain("t('presetServices.warnings.unsavedChanges', {");
-    expect(source).toContain("t('presetServices.navigationDialog.title', { defaultValue: 'Unsaved Changes' })");
+    expect(source).toContain("t('presetServices.navigationDialog.title', { defaultValue: 'Unsaved changes' })");
     expect(source).toContain("t('presetServices.navigationDialog.message', {");
-    expect(source).toContain("t('presetServices.navigationDialog.confirmLabel', { defaultValue: 'Leave Page' })");
-    expect(source).toContain("t('presetServices.navigationDialog.cancelLabel', { defaultValue: 'Stay on Page' })");
+    expect(source).toContain("t('presetServices.navigationDialog.confirmLabel', { defaultValue: 'Leave page' })");
+    expect(source).toContain("t('presetServices.navigationDialog.cancelLabel', { defaultValue: 'Stay on page' })");
     expect(source).toContain("t('presetServices.states.loading', { defaultValue: 'Loading services...' })");
-    expect(source).toContain("t('presetServices.addSection.title', { defaultValue: 'Add Services to Contract Line' })");
-    expect(source).toContain("t('presetServices.unknownService', { defaultValue: 'Unknown Service' })");
+    expect(source).toContain("t('presetServices.addSection.title', { defaultValue: 'Add services to contract line' })");
+    expect(source).toContain("t('presetServices.unknownService', { defaultValue: 'Unknown service' })");
 
     const pseudoKeys = [
       'presetServices.table.serviceName',

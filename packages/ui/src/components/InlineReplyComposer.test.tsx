@@ -33,8 +33,8 @@ describe('InlineReplyComposer', () => {
       />
     );
 
-    expect(screen.getByText('Mark as Internal')).toBeTruthy();
-    expect(screen.queryByText('Mark as Resolution')).toBeNull();
+    expect(screen.getByText('Mark as internal')).toBeTruthy();
+    expect(screen.queryByText('Mark as resolution')).toBeNull();
 
     fireEvent.click(screen.getByRole('button', { name: 'Reply' }));
 

@@ -12,7 +12,7 @@ export function buildMarginCsv(
     filename: csvFilename(['margin-report', window.from, window.to]),
     sections: [
       {
-        title: t('margin.title', 'Margin Report'),
+        title: t('margin.title', 'Margin report'),
         headers: [
           t('margin.metrics.revenue', 'Revenue'),
           t('margin.metrics.cogs', 'COGS'),

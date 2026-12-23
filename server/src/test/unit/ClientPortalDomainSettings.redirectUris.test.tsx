@@ -69,7 +69,7 @@ describe('custom domain pending_redirect_uri state', () => {
     render(<ClientPortalDomainSettings />);
 
     await waitFor(() => expect(screen.getByText(URI)).toBeTruthy());
-    expect(screen.getByText('Pending Redirect URIs')).toBeTruthy();
+    expect(screen.getByText('Pending redirect URIs')).toBeTruthy();
     expect(screen.getByText('Serves: MSP app')).toBeTruthy();
 
     fireEvent.click(screen.getByText("I've registered these — confirm"));

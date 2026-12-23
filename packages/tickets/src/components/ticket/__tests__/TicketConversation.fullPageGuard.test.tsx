@@ -179,7 +179,7 @@ async function renderPage(surface: 'compose' | 'reply' = 'compose') {
 
 async function openComposerAndType(text: string, surface: 'compose' | 'reply' = 'compose') {
   if (surface === 'compose') {
-    fireEvent.click(screen.getAllByRole('button', { name: 'Add Comment' })[0]);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Add comment' })[0]);
   }
   const editor = await screen.findByRole('textbox', { name: 'Comment editor' });
   editor.focus();
@@ -191,7 +191,7 @@ async function openComposerAndType(text: string, surface: 'compose' | 'reply' = 
   return editor;
 }
 
-const confirmationTitle = () => screen.queryByText('Unsaved Changes');
+const confirmationTitle = () => screen.queryByText('Unsaved changes');
 
 beforeEach(() => {
   hrefAssignments = [];
@@ -244,7 +244,7 @@ describe('full-page ticket view with a typed comment and no Dialog/Drawer', () =
 
     fireEvent.click(screen.getByLabelText('Next ticket'));
 
-    expect(await screen.findByText('Unsaved Changes')).toBeTruthy();
+    expect(await screen.findByText('Unsaved changes')).toBeTruthy();
     expect(hrefAssignments).toEqual([]);
 
     // Staying keeps the text.
@@ -255,7 +255,7 @@ describe('full-page ticket view with a typed comment and no Dialog/Drawer', () =
 
     // Leaving is an explicit choice and only then navigates.
     fireEvent.click(screen.getByLabelText('Previous ticket'));
-    fireEvent.click(await screen.findByRole('button', { name: 'Leave Without Saving' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Leave without saving' }));
     expect(hrefAssignments).toEqual(['/msp/tickets/ticket-1']);
   });
 
@@ -322,7 +322,7 @@ describe('full-page ticket view with a typed inline reply and no Dialog/Drawer',
     chrome.focus();
     press(chrome, { key, code });
 
-    expect(await screen.findByText('Unsaved Changes')).toBeTruthy();
+    expect(await screen.findByText('Unsaved changes')).toBeTruthy();
     expect(hrefAssignments).toEqual([]);
 
     // Staying keeps everything as it was.
@@ -333,7 +333,7 @@ describe('full-page ticket view with a typed inline reply and no Dialog/Drawer',
 
     // Leaving is an explicit choice and only then navigates.
     press(chrome, { key, code });
-    fireEvent.click(await screen.findByRole('button', { name: 'Leave Without Saving' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Leave without saving' }));
     expect(hrefAssignments).toEqual([`/msp/tickets/${targetTicket}`]);
   });
 

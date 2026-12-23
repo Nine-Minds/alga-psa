@@ -440,7 +440,7 @@ export function TemplateStatusColumnsStep({
                 disabled={isLoadingStatuses || !editableMappings || Boolean(pendingMapping)}
               >
                 <Plus className="w-4 h-4 mr-2" />
-                {t('settings.statuses.add_existing', 'Add Existing')}
+                {t('settings.statuses.add_existing', 'Add existing')}
               </Button>
               <Button
                 id="add-new-status"

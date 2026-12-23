@@ -206,7 +206,7 @@
         "allowOverages": "Autoriser les excédents (générer toutes les factures)",
         "skipInvoices": "Évitez les factures qui dépasseraient leur bon de commande",
         "continue": "Continuer",
-        "singleDescription": "Cette facture dépasserait le montant du Bon de Commande autorisé par {{amount}}.",
+        "singleDescription": "Cette facture dépasserait le montant du bon de commande autorisé par {{amount}}.",
         "proceedAnyway": "Continuer quand même ?",
         "proceedConfirm": "Continuer quand même",
         "skippedError": "Ignoré en raison d'un dépassement du bon de commande ({{poLabel}}) : terminé par {{amount}}."
@@ -1153,7 +1153,7 @@
       },
       "summary": {
         "internal": "Interne (Algue PSA)",
-        "external": "Externe (Comptabilité)"
+        "external": "Externe (comptabilité)"
       },
       "alerts": {
         "significantDifferenceTitle": "Différence fiscale importante détectée",
@@ -1218,7 +1218,7 @@
     "loading": "Chargement des informations sur le destinataire...",
     "summary": {
       "invoices_one": "Facture {{count}}",
-      "invoices_other": "{{count}} Factures",
+      "invoices_other": "{{count}} factures",
       "readyToSend_one": "{{count}} prêt à envoyer",
       "readyToSend_other": "{{count}} prêt à envoyer",
       "missingEmail_one": "{{count}} e-mail manquant",
@@ -1350,7 +1350,7 @@
       "rate": "Taux",
       "amount": "Montant",
       "salesOrder": "Commande client",
-      "cogsMargin": "Coût des ventes / Marge"
+      "cogsMargin": "Coût des ventes / marge"
     },
     "labels": {
       "contractSubtotal": "Sous-total du contrat :",
@@ -1651,7 +1651,7 @@
       "layoutMode": {
         "flex": {
           "label": "Empiler",
-          "tooltip": "Empiler (Flex)"
+          "tooltip": "Empiler (flex)"
         },
         "grid": {
           "label": "Grille",
@@ -2124,7 +2124,7 @@
             },
             "display": {
               "options": {
-                "flex": "Empiler (Flex)",
+                "flex": "Empiler (flex)",
                 "grid": "Grille"
               }
             }
@@ -3086,7 +3086,7 @@
       "salesOrder": "Commande client",
       "packingSlip": "Bon de livraison",
       "pickList": "Liste de prélèvement",
-      "workTag": "Étiquette de travail / Label",
+      "workTag": "Étiquette de travail / label",
       "stagingManifest": "Manifeste de colisage",
       "rmaReturnSlip": "Bordereau de retour RMA"
     },

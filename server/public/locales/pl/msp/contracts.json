@@ -800,7 +800,7 @@
     },
     "frequencyMismatch": "Zapisano jako {{frequency}} — rozlicza w każdym okresie {{cycle}}",
     "marketplaceBinding": {
-      "openPanel": "Powiązanie Marketplace, reguły cenowe i podgląd wpływu"
+      "openPanel": "Powiązanie marketplace, reguły cenowe i podgląd wpływu"
     }
   },
   "contractLineEdit": {
@@ -951,7 +951,7 @@
     "chooseBillingModel": "Wybierz model rozliczeń *",
     "chooseBillingModelDescription": "Wybierz zachowanie rozliczeń pasujące do tej oferty.",
     "contractLineNameLabel": "Nazwa linii kontraktowej *",
-    "contractLineNamePlaceholder": "np. Managed Support - Gold",
+    "contractLineNamePlaceholder": "np. Managed support - Gold",
     "create": "Utwórz linię kontraktową",
     "creating": "Tworzenie...",
     "defaultUnit": "jednostka",
@@ -1438,7 +1438,7 @@
       "recommendedBillingFrequencyLabel": "Zalecana częstotliwość rozliczeń *",
       "recommendedBillingFrequencyPlaceholder": "Wybierz rytm rozliczeń",
       "templateNameLabel": "Nazwa szablonu *",
-      "templateNamePlaceholder": "Managed Services Starter, Premium Support Bundle itp."
+      "templateNamePlaceholder": "Managed services starter, Premium support bundle itp."
     },
     "guidance": {
       "noCadenceProvided": "Nie podano zalecanego rytmu.",
@@ -1768,7 +1768,7 @@
     "contractName": {
       "hint": "Nadaj tej umowie opisową nazwę.",
       "label": "Nazwa umowy",
-      "placeholder": "np. Standardowe usługi MSP, pakiet wsparcia Premium"
+      "placeholder": "np. Standardowe usługi MSP, pakiet wsparcia premium"
     },
     "currency": {
       "hint": "Waluta dla tej umowy. Domyślnie używana jest preferowana waluta klienta.",
@@ -1952,7 +1952,7 @@
       "addHourlyService": "Dodaj usługę godzinową"
     },
     "alternateFrequencyLabel": "Alternatywna częstotliwość rozliczeń (opcjonalnie)",
-    "description": "Skonfiguruj usługi rozliczane na podstawie zarejestrowanego czasu. Idealne dla pracy w modelu T&M (Time & Materials).",
+    "description": "Skonfiguruj usługi rozliczane na podstawie zarejestrowanego czasu. Idealne dla pracy w modelu T&M (time & materials).",
     "emptyState": "Nie dodano jeszcze żadnych usług godzinowych. Kliknij „Dodaj usługę godzinową” powyżej lub „Pomiń”, jeśli nie potrzebujesz rozliczeń w modelu T&M.",
     "explainer": {
       "description": "Te usługi są rozliczane na podstawie rzeczywiście zarejestrowanego czasu. Każdy wpis czasu zostanie pomnożony przez stawkę godzinową w celu obliczenia kwoty faktury.",
@@ -2307,7 +2307,7 @@
       "recommendedBillingFrequency": "Zalecana częstotliwość rozliczeń *"
     },
     "placeholders": {
-      "templateName": "Managed Services Starter, Premium Support Bundle itp.",
+      "templateName": "Managed services starter, Premium support bundle itp.",
       "internalNotes": "Opisz, gdzie stosowany jest ten szablon, wskazówki wdrożeniowe lub wymagania zatwierdzania.",
       "billingFrequency": "Wybierz rytm rozliczeń"
     },
@@ -3308,9 +3308,9 @@
     "bundleRateScope": "Stawki pakietowe nie obejmują usług rozliczanych za jednostkę. Te usługi są naliczane oddzielnie według wybranego harmonogramu."
   },
   "marketplaceBinding": {
-    "title": "Powiązanie ilości Marketplace i reguły cenowe",
+    "title": "Powiązanie ilości marketplace i reguły cenowe",
     "subtitle": "Ograniczone wyłącznie do tego przypisania kontraktu klienta ({{currency}}). Źródło ilości i zasada cenowa są konfigurowane niezależnie.",
-    "loading": "Ładowanie powiązania Marketplace i ustawień cenowych...",
+    "loading": "Ładowanie powiązania marketplace i ustawień cenowych...",
     "errors": {
       "subjectRequired": "Wybierz powiązaną pulę lub subskrypcję dla zakupionego/przypisanego źródła ilości.",
       "policyRequired": "Wybierz zasadę cenową wielokrotnego użytku dla nadpisania pozycji kontraktu.",

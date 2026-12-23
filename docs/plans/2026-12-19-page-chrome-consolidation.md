@@ -18,12 +18,16 @@ decisions behind each control are in the [leverage ledger](./leverage-ledger.md)
 | 3 | `PageHeader` with back slot, title, subtitle and actions; `ListPageHeading` becomes a caller. Migrate list pages, then detail pages. | In review |
 | 4 | `FormActions`, where `mode="create" \| "edit"` picks the label. Consolidate labels across the 10 locales. | In review |
 | 5 | Render the header breadcrumb through the shared `Breadcrumbs`. | In review |
+| 8 | Sentence case, part 1: the written rule, `tools/i18n/sentence-case.cjs` with a CI check, and the most-used screens converted. | In review |
+| 9 | Sentence case for billing, contracts, invoicing, quotes, inventory and client portal billing. | Implemented |
+| 12 | Copy English labels into code fallbacks and supply missing values. | Implemented |
 
 Every later card updates this table and lowers the baselines it affects:
 
 ```sh
 npm run lint:ui-chrome:baseline
 node tools/i18n/check-chrome-labels.cjs --write-baseline
+node tools/i18n/sentence-case.cjs --write-baseline
 ```
 
 ## Starting totals
@@ -196,9 +200,9 @@ have the page.
 ### Two crumbs that open the same list
 
 Changed on 2026-12-22, after the operator's review of the ticket page. The first
-version linked both "Tickets" and "All Tickets" to `/msp/tickets` and never named the
+version linked both "Tickets" and "All tickets" to `/msp/tickets` and never named the
 ticket. With the back arrow, that made three ways to one place. The trail now ends at the
-record, "All Tickets" is the link to the list, and "Tickets" is plain text.
+record, "All tickets" is the link to the list, and "Tickets" is plain text.
 
 This narrows the first rule, "every crumb except the current page is a link". A group
 whose first page is not in the rest of the trail is still a link: "Documents" on a
@@ -211,17 +215,16 @@ Knowledge Base article opens All Documents.
 | Ticket, also a shared customer ticket | Number, "#TIC001047" | `useRecordCrumb` |
 | Client, contact, project, opportunity | Name or title | `useRecordCrumb` |
 | Contract, contract template | Name | `useRecordCrumb` |
-| Quote, quote template | Number, or the template's title | `useRecordCrumb` |
+| Quote, quote template | Number, or the template's title; "New quote" or "New quote template" until saved | `useRecordCrumb` |
 | Knowledge base article, contact activity, report, workflow, workflow run, co-managed archive record | Name | `crumb` on `PageHeader` |
 | Asset, license, site audit, service request, recurring ticket, ticket template, canned response, project template, extension | Name | `PageHeader` title, no change on the page |
 
-Contracts and quotes open under `/msp/billing`, which matches no menu entry. Their
-trail is Home > record, without a list to step back to, until Billing has a name
-(see below).
+Contracts and quotes open under `/msp/billing`. Their trail names the list too since the
+follow-up below.
 
 ### Record pages without a label yet
 
-Their trail still ends at the list, or at "Dashboard" where the menu names no page.
+Their trail still ends at the list, or at the page's heading where the menu names no page.
 
 | Page | Component |
 |---|---|
@@ -241,16 +244,40 @@ record's name.
 
 | Trail | Why it stays |
 |---|---|
-| Workflow run screen (`RunStudioShell`) | Part of the page, below the top bar. |
 | Documents folder path (`FolderBreadcrumb`) | Moves between folders inside one page. |
 | Invoice designer hierarchy (`DesignerShell`) | Selects a layout element; it does not navigate. |
 | Client portal top bar (`ClientPortalTopBar`) | The portal has its own frame. |
 
-### Pages the trail names "Dashboard"
+### Follow-up: billing, settings and inventory trails
 
-Some pages match no menu entry, so the top bar calls them "Dashboard": `/msp/billing`,
-`/msp/account`, `/msp/search`, `/msp/platform-updates`, `/msp/quote-approvals` and
-`/msp/surveys/responses`. Each needs a name of its own. Card 5 changed links, not names.
+The first version matched the menu on the path alone and knew only the main menu and the
+settings list. Billing matched nothing, Teams and Ticketing read "Settings > General", and
+Users had no "Settings" before it. The trail now reads the query string too and holds
+every sidebar section under its area. The trails that `QuoteForm` and `RunStudioShell`
+drew inside the page are gone; a run now reads Home > Workflows > Control Panel > run.
+
+The open tab is the last crumb where the page keeps it in the address:
+
+| Tab | Screens |
+|---|---|
+| Named | Settings: Security, Profile, Integrations, Ticketing, Notifications, Interactions, Projects, Opportunities, SLA, Time Entry, Billing, Imports & Exports. Billing: Invoicing, Quotes |
+| Not named, a reload loses it | Settings: Email, Extensions. Billing: Client Contracts, Reports, Payments, the layout editors. Inventory: RMA |
+| Not named, outside this follow-up | Client, asset, contract and project records, the Opportunities hub, Survey settings, the Workflow control panel, the Entra console, the old `/msp/settings/notifications` page |
+
+### Pages the menu does not name
+
+The trail of these pages is Home and the page's own heading, or "Dashboard" where the page
+has no text heading:
+
+- `/msp/account`, `/msp/add-ons`, `/msp/search`, `/msp/quote-approvals`,
+  `/msp/quote-document-templates`, `/msp/call`, `/msp/chat`, `/msp/onboarding`,
+  `/msp/share_document`, `/msp/platform-updates/[notificationId]`
+- `/msp/surveys/analytics`, `/msp/surveys/responses`, `/msp/surveys/settings` and the
+  pages below them. The menu names only `/msp/surveys/dashboard`.
+- `/msp/co-management/` pages other than `export` and `sla`
+
+Under Settings, Extensions and Inventory a page without an entry of its own shows the area
+and its heading: Home > Settings > MCP Server.
 
 ### Narrow screens
 
@@ -258,7 +285,379 @@ The trail follows the width of the top bar, not of the screen. On the ticket pag
 
 | Screen | Sidebar | Trail |
 |---|---|---|
-| 1440 px | Open | Home > Tickets > All Tickets > #TIC001047 |
-| 1280 px | Open | Home > All Tickets > #TIC001047 |
-| 390 px | Collapsed | Home > All Tickets > #TIC001047 |
+| 1440 px | Open | Home > Tickets > All tickets > #TIC001047 |
+| 1280 px | Open | Home > All tickets > #TIC001047 |
+| 390 px | Collapsed | Home > All tickets > #TIC001047 |
 | 390 px | Open | #TIC001047 |
+
+## After card 8
+
+The rule is in [Capitalisation](../ui/design_guidelines.md#capitalisation). Only
+letter case changed: no wording, key or layout.
+
+| Measure | Start | After card 8 | After card 12 |
+|---|---|---|---|
+| English values in title case | 6,948 in 51 namespaces | 5,255 in 42 namespaces | 1,449 in 20 namespaces |
+| In-code defaults that differ from the English value | 416 | 385 | 7 |
+
+CI checks each language and namespace separately, except for German, which
+gets [human review](#german-labels-for-human-review). English also has a ceiling
+for defaults.
+
+### Namespaces converted
+
+| Namespace | Title case before | Defaults after card 12 |
+|---|---|---|
+| `common` | 325 | 0 |
+| `features/tickets` | 402 | 0 |
+| `features/projects` | 372 | 0 |
+| `msp/clients` | 330 | 0 |
+| `msp/contacts` | 86 | 3 |
+| `msp/core` | 84 | 0 |
+| `msp/time-entry` | 64 | 0 |
+| `msp/dashboard` | 24 | 0 |
+| `projects` | 3 | 0 |
+
+Card 12 aligned the defaults in these namespaces except for three developer
+descriptions in `msp/contacts`.
+
+Three more English values in `msp/settings:dashboardWelcome` quote the dashboard
+heading. The Appearance help and both previews now match the default and branded
+headings. The rest of Settings stays in part 2.
+
+### Things part 2 should know
+
+- Check references to menu labels when converting the remaining
+  namespaces. Examples include "Billing → Accounting Exports" in
+  `msp/integrations` and "Settings > Client Portal" in `msp/onboarding`.
+- "Go to team settings" describes the destination. The tab is called "Teams"
+  and its heading is "Team Management". The client and contact messages
+  refer to the "General settings" heading by name.
+- Ticket activity and live updates keep the existing "Unknown User" author
+  value. The UI uses "Unknown user" when it needs a label for a missing name.
+- `Windows` is on the list of names, so the tool misses "Maintenance Windows" in
+  `msp/integrations`.
+- 'Mark as Inactive' in `deletionValidation.ts` is a token that
+  `DeleteEntityDialog` compares; the screen shows the translated text.
+- Names saved as data keep their case: ticket and task statuses, interaction types,
+  the "Main Office" location, CSV column headers, the "New Task" template name,
+  the "No Status Specified" import column and the "Ad-hoc Entry" schedule title.
+
+### Languages after review
+
+The operator’s 2026-12-22 plan approval extended the English-only brief to
+the same nine namespaces in every translation. The subsequent correction
+reserved German for manual review. The eight other translations received
+case changes.
+
+The original `--locales` count compared each translation to the English at
+`fa064f5b9c` across the whole tree. It included proper names, quoted references
+and German nouns. The next two columns use the reviewed rules on the nine
+namespaces above. The last column counts candidates across all other namespaces.
+These still need review for names, saved values and local grammar.
+
+| Language | Original matches | Before | After | Left for part 2 and why |
+|---|---:|---:|---:|---|
+| English | — | 1,690 | 0 | 5,255 outside scope |
+| Afrikaans | 453 | 3 | 0 | 325 outside scope. Preserve the capital after an initial ’n. |
+| Dutch | 711 | 51 | 0 | 589 outside scope. Check geographical adjectives. |
+| French | 744 | 59 | 0 | 591 outside scope. Preserve spaced guillemets and place names. |
+| Italian | 774 | 46 | 0 | 676 outside scope. Check abbreviations and keys. |
+| Polish | 730 | 48 | 0 | 699 outside scope. Preserve polite forms of address, including “Twoim” and “Twoich”. |
+| Portuguese | 1,186 | 209 | 0 | 975 outside scope. Check plan names and product references. |
+| Spanish | 753 | 56 | 0 | 627 outside scope. Check named actions and keys. |
+| Swedish | 605 | 6 | 0 | 476 outside scope. Keep label starts inside ”quotes”. |
+| German | 3,655 | 11 for review | 11 for review | Manual review only. The English heuristic counts nouns. |
+
+The 478 translated edits and 1,693 English edits change case only. Two English
+values from the first pass were restored for the import column and the matching
+contact role examples. The reviewed counts exclude exceptions, including the
+following texts left for a person.
+
+- French `features/tickets:dashboard.allMatchingSelected_one` contains “votre Les
+  filtres”. This needs a wording decision. In `msp/clients:quickAddClient.websiteUrl`,
+  “Web” may be a proper name.
+- Polish `msp/clients:clientServiceOverlapMatrix.legendTitle` has “Matrixa”, which
+  may be a name. `clientContractLineGuide.troubleshooting.issueReportingItem1`
+  mentions the identifier `Contract_line_id`. Confirm the identifier before editing.
+- Portuguese `common:pages.errors.teamsTabUnavailable` uses “Equipes” where other
+  messages name Teams. In `msp/clients:clientContractLineGuide.scenarios`,
+  `scenario1Title` and `scenario3Title` may use “Bucket” as a plan name.
+- Italian `common:clients.validation.companySize.invalid` and
+  `clients.validation.annualRevenue.invalid` use “Mln” in quoted input examples.
+  Confirm the accepted abbreviation before changing those examples.
+
+#### German labels for human review
+
+German files are unchanged. Compare the terms in `tools/i18n/de/glossary.json`
+in context. “zum Bearbeiten” and “Ohne Speichern verlassen” use nominalised
+verbs and need no change.
+
+| Keys | Text to review | Reason |
+|---|---|---|
+| `features/tickets:itil.impactOptions.two`, `urgencyOptions.two`, `impactLevels.2`, `urgencyLevels.2` under `itil` | Mittel-Hoch | The second adjective is lower case in the matrix axes. |
+| The same four paths with `four` or `4` | Mittel-Niedrig | Same distinction between a label and an adjective. |
+| `features/tickets:responseState.awaitingInternal` | Warten auf Intern | Check whether “Intern” names a status. |
+| `msp/clients:clientsPage.selectedSingle` and `selectedPlural` | {{count}} Ausgewählt | The participle follows a count. |
+
+#### Part 2 workflow
+
+1. Record `--locales af,de,es,fr,it,nl,pl,pt,sv` before changing English. Run
+   `node tools/i18n/sentence-case.cjs --report <language> <namespace>` for English
+   and each non-German translation. Use whole namespaces.
+2. Review phrases, calendar terms, keyboard keys, proper names and references
+   in each language. Pin shared and local exceptions in `sentence-case-names.json`.
+   Keep saved names, CSV samples, customer documents and uncertain labels intact.
+   List uncertain keys and reasons. Review German separately with its glossary.
+3. Run `--write <language> <namespace>` for each reviewed language. Check defaults
+   and menu comparisons for English, update translated assertions, and compare
+   keys, placeholders and case-folded text. Generate pseudo-locales from English.
+4. Run `node scripts/validate-translations.cjs`, `node tools/i18n/audit-all.cjs`,
+   `node scripts/find-missing-i18n-keys.cjs` and the i18n self-tests. Review the
+   changes from `--write-baseline`, run `--check`, and record counts by language.
+
+## After card 9
+
+Billing screens now use “Create contract”, “Billing frequency” and “Line items”.
+A reference to a control keeps its first capital, as in “Contract lines tab” or
+“Save as template”. Merchant Console keeps both capitals.
+
+### Values changed by namespace
+
+The table counts case edits after reviewing names and references. All ten
+namespaces have zero title-case findings in all nine languages. The last column
+shows the remaining defaults after card 12 aligned all ten namespaces.
+
+| Namespace | en | af | es | fr | it | nl | pl | pt | sv | Defaults after card 12 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `msp/contracts` | 460 | 1 | 4 | 4 | 12 | 10 | 8 | 41 | 0 | 0 |
+| `msp/invoicing` | 307 | 4 | 14 | 7 | 7 | 7 | 11 | 20 | 4 | 0 |
+| `msp/billing-settings` | 221 | 4 | 9 | 11 | 7 | 4 | 7 | 25 | 3 | 0 |
+| `msp/contract-lines` | 190 | 0 | 3 | 4 | 4 | 7 | 2 | 26 | 0 | 0 |
+| `msp/quotes` | 126 | 0 | 3 | 3 | 3 | 3 | 5 | 12 | 0 | 0 |
+| `msp/billing` | 120 | 2 | 8 | 3 | 4 | 4 | 4 | 21 | 4 | 0 |
+| `msp/service-catalog` | 94 | 0 | 1 | 0 | 3 | 4 | 1 | 13 | 0 | 0 |
+| `features/billing` | 77 | 0 | 1 | 1 | 1 | 1 | 1 | 5 | 0 | 0 |
+| `features/inventory` | 38 | 0 | 1 | 0 | 0 | 0 | 0 | 31 | 0 | 0 |
+| `msp/credits` | 40 | 0 | 0 | 0 | 0 | 0 | 0 | 3 | 0 | 0 |
+| Total | 1,673 | 11 | 44 | 33 | 41 | 40 | 39 | 197 | 11 | 0 |
+
+### Whole-tree totals
+
+The first column of counts records `--locales` at `2a67a91b6f`, before the
+English pass. It counts matches to English title case. The baseline columns
+count each language independently. Review excluded 80 English and 410
+translated candidates from rewriting, including keyboard keys, examples,
+named controls and saved text.
+
+| Language | English matches before | Baseline before | Baseline after |
+|---|---:|---:|---:|
+| English | — | 5,255 | 3,502 |
+| Afrikaans | 437 | 325 | 293 |
+| Spanish | 681 | 627 | 527 |
+| French | 609 | 591 | 499 |
+| Italian | 712 | 676 | 586 |
+| Dutch | 642 | 589 | 496 |
+| Polish | 662 | 699 | 604 |
+| Portuguese | 966 | 975 | 714 |
+| Swedish | 527 | 476 | 413 |
+| German | 2,829 | Manual review | Unchanged |
+
+The new printed column header, saved copy suffix and default quote template
+name keep their original case. The ghost usage and margin CSV section titles
+follow their screens. Their column headers are unchanged. The stock units CSV
+keeps its original English and Portuguese column headers even where the table
+now uses sentence case. “Standard Quote Grouped” keeps the template name
+stored in the layout metadata.
+
+### German labels for human review
+
+German files are unchanged. These are candidates after checking the German
+glossary and excluding nouns, nominalised verbs and formal pronouns.
+
+| Keys | Text to review | Reason |
+|---|---|---|
+| `msp/contracts:quickStart.steps.reviewCreate.title`, `msp/contracts:wizard.steps.reviewCreate` | Überprüfen & Erstellen | Check the second verb after the conjunction. |
+| `msp/contracts:templateWizard.steps.reviewPublish` | Überprüfen & Veröffentlichen | Same coordinated verbs. |
+| `msp/invoicing:purchaseOrder.labels.remaining` | PO Verbleibend | The participle follows the abbreviation. |
+| `msp/billing-settings:clientTaxSettings.advanced.taxSourceOverride.effective.pendingExternal` | Ausstehend Extern | Check whether the second adjective names a separate status. |
+| `msp/service-catalog:taxRateDetail.fields.isActive` | Ist Aktiv | The adjective follows the verb. |
+| `msp/billing:payments.status.offline` | Getrennt (Offline) | Check whether the parenthesis names a status. |
+
+### Wording for human review
+
+- Portuguese uses “Husa.” in `msp/contracts:contractOverview.stats.estimatedMonthlyValue`.
+- French uses “Algue PSA” in `msp/billing-settings:tax.source.options.internal.label`
+  and `msp/invoicing:externalTax.reconciliationView.summary.internal`.
+- Polish uses “Algi” and Swedish uses “Algas” in
+  `msp/billing-settings:clientTaxSettings.advanced.taxSourceOverride.tooltip`.
+  Confirm the intended product spelling with a native speaker.
+
+### Namespaces left for part 2
+
+| Namespace | Title case |
+|---|---|
+| `msp/integrations` | 654 |
+| `msp/settings` | 567 |
+| `msp/assets` | 254 |
+| `msp/workflows` | 239 |
+| `msp/email-providers` | 211 |
+| `client-portal` | 193 |
+| `msp/onboarding` | 183 |
+| `metadata` | 133 |
+| `msp/schedule` | 125 |
+| `msp/admin` | 89 |
+| `msp/profile` | 89 |
+| `msp/service-requests` | 83 |
+| `msp/account` | 81 |
+| `msp/reports` | 63 |
+| `features/documents` | 61 |
+| `msp/extensions` | 57 |
+| `msp/surveys` | 55 |
+| `msp/licensing` | 54 |
+| `msp/calendar` | 50 |
+| `msp/user-activities` | 48 |
+| `msp/knowledge-base` | 41 |
+| `documents` | 34 |
+| `msp/auth` | 34 |
+| `features/appointments` | 31 |
+| `msp/dispatch` | 21 |
+| `msp/jobs` | 19 |
+| `msp/chat` | 9 |
+| `msp/opportunities` | 8 |
+| `client-portal/service-requests` | 7 |
+| `msp/credentials` | 5 |
+| `msp/hour-blocks` | 2 |
+| `msp/keyboard-shortcuts` | 2 |
+
+Browser tab titles come from `metadata`, so a converted screen still has a
+title-case tab name until part 2.
+
+## After card 11
+
+Settings now shows “Default time zone” and onboarding shows “Add new board”
+and “Import standard categories”. Accounting mappings use “Add client mapping”
+and “QuickBooks customer”. Setup instructions keep the labels users look for
+in other products, including “Sales Tax Liability” and “APIs & Services”.
+
+### Values changed by namespace
+
+All twelve namespaces have zero title-case findings in all nine languages.
+The counts below compare the locale values with `5c29c6abdf`. The final
+column reflects card 12, which aligned all 85 defaults in these namespaces.
+
+| Namespace | en | af | es | fr | it | nl | pl | pt | sv | Defaults after card 12 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `msp/integrations` | 376 | 6 | 33 | 41 | 36 | 39 | 44 | 44 | 0 | 0 |
+| `msp/settings` | 508 | 5 | 26 | 26 | 38 | 23 | 27 | 60 | 9 | 0 |
+| `msp/email-providers` | 170 | 0 | 8 | 2 | 3 | 5 | 0 | 4 | 0 | 0 |
+| `msp/onboarding` | 148 | 0 | 5 | 4 | 5 | 5 | 4 | 24 | 0 | 0 |
+| `msp/admin` | 63 | 1 | 1 | 2 | 3 | 1 | 4 | 4 | 0 | 0 |
+| `msp/profile` | 83 | 0 | 0 | 0 | 1 | 0 | 0 | 6 | 0 | 0 |
+| `msp/account` | 61 | 1 | 6 | 2 | 54 | 2 | 55 | 11 | 0 | 0 |
+| `msp/extensions` | 56 | 1 | 0 | 0 | 1 | 1 | 1 | 2 | 1 | 0 |
+| `msp/licensing` | 48 | 1 | 2 | 2 | 2 | 2 | 1 | 5 | 1 | 0 |
+| `msp/auth` | 34 | 0 | 0 | 0 | 3 | 0 | 0 | 2 | 0 | 0 |
+| `msp/jobs` | 17 | 0 | 1 | 0 | 0 | 0 | 0 | 3 | 0 | 0 |
+| `msp/credentials` | 4 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| Total | 1,568 | 15 | 82 | 79 | 146 | 78 | 136 | 165 | 11 | 0 |
+
+### Whole-tree totals
+
+“English matches before” counts shared findings from `--locales` before this
+pass. Each baseline counts that language independently. Shared names and
+units such as Outlook Calendar and French Mo also lowered counts outside
+these twelve namespaces. No other locale files changed.
+
+Of 2,043 English candidates, 476 kept their capitals. “Maintenance windows”
+needed a separate edit because Windows is also a product. Microsoft Teams,
+Level, Resend, Stripe Payments and AI Assistant keep their names. References
+to our own controls use the first capital, as in “Click Sync companies”.
+The marketplace and seat labels use ordinary sentence case.
+
+| Language | English matches before | Baseline before | Baseline after |
+|---|---:|---:|---:|
+| English | — | 3,502 | 1,449 |
+| Afrikaans | 404 | 293 | 34 |
+| Spanish | 587 | 527 | 100 |
+| French | 537 | 499 | 98 |
+| Italian | 633 | 586 | 99 |
+| Dutch | 552 | 496 | 98 |
+| Polish | 585 | 604 | 73 |
+| Portuguese | 716 | 714 | 211 |
+| Swedish | 469 | 413 | 63 |
+| German | 2,053 | Manual review | Unchanged |
+
+### German labels for human review
+
+German files are unchanged. After checking the German glossary, these
+adjectives and participles merit review. Nouns and nominalised verbs keep
+their capitals.
+
+| Keys | Text to review | Reason |
+|---|---|---|
+| `msp/integrations` under `integrations.entra.settings.actions`, `reviewRemap` and `hideReviewRemap` | Prüfen / Neu zuordnen | Check whether “Neu” starts a separate command after the slash. |
+| `msp/integrations` under `integrations.rmm`, NinjaOne sync toasts and the Tactical, Datto and Tanium success messages | Erstellt, Aktualisiert, Gelöscht, Installiert/Aktualisiert, Fehlgeschlagen | Check the participles after commas and the slash in the sync counts. |
+| `msp/settings` under `ticketing.boards.itilInfo.priorityMatrix.urgencyHeaderLine1` and `msp/onboarding` under `ticketingConfigStep.itil.matrix.urgency` | Mittel-Hoch, Mittel-Niedrig | Check the second adjective in each urgency heading. |
+| `msp/settings` under `ticketing.boards.itilInfo.priorityMatrix.impact` | Mittel-Hohe Auswirkung (2), Mittel-Niedrige Auswirkung (4) | Check the adjective following the hyphen. |
+
+### Wording for human review
+
+- Portuguese uses “Microsoft Entrada” for Microsoft Entra, “Nível” for Level,
+  “Tânio” for Tanium and “Equipes” for Teams in `msp/integrations`. It also
+  uses “Reenviar” for Resend in `msp/email-providers` and “X-Chave de
+  Idempotência” in the header example in `msp/profile`.
+- `integrations.providersWorkbench.title` in Spanish, French, Italian, Dutch,
+  Polish and Portuguese still reads “Provider credentials”. English now
+  refers to Google or Microsoft setup. The wording is unchanged in each pack.
+- The examples “Finance Reviewer West”, “Acme Support” and “Client Onboarding
+  Call” were treated as names. The standard onboarding categories, priority
+  names, migration file names and CSV headers retain their spelling.
+
+### Namespaces left for the final sentence-case card
+
+| Namespace | English title case |
+|---|---:|
+| `msp/assets` | 253 |
+| `msp/workflows` | 239 |
+| `client-portal` | 192 |
+| `metadata` | 133 |
+| `msp/schedule` | 125 |
+| `msp/service-requests` | 81 |
+| `msp/reports` | 63 |
+| `features/documents` | 61 |
+| `msp/surveys` | 55 |
+| `msp/user-activities` | 48 |
+| `msp/calendar` | 44 |
+| `msp/knowledge-base` | 41 |
+| `documents` | 34 |
+| `features/appointments` | 31 |
+| `msp/dispatch` | 21 |
+| `msp/chat` | 9 |
+| `msp/opportunities` | 8 |
+| `client-portal/service-requests` | 7 |
+| `msp/hour-blocks` | 2 |
+| `msp/keyboard-shortcuts` | 2 |
+
+Browser tab titles from `metadata` stay in title case until the next card.
+The purchase layouts already use `msp/licensing` for their titles, so they
+follow the licensing labels.
+
+## After card 12
+
+The starting count was 376 defaults across 154 files. Of those, 364 had
+different wording and 12 differed only in case. Another 27 calls left
+the namespace unstated. Of these 403 findings, 340 were aligned automatically
+and 52 by hand. The custom table page size also now uses the same label as
+the four preset sizes. English title-case counts stayed at 1,449 in 20 namespaces.
+
+Seven defaults await a wording decision, two in `msp/assets`, three in
+`msp/contacts` and two in `msp/workflows`. All other ceilings are zero.
+Four smart search calls still choose between ticket and project labels at
+runtime. See [Label may be the wrong one](./2026-12-23-sentence-case-fallbacks.md) for each original text.
+
+The hour block rate now gets the currency, the tax backfill gets its eligible
+count and quote lines get their phase. Draft quotes use `quoteId` in all
+languages. Tax rate creation, contacts CSV reading and task dismissal pass
+the error message. Invoice preview supplies the missing template explanation.
+Client tax settings also display the translated effective source.

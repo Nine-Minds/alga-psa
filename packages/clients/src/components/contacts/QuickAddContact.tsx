@@ -457,7 +457,7 @@ const QuickAddContactContent: React.FC<QuickAddContactProps> = ({
         }
 
         if (isGenericInUse || inScopeDuplicateWithoutContact) {
-          errorTitle = t('quickAddContact.errors.emailExistsTitle', { defaultValue: 'Email Already Exists' });
+          errorTitle = t('quickAddContact.errors.emailExistsTitle', { defaultValue: 'Email already exists' });
           errorDescription = genericEmailInUse;
           toast({ title: errorTitle, description: errorDescription, variant: 'destructive' });
           setError(errorDescription);
@@ -467,24 +467,24 @@ const QuickAddContactContent: React.FC<QuickAddContactProps> = ({
 
         switch (code) {
           case 'VALIDATION_ERROR':
-            errorTitle = t('quickAddContact.errors.validationTitle', { defaultValue: 'Validation Error' });
+            errorTitle = t('quickAddContact.errors.validationTitle', { defaultValue: 'Validation error' });
             errorDescription = detail;
             break;
           case 'EMAIL_EXISTS':
-            errorTitle = t('quickAddContact.errors.emailExistsTitle', { defaultValue: 'Email Already Exists' });
+            errorTitle = t('quickAddContact.errors.emailExistsTitle', { defaultValue: 'Email already exists' });
             errorDescription = detail;
             break;
           case 'FOREIGN_KEY_ERROR':
-            errorTitle = t('quickAddContact.errors.invalidReferenceTitle', { defaultValue: 'Invalid Reference' });
+            errorTitle = t('quickAddContact.errors.invalidReferenceTitle', { defaultValue: 'Invalid reference' });
             errorDescription = detail;
             break;
           case 'SYSTEM_ERROR':
-            errorTitle = t('quickAddContact.errors.systemTitle', { defaultValue: 'System Error' });
+            errorTitle = t('quickAddContact.errors.systemTitle', { defaultValue: 'System error' });
             break;
           default:
             // An authorization refusal says why; the generic "unexpected error, try again" would invite a retry.
             if (isContactActionPermissionDenied(submitError.message)) {
-              errorTitle = t('contactPortalTab.toast.permissionDeniedTitle', { defaultValue: 'Permission Denied' });
+              errorTitle = t('contactPortalTab.toast.permissionDeniedTitle', { defaultValue: 'Permission denied' });
               errorDescription = submitError.message.trim();
             }
             break;
@@ -546,24 +546,24 @@ const QuickAddContactContent: React.FC<QuickAddContactProps> = ({
         const { code, detail } = parseContactActionError(submitError.message);
         switch (code) {
           case 'VALIDATION_ERROR':
-            errorTitle = t('quickAddContact.errors.validationTitle', { defaultValue: 'Validation Error' });
+            errorTitle = t('quickAddContact.errors.validationTitle', { defaultValue: 'Validation error' });
             errorDescription = detail;
             break;
           case 'EMAIL_EXISTS':
-            errorTitle = t('quickAddContact.errors.emailExistsTitle', { defaultValue: 'Email Already Exists' });
+            errorTitle = t('quickAddContact.errors.emailExistsTitle', { defaultValue: 'Email already exists' });
             errorDescription = detail;
             break;
           case 'FOREIGN_KEY_ERROR':
-            errorTitle = t('quickAddContact.errors.invalidReferenceTitle', { defaultValue: 'Invalid Reference' });
+            errorTitle = t('quickAddContact.errors.invalidReferenceTitle', { defaultValue: 'Invalid reference' });
             errorDescription = detail;
             break;
           case 'SYSTEM_ERROR':
-            errorTitle = t('quickAddContact.errors.systemTitle', { defaultValue: 'System Error' });
+            errorTitle = t('quickAddContact.errors.systemTitle', { defaultValue: 'System error' });
             break;
           default:
             // An authorization refusal says why; the generic "unexpected error, try again" would invite a retry.
             if (isContactActionPermissionDenied(submitError.message)) {
-              errorTitle = t('contactPortalTab.toast.permissionDeniedTitle', { defaultValue: 'Permission Denied' });
+              errorTitle = t('contactPortalTab.toast.permissionDeniedTitle', { defaultValue: 'Permission denied' });
               errorDescription = submitError.message.trim();
             }
             break;
@@ -614,7 +614,7 @@ const QuickAddContactContent: React.FC<QuickAddContactProps> = ({
         disabled={false}
         className={!fullName.trim() || !emailState.email.trim() || Object.values(fieldErrors).some(error => error) ? 'opacity-50' : ''}
       >
-        {t('quickAddContact.actions.submit', { defaultValue: 'Add Contact' })}
+        {t('quickAddContact.actions.submit', { defaultValue: 'Add contact' })}
       </Button>
     </div>
   );
@@ -625,7 +625,7 @@ const QuickAddContactContent: React.FC<QuickAddContactProps> = ({
       id="quick-add-contact-dialog"
       isOpen={isOpen}
       onClose={onClose}
-      title={t('quickAddContact.dialog.title', { defaultValue: 'Add New Contact' })}
+      title={t('quickAddContact.dialog.title', { defaultValue: 'Add new contact' })}
       footer={footer}
     >
       <DialogContent>
@@ -707,7 +707,7 @@ const QuickAddContactContent: React.FC<QuickAddContactProps> = ({
           <div className="space-y-4">
             <div>
               <Label htmlFor="fullName">
-                {t('quickAddContact.fields.fullName', { defaultValue: 'Full Name *' })}
+                {t('quickAddContact.fields.fullName', { defaultValue: 'Full name *' })}
               </Label>
               <Input
                 id="quick-add-contact-name"
@@ -789,7 +789,7 @@ const QuickAddContactContent: React.FC<QuickAddContactProps> = ({
               ) : (
                 <>
                   <Label>
-                    {t('quickAddContact.fields.clientOptional', { defaultValue: 'Client (Optional)' })}
+                    {t('quickAddContact.fields.clientOptional', { defaultValue: 'Client (optional)' })}
                   </Label>
                   <ClientPicker
                     id="quick-add-contact-client"

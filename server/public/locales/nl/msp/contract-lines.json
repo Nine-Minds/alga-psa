@@ -39,7 +39,7 @@
         "billingTimingPlaceholder": "Selecteer het factureringstijdstip",
         "cadenceOwner": {
           "description": "Kies welk schema de serviceperioden van deze terugkerende lijn definieert.",
-          "label": "Cadans Eigenaar",
+          "label": "Cadans eigenaar",
           "options": {
             "client": {
               "description": "Gebruik de factureringskalender van de klant, zodat deze terugkerende regel op één lijn blijft met de normale factuurfrequentie van de klant.",
@@ -200,7 +200,7 @@
         "minimumUsageNonNegative": "Minimumverbruik kan niet negatief zijn.",
         "onlyLastTierUnlimited": "Alleen het laatste niveau kan een onbeperkte bovengrens hebben.",
         "tierGap": "Er is een opening gedetecteerd tussen niveau {{tier1}} en niveau {{tier2}}.",
-        "tierOverlap": "Niveau {{tier1}} overlapt met Niveau {{tier2}}.",
+        "tierOverlap": "Niveau {{tier1}} overlapt met niveau {{tier2}}.",
         "tierRatesNonNegative": "Tierrentes kunnen niet negatief zijn.",
         "tiersRequiredWhenTieredOn": "Er is ten minste één niveau vereist wanneer gelaagde prijzen zijn ingeschakeld.",
         "tierUpperBound": "Niveau {{tier}}: Bovengrens moet >= ondergrens zijn.",
@@ -272,7 +272,7 @@
       "heading": "Diensten met een vast tarief",
       "itemLabel": "Artikel {{index}}",
       "selectItemPlaceholder": "Selecteer een artikel",
-      "servicesAndProducts": "Diensten & Producten",
+      "servicesAndProducts": "Diensten & producten",
       "recurringQuantity": "Terugkerende hoeveelheid",
       "unitRateOptional": "Optioneel. Laat het eenheidstarief leeg om de catalogusprijs van de dienst in de valuta van de klant te gebruiken wanneer een regel uit deze preset wordt gemaakt.",
       "alertUnits": "Om een dienst in plaats daarvan per gebruiker of eenheid te factureren, kiest u hiervoor prijsstelling op basis van terugkerende hoeveelheid: er wordt elke periode hoeveelheid × eenheidstarief gefactureerd en het maakt geen deel uit van het basistarief."
@@ -281,7 +281,7 @@
       "addHourlyService": "Uurservice toevoegen",
       "alertBody": "Deze diensten worden gefactureerd op basis van de daadwerkelijk bijgehouden tijd. Om het factuurbedrag te berekenen, wordt elke keerinvoer vermenigvuldigd met het uurtarief.",
       "alertTitle": "Wat zijn uurdiensten?",
-      "description": "Configureer services die worden gefactureerd op basis van de bijgehouden tijd. Perfect voor T&M-werk (Time & Materials).",
+      "description": "Configureer services die worden gefactureerd op basis van de bijgehouden tijd. Perfect voor T&M-werk (time & materials).",
       "emptyState": "Er zijn nog geen uurdiensten toegevoegd. Klik hierboven op 'Uurservice toevoegen' om aan de slag te gaan.",
       "enterHourlyRate": "Uurtarief invoeren",
       "heading": "Diensten per uur",
@@ -418,10 +418,10 @@
         "addTier": "Niveau toevoegen"
       },
       "aria": {
-        "fromAmount": "Niveau {{tier}} Vanaf bedrag",
+        "fromAmount": "Niveau {{tier}} vanaf bedrag",
         "rate": "Niveau {{tier}}-tarief",
         "removeTier": "Niveau {{tier}} verwijderen",
-        "toAmount": "Niveau {{tier}} Naar bedrag"
+        "toAmount": "Niveau {{tier}} naar bedrag"
       },
       "cardTitle": "Prijsniveaus",
       "columns": {
@@ -664,7 +664,7 @@
         "minimumUsageNonNegative": "Minimumverbruik kan niet negatief zijn.",
         "onlyLastTierUnlimited": "Alleen het laatste niveau kan een onbeperkte bovengrens hebben.",
         "tierGap": "Er is een opening gedetecteerd tussen niveau {{tier1}} en niveau {{tier2}}.",
-        "tierOverlap": "Niveau {{tier1}} overlapt met Niveau {{tier2}}.",
+        "tierOverlap": "Niveau {{tier1}} overlapt met niveau {{tier2}}.",
         "tierRatesNonNegative": "Tierrentes kunnen niet negatief zijn.",
         "tiersRequiredWhenTieredOn": "Er is ten minste één niveau vereist wanneer gelaagde prijzen zijn ingeschakeld.",
         "tierUpperBound": "Niveau {{tier}}: Bovengrens moet >= ondergrens zijn.",

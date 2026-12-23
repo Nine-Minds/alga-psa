@@ -11,6 +11,8 @@ export interface PageHeaderProps {
    * this when the title is not plain text, is a sentence, or when the record opens on its list's URL.
    */
   crumb?: string | null;
+  /** The menu link of the list `crumb` belongs to, when the page's own address is not below it. */
+  crumbUnder?: string;
   /** Status badge or record number beside the title, outside the `<h1>`. */
   badges?: React.ReactNode;
   subtitle?: React.ReactNode;
@@ -32,10 +34,10 @@ export interface PageHeaderProps {
  * A `<div>`, not a `<header>`: globals.css paints every dark-theme `<header>` as
  * the app's top bar.
  */
-export function PageHeader({ back, title, crumb, badges, subtitle, actions, id, titleId, className }: PageHeaderProps) {
+export function PageHeader({ back, title, crumb, crumbUnder, badges, subtitle, actions, id, titleId, className }: PageHeaderProps) {
   return (
     <div id={id} className={cn(className)} data-page-header>
-      <PageHeaderCrumb record={crumb} title={typeof title === 'string' ? title : null} />
+      <PageHeaderCrumb record={crumb} under={crumbUnder} title={typeof title === 'string' ? title : null} />
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
         {/* The basis keeps a long title or subtitle from pushing the actions to the next line. */}
         <div className="flex min-w-0 flex-[1_1_16rem] items-start gap-3">

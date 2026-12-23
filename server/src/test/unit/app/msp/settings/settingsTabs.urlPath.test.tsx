@@ -58,13 +58,13 @@ describe('settings tabs on their own route keep the route path', () => {
     window.history.replaceState({}, '', '/msp/settings/projects');
     render(<ProjectSettings />);
 
-    clickTab('Task Statuses');
+    clickTab('Task statuses');
 
     expect(screen.getByTestId('content-task-statuses')).toBeInTheDocument();
     expect(window.location.pathname).toBe('/msp/settings/projects');
     expect(window.location.search).toBe('?section=task-statuses');
 
-    clickTab('Project Numbering');
+    clickTab('Project numbering');
 
     expect(window.location.pathname).toBe('/msp/settings/projects');
     expect(window.location.search).toBe('');

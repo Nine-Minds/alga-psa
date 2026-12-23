@@ -51,12 +51,12 @@ export default function FolderManager({
     <Dialog isOpen={open} onClose={onClose} footer={footer}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{t('documents.folderManager.title', 'Create New Folder')}</DialogTitle>
+          <DialogTitle>{t('documents.folderManager.title', 'Create new folder')}</DialogTitle>
         </DialogHeader>
 
         <div className="space-y-4">
           <div>
-            <label className="text-sm font-medium">{t('documents.folderManager.nameLabel', 'Folder Name')}</label>
+            <label className="text-sm font-medium">{t('documents.folderManager.nameLabel', 'Folder name')}</label>
             <Input
               id="folder-name-input"
               value={folderName}

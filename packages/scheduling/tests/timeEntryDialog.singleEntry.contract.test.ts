@@ -18,8 +18,9 @@ describe('TimeEntryDialog single-entry contract', () => {
     expect(source).toContain('SingleTimeEntryForm');
     expect(source).not.toContain('TimeEntryList');
     expect(source).not.toContain('handleAddEntry');
-    expect(source).not.toContain('Edit Time Entries for');
-    expect(source).toContain("Time Entry for ${workItem.name}");
+    expect(source).not.toMatch(/Edit time entries for/i);
+    expect(source).toContain("${isEditable ? 'Edit' : 'View'} time entry for ${workItem.name}");
+    expect(source).toContain('Add new time entry for ${workItem.name}');
     expect(source).not.toContain('add-new-entry-btn');
   });
 });

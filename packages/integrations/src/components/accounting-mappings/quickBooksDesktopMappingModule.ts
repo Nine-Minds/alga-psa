@@ -39,10 +39,10 @@ export function createQuickBooksDesktopMappingModule(
   const id = `${ADAPTER_TYPE}-${entity}-mapping`;
   const label = (key: string, fallback: string) => t?.(`integrations.accounting.adjustmentMappings.${key}`, { defaultValue: fallback }) ?? fallback;
   const tab = (key: string, fallback: string) => t?.(`integrations.accounting.modules.tabs.${key}`, { defaultValue: fallback }) ?? fallback;
-  const title = entity === 'tax_code' ? tab('taxCodes', 'Tax Codes')
-    : entity === 'service' ? tab('itemsServices', 'Items / Services')
+  const title = entity === 'tax_code' ? tab('taxCodes', 'Tax codes')
+    : entity === 'service' ? tab('itemsServices', 'Items / services')
     : entity === 'client' ? tab('clients', 'Clients')
-    : entity === 'payment_term' ? tab('paymentTerms', 'Payment Terms')
+    : entity === 'payment_term' ? tab('paymentTerms', 'Payment terms')
     : tab('discounts', 'Discounts');
   const target = entity === 'tax_code' ? label('desktopTaxAccount', 'Desktop sales tax account name')
     : entity === 'client' ? label('desktopCustomer', 'Desktop customer name')

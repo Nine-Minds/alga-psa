@@ -539,7 +539,7 @@ export const PhaseListItem: React.FC<PhaseListItemProps> = ({
                   id={`complete-phase-${phase.phase_id}`}
                   onClick={(e) => { e.stopPropagation(); onMarkComplete?.(phase); }}
                   className="p-1 rounded text-green-600 hover:bg-green-50 dark:hover:bg-green-500/10"
-                  title={t('phases.markComplete', 'Mark phase complete')}
+                  title={t('phases.markComplete', 'Mark complete')}
                 >
                   <CheckCircle2 className="w-3 h-3" />
                 </button>

@@ -16,7 +16,7 @@
     },
     "validation": {
       "requiredFieldsTitle": "Por favor preencha os campos obrigatórios:",
-      "region": "Região Fiscal",
+      "region": "Região fiscal",
       "percentage": "Porcentagem de imposto",
       "startDate": "Data de início"
     },
@@ -45,7 +45,7 @@
       "editTitle": "Editar taxa de imposto",
       "description": "Insira os detalhes da taxa de imposto.",
       "fields": {
-        "region": "Região Fiscal *",
+        "region": "Região fiscal *",
         "percentage": "Porcentagem de imposto *",
         "description": "Descrição",
         "startDate": "Data de início *",
@@ -117,7 +117,7 @@
       "composite": "Composto"
     },
     "precedence": {
-      "title": "Precedência de Cálculo de Imposto",
+      "title": "Precedência de cálculo de imposto",
       "clientExempt": "O sinalizador de isenção de impostos do cliente é verificado primeiro (se isento, nenhum imposto será aplicado)",
       "serviceSpecific": "A taxa de imposto específica do serviço será usada se atribuída",
       "clientDefault": "A taxa de imposto padrão do cliente é usada como alternativa",
@@ -156,7 +156,7 @@
         "placeholder": "Taxa padrão"
       },
       "unitOfMeasure": {
-        "placeholder": "Unidade de Medida"
+        "placeholder": "Unidade de medida"
       },
       "description": {
         "label": "Descrição",
@@ -170,7 +170,7 @@
     },
     "options": {
       "billingMethod": {
-        "fixed": "Preço Fixo",
+        "fixed": "Preço fixo",
         "hourly": "De hora em hora",
         "usage": "Baseado no uso"
       }
@@ -221,7 +221,7 @@
     "placeholder": "Selecione o tipo de configuração",
     "options": {
       "Fixed": {
-        "label": "Preço Fixo",
+        "label": "Preço fixo",
         "description": "Um serviço de preço fixo com faturamento consistente, independentemente do uso. Ideal para serviços previsíveis."
       },
       "Hourly": {
@@ -250,7 +250,7 @@
     "effectiveModeLabel": "Modo eficaz",
     "defaultSourceLabel": "Fonte padrão",
     "modes": {
-      "Fixed": "Preço Fixo",
+      "Fixed": "Preço fixo",
       "Hourly": "Taxa horária",
       "Usage": "Baseado no uso",
       "Bucket": "Horas de intervalo"
@@ -291,7 +291,7 @@
     "fields": {
       "adjustForPartialPeriods": "Ajuste para períodos parciais",
       "billingCycleAlignment": {
-        "label": "Alinhamento do Ciclo de Faturamento",
+        "label": "Alinhamento do ciclo de faturamento",
         "placeholder": "Selecione o alinhamento",
         "help": "Controla como a cobertura de período parcial é calculada quando a taxa recorrente precisa ser reduzida para menos do que um período de serviço completo."
       },
@@ -304,7 +304,7 @@
     "options": {
       "start": "Início do ciclo de faturamento",
       "end": "Fim do ciclo de faturamento",
-      "prorated": "Cobertura Proporcional"
+      "prorated": "Cobertura proporcional"
     },
     "pricingBasis": {
       "label": "Como este serviço é precificado?",
@@ -371,7 +371,7 @@
     },
     "fields": {
       "unitOfMeasure": {
-        "label": "Unidade de Medida",
+        "label": "Unidade de medida",
         "placeholder": "Insira a unidade de medida",
         "help": "A unidade usada para medir o uso (por exemplo, GB, usuário, dispositivo)",
         "errorRequired": "A unidade de medida é obrigatória"
@@ -475,11 +475,11 @@
         "label": "Taxa de imposto",
         "placeholderLoading": "Carregando taxas...",
         "placeholder": "Selecione a taxa de imposto",
-        "help": "Selecione 'Não Tributável' se este serviço não deve ser tributado."
+        "help": "Selecione 'Não tributável' se este serviço não deve ser tributado."
       }
     },
     "options": {
-      "nonTaxable": "Não Tributável"
+      "nonTaxable": "Não tributável"
     },
     "optionLabel": "{{taxType}} ({{countryCode}}) - {{percentage}}%",
     "errors": {
@@ -499,7 +499,7 @@
     "title": "Configuração do serviço: {{serviceName}}",
     "description": "Configurar detalhes do serviço, preços e configurações de impostos",
     "sections": {
-      "unitOfMeasure": "Unidade de Medida",
+      "unitOfMeasure": "Unidade de medida",
       "baseRate": "Taxa básica"
     },
     "baseRate": {

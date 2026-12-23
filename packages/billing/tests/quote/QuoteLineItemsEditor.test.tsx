@@ -120,6 +120,19 @@ describe('QuoteLineItemsEditor phase/section field', () => {
     cleanup();
   });
 
+  it('uses the ungrouped heading only for blank phases and preserves named phases', () => {
+    const { getByText } = render(
+      <QuoteLineItemsEditor
+        items={[draftItem('item-1', 'Setup', '  '), draftItem('item-2', 'Support', 'North Office')]}
+        currencyCode="USD"
+        onChange={vi.fn()}
+      />,
+    );
+
+    expect(getByText('Ungrouped items')).toBeTruthy();
+    expect(getByText('North Office')).toBeTruthy();
+  });
+
   it('keeps focus and typed spaces while editing, without committing per keystroke', () => {
     const onChange = vi.fn();
     render(<Harness onChange={onChange} />);

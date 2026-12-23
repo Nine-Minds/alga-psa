@@ -2406,9 +2406,6 @@
     "lastRefreshed": "{{time}} atualizado pela última vez",
     "navigation": {
       "backToRuns": "← Voltar para execuções de fluxo de trabalho",
-      "breadcrumbLabel": "Local da execução",
-      "workflows": "Fluxos de trabalho",
-      "runs": "Execuções",
       "currentRunOf": "Execução de {{workflow}}",
       "currentRun": "Execução {{id}}"
     },

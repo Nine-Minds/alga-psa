@@ -86,7 +86,7 @@ export default function CoManagedProjectTaskQueue() {
 
   return <div id="co-managed-shared-tasks" className="min-w-0 space-y-6">
     <PageHeader
-      title={t('coManaged.sharedTasks.heading', { defaultValue: 'Shared Tasks' })}
+      title={t('coManaged.sharedTasks.heading', { defaultValue: 'Shared tasks' })}
       subtitle={t('coManaged.sharedTasks.description', { defaultValue: 'Tasks on projects your co-managed customers have shared with you.' })}
     />
     {error && <Alert variant="destructive"><AlertDescription id="co-managed-shared-tasks-error">

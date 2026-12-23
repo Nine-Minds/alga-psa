@@ -169,7 +169,7 @@
       "modules": {
         "tabs": {
           "clients": "Klanten",
-          "itemsServices": "Items / Diensten",
+          "itemsServices": "Items / diensten",
           "taxCodes": "Belastingcodes",
           "paymentTerms": "Betalingsvoorwaarden",
           "discounts": "Kortingen"
@@ -374,7 +374,7 @@
           "errorsTitle": "Fouten ({{count}})",
           "matched": "Gekoppeld",
           "matchedInvoices": "Gekoppelde facturen",
-          "notPendingDescription": "Deze facturen zijn aangemaakt met interne belastingberekening. Om belastingen uit Xero te importeren, moeten facturen bij de export worden ingesteld met de belastingbron \"Pending External\".",
+          "notPendingDescription": "Deze facturen zijn aangemaakt met interne belastingberekening. Om belastingen uit Xero te importeren, moeten facturen bij de export worden ingesteld met de belastingbron \"Pending external\".",
           "notPendingSkip": "{{count}} factu(u)r(en) hebben geen externe belasting in behandeling en worden overgeslagen.",
           "notPendingTitle": "{{count}} factu(u)r(en) gebruiken geen externe belastingberekening.",
           "showingFirst20": "Eerste 20 van {{count}} rijen worden weergegeven",
@@ -858,13 +858,13 @@
         "actions": {
           "cancel": "Annuleren",
           "disconnect": "Verbinding verbreken",
-          "hideReviewRemap": "Controleren / Opnieuw toewijzen verbergen",
+          "hideReviewRemap": "Controleren / opnieuw toewijzen verbergen",
           "reconnect": "{{connectionType}} opnieuw verbinden",
           "reconnecting": "Opnieuw verbinden…",
           "refresh": "Vernieuwen",
           "resetFieldSync": "Resetten",
           "reviewMappings": "Toewijzingen controleren",
-          "reviewRemap": "Controleren / Opnieuw toewijzen",
+          "reviewRemap": "Controleren / opnieuw toewijzen",
           "runDiscovery": "Ontdekking uitvoeren",
           "runDiscoveryAgain": "Ontdekking opnieuw uitvoeren",
           "runDiscoveryRunning": "Ontdekking uitvoeren…",
@@ -1396,8 +1396,8 @@
           "calendarClientId": "OAuth-client-id voor agenda",
           "calendarClientSecret": "OAuth-clientgeheim voor agenda",
           "enterSecret": "Client secret invoeren",
-          "gmailClientId": "Gmail OAuth Client ID",
-          "gmailClientSecret": "Gmail OAuth Client Secret",
+          "gmailClientId": "Gmail OAuth client ID",
+          "gmailClientSecret": "Gmail OAuth client secret",
           "sectionTitle": "OAuth-app",
           "shareApp": "Dezelfde OAuth-app gebruiken voor Gmail en Calendar",
           "shareAppHelp": "Aanbevolen. U kunt nog steeds afzonderlijke Google-accounts per integratie autoriseren.",
@@ -1943,7 +1943,7 @@
           "popupClosed": "Het Microsoft-venster is gesloten voordat de configuratie was voltooid. Probeer het opnieuw of kies een andere configuratieoptie.",
           "tenantRequired": "Voer uw Microsoft-tenant-id of geverifieerd domein in.",
           "manual": "De Microsoft-app kon niet worden geconfigureerd.",
-          "manualRequired": "Voer de weergavenaam, Client ID, het clientgeheim en de Microsoft-tenant-id in.",
+          "manualRequired": "Voer de weergavenaam, client ID, het clientgeheim en de Microsoft-tenant-id in.",
           "pendingProfileMissing": "De Microsoft-app in behandeling is niet gevonden.",
           "approvalLink": "De Microsoft-goedkeuringslink kon niet worden gemaakt.",
           "consentDenied": "Microsoft-aanmelding of beheerderstoestemming is geweigerd. Kies een andere configuratieoptie of probeer het opnieuw.",
@@ -2120,7 +2120,7 @@
           "mspSsoTitle": "MSP SSO-handleiding",
           "notConfigured": "Niet geconfigureerd",
           "redirectUri": "Redirect URI",
-          "requiresBaseUrl": "Vereist basis-URL en Client ID",
+          "requiresBaseUrl": "Vereist basis-URL en client ID",
           "scopes": "Scopes",
           "teamsBotRedirect": "Redirect-URI persoonlijke bot",
           "teamsMessageRedirect": "Redirect-URI message extension",
@@ -2143,7 +2143,7 @@
           "readyNoCapabilities": "Deze app is gereed, maar er zijn nog geen services voor ingeschakeld.",
           "setDefault": "Instellen als standaard",
           "storedSecret": "Opgeslagen secret",
-          "teamsAppIdUri": "Teams Application ID URI",
+          "teamsAppIdUri": "Teams application ID URI",
           "tenantIdLabel": "Microsoft-tenant-id:",
           "updating": "Bijwerken…",
           "enabledCapabilities": "Enabled capabilities",
@@ -2188,8 +2188,8 @@
           "setDefaultFailedTitle": "Kan standaardprofiel niet instellen"
         },
         "validation": {
-          "clientIdRequired": "Microsoft OAuth Client ID is verplicht",
-          "clientSecretRequired": "Microsoft OAuth Client Secret is verplicht",
+          "clientIdRequired": "Microsoft OAuth client ID is verplicht",
+          "clientSecretRequired": "Microsoft OAuth client secret is verplicht",
           "displayNameRequired": "Weergavenaam van Microsoft-profiel is verplicht",
           "tenantIdRequired": "Microsoft-tenant-id is vereist"
         },
@@ -2242,7 +2242,7 @@
           "tokenExchangeFailed": "Intuit heeft de verwachte tokens niet geretourneerd. Probeer opnieuw verbinding te maken.",
           "userMismatch": "Deze QuickBooks-verbindingsaanvraag hoort bij een andere gebruiker. Meld u aan als de gebruiker die deze is gestart en probeer het opnieuw."
         },
-        "clientIdLabel": "QuickBooks Client ID",
+        "clientIdLabel": "QuickBooks client ID",
         "clientIdPlaceholder": "Plak uw Intuit app-client ID",
         "clientSecretLabel": "QuickBooks-clientgeheim",
         "clientSecretPlaceholder": "Plak uw Intuit app-client secret",
@@ -2725,9 +2725,9 @@
           "title": "API-inloggegevens",
           "saved": "Inloggegevens opgeslagen",
           "clientIdLabel": "Client ID",
-          "clientIdPlaceholder": "Voer uw NinjaOne Client ID in",
+          "clientIdPlaceholder": "Voer uw NinjaOne client ID in",
           "clientSecretLabel": "Clientgeheim",
-          "clientSecretPlaceholder": "Voer uw NinjaOne Client Secret in",
+          "clientSecretPlaceholder": "Voer uw NinjaOne client secret in",
           "clientSecretUpdatePlaceholder": "Voer nieuw secret in om bij te werken",
           "secretMaskedLabel": "Geheim",
           "save": "Inloggegevens opslaan"
@@ -2759,8 +2759,8 @@
           "connectFailedWithDetail": "NinjaOne-verbinding mislukt: {{detail}}",
           "disconnectSuccess": "NinjaOne-verbinding succesvol losgekoppeld.",
           "credentialsSaved": "NinjaOne API-inloggegevens succesvol opgeslagen.",
-          "orgSyncSuccess": "Organisatiesynchronisatie voltooid. Verwerkt: {{processed}}, Aangemaakt: {{created}}, Bijgewerkt: {{updated}}",
-          "deviceSyncSuccess": "Apparaatsynchronisatie voltooid. Verwerkt: {{processed}}, Aangemaakt: {{created}}, Bijgewerkt: {{updated}}"
+          "orgSyncSuccess": "Organisatiesynchronisatie voltooid. Verwerkt: {{processed}}, aangemaakt: {{created}}, bijgewerkt: {{updated}}",
+          "deviceSyncSuccess": "Apparaatsynchronisatie voltooid. Verwerkt: {{processed}}, aangemaakt: {{created}}, bijgewerkt: {{updated}}"
         },
         "errors": {
           "loadStatus": "Kan NinjaOne-verbindingsstatus niet laden.",
@@ -2925,13 +2925,13 @@
           "notConfigured": "Status: Niet geconfigureerd"
         },
         "success": {
-          "alertBackfillCompleted": "Backfill van waarschuwingen voltooid. Verwerkt: {{processed}}, Aangemaakt: {{created}}, Bijgewerkt: {{updated}}, Mislukt: {{failed}}",
+          "alertBackfillCompleted": "Backfill van waarschuwingen voltooid. Verwerkt: {{processed}}, aangemaakt: {{created}}, bijgewerkt: {{updated}}, mislukt: {{failed}}",
           "connection": "Verbinding geslaagd.",
-          "deviceSyncCompleted": "Apparaatsynchronisatie voltooid. Verwerkt: {{processed}}, Aangemaakt: {{created}}, Bijgewerkt: {{updated}}, Verwijderd: {{deleted}}, Mislukt: {{failed}}",
+          "deviceSyncCompleted": "Apparaatsynchronisatie voltooid. Verwerkt: {{processed}}, aangemaakt: {{created}}, bijgewerkt: {{updated}}, verwijderd: {{deleted}}, mislukt: {{failed}}",
           "disconnected": "Verbinding verbroken.",
-          "orgSyncCompleted": "Organisatiesynchronisatie voltooid. Verwerkt: {{processed}}, Aangemaakt: {{created}}, Bijgewerkt: {{updated}}, Mislukt: {{failed}}",
+          "orgSyncCompleted": "Organisatiesynchronisatie voltooid. Verwerkt: {{processed}}, aangemaakt: {{created}}, bijgewerkt: {{updated}}, mislukt: {{failed}}",
           "saved": "Tactical RMM-configuratie opgeslagen.",
-          "softwareIngestionCompleted": "Software-opname voltooid. Verwerkt: {{processed}}, Geïnstalleerd/bijgewerkt: {{created}}, Assets bijgewerkt: {{updated}}, Mislukt: {{failed}}"
+          "softwareIngestionCompleted": "Software-opname voltooid. Verwerkt: {{processed}}, geïnstalleerd/bijgewerkt: {{created}}, assets bijgewerkt: {{updated}}, mislukt: {{failed}}"
         },
         "tacticalIdLabel": "Tactical-ID: {{id}}",
         "title": "Tactical RMM",
@@ -3030,13 +3030,13 @@
         "success": {
           "saved": "Datto RMM-configuratie opgeslagen. Voer \"Verbinding testen\" uit om deze te activeren.",
           "unnamedAccount": "uw account",
-          "connection": "Verbinding geslaagd. Account: {{account}}. Sites: {{sites}}, Apparaten: {{devices}}.",
+          "connection": "Verbinding geslaagd. Account: {{account}}. Sites: {{sites}}, apparaten: {{devices}}.",
           "disconnected": "Niet verbonden.",
-          "siteSyncCompleted": "Sitesynchronisatie voltooid. Verwerkt: {{processed}}, Aangemaakt: {{created}}, Bijgewerkt: {{updated}}, Mislukt: {{failed}}",
-          "deviceSyncCompleted": "Apparaatsynchronisatie voltooid. Verwerkt: {{processed}}, Aangemaakt: {{created}}, Bijgewerkt: {{updated}}, Mislukt: {{failed}}",
-          "alertBackfillCompleted": "Backfill van waarschuwingen voltooid. Verwerkt: {{processed}}, Aangemaakt: {{created}}, Bijgewerkt: {{updated}}, Mislukt: {{failed}}",
-          "softwareIngestionCompleted": "Software-opname voltooid. Verwerkt: {{processed}}, Geïnstalleerd/bijgewerkt: {{created}}, Assets bijgewerkt: {{updated}}, Mislukt: {{failed}}",
-          "clientsCreated": "{{created}} klanten aangemaakt en {{linked}} bestaande klanten gekoppeld. Overgeslagen: {{skipped}}, Mislukt: {{failed}}"
+          "siteSyncCompleted": "Sitesynchronisatie voltooid. Verwerkt: {{processed}}, aangemaakt: {{created}}, bijgewerkt: {{updated}}, mislukt: {{failed}}",
+          "deviceSyncCompleted": "Apparaatsynchronisatie voltooid. Verwerkt: {{processed}}, aangemaakt: {{created}}, bijgewerkt: {{updated}}, mislukt: {{failed}}",
+          "alertBackfillCompleted": "Backfill van waarschuwingen voltooid. Verwerkt: {{processed}}, aangemaakt: {{created}}, bijgewerkt: {{updated}}, mislukt: {{failed}}",
+          "softwareIngestionCompleted": "Software-opname voltooid. Verwerkt: {{processed}}, geïnstalleerd/bijgewerkt: {{created}}, assets bijgewerkt: {{updated}}, mislukt: {{failed}}",
+          "clientsCreated": "{{created}} klanten aangemaakt en {{linked}} bestaande klanten gekoppeld. Overgeslagen: {{skipped}}, mislukt: {{failed}}"
         },
         "mappings": {
           "site": "Datto-site",
@@ -3238,8 +3238,8 @@
           "configurationSaved": "Tanium-configuratie opgeslagen.",
           "connectionTestSucceeded": "Tanium-verbindingstest geslaagd.",
           "disconnected": "Tanium-integratie losgekoppeld.",
-          "inventorySyncCompleted": "Inventarissynchronisatie voltooid. Verwerkt: {{processed}}, Aangemaakt: {{created}}, Bijgewerkt: {{updated}}",
-          "scopeDiscoveryCompleted": "Scope-ontdekking voltooid. Verwerkt: {{processed}}, Aangemaakt: {{created}}, Bijgewerkt: {{updated}}"
+          "inventorySyncCompleted": "Inventarissynchronisatie voltooid. Verwerkt: {{processed}}, aangemaakt: {{created}}, bijgewerkt: {{updated}}",
+          "scopeDiscoveryCompleted": "Scope-ontdekking voltooid. Verwerkt: {{processed}}, aangemaakt: {{created}}, bijgewerkt: {{updated}}"
         },
         "sync": {
           "description": "Ontdek scopes vanuit Tanium-computergroepen, wijs ze toe aan klanten en voer vervolgens inventarissynchronisatie uit.",
@@ -3548,7 +3548,7 @@
           "autoClose": "Tickets sluiten wanneer Huntress het incident sluit",
           "ingestEscalations": "Tickets aanmaken op basis van Huntress-escalaties",
           "ingestEscalationsHelp": "Escalaties gebruiken dezelfde instellingen voor bord, categorie, prioriteitstoewijzing en automatisch sluiten als incidenten. Een escalatie die meerdere organisaties betreft, maakt één ticket per organisatie aan.",
-          "closedStatus": "Status Gesloten",
+          "closedStatus": "Status gesloten",
           "selectStatus": "Status selecteren",
           "save": "Routeringsconfiguratie opslaan"
         },
@@ -3927,14 +3927,14 @@
           "rejected": "Afgewezen",
           "revoked": "Ingetrokken",
           "verified": "Geverifieerd",
-          "verifiedLegacy": "Geverifieerd (Legacy)"
+          "verifiedLegacy": "Geverifieerd (legacy)"
         },
         "descriptionCe": "Registreer adviesdomeinen voor de detectie van MSP-aanmeldings-SSO. Eigendomsverificatie wordt niet afgedwongen in Community Edition, en onbeheerde domeinen vallen terug op providers op applicatieniveau van Nine Minds.",
         "descriptionEe": "Beheer de levenscyclus van domeinclaims voor de detectie van MSP-aanmeldings-SSO-providers. Niet-geclaimde of niet-geschikte domeinen vallen terug op providers op applicatieniveau van Nine Minds.",
         "moved": {
           "title": "MSP SSO-aanmeldingsdomeinen",
           "body": "Instellingen voor single sign-on, waaronder claims voor aanmeldingsdomeinen, zijn verplaatst naar Beveiliging → Single sign-on.",
-          "cta": "Open Single Sign-On settings"
+          "cta": "Open Single sign-on settings"
         },
         "dnsHost": "Host:",
         "dnsInstructions": "Voeg het DNS TXT-record toe en klik vervolgens op Verifiëren:",
@@ -4051,7 +4051,7 @@
           },
           "needsAction": "Actie vereist",
           "profileReady": {
-            "completed": "Het geselecteerde profiel heeft Client ID, Tenant ID en opgeslagen secret-materiaal.",
+            "completed": "Het geselecteerde profiel heeft client ID, tenant ID en opgeslagen secret-materiaal.",
             "label": "Profiel gereed voor Teams-installatie",
             "pending": "Er is nog geen geselecteerd Teams-profiel gereed."
           },
@@ -4076,7 +4076,7 @@
           "personalTab": "Persoonlijk tabblad",
           "redirectUris": "Redirect-URI's",
           "requiredScopes": "Vereiste scopes",
-          "teamsAppIdUri": "Teams App ID URI",
+          "teamsAppIdUri": "Teams app ID URI",
           "unavailable": "Niet beschikbaar"
         },
         "installStatus": {
@@ -4557,8 +4557,8 @@
           "dateFormat": "Datumnotatie",
           "dateFormatHelp": "Zorg dat dit overeenkomt met uw Xero-regio-instellingen.",
           "dateFormatOptions": {
-            "dmy": "DD/MM/JJJJ (Dag/Maand/Jaar)",
-            "mdy": "MM/DD/JJJJ (Maand/Dag/Jaar)"
+            "dmy": "DD/MM/JJJJ (dag/maand/jaar)",
+            "mdy": "MM/DD/JJJJ (maand/dag/jaar)"
           },
           "defaultCurrency": "Standaardvaluta",
           "defaultCurrencyHelp": "Laat leeg om de factuurvaluta te gebruiken.",
@@ -4672,9 +4672,9 @@
           "tenantMismatch": "Deze Xero-verbindingsaanvraag hoort bij een andere werkruimte. Meld u aan bij de juiste werkruimte en start opnieuw.",
           "userMismatch": "Deze Xero-verbindingsaanvraag hoort bij een andere gebruiker. Meld u aan als de gebruiker die deze is gestart en probeer het opnieuw."
         },
-        "clientIdLabel": "Xero Client ID",
+        "clientIdLabel": "Xero client ID",
         "clientIdPlaceholder": "Plak uw tenant-eigen Xero Client ID",
-        "clientSecretLabel": "Xero Client Secret",
+        "clientSecretLabel": "Xero client secret",
         "clientSecretPlaceholder": "Plak uw tenant-eigen Xero Client Secret",
         "connectSuccess": "Xero verbonden. {{count}} organisaties gekoppeld; {{organisation}} is de standaardorganisatie voor synchronisatie.",
         "connection": {
@@ -4704,7 +4704,7 @@
           "load": "Xero-instellingen laden mislukt.",
           "saveCredentials": "Xero-inloggegevens opslaan mislukt."
         },
-        "howItWorksDescription": "Sla hier een tenant-eigen Xero Client ID en Client Secret op, voltooi de Xero OAuth-flow, en AlgaPSA gebruikt de geselecteerde Xero-organisatie als standaard voor live exports en synchronisatie.",
+        "howItWorksDescription": "Sla hier een tenant-eigen Xero client ID en client secret op, voltooi de Xero OAuth-flow, en AlgaPSA gebruikt de geselecteerde Xero-organisatie als standaard voor live exports en synchronisatie.",
         "howItWorksTitle": "Hoe live Xero werkt in deze release",
         "loading": "Xero-instellingen worden geladen…",
         "mapping": {
@@ -4830,7 +4830,7 @@
         "label": "Microsoft"
       },
       "selectorLabel": "Provider credential paths",
-      "title": "Provider Credentials"
+      "title": "Provider credentials"
     },
     "telephony": {
       "status": {

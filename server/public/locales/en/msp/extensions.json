@@ -3,15 +3,15 @@
     "heading": "Extensions"
   },
   "enterpriseFeature": {
-    "title": "Pro Feature",
+    "title": "Pro feature",
     "description": "{{feature}} require Pro. Please upgrade to access this feature."
   },
   "settings": {
     "unavailable": {
-      "title": "Extension Settings Not Available",
+      "title": "Extension settings not available",
       "description": "Extension settings management is available in AlgaPSA Pro."
     },
-    "title": "Extension Management",
+    "title": "Extension management",
     "description": "Install, configure, and manage extensions to extend AlgaPSA functionality.",
     "tabs": {
       "manage": "Manage",
@@ -23,7 +23,7 @@
     },
     "links": {
       "needLogs": "Need extension logs?",
-      "debugConsole": "Open Service Proxy Demo Debug Console"
+      "debugConsole": "Open Service proxy demo debug console"
     },
     "loading": {
       "extensions": "Loading extensions...",
@@ -36,20 +36,20 @@
       "management": "Extensions management",
       "installer": "Extension installer"
     },
-    "heading": "Extension Settings",
+    "heading": "Extension settings",
     "notFound": "Extension not found",
     "notFoundDescription": "The extension you're looking for doesn't exist or you don't have access to it.",
-    "nameSuffix": "{{name}} Settings",
-    "resetToDefaults": "Reset to Defaults",
+    "nameSuffix": "{{name}} settings",
+    "resetToDefaults": "Reset to defaults",
     "confirmReset": "Are you sure you want to reset all settings to their default values?",
-    "cardTitle": "Extension Settings",
+    "cardTitle": "Extension settings",
     "cardDescription": "Configure settings for this extension. These settings will be used by the extension to customize its behavior.",
     "noConfigurable": "This extension doesn't have any configurable settings.",
     "customConfig": {
-      "title": "Custom Configuration",
+      "title": "Custom configuration",
       "description": "Add custom configuration values for this extension. These are provided to the extension alongside the settings defined above.",
       "empty": "No custom configuration entries.",
-      "addEntry": "Add Entry",
+      "addEntry": "Add entry",
       "keyPlaceholder": "Key (e.g. MY_API_KEY)",
       "valuePlaceholder": "Value",
       "markSensitive": "Mark as sensitive",
@@ -78,7 +78,7 @@
       "confirmDelete": "Delete this schedule?"
     },
     "secrets": {
-      "title": "Secret Values",
+      "title": "Secret values",
       "descriptionPrefix": "Secrets are encrypted at rest.",
       "descriptionHasStored": "Leave a field blank to keep the existing secret.",
       "descriptionNoStored": "Provide values for required secrets before saving.",
@@ -102,12 +102,12 @@
     "description": "Extensions management is available in Pro.",
     "unavailable": {
       "metadataTitle": "Extensions (EE only)",
-      "title": "Extensions Not Available",
+      "title": "Extensions not available",
       "description": "Available in Pro."
     }
   },
   "detail": {
-    "metadataTitle": "Extensions - Pro Feature",
+    "metadataTitle": "Extensions - Pro feature",
     "extensionId": "Extension ID: {{id}}"
   },
   "runtime": {
@@ -123,34 +123,34 @@
   },
   "detailsPage": {
     "metadata": {
-      "title": "Extension Details",
+      "title": "Extension details",
       "description": "View extension details"
     },
-    "title": "Extension Details",
+    "title": "Extension details",
     "description": "Extension details are available in Pro.",
     "unavailable": {
-      "metadataTitle": "Extension Details (EE only)",
-      "title": "Extension Details Unavailable",
+      "metadataTitle": "Extension details (EE only)",
+      "title": "Extension details unavailable",
       "description": "This page is available in Pro."
     }
   },
   "settingsPage": {
     "metadata": {
-      "title": "Extension Settings",
+      "title": "Extension settings",
       "description": "Configure extension settings"
     },
-    "title": "Extension Settings",
+    "title": "Extension settings",
     "description": "Extension settings are available in Pro.",
     "unavailable": {
-      "metadataTitle": "Extension Settings (EE only)",
-      "title": "Extension Settings Unavailable",
+      "metadataTitle": "Extension settings (EE only)",
+      "title": "Extension settings unavailable",
       "description": "This page is available in Pro."
     }
   },
   "details": {
-    "label": "Extension Details",
-    "fallbackTitle": "Extension Details",
-    "notFoundTitle": "Extension Not Found",
+    "label": "Extension details",
+    "fallbackTitle": "Extension details",
+    "notFoundTitle": "Extension not found",
     "enabled": "Enabled",
     "disabled": "Disabled",
     "settings": "Settings",
@@ -159,8 +159,8 @@
     "remove": "Remove",
     "loading": "Loading extension details...",
     "error": "Error",
-    "sectionInfo": "Extension Information",
-    "runtimeDomain": "Runtime Domain",
+    "sectionInfo": "Extension information",
+    "runtimeDomain": "Runtime domain",
     "open": "Open",
     "copy": "Copy",
     "provision": "Provision",
@@ -170,8 +170,8 @@
     "unknownAuthor": "Unknown",
     "homepage": "Homepage",
     "license": "License",
-    "installedDate": "Installed Date",
-    "lastUpdated": "Last Updated",
+    "installedDate": "Installed date",
+    "lastUpdated": "Last updated",
     "sectionPermissions": "Permissions",
     "noPermissions": "This extension does not require any permissions.",
     "sectionVersions": "Versions",
@@ -187,15 +187,15 @@
     "noComponents": "This extension does not define any components.",
     "colType": "Type",
     "colId": "ID",
-    "colEntryPoint": "Entry Point",
-    "colMountPoint": "Mount Point",
-    "infoTitle": "Extension Information",
+    "colEntryPoint": "Entry point",
+    "colMountPoint": "Mount point",
+    "infoTitle": "Extension information",
     "infoInstalled": "This extension was installed on {{installedDate}} and last updated on {{updatedDate}}.",
     "infoRefreshHint": "Enabling or disabling the extension may require a page refresh for changes to take effect.",
     "settingsCountOne": "This extension has {{count}} configurable setting.",
     "settingsCountOther": "This extension has {{count}} configurable settings.",
-    "manageSettings": "Manage Settings",
-    "removeTitle": "Remove Extension",
+    "manageSettings": "Manage settings",
+    "removeTitle": "Remove extension",
     "removeMessage": "Are you sure you want to remove this extension? This action cannot be undone.",
     "confirmRemove": "Remove",
     "cancel": "Cancel"
@@ -209,14 +209,14 @@
     "enabled": "Enabled",
     "disabled": "Disabled",
     "created": "Created",
-    "lastUpdated": "Last Updated",
+    "lastUpdated": "Last updated",
     "extensionId": "Extension ID",
     "settingsComingSoon": "Extension settings will be available in the next update.",
     "settings": "Settings",
     "disable": "Disable",
     "enable": "Enable",
     "remove": "Remove",
-    "removeTitle": "Remove Extension",
+    "removeTitle": "Remove extension",
     "removeMessage": "Are you sure you want to remove this extension? This action cannot be undone.",
     "confirmRemove": "Remove",
     "cancel": "Cancel"
@@ -245,17 +245,17 @@
     "toggleDisableFailed": "Failed to disable extension",
     "toggleEnableFailed": "Failed to enable extension",
     "loadFailed": "Failed to load extensions",
-    "removeTitle": "Remove Extension",
+    "removeTitle": "Remove extension",
     "removeMessage": "Are you sure you want to remove this extension? This action cannot be undone.",
     "confirmRemove": "Remove",
     "cancel": "Cancel"
   },
   "list": {
     "unavailable": {
-      "title": "Extensions Not Available",
+      "title": "Extensions not available",
       "description": "Extension management is available in AlgaPSA Pro."
     },
-    "label": "Extensions Management",
+    "label": "Extensions management",
     "heading": "Extensions",
     "loading": "Loading extensions...",
     "error": "Error",
@@ -276,7 +276,7 @@
     "enable": "Enable",
     "remove": "Remove",
     "debug": "Debug",
-    "removeTitle": "Remove Extension",
+    "removeTitle": "Remove extension",
     "removeMessage": "Are you sure you want to remove this extension? This action cannot be undone.",
     "confirmRemove": "Remove",
     "cancel": "Cancel",
@@ -286,12 +286,12 @@
     "dialogStatus": "Status:"
   },
   "installer": {
-    "title": "Install Extension",
+    "title": "Install extension",
     "description": "Choose a signed bundle and install it.",
-    "bundleLabel": "Extension Bundle (.tar.zst)",
+    "bundleLabel": "Extension bundle (.tar.zst)",
     "bundleHint": "The manifest will be extracted automatically from the bundle.",
-    "advancedOptions": "Advanced Options",
-    "customManifestLabel": "Custom Manifest (optional override)",
+    "advancedOptions": "Advanced options",
+    "customManifestLabel": "Custom manifest (optional override)",
     "customManifestPlaceholder": "Leave empty to use manifest from bundle, or paste custom manifest.json here",
     "manifestJsonLabel": "Manifest JSON",
     "manifestJsonPlaceholder": "Paste the manifest.json content here",
@@ -303,8 +303,8 @@
     "finalize": "Finalize",
     "finalizing": "Finalizing…",
     "cancel": "Cancel",
-    "manageExtensions": "Manage Extensions",
-    "installAnother": "Install Another",
+    "manageExtensions": "Manage extensions",
+    "installAnother": "Install another",
     "error": "Error",
     "installed": "Extension installed",
     "installedName": "{{name}} v{{version}}",
@@ -325,13 +325,13 @@
       }
     },
     "unavailable": {
-      "title": "Extension Installation Not Available",
+      "title": "Extension installation not available",
       "description": "Extension installation is available in AlgaPSA Pro."
     }
   },
   "installSimple": {
-    "title": "Install Extension",
-    "heading": "Extension Installation",
+    "title": "Install extension",
+    "heading": "Extension installation",
     "description": "Use the full extension installer for advanced options."
   },
   "clientPortal": {
@@ -382,12 +382,12 @@
   },
   "permissions": {
     "categoryHeadings": {
-      "storage": "Storage Permissions",
-      "ui": "UI Permissions",
-      "data": "Data Permissions",
-      "api": "API Permissions",
-      "system": "System Permissions",
-      "other": "Other Permissions"
+      "storage": "Storage permissions",
+      "ui": "UI permissions",
+      "data": "Data permissions",
+      "api": "API permissions",
+      "system": "System permissions",
+      "other": "Other permissions"
     },
     "access": {
       "low": "Read-only access",
@@ -406,7 +406,7 @@
     }
   },
   "iframe": {
-    "title": "Extension App",
+    "title": "Extension app",
     "starting": "Starting extension",
     "loadingUi": "Loading extension UI…",
     "connecting": "Connecting to the runtime workspace…",
@@ -415,7 +415,7 @@
   },
   "unavailable": {
     "metadataTitle": "Extensions (EE only)",
-    "title": "Extension Not Available",
+    "title": "Extension not available",
     "description": "The extensions system is available in Pro and is not included in this Community Edition build.",
     "requestedId": "Requested ID: {{id}}"
   }

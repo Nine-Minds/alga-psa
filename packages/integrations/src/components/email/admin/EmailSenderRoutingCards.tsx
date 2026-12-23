@@ -224,7 +224,7 @@ export function EmailSenderRoutingCard({ transport = 'resend' }: { transport?: '
       const code = (reason as any)?.code ?? (reason as any)?.cause?.code;
       setError(code === '23505'
         ? t('email.senderIdentities.errors.duplicateRoute', 'That sender route already exists.')
-        : t('email.senderIdentities.errors.saveFailed', 'Could not save sender routing. Please try again.'));
+        : t('msp/admin:email.senderIdentities.errors.saveFailed', 'Could not add sender. Check the address and try again.'));
     } finally {
       setBusyRoute(null);
     }
@@ -251,7 +251,7 @@ export function EmailSenderRoutingCard({ transport = 'resend' }: { transport?: '
         <p className="text-sm text-muted-foreground">{t('email.senderIdentities.routing.boardSummary', 'Board-specific ticket senders are managed in each board’s settings.')}</p>
         {routes.filter(route => route.route_type === 'board').map(route => {
           const sender = senders.find(item => item.sender_id === route.sender_id);
-          return <p key={route.route_id ?? route.board_id} className="text-sm text-foreground">{route.board_name || t('email.senderIdentities.routing.unknownBoard', 'Unknown board')}: {sender?.email_address ?? t('email.senderIdentities.routing.useDefault', 'Use ticket default')}{route.display_name ? ` · ${route.display_name}` : ''}</p>;
+          return <p key={route.route_id ?? route.board_id} className="text-sm text-foreground">{route.board_name || t('email.senderIdentities.routing.unknownBoard', 'Unknown board')}: {sender?.email_address ?? t('msp/admin:email.senderIdentities.routing.useDefault', 'Use default')}{route.display_name ? ` · ${route.display_name}` : ''}</p>;
         })}
       </div>
       {(error || loadError) && <p role="alert" className="text-sm text-destructive">{error || loadError}</p>}

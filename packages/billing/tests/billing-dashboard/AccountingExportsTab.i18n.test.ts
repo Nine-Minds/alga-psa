@@ -27,7 +27,7 @@ describe('AccountingExportsTab i18n wiring contract', () => {
     const source = read('../../src/components/billing-dashboard/accounting/AccountingExportsTab.tsx');
 
     expect(source).toContain("const { t } = useTranslation('msp/billing');");
-    expect(source).toContain("t('accountingExports.title', { defaultValue: 'Accounting Exports' })");
+    expect(source).toContain("t('accountingExports.title', { defaultValue: 'Accounting exports' })");
     expect(source).toContain("t('accountingExports.table.batch', { defaultValue: 'Batch' })");
     expect(source).toContain("t('accountingExports.table.adapter', { defaultValue: 'Adapter' })");
     expect(source).toContain("t('accountingExports.table.status', { defaultValue: 'Status' })");
@@ -35,7 +35,7 @@ describe('AccountingExportsTab i18n wiring contract', () => {
     expect(source).toContain("t('accountingExports.table.updated', { defaultValue: 'Updated' })");
     expect(source).toContain("t('accountingExports.table.actions', { defaultValue: 'Actions' })");
     expect(source).toContain("t('accountingExports.actions.refresh', { defaultValue: 'Refresh' })");
-    expect(source).toContain("t('accountingExports.actions.newExport', { defaultValue: 'New Export' })");
+    expect(source).toContain("t('accountingExports.actions.newExport', { defaultValue: 'New export' })");
     expect(source).toContain("t('accountingExports.actions.open', { defaultValue: 'Open' })");
     expect(source).toContain("t('accountingExports.actions.execute', { defaultValue: 'Execute' })");
     expect(source).toContain("t('accountingExports.states.loadingBatches', { defaultValue: 'Loading batches...' })");
@@ -45,16 +45,16 @@ describe('AccountingExportsTab i18n wiring contract', () => {
   it('T020: wires the new-export dialog labels and batch-detail dialog labels through msp/billing translations', () => {
     const source = read('../../src/components/billing-dashboard/accounting/AccountingExportsTab.tsx');
 
-    expect(source).toContain("t('accountingExports.createDialog.title', { defaultValue: 'New Accounting Export' })");
+    expect(source).toContain("t('accountingExports.createDialog.title', { defaultValue: 'New accounting export' })");
     expect(source).toContain("t('accountingExports.createDialog.fields.adapter', { defaultValue: 'Adapter' })");
-    expect(source).toContain("t('accountingExports.createDialog.fields.startDate', { defaultValue: 'Start Date' })");
-    expect(source).toContain("t('accountingExports.createDialog.fields.endDate', { defaultValue: 'End Date' })");
-    expect(source).toContain("t('accountingExports.createDialog.fields.clientSearch', { defaultValue: 'Client Search' })");
-    expect(source).toContain("t('accountingExports.createDialog.fields.invoiceStatuses', { defaultValue: 'Invoice Statuses' })");
+    expect(source).toContain("t('accountingExports.createDialog.fields.startDate', { defaultValue: 'Start date' })");
+    expect(source).toContain("t('accountingExports.createDialog.fields.endDate', { defaultValue: 'End date' })");
+    expect(source).toContain("t('accountingExports.createDialog.fields.clientSearch', { defaultValue: 'Client search' })");
+    expect(source).toContain("t('accountingExports.createDialog.fields.invoiceStatuses', { defaultValue: 'Invoice statuses' })");
     expect(source).toContain("t('accountingExports.createDialog.fields.notes', { defaultValue: 'Notes' })");
     expect(source).toContain("t('accountingExports.actions.creating', { defaultValue: 'Creating...' })");
-    expect(source).toContain("t('accountingExports.actions.createBatch', { defaultValue: 'Create Batch' })");
-    expect(source).toContain("t('accountingExports.detailDialog.title', { defaultValue: 'Accounting Export Batch' })");
+    expect(source).toContain("t('accountingExports.actions.createBatch', { defaultValue: 'Create batch' })");
+    expect(source).toContain("t('accountingExports.detailDialog.title', { defaultValue: 'Accounting export batch' })");
     expect(source).toContain("t('accountingExports.detailDialog.fields.batchId', { defaultValue: 'Batch ID' })");
     expect(source).toContain("t('accountingExports.detailDialog.fields.adapter', { defaultValue: 'Adapter' })");
     expect(source).toContain("t('accountingExports.detailDialog.fields.lines', { defaultValue: 'Lines' })");
@@ -71,7 +71,7 @@ describe('AccountingExportsTab i18n wiring contract', () => {
     );
 
     expect(source).toContain("t('accountingExports.detailDialog.fields.notes', { defaultValue: 'Notes' })");
-    expect(source).toContain("t('accountingExports.detailDialog.errorDetails', { defaultValue: 'Error Details' })");
+    expect(source).toContain("t('accountingExports.detailDialog.errorDetails', { defaultValue: 'Error details' })");
     // The dialog must render the captured error payloads, not just a count.
     expect(source).toContain('error.code');
     expect(source).toContain('error.message');

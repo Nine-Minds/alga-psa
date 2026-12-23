@@ -18,7 +18,7 @@ const billingClientsActionsSource = readFileSync(
 
 describe('ClientContractsTab assignment lifecycle wiring', () => {
   it('T025: renders assignment-first status and template copy for client-owned contracts', () => {
-    expect(source).toContain("title: t('clientContracts.columns.sourceTemplate', { defaultValue: 'Source Template' }),");
+    expect(source).toContain("title: t('clientContracts.columns.sourceTemplate', { defaultValue: 'Source template' }),");
     expect(source).toContain("dataIndex: 'assignment_status'");
     expect(source).toContain("render: (value: string | null, record) => renderStatusBadge(value ?? record.status),");
     expect(source).not.toContain('updateContract(contractId, { status:');

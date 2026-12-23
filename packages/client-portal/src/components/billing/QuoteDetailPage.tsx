@@ -328,7 +328,7 @@ const QuoteDetailPage: React.FC<QuoteDetailPageProps> = ({ quoteId }) => {
                   disabled={isSubmittingDecision}
                   className="mt-2 sm:mt-0"
                 >
-                  {t('quotes.detail.acceptQuote', { defaultValue: 'Accept Quote' })}
+                  {t('quotes.detail.acceptQuote', { defaultValue: 'Accept quote' })}
                 </Button>
               </div>
 
@@ -357,7 +357,7 @@ const QuoteDetailPage: React.FC<QuoteDetailPageProps> = ({ quoteId }) => {
                     }}
                     disabled={isSubmittingDecision}
                   >
-                    {t('quotes.detail.rejectQuote', { defaultValue: 'Reject Quote' })}
+                    {t('quotes.detail.rejectQuote', { defaultValue: 'Reject quote' })}
                   </Button>
                 </div>
               </div>
@@ -390,8 +390,8 @@ const QuoteDetailPage: React.FC<QuoteDetailPageProps> = ({ quoteId }) => {
         isOpen={confirmAction !== null}
         onClose={() => setConfirmAction(null)}
         title={confirmAction === 'accept'
-          ? t('quotes.detail.acceptQuote', { defaultValue: 'Accept Quote' })
-          : t('quotes.detail.rejectQuote', { defaultValue: 'Reject Quote' })}
+          ? t('quotes.detail.acceptQuote', { defaultValue: 'Accept quote' })
+          : t('quotes.detail.rejectQuote', { defaultValue: 'Reject quote' })}
         footer={
           <div className="flex justify-end space-x-2">
             <Button

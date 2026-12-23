@@ -1717,7 +1717,7 @@ export function registerClientActions(): void {
             category: 'ValidationError',
             code: 'VALIDATION_ERROR',
             message:
-              'Cannot delete the default client. Please set another client as default in General Settings first.',
+              'Cannot delete the default client. Please set another client as default in General settings first.',
           });
         }
 

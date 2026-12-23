@@ -1142,7 +1142,7 @@ export default function TemplateEditor({ template: initialTemplate, onTemplateUp
           isOpen={true}
           onClose={() => setShowDeleteTemplateConfirmation(false)}
           onConfirm={handleDeleteTemplate}
-          title={t('templates.editor.deleteTemplateTitle', 'Delete Template')}
+          title={t('templates.editor.deleteTemplateTitle', 'Delete template')}
           message={t('templates.list.deleteMessage', 'Are you sure you want to delete template "{{templateName}}"? This action cannot be undone.', {
             templateName: template.template_name,
           })}
@@ -1156,7 +1156,7 @@ export default function TemplateEditor({ template: initialTemplate, onTemplateUp
           isOpen={true}
           onClose={() => setDeletePhaseConfirmation(null)}
           onConfirm={handleDeletePhase}
-          title={t('templates.editor.deletePhaseTitle', 'Delete Phase')}
+          title={t('templates.editor.deletePhaseTitle', 'Delete phase')}
           message={t('templates.editor.deletePhaseMessage', 'Are you sure you want to delete phase "{{phaseName}}"? This will also delete all tasks in this phase.', {
             phaseName: deletePhaseConfirmation.phaseName,
           })}
@@ -1170,7 +1170,7 @@ export default function TemplateEditor({ template: initialTemplate, onTemplateUp
           isOpen={true}
           onClose={() => setTaskToDelete(null)}
           onConfirm={handleDeleteTask}
-          title={t('templates.editor.deleteTaskTitle', 'Delete Task')}
+          title={t('templates.editor.deleteTaskTitle', 'Delete task')}
           message={t('templates.editor.deleteTaskMessage', 'Are you sure you want to delete task "{{taskName}}"?', {
             taskName: taskToDelete.task_name,
           })}
@@ -1212,11 +1212,11 @@ export default function TemplateEditor({ template: initialTemplate, onTemplateUp
                   <DropdownMenuContent align="end">
                     <DropdownMenuItem onSelect={() => setShowStatusManager(true)}>
                       <Settings className="h-4 w-4 mr-2" />
-                      {t('templates.editor.statusColumnsLabel', 'Status Columns')}
+                      {t('templates.editor.statusColumnsLabel', 'Status columns')}
                     </DropdownMenuItem>
                     <DropdownMenuItem onSelect={() => setShowClientPortalConfig(true)}>
                       <Users className="h-4 w-4 mr-2" />
-                      {t('templates.editor.clientPortalVisibility', 'Client Portal Visibility')}
+                      {t('templates.editor.clientPortalVisibility', 'Client portal visibility')}
                     </DropdownMenuItem>
                     <DropdownMenuItem
                       onSelect={() => setShowDeleteTemplateConfirmation(true)}
@@ -1224,7 +1224,7 @@ export default function TemplateEditor({ template: initialTemplate, onTemplateUp
                       className="text-destructive focus:text-destructive focus:bg-destructive/10"
                     >
                       <Trash className="h-4 w-4 mr-2" />
-                      {t('templates.editor.deleteTemplateTitle', 'Delete Template')}
+                      {t('templates.editor.deleteTemplateTitle', 'Delete template')}
                     </DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>
@@ -1246,7 +1246,7 @@ export default function TemplateEditor({ template: initialTemplate, onTemplateUp
                 ) : (
                   <Button id="use-template" onClick={() => setShowApplyDialog(true)}>
                     <Rocket className="h-4 w-4 mr-2" />
-                    {t('templates.editor.useTemplate', 'Use Template')}
+                    {t('templates.editor.useTemplate', 'Use template')}
                   </Button>
                 )}
               </>
@@ -1269,7 +1269,7 @@ export default function TemplateEditor({ template: initialTemplate, onTemplateUp
           <Dialog
             isOpen={showClientPortalConfig}
             onClose={() => setShowClientPortalConfig(false)}
-            title={t('templates.editor.clientPortalVisibility', 'Client Portal Visibility')}
+            title={t('templates.editor.clientPortalVisibility', 'Client portal visibility')}
             id="template-client-portal-config-dialog"
             className="max-w-lg"
             footer={
@@ -1345,7 +1345,7 @@ export default function TemplateEditor({ template: initialTemplate, onTemplateUp
                 <div className={`${styles.phasesList} ${isPhasesPanelVisible ? styles.phasesListVisible : styles.phasesListHidden}`}>
                   <div className={styles.phasesPanel}>
                     <div className={styles.phasesPanelHeader}>
-                      <h2 className="text-xl font-bold mb-2">{t('templates.editor.projectPhases', 'Project Phases')}</h2>
+                      <h2 className="text-xl font-bold mb-2">{t('templates.editor.projectPhases', 'Project phases')}</h2>
                       <div className="flex gap-2 flex-wrap">
                         <Button
                           id="add-task-from-phases-panel"
@@ -1353,10 +1353,10 @@ export default function TemplateEditor({ template: initialTemplate, onTemplateUp
                           size="sm"
                           disabled={!selectedPhase}
                         >
-                          + {t('projectPhases.addTask', 'Add Task')}
+                          + {t('projectPhases.addTask', 'Add task')}
                         </Button>
                         <Button id="add-phase" variant="default" size="sm" onClick={handleAddPhase}>
-                          + {t('projectPhases.addPhase', 'Add Phase')}
+                          + {t('projectPhases.addPhase', 'Add phase')}
                         </Button>
                       </div>
                     </div>
@@ -1413,7 +1413,7 @@ export default function TemplateEditor({ template: initialTemplate, onTemplateUp
                             <div className="flex flex-col w-full gap-3" onClick={(e) => e.stopPropagation()}>
                               <div className="flex-1 min-w-0">
                                 <div>
-                                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">{t('templates.editor.phaseName', 'Phase Name')}</label>
+                                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">{t('templates.editor.phaseName', 'Phase name')}</label>
                                   <Input
                                     value={editingPhaseName}
                                     onChange={(e) => setEditingPhaseName(e.target.value)}
@@ -1422,7 +1422,7 @@ export default function TemplateEditor({ template: initialTemplate, onTemplateUp
                                   />
                                 </div>
                                 <div>
-                                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">{t('templates.editor.phaseDescription', 'Phase Description')}</label>
+                                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">{t('templates.editor.phaseDescription', 'Phase description')}</label>
                                   <TextArea
                                     value={editingPhaseDescription}
                                     onChange={(e) => setEditingPhaseDescription(e.target.value)}
@@ -1508,7 +1508,7 @@ export default function TemplateEditor({ template: initialTemplate, onTemplateUp
                                   <span className="text-lg font-bold text-gray-900 dark:text-gray-100">{phase.phase_name}</span>
                                   {phaseTaskCounts[phase.template_phase_id] !== undefined && (
                                   <span className="chip-primary inline-flex items-center px-2 py-0.5 rounded text-xs font-medium shrink-0">
-                                      {phaseTaskCounts[phase.template_phase_id]} {t(phaseTaskCounts[phase.template_phase_id] === 1 ? 'task' : 'tasks.title', phaseTaskCounts[phase.template_phase_id] === 1 ? 'task' : 'tasks')}
+                                      {phaseTaskCounts[phase.template_phase_id]} {t(phaseTaskCounts[phase.template_phase_id] === 1 ? 'task' : 'tasks.title', phaseTaskCounts[phase.template_phase_id] === 1 ? 'task' : 'Tasks')}
                                     </span>
                                   )}
                                 </div>
@@ -1721,7 +1721,7 @@ export default function TemplateEditor({ template: initialTemplate, onTemplateUp
                                 size="sm"
                                 onClick={() => handleAddTask(statusMapping.template_status_mapping_id)}
                                 disabled={!selectedPhase}
-                                tooltipText={t('projectPhases.addTask', 'Add Task')}
+                                tooltipText={t('projectPhases.addTask', 'Add task')}
                                 tooltip={true}
                                 className="!w-5 !h-5 !p-0 !min-w-0 flex-shrink-0"
                               >
@@ -1764,7 +1764,7 @@ export default function TemplateEditor({ template: initialTemplate, onTemplateUp
                         onClick={() => setShowStatusManager(true)}
                       >
                         <Settings className="h-4 w-4 mr-2" />
-                        {t('templates.editor.addStatusColumns', 'Add Status Columns')}
+                        {t('templates.editor.addStatusColumns', 'Add status columns')}
                       </Button>
                     </div>
                   ) : (
@@ -2007,7 +2007,7 @@ function TemplateStatusColumn({
                 variant="default"
                 size="sm"
                 onClick={() => onAddTask(statusMapping.template_status_mapping_id)}
-                tooltipText={t('projectPhases.addTask', 'Add Task')}
+                tooltipText={t('projectPhases.addTask', 'Add task')}
                 className={zoomLevel <= 30 ? '!w-5 !h-5 !p-0 !min-w-0' : '!w-6 !h-6 !p-0 !min-w-0'}
               >
                 <Plus className={zoomLevel <= 30 ? 'w-3 h-3 text-white' : 'w-4 h-4 text-white'} />
@@ -2186,20 +2186,20 @@ function TaskCard({
               className={zoomLevel <= 15 ? 'h-5 w-5 p-0' : 'h-6 w-6 p-0'}
             >
               <MoreVertical className={zoomLevel <= 15 ? 'h-3 w-3' : 'h-4 w-4'} />
-              <span className="sr-only">{t('templates.editor.taskActions', 'Task Actions')}</span>
+              <span className="sr-only">{t('templates.editor.taskActions', 'Task actions')}</span>
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()}>
             <DropdownMenuItem onSelect={() => onEdit(task)}>
               <Pencil className="mr-2 h-4 w-4" />
-              <span>{t('templates.editor.editTask', 'Edit Task')}</span>
+              <span>{t('templates.editor.editTask', 'Edit task')}</span>
             </DropdownMenuItem>
             <DropdownMenuItem
               onSelect={() => onDelete(task)}
               className="text-destructive focus:text-destructive focus:bg-destructive/10"
             >
               <Trash className="mr-2 h-4 w-4" />
-              <span>{t('templates.editor.deleteTask', 'Delete Task')}</span>
+              <span>{t('templates.editor.deleteTask', 'Delete task')}</span>
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
@@ -2304,7 +2304,7 @@ function TaskCard({
           <Tooltip
             content={
               <div className="text-xs space-y-1.5">
-                <div className="font-medium text-gray-300 mb-1">{t('templates.editor.additionalAgents', 'Additional Agents:')}</div>
+                <div className="font-medium text-gray-300 mb-1">{t('templates.editor.additionalAgents', 'Additional agents:')}</div>
                 {taskAssignments.map((assignment, i) => {
                   const assignmentUser = users.find(u => u.user_id === assignment.user_id);
                   const userName = assignmentUser ? `${assignmentUser.first_name} ${assignmentUser.last_name}` : t('templates.editor.unknownUser', 'Unknown');

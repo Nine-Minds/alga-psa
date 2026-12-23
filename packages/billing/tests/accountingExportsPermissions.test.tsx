@@ -130,9 +130,9 @@ describe('Accounting Exports permission presentation', () => {
 
     expect(await screen.findByText('batch-1')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Execute' })).toBeEnabled();
-    const newExport = screen.getByRole('button', { name: 'New Export' });
+    const newExport = screen.getByRole('button', { name: 'New export' });
     expect(newExport).toBeEnabled();
     fireEvent.click(newExport);
-    expect(await screen.findByRole('button', { name: 'Create Batch' })).toBeEnabled();
+    expect(await screen.findByRole('button', { name: 'Create batch' })).toBeEnabled();
   });
 });

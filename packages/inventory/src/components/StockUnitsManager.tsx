@@ -16,6 +16,7 @@ import { EmptyState } from '@alga-psa/ui/components/EmptyState';
 import { AsyncSearchableSelect, type SelectOption } from '@alga-psa/ui/components/AsyncSearchableSelect';
 import { PageHeader } from '@alga-psa/ui/components/PageHeader';
 import { PackageSearch } from 'lucide-react';
+import { stockUnitCsvHeaders } from './stockUnitsCsv';
 import { UnitHistoryDialog, type UnitDetail } from './UnitHistoryDialog';
 import { useCurrencyFormat } from '@alga-psa/ui/lib';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -518,16 +519,7 @@ export function StockUnitsManager({
   const exportCsv = useCallback(() => {
     // Export exactly what the table shows: resolved names, humanized status —
     // not raw FK UUIDs or enum values.
-    const headers = [
-      t('stockUnits.columns.serialNumber', 'Serial Number'),
-      t('stockUnits.columns.product', 'Product'),
-      t('stockUnits.columns.macAddress', 'MAC Address'),
-      t('common.status', 'Status'),
-      t('stockUnits.columns.location', 'Location'),
-      t('stockUnits.columns.client', 'Client'),
-      t('stockUnits.columns.warrantyExpires', 'Warranty Expires'),
-      t('stockUnits.columns.unitCost', 'Unit Cost'),
-    ];
+    const headers = stockUnitCsvHeaders(t);
     const rows = visibleUnits.map((unit) => [
       unit.serial_number,
       unit.product_name,
@@ -554,7 +546,7 @@ export function StockUnitsManager({
 
   const columns: ColumnDefinition<IStockUnit>[] = [
     {
-      title: t('stockUnits.columns.serialNumber', 'Serial Number'),
+      title: t('stockUnits.columns.serialNumber', 'Serial number'),
       dataIndex: 'serial_number',
       render: (value: string | null | undefined) =>
         value ? <span className="font-mono">{value}</span> : emptyCell,
@@ -566,7 +558,7 @@ export function StockUnitsManager({
         record.product_name ? <span>{record.product_name}</span> : emptyCell,
     },
     {
-      title: t('stockUnits.columns.macAddress', 'MAC Address'),
+      title: t('stockUnits.columns.macAddress', 'MAC address'),
       dataIndex: 'mac_address',
       render: (value: string | null | undefined) => {
         const mac = fmtMac(value);
@@ -605,7 +597,7 @@ export function StockUnitsManager({
       ),
     },
     {
-      title: t('stockUnits.columns.warrantyExpires', 'Warranty Expires'),
+      title: t('stockUnits.columns.warrantyExpires', 'Warranty expires'),
       dataIndex: 'warranty_expires_at',
       render: (value: string | Date | null | undefined) => {
         const d = fmtDate(value);
@@ -613,7 +605,7 @@ export function StockUnitsManager({
       },
     },
     {
-      title: t('stockUnits.columns.unitCost', 'Unit Cost'),
+      title: t('stockUnits.columns.unitCost', 'Unit cost'),
       dataIndex: 'unit_cost',
       headerClassName: 'text-right',
       cellClassName: 'text-right tabular-nums',
@@ -667,7 +659,7 @@ export function StockUnitsManager({
   return (
     <div className="p-6 space-y-4" id="stock-units-page">
       <PageHeader
-        title={t('stockUnits.title', 'Stock Units')}
+        title={t('stockUnits.title', 'Stock units')}
         subtitle={
           <>
             {visibleUnits.length === 1

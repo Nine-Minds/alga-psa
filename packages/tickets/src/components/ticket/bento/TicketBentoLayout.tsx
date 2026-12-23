@@ -331,7 +331,7 @@ export function TicketBentoLayout(props: TicketBentoLayoutProps) {
     [props.locations],
   );
   const ticketLocation = React.useMemo(() => {
-    const unnamedLocationLabel = t('quickAdd.unnamedLocation', 'Unnamed Location');
+    const unnamedLocationLabel = t('quickAdd.unnamedLocation', 'Unnamed location');
     if (selectedLocation) {
       return formatTicketLocationDisplay(selectedLocation, unnamedLocationLabel);
     }
@@ -345,7 +345,7 @@ export function TicketBentoLayout(props: TicketBentoLayoutProps) {
   const [locationPickerOpen, setLocationPickerOpen] = React.useState(false);
   const [selectedLocationId, setSelectedLocationId] = React.useState<string | null>(null);
   const locationOptions = React.useMemo(() => {
-    const unnamedLocationLabel = t('quickAdd.unnamedLocation', 'Unnamed Location');
+    const unnamedLocationLabel = t('quickAdd.unnamedLocation', 'Unnamed location');
     const defaultSuffix = t('properties.defaultSuffix', '(Default)');
     return [
       { value: NO_LOCATION_VALUE, label: t('properties.noSpecificLocation', 'No specific location') },

@@ -64,7 +64,7 @@ export default function CoManagedCustomerTickets() {
 
   return <div id="co-managed-customer-tickets" className="min-w-0 space-y-4">
     <PageHeader
-      title={t('coManaged.customerTickets.heading', { defaultValue: 'Customer Tickets' })}
+      title={t('coManaged.customerTickets.heading', { defaultValue: 'Customer tickets' })}
       subtitle={t('coManaged.customerTickets.description', { defaultValue: 'Tickets your co-managed customers have shared with you.' })}
     />
     {error && <Alert variant="destructive"><AlertDescription id="co-managed-customer-tickets-error">

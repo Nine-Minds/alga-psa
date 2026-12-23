@@ -134,7 +134,7 @@ describe('QuoteSendDialog', () => {
     );
 
     const senderSelect = document.getElementById('send-quote-sender') as HTMLSelectElement;
-    expect(senderSelect.options[0]?.textContent).toBe('Use default (provider@example.com)');
+    expect(senderSelect.options[0]?.textContent).toBe('Use default sender (provider@example.com)');
     fireEvent.click(document.getElementById('send-quote-confirm') as HTMLButtonElement);
     expect(onConfirm).toHaveBeenLastCalledWith({
       email_addresses: undefined,

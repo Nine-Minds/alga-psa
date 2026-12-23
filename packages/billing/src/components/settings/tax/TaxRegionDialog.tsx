@@ -100,14 +100,14 @@ export function TaxRegionDialog({ isOpen, region, onClose, onSaved }: TaxRegionD
       isOpen={isOpen}
       onClose={onClose}
       title={isEditing
-        ? t('tax.regions.dialog.editTitle', { defaultValue: 'Edit Tax Region' })
-        : t('tax.regions.dialog.addTitle', { defaultValue: 'Add New Tax Region' })}
+        ? t('tax.regions.dialog.editTitle', { defaultValue: 'Edit tax region' })
+        : t('tax.regions.dialog.addTitle', { defaultValue: 'Add new tax region' })}
       id="tax-region-dialog"
     >
       <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4 py-4" id="tax-region-form">
         <div className="space-y-1">
           <Label htmlFor="tax-region-code-field">
-            {t('tax.regions.fields.code.label', { defaultValue: 'Region Code' })}
+            {t('tax.regions.fields.code.label', { defaultValue: 'Region code' })}
           </Label>
           <Input
             id="tax-region-code-field"
@@ -131,7 +131,7 @@ export function TaxRegionDialog({ isOpen, region, onClose, onSaved }: TaxRegionD
 
         <div className="space-y-1">
           <Label htmlFor="tax-region-name-field">
-            {t('tax.regions.fields.name.label', { defaultValue: 'Region Name' })}
+            {t('tax.regions.fields.name.label', { defaultValue: 'Region name' })}
           </Label>
           <Input
             id="tax-region-name-field"

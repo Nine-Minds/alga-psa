@@ -232,9 +232,9 @@ export default function KeyboardShortcutsPanel(): React.JSX.Element {
     try {
       if (unbindOther) prefs.setActionBindings(unbindOther.id, []);
       prefs.setActionBindings(target.id, [binding]);
-      toast.success(t('settings.messages.bindingUpdated', { defaultValue: 'Shortcut updated' }));
+      toast.success(t('settings.messages.bindingUpdated', { defaultValue: 'Keyboard shortcut updated' }));
     } catch (error) {
-      handleError(error, t('settings.errors.saveFailed', { defaultValue: 'Failed to save keyboard shortcut' }));
+      handleError(error, t('settings.errors.saveFailed', { defaultValue: 'Failed to save keyboard shortcut preferences' }));
     }
   }, [prefs, t]);
 
@@ -327,7 +327,7 @@ export default function KeyboardShortcutsPanel(): React.JSX.Element {
   if (!prefs.preferencesLoaded) {
     return (
       <div className="flex items-center justify-center py-12">
-        <LoadingIndicator layout="stacked" text={t('settings.loading', { defaultValue: 'Loading keyboard shortcuts…' })} spinnerProps={{ size: 'md' }} />
+        <LoadingIndicator layout="stacked" text={t('settings.loading', { defaultValue: 'Loading keyboard shortcuts...' })} spinnerProps={{ size: 'md' }} />
       </div>
     );
   }
@@ -341,10 +341,10 @@ export default function KeyboardShortcutsPanel(): React.JSX.Element {
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '14px 18px', borderBottom: '1px solid rgb(var(--color-border-200))' }}>
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ fontSize: 17, fontWeight: 600, color: 'rgb(var(--color-text-900))', letterSpacing: '-0.01em' }}>
-            {t('settings.title', { defaultValue: 'Keyboard shortcuts' })}
+            {t('settings.title', { defaultValue: 'Keyboard Shortcuts' })}
           </div>
           <div style={{ fontSize: 13, color: 'rgb(var(--color-text-500))' }}>
-            {t('settings.description', { defaultValue: 'Customize keyboard shortcuts for your account.' })}
+            {t('settings.description', { defaultValue: 'Customize keyboard shortcuts for this device and account.' })}
           </div>
         </div>
         <div style={{ display: 'inline-flex', gap: 2, padding: 3, background: 'rgb(var(--color-border-50))', border: '1px solid rgb(var(--color-border-200))', borderRadius: 'var(--radius-md)' }}>
@@ -353,7 +353,7 @@ export default function KeyboardShortcutsPanel(): React.JSX.Element {
               key={p.id}
               id={`keyboard-shortcuts-profile-${p.id}`}
               type="button"
-              onClick={() => { try { prefs.setProfile(p.id); toast.success(t('settings.messages.profileChanged', { defaultValue: 'Profile changed' })); } catch (e) { handleError(e, t('settings.errors.saveFailed', { defaultValue: 'Failed to save keyboard shortcut' })); } }}
+              onClick={() => { try { prefs.setProfile(p.id); toast.success(t('settings.messages.profileChanged', { defaultValue: 'Profile changed' })); } catch (e) { handleError(e, t('settings.errors.saveFailed', { defaultValue: 'Failed to save keyboard shortcut preferences' })); } }}
               style={{ border: 0, padding: '5px 12px', cursor: 'pointer', fontSize: 12, fontWeight: 500, borderRadius: 'var(--radius-sm)', background: prefs.profile === p.id ? 'rgb(var(--color-primary-500))' : 'transparent', color: prefs.profile === p.id ? 'rgb(var(--color-primary-50))' : 'rgb(var(--color-text-700))' }}
             >
               {t(p.nameKey, { defaultValue: p.name })}
@@ -464,8 +464,8 @@ export default function KeyboardShortcutsPanel(): React.JSX.Element {
                 enabled={!prefs.isActionDisabled(focus.action.id)}
                 capturing={capture === focus.action.id}
                 onRebind={() => setCapture(capture === focus.action.id ? null : focus.action.id)}
-                onReset={() => { try { prefs.resetAction(focus.action.id); toast.success(t('settings.messages.resetOne', { defaultValue: 'Shortcut reset' })); } catch (e) { handleError(e, t('settings.errors.saveFailed', { defaultValue: 'Failed to save keyboard shortcut' })); } }}
-                onToggleEnabled={(v) => { try { prefs.setActionDisabled(focus.action.id, !v); } catch (e) { handleError(e, t('settings.errors.saveFailed', { defaultValue: 'Failed to save keyboard shortcut' })); } }}
+                onReset={() => { try { prefs.resetAction(focus.action.id); toast.success(t('settings.messages.resetOne', { defaultValue: 'Keyboard shortcut reset' })); } catch (e) { handleError(e, t('settings.errors.saveFailed', { defaultValue: 'Failed to save keyboard shortcut preferences' })); } }}
+                onToggleEnabled={(v) => { try { prefs.setActionDisabled(focus.action.id, !v); } catch (e) { handleError(e, t('settings.errors.saveFailed', { defaultValue: 'Failed to save keyboard shortcut preferences' })); } }}
                 t={t}
               />
             ) : (
@@ -543,9 +543,9 @@ export default function KeyboardShortcutsPanel(): React.JSX.Element {
         id="keyboard-shortcuts-reset-all-confirmation"
         isOpen={resetAllOpen}
         onClose={() => setResetAllOpen(false)}
-        onConfirm={() => { try { prefs.resetAllShortcuts(); toast.success(t('settings.messages.resetAll', { defaultValue: 'Keyboard shortcuts reset' })); } catch (e) { handleError(e, t('settings.errors.saveFailed', { defaultValue: 'Failed to save keyboard shortcut' })); } setResetAllOpen(false); }}
+        onConfirm={() => { try { prefs.resetAllShortcuts(); toast.success(t('settings.messages.resetAll', { defaultValue: 'Keyboard shortcuts reset' })); } catch (e) { handleError(e, t('settings.errors.saveFailed', { defaultValue: 'Failed to save keyboard shortcut preferences' })); } setResetAllOpen(false); }}
         title={t('settings.resetAll.title', { defaultValue: 'Reset all shortcuts?' })}
-        message={t('settings.resetAll.message', { defaultValue: 'All custom keyboard shortcuts will be removed and restored to the {{profile}} profile.', profile: activeProfileName })}
+        message={t('settings.resetAll.message', { defaultValue: 'All custom keyboard shortcuts will be removed.' })}
         confirmLabel={t('settings.actions.resetAll', { defaultValue: 'Reset all' })}
       />
       <ConfirmationDialog
@@ -553,9 +553,9 @@ export default function KeyboardShortcutsPanel(): React.JSX.Element {
         isOpen={pendingConflict !== null}
         onClose={() => setPendingConflict(null)}
         onConfirm={() => { if (pendingConflict) commitBinding(pendingConflict.target, pendingConflict.binding, pendingConflict.other); setPendingConflict(null); }}
-        title={t('settings.conflict.title', { defaultValue: 'Reassign shortcut?' })}
+        title={t('settings.conflict.title', { defaultValue: 'Replace existing shortcut?' })}
         message={pendingConflict ? t('settings.conflict.message', {
-          defaultValue: '{{binding}} is already assigned to {{action}}. Reassign it and leave {{action}} unbound?',
+          defaultValue: '{{binding}} is already assigned to {{action}}.',
           binding: pendingConflict.binding,
           action: t(pendingConflict.other.labelKey, { defaultValue: pendingConflict.other.id }),
         }) : ''}
@@ -609,7 +609,7 @@ function KeyDetail({ entry, platform, modified, enabled, capturing, onRebind, on
           onClick={onRebind}
           style={{ height: 28, padding: '0 10px', border: '1px solid rgb(var(--color-border-300))', background: capturing ? 'rgb(var(--color-primary-50))' : 'rgb(var(--color-card))', color: 'rgb(var(--color-text-700))', borderRadius: 'var(--radius-md)', fontSize: 12, fontWeight: 500, cursor: 'pointer' }}
         >
-          {capturing ? t('settings.capturePrompt', { defaultValue: 'Press keys…' }) : t('settings.actions.rebind', { defaultValue: 'Rebind' })}
+          {capturing ? t('msp/keyboard-shortcuts:settings.capturePrompt', { defaultValue: 'Press keys' }) : t('settings.actions.rebind', { defaultValue: 'Rebind' })}
         </button>
         {modified && (
           <button

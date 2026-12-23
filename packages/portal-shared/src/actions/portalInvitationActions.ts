@@ -731,7 +731,7 @@ async function resolvePortalInvitationBatchContext(
 
   if (!tenantDefaultClient) {
     throw new PortalInvitationError(
-      'No default client configured for this tenant. Please set a default client in General Settings.',
+      'No default client configured for this tenant. Please set a default client in General settings.',
       'NO_DEFAULT_CLIENT'
     );
   }
@@ -765,7 +765,7 @@ async function resolvePortalInvitationBatchContext(
 
   if (!supportEmail) {
     throw new PortalInvitationError(
-      'A support email must be configured in Client Portal settings, or on the default client\'s location',
+      'A support email must be configured in Client portal settings, or on the default client\'s location',
       'NO_LOCATION_EMAIL'
     );
   }

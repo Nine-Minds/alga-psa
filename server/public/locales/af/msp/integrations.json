@@ -1366,7 +1366,7 @@
       },
       "proFeature": {
         "description": "Microsoft Entra-integrasie is in AlgaPSA Pro beskikbaar.",
-        "notice": "Integrasie met Microsoft Entra Identity is ’n Pro-funksie."
+        "notice": "Integrasie met Microsoft Entra identity is ’n Pro-funksie."
       },
       "loading": "Laai Microsoft Entra-integrasie…"
     },
@@ -2265,9 +2265,9 @@
           "tokenExchangeFailed": "Intuit het nie die verwagte tokens teruggestuur nie. Probeer weer koppel.",
           "userMismatch": "Hierdie QuickBooks-verbindingsversoek behoort aan ’n ander gebruiker. Meld aan as die gebruiker wat dit begin het en probeer weer."
         },
-        "clientIdLabel": "QuickBooks Client ID",
+        "clientIdLabel": "QuickBooks client ID",
         "clientIdPlaceholder": "Plak u Intuit-toepassing se kliënt-ID",
-        "clientSecretLabel": "QuickBooks Client Secret",
+        "clientSecretLabel": "QuickBooks client secret",
         "clientSecretPlaceholder": "Plak u Intuit-toepassing se kliëntgeheim",
         "connectSuccess": "QuickBooks is suksesvol gekoppel. Die gekoppelde maatskappy is nou die verstek vir die QuickBooks-produksieomgewing.",
         "connection": {
@@ -2749,7 +2749,7 @@
           "saved": "Aanmeldbewyse gestoor",
           "clientIdLabel": "Client ID",
           "clientIdPlaceholder": "Voer u NinjaOne-kliënt-ID in",
-          "clientSecretLabel": "Client Secret",
+          "clientSecretLabel": "Client secret",
           "clientSecretPlaceholder": "Voer u NinjaOne-kliëntgeheim in",
           "clientSecretUpdatePlaceholder": "Voer ’n nuwe geheim in om dit by te werk",
           "secretMaskedLabel": "Geheim",
@@ -4697,7 +4697,7 @@
         },
         "clientIdLabel": "Client ID",
         "clientIdPlaceholder": "Plak die “Client ID” uit Xero",
-        "clientSecretLabel": "Client Secret",
+        "clientSecretLabel": "Client secret",
         "clientSecretPlaceholder": "Plak die “Client Secret” uit Xero",
         "connectSuccess": "Xero is gekoppel. Gekoppelde organisasies: {{count}}. {{organisation}} is die verstek vir sinchronisasie.",
         "connectNeedsAttention": "Xero-magtiging is voltooi, maar die verbinding verg steeds aandag. Sinchronisasie bly onderbreek.",
@@ -4945,7 +4945,7 @@
             "help": "Skep ’n API-toepassing in die PBX onder “Integrations → API” en plak dan die “Client ID” en “Client Secret” hier. AlgaPSA moet die PBX-adres kan bereik vir opnames, bynommerkartering en klik-om-te-bel.",
             "baseUrl": "PBX-adres",
             "clientId": "Client ID",
-            "clientSecret": "Client Secret",
+            "clientSecret": "Client secret",
             "replaceSecret": "Vervang",
             "save": "Stoor aanmeldbewyse",
             "test": "Toets verbinding",

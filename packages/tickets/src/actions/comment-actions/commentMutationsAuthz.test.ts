@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createComment, updateComment, deleteComment, cancelScheduledComment, rescheduleScheduledComment } from './commentActions';
 import { summarizeTicketActivityHistory } from '../../lib/ticketChangeCounts';
 import { toggleCommentReaction, getCommentsReactionsBatch } from './commentReactionActions';
+import { publishTicketUpdate } from '../../lib/liveUpdates';
 import * as ticketAuthz from '../../lib/ticketRecordAuthorization';
 import { cancelScheduledJob, scheduleJobAt } from '@alga-psa/core';
 import { withdrawCommentAttachments } from '@shared/lib/ticketCommentAttachments';
@@ -438,6 +439,9 @@ describe('comment mutations: client principals need record access to the owning 
     it('toggleCommentReaction: allows an MSP user on an assigned ticket', async () => {
       ticketRow = { ...ownTicket, assigned_to: 'i-1' };
       await expect(toggleCommentReaction('c-1', '👍')).resolves.toEqual({ added: true });
+      expect(publishTicketUpdate).toHaveBeenLastCalledWith(expect.objectContaining({
+        updatedBy: { userId: 'i-1', displayName: 'Unknown User' },
+      }));
     });
   });
 

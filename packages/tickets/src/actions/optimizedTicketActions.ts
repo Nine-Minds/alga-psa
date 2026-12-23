@@ -2965,7 +2965,7 @@ export const getTicketFormOptions = withAuth(async (user, { tenant }) => {
       // Format options for dropdowns
       const statusOptions = [
         { value: TICKET_STATUS_FILTER_OPEN, label: 'All open statuses' },
-        { value: TICKET_STATUS_FILTER_ALL, label: 'All Statuses' },
+        { value: TICKET_STATUS_FILTER_ALL, label: 'All statuses' },
         ...statuses.map((status: any) => ({
           value: status.status_id,
           label: status.name || "",
@@ -2977,7 +2977,7 @@ export const getTicketFormOptions = withAuth(async (user, { tenant }) => {
       ];
 
       const priorityOptions = [
-        { value: 'all', label: 'All Priorities' },
+        { value: 'all', label: 'All priorities' },
         ...priorities.map((priority: any) => ({
           value: priority.priority_id,
           label: priority.priority_name,

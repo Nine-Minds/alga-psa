@@ -2216,6 +2216,8 @@
   ],
   "identicalAllowlist": {
     "exact": [
+      "Teams app ID URI",
+      "Teams application ID URI",
       "true",
       "{{field}}: {{from}} → {{to}}",
       "{{from}} → {{to}}",

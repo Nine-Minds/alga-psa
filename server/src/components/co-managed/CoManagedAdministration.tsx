@@ -35,7 +35,7 @@ export default function CoManagedAdministration({ initialRelationshipId }: { ini
 
   return <div id="co-managed-administration" className="min-w-0 space-y-4">
     <PageHeader
-      title={t('coManaged.administration.heading', { defaultValue: 'Co-Managed Administration' })}
+      title={t('coManaged.administration.heading', { defaultValue: 'Co-managed administration' })}
       subtitle={t('coManaged.administration.description', { defaultValue: 'See who can access what, and manage delegated administration.' })}
     />
     {error && <Alert variant="destructive"><AlertDescription id="co-managed-administration-error">

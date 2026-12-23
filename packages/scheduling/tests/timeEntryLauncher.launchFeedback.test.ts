@@ -88,7 +88,7 @@ describe('launchTimeEntryForWorkItem launch feedback', () => {
     expect(openDrawer).not.toHaveBeenCalled();
     expect(toastError).toHaveBeenCalledTimes(1);
     expect(toastError).toHaveBeenCalledWith(
-      'No time periods are set up yet, so time can’t be entered. Ask an administrator to create time periods under Settings → Time Entry.',
+      'No time periods are set up yet, so time can’t be entered. Ask an administrator to create time periods under Settings → Time entry.',
       { id: 'time-entry-launch-blocked', duration: 10000 },
     );
   });

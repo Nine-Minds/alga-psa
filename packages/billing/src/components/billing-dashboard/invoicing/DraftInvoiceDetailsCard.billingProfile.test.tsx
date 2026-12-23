@@ -130,7 +130,7 @@ describe('draft invoice details — the profile it bills', () => {
       />,
     );
 
-    expect(await screen.findByText('Billing Profile')).toBeTruthy();
+    expect(await screen.findByText('Billing profile')).toBeTruthy();
     const trigger = await screen.findByRole('combobox');
     await waitFor(() => expect(trigger.textContent).toContain('12345'));
   });
@@ -263,7 +263,7 @@ describe('draft invoice details — the profile it bills', () => {
       />,
     );
 
-    expect(screen.queryByText('Billing Profile')).toBeNull();
+    expect(screen.queryByText('Billing profile')).toBeNull();
     expect(screen.queryByRole('combobox')).toBeNull();
 
     // An unsegmented draft must save exactly what it saved before profiles

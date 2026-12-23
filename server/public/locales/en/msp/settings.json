@@ -6,13 +6,13 @@
     "unsavedChanges_many": "{{count}} unsaved changes"
   },
   "page": {
-    "title": "Admin Settings"
+    "title": "Admin settings"
   },
   "tabs": {
     "general": "General",
-    "experimentalFeatures": "Experimental Features",
+    "experimentalFeatures": "Experimental features",
     "appearance": "Appearance",
-    "clientPortal": "Client Portal",
+    "clientPortal": "Client portal",
     "users": "Users",
     "teams": "Teams",
     "language": "Language",
@@ -20,47 +20,47 @@
     "projects": "Projects",
     "interactions": "Interactions",
     "notifications": "Notifications",
-    "timeEntry": "Time Entry",
+    "timeEntry": "Time entry",
     "billing": "Billing",
     "secrets": "Secrets",
-    "importExport": "Import/Export",
+    "importExport": "Import/export",
     "email": "Email",
     "integrations": "Integrations",
     "extensions": "Extensions",
-    "ticketingSettings": "Ticketing Settings",
+    "ticketingSettings": "Ticketing settings",
     "loadingTicketing": "Loading ticketing configuration...",
-    "teamManagement": "Team Management",
+    "teamManagement": "Team management",
     "loadingTeam": "Loading team configuration...",
     "loadingExperimental": "Loading experimental feature configuration...",
     "loadingInteractions": "Loading interaction settings...",
-    "keyboardShortcuts": "Keyboard Shortcuts",
+    "keyboardShortcuts": "Keyboard shortcuts",
     "opportunities": "Opportunities",
-    "mcpServer": "MCP Server",
+    "mcpServer": "MCP server",
     "settingsFallback": "Settings",
     "tags": "Tags"
   },
   "unsavedChanges": {
-    "title": "Unsaved Changes",
+    "title": "Unsaved changes",
     "message": "You have unsaved changes. Are you sure you want to leave? Your changes will be lost."
   },
   "general": {
-    "title": "General Settings",
+    "title": "General settings",
     "description": "Manage your organization name and choose which client record represents your own company. That client's details appear on invoices, quotes, and client-facing communications.",
     "fields": {
       "organizationName": {
-        "label": "Organization Name"
+        "label": "Organization name"
       },
       "defaultTimezone": {
-        "label": "Default Time Zone",
+        "label": "Default time zone",
         "help": "Used for emails, notifications, and time entry times and dates when a user has not set their own time zone."
       }
     },
     "actions": {
-      "saveOrganizationName": "Save Organization Name",
-      "saveDefaultTimezone": "Save Default Time Zone"
+      "saveOrganizationName": "Save organization name",
+      "saveDefaultTimezone": "Save default time zone"
     },
     "clients": {
-      "title": "Your Company",
+      "title": "Your company",
       "help": "The client marked as your company is your own organization. Its name, address, and logo appear on invoices, quotes, and client-facing communications, and the country on its location sets your date format and the country preselected on new records.",
       "currentDefault": "Your company is currently {{name}}.",
       "defaults": {
@@ -80,16 +80,16 @@
       "yourCompanyBadge": "Your company",
       "table": {
         "name": "Name",
-        "default": "Your Company (Default)",
+        "default": "Your company (default)",
         "actions": "Actions"
       },
       "placeholder": "Select a client to add",
-      "addClient": "Add Client",
+      "addClient": "Add client",
       "confirmDialog": {
         "title": "Change your company?",
         "message": "This will change your company from {{current}} to {{next}}. {{next}} will represent your own organization on invoices, quotes, and client-facing emails and invitations.",
         "messageInitial": "This will set {{next}} as your company. {{next}} will represent your own organization on invoices, quotes, and client-facing emails and invitations.",
-        "confirm": "Change Company",
+        "confirm": "Change company",
         "cancel": "Cancel"
       }
     },
@@ -118,18 +118,18 @@
   },
   "dashboardWelcome": {
     "label": "Use your company name in the dashboard welcome",
-    "help": "Off by default: the MSP dashboard reads \"Welcome to Your MSP Command Center\". Turn this on and it names the client marked as your company instead. This switch saves on its own, right away.",
+    "help": "Off by default: the MSP dashboard reads \"Welcome to your MSP command center\". Turn this on and it names the client marked as your company instead. This switch saves on its own, right away.",
     "noCompany": "No client is marked as your company yet. Pick one under Settings → General and its name can appear here.",
     "previewLabel": "Your team sees:",
-    "preview": "Welcome to the {{companyName}} Command Center",
-    "previewDefault": "Welcome to Your MSP Command Center",
+    "preview": "Welcome to the {{companyName}} command center",
+    "previewDefault": "Welcome to your MSP command center",
     "messages": {
       "saved": "Dashboard welcome updated",
       "saveFailed": "Failed to update the dashboard welcome"
     }
   },
   "experimentalFeatures": {
-    "title": "Experimental Features",
+    "title": "Experimental features",
     "description": "Enable or disable experimental features for your tenant.",
     "alert": {
       "title": "Experimental",
@@ -138,7 +138,7 @@
     "features": {
       "aiAssistant": {
         "name": "AI Assistant",
-        "description": "Enable AI-powered Quick Ask and Chat sidebar.",
+        "description": "Enable AI-powered Quick ask and Chat sidebar.",
         "restriction": "Only available for whitelisted tenants."
       }
     },
@@ -157,21 +157,21 @@
     }
   },
   "users": {
-    "title": "User Management",
+    "title": "User management",
     "description": {
       "msp": "Manage MSP users and permissions",
       "client": "Manage client portal users and their access"
     },
     "viewSwitcher": {
       "msp": "MSP",
-      "clientPortal": "Client Portal"
+      "clientPortal": "Client portal"
     },
     "license": {
       "usage": "MSP users: {{used}}{{limit}} licenses used",
       "noLimit": " (No limit)",
       "ofLimit": " of {{limit}}",
       "addLicensePrompt": "To add a new user you must purchase additional licenses",
-      "addLicense": "Add License",
+      "addLicense": "Add license",
       "addLicenses": "Add licenses",
       "limitReached": "All of your MSP user licenses are in use.",
       "invitationsHoldSeats_one": "{{count}} pending invitation is holding the last free license, so no new invitation can be sent. Revoke it or add licenses.",
@@ -181,10 +181,10 @@
     },
     "search": "Search users",
     "filter": {
-      "all": "All Users",
-      "active": "Active Users",
-      "inactive": "Inactive Users",
-      "selectStatus": "Select Status"
+      "all": "All users",
+      "active": "Active users",
+      "inactive": "Inactive users",
+      "selectStatus": "Select status"
     },
     "tabs": {
       "list": "List",
@@ -193,32 +193,32 @@
       "structureDescription": "Visualize and manage the organizational reporting hierarchy."
     },
     "actions": {
-      "createNewUser": "Create New User",
-      "createNewClientUser": "Create New Client User",
-      "copyPortalLink": "Copy Portal Login Link",
+      "createNewUser": "Create new user",
+      "createNewClientUser": "Create new client user",
+      "copyPortalLink": "Copy portal login link",
       "copying": "Copying...",
-      "createUser": "Create User",
-      "sendInvitation": "Send Portal Invitation",
-      "sendTeamInvitation": "Send Invitation",
+      "createUser": "Create user",
+      "sendInvitation": "Send portal invitation",
+      "sendTeamInvitation": "Send invitation",
       "cancel": "Cancel"
     },
     "form": {
       "title": {
-        "msp": "Create New MSP User",
-        "client": "Create New Client Portal User"
+        "msp": "Create new MSP user",
+        "client": "Create new client portal user"
       },
       "fields": {
-        "firstName": "First Name",
-        "lastName": "Last Name",
+        "firstName": "First name",
+        "lastName": "Last name",
         "email": "Email",
         "client": "Client",
         "clientOptional": "(optional)",
-        "primaryRole": "Primary Role",
-        "selectRole": "Select Role",
-        "reportsTo": "Reports To",
+        "primaryRole": "Primary role",
+        "selectRole": "Select role",
+        "reportsTo": "Reports to",
         "reportsToOptional": "(optional)",
         "selectManager": "Select manager",
-        "existingContact": "Existing Contact",
+        "existingContact": "Existing contact",
         "existingContactOptional": "(optional)",
         "selectExistingContact": "Select existing contact (optional)",
         "selectExistingContactRequired": "Select existing contact",
@@ -229,7 +229,7 @@
           "msp": "Enter password",
           "client": "Leave blank to send invitation"
         },
-        "selectClient": "Select Client"
+        "selectClient": "Select client"
       },
       "passwordAlert": {
         "withPassword": "Setting a password will create the user immediately. They can log in right away.",
@@ -239,15 +239,15 @@
       "requirePasswordChange": "Require password change on first login"
     },
     "table": {
-      "firstName": "First Name",
-      "lastName": "Last Name",
+      "firstName": "First name",
+      "lastName": "Last name",
       "email": "Email",
       "client": "Client",
       "role": "Role",
-      "lastLogin": "Last Login",
+      "lastLogin": "Last login",
       "actions": "Actions",
-      "noClient": "No Client",
-      "noRole": "No Role",
+      "noClient": "No client",
+      "noRole": "No role",
       "never": "Never",
       "viaMethod": "via {{method}}",
       "loading": "Loading...",
@@ -294,7 +294,7 @@
         "contactInactive": "This contact is inactive. Reactivate the contact before inviting it to the client portal.",
         "invitationRateLimited": "Too many invitation attempts for this contact. Try again later.",
         "invalidEmail": "Please enter a valid email address",
-        "noDefaultClient": "No default client configured for this tenant. Please set a default client in General Settings.",
+        "noDefaultClient": "No default client configured for this tenant. Please set a default client in General settings.",
         "noDefaultLocation": "Default client must have a default location configured to send portal invitations.",
         "noLocationEmail": "Default client's location must have a contact email configured.",
         "noBaseUrl": "Base URL is not configured for portal invitations.",
@@ -310,7 +310,7 @@
       }
     },
     "invitations": {
-      "title": "Pending Invitations",
+      "title": "Pending invitations",
       "description": "Invited team members who haven't set up their account yet.",
       "expiresPrefix": "Expires:",
       "revoke": "Revoke",
@@ -355,14 +355,14 @@
     }
   },
   "userDetails": {
-    "title": "User Details",
+    "title": "User details",
     "fields": {
       "firstName": {
-        "label": "First Name",
+        "label": "First name",
         "placeholder": "Enter first name"
       },
       "lastName": {
-        "label": "Last Name",
+        "label": "Last name",
         "placeholder": "Enter last name"
       },
       "email": {
@@ -370,7 +370,7 @@
         "placeholder": "Enter email"
       },
       "reportsTo": {
-        "label": "Reports To",
+        "label": "Reports to",
         "placeholder": "Select manager"
       },
       "workSchedule": {
@@ -394,11 +394,11 @@
         "placeholder": "e.g. 40",
         "help": "Fallback used only when no working hours are set above."
       },
-      "lastLogin": "Last Login",
+      "lastLogin": "Last login",
       "roles": "Roles",
       "status": "Status",
       "statusHelp": "Set user account status",
-      "newPassword": "New Password"
+      "newPassword": "New password"
     },
     "status": {
       "active": "Active",
@@ -406,14 +406,14 @@
       "inactiveTag": "(Inactive)"
     },
     "actions": {
-      "addRole": "Add Role",
+      "addRole": "Add role",
       "selectRoleToAdd": "Select role to add",
       "removeRole": "Remove",
-      "setPassword": "Set Password"
+      "setPassword": "Set password"
     },
     "dialog": {
       "setPassword": {
-        "title": "Set User Password (Admin)"
+        "title": "Set user password (admin)"
       }
     },
     "messages": {
@@ -445,14 +445,14 @@
     "loading": "Loading user details..."
   },
   "teams": {
-    "title": "Team Management",
+    "title": "Team management",
     "description": "Create and manage teams, assign team leads, and organize members across your organization",
     "loading": "Loading teams...",
     "emptyState": "Please select a team to manage members",
     "list": {
       "title": "Teams",
-      "addNewTeam": "Add New Team",
-      "createTeam": "Create Team",
+      "addNewTeam": "Add new team",
+      "createTeam": "Create team",
       "cancel": "Cancel",
       "delete": "Delete",
       "placeholder": "Enter new team name",
@@ -464,9 +464,9 @@
       "notFound": "No team found",
       "noDescription": "No description",
       "fields": {
-        "teamLead": "Team Lead",
+        "teamLead": "Team lead",
         "description": "Description",
-        "addMember": "Add Member"
+        "addMember": "Add member"
       },
       "placeholders": {
         "teamName": "Enter team name",
@@ -488,7 +488,7 @@
         "remove": "Remove"
       },
       "table": {
-        "teamMembers": "Team Members",
+        "teamMembers": "Team members",
         "member": "Member",
         "role": "Role"
       },
@@ -515,47 +515,47 @@
     }
   },
   "ticketing": {
-    "title": "Ticket Settings",
+    "title": "Ticket settings",
     "tabs": {
       "display": "Display",
-      "ticketNumbering": "Ticket Numbering",
+      "ticketNumbering": "Ticket numbering",
       "boards": "Boards",
       "priorities": "Priorities",
       "categories": "Categories",
-      "checklistTemplates": "Checklist Templates",
+      "checklistTemplates": "Checklist templates",
       "externalSystems": "External systems"
     },
     "numbering": {
-      "title": "Number Format",
+      "title": "Number format",
       "description": "Define the prefix, digit padding, and current sequence",
       "fields": {
         "prefix": {
-          "label": "Ticket Number Prefix",
+          "label": "Ticket number prefix",
           "placeholder": "TK-",
           "help": "Optional prefix for ticket numbers. Leave empty for no prefix or enter a custom prefix (e.g., 'TK-')"
         },
         "minimumDigits": {
-          "label": "Minimum Digits",
+          "label": "Minimum digits",
           "help": "Minimum number of digits for the sequential number. For example, 6 makes '1' become '000001'"
         },
         "initialValue": {
-          "label": "Initial Value",
+          "label": "Initial value",
           "placeholder": "Enter value",
           "help": "Set the starting number for the sequence. This can only be set once."
         },
         "lastUsedNumber": {
-          "label": "Last Used Number",
+          "label": "Last used number",
           "help": "The last number that was assigned. The next number will be one higher than this value."
         },
         "nextPreview": {
-          "label": "Next Ticket Number Preview",
+          "label": "Next ticket number preview",
           "help": "This is the number that will be assigned to the next ticket"
         }
       },
       "dialog": {
-        "title": "Update Ticket Number Settings",
+        "title": "Update ticket number settings",
         "message": "Changing these settings will affect how new ticket numbers are generated. This change will not affect existing tickets. Are you sure you want to proceed?",
-        "confirm": "Update Settings"
+        "confirm": "Update settings"
       },
       "loading": "Loading...",
       "messages": {
@@ -573,8 +573,8 @@
       }
     },
     "statuses": {
-      "title": "Ticket Statuses",
-      "alert": "Default Status: When clients create tickets through the client portal, they will automatically be assigned the status marked as default. Only one status can be set as default at a time.",
+      "title": "Ticket statuses",
+      "alert": "Default status: When clients create tickets through the client portal, they will automatically be assigned the status marked as default. Only one status can be set as default at a time.",
       "table": {
         "name": "Name",
         "status": "Status",
@@ -590,8 +590,8 @@
         "defaultHelp": "Default status for new tickets from client portal"
       },
       "actions": {
-        "addStatus": "Add Status",
-        "importStandard": "Import from Standard Statuses",
+        "addStatus": "Add status",
+        "importStandard": "Import from standard statuses",
         "edit": "Edit",
         "delete": "Delete"
       },
@@ -616,11 +616,11 @@
         "description": "Description",
         "status": "Status",
         "default": "Default",
-        "defaultAgent": "Default Agent",
-        "defaultPriority": "Default Priority",
-        "boardManager": "Board Manager",
+        "defaultAgent": "Default agent",
+        "defaultPriority": "Default priority",
+        "boardManager": "Board manager",
         "order": "Order",
-        "itilBoard": "ITIL Board",
+        "itilBoard": "ITIL board",
         "actions": "Actions",
         "ticketLoad": "Ticket load",
         "statuses": "Statuses"
@@ -631,24 +631,24 @@
         "hiddenFromPortal": "Hidden from portal"
       },
       "actions": {
-        "addBoard": "Add Board",
-        "importStandard": "Import from Standard Boards",
+        "addBoard": "Add board",
+        "importStandard": "Import from standard boards",
         "edit": "Edit",
         "delete": "Delete",
         "cancel": "Cancel",
         "close": "Close",
         "create": "Create",
         "update": "Update",
-        "importSelected": "Import Selected",
+        "importSelected": "Import selected",
         "up": "Up",
         "down": "Down",
         "remove": "Remove",
-        "addStatus": "Add Status",
+        "addStatus": "Add status",
         "changeBoardType": "Change board type"
       },
       "fields": {
         "boardName": {
-          "label": "Board Name",
+          "label": "Board name",
           "placeholder": "Enter board name"
         },
         "description": {
@@ -656,32 +656,32 @@
           "placeholder": "Enter board description"
         },
         "displayOrder": {
-          "label": "Display Order",
+          "label": "Display order",
           "placeholder": "Enter display order",
           "help": "Controls the order boards appear in the list"
         },
         "inactive": "Mark as inactive",
-        "itilCompliant": "ITIL Compliant",
-        "boardConfiguration": "Board Configuration",
+        "itilCompliant": "ITIL compliant",
+        "boardConfiguration": "Board configuration",
         "boardManager": {
-          "label": "Board Manager",
+          "label": "Board manager",
           "placeholder": "Select a board manager",
           "help": "The user responsible for managing this board"
         },
         "defaultAssignedAgent": {
-          "label": "Default Assigned Agent",
+          "label": "Default assigned agent",
           "placeholder": "Select default agent",
           "help": "New tickets on this board will be assigned to this agent by default"
         },
         "defaultPriority": {
-          "label": "Default Priority",
+          "label": "Default priority",
           "placeholder": "Select default priority",
           "help": "New tickets on this board will use this priority by default",
           "mismatch": "The saved default priority is not one this board offers, so it is ignored. Choose a priority for this board.",
           "none": "None"
         },
         "slaPolicy": {
-          "label": "SLA Policy",
+          "label": "SLA policy",
           "placeholder": "Select SLA policy",
           "help": "The SLA policy to apply to tickets on this board",
           "none": "None"
@@ -743,26 +743,26 @@
         }
       },
       "dialog": {
-        "addBoard": "Add Board",
-        "editBoard": "Edit Board",
-        "deleteBoardTitle": "Delete Board",
+        "addBoard": "Add board",
+        "editBoard": "Edit board",
+        "deleteBoardTitle": "Delete board",
         "deleteBoardMessage": "This will permanently delete the board.",
-        "cleanupItilTitle": "Clean Up ITIL Board",
+        "cleanupItilTitle": "Clean up ITIL board",
         "cleanupItilMessage": "This will remove the ITIL categories and priority matrix associated with this board.",
-        "deleteOnly": "Delete Only",
-        "deleteAndCleanup": "Delete & Clean Up",
-        "deleteAll": "Delete All",
-        "importTitle": "Import Standard Boards",
+        "deleteOnly": "Delete only",
+        "deleteAndCleanup": "Delete & clean up",
+        "deleteAll": "Delete all",
+        "importTitle": "Import standard boards",
         "importDescription": "Select standard boards to import into your organization:",
         "importEmpty": "No standard boards available to import.",
-        "conflictsTitle": "Resolve Import Conflicts",
+        "conflictsTitle": "Resolve import conflicts",
         "conflictsDescription": "The following items have conflicts that need to be resolved:",
         "nameConflict": "Name already exists",
         "orderConflict": "Order {{order}} is already in use",
         "skipItem": "Skip this item",
         "importNewName": "Import with different name:",
         "importWithOrder": "Import with order {{order}}",
-        "importWithResolutions": "Import with Resolutions",
+        "importWithResolutions": "Import with resolutions",
         "removesIntro": "Deleting this board will also remove:",
         "changeBoardTypeTitle": "Change board type",
         "changeBoardTypeConfirm": "Change board type",
@@ -782,10 +782,10 @@
         "active": "Active"
       },
       "itilInfo": {
-        "title": "ITIL Information",
+        "title": "ITIL information",
         "tooltip": "This board follows ITIL best practices",
-        "categoriesTitle": "ITIL Categories",
-        "priorityMatrixTitle": "Priority Matrix",
+        "categoriesTitle": "ITIL categories",
+        "priorityMatrixTitle": "Priority matrix",
         "impactDescription": "Impact levels define the scope of the issue",
         "urgencyDescription": "Urgency levels define how quickly the issue needs resolution",
         "priorityDescription": "Priority is calculated from impact and urgency",
@@ -795,9 +795,9 @@
         "priorityMatrix": {
           "urgencyHeaderLine1": {
             "high": "High",
-            "mediumHigh": "Medium-High",
+            "mediumHigh": "Medium-high",
             "medium": "Medium",
-            "mediumLow": "Medium-Low",
+            "mediumLow": "Medium-low",
             "low": "Low"
           },
           "urgencyHeaderLine2": {
@@ -808,11 +808,11 @@
             "low": "Urgency (5)"
           },
           "impact": {
-            "high": "High Impact (1)",
-            "mediumHigh": "Medium-High Impact (2)",
-            "medium": "Medium Impact (3)",
-            "mediumLow": "Medium-Low Impact (4)",
-            "low": "Low Impact (5)"
+            "high": "High impact (1)",
+            "mediumHigh": "Medium-high impact (2)",
+            "medium": "Medium impact (3)",
+            "mediumLow": "Medium-low impact (4)",
+            "low": "Low impact (5)"
           },
           "priority": {
             "critical": "Critical (1)",
@@ -954,13 +954,13 @@
           "notificationsFilterNoCategories": "No categories configured for this board.",
           "notificationsFilterOriginsLabel": "Ticket origins",
           "notificationsDeliveryChannelsLabel": "Delivery channels",
-          "notificationsDeliverEmail": "Send Email",
-          "notificationsDeliverInApp": "Send In-App & Mobile Push",
-          "notificationsDeliveryChannelsHelp": "Unchecking Email while keeping In-App & Mobile Push enabled delivers native Alga Mobile push notifications without inbox clutter.",
+          "notificationsDeliverEmail": "Send email",
+          "notificationsDeliverInApp": "Send in-app & mobile push",
+          "notificationsDeliveryChannelsHelp": "Unchecking Email while keeping In-app & mobile push enabled delivers native Alga Mobile push notifications without inbox clutter.",
           "notificationsEscalationThresholdInvalid": "Unassigned escalation threshold must be a whole number between 5 and 10080 minutes.",
           "notificationsEscalationRepeatInvalid": "Escalation repeat interval must be blank or a whole number between 5 and 10080 minutes.",
           "notificationsEscalationMaxRemindersInvalid": "Escalation max reminders must be a whole number between 1 and 20.",
-          "notificationsDeliveryPathRequired": "Each notification rule needs an active delivery channel for its recipients (enable Email or In-App & Mobile Push, or add a chat channel).",
+          "notificationsDeliveryPathRequired": "Each notification rule needs an active delivery channel for its recipients (enable Email or In-app & mobile push, or add a chat channel).",
           "notificationsChatChannelsLabel": "Chat channels",
           "notificationsChatChannelsPlaceholder": "Add a chat channel...",
           "notificationsChatChannelsSearchPlaceholder": "Search channels...",
@@ -1061,11 +1061,11 @@
     },
     "priorities": {
       "title": {
-        "ticket": "Ticket Priorities",
-        "projectTask": "Project Task Priorities"
+        "ticket": "Ticket priorities",
+        "projectTask": "Project task priorities"
       },
       "alert": {
-        "header": "Priority Management:",
+        "header": "Priority management:",
         "description": "Create custom priorities for your organization or import from standard templates.",
         "itilNote": "ITIL standard priorities cannot be edited or deleted.",
         "itilRemovableNote": "ITIL standard priorities cannot be edited, but can be deleted now that no board uses ITIL priorities.",
@@ -1082,40 +1082,40 @@
       },
       "itemTypes": {
         "ticket": "Ticket",
-        "projectTask": "Project Task"
+        "projectTask": "Project task"
       },
       "actions": {
-        "addPriority": "Add Priority",
-        "importStandard": "Import from Standard Priorities",
+        "addPriority": "Add priority",
+        "importStandard": "Import from standard priorities",
         "openMenu": "Open menu",
         "edit": "Edit",
         "delete": "Delete",
         "cancel": "Cancel"
       },
       "dialog": {
-        "addTitle": "Add New Priority",
-        "editTitle": "Edit Priority",
-        "submitAdd": "Add Priority",
-        "submitUpdate": "Update Priority"
+        "addTitle": "Add new priority",
+        "editTitle": "Edit priority",
+        "submitAdd": "Add priority",
+        "submitUpdate": "Update priority"
       },
       "fields": {
         "priorityName": {
-          "label": "Priority Name",
+          "label": "Priority name",
           "placeholder": "e.g., Urgent"
         },
         "orderNumber": {
-          "label": "Order Number (1-100, higher numbers appear first)",
+          "label": "Order number (1-100, higher numbers appear first)",
           "help": "Controls the order in which priorities appear in dropdown menus throughout the platform. Higher numbers appear first for priorities.",
           "used": "Used order numbers: {{numbers}}",
           "noneUsed": "No order numbers used yet"
         },
         "color": {
           "label": "Color",
-          "chooseButton": "Choose Color"
+          "chooseButton": "Choose color"
         }
       },
       "import": {
-        "title": "Import Standard Priorities",
+        "title": "Import standard priorities",
         "submit": "Import ({{count}})",
         "allImportedTicket": "All standard priorities have already been imported for tickets.",
         "allImportedProjectTask": "All standard priorities have already been imported for project tasks.",
@@ -1141,7 +1141,7 @@
       }
     },
     "checklistTemplates": {
-      "title": "Checklist Templates",
+      "title": "Checklist templates",
       "alert": "Checklist templates define reusable checklists for tickets. Template items are copied onto tickets when applied, so editing a template never changes checklists already on tickets.",
       "table": {
         "name": "Name",
@@ -1156,7 +1156,7 @@
         "inactive": "Inactive"
       },
       "actions": {
-        "addTemplate": "Add Template",
+        "addTemplate": "Add template",
         "edit": "Edit",
         "delete": "Delete",
         "cancel": "Cancel",
@@ -1166,14 +1166,14 @@
         "up": "Up",
         "down": "Down",
         "remove": "Remove",
-        "addItem": "Add Item",
-        "addRule": "Add Rule",
+        "addItem": "Add item",
+        "addRule": "Add rule",
         "duplicateToClient": "Duplicate to client…",
         "duplicate": "Duplicate"
       },
       "fields": {
         "name": {
-          "label": "Template Name",
+          "label": "Template name",
           "placeholder": "Enter template name"
         },
         "description": {
@@ -1182,15 +1182,15 @@
         },
         "active": "Active",
         "items": {
-          "label": "Checklist Items",
+          "label": "Checklist items",
           "help": "Items are added to tickets in this order when the template is applied.",
-          "itemName": "Item Name",
+          "itemName": "Item name",
           "required": "Required",
-          "newItemLabel": "New Item",
+          "newItemLabel": "New item",
           "newItemPlaceholder": "Enter item name"
         },
         "rules": {
-          "label": "Auto-Apply Rules",
+          "label": "Auto-apply rules",
           "help": "A template is applied to a new ticket when the ticket matches any one of its rules. A rule matches only when the ticket meets every filter you set. Leave a filter empty to ignore it.",
           "empty": "No auto-apply rules. This template can still be applied to tickets manually.",
           "board": "Board",
@@ -1236,12 +1236,12 @@
         }
       },
       "dialog": {
-        "addTemplate": "Add Checklist Template",
-        "editTemplate": "Edit Checklist Template",
+        "addTemplate": "Add checklist template",
+        "editTemplate": "Edit checklist template",
         "createFirstHelp": "Create the template first, then add checklist items and auto-apply rules.",
-        "deleteTitle": "Delete Checklist Template",
+        "deleteTitle": "Delete checklist template",
         "deleteMessage": "Are you sure you want to delete \"{{name}}\"? Checklists already added to tickets will not be affected.",
-        "duplicateTitle": "Duplicate to Client",
+        "duplicateTitle": "Duplicate to client",
         "duplicateHelp": "Copy \"{{name}}\" and its items into a new template scoped to one client. The copy is independent: later edits to either template do not affect the other.",
         "duplicateClientPlaceholder": "Select a client"
       },
@@ -1365,13 +1365,13 @@
     }
   },
   "interactions": {
-    "title": "Interaction Settings",
+    "title": "Interaction settings",
     "tabs": {
-      "types": "Interaction Types",
-      "statuses": "Interaction Statuses"
+      "types": "Interaction types",
+      "statuses": "Interaction statuses"
     },
     "types": {
-      "title": "Interaction Types",
+      "title": "Interaction types",
       "loading": "Loading interaction types...",
       "table": {
         "name": "Name",
@@ -1379,28 +1379,28 @@
         "actions": "Actions"
       },
       "actions": {
-        "addType": "Add Interaction Type",
-        "importStandard": "Import from Standard Interaction Types",
+        "addType": "Add interaction type",
+        "importStandard": "Import from standard interaction types",
         "edit": "Edit",
         "delete": "Delete",
         "cancel": "Cancel",
-        "importSelected": "Import Selected"
+        "importSelected": "Import selected"
       },
       "dialog": {
         "import": {
-          "title": "Import Standard Interaction Types",
+          "title": "Import standard interaction types",
           "description": "Select standard interaction types to import into your organization:",
           "empty": "No standard interaction types available to import."
         },
         "conflicts": {
-          "title": "Resolve Import Conflicts",
+          "title": "Resolve import conflicts",
           "description": "The following items have conflicts that need to be resolved:",
           "nameConflict": "Name already exists",
           "orderConflict": "Order {{order}} is already in use",
           "skipItem": "Skip this item",
           "importDifferentName": "Import with different name:",
           "importDifferentOrder": "Import with order {{order}}",
-          "resolve": "Import with Resolutions"
+          "resolve": "Import with resolutions"
         }
       },
       "messages": {
@@ -1422,8 +1422,8 @@
       }
     },
     "statuses": {
-      "title": "Interaction Statuses",
-      "alert": "Interaction Statuses: Track the state of customer interactions such as calls, emails, and meetings.",
+      "title": "Interaction statuses",
+      "alert": "Interaction statuses: Track the state of customer interactions such as calls, emails, and meetings.",
       "table": {
         "name": "Name",
         "status": "Status",
@@ -1436,8 +1436,8 @@
         "openHelp": "Interactions with this status will remain open"
       },
       "actions": {
-        "addStatus": "Add Status",
-        "importStandard": "Import from Standard",
+        "addStatus": "Add status",
+        "importStandard": "Import from standard",
         "edit": "Edit",
         "delete": "Delete"
       },
@@ -1464,20 +1464,20 @@
     },
     "quickAdd": {
       "dialog": {
-        "createTitle": "Create Interaction Type",
-        "editTitle": "Edit Interaction Type"
+        "createTitle": "Create interaction type",
+        "editTitle": "Edit interaction type"
       },
       "fields": {
         "name": {
-          "label": "Interaction Type Name:",
+          "label": "Interaction type name:",
           "placeholder": "e.g., 'Client Onboarding Call', 'Sales Demo', 'Project Review'"
         },
         "displayOrder": {
-          "label": "Display Order:",
+          "label": "Display order:",
           "placeholder": "e.g., 1, 2, 3..."
         },
         "icon": {
-          "label": "Choose an Icon:"
+          "label": "Choose an icon:"
         }
       },
       "preview": {
@@ -1486,8 +1486,8 @@
       },
       "actions": {
         "cancel": "Cancel",
-        "create": "Create Type",
-        "update": "Update Type",
+        "create": "Create type",
+        "update": "Update type",
         "creating": "Creating...",
         "updating": "Updating..."
       },
@@ -1502,7 +1502,7 @@
   },
   "clientPortal": {
     "features": {
-      "title": "Portal Features",
+      "title": "Portal features",
       "description": "Choose which self-service features clients can access.",
       "appointmentsLabel": "Appointments",
       "appointmentsHelp": "Allow clients to view and request appointments from the client portal.",
@@ -1517,7 +1517,7 @@
       "invitationValidityUpdated_other": "New invitations will stay valid for {{count}} days",
       "reportsLabel": "Reports",
       "reportsHelp": "Show clients a Reports section with the reports you select.",
-      "reportsPermissionHint": "A portal role also needs the permission for each report (Security → Permissions, Client Portal view). Hours and prepaid balance also need billing access.",
+      "reportsPermissionHint": "A portal role also needs the permission for each report (Security → Permissions, Client portal view). Hours and prepaid balance also need billing access.",
       "warrantyReportLabel": "Warranty expiry",
       "auditReportLabel": "Site audits",
       "serviceSummaryLabel": "Service summary",
@@ -1527,19 +1527,19 @@
       "serviceSummaryTierHint": "The service summary report is part of the {{tierLabel}} plan. Upgrade to offer it in the client portal."
     },
     "branding": {
-      "title": "Branding & Appearance",
+      "title": "Branding & appearance",
       "description": "Customize the look and feel of your client portal with your company branding.",
       "fields": {
-        "companyName": "Company Name",
-        "companyLogo": "Company Logo",
+        "companyName": "Company name",
+        "companyLogo": "Company logo",
         "companyLogoDark": "Logo for dark backgrounds",
         "companyLogoWide": "Wide logo (optional)",
         "companyLogoWideDark": "Wide logo for dark backgrounds (optional)",
-        "colorPalette": "Color Palette",
-        "primaryColor": "Primary Color",
-        "secondaryColor": "Secondary Color",
-        "supportEmail": "Support Email",
-        "supportPhone": "Support Phone",
+        "colorPalette": "Color palette",
+        "primaryColor": "Primary color",
+        "secondaryColor": "Secondary color",
+        "supportEmail": "Support email",
+        "supportPhone": "Support phone",
         "supportContactDisplay": "Show in the client portal",
         "heroGradient": "Dashboard hero gradient",
         "sidebarStyle": "Side panel color",
@@ -1585,11 +1585,11 @@
       "preview": "Preview",
       "previewDarkMode": "Preview dark mode",
       "actions": {
-        "saveBranding": "Save Branding Settings",
-        "previewDashboard": "Preview Client Dashboard",
-        "hideDashboard": "Hide Client Dashboard",
-        "previewSignIn": "Preview Sign-in Page",
-        "hideSignIn": "Hide Sign-in Page"
+        "saveBranding": "Save branding settings",
+        "previewDashboard": "Preview client dashboard",
+        "hideDashboard": "Hide client dashboard",
+        "previewSignIn": "Preview sign-in page",
+        "hideSignIn": "Hide sign-in page"
       },
       "customDomainRequired": "Must have custom domain set up",
       "warnings": {
@@ -1598,32 +1598,32 @@
       }
     },
     "dashboardPreview": {
-      "title": "Your Client Portal",
+      "title": "Your client portal",
       "welcome": "Welcome back!",
       "subtitle": "Here's an overview of your account activity",
-      "openTickets": "Open Tickets",
-      "activeProjects": "Active Projects",
+      "openTickets": "Open tickets",
+      "activeProjects": "Active projects",
       "invoices": "Invoices",
       "urgent": "{{count}} urgent",
       "nearDeadline": "{{count}} near deadline",
       "dueThisMonth": "Due this month",
-      "recentActivity": "Recent Activity",
+      "recentActivity": "Recent activity",
       "ticketUpdated": "Ticket #1234 was updated",
       "hoursAgo": "{{count}} hours ago",
       "newInvoice": "New invoice generated",
       "milestoneCompleted": "Project milestone completed",
       "dayAgo": "1 day ago",
-      "createTicket": "Create Ticket",
-      "viewProjects": "View Projects",
+      "createTicket": "Create ticket",
+      "viewProjects": "View projects",
       "activeDevices": "Active devices",
-      "basicSupport": "Basic Support",
+      "basicSupport": "Basic support",
       "dashboardTitle": "Dashboard",
       "greeting": "Good morning, Alex 👋",
       "navAppointments": "Appointments",
       "navDashboard": "Dashboard",
       "navDevices": "My devices",
       "navProjects": "Projects",
-      "navServiceRequests": "Service Requests",
+      "navServiceRequests": "Service requests",
       "navTickets": "Tickets",
       "needHelp": "Need help?",
       "serviceRequests": "Service requests",
@@ -1633,40 +1633,40 @@
       "workspaceSection": "Workspace"
     },
     "signInPreview": {
-      "portalTitle": "Client Portal",
-      "welcome": "Welcome to Your Client Portal",
+      "portalTitle": "Client portal",
+      "welcome": "Welcome to your client portal",
       "subtitle": "Manage your support tickets and stay connected",
       "features": {
         "submitTickets": {
-          "title": "Submit Support Tickets",
+          "title": "Submit support tickets",
           "description": "Create and manage your support requests"
         },
         "trackStatus": {
-          "title": "Track Ticket Status",
+          "title": "Track ticket status",
           "description": "Monitor progress in real-time"
         },
         "ticketHistory": {
-          "title": "Ticket History",
+          "title": "Ticket history",
           "description": "Access your complete support history"
         },
         "documentation": {
-          "title": "Documentation Access",
+          "title": "Documentation access",
           "description": "View shared documents and resources"
         }
       },
       "signIn": {
-        "title": "Sign In",
+        "title": "Sign in",
         "description": "Please enter your credentials to access your account.",
         "email": "Email",
         "emailPlaceholder": "Enter your email",
         "password": "Password",
         "passwordPlaceholder": "Enter your password",
         "forgotPassword": "Forgot your password?",
-        "mspStaffLogin": "MSP Staff? Login here →"
+        "mspStaffLogin": "MSP staff? Login here →"
       }
     },
     "domain": {
-      "title": "Custom Domain",
+      "title": "Custom domain",
       "description": "Configure a branded hostname for your client portal.",
       "currentStatus": "Current status",
       "noDomainConfigured": "No custom domain configured",
@@ -1680,11 +1680,11 @@
         "refreshing": "Refreshing...",
         "retry": "Retry",
         "retrying": "Retrying…",
-        "removeDomain": "Remove Domain",
-        "saveDomain": "Save Domain",
-        "updateDomain": "Update Domain",
+        "removeDomain": "Remove domain",
+        "saveDomain": "Save domain",
+        "updateDomain": "Update domain",
         "submitting": "Submitting…",
-        "cancelEdit": "Cancel Edit",
+        "cancelEdit": "Cancel edit",
         "confirmUris": "I've registered these — confirm",
         "confirmingUris": "Confirming…"
       },
@@ -1698,7 +1698,7 @@
         "title": "Setup checklist",
         "step1Prefix": "Create a CNAME record for your chosen host pointing to ",
         "step1Suffix": ".",
-        "step2": "Click \"Save Domain\" to trigger DNS verification and certificate provisioning.",
+        "step2": "Click \"Save domain\" to trigger DNS verification and certificate provisioning.",
         "step3": "Use the Refresh button to poll provisioning progress. We will email your administrators if provisioning fails.",
         "canonicalHostFallback": "canonical host"
       },
@@ -1717,15 +1717,15 @@
       "badges": {
         "pending_dns": "Pending DNS",
         "verifying_dns": "Verifying DNS",
-        "dns_failed": "DNS Failed",
-        "pending_certificate": "Pending Certificate",
-        "certificate_issuing": "Issuing Certificate",
-        "certificate_failed": "Certificate Failed",
+        "dns_failed": "DNS failed",
+        "pending_certificate": "Pending certificate",
+        "certificate_issuing": "Issuing certificate",
+        "certificate_failed": "Certificate failed",
         "deploying": "Deploying",
         "active": "Active",
         "disabled": "Disabled",
         "unknown": "Unknown",
-        "pending_redirect_uri": "Pending Redirect URIs"
+        "pending_redirect_uri": "Pending redirect URIs"
       },
       "messages": {
         "requestSubmitted": "Custom domain request submitted.",
@@ -1764,7 +1764,7 @@
         "contactSupport": "Ask your administrator or contact support to register and confirm these redirect URIs."
       }
     },
-    "yourCompanyName": "Your Company Name",
+    "yourCompanyName": "Your company name",
     "brandingPreviewMode": "Branding preview theme mode",
     "brandingUpdated": "Branding settings updated"
   },
@@ -1915,11 +1915,11 @@
     }
   },
   "mspLanguage": {
-    "title": "Organization Language",
+    "title": "Organization language",
     "description": "Set the default language for everyone in this workspace — MSP staff, client portal users, and email notifications. Individual users and clients can override this for themselves.",
     "fields": {
-      "defaultLanguage": "Default Language",
-      "availableLanguages": "Available Languages"
+      "defaultLanguage": "Default language",
+      "availableLanguages": "Available languages"
     },
     "help": {
       "defaultLanguage": "Applied everywhere unless overridden by a user's personal preference or a client's configured default.",
@@ -1927,25 +1927,25 @@
     }
   },
   "notifications": {
-    "title": "Notification Settings",
+    "title": "Notification settings",
     "description": {
       "email": "Configure how your tenant sends email notifications",
       "internal": "Configure how your tenant sends internal notifications"
     },
     "viewSwitcher": {
-      "email": "Email Notifications",
-      "internal": "Internal Notifications"
+      "email": "Email notifications",
+      "internal": "Internal notifications"
     },
     "emailTabs": {
       "settings": "Settings",
-      "emailTemplates": "Email Templates",
-      "emailBranding": "Email Branding",
+      "emailTemplates": "Email templates",
+      "emailBranding": "Email branding",
       "categories": "Categories",
       "telemetry": "Telemetry"
     },
     "internalTabs": {
       "categories": "Categories",
-      "categoriesTypes": "Categories & Types"
+      "categoriesTypes": "Categories & types"
     },
     "loading": {
       "settings": "Loading settings...",
@@ -1953,7 +1953,7 @@
       "categories": "Loading categories..."
     },
     "unsaved": {
-      "title": "Unsaved Changes",
+      "title": "Unsaved changes",
       "message": "You have unsaved notification settings. Are you sure you want to leave? Your changes will be lost."
     },
     "tenantDescription": {
@@ -1962,29 +1962,29 @@
     },
     "sections": {
       "globalSettings": {
-        "title": "Global Settings",
+        "title": "Global settings",
         "description": "Configure global notification settings"
       },
       "emailTemplates": {
-        "title": "Email Templates",
+        "title": "Email templates",
         "description": "Manage email notification templates"
       },
       "categories": {
-        "title": "Notification Categories",
+        "title": "Notification categories",
         "description": "Manage notification categories and types"
       },
       "internalCategories": {
-        "title": "Internal Notification Categories",
+        "title": "Internal notification categories",
         "description": "Manage internal notification categories and types"
       },
       "telemetry": {
-        "title": "Telemetry & Analytics",
+        "title": "Telemetry & analytics",
         "description": "Manage your telemetry and analytics preferences"
       }
     },
     "settingsForm": {
       "enable": {
-        "label": "Enable Notifications",
+        "label": "Enable notifications",
         "description": "Toggle all notifications on or off for this tenant"
       },
       "defaultDontNotifyCustomer": {
@@ -1997,7 +1997,7 @@
     },
     "emailTemplatesUi": {
       "preview": {
-        "subjectLabel": "Subject Preview",
+        "subjectLabel": "Subject preview",
         "iframeTitle": "Email template preview",
         "sampleDataNote": "Preview uses sample data. Actual emails will contain real values.",
         "sourceSyncNote": "Click anything in the preview to select the markup behind it; moving the cursor in the source outlines it here."
@@ -2019,18 +2019,18 @@
       "fields": {
         "language": "Language",
         "subject": "Subject",
-        "htmlContent": "HTML Content",
-        "textContent": "Text Content"
+        "htmlContent": "HTML content",
+        "textContent": "Text content"
       },
       "actions": {
         "collapse": "Collapse",
         "expand": "Expand",
         "edit": "Edit",
-        "useStandard": "Use Standard",
+        "useStandard": "Use standard",
         "view": "View",
         "customize": "Customize",
         "sending": "Sending...",
-        "sendTest": "Send Test Email",
+        "sendTest": "Send test email",
         "close": "Close",
         "variableReference": "Variable reference"
       },
@@ -2044,7 +2044,7 @@
         "failed": "Failed to send test email."
       },
       "view": {
-        "title": "Standard Template: {{name}}"
+        "title": "Standard template: {{name}}"
       },
       "tabs": {
         "source": "Source",
@@ -2055,7 +2055,7 @@
         "notAvailable": "N/A"
       },
       "edit": {
-        "title": "Edit Custom Template: {{name}}",
+        "title": "Edit custom template: {{name}}",
         "variableSuggestions": "Template variable suggestions"
       },
       "languages": {
@@ -2175,7 +2175,7 @@
         "logoArtworkDark": "Dark-background logo",
         "logoArtworkAutoDark": "Automatic reads this header as dark and uses the dark-background logo.",
         "logoArtworkAutoLight": "Automatic reads this header as light and uses the light-background logo.",
-        "noLogo": "Upload a logo in Settings → Client Portal → Branding to use it here.",
+        "noLogo": "Upload a logo in Settings → Client portal → Branding to use it here.",
         "showAttribution": "Show \"Powered by AlgaPSA\" in the footer"
       }
     },
@@ -2194,7 +2194,7 @@
         "name": "Name",
         "description": "Description",
         "enabled": "Enabled",
-        "defaultForUsers": "Default for Users",
+        "defaultForUsers": "Default for users",
         "actions": "Actions"
       },
       "tooltips": {
@@ -2208,19 +2208,19 @@
         "enable": "Enable",
         "disableDefault": "Disable default",
         "enableDefault": "Enable default",
-        "discardChanges": "Discard Changes",
+        "discardChanges": "Discard changes",
         "cancel": "Cancel"
       },
       "help": {
         "intro": "Control which email notification types are available and set defaults for new users.",
         "enabledLabel": "Enabled:",
         "enabledDescription": "Controls whether this notification type is active",
-        "defaultLabel": "Default for Users:",
+        "defaultLabel": "Default for users:",
         "defaultDescription": "Sets whether new users have this notification enabled by default"
       },
       "unsavedChangesAlert": "You have unsaved changes. Click \"Save changes\" to apply them.",
       "discardDialog": {
-        "title": "Discard Changes?",
+        "title": "Discard changes?",
         "message": "Are you sure you want to discard all unsaved changes? This action cannot be undone."
       }
     },
@@ -2239,7 +2239,7 @@
         "name": "Name",
         "description": "Description",
         "enabled": "Enabled",
-        "defaultForUsers": "Default for Users",
+        "defaultForUsers": "Default for users",
         "actions": "Actions",
         "priority": "Priority"
       },
@@ -2250,18 +2250,18 @@
         "enable": "Enable",
         "disableDefault": "Disable default",
         "enableDefault": "Enable default",
-        "discardChanges": "Discard Changes",
+        "discardChanges": "Discard changes",
         "cancel": "Cancel",
         "resetToDefault": "Reset to default"
       },
       "intro": "Control which internal notification types are available and set defaults for new users.",
       "enabledLabel": "Enabled:",
       "enabledDescription": "Controls whether this notification type is active in the system",
-      "defaultForUsersLabel": "Default for Users:",
+      "defaultForUsersLabel": "Default for users:",
       "defaultForUsersDescription": "Sets whether new users have this notification enabled by default",
       "unsavedChangesAlert": "You have unsaved changes. Click \"Save changes\" to apply them.",
       "discardDialog": {
-        "title": "Discard Changes?",
+        "title": "Discard changes?",
         "message": "Are you sure you want to discard all unsaved changes? This action cannot be undone."
       },
       "priority": {
@@ -2332,43 +2332,43 @@
     }
   },
   "timeEntry": {
-    "title": "Time Entry Settings",
+    "title": "Time entry settings",
     "description": "Manage your time entry settings and time periods",
-    "accessDenied": "Access Denied: You do not have permission to view time periods.",
+    "accessDenied": "Access denied: You do not have permission to view time periods.",
     "loading": "Loading time entry settings...",
     "timePeriods": {
-      "title": "Time Period Settings",
+      "title": "Time period settings",
       "description": "Configure billing time period settings",
       "loading": "Loading time period settings...",
-      "addNew": "Add New Time Period Setting",
+      "addNew": "Add new time period setting",
       "help": {
-        "title": "Understanding Time Period Settings",
-        "intro": "You can define multiple active settings to create complex billing cycles. End Day is the last day included in the period.",
-        "exampleIntro": "For example, to set up semi-monthly periods (1st–15th and 16th–End of Month):",
+        "title": "Understanding time period settings",
+        "intro": "You can define multiple active settings to create complex billing cycles. End day is the last day included in the period.",
+        "exampleIntro": "For example, to set up semi-monthly periods (1st–15th and 16th–End of month):",
         "firstSettingLabel": "Setting 1:",
-        "firstSetting": "Start Day: 1, End Day: 15 → Period covers 1st through 15th",
+        "firstSetting": "Start day: 1, End day: 15 → Period covers 1st through 15th",
         "secondSettingLabel": "Setting 2:",
-        "secondSetting": "Start Day: 16, End Day: End of month → Period covers 16th through last day",
+        "secondSetting": "Start day: 16, End day: End of month → Period covers 16th through last day",
         "outro": "The system uses these settings to suggest and generate time periods. Ensure your settings cover the entire cycle without gaps."
       },
       "form": {
         "requiredFields": "Please fill in the required fields:",
         "frequency": "Frequency *",
         "frequencyPlaceholder": "Enter frequency",
-        "frequencyUnit": "Frequency Unit *",
+        "frequencyUnit": "Frequency unit *",
         "frequencyUnitPlaceholder": "Select frequency unit",
-        "startDay": "Start Day *",
+        "startDay": "Start day *",
         "selectDay": "Select day",
         "startDayPlaceholder": "Enter start day",
-        "endDay": "End Day *",
+        "endDay": "End day *",
         "endDayPlaceholder": "Enter end day",
         "endOfUnit": "End of {{unit}}",
         "endOfMonth": "End of month",
-        "startMonth": "Start Month",
-        "endMonth": "End Month",
-        "startDayOfMonth": "Start Day of Month *",
-        "endDayOfMonth": "End Day of Month *",
-        "add": "Add Time Period Setting"
+        "startMonth": "Start month",
+        "endMonth": "End month",
+        "startDayOfMonth": "Start day of month *",
+        "endDayOfMonth": "End day of month *",
+        "add": "Add time period setting"
       },
       "validation": {
         "frequencyMin": "Frequency must be at least 1",
@@ -2386,12 +2386,12 @@
       },
       "summary": {
         "frequency": "Frequency: every {{count}} × {{unit}}",
-        "startDay": "Start Day: {{value}}",
-        "endDay": "End Day: {{value}}",
+        "startDay": "Start day: {{value}}",
+        "endDay": "End day: {{value}}",
         "start": "Start: {{value}}",
         "end": "End: {{value}}",
-        "effectiveFrom": "Effective From: {{value}}",
-        "effectiveTo": "Effective To: {{value}}",
+        "effectiveFrom": "Effective from: {{value}}",
+        "effectiveTo": "Effective to: {{value}}",
         "noEnd": "No end",
         "notSet": "Not set"
       },
@@ -2426,30 +2426,30 @@
       }
     },
     "periods": {
-      "title": "Time Periods",
+      "title": "Time periods",
       "description": "View and manage time entry periods for time tracking",
       "loading": "Loading time periods...",
-      "create": "Create New Time Period",
+      "create": "Create new time period",
       "openMenu": "Open menu",
       "columns": {
-        "startDate": "Start Date",
-        "endDate": "Last Day",
+        "startDate": "Start date",
+        "endDate": "Last day",
         "actions": "Actions"
       },
       "form": {
-        "createTitle": "Create New Time Period",
-        "editTitle": "Edit Time Period",
+        "createTitle": "Create new time period",
+        "editTitle": "Edit time period",
         "suggestion": "Based on your settings, the next time period is suggested.",
         "frequency": "Frequency: every {{value}} × {{unit}}",
         "overrideDates": "Override suggested dates",
-        "startDate": "Start Date",
+        "startDate": "Start date",
         "startDatePlaceholder": "Select start date",
-        "noEndDate": "No End Date",
-        "endDate": "Last Day of Period",
+        "noEndDate": "No end date",
+        "endDate": "Last day of period",
         "endDateHelp": "The period includes this day.",
         "endDatePlaceholder": "Select end date",
-        "deletePeriod": "Delete Period",
-        "confirmDeleteTitle": "Confirm Delete",
+        "deletePeriod": "Delete period",
+        "confirmDeleteTitle": "Confirm delete",
         "confirmDeleteBody": "Are you sure you want to delete this time period? This action cannot be undone.",
         "checkSettingsLink": "Please check your time period settings."
       },
@@ -2470,22 +2470,22 @@
     }
   },
   "billing": {
-    "title": "Billing Settings",
+    "title": "Billing settings",
     "description": "Manage your billing and subscription"
   },
   "secrets": {
-    "title": "Secrets Management",
+    "title": "Secrets management",
     "description": "Manage encrypted secrets for use in workflows. Secrets can be referenced in workflow actions using the $secret syntax.",
     "list": {
       "title": "Secrets",
       "description": "Manage secrets for use in workflows. Secrets are encrypted and can be referenced using { $secret: \"SECRET_NAME\" }",
       "search": "Search secrets...",
-      "createSecret": "Create Secret",
+      "createSecret": "Create secret",
       "table": {
         "name": "Name",
         "description": "Description",
-        "lastUpdated": "Last Updated",
-        "lastAccessed": "Last Accessed",
+        "lastUpdated": "Last updated",
+        "lastAccessed": "Last accessed",
         "actions": "Actions",
         "never": "Never",
         "empty": "-"
@@ -2496,9 +2496,9 @@
       }
     },
     "dialog": {
-      "createTitle": "Create Secret",
-      "editTitle": "Edit Secret",
-      "deleteTitle": "Delete Secret",
+      "createTitle": "Create secret",
+      "editTitle": "Edit secret",
+      "deleteTitle": "Delete secret",
       "fields": {
         "name": {
           "label": "Name *",
@@ -2526,9 +2526,9 @@
       },
       "actions": {
         "cancel": "Cancel",
-        "create": "Create Secret",
-        "update": "Update Secret",
-        "delete": "Delete Secret",
+        "create": "Create secret",
+        "update": "Update secret",
+        "delete": "Delete secret",
         "deleting": "Deleting..."
       }
     },
@@ -2551,10 +2551,10 @@
     }
   },
   "importExport": {
-    "title": "Import & Export Workspace",
+    "title": "Import & export workspace",
     "description": "Configure imports and exports of this tenant’s data from a single control centre.",
     "history": {
-      "title": "Import & Export History",
+      "title": "Import & export history",
       "description": "Review every import or export job in one place.",
       "empty": "No import or export jobs found. Generate a preview to create the first job.",
       "table": {
@@ -2568,9 +2568,9 @@
       }
     },
     "tabs": {
-      "assetImport": "Asset Import",
-      "assetExport": "Asset Export",
-      "templatesAutomation": "Templates & Automation",
+      "assetImport": "Asset import",
+      "assetExport": "Asset export",
+      "templatesAutomation": "Templates & automation",
       "imports": "Imports",
       "exports": "Exports"
     },
@@ -2596,16 +2596,16 @@
         "validationIssues": "Validation issues detected."
       },
       "actions": {
-        "generatePreview": "Generate Preview",
-        "preparingPreview": "Preparing Preview…",
-        "proceedWithImport": "Proceed with Import",
-        "startingImport": "Starting Import…",
+        "generatePreview": "Generate preview",
+        "preparingPreview": "Preparing preview…",
+        "proceedWithImport": "Proceed with import",
+        "startingImport": "Starting import…",
         "refresh": "Refresh",
         "refreshing": "Refreshing…",
-        "importSelected": "Import Selected"
+        "importSelected": "Import selected"
       },
       "preview": {
-        "title": "Import Preview",
+        "title": "Import preview",
         "description": "Showing up to the first 10 rows from {{totalRows}} total records.",
         "stats": {
           "total": "Total",
@@ -2624,7 +2624,7 @@
     "export": {
       "home": {
         "title": "Exports",
-        "description": "Export this workspace’s records and files as an AMP package, a CSV ZIP, or both. Downloads expire after seven days. Secrets are excluded. To move to a new workspace, include files, then upload the AMP {{version}} package there under Settings > Import/Export.",
+        "description": "Export this workspace’s records and files as an AMP package, a CSV ZIP, or both. Downloads expire after seven days. Secrets are excluded. To move to a new workspace, include files, then upload the AMP {{version}} package there under Settings > Import/export.",
         "activeExplanation": "One export runs at a time. Wait for the current one to finish, or cancel it.",
         "progress": "{{entity}} · {{rows}} records · {{files}} files",
         "empty": {
@@ -2839,7 +2839,7 @@
         "tooLarge": "This export needs about {{required}} of memory, more than the {{available}} this installation gives to exports. {{entity}} is the largest part. Ask your administrator to raise the export memory limit.",
         "runnerLost": "The worker running this export reported a failure. Nothing was stored; run the export again.",
         "noProgress": "This export stopped reporting progress for more than {{minutes}} minutes and was marked failed. Run it again.",
-        "tenantImportActive": "A full import into this workspace is not finished, so no export can run. Resume or confirm that import under Settings > Import/Export > Imports, then start the export again.",
+        "tenantImportActive": "A full import into this workspace is not finished, so no export can run. Resume or confirm that import under Settings > Import/export > Imports, then start the export again.",
         "unknown": "The export failed before it could be written. Try again; if it keeps failing, contact support."
       },
       "errors": {
@@ -2970,7 +2970,7 @@
         "snipeItPullFailed": "Could not pull data from Snipe-IT. Check the base URL, connectivity, and API token.",
         "recordTypeInvalid": "Choose record types available for this source.",
         "recordTypeRequired": "A required record type cannot be excluded.",
-        "tenantImportActive": "A full import into this workspace is not finished. Open it under Settings > Import/Export > Imports to resume or confirm it, then start another import."
+        "tenantImportActive": "A full import into this workspace is not finished. Open it under Settings > Import/export > Imports to resume or confirm it, then start another import."
       },
       "carried": {
         "title": "History retained",
@@ -3076,9 +3076,9 @@
           "phone": "Phone",
           "client_since": "Client since",
           "address_line2": "Address line 2",
-          "state_province": "State / Province",
+          "state_province": "State / province",
           "postal_code": "Postal code",
-          "role": "Role / Title",
+          "role": "Role / title",
           "work_phone": "Work phone",
           "mobile_phone": "Mobile phone",
           "customAttribute": "Custom field: {{name}}"
@@ -3382,7 +3382,7 @@
         "CONTRACT_OWNER_UNAVAILABLE": "The contract’s organization was not imported.",
         "TIME_ENTRY_TICKET_UNAVAILABLE": "The time entry’s ticket was not imported.",
         "TIME_ENTRY_TECHNICIAN_UNMAPPED": "The time entry was skipped because the technician has no active MSP user mapping.",
-        "CATALOG_PRICES_DEFERRED": "Prices were left for separate review in Price Books.",
+        "CATALOG_PRICES_DEFERRED": "Prices were left for separate review in Price books.",
         "MIGRATION_DIRECT_DATABASE_REQUIRED": "Migration apply requires a direct PostgreSQL connection. Ask your administrator to configure DB_HOST_ADMIN and DB_PORT_ADMIN for PostgreSQL, not PgBouncer.",
         "COMMENT_AUTHOR_CONTACT_UNRESOLVED": "The source contact was not imported. The comment keeps the source author name as text.",
         "COMMENT_AUTHOR_UNAVAILABLE": "The source contact was not imported and no source author name was provided. The comment has no author attribution.",
@@ -3648,7 +3648,7 @@
         "ORPHAN_NO_DEFAULT_CLIENT": "Records without an organization ({{entity}}): {{count}}. Configure a default client for them.",
         "LOCATION_REQUIRED_ADDRESS_MISSING": "Locations left out because they have no address line, city or two-letter country: {{count}}. Their clients, contacts, tickets and assets are still imported.",
         "ASSET_CUSTOM_FIELD_REQUIRED_MISSING": "Asset records missing required custom fields: {{count}}. Complete these fields when editing the assets.",
-        "CATALOG_PRICES_DEFERRED": "Download the staged prices and import them through Price Books to review their effective date. This job skips price changes.",
+        "CATALOG_PRICES_DEFERRED": "Download the staged prices and import them through Price books to review their effective date. This job skips price changes.",
         "ATTACHMENT_FILES_EXCLUDED": "Ticket attachment files are unavailable. Download the exclusion list for file names, sizes and tickets.",
         "AMP_23_REQUIRED": "This table requires AMP 2.3.0 or later.",
         "AMP_27_REQUIRED": "This table requires AMP 2.7.0 or later.",
@@ -3884,9 +3884,9 @@
       }
     },
     "jobDetails": {
-      "title": "Import Job Details",
+      "title": "Import job details",
       "stats": {
-        "totalRows": "Total Rows",
+        "totalRows": "Total rows",
         "processed": "Processed",
         "created": "Created",
         "updated": "Updated",
@@ -3905,15 +3905,15 @@
         "storedFileId": "Stored file ID",
         "documentId": "Document ID",
         "documentAssociation": "Document association",
-        "clientAssociation": "Client Association",
+        "clientAssociation": "Client association",
         "associatedClient": "Associated client",
         "defaultClientContext": "Default client context",
         "tenantClientFallback": "Tenant client fallback",
         "externalId": "External ID",
         "status": "Status",
-        "sampleValues": "Sample Values",
+        "sampleValues": "Sample values",
         "error": "Error",
-        "duplicateMatch": "Duplicate Match"
+        "duplicateMatch": "Duplicate match"
       },
       "empty": {
         "noRecords": "No processed records yet.",
@@ -4063,7 +4063,7 @@
         "TENANT_SUSPENDED": "This workspace is on hold, or another full import into it is not finished. Open that import in the list to resume or confirm it.",
         "SOURCE_ALREADY_IMPORTED": "This workspace already received records from the same source in an earlier import. A second import from it cannot be completed here, even if those records were deleted. Create another new workspace and import the package there.",
         "TENANT_PRODUCT_UNSUPPORTED": "This workspace uses AlgaDesk. A full import needs a workspace with AlgaPSA.",
-        "TRANSFER_SOURCE_UNSUPPORTED": "The package was not made by the export of an Alga workspace. Export the workspace again under Settings > Import/Export > Exports.",
+        "TRANSFER_SOURCE_UNSUPPORTED": "The package was not made by the export of an Alga workspace. Export the workspace again under Settings > Import/export > Exports.",
         "TRANSFER_SOURCE_EQUALS_TARGET": "The package was exported from this same workspace. Sign in to the new workspace and upload it there.",
         "TRANSFER_CAPABILITY_MISSING": "The package was made by an older version and lacks what a full import needs. Update the exported installation, then export again.",
         "TRANSFER_DEFAULTS_MISSING": "Billing settings of clients, locations or contacts are missing or damaged in the package. Export the workspace again.",
@@ -4108,11 +4108,11 @@
     }
   },
   "email": {
-    "title": "Email Configuration",
+    "title": "Email configuration",
     "description": "Configure email providers, domains, and settings"
   },
   "extensions": {
-    "title": "Extension Management",
+    "title": "Extension management",
     "description": "Install, configure, and manage extensions to extend AlgaPSA functionality.",
     "tabs": {
       "manage": "Manage",
@@ -4124,7 +4124,7 @@
     },
     "links": {
       "needLogs": "Need extension logs?",
-      "debugConsole": "Open Service Proxy Demo Debug Console"
+      "debugConsole": "Open Service proxy demo debug console"
     },
     "loading": {
       "extensions": "Loading extensions...",
@@ -4132,46 +4132,46 @@
     }
   },
   "policyManagement": {
-    "title": "Policy Management",
+    "title": "Policy management",
     "upgradeDescription": "Policy management is a Pro feature. Please upgrade to access advanced policy controls.",
     "bundleLibrary": {
-      "title": "Authorization Bundle Library",
+      "title": "Authorization bundle library",
       "upgradeDescription": "Advanced authorization bundle management is available on Pro. Upgrade to configure narrowing bundles for roles, teams, users, and API keys.",
       "protectionsDescription": "Built-in authorization protections remain active even when configurable advanced controls are unavailable in this edition or tier."
     },
     "proFeature": {
-      "title": "Pro Feature",
-      "description": "Policy Management requires Pro. Please upgrade to access this feature."
+      "title": "Pro feature",
+      "description": "Policy management requires Pro. Please upgrade to access this feature."
     }
   },
   "roleManagement": {
-    "title": "Manage Roles",
-    "description": "Create and manage roles for MSP and Client Portal access",
+    "title": "Manage roles",
+    "description": "Create and manage roles for MSP and client portal access",
     "columns": {
-      "roleNameRequired": "Role Name *",
+      "roleNameRequired": "Role name *",
       "portal": "Portal"
     },
     "fields": {
-      "roleName": "Role Name",
+      "roleName": "Role name",
       "roleNamePlaceholder": "Enter role name",
       "description": "Description",
       "descriptionPlaceholder": "Enter role description"
     },
     "portal": {
       "none": "None",
-      "access": "Portal Access",
-      "msp": "MSP Portal",
-      "client": "Client Portal",
+      "access": "Portal access",
+      "msp": "MSP portal",
+      "client": "Client portal",
       "mspShort": "MSP",
       "clientShort": "Client",
       "required": "A role must have access to at least one portal"
     },
     "actions": {
-      "addRole": "Add Role",
-      "createRole": "Create Role"
+      "addRole": "Add role",
+      "createRole": "Create role"
     },
     "createDialog": {
-      "title": "Create New Role"
+      "title": "Create new role"
     },
     "deleteDialog": {
       "entityFallback": "this role"
@@ -4184,21 +4184,21 @@
       "deleteFailed": "Failed to delete role"
     },
     "editDialog": {
-      "title": "Edit Role",
+      "title": "Edit role",
       "builtInNameLocked": "Built-in role names can't be changed because the system relies on them.",
       "portalLocked": "Portal access can't be changed after a role is created."
     }
   },
   "security": {
-    "title": "Security Settings",
+    "title": "Security settings",
     "tabs": {
       "roles": "Roles",
       "sessions": "Sessions",
-      "sso": "Single Sign-On",
+      "sso": "Single sign-on",
       "permissions": "Permissions",
-      "userRoles": "User Roles",
+      "userRoles": "User roles",
       "policies": "Policies",
-      "apiKeys": "API Keys"
+      "apiKeys": "API keys"
     },
     "loading": {
       "roles": "Loading role configuration...",
@@ -4210,22 +4210,22 @@
       "sessions": "Loading active sessions..."
     },
     "userRoles": {
-      "title": "Assign Roles to Users",
+      "title": "Assign roles to users",
       "description": {
         "msp": "Manage user role assignments for MSP users",
-        "client": "Manage user role assignments for Client Portal users"
+        "client": "Manage user role assignments for client portal users"
       },
       "viewSwitcher": {
         "msp": "MSP",
-        "clientPortal": "Client Portal"
+        "clientPortal": "Client portal"
       },
-      "showInactive": "Show Inactive Users",
+      "showInactive": "Show inactive users",
       "fields": {
-        "selectUser": "Select User",
-        "selectRole": "Select Role"
+        "selectUser": "Select user",
+        "selectRole": "Select role"
       },
       "actions": {
-        "assignRole": "Assign Role"
+        "assignRole": "Assign role"
       },
       "table": {
         "user": "User",
@@ -4242,16 +4242,16 @@
       "inactiveTag": "(Inactive)"
     },
     "sessions": {
-      "title": "All User Sessions",
+      "title": "All user sessions",
       "filters": {
         "search": "Search",
         "searchPlaceholder": "Search by name, email, device, or IP...",
         "user": "User",
-        "allUsers": "All Users",
-        "loginMethod": "Login Method",
-        "allMethods": "All Methods",
-        "userType": "User Type",
-        "allTypes": "All Types",
+        "allUsers": "All users",
+        "loginMethod": "Login method",
+        "allMethods": "All methods",
+        "userType": "User type",
+        "allTypes": "All types",
         "from": "From",
         "to": "To",
         "selectDate": "Select date",
@@ -4268,8 +4268,8 @@
         "client": "Client"
       },
       "session": {
-        "yourSession": "Your Session",
-        "unknownDevice": "Unknown Device",
+        "yourSession": "Your session",
+        "unknownDevice": "Unknown device",
         "lastActive": "Last active {{time}} ago",
         "logout": "Logout",
         "revoke": "Revoke",
@@ -4294,7 +4294,7 @@
   },
   "ssoBulk": {
     "loading": {
-      "title": "Single Sign-On",
+      "title": "Single sign-on",
       "description": "Loading SSO bulk assignment tools..."
     },
     "status": {
@@ -4317,7 +4317,7 @@
       "toggleLabel": "Toggle automatic SSO matching"
     },
     "bulk": {
-      "title": "Bulk Single Sign-On Assignment",
+      "title": "Bulk single sign-on assignment",
       "description": "Select internal users from the list below and link them to a configured Google or Microsoft provider. Use preview to double-check the impact before executing.",
       "noProviders": "No SSO providers are configured yet. Add OAuth credentials to continue with bulk assignments."
     },
@@ -4427,42 +4427,42 @@
       "workflowManagedInfo": "Workflow-managed mode publishes Entra access events only. The selected workflow is responsible for client portal user provisioning, role assignment, invitations, and lifecycle changes."
     },
     "proFeature": {
-      "title": "Single Sign-On Bulk Assignment",
+      "title": "Single sign-on bulk assignment",
       "description": "This feature is available in Pro. Upgrade to manage Google Workspace and Microsoft 365 SSO assignments directly from the Security settings page."
     }
   },
   "profile": {
-    "pageTitle": "Your Profile",
+    "pageTitle": "Your profile",
     "tabs": {
       "profile": "Profile",
       "security": "Security",
-      "sso": "Single Sign-On",
-      "apiKeys": "API Keys",
+      "sso": "Single sign-on",
+      "apiKeys": "API keys",
       "notifications": "Notifications",
       "calendar": "Calendar"
     },
     "basicInfo": {
-      "title": "Basic Information"
+      "title": "Basic information"
     },
     "fields": {
       "firstName": {
-        "label": "First Name *"
+        "label": "First name *"
       },
       "lastName": {
-        "label": "Last Name *"
+        "label": "Last name *"
       },
       "email": {
         "label": "Email *"
       },
       "phoneNumber": {
-        "label": "Phone Number"
+        "label": "Phone number"
       },
       "timeZone": {
-        "label": "Time Zone"
+        "label": "Time zone"
       }
     },
     "notifications": {
-      "title": "Notification Preferences",
+      "title": "Notification preferences",
       "viewSwitcher": {
         "email": "Email",
         "internal": "Internal"
@@ -4488,11 +4488,11 @@
     }
   },
   "password": {
-    "changePassword": "Change Password",
+    "changePassword": "Change password",
     "fields": {
-      "currentPassword": "Current Password",
-      "newPassword": "New Password",
-      "confirmNewPassword": "Confirm New Password"
+      "currentPassword": "Current password",
+      "newPassword": "New password",
+      "confirmNewPassword": "Confirm new password"
     },
     "messages": {
       "success": {
@@ -4509,7 +4509,7 @@
     "betaNotice": "Some integrations are still in development. Please work in a sandbox environment when evaluating, and share your feedback to help us improve.",
     "emptyCategory": "No integrations available in this category.",
     "rmmEnterpriseNote": "RMM integrations are available in Pro.",
-    "categoryHeading": "{{label}} Integrations",
+    "categoryHeading": "{{label}} integrations",
     "loading": {
       "payments": "Loading payment settings...",
       "hudu": "Loading Hudu integration settings...",
@@ -4526,7 +4526,7 @@
         "description": "Connect remote monitoring and management tools"
       },
       "itDocumentation": {
-        "label": "IT Documentation",
+        "label": "IT documentation",
         "description": "Connect IT documentation platforms to surface client documentation, assets, and credentials in context."
       },
       "communication": {
@@ -4563,11 +4563,11 @@
     },
     "items": {
       "accountingSetup": {
-        "name": "Accounting Integrations",
+        "name": "Accounting integrations",
         "description": "Configure accounting synchronization and exports"
       },
       "rmmSetup": {
-        "name": "RMM Integrations",
+        "name": "RMM integrations",
         "description": "Select and configure your RMM provider"
       },
       "hudu": {
@@ -4575,9 +4575,9 @@
         "description": "Connect a Hudu instance to view client documentation and credentials inside AlgaPSA."
       },
       "email": {
-        "name": "Inbound Email",
+        "name": "Inbound email",
         "description": "Process incoming emails into tickets",
-        "cardTitle": "Inbound Email Integration",
+        "cardTitle": "Inbound email integration",
         "cardDescription": "Configure email providers to automatically process incoming emails into tickets"
       },
       "teams": {
@@ -4586,7 +4586,7 @@
         "upgradeDescription": "Configure Microsoft Teams collaboration surfaces for MSP technicians. Upgrade to Pro to unlock this feature."
       },
       "calendarSync": {
-        "name": "Calendar Sync",
+        "name": "Calendar sync",
         "description": "Sync schedule entries with Google or Microsoft calendars"
       },
       "google": {
@@ -4598,7 +4598,7 @@
         "cardTitle": "Google or Microsoft setup",
         "cardDescription": {
           "ee": "Set up Google or Microsoft first. Then connect mailbox and calendar accounts from their integration screens. Staff sign-in uses the OAuth credentials saved here.",
-          "oss": "Set up Google or Microsoft first. Then connect mailbox accounts from Inbound Email. Staff sign-in uses the OAuth credentials saved here."
+          "oss": "Set up Google or Microsoft first. Then connect mailbox accounts from Inbound email. Staff sign-in uses the OAuth credentials saved here."
         }
       },
       "entra": {
@@ -4619,19 +4619,19 @@
         "description": "Keep Salesbuildr's companies, contacts, products and stock up to date from AlgaPSA."
       },
       "marketplace": {
-        "name": "Marketplace Source Sync Health",
+        "name": "Marketplace source sync health",
         "description": "Configure marketplace connections, inspect staged page failures and stale scopes, and retry ingestion."
       }
     },
     "addOnRequired": {
       "heading": "{{featureName}} requires the {{addOnName}} add-on",
       "manageAddOns": "Manage add-ons",
-      "entraDescription": "Purchase the Enterprise add-on to activate Microsoft Entra Sync, including tenant discovery, client mapping, contact sync, and reconciliation workflows."
+      "entraDescription": "Purchase the Enterprise add-on to activate Microsoft Entra sync, including tenant discovery, client mapping, contact sync, and reconciliation workflows."
     },
     "marketplace": {
       "actions": {
-        "addConnection": "Add Connection",
-        "addSource": "Add Source",
+        "addConnection": "Add connection",
+        "addSource": "Add source",
         "close": "Close",
         "disable": "Disable",
         "enable": "Enable",
@@ -4651,16 +4651,16 @@
         "loadFailed": "Failed to load marketplace sync health."
       },
       "inspection": {
-        "affectedBindings": "Affected Contract Bindings",
+        "affectedBindings": "Affected contract bindings",
         "loading": "Loading run history, staged pages, and observations...",
         "noObservations": "No observations stored for this source yet.",
         "noRuns": "No ingestion runs recorded for this source yet.",
         "noStagedPages": "No staged pages recorded for the selected run.",
-        "observations": "Scoped Observations",
-        "rowRejections": "Row-Level Rejections",
-        "runHistory": "Ingestion Run History",
-        "stagedPages": "Staged Pages",
-        "title": "Source Run Inspection"
+        "observations": "Scoped observations",
+        "rowRejections": "Row-level rejections",
+        "runHistory": "Ingestion run history",
+        "stagedPages": "Staged pages",
+        "title": "Source run inspection"
       },
       "lastSync": "Last successful sync: {{time}}",
       "loading": "Loading marketplace source sync health...",
@@ -4679,38 +4679,38 @@
       "openIssuesLabel": "{{count}} open issues",
       "proFeature": {
         "description": "Marketplace source sync health and subscription feeds require Alga PSA Pro.",
-        "title": "Enterprise Edition Feature"
+        "title": "Enterprise Edition feature"
       },
       "providerUnregistered": "Adapter not loaded",
       "readOnlyNotice": "You have read-only access to marketplace sync health. Contact an administrator with settings update permissions to configure connections or retry runs.",
       "secretRefsLabel": "Secret refs: {{slots}}",
       "setupDialog": {
-        "title": "Add Marketplace Connection"
+        "title": "Add marketplace connection"
       },
       "summary": {
-        "activeConnections": "Active Connections",
-        "affectedBindings": "Affected Bindings",
-        "failingSources": "Failing Sources",
-        "openIssues": "Open Billing Issues",
-        "providers": "Registered Providers",
-        "staleSources": "Stale Sources"
+        "activeConnections": "Active connections",
+        "affectedBindings": "Affected bindings",
+        "failingSources": "Failing sources",
+        "openIssues": "Open billing issues",
+        "providers": "Registered providers",
+        "staleSources": "Stale sources"
       },
       "table": {
         "actions": "Actions",
-        "affected": "Affected Items",
-        "coverage": "Coverage & Period",
-        "health": "Health & Failures",
-        "lastSync": "Last Successful Sync",
-        "source": "Source / Stream"
+        "affected": "Affected items",
+        "coverage": "Coverage & period",
+        "health": "Health & failures",
+        "lastSync": "Last successful sync",
+        "source": "Source / stream"
       },
-      "title": "Marketplace Source Sync Health"
+      "title": "Marketplace source sync health"
     }
   },
   "orgChart": {
     "emptyState": "No users available.",
     "roles": {
-      "client": "Client User",
-      "internal": "Internal User",
+      "client": "Client user",
+      "internal": "Internal user",
       "service": "Service"
     },
     "badge": {
@@ -4722,7 +4722,7 @@
       "adminLocked": "Admin role permissions cannot be modified",
       "permissionsUpdated": "Permissions updated successfully"
     },
-    "title": "Manage Permissions",
+    "title": "Manage permissions",
     "description": "Configure access permissions for different roles and resources",
     "selectPrompt": "Please select a role or resource to manage permissions",
     "unsavedChanges": "You have unsaved changes",
@@ -4731,11 +4731,11 @@
     "actionCount_one": "{{count}} action",
     "actionCount_other": "{{count}} actions",
     "views": {
-      "clientPortal": "Client Portal"
+      "clientPortal": "Client portal"
     },
     "filters": {
-      "allResources": "All Resources",
-      "allRoles": "All Roles",
+      "allResources": "All resources",
+      "allRoles": "All roles",
       "selectRole": "Select a role",
       "filterByResource": "Filter by resource"
     },
@@ -4746,13 +4746,13 @@
       "read": "Read",
       "update": "Update",
       "delete": "Delete",
-      "specialActions": "Special Actions"
+      "specialActions": "Special actions"
     },
     "actions": {
       "cancel": "Cancel"
     },
     "confirm": {
-      "title": "Confirm Permission Changes",
+      "title": "Confirm permission changes",
       "message": "Are you sure you want to save these permission changes?"
     },
     "stats": {
@@ -4777,6 +4777,13 @@
     }
   },
   "sla": {
+    "tabs": {
+      "dashboard": "Dashboard",
+      "policies": "Policies",
+      "businessHours": "Business hours",
+      "pauseRules": "Pause rules",
+      "escalation": "Escalation"
+    },
     "messages": {
       "scheduleNotFound": "Schedule not found",
       "scheduleUpdated": "Schedule updated successfully",
@@ -4794,26 +4801,26 @@
         "empty": "No tickets currently at risk of SLA breach",
         "overdueHours": "{{hours}}h {{minutes}}m overdue",
         "overdueMinutes": "{{minutes}}m overdue",
-        "title": "Tickets At Risk"
+        "title": "Tickets at risk"
       },
       "breachChart": {
-        "breachRate": "Breach Rate",
+        "breachRate": "Breach rate",
         "empty": "No breach data available",
-        "title": "Breaches by Priority"
+        "title": "Breaches by priority"
       },
       "columns": {
         "assignee": "Assignee",
-        "breachType": "Breach Type",
+        "breachType": "Breach type",
         "client": "Client",
         "priority": "Priority",
         "progress": "Progress",
-        "slaType": "SLA Type",
+        "slaType": "SLA type",
         "ticket": "Ticket",
-        "timeRemaining": "Time Remaining",
+        "timeRemaining": "Time remaining",
         "when": "When"
       },
       "gauge": {
-        "title": "SLA Compliance"
+        "title": "SLA compliance"
       },
       "labels": {
         "resolution": "Resolution",
@@ -4823,10 +4830,10 @@
       },
       "metrics": {
         "approachingBreach": "tickets approaching breach",
-        "atRisk": "At Risk",
-        "currentlyPaused": "Currently Paused",
+        "atRisk": "At risk",
+        "currentlyPaused": "Currently paused",
         "metBreached": "{{met}} met / {{breached}} breached",
-        "overallCompliance": "Overall Compliance",
+        "overallCompliance": "Overall compliance",
         "pausedSla": "tickets with paused SLA",
         "ticketsTracked_one": "{{count}} ticket tracked",
         "ticketsTracked_other": "{{count}} tickets tracked",
@@ -4835,7 +4842,7 @@
       },
       "recentBreaches": {
         "empty": "No SLA breaches in the selected period",
-        "title": "Recent Breaches",
+        "title": "Recent breaches",
         "unassigned": "Unassigned"
       },
       "trendChart": {
@@ -4844,7 +4851,7 @@
         "compliancePercent": "Compliance %",
         "empty": "No trend data available for the selected period",
         "tickets": "Tickets",
-        "title": "Compliance Trend"
+        "title": "Compliance trend"
       }
     },
     "pauseSettings": {
@@ -4865,7 +4872,7 @@
           "description": "When enabled, tickets automatically track who needs to respond next (awaiting client or awaiting internal response). This also controls the visibility of response state badges and filters.",
           "label": "Track response state on tickets"
         },
-        "title": "Global SLA Settings"
+        "title": "Global SLA settings"
       },
       "loading": "Loading SLA pause settings...",
       "messages": {
@@ -4885,8 +4892,8 @@
         "modifiedCount_one": "{{count}} status modified",
         "modifiedCount_other": "{{count}} statuses modified",
         "noUnsavedChanges": "No unsaved changes",
-        "resetChanges": "Reset Changes",
-        "title": "Per-Status Pause Configuration",
+        "resetChanges": "Reset changes",
+        "title": "Per-status pause configuration",
         "modifiedCount_few": "{{count}} statuses modified",
         "modifiedCount_many": "{{count}} statuses modified"
       },
@@ -4895,23 +4902,23 @@
     "policyForm": {
       "actions": {
         "cancel": "Cancel",
-        "create": "Create Policy"
+        "create": "Create policy"
       },
       "basics": {
-        "assignBoards": "Assign to Boards",
-        "assignClients": "Assign to Clients",
-        "businessHours": "Business Hours Schedule",
+        "assignBoards": "Assign to boards",
+        "assignClients": "Assign to clients",
+        "businessHours": "Business hours schedule",
         "businessHoursPlaceholder": "Select business hours schedule",
         "description": "Description",
         "descriptionPlaceholder": "Optional description of this SLA policy",
         "noBusinessHours": "No business hours (24/7)",
-        "policyName": "Policy Name",
+        "policyName": "Policy name",
         "policyNamePlaceholder": "Enter policy name",
         "scheduleAlways": "{{name}} (24/7)",
         "searchBoards": "Search boards...",
         "searchClients": "Search clients...",
         "setAsDefault": "Set as default policy",
-        "title": "Basic Information"
+        "title": "Basic information"
       },
       "errors": {
         "loadFailed": "Failed to load data",
@@ -4936,7 +4943,7 @@
       "targets": {
         "always": "24/7 (ignore business hours)",
         "description": "Set the maximum time allowed to first respond to and fully resolve tickets for each priority level.",
-        "escalationThresholds": "Escalation Thresholds (% of time elapsed)",
+        "escalationThresholds": "Escalation thresholds (% of time elapsed)",
         "level1": "Level 1 (%)",
         "level2": "Level 2 (%)",
         "level3": "Level 3 (%)",
@@ -4945,34 +4952,34 @@
         "noTarget": "No target",
         "notConfigured": "Not configured",
         "resolutionSummary": "Resolution: {{time}}",
-        "resolutionTime": "Resolution Time",
+        "resolutionTime": "Resolution time",
         "responseSummary": "Response: {{time}}",
-        "responseTime": "Response Time",
+        "responseTime": "Response time",
         "selectResolutionTime": "Select resolution time",
         "selectResponseTime": "Select response time",
-        "title": "Response and Resolution Targets",
+        "title": "Response and resolution targets",
         "usePreset": "Use preset"
       },
       "thresholds": {
-        "add": "Add Threshold",
+        "add": "Add threshold",
         "channelEmail": "Email",
-        "channelInApp": "In-App",
-        "channelsLabel": "Notification Channels",
+        "channelInApp": "In-app",
+        "channelsLabel": "Notification channels",
         "description": "Configure when and how to notify team members as SLA deadlines approach or are breached.",
-        "empty": "No notification thresholds configured. Click \"Add Threshold\" to create one.",
+        "empty": "No notification thresholds configured. Click \"Add threshold\" to create one.",
         "noChannels": "none",
         "noRecipients": "No recipients",
         "percentLabel": "Threshold (%)",
         "recipientAssignee": "Assignee",
-        "recipientBoardManager": "Board Manager",
-        "recipientBoardManagerShort": "Board Mgr",
-        "recipientEscalationManager": "Escalation Manager",
-        "recipientEscalationManagerShort": "Escalation Mgr",
+        "recipientBoardManager": "Board manager",
+        "recipientBoardManagerShort": "Board mgr",
+        "recipientEscalationManager": "Escalation manager",
+        "recipientEscalationManagerShort": "Escalation mgr",
         "recipientsLabel": "Recipients",
         "remove": "Remove",
-        "title": "Notification Thresholds",
+        "title": "Notification thresholds",
         "typeBreach": "Breach",
-        "typeLabel": "Notification Type",
+        "typeLabel": "Notification type",
         "typeWarning": "Warning",
         "viaChannels": "via {{channels}}"
       },
@@ -5003,9 +5010,9 @@
         "delete": "Delete",
         "edit": "Edit",
         "openMenu": "Open menu",
-        "setDefault": "Set as Default"
+        "setDefault": "Set as default"
       },
-      "addPolicy": "Add Policy",
+      "addPolicy": "Add policy",
       "columns": {
         "actions": "Actions",
         "description": "Description",
@@ -5017,7 +5024,7 @@
         "confirm": "Are you sure you want to delete the policy {{name}}? This action cannot be undone.",
         "defaultWarning": "This is the default policy. You may want to set another policy as default first.",
         "inUseTitle": "This policy is currently in use",
-        "title": "Delete SLA Policy",
+        "title": "Delete SLA policy",
         "unlinkNote": "These references will be unlinked. Existing SLA tracking data on tickets will be preserved.",
         "usageBoards_one": "Board: {{names}}",
         "usageBoards_other": "Boards: {{names}}",
@@ -5033,41 +5040,41 @@
         "usageTickets_many": "{{count}} tickets"
       },
       "description": "Manage service level agreement policies that define response and resolution time targets",
-      "empty": "No SLA policies found. Click \"Add Policy\" to create your first policy.",
+      "empty": "No SLA policies found. Click \"Add policy\" to create your first policy.",
       "errors": {
         "deleteFailed": "Failed to delete policy. Please try again.",
         "loadFailed": "Failed to load SLA policies. Please try again.",
         "setDefaultFailed": "Failed to set default policy. Please try again."
       },
       "loading": "Loading SLA policies...",
-      "title": "SLA Policies"
+      "title": "SLA policies"
     },
     "status": {
-      "atRisk": "At Risk",
+      "atRisk": "At risk",
       "breached": "Breached",
-      "onTrack": "On Track",
+      "onTrack": "On track",
       "paused": "Paused",
-      "resolutionBreached": "Resolution SLA Breached",
-      "responseBreached": "Response SLA Breached",
+      "resolutionBreached": "Resolution SLA breached",
+      "responseBreached": "Response SLA breached",
       "tooltip": {
         "resolutionBreachedBy": "Resolution: Breached by {{time}}",
         "resolutionRemaining": "Resolution: {{time}} remaining",
         "responseBreachedBy": "Response: Breached by {{time}}",
         "responseRemaining": "Response: {{time}} remaining",
-        "statusLine": "SLA Status: {{status}}",
-        "timerPaused": "SLA Timer: Paused"
+        "statusLine": "SLA status: {{status}}",
+        "timerPaused": "SLA timer: Paused"
       },
       "unknown": "Unknown"
     },
     "businessHours": {
-      "title": "Business Hours Schedules",
+      "title": "Business hours schedules",
       "description": "Define when your support team is available for SLA calculations",
       "loading": "Loading business hours schedules...",
       "default": "Default",
       "recurring": "Recurring",
       "openMenu": "Open menu",
-      "workingHours": "Working Hours",
-      "dailyHours": "Daily Hours",
+      "workingHours": "Working hours",
+      "dailyHours": "Daily hours",
       "closed": "Closed",
       "alwaysOpen": "This is a 24/7 schedule - available all day, every day.",
       "holidays": "Holidays",
@@ -5086,49 +5093,49 @@
         "name": "Name",
         "timezone": "Timezone",
         "actions": "Actions",
-        "holidayName": "Holiday Name",
+        "holidayName": "Holiday name",
         "date": "Date",
         "day": "Day",
         "enabled": "Enabled",
-        "startTime": "Start Time",
-        "endTime": "End Time"
+        "startTime": "Start time",
+        "endTime": "End time"
       },
       "empty": {
-        "title": "No Business Hours Schedules",
+        "title": "No business hours schedules",
         "description": "Create your first business hours schedule to start calculating SLA times."
       },
       "actions": {
         "edit": "Edit",
-        "viewDetails": "View Details",
+        "viewDetails": "View details",
         "delete": "Delete",
         "cancel": "Cancel",
         "close": "Close",
         "create": "Create",
         "update": "Update",
         "adding": "Adding...",
-        "createDefault": "Create Default Schedule",
-        "createCustom": "Create Custom Schedule",
-        "addSchedule": "Add Schedule",
-        "addHoliday": "Add Holiday"
+        "createDefault": "Create default schedule",
+        "createCustom": "Create custom schedule",
+        "addSchedule": "Add schedule",
+        "addHoliday": "Add holiday"
       },
       "fields": {
-        "scheduleName": "Schedule Name *",
-        "scheduleNamePlaceholder": "e.g., Standard Business Hours",
+        "scheduleName": "Schedule name *",
+        "scheduleNamePlaceholder": "e.g., Standard business hours",
         "timezone": "Timezone *",
-        "is24x7": "24/7 Schedule (always available)",
+        "is24x7": "24/7 schedule (always available)",
         "isDefault": "Set as default schedule",
-        "holidayName": "Holiday Name *",
+        "holidayName": "Holiday name *",
         "holidayNamePlaceholder": "e.g., Christmas Day",
         "holidayDate": "Date *",
         "holidayDatePlaceholder": "Select date",
         "isRecurring": "Repeats annually"
       },
       "dialog": {
-        "editTitle": "Edit Schedule",
-        "createTitle": "Create Schedule",
-        "deleteScheduleTitle": "Delete Schedule",
+        "editTitle": "Edit schedule",
+        "createTitle": "Create schedule",
+        "deleteScheduleTitle": "Delete schedule",
         "deleteScheduleMessage": "Are you sure you want to delete \"{{name}}\"? This will also delete all associated holidays. This action cannot be undone.",
-        "deleteHolidayTitle": "Delete Holiday",
+        "deleteHolidayTitle": "Delete holiday",
         "deleteHolidayMessage": "Are you sure you want to delete \"{{name}}\"? This action cannot be undone."
       },
       "errors": {
@@ -5145,10 +5152,10 @@
     }
   },
   "clientPortalLanguage": {
-    "title": "Client Portal Language",
+    "title": "Client portal language",
     "description": "Override the default language for client portal users only. MSP staff keep the organization default.",
     "fields": {
-      "defaultLanguage": "Default Language"
+      "defaultLanguage": "Default language"
     },
     "help": {
       "defaultLanguage": "When set, client portal users see this language unless their individual preference or their client's default overrides it."
@@ -5165,7 +5172,7 @@
   "settings": {
     "assetTypes": {
       "tab": "Assets",
-      "title": "Asset Types",
+      "title": "Asset types",
       "description": "Custom types use a field schema for their forms; built-in types also support additional fields.",
       "loading": "Loading asset types...",
       "table": {
@@ -5179,7 +5186,7 @@
         "searchPlaceholder": "Search asset types…"
       },
       "actions": {
-        "addType": "Add Asset Type",
+        "addType": "Add asset type",
         "edit": "Edit",
         "delete": "Delete",
         "cancel": "Cancel",
@@ -5187,16 +5194,16 @@
         "confirmDelete": "Delete"
       },
       "dialog": {
-        "createTitle": "Add Asset Type",
-        "editTitle": "Edit Asset Type",
+        "createTitle": "Add asset type",
+        "editTitle": "Edit asset type",
         "nameLabel": "Name",
         "namePlaceholder": "e.g. Firewall",
-        "displayOrderLabel": "Display Order",
+        "displayOrderLabel": "Display order",
         "iconLabel": "Icon",
         "builtinSchemaHint": "The standard built-in form stays fixed. These additional fields are tenant-defined."
       },
       "deleteDialog": {
-        "title": "Delete Asset Type",
+        "title": "Delete asset type",
         "message": "This permanently removes \"{{name}}\" from your asset type registry."
       },
       "messages": {
@@ -5223,7 +5230,7 @@
         "empty": "No fields yet. Add fields to build the create/edit form for this type.",
         "addField": "Add field",
         "fieldLabel": "Label",
-        "fieldLabelPlaceholder": "e.g. Serial Number",
+        "fieldLabelPlaceholder": "e.g. Serial number",
         "fieldKey": "Key",
         "fieldKeyPlaceholder": "e.g. serial_number",
         "fieldKind": "Kind",
@@ -5239,7 +5246,7 @@
           "date": "Date",
           "select": "Select",
           "url": "URL",
-          "boolean": "Yes / No"
+          "boolean": "Yes / no"
         },
         "errors": {
           "invalidKey": "Key must start with a lowercase letter and use only lowercase letters, numbers, and underscores.",
@@ -5256,7 +5263,7 @@
     }
   },
   "mcpServer": {
-    "title": "MCP Server",
+    "title": "MCP server",
     "description": "Let AI agents sign in to AlgaPSA and act with the roles you give them.",
     "errors": {
       "load": "Failed to load MCP settings.",
@@ -5721,15 +5728,15 @@
   "featureFlags": {
     "categories": {
       "core": {
-        "title": "Core Features",
+        "title": "Core features",
         "description": "Essential features for daily operations"
       },
       "ui": {
-        "title": "User Interface",
+        "title": "User interface",
         "description": "New UI features and improvements"
       },
       "ai": {
-        "title": "AI Features",
+        "title": "AI features",
         "description": "Artificial intelligence powered features"
       },
       "integrations": {
@@ -5747,66 +5754,66 @@
     },
     "features": {
       "enable_ticket_automation": {
-        "title": "Ticket Automation",
+        "title": "Ticket automation",
         "description": "Automatically assign and route tickets based on rules"
       },
       "enable_time_tracking": {
-        "title": "Time Tracking",
+        "title": "Time tracking",
         "description": "Track time spent on tickets and projects"
       },
       "enable_billing": {
-        "title": "Billing System",
+        "title": "Billing system",
         "description": "Invoice generation and payment tracking"
       },
       "new_ticket_ui": {
-        "title": "New Ticket Interface",
+        "title": "New ticket interface",
         "description": "Redesigned ticket creation and management UI"
       },
       "new_dashboard_layout": {
-        "title": "Modern Dashboard",
+        "title": "Modern dashboard",
         "description": "New dashboard with customizable widgets"
       },
       "ai_ticket_suggestions": {
-        "title": "AI Ticket Suggestions",
+        "title": "AI ticket suggestions",
         "description": "AI-powered ticket categorization and priority suggestions"
       },
       "enable_ai_time_tracking": {
-        "title": "AI Time Tracking",
+        "title": "AI time tracking",
         "description": "Automatically track time based on activity"
       },
       "enable_predictive_analytics": {
-        "title": "Predictive Analytics",
+        "title": "Predictive analytics",
         "description": "Predict ticket volume and resource needs"
       },
       "enable_slack_integration": {
-        "title": "Slack Integration",
+        "title": "Slack integration",
         "description": "Send notifications and updates to Slack"
       },
       "teams-integration-ui": {
         "description": "Integrate with Microsoft Teams"
       },
       "enable_jira_sync": {
-        "title": "Jira Sync",
+        "title": "Jira sync",
         "description": "Sync tickets with Jira issues"
       },
       "enable_query_caching": {
-        "title": "Query Caching",
+        "title": "Query caching",
         "description": "Cache database queries for faster response times"
       },
       "enable_lazy_loading": {
-        "title": "Lazy Loading",
+        "title": "Lazy loading",
         "description": "Load content as needed for better performance"
       },
       "enable_websocket_updates": {
-        "title": "Real-time Updates",
+        "title": "Real-time updates",
         "description": "Use WebSockets for instant updates"
       },
       "enable_voice_commands": {
-        "title": "Voice Commands",
+        "title": "Voice commands",
         "description": "Control the app with voice commands"
       },
       "beta_mobile_app": {
-        "title": "Mobile App Beta",
+        "title": "Mobile app beta",
         "description": "Access to beta mobile application"
       }
     },
@@ -5816,7 +5823,7 @@
       "experimental": "Experimental"
     },
     "loading": "Loading feature flags...",
-    "title": "Feature Flags",
+    "title": "Feature flags",
     "description": "Enable or disable features across your application. Some features may require a restart.",
     "unsaved": "You have unsaved changes. Click Save to apply them.",
     "requiresRestart": "Requires restart",
@@ -5826,15 +5833,15 @@
     "dependencies": "Requires: {{dependencies}}"
   },
   "clientPortalLanguageConfig": {
-    "title": "Client Portal Language Settings",
+    "title": "Client portal language settings",
     "description": "Configure the language options available to your clients",
     "fields": {
       "defaultLanguage": {
-        "label": "Default Language",
+        "label": "Default language",
         "help": "This language will be used for new clients and when no preference is set"
       },
       "availableLanguages": {
-        "label": "Available Languages",
+        "label": "Available languages",
         "help": "Select which languages clients can choose from"
       }
     },
@@ -5871,7 +5878,7 @@
   "telemetry": {
     "fields": {
       "usageStats": {
-        "label": "Usage Statistics",
+        "label": "Usage statistics",
         "enabledDescription": "Enabled - Sends anonymous usage data to help improve the product",
         "disabledDescription": "Disabled - Sends anonymous usage data to help improve the product"
       }
@@ -5889,13 +5896,13 @@
   },
   "dialogs": {
     "statusImport": {
-      "title": "Import Standard Statuses",
+      "title": "Import standard statuses",
       "description": "Select the standard statuses you want to import",
-      "selectAll": "Select All ({{selected}}/{{total}})",
+      "selectAll": "Select all ({{selected}}/{{total}})",
       "closed": "Closed",
       "default": "Default",
       "empty": "No standard statuses available for import",
-      "importSelected": "Import Selected ({{count}})"
+      "importSelected": "Import selected ({{count}})"
     }
   },
   "servicePrincipals": {
@@ -5909,10 +5916,10 @@
       "copySuccess": "API key copied to clipboard!",
       "copyFailed": "Failed to copy API key to clipboard",
       "downloadFailed": "Failed to download API key",
-      "title": "API Key Generated",
+      "title": "API key generated",
       "warning": "Please copy your API key now. For security reasons, it will not be shown again.",
       "rotationNote": "The previous key keeps working for 5 more minutes so you can switch over.",
-      "copy": "Copy to Clipboard",
+      "copy": "Copy to clipboard",
       "download": "Download as .txt",
       "done": "Done"
     },

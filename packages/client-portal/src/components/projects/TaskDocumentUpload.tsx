@@ -400,7 +400,7 @@ export default function TaskDocumentUpload({ taskId, compact = false }: TaskDocu
               onClick={() => fileInputRef.current?.click()}
               disabled={uploading}
               className="chip-primary hover: p-1 rounded hover: transition-colors"
-              title={uploading ? tCommon('common.uploading', 'Uploading...') : t('upload', 'Upload')}
+              title={uploading ? tCommon('common.uploading', 'Uploading...') : t('upload', 'Upload Document')}
             >
               {uploading ? (
                 <Spinner size="xs" />
@@ -505,7 +505,7 @@ export default function TaskDocumentUpload({ taskId, compact = false }: TaskDocu
         <div className="flex items-center justify-between">
           <h5 className="text-sm font-medium text-gray-700 flex items-center gap-2">
             <Paperclip className="w-4 h-4" />
-            {t('title', 'Attachments')}
+            {t('title', 'Documents')}
             {!loading && documents.length > 0 && (
               <span className="text-xs bg-gray-100 text-gray-600 px-1.5 py-0.5 rounded">
                 {documents.length}
@@ -537,7 +537,7 @@ export default function TaskDocumentUpload({ taskId, compact = false }: TaskDocu
               ) : (
                 <>
                   <Upload className="w-4 h-4 mr-1" />
-                  {t('upload', 'Upload')}
+                  {t('upload', 'Upload Document')}
                 </>
               )}
             </Button>

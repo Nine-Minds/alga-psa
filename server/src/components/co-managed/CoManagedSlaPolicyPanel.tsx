@@ -87,7 +87,7 @@ export default function CoManagedSlaPolicyPanel({ initialRelationshipId }: { ini
     </Card>}
     {workspaces && workspaces.length > 1 && <div className="max-w-md"><CustomSelect id="co-sla-workspace" label={t('coManaged.sla.client', { defaultValue: 'Client' })}
       value={selected} options={workspaces.map(w => ({ value: w.relationshipId, label: w.name }))} onValueChange={setSelected} /></div>}
-    {!screen && selected && busy && <LoadingIndicator className="py-6" text={t('coManaged.loading', { defaultValue: 'Loading…' })} textClassName="text-sm text-[rgb(var(--color-text-500))]" spinnerProps={{ size: 'sm' }} />}
+    {!screen && selected && busy && <LoadingIndicator className="py-6" text={t('coManaged.loading', { defaultValue: 'Loading co-managed seat capacity…' })} textClassName="text-sm text-[rgb(var(--color-text-500))]" spinnerProps={{ size: 'sm' }} />}
     {screen && <Card className="max-w-3xl"><CardHeader className="flex flex-row items-start justify-between gap-4 space-y-0">
       <div className="space-y-1">
         <CardTitle>{screen.policyName || t('coManaged.sla.missingPolicy', { defaultValue: 'No SLA policy is configured' })}</CardTitle>

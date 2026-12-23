@@ -42,7 +42,7 @@ export default function SessionManagement() {
       const data = await getUserSessionsAction();
       setSessions(data.sessions);
     } catch (error) {
-      handleError(error, t('sessionManagement.errors.loadFailed', 'Failed to load sessions'));
+      handleError(error, t('sessionManagement.errors.loadFailed', 'Failed to load active sessions'));
     } finally {
       setLoading(false);
     }
@@ -55,7 +55,7 @@ export default function SessionManagement() {
   const revokeSession = async (sessionId: string, isCurrent: boolean) => {
     if (isCurrent) {
       const confirmed = confirm(
-        t('sessionManagement.confirmations.logoutCurrent', 'Are you sure you want to logout from this device?')
+        t('sessionManagement.confirmations.logoutCurrent', 'This will log you out of your current session. Are you sure?')
       );
       if (!confirmed) return;
     }
@@ -87,7 +87,7 @@ export default function SessionManagement() {
 
   const revokeAllOtherSessions = async () => {
     const confirmed = confirm(
-      t('sessionManagement.confirmations.logoutAllOther', 'Are you sure you want to logout from all other devices?')
+      t('sessionManagement.confirmations.logoutAllOther', 'This will log you out from all other devices. Are you sure?')
     );
     if (!confirmed) return;
 
@@ -113,13 +113,13 @@ export default function SessionManagement() {
       }
 
       if (!result.success) {
-        throw new Error(result.message || t('sessionManagement.errors.revokeAllFailed', 'Failed to revoke all other sessions'));
+        throw new Error(result.message || t('sessionManagement.errors.revokeAllFailed', 'Failed to revoke sessions'));
       }
 
       toast.success(result.message);
       await fetchSessions();
     } catch (error) {
-      handleError(error, t('sessionManagement.errors.logoutAllFailed', 'Failed to logout from all other devices'));
+      handleError(error, t('sessionManagement.errors.logoutAllFailed', 'Failed to logout from other devices'));
     } finally {
       setRevokingAll(false);
     }
@@ -159,7 +159,7 @@ export default function SessionManagement() {
     return (
       <Card>
         <CardHeader>
-          <CardTitle>{t('sessionManagement.title', 'Active Sessions')}</CardTitle>
+          <CardTitle>{t('sessionManagement.title', 'Active sessions')}</CardTitle>
         </CardHeader>
         <CardContent>
           <div className="text-center py-8 text-muted-foreground">
@@ -177,9 +177,9 @@ export default function SessionManagement() {
       <CardHeader>
         <div className="flex items-center justify-between">
           <div>
-            <CardTitle>{t('sessionManagement.title', 'Active Sessions')}</CardTitle>
+            <CardTitle>{t('sessionManagement.title', 'Active sessions')}</CardTitle>
             <p className="text-sm text-muted-foreground mt-1">
-              {t('sessionManagement.description', 'Manage your active sessions and logout from other devices')}
+              {t('sessionManagement.description', 'Manage your active login sessions across all devices (max 5 sessions)')}
             </p>
           </div>
           {otherSessionsCount > 0 && (
@@ -220,11 +220,11 @@ export default function SessionManagement() {
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">
                         <h4 className="font-medium">
-                          {session.device_name || t('sessionManagement.labels.unknownDevice', 'Unknown Device')}
+                          {session.device_name || t('sessionManagement.labels.unknownDevice', 'Unknown device')}
                         </h4>
                         {session.is_current && (
                           <Badge variant="default" className="text-xs">
-                            {t('sessionManagement.labels.currentSession', 'Current Session')}
+                            {t('sessionManagement.labels.currentSession', 'Current session')}
                           </Badge>
                         )}
                         {getLoginMethodBadge(session.login_method)}
@@ -265,7 +265,7 @@ export default function SessionManagement() {
                         <div className="mt-2 flex items-start gap-2 text-xs text-amber-600">
                           <AlertTriangle className="h-3.5 w-3.5 mt-0.5 flex-shrink-0" />
                           <span>
-                            {t('sessionManagement.warnings.oauthLogout', 'Revoking this session will not revoke {{provider}} OAuth access. Revoke access from your {{provider}} account settings.', { provider: session.login_method === 'google' ? 'Google' : 'Microsoft' })}
+                            {t('sessionManagement.warnings.oauthLogout', 'This will log you out of AlgaPSA only. You\'ll remain signed into {{provider}}.', { provider: session.login_method === 'google' ? 'Google' : 'Microsoft' })}
                           </span>
                         </div>
                       )}

@@ -8,7 +8,7 @@ const source = readFileSync(
 
 describe('ContractDialog renewal settings wiring', () => {
   it('renders renewal settings controls in quick add', () => {
-    expect(source).toContain('Renewal Settings');
+    expect(source).toContain('Renewal settings');
     expect(source).toContain('id="quick-add-use-tenant-renewal-defaults"');
     expect(source).toContain('id="quick-add-renewal-mode"');
     expect(source).toContain('id="quick-add-notice-period-days"');

@@ -381,7 +381,7 @@ export default function ContractItemMarketplacePanel({
         <div>
           <h4 className="text-sm font-semibold text-[rgb(var(--color-text-900))]">
             {t('marketplaceBinding.title', {
-              defaultValue: 'Marketplace Quantity Binding & Pricing Rules',
+              defaultValue: 'Marketplace quantity binding & pricing rules',
             })}
           </h4>
           <p className="text-xs text-[rgb(var(--color-text-600))]">
@@ -408,7 +408,7 @@ export default function ContractItemMarketplacePanel({
       <div className="space-y-3 rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))] p-3">
         <div className="flex items-center justify-between">
           <span className="text-xs font-semibold uppercase tracking-wide text-[rgb(var(--color-text-700))]">
-            {t('marketplaceBinding.quantitySection.title', { defaultValue: '1. Quantity Authority Binding' })}
+            {t('marketplaceBinding.quantitySection.title', { defaultValue: '1. Quantity authority binding' })}
           </span>
           {ctx.activeBinding ? (
             <Badge variant="info">{ctx.activeBinding.quantityAuthority}</Badge>
@@ -580,7 +580,7 @@ export default function ContractItemMarketplacePanel({
         <div className="flex items-center justify-between">
           <span className="text-xs font-semibold uppercase tracking-wide text-[rgb(var(--color-text-700))]">
             {t('marketplaceBinding.pricingSection.title', {
-              defaultValue: '2. Pricing Policy Control (Independent of Quantity)',
+              defaultValue: '2. Pricing policy control (independent of quantity)',
             })}
           </span>
           <Badge variant="secondary">{ctx.pricingControl.precedenceSource}</Badge>
@@ -686,7 +686,7 @@ export default function ContractItemMarketplacePanel({
                   options={[
                     { value: NONE_VALUE, label: 'Use offer / policy default' },
                     { value: 'provider_api', label: 'Provider API' },
-                    { value: 'csv_import', label: 'CSV Import' },
+                    { value: 'csv_import', label: 'CSV import' },
                     { value: 'statement', label: 'Statement' },
                     { value: 'manual', label: 'Manual' },
                   ]}
@@ -800,7 +800,7 @@ export default function ContractItemMarketplacePanel({
                 <div className="flex items-center justify-between">
                   <span className="font-semibold text-[rgb(var(--color-text-900))]">
                     {t('marketplaceBinding.previewSection.quantityHeading', {
-                      defaultValue: 'Quantity Reconciliation',
+                      defaultValue: 'Quantity reconciliation',
                     })}
                   </span>
                   {preview.reconciliation ? (
@@ -904,7 +904,7 @@ export default function ContractItemMarketplacePanel({
                 <div className="flex items-center justify-between">
                   <span className="font-semibold text-[rgb(var(--color-text-900))]">
                     {t('marketplaceBinding.previewSection.pricingHeading', {
-                      defaultValue: 'Unit Price Impact',
+                      defaultValue: 'Unit price impact',
                     })}
                   </span>
                   <Badge
@@ -1011,7 +1011,7 @@ export default function ContractItemMarketplacePanel({
                   onClick={() => void handleApply()}
                 >
                   {t('marketplaceBinding.previewSection.apply', {
-                    defaultValue: 'Activate & Apply to Eligible Period',
+                    defaultValue: 'Activate & apply to eligible period',
                   })}
                 </Button>
               )}

@@ -613,7 +613,7 @@
       "descriptionPlaceholder": "Herbruikbare beperkingsbundel voor een specifiek team, klantgroep of workflow."
     },
     "clone": {
-      "copySuffix": "{{name}} Kopie"
+      "copySuffix": "{{name}} kopie"
     },
     "errors": {
       "loadBundles": "Kan bundels niet laden.",

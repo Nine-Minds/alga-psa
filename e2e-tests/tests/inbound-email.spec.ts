@@ -141,7 +141,7 @@ test('built email service ingests MIME, preserves inline quotations, threads rep
   await dialog.locator('#trustedAuthservIds').fill('imap-test-server');
   await dialog.locator('#imap-defaults-select').click();
   await page.getByRole('option', { name: defaultsName, exact: true }).click();
-  await dialog.getByRole('button', { name: 'Create Provider', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Create provider', exact: true }).click();
   await expect(dialog).toBeHidden();
   const providers = await database('email_providers').where({ tenant: tenant.tenantId, mailbox });
   expect(providers).toHaveLength(1);
@@ -448,7 +448,7 @@ test('durable enforce resolves inline cid images in the stored description, comm
   await dialog.locator('#password').fill('synthetic-mailbox-password');
   await dialog.locator('#imap-defaults-select').click();
   await page.getByRole('option', { name: defaultsName, exact: true }).click();
-  await dialog.getByRole('button', { name: 'Create Provider', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Create provider', exact: true }).click();
   await expect(dialog).toBeHidden();
   const providers = await database('email_providers').where({ tenant: tenant.tenantId, mailbox });
   expect(providers).toHaveLength(1);

@@ -2528,9 +2528,6 @@
     "lastRefreshed": "Ostatnio odświeżono {{time}}",
     "navigation": {
       "backToRuns": "← Powrót do uruchomień workflow",
-      "breadcrumbLabel": "Lokalizacja uruchomienia",
-      "workflows": "Workflow",
-      "runs": "Uruchomienia",
       "currentRunOf": "Uruchomienie: {{workflow}}",
       "currentRun": "Uruchomienie {{id}}"
     },

@@ -21,12 +21,12 @@ afterEach(() => {
 describe('TimePeriodList settings link', () => {
   it('hides the link when the viewer cannot open Settings', () => {
     render(<TimePeriodList timePeriods={[]} onSelectTimePeriod={vi.fn()} showTimeSettingsLink={false} />);
-    expect(screen.queryByRole('button', { name: 'Manage Time Periods' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Manage time periods' })).toBeNull();
   });
 
   it('opens the time period settings for a viewer with access', () => {
     render(<TimePeriodList timePeriods={[]} onSelectTimePeriod={vi.fn()} showTimeSettingsLink />);
-    fireEvent.click(screen.getByRole('button', { name: 'Manage Time Periods' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Manage time periods' }));
     expect(push).toHaveBeenCalledWith('/msp/settings?tab=time-entry&subtab=time-periods');
   });
 });
