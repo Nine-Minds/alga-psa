@@ -347,7 +347,8 @@ test('an administrator authors a billed-time date sort and reopens its persisted
         await picker.getByPlaceholder('Search work items...').fill(block.tickets[index].ticket_number);
         await picker.getByRole('listitem').filter({ hasText: block.tickets[index].ticket_number }).click();
         const editor = page.getByRole('dialog', { name: /Time Entry/ });
-        await editor.getByRole('combobox').filter({ hasText: 'Select a service' }).click();
+        // The service combobox may carry a preselected value or placeholder text; target the stable field id.
+        await editor.locator('#time-entry-dialog-service-0').click();
         await page.getByRole('option', { name: block.serviceName, exact: true }).click();
         await page.locator('#time-entry-dialog-duration-hours-0').fill(String(hours));
         await page.locator('#time-entry-dialog-duration-minutes-0').fill('0');

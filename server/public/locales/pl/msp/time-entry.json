@@ -160,6 +160,7 @@
     },
     "options": {
       "resolveContractLineLater": "Brak pozycji - rozstrzygnij później",
+      "outOfScope": "Poza zakresem",
       "noServicesFound": "Nie znaleziono usług"
     }
   },

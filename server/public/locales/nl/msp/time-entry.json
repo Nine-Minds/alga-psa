@@ -160,6 +160,7 @@
     },
     "options": {
       "resolveContractLineLater": "Geen regel - later oplossen",
+      "outOfScope": "Buiten bereik",
       "noServicesFound": "Geen diensten gevonden"
     }
   },

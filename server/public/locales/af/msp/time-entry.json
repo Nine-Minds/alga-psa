@@ -160,6 +160,7 @@
     },
     "options": {
       "resolveContractLineLater": "Geen kontrakreël – word later bepaal",
+      "outOfScope": "Buite omvang",
       "noServicesFound": "Geen dienste gevind nie"
     }
   },
