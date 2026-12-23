@@ -2406,9 +2406,6 @@
     "lastRefreshed": "⟦Ŀȧşŧ řḗƒřḗşħḗḓ {{time}}⟧",
     "navigation": {
       "backToRuns": "⟦← Ɓȧƈķ ŧȯ ẇȯřķƒŀȯẇ řŭƞş⟧",
-      "breadcrumbLabel": "⟦Řŭƞ ŀȯƈȧŧīȯƞ⟧",
-      "workflows": "⟦Ẇȯřķƒŀȯẇş⟧",
-      "runs": "⟦Řŭƞş⟧",
       "currentRunOf": "⟦{{workflow}} řŭƞ⟧",
       "currentRun": "⟦Řŭƞ {{id}}⟧"
     },

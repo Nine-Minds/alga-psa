@@ -9,6 +9,7 @@ import { Input } from '@alga-psa/ui/components/Input';
 import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import CustomTabs, { type TabContent } from '@alga-psa/ui/components/CustomTabs';
+import { TabCrumb } from '@alga-psa/ui/components/RecordCrumb';
 import { Skeleton } from '@alga-psa/ui/components/Skeleton';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { toMinorUnits, currencyFractionDigits } from '@alga-psa/core';
@@ -458,6 +459,7 @@ export default function OpportunitiesSettingsBody() {
 
   return (
     <div id="opportunities-settings">
+      <TabCrumb label={tabs.find((tab) => tab.id === resolvedTab)?.label} />
       <CustomTabs
         tabs={tabs}
         defaultTab={resolvedTab}

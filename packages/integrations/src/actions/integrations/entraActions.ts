@@ -270,7 +270,7 @@ export type EntraConfirmMappingInput = {
   revision?: number | null;
   clientPortalEntraProvisioningMode?: 'inherit' | 'disabled' | 'built_in' | 'workflow_managed';
   clientPortalEntitlementGroupId?: string | null;
-  clientPortalEntitlementMembershipMode?: 'transitive';
+  clientPortalEntitlementMembershipMode?: 'direct' | 'transitive';
   clientPortalDefaultRoleName?: string | null;
   clientPortalWorkflowTarget?: string | null;
   clientPortalWorkflowConfig?: Record<string, unknown> | null;
@@ -380,7 +380,7 @@ export type EntraConfirmedMapping = {
   deactivateExcludedContacts?: boolean | null;
   clientPortalEntraProvisioningMode?: 'inherit' | 'disabled' | 'built_in' | 'workflow_managed';
   clientPortalEntitlementGroupId?: string | null;
-  clientPortalEntitlementMembershipMode?: 'transitive';
+  clientPortalEntitlementMembershipMode?: 'direct' | 'transitive';
   clientPortalDefaultRoleName?: string | null;
   clientPortalWorkflowTarget?: string | null;
   clientPortalWorkflowConfig?: Record<string, unknown> | null;

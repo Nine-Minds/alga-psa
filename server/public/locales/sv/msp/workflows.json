@@ -2406,9 +2406,6 @@
     "lastRefreshed": "Senast uppdaterad {{time}}",
     "navigation": {
       "backToRuns": "← Tillbaka till arbetsflödeskörningar",
-      "breadcrumbLabel": "Körningens plats",
-      "workflows": "Arbetsflöden",
-      "runs": "Körningar",
       "currentRunOf": "Körning av {{workflow}}",
       "currentRun": "Körning {{id}}"
     },

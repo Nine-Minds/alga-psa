@@ -2528,9 +2528,6 @@
     "lastRefreshed": "Ultimo aggiornamento {{time}}",
     "navigation": {
       "backToRuns": "← Torna alle esecuzioni del workflow",
-      "breadcrumbLabel": "Posizione dell’esecuzione",
-      "workflows": "Workflow",
-      "runs": "Esecuzioni",
       "currentRunOf": "Esecuzione di {{workflow}}",
       "currentRun": "Esecuzione {{id}}"
     },

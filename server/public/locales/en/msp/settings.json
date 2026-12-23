@@ -4777,6 +4777,13 @@
     }
   },
   "sla": {
+    "tabs": {
+      "dashboard": "Dashboard",
+      "policies": "Policies",
+      "businessHours": "Business hours",
+      "pauseRules": "Pause rules",
+      "escalation": "Escalation"
+    },
     "messages": {
       "scheduleNotFound": "Schedule not found",
       "scheduleUpdated": "Schedule updated successfully",

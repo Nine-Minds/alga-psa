@@ -84,6 +84,11 @@
       "closed": "Zamknięte ({{count}})",
       "sent": "Wysłano ({{count}})"
     },
+    "tabCrumbs": {
+      "active": "Aktywny",
+      "sent": "Wysłano",
+      "closed": "Zamknięte"
+    },
     "filters": {
       "allClients": "Wszyscy klienci",
       "client": "Klient"
@@ -275,10 +280,8 @@
       "quoteTotalLabel": "Suma oferty"
     },
     "breadcrumb": {
-      "billing": "Rozliczenia",
-      "quoteTemplates": "Szablony ofert",
-      "quotes": "Oferty",
-      "newQuote": "Nowa oferta"
+      "newQuote": "Nowa oferta",
+      "newQuoteTemplate": "Nowy szablon oferty"
     },
     "subtitle": {
       "template": "Szablon · {{description}}",

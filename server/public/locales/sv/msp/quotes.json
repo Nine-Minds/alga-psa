@@ -84,6 +84,11 @@
       "closed": "Stängda ({{count}})",
       "sent": "Skickade ({{count}})"
     },
+    "tabCrumbs": {
+      "active": "Aktiva",
+      "sent": "Skickade",
+      "closed": "Stängda"
+    },
     "filters": {
       "allClients": "Alla kunder",
       "client": "Kund"
@@ -275,10 +280,8 @@
       "quoteTotalLabel": "Offertens totalsumma"
     },
     "breadcrumb": {
-      "billing": "Fakturering",
-      "quoteTemplates": "Offertmallar",
-      "quotes": "Offerter",
-      "newQuote": "Ny offert"
+      "newQuote": "Ny offert",
+      "newQuoteTemplate": "Ny offertmall"
     },
     "subtitle": {
       "template": "Mall · {{description}}",

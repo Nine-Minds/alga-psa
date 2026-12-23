@@ -84,6 +84,11 @@
       "closed": "Fermé ({{count}})",
       "sent": "Envoyé ({{count}})"
     },
+    "tabCrumbs": {
+      "active": "Actif",
+      "sent": "Envoyé",
+      "closed": "Fermé"
+    },
     "filters": {
       "allClients": "Tous les clients",
       "client": "Client"
@@ -275,10 +280,8 @@
       "quoteTotalLabel": "Total du devis"
     },
     "breadcrumb": {
-      "billing": "Facturation",
-      "quoteTemplates": "Modèles de devis",
-      "quotes": "Devis",
-      "newQuote": "Nouveau devis"
+      "newQuote": "Nouveau devis",
+      "newQuoteTemplate": "Nouveau modèle de devis"
     },
     "subtitle": {
       "template": "Modèle · {{description}}",
