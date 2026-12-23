@@ -14,6 +14,7 @@ import { getAllBoards } from '@alga-psa/reference-data/actions/boardActions';
 import BackNav from '@alga-psa/ui/components/BackNav';
 import LoadingIndicator from '@alga-psa/ui/components/LoadingIndicator';
 import { PageHeader } from '@alga-psa/ui/components/PageHeader';
+import { useTabCrumb } from '@alga-psa/ui/components/RecordCrumb';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
 const DEFAULT_TAB = 'dashboard';
@@ -215,6 +216,7 @@ export default function SlaSettingsPage() {
       ),
     },
   ];
+  useTabCrumb(tabs.find((tab) => tab.id === currentTab)?.label);
 
   return (
     <div className="container mx-auto p-6">

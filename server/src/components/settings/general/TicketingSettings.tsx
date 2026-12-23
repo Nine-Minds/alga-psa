@@ -4,6 +4,7 @@
 import React, { useState, useEffect } from 'react';
 import { useSearchParams } from 'next/navigation';
 import CustomTabs from '@alga-psa/ui/components/CustomTabs';
+import { useTabCrumb } from '@alga-psa/ui/components/RecordCrumb';
 import ChecklistTemplatesSettings from './ChecklistTemplatesSettings';
 import ExternalSystemsSettings from './ExternalSystemsSettings';
 import BoardsSettings from '@alga-psa/tickets/components/settings/BoardsSettings';
@@ -81,6 +82,7 @@ const TicketingSettingsRefactored = (): React.JSX.Element => {
       content: <ExternalSystemsSettings />
     }
   ];
+  useTabCrumb(tabs.find((tab) => tab.id === activeTab)?.label);
 
   const updateURL = (tabId: string) => {
     // Build new URL with tab and section parameters
