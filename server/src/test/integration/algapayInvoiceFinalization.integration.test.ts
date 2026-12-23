@@ -3661,6 +3661,10 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
 
     it.each([
       { status: 'active', outcome: 'unpaid' },
+      { status: 'active', outcome: 'unpaid after interrupted intent write' },
+      { status: 'active', outcome: 'unpaid after interrupted recovery record' },
+      { status: 'expire_pending', outcome: 'partial after interrupted intent write' },
+      { status: 'cancelled', outcome: 'full after interrupted intent write' },
       { status: 'active', outcome: 'unpaid with concurrent expiration' },
       { status: 'active', outcome: 'partial with concurrent expiration' },
       { status: 'expire_pending', outcome: 'unpaid' },
@@ -3684,6 +3688,8 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
         const legacy = status === 'cancelled';
         const paid = !outcome.startsWith('unpaid');
         const concurrentExpiration = outcome.endsWith('concurrent expiration');
+        const interruptedWrite = outcome.endsWith('interrupted intent write');
+        const interruptedJournal = outcome.endsWith('interrupted recovery record');
         const amount = outcome.startsWith('partial') ? 15_000 : 50_000;
         const intentId = 'pi_t022_scheduled_backfill';
         await linkRow().update({
@@ -3724,6 +3730,7 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
           expect(Number((await tracking()).remaining_amount)).toBe(5_000);
           expect(await readRequests(remoteConnectionId)).toHaveLength(0);
           expect(await db('algapay_attempt_reservations').where({ tenant })).toHaveLength(0);
+          expect(directPayment.expireLink).not.toHaveBeenCalled();
           expect(directPayment.createLink).not.toHaveBeenCalled();
           expect(directPayment.charge).not.toHaveBeenCalled();
           expect(await resolveInitialInvoiceEmailBalance(db, tenant, invoiceId))
@@ -3763,6 +3770,10 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
         directPayment.linkStatus.mockResolvedValue(null);
         await syncDue();
         await expectHeld();
+        const processingEvidence: PaymentDetails = {
+          ...evidence, status: 'processing', paymentId: intentId,
+          checkout: { ...checkout, intentStatus: 'processing' },
+        };
         directPayment.linkStatus.mockImplementationOnce(async () => {
           if (concurrentExpiration) {
             await linkRow().update({
@@ -3770,12 +3781,31 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
               metadata: { expire_state: 'pending', stale_balance: true, current_balance: 45_000 },
             });
           }
-          return {
-            ...evidence, status: 'processing', paymentId: intentId,
-            checkout: { ...checkout, intentStatus: 'processing' },
-          };
+          return processingEvidence;
         });
-        await syncDue();
+        if (interruptedWrite || interruptedJournal) {
+          const faultTable = interruptedJournal ? 'payment_webhook_events' : 'invoice_payment_links';
+          const observation = interruptedJournal
+            ? "NEW.event_data #>> '{data,object,payment_intent}'"
+            : "COALESCE(NEW.metadata->>'payment_intent', NEW.credit_recovery_checkout->>'payment_intent')";
+          await db.raw(`
+            CREATE FUNCTION fail_scheduled_checkout_intent() RETURNS trigger LANGUAGE plpgsql AS $$
+            BEGIN RAISE EXCEPTION 'interrupted scheduled Checkout intent write'; END; $$;
+            CREATE TRIGGER fail_scheduled_checkout_intent AFTER UPDATE ON ${faultTable}
+            FOR EACH ROW WHEN ((${observation}) = 'pi_t022_scheduled_backfill')
+            EXECUTE FUNCTION fail_scheduled_checkout_intent();
+          `);
+          try {
+            await syncDue();
+            expect(await commands().first()).toMatchObject({
+              last_error_code: 'automatic_credit_resolution_failed',
+            });
+          } finally {
+            await db.raw(`DROP TRIGGER fail_scheduled_checkout_intent ON ${faultTable}; DROP FUNCTION fail_scheduled_checkout_intent()`);
+          }
+        } else {
+          await syncDue();
+        }
         await expectHeld();
         const expectObserved = async () => {
           expect(await link()).toMatchObject(legacy
@@ -3790,13 +3820,21 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
         };
         if (status !== 'completed') {
           // Check the hold on a fresh pass even if the first worker dropped the observation.
-          if (!concurrentExpiration) await expectObserved();
+          if (!concurrentExpiration && !interruptedWrite && !interruptedJournal) await expectObserved();
           directPayment.linkStatus.mockResolvedValue({
             ...evidence, paymentId: externalLinkId, status: 'cancelled',
             checkout: { ...checkout, status: 'expired', paymentStatus: 'unpaid', intentStatus: undefined },
           });
           featureFlags.setOverride(ALGAPAY_FEATURE_FLAG, false);
           for (let pass = 0; pass < 2; pass++) {
+            await syncDue();
+            await expectHeld();
+            if (!interruptedWrite && !interruptedJournal) await expectObserved();
+          }
+          if (interruptedJournal) {
+            // The unfinished read prevents omission from closing the session
+            // even though the exact observation could not yet be recorded.
+            directPayment.linkStatus.mockResolvedValueOnce(processingEvidence);
             await syncDue();
             await expectHeld();
             await expectObserved();
@@ -3807,7 +3845,7 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
           });
           await syncDue();
           await expectHeld();
-          await expectObserved();
+          if (!interruptedWrite) await expectObserved();
         }
         expect(await payments()).toEqual([]);
 
@@ -3817,6 +3855,12 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
             await trx('invoices').where({ tenant, invoice_id: invoiceId }).forUpdate().noWait().first();
           });
           acquiredInvoiceLock = true;
+          if (paid && interruptedWrite) {
+            return {
+              ...evidence, paymentId: externalLinkId, status: 'cancelled',
+              checkout: { ...checkout, status: 'expired', paymentStatus: 'unpaid', intentStatus: undefined },
+            };
+          }
           return paid ? evidence : {
             ...evidence, paymentId: intentId, checkout: { ...checkout, intentStatus: 'canceled' },
           };
@@ -3824,11 +3868,13 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
         await syncDue();
         const unrelated = outcome === 'partial with unrelated invoice payment' ? 1_000 : 0;
         if (paid) {
-          expect(await link()).toMatchObject({
-            status: 'completed', external_link_id: externalLinkId,
-            ...(legacy ? { completed_at: expect.any(Date) } : {}),
-            metadata: { expire_state: 'confirmed', payment_intent: intentId },
-          });
+          if (!interruptedWrite) {
+            expect(await link()).toMatchObject({
+              status: 'completed', external_link_id: externalLinkId,
+              ...(legacy ? { completed_at: expect.any(Date) } : {}),
+              metadata: { expire_state: 'confirmed', payment_intent: intentId },
+            });
+          }
           await expectHeld();
           await db('invoice_payments').insert({
             tenant, invoice_id: sibling.invoiceId, payment_id: randomUUID(), amount,
@@ -3848,8 +3894,11 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
             await expectHeld();
           }
           expect(await service.processWebhookEvent({
-            eventId: `evt_${intentId}`, eventType: 'checkout.session.completed', provider: 'stripe',
-            payload: {}, invoiceId, externalLinkId, paymentIntentId: intentId, amount, currency: 'USD', status: 'succeeded',
+            eventId: `evt_${intentId}`,
+            eventType: interruptedWrite ? 'payment_intent.succeeded' : 'checkout.session.completed',
+            provider: 'stripe', payload: {}, invoiceId,
+            ...(interruptedWrite ? {} : { externalLinkId }),
+            paymentIntentId: intentId, amount, currency: 'USD', status: 'succeeded',
           })).toMatchObject({ success: true, paymentRecorded: true });
         } else {
           expect(await link()).toMatchObject({ status: 'expired', external_link_id: externalLinkId });
@@ -3859,7 +3908,6 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
         await syncDue();
         expect(acquiredInvoiceLock).toBe(true);
         expect(directPayment.linkStatus).toHaveBeenCalledWith(externalLinkId);
-        expect(directPayment.expireLink).not.toHaveBeenCalled();
         expect(directPayment.reserveLink).not.toHaveBeenCalled();
         expect(directPayment.charge).not.toHaveBeenCalled();
         const settled = paid && amount === 50_000;
