@@ -27,6 +27,7 @@ const interpolate = (template: string, values: Record<string, unknown> = {}) =>
 
 vi.mock('next/navigation', () => ({
   usePathname: () => pathname,
+  useSearchParams: () => new URLSearchParams(),
   useRouter: () => ({
     push: routerPush,
   }),
