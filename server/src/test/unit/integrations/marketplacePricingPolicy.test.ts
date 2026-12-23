@@ -791,10 +791,8 @@ describe('Community Edition marketplace pricing policy stubs', () => {
     }
   });
 
-  it('resolves @ee/lib/integrations/marketplace through vite.marketplace-conformance.config.mjs and evaluates anchored repricing dates', async () => {
+  it('resolves the EE marketplace alias through the conformance config and evaluates anchored repricing', async () => {
     const { createServer } = await import('vite');
-    const { ViteNodeServer } = await import('vite-node/server');
-    const { ViteNodeRunner } = await import('vite-node/client');
     const repoRoot = path.resolve(__dirname, '../../../../..');
     const conformanceConfigPath = path.join(
       repoRoot,
@@ -803,26 +801,24 @@ describe('Community Edition marketplace pricing policy stubs', () => {
 
     const viteServer = await createServer({
       configFile: conformanceConfigPath,
+      configLoader: 'native',
       root: repoRoot,
       optimizeDeps: { noDiscovery: true },
-      server: { middlewareMode: true, hmr: false },
+      server: { middlewareMode: true, hmr: false, watch: null },
       logLevel: 'silent',
     });
 
     try {
-      await viteServer.pluginContainer.buildStart({});
-      const node = new ViteNodeServer(viteServer);
-      const runner = new ViteNodeRunner({
-        root: viteServer.config.root,
-        base: viteServer.config.base,
-        fetchModule: (id) => node.fetchModule(id),
-        resolveId: (id, importer) => node.resolveId(id, importer),
-      });
-
-      const marketplace = (await runner.executeId(
+      const resolved = await viteServer.environments.ssr.pluginContainer.resolveId(
         '@ee/lib/integrations/marketplace'
-      )) as typeof import('@ee/lib/integrations/marketplace');
+      );
+      if (!resolved) throw new Error('Vite could not resolve the EE marketplace alias');
+      expect(path.resolve(resolved.id)).toBe(
+        path.resolve(repoRoot, 'ee/server/src/lib/integrations/marketplace/index.ts')
+      );
 
+      // Reuse Vitest's module cache instead of transforming the marketplace graph a second time.
+      const marketplace: typeof import('@ee/lib/integrations/marketplace') = await import(resolved.id);
       const timing = marketplace.resolveRepricingEffectiveDatePure({
         repricingTiming: 'next_service_period_boundary',
         costEffectiveAt: '2026-11-12T00:00:00.000Z',
