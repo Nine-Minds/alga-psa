@@ -671,6 +671,11 @@
     "title": "Batevorm",
     "description": "Hoofvorm om bates te skep en te wysig, met velde vir identifikasie, lewensiklus, kontrak en metadata",
     "heading": "Wysig bate",
+    "typeChangeConfirmation": {
+      "title": "Verander batetipe?",
+      "message": "As u die batetipe verander en stoor, word die gestoorde hardewarebesonderhede vir hierdie bate permanent uitgevee. Dit kan nie ongedaan gemaak word nie. Wil u voortgaan?",
+      "confirm": "Verander tipe"
+    },
     "loading": {
       "assetDetails": "Laai batebesonderhede..."
     },
