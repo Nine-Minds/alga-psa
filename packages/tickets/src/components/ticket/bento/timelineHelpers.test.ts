@@ -7,6 +7,7 @@ import {
   isReplyEchoEvent,
   dayLabel,
   withDayBreaks,
+  shouldLeaveRepliesForFocus,
   type Lane,
 } from './timelineHelpers';
 
@@ -92,6 +93,38 @@ describe('laneCounts and filterByLane', () => {
     expect(filterByLane(nodes, 'reply').map((n) => n.sortId)).toEqual(['a', 'b']);
     expect(filterByLane(nodes, 'time').map((n) => n.sortId)).toEqual(['c']);
     expect(filterByLane(nodes, 'alert')).toEqual([]);
+  });
+});
+
+describe('excludeFromReplies', () => {
+  const opener = { ...node('2026-06-01T09:00:00Z', 'opener', 'reply'), excludeFromReplies: true };
+  const nodes = [opener, node('2026-06-01T10:00:00Z', 'a', 'reply'), node('2026-06-01T11:00:00Z', 'c', 'time')];
+
+  it('drops flagged nodes from the reply filter', () => {
+    expect(filterByLane(nodes, 'reply').map((n) => n.sortId)).toEqual(['a']);
+  });
+
+  it('keeps flagged nodes under everything', () => {
+    expect(filterByLane(nodes, 'everything').map((n) => n.sortId)).toEqual(['opener', 'a', 'c']);
+  });
+
+  it('does not count flagged nodes as replies', () => {
+    expect(laneCounts(nodes)).toEqual({ reply: 1, time: 1, system: 0, alert: 0 });
+  });
+
+  it('leaves unflagged nodes unchanged', () => {
+    const plain = nodes.slice(1);
+    expect(filterByLane(plain, 'reply').map((n) => n.sortId)).toEqual(['a']);
+    expect(laneCounts(plain).reply).toBe(1);
+  });
+});
+
+describe('shouldLeaveRepliesForFocus', () => {
+  const hidden = new Set(['opener']);
+  it('switches only when Replies is active and the comment is hidden there', () => {
+    expect(shouldLeaveRepliesForFocus('reply', 'opener', hidden)).toBe(true);
+    expect(shouldLeaveRepliesForFocus('reply', 'other', hidden)).toBe(false);
+    expect(shouldLeaveRepliesForFocus('everything', 'opener', hidden)).toBe(false);
   });
 });
 
