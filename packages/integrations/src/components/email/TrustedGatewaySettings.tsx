@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
@@ -101,9 +101,15 @@ export function TrustedGatewaySettings({ provider, onSave: save }: TrustedGatewa
             </AlertDescription>
           </Alert>
         )}
-        <Button id={`provider-trusted-gateway-save-${provider.id}`} size="sm" onClick={onSave} disabled={saving}>
-          {t('providerCard.trustedGateway.save', { defaultValue: 'Save' })}
-        </Button>
+        <FormActions
+          id={`provider-trusted-gateway-${provider.id}`}
+          saveId={`provider-trusted-gateway-save-${provider.id}`}
+          mode="edit"
+          isSaving={saving}
+          onSave={onSave}
+          size="sm"
+          className="justify-start"
+        />
       </div>
     </div>
   );

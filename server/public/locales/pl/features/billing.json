@@ -18,8 +18,6 @@
     "edit": "Edytuj",
     "archive": "Archiwizuj",
     "archived": "Zarchiwizowano",
-    "save": "Zapisz",
-    "cancel": "Anuluj",
     "invalid": "Wybierz unikalną nazwę i prawidłową regułę.",
     "loadFailed": "Nie udało się wczytać terminów płatności. Sprawdź klienta i profil rozliczeniowy, a następnie spróbuj ponownie.",
     "failed": "Nie udało się zapisać terminu płatności.",
@@ -91,6 +89,8 @@
     "partial": "Częściowa",
     "draft": "Wersja robocza",
     "finalized": "Sfinalizowana",
+    "voided": "Anulowana",
+    "voidedNotPayable": "Anulowana – nie podlega płatności",
     "sendEmail": "Wyślij e-mailem",
     "sendEmailFailed": "Nie udało się wysłać faktury e-mailem. Spróbuj ponownie.",
     "loadFailed": "Nie udało się wczytać szczegółów faktury. Spróbuj ponownie.",
@@ -222,7 +222,6 @@
     "locations": {
       "primaryLocationHeading": "Lokalizacja oferty",
       "changeButton": "Zmień",
-      "cancelChange": "Anuluj",
       "notSet": "Nie wybrano lokalizacji",
       "groupHeading": "Lokalizacja",
       "pickerPlaceholder": "Wybierz lokalizację",
@@ -243,7 +242,6 @@
       "acceptQuote": "Zaakceptuj ofertę",
       "acceptedBanner": "Oferta zaakceptowana.",
       "acceptedBannerOptional": "Oferta zaakceptowana. Wybrane pozycje opcjonalne zostały przekazane usługodawcy.",
-      "backToQuotes": "Powrót do ofert",
       "cancel": "Anuluj",
       "columns": {
         "amount": "Kwota",
@@ -461,10 +459,8 @@
       "pdf": "PDF",
       "duplicate": "Duplikuj",
       "back": "Wstecz",
-      "cancel": "Anuluj",
       "previewPdf": "Podgląd PDF",
       "moreActions": "Więcej akcji",
-      "saving": "Zapisywanie…",
       "saveQuote": "Zapisz ofertę",
       "saveTemplate": "Zapisz szablon",
       "sendToClient": "Wyślij do klienta",
@@ -534,7 +530,6 @@
     },
     "footer": {
       "savedAgo": "Zmiany zapisane · {{ago}}",
-      "saving": "Zapisywanie…",
       "unsaved": "Niezapisane zmiany"
     },
     "sidebar": {

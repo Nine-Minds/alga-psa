@@ -120,7 +120,7 @@ export function EntraScheduleTab({
             disabled={saving}
           >
             {saving
-              ? t('integrations.entra.console.schedule.saving')
+              ? t('common:actions.saving')
               : t('integrations.entra.console.schedule.save')}
           </Button>
           {enabled ? (

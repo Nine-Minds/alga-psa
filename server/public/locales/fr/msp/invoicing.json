@@ -381,7 +381,6 @@
       "addCharge": "Ajouter des frais",
       "addDiscount": "Ajouter une remise",
       "generate": "Générer une facture",
-      "saveChanges": "Enregistrer les modifications",
       "processing": "Traitement...",
       "generateSalesOrderInvoice": "Générer la facture de la commande client",
       "clearSalesOrderSource": "Effacer la commande client source",
@@ -624,7 +623,8 @@
       "viewPayments": "Paiements"
     },
     "status": {
-      "finalized": "Finalisée"
+      "finalized": "Finalisée",
+      "voided": "Annulée"
     },
     "empty": {
       "title": "Aucune facture finalisée",
@@ -988,7 +988,6 @@
       "refreshing": "Actualisation...",
       "statusRefreshed": "Actualisation du statut AlgaPay mise en file d’attente.",
       "markReconciled": "Marquer comme rapproché",
-      "reconciling": "Enregistrement...",
       "reconciled": "Écart AlgaPay marqué comme rapproché.",
       "renewAuthority": "Renouveler l’autorisation",
       "renewing": "Renouvellement...",
@@ -1022,10 +1021,7 @@
   },
   "templateEditor": {
     "actions": {
-      "back": "Retour aux présentations de facture",
-      "cancel": "Annuler",
       "save": "Enregistrer le modèle",
-      "saving": "Enregistrement...",
       "close": "Fermer"
     },
     "titles": {
@@ -1445,7 +1441,6 @@
       "openMenu": "Ouvrir le menu",
       "refresh": "Actualiser",
       "retry": "Réessayer",
-      "save": "Enregistrer",
       "search": "Rechercher"
     },
     "labels": {
@@ -2998,9 +2993,6 @@
     "sessionExpired": "Votre session a expiré pendant le chargement des détails de la facture. Reconnectez-vous, puis rechargez les détails.",
     "title": "Détails de la facture",
     "description": "Modifiez les métadonnées du brouillon de facture avant sa finalisation.",
-    "actions": {
-      "saving": "Enregistrement..."
-    },
     "errors": {
       "invoiceNumberRequired": "Le numéro de facture est obligatoire.",
       "invoiceDateRequired": "La date de la facture est obligatoire."
@@ -3066,7 +3058,6 @@
         "templateName": "Modèle pour {{type}}"
       },
       "actions": {
-        "back": "Retour aux présentations de {{type}}",
         "labelSettings": "Réglages d’étiquette",
         "save": "Enregistrer la mise en page"
       },
@@ -3228,9 +3219,7 @@
     "correct": "Corriger le décompte déclaré de {{quantity}} pour {{service}} (du {{periodStart}} au {{periodEnd}})",
     "report": "Déclarer un décompte de période pour {{service}} (du {{periodStart}} au {{periodEnd}})",
     "quantityLabel": "Décompte de période pour {{service}}",
-    "saving": "Enregistrement…",
-    "saveCorrection": "Enregistrer la correction",
-    "save": "Enregistrer"
+    "saveCorrection": "Enregistrer la correction"
   },
   "draftInvoiceAdjustments": {
     "sessionExpired": "Votre session a expiré pendant le chargement des ajustements de facture. Reconnectez-vous, puis rechargez cette facture.",

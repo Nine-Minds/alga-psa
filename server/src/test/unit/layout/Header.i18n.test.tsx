@@ -2,11 +2,12 @@
  * @vitest-environment jsdom
  */
 import React from 'react';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import Header from '../../../components/layout/Header';
+import { useRecordCrumb } from '@alga-psa/ui/components/RecordCrumb';
 import { QuickAskProvider } from '../../../components/layout/QuickAskContext';
 
 const routerPush = vi.fn();
@@ -392,6 +393,78 @@ describe('Header i18n wiring', () => {
     await waitFor(() => {
       expect(screen.getByLabelText('Locataire actif Acme MSP')).toBeInTheDocument();
     });
+  });
+
+  it('links every breadcrumb except the current page', () => {
+    const renderTrail = (path: string) => {
+      cleanup();
+      pathname = path;
+      render(
+        <Header
+          sidebarOpen={true}
+          setSidebarOpen={vi.fn()}
+          rightSidebarOpen={false}
+          setRightSidebarOpen={vi.fn()}
+        />
+      );
+      const trail = screen.getByRole('navigation', { name: 'breadcrumbs.ariaLabel' });
+      return {
+        links: within(trail).getAllByRole('link').map((link) => [link.textContent, link.getAttribute('href')]),
+        current: trail.querySelector('[aria-current="page"]')?.textContent ?? null,
+      };
+    };
+
+    expect(renderTrail('/msp/tickets')).toEqual({
+      links: [['Accueil fil', '/']],
+      current: 'Tous les tickets traduits',
+    });
+    expect(renderTrail('/msp/tickets/ticket-1')).toEqual({
+      links: [['Accueil fil', '/'], ['Tous les tickets traduits', '/msp/tickets']],
+      current: null,
+    });
+
+    expect(renderTrail('/msp/knowledge-base').links).toEqual([['Accueil fil', '/'], ['Documents', '/msp/documents']]);
+    // AlgaDesk has no All Documents page: the group lands on the open page, so it is not a link.
+    isAlgaDeskProduct = true;
+    expect(renderTrail('/msp/knowledge-base').links).toEqual([['Accueil fil', '/']]);
+  });
+
+  it.each([
+    { selfHostLicensing: false, href: null },
+    { selfHostLicensing: true, href: '/msp/licenses' },
+  ])('links License on the purchase page only on self-host ($selfHostLicensing)', ({ selfHostLicensing, href }) => {
+    pathname = '/msp/licenses/purchase';
+    render(
+      <Header
+        selfHostLicensing={selfHostLicensing}
+        sidebarOpen={true}
+        setSidebarOpen={vi.fn()}
+        rightSidebarOpen={false}
+        setRightSidebarOpen={vi.fn()}
+      />
+    );
+
+    const trail = screen.getByRole('navigation', { name: 'breadcrumbs.ariaLabel' });
+    expect(within(trail).getByText('License').closest('a')?.getAttribute('href') ?? null).toBe(href);
+  });
+
+  it('puts the open record last and links the page it belongs to', () => {
+    pathname = '/msp/co-managed/archive';
+    const Page = () => { useRecordCrumb('Emerald City'); return null; };
+    render(
+      <>
+        <Page />
+        <Header
+          sidebarOpen={true}
+          setSidebarOpen={vi.fn()}
+          rightSidebarOpen={false}
+          setRightSidebarOpen={vi.fn()}
+        />
+      </>
+    );
+
+    expect(screen.getByRole('link', { name: 'Co-managed archive' })).toHaveAttribute('href', '/msp/co-managed/archive');
+    expect(screen.getByText('Emerald City')).toHaveAttribute('aria-current', 'page');
   });
 
   it('T030: theme toggle labels are translated before being passed to the shared toggle', () => {

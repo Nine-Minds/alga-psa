@@ -10,7 +10,7 @@ import React, {
   useState,
 } from "react";
 import dynamic from "next/dynamic";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import {
   Card,
   CardContent,
@@ -18,11 +18,13 @@ import {
   CardTitle,
 } from "@alga-psa/ui/components/Card";
 import { Badge } from "@alga-psa/ui/components/Badge";
+import BackNav from '@alga-psa/ui/components/BackNav';
+import { useRecordCrumb } from '@alga-psa/ui/components/RecordCrumb';
 import { Button } from "@alga-psa/ui/components/Button";
+import { FormActions } from "@alga-psa/ui/components/FormActions";
 import { Alert, AlertDescription } from "@alga-psa/ui/components/Alert";
 import {
   Layers3,
-  ArrowLeft,
   Package,
   ListChecks,
   Pencil,
@@ -293,7 +295,6 @@ const ContractTemplateDetail: React.FC = () => {
   const translateRef = useRef(t);
   translateRef.current = t;
   const billingFrequencyOptions = useBillingFrequencyOptions();
-  const router = useRouter();
   const searchParams = useSearchParams();
   const contractId = searchParams?.get("contractId") ?? undefined;
 
@@ -301,6 +302,7 @@ const ContractTemplateDetail: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
 
   const [contract, setContract] = useState<IContract | null>(null);
+  useRecordCrumb(contract?.contract_name);
   const templateCurrency = contract?.currency_code ?? "USD";
   const formatTemplateAmount = useTemplateMoney(templateCurrency);
   const formatTemplateRate = (minorUnits?: number | null) =>
@@ -879,20 +881,13 @@ const ContractTemplateDetail: React.FC = () => {
 
   if (error || !contract) {
     return (
-      <div className="p-6 space-y-4">
-        <Button
+      <div className="flex items-start gap-3 p-6">
+        <BackNav
           id="back-to-contracts-error"
-          variant="soft"
-          size="sm"
-          onClick={() => router.push("/msp/billing?tab=contract-templates")}
-          className="gap-2"
-        >
-          <ArrowLeft className="h-4 w-4" />
-          {t("templateDetail.backToTemplatesArrow", {
-            defaultValue: "← Back to Templates",
-          })}
-        </Button>
-        <Alert variant="destructive">
+          href="/msp/billing?tab=contract-templates"
+          backTo="contractTemplates"
+        />
+        <Alert variant="destructive" className="min-w-0 flex-1">
           <AlertDescription>
             {error ||
               t("templateDetail.templateNotFound", {
@@ -908,80 +903,74 @@ const ContractTemplateDetail: React.FC = () => {
     <div className="p-6 space-y-6">
       <div className="space-y-4">
         <div className="space-y-3">
-          <div className="flex items-center gap-2 flex-wrap">
-            <Button
+          <div className="flex items-start gap-3">
+            <BackNav
               id="back-to-contracts"
-              variant="ghost"
-              size="sm"
-              onClick={() => router.push("/msp/billing?tab=contract-templates")}
-              className="gap-2"
-            >
-              <ArrowLeft className="h-4 w-4" />
-              {t("templateDetail.backToTemplates", {
-                defaultValue: "Back to Templates",
-              })}
-            </Button>
-            <Badge
-              variant={(() => {
-                const normalized = contract.status?.toLowerCase() ?? "draft";
-                const map: Record<
-                  string,
-                  "success" | "default-muted" | "warning" | "error"
-                > = {
-                  active: "success",
-                  draft: "default-muted",
-                  terminated: "warning",
-                  expired: "error",
-                  published: "success",
-                  archived: "default-muted",
-                };
-                return map[normalized] ?? map.draft;
-              })()}
-            >
-              {humanize(contract.status)}
-            </Badge>
-            <Badge variant="secondary">
-              {t("templateDetail.templateBadge", { defaultValue: "Template" })}
-            </Badge>
-            <Badge variant="outline">{templateCurrency}</Badge>
-          </div>
-          <div className="flex flex-wrap items-center gap-3">
-            <h2 className="text-3xl font-bold text-[rgb(var(--color-text-900))]">
-              {contract.contract_name}
-            </h2>
-            <Button
-              id="toggle-basics-editor"
-              size="sm"
-              variant={isEditingBasics ? "default" : "ghost"}
-              onClick={() => {
-                if (isEditingBasics) {
-                  handleCancelBasics();
-                } else {
-                  resetBasicsForm();
-                  setIsEditingBasics(true);
-                }
-              }}
-              className="h-8 px-2 text-xs gap-1.5"
-            >
-              <Pencil className="h-3.5 w-3.5" />
-              {isEditingBasics
-                ? t("common.actions.close", { defaultValue: "Close" })
-                : t("common.actions.edit", { defaultValue: "Edit" })}
-            </Button>
-            <Button
-              id="toggle-template-simulator"
-              size="sm"
-              variant={showSimulator ? "default" : "outline"}
-              onClick={() => setShowSimulator((value) => !value)}
-              className="h-8 gap-1.5 px-2 text-xs"
-            >
-              <Play className="h-3.5 w-3.5" />
-              {showSimulator
-                ? t("common.actions.close", { defaultValue: "Close" })
-                : t("templateDetail.simulation.open", {
-                    defaultValue: "Simulate",
-                  })}
-            </Button>
+              href="/msp/billing?tab=contract-templates"
+              backTo="contractTemplates"
+              className="mt-0.5"
+            />
+            <div className="flex min-w-0 flex-1 flex-wrap items-center gap-3">
+              <h2 className="text-3xl font-bold text-[rgb(var(--color-text-900))]">
+                {contract.contract_name}
+              </h2>
+              <Badge
+                variant={(() => {
+                  const normalized = contract.status?.toLowerCase() ?? "draft";
+                  const map: Record<
+                    string,
+                    "success" | "default-muted" | "warning" | "error"
+                  > = {
+                    active: "success",
+                    draft: "default-muted",
+                    terminated: "warning",
+                    expired: "error",
+                    published: "success",
+                    archived: "default-muted",
+                  };
+                  return map[normalized] ?? map.draft;
+                })()}
+              >
+                {humanize(contract.status)}
+              </Badge>
+              <Badge variant="secondary">
+                {t("templateDetail.templateBadge", { defaultValue: "Template" })}
+              </Badge>
+              <Badge variant="outline">{templateCurrency}</Badge>
+              <Button
+                id="toggle-basics-editor"
+                size="sm"
+                variant={isEditingBasics ? "default" : "ghost"}
+                onClick={() => {
+                  if (isEditingBasics) {
+                    handleCancelBasics();
+                  } else {
+                    resetBasicsForm();
+                    setIsEditingBasics(true);
+                  }
+                }}
+                className="h-8 px-2 text-xs gap-1.5"
+              >
+                <Pencil className="h-3.5 w-3.5" />
+                {isEditingBasics
+                  ? t("common.actions.close", { defaultValue: "Close" })
+                  : t("common.actions.edit", { defaultValue: "Edit" })}
+              </Button>
+              <Button
+                id="toggle-template-simulator"
+                size="sm"
+                variant={showSimulator ? "default" : "outline"}
+                onClick={() => setShowSimulator((value) => !value)}
+                className="h-8 gap-1.5 px-2 text-xs"
+              >
+                <Play className="h-3.5 w-3.5" />
+                {showSimulator
+                  ? t("common.actions.close", { defaultValue: "Close" })
+                  : t("templateDetail.simulation.open", {
+                      defaultValue: "Simulate",
+                    })}
+              </Button>
+            </div>
           </div>
           {contract.contract_description && (
             <p className="text-sm text-[rgb(var(--color-text-700))] max-w-2xl">
@@ -1155,31 +1144,15 @@ const ContractTemplateDetail: React.FC = () => {
                   </div>
                 </div>
 
-                <div className="flex justify-end gap-2 pt-2">
-                  <Button
-                    id="cancel-template-basics-edit"
-                    type="button"
-                    variant="outline"
-                    onClick={handleCancelBasics}
-                    disabled={isSavingBasics}
-                  >
-                    {t("common.actions.cancel", { defaultValue: "Cancel" })}
-                  </Button>
-                  <Button
-                    id="save-template-basics"
-                    type="submit"
-                    disabled={isSavingBasics}
-                    className="gap-2"
-                  >
-                    {isSavingBasics
-                      ? t("common.actions.saving", {
-                          defaultValue: "Saving...",
-                        })
-                      : t("common.actions.saveChanges", {
-                          defaultValue: "Save Changes",
-                        })}
-                  </Button>
-                </div>
+                <FormActions
+                  id="template-basics"
+                  cancelId="cancel-template-basics-edit"
+                  saveId="save-template-basics"
+                  mode="edit"
+                  isSaving={isSavingBasics}
+                  onCancel={handleCancelBasics}
+                  className="pt-2"
+                />
               </form>
             </CardContent>
           </Card>
@@ -1287,31 +1260,15 @@ const ContractTemplateDetail: React.FC = () => {
                   </p>
                 </div>
 
-                <div className="flex justify-end gap-2 pt-2">
-                  <Button
-                    id="cancel-template-guidance-edit"
-                    type="button"
-                    variant="outline"
-                    onClick={handleCancelGuidance}
-                    disabled={isSavingGuidance}
-                  >
-                    {t("common.actions.cancel", { defaultValue: "Cancel" })}
-                  </Button>
-                  <Button
-                    id="save-template-guidance"
-                    type="submit"
-                    disabled={isSavingGuidance}
-                    className="gap-2"
-                  >
-                    {isSavingGuidance
-                      ? t("common.actions.saving", {
-                          defaultValue: "Saving...",
-                        })
-                      : t("common.actions.saveChanges", {
-                          defaultValue: "Save Changes",
-                        })}
-                  </Button>
-                </div>
+                <FormActions
+                  id="template-guidance"
+                  cancelId="cancel-template-guidance-edit"
+                  saveId="save-template-guidance"
+                  mode="edit"
+                  isSaving={isSavingGuidance}
+                  onCancel={handleCancelGuidance}
+                  className="pt-2"
+                />
               </form>
             </CardContent>
           </Card>

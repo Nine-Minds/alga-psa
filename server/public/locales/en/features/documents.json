@@ -175,7 +175,6 @@
     "searchPlaceholder": "Search documents...",
     "foldersLabel": "Folders",
     "folderHint": "in folder \"{{folder}}\"",
-    "saving": "Saving...",
     "selectDocument": "Select Document",
     "associateSelected": "Associate Selected",
     "errors": {
@@ -243,7 +242,6 @@
     "loadError": "Failed to load articles. Please try again.",
     "noContent": "No content available",
     "articleNotFound": "Article not found",
-    "backToArticles": "Back to Articles",
     "views": "views",
     "wasHelpful": "Was this article helpful?",
     "yes": "Yes",
@@ -305,8 +303,6 @@
   },
   "ticketDocuments": "Ticket Documents",
   "actions": {
-    "save": "Save",
-    "saving": "Saving...",
     "cancel": "Cancel",
     "markdown": "Markdown",
     "print": "Print",

@@ -205,7 +205,7 @@ describe('ticket fixed-fee service card', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'chargeEdit.edit' }));
     fireEvent.change(screen.getByLabelText('fixedFeeServices.quantity'), { target: { value: '3' } });
     fireEvent.change(screen.getByLabelText('fixedFeeServices.description'), { target: { value: 'Revised' } });
-    fireEvent.click(screen.getByRole('button', { name: 'chargeEdit.save' }));
+    fireEvent.click(screen.getByRole('button', { name: 'actions.saveChanges' }));
     await waitFor(() => expect(state.fixedFees.updateTicketFixedFeeService).toHaveBeenCalledWith('fee-1', { quantity: 3, description: 'Revised' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   });
@@ -256,7 +256,7 @@ describe('shared fixed-fee/material edit dialog', () => {
     const onSave = vi.fn().mockResolvedValue({ actionError: 'The entry was already billed' });
     render(<TicketChargeEditDialog id="charge-edit" quantity={2} description="Initial" onClose={onClose} onSave={onSave} />);
     fireEvent.click(screen.getByRole('button', { name: 'fixedFeeServices.increaseQuantity' }));
-    fireEvent.click(screen.getByRole('button', { name: 'chargeEdit.save' }));
+    fireEvent.click(screen.getByRole('button', { name: 'actions.saveChanges' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('The entry was already billed');
     expect(screen.getByLabelText('fixedFeeServices.quantity')).toHaveValue(3);
     expect(onClose).not.toHaveBeenCalled();
@@ -267,7 +267,7 @@ describe('shared fixed-fee/material edit dialog', () => {
     render(<TicketChargeEditDialog id="charge-edit" quantity={1} description="" onClose={vi.fn()} onSave={onSave} />);
     for (const value of ['0', '1.5', '2147483648']) {
       fireEvent.change(screen.getByLabelText('fixedFeeServices.quantity'), { target: { value } });
-      expect(screen.getByRole('button', { name: 'chargeEdit.save' })).toBeDisabled();
+      expect(screen.getByRole('button', { name: 'actions.saveChanges' })).toBeDisabled();
     }
     expect(onSave).not.toHaveBeenCalled();
   });
@@ -310,7 +310,7 @@ describe('ticket material editing controls', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'chargeEdit.edit' }));
     fireEvent.change(screen.getByLabelText('fixedFeeServices.quantity'), { target: { value: '3' } });
     fireEvent.change(screen.getByLabelText('fixedFeeServices.description'), { target: { value: 'Revised widget' } });
-    fireEvent.click(screen.getByRole('button', { name: 'chargeEdit.save' }));
+    fireEvent.click(screen.getByRole('button', { name: 'actions.saveChanges' }));
     await waitFor(() => expect(state.materials.updateTicketMaterial).toHaveBeenCalledWith(
       'material-1', { quantity: 3, description: 'Revised widget' },
     ));

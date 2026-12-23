@@ -14,6 +14,7 @@ import { RmaBadge, useRmaBadges } from './warranty/RmaBadge';
 import { AssetAgentCell, AssetCoverageCell, AssetIdentityMeta, AssetPatchingCell } from './assetListCells';
 import ClientNameCell from '@alga-psa/ui/components/ClientNameCell';
 import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { usePrintAction } from '@alga-psa/ui/components/PrintButton';
@@ -88,6 +89,7 @@ import {
 import { Monitor, Server, Smartphone, Printer, Network, Boxes, Clock, AlertTriangle, TrendingUp, Filter, MoreVertical, ChevronDown, RefreshCw, X, Settings2, Trash2, MapPin, CircleDot, UserPlus, LogIn, LogOut } from 'lucide-react';
 import { MAX_LABELS_PER_REQUEST } from '@alga-psa/types';
 import { LabelPrintDialog } from '@alga-psa/ui/components/labels/LabelPrintDialog';
+import { PageHeader } from '@alga-psa/ui/components/PageHeader';
 import { useListViews } from '@alga-psa/list-views/hooks';
 import { ListViewPicker } from '@alga-psa/list-views/components';
 import {
@@ -1726,62 +1728,58 @@ export default function AssetDashboardClient({ initialAssets }: AssetDashboardCl
   return (
     <div className="relative p-6">
       <div className="space-y-6">
-          <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-            <div>
-              <h1 className="text-3xl font-bold text-gray-900">
-                {t('assetDashboardClient.title', { defaultValue: 'Asset Workspace' })}
-              </h1>
-              <p className="text-sm text-gray-500">
-                {t('assetDashboardClient.description', {
-                  defaultValue: 'Operate at scale with filters, saved views, and bulk actions.'
-                })}
-              </p>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <ShareActionsMenu
-                id="assets-share-actions"
-                triggerSize="sm"
-                tooltip={t('actions.print', { defaultValue: 'Print' })}
-                actions={[
-                  {
-                    id: 'assets-share-print',
-                    icon: Printer,
-                    label: selectedAssetIds.length > 0
-                      ? t('actions.printSelected', {
-                          count: selectedAssetIds.length,
-                          defaultValue: 'Print selected ({{count}})',
-                        })
-                      : t('actions.print', { defaultValue: 'Print' }),
-                    onSelect: () => { void triggerPrintAssets(); },
-                    disabled: isPreparingAssetPrint,
-                  },
-                  {
-                    id: 'assets-share-print-options',
-                    icon: Settings2,
-                    label: t('actions.printOptions', { defaultValue: 'Print options' }),
-                    onSelect: () => setIsPrintOptionsOpen(true),
-                  },
-                ] satisfies ShareAction[]}
-              />
-              <Button
-                id="refresh-assets-button"
-              variant="ghost"
-              size="sm"
-              className="gap-2"
-              onClick={() => { void handleAssetAdded(); }}
-            >
-                <RefreshCw className="h-4 w-4" />
-                {t('assetDashboardClient.actions.refreshData', { defaultValue: 'Refresh data' })}
-              </Button>
-              {canCreate && <QuickAddAsset onAssetAdded={() => { void handleAssetAdded(); }} />}
-              {canCreate && (
-                <Button asChild id="full-add-asset-button" variant="outline">
-                  <Link href="/msp/assets/new">{t('assetDashboardClient.actions.fullAdd', { defaultValue: 'Full add' })}</Link>
+          <PageHeader
+            title={t('assetDashboardClient.title', { defaultValue: 'Asset Workspace' })}
+            subtitle={t('assetDashboardClient.description', {
+              defaultValue: 'Operate at scale with filters, saved views, and bulk actions.'
+            })}
+            actions={
+              <>
+                <ShareActionsMenu
+                  id="assets-share-actions"
+                  triggerSize="sm"
+                  tooltip={t('actions.print', { defaultValue: 'Print' })}
+                  actions={[
+                    {
+                      id: 'assets-share-print',
+                      icon: Printer,
+                      label: selectedAssetIds.length > 0
+                        ? t('actions.printSelected', {
+                            count: selectedAssetIds.length,
+                            defaultValue: 'Print selected ({{count}})',
+                          })
+                        : t('actions.print', { defaultValue: 'Print' }),
+                      onSelect: () => { void triggerPrintAssets(); },
+                      disabled: isPreparingAssetPrint,
+                    },
+                    {
+                      id: 'assets-share-print-options',
+                      icon: Settings2,
+                      label: t('actions.printOptions', { defaultValue: 'Print options' }),
+                      onSelect: () => setIsPrintOptionsOpen(true),
+                    },
+                  ] satisfies ShareAction[]}
+                />
+                <Button
+                  id="refresh-assets-button"
+                  variant="ghost"
+                  size="sm"
+                  className="gap-2"
+                  onClick={() => { void handleAssetAdded(); }}
+                >
+                  <RefreshCw className="h-4 w-4" />
+                  {t('assetDashboardClient.actions.refreshData', { defaultValue: 'Refresh data' })}
                 </Button>
-              )}
-              {canCreate && <LabelFirstAssetIntake />}
-            </div>
-          </div>
+                {canCreate && (
+                  <Button asChild id="full-add-asset-button" variant="outline">
+                    <Link href="/msp/assets/new">{t('assetDashboardClient.actions.fullAdd', { defaultValue: 'Full add' })}</Link>
+                  </Button>
+                )}
+                {canCreate && <LabelFirstAssetIntake />}
+                {canCreate && <QuickAddAsset onAssetAdded={() => { void handleAssetAdded(); }} />}
+              </>
+            }
+          />
 
           <Card className="p-4 space-y-4" {...withDataAutomationId({ id: 'asset-toolbar-card' })}>
             <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
@@ -2521,18 +2519,16 @@ export default function AssetDashboardClient({ initialAssets }: AssetDashboardCl
         title={t('assetDashboardClient.bulk.groupDialog.title', { defaultValue: 'Add to group' })}
         className="max-w-lg"
         footer={(
-          <div className="flex justify-end gap-2">
-            <Button id="bulk-group-cancel" variant="secondary" onClick={() => setIsBulkGroupOpen(false)}>
-              {t('common.actions.cancel', { defaultValue: 'Cancel' })}
-            </Button>
-            <Button
-              id="bulk-group-apply"
-              disabled={bulkActionLoading || (!bulkGroupId && !newGroupName.trim())}
-              onClick={() => { void handleBulkAddToGroup(); }}
-            >
-              {t('common.actions.save', { defaultValue: 'Save' })}
-            </Button>
-          </div>
+          <FormActions
+            id="bulk-group"
+            cancelId="bulk-group-cancel"
+            saveId="bulk-group-apply"
+            mode="create"
+            isSaving={bulkActionLoading}
+            saveDisabled={!bulkGroupId && !newGroupName.trim()}
+            onCancel={() => setIsBulkGroupOpen(false)}
+            onSave={() => { void handleBulkAddToGroup(); }}
+          />
         )}
       >
         <DialogContent>

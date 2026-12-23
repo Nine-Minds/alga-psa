@@ -13,8 +13,6 @@
       "reactivate": "Återaktivera",
       "remove": "Ta bort",
       "retry": "Försök igen",
-      "save": "Spara",
-      "saving": "Sparar…",
       "search": "Sök",
       "select": "Välj",
       "update": "Uppdatera",
@@ -100,11 +98,9 @@
   "contactDetails": {
     "title": "Kontaktuppgifter",
     "description": "Detaljvy för kontakter med flikar, direktredigering, portalåtkomst, taggar och anteckningar",
-    "backToContacts": "Tillbaka till kontakter",
     "inactiveBadge": "inaktiv",
     "actions": {
-      "goToContact": "Gå till kontakt",
-      "saveChanges": "Spara ändringar"
+      "goToContact": "Gå till kontakt"
     },
     "tabs": {
       "details": "Uppgifter",
@@ -201,8 +197,7 @@
       "nameRequired": "Namn krävs",
       "emailRequired": "E-post krävs",
       "invalidEmail": "Ogiltigt format för e-postadress",
-      "processingCsv": "Fel vid bearbetning av CSV-data",
-      "importFailed": "Importen misslyckades"
+      "processingCsv": "Fel vid bearbetning av CSV-data"
     },
     "importOptions": {
       "updateExisting": {
@@ -215,20 +210,16 @@
       }
     },
     "results": {
-      "title": "Importresultat",
       "downloadFailedRecords": "Ladda ner misslyckade poster"
     },
     "table": {
       "status": "Status",
       "name": "Namn",
       "email": "E-post",
-      "message": "Meddelande",
       "exists": "Finns redan",
       "issues": "Problem"
     },
     "tooltips": {
-      "importSuccessful": "Importen lyckades",
-      "importFailed": "Importen misslyckades",
       "validReady": "Giltig – klar för import",
       "invalidHasErrors": "Ogiltig – innehåller fel"
     },
@@ -262,15 +253,6 @@
       "totalRecords": "Totalt antal poster:",
       "valid": "Giltiga:",
       "invalid": "Ogiltiga:"
-    },
-    "importing": {
-      "title": "Importerar kontakter",
-      "processing": "Bearbetar: {{current}} av {{total}}",
-      "currentItem": "Bearbetar nu: {{item}}"
-    },
-    "complete": {
-      "title": "Importen är klar",
-      "successMessage": "Antal importerade kontakter: {{count}}"
     },
     "confirmUpdate": {
       "title": "Uppdatera befintliga kontakter",
@@ -995,6 +977,7 @@
       "groupInUse": "Det går inte att ta bort synlighetsgruppen medan den är tilldelad kontakter",
       "importEmailInvalid": "Ogiltigt e-postformat för kontakten: {{name}}",
       "importClientMissing": "Kunden hittades inte för kontakten: {{name}}",
+      "importClientAmbiguous": "Flera kunder heter {{name}} med olika versaler och gemener",
       "invalidEmailValue": "Ogiltigt e-postformat: {{email}}",
       "invalidData": "Ogiltiga kontaktdata",
       "phoneExtensionInvalid": "Telefon {{index}}: Ange en giltig anknytning",
@@ -1029,6 +1012,8 @@
       "locationClientMismatch": "Den platsen hör till en annan klient.",
       "importLocationUnknown": "Kan inte importera {{name}}: platsen ”{{location}}” finns inte för den klienten",
       "importLocationNoClient": "Kan inte importera {{name}}: platser kräver en klient på samma rad",
+      "importWorkArrangementInvalid": "Arbetsformen måste vara ”on_site”, ”hybrid” eller ”remote”",
+      "importEmailLabelRepeated": "E-posttypen ”{{label}}” förekommer mer än en gång på den här raden",
       "emailInUse": "Den här e-postadressen används redan."
     }
   },

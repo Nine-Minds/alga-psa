@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { toast } from 'react-hot-toast';
 import { Button } from '@alga-psa/ui/components/Button';
 import { EmptyState } from '@alga-psa/ui/components/EmptyState';
+import { PageHeader } from '@alga-psa/ui/components/PageHeader';
 import { CalendarDays } from 'lucide-react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import type { IMarketingChannel, ISocialPostQueueItem } from '@alga-psa/types';
@@ -222,46 +223,45 @@ export function MarketingCalendar({
 
   return (
     <div className="p-6">
-      <div className="mb-4 flex items-center">
-        <div className="min-w-0">
-          <h1 className="text-lg font-semibold text-[rgb(var(--color-text-900))]">
-            {t('marketing.calendar.title', 'Marketing calendar')}
-          </h1>
-          <p className="text-xs text-[rgb(var(--color-text-500))]">{rangeLabel}</p>
-        </div>
-        <div className="ml-auto flex flex-shrink-0 items-center gap-2">
-          <div className="flex overflow-hidden rounded-md border border-[rgb(var(--color-border-200))] text-xs font-medium">
+      <PageHeader
+        className="mb-4"
+        title={t('marketing.calendar.title', 'Marketing calendar')}
+        subtitle={rangeLabel}
+        actions={
+          <>
+            <div className="flex overflow-hidden rounded-md border border-[rgb(var(--color-border-200))] text-xs font-medium">
+              <Button
+                id="marketing-calendar-view-month"
+                type="button"
+                size="xs"
+                variant={view === 'month' ? 'soft' : 'ghost'}
+                className="rounded-none"
+                onClick={() => setView('month')}
+              >
+                {t('marketing.calendar.viewMonth', 'Month')}
+              </Button>
+              <Button
+                id="marketing-calendar-view-agenda"
+                type="button"
+                size="xs"
+                variant={view === 'agenda' ? 'soft' : 'ghost'}
+                className="rounded-none border-l border-[rgb(var(--color-border-200))]"
+                onClick={() => setView('agenda')}
+              >
+                {t('marketing.calendar.viewAgenda', 'Agenda')}
+              </Button>
+            </div>
             <Button
-              id="marketing-calendar-view-month"
+              id="marketing-calendar-new-post"
               type="button"
-              size="xs"
-              variant={view === 'month' ? 'soft' : 'ghost'}
-              className="rounded-none"
-              onClick={() => setView('month')}
+              size="sm"
+              onClick={() => router.push('/msp/marketing/posts?create=1')}
             >
-              {t('marketing.calendar.viewMonth', 'Month')}
+              {t('marketing.calendar.newPost', 'New post')}
             </Button>
-            <Button
-              id="marketing-calendar-view-agenda"
-              type="button"
-              size="xs"
-              variant={view === 'agenda' ? 'soft' : 'ghost'}
-              className="rounded-none border-l border-[rgb(var(--color-border-200))]"
-              onClick={() => setView('agenda')}
-            >
-              {t('marketing.calendar.viewAgenda', 'Agenda')}
-            </Button>
-          </div>
-          <Button
-            id="marketing-calendar-new-post"
-            type="button"
-            size="sm"
-            onClick={() => router.push('/msp/marketing/posts?create=1')}
-          >
-            {t('marketing.calendar.newPost', 'New post')}
-          </Button>
-        </div>
-      </div>
+          </>
+        }
+      />
 
       {isEmpty ? (
         <EmptyState

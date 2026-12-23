@@ -175,6 +175,14 @@ describe('job enqueue seam wiring', () => {
     expect(body).not.toContain('createAndScheduleJob');
   });
 
+  it('refuses a job while a full import holds the tenant, before the runner skips it and reports success', () => {
+    const body = enqueuerBody(initializeAppSource);
+    const refusal = body.indexOf('throw new TenantImportActiveError()');
+    expect(body).toContain('await isHeldForTenantImport(');
+    expect(refusal).toBeGreaterThan(-1);
+    expect(refusal).toBeLessThan(body.indexOf('runner.scheduleJob('));
+  });
+
   it('every enqueued job name has a Temporal worker registration', () => {
     const enqueued = enqueuedJobNames();
     const handled = workerHandledJobNames(jobActivitiesSource);

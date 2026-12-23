@@ -1,7 +1,9 @@
 import { nativeCreditProvenance } from '../workspaceCredit';
 import { billingProfileReference, clientBillingContact, restoredReversalReference, tenantBillingDefaultReferences, workspaceBillingPolicy } from '../workspaceBillingSupport';
 import { jsonReferenceDocuments, nativeJsonDocument } from '../workspaceJsonReferences';
-import { reconcileTransfer } from './reconcileTransfer';
+import { reconcileTransfer, type ComparedRecord } from './reconcileTransfer';
+import { isAligned, restoreMatchedRoleGrants } from './seededRowMatching';
+import { notReconciled, requireTenantImporter } from '../tenantImportAdmission';
 import { TECHNICIAN_WARNING, UnmappedTechnicianError } from '../technicianUserMapping';
 import { stagedRecordBatches } from './stagedRecordBatches';
 import { orderedStagedBatches } from './orderedStagedBatches';
@@ -10,13 +12,14 @@ import { finalizeAmpContent } from './contentReferences';
 import { WORKSPACE_MAPPING } from './workspaceMapping';
 import { randomUUID } from 'node:crypto';
 import { linkedEntityType } from './documentTargetTypes';
+import { restoreFolderOwner } from './documentFolders';
 import { withFileUploadTransaction } from '@alga-psa/storage/fileUploadTransaction';
 import { applyQuietCore } from './quietCoreApplier';
 import type { Knex } from 'knex';
 import { tenantDb, withTransaction } from '@alga-psa/db';
 import { AMP_BILLING_TABLES, AMP_WORKSPACE_TABLES, AMP_ENTITY_REFERENCES, workspaceFields, type AmpEntityType, type WorkspaceField } from '@alga-psa/migration-spec';
 import { MigrationLedger } from './MigrationLedger';
-import { migrationTargetPolicies } from '../types';
+import { migrationTargetPolicies, tenantImportScope } from '../types';
 import { CARRIED_NOT_APPLIED, MIGRATION_PHASE_ORDER } from '../types';
 import { ApplierContext } from './context';
 import { WORKSPACE_APPLIERS } from './workspaceAppliers';
@@ -103,11 +106,14 @@ export class MigrationDomainApplier {
     if (workspace && !targetPolicies) throw new Error('Workspace safety policies cannot be disabled');
     if (targetPolicies?.transfer) {
       const admission = targetPolicies.transfer;
-      const target = await db.table('tenants').where({ suspended_reason: 'amp_workspace_review' }).whereNotNull('suspended_at').first();
+      const tenantImport = tenantImportScope(targetPolicies);
+      const target = await db.table('tenants').where({ suspended_reason: tenantImport ? 'amp_tenant_import' : 'amp_workspace_review' }).whereNotNull('suspended_at').first();
       if (!target || !supportsFullTransfer(job.manifest?.format_version) || admission.target !== this.tenant || admission.digest !== job.package_sha256 ||
         job.package_id !== admission.packageId || actorUserId !== job.owner_user_id || job.state !== 'applying') {
         throw new Error('Transfer admission does not match this suspended workspace and package');
       }
+      // The run is asynchronous: whoever started it must still be allowed to.
+      if (tenantImport) await requireTenantImporter(this.knex, this.tenant, actorUserId);
     } else if (targetPolicies) {
       const staged = await db.table('migration_staged_records')
         .where({ migration_job_id: migrationJobId }).distinct('entity_type');
@@ -198,13 +204,19 @@ export class MigrationDomainApplier {
     }
     if (!totals.failed && !totals.cancelled) {
       await this.finalizeDeferredReferences(context);
+      await this.finalizeFolderOwners(context);
       if (targetPolicies?.transfer) {
         await this.finalizeCoreBillingReferences(context);
         await this.finalizeTenantBillingDefaults(context);
       }
+      if (context.admittedBy) await withTransaction(this.knex, trx => restoreMatchedRoleGrants(trx, context));
       await this.bindAttachmentOwners(migrationJobId, context);
       await finalizeAmpContent(this.knex, context, this.signal);
-      if (targetPolicies?.transfer) await withTransaction(this.knex, trx => reconcileTransfer(trx, context));
+      if (targetPolicies?.transfer) {
+        const compared: ComparedRecord = {};
+        await withTransaction(this.knex, trx => reconcileTransfer(trx, context, compared))
+          .catch(error => { throw context.admittedBy ? notReconciled(error, compared) : error; });
+      }
       await db.table('migration_staged_attachments').where({ migration_job_id: migrationJobId }).delete();
     }
     return totals;
@@ -502,6 +514,8 @@ export class MigrationDomainApplier {
           const payload = typeof staged.payload === 'string' ? JSON.parse(staged.payload) : staged.payload;
           const id = await context.resolveReference(trx, entity, staged.package_record_id);
           if (!id) throw new Error('Deferred-reference owner has not been applied');
+          // A row the tenant already had stays as it was, unless it took the packaged values.
+          if (!isAligned(entity) && await context.wasThereBefore(trx, WORKSPACE_MAPPING[entity].table, id)) return;
           const update: Record<string, unknown> = {};
           const mapping = WORKSPACE_MAPPING[entity];
           for (const [column, field] of deferred) {
@@ -529,6 +543,18 @@ export class MigrationDomainApplier {
           }
           if (Object.keys(update).length) await tenantDb(trx, this.tenant).table(mapping.table).where({ [mapping.key]: id }).update(update);
         });
+      }
+    }
+  }
+
+  private async finalizeFolderOwners(context: ApplierContext): Promise<void> {
+    const records = tenantDb(this.knex, this.tenant).table('migration_staged_records')
+      .where({ migration_job_id: context.migrationJobId, entity_type: 'document_folders' });
+    for await (const batch of stagedRecordBatches(records, APPLY_BATCH_SIZE)) {
+      assertMigrationActivityActive(this.signal);
+      for (const staged of batch) {
+        const payload = typeof staged.payload === 'string' ? JSON.parse(staged.payload) : staged.payload;
+        await withTransaction(this.knex, trx => restoreFolderOwner(trx, context, staged.package_record_id, payload));
       }
     }
   }
@@ -580,6 +606,8 @@ export class MigrationDomainApplier {
         const reference = policy.defaultReferences[column as keyof typeof tenantBillingDefaultReferences];
         if (reference) update[column] = await resolve(target, reference);
       }
+      // The defaults a tenant saved for itself are replaced as a whole, or not at all.
+      if (context.admittedBy && policy.defaults) await own.table('tenant_settings').update({ default_tax_rate_id: null });
       if (policy.creditServiceTypes) {
         const types: string[] = [];
         for (const reference of policy.creditServiceTypes) types.push(await resolve('service_types', reference));

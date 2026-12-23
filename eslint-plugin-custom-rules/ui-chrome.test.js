@@ -22,7 +22,7 @@ const ruleTester = new RuleTester({
 });
 
 for (const { name, rule, fixture, count, occurrence } of [
-  { name: 'ui-back-nav', rule: uiBackNav, fixture: 'back-nav', count: 9, occurrence: '<a href="/msp">← Home</a>' },
+  { name: 'ui-back-nav', rule: uiBackNav, fixture: 'back-nav', count: 11, occurrence: '<a href="/msp">← Home</a>' },
   { name: 'ui-page-heading', rule: uiPageHeading, fixture: 'page-heading', count: 2, occurrence: '<h1>Extra</h1>' },
   { name: 'ui-raw-button', rule: uiRawButton, fixture: 'raw-button', count: 2, occurrence: '<button>Extra</button>' },
 ]) {

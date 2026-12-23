@@ -7,6 +7,7 @@ import { Button } from '@alga-psa/ui/components/Button';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { EmptyState } from '@alga-psa/ui/components/EmptyState';
+import { PageHeader } from '@alga-psa/ui/components/PageHeader';
 import { AtSign } from 'lucide-react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import type { ColumnDefinition, IMarketingChannel } from '@alga-psa/types';
@@ -90,22 +91,23 @@ export function ChannelsList({ items }: { items: IMarketingChannel[] }): React.R
 
   return (
     <div className="p-6">
-      <div className="mb-4 flex items-center justify-between">
-        <h1 className="text-lg font-semibold text-[rgb(var(--color-text-900))]">
-          {t('marketing.channels.title', 'Channels')}
-        </h1>
-        <Button
-          id="marketing-channels-new"
-          type="button"
-          size="sm"
-          onClick={() => {
-            setDialogFor(null);
-            setDialogOpen(true);
-          }}
-        >
-          {t('marketing.channels.new', 'New channel')}
-        </Button>
-      </div>
+      <PageHeader
+        className="mb-4"
+        title={t('marketing.channels.title', 'Channels')}
+        actions={
+          <Button
+            id="marketing-channels-new"
+            type="button"
+            size="sm"
+            onClick={() => {
+              setDialogFor(null);
+              setDialogOpen(true);
+            }}
+          >
+            {t('marketing.channels.new', 'New channel')}
+          </Button>
+        }
+      />
 
       {items.length === 0 ? (
         <EmptyState

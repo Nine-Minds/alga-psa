@@ -189,7 +189,6 @@
     "searchPlaceholder": "Szukaj dokumentów...",
     "foldersLabel": "Foldery",
     "folderHint": "w folderze \"{{folder}}\"",
-    "saving": "Zapisywanie...",
     "selectDocument": "Wybierz dokument",
     "associateSelected": "Powiąż zaznaczone",
     "errors": {
@@ -257,7 +256,6 @@
     "loadError": "Nie udało się załadować artykułów. Spróbuj ponownie.",
     "noContent": "Brak dostępnej treści",
     "articleNotFound": "Nie znaleziono artykułu",
-    "backToArticles": "Powrót do artykułów",
     "views": "wyświetleń",
     "wasHelpful": "Czy ten artykuł był pomocny?",
     "yes": "Tak",
@@ -324,8 +322,6 @@
     "edit": "Edytuj",
     "upload": "Prześlij",
     "closePreview": "Zamknij podgląd",
-    "save": "Zapisz",
-    "saving": "Zapisywanie...",
     "cancel": "Anuluj"
   },
   "card": {

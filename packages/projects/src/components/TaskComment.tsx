@@ -326,19 +326,19 @@ const TaskComment: React.FC<TaskCommentProps> = ({
               />
               <div className="flex justify-end space-x-2 mt-1">
                 <Button
-                  id={`${commentId}-save-btn`}
-                  onClick={handleSave}
-                  disabled={isSaving || uploadSession.isUploading || uploadSession.isDeletingDraftImages}
-                >
-                  {isSaving ? t('common.saving', 'Saving...') : t('common.save', 'Save')}
-                </Button>
-                <Button
                   id={`${commentId}-cancel-btn`}
                   variant="outline"
                   onClick={() => uploadSession.requestDiscard()}
                   disabled={isSaving || uploadSession.isUploading || uploadSession.isDeletingDraftImages}
                 >
                   {t('common.cancel', 'Cancel')}
+                </Button>
+                <Button
+                  id={`${commentId}-save-btn`}
+                  onClick={handleSave}
+                  disabled={isSaving || uploadSession.isUploading || uploadSession.isDeletingDraftImages}
+                >
+                  {isSaving ? t('actions.saving') : t('actions.save')}
                 </Button>
               </div>
             </div>

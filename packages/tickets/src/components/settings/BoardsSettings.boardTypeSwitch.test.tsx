@@ -43,6 +43,11 @@ const useFeatureFlagMock = vi.fn(() => ({ enabled: false }));
 const getBoardTypeSwitchSummaryMock = vi.fn();
 const switchBoardTypeMock = vi.fn();
 
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), back: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(),
+}));
+
 vi.mock('@alga-psa/tickets/actions', () => ({
   getAllBoards: (...args: unknown[]) => getAllBoardsMock(...args),
   getBoardListStats: () => Promise.resolve({}),

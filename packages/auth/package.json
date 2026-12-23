@@ -154,6 +154,10 @@
       "import": "./src/components/settings/policy/ManagedRoleNotice.tsx",
       "types": "./src/components/settings/policy/ManagedRoleNotice.tsx"
     },
+    "./lib/policy/builtInRoles": {
+      "import": "./src/lib/policy/builtInRoles.ts",
+      "types": "./src/lib/policy/builtInRoles.ts"
+    },
     "./lib/permissionCapabilities": {
       "import": "./src/lib/permissionCapabilities.ts",
       "types": "./src/lib/permissionCapabilities.ts"

@@ -871,7 +871,7 @@ export default function PermissionsMatrix() {
                       disabled={true}
                       className="flex items-center gap-2"
                     >
-                      {t('permissions.actions.saveChanges', { defaultValue: 'Save changes' })}
+                      {t('common:actions.saveChanges')}
                     </Button>
                   </span>
                 </Tooltip>
@@ -885,11 +885,11 @@ export default function PermissionsMatrix() {
                   {isSaving ? (
                     <>
                       <div className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
-                      {t('permissions.actions.saving', { defaultValue: 'Saving...' })}
+                      {t('common:actions.saving')}
                     </>
                   ) : (
                     <>
-                      {t('permissions.actions.saveChanges', { defaultValue: 'Save changes' })}
+                      {t('common:actions.saveChanges')}
                     </>
                   )}
                 </Button>
@@ -906,7 +906,7 @@ export default function PermissionsMatrix() {
         title={t('permissions.confirm.title', { defaultValue: 'Confirm Permission Changes' })}
         message={t('permissions.confirm.message', { defaultValue: 'Are you sure you want to save these permission changes?' })}
         onConfirm={performSave}
-        confirmLabel={t('permissions.confirm.confirmLabel', { defaultValue: 'Save Changes' })}
+        confirmLabel={t('common:actions.saveChanges')}
         cancelLabel={t('permissions.actions.cancel', { defaultValue: 'Cancel' })}
         isConfirming={isSaving}
       />

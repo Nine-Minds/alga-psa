@@ -37,6 +37,9 @@ Workspace admission records machine-owned target provenance on the migration job
 configuration cannot claim the four safety policies or authorize a workspace package in an existing
 tenant. The installation operator must use a database-owner connection; customer browser sessions
 cannot create target tenants. The package hash and target UUID bind retries to the same workspace.
+An admin who is signed in to an existing new tenant can restore a tenant-owner export into it without an
+operator; that is a separate admission with its own rules, described in
+[Import a full export into a new tenant](#import-a-full-export-into-a-new-tenant-from-settings).
 
 Inline file and document links are resolved through the new tenant's identity ledger after record
 and attachment creation. Unavailable targets become explicit unavailable-content links. The original
@@ -127,7 +130,7 @@ commercial time records, payments, credits and transaction history. The co-manag
 customer-admin export reads none of it and declares no exclusion for it: its
 record content and its declared exclusions stay exactly what they were.
 Ordinary partial imports report supported billing payloads as carried, not
-applied; this is not a complete tenant transfer. Use the authorized transfer procedure below to restore billing. In partial imports, a deferred edge into the billing domain
+applied; this is not a complete tenant transfer. To restore billing, import the package into a new tenant or use the operator's transfer procedure, both below. In partial imports, a deferred edge into the billing domain
 (`time_records.contract_line_package_record_id`,
 `time_records.tax_rate_package_record_id`) is left empty rather than failing the
 import.
@@ -386,7 +389,146 @@ storage recovery/retention remains enabled as housekeeping. Completion does not 
 Only the admitted transfer apply attempt can bypass the dispatch gate.
 Use the reviewed activation command below for transfers.
 
-## Transfer an Alga tenant with billing
+## Import a full export into a new tenant from Settings
+
+An admin of tenant A exports on **Settings > Import/Export > Exports** (AMP, with files). An admin of
+tenant B, which exists already and is new, uploads that `.amp` on **Settings > Import/Export > Imports**,
+reads the review, starts the import and confirms the result. No command line, no database-owner access,
+and no tenant is created. It runs on the same stager, ledger, appliers, reconciliation and
+`migration_apply` job as every other AMP import.
+
+**Who.** An internal user who holds `import_export:manage` and may also create and update users
+(`user:create`, `user:update`) and roles (`security_settings:create`, `security_settings:update`), because
+the package creates both. The check is made from the session when the import is started, resumed and
+confirmed, and again by the worker before it writes. The target is always the session's tenant.
+
+**States.** `tenantImportStage.ts` derives what the screens show from the job row and its reports.
+
+| On the screen | Job | What it means |
+| --- | --- | --- |
+| Checking | `uploaded` to `inspecting` | `migration_prepare` validates the package and compares it with the tenant. |
+| Ready to review | `transfer_review` | Nothing is staged. The review waits for the admin. |
+| Workspace in use | `transfer_review` | The tenant holds work of its own; the review names it. **Check again** repeats the check. |
+| Cannot be imported | `blocked` | The package is damaged or does not add up, the tenant is on hold, or it already received records from the same source; the review says which. **Check again** repeats the check once the hold is over. |
+| Importing | `uploaded` to `applying` | Started. The tenant is held from the first write on. |
+| Stopped | `failed`, `cancelled`, `blocked`, or no progress for two minutes between staging and applying | **Resume** continues with the same package; nothing is imported twice. The tenant is held only once everything the apply needs is stored, so a held import can always be resumed. The screen says why it stopped, how many records of each type are not imported yet, and names the first five of each type with the reason; the worker's own error text is folded away for support (`tenantImportStop.ts`). |
+| Waiting for you to confirm | `completed` | Everything is restored and reconciled; the tenant is still held. |
+| Imported in part, Imported | `completed` | Confirmed. In part when anything was left behind. |
+
+**What the new tenant may hold.** Everything that creating a tenant and onboarding write, and any users,
+teams, clients, contacts and services made during setup. Refused, with the records named: the tenant's own
+tickets, projects, time entries, calendar entries, interactions, appointments, meetings, assets, documents
+(other than logos and avatars), knowledge articles, contracts, invoices, quotes, payments, credits, usage,
+prepaid hours, price books, custom payment terms, opportunities, sales and purchase orders, vendor bills,
+stock movements, marketing campaigns and service requests. `tenantImportFreshness.ts` holds the decision for
+every table an import writes to, and `tenantImportFreshness.test.ts` fails when a new one has none. The
+check runs for the review, when the import is started, and once more under the tenant's advisory lock (the
+one the operator command takes) right before the first write. AlgaDesk tenants are refused.
+
+**What does not travel never blocks it.** The review lists every omission the package declares, billing
+first and unreadable files by name. Where the records of a type arrive and only details of them stay behind,
+such as the layout chosen for an invoice, it says so and names the details. The admin accepts the list
+before starting. Who accepted it, when, and the list itself are stored in the admission
+(`migration_jobs.target_policies`) and repeated in the `transfer` report. Such an import is always called
+partial, also after it is confirmed. The same list says what arrives, but not as it was (`changedOnArrival` in
+`transferBlockers.ts`), so that nothing fires because of an import. An export of such records is shown as
+restorable in part, for the same reason:
+
+| Records | After the import |
+| --- | --- |
+| Calendar entries | Cancelled, and no longer recurring |
+| Appointments | Cancelled |
+| Meetings | Ended, without a link to join |
+| Checklist rules, asset maintenance rules, time period rules | Switched off |
+| Workflow tasks and their history | Kept in the audit log only |
+| Ticket comments scheduled for later | Cancelled (listed as a detail of the comments) |
+
+All time periods and time sheets travel, also those without a time entry. A calendar entry keeps its link to a
+ticket or project task; a link to an interaction, appointment request or opportunity step stays behind and is
+listed as a detail of the calendar entries.
+
+An export made without files can be imported the same way. The operator
+command keeps its stricter rule, below.
+
+**How packaged records meet the ones that are there** (`apply/seededRowMatching.ts`):
+
+| Records | Rule |
+| --- | --- |
+| People | Matched by email within the same user type. The existing account keeps its fields, password, activity and roles. Everybody else arrives inactive. |
+| Roles | Matched by name and side (staff or client portal). A matched role takes the packaged permissions; the staff Admin role and the roles of the importing admin only gain. |
+| Permissions | Only those this installation already has. Others, grants that do not fit a role's side, and assignments to matched people are set aside and counted in the result. So are versions of a workflow that is already here, and labor cost rates of a person who has their own. |
+| Boards, statuses, priorities, categories, tax regions and rates, service types, asset types, default folders and similar settings | Matched by name or code; the rest are created. Case does not matter, unless the package has the exact spelling too: of "High" and "high", the one spelled as it is here is matched and the other is created. The same holds for roles. A new status takes the next free position on its board. |
+| Billing defaults, tax source, number sequences | Replaced by the source's. |
+| Time periods, time sheets | A period is matched by its dates, a sheet by person and period. A matched sheet keeps its status; when the package has another one, the result says so. |
+| Tickets | Keep their number. When a ticket made here during the import has it, the restored one gets the next free number. |
+| Document folders | Belong to the same record as at the source. A folder whose record is not in the package is left out. In a package that does not name the records, folders with the same path become one, hidden from clients unless all of them were visible. |
+| Clients, contacts, teams, services | Never matched. The review warns about equal names. A client whose name is taken gets "(imported)" after it; a contact email that is taken here is left off the imported contact. |
+
+Renumbered tickets (old and new number), folders left out, renamed clients, dropped contact emails and time
+sheets that kept another status are
+listed in the result under **Changed to fit this workspace**. Clients, locations, contacts, assets and
+comments keep the date they were created.
+
+A record is matched only to a row that was there when the import started (`transfer_baseline` report),
+never to another record of the package.
+
+**One source, one import.** The ledger identifies a record by its source (`alga:<source tenant>`), not by the
+job that brought it. A tenant that already received records from the source of a package, in a full or a
+partial import, cannot take a full import from it, even after those records were deleted: the ledger would
+skip them and the result could never match the package. The review says so (`SOURCE_ALREADY_IMPORTED`), and it
+is checked again under the lock before the tenant is held. Use another new tenant.
+
+**While it runs** the tenant is suspended with reason `amp_tenant_import`: no email, scheduled job, API key
+or webhook runs for it, and only the admitted `migration_apply` passes the dispatch gates (see
+[What the hold stops](#what-the-hold-stops)). Everyone signed
+in sees a banner. Records somebody makes meanwhile are kept and listed in the result; they do not prevent
+the confirmation. No other import can be started until this one is confirmed,
+including price books and CSV imports of clients or contacts. Imports that were waiting to be prepared when
+the hold began are withdrawn: a reviewed package reads as on hold, and any other upload has to be made again.
+A partial import that was queued goes back to ready and can be run after the hold; running a ready import or
+price book during the hold is refused (`TENANT_IMPORT_ACTIVE`) and leaves it as it was.
+The same goes for connecting to Snipe-IT, for counting, starting or retrying a pull, and for a new export.
+A pull that was under way when the hold began ends as failed and can be tried again afterwards; an export that
+had not started ends as failed and names the import. A new action that schedules a background job for the tenant
+writes its row through `unlessHeld` (`tenantHold.ts`).
+
+<a id="what-the-hold-stops"></a>**What the hold stops.** Rows marked * apply to every suspended tenant, the others to a full import only.
+
+| Path | During the hold | Afterwards |
+| --- | --- | --- |
+| Outbound webhooks * | Dropped, without a delivery record. The **Send test** button is refused. | Not sent later. |
+| Inbound webhooks * | Answered `503` with `Retry-After: 3600`; nothing is stored. A replay or test is recorded as failed. | The sender's retry is accepted. |
+| Email sent for the tenant *, including appointment mail that falls back to the platform's provider | Dropped. | Not sent later. |
+| Mobile push, Teams activity notices, ticket cards in chat channels * | Not sent. The notification in the app stays. | Not sent later. |
+| Pushes to Google and Outlook calendars * | Skipped; the link to the external event is kept. | Sent with the next change of the entry, or with **Sync** on the calendar connection. An event whose entry was deleted meanwhile stays in the external calendar. |
+| Resetting an RMM alert when its ticket closes * | Skipped; the alert stays open here. | Reset it in the RMM. |
+| Auto-pay | No charge and no payment request; the run fails. | The hourly reconcile starts it again. |
+| Workflow actions | The step fails before anything is claimed or done. | Start the run again. |
+| A workflow scheduled for one time | Skipped. | The confirmation marks a start that came due as failed and says why. Later ones run. |
+| Jobs a person starts (invoice email or ZIP, article import, sending a report now) | Refused, not reported as done. | Start it again. |
+| Recurring schedules | Each run is skipped. | The next run is on time. |
+
+Password resets, invitations and the platform's own mail are still sent. Email that arrives still becomes
+tickets, payment callbacks are still recorded, and SLA timers go on: these stay inside the tenant.
+
+**Confirming** compares every record the package carried once more (counts, amounts, links, file hashes).
+A difference refuses the confirmation and names the first record that differs. Then the suspension is lifted, contract assignments that were active
+at the source become active, and an `activation` report records who confirmed. Still off, on purpose:
+imported people, imported workflows, connections, automatic invoicing, and everything in the table above.
+The screen says what to do about each.
+An imported internal user cannot be activated while somebody is active under the same email in another
+tenant of the installation. An active user takes a license as usual.
+
+There is no undo. A tenant whose import is given up on stays held until somebody resumes and confirms it.
+
+The package is treated as hostile input: `tenantImport.db.test.ts` covers a package that names another
+tenant, a reserved role, unknown permissions, staff rights for portal users, and the importing admin's own
+account, next to the whole round for tenants created by both editions.
+
+## Transfer an Alga tenant with billing, as the installation operator
+
+This is the procedure for a destination that does not exist yet. For one that does, see
+[Import a full export into a new tenant](#import-a-full-export-into-a-new-tenant-from-settings).
 
 The two installations can use different editions. Hosting describes who
 operates the destination. The deployed reader, schema, private storage and job
@@ -409,10 +551,11 @@ does not carry subsequent changes.
    The package contains private business data. Avoid public links.
 3. Where a receiving account exists, use **Settings > Import/Export > Imports**
    to upload the AMP through the chunked uploader. Background preparation
-   validates the stored file. The receiving job stops with `transfer_handoff`
-   in the failed state. Give the operator the receiving tenant UUID, import job
-   UUID and original digest. The account is only a holding location. No domain
-   records are applied there. Without an account, use the secure file handoff.
+   validates the stored file and leaves it for review; do not start it there. Give
+   the operator the receiving tenant UUID, import job UUID and original digest. The
+   account is only a holding location. No domain records are applied there unless its
+   admin starts the import. Without an account, use the secure file handoff. (Jobs from
+   earlier releases stopped with `transfer_handoff`; the command accepts them too.)
    The archive that job retains is the whole source tenant, so it is served
    only to an internal user who still holds `import_export:manage`, every read
    of it is audited, and the maintenance sweep deletes the archive itself once
@@ -520,10 +663,14 @@ file, digest and UUID. Existing identities are reused. Do not modify the
 ledger, force a completion or lift suspension. A replacement package requires
 a fresh UUID. Keep any failed target isolated for operator cleanup.
 
-A restored ticket keeps the instant it was raised and carries the number the
-source showed a human as its `origin` external link. The destination allocates
-its own `ticket_number`, so that link is what still answers to the number a
-customer quotes. A source date that breaks the historical-ticket invariants is
+A restored ticket keeps the instant it was raised and its `ticket_number`, which
+is also recorded as its `origin` external link. If another ticket at the
+destination has the number, the restored one gets the next free number and the
+record's outcome says `TENANT_IMPORT:TICKET_RENUMBERED` with both; a document
+folder whose record is not in the package is left out as
+`TENANT_IMPORT:FOLDER_LEFT_OUT`. The `transfer` report collects both under
+`adjustments`. Tickets of transfers applied by an earlier release keep the
+`AMP-` number they were given. A source date that breaks the historical-ticket invariants is
 reported as `TICKET_SOURCE_DATES_UNUSABLE` on the record's outcome, and a number
 another ticket already claimed as `SOURCE_NUMBER_CONFLICT`; reconciliation
 accepts only those declared cases.

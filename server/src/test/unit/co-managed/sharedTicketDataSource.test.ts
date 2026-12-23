@@ -11,6 +11,10 @@ describe('co-managed shared ticket data source', () => {
     expect(Object.values(source.capabilities).every(v => v === false)).toBe(true);
     expect(source.boundTicketId).toBe('tk1');
   });
+  it('sends the back control to the customer ticket list and names it', () => {
+    expect(source.screen.backHref).toBe('/back');
+    expect(source.screen.backTo).toBe('customerTickets');
+  });
   it('serves only the bound ticket and no comments', async () => {
     expect(await source.ticket.getTicketById('tk1')).toMatchObject({ ticket_id: 'tk1', title: 'Printer', status_name: 'Open' });
     expect(await source.ticket.getTicketById('other')).toBeNull();

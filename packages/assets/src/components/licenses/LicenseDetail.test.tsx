@@ -15,6 +15,11 @@ const mockReveal = vi.fn();
 let mockCanUpdate = true;
 let lastCheckOutProps: any = null;
 
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), back: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(),
+}));
+
 vi.mock('next/link', () => ({ default: ({ href, children, ...p }: any) => <a href={href} {...p}>{children}</a> }));
 vi.mock('react-hot-toast', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock('../../actions/licenseActions', () => ({
@@ -158,7 +163,8 @@ describe('LicenseDetail', () => {
     renderDetail();
     await waitFor(() => expect(document.getElementById('license-checkout-seat-button')).not.toBeNull());
     expect(document.getElementById('license-checkout-seat-button')).toBeDisabled();
-    expect(screen.getByTestId('tooltip').getAttribute('data-content')).toMatch(/All seats are checked out/);
+    const checkoutTooltip = document.getElementById('license-checkout-seat-button')!.closest('[data-testid="tooltip"]');
+    expect(checkoutTooltip?.getAttribute('data-content')).toMatch(/All seats are checked out/);
   });
 
   it('calls checkOutLicenseSeat with the chosen holder and surfaces engine errors to the dialog', async () => {

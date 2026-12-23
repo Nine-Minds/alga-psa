@@ -7,6 +7,7 @@ import { Button } from '@alga-psa/ui/components/Button';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { EmptyState } from '@alga-psa/ui/components/EmptyState';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
+import { PageHeader } from '@alga-psa/ui/components/PageHeader';
 import { FileText } from 'lucide-react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import type { ColumnDefinition, IMarketingCampaign, IMarketingContent } from '@alga-psa/types';
@@ -106,22 +107,23 @@ export function ContentLibrary({
 
   return (
     <div className="p-6">
-      <div className="mb-4 flex items-center justify-between">
-        <h1 className="text-lg font-semibold text-[rgb(var(--color-text-900))]">
-          {t('marketing.content.title', 'Content')}
-        </h1>
-        <Button
-          id="marketing-content-new"
-          type="button"
-          size="sm"
-          onClick={() => {
-            setEditorFor(null);
-            setEditorOpen(true);
-          }}
-        >
-          {t('marketing.content.new', 'New content')}
-        </Button>
-      </div>
+      <PageHeader
+        className="mb-4"
+        title={t('marketing.content.title', 'Content')}
+        actions={
+          <Button
+            id="marketing-content-new"
+            type="button"
+            size="sm"
+            onClick={() => {
+              setEditorFor(null);
+              setEditorOpen(true);
+            }}
+          >
+            {t('marketing.content.new', 'New content')}
+          </Button>
+        }
+      />
 
       {items.length === 0 ? (
         <EmptyState

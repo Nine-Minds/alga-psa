@@ -92,7 +92,6 @@
       },
       "actions": {
         "create": "Criar modelo",
-        "save": "Salvar alterações",
         "delete": "Excluir modelo"
       },
       "delete": {
@@ -176,7 +175,6 @@
       },
       "actions": {
         "create": "Criar gatilho",
-        "save": "Salvar alterações",
         "delete": "Excluir gatilho"
       },
       "noTemplates": "Crie um modelo de pesquisa antes de adicionar gatilhos.",

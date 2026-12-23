@@ -20,6 +20,7 @@ import { ContractCadenceFrequencyAuditPanel } from './contracts/ContractCadenceF
 import ContractDetailSwitcher from './contracts/ContractDetailSwitcher';
 import { ContractLinePresetTypeRouter } from './contract-lines/ContractLinePresetTypeRouter';
 import BackNav from '@alga-psa/ui/components/BackNav';
+import { PageHeader } from '@alga-psa/ui/components/PageHeader';
 import ContractReports from './reports/ContractReports';
 import { billingTabDefinitions, BillingTabValue } from './billingTabsConfig';
 import InvoicingHub from './InvoicingHub';
@@ -196,9 +197,7 @@ const BillingDashboard: React.FC<BillingDashboardProps> = ({
 
   return (
     <div className="h-full overflow-y-auto p-6">
-      <h1 className="text-3xl font-bold mb-6">
-        {t('dashboard.title', { defaultValue: 'Billing' })}
-      </h1>
+      <PageHeader className="mb-6" title={t('dashboard.title', { defaultValue: 'Billing' })} />
 
       {error && (
         <Alert variant="destructive" className="mb-4">
@@ -328,14 +327,10 @@ const BillingDashboard: React.FC<BillingDashboardProps> = ({
 
         <Tabs.Content value="contract-lines">
           {searchParams?.get('presetId') ? (
-            <>
-              <BackNav>
-                {`<- ${t('dashboard.backToPresets', { defaultValue: 'Back to Contract Line Presets List' })}`}
-              </BackNav>
-              <div className="mt-4">
-                <ContractLinePresetTypeRouter presetId={searchParams.get('presetId')!} />
-              </div>
-            </>
+            <ContractLinePresetTypeRouter
+              presetId={searchParams.get('presetId')!}
+              back={<BackNav href="/msp/billing?tab=contract-lines" backTo="contractLinePresets" />}
+            />
           ) : (
             <ContractLinesOverview />
           )}

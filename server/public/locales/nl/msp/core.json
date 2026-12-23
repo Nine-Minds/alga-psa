@@ -273,7 +273,6 @@
       "openJobCenter": "Jobcentrum openen"
     },
     "breadcrumb": {
-      "label": "Broodkruimel",
       "dashboard": "Dashboard",
       "home": "Start"
     },
@@ -494,7 +493,6 @@
   "marketing": {
     "dialogs": {
       "cancel": "Annuleren",
-      "save": "Opslaan",
       "create": "Aanmaken"
     },
     "actions": {
@@ -967,7 +965,6 @@
       "assignedTo": "Toegewezen aan",
       "timeMinutes": "Vast te leggen tijd (minuten)",
       "timeFromCall": "Vooraf ingevuld op basis van het gesprek. Vul 0 in om niets vast te leggen.",
-      "save": "Opslaan",
       "saveAndClose": "Opslaan en sluiten",
       "saveFailed": "Het gesprek kon niet worden opgeslagen.",
       "ticketExists": "Ticket {{number}} is opgeslagen — druk op Opslaan om de rest af te ronden.",

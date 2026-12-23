@@ -61,7 +61,6 @@
     "noTicket": "Brak zgłoszenia"
   },
   "submissionDetail": {
-    "backToMyRequests": "Powrót do Moich zgłoszeń",
     "statusSection": "Status",
     "submittedAt": "Przesłano: {{date}}",
     "submittedAnswersTitle": "Przesłane odpowiedzi",

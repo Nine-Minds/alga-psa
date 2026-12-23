@@ -61,7 +61,6 @@
     "noTicket": "Geen ondersteuningskaartjie"
   },
   "submissionDetail": {
-    "backToMyRequests": "Terug na my versoeke",
     "statusSection": "Status",
     "submittedAt": "Ingedien: {{date}}",
     "submittedAnswersTitle": "Ingediende antwoorde",

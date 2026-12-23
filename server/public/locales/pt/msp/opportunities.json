@@ -3,9 +3,7 @@
     "back": "Voltar",
     "cancel": "Cancelar",
     "delete": "Excluir",
-    "edit": "Editar",
-    "save": "Salvar",
-    "saveChanges": "Salvar alterações"
+    "edit": "Editar"
   },
   "opportunities": {
     "board": {
@@ -72,7 +70,6 @@
     },
     "detail": {
       "addDocument": "Anexar um documento",
-      "backToList": "Voltar para oportunidades",
       "confidence": "Sua confiança",
       "confidenceNote": "A confiança é definida pelo responsável. O estágio vem das evidências. Os dois aparecem lado a lado e nunca são combinados.",
       "createQuote": "Criar cotação",
@@ -586,7 +583,6 @@
       "sourcesLoading": "Carregando fontes…",
       "addSource": "Adicionar uma fonte",
       "noSourcesAvailable": "Nenhuma outra interação ou documento nesta oportunidade",
-      "save": "Salvar",
       "editEvidence": "Editar evidências",
       "addEvidence": "Adicionar evidência"
     }

@@ -3,9 +3,9 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronRight } from 'lucide-react';
 import { Badge } from '@alga-psa/ui/components/Badge';
-import { Button } from '@alga-psa/ui/components/Button';
+import BackNav from '@alga-psa/ui/components/BackNav';
 import { Card, CardContent } from '@alga-psa/ui/components/Card';
 import Spinner from '@alga-psa/ui/components/Spinner';
 import { cn } from '@alga-psa/ui/lib/utils';
@@ -272,20 +272,15 @@ export default function RmmIntegrationsSetup() {
     const status = statuses[selectedOption.metadata.id];
     return (
       <div className="space-y-4" id="rmm-integrations-setup">
-        <Button
-          id="rmm-integrations-back"
-          variant="ghost"
-          size="sm"
-          onClick={() => {
-            selectProvider(null);
-            void loadStatuses();
-          }}
-        >
-          <ChevronLeft className="mr-1 h-4 w-4" />
-          {t('integrations.rmm.setup.backToList', { defaultValue: 'All RMM integrations' })}
-        </Button>
-
         <div className="flex items-center gap-3">
+          <BackNav
+            id="rmm-integrations-back"
+            onBack={() => {
+              selectProvider(null);
+              void loadStatuses();
+            }}
+            backTo="rmmIntegrations"
+          />
           <ProviderIcon icon={selectedOption.metadata.icon} />
           <h3 className="text-base font-semibold">{selectedOption.metadata.title}</h3>
           {selectedOption.metadata.badge ? (

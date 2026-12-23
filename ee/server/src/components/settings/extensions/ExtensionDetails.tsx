@@ -12,7 +12,7 @@ import { ReflectionContainer } from '@alga-psa/ui/ui-reflection/ReflectionContai
 import { useAutomationIdAndRegister } from '@alga-psa/ui/ui-reflection/useAutomationIdAndRegister';
 import { ContainerComponent } from '@alga-psa/ui/ui-reflection/types';
 import { Extension } from '../../../lib/extensions/types';
-import { ChevronLeftIcon, InfoIcon, SettingsIcon, PackageIcon, ShieldIcon, CheckCircleIcon, XCircleIcon } from 'lucide-react';
+import { InfoIcon, SettingsIcon, PackageIcon, ShieldIcon, CheckCircleIcon, XCircleIcon } from 'lucide-react';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { toast } from 'react-hot-toast';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -21,7 +21,9 @@ import { fetchExtensionById, toggleExtension, uninstallExtension } from '../../.
 import { fetchExtensionVersions } from '../../../lib/actions/extensionVersionActions';
 import { ExtensionPermissions } from './ExtensionPermissions';
 import { getInstallInfo, reprovisionExtension } from '../../../lib/actions/extensionDomainActions';
+import BackNav from '@alga-psa/ui/components/BackNav';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
+import { PageHeader } from '@alga-psa/ui/components/PageHeader';
 
 /**
  * Extension Details page
@@ -164,31 +166,28 @@ export default function ExtensionDetails() {
   return (
     <ReflectionContainer id={`extension-details-${extensionId}`} label={t('details.label')}>
       <div className="p-6" {...automationIdProps}>
-        <div className="flex justify-between items-center mb-6">
-          <div className="flex items-center">
-            <Link
-              href="/msp/settings/extensions"
-              className="mr-4 text-gray-500 hover:text-gray-700"
-              data-automation-id="back-button"
-            >
-              <ChevronLeftIcon className="h-5 w-5" />
-            </Link>
-            <h1 className="text-2xl font-semibold text-gray-900">
-              {loading ? t('details.fallbackTitle') : extension?.name || t('details.notFoundTitle')}
-            </h1>
-              {extension && (
-                <span className={`ml-3 inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
-                extension.is_enabled
-                  ? 'bg-success/15 text-success'
-                  : 'bg-muted text-muted-foreground'
-                }`}>
-                {extension.is_enabled ? t('details.enabled') : t('details.disabled')}
-                </span>
-              )}
-          </div>
-          
-          {extension && (
-            <div className="flex gap-2">
+        <PageHeader
+          className="mb-6"
+          back={<BackNav id="extension-details-back" href="/msp/settings/extensions" backTo="extensions" />}
+          title={loading ? t('details.fallbackTitle') : extension?.name || t('details.notFoundTitle')}
+          badges={extension && (
+            <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
+              extension.is_enabled
+                ? 'bg-success/15 text-success'
+                : 'bg-muted text-muted-foreground'
+              }`}>
+              {extension.is_enabled ? t('details.enabled') : t('details.disabled')}
+            </span>
+          )}
+          actions={extension && (
+            <>
+              <button
+                onClick={() => { void handleRemoveExtension(); }}
+                className="inline-flex items-center px-3 py-1.5 border border-transparent shadow-sm text-sm font-medium rounded-md text-white bg-red-600 hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-red-500"
+                data-automation-id="remove-extension-button"
+              >
+                {t('details.remove')}
+              </button>
               <Link
                 href={`/msp/settings/extensions/${extensionId}/settings`}
                 className="inline-flex items-center px-3 py-1.5 border border-gray-300 shadow-sm text-sm font-medium rounded-md bg-white text-gray-700 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500"
@@ -197,7 +196,6 @@ export default function ExtensionDetails() {
                 <SettingsIcon className="h-4 w-4 mr-1.5" />
                 {t('details.settings')}
               </Link>
-
               <button
                 onClick={() => { void handleToggleExtension(); }}
                 className={`inline-flex items-center px-3 py-1.5 border border-transparent shadow-sm text-sm font-medium rounded-md text-white ${
@@ -219,17 +217,9 @@ export default function ExtensionDetails() {
                   </>
                 )}
               </button>
-
-              <button
-                onClick={() => { void handleRemoveExtension(); }}
-                className="inline-flex items-center px-3 py-1.5 border border-transparent shadow-sm text-sm font-medium rounded-md text-white bg-red-600 hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-red-500"
-                data-automation-id="remove-extension-button"
-              >
-                {t('details.remove')}
-              </button>
-            </div>
+            </>
           )}
-        </div>
+        />
         
         {loading && (
           <div className="flex justify-center items-center py-12">

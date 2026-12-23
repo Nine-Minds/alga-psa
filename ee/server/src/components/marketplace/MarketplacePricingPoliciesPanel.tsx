@@ -406,7 +406,7 @@ export default function MarketplacePricingPoliciesPanel(): React.JSX.Element {
         }
       >
         {saving
-          ? t('common:actions.saving', { defaultValue: 'Saving...' })
+          ? t('common:actions.saving')
           : dialogMode === 'version'
             ? t('marketplace.policies.actions.saveVersion', { defaultValue: 'Append version' })
             : t('marketplace.policies.actions.createPolicy', { defaultValue: 'Create policy' })}

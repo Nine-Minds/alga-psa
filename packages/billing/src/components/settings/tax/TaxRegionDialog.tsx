@@ -11,7 +11,7 @@ import {
   isActionMessageError,
   isActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
-import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Label } from '@alga-psa/ui/components/Label';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Switch } from '@alga-psa/ui/components/Switch';
@@ -166,16 +166,15 @@ export function TaxRegionDialog({ isOpen, region, onClose, onSaved }: TaxRegionD
           )}
         />
 
-        <div className="flex justify-end space-x-2 pt-4">
-          <Button type="button" variant="outline" onClick={onClose} id="tax-region-dialog-cancel-button">
-            {t('tax.regions.actions.cancel', { defaultValue: 'Cancel' })}
-          </Button>
-          <Button type="submit" disabled={isSubmitting} id="tax-region-dialog-save-button">
-            {isSubmitting
-              ? t('tax.regions.actions.saving', { defaultValue: 'Saving...' })
-              : t('tax.regions.actions.save', { defaultValue: 'Save Changes' })}
-          </Button>
-        </div>
+        <FormActions
+          id="tax-region-dialog"
+          cancelId="tax-region-dialog-cancel-button"
+          saveId="tax-region-dialog-save-button"
+          mode={isEditing ? 'edit' : 'create'}
+          isSaving={isSubmitting}
+          onCancel={onClose}
+          className="pt-4"
+        />
       </form>
     </GenericDialog>
   );

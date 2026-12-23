@@ -950,7 +950,11 @@ export async function computeReconciliationPlan(
   knex: Knex,
   tenant: string,
   migrationJobId: string,
-  configuration: MigrationJobConfiguration
+  configuration: MigrationJobConfiguration,
+  options: {
+    /** A tenant admin's whole-tenant import: records are created or matched by its own rules, never by name. */
+    createAll?: boolean;
+  } = {}
 ): Promise<ReconciliationPlanResult> {
   const db = tenantDb(knex, tenant);
 
@@ -1087,6 +1091,8 @@ export async function computeReconciliationPlan(
             conflictCandidates: [],
           };
           propagatePlannedTarget(entityType, row.package_record_id, identityHit.targetEntityId);
+        } else if (options.createAll) {
+          result = newDecisionBase();
         } else {
           // Evaluate automatic reconciliation first so we retain the match key
           // and fallback candidates even when an operator resolution is applied.
@@ -1351,7 +1357,7 @@ export async function computeReconciliationPlan(
   }
 
   // Tag collisions must span pages, with the same ordering as the legacy plan.
-  applyIntraBatchAssetTagCollisions(assetTagDecisions, assetIndex);
+  if (!options.createAll) applyIntraBatchAssetTagCollisions(assetTagDecisions, assetIndex);
   await withTransaction(knex, trx => persistReconciliationDecisions(
     trx, tenant, migrationJobId, assetTagDecisions.filter(decision => decision.outcome === 'conflict')
   ));

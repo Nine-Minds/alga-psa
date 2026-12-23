@@ -13,6 +13,7 @@ import { estimateTenantExport, startTenantExport } from '@/lib/migrations/tenant
 import type { TenantExportEstimate, TenantExportFormat } from '@/lib/migrations/types';
 import {
   AMP_TRANSFER_VERSION,
+  EXPORT_FAILURE_COPY,
   exportLimitMessage,
   formatMigrationBytes,
   formatMigrationCount,
@@ -78,8 +79,12 @@ const NewExportDialog = ({ isOpen, onClose, onStarted }: NewExportDialogProps): 
     setIsStarting(true);
     setError(null);
     try {
-      const { exportJobId } = await startTenantExport({ formats: FORMATS[choice], includeFiles });
-      onStarted(exportJobId);
+      const started = await startTenantExport({ formats: FORMATS[choice], includeFiles });
+      if ('error' in started) {
+        setError({ key: 'importExport.export.failures.tenantImportActive', defaultValue: EXPORT_FAILURE_COPY.tenantImportActive });
+        return;
+      }
+      onStarted(started.exportJobId);
     } catch (startError) {
       setError({ error: startError, key: 'importExport.export.errors.start', defaultValue: 'The export could not be started.' });
     } finally {
@@ -178,7 +183,7 @@ const NewExportDialog = ({ isOpen, onClose, onStarted }: NewExportDialogProps): 
               ]}
             />
             <p className="text-xs text-muted-foreground">
-              {t('importExport.export.dialog.formatHelp', { version: AMP_TRANSFER_VERSION, defaultValue: 'AMP workspace import requires an installation operator and a fresh destination. For billing restoration, include files and have the operator check AMP {{version}} compatibility and exclusions before transfer. CSV provides one spreadsheet per record type.' })}
+              {t('importExport.export.dialog.formatHelp', { version: AMP_TRANSFER_VERSION, defaultValue: 'Choose AMP {{version}} with files to import the data into a new workspace. CSV provides one spreadsheet per record type and cannot be imported back.' })}
             </p>
           </div>
 

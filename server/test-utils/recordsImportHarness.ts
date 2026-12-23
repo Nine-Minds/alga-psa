@@ -7,7 +7,9 @@ import { recordsImportDefinition } from '@alga-psa/jobs/lib/migrations/recordsIm
 import { RECORDS_IMPORT_FILE_METADATA, createRecordsImport } from '@alga-psa/jobs/lib/migrations/recordsImport/service';
 import { registerJobRunnerAccessor } from '@alga-psa/jobs/runner';
 import { serializeRecordsImportFile } from '@alga-psa/shared/lib/recordsImport/file';
+import { ContactModel } from '@alga-psa/shared/models/contactModel';
 import { StorageService } from '@alga-psa/storage/StorageService';
+import type { IContact } from '@alga-psa/types';
 
 /** Jobs the engine asked for. A suite delivers them itself, as a job runner would. */
 export interface CapturedJob { name: string; id: string; data: any; runAt?: Date }
@@ -113,7 +115,27 @@ export async function runImport(db: Knex, request: RecordsImportRequest) {
 }
 
 /** The apply lock needs the direct endpoint; in tests that is the test database itself. */
-export function useDirectDatabaseEndpoint(): void {
+function directDatabaseEndpoint(): void {
   process.env.DB_HOST_ADMIN = process.env.DB_HOST;
   process.env.DB_PORT_ADMIN = process.env.DB_PORT;
+}
+export { directDatabaseEndpoint as useDirectDatabaseEndpoint };
+
+/** One contacts import, reported per row with the contact as it now stands. */
+export async function importContactRows(
+  db: Knex,
+  actor: { tenant: string; userId: string },
+  rows: ReadonlyArray<object>,
+  updateExisting = false,
+): Promise<Array<{ success: boolean; message: string; contact: IContact | null }>> {
+  captureJobs();
+  directDatabaseEndpoint();
+  const result = await runImport(db, { ...actor, recordType: 'contacts', rows, updateExisting });
+  return Promise.all(result.rows.map(async (row) => ({
+    success: row.outcome === 'created' || row.outcome === 'updated',
+    message: row.message ?? '',
+    contact: row.recordId
+      ? await db.transaction((trx) => ContactModel.getContactById(row.recordId!, actor.tenant, trx))
+      : null,
+  })));
 }

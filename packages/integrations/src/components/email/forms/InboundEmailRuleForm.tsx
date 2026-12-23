@@ -919,7 +919,7 @@ export function InboundEmailRuleForm({ rule, onSuccess, onCancel }: InboundEmail
         </Button>
         <Button id="rule-save" type="submit" disabled={saving}>
           {saving
-            ? t('inboundRules.form.saving', { defaultValue: 'Saving…' })
+            ? t('common:actions.saving')
             : rule
               ? t('inboundRules.form.update', { defaultValue: 'Update rule' })
               : t('inboundRules.form.create', { defaultValue: 'Create rule' })}

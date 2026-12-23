@@ -54,6 +54,7 @@ export async function finalizeAmpContent(knex: Knex, context: ApplierContext, si
             await own.table('comments').where({ comment_id: id }).update({ note: rewriteAmpContent(payload.body, rewrite) });
           } else {
             const mapping = WORKSPACE_MAPPING[entity as keyof typeof WORKSPACE_MAPPING];
+            if (await context.wasThereBefore(trx, mapping.table, id)) return;
             const update: Record<string, unknown> = {};
             for (const field of fields) if (payload[field] != null) {
               const value = rewriteAmpContent(payload[field], rewrite);

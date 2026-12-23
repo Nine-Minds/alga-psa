@@ -225,7 +225,11 @@ Inline markers are the per-site ledger; `grep -rn "LEVERAGE:"` is the count.
 - **Axis-2 (how to land):** **staged-migration.** Revise `BackNav` (owns the arrow, takes `href` or
   `onBack` plus a `backTo` key), then migrate package by package, billing first. The baselines stop
   new sites meanwhile.
-- **Status:** extracting. Card 2 of `docs/plans/2026-12-19-page-chrome-consolidation.md`.
+- **Status:** landed in card 2. `BackNav` owns the arrow and the label. 13 controls in 11 files
+  remain, each listed with its reason in `docs/plans/2026-12-19-page-chrome-consolidation.md`
+  ("Back controls left, and why"). `BackButton.tsx` still serves the two legal pages. Card 3 made
+  it an arrow-only button at the start of the title row, with the label as tooltip and accessible
+  name; no caller changed its props.
 
 ---
 
@@ -240,7 +244,11 @@ Inline markers are the per-site ledger; `grep -rn "LEVERAGE:"` is the count.
 - **Gate:** pattern. Frequency is saturated and the shape is stable.
 - **Axis-2 (how to land):** **staged-migration.** Add `PageHeader`, make `ListPageHeading` a caller,
   then migrate list pages followed by detail pages.
-- **Status:** extracting. Card 3 of `docs/plans/2026-12-19-page-chrome-consolidation.md`.
+- **Status:** landed in card 3 of `docs/plans/2026-12-19-page-chrome-consolidation.md`:
+  `packages/ui/src/components/PageHeader.tsx`. 77 `<h1>` in 67 files remain, each with its reason in
+  that plan. About 50 MSP screens whose title is an `<h2>` are still open. The `back` slot is the
+  first item of the title row. Record headers that keep their own title take a `back` prop
+  (`ContractHeader`, `OpportunityDetailView`) and place it the same way.
 
 ---
 
@@ -257,7 +265,9 @@ Inline markers are the per-site ledger; `grep -rn "LEVERAGE:"` is the count.
 - **Gate:** pattern. Frequency is saturated, and every copy is translated again in each locale.
 - **Axis-2 (how to land):** **staged-migration.** Add `FormActions`, then move forms over and delete
   their label keys across the 10 locales.
-- **Status:** extracting. Card 4 of `docs/plans/2026-12-19-page-chrome-consolidation.md`.
+- **Status:** landed in card 4 of `docs/plans/2026-12-19-page-chrome-consolidation.md`. 107 rows use
+  `FormActions`. Outside `common.json` 1 "Save" is left (a column title), no "Save changes" or
+  "Saving…", and 181 "Cancel".
 
 ---
 
@@ -273,4 +283,9 @@ Inline markers are the per-site ledger; `grep -rn "LEVERAGE:"` is the count.
 - **Gate:** friction. There is one site, but it frames every MSP screen and a customer reported it.
 - **Axis-2 (how to land):** **staged-migration**, as the last step of the page-chrome series: resolve
   group links, then render the trail through `Breadcrumbs`.
-- **Status:** extracting. Card 5 of `docs/plans/2026-12-19-page-chrome-consolidation.md`.
+- **Status:** landed in card 5 of `docs/plans/2026-12-19-page-chrome-consolidation.md`. The trail helper
+  links each group to its first page in the user's product and edition, and `Header.tsx` renders the
+  trail through `Breadcrumbs`. The open record is the last crumb. `PageHeader` hands its text title to
+  the top bar, and other record pages call `useRecordCrumb`
+  (`packages/ui/src/components/RecordCrumb.tsx`, which replaced the header's own page-leaf store). A
+  crumb is plain text when a later crumb has the same target (operator review, 2026-12-22).

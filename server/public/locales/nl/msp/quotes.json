@@ -19,7 +19,6 @@
       "requestChanges": "Wijzigingen aanvragen",
       "resend": "Opnieuw verzenden",
       "revise": "Herzien",
-      "save": "Redden",
       "saveQuote": "Offerte opslaan",
       "saveTemplate": "Sjabloon opslaan",
       "send": "Versturen",
@@ -71,7 +70,6 @@
     "states": {
       "generating": "Genereren...",
       "loading": "Laden...",
-      "saving": "Opslaan...",
       "sending": "Verzenden..."
     }
   },
@@ -140,7 +138,6 @@
       "convertToInvoice": "Converteren naar factuur",
       "createNewRevision": "Nieuwe revisie maken",
       "sendQuote": "Offerte verzenden",
-      "saving": "Opslaan…",
       "saveTemplate": "Sjabloon opslaan",
       "saveQuote": "Offerte opslaan",
       "requestApproval": "Goedkeuring aanvragen",
@@ -156,8 +153,6 @@
       "moreActions": "Meer acties",
       "cancel": "Annuleren",
       "previewPdf": "Pdf-voorvertoning",
-      "backToQuotes": "Terug naar offertes",
-      "backToTemplates": "Terug naar offertesjablonen",
       "convertToSalesOrder": "Converteren naar verkooporder",
       "convert": "Omzetten naar…",
       "markAccepted": "Markeren als geaccepteerd"
@@ -364,7 +359,6 @@
     },
     "footer": {
       "savedAgo": "Wijzigingen opgeslagen · {{ago}}",
-      "saving": "Opslaan…",
       "unsaved": "Niet-opgeslagen wijzigingen"
     },
     "sidebar": {
@@ -408,7 +402,6 @@
       "openConvertedInvoice": "Open de geconverteerde factuur",
       "preview": "Voorbeeld",
       "saveAsTemplate": "Opslaan als sjabloon",
-      "back": "Terug",
       "openConvertedSalesOrder": "Geconverteerd naar {{number}}"
     },
     "sections": {
@@ -720,9 +713,6 @@
   "quoteApproval": {
     "title": "Goedkeuringen van offertes",
     "description": "Beoordeel offertes die wachten op goedkeuring van de manager voordat ze naar klanten kunnen worden verzonden.",
-    "actions": {
-      "backToQuotes": "Terug naar offertes"
-    },
     "settings": {
       "label": "Goedkeuring vereist vóór verzending",
       "enabled": "Conceptoffertes moeten worden goedgekeurd voordat ze worden verzonden.",
@@ -803,7 +793,6 @@
   },
   "templateEditor": {
     "actions": {
-      "back": "Terug naar offerte-indelingen",
       "rerun": "Opnieuw uitvoeren",
       "saveLayout": "Lay-out opslaan"
     },

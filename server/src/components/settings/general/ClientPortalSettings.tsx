@@ -1684,7 +1684,7 @@ const ClientPortalSettings = () => {
                 onClick={handleSaveBranding}
                 disabled={brandingLoading || brandingSaving}
               >
-                {brandingSaving ? 'Saving...' : t('clientPortal.branding.actions.saveBranding')}
+                {brandingSaving ? t('common:actions.saving') : t('clientPortal.branding.actions.saveBranding')}
               </Button>
             </div>
           </div>

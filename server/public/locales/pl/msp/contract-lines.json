@@ -2,17 +2,12 @@
   "common": {
     "actions": {
       "add": "Dodać",
-      "cancel": "Anulować",
       "configure": "Skonfiguruj",
       "delete": "Usuwać",
       "edit": "Redagować",
       "openMenu": "Otwórz menu",
       "remove": "Usunąć",
-      "reset": "Nastawić",
-      "save": "Ratować",
-      "saveChanges": "Zapisz zmiany",
-      "saveChangesDirty": "Zapisz zmiany *",
-      "saving": "Zapisywanie..."
+      "reset": "Nastawić"
     },
     "errors": {
       "errorWithMessage": "Błąd: {{message}}"
@@ -217,7 +212,6 @@
     "actions": {
       "cancel": "Anulować",
       "createPreset": "Utwórz ustawienie wstępne linii kontraktu",
-      "saving": "Zapisywanie...",
       "updatePreset": "Zaktualizuj ustawienie wstępne linii kontraktu"
     },
     "basics": {

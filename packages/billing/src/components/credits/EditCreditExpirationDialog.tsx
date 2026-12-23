@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Dialog, DialogContent, DialogFooter } from '@alga-psa/ui/components/Dialog';
 import { Label } from '@alga-psa/ui/components/Label';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
@@ -124,14 +124,15 @@ export default function EditCreditExpirationDialog({ credit, onClose }: EditCred
         )}
 
         <DialogFooter>
-          <Button id="cancel-edit-credit-button" variant="outline" onClick={onClose}>
-            {t('actions.cancel', { defaultValue: 'Cancel' })}
-          </Button>
-          <Button id="save-edit-credit-button" onClick={handleSave} disabled={isSaving}>
-            {isSaving
-              ? t('actions.saving', { defaultValue: 'Saving...' })
-              : t('actions.saveChanges', { defaultValue: 'Save Changes' })}
-          </Button>
+          <FormActions
+            id="edit-credit"
+            cancelId="cancel-edit-credit-button"
+            saveId="save-edit-credit-button"
+            mode="edit"
+            isSaving={isSaving}
+            onCancel={onClose}
+            onSave={handleSave}
+          />
         </DialogFooter>
       </DialogContent>
     </Dialog>

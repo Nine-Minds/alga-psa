@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
+import { PageHeader } from '@alga-psa/ui/components/PageHeader';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
   getErrorMessage,
@@ -26,7 +27,7 @@ function ExpirationCaption({ settings }: { settings: ICreditExpirationSettings }
   const reminders = settings.credit_expiration_notification_days?.join(', ');
 
   return (
-    <p className="text-sm text-[rgb(var(--color-text-500))]">
+    <>
       {settings.enable_credit_expiration
         ? t('settings.captionEnabled', {
             days: settings.credit_expiration_days,
@@ -40,7 +41,7 @@ function ExpirationCaption({ settings }: { settings: ICreditExpirationSettings }
       <Link href="/msp/settings/billing" className="text-[rgb(var(--color-primary-600))] hover:underline">
         {t('settings.editInSettings', { defaultValue: 'Edit in Billing Settings' })}
       </Link>
-    </p>
+    </>
   );
 }
 
@@ -51,24 +52,20 @@ export default function CreditsPageClient({ settings }: CreditsPageClientProps) 
 
   return (
     <div className="container mx-auto py-6 space-y-6">
-      <div className="flex justify-between items-center">
-        <div className="space-y-1">
-          <h1 className="text-3xl font-bold tracking-tight">
-            {t('page.title', { defaultValue: 'Credit Management' })}
-          </h1>
-          {settingsError ? (
-            <Alert variant="destructive">
-              <AlertDescription>
-                {t('settings.loadErrorPrefix', { defaultValue: 'Error loading credit expiration settings:' })}{' '}
-                {getErrorMessage(settings)}
-              </AlertDescription>
-            </Alert>
-          ) : (
-            <ExpirationCaption settings={settings} />
-          )}
-        </div>
-        <AddCreditButton />
-      </div>
+      <PageHeader
+        title={t('page.title', { defaultValue: 'Credit Management' })}
+        subtitle={settingsError ? undefined : <ExpirationCaption settings={settings} />}
+        actions={<AddCreditButton />}
+      />
+
+      {settingsError && (
+        <Alert variant="destructive">
+          <AlertDescription>
+            {t('settings.loadErrorPrefix', { defaultValue: 'Error loading credit expiration settings:' })}{' '}
+            {getErrorMessage(settings)}
+          </AlertDescription>
+        </Alert>
+      )}
 
       <CreditsTable />
     </div>
