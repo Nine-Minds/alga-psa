@@ -188,6 +188,13 @@ vi.mock('@alga-psa/auth/rbac', () => ({
   hasPermission: (...args: unknown[]) => mockHasPermission(...args),
 }));
 
+vi.mock('@alga-psa/authorization/clientScopeAuthorization', () => ({
+  createClientScopeContext: vi.fn(async () => ({
+    narrowing: async () => ({ narrowed: false, apply: <T>(query: T) => query }),
+    permits: async () => true,
+  })),
+}));
+
 vi.mock('@shared/lib/boardScopedTicketStatusValidation', () => ({
   assertBoardScopedTicketStatusSelection: vi.fn(async () => {}),
 }));

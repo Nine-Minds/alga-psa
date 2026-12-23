@@ -49,6 +49,7 @@ const EXEMPT: Record<string, string> = {
   'packages/billing/src/actions/profitabilityReportActions.ts': 'profitability report over invoiced and recorded time, not a billing run, preview, unbilled list or approval queue',
   'packages/billing/src/models/userCostRate.ts': 'cost-rate change check over a date window; not a billing read',
   'shared/billingClients/contractBillingTrace.ts': 'trace of a line\'s already-attributed entries',
+  'shared/billingClients/defaultContract.ts': 'existence check before updating system-managed default contract currency (any time entry referencing the default contract blocks currency change)',
   'shared/billingClients/ticketProjectAttribution.ts': 'SQL join helper; takes the caller\'s alias',
 };
 

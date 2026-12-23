@@ -215,6 +215,10 @@ export const updateDefaultBillingSettings = withAuth(async (
   if (denied) return denied;
 
   const { knex } = await createTenantKnex();
+  const clientScope = await createClientScopeContext(knex, tenant, user as IUserWithRoles);
+  if ((await clientScope.narrowing('client')).narrowed) {
+    return permissionError('Permission denied', 'msp/billing-settings:errors.permissions.updateSettings');
+  }
   // The billing settings page's sections save independently against this one
   // row; only keys present in `data` are written, so one section's save can't
   // clobber another section's just-saved values with its stale snapshot.

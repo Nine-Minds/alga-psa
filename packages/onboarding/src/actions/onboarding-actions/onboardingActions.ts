@@ -22,6 +22,7 @@ import { createClientContact } from '@alga-psa/clients/actions/contact-actions/c
 import { updateTenantOnboardingStatus, saveTenantOnboardingProgress } from '@alga-psa/tenancy/actions/tenant-settings-actions/tenantSettingsActions';
 import { persistTenantOnboardingProgress } from '@alga-psa/tenancy/server';
 import { hasPermission, withAuth, type AuthContext } from '@alga-psa/auth';
+import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
 import { isLicensedUserType, type IUserWithRoles, type WizardData } from '@alga-psa/types';
 import { getLicenseUsage } from '@alga-psa/licensing/server';
 import { countPendingInvitationSeats } from '../../../../users/src/lib/internalUserLicenseGuard';
@@ -766,6 +767,10 @@ export const setupBilling = withAuth(async (
   if (!await canRunWorkspaceSetup(user)) return SETUP_DENIED;
   try {
     const { knex } = await createTenantKnex();
+    const clientScope = await createClientScopeContext(knex, tenant, user);
+    if ((await clientScope.narrowing('client')).narrowed) {
+      return SETUP_DENIED;
+    }
 
     let serviceId: string | undefined;
 
