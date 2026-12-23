@@ -7,6 +7,7 @@ import { Panel, PanelGroup, PanelResizeHandle } from 'react-resizable-panels';
 import { Alert, AlertDescription, AlertTitle } from '@alga-psa/ui/components/Alert';
 import LoadingIndicator from '@alga-psa/ui/components/LoadingIndicator';
 import { CustomTabs } from '@alga-psa/ui/components/CustomTabs';
+import { useTabCrumb } from '@alga-psa/ui/components/RecordCrumb';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import ClientNameCell from '@alga-psa/ui/components/ClientNameCell';
 import { Button } from '@alga-psa/ui/components/Button';
@@ -327,6 +328,15 @@ const QuotesTab: React.FC = () => {
 
   const isQuoteFormOpen = selectedQuoteId === 'new'
     || Boolean(selectedQuoteId && (selectedMode === 'edit' || selectedMode === 'detail'));
+
+  // Plain text for the top bar: the tabs themselves carry counts.
+  const tabCrumbs: Record<QuoteSubTab, string> = {
+    active: t('quotesTab.tabCrumbs.active', { defaultValue: 'Active' }),
+    sent: t('quotesTab.tabCrumbs.sent', { defaultValue: 'Sent' }),
+    closed: t('quotesTab.tabCrumbs.closed', { defaultValue: 'Closed' }),
+    approval: t('quotesTab.tabs.approval', { defaultValue: 'Approval Queue' }),
+  };
+  useTabCrumb(isQuoteFormOpen ? null : tabCrumbs[activeSubTab]);
 
   useEffect(() => {
     if (!isQuoteFormOpen) {
@@ -718,7 +728,7 @@ const QuotesTab: React.FC = () => {
             },
             {
               id: 'approval',
-              label: t('quotesTab.tabs.approval', { defaultValue: 'Approval Queue' }),
+              label: tabCrumbs.approval,
               content: <QuoteApprovalDashboard embedded />,
             },
           ]}

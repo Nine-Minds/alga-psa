@@ -84,6 +84,11 @@
       "closed": "Gesluit ({{count}})",
       "sent": "Gestuur ({{count}})"
     },
+    "tabCrumbs": {
+      "active": "Aktief",
+      "sent": "Gestuur",
+      "closed": "Gesluit"
+    },
     "filters": {
       "allClients": "Alle kliënte",
       "client": "Kliënt"
@@ -275,10 +280,8 @@
       "quoteTotalLabel": "Kwotasietotaal"
     },
     "breadcrumb": {
-      "billing": "Rekeningadministrasie",
-      "quoteTemplates": "Kwotasiesjablone",
-      "quotes": "Kwotasies",
-      "newQuote": "Nuwe kwotasie"
+      "newQuote": "Nuwe kwotasie",
+      "newQuoteTemplate": "Nuwe kwotasiesjabloon"
     },
     "subtitle": {
       "template": "Sjabloon · {{description}}",
