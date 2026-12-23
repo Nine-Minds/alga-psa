@@ -4777,6 +4777,13 @@
     }
   },
   "sla": {
+    "tabs": {
+      "dashboard": "Dashboard",
+      "policies": "Beleidsregels",
+      "businessHours": "Kantooruren",
+      "pauseRules": "Pauzeregels",
+      "escalation": "Escalatie"
+    },
     "messages": {
       "scheduleNotFound": "Schema niet gevonden",
       "scheduleUpdated": "Schema succesvol bijgewerkt",

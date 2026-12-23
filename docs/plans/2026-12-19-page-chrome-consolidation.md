@@ -215,17 +215,16 @@ Knowledge Base article opens All Documents.
 | Ticket, also a shared customer ticket | Number, "#TIC001047" | `useRecordCrumb` |
 | Client, contact, project, opportunity | Name or title | `useRecordCrumb` |
 | Contract, contract template | Name | `useRecordCrumb` |
-| Quote, quote template | Number, or the template's title | `useRecordCrumb` |
+| Quote, quote template | Number, or the template's title; "New quote" or "New quote template" until saved | `useRecordCrumb` |
 | Knowledge base article, contact activity, report, workflow, workflow run, co-managed archive record | Name | `crumb` on `PageHeader` |
 | Asset, license, site audit, service request, recurring ticket, ticket template, canned response, project template, extension | Name | `PageHeader` title, no change on the page |
 
-Contracts and quotes open under `/msp/billing`, which matches no menu entry. Their
-trail is Home > record, without a list to step back to, until Billing has a name
-(see below).
+Contracts and quotes open under `/msp/billing`. Their trail names the list too since the
+follow-up below.
 
 ### Record pages without a label yet
 
-Their trail still ends at the list, or at "Dashboard" where the menu names no page.
+Their trail still ends at the list, or at the page's heading where the menu names no page.
 
 | Page | Component |
 |---|---|
@@ -245,16 +244,40 @@ record's name.
 
 | Trail | Why it stays |
 |---|---|
-| Workflow run screen (`RunStudioShell`) | Part of the page, below the top bar. |
 | Documents folder path (`FolderBreadcrumb`) | Moves between folders inside one page. |
 | Invoice designer hierarchy (`DesignerShell`) | Selects a layout element; it does not navigate. |
 | Client portal top bar (`ClientPortalTopBar`) | The portal has its own frame. |
 
-### Pages the trail names "Dashboard"
+### Follow-up: billing, settings and inventory trails
 
-Some pages match no menu entry, so the top bar calls them "Dashboard": `/msp/billing`,
-`/msp/account`, `/msp/search`, `/msp/platform-updates`, `/msp/quote-approvals` and
-`/msp/surveys/responses`. Each needs a name of its own. Card 5 changed links, not names.
+The first version matched the menu on the path alone and knew only the main menu and the
+settings list. Billing matched nothing, Teams and Ticketing read "Settings > General", and
+Users had no "Settings" before it. The trail now reads the query string too and holds
+every sidebar section under its area. The trails that `QuoteForm` and `RunStudioShell`
+drew inside the page are gone; a run now reads Home > Workflows > Control Panel > run.
+
+The open tab is the last crumb where the page keeps it in the address:
+
+| Tab | Screens |
+|---|---|
+| Named | Settings: Security, Profile, Integrations, Ticketing, Notifications, Interactions, Projects, Opportunities, SLA, Time Entry, Billing, Imports & Exports. Billing: Invoicing, Quotes |
+| Not named, a reload loses it | Settings: Email, Extensions. Billing: Client Contracts, Reports, Payments, the layout editors. Inventory: RMA |
+| Not named, outside this follow-up | Client, asset, contract and project records, the Opportunities hub, Survey settings, the Workflow control panel, the Entra console, the old `/msp/settings/notifications` page |
+
+### Pages the menu does not name
+
+The trail of these pages is Home and the page's own heading, or "Dashboard" where the page
+has no text heading:
+
+- `/msp/account`, `/msp/add-ons`, `/msp/search`, `/msp/quote-approvals`,
+  `/msp/quote-document-templates`, `/msp/call`, `/msp/chat`, `/msp/onboarding`,
+  `/msp/share_document`, `/msp/platform-updates/[notificationId]`
+- `/msp/surveys/analytics`, `/msp/surveys/responses`, `/msp/surveys/settings` and the
+  pages below them. The menu names only `/msp/surveys/dashboard`.
+- `/msp/co-management/` pages other than `export` and `sla`
+
+Under Settings, Extensions and Inventory a page without an entry of its own shows the area
+and its heading: Home > Settings > MCP Server.
 
 ### Narrow screens
 

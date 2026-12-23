@@ -4799,6 +4799,13 @@
     }
   },
   "sla": {
+    "tabs": {
+      "dashboard": "Panel",
+      "policies": "Polityki",
+      "businessHours": "Godziny pracy",
+      "pauseRules": "Reguły wstrzymywania",
+      "escalation": "Eskalacja"
+    },
     "messages": {
       "scheduleNotFound": "Nie znaleziono harmonogramu",
       "scheduleUpdated": "Harmonogram zaktualizowany pomyślnie",

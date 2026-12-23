@@ -84,6 +84,11 @@
       "closed": "Gesloten ({{count}})",
       "sent": "Verzonden ({{count}})"
     },
+    "tabCrumbs": {
+      "active": "Actief",
+      "sent": "Verzonden",
+      "closed": "Gesloten"
+    },
     "filters": {
       "allClients": "Alle klanten",
       "client": "Klant"
@@ -275,10 +280,8 @@
       "quoteTotalLabel": "Offertetotaal"
     },
     "breadcrumb": {
-      "billing": "Facturering",
-      "quoteTemplates": "Offertesjablonen",
-      "quotes": "Offertes",
-      "newQuote": "Nieuwe offerte"
+      "newQuote": "Nieuwe offerte",
+      "newQuoteTemplate": "Nieuwe offertesjabloon"
     },
     "subtitle": {
       "template": "Sjabloon · {{description}}",

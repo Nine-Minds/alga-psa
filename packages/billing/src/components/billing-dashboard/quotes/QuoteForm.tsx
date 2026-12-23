@@ -308,7 +308,14 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
 
   // Workflow state — sourced from the persisted quote for status-based actions
   const [quote, setQuote] = useState<IQuote | null>(null);
-  useRecordCrumb(quote && (quote.is_template ? quote.title : quote.quote_number));
+  const newRecordCrumb = isTemplate
+    ? t('quoteForm.breadcrumb.newQuoteTemplate', { defaultValue: 'New quote template' })
+    : t('quoteForm.breadcrumb.newQuote', { defaultValue: 'New quote' });
+  const savedRecordCrumb = quote && (quote.is_template ? quote.title : quote.quote_number);
+  // A template opens on the Quotes address, so it names its own list.
+  useRecordCrumb(savedRecordCrumb ?? (isEditMode ? null : newRecordCrumb), {
+    under: isTemplate ? '/msp/billing?tab=quote-business-templates' : undefined,
+  });
   const [isWorking, setIsWorking] = useState(false);
   const [approvalRequired, setApprovalRequired] = useState(false);
   // Current user is the tenant's only possible approver (may approve own quotes).
@@ -1690,18 +1697,6 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
         ? t('quoteForm.headings.editQuote', { defaultValue: 'Edit quote' })
         : t('quoteForm.headings.newQuote', { defaultValue: 'New quote' })));
 
-  const breadcrumbParts = isTemplate
-    ? [
-        t('quoteForm.breadcrumb.billing', { defaultValue: 'Billing' }),
-        t('quoteForm.breadcrumb.quoteTemplates', { defaultValue: 'Quote templates' }),
-        headerTitle,
-      ]
-    : [
-        t('quoteForm.breadcrumb.billing', { defaultValue: 'Billing' }),
-        t('quoteForm.breadcrumb.quotes', { defaultValue: 'Quotes' }),
-        quote?.quote_number ?? t('quoteForm.breadcrumb.newQuote', { defaultValue: 'New quote' }),
-      ];
-
   const subtitleLine = isTemplate
     ? t('quoteForm.subtitle.template', { defaultValue: 'Template · {{description}}', description: form.description || '' })
     : (() => {
@@ -1720,14 +1715,6 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
         {/* ============ TOP HEADER BAR ============ */}
         <header className="flex flex-col gap-3 border-b border-border pb-4 md:flex-row md:items-start md:justify-between">
           <div className="min-w-0 flex-1 space-y-2">
-            <nav className="text-xs text-muted-foreground">
-              {breadcrumbParts.map((part, idx) => (
-                <span key={`${part}-${idx}`}>
-                  {idx > 0 && <span className="mx-1">›</span>}
-                  <span>{part}</span>
-                </span>
-              ))}
-            </nav>
             <div className="flex items-start gap-3">
               <BackNav
                 id="quote-form-back-to-list"

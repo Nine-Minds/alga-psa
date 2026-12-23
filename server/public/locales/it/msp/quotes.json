@@ -84,6 +84,11 @@
       "closed": "Chiuso ({{count}})",
       "sent": "Inviato ({{count}})"
     },
+    "tabCrumbs": {
+      "active": "Attivo",
+      "sent": "Inviato",
+      "closed": "Chiuso"
+    },
     "filters": {
       "allClients": "Tutti i clienti",
       "client": "Cliente"
@@ -275,10 +280,8 @@
       "quoteTotalLabel": "Totale preventivo"
     },
     "breadcrumb": {
-      "billing": "Fatturazione",
-      "quoteTemplates": "Modelli di preventivo",
-      "quotes": "Preventivi",
-      "newQuote": "Nuovo preventivo"
+      "newQuote": "Nuovo preventivo",
+      "newQuoteTemplate": "Nuovo modello di preventivo"
     },
     "subtitle": {
       "template": "Modello · {{description}}",

@@ -84,6 +84,11 @@
       "closed": "Cerrado ({{count}})",
       "sent": "Enviado ({{count}})"
     },
+    "tabCrumbs": {
+      "active": "Activo",
+      "sent": "Enviado",
+      "closed": "Cerrado"
+    },
     "filters": {
       "allClients": "Todos los clientes",
       "client": "Cliente"
@@ -275,10 +280,8 @@
       "quoteTotalLabel": "Total de la cotización"
     },
     "breadcrumb": {
-      "billing": "Facturación",
-      "quoteTemplates": "Plantillas de cotización",
-      "quotes": "Cotizaciones",
-      "newQuote": "Nueva cotización"
+      "newQuote": "Nueva cotización",
+      "newQuoteTemplate": "Nueva plantilla de cotización"
     },
     "subtitle": {
       "template": "Plantilla · {{description}}",

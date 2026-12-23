@@ -13,6 +13,7 @@ import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { PhoneInput } from '@alga-psa/ui/components/PhoneInput';
 import TimezonePicker from '@alga-psa/ui/components/TimezonePicker';
 import CustomTabs, { TabContent } from '@alga-psa/ui/components/CustomTabs';
+import { TabCrumb } from '@alga-psa/ui/components/RecordCrumb';
 import ViewSwitcher, { ViewSwitcherOption } from '@alga-psa/ui/components/ViewSwitcher';
 import { getCurrentUser } from '@alga-psa/user-composition/actions/userQueryActions';
 import { updateUser } from '@alga-psa/users/actions/user-actions/userActions';
@@ -574,6 +575,7 @@ export default function UserProfile({ userId }: UserProfileProps) {
 
   return (
     <div className="space-y-6">
+      <TabCrumb label={eligibleTabs.find((tab) => tab.id === activeTab)?.label} />
       <CustomTabs 
         tabs={eligibleTabs}
         defaultTab={activeTab}

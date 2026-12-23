@@ -4777,6 +4777,13 @@
     }
   },
   "sla": {
+    "tabs": {
+      "dashboard": "Tableau de bord",
+      "policies": "Politiques",
+      "businessHours": "Heures ouvrées",
+      "pauseRules": "Règles de pause",
+      "escalation": "Escalade"
+    },
     "messages": {
       "scheduleNotFound": "Planning introuvable",
       "scheduleUpdated": "Planning mis à jour avec succès",
