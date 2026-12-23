@@ -551,7 +551,7 @@ export const AlgaPayDelegationStatusBanner: React.FC<AlgaPayDelegationStatusBann
               onClick={handleReconcileSubmit}
             >
               {busyAction === 'reconcile'
-                ? t('invoicePreview.algapay.reconciling', { defaultValue: 'Saving...' })
+                ? t('common:actions.saving')
                 : t('invoicePreview.algapay.confirmReconcile', { defaultValue: 'Confirm Reconciled' })}
             </Button>
           </div>

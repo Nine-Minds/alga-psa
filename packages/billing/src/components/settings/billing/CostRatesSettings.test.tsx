@@ -12,7 +12,8 @@ const deleteCostRateMock = vi.hoisted(() => vi.fn());
 const checkCostRateWorkedTimeImpactMock = vi.hoisted(() => vi.fn());
 const toastSuccessMock = vi.hoisted(() => vi.fn());
 const tMock = vi.hoisted(() => (
-  (_key: string, options?: { defaultValue?: string; [key: string]: unknown }) => {
+  (_key: string, options?: string | { defaultValue?: string; [key: string]: unknown }) => {
+    if (typeof options === 'string') return options;
     let value = options?.defaultValue ?? _key;
     for (const [token, replacement] of Object.entries(options ?? {})) {
       if (token !== 'defaultValue') {
@@ -211,7 +212,7 @@ describe('CostRatesSettings', () => {
     // Rows sort default-scope first, so the second Edit belongs to Alice's rate.
     fireEvent.click(screen.getAllByRole('button', { name: 'Edit' })[1]);
     fireEvent.change(document.querySelector('input[type="number"]') as HTMLInputElement, { target: { value: '70.00' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
 
     expect(await screen.findByText('Worked time exists in this range')).toBeInTheDocument();
     expect(upsertCostRateMock).not.toHaveBeenCalled();

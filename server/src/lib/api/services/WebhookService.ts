@@ -18,7 +18,8 @@ import {
   WebhookSecurityConfig,
   RetryConfig,
   EventFilter,
-  PayloadTransformation
+  PayloadTransformation,
+  webhookOwnerFilterSchema
 } from '../schemas/webhookSchemas';
 import { disallowedEventTypes } from '../../webhooks/eventRegistry';
 import { matchesEventFilter } from '../../webhooks/eventFilter';
@@ -34,7 +35,7 @@ import {
   addHateoasLinks 
 } from '../utils/responseHelpers';
 import { randomBytes } from 'node:crypto';
-import { webhookModel, type ListWebhooksFilters, type WebhookDeliveryRecord, type WebhookRecord } from '../../webhooks/webhookModel';
+import { webhookModel, type ListWebhooksFilters, type WebhookDeliveryRecord, type WebhookOwnerScope, type WebhookRecord } from '../../webhooks/webhookModel';
 import { enqueueDeliveryRetry, retryFailedDeliveriesForWebhook } from '../../webhooks/deliveryRetry';
 import { performWebhookDeliveryRequest } from '../../webhooks/delivery';
 import { assertWebhookOperationAllowed } from '../../webhooks/ownerGuard';
@@ -54,6 +55,16 @@ export class WebhookService {
     private eventBus?: EventBusService,
     private auditLog?: AuditLogService
   ) {}
+
+  /** Read-only: the create and update schemas do not know these fields. */
+  private toOwnerFields(webhook: WebhookRecord) {
+    return {
+      owner_kind: webhook.ownerKind ?? 'tenant',
+      owner_user_id: webhook.ownerUserId ?? null,
+      expires_at: webhook.expiresAt ?? null,
+      delivery_profile: webhook.deliveryProfile ?? 'alga',
+    };
+  }
 
   /** Map a webhookModel record to the snake_case REST representation. */
   private toWebhookResponse(webhook: WebhookRecord): WebhookResponse {
@@ -82,6 +93,7 @@ export class WebhookService {
       last_delivery_at: webhook.lastDeliveryAt ?? undefined,
       last_success_at: webhook.lastSuccessAt ?? undefined,
       last_failure_at: webhook.lastFailureAt ?? undefined,
+      ...this.toOwnerFields(webhook),
       created_at: webhook.createdAt,
       updated_at: webhook.updatedAt,
     } as unknown as WebhookResponse;
@@ -199,6 +211,7 @@ export class WebhookService {
       total_deliveries: created.totalDeliveries,
       successful_deliveries: created.successfulDeliveries,
       failed_deliveries: created.failedDeliveries,
+      ...this.toOwnerFields(created),
       created_at: created.createdAt,
       updated_at: created.updatedAt,
       // Shown once, like rotate. Never returned by read endpoints.
@@ -473,7 +486,25 @@ export class WebhookService {
       lastDeliveryFrom: toDate(raw.last_delivery_from),
       lastDeliveryTo: toDate(raw.last_delivery_to),
       hasFailures: toBool(raw.has_failures),
+      ...this.toOwnerFilters(raw),
     };
+  }
+
+  /** MCP-owned rows are listed only on request, so integrations keep seeing just their own webhooks. */
+  private toOwnerFilters(raw: Record<string, unknown>): ListWebhooksFilters {
+    const parsed = webhookOwnerFilterSchema.safeParse({
+      owner_kind: raw.owner_kind || undefined,
+      owner_user_id: raw.owner_user_id || undefined,
+    });
+    if (!parsed.success) {
+      throw new ValidationError('Invalid owner filter value', parsed.error.issues);
+    }
+    const { owner_user_id: ownerUserId } = parsed.data;
+    const ownerKind = parsed.data.owner_kind ?? (ownerUserId ? 'mcp' : 'tenant');
+
+    return ownerKind === 'tenant' || ownerKind === 'mcp' || ownerKind === 'all'
+      ? { ownerScope: ownerKind, ownerUserId }
+      : { ownerKind, ownerUserId };
   }
 
   // ============================================================================
@@ -874,7 +905,8 @@ export class WebhookService {
     webhookId: string | undefined,
     dateFrom: string,
     dateTo: string,
-    tenantId: string
+    tenantId: string,
+    ownerScope: WebhookOwnerScope = 'tenant'
   ): Promise<SuccessResponse<WebhookAnalytics>> {
     await validateTenantAccess(tenantId);
 
@@ -882,7 +914,8 @@ export class WebhookService {
       webhookId,
       dateFrom,
       dateTo,
-      tenantId
+      tenantId,
+      ownerScope
     );
 
     return {
@@ -1129,14 +1162,16 @@ export class WebhookService {
     webhookId: string | undefined,
     dateFrom: string,
     dateTo: string,
-    tenantId: string
+    tenantId: string,
+    ownerScope: WebhookOwnerScope
   ): Promise<WebhookAnalytics> {
     // Implementation would calculate comprehensive analytics
     // This is a simplified version
     const conditions = {
       webhookId,
       attemptedFrom: new Date(dateFrom),
-      attemptedTo: new Date(dateTo)
+      attemptedTo: new Date(dateTo),
+      ownerScope
     };
 
     const [totalDeliveries, successfulDeliveries, failedDeliveries] = await Promise.all([

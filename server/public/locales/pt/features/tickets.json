@@ -386,7 +386,6 @@
     "uploadFile": "Carregar arquivo",
     "changeStatus": "Alterar status",
     "confirmStatusChange": "Tem certeza de que deseja alterar o status deste ticket?",
-    "save": "Salvar",
     "cancel": "Cancelar",
     "delete": "Excluir",
     "confirm": "Confirmar",
@@ -544,7 +543,6 @@
     "typeComment": "Digite seu comentário aqui...",
     "submit": "Enviar",
     "cancel": "Cancelar",
-    "save": "Salvar",
     "edit": "Editar",
     "delete": "Excluir",
     "reply": "Responder",
@@ -595,6 +593,7 @@
     "ccBcc": "Cc/Cco",
     "cc": "Cc",
     "bcc": "Cco",
+    "sentTo": "Enviado para",
     "ccBccInvalid": "Corrija os endereços destacados antes de enviar.",
     "ccBccTooMany": "No máximo {{max}} destinatários Cc e Cco podem ser copiados em um comentário.",
     "ccBccNotSentOnInternal": "Cc e Cco não são enviados com uma nota interna. Desative Interna para usá-los.",
@@ -1312,8 +1311,6 @@
   "info": {
     "saveTitle": "Salvar título",
     "editTitle": "Editar título",
-    "saveChanges": "Salvar alterações",
-    "saving": "Salvando...",
     "unsavedChanges": "Você tem alterações não salvas. Clique em “Salvar alterações” para aplicá-las.",
     "saveSuccess": "Alterações salvas com sucesso!",
     "discardChangesTitle": "Descartar alterações",
@@ -1542,7 +1539,6 @@
       "displayInSeparateColumn": "Exibir em coluna separada",
       "saveSuccess": "Configurações de exibição de tickets salvas",
       "saveFailed": "Falha ao salvar as configurações de exibição",
-      "saving": "Salvando…",
       "preferencesTitle": "Preferências de exibição de tickets",
       "preferencesDescription": "Configure como seu painel de tickets exibe colunas e carimbos de data/hora para sua equipe.",
       "columnsTitle": "Colunas da lista de tickets",
@@ -2414,7 +2410,6 @@
       "selectOrChangeContact": "Selecionar ou alterar contato",
       "clearContact": "Limpar contato",
       "cancel": "Cancelar",
-      "save": "Salvar",
       "addContact": "Adicionar contato",
       "setClientToAddContact": "Defina um cliente primeiro para adicionar um contato",
       "logInteraction": "Registrar chamada ou e-mail",
@@ -2564,7 +2559,6 @@
       "edit": "Editar",
       "remove": "Remover",
       "cancel": "Cancelar",
-      "save": "Salvar",
       "menu": "Ações do link",
       "openRecord": "Abrir registro externo"
     },
@@ -2667,8 +2661,6 @@
     "actions": {
       "done": "Concluir",
       "cancel": "Cancelar",
-      "saving": "Salvando…",
-      "save": "Salvar",
       "pause": "Pausar",
       "resume": "Retomar",
       "archive": "Arquivar"
@@ -3118,8 +3110,6 @@
       "newTitle": "Novo modelo de ticket",
       "created": "Modelo criado",
       "saved": "Modelo guardado",
-      "saving": "A guardar…",
-      "save": "Guardar",
       "fromTicket": "Preenchido a partir do ticket #{{number}}. Nada é guardado até clicar em Guardar.",
       "inlineImages": "A descrição contém imagens que pertencem ao ticket de origem. Podem deixar de ser apresentadas se esse ticket for eliminado. Remova-as ou carregue-as novamente se o modelo deve sobreviver ao ticket.",
       "viewOnly": "Pode ver este modelo, mas não o alterar.",
@@ -3266,8 +3256,6 @@
     "loading": "A carregar…",
     "editor": {
       "newTitle": "Nova resposta pronta",
-      "save": "Guardar",
-      "saving": "A guardar…",
       "saved": "Resposta pronta guardada",
       "created": "Resposta pronta criada",
       "viewOnly": "Pode ver esta resposta pronta, mas não a pode alterar."
@@ -3643,7 +3631,6 @@
   },
   "chargeEdit": {
     "title": "Editar cobrança do ticket",
-    "save": "Salvar alterações",
     "edit": "Editar cobrança",
     "errors": {
       "save": "Não foi possível salvar esta cobrança. Tente novamente.",

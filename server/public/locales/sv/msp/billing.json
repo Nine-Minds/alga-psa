@@ -17,8 +17,6 @@
     "refresh": "Uppdatera",
     "remove": "Ta bort",
     "reset": "Återställ",
-    "save": "Spara",
-    "saving": "Sparar…",
     "success": "Lyckades",
     "update": "Uppdatera",
     "yes": "Ja",
@@ -373,9 +371,6 @@
       "remove": "Ta bort",
       "addSelectedServices": "Lägg till markerade tjänster",
       "addSelectedServicesWithCount": "Lägg till markerade tjänster ({{count}})",
-      "saveChanges": "Spara ändringar",
-      "saveChangesDirty": "Spara ändringar *",
-      "saving": "Sparar…",
       "reset": "Återställ"
     },
     "navigationDialog": {
@@ -573,8 +568,7 @@
     },
     "actions": {
       "cancel": "Avbryt",
-      "saveQuantity": "Spara antal",
-      "saving": "Sparar…"
+      "saveQuantity": "Spara antal"
     },
     "errors": {
       "saveFailed": "Det gick inte att uppdatera antalet. Försök igen."
@@ -1200,7 +1194,6 @@
       "resolveDialogBody": "Dokumentera hur denna konflikt granskades och löstes. Tidigare historik och bokföringsposter förblir oföränderliga.",
       "resolveNoteLabel": "Lösningsanteckning",
       "resolveNotePlaceholder": "t.ex. Bekräftade återbetalning i fel valuta i handlarkonsolen",
-      "resolving": "Sparar...",
       "confirmResolve": "Markera som löst",
       "filters": {
         "open": "Öppna",

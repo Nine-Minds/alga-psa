@@ -30,15 +30,21 @@ import {
 } from '@ee/lib/integrations/entra/sync/transitionCommitGuards';
 import {
   drainPendingEntraTransitionEffectsWithDb,
+  registerEntraCoManagedSeatTransitionEffect,
 } from '@ee/lib/integrations/entra/sync/transitionEffectsLedger';
+
+// Ensure the S11 co-managed seat reconciliation effect handler is registered on
+// the process-wide ledger whenever Temporal Entra sync activities load.
+registerEntraCoManagedSeatTransitionEffect();
 import {
   executeManagedDirectorySyncWithReevaluation,
 } from '@ee/lib/integrations/entra/sync/directorySyncOrchestrator';
 import { capEntraSyncUserIssues } from '@ee/lib/integrations/entra/sync/types';
 import {
+  normalizeEntitlementMembershipMode,
   normalizeWorkspaceProvisioningMode,
   resolveEffectiveDefaultRoleName,
-  resolveEffectiveProvisioningMode,
+  resolveMappingClientPortalPolicy,
 } from '@ee/lib/integrations/entra/sync/clientPortalEntitlementResolution';
 import { handleIneligibleClientPortalLifecycle } from '@ee/lib/integrations/entra/sync/clientPortalProvisioning';
 import { publishWorkflowManagedPortalProvisioningEvent } from '@ee/lib/integrations/entra/sync/workflowManagedProvisioning';
@@ -86,7 +92,7 @@ type MappingRow = {
     | 'workflow_managed'
     | null;
   client_portal_entitlement_group_id: string | null;
-  client_portal_entitlement_membership_mode: 'transitive' | null;
+  client_portal_entitlement_membership_mode: 'direct' | 'transitive' | null;
   client_portal_default_role_name: string | null;
   client_portal_workflow_target: string | null;
   client_portal_workflow_config: Record<string, unknown> | null;
@@ -255,6 +261,20 @@ export async function loadMappedTenantsActivity(
       row.deactivate_excluded_contacts,
       'deactivate_excluded_contacts'
     );
+    const portalPolicy = resolveMappingClientPortalPolicy(
+      {
+        provisioningModeOverride: row.client_portal_entra_provisioning_mode,
+        entitlementGroupId: row.client_portal_entitlement_group_id,
+        entitlementMembershipMode: row.client_portal_entitlement_membership_mode,
+        defaultRoleNameOverride: row.client_portal_default_role_name,
+        workflowTarget: row.client_portal_workflow_target,
+        workflowConfig: row.client_portal_workflow_config,
+      },
+      {
+        defaultProvisioningMode: workspaceSsoDefaults.defaultProvisioningMode,
+        defaultRoleName: workspaceSsoDefaults.defaultRoleName,
+      }
+    );
     return {
       managedTenantId: String(row.managed_tenant_id),
       entraTenantId: String(row.entra_tenant_id),
@@ -268,37 +288,14 @@ export async function loadMappedTenantsActivity(
       deactivateExcludedContacts,
       displayName: row.display_name ? String(row.display_name) : null,
       primaryDomain: row.primary_domain ? String(row.primary_domain) : null,
-      clientPortalEntraProvisioningMode:
-        resolveEffectiveProvisioningMode(
-          row.client_portal_entra_provisioning_mode,
-          workspaceSsoDefaults.defaultProvisioningMode
-        ),
-      clientPortalEntraProvisioningModeOverride:
-        row.client_portal_entra_provisioning_mode === 'built_in' ||
-        row.client_portal_entra_provisioning_mode === 'workflow_managed' ||
-        row.client_portal_entra_provisioning_mode === 'disabled'
-          ? row.client_portal_entra_provisioning_mode
-          : 'inherit',
-      clientPortalEntitlementGroupId: row.client_portal_entitlement_group_id
-        ? String(row.client_portal_entitlement_group_id)
-        : null,
-      clientPortalEntitlementMembershipMode: 'transitive',
-      clientPortalDefaultRoleName: resolveEffectiveDefaultRoleName(
-        row.client_portal_default_role_name,
-        workspaceSsoDefaults.defaultRoleName
-      ),
-      clientPortalDefaultRoleNameOverride: row.client_portal_default_role_name
-        ? String(row.client_portal_default_role_name)
-        : null,
-      clientPortalWorkflowTarget: row.client_portal_workflow_target
-        ? String(row.client_portal_workflow_target)
-        : null,
-      clientPortalWorkflowConfig:
-        row.client_portal_workflow_config &&
-        typeof row.client_portal_workflow_config === 'object' &&
-        !Array.isArray(row.client_portal_workflow_config)
-          ? row.client_portal_workflow_config
-          : null,
+      clientPortalEntraProvisioningMode: portalPolicy.provisioningMode,
+      clientPortalEntraProvisioningModeOverride: portalPolicy.provisioningModeOverride,
+      clientPortalEntitlementGroupId: portalPolicy.entitlementGroupId,
+      clientPortalEntitlementMembershipMode: portalPolicy.entitlementMembershipMode,
+      clientPortalDefaultRoleName: portalPolicy.defaultRoleName,
+      clientPortalDefaultRoleNameOverride: portalPolicy.defaultRoleNameOverride,
+      clientPortalWorkflowTarget: portalPolicy.workflowTarget,
+      clientPortalWorkflowConfig: portalPolicy.workflowConfig,
     };
   });
 
@@ -395,6 +392,7 @@ async function executePlannedClientSyncSlice(params: {
   managedTenantId: string;
   entraTenantId: string;
   dryRun: boolean;
+  dryRunDirectoryClientIds?: readonly string[];
   slice: EntraClientSyncPlanSlice;
   callerRef?: EntraManagedTenantRef;
   fieldSyncConfig: Record<string, unknown>;
@@ -409,11 +407,16 @@ async function executePlannedClientSyncSlice(params: {
   expectedMappingRevisionOverride?: number;
   enabledSourceUserCount: number;
   directoryEligibleUserCount: number;
+  snapshotMembershipMode: 'direct' | 'transitive';
   transferContribution?: DirectoryClientTransferContribution;
   snapshotGroupMemberships: Readonly<
     Record<
       string,
-      | { readonly status: 'known'; readonly memberObjectIds: readonly string[] }
+      | {
+          readonly status: 'known';
+          readonly memberObjectIds: readonly string[];
+          readonly membershipMode?: 'direct' | 'transitive';
+        }
       | { readonly status: 'unknown' }
     >
   >;
@@ -421,34 +424,47 @@ async function executePlannedClientSyncSlice(params: {
 }): Promise<EntraTenantSyncResult> {
   const { slice, callerRef } = params;
   const clientId = slice.mapping.clientId;
-  const mappingId = callerRef?.mappingId ?? slice.mapping.mappingId ?? null;
+  // `slice.mapping` comes from the freshly loaded managed-directory context for this
+  // owning mapping row and is authoritative for portal policy. Only consult `callerRef`
+  // when it names the exact same owning `(mappingId, clientId)` so stale or cross-sibling
+  // refs can never leak policy across rows.
+  const matchingCallerRef =
+    callerRef &&
+    callerRef.clientId === clientId &&
+    Boolean(callerRef.mappingId) &&
+    callerRef.mappingId === slice.mapping.mappingId
+      ? callerRef
+      : undefined;
+  const mappingId = slice.mapping.mappingId ?? matchingCallerRef?.mappingId ?? null;
   const expectedMappingRevision =
-    params.expectedMappingRevisionOverride ?? slice.mapping.revision;
+    params.expectedMappingRevisionOverride ??
+    matchingCallerRef?.expectedMappingRevision ??
+    slice.mapping.revision;
 
   const provisioningMode =
-    callerRef?.clientPortalEntraProvisioningMode ??
     slice.mapping.clientPortalEntraProvisioningMode ??
+    matchingCallerRef?.clientPortalEntraProvisioningMode ??
     'disabled';
   const portalEntitlementGroupId =
-    callerRef?.clientPortalEntitlementGroupId ??
-    slice.mapping.clientPortalEntitlementGroupId ??
-    null;
-  const portalEntitlementMode =
-    callerRef?.clientPortalEntitlementMembershipMode ??
+    slice.mapping.clientPortalEntitlementGroupId !== undefined
+      ? slice.mapping.clientPortalEntitlementGroupId
+      : (matchingCallerRef?.clientPortalEntitlementGroupId ?? null);
+  const portalEntitlementMode = normalizeEntitlementMembershipMode(
     slice.mapping.clientPortalEntitlementMembershipMode ??
-    'transitive';
+      matchingCallerRef?.clientPortalEntitlementMembershipMode
+  );
   const defaultRoleName =
-    callerRef?.clientPortalDefaultRoleName ??
     slice.mapping.clientPortalDefaultRoleName ??
+    matchingCallerRef?.clientPortalDefaultRoleName ??
     'User';
   const workflowTarget =
-    callerRef?.clientPortalWorkflowTarget ??
-    slice.mapping.clientPortalWorkflowTarget ??
-    null;
+    slice.mapping.clientPortalWorkflowTarget !== undefined
+      ? slice.mapping.clientPortalWorkflowTarget
+      : (matchingCallerRef?.clientPortalWorkflowTarget ?? null);
   const workflowConfig =
-    callerRef?.clientPortalWorkflowConfig ??
-    slice.mapping.clientPortalWorkflowConfig ??
-    null;
+    slice.mapping.clientPortalWorkflowConfig !== undefined
+      ? slice.mapping.clientPortalWorkflowConfig
+      : (matchingCallerRef?.clientPortalWorkflowConfig ?? null);
 
   let usersWithEntitlement = slice.users.map((user) => ({
     ...user,
@@ -461,11 +477,24 @@ async function executePlannedClientSyncSlice(params: {
 
   if (portalEntitlementGroupId) {
     const normalizedGroupId = normalizeEntraId(portalEntitlementGroupId);
-    const snapshotFact = normalizedGroupId
+    let snapshotFact = normalizedGroupId
       ? params.snapshotGroupMemberships[normalizedGroupId]
       : undefined;
+    if (!snapshotFact && normalizedGroupId) {
+      for (const [rawKey, fact] of Object.entries(params.snapshotGroupMemberships)) {
+        if (normalizeEntraId(rawKey) === normalizedGroupId) {
+          snapshotFact = fact;
+          break;
+        }
+      }
+    }
 
-    if (snapshotFact?.status === 'known') {
+    const snapshotFactMode =
+      snapshotFact?.status === 'known'
+        ? (snapshotFact.membershipMode ?? params.snapshotMembershipMode)
+        : undefined;
+
+    if (snapshotFact?.status === 'known' && snapshotFactMode === portalEntitlementMode) {
       const knownMembers = new Set<string>();
       for (const memberId of snapshotFact.memberObjectIds) {
         const key = normalizeEntraId(memberId);
@@ -537,6 +566,9 @@ async function executePlannedClientSyncSlice(params: {
     departureTransitions: filteredDepartureTransitions,
     transfersIn: params.dryRun ? slice.transfersIn : [],
     transfersOut: params.dryRun ? slice.transfersOut : [],
+    ...(params.dryRunDirectoryClientIds
+      ? { dryRunDirectoryClientIds: params.dryRunDirectoryClientIds }
+      : {}),
     snapshotId: params.snapshotId,
     snapshotRevision: params.snapshotRevision,
     snapshotCollectedAt: params.snapshotCollectedAt,
@@ -603,6 +635,7 @@ async function executePlannedClientSyncSlice(params: {
               tenantId: params.tenantId,
               clientId,
               managedTenantId: params.managedTenantId,
+              mappingId,
               contactNameId,
               defaultRoleName,
               syncRunId: params.runId,
@@ -618,6 +651,7 @@ async function executePlannedClientSyncSlice(params: {
             tenantId: params.tenantId,
             clientId,
             managedTenantId: params.managedTenantId,
+            mappingId,
             contactNameId,
             defaultRoleName,
           },
@@ -691,14 +725,14 @@ export async function syncManagedDirectoryActivity(
   const connectionType = await getActiveConnectionType(input.tenantId);
   const adapter = getEntraProviderAdapter(connectionType);
 
+  const callerRefByMappingId = new Map<string, EntraManagedTenantRef>();
   const callerRefByClientId = new Map<string, EntraManagedTenantRef>();
-  const initialCallerRevisionByClientId: Record<string, number> = {};
   for (const ref of input.mappings) {
+    if (ref.mappingId) {
+      callerRefByMappingId.set(ref.mappingId, ref);
+    }
     if (ref.clientId) {
       callerRefByClientId.set(ref.clientId, ref);
-      if (ref.expectedMappingRevision !== undefined) {
-        initialCallerRevisionByClientId[ref.clientId] = ref.expectedMappingRevision;
-      }
     }
   }
 
@@ -774,14 +808,29 @@ export async function syncManagedDirectoryActivity(
     },
     applyPlan: async (context, plan, attempt) => {
       // On attempt 0, honor caller-supplied mapping revisions from loadMappedTenantsActivity
-      // so stale workflow-start revisions trigger re-evaluation. On re-evaluations (attempt >= 1),
-      // use the freshly reloaded live revisions from `plan.expectedSiblingMappings`.
+      // only when the caller ref matches the live `(mappingId, clientId)` so stale workflow-start
+      // revisions trigger re-evaluation without allowing cross-sibling/stale-mapping overrides.
+      // On re-evaluations (attempt >= 1), use the freshly reloaded live revisions from
+      // `plan.expectedSiblingMappings`.
       const expectedSiblingMappings =
         attempt === 0
-          ? plan.expectedSiblingMappings.map((mapping) => ({
-              ...mapping,
-              revision: initialCallerRevisionByClientId[mapping.clientId] ?? mapping.revision,
-            }))
+          ? plan.expectedSiblingMappings.map((mapping) => {
+              const callerRef =
+                callerRefByMappingId.get(mapping.mappingId) ??
+                callerRefByClientId.get(mapping.clientId);
+              const matchingRevision =
+                callerRef &&
+                callerRef.clientId === mapping.clientId &&
+                Boolean(callerRef.mappingId) &&
+                callerRef.mappingId === mapping.mappingId &&
+                callerRef.expectedMappingRevision !== undefined
+                  ? callerRef.expectedMappingRevision
+                  : undefined;
+              return {
+                ...mapping,
+                revision: matchingRevision ?? mapping.revision,
+              };
+            })
           : plan.expectedSiblingMappings;
 
       const mappingRevisionByClientId: Record<string, number> = {};
@@ -815,6 +864,9 @@ export async function syncManagedDirectoryActivity(
       const targetSlices = targetClientId
         ? plan.clientSlices.filter((slice) => slice.mapping.clientId === targetClientId)
         : plan.clientSlices;
+      const dryRunDirectoryClientIds = dryRun
+        ? targetSlices.map((slice) => slice.mapping.clientId)
+        : undefined;
 
       const groupMembershipResolver = new GroupMembershipResolver({
         tenant: input.tenantId,
@@ -835,8 +887,11 @@ export async function syncManagedDirectoryActivity(
             managedTenantId: context.managedTenantId,
             entraTenantId: context.entraTenantId,
             dryRun,
+            dryRunDirectoryClientIds,
             slice,
-            callerRef: callerRefByClientId.get(slice.mapping.clientId),
+            callerRef:
+              callerRefByMappingId.get(slice.mapping.mappingId) ??
+              callerRefByClientId.get(slice.mapping.clientId),
             fieldSyncConfig: context.fieldSyncConfig,
             deactivateOnEntitlementRemoval: context.deactivateOnEntitlementRemoval,
             sharedMailboxDetectionKnown: plan.sharedMailboxDetectionKnown,
@@ -849,6 +904,7 @@ export async function syncManagedDirectoryActivity(
             expectedMappingRevisionOverride: mappingRevisionByClientId[slice.mapping.clientId],
             enabledSourceUserCount: plan.enabledSourceUserCount,
             directoryEligibleUserCount: plan.directoryEligibleUserCount,
+            snapshotMembershipMode: plan.snapshot.membershipMode,
             transferContribution: transferContributionsByClientId[slice.mapping.clientId],
             snapshotGroupMemberships: plan.snapshot.groupMemberships,
             groupMembershipResolver,

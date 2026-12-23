@@ -27,7 +27,7 @@ describe('serialized charge editing', () => {
     expect(document.getElementById('edit-material-increase-button')).toBeDisabled();
     expect(document.getElementById('edit-material-quantity-input')).toBeDisabled();
     fireEvent.change(screen.getByLabelText('fixedFeeServices.description'), { target: { value: 'New' } });
-    fireEvent.click(screen.getByText('chargeEdit.save'));
+    fireEvent.click(screen.getByText('actions.saveChanges'));
     await waitFor(() => expect(onSave).toHaveBeenCalledWith({ quantity: 1, description: 'New' }));
     await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
   });

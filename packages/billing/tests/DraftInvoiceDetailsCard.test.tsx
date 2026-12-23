@@ -73,7 +73,7 @@ describe('DraftInvoiceDetailsCard', () => {
 
     render(<DraftInvoiceDetailsCard invoice={draftInvoice as any} onSaved={onSaved} />);
 
-    const saveButton = screen.getByRole('button', { name: 'Save' }) as HTMLButtonElement;
+    const saveButton = screen.getByRole('button', { name: 'common:actions.saveChanges' }) as HTMLButtonElement;
     const cancelButton = screen.getByRole('button', { name: 'Cancel' }) as HTMLButtonElement;
     const numberInput = screen.getByDisplayValue('INV-1001') as HTMLInputElement;
     const invoiceDateInput = screen.getByDisplayValue('2026-04-01') as HTMLInputElement;
@@ -122,7 +122,7 @@ describe('DraftInvoiceDetailsCard', () => {
       target: { value: 'INV-0001' },
     });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    fireEvent.click(screen.getByRole('button', { name: 'common:actions.saveChanges' }));
 
     expect(await screen.findByText('Invoice number already exists. Choose a different number.')).toBeTruthy();
   });

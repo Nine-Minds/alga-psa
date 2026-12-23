@@ -4,6 +4,7 @@ import { randomBytes, createHmac } from "node:crypto";
 import { auth } from "server/src/app/api/auth/[...nextauth]/auth";
 import { authenticateUserForAuth } from "@alga-psa/auth/lib/authenticateUserForAuth";
 import {
+  MSP_SSO_DISCOVERY_COOKIE,
   MSP_SSO_RESOLUTION_COOKIE,
   MSP_SSO_RESOLUTION_TTL_SECONDS,
   createSignedMspSsoResolutionCookie,
@@ -15,6 +16,8 @@ import {
 import {
   CLIENT_PORTAL_SSO_DISCOVERY_COOKIE,
   CLIENT_PORTAL_SSO_RESOLUTION_COOKIE,
+  CLIENT_PORTAL_SSO_RESOLUTION_TTL_SECONDS,
+  createSignedClientPortalSsoResolutionCookie,
 } from "@alga-psa/auth/lib/sso/clientPortalSsoResolution";
 import { SSO_LINK_STATE_COOKIE } from "@alga-psa/auth/lib/sso/linkStateCookie";
 import { TIER_FEATURES } from "@alga-psa/types";
@@ -127,13 +130,63 @@ export async function prepareSsoLinkResolutionAction(
     };
   }
 
+  const sessionUserType =
+    typeof session.user.user_type === "string" && session.user.user_type.trim().length > 0
+      ? session.user.user_type.trim().toLowerCase()
+      : undefined;
+  const currentUserType =
+    typeof currentUser.user_type === "string" && currentUser.user_type.trim().length > 0
+      ? currentUser.user_type.trim().toLowerCase()
+      : undefined;
+
+  if (sessionUserType && currentUserType && sessionUserType !== currentUserType) {
+    logger.warn("[connect-sso] Session user type mismatch while preparing SSO link", {
+      sessionUserId: session.user.id,
+      sessionUserType,
+      currentUserType,
+    });
+    return {
+      success: false,
+      error: "Your session is out of date. Please sign in again.",
+    };
+  }
+
+  const effectiveUserType = currentUserType ?? sessionUserType;
+  if (effectiveUserType && effectiveUserType !== "internal" && effectiveUserType !== "client") {
+    logger.warn("[connect-sso] Unsupported user type while preparing SSO link", {
+      sessionUserId: session.user.id,
+      effectiveUserType,
+    });
+    return {
+      success: false,
+      error: "Your session is out of date. Please sign in again.",
+    };
+  }
+
+  const isClientPortalCaller = effectiveUserType === "client";
+  const verifiedTenant = typeof tenant === "string" ? tenant.trim() : "";
+  const sessionTenant =
+    typeof session.user.tenant === "string" ? session.user.tenant.trim() : "";
+
+  if (isClientPortalCaller && (!verifiedTenant || !sessionTenant || sessionTenant !== verifiedTenant)) {
+    logger.warn("[connect-sso] Missing or mismatched tenant for client-portal SSO link", {
+      sessionUserId: session.user.id,
+      hasVerifiedTenant: Boolean(verifiedTenant),
+      hasSessionTenant: Boolean(sessionTenant),
+    });
+    return {
+      success: false,
+      error: "Your session is out of date. Please sign in again.",
+    };
+  }
+
   const signingSecret = await getMspSsoSigningSecret();
   if (!signingSecret) {
     logger.warn("[connect-sso] NEXTAUTH_SECRET is not configured; cannot issue resolution cookie");
     return { success: false };
   }
 
-  const tenantReady = Boolean(tenant) && (await hasTenantProviderCredentials(tenant, provider));
+  const tenantReady = Boolean(verifiedTenant) && (await hasTenantProviderCredentials(verifiedTenant, provider));
   const source = tenantReady
     ? "tenant"
     : (await hasAppFallbackProviderCredentials(provider))
@@ -145,16 +198,54 @@ export async function prepareSsoLinkResolutionAction(
     return { success: false };
   }
 
+  const store = await cookies();
+  if (isClientPortalCaller) {
+    const cookie = createSignedClientPortalSsoResolutionCookie({
+      tenantId: verifiedTenant,
+      provider,
+      secret: signingSecret,
+      ttlSeconds: CLIENT_PORTAL_SSO_RESOLUTION_TTL_SECONDS,
+    });
+
+    // Drop any stale MSP or client-portal discovery handshakes before minting the
+    // client-portal resolution cookie so the callback stays scoped to the client portal.
+    for (const name of [
+      MSP_SSO_DISCOVERY_COOKIE,
+      MSP_SSO_RESOLUTION_COOKIE,
+      CLIENT_PORTAL_SSO_DISCOVERY_COOKIE,
+    ]) {
+      store.set({
+        name,
+        value: "",
+        httpOnly: true,
+        sameSite: "lax",
+        secure: process.env.NODE_ENV === "production",
+        path: "/",
+        maxAge: 0,
+      });
+    }
+    store.set({
+      name: CLIENT_PORTAL_SSO_RESOLUTION_COOKIE,
+      value: cookie.value,
+      httpOnly: true,
+      sameSite: "lax",
+      secure: process.env.NODE_ENV === "production",
+      path: "/",
+      maxAge: CLIENT_PORTAL_SSO_RESOLUTION_TTL_SECONDS,
+    });
+
+    return { success: true };
+  }
+
   const cookie = createSignedMspSsoResolutionCookie({
     provider,
     source,
-    tenantId: source === "tenant" ? tenant : undefined,
+    tenantId: source === "tenant" ? verifiedTenant : undefined,
     userId: currentUser.user_id.toString(),
     secret: signingSecret,
     ttlSeconds: MSP_SSO_RESOLUTION_TTL_SECONDS,
   });
 
-  const store = await cookies();
   // A client-portal resolution outranks the MSP one in getOAuthSecrets, so drop any stale
   // portal handshake first, exactly as /api/auth/msp/sso/resolve does.
   for (const name of [CLIENT_PORTAL_SSO_DISCOVERY_COOKIE, CLIENT_PORTAL_SSO_RESOLUTION_COOKIE]) {

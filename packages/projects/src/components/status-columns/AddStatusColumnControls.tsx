@@ -122,7 +122,7 @@ export function AddStatusColumnControls({
               onClick={() => void handleAdd()}
               disabled={!selectedStatusId || isBusy}
             >
-              {isBusy ? t('common:actions.saving', 'Saving...') : t('settings.statuses.add_from_library', 'Add Status')}
+              {isBusy ? t('common:actions.saving') : t('settings.statuses.add_from_library', 'Add Status')}
             </Button>
             <Button
               id={`${idPrefix}-create-new-inline`}

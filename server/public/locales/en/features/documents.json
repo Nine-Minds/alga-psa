@@ -175,7 +175,6 @@
     "searchPlaceholder": "Search documents...",
     "foldersLabel": "Folders",
     "folderHint": "in folder \"{{folder}}\"",
-    "saving": "Saving...",
     "selectDocument": "Select Document",
     "associateSelected": "Associate Selected",
     "errors": {
@@ -304,8 +303,6 @@
   },
   "ticketDocuments": "Ticket Documents",
   "actions": {
-    "save": "Save",
-    "saving": "Saving...",
     "cancel": "Cancel",
     "markdown": "Markdown",
     "print": "Print",

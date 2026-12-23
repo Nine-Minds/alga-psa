@@ -19,7 +19,6 @@
       "requestChanges": "Request Changes",
       "resend": "Resend",
       "revise": "Revise",
-      "save": "Save",
       "saveQuote": "Save Quote",
       "saveTemplate": "Save Template",
       "send": "Send",
@@ -71,7 +70,6 @@
     "states": {
       "generating": "Generating...",
       "loading": "Loading...",
-      "saving": "Saving...",
       "sending": "Sending..."
     }
   },
@@ -140,7 +138,6 @@
       "convertToInvoice": "Convert to Invoice",
       "createNewRevision": "Create New Revision",
       "sendQuote": "Send Quote",
-      "saving": "Saving…",
       "saveTemplate": "Save template",
       "saveQuote": "Save quote",
       "requestApproval": "Request approval",
@@ -362,7 +359,6 @@
     },
     "footer": {
       "savedAgo": "Changes saved · {{ago}}",
-      "saving": "Saving…",
       "unsaved": "Unsaved changes"
     },
     "sidebar": {

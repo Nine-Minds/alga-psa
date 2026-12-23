@@ -11,10 +11,6 @@
       "refresh": "Vernieuwen",
       "remove": "Verwijderen",
       "retry": "Opnieuw proberen",
-      "save": "Redden",
-      "saveChanges": "Wijzigingen opslaan",
-      "saveChangesDirty": "Wijzigingen opslaan *",
-      "saving": "Opslaan...",
       "view": "Weergave",
       "openMenu": "Menu openen"
     },
@@ -212,7 +208,6 @@
     },
     "dialogs": {
       "delete": {
-        "cancel": "Annuleren",
         "confirm": "Contract verwijderen",
         "deleting": "Bezig met verwijderen…",
         "description": "Weet u zeker dat u dit contract wilt verwijderen? Deze actie kan niet ongedaan worden gemaakt.",
@@ -572,10 +567,6 @@
     }
   },
   "contractForm": {
-    "actions": {
-      "saveChanges": "Wijzigingen opslaan",
-      "saving": "Bezig met opslaan..."
-    },
     "errors": {
       "failedToUpdateContract": "Contract bijwerken is mislukt"
     },
@@ -813,11 +804,6 @@
     }
   },
   "contractLineEdit": {
-    "actions": {
-      "cancel": "Annuleren",
-      "saveChanges": "Wijzigingen opslaan",
-      "saving": "Bezig met opslaan..."
-    },
     "errors": {
       "failedToSaveChanges": "Wijzigingen opslaan is mislukt"
     },
@@ -1085,7 +1071,6 @@
       "actions": {
         "addSchedule": "Schema toevoegen",
         "cancel": "Annuleren",
-        "saving": "Bezig met opslaan...",
         "updateSchedule": "Schema bijwerken"
       },
       "durationUnits": {
@@ -1714,7 +1699,6 @@
       "skip": "Overslaan",
       "finish": "Installatie voltooien",
       "saveDraft": "Opslaan als concept",
-      "saving": "Opslaan...",
       "completing": "Voltooien..."
     },
     "simulation": {
@@ -3072,9 +3056,7 @@
       "detach": "Loskoppelen van dit contract",
       "toggleActive": "Kortingsstatus wijzigen",
       "add": "Korting toevoegen",
-      "cancel": "Annuleren",
-      "save": "Opslaan",
-      "saving": "Opslaan…"
+      "cancel": "Annuleren"
     },
     "attachment": {
       "shared": "Contractkoppeling",
@@ -3155,8 +3137,6 @@
     "actions": {
       "edit": "Bewerken",
       "remove": "Blokconfiguratie verwijderen",
-      "cancel": "Annuleren",
-      "save": "Opslaan",
       "issueNext": "Volgend blok uitgeven"
     },
     "warnings": {

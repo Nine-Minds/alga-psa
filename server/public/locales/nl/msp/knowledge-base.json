@@ -142,9 +142,7 @@
       "publish": "Publiceren",
       "archive": "Archiveren",
       "saveMetadata": "Metagegevens opslaan",
-      "saving": "Opslaan...",
-      "delete": "Permanent verwijderen",
-      "saveContent": "Opslaan"
+      "delete": "Permanent verwijderen"
     },
     "feedback": {
       "permissionDenied": "Toestemming geweigerd",

@@ -112,10 +112,7 @@
     "documentTitleEdit": "Redigera dokument",
     "documentTitleViewer": "Dokumentvisare",
     "actions": {
-      "edit": "Redigera",
-      "cancel": "Avbryt",
-      "save": "Spara",
-      "saving": "Sparar…"
+      "edit": "Redigera"
     },
     "menu": {
       "openMenu": "Öppna meny",

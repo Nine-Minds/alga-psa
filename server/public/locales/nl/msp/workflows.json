@@ -724,7 +724,6 @@
     "toolbar": {
       "newWorkflow": "Nieuwe workflow",
       "saveDraft": "Concept opslaan",
-      "saving": "Opslaan...",
       "publish": "Publiceren",
       "publishing": "Publiceren...",
       "run": "Uitvoeren",
@@ -838,7 +837,6 @@
       "statusAgeRepeatEvery": "Herhaal elke (dagen)",
       "statusAgeNoActivity": "Alleen als er in die tijd geen activiteit is geweest (reacties of wijzigingen door personen)",
       "statusAgeSummary": "Wordt dagelijks om {{time}} ({{timezone}}) uitgevoerd voor elk ticket dat het ingestelde aantal dagen in de gekozen status staat",
-      "saving": "Opslaan...",
       "saveSettings": "Instellingen opslaan"
     },
     "stepPanel": {
@@ -2364,7 +2362,6 @@
     },
     "actions": {
       "replay": "Opnieuw afspelen",
-      "cancel": "Annuleren",
       "refresh": "Vernieuwen"
     },
     "status": {
@@ -2561,8 +2558,6 @@
       "resume": "Hervatten",
       "delete": "Verwijderen",
       "cancel": "Annuleren",
-      "saving": "Bezig met opslaan…",
-      "saveChanges": "Wijzigingen opslaan",
       "create": "Planning maken",
       "rowMenu": "Planningsacties voor {{name}}"
     },

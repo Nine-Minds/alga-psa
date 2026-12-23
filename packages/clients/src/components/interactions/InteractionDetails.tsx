@@ -351,9 +351,11 @@ const InteractionDetails: React.FC<InteractionDetailsProps> = ({ interaction: in
   return (
     <ReflectionContainer id="interaction-details" label={t('interactions.details.title', { defaultValue: 'Interaction Details' })}>
       <div className="p-6 relative bg-[rgb(var(--color-card))] shadow rounded-lg">
-      <BackNav id="interaction-details-back-button" onBack={goBack} backTo="previous" className="mb-2" />
       <div className="flex justify-between items-center mb-6">
-        <h2 className="text-2xl font-semibold">{t('interactions.details.title', { defaultValue: 'Interaction Details' })}</h2>
+        <div className="flex items-center gap-3">
+          <BackNav id="interaction-details-back-button" onBack={goBack} backTo="previous" />
+          <h2 className="text-2xl font-semibold">{t('interactions.details.title', { defaultValue: 'Interaction Details' })}</h2>
+        </div>
         <div className="flex gap-2">
           <Button
             {...editButtonProps}

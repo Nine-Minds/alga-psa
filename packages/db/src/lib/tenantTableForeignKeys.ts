@@ -497,6 +497,7 @@ export const TENANT_TABLE_FOREIGN_KEYS: readonly TenantTableForeignKey[] = [
   { child: 'entra_contact_reconciliation_queue', parent: 'clients', column: 'client_id', deleteRule: 'RESTRICT', name: 'entra_contact_reconciliation_queue_tenant_client_id_foreign' },
   { child: 'entra_contact_reconciliation_queue', parent: 'contacts', column: 'resolved_contact_id', deleteRule: 'RESTRICT', name: 'entra_contact_reconciliation_queue_tenant_resolved_contact_id_f' },
   { child: 'entra_contact_reconciliation_queue', parent: 'entra_managed_tenants', column: 'managed_tenant_id', deleteRule: 'RESTRICT', name: 'entra_contact_reconciliation_queue_tenant_managed_tenant_id_for' },
+  { child: 'entra_legacy_co_managed_seat_reviews', parent: 'tenants', column: '', deleteRule: 'CASCADE', name: 'entra_legacy_co_managed_seat_reviews_tenant_foreign' },
   { child: 'entra_managed_tenant_user_filters', parent: 'entra_managed_tenants', column: 'managed_tenant_id', deleteRule: 'CASCADE', name: 'entra_managed_tenant_user_filters_tenant_managed_tenant_id_fore' },
   { child: 'entra_managed_tenants', parent: 'tenants', column: '', deleteRule: 'CASCADE', name: 'entra_managed_tenants_tenant_foreign' },
   { child: 'entra_partner_connections', parent: 'tenants', column: '', deleteRule: 'CASCADE', name: 'entra_partner_connections_tenant_foreign' },

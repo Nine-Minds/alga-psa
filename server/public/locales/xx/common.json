@@ -117,7 +117,7 @@
     "duplicate": "⟦Ḓŭƥŀīƈȧŧḗ⟧",
     "openMenu": "⟦Ȯƥḗƞ ḿḗƞŭ⟧",
     "confirmDeletion": "⟦Ƈȯƞƒīřḿ Ḓḗŀḗŧīȯƞ⟧",
-    "saving": "⟦Şȧṽīƞɠ...⟧",
+    "saving": "⟦Şȧṽīƞɠ…⟧",
     "print": "⟦Ƥřīƞŧ⟧",
     "printSelected_one": "⟦Ƥřīƞŧ şḗŀḗƈŧḗḓ ({{count}})⟧",
     "printSelected_other": "⟦Ƥřīƞŧ şḗŀḗƈŧḗḓ ({{count}})⟧",
@@ -128,7 +128,7 @@
     "continue": "⟦Ƈȯƞŧīƞŭḗ⟧",
     "printSelected": "⟦Ƥřīƞŧ şḗŀḗƈŧḗḓ ({{count}})⟧",
     "removeTag": "⟦Řḗḿȯṽḗ ŧȧɠ⟧",
-    "saveChanges": "⟦Şȧṽḗ Ƈħȧƞɠḗş⟧",
+    "saveChanges": "⟦Şȧṽḗ ƈħȧƞɠḗş⟧",
     "printSelected_few": "⟦Ƥřīƞŧ şḗŀḗƈŧḗḓ ({{count}})⟧",
     "printSelected_many": "⟦Ƥřīƞŧ şḗŀḗƈŧḗḓ ({{count}})⟧",
     "saveSettings": "⟦Şȧṽḗ Şḗŧŧīƞɠş⟧",
@@ -206,7 +206,6 @@
   },
   "status": {
     "loading": "⟦Ŀȯȧḓīƞɠ...⟧",
-    "saving": "⟦Şȧṽīƞɠ...⟧",
     "processing": "⟦Ƥřȯƈḗşşīƞɠ...⟧",
     "success": "⟦Şŭƈƈḗşş⟧",
     "error": "⟦Ḗřřȯř⟧",
@@ -915,7 +914,6 @@
       "searchPlaceholder": "⟦Şḗȧřƈħ ḓȯƈŭḿḗƞŧş...⟧",
       "foldersLabel": "⟦Ƒȯŀḓḗřş⟧",
       "folderHint": "⟦īƞ ƒȯŀḓḗř \"{{folder}}\"⟧",
-      "saving": "⟦Şȧṽīƞɠ...⟧",
       "selectDocument": "⟦Şḗŀḗƈŧ Ḓȯƈŭḿḗƞŧ⟧",
       "associateSelected": "⟦Ȧşşȯƈīȧŧḗ Şḗŀḗƈŧḗḓ⟧",
       "errors": {
@@ -1043,9 +1041,7 @@
       "edit": "⟦Ḗḓīŧ⟧",
       "upload": "⟦Ŭƥŀȯȧḓ⟧",
       "closePreview": "⟦Ƈŀȯşḗ ƥřḗṽīḗẇ⟧",
-      "cancel": "⟦Ƈȧƞƈḗŀ⟧",
-      "save": "⟦Şȧṽḗ⟧",
-      "saving": "⟦Şȧṽīƞɠ...⟧"
+      "cancel": "⟦Ƈȧƞƈḗŀ⟧"
     },
     "viewMode": {
       "grid": "⟦Ɠřīḓ⟧",
@@ -1134,7 +1130,6 @@
         },
         "actions": {
           "create": "⟦Ƈřḗȧŧḗ ŧḗḿƥŀȧŧḗ⟧",
-          "save": "⟦Şȧṽḗ ƈħȧƞɠḗş⟧",
           "delete": "⟦Ḓḗŀḗŧḗ ŧḗḿƥŀȧŧḗ⟧"
         }
       },
@@ -1196,7 +1191,6 @@
         },
         "actions": {
           "create": "⟦Ƈřḗȧŧḗ ŧřīɠɠḗř⟧",
-          "save": "⟦Şȧṽḗ ƈħȧƞɠḗş⟧",
           "delete": "⟦Ḓḗŀḗŧḗ ŧřīɠɠḗř⟧"
         },
         "triggerTypes": {
@@ -1367,7 +1361,6 @@
     "loading": "⟦Ŀȯȧḓīƞɠ...⟧",
     "uploading": "⟦Ŭƥŀȯȧḓīƞɠ...⟧",
     "error": "⟦Ȧƞ ḗřřȯř ȯƈƈŭřřḗḓ⟧",
-    "save": "⟦Şȧṽḗ⟧",
     "cancel": "⟦Ƈȧƞƈḗŀ⟧",
     "delete": "⟦Ḓḗŀḗŧḗ⟧",
     "edit": "⟦Ḗḓīŧ⟧",
@@ -1405,8 +1398,7 @@
     "deleteCommentConfirmation": "⟦Ȧřḗ ẏȯŭ şŭřḗ ẏȯŭ ẇȧƞŧ ŧȯ ḓḗŀḗŧḗ ŧħīş ƈȯḿḿḗƞŧ? Ŧħīş ȧƈŧīȯƞ ƈȧƞƞȯŧ ƀḗ ŭƞḓȯƞḗ.⟧",
     "update": "⟦Ŭƥḓȧŧḗ⟧",
     "create": "⟦Ƈřḗȧŧḗ⟧",
-    "replyComment": "⟦Řḗƥŀẏ ŧȯ ƈȯḿḿḗƞŧ⟧",
-    "saving": "⟦Şȧṽīƞɠ...⟧"
+    "replyComment": "⟦Řḗƥŀẏ ŧȯ ƈȯḿḿḗƞŧ⟧"
   },
   "sessionManagement": {
     "title": "⟦Ȧƈŧīṽḗ Şḗşşīȯƞş⟧",
@@ -2026,7 +2018,6 @@
       "setDefault": "⟦Şḗŧ ȧş ḿẏ ḓḗƒȧŭŀŧ⟧",
       "clearDefault": "⟦Ƈŀḗȧř ḿẏ ḓḗƒȧŭŀŧ⟧",
       "copyLink": "⟦Ƈȯƥẏ ŀīƞķ⟧",
-      "saveChanges": "⟦Şȧṽḗ ƈħȧƞɠḗş⟧",
       "saveChangesTo": "⟦Şȧṽḗ ƈħȧƞɠḗş ŧȯ \"{{name}}\"⟧",
       "saveAsNew": "⟦Şȧṽḗ ȧş ƞḗẇ ṽīḗẇ…⟧",
       "discardChanges": "⟦Ḓīşƈȧřḓ ƈħȧƞɠḗş⟧"

@@ -128,7 +128,6 @@
   "marketing": {
     "dialogs": {
       "cancel": "Kanselleer",
-      "save": "Stoor",
       "create": "Skep"
     },
     "actions": {
@@ -630,7 +629,6 @@
       "openJobCenter": "Maak die sentrum vir agtergrondtake oop"
     },
     "breadcrumb": {
-      "label": "Navigasiepad",
       "dashboard": "Kontrolepaneel",
       "home": "Tuis"
     },
@@ -967,7 +965,6 @@
       "assignedTo": "Toegewys aan",
       "timeMinutes": "Tyd om aan te teken (minute)",
       "timeFromCall": "Voorafingevul vanaf die oproep. Stel op 0 om niks aan te teken nie.",
-      "save": "Stoor",
       "saveAndClose": "Stoor en maak toe",
       "saveFailed": "Die oproep kon nie gestoor word nie.",
       "ticketExists": "Ondersteuningskaartjie {{number}} is gestoor — druk Stoor om die res te voltooi.",

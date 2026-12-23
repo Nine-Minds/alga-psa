@@ -252,7 +252,7 @@ export function TaxSourceSettings({
               disabled={isSaving || !hasChanges}
             >
               {isSaving
-                ? t('tax.source.actions.saving', { defaultValue: 'Saving...' })
+                ? t('common:actions.saving')
                 : t('tax.source.actions.save', { defaultValue: 'Save Settings' })}
             </Button>
           </div>

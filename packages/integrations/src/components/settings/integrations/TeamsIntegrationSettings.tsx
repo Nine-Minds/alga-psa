@@ -1465,9 +1465,9 @@ export function TeamsIntegrationSettings() {
             <Button id="teams-save-draft" onClick={() => void handleSave()} disabled={saving || !canPersist}>
               <Save className="mr-2 h-4 w-4" />
               {saving
-                ? t('integrations.teams.settings.actions.saving', { defaultValue: 'Saving...' })
+                ? t('common:actions.saving')
                 : isActive
-                  ? t('integrations.teams.settings.actions.saveChanges', { defaultValue: 'Save changes' })
+                  ? t('common:actions.saveChanges')
                   : t('integrations.teams.settings.actions.saveDraft', { defaultValue: 'Save draft' })}
             </Button>
             <Button

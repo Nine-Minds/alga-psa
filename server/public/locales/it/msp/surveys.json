@@ -92,7 +92,6 @@
       },
       "actions": {
         "create": "Crea modello",
-        "save": "Salva modifiche",
         "delete": "Elimina modello"
       },
       "delete": {
@@ -176,7 +175,6 @@
       },
       "actions": {
         "create": "Crea trigger",
-        "save": "Salva modifiche",
         "delete": "Elimina trigger"
       },
       "noTemplates": "Crea un modello di sondaggio prima di aggiungere trigger.",

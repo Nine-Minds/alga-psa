@@ -286,7 +286,7 @@ export function AccountingMappingDialog({
         onClick={() => (document.getElementById(formId) as HTMLFormElement | null)?.requestSubmit()}
       >
         {isSaving
-          ? t('integrations.accounting.dialog.saving', { defaultValue: 'Saving…' })
+          ? t('common:actions.saving')
           : t('integrations.accounting.dialog.saveMapping', { defaultValue: 'Save Mapping' })}
       </Button>
     </div>

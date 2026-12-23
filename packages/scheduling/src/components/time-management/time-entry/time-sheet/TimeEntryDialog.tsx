@@ -22,6 +22,7 @@ import {
   type TimeEntryBootstrapCommercialData,
 } from '../../../../actions/timeEntryActions';
 import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { 
   ITimeEntry, 
   ITimeEntryWithWorkItem,
@@ -473,25 +474,21 @@ const TimeEntryDialogContent = memo(function TimeEntryDialogContent(props: TimeE
           })}
         </span>
       )}
-      <div className="flex space-x-2">
-      <Button
-        id={`${id}-cancel-dialog-btn`}
-        onClick={handleCancel}
-        variant="outline"
-      >
-        {isEditable ? 'Cancel' : 'Close'}
-      </Button>
-      {isEditable && (
-        <Button
-          id={`${id}-save-dialog-btn`}
-          onClick={handleSave}
-          variant="default"
-          disabled={isSaving}
-        >
-          {isSaving ? 'Saving...' : 'Save'}
+      {isEditable ? (
+        <FormActions
+          id={id}
+          cancelId={`${id}-cancel-dialog-btn`}
+          saveId={`${id}-save-dialog-btn`}
+          mode={hasExistingEntry ? 'edit' : 'create'}
+          isSaving={isSaving}
+          onCancel={handleCancel}
+          onSave={handleSave}
+        />
+      ) : (
+        <Button id={`${id}-cancel-dialog-btn`} onClick={handleCancel} variant="outline">
+          {t('common:actions.close')}
         </Button>
       )}
-      </div>
     </div>
   );
   const content = (

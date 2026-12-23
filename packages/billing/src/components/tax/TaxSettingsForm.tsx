@@ -514,7 +514,7 @@ const TaxSettingsForm: React.FC<TaxSettingsFormProps> = ({ clientId }) => {
                 disabled={isUpdatingExemptStatus}
               >
                 {isUpdatingExemptStatus
-                  ? t('clientTaxSettings.taxExempt.actions.saving', { defaultValue: 'Saving...' })
+                  ? t('common:actions.saving')
                   : t('clientTaxSettings.taxExempt.actions.save', { defaultValue: 'Save Tax Exempt Status' })}
               </Button>
             </div>

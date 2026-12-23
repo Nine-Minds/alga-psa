@@ -4,6 +4,7 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { DeleteEntityDialog } from '@alga-psa/ui';
 import { createRole, updateRole, deleteRole, getInspectableRoles, getRolePermissions } from '../../../actions/policyActions';
 import { IRole, IPermission, DeletionValidationResult } from '@alga-psa/types';
@@ -456,18 +457,17 @@ export default function RoleManagement() {
               <p className="text-sm text-[rgb(var(--color-text-500))]">{t('roleManagement.editDialog.portalLocked')}</p>
             </div>
 
-            <div className="flex justify-end gap-2 pt-4">
-              <Button id="cancel-edit-role-btn" variant="outline" onClick={closeEditDialog}>
-                {t('common:common.cancel')}
-              </Button>
-              <Button
-                id="confirm-edit-role-btn"
-                onClick={handleUpdateRole}
-                disabled={!editForm.role_name.trim() || isSavingEdit}
-              >
-                {isSavingEdit ? t('common:actions.saving') : t('common:common.save')}
-              </Button>
-            </div>
+            <FormActions
+              id="edit-role"
+              cancelId="cancel-edit-role-btn"
+              saveId="confirm-edit-role-btn"
+              mode="edit"
+              isSaving={isSavingEdit}
+              saveDisabled={!editForm.role_name.trim()}
+              onCancel={closeEditDialog}
+              onSave={handleUpdateRole}
+              className="pt-4"
+            />
           </div>
         )}
       </GenericDialog>

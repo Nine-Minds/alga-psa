@@ -7,6 +7,7 @@ import { Card } from '@alga-psa/ui/components/Card';
 import { Alert, AlertDescription, AlertTitle } from '@alga-psa/ui/components/Alert';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import BackNav, { type BackToKey } from '@alga-psa/ui/components/BackNav';
+import { useRecordCrumb } from '@alga-psa/ui/components/RecordCrumb';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@alga-psa/ui/components/Dialog';
 import LoadingIndicator from '@alga-psa/ui/components/LoadingIndicator';
@@ -172,6 +173,7 @@ const QuoteDetail: React.FC<QuoteDetailProps> = ({ quoteId, onBack, backTo = 'qu
   const { formatCurrency, formatDate, formatCalendarDate } = useFormatters();
   const router = useRouter();
   const [quote, setQuote] = useState<IQuote | null>(null);
+  useRecordCrumb(quote && (quote.is_template ? quote.title : formatQuoteNumber(quote, quote.title)));
   const [clientLocations, setClientLocations] = useState<BillingLocationSummary[]>([]);
   const [versions, setVersions] = useState<IQuote[]>([]);
   const [contacts, setContacts] = useState<IContact[]>([]);
@@ -1008,9 +1010,9 @@ const QuoteDetail: React.FC<QuoteDetailProps> = ({ quoteId, onBack, backTo = 'qu
   if (error || !quote) {
     return (
       <Card>
-        <div className="p-4 space-y-4">
+        <div className="flex items-start gap-3 p-4">
           <BackNav id="quote-detail-back-error" onBack={onBack} backTo={backTo} />
-          <Alert variant="destructive">
+          <Alert variant="destructive" className="min-w-0 flex-1">
             <AlertTitle>{t('quoteDetail.title', { defaultValue: 'Quote Detail' })}</AlertTitle>
             <AlertDescription>{error || t('quoteDetail.errors.notFound', { defaultValue: 'Quote not found' })}</AlertDescription>
           </Alert>
@@ -1027,12 +1029,13 @@ const QuoteDetail: React.FC<QuoteDetailProps> = ({ quoteId, onBack, backTo = 'qu
   return (
     <Card>
       <div className="p-4 space-y-6">
-        <BackNav id="quote-detail-back" onBack={onBack} backTo={backTo} />
-
         <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
           <div className="space-y-1">
             <div className="text-sm text-muted-foreground">{formatQuoteNumber(quote, t('quoteDetail.labels.templateQuote', { defaultValue: 'Template quote' }))}</div>
-            <h2 className="text-2xl font-semibold text-foreground">{quote.title}</h2>
+            <div className="flex items-start gap-3">
+              <BackNav id="quote-detail-back" onBack={onBack} backTo={backTo} />
+              <h2 className="min-w-0 text-2xl font-semibold text-foreground">{quote.title}</h2>
+            </div>
             <div>
               <QuoteStatusBadge status={quote.status || 'draft'} />
             </div>

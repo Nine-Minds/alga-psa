@@ -19,7 +19,6 @@
       "requestChanges": "Begär ändringar",
       "resend": "Skicka igen",
       "revise": "Revidera",
-      "save": "Spara",
       "saveQuote": "Spara offert",
       "saveTemplate": "Spara mall",
       "send": "Skicka",
@@ -71,7 +70,6 @@
     "states": {
       "generating": "Genererar…",
       "loading": "Läser in…",
-      "saving": "Sparar…",
       "sending": "Skickar…"
     }
   },
@@ -140,7 +138,6 @@
       "convertToInvoice": "Konvertera till faktura",
       "createNewRevision": "Skapa ny version",
       "sendQuote": "Skicka offert",
-      "saving": "Sparar…",
       "saveTemplate": "Spara mall",
       "saveQuote": "Spara offert",
       "requestApproval": "Begär godkännande",
@@ -362,7 +359,6 @@
     },
     "footer": {
       "savedAgo": "Ändringar sparade · {{ago}}",
-      "saving": "Sparar…",
       "unsaved": "Osparade ändringar"
     },
     "sidebar": {

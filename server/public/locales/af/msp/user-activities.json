@@ -112,10 +112,7 @@
     "documentTitleEdit": "Wysig dokument",
     "documentTitleViewer": "Dokumentkyker",
     "actions": {
-      "edit": "Wysig",
-      "cancel": "Kanselleer",
-      "save": "Stoor",
-      "saving": "Stoor tans..."
+      "edit": "Wysig"
     },
     "menu": {
       "openMenu": "Maak kieslys oop",

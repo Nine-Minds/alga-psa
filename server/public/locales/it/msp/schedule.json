@@ -411,8 +411,7 @@
       },
       "actions": {
         "save": "Salva ore utente",
-        "retry": "Riprova",
-        "saving": "Salvataggio..."
+        "retry": "Riprova"
       },
       "feedback": {
         "selectUserError": "Seleziona un utente",
@@ -572,8 +571,6 @@
         "placeholder": "00000000-0000-0000-0000-000000000000"
       },
       "actions": {
-        "save": "Salva",
-        "saving": "Salvataggio...",
         "verify": "Verifica",
         "verifying": "Verifica in corso...",
         "openRunbook": "Apri runbook di configurazione"
@@ -639,7 +636,6 @@
     "actions": {
       "cancel": "Annulla",
       "close": "Chiudi",
-      "save": "Salva",
       "delete": "Elimina voce"
     },
     "workItem": {
@@ -840,9 +836,7 @@
       "description": "Libero/occupato mostra solo quando sei occupato. Visualizza dettagli mostra le tue voci, tranne quelle private. Modifica consente anche di aggiungere e modificare voci per te."
     },
     "actions": {
-      "cancel": "Annulla",
-      "saving": "Salvataggio...",
-      "save": "Salva"
+      "cancel": "Annulla"
     },
     "settings": {
       "title": "Condivisione del calendario",

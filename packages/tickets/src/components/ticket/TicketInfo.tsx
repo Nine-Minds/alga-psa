@@ -1378,7 +1378,7 @@ const TicketInfo: React.FC<TicketInfoProps> = ({
           {hasUnsavedChanges && (
             <Alert variant="warning" className="mb-4">
               <AlertDescription>
-                {t('info.unsavedChanges', 'You have unsaved changes. Click "Save Changes" to apply them.')}
+                {t('info.unsavedChanges', 'You have unsaved changes. Click "Save changes" to apply them.')}
               </AlertDescription>
             </Alert>
           )}
@@ -2063,6 +2063,14 @@ const TicketInfo: React.FC<TicketInfoProps> = ({
                 </div>
                 <div className="flex justify-end space-x-2 mt-2">
                   <Button
+                    id={`${id}-cancel-description-btn`}
+                    disabled={isSubmitting}
+                    variant="outline"
+                    onClick={descriptionUploadSession.requestDiscard}
+                  >
+                    {t('actions.cancel', 'Cancel')}
+                  </Button>
+                  <Button
                     id={`${id}-save-description-btn`}
                     onClick={async () => {
                       try {
@@ -2077,16 +2085,8 @@ const TicketInfo: React.FC<TicketInfoProps> = ({
                     disabled={isSubmitting}
                   >
                     {isSubmitting
-                      ? t('info.saving', 'Saving...')
-                      : t('actions.save', 'Save')}
-                  </Button>
-                  <Button
-                    id={`${id}-cancel-description-btn`}
-                    disabled={isSubmitting}
-                    variant="outline"
-                    onClick={descriptionUploadSession.requestDiscard}
-                  >
-                    {t('actions.cancel', 'Cancel')}
+                      ? t('common:actions.saving')
+                      : t('common:actions.save')}
                   </Button>
                 </div>
               </div>
@@ -2183,10 +2183,10 @@ const TicketInfo: React.FC<TicketInfoProps> = ({
             >
               <span className={hasUnsavedChanges ? 'font-bold' : ''}>
                 {isSaving
-                  ? t('info.saving', 'Saving...')
+                  ? t('common:actions.saving')
                   : hasUnsavedChanges
-                    ? `${t('info.saveChanges', 'Save Changes')} *`
-                    : t('info.saveChanges', 'Save Changes')}
+                    ? `${t('common:actions.saveChanges')} *`
+                    : t('common:actions.saveChanges')}
               </span>
               {!isSaving && <Save className="ml-2 h-4 w-4" />}
             </Button>

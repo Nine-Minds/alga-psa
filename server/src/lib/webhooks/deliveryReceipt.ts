@@ -6,6 +6,9 @@ import type {
   WebhookDeliveryProcessResult,
 } from './WebhookDeliveryQueue';
 
+const MIN_LEASE_WAIT_MS = 5_000;
+const MAX_LEASE_WAIT_MS = 60_000;
+
 /**
  * Durable suppression of event replay, independent of Redis retention and queue claims.
  * A lease serializes concurrent attempts without holding a DB transaction during HTTP.
@@ -37,14 +40,15 @@ export async function withWebhookDeliveryReceipt(
     .where('webhook_event_receipts.lease_until', '<=', now)
     .returning('lease_token');
   if (!claimed.length) {
-    const receipt = await table().where(key).first('delivered');
-    return receipt?.delivered
-      ? { outcome: 'delivered' }
-      : {
-          outcome: 'retry',
-          retryDelayMs: 5000,
-          errorMessage: 'Another delivery attempt holds the event lease',
-        };
+    const receipt = await table().where(key).first('delivered', 'lease_until');
+    if (receipt?.delivered) return { outcome: 'delivered' };
+
+    const leaseRemainingMs = receipt ? new Date(receipt.lease_until).getTime() - Date.now() : 0;
+    return {
+      outcome: 'wait',
+      reason: 'lease_held',
+      retryDelayMs: Math.min(Math.max(leaseRemainingMs, MIN_LEASE_WAIT_MS), MAX_LEASE_WAIT_MS),
+    };
   }
   let delivered = false;
   try {

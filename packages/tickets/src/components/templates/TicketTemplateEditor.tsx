@@ -14,6 +14,7 @@ import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import BackNav from '@alga-psa/ui/components/BackNav';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { ClientPicker } from '@alga-psa/ui/components/ClientPicker';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
@@ -23,6 +24,7 @@ import { Label } from '@alga-psa/ui/components/Label';
 import { SectionCard } from '@alga-psa/ui/components/SectionCard';
 import FormCardsSkeleton from '@alga-psa/ui/components/skeletons/FormCardsSkeleton';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
+import { PageHeader } from '@alga-psa/ui/components/PageHeader';
 import {
   TranslatedUnsavedChangesProvider,
   useRegisterUnsavedChanges,
@@ -473,27 +475,25 @@ function TicketTemplateEditorBody({ templateId, fromTicketId }: TicketTemplateEd
 
   return (
     <div id={`${ID}-editor`} className="space-y-6 p-6">
-      <div className="space-y-3">
-        {/* BackNav routes through UnsavedChangesContext, so an in-app back click respects a dirty form. */}
-        <BackNav id={`${ID}-back`} href="/msp/tickets/templates" backTo="ticketTemplates" />
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex min-w-0 flex-wrap items-center gap-3">
-            <h1 className="text-2xl font-bold">
-              {isNew ? t('templates.editor.newTitle', 'New ticket template') : form.name}
-            </h1>
-            {template && (
-              <Badge variant={template.is_active ? 'success' : 'default-muted'}>
-                {template.is_active ? t('templates.status.active', 'Active') : t('templates.status.inactive', 'Inactive')}
-              </Badge>
-            )}
-          </div>
-          {!readOnly && (
-            <Button id={`${ID}-save`} type="button" disabled={saving || reference.loading} onClick={() => void save()}>
-              {saving ? t('templates.editor.saving', 'Saving…') : t('templates.editor.save', 'Save')}
-            </Button>
-          )}
-        </div>
-      </div>
+      {/* BackNav routes through UnsavedChangesContext, so an in-app back click respects a dirty form. */}
+      <PageHeader
+        back={<BackNav id={`${ID}-back`} href="/msp/tickets/templates" backTo="ticketTemplates" />}
+        title={isNew ? t('templates.editor.newTitle', 'New ticket template') : form.name}
+        badges={template && (
+          <Badge variant={template.is_active ? 'success' : 'default-muted'}>
+            {template.is_active ? t('templates.status.active', 'Active') : t('templates.status.inactive', 'Inactive')}
+          </Badge>
+        )}
+        actions={!readOnly && (
+          <FormActions
+            id={ID}
+            mode={isNew ? 'create' : 'edit'}
+            isSaving={saving}
+            saveDisabled={reference.loading}
+            onSave={() => void save()}
+          />
+        )}
+      />
 
       {template && !template.is_active && (
         <Alert id={`${ID}-inactive-warning`} variant="warning">

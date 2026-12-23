@@ -143,8 +143,6 @@
       }
     },
     "actions": {
-      "save": "Salvar",
-      "saving": "Salvando...",
       "retry": "Tentar novamente"
     },
     "loading": "Carregando recursos experimentais...",
@@ -411,9 +409,7 @@
       "addRole": "Adicionar função",
       "selectRoleToAdd": "Selecione a função a ser adicionada",
       "removeRole": "Remover",
-      "setPassword": "Definir senha",
-      "cancel": "Cancelar",
-      "saveChanges": "Salvar alterações"
+      "setPassword": "Definir senha"
     },
     "dialog": {
       "setPassword": {
@@ -484,7 +480,6 @@
       },
       "actions": {
         "discard": "Descartar",
-        "saveChanges": "Salvar alterações",
         "saveName": "Salvar nome",
         "saveDescription": "Salvar descrição",
         "cancel": "Cancelar",
@@ -556,10 +551,6 @@
           "label": "Visualização do próximo número do ticket",
           "help": "Este é o número que será atribuído ao próximo ticket"
         }
-      },
-      "actions": {
-        "saveChanges": "Salvar alterações",
-        "cancel": "Cancelar"
       },
       "dialog": {
         "title": "Atualizar configurações de número de ticket",
@@ -987,7 +978,6 @@
           "notificationsChatChannelOpenIntegrationSettings": "Configurações → Integrações → Comunicação",
           "notificationsChatChannelsPrivacyNote": "As notificações de canal publicam um resumo do chamado em um canal compartilhado cuja participação é gerenciada na plataforma de chat."
         },
-        "saveChanges": "Salvar alterações",
         "unsaved": "Não salvo",
         "unsavedShort": "Alterações não salvas",
         "unsavedBanner": "Você tem alterações não salvas. Clique em \"Salvar alterações\" para aplicá-las.",
@@ -1348,8 +1338,7 @@
       "actions": {
         "edit": "Editar",
         "delete": "Excluir",
-        "cancel": "Cancelar",
-        "save": "Salvar"
+        "cancel": "Cancelar"
       },
       "fields": {
         "key": "Chave",
@@ -1872,7 +1861,6 @@
         "cardTitle": "Impressora offline na recepção",
         "cardBody": "Atribuído a Dana Reyes",
         "cardMuted": "Atualizado há 2 horas",
-        "primaryAction": "Salvar",
         "secondaryAction": "Atribuir",
         "ghostAction": "Cancelar",
         "surface": "Atividade recente"
@@ -2005,8 +1993,6 @@
       },
       "loading": "Carregando configurações de notificação...",
       "loadError": "Falha ao carregar configurações",
-      "save": "Salvar alterações",
-      "saving": "Salvando...",
       "saveError": "Falha ao salvar as configurações de notificação"
     },
     "emailTemplatesUi": {
@@ -2046,9 +2032,6 @@
         "sending": "Enviando...",
         "sendTest": "Enviar e-mail de teste",
         "close": "Fechar",
-        "cancel": "Cancelar",
-        "saving": "Salvando...",
-        "save": "Salvar",
         "variableReference": "Referência de variáveis"
       },
       "description": "Cada tipo de evento tem um modelo padrão que pode ser personalizado. Você pode usar o modelo padrão ou criar uma versão personalizada.",
@@ -2116,7 +2099,6 @@
       },
       "actions": {
         "save": "Salvar paleta",
-        "saving": "Salvando...",
         "useSuggested": "Usar as cores sugeridas",
         "adjust": "Ajustar as cores derivadas",
         "apply": "Aplicar aos modelos",
@@ -2227,8 +2209,6 @@
         "disableDefault": "Desabilitar padrão",
         "enableDefault": "Habilitar padrão",
         "discardChanges": "Descartar alterações",
-        "saving": "Salvando...",
-        "saveChanges": "Salvar alterações",
         "cancel": "Cancelar"
       },
       "help": {
@@ -2271,8 +2251,6 @@
         "disableDefault": "Desabilitar padrão",
         "enableDefault": "Habilitar padrão",
         "discardChanges": "Descartar alterações",
-        "saving": "Salvando...",
-        "saveChanges": "Salvar alterações",
         "cancel": "Cancelar",
         "resetToDefault": "Repor predefinição"
       },
@@ -2551,7 +2529,6 @@
         "create": "Criar segredo",
         "update": "Atualizar segredo",
         "delete": "Excluir segredo",
-        "saving": "Salvando...",
         "deleting": "Excluindo..."
       }
     },
@@ -2625,7 +2602,6 @@
         "startingImport": "Iniciando importação…",
         "refresh": "Atualizar",
         "refreshing": "Refrescante…",
-        "cancel": "Cancelar",
         "importSelected": "Importar selecionado"
       },
       "preview": {
@@ -3283,7 +3259,6 @@
           "clearDefaultClient": "Limpar"
         },
         "saved": "Configuração salva. Execute a verificação prévia para validá-la em relação aos registros preparados.",
-        "saving": "Salvando…",
         "save": "Salvar configuração",
         "assetStatusMapping": {
           "title": "Mapeamento de status de ativos",
@@ -4537,9 +4512,6 @@
         "label": "Fuso horário"
       }
     },
-    "actions": {
-      "saveChanges": "Salvar alterações"
-    },
     "notifications": {
       "title": "Preferências de notificação",
       "viewSwitcher": {
@@ -4828,14 +4800,11 @@
       "specialActions": "Ações especiais"
     },
     "actions": {
-      "cancel": "Cancelar",
-      "saveChanges": "Salvar alterações",
-      "saving": "Salvando..."
+      "cancel": "Cancelar"
     },
     "confirm": {
       "title": "Confirmar alterações de permissões",
-      "message": "Tem certeza de que deseja salvar estas alterações de permissões?",
-      "confirmLabel": "Salvar alterações"
+      "message": "Tem certeza de que deseja salvar estas alterações de permissões?"
     },
     "stats": {
       "empty": "Selecione uma função ou um recurso para visualizar as permissões",
@@ -4968,8 +4937,6 @@
         "modifiedCount_other": "{{count}} status modificados",
         "noUnsavedChanges": "Não há alterações não salvas",
         "resetChanges": "Redefinir alterações",
-        "saveChanges": "Salvar alterações",
-        "saving": "Salvando...",
         "title": "Configuração de pausa por status",
         "modifiedCount_few": "{{count}} status modificados",
         "modifiedCount_many": "{{count}} status modificados"
@@ -4979,9 +4946,7 @@
     "policyForm": {
       "actions": {
         "cancel": "Cancelar",
-        "create": "Criar política",
-        "saveChanges": "Salvar alterações",
-        "saving": "Salvando..."
+        "create": "Criar política"
       },
       "basics": {
         "assignBoards": "Atribuir a quadros",
@@ -5191,7 +5156,6 @@
         "close": "Fechar",
         "create": "Criar",
         "update": "Atualizar",
-        "saving": "Salvando...",
         "adding": "Adicionando...",
         "createDefault": "Criar agenda padrão",
         "createCustom": "Criar agenda personalizada",
@@ -5270,7 +5234,6 @@
         "edit": "Editar",
         "delete": "Excluir",
         "cancel": "Cancelar",
-        "save": "Salvar",
         "create": "Criar",
         "confirmDelete": "Excluir"
       },
@@ -5527,6 +5490,43 @@
         "load": "Não foi possível carregar os hosts de download permitidos.",
         "save": "Não foi possível salvar a alteração."
       }
+    },
+    "events": {
+      "title": "Notificações de eventos",
+      "description": "Ative esta opção para permitir que clientes MCP recebam notificações de eventos de tickets em sua própria URL de callback. Esse endereço fica fora do AlgaPSA.",
+      "switch": "Permitir notificações de eventos",
+      "active": "Assinaturas ativas: {{total}}",
+      "view": "Ver assinaturas",
+      "errors": {
+        "load": "Falha ao carregar a configuração de notificações de eventos.",
+        "save": "Falha ao alterar a configuração de notificações de eventos."
+      },
+      "disableDialog": {
+        "title": "Desativar notificações de eventos",
+        "message": "Todas as assinaturas MCP deste espaço de trabalho serão pausadas. Ativar as notificações novamente não as retoma, e uma renovação pelo cliente também não. Um administrador precisa retomar cada uma, ou o cliente precisa cancelar a assinatura e assinar novamente.",
+        "confirm": "Desativar"
+      }
+    },
+    "subscriptions": {
+      "title": "Suas assinaturas de eventos",
+      "description": "Eventos de tickets que seus clientes MCP recebem em seu nome. Para reiniciar uma assinatura pausada, cancele-a no cliente e assine novamente.",
+      "expires": "Expira em {{date}}",
+      "pause": "Pausar",
+      "stop": "Interromper",
+      "status": {
+        "active": "Ativa",
+        "paused": "Pausada",
+        "expired": "Expirada"
+      },
+      "errors": {
+        "load": "Falha ao carregar suas assinaturas de eventos.",
+        "change": "Falha ao alterar a assinatura."
+      },
+      "stopDialog": {
+        "title": "Interromper assinatura",
+        "message": "Interromper \"{{event}}\"? O cliente não receberá mais eventos até assinar novamente.",
+        "confirm": "Interromper"
+      }
     }
   },
   "errors": {
@@ -5712,7 +5712,6 @@
     }
   },
   "common": {
-    "saving": "Salvando...",
     "cancel": "Cancelar"
   },
   "loginPolicy": {
@@ -5975,7 +5974,6 @@
       "editTitle": "Editar principal de serviço",
       "createTitle": "Novo principal de serviço",
       "cancel": "Cancelar",
-      "save": "Salvar",
       "name": "Nome",
       "description": "Descrição",
       "roles": "Funções",

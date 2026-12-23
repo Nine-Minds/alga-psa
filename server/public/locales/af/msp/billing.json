@@ -17,8 +17,6 @@
     "refresh": "Verfris",
     "remove": "Verwyder",
     "reset": "Stel terug",
-    "save": "Stoor",
-    "saving": "Stoor tans...",
     "success": "Sukses",
     "update": "Werk by",
     "yes": "Ja",
@@ -373,9 +371,6 @@
       "remove": "Verwyder",
       "addSelectedServices": "Voeg gekose dienste by",
       "addSelectedServicesWithCount": "Voeg gekose dienste by ({{count}})",
-      "saveChanges": "Stoor wysigings",
-      "saveChangesDirty": "Stoor wysigings *",
-      "saving": "Stoor tans...",
       "reset": "Stel terug"
     },
     "navigationDialog": {
@@ -573,8 +568,7 @@
     },
     "actions": {
       "cancel": "Kanselleer",
-      "saveQuantity": "Stoor hoeveelheid",
-      "saving": "Stoor tans..."
+      "saveQuantity": "Stoor hoeveelheid"
     },
     "errors": {
       "saveFailed": "Die hoeveelheid kon nie bygewerk word nie. Probeer weer."
@@ -1200,7 +1194,6 @@
       "resolveDialogBody": "Teken aan hoe hierdie konflik hersien en opgelos is. Vorige geskiedenis en finansiële grootboekrekords bly onveranderlik.",
       "resolveNoteLabel": "Oplossingsnota",
       "resolveNotePlaceholder": "bv. Geverifieer dat verkeerde-geldeenheid-betaling in handelaarskonsole terugbetaal is",
-      "resolving": "Stoor tans...",
       "confirmResolve": "Merk as opgelos",
       "filters": {
         "open": "Oop",

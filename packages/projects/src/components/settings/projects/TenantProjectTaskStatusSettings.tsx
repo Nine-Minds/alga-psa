@@ -779,7 +779,7 @@ export function TenantProjectTaskStatusSettings() {
                   variant="default"
                 >
                   {submitting
-                    ? t('common:actions.saving', 'Saving...')
+                    ? t('common:actions.saving')
                     : editingStatus
                       ? t('settings.statuses.update_status', 'Update Status')
                       : t('settings.statuses.create_status_title', 'Create Status')}

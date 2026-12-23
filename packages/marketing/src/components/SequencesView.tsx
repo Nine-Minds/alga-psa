@@ -7,6 +7,7 @@ import { Button } from '@alga-psa/ui/components/Button';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { EmptyState } from '@alga-psa/ui/components/EmptyState';
+import { PageHeader } from '@alga-psa/ui/components/PageHeader';
 import { Mail } from 'lucide-react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import type {
@@ -187,14 +188,15 @@ export function SequencesView({
 
   return (
     <div className="p-6">
-      <div className="mb-4 flex items-center justify-between gap-3">
-        <h1 className="text-lg font-semibold text-[rgb(var(--color-text-900))]">
-          {t('marketing.sequences.title', 'Sequences')}
-        </h1>
-        <Button id="marketing-sequences-new" type="button" size="sm" onClick={() => setDialogMode('create')}>
-          {t('marketing.sequences.new', 'New sequence')}
-        </Button>
-      </div>
+      <PageHeader
+        className="mb-4"
+        title={t('marketing.sequences.title', 'Sequences')}
+        actions={
+          <Button id="marketing-sequences-new" type="button" size="sm" onClick={() => setDialogMode('create')}>
+            {t('marketing.sequences.new', 'New sequence')}
+          </Button>
+        }
+      />
 
       {sequences.length === 0 ? (
         <EmptyState

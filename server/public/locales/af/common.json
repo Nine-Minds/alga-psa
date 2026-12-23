@@ -117,7 +117,7 @@
     "duplicate": "Dupliseer",
     "openMenu": "Maak kieslys oop",
     "confirmDeletion": "Bevestig skrapping",
-    "saving": "Word gestoor...",
+    "saving": "Stoor tans…",
     "print": "Druk",
     "printSelected_one": "Druk seleksie ({{count}})",
     "printSelected_other": "Druk seleksie ({{count}})",
@@ -206,7 +206,6 @@
   },
   "status": {
     "loading": "Word gelaai...",
-    "saving": "Word gestoor...",
     "processing": "Word verwerk...",
     "success": "Sukses",
     "error": "Fout",
@@ -915,7 +914,6 @@
       "searchPlaceholder": "Soek dokumente...",
       "foldersLabel": "Vouers",
       "folderHint": "in vouer “{{folder}}”",
-      "saving": "Word gestoor...",
       "selectDocument": "Kies dokument",
       "associateSelected": "Koppel gekose dokumente",
       "errors": {
@@ -1043,9 +1041,7 @@
       "edit": "Wysig",
       "upload": "Laai op",
       "closePreview": "Sluit voorskou",
-      "cancel": "Kanselleer",
-      "save": "Stoor",
-      "saving": "Word gestoor..."
+      "cancel": "Kanselleer"
     },
     "viewMode": {
       "grid": "Rooster",
@@ -1134,7 +1130,6 @@
         },
         "actions": {
           "create": "Skep sjabloon",
-          "save": "Stoor wysigings",
           "delete": "Skrap sjabloon"
         }
       },
@@ -1196,7 +1191,6 @@
         },
         "actions": {
           "create": "Skep sneller",
-          "save": "Stoor wysigings",
           "delete": "Skrap sneller"
         },
         "triggerTypes": {
@@ -1367,7 +1361,6 @@
     "loading": "Word gelaai...",
     "uploading": "Word opgelaai...",
     "error": "’n Fout het voorgekom.",
-    "save": "Stoor",
     "cancel": "Kanselleer",
     "delete": "Skrap",
     "edit": "Wysig",
@@ -1405,8 +1398,7 @@
     "deleteCommentConfirmation": "Is u seker u wil hierdie opmerking skrap? Hierdie aksie kan nie ongedaan gemaak word nie.",
     "update": "Werk by",
     "create": "Skep",
-    "replyComment": "Antwoord op opmerking",
-    "saving": "Word gestoor..."
+    "replyComment": "Antwoord op opmerking"
   },
   "sessionManagement": {
     "title": "Aktiewe sessies",
@@ -2026,7 +2018,6 @@
       "setDefault": "Stel as my verstekaansig",
       "clearDefault": "Verwyder my verstekkeuse",
       "copyLink": "Kopieer skakel",
-      "saveChanges": "Stoor wysigings",
       "saveChangesTo": "Stoor wysigings aan “{{name}}”",
       "saveAsNew": "Stoor as nuwe aansig…",
       "discardChanges": "Verwerp wysigings"

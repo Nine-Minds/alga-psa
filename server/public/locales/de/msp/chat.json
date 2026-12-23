@@ -53,9 +53,7 @@
     "rename": {
       "dialogTitle": "Chat umbenennen",
       "inputLabel": "Chat-Titel",
-      "inputPlaceholder": "Chat-Titel eingeben",
-      "cancel": "Abbrechen",
-      "save": "Speichern"
+      "inputPlaceholder": "Chat-Titel eingeben"
     }
   },
   "chat": {

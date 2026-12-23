@@ -177,7 +177,7 @@ function TicketDetailPseudoFrame() {
   const { t } = useTranslation('features/tickets');
   return (
     <section data-testid="tickets-detail-pseudo">
-      <span>{t('info.unsavedChanges', 'You have unsaved changes. Click "Save Changes" to apply them.')}</span>
+      <span>{t('info.unsavedChanges', 'You have unsaved changes. Click "Save changes" to apply them.')}</span>
       <span>{t('properties.timeEntry', 'Time Entry')}</span>
       <span>{t('materials.title', 'Materials')}</span>
       <span>{t('watchList.title', 'Watch List')}</span>

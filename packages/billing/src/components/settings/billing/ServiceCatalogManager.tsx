@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Input } from '@alga-psa/ui/components/Input';
 import { UnitOfMeasureInput, type UnitSelection } from '@alga-psa/ui/components/UnitOfMeasureInput';
 import { listTenantUnitsOfMeasure, registerTenantUnitOfMeasure } from '@alga-psa/billing/actions/unitOfMeasureActions';
@@ -1307,24 +1308,24 @@ const ServiceCatalogManager: React.FC = () => {
         onClose={() => setIsEditDialogOpen(false)}
         title={t('serviceCatalog.dialog.editTitle', { defaultValue: 'Edit Service' })}
         footer={(
-          <div className="flex justify-end space-x-2">
-            <Button id='cancel-button' variant="outline" onClick={() => {
+          <FormActions
+            id="edit-service"
+            cancelId="cancel-button"
+            saveId="save-button"
+            mode="edit"
+            onCancel={() => {
               setIsEditDialogOpen(false);
               setEditingService(null);
               setRateInput('');
               setEditingPrices([]);
-            }}>
-              {t('serviceCatalog.actions.cancel', { defaultValue: 'Cancel' })}
-            </Button>
-            <Button id='save-button' onClick={() => {
+            }}
+            onSave={() => {
               // Just call handleUpdateService - it will close the dialog
               handleUpdateService();
               // Don't call setIsEditDialogOpen(false) here as it's already done in handleUpdateService
               // and might cause race conditions with the pagination state
-            }}>
-              {t('serviceCatalog.actions.saveChanges', { defaultValue: 'Save Changes' })}
-            </Button>
-          </div>
+            }}
+          />
         )}
       >
         <DialogContent>
