@@ -1,7 +1,7 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
-import { tenantDb } from '@alga-psa/db';
+import { tenantDb, withTransaction } from '@alga-psa/db';
 import { createTestDbConnection } from '../../../test-utils/dbConfig';
 import { submitPortalServiceRequest } from '../../lib/service-requests/submissionService';
 import {
@@ -16,12 +16,18 @@ import { getServiceRequestEnterpriseProviderRegistrations } from '../../../../ee
 
 // The workflow engine (Temporal) is not reachable from the test harness. Mock only the
 // engine hand-off; launchPublishedWorkflowRun and the run rows are real.
-const engine = vi.hoisted(() => ({ starts: [] as string[], failWith: null as Error | null }));
+const engine = vi.hoisted(() => ({
+  starts: [] as string[],
+  failWith: null as Error | null,
+  // Runs inside the engine hand-off, where the real Temporal worker would read.
+  onStart: null as null | ((runId: string) => Promise<void>),
+}));
 vi.mock('@alga-psa/workflows/lib/workflowRuntimeV2Temporal', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@alga-psa/workflows/lib/workflowRuntimeV2Temporal')>();
   return {
     ...actual,
     startWorkflowRuntimeV2TemporalRun: vi.fn(async (params: { runId: string }) => {
+      if (engine.onStart) await engine.onStart(params.runId);
       if (engine.failWith) throw engine.failWith;
       engine.starts.push(params.runId);
       return {
@@ -302,6 +308,7 @@ describe('service request workflow execution providers', () => {
   beforeEach(() => {
     engine.starts.length = 0;
     engine.failWith = null;
+    engine.onStart = null;
   });
 
   it('T032: workflow-only execution starts configured workflow and stores workflow execution reference on submission', async () => {
@@ -662,5 +669,149 @@ describe('service request workflow execution providers', () => {
       result.submissionId
     );
     expect(adminDetail?.workflow_execution_id).toBe(result.workflowExecutionId);
+  });
+
+  /**
+   * What the real callers (client-portal action, MSP on-behalf action, API controller) do:
+   * record the submission inside a transaction, then execute on the plain connection once
+   * that transaction has committed.
+   */
+  async function submitLikeCaller(
+    fixture: WorkflowFixture,
+    definitionId: string,
+    payload: Record<string, unknown>
+  ) {
+    const recorded = await withTransaction(db, (trx) =>
+      submitPortalServiceRequest({
+        knex: trx,
+        tenant: fixture.tenant,
+        definitionId,
+        requesterUserId: fixture.requesterUserId,
+        clientId: fixture.clientId,
+        payload,
+        deferExecution: true,
+      })
+    );
+    return { recorded, settle: () => recorded.runDeferredExecution!(db) };
+  }
+
+  /** Reads through a separate connection, as the Temporal worker's admin connection does. */
+  function observeFromEngine(tenant: string, submissionIdRef: { id?: string }) {
+    const observed: Array<{ runVisible: boolean; submissionVisible: boolean; ticketCount: number }> = [];
+    engine.onStart = async (runId) => {
+      const other = await createTestDbConnection({ runSeeds: false, recreate: false });
+      try {
+        const runRow = await tenantDb(other, tenant).table('workflow_runs').where({ run_id: runId }).first();
+        const submissionRow = submissionIdRef.id
+          ? await tenantDb(other, tenant).table('service_request_submissions')
+              .where({ submission_id: submissionIdRef.id }).first()
+          : undefined;
+        const tickets = await tenantDb(other, tenant).table('tickets').select('ticket_id');
+        observed.push({
+          runVisible: Boolean(runRow),
+          submissionVisible: Boolean(submissionRow),
+          ticketCount: tickets.length,
+        });
+      } finally {
+        await other.destroy();
+      }
+    };
+    return observed;
+  }
+
+  it('workflow-only: the run and submission are committed before the engine is started', async () => {
+    const fixture = await createWorkflowFixture();
+    const definitionId = uuidv4();
+    const workflowId = await createPublishedWorkflow(fixture.tenant, fixture.requesterUserId);
+    await createPublishedDefinition({
+      tenant: fixture.tenant,
+      definitionId,
+      versionId: uuidv4(),
+      executionProvider: 'workflow-only',
+      executionConfig: { workflowId },
+    });
+    const ref: { id?: string } = {};
+    const observed = observeFromEngine(fixture.tenant, ref);
+
+    const { recorded, settle } = await submitLikeCaller(fixture, definitionId, { request_title: 'Visible' });
+    ref.id = recorded.submissionId;
+    expect(recorded.executionStatus).toBe('pending');
+    expect(engine.starts).toHaveLength(0);
+    const result = await settle();
+
+    expect(result.executionStatus).toBe('succeeded');
+    expect(observed).toEqual([{ runVisible: true, submissionVisible: true, ticketCount: 0 }]);
+  });
+
+  it('ticket-plus-workflow: the ticket, run and submission are committed before the engine is started', async () => {
+    const fixture = await createWorkflowFixture();
+    const definitionId = uuidv4();
+    const workflowId = await createPublishedWorkflow(fixture.tenant, fixture.requesterUserId);
+    await createPublishedDefinition({
+      tenant: fixture.tenant,
+      definitionId,
+      versionId: uuidv4(),
+      executionProvider: 'ticket-plus-workflow',
+      executionConfig: {
+        workflowId,
+        boardId: fixture.boardId,
+        statusId: fixture.statusId,
+        priorityId: fixture.priorityId,
+        titleFieldKey: 'request_title',
+        inputMapping: { ticketReference: 'ticketId' },
+      },
+    });
+    const ref: { id?: string } = {};
+    const observed = observeFromEngine(fixture.tenant, ref);
+
+    const { recorded, settle } = await submitLikeCaller(fixture, definitionId, { request_title: 'Visible ticket' });
+    ref.id = recorded.submissionId;
+    const result = await settle();
+
+    expect(result.executionStatus).toBe('succeeded');
+    expect(result.createdTicketId).toBeTruthy();
+    expect(observed).toEqual([{ runVisible: true, submissionVisible: true, ticketCount: 1 }]);
+  });
+
+  it('marks the submission failed when a duplicate launch finds a FAILED run', async () => {
+    const fixture = await createWorkflowFixture();
+    const definitionId = uuidv4();
+    const workflowId = await createPublishedWorkflow(fixture.tenant, fixture.requesterUserId);
+    await createPublishedDefinition({
+      tenant: fixture.tenant,
+      definitionId,
+      versionId: uuidv4(),
+      executionProvider: 'workflow-only',
+      executionConfig: { workflowId },
+    });
+
+    const { recorded, settle } = await submitLikeCaller(fixture, definitionId, { request_title: 'Dup' });
+    // A run for this submission already exists from an earlier attempt and ended FAILED.
+    const failedRunId = uuidv4();
+    const now = new Date().toISOString();
+    await tenantTable(fixture.tenant, 'workflow_runs').insert({
+      run_id: failedRunId,
+      workflow_id: workflowId,
+      workflow_version: 1,
+      tenant: fixture.tenant,
+      status: 'FAILED',
+      input_json: {},
+      trigger_fire_key: `service-request:${recorded.submissionId}`,
+      error_json: { message: 'engine rejected the run', stage: 'launch' },
+      started_at: now,
+      completed_at: now,
+    });
+
+    const result = await settle();
+
+    expect(result.executionStatus).toBe('failed');
+    expect(result.workflowExecutionId).toBe(failedRunId);
+    expect(engine.starts).toHaveLength(0);
+    const submission = await tenantTable(fixture.tenant, 'service_request_submissions')
+      .where({ submission_id: recorded.submissionId })
+      .first();
+    expect(submission.execution_status).toBe('failed');
+    expect(submission.workflow_execution_id).toBe(failedRunId);
+    expect(submission.execution_error_summary).toContain('FAILED');
   });
 });

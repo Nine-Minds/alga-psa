@@ -76,6 +76,14 @@ export interface SubmitPortalServiceRequestInput {
    * callers without retry semantics keep their existing behavior.
    */
   clientSubmissionKey?: string | null;
+  /**
+   * Record the submission but do not execute it. The result carries
+   * `runDeferredExecution`; call it with a connection that is NOT inside an
+   * open transaction once the caller's transaction has committed. Needed
+   * whenever `knex` is a transaction, because execution may start work on
+   * other connections (workflow launch) that cannot see uncommitted rows.
+   */
+  deferExecution?: boolean;
 }
 
 /** Every value service_request_submissions_execution_status_check admits. */
@@ -105,6 +113,12 @@ export interface SubmitPortalServiceRequestResult {
    * provider again. Replays never carry a redirectUrl.
    */
   replayed?: boolean;
+  /**
+   * Present only when the submission was recorded with `deferExecution`. Run it
+   * after the surrounding transaction commits, with a non-transaction knex; it
+   * resolves to the settled result (succeeded/failed) for this submission.
+   */
+  runDeferredExecution?: (executionKnex: Knex) => Promise<SubmitPortalServiceRequestResult>;
 }
 
 const CLIENT_SUBMISSION_KEY_PATTERN =
@@ -706,15 +720,138 @@ export async function submitPortalServiceRequest(
     },
   );
 
-  const executionProvider = getServiceRequestExecutionProvider(definitionDetail.executionProvider);
-  if (!executionProvider) {
-    const errorSummary = `Execution provider "${definitionDetail.executionProvider}" is not registered.`;
+  // Execution (provider call + outcome persistence) runs against `executionKnex`. Inline it is the
+  // caller's connection; deferred it is the plain connection the caller passes after its own
+  // transaction has committed, so providers that hand work to another connection (a Temporal
+  // worker) can see the submission row and anything the provider commits itself.
+  const executeSubmission = async (
+    knex: Knex
+  ): Promise<SubmitPortalServiceRequestResult> => {
+    const executionProvider = getServiceRequestExecutionProvider(definitionDetail.executionProvider);
+    if (!executionProvider) {
+      const errorSummary = `Execution provider "${definitionDetail.executionProvider}" is not registered.`;
+      await recordSubmissionExecutionOutcome(knex, tenant, {
+        submissionId,
+        actorUserId,
+        executionProvider: definitionDetail.executionProvider,
+        executionStatus: 'failed',
+        errorSummary,
+      });
+      await publishServiceRequestSubmissionSearchEvent(
+        'SERVICE_REQUEST_SUBMISSION_UPDATED',
+        tenant,
+        submissionId,
+        {
+          definitionId: definitionDetail.definitionId,
+          clientId,
+          requesterUserId: actorUserId ?? undefined,
+          executionStatus: 'failed',
+          changedFields: ['execution_status', 'execution_error_summary'],
+        },
+      );
+      await publishServiceRequestSubmittedWorkflowEvent({
+        tenant,
+        submissionId,
+        definitionDetail,
+        clientId,
+        contactId,
+        requesterUserId,
+        submittedByUserId,
+        createdTicketId: null,
+        executionStatus: 'failed',
+        visiblePayload,
+      });
+      return {
+        submissionId,
+        executionStatus: 'failed',
+      };
+    }
+
+    // Only the provider call itself is guarded: a provider error becomes a
+    // failed outcome, but a failure while persisting the outcome (status update
+    // + its mandatory audit event) must propagate to the caller rather than be
+    // relabeled as a provider failure.
+    let executionResult: ServiceRequestExecutionResult;
+    try {
+      executionResult = await executionProvider.execute({
+        knex,
+        tenant,
+        definitionId: definitionDetail.definitionId,
+        definitionVersionId: definitionDetail.versionId,
+        submissionId,
+        requesterUserId,
+        submittedByUserId,
+        clientId,
+        contactId,
+        payload: visiblePayload,
+        formSchema: definitionDetail.formSchema,
+        config: definitionDetail.executionConfig,
+      });
+    } catch (error) {
+      executionResult = {
+        status: 'failed',
+        errorSummary: error instanceof Error ? error.message : 'Execution failed.',
+      };
+    }
+
+    if (executionResult.status === 'succeeded') {
+      await recordSubmissionExecutionOutcome(knex, tenant, {
+        submissionId,
+        actorUserId,
+        executionProvider: definitionDetail.executionProvider,
+        executionStatus: 'succeeded',
+        createdTicketId: executionResult.createdTicketId ?? null,
+        workflowExecutionId: executionResult.workflowExecutionId ?? null,
+      });
+
+      await publishServiceRequestSubmissionSearchEvent(
+        'SERVICE_REQUEST_SUBMISSION_UPDATED',
+        tenant,
+        submissionId,
+        {
+          definitionId: definitionDetail.definitionId,
+          clientId,
+          requesterUserId: actorUserId ?? undefined,
+          executionStatus: 'succeeded',
+          changedFields: [
+            'execution_status',
+            'created_ticket_id',
+            'workflow_execution_id',
+            'execution_error_summary',
+          ],
+        },
+      );
+
+      await publishServiceRequestSubmittedWorkflowEvent({
+        tenant,
+        submissionId,
+        definitionDetail,
+        clientId,
+        contactId,
+        requesterUserId,
+        submittedByUserId,
+        createdTicketId: executionResult.createdTicketId ?? null,
+        executionStatus: 'succeeded',
+        visiblePayload,
+      });
+
+      return {
+        submissionId,
+        executionStatus: 'succeeded',
+        createdTicketId: executionResult.createdTicketId,
+        workflowExecutionId: executionResult.workflowExecutionId,
+        redirectUrl: executionResult.redirectUrl,
+      };
+    }
+
     await recordSubmissionExecutionOutcome(knex, tenant, {
       submissionId,
       actorUserId,
       executionProvider: definitionDetail.executionProvider,
       executionStatus: 'failed',
-      errorSummary,
+      errorSummary: executionResult.errorSummary ?? 'Execution failed.',
+      createdTicketId: executionResult.createdTicketId ?? null,
+      workflowExecutionId: executionResult.workflowExecutionId ?? null,
     });
     await publishServiceRequestSubmissionSearchEvent(
       'SERVICE_REQUEST_SUBMISSION_UPDATED',
@@ -725,82 +862,14 @@ export async function submitPortalServiceRequest(
         clientId,
         requesterUserId: actorUserId ?? undefined,
         executionStatus: 'failed',
-        changedFields: ['execution_status', 'execution_error_summary'],
-      },
-    );
-    await publishServiceRequestSubmittedWorkflowEvent({
-      tenant,
-      submissionId,
-      definitionDetail,
-      clientId,
-      contactId,
-      requesterUserId,
-      submittedByUserId,
-      createdTicketId: null,
-      executionStatus: 'failed',
-      visiblePayload,
-    });
-    return {
-      submissionId,
-      executionStatus: 'failed',
-    };
-  }
-
-  // Only the provider call itself is guarded: a provider error becomes a
-  // failed outcome, but a failure while persisting the outcome (status update
-  // + its mandatory audit event) must propagate to the caller rather than be
-  // relabeled as a provider failure.
-  let executionResult: ServiceRequestExecutionResult;
-  try {
-    executionResult = await executionProvider.execute({
-      knex,
-      tenant,
-      definitionId: definitionDetail.definitionId,
-      definitionVersionId: definitionDetail.versionId,
-      submissionId,
-      requesterUserId,
-      submittedByUserId,
-      clientId,
-      contactId,
-      payload: visiblePayload,
-      formSchema: definitionDetail.formSchema,
-      config: definitionDetail.executionConfig,
-    });
-  } catch (error) {
-    executionResult = {
-      status: 'failed',
-      errorSummary: error instanceof Error ? error.message : 'Execution failed.',
-    };
-  }
-
-  if (executionResult.status === 'succeeded') {
-    await recordSubmissionExecutionOutcome(knex, tenant, {
-      submissionId,
-      actorUserId,
-      executionProvider: definitionDetail.executionProvider,
-      executionStatus: 'succeeded',
-      createdTicketId: executionResult.createdTicketId ?? null,
-      workflowExecutionId: executionResult.workflowExecutionId ?? null,
-    });
-
-    await publishServiceRequestSubmissionSearchEvent(
-      'SERVICE_REQUEST_SUBMISSION_UPDATED',
-      tenant,
-      submissionId,
-      {
-        definitionId: definitionDetail.definitionId,
-        clientId,
-        requesterUserId: actorUserId ?? undefined,
-        executionStatus: 'succeeded',
         changedFields: [
           'execution_status',
-          'created_ticket_id',
-          'workflow_execution_id',
           'execution_error_summary',
+          ...(executionResult.createdTicketId ? ['created_ticket_id'] : []),
+          ...(executionResult.workflowExecutionId ? ['workflow_execution_id'] : []),
         ],
       },
     );
-
     await publishServiceRequestSubmittedWorkflowEvent({
       tenant,
       submissionId,
@@ -810,63 +879,41 @@ export async function submitPortalServiceRequest(
       requesterUserId,
       submittedByUserId,
       createdTicketId: executionResult.createdTicketId ?? null,
-      executionStatus: 'succeeded',
+      executionStatus: 'failed',
       visiblePayload,
     });
-
     return {
       submissionId,
-      executionStatus: 'succeeded',
+      executionStatus: 'failed',
       createdTicketId: executionResult.createdTicketId,
       workflowExecutionId: executionResult.workflowExecutionId,
-      redirectUrl: executionResult.redirectUrl,
+    };
+  };
+
+  if (input.deferExecution) {
+    return {
+      submissionId,
+      executionStatus: 'pending',
+      runDeferredExecution: async (executionKnex: Knex) => {
+        try {
+          return await executeSubmission(executionKnex);
+        } catch (error) {
+          // The submission is committed; never leave it pending when execution blew up
+          // (e.g. the outcome could not be persisted). Best effort, then surface the error.
+          await recordSubmissionExecutionOutcome(executionKnex, tenant, {
+            submissionId,
+            actorUserId,
+            executionProvider: definitionDetail.executionProvider,
+            executionStatus: 'failed',
+            errorSummary: error instanceof Error ? error.message : 'Execution failed.',
+          }).catch(() => undefined);
+          throw error;
+        }
+      },
     };
   }
 
-  await recordSubmissionExecutionOutcome(knex, tenant, {
-    submissionId,
-    actorUserId,
-    executionProvider: definitionDetail.executionProvider,
-    executionStatus: 'failed',
-    errorSummary: executionResult.errorSummary ?? 'Execution failed.',
-    createdTicketId: executionResult.createdTicketId ?? null,
-    workflowExecutionId: executionResult.workflowExecutionId ?? null,
-  });
-  await publishServiceRequestSubmissionSearchEvent(
-    'SERVICE_REQUEST_SUBMISSION_UPDATED',
-    tenant,
-    submissionId,
-    {
-      definitionId: definitionDetail.definitionId,
-      clientId,
-      requesterUserId: actorUserId ?? undefined,
-      executionStatus: 'failed',
-      changedFields: [
-        'execution_status',
-        'execution_error_summary',
-        ...(executionResult.createdTicketId ? ['created_ticket_id'] : []),
-        ...(executionResult.workflowExecutionId ? ['workflow_execution_id'] : []),
-      ],
-    },
-  );
-  await publishServiceRequestSubmittedWorkflowEvent({
-    tenant,
-    submissionId,
-    definitionDetail,
-    clientId,
-    contactId,
-    requesterUserId,
-    submittedByUserId,
-    createdTicketId: executionResult.createdTicketId ?? null,
-    executionStatus: 'failed',
-    visiblePayload,
-  });
-  return {
-    submissionId,
-    executionStatus: 'failed',
-    createdTicketId: executionResult.createdTicketId,
-    workflowExecutionId: executionResult.workflowExecutionId,
-  };
+  return executeSubmission(knex);
 }
 
 interface SubmissionLifecycleRow {

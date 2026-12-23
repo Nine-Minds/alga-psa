@@ -21,6 +21,7 @@ import {
   isWorkflowRunLaunchError,
   launchPublishedWorkflowRun,
 } from '@alga-psa/workflows/lib/workflowRunLauncher';
+import { WorkflowRunModelV2 } from '@alga-psa/workflows/persistence';
 import {
   createApplianceLicenseCheckout,
   type ApplianceLicenseTier,
@@ -179,6 +180,23 @@ async function executeWorkflowSubmission(input: {
       // The requester is waiting on this call.
       engineConnectTimeoutMs: INTERACTIVE_ENGINE_CONNECT_TIMEOUT_MS,
     });
+    if (!launch.created) {
+      // The fire key matched a run from an earlier attempt for this submission. It is not proof
+      // of success: a launch that failed left a FAILED run behind.
+      const existingRun = await WorkflowRunModelV2.getById(input.knex, launch.runId, input.tenant);
+      if (existingRun && (existingRun.status === 'FAILED' || existingRun.status === 'CANCELED')) {
+        const reason = (existingRun.error_json as { message?: unknown } | null | undefined)?.message;
+        return {
+          status: 'failed',
+          errorSummary:
+            typeof reason === 'string' && reason.length > 0
+              ? `The workflow run for this request already ended as ${existingRun.status}: ${reason}`
+              : `The workflow run for this request already ended as ${existingRun.status}.`,
+          createdTicketId: input.createdTicketId,
+          workflowExecutionId: launch.runId,
+        };
+      }
+    }
     return {
       status: 'succeeded',
       createdTicketId: input.createdTicketId,
