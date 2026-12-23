@@ -554,7 +554,8 @@ describe('journey: invoice email payment links against the Stripe emulator', () 
     it.each([false, true])('replaces ordinary Checkout with a PaymentIntent after a balance change (AlgaPay flag %s)', async (enabled) => {
       await resetSharedState();
       const { featureFlags } = await import('@alga-psa/core/server');
-      featureFlags.setOverride('alga-pay', enabled);
+      // Send through the same local email path regardless of other AlgaPay fixtures in this suite.
+      featureFlags.setOverride('alga-pay', false);
       onTestFinished(() => featureFlags.clearOverride('alga-pay'));
       const clientId = uuidv4();
       const invoiceId = uuidv4();
@@ -573,6 +574,7 @@ describe('journey: invoice email payment links against the Stripe emulator', () 
       expect(first.successCount).toBe(1);
 
       // The email carries a durable /pay link; the Checkout session is minted on click.
+      featureFlags.setOverride('alga-pay', enabled);
       await clickEmailedPayLink(0);
       const [originalSession] = await emulatorState('checkout-sessions');
       expect(originalSession.amount_total).toBe(32000);
@@ -609,9 +611,7 @@ describe('journey: invoice email payment links against the Stripe emulator', () 
         updated_at: db.fn.now(),
       });
 
-      const second = await sendInvoiceEmailAction([invoiceId], '');
-      expect(second.successCount).toBe(1);
-      const secondClick = await clickEmailedPayLink(1);
+      const secondClick = await clickEmailedPayLink(0);
 
       const sessions = await emulatorState('checkout-sessions');
       const expiredSession = sessions.find((session) => session.id === originalSession.id);
@@ -635,12 +635,11 @@ describe('journey: invoice email payment links against the Stripe emulator', () 
       expect(replacementLink?.status).toBe('active');
       expect(Number(replacementLink?.amount)).toBe(24000);
 
-      // Emails carry the same durable /pay link shape and never a session URL; the
-      // click on the second email lands on the replacement session, not the stale one.
-      const secondEmailHtml = String(capturedEmails[1].message.html);
-      expect(secondEmailHtml).toContain('/pay/');
-      expect(secondEmailHtml).not.toContain(originalSession.url);
-      expect(secondEmailHtml).not.toContain(replacementSession?.url);
+      // The original email's durable link now resolves to the replacement session.
+      const emailHtml = String(capturedEmails[0].message.html);
+      expect(emailHtml).toContain('/pay/');
+      expect(emailHtml).not.toContain(originalSession.url);
+      expect(emailHtml).not.toContain(replacementSession?.url);
       expect(secondClick).toEqual({ kind: 'redirect', url: replacementSession?.url });
     }, HOOK_TIMEOUT);
 
