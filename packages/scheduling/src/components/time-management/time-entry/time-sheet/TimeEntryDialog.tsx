@@ -454,8 +454,8 @@ const TimeEntryDialogContent = memo(function TimeEntryDialogContent(props: TimeE
 
   const hasExistingEntry = Boolean(existingEntries && existingEntries.length > 0);
   const title = hasExistingEntry
-    ? `${isEditable ? 'Edit' : 'View'} Time Entry for ${workItem.name}`
-    : `Add New Time Entry for ${workItem.name}`;
+    ? `${isEditable ? 'Edit' : 'View'} time entry for ${workItem.name}`
+    : `Add new time entry for ${workItem.name}`;
   // LEVERAGE: pattern payment-warning-banner — this duplicates the project-billing warning presentation because scheduling cannot import billing UI; extract through the cross-feature composition layer if another consumer appears.
   const [paymentWarningEmphasis, paymentWarningRest] = splitPaymentWarning(t(
     'workItemPicker.paymentWarning',

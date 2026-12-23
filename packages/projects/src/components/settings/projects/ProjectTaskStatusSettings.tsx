@@ -58,7 +58,7 @@ function isReturnedActionError(value: unknown): value is { actionError: string }
 }
 
 function mappingName(mapping: IProjectStatusMapping): string {
-  return mapping.custom_name || mapping.status_name || mapping.name || 'Unnamed Status';
+  return mapping.custom_name || mapping.status_name || mapping.name || 'Unnamed status';
 }
 
 function omitKey<T>(source: Record<string, T>, key: string): Record<string, T> {

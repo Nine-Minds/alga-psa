@@ -668,18 +668,18 @@ function getTeamLeadName(team: ITeam): string {
   if (team.members && team.members.length > 0) {
     const lead = team.members.find(member => member.role === 'lead' || member.user_id === team.manager_id);
     if (lead) {
-      return `${lead.first_name || ''} ${lead.last_name || ''}`.trim() || 'Unknown Lead';
+      return `${lead.first_name || ''} ${lead.last_name || ''}`.trim() || 'Unknown lead';
     }
   }
 
   if (team.manager_id) {
     const manager = team.members?.find(member => member.user_id === team.manager_id);
     if (manager) {
-      return `${manager.first_name || ''} ${manager.last_name || ''}`.trim() || 'Unknown Lead';
+      return `${manager.first_name || ''} ${manager.last_name || ''}`.trim() || 'Unknown lead';
     }
   }
 
-  return 'Unknown Lead';
+  return 'Unknown lead';
 }
 
 export default UserAndTeamPicker;
