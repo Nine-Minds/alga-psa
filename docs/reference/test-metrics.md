@@ -240,11 +240,13 @@ The cap still has to cover what retention keeps. In November 2026 the tab grew b
 about 4,000 rows a day and reached 263,963 rows with nothing yet past the window,
 above the 200,000 cap of the time. A 90-day window archived in whole ISO weeks by
 a weekly job peaks near 105 days of rows, about 420,000 at that volume, so the cap
-is 500,000. Revisit it if run volume grows, or shorten the window instead.
+is 500,000. In December 2026 that window alone held about 9 million cells, and with
+`coverage_by_dir` it filled the workbook (see [Workbook retention](#workbook-retention)),
+so the window is now 30 days, peaking near 45 days of rows.
 
-`Browser metrics retention` (`.github/workflows/browser-metrics-retention.yml`,
-weekly on Sunday 06:10 UTC, plus manual dispatch) bounds the tab.
-`scripts/browser-metrics-retention.mjs` keeps raw rows for a **90-day** window
+The browser step of `Test metrics retention`
+(`.github/workflows/test-metrics-retention.yml`) bounds the tab.
+`scripts/browser-metrics-retention.mjs` keeps raw rows for a **30-day** window
 measured by `timestamp_utc`, archiving only whole ISO weeks, so a week is
 summarized exactly once and never in halves. For each archived week it appends one
 row per week × edition × `run_kind` to `browser_readiness_weekly`, then deletes
@@ -277,10 +279,10 @@ A manual reconcile of a run older than the window reports the export status
 as a real gap. It is still non-green: an absent export is never silently passed.
 Without a collected run creation timestamp the stricter `missing-export` stands.
 
-Both workflows end with an `if: failure()` step that opens a single titled GitHub
-issue and updates it in place on later failures, so a streak is one notice rather
-than one per run. This workflow had failed 175 times in a row before anyone
-noticed, because a `workflow_run` failure shows up nowhere a reviewer looks.
+Both workflows end with an `if: failure()` step that records the failure on the
+`workflow_health` tab (see [Workflow health and flaky tests](#workflow-health-and-flaky-tests)).
+Reconcile had failed 175 times in a row before anyone noticed, because a
+`workflow_run` failure shows up nowhere a reviewer looks.
 
 Coverage percentages are only comparable while `coverage.include` in
 `server/vitest.config.ts` stays the same; widening or narrowing it changes
@@ -365,33 +367,64 @@ with two caveats:
 - Directory percentages come from the server unit suite alone. A directory
   covered mainly by integration tests will read low here.
 
-### `coverage_by_dir` retention
-
-Until November 2026 every run wrote these rows, PR runs included, and nothing
-deleted them. The tab reached 711,367 rows, 12 million of the workbook's 20
-million allowed cells, and every append to the workbook started failing with
-`This action would increase the number of cells in the workbook above the limit`.
-
-`Coverage metrics retention` (`.github/workflows/coverage-metrics-retention.yml`,
-weekly on Sunday 06:40 UTC, plus manual dispatch) bounds the tab.
-`scripts/coverage-metrics-retention.mjs` deletes rows whose `timestamp_utc` is
-older than **90 days**, bottom-up with `deleteDimension`. It writes no summary:
-the per-run totals stay on the `metrics` tab. Rows with an unreadable timestamp
-and allocated empty rows are never deleted.
-
-Dry run is the default, and manual dispatch defaults to it. Before deleting, the
-job re-reads the timestamps of exactly the rows in its plan and refuses if any
-changed. A failed run is recorded on the `workflow_health` tab.
-
-```bash
-node scripts/coverage-metrics-retention.mjs            # dry run: print the plan
-node scripts/coverage-metrics-retention.mjs --apply    # delete rows past the window
-```
-
 The same two counts roll up onto the `metrics` row as `files_measured` /
 `files_total` (about 4,100 of 5,600 files at the time of writing), so the
 headline percentage cannot be read as covering the whole tree without opening
 the detail tab.
+
+### Workbook retention
+
+Google refuses any write that would take a spreadsheet past 20 million cells,
+counted over every tab's allocated grid, filled or not. Nothing deleted rows
+until November 2026: `coverage_by_dir` alone reached 711,367 rows (12 million
+cells) and every append failed. A 90-day window on `coverage_by_dir` and
+`browser_readiness` then filled the workbook again by December (about 9 million
+cells each), and the other tabs still kept everything since June.
+
+`Test metrics retention` (`.github/workflows/test-metrics-retention.yml`, weekly
+on Sunday 06:10 UTC, plus manual dispatch) now bounds every tab the CI writes, in
+three steps:
+
+1. `scripts/test-metrics-retention.mjs` deletes rows past each tab's window. It
+   runs first because a full workbook also refuses the weekly summaries the next
+   step appends.
+2. `scripts/browser-metrics-retention.mjs` archives `browser_readiness` into
+   weekly summaries, then deletes the archived rows (see above).
+3. `scripts/test-metrics-retention.mjs --headroom` fails the run if the workbook
+   still holds more than 80% of the limit, a week or more before appends would
+   start failing.
+
+| Tab | Window | Why |
+|---|---|---|
+| `metrics` | 90 days | per-run totals; the trend source for every other tab |
+| `coverage_by_dir` | 30 days | one row per directory per main push; totals stay on `metrics` |
+| `gate_runs` | 90 days | one row per regression run |
+| `i18n_locale_quality` | 30 days | one row per locale per run |
+| `workflow_health` | 90 days | failures only |
+| `flaky_tests` | 90 days | one weekly report |
+| `browser_readiness_weekly` | 365 days | weekly summaries, aged from the end of their ISO week |
+| `browser_readiness` | 30 days | archived to `browser_readiness_weekly` first |
+
+Rows are aged by column A (`timestamp_utc`, `reported_at_utc` or `week`) and
+deleted bottom-up with `deleteDimension`. Before deleting, the job re-reads the
+rows in its plan and refuses if any changed. Rows with an unreadable timestamp
+and allocated empty rows are never deleted. A tab not in the table is listed in
+the log as unmanaged; delete it or give it a window. The log also lists every
+tab's grid size, largest first.
+
+A Sheets read quota is about 60 requests a minute per user, and the browser step
+reads its tab in 5,000-row chunks, so a `429` waits (honouring `Retry-After`, else
+5 s doubling to 60 s) and retries. A `429` write is retried too, because Google
+refused it; any other failed write is not.
+
+Dry run is the default, and manual dispatch defaults to it. A failed run is
+recorded on the `workflow_health` tab.
+
+```bash
+node scripts/test-metrics-retention.mjs              # dry run: print every tab's plan
+node scripts/test-metrics-retention.mjs --apply      # delete rows past each window
+node scripts/test-metrics-retention.mjs --headroom   # fail above 80% of the cell limit
+```
 
 ## Workflow health and flaky tests
 
@@ -399,7 +432,7 @@ Two tabs track CI maintenance in the same workbook, so nothing about CI health
 lives in GitHub issues.
 
 `workflow_health` gets one row per **failed** run of `Reconcile browser metrics
-exports` and `Browser metrics retention`
+exports` and `Test metrics retention`
 (`scripts/record-workflow-health.mjs`, run from each workflow's `if: failure()`
 step): `timestamp_utc`, `workflow`, `conclusion`, `run_url`, `run_attempt`,
 `event_name`, `revision`, then whatever the failing job's diagnostics carried:
