@@ -197,8 +197,7 @@
       "commentPlaceholder": "Teilen Sie Ihrem Anbieter mit, warum Sie ablehnen (optional)",
       "confirmAccept": "Ausrüstung annehmen",
       "confirmDecline": "Ausrüstung ablehnen",
-      "cancel": "Abbrechen",
-      "saving": "Wird gespeichert…"
+      "cancel": "Abbrechen"
     },
     "toast": {
       "accepted": "Danke, Sie haben diese Ausrüstung angenommen.",
@@ -837,8 +836,6 @@
       "internalPreferences": "Intern"
     },
     "actions": {
-      "save": "Änderungen speichern",
-      "cancel": "Abbrechen",
       "edit": "Profil bearbeiten",
       "uploadPhoto": "Foto hochladen",
       "removePhoto": "Foto entfernen"
@@ -1015,7 +1012,6 @@
       }
     },
     "messages": {
-      "saveChanges": "Änderungen speichern",
       "failedToLoad": "Kontoinformationen konnten nicht geladen werden",
       "updateSuccess": "Unternehmenseinstellungen erfolgreich aktualisiert",
       "userAdded": "Benutzer erfolgreich hinzugefügt",
@@ -1454,7 +1450,6 @@
       "truncated": "Es werden {{count}} Geräte angezeigt, fehlende und unerwartete zuerst; die Zahlen oben umfassen die gesamte Inventur.",
       "noLocation": "Alle Standorte",
       "auditedOn": "Geprüft am {{date}}",
-      "backToList": "Zurück zu den Standortinventuren",
       "unavailable": "Diese Standortinventur ist nicht mehr verfügbar.",
       "sectionEmpty": "Diese Liste ist leer.",
       "redactedDevice": "Ein Gerät, das nicht zu Ihrem Bestand gehört",

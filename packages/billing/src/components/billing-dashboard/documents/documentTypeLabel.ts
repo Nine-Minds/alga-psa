@@ -1,4 +1,5 @@
 import type { TFunction } from 'i18next';
+import type { BackToKey } from '@alga-psa/ui/components/BackNav';
 import { isDocumentType } from '@alga-psa/billing/lib/document-templates/registry';
 
 /**
@@ -36,5 +37,25 @@ export function documentTypeLabel(documentType: string, t: TFunction): string {
       // A type in the registry but not here: fall back to its English label
       // rather than a raw key, so a newly added type degrades gracefully.
       return t('documentTemplates.defaultTypeLabel', { defaultValue: 'Document' });
+  }
+}
+
+/** The back destination naming a type's layout list: one full string per type, never "{{type}} layouts". */
+export function documentLayoutsBackTo(documentType: string): BackToKey {
+  switch (documentType) {
+    case 'sales-order':
+      return 'salesOrderLayouts';
+    case 'packing-slip':
+      return 'packingSlipLayouts';
+    case 'pick-list':
+      return 'pickListLayouts';
+    case 'work-tag':
+      return 'workTagLayouts';
+    case 'rma-return-slip':
+      return 'rmaReturnSlipLayouts';
+    case 'staging-manifest':
+      return 'packingManifestLayouts';
+    default:
+      return 'documentLayouts';
   }
 }

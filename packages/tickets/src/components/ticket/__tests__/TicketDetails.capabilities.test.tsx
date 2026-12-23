@@ -224,7 +224,9 @@ vi.mock('@alga-psa/ui/components/Input', () => ({
 
 vi.mock('@alga-psa/ui/components/BackNav', () => ({
   __esModule: true,
-  default: () => <div data-testid="back-nav" />,
+  default: ({ href, backTo }: { href?: string; backTo: string }) => (
+    <div data-testid="back-nav" data-href={href} data-back-to={backTo} />
+  ),
 }));
 
 vi.mock('@alga-psa/ui/ui-reflection/ReflectionContainer', () => ({
@@ -407,6 +409,22 @@ describe('T002 TicketDetails Entry layout capability gates (mounted)', () => {
       expect(present(), `${probeKey} with ${key} off`).toBe(probeKey !== key);
     }
     cleanup();
+  });
+});
+
+describe('TicketDetails back control', () => {
+  it.each([
+    ['native', {}, '/msp/tickets', 'tickets'],
+    ['shared', { backHref: '/msp/tickets/customer', backTo: 'customerTickets' }, '/msp/tickets/customer', 'customerTickets'],
+  ] as const)('%s: names the list it opens', (_source, behavior, href, backTo) => {
+    render(
+      <TicketDataSourceProvider dataSource={composeTicketDataSource(nativeTicketDataSource, { screen: behavior })}>
+        <TicketDetails bootstrap={entryLayoutBootstrap as any} initialTicket={ticket as any} />
+      </TicketDataSourceProvider>,
+    );
+    const back = screen.getByTestId('back-nav');
+    expect(back).toHaveAttribute('data-href', href);
+    expect(back).toHaveAttribute('data-back-to', backTo);
   });
 });
 

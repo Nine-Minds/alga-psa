@@ -11,9 +11,9 @@ import { EscalationManagerSettings } from '@alga-psa/sla/components/EscalationMa
 import { SlaDashboardView } from '@alga-psa/sla/components/dashboard/SlaDashboardView';
 import { ISlaPolicy } from '@alga-psa/sla/types';
 import { getAllBoards } from '@alga-psa/reference-data/actions/boardActions';
-import { Button } from '@alga-psa/ui/components/Button';
-import { ArrowLeft } from 'lucide-react';
+import BackNav from '@alga-psa/ui/components/BackNav';
 import LoadingIndicator from '@alga-psa/ui/components/LoadingIndicator';
+import { PageHeader } from '@alga-psa/ui/components/PageHeader';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
 const DEFAULT_TAB = 'dashboard';
@@ -119,16 +119,7 @@ export default function SlaSettingsPage() {
       return (
         <div className="space-y-4">
           <div className="flex items-center gap-2">
-            <Button
-              id="back-to-policies-list"
-              variant="ghost"
-              size="sm"
-              onClick={handleFormCancel}
-              className="gap-1"
-            >
-              <ArrowLeft className="h-4 w-4" />
-              Back to Policies
-            </Button>
+            <BackNav id="back-to-policies-list" onBack={handleFormCancel} backTo="slaPolicies" />
             <h2 className="text-lg font-medium">
               {editingPolicy ? 'Edit SLA Policy' : 'Create SLA Policy'}
             </h2>
@@ -227,12 +218,11 @@ export default function SlaSettingsPage() {
 
   return (
     <div className="container mx-auto p-6">
-      <div className="mb-6">
-        <h1 className="text-2xl font-semibold">{t('pages.titles.slaSettings')}</h1>
-        <p className="text-gray-600 text-sm mt-1">
-          Configure service level agreement policies, business hours, and pause rules
-        </p>
-      </div>
+      <PageHeader
+        className="mb-6"
+        title={t('pages.titles.slaSettings')}
+        subtitle="Configure service level agreement policies, business hours, and pause rules"
+      />
       <CustomTabs
         tabs={tabs}
         value={currentTab}

@@ -172,6 +172,10 @@ export interface QuoteDocumentViewProps {
     previewUnavailable?: boolean;
     onToggle?: (quoteItemRef: string, checked: boolean) => void;
   };
+  /** The back control of the page, first in the title row. */
+  back?: React.ReactNode;
+  /** Page actions, in the title row before the status. */
+  actions?: React.ReactNode;
   /** Same-origin href of the quote PDF; renders a download link in the header. */
   pdfHref?: string;
   /** Rendered at the top of the card body (e.g. an error banner). */
@@ -191,6 +195,8 @@ export const QuoteDocumentView: React.FC<QuoteDocumentViewProps> = ({
   totals,
   preview = null,
   selection,
+  back,
+  actions,
   pdfHref,
   topSlot,
   footerSlot,
@@ -381,16 +387,20 @@ export const QuoteDocumentView: React.FC<QuoteDocumentViewProps> = ({
     <Card className="overflow-hidden">
       <div className="border-b px-6 py-4">
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <h1 className="text-xl font-semibold">
-              {quote.quote_number ||
-                (quote.quote_id
-                  ? t('quotes.detail.fallbackTitle', { defaultValue: 'Quote {{id}}', id: quote.quote_id.slice(0, 8) })
-                  : t('quotes.detail.unnumberedTitle', { defaultValue: 'Quote' }))}
-            </h1>
-            <p className="text-sm text-muted-foreground">{quote.title}</p>
+          <div className="flex min-w-0 items-start gap-3">
+            {back}
+            <div className="min-w-0">
+              <h1 className="text-xl font-semibold">
+                {quote.quote_number ||
+                  (quote.quote_id
+                    ? t('quotes.detail.fallbackTitle', { defaultValue: 'Quote {{id}}', id: quote.quote_id.slice(0, 8) })
+                    : t('quotes.detail.unnumberedTitle', { defaultValue: 'Quote' }))}
+              </h1>
+              <p className="text-sm text-muted-foreground">{quote.title}</p>
+            </div>
           </div>
           <div className="flex items-center gap-3">
+            {actions}
             {pdfHref && (
               <a
                 id="quote-document-download-pdf"

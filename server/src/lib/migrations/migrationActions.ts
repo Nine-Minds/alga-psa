@@ -13,6 +13,7 @@ import { MARKETPLACE_SUBSCRIPTIONS_FEATURE_FLAG } from '@alga-psa/billing/lib/ca
 import { catalogImportPolicy, configurationForPriceBookJob } from './priceBookJobIdentity';
 import { isOrphanedQueuedJob, ORPHANED_QUEUED_DISPATCH_STALE_MS } from './queuedDispatchGuard';
 import { databaseTimestampToken, dispatchMigrationApply } from '@alga-psa/jobs/lib/migrations/applyDispatch';
+import { isHeldForTenantImport, isTenantImportActiveError } from '@alga-psa/jobs/lib/migrations/tenantHold';
 import { getPriceBook } from '@alga-psa/billing/lib/catalog/priceBooks';
 import { getJobRunner } from '@/lib/jobs/JobRunnerFactory';
 import { initializeJobRunner } from '@/lib/jobs/initializeJobRunner';
@@ -46,6 +47,7 @@ import {
   EXCLUSION_REPORT_PREFIX,
   isMigrationSourceOrigin,
   isMigrationSourceType,
+  isTenantImportJob,
   migrationTargetPolicies,
   type MigrationConflictResolution,
   type MigrationEntityProgress,
@@ -64,7 +66,9 @@ import {
   type MigrationSourceType,
   type PreflightResult,
   type SetMigrationImporterWinsResult,
+  type TenantImportStage,
 } from './types';
+import { tenantImportStages } from './tenantImportStage';
 
 async function requirePermission(action: 'read' | 'manage'): Promise<{ tenant: string; userId: string }> {
   const currentUser = await getCurrentUser();
@@ -88,7 +92,13 @@ async function requirePermission(action: 'read' | 'manage'): Promise<{ tenant: s
 async function refuseRecordsImport(tenant: string, migrationJobId: string): Promise<void> {
   const { knex } = await createTenantKnex(tenant);
   const job = await tenantDb(knex, tenant).table('migration_jobs').where({ migration_job_id: migrationJobId }).first();
-  if (job?.records_import) throw new Error('Migration job not found');
+  // Nothing about a whole-tenant import is settled record by record.
+  if (job?.records_import || (job && isTenantImportJob(job))) throw new Error('Migration job not found');
+}
+
+/** A whole-tenant import has its own review, start, resume and confirmation; the steps of a partial import would bypass them. */
+function refuseTenantImport(job: Record<string, unknown>): void {
+  if (isTenantImportJob(job)) throw new Error('A full tenant import is started and resumed from its own review.');
 }
 
 /** Protect price book jobs on every entry point and check domain creation rights before dispatch. */
@@ -97,6 +107,8 @@ async function requirePriceBookJobAccess(tenant: string, migrationJobId: string,
   const job = await tenantDb(dbConn.knex, tenant).table('migration_jobs').where({ migration_job_id: migrationJobId }).first();
   if (!job) return;
   if (job.records_import) throw new Error('Migration job not found');
+  // The package is a whole tenant's book of business: client-portal users never see one.
+  if (isTenantImportJob(job) && (await getCurrentUser())?.user_type !== 'internal') throw new Error('Migration job not found');
   const workspace = migrationTargetPolicies(job);
   if (workspace && !applying) return;
   const db = tenantDb(dbConn.knex, tenant);
@@ -159,11 +171,17 @@ export async function listMigrationJobs(): Promise<MigrationJobSummary[]> {
 
   // Price book import jobs live in Billing settings → Price books, and records imports in the screen they were
   // started from; neither is listed in this workspace.
-  let jobs = await db.table('migration_jobs').whereNull('price_book_id').whereNull('records_import').orderBy('created_at', 'desc').limit(100);
+  const hasRecordsImports = await knex.schema.hasColumn('migration_jobs', 'records_import');
+  const newest = () => {
+    const ordinary = db.table('migration_jobs').whereNull('price_book_id');
+    if (hasRecordsImports) ordinary.whereNull('records_import');
+    return ordinary.orderBy('created_at', 'desc').limit(100);
+  };
+  let jobs = await newest();
   for (const job of jobs.filter(row => ['queued', 'applying'].includes(row.state) && row.job_id)) {
     await reconcileMigrationRunnerFailure(knex, tenant, job.migration_job_id);
   }
-  jobs = await db.table('migration_jobs').whereNull('price_book_id').whereNull('records_import').orderBy('created_at', 'desc').limit(100);
+  jobs = await newest();
   const entities = await db
     .table('migration_job_entities')
     .whereIn(
@@ -171,7 +189,8 @@ export async function listMigrationJobs(): Promise<MigrationJobSummary[]> {
       jobs.map((job) => job.migration_job_id)
     );
 
-  return jobs.map((job) => toSummary(job, entities));
+  const stages = await tenantImportStages(knex, tenant, jobs);
+  return jobs.map((job) => toSummary(job, entities, stages.get(job.migration_job_id)));
 }
 
 /**
@@ -271,7 +290,7 @@ export async function getMigrationJobDetails(migrationJobId: string): Promise<Mi
   const preview = selectionPreview(pullOptions?.excludeRecordTypes ?? [], pullProgress, await visibleConversionNotes(user, notes));
 
   return {
-    ...toSummary(job, entities),
+    ...toSummary(job, entities, (await tenantImportStages(knex, tenant, [job])).get(migrationJobId)),
     sourceType: isMigrationSourceType(job.source_type) ? job.source_type : undefined,
     recordTypes: puller?.recordTypes,
     ...preview,
@@ -546,6 +565,7 @@ export async function saveMigrationConfiguration(
   if (!job) {
     throw new Error('Migration job not found');
   }
+  refuseTenantImport(job);
   if (!['needs_configuration', 'blocked', 'ready'].includes(String(job.state))) {
     throw new Error(`Configuration cannot change while the job is ${job.state}.`);
   }
@@ -593,6 +613,7 @@ export async function preflightMigrationJob(migrationJobId: string): Promise<Pre
   if (!job) {
     throw new Error('Migration job not found');
   }
+  refuseTenantImport(job);
   const retryablePriceBookState = Boolean(job.price_book_id) &&
     ['failed', 'cancelled', 'completed_with_errors'].includes(String(job.state));
   if (retryablePriceBookState) {
@@ -663,7 +684,10 @@ export async function preflightMigrationJob(migrationJobId: string): Promise<Pre
   }
 }
 
-export async function executeMigrationJob(migrationJobId: string, reviewedFingerprint?: string): Promise<{ jobId: string }> {
+/** Returned rather than thrown: a production build hides the message of a thrown error. */
+const TENANT_IMPORT_ACTIVE = { error: 'TENANT_IMPORT_ACTIVE' } as const;
+
+export async function executeMigrationJob(migrationJobId: string, reviewedFingerprint?: string): Promise<{ jobId: string } | typeof TENANT_IMPORT_ACTIVE> {
   const { tenant, userId } = await requirePermission('manage');
   await requirePriceBookJobAccess(tenant, migrationJobId, true);
   const { knex } = await createTenantKnex(tenant);
@@ -677,6 +701,9 @@ export async function executeMigrationJob(migrationJobId: string, reviewedFinger
   if (!job) {
     throw new Error('Migration job not found');
   }
+  refuseTenantImport(job);
+  // Checked again when the job is queued; here so a refused retry keeps its saved state.
+  if (await isHeldForTenantImport(knex, tenant)) return TENANT_IMPORT_ACTIVE;
   const unpublishedBook = job.price_book_id ? await getPriceBook(knex, tenant, String(job.price_book_id)) : null;
   if (job.price_book_id && (
     !reviewedFingerprint || reviewedFingerprint !== job.reviewed_preview_fingerprint ||
@@ -738,15 +765,20 @@ export async function executeMigrationJob(migrationJobId: string, reviewedFinger
     throw new Error('All reconciliation conflicts must be resolved before running the migration.');
   }
 
-  return dispatchMigrationApply(knex, tenant, {
-    migrationJobId,
-    userId,
-    ...(job.price_book_id ? { reviewedFingerprint } : {}),
-    getRunner: async () => {
-      await initializeJobRunner();
-      return getJobRunner();
-    },
-  });
+  try {
+    return await dispatchMigrationApply(knex, tenant, {
+      migrationJobId,
+      userId,
+      ...(job.price_book_id ? { reviewedFingerprint } : {}),
+      getRunner: async () => {
+        await initializeJobRunner();
+        return getJobRunner();
+      },
+    });
+  } catch (error) {
+    if (isTenantImportActiveError(error)) return TENANT_IMPORT_ACTIVE;
+    throw error;
+  }
 }
 
 export async function cancelMigrationJob(migrationJobId: string): Promise<void> {
@@ -1049,7 +1081,8 @@ export async function saveMigrationMappingProfile(profile: {
 
 function toSummary(
   job: Record<string, unknown>,
-  entities: Array<Record<string, unknown>>
+  entities: Array<Record<string, unknown>>,
+  tenantImport?: TenantImportStage
 ): MigrationJobSummary {
   const entityCounts: Partial<Record<AmpEntityType, MigrationEntityProgress>> = {};
   for (const entity of entities) {
@@ -1079,6 +1112,7 @@ function toSummary(
     ownerUserId: String(job.owner_user_id),
     entityCounts,
     sourceOrigin: isMigrationSourceOrigin(job.source_origin) ? job.source_origin : 'upload',
+    ...(tenantImport ? { tenantImport } : {}),
   };
 }
 

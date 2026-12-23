@@ -800,7 +800,7 @@ export function QuickAddProduct({ isOpen, onClose, onProductAdded, product }: Qu
           </Button>
           <Button id="quick-add-product-submit-button" onClick={handleSubmit}>
             {isEditMode
-              ? t('quickAddProduct.actions.save', { defaultValue: 'Save' })
+              ? t('common:actions.saveChanges')
               : t('quickAddProduct.actions.create', { defaultValue: 'Create' })}
           </Button>
         </div>

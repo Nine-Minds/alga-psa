@@ -230,7 +230,7 @@ const ClientCreditExpirationSettings: React.FC<ClientCreditExpirationSettingsPro
                       id="save-expiration-days"
                       disabled={useDefault}
                     >
-                      {t('clientCreditExpirationSettings.save', { defaultValue: 'Save' })}
+                      {t('common:actions.save')}
                     </Button>
                   </div>
                   <p className="text-sm text-muted-foreground">
@@ -254,7 +254,7 @@ const ClientCreditExpirationSettings: React.FC<ClientCreditExpirationSettingsPro
                       id="save-notification-days"
                       disabled={useDefault}
                     >
-                      {t('clientCreditExpirationSettings.save', { defaultValue: 'Save' })}
+                      {t('common:actions.save')}
                     </Button>
                   </div>
                   <p className="text-sm text-muted-foreground">

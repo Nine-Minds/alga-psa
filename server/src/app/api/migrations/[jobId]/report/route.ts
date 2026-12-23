@@ -1,4 +1,5 @@
 import { MigrationReportService, exclusionCsvRows } from '@/lib/migrations/MigrationReportService';
+import { isTenantImportJob } from '@/lib/migrations/types';
 import { NextResponse } from 'next/server';
 import { createTenantKnex, tenantDb } from '@alga-psa/db';
 import { getCurrentUser } from '@alga-psa/user-composition/actions';
@@ -10,7 +11,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ jobI
   const { jobId } = await params; const { knex } = await createTenantKnex(user.tenant); const db = tenantDb(knex, user.tenant);
   const job = await db.table('migration_jobs').where({ migration_job_id: jobId }).first();
   // A records import is shown only to the person who started it, in the screen it came from.
-  if (!job || job.records_import) return NextResponse.json({ error: 'MIGRATION_NOT_FOUND' }, { status: 404 });
+  // A whole tenant's package is no business of a client-portal user.
+  if (!job || job.records_import || (isTenantImportJob(job) && user.user_type !== 'internal')) return NextResponse.json({ error: 'MIGRATION_NOT_FOUND' }, { status: 404 });
   const rows = await db.table('migration_staged_records').where({ migration_job_id: jobId }).select('entity_type', 'package_record_id', 'source_record_id', 'validation_state', 'validation_errors');
   const format = new URL(request.url).searchParams.get('format') ?? 'json';
   if (format === 'csv') {

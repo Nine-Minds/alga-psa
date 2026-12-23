@@ -155,7 +155,7 @@ export function TemplatePricingSection({ templateId, reloadToken }: TemplatePric
                                 disabled={busy}
                                 onClick={() => void save(currency)}
                               >
-                                {t('common.actions.save', { defaultValue: 'Save' })}
+                                {t('common:actions.save')}
                               </Button>
                               <Button
                                 id={`template-pricing-remove-${currency}`}

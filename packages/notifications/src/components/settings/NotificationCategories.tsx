@@ -3,6 +3,7 @@
 
 import { useState, useEffect, useCallback } from "react";
 import { Button } from "@alga-psa/ui/components/Button";
+import { FormActions } from "@alga-psa/ui/components/FormActions";
 import { Switch } from "@alga-psa/ui/components/Switch";
 import { DataTable } from "@alga-psa/ui/components/DataTable";
 import { ColumnDefinition } from "@alga-psa/types";
@@ -573,7 +574,13 @@ function NotificationCategoriesContent({
           </ul>
         </div>
         {hasUnsavedChanges && (
-          <div className="flex gap-2">
+          <FormActions
+            id="notification-changes"
+            saveId="save-notification-changes"
+            mode="edit"
+            isSaving={isSaving}
+            onSave={handleSave}
+          >
             <Button
               id="discard-notification-changes"
               variant="outline"
@@ -582,21 +589,14 @@ function NotificationCategoriesContent({
             >
               {t('notifications.categoriesUi.actions.discardChanges', 'Discard Changes')}
             </Button>
-            <Button
-              id="save-notification-changes"
-              onClick={handleSave}
-              disabled={isSaving}
-            >
-              {isSaving ? t('notifications.categoriesUi.actions.saving', 'Saving...') : t('notifications.categoriesUi.actions.saveChanges', 'Save Changes')}
-            </Button>
-          </div>
+          </FormActions>
         )}
       </div>
 
       {hasUnsavedChanges && (
         <Alert variant="info">
           <AlertDescription>
-            {t('notifications.categoriesUi.unsavedChangesAlert', 'You have unsaved changes. Click "Save Changes" to apply them.')}
+            {t('notifications.categoriesUi.unsavedChangesAlert', 'You have unsaved changes. Click "Save changes" to apply them.')}
           </AlertDescription>
         </Alert>
       )}

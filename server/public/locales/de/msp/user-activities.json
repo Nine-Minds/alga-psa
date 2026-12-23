@@ -109,14 +109,10 @@
     "saveDocumentError": "Dokument konnte nicht gespeichert werden",
     "timeEntryUpdatedSuccess": "Zeiteintrag erfolgreich aktualisiert",
     "timeEntryUpdatedError": "Zeiteintrag konnte nicht aktualisiert werden",
-    "backToNotification": "Zurück zur Benachrichtigung",
     "documentTitleEdit": "Dokument bearbeiten",
     "documentTitleViewer": "Dokumentanzeige",
     "actions": {
-      "edit": "Bearbeiten",
-      "cancel": "Abbrechen",
-      "save": "Speichern",
-      "saving": "Wird gespeichert..."
+      "edit": "Bearbeiten"
     },
     "menu": {
       "openMenu": "Menü öffnen",

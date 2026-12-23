@@ -14,6 +14,8 @@ export interface TimelineNodeLike {
   lane: Lane;
   occurredAt: string;
   sortId: string;
+  /** Comment node holding only the ticket-opening email: shown under Everything, not a reply. */
+  openerOnly?: boolean;
 }
 
 /** Activity events whose whole content is "a reply was posted" — the reply itself says so. */
@@ -63,14 +65,17 @@ export function sortTimelineNodes<T extends TimelineNodeLike>(nodes: T[], order:
 /** Count nodes per lane (used for the filter-pill badges). */
 export function laneCounts(nodes: TimelineNodeLike[]): Record<Lane, number> {
   const counts: Record<Lane, number> = { reply: 0, time: 0, system: 0, alert: 0 };
-  for (const node of nodes) counts[node.lane] += 1;
+  for (const node of nodes) {
+    if (node.openerOnly && node.lane === 'reply') continue;
+    counts[node.lane] += 1;
+  }
   return counts;
 }
 
 /** Reduce nodes to a single lane; 'everything' passes them all through. */
 export function filterByLane<T extends TimelineNodeLike>(nodes: T[], filter: LaneFilter): T[] {
   if (filter === 'everything') return nodes;
-  return nodes.filter((node) => node.lane === filter);
+  return nodes.filter((node) => node.lane === filter && !(node.openerOnly && node.lane === 'reply'));
 }
 
 /**

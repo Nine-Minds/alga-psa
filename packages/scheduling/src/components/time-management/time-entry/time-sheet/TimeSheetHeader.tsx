@@ -4,10 +4,11 @@ import React from 'react';
 import { TimeSheetStatus } from '@alga-psa/types';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { Badge } from '@alga-psa/ui/components/Badge';
+import BackNav from '@alga-psa/ui/components/BackNav';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Switch } from '@alga-psa/ui/components/Switch';
 import { Label } from '@alga-psa/ui/components/Label';
-import { ArrowLeft, Calendar, ChevronLeft, ChevronRight, Lightbulb, LayoutGrid, List } from 'lucide-react';
+import { Calendar, ChevronLeft, ChevronRight, Lightbulb, LayoutGrid, List } from 'lucide-react';
 import { TimeSheetDateNavigatorState } from './types';
 import { useTimeEntryMode } from '../../../../context/TimeEntryModeContext';
 import ViewSwitcher, { ViewSwitcherOption } from '@alga-psa/ui/components/ViewSwitcher';
@@ -75,14 +76,7 @@ export function TimeSheetHeader({
         <>
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2 mb-6">
                 <div className="flex items-center gap-4 min-w-0 shrink-0">
-                    <Button
-                        id="back-button"
-                        onClick={onBack}
-                        variant="soft"
-                        className="shrink-0"
-                    >
-                        <ArrowLeft className="h-4 w-4 mr-1" /> {t('common.actions.back', { defaultValue: 'Back' })}
-                    </Button>
+                    <BackNav id="back-button" onBack={onBack} backTo="timeEntry" className="shrink-0" />
                     <div className="min-w-0">
                         <h2 className="text-2xl font-bold truncate">
                             {showDelegationInfo && subjectName

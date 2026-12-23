@@ -68,7 +68,7 @@ vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
     formatRelativeTime: (date: Date | string) => String(date),
   }),
   useTranslation: () => ({
-    t: (_key: string, defaultValue: string) => defaultValue,
+    t: (key: string, defaultValue?: string) => defaultValue ?? key,
   }),
 }));
 
@@ -230,7 +230,7 @@ describe('CommentItem metadata debug control', () => {
       />
     );
 
-    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await user.click(screen.getByRole('button', { name: 'common:actions.save' }));
 
     expect(onSave).toHaveBeenCalledWith(expect.objectContaining({
       note: expect.any(String),

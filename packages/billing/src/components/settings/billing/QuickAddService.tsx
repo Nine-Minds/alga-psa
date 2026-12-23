@@ -1,5 +1,5 @@
 'use client'
-import React, { useState, useEffect, useMemo } from 'react'
+import React, { useState, useEffect, useMemo, useRef } from 'react'
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog'
 import { Button } from '@alga-psa/ui/components/Button'
 import { Input } from '@alga-psa/ui/components/Input'
@@ -50,8 +50,6 @@ interface ServiceFormData {
   service_name: string;
   custom_service_type_id: string; // Required for form state
   billing_method: 'fixed' | 'hourly' | 'usage' | '';
-  default_rate: number;
-  currency_code: string; // Currency of the default_rate (ISO 4217 code)
   unit_of_measure: string;
   unit_code: string;
   tax_rate_id?: string | null;
@@ -76,25 +74,36 @@ export function QuickAddService({ onServiceAdded, allServiceTypes, onServiceType
   // Support both controlled (isOpen/onClose) and uncontrolled (internal state) modes
   const isControlled = isOpen !== undefined;
   const [internalOpen, setInternalOpen] = useState(false)
-  const [defaultCurrency, setDefaultCurrency] = useState('USD');
-
-  useEffect(() => {
-    getDefaultBillingSettings()
-      .then((settings) => {
-        const currency = settings.defaultCurrencyCode || 'USD';
-        setDefaultCurrency(currency);
-        setPrices([{ currency_code: currency, rate: 0 }]);
-        setServiceData((prev) => ({ ...prev, currency_code: currency }));
-      })
-      .catch(() => {});
-  }, [t]);
+  // A save may finish after the default resolves. Reset from the latest cached value.
+  const defaultCurrency = useRef('');
 
   // In controlled mode, use external state; in uncontrolled mode, use internal state
   const dialogOpen = isControlled ? isOpen : internalOpen;
+  const [hasLoadedDialogLookups, setHasLoadedDialogLookups] = useState(false);
+
+  useEffect(() => {
+    if (!dialogOpen || defaultCurrency.current) return;
+    let cancelled = false;
+    getDefaultBillingSettings()
+      .then((settings) => {
+        if (cancelled || isActionMessageError(settings) || isActionPermissionError(settings)) return;
+        const currency = settings.defaultCurrencyCode;
+        if (!currency) return;
+
+        defaultCurrency.current = currency;
+        setPrices((prev) => prev.map((price) =>
+          price.currency_code ? price : { ...price, currency_code: currency }
+        ));
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [dialogOpen]);
 
   // Handler for closing the dialog - resets form state and calls appropriate close handler
   const handleDialogClose = () => {
-    setPrices([{ currency_code: defaultCurrency, rate: 0 }]);
+    setPrices([{ currency_code: defaultCurrency.current, rate: 0 }]);
     setPriceInputs(['']);
     setHasAttemptedSubmit(false);
     setValidationErrors([]);
@@ -118,7 +127,7 @@ export function QuickAddService({ onServiceAdded, allServiceTypes, onServiceType
   const tenant = useTenant()
   // State for multi-currency pricing (rate stored in cents)
   const [prices, setPrices] = useState<Array<{ currency_code: string; rate: number }>>([
-    { currency_code: defaultCurrency, rate: 0 }
+    { currency_code: '', rate: 0 }
   ])
   // State for price input display values (allows temporary invalid states during editing)
   const [priceInputs, setPriceInputs] = useState<string[]>([''])
@@ -151,8 +160,6 @@ export function QuickAddService({ onServiceAdded, allServiceTypes, onServiceType
     service_name: '',
     custom_service_type_id: '',
     billing_method: '',
-    default_rate: 0,
-    currency_code: defaultCurrency,
     unit_of_measure: '',
     unit_code: '',
     // is_taxable and region_code removed
@@ -171,6 +178,9 @@ export function QuickAddService({ onServiceAdded, allServiceTypes, onServiceType
 
   // This useEffect might be removable if categories are fully replaced by service types
   useEffect(() => {
+    if (!dialogOpen || hasLoadedDialogLookups) return;
+    setHasLoadedDialogLookups(true);
+
     const fetchCategories = async () => {
       try {
         const fetchedCategories = await getServiceCategories()
@@ -219,11 +229,12 @@ export function QuickAddService({ onServiceAdded, allServiceTypes, onServiceType
 
      fetchCategories(); // Keep fetching categories for now
      fetchTaxRates(); // Call fetchTaxRates
-   }, [t]);
+   }, [dialogOpen, hasLoadedDialogLookups, t]);
 
   // Fetch the tenant default separately so a late settings response can label
   // the inherit option without overwriting a user's explicit tax choice.
   useEffect(() => {
+    if (!dialogOpen) return;
     let cancelled = false;
     getTenantTaxSettings()
       .then((settings) => {
@@ -240,7 +251,7 @@ export function QuickAddService({ onServiceAdded, allServiceTypes, onServiceType
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [dialogOpen]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -248,19 +259,6 @@ export function QuickAddService({ onServiceAdded, allServiceTypes, onServiceType
     const errors: string[] = []
     
     try {
-      const normalizedPrices = prices
-        .map((price, index) => {
-          const rawInput = (priceInputs[index] ?? '').trim()
-          if (rawInput === '') {
-            return null
-          }
-
-          // Minor units are the currency's own, so a rate typed as 50 on a JPY price is
-          // ¥50 — a fixed ×100 stored 5000 and the invoice billed ¥5,000.
-          return { ...price, rate: rateTextToMinorUnits(rawInput, price.currency_code) }
-        })
-        .filter((p): p is { currency_code: string; rate: number } => p !== null)
-
       // Validate required fields
       if (!serviceData.service_name.trim()) {
         errors.push(t('quickAddService.validation.serviceNameRequired', {
@@ -271,6 +269,11 @@ export function QuickAddService({ onServiceAdded, allServiceTypes, onServiceType
         errors.push(t('quickAddService.validation.serviceTypeRequired', {
           defaultValue: 'Service type is required'
         })) // Updated label
+      }
+      if (!prices[0].currency_code) {
+        errors.push(t('quickAddService.validation.currencyRequired', {
+          defaultValue: 'Select a currency or wait for the default currency to load.'
+        }))
       }
       // Allow $0.00 services, but require the user to enter a price (including "0").
       if ((priceInputs[0] ?? '').trim() === '') {
@@ -293,6 +296,19 @@ export function QuickAddService({ onServiceAdded, allServiceTypes, onServiceType
       }
       
       setValidationErrors([])
+      const normalizedPrices = prices
+        .map((price, index) => {
+          const rawInput = (priceInputs[index] ?? '').trim()
+          if (rawInput === '') {
+            return null
+          }
+
+          // Minor units are the currency's own, so a rate typed as 50 on a JPY price is
+          // ¥50 — a fixed ×100 stored 5000 and the invoice billed ¥5,000.
+          return { ...price, rate: rateTextToMinorUnits(rawInput, price.currency_code) }
+        })
+        .filter((p): p is { currency_code: string; rate: number } => p !== null)
+
       // Removed category_id validation
 
       // Find the selected service type name for conditional checks
@@ -377,8 +393,6 @@ if (isActionMessageError(createdService)) {
         service_name: '',
         custom_service_type_id: '',
         billing_method: '',
-        default_rate: 0,
-        currency_code: defaultCurrency,
         unit_of_measure: '',
         unit_code: '',
         description: '',
@@ -391,7 +405,7 @@ if (isActionMessageError(createdService)) {
         seat_limit: 0,
         license_term: 'monthly'
       })
-      setPrices([{ currency_code: defaultCurrency, rate: 0 }])
+      setPrices([{ currency_code: defaultCurrency.current, rate: 0 }])
       setPriceInputs([''])
       setError(null)
       setHasAttemptedSubmit(false)
@@ -435,6 +449,7 @@ if (isActionMessageError(createdService)) {
               className={
                 !serviceData.service_name ||
                 !serviceData.custom_service_type_id ||
+                !prices[0].currency_code ||
                 (priceInputs[0] ?? '').trim() === '' ||
                 !serviceData.billing_method
                   ? 'opacity-50'
@@ -583,7 +598,7 @@ if (isActionMessageError(createdService)) {
                       setPriceInputs([...priceInputs, '']);
                     }
                   }}
-                  disabled={prices.length >= CURRENCY_OPTIONS.length}
+                  disabled={!prices[0].currency_code || prices.length >= CURRENCY_OPTIONS.length}
                 >
                   {t('quickAddService.actions.addCurrency', { defaultValue: '+ Add Currency' })}
                 </Button>
@@ -630,6 +645,7 @@ if (isActionMessageError(createdService)) {
                           }
                         }}
                         onBlur={() => {
+                          if (!price.currency_code) return;
                           // Convert to the currency's minor units and update prices on blur
                           const inputValue = priceInputs[index] ?? '';
                           const minorUnits = rateTextToMinorUnits(inputValue, price.currency_code);

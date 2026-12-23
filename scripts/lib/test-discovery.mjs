@@ -101,7 +101,7 @@ export function isAdditionalWorkspaceTest(file, lane) {
     if (file === 'ee/temporal-workflows/src/activities/__tests__/tenant-deletion-external-links.test.ts') return true;
     if (file === 'ee/temporal-workflows/src/activities/__tests__/tenant-deletion-answer-mappings.test.ts') return true;
     if (file === 'ee/temporal-workflows/src/activities/__tests__/tenant-deletion-prepaid-block-order.test.ts') return true;
-    if (/^ee\/temporal-workflows\/src\/activities\/__tests__\/(defaultTaxRate|workSchedule|teamsObservability|coManaged|servicePrincipals|stripeCustomer)TenantDeletionOrder\.test\.ts$/.test(file)) return true;
+    if (/^ee\/temporal-workflows\/src\/activities\/__tests__\/(algapayAdjustment|defaultTaxRate|workSchedule|teamsObservability|coManaged|servicePrincipals|stripeCustomer)TenantDeletionOrder\.test\.ts$/.test(file)) return true;
     if (file === 'ee/temporal-workflows/src/activities/__tests__/coManagedTenantDeletion.test.ts') return true;
     if (file === 'ee/temporal-workflows/src/activities/__tests__/email-activities.temporal.test.ts') return true;
     if (file === 'ee/temporal-workflows/src/activities/__tests__/quote-acceptance-finalization-forwarding.test.ts') return true;
@@ -114,14 +114,14 @@ export function isAdditionalWorkspaceTest(file, lane) {
     return /^ee\/temporal-workflows\/src\/config\/__tests__\/.*\.test\.ts$/.test(file)
       || file === 'ee/temporal-workflows/src/workflows/__tests__/generic-job-workflow.temporal.test.ts'
       || /^ee\/temporal-workflows\/src\/workflows\/__tests__\/workflow-runtime-v2-(interpreter|run-workflow|simulator-contract)\.test\.ts$/.test(file)
-      || /^ee\/temporal-workflows\/src\/workflows\/__tests__\/(marketing-fanout-workflow|ninjaone-token-refresh-workflow)\.test\.ts$/.test(file)
+      || /^ee\/temporal-workflows\/src\/workflows\/__tests__\/(marketing-fanout-workflow|ninjaone-token-refresh-workflow|entra-directory-sync-workflows)\.test\.ts$/.test(file)
       || /^ee\/temporal-workflows\/src\/schedules\/__tests__\/.*\.test\.ts$/.test(file)
       || file === 'ee/temporal-workflows/src/db/__tests__/tenant-operations.email-settings.test.ts'
       || file === 'ee/temporal-workflows/src/db/__tests__/product-bootstrap-resolver.test.ts'
       || file === 'ee/temporal-workflows/src/db/__tests__/permission-catalog-packaging.test.ts'
       || file === 'ee/temporal-workflows/src/db/__tests__/tenantTableManifest.test.ts'
       || /^ee\/temporal-workflows\/src\/activities\/__tests__\/(portal-domain-activities(?:\.git)?|portal-domain-nextauth-url|portal-domain-redirect-uri-gate)\.test\.ts$/.test(file)
-      || /^ee\/temporal-workflows\/src\/activities\/__tests__\/(workflow-runtime-v2-activities|autopay-activities|appliance-check-in-activities|sla-activities|marketing-activities|tenant-suspension-activities|tenant-email-ingestion-activities|product-upgrade-activities|product-upgrade-co-managed-activity|appliance-console-stripe-seat-change|trial-payment-reminder-activities|trial-payment-reminder-email|comment-recovery-forwarding|migration-apply-forwarding|customer-tracking-activities|entra-sync-record-tenant-result|email-activities-portal-status|portal-user-operations|email-activities-simple|email-activities-standalone|gmail-adapter-secret-log-hygiene|microsoft-email-filesystem-secret-provider|appliance-license-cadence|stripe-customer-stamp)\.test\.ts$/.test(file);
+      || /^ee\/temporal-workflows\/src\/activities\/__tests__\/(workflow-runtime-v2-activities|autopay-activities|appliance-check-in-activities|sla-activities|marketing-activities|tenant-suspension-activities|tenant-email-ingestion-activities|product-upgrade-activities|product-upgrade-co-managed-activity|appliance-console-stripe-seat-change|trial-payment-reminder-activities|trial-payment-reminder-email|comment-recovery-forwarding|migration-apply-forwarding|customer-tracking-activities|entra-sync-mapping-guard|entra-sync-record-tenant-result|email-activities-portal-status|portal-user-operations|email-activities-simple|email-activities-standalone|gmail-adapter-secret-log-hygiene|microsoft-email-filesystem-secret-provider|appliance-license-cadence|stripe-customer-stamp)\.test\.ts$/.test(file);
   }
   if (lane === 'api-e2e') {
     return (/^server\/src\/test\/e2e\/api\//.test(file)

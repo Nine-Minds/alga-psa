@@ -239,7 +239,6 @@
   },
   "managementPage": {
     "metaTitle": "Licenza",
-    "eyebrow": "Gestione delle licenze dell’appliance",
     "title": "Licenza",
     "subtitle": "Gestisci il livello di funzionalità di questa appliance ospitata autonomamente.",
     "notSelfHost": {
@@ -919,7 +918,6 @@
       "role": "Ruolo",
       "saved": "Salvato.",
       "saveError": "Impossibile salvare. Ricarica e riprova.",
-      "save": "Salva",
       "search": "Cerca",
       "shareTitle": "Cosa condividi",
       "team": "team",
@@ -957,7 +955,6 @@
       "due": "Scadenza",
       "unassigned": "Non assegnata",
       "projectHeading": "Attività del progetto condiviso",
-      "back": "Torna ad Attività condivise",
       "search": "Cerca progetti condivisi",
       "searchSubmit": "Cerca",
       "resultCount": "{{count}} risultati",
@@ -987,7 +984,6 @@
       "reloadLatest": "Ricarica l'ultima versione",
       "rejected": "Impossibile salvare questa attività.",
       "saved": "Salvato.",
-      "save": "Salva",
       "projectNotFound": "Questo progetto non è disponibile. Potrebbe non essere più condiviso con te."
     },
     "sla": {
@@ -1024,7 +1020,6 @@
       "note": "Nota di passaggio",
       "noteAudience": "Visibile al personale IT autorizzato di entrambe le organizzazioni. Questa nota non viene inviata ai richiedenti.",
       "uncertain": "Impossibile confermare il risultato. Riprova la stessa richiesta o ricarica lo stato attuale prima di altre modifiche.",
-      "saving": "Salvataggio…",
       "retry": "Riprova",
       "reload": "Ricarica stato attuale",
       "cancel": "Annulla",
@@ -1332,12 +1327,10 @@
       "label": "Chi ha bisogno di una postazione?",
       "answer": "Solo i tecnici dei tuoi clienti. Chi si limita a inviare ticket è gratuito e i tuoi tecnici sono coperti dalle tue licenze AlgaPSA."
     },
-    "backToOverview": "IT in co-gestione",
     "trialSeatsNote": "La postazione della prova gratuita è aggiuntiva e non viene conteggiata qui."
   },
   "common": {
-    "cancel": "Annulla",
-    "save": "Salva"
+    "cancel": "Annulla"
   },
   "billingErrors": {
     "customerUnverified": "Non è stato possibile verificare l'account di fatturazione di questo spazio di lavoro, quindi le modifiche alla fatturazione sono sospese. Riprovare non servirà: il nostro team di assistenza deve verificare e collegare l'account.",

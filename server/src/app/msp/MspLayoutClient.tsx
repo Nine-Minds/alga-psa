@@ -14,6 +14,7 @@ import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { AIChatContextProvider } from '@product/chat/context';
 import { TierProvider } from "@/context/TierContext";
 import LicenseBanner from "@/components/licenses/LicenseBanner";
+import TenantImportBanner, { type TenantImportMode } from "@/components/settings/migrations/TenantImportBanner";
 import { ProductProvider } from "@/context/ProductContext";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -38,6 +39,7 @@ import {
   type DataTablePageSizes,
 } from '@alga-psa/ui/components/DataTablePreferences';
 import { TicketNotificationDefaultsProvider } from '@alga-psa/tickets/lib/notificationSuppressionDefaults';
+import { RecordsImportProvider } from '@/components/recordsImport/RecordsImportProvider';
 
 import type { DirectoryShellSeed } from '@/lib/loadDirectoryShell';
 
@@ -46,6 +48,7 @@ import type { DirectoryShellSeed } from '@/lib/loadDirectoryShell';
 const AlgaDeskMspShell = dynamic(() => import("@/components/layout/AlgaDeskMspShell"));
 // Likewise the co-managed customer shell (its password-change form included).
 const CoManagedCustomerShell = dynamic(() => import('@/components/co-managed/CoManagedCustomerShell'));
+const NO_TENANT_IMPORT: TenantImportMode = { active: false, migrationJobId: null };
 export interface MspOnboardingState {
   needsOnboarding: boolean;
   canRunOnboarding: boolean;
@@ -56,6 +59,7 @@ interface Props {
   children: React.ReactNode;
   /** Ended-relationship notice for a customer workspace; null for every other product. */
   workspaceNotice?: CoManagedWorkspaceNoticeState;
+  tenantImportMode?: TenantImportMode;
   session: Session | null;
   directoryShell?: DirectoryShellSeed;
   /** Tenant default currency (default_billing_settings) for CurrencyFormatProvider. */
@@ -138,6 +142,7 @@ export function MspLayoutClient({
   selfHostLicensing = false,
   mspBranding = null,
   workspaceNotice = null,
+  tenantImportMode = NO_TENANT_IMPORT,
 }: Props) {
   const router = useRouter();
   const pathname = usePathname();
@@ -334,7 +339,7 @@ export function MspLayoutClient({
                     <AIChatContextProvider>
                       <DefaultLayout
                         initialSidebarCollapsed={initialSidebarCollapsed}
-                        topBanner={licenseBanner}
+                        topBanner={<>{licenseBanner}<TenantImportBanner initialMode={tenantImportMode} /></>}
                         directoryShell={directoryShell}
                         selfHostLicensing={selfHostLicensing}
                         sessionUser={session?.user}
@@ -368,7 +373,7 @@ export function MspLayoutClient({
       <CurrencyFormatProvider currencyCode={currencyCode || 'USD'}>
         <DateFormatProvider dateFormat={dateFormat}>
           <TicketNotificationDefaultsProvider dontNotifyCustomer={dontNotifyCustomerDefault}>
-            {content}
+            <RecordsImportProvider>{content}</RecordsImportProvider>
           </TicketNotificationDefaultsProvider>
         </DateFormatProvider>
       </CurrencyFormatProvider>

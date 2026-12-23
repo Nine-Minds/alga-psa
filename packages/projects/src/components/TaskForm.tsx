@@ -39,6 +39,7 @@ import { QuickAddTagPicker, TagManager } from '@alga-psa/tags/components';
 import type { PendingTag } from '@alga-psa/types';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import { TextEditor } from '@alga-psa/ui/editor';
 import type { BlockNoteEditor } from '@blocknote/core';
@@ -1923,21 +1924,23 @@ export default function TaskForm({
     }
   };
 
+  const addTimeEntryButton = mode === 'edit' && !sharedMode && (
+    <Button
+      id='add-time-entry-button'
+      type="button"
+      variant="soft"
+      onClick={handleAddTimeEntry}
+      disabled={isSubmitting || !task?.task_id}
+    >
+      <Clock className="h-4 w-4 mr-2" />
+      {taskFormT('addTimeEntry', 'Add Time Entry')}
+    </Button>
+  );
+
   // Action buttons used in both dialog footer and drawer inline
   const renderActionButtons = (outsideForm: boolean) => (
-    <div className="flex justify-between">
+    <div className="flex justify-between gap-2">
       <div className="flex gap-2">
-        {!inDrawer && (
-          <Button
-            id='cancel-button'
-            type="button"
-            variant="ghost"
-            onClick={handleCancelClick}
-            disabled={isSubmitting}
-          >
-            {t('common:actions.cancel', 'Cancel')}
-          </Button>
-        )}
         {mode === 'edit' && !inDrawer && !sharedMode && (
           <Button
             id='delete-button'
@@ -1950,37 +1953,29 @@ export default function TaskForm({
           </Button>
         )}
       </div>
-      <div className="flex gap-2">
-        {mode === 'edit' && !sharedMode && (
-          <Button
-            id='add-time-entry-button'
-            type="button"
-            variant="soft"
-            onClick={handleAddTimeEntry}
-            disabled={isSubmitting || !task?.task_id}
-          >
-            <Clock className="h-4 w-4 mr-2" />
-            {taskFormT('addTimeEntry', 'Add Time Entry')}
-          </Button>
-        )}
-        {!screen.readOnly && (
-        <Button
-          id='save-button'
-          type={outsideForm ? "button" : "submit"}
-          disabled={isSubmitting || descriptionUploads.isBusy || screen.readOnly}
-          className={!taskName.trim() ? 'opacity-50' : ''}
-          {...(outsideForm ? { onClick: () => (document.getElementById('task-form') as HTMLFormElement | null)?.requestSubmit() } : {})}
+      {screen.readOnly ? (
+        <div className="flex gap-2">
+          {addTimeEntryButton}
+          {!inDrawer && (
+            <Button id='cancel-button' type="button" variant="outline" onClick={handleCancelClick} disabled={isSubmitting}>
+              {t('common:actions.cancel', 'Cancel')}
+            </Button>
+          )}
+        </div>
+      ) : (
+        <FormActions
+          id="task-form"
+          cancelId="cancel-button"
+          saveId="save-button"
+          mode={mode}
+          isSaving={isSubmitting}
+          saveDisabled={descriptionUploads.isBusy}
+          onCancel={inDrawer ? undefined : handleCancelClick}
+          onSave={outsideForm ? () => (document.getElementById('task-form') as HTMLFormElement | null)?.requestSubmit() : undefined}
         >
-          {isSubmitting
-            ? (mode === 'edit'
-              ? taskFormT('updating', 'Updating...')
-              : taskFormT('adding', 'Adding...'))
-            : (mode === 'edit'
-              ? taskFormT('update', 'Update')
-              : taskFormT('save', 'Save'))}
-        </Button>
-        )}
-      </div>
+          {addTimeEntryButton}
+        </FormActions>
+      )}
     </div>
   );
 

@@ -3,6 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import type { IBoard } from '@alga-psa/types';
 import {
+  boardScopeWasCleared,
   ALL_BOARDS_TAB_ID,
   boardIdFromTabId,
   boardTabId,
@@ -430,5 +431,24 @@ describe('shouldApplyBoardDefaultView', () => {
     // ...but the user then clicking to another board is a navigation, and that
     // board must look like itself rather than inherit the link's filters.
     expect(shouldApplyBoardDefaultView({ trigger: 'tab-click', urlHasFilterOpinion: true })).toBe(true);
+  });
+});
+
+describe('boardScopeWasCleared', () => {
+  it('is true when a single board becomes none', () => {
+    expect(boardScopeWasCleared(['b1'], [])).toBe(true);
+  });
+  it('is true when a single board becomes many', () => {
+    expect(boardScopeWasCleared(['b1'], ['b1', 'b2'])).toBe(true);
+  });
+  it('is true when a single board becomes the no-board sentinel', () => {
+    expect(boardScopeWasCleared(['b1'], [NO_BOARD_VALUE])).toBe(true);
+  });
+  it('is false when there was no single board before', () => {
+    expect(boardScopeWasCleared([], [])).toBe(false);
+    expect(boardScopeWasCleared(['b1', 'b2'], [])).toBe(false);
+  });
+  it('is false when a single board becomes a different single board', () => {
+    expect(boardScopeWasCleared(['b1'], ['b2'])).toBe(false);
   });
 });

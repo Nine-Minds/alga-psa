@@ -2,12 +2,10 @@
 
 import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { signOut } from 'next-auth/react';
-import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
   Activity,
   BookOpen,
-  ChevronRight,
   ExternalLink,
   HelpCircle,
   Home,
@@ -25,6 +23,8 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger
 } from '@alga-psa/ui/components/DropdownMenu';
+import { Breadcrumbs, type BreadcrumbItem } from '@alga-psa/ui/components/Breadcrumbs';
+import { usePageCrumb, type PageCrumb } from '@alga-psa/ui/components/RecordCrumb';
 import { Button } from '@alga-psa/ui/components/Button';
 import UserAvatar from '@alga-psa/ui/components/UserAvatar';
 import ContactAvatar from '@alga-psa/ui/components/ContactAvatar';
@@ -32,7 +32,7 @@ import { NotificationBell } from '@alga-psa/notifications/components/Notificatio
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { isLicensedUserType } from '@alga-psa/types';
 import { menuItems, bottomMenuItems, settingsNavigationSections, MenuItem } from '@/config/menuConfig';
-import { usePageBreadcrumbLeaf } from './pageBreadcrumbLeaf';
+import { filterMenuItemsByEdition } from './SidebarWithFeatureFlags';
 import { CO_MANAGED_BREADCRUMB_ONLY_ITEMS, CO_MANAGED_MENU_GROUP } from '@/config/coManagedMenu';
 import { getCurrentUser } from '@alga-psa/user-composition/actions/userQueryActions';
 import { useUserAvatar, useContactAvatar } from '@alga-psa/user-composition/hooks';
@@ -46,6 +46,7 @@ import { getQueueMetricsAction } from '@alga-psa/jobs/actions/job-actions';
 import { analytics } from '@alga-psa/analytics/client';
 import { QuickCreateDialog, QuickCreateType } from './QuickCreateDialog';
 import { useProduct } from '@/context/ProductContext';
+import { filterMenuSectionsByProduct } from '@/lib/productSurfaceRegistry';
 import { CO_MANAGED_SEAT_SURFACE } from '@shared/services/productSurfaceKinds';
 import { ThemeToggle } from '@alga-psa/ui/components/ThemeToggle';
 import { TrialBanner } from './TrialBanner';
@@ -188,22 +189,31 @@ type HeaderTranslator = (key: string, options?: Record<string, unknown>) => stri
 
 export interface BreadcrumbTrailItem {
   name: string;
-  /** Absent for section rows that are nav groups rather than pages. */
+  /**
+   * Absent on the current page, on a page the user's product does not include, and on a crumb whose
+   * page a later crumb names too.
+   */
   href?: string;
 }
 
 /**
  * Walks the menu tree for `path` and returns the deepest match preceded by its
  * parent sections, so a collapsed-nav user still reads where they are
- * ("Assets > Equipment in custody" rather than a bare leaf label).
+ * ("Assets > Equipment in custody" rather than a bare leaf label). The record or
+ * page title the open page published (`page`) follows as the current page.
+ *
+ * `isReachable` says whether the user's product, edition and install include a page,
+ * so no crumb links to one they do not have. The open page itself always counts.
  */
 export const getBreadcrumbTrailByPath = (
   path: string | null | undefined,
   t: HeaderTranslator,
+  isReachable: (item: MenuItem) => boolean = () => true,
+  page: PageCrumb = {},
 ): BreadcrumbTrailItem[] => {
   const label = (item: MenuItem): string =>
     item.translationKey ? t(item.translationKey, { defaultValue: item.name }) : item.name;
-  const fallback = [{ name: t('header.breadcrumb.dashboard', { defaultValue: 'Dashboard' }) }];
+  const fallback = [{ name: page.record || t('header.breadcrumb.dashboard', { defaultValue: 'Dashboard' }) }];
 
   if (!path) {
     return fallback;
@@ -240,10 +250,21 @@ export const getBreadcrumbTrailByPath = (
     return fallback;
   }
 
-  return [
-    ...match.parents.map((parent) => ({ name: label(parent), href: parent.href })),
-    { name: label(match.item), href: match.item.href },
-  ];
+  // A nav group has no page of its own, so it leads to the first of its pages the user has.
+  const targetOf = (item: MenuItem): string | undefined =>
+    [item, ...(item.subItems ?? [])].find((entry) => entry.href && (entry.href === path || isReachable(entry)))?.href;
+  const crumbs = [...match.parents, match.item].map((item) => ({ name: label(item), target: targetOf(item) }));
+
+  // A page with its own menu entry is named already, so only a page below one adds its title.
+  const titleAddsName = match.item.href !== path && page.title !== label(match.item);
+  const pageName = page.record || (titleAddsName ? page.title : null);
+
+  const trail = crumbs.map(({ name, target }, index): BreadcrumbTrailItem => {
+    const isOpenPage = !pageName && target === path;
+    const isNamedAgain = crumbs.slice(index + 1).some((later) => later.target === target);
+    return { name, href: isOpenPage || isNamedAgain ? undefined : target };
+  });
+  return pageName ? [...trail, { name: pageName }] : trail;
 };
 
 export const getMenuItemNameByPath = (
@@ -639,47 +660,30 @@ export default function Header({
     signOut({ callbackUrl: '/auth/signin', redirect: true });
   };
 
-  const getBreadcrumbItems = (path: string | null | undefined): { name: string; href: string }[] => {
-    const homeLabel = t('header.breadcrumb.home', { defaultValue: 'Home' });
-    const breadcrumbs = [
-      {
-        name: homeLabel,
-        href: '/'
-      }
-    ];
-
-    if (path && path !== '/') {
-      // Parent sections first, then the page itself; a group with no page of its
-      // own becomes plain text ('#').
-      for (const crumb of getBreadcrumbTrailByPath(path, t)) {
-        breadcrumbs.push({
-          name: crumb.name,
-          href: crumb.href ?? '#'
-        });
-      }
-    }
-
-    return breadcrumbs;
-  };
-
   const pathname = usePathname();
   const showWorkflowQuickAsk = aiAssistantAvailable && Boolean(pathname?.startsWith('/msp/workflow-editor'));
   const handleWorkflowQuickAskOpen = () => {
     analytics.capture('ui.workflow_designer.quick_ask.opened', { source: 'header' });
     openQuickAsk();
   };
-  const pageLeaf = usePageBreadcrumbLeaf(pathname);
+  const { record, title } = usePageCrumb();
+  const { productCode, surfaceKind, edition } = useProduct();
   const breadcrumbItems = useMemo(() => {
-    const items = getBreadcrumbItems(pathname);
-    // A page-supplied leaf (e.g. the open record) follows the route's own trail, which becomes a link.
-    if (pageLeaf && pathname) {
-      const last = items[items.length - 1];
-      if (last && last.href === '#') items[items.length - 1] = { ...last, href: pathname };
-      items.push({ name: pageLeaf, href: '#leaf' });
-    }
-    return items;
-  }, [pathname, t, pageLeaf]);
-  const homeLabel = t('header.breadcrumb.home', { defaultValue: 'Home' });
+    const items: BreadcrumbItem[] = [{
+      label: t('header.breadcrumb.home', { defaultValue: 'Home' }),
+      href: '/',
+      icon: <Home className="h-5 w-5" />,
+      iconOnly: true,
+    }];
+    if (!pathname || pathname === '/') return items;
+
+    const isReachable = (item: MenuItem) => (!item.requiresSelfHost || isOnPrem) && filterMenuSectionsByProduct(
+      { productCode, surfaceKind },
+      [{ items: filterMenuItemsByEdition([item], edition) }],
+    ).length > 0;
+    const trail = getBreadcrumbTrailByPath(pathname, t, isReachable, { record, title });
+    return [...items, ...trail.map(({ name, href }) => ({ label: name, href }))];
+  }, [pathname, t, record, title, productCode, surfaceKind, edition, isOnPrem]);
   const tenantBadgeAriaLabel = userData?.tenant
     ? t('header.tenantBadge.ariaLabel', {
         defaultValue: 'Active tenant {{tenant}}',
@@ -689,45 +693,9 @@ export default function Header({
 
   return (
     <header className="flex flex-wrap items-center justify-between gap-y-2 border-b border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-4 py-3 shadow-sm md:flex-nowrap">
-      <div className="flex min-w-0 items-center gap-3">
-        <nav aria-label={t('header.breadcrumb.label', { defaultValue: 'Breadcrumb' })} className="min-w-0">
-          <ol className="flex min-w-0 items-center space-x-2">
-            {breadcrumbItems.map((item, index) => (
-              <li key={`${item.href}-${index}`}
-                className={`flex items-center whitespace-nowrap ${index === breadcrumbItems.length - 1 ? 'min-w-0' : 'shrink-0'}`}>
-                {index > 0 && (
-                  <ChevronRight className="w-4 h-4 mx-2 text-[rgb(var(--color-text-400))]" />
-                )}
-                {index === 0 ? (
-                  <Link
-                    prefetch={false}
-                    href={item.href}
-                    className="text-gray-500 hover:text-main-800 text-md transition-colors cursor-pointer"
-                    aria-label={homeLabel}
-                  >
-                    <Home className="w-5 h-5" />
-                    <span className="sr-only">{homeLabel}</span>
-                  </Link>
-                ) : index === breadcrumbItems.length - 1 ? (
-                  <span className="truncate text-xl font-semibold text-main-800" title={item.name}>
-                    {item.name}
-                  </span>
-                ) : item.href === '#' ? (
-                  // A nav group with no page of its own: context, not a link.
-                  <span className="text-md text-gray-500">{item.name}</span>
-                ) : (
-                  <Link
-                    prefetch={false}
-                    href={item.href}
-                    className="text-md text-gray-500 hover:text-main-800 transition-colors cursor-pointer"
-                  >
-                    {item.name}
-                  </Link>
-                )}
-              </li>
-            ))}
-          </ol>
-        </nav>
+      {/* The trail fits the width it is given, so the row and not the trail's text sets that width. */}
+      <div className="min-w-0 basis-full md:grow md:basis-80">
+        <Breadcrumbs items={breadcrumbItems} />
       </div>
 
       <div className="flex max-w-full flex-wrap items-center gap-2 md:flex-nowrap md:gap-3">

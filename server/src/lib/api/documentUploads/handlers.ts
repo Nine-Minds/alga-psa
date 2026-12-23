@@ -12,8 +12,11 @@ import type { Knex } from 'knex';
 import { createTenantKnex, runWithTenant } from '@alga-psa/db';
 import type { IUser } from '@alga-psa/types';
 import { AuthenticationError, withAuth } from '@alga-psa/auth';
+import { hasPermission } from '@alga-psa/authorization/rbac';
+import { recordsImportDefinition } from '@alga-psa/jobs/lib/migrations/recordsImport/registry';
 import { ApiKeyServiceForApi } from '@/lib/services/apiKeyServiceForApi';
-import { buildAuthenticatedApiContext } from '@/lib/api/middleware/apiMiddleware';
+import { buildAuthenticatedApiContext, handleApiError, TooManyRequestsError, type AuthenticatedApiContext } from '@/lib/api/middleware/apiMiddleware';
+import { enforceApiRateLimit } from '@/lib/api/rateLimit/enforce';
 import { coManagedWorkspaceDenial } from '@/lib/api/coManagedWorkspaceDenial';
 import {
   UploadSessionError,
@@ -25,6 +28,10 @@ import {
   receiveChunk,
   UPLOAD_SESSION_PURPOSES,
 } from '@alga-psa/documents/lib/documentUploadSessions';
+
+type Principal =
+  | { kind: 'session'; tenant: string; user: IUser }
+  | { kind: 'api-key'; tenant: string; user: IUser; context: AuthenticatedApiContext };
 
 interface Authenticated {
   tenant: string;
@@ -48,11 +55,11 @@ function errorResponse(
  * primitives every other session/API-key route uses, so a revoked session or a non-interactive key
  * is refused exactly as elsewhere.
  */
-// LEVERAGE: pattern session-or-api-key-principal — documents/[documentId]/content and the other dual-auth routes each re-derive 'session user, else x-api-key principal'; a single resolver beside buildAuthenticatedApiContext would serve them all.
-async function resolvePrincipal(request: NextRequest): Promise<{ tenant: string; user: IUser } | null> {
+// LEVERAGE: pattern session-or-api-key-principal — documents/[documentId]/content and the other dual-auth routes each re-derive 'session user, else x-api-key principal'; a single resolver beside buildAuthenticatedApiContext would serve them all, and it must also carry the API rate-limit step (middleware skips these routes).
+async function resolvePrincipal(request: NextRequest): Promise<Principal | null> {
   try {
     const fromSession = await withAuth(async (user, { tenant }) => ({ user: user as unknown as IUser, tenant }))();
-    if (fromSession.tenant) return fromSession;
+    if (fromSession.tenant) return { kind: 'session', ...fromSession };
   } catch (error) {
     if (!(error instanceof AuthenticationError)) throw error;
   }
@@ -63,7 +70,7 @@ async function resolvePrincipal(request: NextRequest): Promise<{ tenant: string;
   if (!keyRecord?.tenant) return null;
   try {
     const context = await buildAuthenticatedApiContext(keyRecord, request);
-    return { tenant: context.tenant, user: context.user as unknown as IUser };
+    return { kind: 'api-key', tenant: context.tenant, user: context.user as unknown as IUser, context };
   } catch {
     return null;
   }
@@ -76,17 +83,22 @@ async function authenticated(
   try {
     const principal = await resolvePrincipal(request);
     if (!principal) return errorResponse(401, 'UNAUTHORIZED', 'Unauthorized');
+    // Middleware skips these routes, so API-key requests are rate limited here, before any tenant
+    // access. Throws TooManyRequestsError (429 + throttle headers) when enforcement is on and the
+    // bucket is empty. Browser sessions are not limited, as elsewhere.
+    if (principal.kind === 'api-key') await enforceApiRateLimit(request, principal.context);
     // Refuse before any read while the workspace awaits co-managed acceptance (session and API key alike).
     const denial = await coManagedWorkspaceDenial(principal.tenant);
     if (denial) return denial;
     return await runWithTenant(principal.tenant, async () => {
       const { knex } = await createTenantKnex(principal.tenant);
-      return run({ ...principal, knex });
+      return run({ tenant: principal.tenant, user: principal.user, knex });
     });
   } catch (error) {
     if (error instanceof UploadSessionError) {
       return errorResponse(error.status, error.code, error.message, error.headers, error.details);
     }
+    if (error instanceof TooManyRequestsError) return handleApiError(error);
     console.error('[document-uploads] Unexpected error', error);
     return errorResponse(500, 'INTERNAL_ERROR', 'Internal server error');
   }
@@ -108,12 +120,19 @@ export function createUploadHandler(request: NextRequest): Promise<Response> {
     if (body.purpose !== undefined && !isUploadSessionPurpose(body.purpose)) {
       return errorResponse(400, 'INVALID_REQUEST', `purpose must be one of: ${UPLOAD_SESSION_PURPOSES.join(', ')}`);
     }
+    if (body.purpose === 'records-import') {
+      // The same answer for a record type that does not exist and one this user may not create.
+      const definition = recordsImportDefinition(String(body.recordType));
+      if (!definition || !await hasPermission({ ...user, tenant }, definition.resource, 'create', knex)) {
+        return errorResponse(403, 'FORBIDDEN', 'Permission denied: Cannot import these records');
+      }
+    }
     const created = await createUploadSession({
       knex,
       tenant,
       user,
       // Stated, never defaulted in the library: a document upload says so, and
-      // a migration source asks for the purpose that skips document rules.
+      // a source file asks for a purpose that skips document rules.
       purpose: body.purpose === undefined ? 'document' : body.purpose,
       fileName: body.fileName,
       mimeType: body.mimeType,
@@ -192,8 +211,8 @@ export function completeUploadHandler(request: NextRequest, sessionId: string): 
     return NextResponse.json(
       {
         purpose: completed.purpose,
-        // A document session reports its document; a migration source has none
-        // and reports the stored file the job will be created from.
+        // A document session reports its document; a source file has none
+        // and reports the stored file the import will be created from.
         ...(completed.document ? { document: completed.document } : {}),
         ...(completed.file ? { file: completed.file } : {}),
         alreadyCompleted: completed.alreadyCompleted,

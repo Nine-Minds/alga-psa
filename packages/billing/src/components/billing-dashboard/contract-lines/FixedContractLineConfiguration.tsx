@@ -6,6 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@alga-psa/ui/component
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { AlertCircle, Package, Clock, Activity } from 'lucide-react';
 import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Label } from '@alga-psa/ui/components/Label';
 import { Input } from '@alga-psa/ui/components/Input';
 import { RadioGroup } from '@alga-psa/ui/components/RadioGroup';
@@ -652,7 +653,15 @@ export function FixedPlanConfiguration({
             </div>
           </section>
 
-          <div className="flex justify-end gap-2 pt-4 border-t">
+          <FormActions
+            id="plan-basics"
+            saveId="save-plan-basics"
+            mode="edit"
+            isSaving={isSaving}
+            saveDisabled={!isDirty}
+            onSave={handleSave}
+            className="pt-4 border-t"
+          >
             <Button
               id="reset-plan-basics"
               variant="outline"
@@ -661,16 +670,7 @@ export function FixedPlanConfiguration({
             >
               {t('common.actions.reset', { defaultValue: 'Reset' })}
             </Button>
-            <Button
-              id="save-plan-basics"
-              onClick={handleSave}
-              disabled={isSaving || !isDirty}
-            >
-              {isSaving
-                ? t('common.actions.saving', { defaultValue: 'Saving...' })
-                : t('common.actions.saveChanges', { defaultValue: 'Save Changes' })}
-            </Button>
-          </div>
+          </FormActions>
         </CardContent>
       </Card>
 

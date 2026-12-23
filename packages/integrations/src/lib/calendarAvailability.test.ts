@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   CALENDAR_PROFILE_TAB,
   CALENDAR_SETTINGS_CATEGORY,
+  SALES_QUOTING_SETTINGS_CATEGORY,
   getVisibleIntegrationCategoryIds,
   getVisibleUserProfileTabs,
   isCalendarEnterpriseEdition,
@@ -20,6 +21,12 @@ describe('calendarAvailability', () => {
   it('omits Calendar from visible settings categories in CE and keeps it in EE', () => {
     expect(getVisibleIntegrationCategoryIds(false)).not.toContain(CALENDAR_SETTINGS_CATEGORY);
     expect(getVisibleIntegrationCategoryIds(true)).toContain(CALENDAR_SETTINGS_CATEGORY);
+  });
+
+  it('shows Sales & quoting in EE only, and sends a CE deep link to it to the first category', () => {
+    expect(getVisibleIntegrationCategoryIds(false)).not.toContain(SALES_QUOTING_SETTINGS_CATEGORY);
+    expect(getVisibleIntegrationCategoryIds(true)).toContain(SALES_QUOTING_SETTINGS_CATEGORY);
+    expect(resolveIntegrationSettingsCategory(SALES_QUOTING_SETTINGS_CATEGORY, false)).toBe('accounting');
   });
 
   it('falls back CE calendar category requests to the first shared category', () => {

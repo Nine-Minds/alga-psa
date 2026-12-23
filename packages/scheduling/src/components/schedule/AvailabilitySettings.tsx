@@ -1116,7 +1116,7 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
                 <Button id="save-user-hours" onClick={handleSaveUserHours} disabled={isSavingUserHours || !canManageUserHours}>
                   <Save className="h-4 w-4 mr-2" />
                   {isSavingUserHours
-                    ? t('availabilitySettings.userHours.actions.saving', { defaultValue: 'Saving...' })
+                    ? t('common:actions.saving')
                     : t('availabilitySettings.userHours.actions.save', { defaultValue: 'Save User Hours' })}
                 </Button>
                 </>

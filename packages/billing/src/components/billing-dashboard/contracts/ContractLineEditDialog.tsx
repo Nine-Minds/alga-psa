@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
-import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Label } from '@alga-psa/ui/components/Label';
 import { Input } from '@alga-psa/ui/components/Input';
 import { SwitchWithLabel } from '@alga-psa/ui/components/SwitchWithLabel';
@@ -125,27 +125,15 @@ export function ContractLineEditDialog({ line, currencyCode, exactMinorUnits, on
       })}
       className="max-w-md"
       footer={(
-        <div className="flex justify-end space-x-2">
-          <Button
-            id="cancel-edit-line-btn"
-            type="button"
-            variant="secondary"
-            onClick={onClose}
-            disabled={isSaving}
-          >
-            {t('contractLineEdit.actions.cancel', { defaultValue: 'Cancel' })}
-          </Button>
-          <Button
-            id="save-edit-line-btn"
-            type="button"
-            onClick={() => (document.getElementById('contract-line-edit-form') as HTMLFormElement | null)?.requestSubmit()}
-            disabled={isSaving}
-          >
-            {isSaving
-              ? t('contractLineEdit.actions.saving', { defaultValue: 'Saving...' })
-              : t('contractLineEdit.actions.saveChanges', { defaultValue: 'Save Changes' })}
-          </Button>
-        </div>
+        <FormActions
+          id="edit-line"
+          cancelId="cancel-edit-line-btn"
+          saveId="save-edit-line-btn"
+          mode="edit"
+          isSaving={isSaving}
+          onCancel={onClose}
+          onSave={() => (document.getElementById('contract-line-edit-form') as HTMLFormElement | null)?.requestSubmit()}
+        />
       )}
     >
       <DialogContent>

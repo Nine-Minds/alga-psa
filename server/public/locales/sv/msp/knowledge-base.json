@@ -135,17 +135,14 @@
   },
   "editor": {
     "header": {
-      "untitled": "Artikel utan titel",
-      "back": "Tillbaka"
+      "untitled": "Artikel utan titel"
     },
     "actions": {
       "submitForReview": "Skicka in för granskning",
       "publish": "Publicera",
       "archive": "Arkivera",
       "delete": "Radera permanent",
-      "saveMetadata": "Spara metadata",
-      "saving": "Sparar…",
-      "saveContent": "Spara"
+      "saveMetadata": "Spara metadata"
     },
     "feedback": {
       "permissionDenied": "Åtkomst nekad",

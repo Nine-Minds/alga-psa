@@ -17,8 +17,6 @@
     "refresh": "Atualizar",
     "remove": "Remover",
     "reset": "Reiniciar",
-    "save": "Salvar",
-    "saving": "Salvando...",
     "success": "Sucesso",
     "update": "Atualizar",
     "yes": "Sim",
@@ -32,7 +30,6 @@
       "description": "Nosso sistema de faturamento renovado está atualmente em versão beta. Você pode encontrar problemas ou recursos incompletos. Agradecemos sua paciência enquanto continuamos a melhorar a experiência."
     },
     "errorPrefix": "Erro:",
-    "backToPresets": "Voltar à lista de predefinições de linha de contrato",
     "quoteTemplatesHeading": "Modelos de cotação",
     "tabs": {
       "quotes": "Cotações",
@@ -374,9 +371,6 @@
       "remove": "Remover",
       "addSelectedServices": "Adicionar serviços selecionados",
       "addSelectedServicesWithCount": "Adicionar serviços selecionados ({{count}})",
-      "saveChanges": "Salvar alterações",
-      "saveChangesDirty": "Salvar alterações *",
-      "saving": "Salvando...",
       "reset": "Reiniciar"
     },
     "navigationDialog": {
@@ -574,8 +568,7 @@
     },
     "actions": {
       "cancel": "Cancelar",
-      "saveQuantity": "Salvar quantidade",
-      "saving": "Salvando..."
+      "saveQuantity": "Salvar quantidade"
     },
     "errors": {
       "saveFailed": "Falha ao atualizar a quantidade. Por favor, tente novamente."
@@ -1201,7 +1194,6 @@
       "resolveDialogBody": "Registre como este conflito foi analisado e resolvido. O histórico anterior e os lançamentos financeiros permanecem imutáveis.",
       "resolveNoteLabel": "Nota de resolução",
       "resolveNotePlaceholder": "ex.: Reembolso de pagamento em moeda incorreta verificado no console do comerciante",
-      "resolving": "Salvando...",
       "confirmResolve": "Marcar como resolvido",
       "filters": {
         "open": "Abertos",

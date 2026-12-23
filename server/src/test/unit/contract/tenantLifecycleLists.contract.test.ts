@@ -61,6 +61,16 @@ describe('tenant lifecycle lists', () => {
     for (const t of tenantExportOrder()) expect(known.has(t), t).toBe(true);
   });
 
+  it('declares adjustment client ownership and retains the original client on merge', () => {
+    expect(tenantClientColumns()).toContainEqual({
+      table: 'algapay_adjustments',
+      column: 'client_id',
+      owned: true,
+    });
+    expect(CLIENT_KEYED_TABLES_LEFT_BEHIND.some(entry => entry.table === 'algapay_adjustments')).toBe(true);
+    expect(CLIENT_OWNED_MOVE_TABLES.some(entry => entry.table === 'algapay_adjustments')).toBe(false);
+  });
+
   it('classifies every foreign key to clients, under any column name', () => {
     expect(findUnclassifiedClientReferences(TENANT_TABLE_FOREIGN_KEYS, CLIENT_MERGE_ROSTER, CLIENT_REFERENCE_COLUMNS_WITHOUT_FK)).toEqual([]);
   });

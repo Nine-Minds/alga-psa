@@ -3,9 +3,7 @@
     "back": "Retour",
     "cancel": "Annuler",
     "delete": "Supprimer",
-    "edit": "Modifier",
-    "save": "Enregistrer",
-    "saveChanges": "Enregistrer les modifications"
+    "edit": "Modifier"
   },
   "opportunities": {
     "board": {
@@ -72,7 +70,6 @@
     },
     "detail": {
       "addDocument": "Joindre un document",
-      "backToList": "Retour aux opportunités",
       "confidence": "Votre confiance",
       "confidenceNote": "La confiance appartient au responsable. La phase découle des preuves. Les deux sont affichées côte à côte, jamais fusionnées.",
       "createQuote": "Créer un devis",
@@ -586,7 +583,6 @@
       "sourcesLoading": "Chargement des sources…",
       "addSource": "Ajouter une source",
       "noSourcesAvailable": "Aucune autre interaction ni aucun autre document sur cette affaire",
-      "save": "Enregistrer",
       "editEvidence": "Modifier les preuves",
       "addEvidence": "Ajouter une preuve"
     }

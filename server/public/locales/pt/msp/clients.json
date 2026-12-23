@@ -14,8 +14,6 @@
       "import": "Importar",
       "remove": "Remover",
       "retry": "Tentar novamente",
-      "save": "Salvar",
-      "saving": "Salvando...",
       "search": "Procurar",
       "select": "Selecione",
       "update": "Atualizar",
@@ -203,7 +201,6 @@
     "clientSinceHelper": "Data de início do relacionamento. Se o campo ficar vazio, é usada a data em que este cliente foi adicionado aqui.",
     "clientSincePlaceholder": "Data em que este cliente foi adicionado",
     "title": "Detalhes do cliente",
-    "backToClients": "Voltar para Clientes",
     "openInNewTab": "Abrir em nova aba",
     "addTicket": "Adicionar ticket",
     "details": "Detalhes",
@@ -275,7 +272,6 @@
     "taxSettings": "Configurações fiscais",
     "additionalInfo": "Informações Adicionais",
     "tickets": "Tickets",
-    "saveChanges": "Salvar alterações",
     "requiredFields": "Por favor preencha todos os campos obrigatórios",
     "syncEntraNow": "Sincronize o Entra agora",
     "deactivateClient": "Desativar cliente",
@@ -967,7 +963,6 @@
     "clientSpecificEnabled": "Configurações de expiração de crédito específicas do cliente habilitadas.",
     "notificationsUpdatedSuccess": "Os dias de notificação foram atualizados.",
     "periodUpdatedSuccess": "O período de expiração do crédito foi atualizado.",
-    "save": "Salvar",
     "updatedSuccess": "As configurações de expiração de crédito foram atualizadas.",
     "updateError": "Falha ao atualizar as configurações",
     "useDefaultSuccess": "O cliente agora usará as configurações padrão de expiração de crédito."
@@ -1012,7 +1007,6 @@
     "enableHelp": "Para clientes cujo saldo de crédito está no QuickBooks (por exemplo, pago antecipadamente em cheque). Exibe um aviso na página de faturamento do portal para que faturas em aberto não sejam confundidas com inadimplência.",
     "note": "Nota exibida ao cliente",
     "notePlaceholder": "por exemplo, pago até dezembro de 2026",
-    "save": "Salvar",
     "loadError": "Falha ao carregar as configurações",
     "saveError": "Falha ao salvar as configurações",
     "updatedSuccess": "A configuração de crédito externo foi atualizada.",
@@ -1108,7 +1102,6 @@
     "na": "N / D",
     "noDefaultAssigned": "Nenhuma taxa de imposto padrão atribuída.",
     "noDescription": "Sem descrição",
-    "saving": "Salvando...",
     "selectNewDefaultRate": "Selecione nova taxa padrão",
     "selectRateToAssign": "Selecione a taxa de imposto a ser atribuída",
     "taxRateCreatedSuccess": "Taxa de imposto criada com sucesso.",
@@ -1146,7 +1139,6 @@
     "mapFieldsTitle": "Mapear campos do cliente para colunas CSV",
     "mapFieldsDescription": "Selecione qual coluna CSV contém os dados de cada campo do cliente. Os campos marcados com * são obrigatórios.",
     "previewTitle": "Pré-visualizar importação",
-    "importComplete": "Importação concluída",
     "downloadTemplate": "Baixar modelo CSV",
     "replaceExisting": "Substitua dados de clientes existentes",
     "skipInvalidRecords": "Ignorar registros inválidos",
@@ -1177,16 +1169,27 @@
     "exists": "Existe",
     "email": "E-mail",
     "clientName": "Nome do cliente",
-    "importCompleteMessage": "Clientes {{count}} importados com sucesso",
-    "importCompleteWithErrors": "Importação concluída com erros",
-    "importResultSummary": "{{created}} criados, {{updated}} atualizados, {{skipped}} ignorados, {{failed}} com falha",
-    "skippedExistingMessage": "{{count}} clientes foram ignorados porque já existem. Ative \"Atualizar clientes existentes\" para sobrescrevê-los.",
-    "error": "Erro",
     "updateExistingTitle": "Atualizar clientes existentes",
     "updateExistingMessage": "Os clientes {{count}} já existem. Deseja atualizá-los com os novos dados?",
     "invalidRowsBlocked": "Corrija {{count}} linhas inválidas ou ative \"Ignorar registros inválidos\" antes de importar.",
     "noValidRows": "Não há linhas de clientes válidas para importar.",
-    "serverFailures": "Falha ao importar {{failed}} de {{total}} clientes. Revise abaixo os problemas de cada linha."
+    "rows": {
+      "nameRequired": "O nome do cliente é obrigatório",
+      "nameAmbiguous": "Vários clientes se chamam {{name}} com maiúsculas e minúsculas diferentes",
+      "alreadyExists": "Já existe um cliente com o nome {{name}}",
+      "created": "Cliente criado",
+      "updated": "Cliente atualizado",
+      "phoneInvalid": "Insira um número de telefone válido",
+      "extensionInvalid": "Insira um ramal de telefone válido",
+      "unknownCountry": "País desconhecido: {{value}}",
+      "clientSinceInvalid": "\"Cliente desde\" deve ser uma data no formato AAAA-MM-DD",
+      "clientTypeInvalid": "O tipo de cliente deve ser \"company\" ou \"individual\"",
+      "nameTaken": "Este nome de cliente já está em uso",
+      "nameTooLong": "O nome do cliente não pode ter mais de {{max}} caracteres",
+      "emailTooLong": "O endereço de e-mail não pode ter mais de {{max}} caracteres",
+      "websiteTooLong": "A URL do site não pode ter mais de {{max}} caracteres",
+      "invalidData": "Esta linha contém um valor que não pode ser salvo"
+    }
   },
   "clientsList": {
     "name": "Nome",
@@ -1220,7 +1223,6 @@
     "startDate": "Data de início",
     "endDate": "Data de término",
     "ongoing": "Em andamento",
-    "cancel": "Cancelar",
     "title": "Selecione uma linha de contrato"
   },
   "contractLines": {
@@ -1308,7 +1310,6 @@
     "reverseChargeApplicable": "Cobrança reversa aplicável",
     "reverseChargeHelp": "A autoliquidação transfere a responsabilidade fiscal para o comprador (comum em transações transfronteiriças B2B).",
     "noSettings": "Nenhuma configuração fiscal encontrada para este cliente.",
-    "save": "Salvar configurações fiscais",
     "saveSuccess": "Configurações fiscais atualizadas com sucesso",
     "defaultCreatedSuccess": "Configurações fiscais padrão criadas com sucesso",
     "taxExemptSuccess": "Status de isenção fiscal atualizado com sucesso",
@@ -1323,8 +1324,6 @@
     "fetchError": "Erro ao buscar configurações fiscais",
     "reverseCharge": "Cobrança reversa aplicável",
     "reverseChargeTooltip": "A autoliquidação transfere a responsabilidade fiscal para o comprador (comum em transações transfronteiriças B2B).",
-    "saveTaxSettings": "Salvar configurações fiscais",
-    "saving": "Salvando...",
     "taxCalculationDescription": "Configure como os impostos são calculados para este cliente.",
     "taxCalculationSettings": "Configurações de cálculo de impostos",
     "taxExemptDescription": "Marque este cliente como isento de impostos e, opcionalmente, armazene um número de certificado.",
@@ -1339,7 +1338,6 @@
     "title": "Notas e informações rápidas",
     "initialNote": "Nota Inicial",
     "lastUpdated": "Última atualização: {{value}}",
-    "save": "Salvar",
     "retry": "Tentar novamente",
     "loadError": "As notas não foram carregadas",
     "unknownError": "Erro desconhecido",
@@ -1464,7 +1462,6 @@
   },
   "status": {
     "error": "Erro",
-    "saving": "Salvando...",
     "success": "Sucesso"
   },
   "notes": {
@@ -1732,10 +1729,6 @@
           "label": "Excluir interação",
           "helper": "Excluir esta interação permanentemente"
         },
-        "back": {
-          "label": "Voltar",
-          "helper": "Voltar à visualização anterior"
-        },
         "addTicket": {
           "label": "Adicionar ticket",
           "helper": "Criar um novo ticket relacionado a esta interação"
@@ -1985,7 +1978,6 @@
     "replenishmentMinutesError": "Informe um número inteiro positivo de minutos",
     "replenishmentHorizon": "Ignorar o reabastecimento dentro deste número de dias do fim do contrato",
     "replenishmentHorizonError": "Informe um número de dias de 0 a 3650",
-    "save": "Salvar",
     "saveSuccess": "Configurações de alerta de saldo pré-pago salvas",
     "saveError": "Não foi possível salvar as configurações de alerta de saldo pré-pago",
     "loadError": "Não foi possível carregar as configurações de alerta de saldo pré-pago",

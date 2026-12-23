@@ -15,6 +15,7 @@ import {
 import { MoreVertical, PlusCircle, Info, AlertTriangle } from 'lucide-react';
 
 import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
@@ -602,16 +603,15 @@ export function TaxThresholdEditor({ taxRateId, currency, isReadOnly = false }: 
             )}
           </div>
 
-          <div className="flex justify-end space-x-2 pt-4">
-            <Button type="button" variant="outline" onClick={handleCloseDialog} id="tax-threshold-dialog-cancel-button">
-              {t('tax.thresholds.actions.cancel', { defaultValue: 'Cancel' })}
-            </Button>
-            <Button type="submit" disabled={isSubmitting} id="tax-threshold-dialog-save-button">
-              {isSubmitting
-                ? t('tax.thresholds.actions.saving', { defaultValue: 'Saving...' })
-                : t('tax.thresholds.actions.save', { defaultValue: 'Save' })}
-            </Button>
-          </div>
+          <FormActions
+            id="tax-threshold-dialog"
+            cancelId="tax-threshold-dialog-cancel-button"
+            saveId="tax-threshold-dialog-save-button"
+            mode={editingThreshold ? 'edit' : 'create'}
+            isSaving={isSubmitting}
+            onCancel={handleCloseDialog}
+            className="pt-4"
+          />
         </form>
       </GenericDialog>
 
