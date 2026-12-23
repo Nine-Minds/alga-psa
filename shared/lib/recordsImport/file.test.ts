@@ -34,6 +34,15 @@ describe('records import file', () => {
     expect((await read(text))[0].values).toEqual({ name: 'A' });
   });
 
+  it('keeps a cell a row does not have apart from a blank one', async () => {
+    const text = serializeRecordsImportFile(fields, [{ name: 'A', notes: 'x' }, { name: 'B', notes: '' }, { name: 'C', notes: undefined }]);
+    expect(text).toBe('"name","notes","__row"\r\n"A","x","1"\r\n"B","","2"\r\n"C",,"3"\r\n');
+    for (const size of [1, 2, text.length]) {
+      expect((await read(text, size)).map((row) => row.values)).toEqual([{ name: 'A', notes: 'x' }, { name: 'B', notes: '' }, { name: 'C' }]);
+      expect(Object.hasOwn((await read(text, size))[2].values, 'notes')).toBe(false);
+    }
+  });
+
   it('reads a single unquoted column, a byte order mark and a file without a final newline', async () => {
     expect((await read('\uFEFFname\nA\nB')).map((row) => row.values)).toEqual([{ name: 'A' }, { name: 'B' }]);
   });

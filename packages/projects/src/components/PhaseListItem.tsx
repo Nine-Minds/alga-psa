@@ -431,9 +431,9 @@ export const PhaseListItem: React.FC<PhaseListItemProps> = ({
                   e.stopPropagation();
                   onSave(phase);
                 }}
-                title={t('phases.saveChanges')}
+                title={t('common:actions.saveChanges')}
               >
-                {t('phases.save')}
+                {t('common:actions.save')}
               </Button>
             </div>
           </div>
@@ -604,7 +604,7 @@ export const PhaseListItem: React.FC<PhaseListItemProps> = ({
               }}
             >
               {statusChangesPending
-                ? t('common:actions.save', { defaultValue: 'Save' })
+                ? t('common:actions.saveChanges')
                 : t('common:actions.done', { defaultValue: 'Done' })}
             </Button>
           </div>

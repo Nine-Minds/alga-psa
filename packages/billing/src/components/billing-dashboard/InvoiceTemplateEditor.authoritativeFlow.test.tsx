@@ -308,7 +308,7 @@ describe('InvoiceTemplateEditor authoritative preview flow', () => {
     // Preview can dispatch before the separate template load completes. Its
     // invocation is not a signal that Save is ready (the CI race).
     expect(screen.queryByRole('button', { name: 'Save Template' })).toBeNull();
-    expect((screen.getByRole('button', { name: 'Saving...' }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole('button', { name: 'common:actions.saving' }) as HTMLButtonElement).disabled).toBe(true);
     await act(async () => { finishLoad(loadedTemplate); });
     const save = await screen.findByRole('button', { name: 'Save Template' }) as HTMLButtonElement;
     await waitFor(() => expect(save.disabled).toBe(false));

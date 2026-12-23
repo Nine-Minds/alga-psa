@@ -110,8 +110,6 @@ describe('ContractLines i18n wiring contract', () => {
       'billing.labels.cadenceOwner',
       'billing.cadenceOwner.client',
       'billing.cadenceOwner.contract',
-      'common.actions.save',
-      'common.actions.saving',
       'common.actions.cancel',
       'contractLines.configuration.billedEditExplanation',
     ];
@@ -120,6 +118,9 @@ describe('ContractLines i18n wiring contract', () => {
       expect(source).toContain(`t('${key}'`);
       expect(getLeaf(en, key)).toBeDefined();
     }
+
+    expect(source).toContain("t('common:actions.save')");
+    expect(source).toContain("t('common:actions.saving')");
 
     // Timing labels live in the shared helper; ContractLines must delegate to it.
     const timingHelper = read('../../src/components/billing-dashboard/contracts/contractLineBillingTimingLabel.ts');
@@ -140,7 +141,7 @@ describe('ContractLines i18n wiring contract', () => {
     );
 
     const keys = Array.from(
-      new Set(Array.from(source.matchAll(/(?:^|[^\w])t\('([^']+)'/g), (match) => match[1]))
+      new Set(Array.from(source.matchAll(/(?:^|[^\w])t\('([^':]+)'/g), (match) => match[1]))
     );
 
     expect(keys.length).toBeGreaterThanOrEqual(70);

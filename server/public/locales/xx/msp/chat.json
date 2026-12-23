@@ -53,9 +53,7 @@
     "rename": {
       "dialogTitle": "⟦Řḗƞȧḿḗ ƈħȧŧ⟧",
       "inputLabel": "⟦Ƈħȧŧ ŧīŧŀḗ⟧",
-      "inputPlaceholder": "⟦Ḗƞŧḗř ƈħȧŧ ŧīŧŀḗ⟧",
-      "cancel": "⟦Ƈȧƞƈḗŀ⟧",
-      "save": "⟦Şȧṽḗ⟧"
+      "inputPlaceholder": "⟦Ḗƞŧḗř ƈħȧŧ ŧīŧŀḗ⟧"
     }
   },
   "chat": {

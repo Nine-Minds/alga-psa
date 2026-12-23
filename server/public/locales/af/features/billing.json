@@ -18,8 +18,6 @@
     "edit": "Wysig",
     "archive": "Argiveer",
     "archived": "Geargiveer",
-    "save": "Stoor",
-    "cancel": "Kanselleer",
     "invalid": "Kies ’n unieke naam en ’n geldige reël.",
     "loadFailed": "Kon nie betalingsvoorwaardes laai nie. Gaan die kliënt en faktureringsprofiel na en probeer weer.",
     "failed": "Kon nie die betalingsvoorwaarde stoor nie.",
@@ -78,6 +76,8 @@
     "partial": "Gedeeltelik betaal",
     "draft": "Konsep",
     "finalized": "Gefinaliseer",
+    "voided": "Nietig verklaar",
+    "voidedNotPayable": "Nietig verklaar – nie betaalbaar nie",
     "sendEmail": "Stuur per e-pos",
     "sendEmailFailed": "Die faktuur kon nie per e-pos gestuur word nie. Probeer asseblief weer.",
     "loadFailed": "Die faktuurbesonderhede kon nie gelaai word nie. Probeer asseblief weer.",
@@ -222,7 +222,6 @@
     "locations": {
       "primaryLocationHeading": "Ligging vir kwotasie",
       "changeButton": "Verander",
-      "cancelChange": "Kanselleer",
       "notSet": "Geen ligging gekies nie",
       "groupHeading": "Ligging",
       "pickerPlaceholder": "Kies ’n ligging",
@@ -243,7 +242,6 @@
       "acceptQuote": "Aanvaar kwotasie",
       "acceptedBanner": "Kwotasie aanvaar.",
       "acceptedBannerOptional": "Kwotasie aanvaar. Die opsionele items wat u gekies het, is met die MSP gedeel.",
-      "backToQuotes": "Terug na kwotasies",
       "cancel": "Kanselleer",
       "columns": {
         "amount": "Bedrag",
@@ -391,10 +389,8 @@
       "pdf": "PDF",
       "duplicate": "Dupliseer",
       "back": "Terug",
-      "cancel": "Kanselleer",
       "previewPdf": "Bekyk PDF-voorskou",
       "moreActions": "Meer aksies",
-      "saving": "Word gestoor…",
       "saveQuote": "Stoor kwotasie",
       "saveTemplate": "Stoor sjabloon",
       "sendToClient": "Stuur aan kliënt",
@@ -464,7 +460,6 @@
     },
     "footer": {
       "savedAgo": "Wysigings gestoor · {{ago}}",
-      "saving": "Word gestoor…",
       "unsaved": "Wysigings wat nog nie gestoor is nie"
     },
     "sidebar": {

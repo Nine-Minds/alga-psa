@@ -155,6 +155,9 @@ Line items modeled on `invoice_charges` with quote-specific fields.
 | `applies_to_service_id` | UUID | Scoped to specific service |
 | `phase` | TEXT | Phase/section label for grouping |
 | `display_order` | INT | Sort position |
+| `image_document_id` | UUID | Product document the line's picture came from (nullable, no FK) |
+| `image_file_id` | UUID | Stored JPEG preview the quote shows. Once set it does not follow later changes to the document (nullable, no FK; partial index `quote_items_tenant_image_file_idx` on `(tenant, image_file_id)`) |
+| `image_hidden` | BOOLEAN | `true` when the user chose "No image" for the line; null/false means no choice was made |
 
 ### `quote_activities` Table
 
@@ -189,6 +192,14 @@ When adding an item from the service catalog, the following fields are denormali
 - `service_name`, `service_sku`, `unit_price`, `unit_of_measure`, `billing_method`
 
 Rate overrides are supported — the `unit_price` on the quote item can differ from the catalog default.
+
+### Product Images
+
+Catalog products can carry document attachments (via the shared document associations), and one image can be marked as the product image; otherwise the oldest attached image is used. Product files are internal only. Attaching or marking requires `service:update`, and deleting a product leaves its documents in the library. The REST API exposes `GET /api/v1/products/{id}/documents`, `DELETE /api/v1/products/{id}/documents/{documentId}` and `PUT /api/v1/products/{id}/primary-image`; `POST /api/v1/documents` and the MCP `attach_file` tool accept `product` as the entity type.
+
+When a product is added to a quote, the line takes the product image along with name and price, and stores it in `image_document_id` / `image_file_id`. The picture stays with the quote even if the product document is later replaced, detached or deleted: `StorageService.deleteFile` leaves files marked `kept_for_quotes` in place, and the mark is cleared (and an otherwise unused file removed) after the last quote line stops using it. A line can drop its picture ("No image", `image_hidden = true`) or take the product's current image. Duplicates, templates, revisions, workflow copies and ordered-quote imports carry the image and the "No image" choice.
+
+Sending a quote (UI, API or workflow) tries once to generate any missing preview. Lines still without one are sent without a picture, and this is recorded on the quote. Portal, public-link and editor images are embedded as data, so those views need no document or file IDs. The public acceptance fingerprint changes only for quotes with pictures.
 
 ### Custom Line Items
 
@@ -293,7 +304,8 @@ Quote document templates use the same AST (Abstract Syntax Tree) engine as invoi
 - **AST schema**: Extended to support quote-specific node types
 - **Value bindings**: `quoteNumber`, `quoteDate`, `validUntil`, `status`, `scope`, totals, T&C, version
 - **Collection bindings**: `lineItems` (with optional/recurring flags), phases
-- **Standard templates**: `standard-quote-default` (clean layout) and `standard-quote-detailed` (full branding, phase grouping)
+- **Standard templates**: `standard-quote-default` (clean layout), `standard-quote-detailed` (full branding, phase grouping), `standard-quote-grouped`, `standard-quote-by-location`, and `standard-quote-product-pages` ("Quote With Product Pages": the default quote plus one page per product; used only when selected)
+- **Images**: PDFs embed document images referenced by a full URL on the app's own host. In template-based PDFs, images that cannot be embedded are omitted and logged instead of printing their alt text
 
 ### PDF Generation Flow
 
@@ -385,6 +397,10 @@ A "Quotes" tab is added to the client portal billing overview, accessible to all
 
 - **Accept**: Persists client's optional item selections, sets `accepted_at` and `accepted_by` (portal user), status → `accepted`. The MSP then reviews the client's configuration choices before converting.
 - **Reject**: Opens comment field, sets `rejected_at` and `rejection_reason`, status → `rejected`
+
+### Data Returned to the Browser
+
+Portal quote list, detail, accept and reject actions return an explicit list of fields. Cost, internal notes, staff IDs and activity history are not sent to the client portal.
 
 ### Viewed Tracking
 

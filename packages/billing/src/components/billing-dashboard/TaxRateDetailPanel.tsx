@@ -3,9 +3,9 @@
 import React, { useState } from 'react';
 import { Card, CardHeader, CardTitle, CardContent, CardDescription } from '@alga-psa/ui/components/Card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@alga-psa/ui/components/Tabs';
-import { Button } from '@alga-psa/ui/components/Button';
+import BackNav from '@alga-psa/ui/components/BackNav';
 import { Badge } from '@alga-psa/ui/components/Badge';
-import { ArrowLeft, Info, Layers, BarChart2, Calendar, AlertCircle } from 'lucide-react';
+import { Info, Layers, BarChart2, Calendar, AlertCircle } from 'lucide-react';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 
 import { TaxCapReadout } from './TaxCapFields';
@@ -33,15 +33,7 @@ export function TaxRateDetailPanel({ taxRate, onBack, isReadOnly = false }: TaxR
       <CardHeader>
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-4">
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={onBack}
-              id="back-to-tax-rates-button"
-            >
-              <ArrowLeft className="h-4 w-4 mr-2" />
-              {t('taxRateDetail.actions.back', { defaultValue: 'Back to Tax Rates' })}
-            </Button>
+            <BackNav id="back-to-tax-rates-button" onBack={onBack} backTo="taxRates" />
             <div>
               <CardTitle className="flex items-center gap-2">
                 {taxRate.description || taxRate.region_code}

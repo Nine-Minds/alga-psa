@@ -870,7 +870,7 @@ const HuduAssetMappingManager: React.FC<HuduAssetMappingManagerProps> = ({ clien
               {isSaving ? (
                 <>
                   <RefreshCw className="mr-2 h-4 w-4 animate-spin" />
-                  {t('integrations.hudu.assets.buttons.saving', { defaultValue: 'Saving...' })}
+                  {t('common:actions.saving')}
                 </>
               ) : (
                 <>

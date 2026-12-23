@@ -13,8 +13,6 @@
       "refresh": "Refresh",
       "remove": "Remove",
       "retry": "Retry",
-      "save": "Save",
-      "saving": "Saving...",
       "search": "Search",
       "select": "Select",
       "update": "Update",
@@ -516,7 +514,6 @@
   "assetDetailHeader": {
     "title": "Asset Detail Header",
     "description": "Header chrome for the asset detail experience including identity, badges, and refresh actions",
-    "backToAssets": "Back to Assets",
     "assetTag": "Asset Tag: {{tag}}",
     "actions": {
       "createTicket": "Create Ticket",
@@ -698,7 +695,6 @@
     "actions": {
       "viewClient": "View client",
       "manageClientLocations": "Manage client locations",
-      "saveChanges": "Save Changes",
       "createVendor": "Create vendor",
       "clearHolder": "Clear holder"
     },
@@ -940,7 +936,6 @@
       "addTitle": "Add remote access link",
       "editTitle": "Edit remote access link",
       "cancel": "Cancel",
-      "save": "Save",
       "label": "Button label",
       "template": "URL template",
       "ninjaExample": "NinjaOne device dashboard example: https://app.ninjarmm.com/#/deviceDashboard/{asset.rmm_device_id}/overview. Replace app in the host with your NinjaOne region: app, eu, ca, oc, or us2.",
@@ -1832,8 +1827,6 @@
     "dialog": {
       "addTitle": "Add software",
       "editTitle": "Edit software",
-      "cancel": "Cancel",
-      "save": "Save",
       "clear": "Clear",
       "clearHint": "An empty field clears the stored value for this device.",
       "installDatePlaceholder": "Select a date",
@@ -2328,7 +2321,6 @@
     },
     "actions": {
       "cancel": "Cancel",
-      "saving": "Saving...",
       "move": "Move",
       "handOff": "Hand off",
       "ship": "Ship to vendor",
@@ -2368,8 +2360,7 @@
       "collectedBy": "Collected by (optional)"
     },
     "edit": {
-      "title": "Edit custody details",
-      "submit": "Save"
+      "title": "Edit custody details"
     },
     "open": {
       "title": "Receive into custody",
@@ -2614,8 +2605,7 @@
   },
   "fullIntake": {
     "title": "Add asset",
-    "description": "Choose a tenant number or keep an existing printed tag.",
-    "back": "Back to assets"
+    "description": "Choose a tenant number or keep an existing printed tag."
   },
   "labelFirstIntake": {
     "start": "Label-first intake",
@@ -2682,8 +2672,6 @@
       "title": "Edit expected check-in",
       "dateLabel": "Expected check-in date",
       "heldBy": "Held by:",
-      "submit": "Save",
-      "submitting": "Saving...",
       "success": "Expected check-in date updated",
       "errors": {
         "dateRequired": "Choose an expected check-in date.",
@@ -2799,7 +2787,6 @@
       "notePlaceholder": "How did the holder accept? For example, verbally on site.",
       "noteRequired": "Enter a note explaining how the holder accepted.",
       "markAcceptedSubmit": "Mark accepted",
-      "markAcceptedSubmitting": "Saving...",
       "markAcceptedSuccess": "Checkout marked accepted",
       "markAcceptedFailed": "Failed to mark the checkout accepted."
     }
@@ -2835,7 +2822,6 @@
     "sheet": {
       "title": "Equipment Held — {{name}}",
       "fallbackTitle": "Equipment Held",
-      "back": "Back",
       "previewCaption": "Printable equipment-held summary",
       "direct": "Direct",
       "holderKinds": {
@@ -2885,7 +2871,6 @@
     "title": "Licenses",
     "mspInternal": "MSP-internal",
     "loading": "Loading license...",
-    "backToList": "All licenses",
     "search": "Search licenses",
     "empty": "No licenses found.",
     "noExpiry": "No expiry",
@@ -2934,8 +2919,6 @@
       "createTitle": "Create license",
       "editTitle": "Edit license",
       "create": "Create license",
-      "save": "Save changes",
-      "saving": "Saving...",
       "name": "License name",
       "client": "Client",
       "clientPlaceholder": "MSP-internal (no client)",

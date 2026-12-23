@@ -109,14 +109,10 @@
     "saveDocumentError": "Nie udało się zapisać dokumentu",
     "timeEntryUpdatedSuccess": "Wpis czasu został pomyślnie zaktualizowany",
     "timeEntryUpdatedError": "Nie udało się zaktualizować wpisu czasu",
-    "backToNotification": "Powrót do powiadomienia",
     "documentTitleEdit": "Edytuj dokument",
     "documentTitleViewer": "Przeglądarka dokumentów",
     "actions": {
-      "edit": "Edytuj",
-      "cancel": "Anuluj",
-      "save": "Zapisz",
-      "saving": "Zapisywanie..."
+      "edit": "Edytuj"
     },
     "menu": {
       "openMenu": "Otwórz menu",

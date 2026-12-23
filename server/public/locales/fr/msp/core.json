@@ -273,7 +273,6 @@
       "openJobCenter": "Ouvrir le centre des tâches"
     },
     "breadcrumb": {
-      "label": "Fil d'Ariane",
       "dashboard": "Tableau de bord",
       "home": "Accueil"
     },
@@ -494,7 +493,6 @@
   "marketing": {
     "dialogs": {
       "cancel": "Annuler",
-      "save": "Enregistrer",
       "create": "Créer"
     },
     "actions": {
@@ -967,7 +965,6 @@
       "assignedTo": "Attribué à",
       "timeMinutes": "Temps à saisir (minutes)",
       "timeFromCall": "Prérempli d'après l'appel. Indiquez 0 pour ne rien saisir.",
-      "save": "Enregistrer",
       "saveAndClose": "Enregistrer et clore",
       "saveFailed": "L'appel n'a pas pu être enregistré.",
       "ticketExists": "Le ticket {{number}} est enregistré — appuyez sur Enregistrer pour terminer le reste.",

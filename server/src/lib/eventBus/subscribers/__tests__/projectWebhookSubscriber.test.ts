@@ -177,6 +177,32 @@ describe('projectWebhookSubscriber', () => {
     });
   });
 
+  it('sends ids only to ids_only rows and skips the opt-in sections', async () => {
+    webhookModelState.listForEventTypeMock.mockResolvedValue([
+      { webhookId: 'webhook-ids', eventFilter: null, payloadFields: null, payloadMode: 'ids_only' },
+    ]);
+
+    for (const [eventType, extra] of [
+      ['PROJECT_CREATED', {}],
+      ['PROJECT_TASK_UPDATED', { taskId: 'task-1' }],
+    ] as const) {
+      const [handler] = Array.from(eventBusState.handlers.get(eventType)!);
+      await handler({
+        id: `event-${eventType}`,
+        timestamp: '2026-05-15T13:00:00.000Z',
+        eventType,
+        payload: { tenantId: TENANT, projectId: 'project-1', ...extra },
+      });
+    }
+
+    expect(queueState.enqueueMock.mock.calls.map(([job]) => job.payload)).toEqual([
+      { project_id: 'project-1' },
+      { task_id: 'task-1' },
+    ]);
+    expect(payloadState.fetchProjectPhasesForWebhookMock).not.toHaveBeenCalled();
+    expect(payloadState.fetchProjectTaskCountsForWebhookMock).not.toHaveBeenCalled();
+  });
+
   it('filters task-level events on task id and always retains task_id through projection', async () => {
     webhookModelState.listForEventTypeMock.mockResolvedValue([
       {

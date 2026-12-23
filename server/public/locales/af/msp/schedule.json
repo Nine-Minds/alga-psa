@@ -197,7 +197,6 @@
       }
     },
     "detail": {
-      "back": "← Terug na lys",
       "title": "Versoekbesonderhede",
       "section": {
         "requestInformation": "Inligting oor die versoek"
@@ -412,8 +411,7 @@
       },
       "actions": {
         "save": "Stoor gebruikersure",
-        "retry": "Probeer weer",
-        "saving": "Stoor tans..."
+        "retry": "Probeer weer"
       },
       "feedback": {
         "selectUserError": "Kies ’n gebruiker.",
@@ -573,8 +571,6 @@
         "placeholder": "00000000-0000-0000-0000-000000000000"
       },
       "actions": {
-        "save": "Stoor",
-        "saving": "Stoor tans...",
         "verify": "Verifieer",
         "verifying": "Verifieer tans...",
         "openRunbook": "Maak die opstellingsgids oop"
@@ -640,7 +636,6 @@
     "actions": {
       "cancel": "Kanselleer",
       "close": "Sluit",
-      "save": "Stoor",
       "delete": "Skrap inskrywing"
     },
     "workItem": {
@@ -841,9 +836,7 @@
       "description": "“Beskikbaar/besig” wys net wanneer u besig is. Met “Bekyk besonderhede” kan ander u inskrywings sien, buiten dié wat privaat is. Met “Wysig” kan hulle ook namens u inskrywings byvoeg en wysig."
     },
     "actions": {
-      "cancel": "Kanselleer",
-      "saving": "Stoor tans...",
-      "save": "Stoor"
+      "cancel": "Kanselleer"
     },
     "settings": {
       "title": "Kalenderdeling",

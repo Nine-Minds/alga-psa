@@ -1,8 +1,6 @@
 {
   "common": {
     "actions": {
-      "save": "Spara inställningar",
-      "saving": "Sparar…",
       "reset": "Återställ",
       "refresh": "Uppdatera",
       "close": "Stäng",
@@ -467,7 +465,6 @@
       }
     },
     "workspace": {
-      "backToLibrary": "Tillbaka till biblioteket",
       "updatedWithAssignments": "Uppdaterat {{date}} · Aktiva tilldelningar: {{count}}",
       "eyebrow": "Paketets arbetsyta",
       "fallbackBundleName": "Valt paket",
@@ -562,8 +559,7 @@
       "groupEmpty": "Inga tilldelningar för {{target}}.",
       "statusActions": {
         "disable": "Inaktivera",
-        "enable": "Aktivera",
-        "saving": "Sparar…"
+        "enable": "Aktivera"
       },
       "statusLabels": {
         "active": "aktiv",
@@ -677,7 +673,6 @@
       "empty": "Inga kunder. En användare med tom portfölj nekas allt som en kundportföljregel omfattar.",
       "removeClient": "Ta bort {{client}}",
       "save": "Spara portfölj",
-      "saving": "Sparar...",
       "saved": "Kundportföljen sparades.",
       "errors": {
         "load": "Det gick inte att läsa in kundportföljen.",

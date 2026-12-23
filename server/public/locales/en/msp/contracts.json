@@ -11,10 +11,6 @@
       "refresh": "Refresh",
       "remove": "Remove",
       "retry": "Retry",
-      "save": "Save",
-      "saveChanges": "Save Changes",
-      "saveChangesDirty": "Save Changes *",
-      "saving": "Saving...",
       "view": "View",
       "openMenu": "Open menu"
     },
@@ -109,7 +105,7 @@
   "contractDetail": {
     "alerts": {
       "saveSuccess": "Contract saved successfully!",
-      "unsavedChanges": "You have unsaved changes. Click \"Save Changes\" to apply them."
+      "unsavedChanges": "You have unsaved changes. Click \"Save changes\" to apply them."
     },
     "cards": {
       "assignment": "Client Assignment",
@@ -199,7 +195,6 @@
     },
     "dialogs": {
       "delete": {
-        "cancel": "Cancel",
         "confirm": "Delete Contract",
         "deleting": "Deleting…",
         "description": "Are you sure you want to delete this contract? This action cannot be undone.",
@@ -291,7 +286,6 @@
     "loadFailed": "Failed to load contract",
     "invoicesLoadFailed": "Failed to load invoices for this contract assignment.",
     "deleteFailed": "Failed to delete contract",
-    "backToContracts": "Back to Contracts",
     "viewSourceQuote": "View Source Quote",
     "clientDrawer": {
       "loading": "Loading…",
@@ -573,10 +567,6 @@
     }
   },
   "contractForm": {
-    "actions": {
-      "saveChanges": "Save Changes",
-      "saving": "Saving..."
-    },
     "errors": {
       "failedToUpdateContract": "Failed to update contract"
     },
@@ -814,11 +804,6 @@
     }
   },
   "contractLineEdit": {
-    "actions": {
-      "cancel": "Cancel",
-      "saveChanges": "Save Changes",
-      "saving": "Saving..."
-    },
     "errors": {
       "failedToSaveChanges": "Failed to save changes"
     },
@@ -1086,7 +1071,6 @@
       "actions": {
         "addSchedule": "Add Schedule",
         "cancel": "Cancel",
-        "saving": "Saving...",
         "updateSchedule": "Update Schedule"
       },
       "durationUnits": {
@@ -1408,8 +1392,6 @@
     }
   },
   "templateDetail": {
-    "backToTemplates": "Back to Templates",
-    "backToTemplatesArrow": "← Back to Templates",
     "composition": {
       "addContractLinesBeforeManaging": "Add contract lines to this template before managing services.",
       "additionalPlans": "Additional Plans",
@@ -1717,7 +1699,6 @@
       "skip": "Skip",
       "finish": "Finish Setup",
       "saveDraft": "Save as Draft",
-      "saving": "Saving...",
       "completing": "Completing..."
     },
     "simulation": {
@@ -3081,9 +3062,7 @@
       "detach": "Detach from this contract",
       "toggleActive": "Change discount status",
       "pickShared": "Attach existing discount",
-      "cancel": "Cancel",
-      "save": "Save",
-      "saving": "Saving…"
+      "cancel": "Cancel"
     },
     "columns": {
       "name": "Name",
@@ -3158,8 +3137,6 @@
     "actions": {
       "edit": "Edit",
       "remove": "Remove block config",
-      "cancel": "Cancel",
-      "save": "Save",
       "issueNext": "Issue next block"
     },
     "warnings": {

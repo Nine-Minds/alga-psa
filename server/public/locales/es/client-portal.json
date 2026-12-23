@@ -197,8 +197,7 @@
       "commentPlaceholder": "Indique a su proveedor por qué lo rechaza (opcional)",
       "confirmAccept": "Aceptar equipo",
       "confirmDecline": "Rechazar equipo",
-      "cancel": "Cancelar",
-      "saving": "Guardando…"
+      "cancel": "Cancelar"
     },
     "toast": {
       "accepted": "Gracias, ha aceptado este equipo.",
@@ -839,8 +838,6 @@
       "unreadCount_many": "{{count}} notificaciones no leídas"
     },
     "actions": {
-      "save": "Guardar cambios",
-      "cancel": "Cancelar",
       "edit": "Editar perfil",
       "uploadPhoto": "Subir foto",
       "removePhoto": "Eliminar foto"
@@ -1017,7 +1014,6 @@
       }
     },
     "messages": {
-      "saveChanges": "Guardar cambios",
       "failedToLoad": "No se pudo cargar la información de la cuenta",
       "updateSuccess": "Configuración de la empresa actualizada correctamente",
       "userAdded": "Usuario agregado correctamente",
@@ -1458,7 +1454,6 @@
       "truncated": "Se muestran {{count}} dispositivos, primero los que faltan y los inesperados; los recuentos anteriores abarcan toda la auditoría.",
       "noLocation": "Todas las ubicaciones",
       "auditedOn": "Auditado el {{date}}",
-      "backToList": "Volver a las auditorías de sitios",
       "unavailable": "Esta auditoría de sitio ya no está disponible.",
       "sectionEmpty": "No hay nada en esta lista.",
       "redactedDevice": "Un dispositivo que no pertenece a su inventario",

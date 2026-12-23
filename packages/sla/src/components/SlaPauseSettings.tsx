@@ -12,6 +12,7 @@ import {
 import { getResponseStateTrackingSetting, updateResponseStateTrackingSetting } from '../actions';
 import { Switch } from '@alga-psa/ui/components/Switch';
 import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@alga-psa/ui/components/Card';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { Label } from '@alga-psa/ui/components/Label';
@@ -332,7 +333,14 @@ export function SlaPauseSettings() {
                       })
                     : t('sla.pauseSettings.perStatus.noUnsavedChanges', { defaultValue: 'No unsaved changes' })}
                 </div>
-                <div className="flex items-center space-x-2">
+                <FormActions
+                  id="status-pause-configs"
+                  saveId="save-status-pause-configs"
+                  mode="edit"
+                  isSaving={isSaving}
+                  saveDisabled={!hasUnsavedChanges}
+                  onSave={handleSaveStatusConfigs}
+                >
                   {hasUnsavedChanges && (
                     <Button
                       id="reset-status-pause-changes"
@@ -343,16 +351,7 @@ export function SlaPauseSettings() {
                       {t('sla.pauseSettings.perStatus.resetChanges', { defaultValue: 'Reset Changes' })}
                     </Button>
                   )}
-                  <Button
-                    id="save-status-pause-configs"
-                    onClick={handleSaveStatusConfigs}
-                    disabled={!hasUnsavedChanges || isSaving}
-                  >
-                    {isSaving
-                      ? t('sla.pauseSettings.perStatus.saving', { defaultValue: 'Saving...' })
-                      : t('sla.pauseSettings.perStatus.saveChanges', { defaultValue: 'Save Changes' })}
-                  </Button>
-                </div>
+                </FormActions>
               </div>
             </>
           )}

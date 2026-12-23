@@ -95,9 +95,6 @@
           "help": "Days before expiration to send notifications (comma-separated)"
         }
       },
-      "actions": {
-        "save": "Save"
-      },
       "toast": {
         "updated": "Credit expiration settings have been updated."
       },
@@ -171,10 +168,6 @@
       "states": {
         "unnamedBoard": "Unnamed board"
       },
-      "actions": {
-        "save": "Save",
-        "saving": "Saving..."
-      },
       "toast": {
         "updated": "Renewal automation settings have been updated."
       },
@@ -193,9 +186,6 @@
           "help": "New quotes are valid for this many days."
         }
       },
-      "actions": {
-        "save": "Save"
-      },
       "toast": {
         "updated": "Quote settings have been updated."
       },
@@ -213,9 +203,6 @@
           "label": "Payment terms",
           "help": "Applies to new invoices only. Existing invoices and clients that already have their own terms keep them."
         }
-      },
-      "actions": {
-        "save": "Save"
       },
       "toast": {
         "updated": "Default payment terms have been updated."
@@ -253,8 +240,7 @@
       },
       "help": "When unset, new catalog items remain non-taxable and new clients use the oldest active rate when one exists.",
       "actions": {
-        "save": "Save default",
-        "saving": "Saving..."
+        "save": "Save default"
       },
       "toast": {
         "saved": "Default tax rate saved."
@@ -324,8 +310,7 @@
       "loading": "Loading settings...",
       "actions": {
         "cancel": "Cancel",
-        "save": "Save Settings",
-        "saving": "Saving..."
+        "save": "Save Settings"
       },
       "toast": {
         "saved": "Tax source settings saved successfully."
@@ -360,10 +345,7 @@
         "add": "Add Tax Region",
         "edit": "Edit",
         "activate": "Activate",
-        "deactivate": "Deactivate",
-        "cancel": "Cancel",
-        "save": "Save Changes",
-        "saving": "Saving..."
+        "deactivate": "Deactivate"
       },
       "toast": {
         "created": "Tax region created successfully.",
@@ -478,8 +460,6 @@
         "edit": "Edit",
         "delete": "Delete",
         "cancel": "Cancel",
-        "save": "Save",
-        "saving": "Saving...",
         "deleting": "Deleting..."
       },
       "delete": {
@@ -548,8 +528,6 @@
         "edit": "Edit",
         "delete": "Delete",
         "cancel": "Cancel",
-        "save": "Save",
-        "saving": "Saving...",
         "deleting": "Deleting..."
       },
       "delete": {
@@ -600,8 +578,6 @@
         "edit": "Edit",
         "delete": "Delete",
         "cancel": "Cancel",
-        "save": "Save",
-        "saving": "Saving...",
         "deleting": "Deleting..."
       },
       "delete": {
@@ -763,7 +739,6 @@
     "actions": {
       "add": "Add Custom Type",
       "importFromStandard": "Import from Standard Service Types",
-      "save": "Save",
       "close": "Close"
     },
     "validation": {
@@ -881,8 +856,7 @@
       "delete": "Delete",
       "addCurrency": "+ Add Currency",
       "remove": "Remove",
-      "cancel": "Cancel",
-      "saveChanges": "Save Changes"
+      "cancel": "Cancel"
     },
     "bulk": {
       "selectedCount": "{{count}} selected",
@@ -1102,6 +1076,7 @@
       "summary": "Please fix the following errors:",
       "serviceNameRequired": "Service name is required",
       "serviceTypeRequired": "Service type is required",
+      "currencyRequired": "Select a currency or wait for the default currency to load.",
       "priceRequired": "At least one price is required",
       "billingMethodRequired": "Billing method is required",
       "skuRequiredForHardware": "SKU is required for Hardware",
@@ -1124,8 +1099,7 @@
       "addCurrency": "+ Add Currency",
       "remove": "Remove",
       "cancel": "Cancel",
-      "create": "Create",
-      "save": "Save"
+      "create": "Create"
     },
     "fields": {
       "productName": {
@@ -1297,8 +1271,7 @@
       },
       "actions": {
         "cancel": "Cancel",
-        "save": "Save Tax Exempt Status",
-        "saving": "Saving..."
+        "save": "Save Tax Exempt Status"
       }
     },
     "advanced": {
@@ -1351,7 +1324,6 @@
       "importWithResolutions": "Import with Resolutions",
       "remove": "Remove",
       "reset": "Reset",
-      "save": "Save",
       "update": "Update"
     },
     "columns": {
@@ -1496,10 +1468,6 @@
         "label": "Next Number Preview",
         "help": "This is the number that will be assigned to the next record."
       }
-    },
-    "actions": {
-      "save": "Save Changes",
-      "cancel": "Cancel"
     },
     "dialog": {
       "title": "Update Numbering Settings",
@@ -1666,8 +1634,7 @@
         "description": "How long the payment link in invoice emails keeps working (1 hour to 30 days). Each click opens a fresh secure checkout while the invoice is unpaid."
       },
       "actions": {
-        "save": "Save Settings",
-        "saving": "Saving..."
+        "save": "Save Settings"
       },
       "autopay": {
         "label": "Allow auto-pay",
@@ -1774,8 +1741,6 @@
       "edit": "Edit",
       "delete": "Delete",
       "cancel": "Cancel",
-      "save": "Save",
-      "saving": "Saving...",
       "continue": "Continue"
     },
     "warning": {
@@ -1812,7 +1777,6 @@
     "previewFailed": "Could not load the price-change preview.",
     "skip": "Just save the price",
     "apply": "Apply to inherited lines",
-    "applying": "Saving…",
     "effectiveDate": "Effective date",
     "effectiveDateHint": "Defaults to the next billing period boundary.",
     "willChange": "Will change",

@@ -135,17 +135,14 @@
   },
   "editor": {
     "header": {
-      "untitled": "Artículo sin título",
-      "back": "Atrás"
+      "untitled": "Artículo sin título"
     },
     "actions": {
       "submitForReview": "Enviar para revisión",
       "publish": "Publicar",
       "archive": "Archivar",
       "saveMetadata": "Guardar metadatos",
-      "saving": "Guardando...",
-      "delete": "Eliminar permanentemente",
-      "saveContent": "Guardar"
+      "delete": "Eliminar permanentemente"
     },
     "feedback": {
       "permissionDenied": "Permiso denegado",

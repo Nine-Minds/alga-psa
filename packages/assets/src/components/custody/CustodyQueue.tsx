@@ -19,6 +19,7 @@ import { CustomTabs } from '@alga-psa/ui/components/CustomTabs';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@alga-psa/ui/components/DropdownMenu';
 import UserPicker from '@alga-psa/ui/components/UserPicker';
+import { PageHeader } from '@alga-psa/ui/components/PageHeader';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { formatCalendarDate, getCurrentDateInUserTimeZone } from '@alga-psa/core';
 import { listCustodyQueue } from '../../actions/assetCustodyActions';
@@ -247,7 +248,7 @@ export function CustodyQueue() {
 
   return (
     <div id="custody-queue" className="space-y-4 p-6">
-      <h1 className="text-2xl font-semibold">{t('custody.queue.title', { defaultValue: 'Equipment in custody' })}</h1>
+      <PageHeader title={t('custody.queue.title', { defaultValue: 'Equipment in custody' })} />
 
       <CustomTabs
         idPrefix="custody-queue-tabs"

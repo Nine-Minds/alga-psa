@@ -570,8 +570,7 @@
       "exportCsv": "Export CSV",
       "exportJson": "Export JSON",
       "close": "Close",
-      "viewRunDetails": "View run details",
-      "backToEvents": "Back to events"
+      "viewRunDetails": "View run details"
     },
     "table": {
       "schemaConflict": "catalog ≠ submission",
@@ -633,8 +632,7 @@
     },
     "actions": {
       "refresh": "Refresh",
-      "loadMore": "Load more",
-      "backToList": "Back to dead letter"
+      "loadMore": "Load more"
     },
     "table": {
       "columns": {
@@ -724,10 +722,8 @@
       }
     },
     "toolbar": {
-      "backToList": "Back to workflows",
       "newWorkflow": "New Workflow",
       "saveDraft": "Save Draft",
-      "saving": "Saving...",
       "publish": "Publish",
       "publishing": "Publishing...",
       "run": "Run",
@@ -841,7 +837,6 @@
       "statusAgeRepeatEvery": "Repeat every (days)",
       "statusAgeNoActivity": "Only if there has been no activity (comments or changes by people) for that long",
       "statusAgeSummary": "Runs daily at {{time}} ({{timezone}}) for each ticket that has been in the chosen status for the set number of days",
-      "saving": "Saving...",
       "saveSettings": "Save Settings"
     },
     "stepPanel": {
@@ -1720,7 +1715,6 @@
   },
   "taskInbox": {
     "title": "Task Inbox",
-    "backToList": "← Back to Task List",
     "tabs": {
       "pending": "Pending",
       "claimed": "Claimed",
@@ -1815,8 +1809,7 @@
   },
   "embeddedTaskInbox": {
     "title": "My Tasks",
-    "viewAll": "View All",
-    "backToTasks": "← Back to Tasks"
+    "viewAll": "View All"
   },
   "actionButton": {
     "processing": "Processing...",
@@ -2247,7 +2240,6 @@
     },
     "actions": {
       "replay": "Replay",
-      "cancel": "Cancel",
       "refresh": "Refresh"
     },
     "status": {
@@ -2418,8 +2410,7 @@
       "workflows": "Workflows",
       "runs": "Runs",
       "currentRunOf": "{{workflow}} run",
-      "currentRun": "Run {{id}}",
-      "backToWorkflow": "Back to workflow"
+      "currentRun": "Run {{id}}"
     },
     "title": "Workflow Run Studio",
     "communityEdition": {
@@ -2445,8 +2436,6 @@
       "resume": "Resume",
       "delete": "Delete",
       "cancel": "Cancel",
-      "saving": "Saving…",
-      "saveChanges": "Save Changes",
       "create": "Create Schedule",
       "rowMenu": "Schedule actions for {{name}}"
     },

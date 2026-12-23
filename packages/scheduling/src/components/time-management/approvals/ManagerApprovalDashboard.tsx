@@ -12,6 +12,7 @@ import Link from 'next/link';
 import { Card, CardContent, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
+import { PageHeader } from '@alga-psa/ui/components/PageHeader';
 import { CheckCircle, Users } from 'lucide-react';
 import {
   fetchTimeSheetsForApproval,
@@ -200,9 +201,10 @@ export default function ManagerApprovalDashboard({ currentUser }: ManagerApprova
 
   return (
     <div className="p-6">
-      <div className="flex justify-between items-center mb-6">
-        <h1 className="text-2xl font-bold">{t('managerDashboard.title', { defaultValue: 'Time Sheet Approvals' })}</h1>
-        <div className="flex gap-4">
+      <PageHeader
+        className="mb-6"
+        title={t('managerDashboard.title', { defaultValue: 'Time Sheet Approvals' })}
+        actions={
           <Button
             id="toggle-approved-btn"
             onClick={() => setShowApproved(!showApproved)}
@@ -212,8 +214,8 @@ export default function ManagerApprovalDashboard({ currentUser }: ManagerApprova
               ? t('managerDashboard.actions.hideApproved', { defaultValue: 'Hide Approved' })
               : t('managerDashboard.actions.showApproved', { defaultValue: 'Show Approved' })}
           </Button>
-        </div>
-      </div>
+        }
+      />
       <BulkActionBar
         idPrefix="timesheet-approval-bulk-action-bar"
         count={selectedTimeSheets.length}

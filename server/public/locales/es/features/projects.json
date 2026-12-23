@@ -62,11 +62,9 @@
     "endDate": "Fecha de fin",
     "endDatePlaceholder": "Fecha de fin",
     "cancelEditing": "Cancelar edición",
-    "saveChanges": "Guardar cambios",
     "editPhase": "Editar fase",
     "deletePhase": "Eliminar fase",
     "cancel": "Cancelar",
-    "save": "Guardar",
     "taskCount_other": "{{count}} tareas",
     "startLabel": "Inicio",
     "dueLabel": "Vencimiento",
@@ -187,12 +185,10 @@
     "updateError": "Error al actualizar el proyecto",
     "unsavedTitle": "Cambios sin guardar",
     "unsavedMessage": "Tiene cambios sin guardar. ¿Seguro que quiere cancelar?",
-    "saveTitle": "Guardar cambios",
     "saveMessage": "¿Seguro que quiere guardar los cambios y cerrar el panel?",
     "continueEditing": "Seguir editando",
     "discardChanges": "Descartar cambios",
     "saveAndClose": "Guardar y cerrar",
-    "saving": "Guardando...",
     "serviceLabel": "Servicio predeterminado (para partes de tiempo)",
     "noService": "Sin servicio",
     "servicePlaceholder": "Seleccionar servicio predeterminado",
@@ -426,10 +422,6 @@
     "deleteTicketsLabel": "Eliminar tickets",
     "keepTicketsLabel": "Conservar tickets",
     "deleting": "Eliminando…",
-    "save": "Guardar",
-    "update": "Actualizar",
-    "adding": "Agregando...",
-    "updating": "Actualizando...",
     "deletedSuccess": "Tarea eliminada correctamente",
     "movedSuccess": "Tarea movida correctamente",
     "duplicatedSuccess": "¡La tarea \"{{taskName}}\" se duplicó correctamente!",
@@ -505,8 +497,6 @@
     "editDocumentTitle": "Editar documento",
     "viewDocumentTitle": "Ver documento",
     "pdfLabel": "PDF",
-    "save": "Guardar",
-    "saving": "Guardando...",
     "downloadFile": "Descargar archivo",
     "selectFolderTitle": "Seleccionar carpeta para el nuevo documento",
     "selectFolderDescription": "Elija dónde guardar este nuevo documento"
@@ -1257,7 +1247,6 @@
       "editTitle": "Editar tarea",
       "addAction": "Añadir tarea",
       "updateAction": "Actualizar tarea",
-      "saving": "Guardando…",
       "saveFailed": "Error al guardar la tarea",
       "taskNameRequired": "Se requiere el nombre de la tarea",
       "taskNamePlaceholder": "Ingresar nombre de la tarea",
@@ -1474,7 +1463,6 @@
     "errorWithMessage": "Error: {{message}}",
     "notFoundOrNoAccess": "No se encontró el proyecto o usted no tiene acceso a este proyecto."
   },
-  "backToProjects": "Volver a Proyectos",
   "invalidProjectData": "Datos del proyecto inválidos",
   "viewDetails": "Ver detalles →",
   "details": "Detalles",
@@ -1673,8 +1661,7 @@
     "cancel": "Cancelar",
     "delete": "Eliminar",
     "done": "Listo",
-    "edit": "Editar",
-    "save": "Guardar"
+    "edit": "Editar"
   },
   "loadError": "No se pudieron cargar los proyectos",
   "billingView": "Facturación",
@@ -1831,7 +1818,6 @@
       "date": "Fecha de activación",
       "datePlaceholder": "Seleccione una fecha",
       "add": "Añadir entrada",
-      "saving": "Guardando...",
       "created": "Entrada del calendario añadida",
       "updated": "Entrada del calendario actualizada",
       "errorDescription": "Se requiere una descripción",
@@ -1855,7 +1841,6 @@
       "thresholdsHint": "Porcentajes del límite separados por comas.",
       "noCap": "Sin límite",
       "saved": "Límite presupuestario actualizado",
-      "saving": "Guardando...",
       "errorAmount": "Introduzca un límite mayor que cero"
     },
     "generateProjectInvoice": "Generar factura del proyecto",
@@ -1878,7 +1863,6 @@
       "noRemap": "Sin reasignación",
       "saved": "Excepción de tarifa guardada",
       "deleted": "Excepción de tarifa eliminada",
-      "saving": "Guardando...",
       "errorPhase": "Seleccione una fase",
       "errorRate": "Introduzca una tarifa válida",
       "errorRequirement": "Defina una tarifa o un servicio sustituto"
@@ -2113,7 +2097,6 @@
     "actionFailed": "Eso no funcionó. Vuelva a intentarlo.",
     "installed": "{{count}} artículo(s) instalado(s). Ahora son materiales del proyecto.",
     "installFailed": "No se pudo instalar.",
-    "backToProject": "← Volver al proyecto",
     "title": "Preparación",
     "heading": "Preparación",
     "intro": "Reserve y prepare el equipo antes de la instalación, empaquételo en cajas etiquetadas y luego instálelo. El stock se usa, y se factura, solo cuando se instala un artículo.",
@@ -2276,6 +2259,5 @@
         "inventoryStock": "Necesita acceso al inventario para ver los niveles de stock."
       }
     }
-  },
-  "backToSharedTasks": "← Volver a tareas compartidas"
+  }
 }

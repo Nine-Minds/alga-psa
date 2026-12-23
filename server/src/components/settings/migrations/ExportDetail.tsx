@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
+import BackNav from '@alga-psa/ui/components/BackNav';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Card, CardContent, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
@@ -11,6 +12,7 @@ import Spinner from '@alga-psa/ui/components/Spinner';
 import { cancelTenantExport, getTenantExportDetails } from '@/lib/migrations/tenantExportActions';
 import { useExportDownload } from './useExportDownload';
 import { useExportExpiry } from './useExportExpiry';
+import { exportRestoreVerdict } from '@alga-psa/jobs/lib/migrations/transferBlockers';
 import type { TenantExportDetails } from '@/lib/migrations/types';
 import {
   exportArtifactLabel,
@@ -20,6 +22,7 @@ import {
   exportExclusionDetailMessage,
   exportExclusionReasonLabel,
   exportFailureMessage,
+  exportRestoreBadge,
   exportStateBadge,
   formatMigrationBytes,
   formatMigrationCount,
@@ -114,13 +117,24 @@ const ExportDetail = ({ exportJobId, onBack, onRunAgain }: ExportDetailProps): R
     .filter(([entity, count]) => count > 0 && entity !== 'exclusions' && entity !== 'attachments')
     .sort(([, left], [, right]) => right - left);
   const badge = displayState ? exportStateBadge(displayState, t) : null;
+  const errorAlert = error && (
+    <Alert variant="destructive" className="min-w-0 flex-1">
+      <AlertDescription>{migrationDisplayErrorMessage(error, t)}</AlertDescription>
+    </Alert>
+  );
 
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <Button id="tenant-export-detail-back-button" variant="outline" size="sm" onClick={onBack}>
-          {t('common:backTo.exports', { defaultValue: 'Back to exports' })}
-        </Button>
+        <div className="flex min-w-0 flex-1 items-start gap-3">
+          <BackNav id="tenant-export-detail-back-button" onBack={onBack} backTo="exports" />
+          {record ? (
+            <h2 className="flex min-h-8 min-w-0 flex-wrap items-center gap-3 text-lg font-semibold">
+              {t('importExport.export.detail.title', { defaultValue: 'Export of {{started}}', started: formatMigrationTimestamp(record.queuedAt ?? record.createdAt, i18n.language) })}
+              {badge && <Badge variant={badge.variant}>{badge.label}</Badge>}
+            </h2>
+          ) : errorAlert}
+        </div>
         <div className="flex flex-wrap gap-2">
           {details?.canManage && active && (
             <Button id="tenant-export-detail-cancel-button" variant="outline" size="sm" onClick={() => void handleCancel()}>
@@ -135,22 +149,12 @@ const ExportDetail = ({ exportJobId, onBack, onRunAgain }: ExportDetailProps): R
         </div>
       </div>
 
-      {error && (
-        <Alert variant="destructive">
-          <AlertDescription>{migrationDisplayErrorMessage(error, t)}</AlertDescription>
-        </Alert>
-      )}
+      {record && errorAlert}
 
       {record && (
         <>
           <Card>
-            <CardHeader>
-              <CardTitle className="flex flex-wrap items-center gap-3">
-                {t('importExport.export.detail.title', { defaultValue: 'Export of {{started}}', started: formatMigrationTimestamp(record.queuedAt ?? record.createdAt, i18n.language) })}
-                {badge && <Badge variant={badge.variant}>{badge.label}</Badge>}
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-2 text-sm">
+            <CardContent className="space-y-2 pt-6 text-sm">
               <p>
                 {t('importExport.export.detail.startedBy', { defaultValue: 'Started by {{name}}', name: details?.userNames[record.requestedBy] ?? '—' })}
               </p>
@@ -197,6 +201,8 @@ const ExportDetail = ({ exportJobId, onBack, onRunAgain }: ExportDetailProps): R
               )}
             </CardContent>
           </Card>
+
+          {record.state === 'completed' && <RestoreVerdict record={record} />}
 
           {exportArtifactsAreContent(record) && (
             <Card>
@@ -315,6 +321,50 @@ const ExportDetail = ({ exportJobId, onBack, onRunAgain }: ExportDetailProps): R
         </>
       )}
     </div>
+  );
+};
+
+/** Said on the export itself, before anyone deletes a workspace because of it. */
+const RestoreVerdict = ({ record }: { record: TenantExportDetails['export'] }): React.JSX.Element => {
+  const { t } = useTranslation('msp/settings');
+  const { verdict, reasons } = exportRestoreVerdict(record);
+  const badge = exportRestoreBadge(verdict, t);
+  const money = reasons.filter(reason => reason.category === 'money'), others = reasons.filter(reason => reason.category !== 'money');
+  const list = (items: typeof reasons) => (
+    <ul className="list-disc space-y-1 pl-5">
+      {[...new Set(items.map(item => exportExclusionDetailMessage(item, t)))].map(message => <li key={message}>{message}</li>)}
+    </ul>
+  );
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex flex-wrap items-center gap-3">
+          {t('importExport.export.restore.title', { defaultValue: 'Import into another workspace' })}
+          <Badge variant={badge.variant}>{badge.label}</Badge>
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-3 text-sm">
+        <p>
+          {verdict === 'none'
+            ? t('importExport.export.restore.noneText', { defaultValue: 'This export has no AMP package, so it cannot be imported back. Run an export with an AMP package for that.' })
+            : verdict === 'full'
+              ? t('importExport.export.restore.fullText', { defaultValue: 'An administrator can import the AMP package into a new workspace and get everything back except credentials and connections.' })
+              : t('importExport.export.restore.partialText', { defaultValue: 'An administrator can import the AMP package into a new workspace, but not everything comes back as it was. Keep this workspace for as long as you need it.' })}
+        </p>
+        {verdict !== 'none' && (
+          <p>{t('importExport.export.restore.switchedOff', { defaultValue: 'After an import, people are inactive, workflows are paused and automatic invoicing is off until an administrator turns them on.' })}</p>
+        )}
+        {money.length > 0 && (
+          <Alert variant="warning">
+            <AlertDescription>
+              <p className="font-medium">{t('importExport.tenantImport.gaps.money', { defaultValue: 'Billing and money: check these before you send the next invoice' })}</p>
+              {list(money)}
+            </AlertDescription>
+          </Alert>
+        )}
+        {others.length > 0 && list(others)}
+      </CardContent>
+    </Card>
   );
 };
 

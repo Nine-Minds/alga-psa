@@ -346,7 +346,7 @@ function SyncHealthPanel({ adapterType }: SyncHealthPanelProps) {
                         }}
                       >
                         {savingRef === realm.realmId
-                          ? t('integrations.qbo.sync.saving', { defaultValue: 'Saving…' })
+                          ? t('common:actions.saving')
                           : t('integrations.qbo.sync.makeDefault', { defaultValue: 'Make default' })}
                       </Button>
                     ) : null}

@@ -381,7 +381,6 @@
       "addCharge": "Adicionar cobrança",
       "addDiscount": "Adicionar desconto",
       "generate": "Gerar fatura",
-      "saveChanges": "Salvar alterações",
       "processing": "Processamento...",
       "generateSalesOrderInvoice": "Gerar fatura do pedido de venda",
       "clearSalesOrderSource": "Limpar pedido de venda de origem",
@@ -624,7 +623,8 @@
       "viewPayments": "Pagamentos"
     },
     "status": {
-      "finalized": "Finalizado"
+      "finalized": "Finalizado",
+      "voided": "Anulada"
     },
     "empty": {
       "title": "Sem faturas finalizadas",
@@ -988,7 +988,6 @@
       "refreshing": "Atualizando...",
       "statusRefreshed": "Atualização de status do AlgaPay colocada na fila.",
       "markReconciled": "Marcar como conciliado",
-      "reconciling": "Salvando...",
       "reconciled": "Divergência do AlgaPay marcada como conciliada.",
       "renewAuthority": "Renovar autorização",
       "renewing": "Renovando...",
@@ -1022,10 +1021,7 @@
   },
   "templateEditor": {
     "actions": {
-      "back": "Voltar para Layouts de fatura",
-      "cancel": "Cancelar",
       "save": "Salvar modelo",
-      "saving": "Salvando...",
       "close": "Fechar"
     },
     "titles": {
@@ -1445,7 +1441,6 @@
       "openMenu": "Abrir menu",
       "refresh": "Atualizar",
       "retry": "Tente novamente",
-      "save": "Salvar",
       "search": "Procurar"
     },
     "labels": {
@@ -2998,9 +2993,6 @@
     "sessionExpired": "A sessão expirou durante o carregamento dos detalhes da fatura. Inicie sessão novamente e volte a carregar os detalhes.",
     "title": "Detalhes da fatura",
     "description": "Edite os metadados do rascunho da fatura antes de finalizá-la.",
-    "actions": {
-      "saving": "Salvando..."
-    },
     "errors": {
       "invoiceNumberRequired": "O número da fatura é obrigatório.",
       "invoiceDateRequired": "A data da fatura é obrigatória."
@@ -3066,7 +3058,6 @@
         "templateName": "Modelo de {{type}}"
       },
       "actions": {
-        "back": "Voltar para Layouts de {{type}}",
         "labelSettings": "Configurações de etiqueta",
         "save": "Salvar layout"
       },
@@ -3228,9 +3219,7 @@
     "correct": "Corrigir a contagem informada de {{quantity}} para {{service}} ({{periodStart}} a {{periodEnd}})",
     "report": "Informar uma contagem do período para {{service}} ({{periodStart}} a {{periodEnd}})",
     "quantityLabel": "Contagem do período para {{service}}",
-    "saving": "Salvando…",
-    "saveCorrection": "Salvar correção",
-    "save": "Salvar"
+    "saveCorrection": "Salvar correção"
   },
   "draftInvoiceAdjustments": {
     "sessionExpired": "A sessão expirou durante o carregamento dos ajustes da fatura. Inicie sessão novamente e volte a carregar esta fatura.",

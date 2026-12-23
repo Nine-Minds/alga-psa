@@ -207,7 +207,6 @@
       "internalHelper": "Slaat ook hun e-mails en in-app-meldingen over"
     }
   },
-  "backToTickets": "Terug naar tickets",
   "createNew": "Nieuw ticket aanmaken",
   "createButton": "Supportticket aanmaken",
   "viewAll": "Alle tickets bekijken",
@@ -387,7 +386,6 @@
     "uploadFile": "Bestand uploaden",
     "changeStatus": "Status wijzigen",
     "confirmStatusChange": "Weet u zeker dat u de status van dit ticket wilt wijzigen?",
-    "save": "Opslaan",
     "cancel": "Annuleren",
     "delete": "Verwijderen",
     "confirm": "Bevestigen",
@@ -545,7 +543,6 @@
     "typeComment": "Typ hier uw opmerking...",
     "submit": "Verzenden",
     "cancel": "Annuleren",
-    "save": "Opslaan",
     "edit": "Bewerken",
     "delete": "Verwijderen",
     "reply": "Beantwoorden",
@@ -596,6 +593,7 @@
     "ccBcc": "Cc/Bcc",
     "cc": "Cc",
     "bcc": "Bcc",
+    "sentTo": "Verzonden naar",
     "ccBccInvalid": "Corrigeer de gemarkeerde adressen voordat u verzendt.",
     "ccBccTooMany": "Er kunnen maximaal {{max}} Cc- en Bcc-ontvangers op één opmerking worden gekopieerd.",
     "ccBccNotSentOnInternal": "Cc en Bcc worden niet verzonden bij een interne notitie. Zet Intern uit om ze te gebruiken.",
@@ -619,8 +617,7 @@
         "audienceUnresolved": "Kies wie deze opmerking kan zien voordat u hem plaatst.",
         "unknownOutcome": "We konden niet bevestigen dat de opmerking is geplaatst. Controleer de conversatie voordat u hem opnieuw verstuurt."
       },
-      "unavailable": "Dit ticket is niet beschikbaar.",
-      "back": "Terug naar klanttickets"
+      "unavailable": "Dit ticket is niet beschikbaar."
     },
     "opener": {
       "openedBy": "Geopend via e-mail door {{sender}}",
@@ -1314,8 +1311,6 @@
   "info": {
     "saveTitle": "Titel opslaan",
     "editTitle": "Titel bewerken",
-    "saveChanges": "Wijzigingen opslaan",
-    "saving": "Bezig met opslaan...",
     "unsavedChanges": "U heeft niet-opgeslagen wijzigingen. Klik op \"Wijzigingen opslaan\" om ze toe te passen.",
     "saveSuccess": "Wijzigingen succesvol opgeslagen!",
     "discardChangesTitle": "Wijzigingen verwerpen",
@@ -1544,7 +1539,6 @@
       "displayInSeparateColumn": "In een aparte kolom weergeven",
       "saveSuccess": "Ticketweergave-instellingen opgeslagen",
       "saveFailed": "Ticketweergave-instellingen opslaan is mislukt",
-      "saving": "Opslaan…",
       "preferencesTitle": "Ticketweergavevoorkeuren",
       "preferencesDescription": "Configureer hoe het ticketdashboard kolommen en tijdstempels voor uw team weergeeft.",
       "columnsTitle": "Kolommen ticketlijst",
@@ -1765,8 +1759,7 @@
   "navigation": {
     "previousTicket": "Vorige ticket",
     "nextTicket": "Volgende ticket",
-    "backTo": "Terug naar",
-    "tickets": "Tickets"
+    "backTo": "Terug naar"
   },
   "debug": {
     "commentMetadata": "Reactiemetadata",
@@ -2417,7 +2410,6 @@
       "selectOrChangeContact": "Contact selecteren of wijzigen",
       "clearContact": "Contact wissen",
       "cancel": "Annuleren",
-      "save": "Opslaan",
       "addContact": "Contact toevoegen",
       "setClientToAddContact": "Stel eerst een klant in om een contact toe te voegen",
       "logInteraction": "Gesprek of e-mail vastleggen",
@@ -2567,7 +2559,6 @@
       "edit": "Bewerken",
       "remove": "Verwijderen",
       "cancel": "Annuleren",
-      "save": "Opslaan",
       "menu": "Koppelingsacties",
       "openRecord": "Extern record openen"
     },
@@ -2670,8 +2661,6 @@
     "actions": {
       "done": "Gereed",
       "cancel": "Annuleren",
-      "saving": "Opslaan…",
-      "save": "Opslaan",
       "pause": "Pauzeren",
       "resume": "Hervatten",
       "archive": "Archiveren"
@@ -2793,7 +2782,6 @@
     "editor": {
       "created": "Terugkerend ticket aangemaakt. Voeg de klanten toe waarvoor het moet worden uitgevoerd.",
       "saved": "Terugkerend ticket opgeslagen",
-      "back": "Terugkerende tickets",
       "newTitle": "Nieuw terugkerend ticket",
       "archivedNotice": "Dit terugkerende ticket is gearchiveerd en kan niet meer worden gewijzigd.",
       "clientsAfterSave": "Sla het terugkerende ticket eerst op en voeg daarna de klanten toe waarvoor het moet worden uitgevoerd.",
@@ -3119,12 +3107,9 @@
       "add": "Veld toevoegen"
     },
     "editor": {
-      "back": "Ticketsjablonen",
       "newTitle": "Nieuw ticketsjabloon",
       "created": "Sjabloon gemaakt",
       "saved": "Sjabloon opgeslagen",
-      "saving": "Opslaan…",
-      "save": "Opslaan",
       "fromTicket": "Vooraf ingevuld vanuit ticket #{{number}}. Er wordt niets opgeslagen tot u op Opslaan klikt.",
       "inlineImages": "De beschrijving bevat afbeeldingen die bij het brionticket horen. Ze worden mogelijk niet meer getoond als dat ticket wordt verwijderd. Verwijder ze of upload ze opnieuw als het sjabloon het ticket moet overleven.",
       "viewOnly": "U kunt dit sjabloon bekijken maar niet wijzigen.",
@@ -3270,10 +3255,7 @@
     },
     "loading": "Laden…",
     "editor": {
-      "back": "Standaardantwoorden",
       "newTitle": "Nieuw standaardantwoord",
-      "save": "Opslaan",
-      "saving": "Opslaan…",
       "saved": "Standaardantwoord opgeslagen",
       "created": "Standaardantwoord aangemaakt",
       "viewOnly": "U kunt dit standaardantwoord bekijken maar niet wijzigen."
@@ -3649,7 +3631,6 @@
   },
   "chargeEdit": {
     "title": "Ticketkosten bewerken",
-    "save": "Wijzigingen opslaan",
     "edit": "Kosten bewerken",
     "errors": {
       "save": "Deze kosten konden niet worden opgeslagen. Probeer het opnieuw.",

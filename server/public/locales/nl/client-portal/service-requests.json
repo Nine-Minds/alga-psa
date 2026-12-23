@@ -61,7 +61,6 @@
     "noTicket": "Geen ticket"
   },
   "submissionDetail": {
-    "backToMyRequests": "Terug naar Mijn aanvragen",
     "statusSection": "Status",
     "submittedAt": "Ingediend: {{date}}",
     "submittedAnswersTitle": "Ingediende antwoorden",

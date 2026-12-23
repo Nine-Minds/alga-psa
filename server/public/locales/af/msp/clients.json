@@ -14,8 +14,6 @@
       "import": "Voer in",
       "remove": "Verwyder",
       "retry": "Probeer weer",
-      "save": "Stoor",
-      "saving": "Stoor tans...",
       "search": "Soek",
       "select": "Kies",
       "update": "Werk by",
@@ -203,7 +201,6 @@
     "clientSinceHelper": "Die datum waarop die verhouding begin het. Laat dit leeg om die datum te gebruik waarop die kliënt hier bygevoeg is.",
     "clientSincePlaceholder": "Datum waarop die kliënt bygevoeg is",
     "title": "Kliëntbesonderhede",
-    "backToClients": "Terug na kliënte",
     "openInNewTab": "Maak in ’n nuwe oortjie oop",
     "addTicket": "Voeg ondersteuningskaartjie by",
     "details": "Besonderhede",
@@ -275,7 +272,6 @@
     "taxSettings": "Belastinginstellings",
     "additionalInfo": "Bykomende inligting",
     "tickets": "Ondersteuningskaartjies",
-    "saveChanges": "Stoor",
     "requiredFields": "Vul al die verpligte velde in.",
     "syncEntraNow": "Sinchroniseer Entra nou",
     "deactivateClient": "Deaktiveer kliënt",
@@ -967,7 +963,6 @@
     "clientSpecificEnabled": "Die kliënt se eie instellings vir kredietverval is geaktiveer.",
     "notificationsUpdatedSuccess": "Die kennisgewingsdae is bygewerk.",
     "periodUpdatedSuccess": "Die vervaltydperk vir krediet is bygewerk.",
-    "save": "Stoor",
     "updatedSuccess": "Die instellings vir kredietverval is bygewerk.",
     "updateError": "Die instellings kon nie bygewerk word nie.",
     "useDefaultSuccess": "Die verstekinstellings vir kredietverval geld nou vir hierdie kliënt."
@@ -1012,7 +1007,6 @@
     "enableHelp": "Vir kliënte met ’n kredietsaldo in QuickBooks (bv. ná vooruitbetaling per tjek). ’n Kennisgewing op die portaal se rekeningadministrasiebladsy maak dit duidelik dat oop fakture nie noodwendig agterstallig is nie.",
     "note": "Nota wat die kliënt sien",
     "notePlaceholder": "bv. Betaal tot en met Desember 2026",
-    "save": "Stoor",
     "loadError": "Die instellings kon nie gelaai word nie.",
     "saveError": "Die instellings kon nie gestoor word nie.",
     "updatedSuccess": "Die instelling vir eksterne krediet is bygewerk.",
@@ -1108,7 +1102,6 @@
     "na": "N.v.t.",
     "noDefaultAssigned": "Geen verstekbelastingtarief toegewys nie.",
     "noDescription": "Geen beskrywing",
-    "saving": "Stoor tans...",
     "selectNewDefaultRate": "Kies nuwe verstektarief",
     "selectRateToAssign": "Kies belastingtarief om toe te wys",
     "taxRateCreatedSuccess": "Die belastingtarief is suksesvol geskep.",
@@ -1155,7 +1148,6 @@
     "mapFieldsTitle": "Karteer kliëntvelde na CSV-kolomme",
     "mapFieldsDescription": "Kies vir elke kliëntveld die CSV-kolom wat die data bevat. Velde met ’n * is verpligtend.",
     "previewTitle": "Bekyk voorskou van invoer",
-    "importComplete": "Invoer voltooi",
     "downloadTemplate": "Laai CSV-sjabloon af",
     "replaceExisting": "Vervang bestaande kliënte se data",
     "skipInvalidRecords": "Slaan ongeldige rekords oor",
@@ -1186,16 +1178,27 @@
     "exists": "Bestaan reeds",
     "email": "E-pos",
     "clientName": "Kliëntnaam",
-    "importCompleteMessage": "Kliënte suksesvol ingevoer: {{count}}",
-    "importCompleteWithErrors": "Invoer met foute voltooi",
-    "importResultSummary": "{{created}} geskep, {{updated}} bygewerk, {{skipped}} oorgeslaan, {{failed}} misluk",
-    "skippedExistingMessage": "Kliënte wat reeds bestaan en dus oorgeslaan is: {{count}}. Aktiveer “Werk bestaande kliënte by” om die bestaande data te oorskryf.",
-    "error": "Fout",
     "updateExistingTitle": "Werk bestaande kliënte by",
     "updateExistingMessage": "Aantal kliënte wat reeds bestaan: {{count}}. Wil u die kliëntdata met die nuwe inligting bywerk?",
     "invalidRowsBlocked": "Stel die ongeldige rye ({{count}}) reg of aktiveer “Slaan ongeldige rekords oor” voordat u die data invoer.",
     "noValidRows": "Daar is geen geldige kliëntrye om in te voer nie.",
-    "serverFailures": "Kliënte wat nie ingevoer kon word nie: {{failed}} van {{total}}. Gaan die probleme met die rye hieronder na."
+    "rows": {
+      "nameRequired": "Die kliëntnaam is verpligtend",
+      "nameAmbiguous": "Verskeie kliënte heet {{name}} met verskillende hoofletters",
+      "alreadyExists": "'n Kliënt met die naam {{name}} bestaan reeds",
+      "created": "Kliënt geskep",
+      "updated": "Kliënt bygewerk",
+      "phoneInvalid": "Voer 'n geldige telefoonnommer in",
+      "extensionInvalid": "Voer 'n geldige telefoonuitbreiding in",
+      "unknownCountry": "Onbekende land: {{value}}",
+      "clientSinceInvalid": "“Kliënt sedert” moet 'n datum in die formaat JJJJ-MM-DD wees",
+      "clientTypeInvalid": "Die kliënttipe moet “company” of “individual” wees",
+      "nameTaken": "Hierdie kliëntnaam is reeds in gebruik",
+      "nameTooLong": "Die kliëntnaam mag hoogstens {{max}} karakters bevat",
+      "emailTooLong": "Die e-posadres mag hoogstens {{max}} karakters bevat",
+      "websiteTooLong": "Die webwerf se URL mag hoogstens {{max}} karakters bevat",
+      "invalidData": "Hierdie ry bevat 'n waarde wat nie gestoor kan word nie"
+    }
   },
   "clientsList": {
     "name": "Naam",
@@ -1229,7 +1232,6 @@
     "startDate": "Begindatum",
     "endDate": "Einddatum",
     "ongoing": "Deurlopend",
-    "cancel": "Kanselleer",
     "title": "Kies ’n kontrakreël"
   },
   "contractLines": {
@@ -1317,7 +1319,6 @@
     "reverseChargeApplicable": "Pas omgekeerde heffing toe",
     "reverseChargeHelp": "By omgekeerde heffing is die koper vir die belasting aanspreeklik. Dit kom dikwels voor by B2B-transaksies oor landsgrense heen.",
     "noSettings": "Geen belastinginstellings vir hierdie kliënt gevind nie.",
-    "save": "Stoor",
     "saveSuccess": "Belastinginstellings suksesvol bygewerk",
     "defaultCreatedSuccess": "Verstekbelastinginstellings suksesvol geskep",
     "taxExemptSuccess": "Belastingvrystellingstatus suksesvol bygewerk",
@@ -1332,8 +1333,6 @@
     "fetchError": "’n Fout het voorgekom toe die belastinginstellings verkry is.",
     "reverseCharge": "Pas omgekeerde heffing toe",
     "reverseChargeTooltip": "By omgekeerde heffing is die koper vir die belasting aanspreeklik. Dit kom dikwels voor by B2B-transaksies oor landsgrense heen.",
-    "saveTaxSettings": "Stoor",
-    "saving": "Stoor tans...",
     "taxCalculationDescription": "Stel in hoe belasting vir hierdie kliënt bereken word.",
     "taxCalculationSettings": "Belastingberekening",
     "taxExemptDescription": "Merk hierdie kliënt as vrygestel van belasting. U kan ook ’n sertifikaatnommer stoor.",
@@ -1348,7 +1347,6 @@
     "title": "Notas",
     "initialNote": "Aanvanklike nota",
     "lastUpdated": "Laas bygewerk: {{value}}",
-    "save": "Stoor",
     "retry": "Probeer weer",
     "loadError": "Notas kon nie gelaai word nie",
     "unknownError": "Onbekende fout",
@@ -1491,7 +1489,6 @@
   },
   "status": {
     "error": "Fout",
-    "saving": "Stoor tans...",
     "success": "Sukses"
   },
   "notes": {
@@ -1748,10 +1745,6 @@
         "delete": {
           "label": "Skrap interaksie",
           "helper": "Skrap hierdie interaksie permanent"
-        },
-        "back": {
-          "label": "Terug",
-          "helper": "Gaan terug na die vorige aansig"
         },
         "addTicket": {
           "label": "Voeg ondersteuningskaartjie by",
@@ -2012,7 +2005,6 @@
     "replenishmentMinutesError": "Voer ’n positiewe heelgetal vir die aantal minute in.",
     "replenishmentHorizon": "Slaan aanvullings oor as die kontrak binne hierdie aantal dae eindig",
     "replenishmentHorizonError": "Voer ’n aantal dae van 0 tot 3 650 in.",
-    "save": "Stoor",
     "saveSuccess": "Instellings vir waarskuwings oor vooruitbetaalde saldo’s gestoor",
     "saveError": "Die instellings vir waarskuwings oor vooruitbetaalde saldo’s kon nie gestoor word nie.",
     "loadError": "Die instellings vir waarskuwings oor vooruitbetaalde saldo’s kon nie gelaai word nie.",

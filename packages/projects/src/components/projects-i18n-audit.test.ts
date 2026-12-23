@@ -272,7 +272,6 @@ describe('T011: /msp/projects/[id] detail page i18n coverage', () => {
       'projectInfo.client',
       'projectInfo.contact',
       'projectInfo.budget',
-      'backToProjects',
       'hoursUsage',
     ];
     for (const key of keys) {

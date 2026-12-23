@@ -240,7 +240,6 @@
         "arcSealed": "Alga kontroleer self die boodskap se ARC-seëls. 'n Gelyste poort word slegs vertrou wanneer die seël geverifieer word, die seël se ondertekeningsdomein die poort se authserv-id of 'n ouerdomein daarvan is, en die poort 'n belynde SPF- of DKIM-slaag rapporteer.",
         "mtaArcPass": "Alga kontroleer nie self die ARC-seël nie. Dit steun daarop dat u ontvangende posbediener arc=pass rapporteer. 'n Gelyste poort word slegs vertrou wanneer die seël se ondertekeningsdomein sy authserv-id of 'n ouerdomein daarvan is, en dit 'n belynde SPF- of DKIM-slaag rapporteer."
       },
-      "save": "Stoor",
       "saved": "Instellings vir vertroude poort gestoor",
       "saveFailed": "Kon nie instellings vir vertroude poort stoor nie"
     }
@@ -249,7 +248,6 @@
     "common": {
       "actions": {
         "cancel": "Kanselleer",
-        "saving": "Word gestoor...",
         "updateProvider": "Werk verskaffer by",
         "addProvider": "Voeg verskaffer by",
         "createProvider": "Skep verskaffer",
@@ -615,7 +613,6 @@
     },
     "actions": {
       "cancel": "Kanselleer",
-      "saving": "Word gestoor...",
       "updateProvider": "Werk verskaffer by",
       "createProvider": "Skep verskaffer"
     },
@@ -695,7 +692,6 @@
       "addProvider": "Voeg verskaffer by",
       "manageDefaults": "Bestuur verstekinstellings",
       "refreshList": "Verfris lys",
-      "cancel": "Kanselleer",
       "completeSetupSuffix": "en voltooi opstelling",
       "settingUp": "Integrasie met Microsoft 365 word opgestel..."
     },
@@ -841,7 +837,6 @@
           "verifyCert": "Verifieer bedienersertifikaat",
           "verifyCertHint": "Deaktiveer dit slegs vir ’n vertroude herleibediener op u eie netwerk wat ’n selfondertekende sertifikaat gebruik."
         },
-        "savingButton": "Word gestoor...",
         "saveButton": "Stoor SMTP-instellings",
         "test": {
           "title": "Toets uitgaande e-pos",
@@ -875,7 +870,6 @@
         "warningTitle": "Let wel",
         "errorTitle": "Stel die afstuuradres reg",
         "clearButton": "Vee afstuuradres uit",
-        "savingButton": "Word gestoor...",
         "saveButton": "Stoor afstuuradres"
       },
       "microsoft": {
@@ -1060,7 +1054,6 @@
       "onNoMatch": "As geen kliënt ooreenstem nie",
       "pattern": "Patroon (vasleggingsgroep 1 bevat die kliëntnaam)",
       "regexPlaceholder": "Regulêre uitdrukking",
-      "saving": "Word gestoor…",
       "startDelimiter": "Beginskeidingsteken",
       "update": "Werk reël by",
       "valuePlaceholder": "Waarde",

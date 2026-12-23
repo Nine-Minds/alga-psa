@@ -16,6 +16,7 @@ const mocks = vi.hoisted(() => ({
   getDontNotifyCustomerDefault: vi.fn(async (): Promise<boolean> => false),
 }));
 
+vi.mock('@/lib/migrations/tenantImportMode', () => ({ getTenantImportMode: async () => ({ active: false, migrationJobId: null }) }));
 vi.mock('react', async (importOriginal) => ({ ...await importOriginal<typeof import('react')>(), cache: (fn: unknown) => fn }));
 vi.mock('next/headers.js', () => ({
   cookies: async () => ({ get: () => undefined }),

@@ -19,6 +19,12 @@ const hoisted = vi.hoisted(() => ({
   seamFactoryCalls: { count: 0 },
   deliverTeamsNotificationImplMock: vi.fn(),
   seamHasImpl: { value: true },
+  suspended: { value: false },
+}));
+
+vi.mock('@alga-psa/db', () => ({
+  getConnection: async () => ({}),
+  isTenantSuspended: async () => hoisted.suspended.value,
 }));
 
 vi.mock('@alga-psa/core/features', () => ({
@@ -71,6 +77,7 @@ describe('teamsNotificationDelivery shared delegator (T018/T019)', () => {
     vi.resetModules();
     hoisted.isEnterprise.value = true;
     hoisted.seamHasImpl.value = true;
+    hoisted.suspended.value = false;
     hoisted.seamFactoryCalls.count = 0;
     hoisted.deliverTeamsNotificationImplMock.mockReset();
   });
@@ -92,6 +99,14 @@ describe('teamsNotificationDelivery shared delegator (T018/T019)', () => {
       category: 'assignment',
       providerMessageId: 'graph-request-1',
     });
+  });
+
+  it('sends no activity notice while the tenant is suspended', async () => {
+    hoisted.suspended.value = true;
+
+    const { deliverTeamsNotification } = await import(SHARED_TEAMS_NOTIFICATION_MODULE);
+    expect(await deliverTeamsNotification(makeNotification())).toEqual({ status: 'skipped', reason: 'tenant_suspended' });
+    expect(hoisted.deliverTeamsNotificationImplMock).not.toHaveBeenCalled();
   });
 
   it('T019: skips with ce_unavailable in community edition without importing the delivery implementation', async () => {

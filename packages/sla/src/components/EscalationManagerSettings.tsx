@@ -11,6 +11,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { ColumnDefinition } from '@alga-psa/types';
 import { IUser } from '@alga-psa/types';
@@ -26,7 +27,7 @@ import {
   isActionMessageError,
   isActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
-import { Save, RefreshCw, Info } from 'lucide-react';
+import { RefreshCw, Info } from 'lucide-react';
 
 interface PendingChange {
   boardId: string;
@@ -281,14 +282,14 @@ export const EscalationManagerSettings: React.FC = () => {
               {t('escalationManager.unsavedChanges', { defaultValue: '{{count}} unsaved changes', count: pendingChanges.size })}
             </span>
           )}
-          <Button
-            id="save-escalation-configs"
-            onClick={handleSaveChanges}
-            disabled={pendingChanges.size === 0 || saving}
-          >
-            <Save className="h-4 w-4 mr-2" />
-            {saving ? 'Saving...' : 'Save Changes'}
-          </Button>
+          <FormActions
+            id="escalation-configs"
+            saveId="save-escalation-configs"
+            mode="edit"
+            isSaving={saving}
+            saveDisabled={pendingChanges.size === 0}
+            onSave={handleSaveChanges}
+          />
         </div>
       </div>
     </div>

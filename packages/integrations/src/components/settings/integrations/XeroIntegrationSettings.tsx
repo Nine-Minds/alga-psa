@@ -764,9 +764,7 @@ export default function XeroIntegrationSettings({ syncHealthSlot }: { syncHealth
                     ) : null}
                     <Button id="xero-settings-save" type="button" onClick={() => void handleSave()} disabled={!readyToSave || saving || !canManageConnections}>
                       {saving
-                        ? t('integrations.xero.settings.actions.saving', {
-                            defaultValue: 'Saving…'
-                          })
+                        ? t('common:actions.saving')
                         : t('integrations.xero.settings.actions.saveCredentials', { defaultValue: 'Save credentials' })}
                     </Button>
                   </div>

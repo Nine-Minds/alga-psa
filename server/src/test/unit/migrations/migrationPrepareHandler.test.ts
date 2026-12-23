@@ -19,6 +19,7 @@ const hoisted = vi.hoisted(() => ({
   deferred: [] as Array<[string, Record<string, unknown>, Date]>,
   runConversionTask: vi.fn(),
   stage: vi.fn(),
+  review: vi.fn(),
   uploadStream: vi.fn(async (..._args: unknown[]) => ({ file_id: 'package-file-1' })),
   workDirectories: [] as string[],
 }));
@@ -26,6 +27,15 @@ const hoisted = vi.hoisted(() => ({
 vi.mock('@alga-psa/jobs/lib/migrations/MigrationStager', () => ({ MigrationStager: class {
   stage = hoisted.stage;
 } }));
+
+// A whole-tenant import against a real database is `tenantImport.db.test.ts`.
+vi.mock('@alga-psa/jobs/lib/migrations/tenantImportReview', () => ({
+  loadReview: vi.fn(), reviewTenantImport: hoisted.review,
+  saveReport: vi.fn(async (_knex: unknown, _tenant: string, _job: string, report_type: string, summary: unknown) => { hoisted.reports.push({ report_type, summary }); }),
+}));
+vi.mock('@alga-psa/jobs/lib/migrations/tenantImportAdmission', () => ({ beginTenantImport: vi.fn() }));
+vi.mock('@alga-psa/jobs/lib/migrations/transferTicketReferences', () => ({ configureTicketReferences: vi.fn() }));
+vi.mock('@alga-psa/jobs/lib/migrations/apply/MigrationPlanner', () => ({ MigrationPlanner: class {} }));
 
 vi.mock('@alga-psa/core/logger', () => ({
   default: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
@@ -452,7 +462,8 @@ describe('migration_prepare', () => {
     });
   });
 
-  it('retains a validated tenant transfer for an operator without staging into the uploader tenant', async () => {
+  it.each([['ready', 'transfer_review'], ['not_fresh', 'transfer_review'], ['blocked', 'blocked']])('leaves a whole tenant whose review is %s to its admin, unstaged and never as a failure', async (state, jobState) => {
+    hoisted.review.mockResolvedValue({ state, gaps: [], counts: {} });
     hoisted.job = {
       migration_job_id: 'job-1', state: 'uploaded', owner_user_id: 'user-1',
       source_file_id: CONNECTWISE_IDS[0], source_file_name: 'export.amp',
@@ -472,7 +483,8 @@ describe('migration_prepare', () => {
       rowCounts: { ...VALID_VALIDATION.rowCounts, workspaces: 1 },
     }));
     await runPrepare();
-    expect(hoisted.job).toMatchObject({ failure_code: 'transfer_handoff', package_sha256: 'a'.repeat(64) });
+    expect(hoisted.job).toMatchObject({ state: jobState, failure_code: null, entity_type: 'workspaces', package_sha256: 'a'.repeat(64) });
+    expect(hoisted.reports).toContainEqual({ report_type: 'transfer_review', summary: expect.objectContaining({ state }) });
     expect(hoisted.stage).not.toHaveBeenCalled();
   });
 

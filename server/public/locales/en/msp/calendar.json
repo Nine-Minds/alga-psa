@@ -160,7 +160,6 @@
         },
         "actions": {
           "cancel": "Cancel",
-          "saving": "Saving...",
           "updateProvider": "Update Provider",
           "createProvider": "Create Provider"
         },

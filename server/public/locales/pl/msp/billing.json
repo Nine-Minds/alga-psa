@@ -17,8 +17,6 @@
     "refresh": "Odśwież",
     "remove": "Usuń",
     "reset": "Resetuj",
-    "save": "Zapisz",
-    "saving": "Zapisywanie...",
     "success": "Sukces",
     "update": "Aktualizuj",
     "yes": "Tak",
@@ -32,7 +30,6 @@
       "description": "Nasz ulepszony system rozliczeniowy jest obecnie w fazie beta. Mogą wystąpić problemy lub niekompletne funkcje. Dziękujemy za cierpliwość w dalszym ulepszaniu naszej usługi."
     },
     "errorPrefix": "Błąd:",
-    "backToPresets": "Powrót do listy ustawień linii kontraktowej",
     "quoteTemplatesHeading": "Szablony ofert",
     "tabs": {
       "quotes": "Oferty",
@@ -374,9 +371,6 @@
       "remove": "Usuń",
       "addSelectedServices": "Dodaj wybrane usługi",
       "addSelectedServicesWithCount": "Dodaj wybrane usługi ({{count}})",
-      "saveChanges": "Zapisz zmiany",
-      "saveChangesDirty": "Zapisz zmiany *",
-      "saving": "Zapisywanie...",
       "reset": "Resetuj"
     },
     "navigationDialog": {
@@ -574,8 +568,7 @@
     },
     "actions": {
       "cancel": "Anuluj",
-      "saveQuantity": "Zapisz ilość",
-      "saving": "Zapisywanie..."
+      "saveQuantity": "Zapisz ilość"
     },
     "errors": {
       "saveFailed": "Nie udało się zaktualizować ilości. Spróbuj ponownie."
@@ -1201,7 +1194,6 @@
       "resolveDialogBody": "Opisz, jak konflikt został sprawdzony i rozstrzygnięty. Wcześniejsza historia oraz zapisy księgowe pozostają niezmienne.",
       "resolveNoteLabel": "Notatka z rozstrzygnięcia",
       "resolveNotePlaceholder": "np. Potwierdzono zwrot płatności w błędnej walucie w konsoli sprzedawcy",
-      "resolving": "Zapisywanie...",
       "confirmResolve": "Oznacz jako rozstrzygnięte",
       "filters": {
         "open": "Otwarte",

@@ -13,8 +13,6 @@
       "refresh": "Uppdatera",
       "remove": "Ta bort",
       "retry": "Försök igen",
-      "save": "Spara",
-      "saving": "Sparar…",
       "search": "Sök",
       "select": "Välj",
       "update": "Uppdatera",
@@ -516,7 +514,6 @@
   "assetDetailHeader": {
     "title": "Sidhuvud för tillgångsdetaljer",
     "description": "Sidhuvud för tillgångsvyn med identitet, statusmärken och åtgärder för uppdatering",
-    "backToAssets": "Tillbaka till tillgångar",
     "assetTag": "Inventarienummer: {{tag}}",
     "actions": {
       "createTicket": "Skapa ärende",
@@ -699,7 +696,6 @@
     "actions": {
       "viewClient": "Visa kund",
       "manageClientLocations": "Hantera kundplatser",
-      "saveChanges": "Spara ändringar",
       "createVendor": "Skapa leverantör",
       "clearHolder": "Rensa innehavare"
     },
@@ -940,7 +936,6 @@
       "addTitle": "Lägg till länk för fjärråtkomst",
       "editTitle": "Redigera länk för fjärråtkomst",
       "cancel": "Avbryt",
-      "save": "Spara",
       "label": "Knapptext",
       "template": "URL-mall",
       "ninjaExample": "Exempel på NinjaOne-enhetsinstrumentpanel: https://app.ninjarmm.com/#/deviceDashboard/{asset.rmm_device_id}/overview. Byt ut app i värdnamnet mot din NinjaOne-region: app, eu, ca, oc eller us2.",
@@ -1832,8 +1827,6 @@
     "dialog": {
       "addTitle": "Lägg till programvara",
       "editTitle": "Redigera programvara",
-      "cancel": "Avbryt",
-      "save": "Spara",
       "clear": "Rensa",
       "clearHint": "Ett tomt fält rensar det sparade värdet för den här enheten.",
       "installDatePlaceholder": "Välj ett datum",
@@ -2328,7 +2321,6 @@
     },
     "actions": {
       "cancel": "Avbryt",
-      "saving": "Sparar...",
       "move": "Flytta",
       "handOff": "Lämna över",
       "ship": "Skicka till leverantör",
@@ -2368,8 +2360,7 @@
       "collectedBy": "Hämtad av (valfritt)"
     },
     "edit": {
-      "title": "Redigera förvarsuppgifter",
-      "submit": "Spara"
+      "title": "Redigera förvarsuppgifter"
     },
     "open": {
       "title": "Ta emot i förvar",
@@ -2614,8 +2605,7 @@
   },
   "fullIntake": {
     "title": "Lägg till tillgång",
-    "description": "Välj ett nummer för klientorganisationen eller behåll en befintlig utskriven etikett.",
-    "back": "Tillbaka till tillgångar"
+    "description": "Välj ett nummer för klientorganisationen eller behåll en befintlig utskriven etikett."
   },
   "labelFirstIntake": {
     "start": "Mottagning med etikett först",
@@ -2682,8 +2672,6 @@
       "title": "Redigera förväntad återlämning",
       "dateLabel": "Förväntat återlämningsdatum",
       "heldBy": "Innehas av:",
-      "submit": "Spara",
-      "submitting": "Sparar...",
       "success": "Förväntat återlämningsdatum uppdaterat",
       "errors": {
         "dateRequired": "Välj ett förväntat återlämningsdatum.",
@@ -2799,7 +2787,6 @@
       "notePlaceholder": "Hur godkände innehavaren? Till exempel muntligt på plats.",
       "noteRequired": "Ange en anteckning om hur innehavaren godkände.",
       "markAcceptedSubmit": "Markera som godkänd",
-      "markAcceptedSubmitting": "Sparar...",
       "markAcceptedSuccess": "Utlåningen markerades som godkänd",
       "markAcceptedFailed": "Det gick inte att markera utlåningen som godkänd."
     }
@@ -2835,7 +2822,6 @@
     "sheet": {
       "title": "Innehavd utrustning — {{name}}",
       "fallbackTitle": "Innehavd utrustning",
-      "back": "Tillbaka",
       "previewCaption": "Utskriftsvänlig sammanställning av innehavd utrustning",
       "direct": "Direkt",
       "holderKinds": {
@@ -2885,7 +2871,6 @@
     "title": "Licenser",
     "mspInternal": "Intern för MSP",
     "loading": "Läser in licens...",
-    "backToList": "Alla licenser",
     "search": "Sök licenser",
     "empty": "Inga licenser hittades.",
     "noExpiry": "Inget utgångsdatum",
@@ -2934,8 +2919,6 @@
       "createTitle": "Skapa licens",
       "editTitle": "Redigera licens",
       "create": "Skapa licens",
-      "save": "Spara ändringar",
-      "saving": "Sparar...",
       "name": "Licensnamn",
       "client": "Kund",
       "clientPlaceholder": "Intern för MSP (ingen kund)",

@@ -10,6 +10,7 @@ import { isBoardFieldRuleError } from '@alga-psa/shared/lib/tickets/boardFieldRu
 import { persistCommentPublication } from '@alga-psa/shared/lib/ticketCommentAttachments';
 import { applyCommentResponseState } from '@alga-psa/shared/lib/tickets/responseState';
 import { ticketStatusClockPatch } from '@alga-psa/shared/lib/ticketStatusClock';
+import { mailboxOwnerReplyAuthorName } from '@alga-psa/shared/lib/tickets/mailboxOwnerReply';
 import { restrictTicketCallDocuments } from '@alga-psa/shared/lib/ticketCallArtifacts';
 
 /* eslint-disable custom-rules/no-feature-to-feature-imports -- Client portal ticket actions intentionally compose ticketing feature APIs for client-facing workflows. */
@@ -719,12 +720,16 @@ export const getClientTicketDetails = withAuth(async (user, { tenant }, ticketId
       }
       const authorUser = commentRow.user_id ? userMap[commentRow.user_id] : undefined;
       const authorContact = commentRow.contact_id ? contactMap[commentRow.contact_id] : undefined;
+      // A shared mailbox's reply has no user; it is named after the mailbox the client got it from.
+      const mailboxAuthorName = !commentRow.user_id && !commentRow.contact_id ? mailboxOwnerReplyAuthorName(commentRow.metadata) : null;
       const safeAuthor = projected.actor_display_name && projected.actor_organization_name
         ? { name: `${projected.actor_display_name} (${projected.actor_organization_name})`, role: 'collaborator' as const, avatarUrl: null }
         : authorUser
         ? { name: `${authorUser.first_name} ${authorUser.last_name}`.trim(), role: authorUser.user_type === 'internal' ? 'staff' as const : isInteractiveUserType(authorUser.user_type) ? 'client' as const : 'service' as const, avatarUrl: authorUser.avatarUrl }
         : authorContact
           ? { name: authorContact.full_name, role: 'contact' as const, avatarUrl: authorContact.avatarUrl }
+          : mailboxAuthorName
+          ? { name: mailboxAuthorName, role: 'staff' as const, avatarUrl: null }
           : projected.is_system_generated ? { name: 'System', role: 'system' as const, avatarUrl: null } : null;
       const commentWithoutPrivateIdentity = { ...projected };
       delete commentWithoutPrivateIdentity.user_id;

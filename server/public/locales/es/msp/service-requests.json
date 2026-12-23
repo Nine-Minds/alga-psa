@@ -30,7 +30,6 @@
     "templateOption": "{{templateName}} ({{providerDisplayName}})"
   },
   "editor": {
-    "backNav": "Volver a Solicitudes de servicio",
     "loading": "Cargando el editor de definiciones…",
     "notFound": "No se encontró la definición de la solicitud de servicio.",
     "currentState": "Estado actual: {{state}}",
