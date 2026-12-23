@@ -578,7 +578,7 @@ describe('EntraTenantMappingTable client selection', () => {
     render(<EntraTenantMappingTable />);
 
     await screen.findByText('Direct Mode Tenant');
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm Selected Mappings' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm selected mappings' }));
 
     await waitFor(() => {
       expect(confirmEntraMappingsMock).toHaveBeenCalledTimes(1);
