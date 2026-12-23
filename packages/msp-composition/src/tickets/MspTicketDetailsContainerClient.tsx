@@ -35,9 +35,9 @@ type MspTicketDetailsContainerClientProps = Omit<
 > & {
   surveySummary?: SurveyTicketSatisfactionSummary | null;
   isAlgaDeskMode?: boolean;
-  /** Server-started linked-tasks promise for the TicketLinkedTasksBadge. */
   /** Server-started linked-assets promise; linked assets belong to the ticket, so it stays valid after a client change. */
   associatedAssetsStream?: Promise<Asset[]>;
+  /** Server-started linked-tasks promise for the TicketLinkedTasksBadge. */
   linkedTasksStream?: Promise<ITicketLinkedTask[] | { actionError: string } | { permissionError: string }>;
 };
 
