@@ -85,7 +85,7 @@ describe('reconcileTimeEntryBillingAllocations: client of the saved entry', () =
 
     expect(getClientIdForWorkItem.mock.calls.map((call) => call[2])).toEqual(['ticket-old', 'ticket-new']);
     expect(adjustTimeSpanDraw.mock.calls.map((call) => [call[2], call[4]])).toEqual([['client-old', -1], ['client-new', 1]]);
-    expect(reverseTimeEntryAllocations).toHaveBeenCalledWith(burnTrx, TENANT, 'entry-1');
+    expect(reverseTimeEntryAllocations).toHaveBeenCalledWith(burnTrx, TENANT, 'entry-1', 'client-new');
     expect(allocateTimeEntryDetailed).toHaveBeenCalledWith(burnTrx, TENANT, 'client-new', expect.anything());
   });
 

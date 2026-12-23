@@ -63,12 +63,20 @@ function createMockDb() {
         filteredRows = filteredRows.filter((row) => row[normalizeColumn(column)] != null);
         return builder;
       },
+      whereIn(column: string, subquery: { selectedValues(): unknown[] }) {
+        const values = new Set(subquery.selectedValues());
+        filteredRows = filteredRows.filter((row) => values.has(row[normalizeColumn(column)]));
+        return builder;
+      },
       whereRaw() {
         // Used for idempotency check against existing project_deposit credit transactions
         filteredRows = [];
         return builder;
       },
-      select() {
+      select(column?: string) {
+        if (column) {
+          builder.selectedValues = () => filteredRows.map((row) => row[normalizeColumn(column)]);
+        }
         return builder;
       },
       sum(expr: string | Record<string, string>) {

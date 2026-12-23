@@ -13,15 +13,21 @@ function createMockDb() {
   };
 
   const tx = ((tableName: string) => {
-    const rows = tables[tableName] ?? [];
+    const rows = tables[tableName.split(/\s+as\s+/i)[0]] ?? [];
     let filteredRows = rows;
 
     const builder: any = {
       join() { return builder; },
-      where(criteria: Record<string, any>) {
-        filteredRows = rows.filter((row) =>
-          Object.entries(criteria).every(([key, expected]) => row[key] === expected),
+      where(criteria: Record<string, any> | string, value?: any) {
+        const conditions = typeof criteria === 'string' ? { [criteria.replace(/^.*\./, '')]: value } : criteria;
+        filteredRows = filteredRows.filter((row) =>
+          Object.entries(conditions).every(([key, expected]) => row[key] === expected),
         );
+        return builder;
+      },
+      whereIn(column: string, subquery: { selectedValues(): unknown[] }) {
+        const values = new Set(subquery.selectedValues());
+        filteredRows = filteredRows.filter((row) => values.has(row[column]));
         return builder;
       },
       // Prepaid Block owner lookup (alga-2026-0002695): where(...).whereNotNull(...).select(...)
@@ -53,7 +59,10 @@ function createMockDb() {
       forUpdate() {
         return builder;
       },
-      select() {
+      select(column?: string) {
+        if (column) {
+          builder.selectedValues = () => filteredRows.map((row) => row[column.replace(/^.*\./, '')]);
+        }
         return builder;
       },
       // The activation hook awaits the builder itself for the row list.
