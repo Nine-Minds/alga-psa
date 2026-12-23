@@ -142,23 +142,30 @@ const mocks = vi.hoisted(() => {
   const rowsByTable: Record<string, Row[]> = {};
   const missingTables = new Set<string>();
   const raw = vi.fn((sql: string) => sql);
-  const knex = vi.fn((tableName: string) => {
-    const normalizedTableName = normalizeTableName(tableName);
-    if (missingTables.has(normalizedTableName)) {
-      throw new Error(`relation "${normalizedTableName}" does not exist`);
-    }
+  const createMockConnection = () => {
+    const conn = vi.fn((tableName: string) => {
+      const normalizedTableName = normalizeTableName(tableName);
+      if (missingTables.has(normalizedTableName)) {
+        throw new Error(`relation "${normalizedTableName}" does not exist`);
+      }
 
-    return createQueryBuilder(normalizedTableName, rowsByTable, raw);
-  }) as any;
-  knex.raw = raw;
+      return createQueryBuilder(normalizedTableName, rowsByTable, raw);
+    }) as any;
+    conn.raw = raw;
+    return conn;
+  };
+  const knex = createMockConnection();
+  const trx = createMockConnection();
 
   return {
     hasPermission: vi.fn(),
     rowsByTable,
     missingTables,
+    knex,
+    trx,
     createTenantKnex: vi.fn(async () => ({ knex })),
     withTransaction: vi.fn(async (_knex: unknown, callback: (trx: any) => Promise<unknown>) =>
-      callback(knex),
+      callback(trx),
     ),
   };
 });
@@ -435,6 +442,46 @@ describe('recurring service period actions', () => {
         generatedRows: 1,
       },
     });
+  });
+
+  it('passes the active transaction to manage_future permission check and sets canManageFuture=true when granted', async () => {
+    mocks.hasPermission.mockImplementation(async (_user, _resource, action) =>
+      action === 'view' || action === 'manage_future',
+    );
+
+    const result = await getRecurringServicePeriodManagementView(
+      'schedule:tenant-1:line-1:client:arrears',
+    );
+
+    expect(result).toMatchObject({
+      status: 'ready',
+      canManageFuture: true,
+    });
+    expect(mocks.hasPermission).toHaveBeenCalledWith(
+      expect.objectContaining({ user_id: 'user-1' }),
+      'billing.recurring_service_periods',
+      'manage_future',
+      mocks.trx,
+    );
+  });
+
+  it('passes the active transaction to manage_future permission check and sets canManageFuture=false when manage_future is denied', async () => {
+    mocks.hasPermission.mockImplementation(async (_user, _resource, action) => action === 'view');
+
+    const result = await getRecurringServicePeriodManagementView(
+      'schedule:tenant-1:line-1:client:arrears',
+    );
+
+    expect(result).toMatchObject({
+      status: 'ready',
+      canManageFuture: false,
+    });
+    expect(mocks.hasPermission).toHaveBeenCalledWith(
+      expect.objectContaining({ user_id: 'user-1' }),
+      'billing.recurring_service_periods',
+      'manage_future',
+      mocks.trx,
+    );
   });
 
   it('T304: zero-row schedule management loads a repairable state instead of crashing when the live obligation still exists', async () => {

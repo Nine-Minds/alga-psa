@@ -231,6 +231,7 @@ export const RECURRING_SERVICE_PERIOD_PROVENANCE_REASON_CODES = {
     'activity_window_adjustment',
     'skip',
     'defer',
+    'restore',
   ],
   regenerated: [
     'source_rule_changed',
@@ -529,6 +530,11 @@ export interface IRecurringDueWorkRow {
   dueState: RecurringDueWorkState;
   isEarly: boolean;
   canGenerate: boolean;
+  /**
+   * True when an ended hourly or usage-only service window has no approved,
+   * uninvoiced, billable time or usage inside it or carried into it.
+   */
+  noBillableActivity?: boolean;
   approvalBlockedEntryCount?: number;
   warnings?: IRecurringDueWorkWarning[];
   clientId: string;
@@ -606,6 +612,12 @@ export interface IRecurringDueWorkInvoiceCandidate {
   splitReasons: RecurringInvoiceSplitReason[];
   memberCount: number;
   canGenerate: boolean;
+  /**
+   * True when every member of an ended hourly/usage-only candidate has no
+   * approved, uninvoiced, billable time or usage inside or carried into the
+   * window. Fixed, bucket, and product windows never set this.
+   */
+  noBillableActivity?: boolean;
   blockedReason?: string | null;
   /**
    * True when the candidate is not generatable solely because its invoice

@@ -463,12 +463,34 @@ export interface IBillingResult extends TenantEntity {
    */
   fixedLineBlockers?: IFixedLineBlocker[];
   /**
+   * Typed reason why this calculation produced no billable charges or refused
+   * the window, so callers can map by code instead of string-matching sentences.
+   */
+  emptyReason?: IBillingResultEmptyReason;
+  /**
    * Dependent-only marketplace billing holds (EE) for explicitly bound contract
    * items whose required quantity or derived-price evidence was unavailable,
    * stale, overlapping, or had conflicting identity claims. Absent when no
    * active derived holds exist (and always absent in CE).
    */
   marketplaceBillingHolds?: IMarketplaceBillingHold[];
+}
+
+export type BillingResultEmptyReasonCode =
+  | 'NO_BILLABLE_ACTIVITY'
+  | 'RECURRING_PERIODS_NOT_MATERIALIZED'
+  | 'NO_ACTIVE_CONTRACT_LINES'
+  | 'USAGE_RECORDS_MISSING'
+  | 'USAGE_CALCULATION_ERROR'
+  | 'FIXED_LINE_RATE_UNRESOLVED'
+  | 'FIXED_LINE_NO_SERVICES'
+  | 'ALREADY_INVOICED';
+
+export interface IBillingResultEmptyReason {
+  code: BillingResultEmptyReasonCode;
+  message?: string;
+  periodStart?: ISO8601String;
+  periodEnd?: ISO8601String;
 }
 
 export interface IMarketplaceBillingHoldReason {

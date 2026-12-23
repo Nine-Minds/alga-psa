@@ -64,6 +64,11 @@ import {
 import { BillingEngine, createFixedChargePreviewSession } from '../lib/billing/billingEngine';
 import { findLateApprovedHourlyTime } from '../lib/billing/lateHourlyTime';
 import {
+    isProbeOutcomeNoBillableActivity,
+    probeRecurringBillableActivity,
+    type BillableActivityProbeTarget,
+} from '../lib/billing/recurringBillableActivityProbe';
+import {
     detectRecurringApprovalBlockers,
     detectRecurringApprovalWarnings,
     detectStalePendingPrepaidBlockWarnings,
@@ -127,6 +132,8 @@ interface PersistedRecurringDueWorkDbRow {
     due_position: DuePosition;
     service_period_start: ISO8601String;
     service_period_end: ISO8601String;
+    activity_window_start?: ISO8601String | null;
+    activity_window_end?: ISO8601String | null;
     invoice_window_start: ISO8601String;
     invoice_window_end: ISO8601String;
     client_id: string;
@@ -436,6 +443,8 @@ async function fetchPersistedRecurringDueWorkDbRows(
             'rsp.due_position',
             'rsp.service_period_start',
             'rsp.service_period_end',
+            'rsp.activity_window_start',
+            'rsp.activity_window_end',
             'rsp.invoice_window_start',
             'rsp.invoice_window_end',
             'c.client_id',
@@ -2061,6 +2070,104 @@ export const getAvailableBillingPeriods = withAuth(async (
     }
 });
 
+async function attachNoBillableActivityFlagsToCandidates(
+    knex: Knex,
+    tenant: string,
+    candidates: IRecurringDueWorkInvoiceCandidate[],
+    persistedDbRows: PersistedRecurringDueWorkDbRow[],
+): Promise<IRecurringDueWorkInvoiceCandidate[]> {
+    if (candidates.length === 0) {
+        return candidates;
+    }
+
+    const dbRowByRecordId = new Map(
+        persistedDbRows.map((row) => [row.record_id, row] as const),
+    );
+    const targets: BillableActivityProbeTarget[] = [];
+
+    for (const candidate of candidates) {
+        if (
+            !candidate.canGenerate
+            || candidate.notYetDue === true
+            || (candidate.approvalBlockedEntryCount ?? 0) > 0
+        ) {
+            continue;
+        }
+        for (const member of candidate.members) {
+            const dbRow = member.recordId ? dbRowByRecordId.get(member.recordId) : undefined;
+            const contractLineId = dbRow?.contract_line_id ?? member.contractLineId ?? null;
+            if (
+                !member.canGenerate
+                || member.isEarly
+                || member.dueState !== 'due'
+                || (member.approvalBlockedEntryCount ?? 0) > 0
+                || !contractLineId
+                || !member.recordId
+                || member.attribution?.source === 'unresolved'
+            ) {
+                continue;
+            }
+            const chargeFamily = dbRow?.charge_family ?? null;
+            const probeHourly = chargeFamily === 'hourly' || (chargeFamily === null && member.chargeType === 'Hourly');
+            const probeUsage = chargeFamily === 'usage' || (chargeFamily === null && member.chargeType === 'Usage');
+            if (!probeHourly && !probeUsage) {
+                continue;
+            }
+            const activityStart =
+                normalizeDateOnly(dbRow?.activity_window_start ?? dbRow?.service_period_start ?? member.servicePeriodStart)
+                ?? member.servicePeriodStart;
+            const activityEndExclusive =
+                normalizeDateOnly(dbRow?.activity_window_end ?? dbRow?.service_period_end ?? member.servicePeriodEnd)
+                ?? member.servicePeriodEnd;
+            targets.push({
+                targetKey: member.executionIdentityKey,
+                clientId: member.clientId,
+                contractLineId,
+                probeHourly,
+                probeUsage,
+                servicePeriodStart: activityStart as ISO8601String,
+                servicePeriodEndExclusive: activityEndExclusive as ISO8601String,
+            });
+        }
+    }
+
+    if (targets.length === 0) {
+        return candidates;
+    }
+
+    const outcomeByKey = await probeRecurringBillableActivity(knex, tenant, targets);
+    if (outcomeByKey.size === 0) {
+        return candidates;
+    }
+
+    return candidates.map((candidate) => {
+        const nextMembers = candidate.members.map((member) => {
+            const outcome = outcomeByKey.get(member.executionIdentityKey);
+            if (isProbeOutcomeNoBillableActivity(outcome)) {
+                return { ...member, noBillableActivity: true };
+            }
+            return member;
+        });
+
+        const candidateNoBillableActivity =
+            candidate.canGenerate
+            && candidate.notYetDue !== true
+            && (candidate.approvalBlockedEntryCount ?? 0) === 0
+            && nextMembers.length > 0
+            && nextMembers.every((member) => member.noBillableActivity === true);
+
+        if (!candidateNoBillableActivity && nextMembers.every((member, i) => member === candidate.members[i])) {
+            return candidate;
+        }
+
+        return {
+            ...candidate,
+            ...(candidateNoBillableActivity ? { noBillableActivity: true } : {}),
+            members: nextMembers,
+        };
+    });
+}
+
 export const getAvailableRecurringDueWork = withAuth(async (
     user,
     { tenant },
@@ -2281,13 +2388,21 @@ export const getAvailableRecurringDueWork = withAuth(async (
                 visibleInvoiceCandidates,
                 monthEndCloseEligibilityDate,
             );
+        // Probe ended hourly/usage-only windows on the current page in one batched
+        // query so empty periods are surfaced up front as "No billable activity".
+        const probedInvoiceCandidates = await attachNoBillableActivityFlagsToCandidates(
+            knex,
+            tenant,
+            canonicalizedInvoiceCandidates,
+            persistedDbRows,
+        );
 
         // Leftovers of an old advance schedule on Hourly/Usage lines strand work but never block
         // invoicing of other windows, so they are appended after the block/suppression passes above.
         const strandedArrearsOnlyGaps = await fetchStrandedArrearsOnlyLineGaps(knex, tenant);
 
         return {
-            invoiceCandidates: canonicalizedInvoiceCandidates,
+            invoiceCandidates: probedInvoiceCandidates,
             materializationGaps: [...materializationGaps, ...strandedArrearsOnlyGaps],
             total,
             page,

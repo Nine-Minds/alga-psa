@@ -310,6 +310,7 @@ export interface ResolutionDiagnostics {
 export interface ResolvedContractLineCharges {
   charges: ResolvedLineCharge[];
   diagnostics: ResolutionDiagnostics;
+  hasPools?: boolean;
 }
 
 export interface ResolveContractLineChargesOptions {

@@ -733,6 +733,65 @@ function buildFixedLineBlockerError(
   });
 }
 
+function resolveEmptyWindowPeriodDates(
+  billingResult: IBillingResult,
+  selectorInput: IRecurringDueSelectionInput,
+): { periodStart: string; periodEnd: string } {
+  if (billingResult.emptyReason?.periodStart && billingResult.emptyReason?.periodEnd) {
+    return {
+      periodStart: String(billingResult.emptyReason.periodStart).slice(0, 10),
+      periodEnd: String(billingResult.emptyReason.periodEnd).slice(0, 10),
+    };
+  }
+
+  const periodKey = selectorInput.executionWindow.periodKey ?? '';
+  const periodKeyMatch = periodKey.match(/^period:(\d{4}-\d{2}-\d{2}):(\d{4}-\d{2}-\d{2})$/);
+  if (periodKeyMatch?.[1] && periodKeyMatch?.[2]) {
+    return {
+      periodStart: periodKeyMatch[1],
+      periodEnd: toISODate(toPlainDate(periodKeyMatch[2]).subtract({ days: 1 })),
+    };
+  }
+
+  const startDate = String(selectorInput.windowStart).slice(0, 10);
+  const endDate = toISODate(toPlainDate(String(selectorInput.windowEnd).slice(0, 10)).subtract({ days: 1 }));
+  return { periodStart: startDate, periodEnd: endDate };
+}
+
+function buildNoBillableActivityError(
+  billingResult: IBillingResult,
+  selectorInput: IRecurringDueSelectionInput,
+): ManualInvoiceError {
+  const { periodStart, periodEnd } = resolveEmptyWindowPeriodDates(billingResult, selectorInput);
+  return new ManualInvoiceError(
+    'NO_BILLABLE_ACTIVITY',
+    `No approved billable time or usage falls in the service period ${periodStart} to ${periodEnd}. You can skip this period without creating an invoice; any time approved for it later will bill on the next invoice.`,
+    { periodStart, periodEnd },
+  );
+}
+
+function buildBillingResultError(
+  billingResult: IBillingResult & { error?: string },
+  selectorInput: IRecurringDueSelectionInput,
+): Error {
+  if (billingResult.emptyReason?.code === 'NO_ACTIVE_CONTRACT_LINES') {
+    return new ManualInvoiceError(
+      'NO_ACTIVE_CONTRACT_LINES',
+      'No contract line is active for this billing period. Check the contract start and end dates and that the contract is active.',
+    );
+  }
+  if (billingResult.emptyReason?.code === 'RECURRING_PERIODS_NOT_MATERIALIZED') {
+    return new ManualInvoiceError(
+      'RECURRING_PERIODS_NOT_MATERIALIZED',
+      "Service periods haven't been generated for this billing window yet. Use Fix all on the Automatic Invoices page, or check Billing > Service Periods, then preview again.",
+    );
+  }
+  if (billingResult.emptyReason?.code === 'NO_BILLABLE_ACTIVITY') {
+    return buildNoBillableActivityError(billingResult, selectorInput);
+  }
+  return new Error(billingResult.error ?? 'An error occurred while calculating billing');
+}
+
 export type { IExpectedUsagePeriodTotal } from '../lib/billing/usagePeriodTotalIdentity';
 export type { IExpectedRecurringPricingSource } from '../lib/billing/recurringPricingIdentity';
 
@@ -927,7 +986,10 @@ function previewInvoiceErrorInfo(error: unknown): {
       error.code === 'USAGE_RECORDS_MISSING' ||
       error.code === 'USAGE_CALCULATION_ERROR' ||
       error.code === 'FIXED_LINE_RATE_UNRESOLVED' ||
-      error.code === 'FIXED_LINE_NO_SERVICES')
+      error.code === 'FIXED_LINE_NO_SERVICES' ||
+      error.code === 'NO_BILLABLE_ACTIVITY' ||
+      error.code === 'NO_ACTIVE_CONTRACT_LINES' ||
+      error.code === 'RECURRING_PERIODS_NOT_MATERIALIZED')
   ) {
     return {
       message: error.message,
@@ -1843,7 +1905,7 @@ async function calculateBillingWithReconciledAttribution(params: {
         trx, params.tenant, canonicalSelection.clientId, billingResult.charges, billingResult.usageServicePeriodStatuses,
       );
       if (params.persistReconciliation && billingResult.error) {
-        throw new Error(billingResult.error);
+        throw buildBillingResultError(billingResult, canonicalSelection);
       }
       if (!params.persistReconciliation) {
         throw new RollbackReconciliation(billingResult);
@@ -2312,7 +2374,10 @@ async function buildPreviewInvoiceForSelectionInputs(params: {
   });
 
   if (billingResult.error) {
-    throw withRecurringWindowErrorContext(new Error(billingResult.error), canonicalSelection);
+    throw withRecurringWindowErrorContext(
+      buildBillingResultError(billingResult, canonicalSelection),
+      canonicalSelection,
+    );
   }
 
   if (billingResult.fixedLineBlockers && billingResult.fixedLineBlockers.length > 0) {
@@ -2349,7 +2414,12 @@ async function buildPreviewInvoiceForSelectionInputs(params: {
       );
     }
     // Explicit zero, already invoiced, and excluded attribution remain visible evidence.
-    if (usageStatuses.length === 0) throw withRecurringWindowErrorContext(new Error('Nothing to bill'), canonicalSelection);
+    if (usageStatuses.length === 0) {
+      throw withRecurringWindowErrorContext(
+        buildNoBillableActivityError(billingResult, canonicalSelection),
+        canonicalSelection,
+      );
+    }
   }
 
   const client = await getClientDetails(knex, tenant, client_id);
@@ -3456,7 +3526,10 @@ async function generateInvoiceForLockedSelectionInputs(params: Parameters<typeof
     persistReconciliation: true,
   });
   if (billingResult.error) {
-    throw withRecurringWindowErrorContext(new Error(billingResult.error), normalizedSelectorInput);
+    throw withRecurringWindowErrorContext(
+      buildBillingResultError(billingResult, normalizedSelectorInput),
+      normalizedSelectorInput,
+    );
   }
 
   // Validate legacy caller metadata, but never let it override the selection's profile.
@@ -3636,9 +3709,23 @@ async function generateInvoiceForLockedSelectionInputs(params: Parameters<typeof
 
   const zeroDollarInvoice = billingResult.finalAmount === 0;
   const zeroDollarHasPersistableContent = hasPersistedInvoiceContent(billingResult);
+  if (billingResult.charges.length === 0 && !zeroDollarHasPersistableContent) {
+    if (
+      suppressZeroDollarInvoices ||
+      billingResult.emptyReason?.code === 'NO_BILLABLE_ACTIVITY'
+    ) {
+      throw withRecurringWindowErrorContext(
+        buildNoBillableActivityError(billingResult, normalizedSelectorInput),
+        normalizedSelectorInput,
+      );
+    }
+  }
   if (zeroDollarInvoice) {
     if (suppressZeroDollarInvoices && !zeroDollarHasPersistableContent) {
-      return null;
+      throw withRecurringWindowErrorContext(
+        buildNoBillableActivityError(billingResult, normalizedSelectorInput),
+        normalizedSelectorInput,
+      );
     }
 
     const createdInvoice = await createInvoiceFromBillingResultImpl(
@@ -3665,7 +3752,10 @@ async function generateInvoiceForLockedSelectionInputs(params: Parameters<typeof
   }
 
   if (billingResult.charges.length === 0) {
-    throw withRecurringWindowErrorContext(new Error('Nothing to bill'), normalizedSelectorInput);
+    throw withRecurringWindowErrorContext(
+      buildNoBillableActivityError(billingResult, normalizedSelectorInput),
+      normalizedSelectorInput,
+    );
   }
   for (const charge of billingResult.charges) {
     if (charge.rate === undefined || charge.rate === null) {

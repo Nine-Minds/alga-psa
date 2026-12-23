@@ -283,7 +283,8 @@
       "separate": "Getrennt",
       "notYetDue": "Noch nicht fällig",
       "approval": "Freigabe",
-      "blocked": "Blockiert"
+      "blocked": "Blockiert",
+      "noBillableActivity": "Keine abrechenbare Aktivität"
     },
     "chargeTags": {
       "fixed": "FIX",
@@ -303,7 +304,8 @@
     },
     "amount": {
       "atGeneration": "Bei Erstellung berechnet",
-      "plusAtGeneration": "+ {{count}} bei Erstellung"
+      "plusAtGeneration": "+ {{count}} bei Erstellung",
+      "nothingToBill": "Nichts abzurechnen"
     },
     "window": {
       "open": "Offen",
@@ -344,6 +346,28 @@
     "billingProfile": {
       "label": "Abrechnungsprofil — {{client}}, Rechnung {{index}}",
       "automatic": "Das den ausgewählten Leistungen zugewiesene Profil verwenden"
+    },
+    "noBillableActivity": {
+      "detail": "In diesem Zeitraum liegen keine freigegebenen Zeiten oder Verbräuche vor."
+    },
+    "skip": {
+      "action": "Zeitraum überspringen",
+      "confirming": "Wird übersprungen…",
+      "dialogTitle": "Leistungszeitraum überspringen",
+      "dialogDescription": "Für diesen Zeitraum wird keine Rechnung erstellt. Später in diesem Zeitraum erfasste und freigegebene Zeiten werden auf der nächsten Rechnung abgerechnet.",
+      "labels": {
+        "client": "Kunde",
+        "contractLine": "Vertragsposition",
+        "period": "Leistungszeitraum"
+      },
+      "confirmAction": "Zeitraum überspringen",
+      "errors": {
+        "failed": "Dieser Leistungszeitraum konnte nicht übersprungen werden. Bitte versuchen Sie es erneut.",
+        "hasBillableActivity": "Für diesen Leistungszeitraum liegt inzwischen freigegebene abrechenbare Aktivität vor und er kann nicht übersprungen werden. Aktualisieren und prüfen Sie den Zeitraum vor der Abrechnung.",
+        "usageRecordsMissing": "Dieser nutzungsbasierte Leistungszeitraum enthält nicht gemeldete Leistungen und kann nicht als leer übersprungen werden. Erfassen Sie stattdessen die Nutzung (oder einen ausdrücklichen Nullnutzungseintrag) für diesen Zeitraum.",
+        "usageAttributionExcluded": "Dieser nutzungsbasierte Leistungszeitraum enthält nicht zugeordnete Nutzung, die auf mehrere Vertragspositionen verteilt ist, und kann nicht übersprungen werden. Klären Sie stattdessen die Zuordnung dieser Nutzungseinträge zu den Vertragspositionen.",
+        "usageAlreadyInvoiced": "Dieser nutzungsbasierte Leistungszeitraum enthält bereits abgerechnete Nutzungseinträge und kann nicht übersprungen werden. Aktualisieren und prüfen Sie den Zeitraum."
+      }
     }
   },
   "manualInvoices": {
@@ -432,7 +456,7 @@
       "USAGE_CALCULATION_ERROR": "Der Verbrauch für {{services}} im Leistungszeitraum {{periodStart}} bis {{periodEnd}} ist erfasst, konnte aber nicht bepreist werden. Korrigiere die Dienstpreise (Katalogpreis in der Vertragswährung, ein individueller Satz oder Preisstaffeln) und versuche es erneut. Erfasse keinen Ersatzverbrauch.",
       "RECURRING_PERIODS_NOT_MATERIALIZED": "Für dieses Abrechnungsfenster wurden noch keine Leistungszeiträume erzeugt. Nutzen Sie auf der Seite „Automatische Rechnungen“ die Aktion „Alle beheben“ oder erzeugen Sie die Zeiträume unter Abrechnung > Leistungszeiträume neu und starten Sie die Vorschau erneut.",
       "NO_ACTIVE_CONTRACT_LINES": "Für diesen Abrechnungszeitraum ist keine Vertragsposition aktiv. Prüfen Sie Start- und Enddatum des Vertrags und ob der Vertrag aktiv ist.",
-      "NOTHING_TO_BILL": "Für dieses Fenster ist nichts abrechenbar. Positionen mit nachträglicher Abrechnung können erst nach Ende ihres Leistungszeitraums abgerechnet werden. Prüfen Sie daher den Abrechnungszeitpunkt und die Daten.",
+      "NOTHING_TO_BILL": "Für dieses Fenster ist nichts abzurechnen. Für diesen Zeitraum fallen keine abrechenbaren Positionen an.",
       "FIXED_LINE_RATE_UNRESOLVED": "Für die Festpreis-Vertragsposition {{lines}} ist kein Preis hinterlegt. Lege einen Preis für die Vertragsposition fest (oder einen Preis für ihre Dienste in der Vertragswährung) und versuche es erneut.",
       "FIXED_LINE_NO_SERVICES": "Die Festpreis-Position {{lines}} hat einen Preis, aber keine Leistung, auf die er abgerechnet werden kann. Fügen Sie der Vertragsposition eine Leistung hinzu und versuchen Sie es erneut.",
       "SOURCE_ALREADY_BILLED": "Einige ausgewählte Positionen sind nicht mehr abrechenbar (bereits abgerechnet, nicht genehmigt oder entfernt). Aktualisieren und erneut versuchen.",
@@ -443,7 +467,8 @@
       "BILLING_PROFILE_NOT_FOUND": "Das ausgewählte Abrechnungsprofil ist für diesen Kunden nicht verfügbar. Aktualisiere die Seite und versuche es erneut.",
       "sessionExpired": "Ihre Sitzung ist abgelaufen. Ihre Änderungen sind noch hier, wurden aber nicht gespeichert. Melden Sie sich in einem neuen Tab wieder an und versuchen Sie anschließend erneut zu speichern.",
       "saveRefreshFailed": "Ihre Änderungen wurden gespeichert, aber die Rechnungsseite konnte nicht vollständig aktualisiert werden. Laden Sie die Seite neu, um die gespeicherte Rechnung anzuzeigen.",
-      "BILLING_PROFILE_MISMATCH": "Das ausgewählte Abrechnungsprofil würde {{count}} Abrechnungsposten ausschließen. Wählen Sie das diesen Leistungen zugewiesene Abrechnungsprofil oder wählen Sie die Positionen jedes Profils separat aus."
+      "BILLING_PROFILE_MISMATCH": "Das ausgewählte Abrechnungsprofil würde {{count}} Abrechnungsposten ausschließen. Wählen Sie das diesen Leistungen zugewiesene Abrechnungsprofil oder wählen Sie die Positionen jedes Profils separat aus.",
+      "NO_BILLABLE_ACTIVITY": "Im Leistungszeitraum {{periodStart}} bis {{periodEnd}} fallen keine freigegebenen abrechenbaren Zeiten oder Verbräuche an. Sie können diesen Zeitraum ohne Rechnung überspringen; später freigegebene Zeiten werden auf der nächsten Rechnung abgerechnet."
     },
     "warnings": {
       "noBillingEmail": "Für diesen Kunden ist keine Rechnungs-E-Mail-Adresse hinterlegt. Die Rechnung kann erstellt werden, aber sie kann erst per E-Mail versendet oder online bezahlt werden, wenn Sie einen Rechnungskontakt, eine Rechnungs-E-Mail-Adresse des Kunden oder eine E-Mail-Adresse am Rechnungs- oder Standardstandort festlegen."
@@ -672,14 +697,20 @@
       "repairMissing": "Fehlende Servicezeiten reparieren",
       "repairing": "Reparieren…",
       "previewRegeneration": "Vorschau der Regeneration",
-      "previewing": "Vorschau..."
+      "previewing": "Vorschau...",
+      "skip": "Überspringen",
+      "skipping": "Wird übersprungen…",
+      "restore": "Wiederherstellen",
+      "restoring": "Wird wiederhergestellt…"
     },
     "errors": {
       "enterScheduleKey": "Geben Sie einen Zeitplanschlüssel ein, um wiederkehrende Servicezeiträume zu überprüfen.",
       "loadFailed": "Wiederkehrende Servicezeiträume konnten nicht geladen werden.",
       "candidateRecordsArray": "Kandidatendatensätze JSON müssen ein Array sein.",
       "previewFailed": "Die Vorschau der wiederkehrenden Servicezeitraum-Regeneration konnte nicht angezeigt werden.",
-      "repairFailed": "Die wiederkehrende Servicezeitraum-Materialisierung konnte nicht repariert werden."
+      "repairFailed": "Die wiederkehrende Servicezeitraum-Materialisierung konnte nicht repariert werden.",
+      "skipFailed": "Dieser Leistungszeitraum konnte nicht übersprungen werden.",
+      "restoreFailed": "Dieser Leistungszeitraum konnte nicht wiederhergestellt werden."
     },
     "labels": {
       "recurringObligation": "Wiederkehrende Verpflichtung",
@@ -749,7 +780,8 @@
       "invoice_linkage_repair": "Nach Korrektur der Rechnungsverknüpfung repariert",
       "admin_correction": "Administrativ korrigiert",
       "initial_materialization": "Generiert aus der Quellkadenz",
-      "backfill_materialization": "Wird während des Backfills generiert"
+      "backfill_materialization": "Wird während des Backfills generiert",
+      "restore": "Vom Abrechnungsteam wieder als fällig hergestellt"
     },
     "governanceActions": {
       "view": "Sicht",

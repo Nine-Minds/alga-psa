@@ -83,8 +83,10 @@ describe('commercial time-entry reads exclude operational entries (F068)', () =>
 
   it('the billing engine applies it to every time_entries collection it builds', () => {
     const engine = read(path.join(repo, 'packages/billing/src/lib/billing/billingEngine.ts'));
+    const probe = read(path.join(repo, 'packages/billing/src/lib/billing/recurringBillableActivityProbe.ts'));
+    expect(probe).toMatch(/export function applyHourlyBillableTimeEligibilityFilters[\s\S]*commercialTimeEntrySql\(['"]time_entries['"]\)/);
     const collections = (engine.match(/db\.table(?:<any>)?\(\s*["']time_entries["']\)|FROM time_entries te|"time_entries as te"/g) ?? []).length;
-    const guarded = (engine.match(/commercialTimeEntrySql\(/g) ?? []).length;
+    const guarded = (engine.match(/commercialTimeEntrySql\(|applyHourlyBillableTimeEligibilityFilters\(/g) ?? []).length;
     expect(collections).toBeGreaterThan(0);
     expect(guarded).toBeGreaterThanOrEqual(collections);
   });

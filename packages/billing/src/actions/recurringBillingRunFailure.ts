@@ -15,6 +15,7 @@ import {
   FIXED_LINE_NO_SERVICES_MESSAGE_KEY,
   RECURRING_PERIODS_NOT_MATERIALIZED_MESSAGE_KEY,
   NO_ACTIVE_CONTRACT_LINES_MESSAGE_KEY,
+  NO_BILLABLE_ACTIVITY_MESSAGE_KEY,
   NOTHING_TO_BILL_MESSAGE_KEY,
 } from './invoiceGeneration.constants';
 import {
@@ -121,6 +122,12 @@ export function handledRecurringFailureFromActionError(error: RecurringBillingRu
   }
   if (error.messageKey === NO_ACTIVE_CONTRACT_LINES_MESSAGE_KEY) {
     return { code: 'NO_ACTIVE_CONTRACT_LINES' };
+  }
+  if (error.messageKey === NO_BILLABLE_ACTIVITY_MESSAGE_KEY) {
+    return {
+      code: 'NO_BILLABLE_ACTIVITY',
+      params: error.messageParams as Record<string, string> | undefined,
+    };
   }
   if (error.messageKey === NOTHING_TO_BILL_MESSAGE_KEY) {
     return { code: 'NOTHING_TO_BILL' };

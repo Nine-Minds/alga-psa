@@ -283,7 +283,8 @@
       "separate": "Afsonderlik",
       "notYetDue": "Nog nie faktureerbaar nie",
       "approval": "Goedkeuring",
-      "blocked": "Geblokkeer"
+      "blocked": "Geblokkeer",
+      "noBillableActivity": "Geen faktureerbare aktiwiteit"
     },
     "chargeTags": {
       "fixed": "VAS",
@@ -303,7 +304,8 @@
     },
     "amount": {
       "atGeneration": "Word by generering bereken",
-      "plusAtGeneration": "+ {{count}} by generering"
+      "plusAtGeneration": "+ {{count}} by generering",
+      "nothingToBill": "Niks om te faktureer nie"
     },
     "window": {
       "open": "Oop",
@@ -344,6 +346,28 @@
     "billingProfile": {
       "label": "Faktureringsprofiel — {{client}}, faktuur {{index}}",
       "automatic": "Gebruik die profiel wat aan die gekose werk toegewys is"
+    },
+    "noBillableActivity": {
+      "detail": "Geen goedgekeurde tyd of verbruik is in hierdie tydperk gedateer nie."
+    },
+    "skip": {
+      "action": "Slaan tydperk oor",
+      "confirming": "Word oorgeslaan…",
+      "dialogTitle": "Slaan dienstydperk oor",
+      "dialogDescription": "Geen faktuur sal vir hierdie tydperk geskep word nie. Enige goedgekeurde tyd wat later in hierdie tydperk aangeteken word, sal op die volgende faktuur verskyn.",
+      "labels": {
+        "client": "Kliënt",
+        "contractLine": "Kontrakreël",
+        "period": "Dienstydperk"
+      },
+      "confirmAction": "Slaan tydperk oor",
+      "errors": {
+        "failed": "Hierdie dienstydperk kon nie oorgeslaan word nie. Probeer weer.",
+        "hasBillableActivity": "Hierdie dienstydperk het nou goedgekeurde faktureerbare aktiwiteit en kan nie oorgeslaan word nie. Verfris en gaan die tydperk na voordat u faktureer.",
+        "usageRecordsMissing": "Hierdie verbruiksdienstydperk het ongerapporteerde dienste en kan nie as leeg oorgeslaan word nie. Teken verbruik (of ’n uitdruklike nulverbruik-inskrywing) vir hierdie tydperk aan.",
+        "usageAttributionExcluded": "Hierdie verbruiksdienstydperk het onopgeloste verbruik wat oor verskeie kontrakreëls gedeel word en kan nie oorgeslaan word nie. Los eers die kontrakreël-toewysing vir daardie verbruiksrekords op.",
+        "usageAlreadyInvoiced": "Hierdie verbruiksdienstydperk het reeds gefaktureerde verbruiksrekords en kan nie oorgeslaan word nie. Verfris en gaan die tydperk na."
+      }
     }
   },
   "manualInvoices": {
@@ -432,7 +456,7 @@
       "USAGE_CALCULATION_ERROR": "Die verbruik vir {{services}} in die dienstydperk van {{periodStart}} tot {{periodEnd}} is aangeteken, maar die prys kon nie bereken word nie. Stel die dienspryse reg (katalogusprys in die kontrakgeldeenheid, ’n pasgemaakte tarief of tariefvlakke) en probeer weer. Moenie die verbruik opnuut aanteken nie.",
       "RECURRING_PERIODS_NOT_MATERIALIZED": "Dienstydperke is nog nie vir hierdie faktureringsvenster gegenereer nie. Gebruik “Herstel alles” op die bladsy “Outomatiese fakture” of genereer die tydperke weer onder “Rekeningadministrasie > Dienstydperke”. Bekyk dan weer die voorskou.",
       "NO_ACTIVE_CONTRACT_LINES": "Geen kontrakreël is vir hierdie faktureringstydperk aktief nie. Gaan die kontrak se begin- en einddatum na en maak seker dat die kontrak aktief is.",
-      "NOTHING_TO_BILL": "Niks is gereed vir fakturering in hierdie venster nie. Reëls wat agterna gefaktureer word, kan eers ná die einde van hul dienstydperk gefaktureer word. Gaan die faktureringstydstip en die datums na.",
+      "NOTHING_TO_BILL": "Niks is gereed vir fakturering in hierdie venster nie. Geen faktureerbare heffings geld vir hierdie tydperk nie.",
       "FIXED_LINE_RATE_UNRESOLVED": "Die reël vir ’n vaste fooi ({{lines}}) het geen tarief nie. Stel ’n tarief vir die kontrakreël in (of ’n prys vir die dienste in die kontrakgeldeenheid) en probeer weer.",
       "FIXED_LINE_NO_SERVICES": "Die reël vir ’n vaste fooi ({{lines}}) het ’n tarief, maar geen diens waarop dit gehef kan word nie. Voeg ’n diens by die kontrakreël en probeer weer.",
       "SOURCE_ALREADY_BILLED": "Sommige gekose items kan nie meer gefaktureer word nie (reeds gefaktureer, nie goedgekeur nie of verwyder). Verfris en probeer weer.",
@@ -443,7 +467,8 @@
       "BILLING_PROFILE_MISMATCH": "Die gekose faktureringsprofiel sal heffings uitsluit (aantal: {{count}}). Kies die faktureringsprofiel wat aan hierdie werk toegewys is of kies elke profiel se reëls afsonderlik.",
       "BILLING_PROFILE_NOT_FOUND": "Die gekose faktureringsprofiel is nie vir hierdie kliënt beskikbaar nie. Verfris en probeer weer.",
       "sessionExpired": "U sessie het verval voordat u wysigings gestoor kon word. Die wysigings is nog in hierdie redigeerder, maar is nie gestoor nie. Meld weer op ’n nuwe oortjie aan en probeer dan weer hier stoor.",
-      "saveRefreshFailed": "U wysigings is gestoor, maar die faktuurbladsy kon nie heeltemal verfris word nie. Herlaai die bladsy om die gestoorde faktuur te sien."
+      "saveRefreshFailed": "U wysigings is gestoor, maar die faktuurbladsy kon nie heeltemal verfris word nie. Herlaai die bladsy om die gestoorde faktuur te sien.",
+      "NO_BILLABLE_ACTIVITY": "Geen goedgekeurde faktureerbare tyd of verbruik val in die dienstydperk van {{periodStart}} tot {{periodEnd}} nie. U kan hierdie tydperk oorslaan sonder om ’n faktuur te skep; enige tyd wat later daarvoor goedgekeur word, sal op die volgende faktuur verskyn."
     },
     "warnings": {
       "noBillingEmail": "Hierdie kliënt het geen e-posadres vir fakturering nie. U kan die faktuur genereer, maar dit kan nie per e-pos gestuur of aanlyn betaal word voordat u ’n kontakpersoon vir rekeningadministrasie, die kliënt se e-posadres vir fakturering of ’n e-posadres vir die fakturerings- of verstekligging ingestel het nie."
@@ -672,14 +697,20 @@
       "repairMissing": "Herstel ontbrekende dienstydperke",
       "repairing": "Word herstel…",
       "previewRegeneration": "Bekyk voorskou van hergenerering",
-      "previewing": "Voorskou word voorberei…"
+      "previewing": "Voorskou word voorberei…",
+      "skip": "Slaan oor",
+      "skipping": "Word oorgeslaan…",
+      "restore": "Herstel",
+      "restoring": "Word herstel…"
     },
     "errors": {
       "enterScheduleKey": "Voer ’n skedulesleutel in om herhalende dienstydperke na te gaan.",
       "loadFailed": "Die herhalende dienstydperke kon nie gelaai word nie.",
       "candidateRecordsArray": "Die JSON vir kandidaatrekords moet ’n skikking wees.",
       "previewFailed": "Die voorskou van die hergenerering van herhalende dienstydperke kon nie vertoon word nie.",
-      "repairFailed": "Die skep van rekords vir herhalende dienstydperke kon nie herstel word nie."
+      "repairFailed": "Die skep van rekords vir herhalende dienstydperke kon nie herstel word nie.",
+      "skipFailed": "Hierdie dienstydperk kon nie oorgeslaan word nie.",
+      "restoreFailed": "Hierdie dienstydperk kon nie herstel word nie."
     },
     "labels": {
       "recurringObligation": "Herhalende verpligting",
@@ -749,7 +780,8 @@
       "invoice_linkage_repair": "Herstel nadat die faktuurkoppeling reggestel is",
       "admin_correction": "Administratief reggestel",
       "initial_materialization": "Volgens die bron se frekwensie gegenereer",
-      "backfill_materialization": "Gegenereer toe ontbrekende rekords aangevul is"
+      "backfill_materialization": "Gegenereer toe ontbrekende rekords aangevul is",
+      "restore": "Deur personeel in rekeningadministrasie na verskuldig herstel"
     },
     "governanceActions": {
       "view": "bekyk",

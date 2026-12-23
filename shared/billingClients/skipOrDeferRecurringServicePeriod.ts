@@ -134,3 +134,65 @@ export function skipOrDeferRecurringServicePeriod(
     editedRecord,
   };
 }
+
+export interface RestoreSkippedRecurringServicePeriodInput {
+  record: IRecurringServicePeriodRecord;
+  restoredAt: ISO8601String;
+  sourceRuleVersion: string;
+  sourceRunKey?: string | null;
+  recordIdFactory?: (input: {
+    scheduleKey: string;
+    periodKey: string;
+    revision: number;
+  }) => string;
+}
+
+export interface IRecurringServicePeriodRestoreResult {
+  supersededRecord: IRecurringServicePeriodRecord;
+  restoredRecord: IRecurringServicePeriodRecord;
+}
+
+export function restoreSkippedRecurringServicePeriod(
+  input: RestoreSkippedRecurringServicePeriodInput,
+): IRecurringServicePeriodRestoreResult {
+  if (input.record.lifecycleState !== 'skipped') {
+    throw new Error('Only skipped service periods can be restored.');
+  }
+
+  const revision = input.record.revision + 1;
+  const recordIdFactory = input.recordIdFactory ?? defaultRecordIdFactory;
+  const restoredRecord: IRecurringServicePeriodRecord = {
+    ...input.record,
+    recordId: recordIdFactory({
+      scheduleKey: input.record.scheduleKey,
+      periodKey: input.record.periodKey,
+      revision,
+    }),
+    revision,
+    lifecycleState: 'edited',
+    provenance: {
+      kind: 'user_edited',
+      reasonCode: 'restore',
+      sourceRuleVersion: input.sourceRuleVersion,
+      sourceRunKey: input.sourceRunKey ?? null,
+      supersedesRecordId: input.record.recordId,
+    },
+    invoiceLinkage: null,
+    createdAt: input.restoredAt,
+    updatedAt: input.restoredAt,
+  };
+
+  const provenanceValidation = validateRecurringServicePeriodProvenance(restoredRecord.provenance);
+  if (!provenanceValidation.valid) {
+    throw new Error(provenanceValidation.errors.join(' '));
+  }
+
+  return {
+    supersededRecord: {
+      ...input.record,
+      lifecycleState: 'superseded',
+      updatedAt: input.restoredAt,
+    },
+    restoredRecord,
+  };
+}

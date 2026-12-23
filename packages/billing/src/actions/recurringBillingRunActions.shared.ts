@@ -77,6 +77,7 @@ export type RecurringBillingRunResult = {
   selectionKey: string;
   retryKey: string;
   invoicesCreated: number;
+  nothingToBillCount?: number;
   failedCount: number;
   failures: RecurringBillingRunInvoiceFailure[];
 };
