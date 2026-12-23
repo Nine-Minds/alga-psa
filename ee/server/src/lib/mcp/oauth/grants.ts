@@ -1,5 +1,7 @@
 import crypto from 'node:crypto';
+import type { Knex } from 'knex';
 import { getConnection } from '@/lib/db/db';
+import { deleteMcpWebhooksForOwner, deleteMcpWebhooksForOwnerOrThrow } from '@/lib/webhooks/ownerLifecycle';
 import { AUTH_CODE_TTL_SECONDS, REFRESH_TOKEN_TTL_SECONDS } from './tokens';
 
 /**
@@ -57,8 +59,12 @@ export async function upsertGrant(params: {
     .where({ tenant: params.tenant, user_id: params.userId, client_id: params.clientId })
     .first();
   if (existing) {
+    // The grant id is reused, so a subscription left over from before the revocation would come back to life.
+    if (existing.revoked_at) {
+      await deleteMcpWebhooksForOwnerOrThrow(params.tenant, { ownerKind: 'mcp_user', connectionId: existing.grant_id });
+    }
     await knex('mcp_oauth_grants')
-      .where({ grant_id: existing.grant_id })
+      .where({ tenant: params.tenant, grant_id: existing.grant_id })
       .update({
         revoked_at: null,
         scope: params.scope ?? existing.scope,
@@ -84,6 +90,16 @@ export async function isGrantActive(grantId: string): Promise<boolean> {
   const knex = await getConnection(null);
   const row = await knex('mcp_oauth_grants').where({ grant_id: grantId }).first();
   return Boolean(row && !row.revoked_at);
+}
+
+/** Whether this user's grant exists and is not revoked. */
+export async function isUserGrantActive(params: { tenant: string; userId: string; grantId: string }): Promise<boolean> {
+  const knex = await getConnection(null);
+  const row = await knex('mcp_oauth_grants')
+    .where({ tenant: params.tenant, user_id: params.userId, grant_id: params.grantId })
+    .whereNull('revoked_at')
+    .first('grant_id');
+  return Boolean(row);
 }
 
 /** Whether the user has an active consent grant for this client (skip re-consent). */
@@ -138,7 +154,7 @@ export async function consumeAuthCode(params: {
 
   // Replay of a consumed code → revoke the grant defensively.
   if (row.consumed_at) {
-    await revokeGrantById(knex, row.grant_id);
+    await revokeGrantById(knex, row.tenant, row.grant_id);
     throw new OAuthGrantError('invalid_grant', 'Authorization code already used.');
   }
   if (new Date(row.expires_at).getTime() < Date.now()) {
@@ -188,8 +204,8 @@ export async function rotateRefreshToken(refreshToken: string): Promise<{ grant:
       .first();
     if (!row) throw new OAuthGrantError('invalid_grant', 'Unknown refresh token.');
     if (row.consumed_at) {
-      await revokeGrantById(trx, row.grant_id);
-      return { kind: 'replay' as const };
+      await revokeGrantRows(trx, row.tenant, row.grant_id);
+      return { kind: 'replay' as const, tenant: row.tenant, grantId: row.grant_id };
     }
     if (new Date(row.expires_at).getTime() < Date.now()) {
       throw new OAuthGrantError('invalid_grant', 'Refresh token expired.');
@@ -205,8 +221,8 @@ export async function rotateRefreshToken(refreshToken: string): Promise<{ grant:
       .whereNull('consumed_at')
       .update({ consumed_at: trx.fn.now(), rotated_to: sha256(next) });
     if (claimed !== 1) {
-      await revokeGrantById(trx, row.grant_id);
-      return { kind: 'replay' as const };
+      await revokeGrantRows(trx, row.tenant, row.grant_id);
+      return { kind: 'replay' as const, tenant: row.tenant, grantId: row.grant_id };
     }
 
     await trx('mcp_oauth_refresh_tokens').insert({
@@ -233,22 +249,33 @@ export async function rotateRefreshToken(refreshToken: string): Promise<{ grant:
   // Throw only after the transaction commits; a replay revocation must survive
   // the OAuth error returned to the caller.
   if (outcome.kind === 'replay') {
+    await deleteMcpWebhooksForOwner(outcome.tenant, { ownerKind: 'mcp_user', connectionId: outcome.grantId });
     throw new OAuthGrantError('invalid_grant', 'Refresh token already used (replay) — grant revoked.');
   }
   return { grant: outcome.grant, refreshToken: outcome.refreshToken };
 }
 
-async function revokeGrantById(knex: Awaited<ReturnType<typeof getConnection>>, grantId: string): Promise<void> {
-  await knex('mcp_oauth_grants').where({ grant_id: grantId }).update({ revoked_at: knex.fn.now() });
-  await knex('mcp_oauth_refresh_tokens').where({ grant_id: grantId }).del();
-  await knex('mcp_oauth_auth_codes').where({ grant_id: grantId }).whereNull('consumed_at').del();
+async function revokeGrantRows(conn: Knex | Knex.Transaction, tenant: string, grantId: string): Promise<void> {
+  await conn('mcp_oauth_grants').where({ tenant, grant_id: grantId }).update({ revoked_at: conn.fn.now() });
+  await conn('mcp_oauth_refresh_tokens').where({ tenant, grant_id: grantId }).del();
+  await conn('mcp_oauth_auth_codes').where({ tenant, grant_id: grantId }).whereNull('consumed_at').del();
+}
+
+/**
+ * Revokes a grant, then deletes its event subscriptions. The grant tables are coordinator-local and
+ * `webhooks` is distributed, so one transaction cannot cover both: inside a transaction use
+ * `revokeGrantRows` and clean up after the commit.
+ */
+async function revokeGrantById(knex: Knex, tenant: string, grantId: string): Promise<void> {
+  await revokeGrantRows(knex, tenant, grantId);
+  await deleteMcpWebhooksForOwner(tenant, { ownerKind: 'mcp_user', connectionId: grantId });
 }
 
 /** RFC 7009: revoke the grant behind a presented refresh token (idempotent). */
 export async function revokeByRefreshToken(refreshToken: string): Promise<void> {
   const knex = await getConnection(null);
   const row = await knex('mcp_oauth_refresh_tokens').where({ token_hash: sha256(refreshToken) }).first();
-  if (row) await revokeGrantById(knex, row.grant_id);
+  if (row) await revokeGrantById(knex, row.tenant, row.grant_id);
 }
 
 /** Revoke a grant the caller owns (RFC 7009 / disconnect). Tenant+user scoped. */
@@ -258,6 +285,6 @@ export async function revokeGrant(params: { tenant: string; userId: string; gran
   if (params.grantId) q.andWhere({ grant_id: params.grantId });
   if (params.clientId) q.andWhere({ client_id: params.clientId });
   const grants = await q.select('grant_id');
-  for (const g of grants) await revokeGrantById(knex, g.grant_id);
+  for (const g of grants) await revokeGrantById(knex, params.tenant, g.grant_id);
   return grants.length;
 }

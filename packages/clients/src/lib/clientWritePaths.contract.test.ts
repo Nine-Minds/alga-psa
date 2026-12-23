@@ -15,7 +15,7 @@ const read = (rel: string) => readFileSync(path.join(root, rel), 'utf8');
 
 /** writer file -> [file that must contain the marker, marker] */
 const PUBLISHED_WRITERS: Record<string, [string, string]> = {
-  // UI: updateClient, createClient, CSV import, markClientInactive/ActiveWithContacts.
+  // UI: updateClient, createClient, markClientInactive/ActiveWithContacts.
   'packages/clients/src/actions/clientActions.ts': ['packages/clients/src/actions/clientActions.ts', "eventType: 'CLIENT_UPDATED'"],
   'packages/clients/src/actions/inboundActions.ts': ['packages/clients/src/actions/inboundActions.ts', 'CLIENT_STATUS_CHANGED'],
   // Merge tombstones the source client; clientMergeActions publishes CLIENT_MERGED (public client.deleted).

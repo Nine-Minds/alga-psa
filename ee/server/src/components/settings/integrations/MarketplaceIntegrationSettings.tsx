@@ -1360,7 +1360,7 @@ const MarketplaceIntegrationSettings: React.FC = () => {
                 )?.requestSubmit()
               }
             >
-              {submittingSetup ? 'Saving...' : 'Create Connection'}
+              {submittingSetup ? t('common:actions.saving') : 'Create Connection'}
             </Button>
           </div>
         }

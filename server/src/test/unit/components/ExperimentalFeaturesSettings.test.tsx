@@ -20,8 +20,8 @@ const translationMap: Record<string, string> = {
   'experimentalFeatures.features.aiAssistant.name': 'AI Assistant',
   'experimentalFeatures.features.aiAssistant.description': 'Enable AI-powered Quick Ask and Chat sidebar.',
   'experimentalFeatures.features.aiAssistant.restriction': 'Only available for whitelisted tenants.',
-  'experimentalFeatures.actions.save': 'Save',
-  'experimentalFeatures.actions.saving': 'Saving...',
+  'actions.saveChanges': 'Save changes',
+  'actions.saving': 'Saving…',
   'experimentalFeatures.actions.retry': 'Retry',
   'experimentalFeatures.messages.success.saved':
     'Experimental feature settings saved. Reload the page to apply changes.',
@@ -158,7 +158,7 @@ describe('ExperimentalFeaturesSettings', () => {
 
     fireEvent.click(toggle);
 
-    const saveButton = await screen.findByRole('button', { name: 'Save' });
+    const saveButton = await screen.findByRole('button', { name: 'Save changes' });
     await waitFor(() => {
       expect(saveButton).not.toBeDisabled();
     });
@@ -196,7 +196,7 @@ describe('ExperimentalFeaturesSettings', () => {
 
     fireEvent.click(toggle);
 
-    const saveButton = await screen.findByRole('button', { name: 'Save' });
+    const saveButton = await screen.findByRole('button', { name: 'Save changes' });
     await waitFor(() => {
       expect(saveButton).not.toBeDisabled();
     });

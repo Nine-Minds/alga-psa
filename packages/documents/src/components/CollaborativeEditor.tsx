@@ -512,7 +512,7 @@ export function CollaborativeEditor({
   const saveStatus = connectionStatus === 'disconnected'
     ? t('editor.status.offline', { defaultValue: 'Offline — changes will sync when reconnected' })
     : hasUnsyncedChanges
-      ? t('actions.saving', { defaultValue: 'Saving...' })
+      ? t('common:actions.saving')
       : t('editor.status.allChangesSaved', { defaultValue: 'All changes saved' });
 
   const saveStatusLabel = connectionStatus === 'connected' && !isSynced

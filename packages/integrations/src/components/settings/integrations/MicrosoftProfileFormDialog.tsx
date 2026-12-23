@@ -293,10 +293,10 @@ export function MicrosoftProfileFormDialog({
           </Button>
           <Button id="microsoft-profile-save" type="button" onClick={() => void handleSave()} disabled={saving}>
             {saving
-              ? t('integrations.microsoft.settings.dialog.saving', { defaultValue: 'Saving…' })
+              ? t('common:actions.saving')
               : mode === 'create'
                 ? t('integrations.microsoft.settings.dialog.createProfile', { defaultValue: 'Create app registration' })
-                : t('integrations.microsoft.settings.dialog.saveChanges', { defaultValue: 'Save Changes' })}
+                : t('common:actions.saveChanges')}
           </Button>
         </div>
       }

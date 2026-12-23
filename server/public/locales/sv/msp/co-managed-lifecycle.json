@@ -62,7 +62,6 @@
     "retentionFailed": "Bilagan har inte sparats: {{reason}}",
     "title": "Arkiv för samförvaltning",
     "description": "En skrivskyddad historik över avslutade samhanteringsrelationer: vad som delades med varje kund, sparad efter att åtkomsten stängts.",
-    "backToOverview": "Samförvaltad IT",
     "backToList": "Alla arkiv",
     "opening": "Öppnar…",
     "loadingMore": "Läser in…",

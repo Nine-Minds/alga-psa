@@ -5,6 +5,8 @@ import type { AmpEntityType } from '@alga-psa/migration-spec';
 import { seatSubjects } from '../technicianUserMapping';
 import { MigrationLedger } from './MigrationLedger';
 import { validateTicketBoardConfiguration } from './ticketBoardConfiguration';
+import { loadBaseline } from '../tenantImportFreshness';
+import { tenantImportScope } from '../types';
 import type { MigrationJobConfiguration, MigrationTargetPolicies, TicketMigrationConfiguration } from '../types';
 import { isMspPrincipalUserType, type AssetTypeField } from '@alga-psa/types';
 import type { ContactCreateActor } from '@alga-psa/shared/models/contactCreateCommand';
@@ -35,6 +37,33 @@ export class ApplierContext {
      */
     readonly sourceSystem?: string | null
   ) {}
+
+  private baseline: Map<string, Set<string>> | undefined;
+  private readonly baselineRows = new Map<string, Record<string, any>[]>();
+
+  /** Who admitted this run into their own tenant; undefined for any other import. */
+  get admittedBy(): string | undefined {
+    return tenantImportScope(this.targetPolicies)?.admittedBy;
+  }
+
+  /** Whether a tenant admin's import found this row in the tenant when it started. */
+  async wasThereBefore(trx: Knex, table: string, id: string): Promise<boolean> {
+    if (!this.admittedBy) return false;
+    this.baseline ??= new Map(Object.entries(await loadBaseline(trx, this.tenant, this.migrationJobId)).map(([name, ids]) => [name, new Set(ids)]));
+    return Boolean(this.baseline.get(table)?.has(id));
+  }
+
+  /** The rows of a settings table that were there before, read once: an import only ever adds to them. */
+  async rowsFromBefore(trx: Knex, table: string, key: string): Promise<Record<string, any>[]> {
+    const known = this.baselineRows.get(table);
+    if (known) return known;
+    const rows: Record<string, any>[] = [];
+    for (const row of await tenantDb(trx, this.tenant).table(table)) {
+      if (await this.wasThereBefore(trx, table, String(row[key]))) rows.push(row);
+    }
+    this.baselineRows.set(table, rows);
+    return rows;
+  }
 
   private actor: Awaited<ReturnType<typeof getUserWithRoles>> | undefined;
 
@@ -147,7 +176,9 @@ export class ApplierContext {
       entityType,
       sourceRecordId: staged.source_record_id,
     });
-    const targetId = mapping?.targetEntityId ?? null;
+    const targetId = mapping && entityType === 'tax_regions'
+      ? (typeof staged.payload === 'string' ? JSON.parse(staged.payload) : staged.payload).code
+      : mapping?.targetEntityId ?? null;
     this.referenceCache.set(cacheKey, targetId);
     return targetId;
   }

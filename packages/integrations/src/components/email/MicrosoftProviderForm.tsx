@@ -858,7 +858,7 @@ export function MicrosoftProviderForm({
           className={Object.keys(form.formState.errors).length > 0 && !loading ? 'opacity-50' : ''}
         >
           {loading
-            ? t('forms.common.actions.saving', { defaultValue: 'Saving...' })
+            ? t('common:actions.saving')
             : isEditing
             ? t('forms.common.actions.updateProvider', { defaultValue: 'Update Provider' })
             : t('forms.common.actions.addProvider', { defaultValue: 'Add Provider' })}

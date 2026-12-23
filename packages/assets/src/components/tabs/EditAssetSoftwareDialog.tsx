@@ -2,6 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
@@ -154,14 +155,13 @@ export const EditAssetSoftwareDialog: React.FC<EditAssetSoftwareDialogProps> = (
       title={title}
       id="asset-software-edit-dialog"
       footer={
-        <div className="flex justify-end gap-2">
-          <Button id="asset-software-dialog-cancel" variant="secondary" onClick={onClose} disabled={isSubmitting}>
-            {t('softwareInventoryTab.dialog.cancel', { defaultValue: 'Cancel' })}
-          </Button>
-          <Button id="asset-software-dialog-save" onClick={submit} disabled={isSubmitting}>
-            {t('softwareInventoryTab.dialog.save', { defaultValue: 'Save' })}
-          </Button>
-        </div>
+        <FormActions
+          id="asset-software-dialog"
+          mode={mode === 'add' ? 'create' : 'edit'}
+          isSaving={isSubmitting}
+          onCancel={onClose}
+          onSave={submit}
+        />
       }
     >
       <DialogContent>

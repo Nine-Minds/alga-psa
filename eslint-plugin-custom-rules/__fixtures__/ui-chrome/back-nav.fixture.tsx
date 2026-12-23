@@ -3,8 +3,8 @@ import { Button } from '@alga-psa/ui/components/Button';
 import { ArrowLeft, ArrowLeft as GoBackIcon, ChevronLeft } from 'lucide-react';
 import Link from 'next/link';
 
-// Nine hand-made back controls, one per line.
-export function BackNavVariants({ t }) {
+// Eleven hand-made back controls, one per line.
+export function BackNavVariants({ t, key }) {
   return (
     <>
       <Button><ArrowLeft /> Contracts</Button>
@@ -15,6 +15,8 @@ export function BackNavVariants({ t }) {
       <a href="/msp"><ChevronLeft /> Back to dashboard</a>
       <Button asChild><Link href="/auth">← {t('signIn')}</Link></Button>
       <Link href="/auth">{t('signIn', { defaultValue: `← Sign in` })}</Link>
+      <Button>{t('common:backTo.exports', { defaultValue: 'Exports' })}</Button>
+      <Link href="/msp/tickets" aria-label={t(`backTo.${key}`)} />
       <BackButton><ArrowLeft /> Back</BackButton>
     </>
   );

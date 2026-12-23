@@ -19,7 +19,6 @@
       "requestChanges": "Request Changes",
       "resend": "Resend",
       "revise": "Revise",
-      "save": "Save",
       "saveQuote": "Save Quote",
       "saveTemplate": "Save Template",
       "send": "Send",
@@ -71,7 +70,6 @@
     "states": {
       "generating": "Generating...",
       "loading": "Loading...",
-      "saving": "Saving...",
       "sending": "Sending..."
     }
   },
@@ -140,7 +138,6 @@
       "convertToInvoice": "Convert to Invoice",
       "createNewRevision": "Create New Revision",
       "sendQuote": "Send Quote",
-      "saving": "Saving…",
       "saveTemplate": "Save template",
       "saveQuote": "Save quote",
       "requestApproval": "Request approval",
@@ -156,8 +153,6 @@
       "moreActions": "More actions",
       "cancel": "Cancel",
       "previewPdf": "Preview PDF",
-      "backToQuotes": "Back to Quotes",
-      "backToTemplates": "Back to Quote Templates",
       "convertToSalesOrder": "Convert to Sales Order",
       "convert": "Convert to…",
       "markAccepted": "Mark as accepted"
@@ -364,7 +359,6 @@
     },
     "footer": {
       "savedAgo": "Changes saved · {{ago}}",
-      "saving": "Saving…",
       "unsaved": "Unsaved changes"
     },
     "sidebar": {
@@ -408,7 +402,6 @@
       "openConvertedInvoice": "Open Converted Invoice",
       "preview": "Preview",
       "saveAsTemplate": "Save as Template",
-      "back": "Back",
       "openConvertedSalesOrder": "Converted to {{number}}"
     },
     "sections": {
@@ -720,9 +713,6 @@
   "quoteApproval": {
     "title": "Quote Approvals",
     "description": "Review quotes waiting for manager approval before they can be sent to clients.",
-    "actions": {
-      "backToQuotes": "Back to Quotes"
-    },
     "settings": {
       "label": "Approval required before sending",
       "enabled": "Draft quotes must be approved before sending.",
@@ -803,7 +793,6 @@
   },
   "templateEditor": {
     "actions": {
-      "back": "Back to Quote Layouts",
       "rerun": "Re-run",
       "saveLayout": "Save Layout"
     },

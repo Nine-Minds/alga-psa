@@ -87,6 +87,7 @@ import { PartialBlock, StyledText } from '@blocknote/core';
 import { hasEditorContent } from '@alga-psa/ui/editor/hasEditorContent';
 import { convertBlockNoteToMarkdown } from "@alga-psa/formatting/blocknoteUtils";
 import BackNav from '@alga-psa/ui/components/BackNav';
+import { useRecordCrumb } from '@alga-psa/ui/components/RecordCrumb';
 import { ResponseStateBadge, LabelPrintDialog } from '@alga-psa/ui/components';
 import TicketNavigation from './TicketNavigation';
 import LayoutToggle from './bento/LayoutToggle';
@@ -543,6 +544,7 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
     const tenant = initialTicket.tenant;
 
     const [ticket, setTicket] = useState(initialTicket);
+    useRecordCrumb(ticket.ticket_number && `#${ticket.ticket_number}`);
     const [bundle, setBundle] = useState<any>(capabilities.bundles ? initialBundle : null);
     // Children lock their workflow fields only under a sync_updates master;
     // bundle.mode is the master's ticket_bundle_settings.mode from the detail load.
@@ -4364,7 +4366,7 @@ const handleClose = () => {
                 <div className="sticky top-0 z-10 bg-[rgb(var(--color-app-ground))] py-2 flex items-start gap-2">
                     {!isInDrawer && (
                         <div className="flex-shrink-0 self-start">
-                            <BackNav href={ticketsListHref} variant="ghost" size="sm">← {t('navigation.tickets', 'Tickets')}</BackNav>
+                            <BackNav href={ticketsListHref} backTo={dataSource.screen.backTo ?? 'tickets'} />
                         </div>
                     )}
                     <div className="min-w-0 flex-1 space-y-1">
@@ -4661,7 +4663,7 @@ const handleClose = () => {
                                 disabled={isSubmittingContactChange}
                             >
                                 {isSubmittingContactChange
-                                    ? t('info.saving', 'Saving…')
+                                    ? t('common:actions.saving')
                                     : contactChangePrompt.contactId
                                         ? t('info.changeContact', 'Change contact')
                                         : t('info.removeContact', 'Remove contact')}

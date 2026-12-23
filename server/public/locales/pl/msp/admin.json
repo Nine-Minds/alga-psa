@@ -1,8 +1,6 @@
 {
   "common": {
     "actions": {
-      "save": "Zapisz ustawienia",
-      "saving": "Zapisywanie...",
       "reset": "Resetuj",
       "refresh": "Odśwież",
       "close": "Zamknij",
@@ -467,7 +465,6 @@
       }
     },
     "workspace": {
-      "backToLibrary": "Powrót do biblioteki",
       "updatedWithAssignments": "Zaktualizowano {{date}} · {{count}} aktywnych przypisań",
       "eyebrow": "Obszar roboczy pakietu",
       "fallbackBundleName": "Wybrany pakiet",
@@ -562,8 +559,7 @@
       "groupEmpty": "Brak przypisań {{target}}.",
       "statusActions": {
         "disable": "Wyłącz",
-        "enable": "Włącz",
-        "saving": "Zapisywanie..."
+        "enable": "Włącz"
       },
       "statusLabels": {
         "active": "aktywny",
@@ -677,7 +673,6 @@
       "empty": "Brak klientów. Użytkownikowi z pustym portfelem odmawia się wszystkiego, co obejmuje reguła portfela klientów.",
       "removeClient": "Usuń {{client}}",
       "save": "Zapisz portfel",
-      "saving": "Zapisywanie...",
       "saved": "Portfel klientów zapisany.",
       "errors": {
         "load": "Nie udało się wczytać portfela klientów.",

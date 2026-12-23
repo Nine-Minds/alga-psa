@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { v5 as uuidv5 } from 'uuid';
 import { historicalTimestamp } from '@alga-psa/shared/lib/tickets/historicalTimestamp';
+import { HISTORICAL_TICKET_ERROR_PREFIX, validateHistoricalDates } from '@alga-psa/shared/lib/tickets/historicalTicket';
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import { PSA_IMPORT_EXTERNAL_SYSTEM_KEY } from '@alga-psa/types';
@@ -8,6 +9,8 @@ import {
   ExternalLinkValidationError,
   assertNoLinkConflict,
 } from '@alga-psa/shared/services/tickets/externalLinkPersistence';
+import { SharedNumberingService } from '@alga-psa/shared/services/numberingService';
+import { importNote } from './seededRowMatching';
 import type { ApplierContext } from './context';
 
 /**
@@ -24,6 +27,30 @@ export function carriedTimestamp(value: unknown): string | null {
   return historicalTimestamp(value);
 }
 
+/**
+ * The source's own opening (and closure) instants for a ticket, or null when
+ * the package carries none or they break the historical invariants the ticket
+ * model enforces. The quiet core applier writes the columns itself, so it has
+ * to check what `TicketModel.createTicket` would have checked for it.
+ */
+export function carriedTicketDates(
+  row: { created_at?: unknown; closed_at?: unknown },
+  now: Date = new Date(),
+): { entered_at: string; closed_at: string | null } | null {
+  const enteredAt = carriedTimestamp(row.created_at);
+  if (!enteredAt) return null;
+  const carriedClosed = typeof row.closed_at === 'string' && row.closed_at.trim().length > 0;
+  const closedAt = carriedClosed ? carriedTimestamp(row.closed_at) : null;
+  if (carriedClosed && !closedAt) return null;
+  try {
+    validateHistoricalDates({ entered_at: enteredAt, closed_at: closedAt }, now);
+  } catch (error) {
+    if (error instanceof Error && error.message.startsWith(HISTORICAL_TICKET_ERROR_PREFIX)) return null;
+    throw error;
+  }
+  return { entered_at: enteredAt, closed_at: closedAt };
+}
+
 /** Trimmed source number, or null when the record carries none. */
 export function carriedSourceNumber(value: unknown): string | null {
   if (typeof value !== 'string') return null;
@@ -33,8 +60,8 @@ export function carriedSourceNumber(value: unknown): string | null {
 
 /**
  * Record the source system's own ticket number as an `origin` external link,
- * in the applier's transaction. Alga's `ticket_number` is never overwritten:
- * the old number lives beside it, rendered by the ticket's origin badge and
+ * in the applier's transaction. Outside a whole-tenant transfer it is the only
+ * place for that number, because Alga's `ticket_number` is its own: it is rendered by the ticket's origin badge and
  * external-links section and indexed for search.
  *
  * A uniqueness conflict (the same source number already claimed by another
@@ -87,6 +114,28 @@ export async function recordSourceTicketNumber(
     created_by: context.actorUserId,
   }).onConflict().ignore().returning('link_id');
   return inserted.length ? [] : ['SOURCE_NUMBER_CONFLICT'];
+}
+
+/** The warning that names a restored ticket whose own number was in use here. */
+export const TICKET_RENUMBERED = 'TICKET_RENUMBERED';
+
+/**
+ * The number of a ticket in a whole-tenant transfer. The ticket is the same one, so it keeps
+ * the number customers quote. Only when a ticket here has that number already does it get the
+ * next free one, never a number another packaged ticket still needs.
+ */
+export async function restoredTicketNumber(trx: Knex.Transaction, context: ApplierContext, sourceNumber: string | null)
+  : Promise<{ number: string; warnings: string[] }> {
+  const own = tenantDb(trx, context.tenant);
+  const taken = async (number: string) => Boolean(await own.table('tickets').where({ ticket_number: number }).first('ticket_id'));
+  if (sourceNumber && !await taken(sourceNumber)) return { number: sourceNumber, warnings: [] };
+  const packaged = async (number: string) => Boolean(await own.table('migration_staged_records')
+    .where({ migration_job_id: context.migrationJobId, entity_type: 'tickets' })
+    .whereRaw("payload->>'source_ticket_number' = ?", [number]).first('package_record_id'));
+  let number: string;
+  do number = await SharedNumberingService.getNextNumber('TICKET', { knex: trx, tenant: context.tenant });
+  while (await taken(number) || await packaged(number));
+  return { number, warnings: sourceNumber ? [importNote(TICKET_RENUMBERED, `${sourceNumber} → ${number}`)] : [] };
 }
 
 export interface CarriedCommentAuthor {

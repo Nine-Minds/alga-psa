@@ -307,7 +307,7 @@ export function ListViewPicker<F>({ id, controller, className }: ListViewPickerP
             >
               {activeView
                 ? t('listViews.actions.saveChangesTo', { defaultValue: 'Save changes to "{{name}}"', name: activeView.name })
-                : t('listViews.actions.saveChanges', 'Save changes')}
+                : t('actions.saveChanges')}
             </Button>
             <Button
               id={`${id}-save-as-new-button`}

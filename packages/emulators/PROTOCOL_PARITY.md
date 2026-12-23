@@ -413,3 +413,34 @@ Unverified / open:
 - The disagreement between the docs page (`missing_critical_updates`,
   `missing_other_updates`) and the spec (`missing_updates.{critical,other}`).
   The emulator follows the spec, which is what Alga parses.
+
+## Salesbuildr
+
+Modeled 2026-12-17 from the OpenAPI 3 document embedded in
+[portal.salesbuildr.com/public-api](https://portal.salesbuildr.com/public-api).
+No live account, key or request was used.
+
+Documented and modeled:
+
+- The `api-key` header, and 500 requests per 10 minutes with `X-RateLimit-Limit`,
+  `X-RateLimit-Remaining`, `X-RateLimit-Reset` and, on a 429, `Retry-After`.
+- `GET` lists with `query`, `filters`, `sort`, `size` and `from`; `{ results, total }`
+  for products and an array for contacts.
+- Upsert by external identifier, update by id, and reading either way, for companies,
+  contacts and products. Required fields are enforced.
+- `POST /product/batch` up to 100, `PUT /product/{id}/inventory`, `GET /category`.
+- The company `number` is accepted and never returned.
+
+Emulator choices, not confirmed against Salesbuildr:
+
+- The company list as an array. The document types it as one company;
+  `companyListShape` switches to `{ results, total }`.
+- An empty body for contact writes, which the document leaves undescribed
+  (`contactWritesReturnBody` switches it).
+- Our identifier under `public-api` in `externalIdentifiers`, from the product
+  example, and a 409 when another record already holds it.
+- `X-RateLimit-Reset` as seconds from now.
+- Refusing unknown fields and incomplete addresses with 400, and refusing a whole
+  batch for one bad product.
+- `deleted` set on a contact whose `isActive` was written `false`.
+- Error bodies shaped `{ statusCode, message }`.

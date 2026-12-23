@@ -372,23 +372,6 @@ export default function AdminApiKeysSetup() {
                   />
                 </div>
                 <div className="flex gap-2">
-                  <Button
-                    id={`save-api-rate-limit-${record.api_key_id}`}
-                    size="sm"
-                    onClick={() => handleSaveRateLimit(record.api_key_id)}
-                    disabled={isSaving}
-                  >
-                    {t('security.apiKeys.rateLimit.actions.save')}
-                  </Button>
-                  <Button
-                    id={`cancel-api-rate-limit-${record.api_key_id}`}
-                    size="sm"
-                    variant="ghost"
-                    onClick={() => handleCancelRateLimitEdit(view)}
-                    disabled={isSaving}
-                  >
-                    {t('security.apiKeys.rateLimit.actions.cancel')}
-                  </Button>
                   {view.override ? (
                     <Button
                       id={`reset-api-rate-limit-${record.api_key_id}`}
@@ -400,6 +383,23 @@ export default function AdminApiKeysSetup() {
                       {t('security.apiKeys.rateLimit.actions.reset')}
                     </Button>
                   ) : null}
+                  <Button
+                    id={`cancel-api-rate-limit-${record.api_key_id}`}
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => handleCancelRateLimitEdit(view)}
+                    disabled={isSaving}
+                  >
+                    {t('security.apiKeys.rateLimit.actions.cancel')}
+                  </Button>
+                  <Button
+                    id={`save-api-rate-limit-${record.api_key_id}`}
+                    size="sm"
+                    onClick={() => handleSaveRateLimit(record.api_key_id)}
+                    disabled={isSaving}
+                  >
+                    {t('common:actions.save')}
+                  </Button>
                 </div>
               </div>
             ) : (

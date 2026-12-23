@@ -177,6 +177,8 @@ function createCreditApplicationTrx() {
         where: vi.fn((_criteriaOrColumn: any, _value?: any, _extra?: any) => builder),
         andWhere: vi.fn((_criteriaOrColumn: any, _value?: any, _extra?: any) => builder),
         whereNot: vi.fn(() => builder),
+        whereNull: vi.fn(() => builder),
+        clone: vi.fn(() => trx(tableName)),
         whereIn: vi.fn(() => builder),
         orderBy: vi.fn(() => builder),
         forUpdate: vi.fn(() => builder),

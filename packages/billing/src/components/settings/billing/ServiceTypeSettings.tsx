@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@alga-psa/ui/components/Card';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
@@ -449,19 +450,14 @@ const ServiceTypeSettings: React.FC = () => {
           ? t('serviceTypes.dialog.editTitle', { defaultValue: 'Edit Custom Service Type' })
           : t('serviceTypes.dialog.addTitle', { defaultValue: 'Add Custom Service Type' })}
         footer={(
-          <div className="flex justify-end space-x-2">
-            <Button id="cancel-edit-type-button" variant="outline" onClick={handleCloseEditDialog}>
-              {t('common.actions.cancel', { defaultValue: 'Cancel' })}
-            </Button>
-            <Button
-              id="save-type-button"
-              type="button"
-              onClick={() => (document.getElementById('service-type-edit-form') as HTMLFormElement | null)?.requestSubmit()}
-              className={!editingType?.name?.trim() || (!editingType?.order_number && editingType?.order_number !== 0) ? 'opacity-50' : ''}
-            >
-              {t('serviceTypes.actions.save', { defaultValue: 'Save' })}
-            </Button>
-          </div>
+          <FormActions
+            id="service-type"
+            cancelId="cancel-edit-type-button"
+            saveId="save-type-button"
+            mode="edit"
+            onCancel={handleCloseEditDialog}
+            onSave={() => (document.getElementById('service-type-edit-form') as HTMLFormElement | null)?.requestSubmit()}
+          />
         )}
       >
         <DialogContent>

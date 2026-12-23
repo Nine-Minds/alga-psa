@@ -207,7 +207,6 @@
       "internalHelper": "Ignore aussi leurs e-mails et notifications dans l'application"
     }
   },
-  "backToTickets": "Retour aux tickets",
   "createNew": "Créer un nouveau ticket",
   "createButton": "Créer un ticket d'assistance",
   "viewAll": "Voir tous les tickets",
@@ -387,7 +386,6 @@
     "uploadFile": "Téléverser un fichier",
     "changeStatus": "Modifier le statut",
     "confirmStatusChange": "Êtes-vous sûr de vouloir modifier le statut de ce ticket ?",
-    "save": "Enregistrer",
     "cancel": "Annuler",
     "delete": "Supprimer",
     "confirm": "Confirmer",
@@ -545,7 +543,6 @@
     "typeComment": "Saisissez votre commentaire ici...",
     "submit": "Envoyer",
     "cancel": "Annuler",
-    "save": "Enregistrer",
     "edit": "Modifier",
     "delete": "Supprimer",
     "reply": "Répondre",
@@ -596,6 +593,7 @@
     "ccBcc": "Cc/Cci",
     "cc": "Cc",
     "bcc": "Cci",
+    "sentTo": "Envoyé à",
     "ccBccInvalid": "Corrigez les adresses signalées avant d’envoyer.",
     "ccBccTooMany": "Au maximum {{max}} destinataires Cc et Cci peuvent être copiés sur un commentaire.",
     "ccBccNotSentOnInternal": "Cc et Cci ne sont pas envoyés avec une note interne. Désactivez Interne pour les utiliser.",
@@ -619,8 +617,7 @@
         "audienceUnresolved": "Choisissez qui peut voir ce commentaire avant de le publier.",
         "unknownOutcome": "Nous n'avons pas pu confirmer la publication du commentaire. Vérifiez la conversation avant de le renvoyer."
       },
-      "unavailable": "Ce ticket n’est pas disponible.",
-      "back": "Retour aux tickets clients"
+      "unavailable": "Ce ticket n’est pas disponible."
     },
     "opener": {
       "openedBy": "Ouvert par e-mail de {{sender}}",
@@ -1314,8 +1311,6 @@
   "info": {
     "saveTitle": "Enregistrer le titre",
     "editTitle": "Modifier le titre",
-    "saveChanges": "Enregistrer les modifications",
-    "saving": "Enregistrement...",
     "unsavedChanges": "Vous avez des modifications non enregistrées. Cliquez sur \"Enregistrer les modifications\" pour les appliquer.",
     "saveSuccess": "Modifications enregistrées avec succès !",
     "discardChangesTitle": "Annuler les modifications",
@@ -1544,7 +1539,6 @@
       "displayInSeparateColumn": "Afficher dans une colonne séparée",
       "saveSuccess": "Paramètres d'affichage des tickets enregistrés",
       "saveFailed": "Échec de l'enregistrement des paramètres d'affichage",
-      "saving": "Enregistrer…",
       "preferencesTitle": "Préférences d'affichage des tickets",
       "preferencesDescription": "Configurez la façon dont votre tableau de bord des tickets affiche les colonnes et les horodatages pour votre équipe.",
       "columnsTitle": "Colonnes de la liste de tickets",
@@ -1765,8 +1759,7 @@
   "navigation": {
     "previousTicket": "Ticket précédent",
     "nextTicket": "Ticket suivant",
-    "backTo": "Retour à",
-    "tickets": "Tickets"
+    "backTo": "Retour à"
   },
   "debug": {
     "commentMetadata": "Métadonnées des commentaires",
@@ -2417,7 +2410,6 @@
       "selectOrChangeContact": "Sélectionner ou changer le contact",
       "clearContact": "Effacer le contact",
       "cancel": "Annuler",
-      "save": "Enregistrer",
       "addContact": "Ajouter un contact",
       "setClientToAddContact": "Définissez d'abord un client pour ajouter un contact",
       "logInteraction": "Consigner un appel ou un e-mail",
@@ -2567,7 +2559,6 @@
       "edit": "Modifier",
       "remove": "Supprimer",
       "cancel": "Annuler",
-      "save": "Enregistrer",
       "menu": "Actions du lien",
       "openRecord": "Ouvrir la fiche externe"
     },
@@ -2670,8 +2661,6 @@
     "actions": {
       "done": "Terminé",
       "cancel": "Annuler",
-      "saving": "Enregistrement…",
-      "save": "Enregistrer",
       "pause": "Suspendre",
       "resume": "Reprendre",
       "archive": "Archiver"
@@ -2793,7 +2782,6 @@
     "editor": {
       "created": "Ticket récurrent créé. Ajoutez les clients pour lesquels il doit s'exécuter.",
       "saved": "Ticket récurrent enregistré",
-      "back": "Tickets récurrents",
       "newTitle": "Nouveau ticket récurrent",
       "archivedNotice": "Ce ticket récurrent est archivé et ne peut plus être modifié.",
       "clientsAfterSave": "Enregistrez d'abord le ticket récurrent, puis ajoutez les clients pour lesquels il doit s'exécuter.",
@@ -3119,12 +3107,9 @@
       "add": "Ajouter un champ"
     },
     "editor": {
-      "back": "Modèles de tickets",
       "newTitle": "Nouveau modèle de ticket",
       "created": "Modèle créé",
       "saved": "Modèle enregistré",
-      "saving": "Enregistrement…",
-      "save": "Enregistrer",
       "fromTicket": "Prérempli à partir du ticket n° {{number}}. Rien n'est enregistré tant que vous ne cliquez pas sur Enregistrer.",
       "inlineImages": "La description contient des images qui appartiennent au ticket source. Elles peuvent ne plus s'afficher si ce ticket est supprimé. Retirez-les ou téléversez-les à nouveau si le modèle doit survivre au ticket.",
       "viewOnly": "Vous pouvez consulter ce modèle mais pas le modifier.",
@@ -3270,10 +3255,7 @@
     },
     "loading": "Chargement…",
     "editor": {
-      "back": "Réponses prédéfinies",
       "newTitle": "Nouvelle réponse prédéfinie",
-      "save": "Enregistrer",
-      "saving": "Enregistrement…",
       "saved": "Réponse prédéfinie enregistrée",
       "created": "Réponse prédéfinie créée",
       "viewOnly": "Vous pouvez consulter cette réponse prédéfinie, mais pas la modifier."
@@ -3649,7 +3631,6 @@
   },
   "chargeEdit": {
     "title": "Modifier les frais du ticket",
-    "save": "Enregistrer les modifications",
     "edit": "Modifier les frais",
     "errors": {
       "save": "Impossible d’enregistrer ces frais. Réessayez.",

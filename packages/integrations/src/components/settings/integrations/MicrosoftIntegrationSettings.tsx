@@ -972,7 +972,7 @@ export function MicrosoftIntegrationSettings({
                         }
                       >
                         {savingBindingConsumer === consumer.consumerType
-                          ? t('integrations.microsoft.settings.binding.saving', { defaultValue: 'Saving…' })
+                          ? t('common:actions.saving')
                           : warning
                             ? t('integrations.microsoft.settings.binding.needsAttention', { defaultValue: 'Needs setup' })
                             : binding?.profileId

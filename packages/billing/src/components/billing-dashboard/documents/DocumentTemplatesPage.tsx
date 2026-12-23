@@ -21,6 +21,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@alga-psa/ui/components/DropdownMenu';
+import { PageHeader } from '@alga-psa/ui/components/PageHeader';
 import type { ColumnDefinition } from '@alga-psa/types';
 import { FileTextIcon, Settings, MoreVertical, CheckCircle2 } from 'lucide-react';
 import {
@@ -366,22 +367,18 @@ const DocumentTemplatesPage: React.FC<DocumentTemplatesPageProps> = ({ documentT
   // h1 title with the primary action on the right, and the DataTable as the only card.
   return (
     <div className="p-6 space-y-4" id="document-templates-page">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold">
-            {t('documentTemplates.title', { defaultValue: '{{type}} Layouts', type: typeLabel })}
-          </h1>
-          <p className="text-sm text-muted-foreground">
-            {t('documentTemplates.description', {
-              defaultValue: 'Design the layouts used to render {{type}} PDFs and previews.',
-              type: typeLabel,
-            })}
-          </p>
-        </div>
-        <Button id="document-templates-new" onClick={openNewTemplate} disabled={!registryEntry}>
-          {t('documentTemplates.actions.newLayout', { defaultValue: 'New Layout' })}
-        </Button>
-      </div>
+      <PageHeader
+        title={t('documentTemplates.title', { defaultValue: '{{type}} Layouts', type: typeLabel })}
+        subtitle={t('documentTemplates.description', {
+          defaultValue: 'Design the layouts used to render {{type}} PDFs and previews.',
+          type: typeLabel,
+        })}
+        actions={
+          <Button id="document-templates-new" onClick={openNewTemplate} disabled={!registryEntry}>
+            {t('documentTemplates.actions.newLayout', { defaultValue: 'New Layout' })}
+          </Button>
+        }
+      />
 
       <Tabs value={documentType} onValueChange={handleDocumentTypeChange}>
         <TabsList>

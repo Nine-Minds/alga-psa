@@ -8,6 +8,7 @@ import { Button } from '@alga-psa/ui/components/Button';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import { Label } from '@alga-psa/ui/components/Label';
+import { PageHeader } from '@alga-psa/ui/components/PageHeader';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { useCapability } from '@alga-psa/ui/hooks';
 import type { ColumnDefinition } from '@alga-psa/types';
@@ -93,20 +94,20 @@ export default function CoManagedOverview({ initialClientId, purchasePool, archi
   ];
 
   return <div id="co-managed-overview" className="min-w-0 space-y-4">
-    <header className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
-      <div className="min-w-0 max-w-3xl flex-1">
-        <h1 className="text-3xl font-bold text-[rgb(var(--color-text-900))]">{t('coManaged.title')}</h1>
-        <p className="mt-1 text-sm text-[rgb(var(--color-text-500))]">{t('coManaged.description')}</p>
-      </div>
-      {(admitted || archiveHref) && <div className="flex shrink-0 flex-wrap items-center gap-2">
-        {admitted && <Button id="co-managed-overview-sla-priorities" variant="outline" size="sm" asChild>
-          <Link href="/msp/co-management/sla"><Gauge className="mr-2 h-4 w-4" />{t('coManaged.overview.slaPriorities', { defaultValue: 'SLA priority mappings' })}</Link>
-        </Button>}
-        {archiveHref && <Button id="co-managed-overview-archive" variant="ghost" size="sm" asChild>
-          <Link href={archiveHref}><Archive className="mr-2 h-4 w-4" />{t('coManaged.overview.archive', { defaultValue: 'Archive' })}</Link>
-        </Button>}
-      </div>}
-    </header>
+    <PageHeader
+      title={t('coManaged.title')}
+      subtitle={t('coManaged.description')}
+      actions={(admitted || archiveHref) && (
+        <>
+          {admitted && <Button id="co-managed-overview-sla-priorities" variant="outline" size="sm" asChild>
+            <Link href="/msp/co-management/sla"><Gauge className="mr-2 h-4 w-4" />{t('coManaged.overview.slaPriorities', { defaultValue: 'SLA priority mappings' })}</Link>
+          </Button>}
+          {archiveHref && <Button id="co-managed-overview-archive" variant="ghost" size="sm" asChild>
+            <Link href={archiveHref}><Archive className="mr-2 h-4 w-4" />{t('coManaged.overview.archive', { defaultValue: 'Archive' })}</Link>
+          </Button>}
+        </>
+      )}
+    />
     {!admitted && <p id="co-managed-overview-readonly" role="status" className="text-sm text-[rgb(var(--color-text-600))]">
       {t('coManaged.overview.readOnly', { defaultValue: 'Co-managed IT is read-only for this workspace. Existing relationships are shown; new setup is not available.' })}
     </p>}

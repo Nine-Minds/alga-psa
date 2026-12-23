@@ -90,7 +90,7 @@ const mocks = vi.hoisted(() => {
       callback(db.tx),
     ),
     createTenantKnex: vi.fn(async () => ({ knex: db.tx, tenant: 'tenant-1' })),
-    getAvailableCredit: vi.fn(async () => 0),
+    getInvoiceAvailableCredit: vi.fn(async () => 0),
     applyCreditToInvoice: vi.fn(async () => undefined),
     validateInvoiceFinalization: vi.fn(async () => ({ canFinalize: true })),
     publishWorkflowEvent: vi.fn(async () => undefined),
@@ -132,7 +132,7 @@ vi.mock('../../../../../packages/billing/src/actions/creditActions', () => ({
 }));
 
 vi.mock('../../../../../packages/billing/src/lib/creditBalance', () => ({
-  getAvailableCredit: mocks.getAvailableCredit,
+  getInvoiceAvailableCredit: mocks.getInvoiceAvailableCredit,
 }));
 
 vi.mock('../../../../../packages/billing/src/actions/taxSourceActions', () => ({
@@ -171,7 +171,7 @@ describe('invoice finalization kind classification', () => {
     mocks.db.tables.transactions.length = 0;
     mocks.db.tables.credit_tracking.length = 0;
     mocks.validateInvoiceFinalization.mockResolvedValue({ canFinalize: true });
-    mocks.getAvailableCredit.mockResolvedValue(0);
+    mocks.getInvoiceAvailableCredit.mockResolvedValue(0);
   });
 
   it('T047: true prepayment invoice behavior still works after explicit invoice-kind classification is introduced', async () => {
@@ -205,7 +205,7 @@ describe('invoice finalization kind classification', () => {
       remaining_amount: 5000,
       client_id: 'client-1',
     });
-    expect(mocks.getAvailableCredit).not.toHaveBeenCalled();
+    expect(mocks.getInvoiceAvailableCredit).not.toHaveBeenCalled();
     expect(mocks.db.tables.invoices[0]).toMatchObject({
       status: 'sent',
       finalized_at: expect.any(String),
@@ -236,12 +236,24 @@ describe('invoice finalization kind classification', () => {
       finalized_at: null,
       status: 'draft',
       invoice_number: 'INV-2001',
+      billing_profile_id: 'profile-1',
+      currency_code: 'CAD',
     });
 
     await finalizeInvoiceWithKnex('invoice-recurring', mocks.db.tx, 'tenant-1', 'user-1');
 
     expect(mocks.db.tables.credit_tracking).toHaveLength(0);
-    expect(mocks.getAvailableCredit).toHaveBeenCalled();
+    expect(mocks.getInvoiceAvailableCredit).toHaveBeenCalledExactlyOnceWith(
+      mocks.db.tx,
+      'tenant-1',
+      'client-1',
+      expect.objectContaining({
+        invoice_id: 'invoice-recurring',
+        billing_profile_id: 'profile-1',
+        currency_code: 'CAD',
+        status: 'sent',
+      }),
+    );
     expect(mocks.applyCreditToInvoice).not.toHaveBeenCalled();
   });
 

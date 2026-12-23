@@ -570,8 +570,7 @@
       "exportCsv": "Exporter en CSV",
       "exportJson": "Exporter en JSON",
       "close": "Fermer",
-      "viewRunDetails": "Voir les détails de l’exécution",
-      "backToEvents": "Retour aux événements"
+      "viewRunDetails": "Voir les détails de l’exécution"
     },
     "table": {
       "schemaConflict": "catalogue ≠ soumission",
@@ -633,8 +632,7 @@
     },
     "actions": {
       "refresh": "Actualiser",
-      "loadMore": "Charger plus",
-      "backToList": "Retour aux messages en échec"
+      "loadMore": "Charger plus"
     },
     "table": {
       "columns": {
@@ -724,10 +722,8 @@
       }
     },
     "toolbar": {
-      "backToList": "Retour aux workflows",
       "newWorkflow": "Nouveau workflow",
       "saveDraft": "Enregistrer le brouillon",
-      "saving": "Enregistrement...",
       "publish": "Publier",
       "publishing": "Publication...",
       "run": "Exécuter",
@@ -841,7 +837,6 @@
       "statusAgeRepeatEvery": "Répéter tous les (jours)",
       "statusAgeNoActivity": "Uniquement s'il n'y a eu aucune activité (commentaires ou modifications par des personnes) pendant cette durée",
       "statusAgeSummary": "S'exécute chaque jour à {{time}} ({{timezone}}) pour chaque ticket resté dans le statut choisi pendant le nombre de jours défini",
-      "saving": "Enregistrement...",
       "saveSettings": "Enregistrer les paramètres"
     },
     "stepPanel": {
@@ -1842,7 +1837,6 @@
   },
   "taskInbox": {
     "title": "Boîte de tâches",
-    "backToList": "← Retour à la liste",
     "tabs": {
       "pending": "En attente",
       "claimed": "Pris en charge",
@@ -1937,8 +1931,7 @@
   },
   "embeddedTaskInbox": {
     "title": "Mes tâches",
-    "viewAll": "Voir tout",
-    "backToTasks": "← Retour aux tâches"
+    "viewAll": "Voir tout"
   },
   "actionButton": {
     "processing": "Traitement...",
@@ -2369,7 +2362,6 @@
     },
     "actions": {
       "replay": "Rejouer",
-      "cancel": "Annuler",
       "refresh": "Actualiser"
     },
     "status": {
@@ -2540,8 +2532,7 @@
       "workflows": "Workflows",
       "runs": "Exécutions",
       "currentRunOf": "Exécution de {{workflow}}",
-      "currentRun": "Exécution {{id}}",
-      "backToWorkflow": "Retour au workflow"
+      "currentRun": "Exécution {{id}}"
     },
     "title": "Studio d'exécution de workflow",
     "communityEdition": {
@@ -2567,8 +2558,6 @@
       "resume": "Reprendre",
       "delete": "Supprimer",
       "cancel": "Annuler",
-      "saving": "Enregistrement…",
-      "saveChanges": "Enregistrer les modifications",
       "create": "Créer une planification",
       "rowMenu": "Actions de planification pour {{name}}"
     },

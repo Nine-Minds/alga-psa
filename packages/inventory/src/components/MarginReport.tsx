@@ -12,6 +12,7 @@ import { PrintButton } from '@alga-psa/ui/components/PrintButton';
 import { PrintableDetailHeader } from '@alga-psa/ui/components/PrintableDetailHeader';
 import { PrintableSummary } from '@alga-psa/ui/components/PrintableSummary';
 import { PrintableTable, type PrintableTableColumn } from '@alga-psa/ui/components/PrintableTable';
+import { PageHeader } from '@alga-psa/ui/components/PageHeader';
 import { toast } from 'react-hot-toast';
 import type { ColumnDefinition } from '@alga-psa/types';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -198,20 +199,18 @@ export function MarginReport({ hostedRange }: HostedReportProps = {}) {
   return (
     <div className={hosted ? 'space-y-5' : 'p-6 space-y-5'} id="margin-report-page">
       {hosted ? null : (
-      <div className="flex items-start justify-between gap-4 flex-wrap">
-        <div>
-          <h1 className="text-2xl font-semibold">{t('margin.title', 'Margin Report')}</h1>
-          <p className="text-sm text-gray-500">
-            {t('margin.subtitle', 'Revenue, cost of goods sold, and margin per product from fulfilled sales orders.')}
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <PrintButton id="margin-report-print" variant="outline" disabled={!report || loading} />
-          <Button id="margin-report-refresh" variant="outline" onClick={run} disabled={loading}>
-            {loading ? t('common.refreshing', 'Refreshing…') : t('common.refresh', 'Refresh')}
-          </Button>
-        </div>
-      </div>
+      <PageHeader
+        title={t('margin.title', 'Margin Report')}
+        subtitle={t('margin.subtitle', 'Revenue, cost of goods sold, and margin per product from fulfilled sales orders.')}
+        actions={
+          <>
+            <PrintButton id="margin-report-print" variant="outline" disabled={!report || loading} />
+            <Button id="margin-report-refresh" variant="outline" onClick={run} disabled={loading}>
+              {loading ? t('common.refreshing', 'Refreshing…') : t('common.refresh', 'Refresh')}
+            </Button>
+          </>
+        }
+      />
       )}
 
       {hosted ? null : (

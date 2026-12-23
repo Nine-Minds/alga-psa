@@ -116,8 +116,7 @@
       "commentPlaceholder": "Tell your provider why you are declining (optional)",
       "confirmAccept": "Accept equipment",
       "confirmDecline": "Decline equipment",
-      "cancel": "Cancel",
-      "saving": "Saving…"
+      "cancel": "Cancel"
     },
     "toast": {
       "accepted": "Thanks, you have accepted this equipment.",
@@ -839,8 +838,6 @@
       "unreadCount_many": "{{count}} unread notifications"
     },
     "actions": {
-      "save": "Save Changes",
-      "cancel": "Cancel",
       "edit": "Edit Profile",
       "uploadPhoto": "Upload Photo",
       "removePhoto": "Remove Photo"
@@ -1017,7 +1014,6 @@
       }
     },
     "messages": {
-      "saveChanges": "Save Changes",
       "failedToLoad": "Failed to load account information",
       "updateSuccess": "Client settings updated successfully",
       "userAdded": "User added successfully",
@@ -1458,7 +1454,6 @@
       "truncated": "Showing {{count}} devices, with any missing or unexpected ones first; the counts above cover the whole audit.",
       "noLocation": "All locations",
       "auditedOn": "Audited {{date}}",
-      "backToList": "Back to site audits",
       "unavailable": "This site audit is no longer available.",
       "sectionEmpty": "Nothing in this list.",
       "redactedDevice": "A device that is not in your inventory",

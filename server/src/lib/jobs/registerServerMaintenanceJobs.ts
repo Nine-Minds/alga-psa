@@ -4,6 +4,8 @@ import {
   cleanupOrphanedMigrationUploads,
 } from '../migrations/cleanupAmpStaging';
 import { reclaimAbandonedPreparations } from '../migrations/migrationRunnerRecovery';
+import logger from '@alga-psa/core/logger';
+import { expireTenantExports } from '@alga-psa/jobs/lib/migrations/tenantExportJob';
 import { createTenantKnex } from '@alga-psa/db';
 import { recoverFileUploads } from '@alga-psa/storage/fileUploadTransaction';
 import { expireUploadSessions } from '@alga-psa/documents/lib/documentUploadSessions';
@@ -62,6 +64,9 @@ export const tenantsWithBoardUnassignedEscalationRules: TenantSelector = (db) =>
   .where({ is_enabled: true })
   .whereNotNull('unassigned_escalation_minutes')
   .distinct('tenant');
+
+// Loaded on use, like the handler, to keep the webhook model out of the registry's import graph.
+const webhookSubscriptionCleanup = () => import('./handlers/cleanupExpiredWebhookSubscriptionsHandler');
 
 let registered = false;
 
@@ -145,6 +150,16 @@ export function registerServerMaintenanceJobs(): void {
     scope: 'system',
     run: () => reconcileScheduledCommentPublications(false),
   });
+  // Export artifacts are a copy of the whole book of business: they stop being
+  // downloadable, and stop existing in storage, once the retention window ends.
+  registerMaintenanceJob(SERVER_MAINTENANCE_JOBS.tenantExportRetention, {
+    scope: 'tenant',
+    includeSuspended: true,
+    run: async tenant => {
+      const { knex } = await createTenantKnex(tenant);
+      await expireTenantExports(knex, tenant);
+    },
+  });
   registerMaintenanceJob(SERVER_MAINTENANCE_JOBS.createNextTimePeriods, {
     scope: 'tenant',
     run: (tenantId) => createNextTimePeriodForTenant(tenantId),
@@ -180,6 +195,12 @@ export function registerServerMaintenanceJobs(): void {
     tenants: tenantsWithActiveAlgaPayConnections,
     concurrency: 3,
   });
+  registerMaintenanceJob(SERVER_MAINTENANCE_JOBS.cleanupExpiredWebhookSubscriptions, {
+    scope: 'tenant',
+    includeSuspended: true,
+    run: async (tenantId) => (await webhookSubscriptionCleanup()).cleanupExpiredWebhookSubscriptionsHandler({ tenantId }),
+    tenants: async (db) => (await webhookSubscriptionCleanup()).tenantsWithWebhookSubscriptions(db),
+  });
   // Marketplace subscription renewal-window scan (EE-only; inert no-op in CE).
   registerMaintenanceJob(SERVER_MAINTENANCE_JOBS.marketplaceRenewalWindowScan, {
     scope: 'tenant',
@@ -187,12 +208,24 @@ export function registerServerMaintenanceJobs(): void {
     tenants: tenantsWithMarketplaceRenewalRules,
     concurrency: 3,
   });
-  // Converges per-integration RMM polling schedules with rmm_integrations.
+  // Converges per-integration RMM polling schedules with rmm_integrations, then
+  // the Salesbuildr sync schedules. Each keeps its own failure: neither stops
+  // the other, and an RMM failure is still reported as this job's failure.
   registerMaintenanceJob(SERVER_MAINTENANCE_JOBS.rmmPollingReconcile, {
     scope: 'system',
     run: async () => {
-      const { reconcileRmmPollingSchedules } = await import('@alga-psa/jobs/handlers/rmmAlertPollingHandlers');
-      return reconcileRmmPollingSchedules(await initializeJobRunner());
+      const runner = await initializeJobRunner();
+      try {
+        const { reconcileRmmPollingSchedules } = await import('@alga-psa/jobs/handlers/rmmAlertPollingHandlers');
+        return await reconcileRmmPollingSchedules(runner);
+      } finally {
+        try {
+          const { reconcileSalesbuildrSchedules } = await import('@enterprise/lib/integrations/salesbuildr/schedule');
+          await reconcileSalesbuildrSchedules(runner);
+        } catch (error) {
+          logger.error('[SalesbuildrScheduleReconciler] pass failed', error);
+        }
+      }
     },
   });
 

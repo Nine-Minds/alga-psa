@@ -20,6 +20,7 @@ const messages: Record<string, string> = {
   "COMMENT_SOURCE_DATE_UNUSABLE": "The source comment date cannot be retained: it must be valid, not in the future, and on or after the effective ticket opening date. The import uses the current time instead.",
   "SOURCE_NUMBER_CONFLICT": "The source ticket number conflicts with an existing link. The ticket was imported without that number.",
   "PRODUCT_SKU_MATCHED": "Matched the existing product \"{{productName}}\" by SKU {{sku}}; it was left unchanged.",
+  "RECORD_CARRIED_NOT_APPLIED": "Billing records are carried for reference and are not created. This is a partial import, not a complete tenant transfer. Keep the source installation available; use a destination with billing restoration support before transferring the tenant.",
   "CONTRACT_BILLING_FREQUENCY_DEFAULTED": "The billing frequency \"{{frequency}}\" is not supported. The draft contract was set to monthly. Review it before activation."
 };
 

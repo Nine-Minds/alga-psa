@@ -8,6 +8,10 @@ import { THEME_PAIRS } from '@alga-psa/tenancy/lib/themePairs';
 import { Button } from '@alga-psa/ui/components/Button';
 // Badge
 import { Badge } from '@alga-psa/ui/components/Badge';
+
+import BackNav from '@alga-psa/ui/components/BackNav';
+
+import { PageHeader } from '@alga-psa/ui/components/PageHeader';
 // Card
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from '@alga-psa/ui/components/Card';
 // Input
@@ -505,6 +509,38 @@ export default function ComponentShowcasePage() {
         {/* ═══════════════════════════════════════════════════════════════════ */}
         {/* BUTTONS */}
         {/* ═══════════════════════════════════════════════════════════════════ */}
+        <Section title="Page header">
+          <PageHeader title="Tickets" />
+          <PageHeader
+            title="Service requests"
+            subtitle="Forms your clients fill in from the portal."
+            actions={
+              <>
+                <Button id="showcase-header-secondary" variant="outline">Start from example</Button>
+                <Button id="showcase-header-primary">Create blank</Button>
+              </>
+            }
+          />
+          <PageHeader
+            back={<BackNav id="showcase-header-back" onBack={() => undefined} backTo="cannedResponses" />}
+            title="Password reset steps"
+            badges={<Badge variant="success">Active</Badge>}
+            actions={<Button id="showcase-header-save">Save</Button>}
+          />
+          <PageHeader
+            back={<BackNav id="showcase-header-long-back" onBack={() => undefined} backTo="assets" />}
+            title="A very long record name that has to wrap instead of pushing the buttons off the screen: Contoso headquarters, second floor printer room"
+            badges={<Badge variant="warning">Paused</Badge>}
+            subtitle="Asset tag: averyveryverylongidentifierwithoutanyspacesthatstillhastofitintothepage"
+            actions={
+              <>
+                <Button id="showcase-header-delete" variant="outline">Delete</Button>
+                <Button id="showcase-header-edit">Edit</Button>
+              </>
+            }
+          />
+        </Section>
+
         <Section title="Buttons">
           <SubSection label="Variants">
             <div className="flex flex-wrap items-center gap-3">
