@@ -684,10 +684,9 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
           external_link_id: sessionId, url: 'https://checkout.stripe.com/t022-delivery',
           status: 'cancelled', amount: paid || 50_000, currency: 'USD', metadata: { replaced: true },
         });
-        const engine = makeEngine();
         const syncDue = async () => {
           host.clock.advance(60_001);
-          await engine.runTenantSync(tenant);
+          await makeEngine().runTenantSync(tenant);
         };
         const requests = async () => (
           await stateView<Array<PaymentRequest & { connection_id: string }>>('payment-requests')
@@ -722,13 +721,32 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
         expect(stripe.lookup).toHaveBeenCalledExactlyOnceWith(sessionId);
         await expectDelayed();
 
-        stripe.lookup.mockResolvedValue({
-          paymentId: paid ? intentId : sessionId, amount: paid || 50_000,
-          currency: 'USD', status: paid ? 'succeeded' : 'cancelled', createdAt: host.clock.now(),
+        const omittedIntent = {
+          paymentId: sessionId, amount: paid || 50_000, currency: 'USD', status: 'cancelled' as const,
+          createdAt: host.clock.now(),
           checkout: {
-            sessionId, status: paid ? 'complete' : 'expired', paymentStatus: paid ? 'paid' : 'unpaid',
-            ...(paid ? { intentStatus: 'succeeded' } : {}), metadata: checkoutMetadata,
+            sessionId, status: 'expired' as const, paymentStatus: 'unpaid' as const, metadata: checkoutMetadata,
           },
+        };
+        stripe.lookup.mockResolvedValue({
+          ...omittedIntent, paymentId: intentId, status: 'processing',
+          checkout: { ...omittedIntent.checkout, intentStatus: 'processing' },
+        });
+        await syncDue();
+        expect(await link()).toMatchObject({
+          credit_recovery_checkout: { session_id: sessionId, payment_intent: intentId },
+        });
+        stripe.lookup.mockResolvedValue(omittedIntent);
+        await syncDue();
+        await expectDelayed();
+        await syncDue();
+        await expectDelayed();
+
+        stripe.lookup.mockResolvedValue({
+          ...omittedIntent, paymentId: intentId, status: paid ? 'succeeded' : 'cancelled',
+          checkout: paid
+            ? { ...omittedIntent.checkout, status: 'complete', paymentStatus: 'paid', intentStatus: 'succeeded' }
+            : { ...omittedIntent.checkout, intentStatus: 'canceled' },
         });
         await syncDue();
         if (paid) {

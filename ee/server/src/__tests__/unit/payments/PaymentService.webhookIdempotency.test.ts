@@ -71,7 +71,17 @@ function makeBuilder(table: string) {
       predicates.push((row) => values.includes(row[column]));
       return builder;
     },
-    whereRaw(expression: string, [intent]: [string]) {
+    matchingRows: matched,
+    whereNotExists(query: { matchingRows: () => Row[] }) {
+      predicates.push(() => query.matchingRows().length === 0);
+      return builder;
+    },
+    whereRaw(expression: string, [intent]: [string?] = []) {
+      if (table === 'payment_webhook_events' && rows(table).every((row) => row.event_type !== 'checkout.session.expired')) {
+        // These settlement fixtures have no expiration receipts. PostgreSQL
+        // integration tests exercise the receipt JSON predicates.
+        return builder;
+      }
       if (expression !== "(metadata->>'payment_intent' IS NULL OR metadata->>'payment_intent' = ?)") {
         throw new Error(`Unexpected SQL predicate: ${expression}`);
       }
@@ -125,7 +135,7 @@ function makeBuilder(table: string) {
 
 const knexStub = vi.hoisted(() => ({
   fn: { now: () => 'now()' },
-  raw: (_sql: string, [paymentIntent]: [string]) => ({ expire_state: 'confirmed', payment_intent: paymentIntent }),
+  raw: (_sql: string, [paymentIntent]: [string?] = []) => ({ expire_state: 'confirmed', payment_intent: paymentIntent }),
 }));
 
 vi.mock('@alga-psa/db', () => ({
