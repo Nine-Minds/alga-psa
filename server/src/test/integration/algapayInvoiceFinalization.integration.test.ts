@@ -2812,7 +2812,13 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
       { enabled: false, outcome: 'paid unposted', posted: 0, remainder: 0 },
       { enabled: false, outcome: 'partial posting', posted: 15_000, remainder: 30_000 },
       { enabled: false, outcome: 'full posting', posted: 45_000, remainder: 0 },
-    ])('T022 retains active Checkout processing evidence through $outcome (flag $enabled)', async ({ enabled, outcome, posted, remainder }) => {
+      { enabled: true, outcome: 'omission after matching webhook', posted: 15_000, remainder: 30_000 },
+      { enabled: false, outcome: 'omission after matching webhook', posted: 15_000, remainder: 30_000 },
+      { enabled: true, outcome: 'omission after unrelated webhook', posted: 15_000, remainder: 0 },
+      { enabled: false, outcome: 'omission after unrelated webhook', posted: 15_000, remainder: 0 },
+      { enabled: true, outcome: 'omission after matching webhook', posted: 45_000, remainder: 0 },
+      { enabled: false, outcome: 'omission after matching webhook', posted: 45_000, remainder: 0 },
+    ])('T022 retains active Checkout processing evidence through $outcome (flag $enabled, posted $posted cents)', async ({ enabled, outcome, posted, remainder }) => {
       const { PaymentService } = await import('../../../../ee/server/src/lib/payments/PaymentService');
       const { tenant, invoiceId, service, autopay, attemptId, remoteConnectionId } = await recoveredCheckoutFixture();
       const { externalLinkId, link } = await seedCheckout(tenant, invoiceId);
@@ -2855,7 +2861,26 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
       await expectCheckoutLedger(tenant, invoiceId, []);
 
       if (outcome === 'omitted' || outcome === 'unrelated cancellation') return;
-      if (outcome === 'exact cancellation') {
+      const omittedAfterPosting = outcome.startsWith('omission after');
+      if (omittedAfterPosting) {
+        directPayment.expireLink.mockRejectedValue(new Error('Stripe Checkout is already expired'));
+        expect(await link()).toMatchObject({ status: 'expire_pending', external_link_id: externalLinkId });
+        const postedIntent = outcome === 'omission after unrelated webhook' ? 'pi_unrelated_posting' : intent;
+        expect(await worker.processWebhookEvent({
+          eventId: 'evt_active_intent_paid', eventType: 'payment_intent.succeeded', provider: 'stripe',
+          payload: {}, invoiceId, paymentIntentId: postedIntent, amount: posted, currency: 'USD', status: 'succeeded',
+        })).toMatchObject({ success: true, paymentRecorded: true });
+        await expectCheckoutLedger(tenant, invoiceId, [posted]);
+        if (postedIntent !== intent) {
+          await expect(worker.getOrCreatePaymentLink(invoiceId)).rejects.toThrow(/already expired/);
+          await expect(autopay.executeAttempt(attemptId)).rejects.toThrow(/Checkout/);
+          expect(await link()).toMatchObject({ status: 'expire_pending', external_link_id: externalLinkId });
+          expect(directPayment.reserveLink).not.toHaveBeenCalled();
+          expect(directPayment.charge).not.toHaveBeenCalled();
+          expect(await readRequests(remoteConnectionId)).toHaveLength(0);
+          return;
+        }
+      } else if (outcome === 'exact cancellation') {
         directPayment.expireLink.mockRejectedValue(new Error('Stripe Checkout is already expired'));
         directPayment.linkStatus.mockResolvedValue(canceled);
         expect(await worker.getActivePaymentLink(invoiceId)).toBeNull();
@@ -2873,7 +2898,9 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
       if (remainder) {
         const replacement = 'cs_active_processing_remainder';
         directPayment.reserveLink.mockResolvedValue({ id: replacement, status: 'open', url });
-        directPayment.linkStatus.mockResolvedValue(openCheckout(tenant, invoiceId, replacement, remainder, url));
+        directPayment.linkStatus.mockImplementation(async (sessionId) =>
+          sessionId === replacement ? openCheckout(tenant, invoiceId, replacement, remainder, url) : expired,
+        );
         expect(await worker.getOrCreatePaymentLink(invoiceId)).toMatchObject({ externalLinkId: replacement });
         expect(directPayment.reserveLink).toHaveBeenCalledExactlyOnceWith(
           expect.objectContaining({ line_items: [{ price_data: { unit_amount: remainder, currency: 'USD' } }] }),
@@ -2882,6 +2909,12 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
       } else {
         expect(await worker.getOrCreatePaymentLink(invoiceId)).toBeNull();
         expect(directPayment.reserveLink).not.toHaveBeenCalled();
+      }
+      if (omittedAfterPosting) {
+        expect(await link()).toMatchObject({
+          status: 'completed', external_link_id: externalLinkId, completed_at: expect.any(Date),
+          metadata: { payment_intent: intent, expire_state: 'confirmed' },
+        });
       }
       expect(directPayment.charge).not.toHaveBeenCalled();
       expect(await readRequests(remoteConnectionId)).toHaveLength(0);

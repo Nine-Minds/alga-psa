@@ -2077,6 +2077,14 @@ export class PaymentService {
           const intent = checkout.checkout.intentStatus ? checkout.paymentId : expectedPaymentIntentId;
           if (await this.holdAndReconcileCheckoutExpiration(link, intent, true, checkout)) return;
         }
+        const session = payment?.checkout;
+        if (expectedPaymentIntentId && payment && session?.sessionId === link.external_link_id &&
+            payment.paymentId === session.sessionId && this.matchesCheckoutMetadata(link, session.metadata) &&
+            this.isUnpaidClosedCheckout(link, { ...payment, checkout: session }, null)) {
+          // Omission cannot prove cancellation of the known intent. The exact
+          // ledger posting can complete it through the guarded reconciliation.
+          if (await this.reconcileCheckoutExpiration(link, null)) return;
+        }
       } else if (link.provider_type === 'stripe' && payment?.checkout) {
         if (await this.reconcileOrdinaryCheckoutExpiration(link, payment)) return;
       } else if (payment?.status === 'succeeded' && payment.paymentId) {
