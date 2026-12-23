@@ -167,7 +167,7 @@ export function OpportunityActivityPanel({ opportunityId, onClose }: Opportunity
       <div className="flex-shrink-0 border-t border-border p-4">
         <Button id="opportunity-drawer-open-opportunity" asChild className="w-full">
           <Link href={opportunityUrl} onClick={onClose}>
-            {t('drawer.openOpportunity', { defaultValue: 'Open Opportunity' })}
+            {t('drawer.openOpportunity', { defaultValue: 'Open opportunity' })}
           </Link>
         </Button>
       </div>

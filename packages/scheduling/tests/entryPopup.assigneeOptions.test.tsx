@@ -320,6 +320,6 @@ describe('EntryPopup assignee options', () => {
 
     expect(await screen.findByTestId('user-picker')).toBeInTheDocument();
     expect(pickerValue()).toBe('Tin Woodman');
-    expect(screen.getByTestId('dialog-title')).toHaveTextContent('View Entry');
+    expect(screen.getByTestId('dialog-title')).toHaveTextContent('View entry');
   });
 });

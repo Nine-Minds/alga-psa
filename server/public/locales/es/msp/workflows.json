@@ -556,9 +556,9 @@
     },
     "filters": {
       "eventNameLabel": "Nombre del evento",
-      "eventNamePlaceholder": "workflow.event",
+      "eventNamePlaceholder": "Nombre del evento…",
       "correlationKeyLabel": "Clave de correlación",
-      "correlationKeyPlaceholder": "corr-123",
+      "correlationKeyPlaceholder": "Clave de correlación…",
       "statusLabel": "Estado",
       "fromLabel": "Desde",
       "toLabel": "Hasta",
@@ -1173,7 +1173,7 @@
           "description": "Iterar sobre elementos"
         },
         "control.tryCatch": {
-          "label": "Intentar/Capturar",
+          "label": "Intentar/capturar",
           "description": "Gestionar errores"
         },
         "control.callWorkflow": {
@@ -1194,7 +1194,7 @@
             "description": "Iterar sobre elementos"
           },
           "tryCatch": {
-            "label": "Intentar/Capturar",
+            "label": "Intentar/capturar",
             "description": "Manejar errores"
           },
           "callWorkflow": {
@@ -2144,7 +2144,7 @@
     "askAi": {
       "ariaLabel": "Pedir ayuda a la IA para transformaciones",
       "title": "Preguntar a la IA",
-      "shortcutHint": "Abrir Quick Ask para obtener ayuda con transformaciones"
+      "shortcutHint": "Abrir Quick ask para obtener ayuda con transformaciones"
     },
     "applySuggestions": "Aplicar sugerencias ({{count}})",
     "applySuggestionTitle": "Aplicar sugerencia: {{sourcePath}}",
@@ -2486,9 +2486,9 @@
     },
     "stepLabels": {
       "action": "Acción: {{actionId}}",
-      "ifCondition": "Condición Si",
+      "ifCondition": "Condición si",
       "forEach": "Para cada",
-      "tryCatch": "Intentar/Capturar",
+      "tryCatch": "Intentar/capturar",
       "waitForEvent": "Esperar un evento",
       "waitForTime": "Esperar un tiempo",
       "humanTask": "Tarea humana",

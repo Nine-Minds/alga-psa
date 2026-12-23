@@ -284,7 +284,7 @@ describe('AssociatedAssets linking a device to a ticket (S30, F075)', () => {
     vi.mocked(createAssetAssociation).mockReset().mockResolvedValue({} as any);
     vi.mocked(linkAssetToTicket).mockReset().mockResolvedValue({} as any);
     render(<SWRConfig value={{ provider: () => new Map() }}><AssociatedAssets id="ticket-assets" entityId="ticket-1" entityType="ticket" clientId="c1" /></SWRConfig>);
-    fireEvent.click(await screen.findByRole('button', { name: 'Add Asset' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Add asset' }));
     fireEvent.click(await waitFor(() => { const box = document.getElementById('select-asset-a-own'); expect(box).toBeTruthy(); return box!; }));
     fireEvent.click(document.getElementById('confirm-add-asset-button')!);
     await waitFor(() => expect(vi.mocked(createAssetAssociation).mock.calls.length + vi.mocked(linkAssetToTicket).mock.calls.length).toBe(1));

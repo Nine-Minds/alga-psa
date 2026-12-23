@@ -71,7 +71,7 @@
     }
   },
   "assetAlertsSection": {
-    "title": "Sectie Activawaarschuwingen",
+    "title": "Sectie activawaarschuwingen",
     "description": "Wrapper voor ondernemingswaarschuwingen voor activaspecifieke RMM-waarschuwingen en herstelacties"
   },
   "assetCommandPalette": {
@@ -115,8 +115,8 @@
     "description": "Container op het hoogste niveau van het assetdashboard die de assetweergave voor de klant rendert"
   },
   "assetDashboardClient": {
-    "title": "Asset Dashboard-client",
-    "description": "Hoofdpagina met activalijst met filters, tabel- en rasterweergaven, bulkacties en ladestromen",
+    "title": "Assetwerkruimte",
+    "description": "Werk op grote schaal met filters, opgeslagen weergaven en bulkacties.",
     "reflection": {
       "label": "Activadashboard"
     },
@@ -698,7 +698,7 @@
     },
     "sections": {
       "basicInformation": "Basisinformatie",
-      "clientAndLocation": "Klant & Locatie",
+      "clientAndLocation": "Klant & locatie",
       "assetBasics": "Basisgegevens van de asset",
       "procurement": "Fabrikant en aankoop"
     },
@@ -716,7 +716,7 @@
       "managementIp": "Beheer-IP",
       "portCount": "Haventelling",
       "firmwareVersion": "Firmwareversie",
-      "powerDrawWatts": "Stroomverbruik (Watt)",
+      "powerDrawWatts": "Stroomverbruik (watt)",
       "supportsPoe": "Ondersteunt PoE",
       "primaryIp": "Primair IP-adres",
       "raidConfig": "RAID-configuratie",
@@ -822,7 +822,7 @@
     }
   },
   "assetFormClient": {
-    "title": "Activaformulier Klant",
+    "title": "Activaformulier klant",
     "description": "Dynamische wrapper alleen voor klanten voor het activaformulier en de skeletervaring voor bewerken",
     "loadingTitle": "Asset bewerken"
   },
@@ -843,12 +843,12 @@
     },
     "securityStatuses": {
       "secure": "Zeker",
-      "missingPatches": "{{count}} Ontbrekende patches",
+      "missingPatches": "{{count}} ontbrekende patches",
       "critical": "Kritisch",
       "unknown": "Onbekend"
     },
     "openTickets": {
-      "active": "[{{count}} Actief]"
+      "active": "[{{count}} actief]"
     },
     "warrantyStatuses": {
       "expiresIn": "Verloopt over {{count}} dagen",
@@ -857,7 +857,7 @@
     }
   },
   "assetPatchStatusSection": {
-    "title": "Sectie Asset-patchstatus",
+    "title": "Sectie asset-patchstatus",
     "description": "Enterprise-patch en antivirusstatuswrapper weergegeven in de assetdetailervaring",
     "heading": "Patchstatus",
     "compliance": {
@@ -1264,9 +1264,9 @@
     "values": {
       "unknownCpu": "Onbekende CPU",
       "unknown": "Onbekend",
-      "unifiedMemory": "{{size}}GB Uniform geheugen",
+      "unifiedMemory": "{{size}}GB uniform geheugen",
       "memoryUsed": "({{size}}GB gebruikt)",
-      "freeStorage": "{{size}} GB Gratis",
+      "freeStorage": "{{size}} GB gratis",
       "totalStorage": "{{size}} GB"
     },
     "empty": "Geen hardwaregegevens beschikbaar",
@@ -1277,7 +1277,7 @@
     "syncedAt": "Laatst gesynchroniseerd vanuit Hudu: {{value}}"
   },
   "rmmVitalsPanel": {
-    "title": "RMM Vitals & Connectiviteit",
+    "title": "RMM vitals & connectiviteit",
     "description": "RMM vitals-paneel voor details over hartslag, monitoring en eindpuntstatus",
     "actions": {
       "refresh": "Vernieuwen"
@@ -1321,7 +1321,7 @@
     "patchStatus": {
       "critical": "Kritisch",
       "atRisk": "In gevaar",
-      "missingPatches": "- {{count}} Kritieke OS-patches ontbreken.",
+      "missingPatches": "- {{count}} kritieke OS-patches ontbreken.",
       "upToDate": "✔ Up-to-date"
     },
     "firewall": {
@@ -1422,7 +1422,7 @@
   },
   "maintenanceSchedulesTab": {
     "title": "Onderhoudsschema's",
-    "description": "Tabblad Onderhoudsschemabeheer voor geplande service en terugkerende werkzaamheden",
+    "description": "Tabblad onderhoudsschemabeheer voor geplande service en terugkerende werkzaamheden",
     "summary": {
       "complianceRate": "Nalevingspercentage",
       "nextMaintenance": "Volgende onderhoud",

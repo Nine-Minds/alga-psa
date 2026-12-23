@@ -48,7 +48,7 @@
     }
   },
   "list": {
-    "title": "Knowledge Base-artikelen",
+    "title": "Knowledge base-artikelen",
     "countSummary": "{{count}} artikel(en)",
     "itemLabel": "artikelen",
     "empty": "Geen artikelen gevonden",

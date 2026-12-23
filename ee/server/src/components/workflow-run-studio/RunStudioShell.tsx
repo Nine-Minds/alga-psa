@@ -227,7 +227,7 @@ const RunStudioShell: React.FC<RunStudioShellProps> = ({ runId }) => {
               backTo="workflow"
             />
           ) : null}
-          title={t('runStudio.title', { defaultValue: 'Workflow Run Studio' })}
+          title={t('runStudio.title', { defaultValue: 'Workflow run studio' })}
           crumb={runName}
           badges={
             <Badge className={statusBadgeClasses[runStatus] ?? 'bg-gray-100 text-gray-600'}>
@@ -270,7 +270,7 @@ const RunStudioShell: React.FC<RunStudioShellProps> = ({ runId }) => {
           <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
             <div>
               <div className="text-sm font-semibold text-[rgb(var(--color-text-800))]">
-                {t('runStudio.pipeline.title', { defaultValue: 'Execution Pipeline' })}
+                {t('runStudio.pipeline.title', { defaultValue: 'Execution pipeline' })}
               </div>
               <div className="text-xs text-[rgb(var(--color-text-500))]">
                 {selectedStep

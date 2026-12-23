@@ -19,6 +19,6 @@ export default async function ExtensionDetailsPage() {
 }
 
 export const metadata = {
-  title: 'Extension Details',
+  title: 'Extension details',
   description: 'View extension details',
 };

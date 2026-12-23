@@ -556,9 +556,9 @@
     },
     "filters": {
       "eventNameLabel": "Ereignisname",
-      "eventNamePlaceholder": "workflow.event",
+      "eventNamePlaceholder": "Ereignisname…",
       "correlationKeyLabel": "Korrelationsschlüssel",
-      "correlationKeyPlaceholder": "corr-123",
+      "correlationKeyPlaceholder": "Korrelationsschlüssel…",
       "statusLabel": "Status",
       "fromLabel": "Von",
       "toLabel": "Bis",

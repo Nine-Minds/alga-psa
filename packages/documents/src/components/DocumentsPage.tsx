@@ -207,12 +207,12 @@ export default function DocumentsPage() {
             label: formatEntityTypeLabel(et)
           }));
           setEntityTypeOptions([
-            { value: 'all_entities', label: 'All Entity Types' },
+            { value: 'all_entities', label: 'All entity types' },
             ...options
           ]);
         } else {
           console.error('Failed to fetch entity types or response was not an array:', dbEntityTypes);
-          setEntityTypeOptions([{ value: 'all_entities', label: 'All Entity Types' }]);
+          setEntityTypeOptions([{ value: 'all_entities', label: 'All entity types' }]);
         }
       } catch (error) {
         if (mounted) {
@@ -323,7 +323,7 @@ export default function DocumentsPage() {
             {showDefaultFolders && (
               <>
                 <ChevronRight className="w-5 h-5 text-gray-400" />
-                <span className="text-lg font-medium text-gray-600 dark:text-[rgb(var(--color-text-400))]">Default Folders</span>
+                <span className="text-lg font-medium text-gray-600 dark:text-[rgb(var(--color-text-400))]">Default folders</span>
               </>
             )}
             {!showDefaultFolders && currentFolder && (

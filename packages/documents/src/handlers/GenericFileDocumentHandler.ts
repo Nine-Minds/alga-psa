@@ -112,7 +112,7 @@ export class GenericFileDocumentHandler extends BaseDocumentHandler {
           <p>Filename: ${escapeHtml(document.document_name || metadata.original_name || 'Unknown')}</p>
           <p>Type: ${escapeHtml(document.mime_type || metadata.mime_type || 'Unknown')}</p>
           <p>Size: ${document.file_size ? Math.round(document.file_size / 1024) + ' KB' : 'Unknown'}</p>
-          <p><a href="/api/documents/download/${escapeHtml(document.file_id)}" target="_blank">Download File</a></p>
+          <p><a href="/api/documents/download/${escapeHtml(document.file_id)}" target="_blank">Download file</a></p>
           <p class="note">Preview not available for this file type. Please download to view.</p>
         </div>
       `;

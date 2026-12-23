@@ -113,10 +113,10 @@ export async function generateMetadata(): Promise<Metadata> {
       default: 'AlgaPSA',
     },
     keywords: t('app.keywords', {
-      defaultValue: 'MSP, Managed Service Provider, IT Services, Network Management, Cloud Services',
+      defaultValue: 'MSP, managed service provider, IT services, network management, cloud services',
     }),
     authors: [{ name: "Nine Minds" }],
-    description: t('app.description', { defaultValue: 'Managed Service Provider Application' }),
+    description: t('app.description', { defaultValue: 'Managed service provider application' }),
     icons: {
       icon: '/favicon.ico',
     },

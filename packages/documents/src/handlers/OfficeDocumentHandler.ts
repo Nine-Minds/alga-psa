@@ -122,11 +122,11 @@ export class OfficeDocumentHandler extends BaseDocumentHandler {
       
       return `
         <div class="office-document-info">
-          <h3>${escapeHtml(docType)} Document</h3>
+          <h3>${escapeHtml(docType)} document</h3>
           <p>Filename: ${escapeHtml(document.document_name || 'Unknown')}</p>
           <p>Type: ${document.mime_type || 'Unknown'}</p>
           <p>Size: ${document.file_size ? Math.round(document.file_size / 1024) + ' KB' : 'Unknown'}</p>
-          <p><a href="/api/documents/download/${document.file_id}" target="_blank">Download Document</a></p>
+          <p><a href="/api/documents/download/${document.file_id}" target="_blank">Download document</a></p>
           <p class="note">Preview not available for this document type. Please download to view.</p>
         </div>
       `;

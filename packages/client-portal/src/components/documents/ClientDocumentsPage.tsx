@@ -399,7 +399,7 @@ export default function ClientDocumentsPage() {
                       }`}
                       onClick={() => handleFolderSelect(null)}
                     >
-                      <span className="text-sm">{t('folders.allDocuments', 'All Documents')}</span>
+                      <span className="text-sm">{t('folders.allDocuments', 'All documents')}</span>
                     </div>
                     {folders.map((folder) => (
                       <FolderTreeNode

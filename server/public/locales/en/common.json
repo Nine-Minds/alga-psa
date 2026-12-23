@@ -1976,7 +1976,7 @@
     "fileUploadFailed": "File upload failed.",
     "mentions": {
       "everyone": "Everyone",
-      "aiAssistant": "Alga AI assistant",
+      "aiAssistant": "Alga AI Assistant",
       "noUsername": "no username",
       "userTitle": "{{displayName}} ({{username}})",
       "fallback": "mention"

@@ -280,14 +280,14 @@ export class VideoDocumentHandler extends BaseDocumentHandler {
       
       return `
         <div class="video-document-info">
-          <h3>🎬 Video File</h3>
+          <h3>🎬 Video file</h3>
           <p><strong>Filename:</strong> ${fileName}</p>
           <p><strong>Type:</strong> ${mimeType}</p>
           <p><strong>Size:</strong> ${fileSize}</p>
           <div class="video-preview-note">
             <p>Video preview is handled by the client-side player.</p>
-            <p><a href="/api/documents/view/${document.file_id}" target="_blank">View Video</a></p>
-            <p><a href="/api/documents/download/${document.document_id}" target="_blank">Download Video</a></p>
+            <p><a href="/api/documents/view/${document.file_id}" target="_blank">View video</a></p>
+            <p><a href="/api/documents/download/${document.document_id}" target="_blank">Download video</a></p>
           </div>
         </div>
       `;

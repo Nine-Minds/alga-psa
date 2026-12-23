@@ -284,11 +284,11 @@ const ScheduleCalendar: React.FC<ScheduleCalendarProps> = ({ headerActionsSlot, 
       case 'non_billable_category':
         return t('calendar.legend.types.nonBillableCategory', { defaultValue: 'Non-billable category' });
       case 'ad_hoc':
-        return t('calendar.legend.types.adHoc', { defaultValue: 'Ad-Hoc Entry' });
+        return t('calendar.legend.types.adHoc', { defaultValue: 'Ad-hoc entry' });
       case 'interaction':
         return t('calendar.legend.types.interaction', { defaultValue: 'Interaction' });
       case 'appointment_request':
-        return t('calendar.legend.types.appointmentRequest', { defaultValue: 'Appointment Request' });
+        return t('calendar.legend.types.appointmentRequest', { defaultValue: 'Appointment request' });
       case 'opportunity_step':
         return t('calendar.legend.types.opportunityStep', { defaultValue: 'Deal step' });
       default:
@@ -314,7 +314,7 @@ const ScheduleCalendar: React.FC<ScheduleCalendarProps> = ({ headerActionsSlot, 
       {canViewOthers && (
         <div className="flex items-center">
           <SwitchWithLabel
-            label={t('calendar.legend.showInactiveUsers', { defaultValue: 'Show Inactive Users' })}
+            label={t('calendar.legend.showInactiveUsers', { defaultValue: 'Show inactive users' })}
             checked={showInactiveUsers}
             onCheckedChange={setShowInactiveUsers}
           />
@@ -1349,7 +1349,7 @@ const ScheduleCalendar: React.FC<ScheduleCalendarProps> = ({ headerActionsSlot, 
       {isPreparingSchedulePrint && (
         <div className="app-print-root app-print-only">
           <PrintableTable
-            title={t('calendar.print.title', { defaultValue: 'Schedule Agenda' })}
+            title={t('calendar.print.title', { defaultValue: 'Schedule agenda' })}
             subtitle={t('calendar.print.subtitle', {
               defaultValue: '{{count}} scheduled entries',
               count: events.length,
@@ -1531,7 +1531,7 @@ const ScheduleCalendar: React.FC<ScheduleCalendarProps> = ({ headerActionsSlot, 
           setSelectedEvent(null);
           setPendingDeleteScope(undefined);
         }}
-        title={t('calendar.deleteDialog.title', { defaultValue: 'Delete Schedule Entry' })}
+        title={t('calendar.deleteDialog.title', { defaultValue: 'Delete schedule entry' })}
         message={selectedEvent?.is_recurring
           ? t('calendar.deleteDialog.messageRecurring', {
               defaultValue: 'Select which events to delete:',

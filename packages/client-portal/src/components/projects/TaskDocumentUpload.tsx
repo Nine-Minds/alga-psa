@@ -400,7 +400,7 @@ export default function TaskDocumentUpload({ taskId, compact = false }: TaskDocu
               onClick={() => fileInputRef.current?.click()}
               disabled={uploading}
               className="chip-primary hover: p-1 rounded hover: transition-colors"
-              title={uploading ? tCommon('common.uploading', 'Uploading...') : t('upload', 'Upload Document')}
+              title={uploading ? tCommon('common.uploading', 'Uploading...') : t('upload', 'Upload document')}
             >
               {uploading ? (
                 <Spinner size="xs" />
@@ -537,7 +537,7 @@ export default function TaskDocumentUpload({ taskId, compact = false }: TaskDocu
               ) : (
                 <>
                   <Upload className="w-4 h-4 mr-1" />
-                  {t('upload', 'Upload Document')}
+                  {t('upload', 'Upload document')}
                 </>
               )}
             </Button>

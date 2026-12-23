@@ -430,9 +430,9 @@ const workflowPickerActions: WorkflowPickerActions = {
 // (category stays a literal grouping key — see designer.palette.categories.*).
 const CONTROL_BLOCKS: Array<{ id: Step['type']; label: string; category: string; description: string }> = [
   { id: 'control.if', label: 'If', category: 'Control', description: 'Conditional branching' },
-  { id: 'control.forEach', label: 'For Each', category: 'Control', description: 'Iterate over items' },
-  { id: 'control.tryCatch', label: 'Try/Catch', category: 'Control', description: 'Handle errors' },
-  { id: 'control.callWorkflow', label: 'Call Workflow', category: 'Control', description: 'Invoke another workflow' },
+  { id: 'control.forEach', label: 'For each', category: 'Control', description: 'Iterate over items' },
+  { id: 'control.tryCatch', label: 'Try/catch', category: 'Control', description: 'Handle errors' },
+  { id: 'control.callWorkflow', label: 'Call workflow', category: 'Control', description: 'Invoke another workflow' },
   { id: 'control.return', label: 'Return', category: 'Control', description: 'Stop execution' }
 ];
 
@@ -1036,9 +1036,9 @@ const getStepLabel = (
     t ? t(key, { defaultValue: fallback }) : fallback;
 
   if (step.type === 'control.if') return translate('designer.palette.controlBlocks.control.if.label', 'If');
-  if (step.type === 'control.forEach') return translate('designer.palette.controlBlocks.control.forEach.label', 'For Each');
-  if (step.type === 'control.tryCatch') return translate('designer.palette.controlBlocks.control.tryCatch.label', 'Try/Catch');
-  if (step.type === 'control.callWorkflow') return translate('designer.palette.controlBlocks.control.callWorkflow.label', 'Call Workflow');
+  if (step.type === 'control.forEach') return translate('designer.palette.controlBlocks.control.forEach.label', 'For each');
+  if (step.type === 'control.tryCatch') return translate('designer.palette.controlBlocks.control.tryCatch.label', 'Try/catch');
+  if (step.type === 'control.callWorkflow') return translate('designer.palette.controlBlocks.control.callWorkflow.label', 'Call workflow');
   if (step.type === 'control.return') return translate('designer.palette.controlBlocks.control.return.label', 'Return');
 
   const registryItem = nodeRegistry[step.type];
@@ -3167,7 +3167,7 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
       });
     }
     return t('designer.firstPublish.messageManual', {
-      defaultValue: 'Publishing makes this workflow available to run. Nothing starts it automatically: run it with Run, or add a schedule in the Workflow Control Panel.',
+      defaultValue: 'Publishing makes this workflow available to run. Nothing starts it automatically: run it with Run, or add a schedule in the Workflow control panel.',
     });
   })();
 
@@ -4313,7 +4313,7 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                   onClick={handleSaveMetadata}
                   disabled={isSavingMetadata || !activeWorkflowId}
                 >
-                  {isSavingMetadata ? t('common:actions.saving') : t('designer.form.saveSettings', { defaultValue: 'Save Settings' })}
+                  {isSavingMetadata ? t('common:actions.saving') : t('designer.form.saveSettings', { defaultValue: 'Save settings' })}
                 </Button>
               </Card>
             )}
@@ -4327,7 +4327,7 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
             {currentValidationErrors.length > 0 && activeDefinition && (
               <div className="mt-6">
                 <h3 className="text-sm font-semibold text-destructive flex items-center gap-2 mb-2">
-                  <AlertTriangle className="h-4 w-4" /> {t('designer.validation.errorsHeading', { defaultValue: 'Validation Errors' })}
+                  <AlertTriangle className="h-4 w-4" /> {t('designer.validation.errorsHeading', { defaultValue: 'Validation errors' })}
                 </h3>
                 <div className="mb-3 rounded border border-gray-200 bg-gray-50 p-3 text-xs text-gray-700">
                   <div className="flex items-center justify-between gap-3">
@@ -4356,7 +4356,7 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
             {currentValidationWarnings.length > 0 && activeDefinition && (
               <div className="mt-6">
                 <h3 className="text-sm font-semibold text-yellow-700 flex items-center gap-2 mb-2">
-                  <AlertTriangle className="h-4 w-4" /> {t('designer.validation.warningsHeading', { defaultValue: 'Validation Warnings' })}
+                  <AlertTriangle className="h-4 w-4" /> {t('designer.validation.warningsHeading', { defaultValue: 'Validation warnings' })}
                 </h3>
                 <div className="mb-3 rounded border border-gray-200 bg-gray-50 p-3 text-xs text-gray-700">
                   <div className="flex items-center justify-between gap-3">
@@ -4537,7 +4537,7 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                             />
                             <div className="mt-1 text-xs text-gray-500">
                               {t('designer.form.triggerTypeHelp', {
-                                defaultValue: 'Choose how this workflow starts: only when you run it, when an event happens, or on a date from a record (like a contract’s end date). Reusable schedules are managed in the Workflow Control Panel.',
+                                defaultValue: 'Choose how this workflow starts: only when you run it, when an event happens, or on a date from a record (like a contract’s end date). Reusable schedules are managed in the Workflow control panel.',
                               })}
                             </div>
                           </div>
@@ -4546,7 +4546,7 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                             {currentTriggerSelection === 'manual' && (
                               <div className="rounded border border-dashed border-gray-300 bg-gray-50 px-3 py-3 text-xs text-gray-600">
                                 {t('designer.form.manualTriggerNote', {
-                                  defaultValue: 'This workflow has no trigger. It can still be run manually and scheduled from the Workflow Control Panel once it has a pinned payload schema and a published version.',
+                                  defaultValue: 'This workflow has no trigger. It can still be run manually and scheduled from the Workflow control panel once it has a pinned payload schema and a published version.',
                                 })}
                               </div>
                             )}
@@ -5415,7 +5415,7 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                                   : false
                               }
                             >
-                              {t('designer.schemaSettings.viewJsonSchema', { defaultValue: 'View JSON schema' })}
+                              {t('designer.schemaSettings.viewJsonSchema', { defaultValue: 'View JSON Schema' })}
                             </Button>
                             {activeWorkflowRecord?.published_version != null && (
                               <Button
@@ -5648,7 +5648,7 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                   <div className="flex items-center justify-between mb-3">
                     <div>
                       <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">
-                        {t('designer.form.workflowStepsHeading', { defaultValue: 'Workflow Steps' })}
+                        {t('designer.form.workflowStepsHeading', { defaultValue: 'Workflow steps' })}
                       </h2>
                       <p className="text-sm text-gray-500">
                         {stepsViewMode === 'list'
@@ -5800,16 +5800,16 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
     { id: 'schedules', label: t('designer.controlPanel.tabs.schedules', { defaultValue: 'Schedules' }), content: schedulesContent },
     { id: 'runs', label: t('designer.controlPanel.tabs.runs', { defaultValue: 'Runs' }), content: runListContent },
     { id: 'events', label: t('designer.controlPanel.tabs.events', { defaultValue: 'Events' }), content: eventListContent },
-    { id: 'event-catalog', label: t('designer.controlPanel.tabs.eventCatalog', { defaultValue: 'Event Catalog' }), content: eventCatalogContent },
-    ...(canAdmin ? [{ id: 'dead-letter', label: t('designer.controlPanel.tabs.deadLetter', { defaultValue: 'Dead Letter' }), content: deadLetterContent }] : [])
+    { id: 'event-catalog', label: t('designer.controlPanel.tabs.eventCatalog', { defaultValue: 'Event catalog' }), content: eventCatalogContent },
+    ...(canAdmin ? [{ id: 'dead-letter', label: t('designer.controlPanel.tabs.deadLetter', { defaultValue: 'Dead letter' }), content: deadLetterContent }] : [])
   ];
 
   const pageTitle =
     isControlPanelMode
-      ? t('designer.page.controlPanelTitle', { defaultValue: 'Workflow Control Panel' })
+      ? t('designer.page.controlPanelTitle', { defaultValue: 'Workflow control panel' })
       : isEditorDesignerMode
-        ? t('designer.page.designerTitle', { defaultValue: 'Workflow Designer' })
-        : t('designer.page.editorTitle', { defaultValue: 'Workflow Editor' });
+        ? t('designer.page.designerTitle', { defaultValue: 'Workflow designer' })
+        : t('designer.page.editorTitle', { defaultValue: 'Workflow editor' });
 
   const pageDescription =
     isControlPanelMode
@@ -6055,7 +6055,7 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                   >
                     {isSaving
                       ? t('common:actions.saving')
-                      : t('designer.toolbar.saveDraft', { defaultValue: 'Save Draft' })}
+                      : t('designer.toolbar.saveDraft', { defaultValue: 'Save draft' })}
                   </Button>
                 )}
                 {(canPublishPermission) && (
@@ -7652,7 +7652,7 @@ export const StepConfigPanel: React.FC<{
 
           <ExpressionField
             idPrefix={`event-wait-correlation-${step.id}`}
-            label={t('designer.stepConfig.correlationKey', { defaultValue: 'Correlation Key Expression' })}
+            label={t('designer.stepConfig.correlationKey', { defaultValue: 'Correlation key expression' })}
             value={ensureExpr((eventWaitConfig.correlationKey as Expr | undefined) ?? { $expr: '' })}
             onChange={(expr) => updateWaitNodeConfig({ ...eventWaitConfig, correlationKey: expr })}
             fieldOptions={enhancedFieldOptions}
@@ -7662,7 +7662,7 @@ export const StepConfigPanel: React.FC<{
 
           <div className="space-y-2">
             <div className="flex items-center justify-between">
-              <Label>{t('designer.stepConfig.payloadFilters', { defaultValue: 'Payload Filters' })}</Label>
+              <Label>{t('designer.stepConfig.payloadFilters', { defaultValue: 'Payload filters' })}</Label>
               <Button
                 id={`event-wait-filter-add-${step.id}`}
                 variant="outline"
@@ -8123,26 +8123,26 @@ export const StepConfigPanel: React.FC<{
 const FIELD_METADATA_DEFAULTS: Record<string, { label: string; description?: string; advanced?: boolean }> = {
   actionId: { label: 'Action', description: 'The action to invoke' },
   version: { label: 'Version', description: 'Action version number' },
-  inputMapping: { label: 'Input Mapping', description: 'Map data to action inputs' },
-  saveAs: { label: 'Save Result As', description: 'Variable name or assignment path (e.g., result, vars.result, payload.result)' },
+  inputMapping: { label: 'Input mapping', description: 'Map data to action inputs' },
+  saveAs: { label: 'Save result as', description: 'Variable name or assignment path (e.g., result, vars.result, payload.result)' },
   idempotencyKey: {
-    label: 'Idempotency Key',
+    label: 'Idempotency key',
     description: 'Expression that produces a unique key to prevent duplicate executions. If the same key is seen twice, the cached result is returned.',
     advanced: true
   },
-  onError: { label: 'Error Handling', description: 'How to handle errors', advanced: true },
-  eventName: { label: 'Event Name', description: 'Name of the event to wait for' },
-  correlationKey: { label: 'Correlation Key', description: 'Expression to match incoming events' },
-  filters: { label: 'Payload Filters', description: 'Optional event payload filters (AND semantics)' },
+  onError: { label: 'Error handling', description: 'How to handle errors', advanced: true },
+  eventName: { label: 'Event name', description: 'Name of the event to wait for' },
+  correlationKey: { label: 'Correlation key', description: 'Expression to match incoming events' },
+  filters: { label: 'Payload filters', description: 'Optional event payload filters (AND semantics)' },
   timeoutMs: { label: 'Timeout (ms)', description: 'Maximum time to wait in milliseconds', advanced: true },
-  mode: { label: 'Wait Mode', description: 'Duration or until time' },
+  mode: { label: 'Wait mode', description: 'Duration or until time' },
   durationMs: { label: 'Duration', description: 'Relative duration stored in milliseconds' },
   until: { label: 'Until', description: 'Expression resolving to an absolute date/time' },
-  state: { label: 'State Name', description: 'The state to transition to' },
+  state: { label: 'State name', description: 'The state to transition to' },
   assign: { label: 'Assignments', description: 'Variables to assign' },
-  taskType: { label: 'Task Type', description: 'Type of human task' },
+  taskType: { label: 'Task type', description: 'Type of human task' },
   title: { label: 'Title', description: 'Task title shown to assignee' },
-  contextData: { label: 'Context Data', description: 'Additional data to include with the task' },
+  contextData: { label: 'Context data', description: 'Additional data to include with the task' },
 };
 
 const getFieldMeta = (
@@ -8202,7 +8202,7 @@ const SchemaForm: React.FC<{
   disabled = false
 }) => {
   const { t } = useTranslation('msp/workflows');
-  const resolvedSectionTitle = sectionTitle ?? t('designer.schemaForm.sectionTitle', { defaultValue: 'Node Configuration' });
+  const resolvedSectionTitle = sectionTitle ?? t('designer.schemaForm.sectionTitle', { defaultValue: 'Node configuration' });
   const resolved = resolveSchema(schema, rootSchema);
   const configValue = value ?? {};
   const fieldEntries = getSchemaFormVisibleEntries(schema, rootSchema, excludeFields);
@@ -8429,7 +8429,7 @@ const SchemaForm: React.FC<{
             className="flex items-center gap-2 text-xs text-gray-500 hover:text-gray-700"
           >
             {showAdvanced ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
-            {t('designer.schemaForm.advancedOptions', { defaultValue: 'Advanced Options' })}
+            {t('designer.schemaForm.advancedOptions', { defaultValue: 'Advanced options' })}
           </button>
           {showAdvanced && (
             <div className="mt-3 space-y-4">

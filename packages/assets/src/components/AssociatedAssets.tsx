@@ -471,7 +471,7 @@ export default function AssociatedAssets({ id, entityId, entityType, clientId, d
                 count={associatedAssets.length}
                 addButton={readOnly ? undefined : {
                     id: 'add-asset-button',
-                    label: t('associatedAssets.actions.addAsset', { defaultValue: 'Add Asset' }),
+                    label: t('associatedAssets.actions.addAsset', { defaultValue: 'Add asset' }),
                     onClick: handleOpenDialog
                 }}
             >
@@ -514,7 +514,7 @@ export default function AssociatedAssets({ id, entityId, entityType, clientId, d
                                 ) : (
                                     <span className="min-w-0 flex-1 text-sm font-medium text-gray-900 truncate">
                                         {t('associatedAssets.empty.unknownAsset', {
-                                            defaultValue: 'Unknown Asset'
+                                            defaultValue: 'Unknown asset'
                                                 })}
                                             </span>
                                         )}
@@ -616,7 +616,7 @@ export default function AssociatedAssets({ id, entityId, entityType, clientId, d
                     id={`${id}-dialog`}
                     isOpen={isAddDialogOpen}
                     onClose={handleCloseDialog}
-                    title={t('associatedAssets.dialog.title', { defaultValue: 'Add Asset' })}
+                    title={t('associatedAssets.dialog.title', { defaultValue: 'Add asset' })}
                     footer={(
                         <div className="flex justify-end space-x-3">
                             <Button
@@ -632,7 +632,7 @@ export default function AssociatedAssets({ id, entityId, entityType, clientId, d
                                 disabled={selectedAssets.size === 0}
                             >
                                 {t('associatedAssets.dialog.actions.addAssets', {
-                                    defaultValue: 'Add Assets',
+                                    defaultValue: 'Add assets',
                                     count: selectedAssets.size
                                 })}
                             </Button>
@@ -643,7 +643,7 @@ export default function AssociatedAssets({ id, entityId, entityType, clientId, d
                         {/* Search input */}
                         <div>
                             <label className="block text-sm font-medium text-gray-700 mb-1">
-                                {t('associatedAssets.dialog.search.label', { defaultValue: 'Search Assets' })}
+                                {t('associatedAssets.dialog.search.label', { defaultValue: 'Search assets' })}
                             </label>
                             <SearchInput
                                 id={`${id}-search`}
@@ -688,7 +688,7 @@ export default function AssociatedAssets({ id, entityId, entityType, clientId, d
                                                 {t('associatedAssets.table.name', { defaultValue: 'Name' })}
                                             </th>
                                             <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                                                {t('associatedAssets.table.assetTag', { defaultValue: 'Asset Tag' })}
+                                                {t('associatedAssets.table.assetTag', { defaultValue: 'Asset tag' })}
                                             </th>
                                             <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                                                 {t('associatedAssets.table.type', { defaultValue: 'Type' })}

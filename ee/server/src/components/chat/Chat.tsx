@@ -1963,7 +1963,7 @@ export const Chat: React.FC<ChatProps> = ({
                     })}
                   </p>
                   <a className="ai-credits-block__link" href="/msp/account" id="chat-ai-credits-subscribe-link">
-                    {t('aiCredits.noSubscription.cta', { defaultValue: 'View AI Usage settings' })}
+                    {t('aiCredits.noSubscription.cta', { defaultValue: 'View AI usage settings' })}
                   </a>
                 </div>
               )}

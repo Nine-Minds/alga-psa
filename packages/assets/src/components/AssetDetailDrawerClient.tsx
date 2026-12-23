@@ -144,7 +144,7 @@ export function AssetDetailDrawerClient({
   const registerDrawer = useRegisterUIComponent<ContainerComponent>({
     id: 'asset-detail-drawer',
     type: 'container',
-    label: t('assetDetailDrawer.label', { defaultValue: 'Asset Detail Drawer' }),
+    label: t('assetDetailDrawer.label', { defaultValue: 'Asset detail drawer' }),
   });
 
   useEffect(() => {
@@ -366,11 +366,11 @@ function renderOverviewTab({ asset, maintenanceReport, history, router, statusBa
 
       {maintenanceReport ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4" {...withDataAutomationId({ id: 'asset-drawer-overview-metrics' })}>
-          <MetricCard id="metric-maintenance-total" icon={<ListChecks className="h-4 w-4 text-blue-500" />} label={t('assetDetailDrawer.overview.activeSchedules', { defaultValue: 'Active Schedules' })} value={maintenanceReport.active_schedules} />
+          <MetricCard id="metric-maintenance-total" icon={<ListChecks className="h-4 w-4 text-blue-500" />} label={t('assetDetailDrawer.overview.activeSchedules', { defaultValue: 'Active schedules' })} value={maintenanceReport.active_schedules} />
           <MetricCard
             id="metric-maintenance-upcoming"
             icon={<Clock3 className="h-4 w-4 text-amber-500" />}
-            label={t('assetDetailDrawer.overview.upcomingMaintenance', { defaultValue: 'Upcoming Maintenance' })}
+            label={t('assetDetailDrawer.overview.upcomingMaintenance', { defaultValue: 'Upcoming maintenance' })}
             value={maintenanceReport.upcoming_maintenances}
             helper={maintenanceReport.next_maintenance
               ? t('assetDetailDrawer.overview.nextOn', {
@@ -383,7 +383,7 @@ function renderOverviewTab({ asset, maintenanceReport, history, router, statusBa
             id="metric-maintenance-completed"
             icon={<ShieldCheck className="h-4 w-4 text-emerald-500" />}
             label={t('assetDetailDrawer.overview.completedMaintenance', {
-              defaultValue: 'Completed Maintenance'
+              defaultValue: 'Completed maintenance'
             })}
             value={maintenanceReport.completed_maintenances}
             helper={t('assetDetailDrawer.overview.compliance', {
@@ -394,7 +394,7 @@ function renderOverviewTab({ asset, maintenanceReport, history, router, statusBa
           <MetricCard
             id="metric-maintenance-last"
             icon={<Layers className="h-4 w-4 text-violet-500" />}
-            label={t('assetDetailDrawer.overview.lastMaintenance', { defaultValue: 'Last Maintenance' })}
+            label={t('assetDetailDrawer.overview.lastMaintenance', { defaultValue: 'Last maintenance' })}
             value={maintenanceReport.last_maintenance
               ? formatRelative(maintenanceReport.last_maintenance, t)
               : t('assetDetailDrawer.overview.noHistory', { defaultValue: 'No history' })}
@@ -454,9 +454,9 @@ function renderMaintenanceTab({ maintenanceReport, maintenanceHistory, t }: Main
   return (
     <div className="space-y-6">
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <MetricCard id="metric-schedules-total" icon={<ListChecks className="h-4 w-4 text-blue-500" />} label={t('assetDetailDrawer.maintenance.totalSchedules', { defaultValue: 'Total Schedules' })} value={maintenanceReport.total_schedules} />
+        <MetricCard id="metric-schedules-total" icon={<ListChecks className="h-4 w-4 text-blue-500" />} label={t('assetDetailDrawer.maintenance.totalSchedules', { defaultValue: 'Total schedules' })} value={maintenanceReport.total_schedules} />
         <MetricCard id="metric-schedules-active" icon={<ShieldCheck className="h-4 w-4 text-emerald-500" />} label={t('assetDetailDrawer.maintenance.active', { defaultValue: 'Active' })} value={maintenanceReport.active_schedules} />
-        <MetricCard id="metric-schedules-compliance" icon={<Layers className="h-4 w-4 text-violet-500" />} label={t('assetDetailDrawer.maintenance.complianceRate', { defaultValue: 'Compliance Rate' })} value={`${Math.round(maintenanceReport.compliance_rate)}%`} />
+        <MetricCard id="metric-schedules-compliance" icon={<Layers className="h-4 w-4 text-violet-500" />} label={t('assetDetailDrawer.maintenance.complianceRate', { defaultValue: 'Compliance rate' })} value={`${Math.round(maintenanceReport.compliance_rate)}%`} />
       </div>
 
       {maintenanceHistory && maintenanceHistory.length > 0 ? (

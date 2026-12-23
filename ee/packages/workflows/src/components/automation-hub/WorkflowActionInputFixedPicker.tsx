@@ -149,21 +149,21 @@ type TFn = (key: string, options?: Record<string, unknown>) => string;
 
 const buildTicketPickerDependencyHints = (t: TFn): Partial<Record<string, Record<string, string>>> => ({
   contact: {
-    client_id: t('automation.actionInput.dependencyHints.contactClient', { defaultValue: 'Choose a fixed Client first to load contact options.' }),
+    client_id: t('automation.actionInput.dependencyHints.contactClient', { defaultValue: 'Choose a fixed client first to load contact options.' }),
   },
   'client-location': {
-    client_id: t('automation.actionInput.dependencyHints.locationClient', { defaultValue: 'Choose a fixed Client first to load location options.' }),
+    client_id: t('automation.actionInput.dependencyHints.locationClient', { defaultValue: 'Choose a fixed client first to load location options.' }),
   },
   'ticket-category': {
-    board_id: t('automation.actionInput.dependencyHints.categoryBoard', { defaultValue: 'Choose a fixed Board first to load category options.' }),
+    board_id: t('automation.actionInput.dependencyHints.categoryBoard', { defaultValue: 'Choose a fixed board first to load category options.' }),
   },
   'ticket-status': {
-    board_id: t('automation.actionInput.dependencyHints.statusBoard', { defaultValue: 'Choose a fixed Board first to load status options.' }),
-    ticket_id: t('automation.actionInput.dependencyHints.statusTicket', { defaultValue: 'Choose a fixed Ticket first to load status options.' }),
+    board_id: t('automation.actionInput.dependencyHints.statusBoard', { defaultValue: 'Choose a fixed board first to load status options.' }),
+    ticket_id: t('automation.actionInput.dependencyHints.statusTicket', { defaultValue: 'Choose a fixed ticket first to load status options.' }),
   },
   'ticket-subcategory': {
-    board_id: t('automation.actionInput.dependencyHints.subcategoryBoard', { defaultValue: 'Choose a fixed Board first to load subcategory options.' }),
-    category_id: t('automation.actionInput.dependencyHints.subcategoryCategory', { defaultValue: 'Choose a fixed Category first to load subcategory options.' }),
+    board_id: t('automation.actionInput.dependencyHints.subcategoryBoard', { defaultValue: 'Choose a fixed board first to load subcategory options.' }),
+    category_id: t('automation.actionInput.dependencyHints.subcategoryCategory', { defaultValue: 'Choose a fixed category first to load subcategory options.' }),
   },
   'project-phase': {
     project_id: t('automation.actionInput.dependencyHints.projectPhaseProject', { defaultValue: 'Choose a fixed Project first to load phase options.' }),
@@ -808,7 +808,7 @@ const renderDedicatedPicker = ({
           onSelect={(nextValue) => onChange(nextValue)}
           filterState="active"
           onFilterStateChange={() => {}}
-          placeholder={field.editor?.fixedValueHint?.trim() ?? field.picker?.fixedValueHint?.trim() ?? t('automation.actionInput.fallbacks.selectBoard', { defaultValue: 'Select Board' })}
+          placeholder={field.editor?.fixedValueHint?.trim() ?? field.picker?.fixedValueHint?.trim() ?? t('automation.actionInput.fallbacks.selectBoard', { defaultValue: 'Select board' })}
         />
       );
     }
@@ -823,7 +823,7 @@ const renderDedicatedPicker = ({
           onFilterStateChange={() => {}}
           clientTypeFilter="all"
           onClientTypeFilterChange={() => {}}
-          placeholder={field.editor?.fixedValueHint?.trim() ?? field.picker?.fixedValueHint?.trim() ?? t('automation.actionInput.fallbacks.selectClient', { defaultValue: 'Select Client' })}
+          placeholder={field.editor?.fixedValueHint?.trim() ?? field.picker?.fixedValueHint?.trim() ?? t('automation.actionInput.fallbacks.selectClient', { defaultValue: 'Select client' })}
         />
       );
     }
@@ -836,7 +836,7 @@ const renderDedicatedPicker = ({
           onValueChange={(nextValue) => onChange(nextValue || null)}
           clientId={getResolvedDependencyValue(dependencyResolutions, 'client_id')}
           label={field.name.replace(/_/g, ' ')}
-          placeholder={field.editor?.fixedValueHint?.trim() ?? field.picker?.fixedValueHint?.trim() ?? t('automation.actionInput.fallbacks.selectContact', { defaultValue: 'Select Contact' })}
+          placeholder={field.editor?.fixedValueHint?.trim() ?? field.picker?.fixedValueHint?.trim() ?? t('automation.actionInput.fallbacks.selectContact', { defaultValue: 'Select contact' })}
         />
       );
     case 'user':
@@ -849,7 +849,7 @@ const renderDedicatedPicker = ({
           users={data.users}
           userTypeFilter="internal"
           getUserAvatarUrlsBatch={getUserAvatarUrlsBatchAction}
-          placeholder={field.editor?.fixedValueHint?.trim() ?? field.picker?.fixedValueHint?.trim() ?? t('automation.actionInput.fallbacks.selectUser', { defaultValue: 'Select User' })}
+          placeholder={field.editor?.fixedValueHint?.trim() ?? field.picker?.fixedValueHint?.trim() ?? t('automation.actionInput.fallbacks.selectUser', { defaultValue: 'Select user' })}
           buttonWidth="full"
         />
       );
@@ -866,7 +866,7 @@ const renderDedicatedPicker = ({
           userTypeFilter="internal"
           getUserAvatarUrlsBatch={getUserAvatarUrlsBatchAction}
           getTeamAvatarUrlsBatch={getTeamAvatarUrlsBatchAction}
-          placeholder={field.editor?.fixedValueHint?.trim() ?? field.picker?.fixedValueHint?.trim() ?? t('automation.actionInput.fallbacks.selectUserOrTeam', { defaultValue: 'Select User or Team' })}
+          placeholder={field.editor?.fixedValueHint?.trim() ?? field.picker?.fixedValueHint?.trim() ?? t('automation.actionInput.fallbacks.selectUserOrTeam', { defaultValue: 'Select user or team' })}
           buttonWidth="full"
         />
       );

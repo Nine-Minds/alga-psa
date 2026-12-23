@@ -18,7 +18,7 @@
     "serviceLabel": "Servicio",
     "preselectedServiceNotice": "Este servicio ya está seleccionado para usted; continúe para elegir una fecha.",
     "serviceReadOnlyLabel": "Servicio seleccionado",
-    "ticketLabel": "Vincular a ticket existente (Opcional)",
+    "ticketLabel": "Vincular a ticket existente (opcional)",
     "selectTicket": "Seleccione un ticket",
     "noTicket": "Sin ticket",
     "ticketHint": "Opcionalmente vincule esta cita a un ticket de soporte existente",

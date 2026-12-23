@@ -315,7 +315,7 @@ export function scheduleEntryToActivity(entry: IScheduleEntry): ScheduleActivity
     workItemType: entry.work_item_type,
     isRecurring: entry.is_recurring,
     actions: [
-      { id: 'view', label: 'View Details' },
+      { id: 'view', label: 'View details' },
       { id: 'edit', label: 'Go to page' }
     ],
     tenant: entry.tenant,
@@ -347,7 +347,7 @@ export function projectTaskToActivity(task: IProjectTask, projectName?: string, 
     actualHours: task.actual_hours || undefined,
     wbsCode: task.wbs_code,
     actions: [
-      { id: 'view', label: 'View Details' },
+      { id: 'view', label: 'View details' },
       { id: 'edit', label: 'Go to page' }
     ],
     tenant: task.tenant,
@@ -378,7 +378,7 @@ export function timeEntryToActivity(entry: ITimeEntry): TimeEntryActivity {
     timeSheetId: entry.time_sheet_id,
     approvalStatus: entry.approval_status,
     actions: [
-      { id: 'view', label: 'View Details' }
+      { id: 'view', label: 'View details' }
     ],
     tenant: entry.tenant,
     createdAt: entry.created_at,
@@ -396,7 +396,7 @@ export function workflowTaskToActivity(
 ): WorkflowTaskActivity {
   return {
     id: task.task_id,
-    title: task.title || 'Workflow Task',
+    title: task.title || 'Workflow task',
     description: task.description,
     type: ActivityType.WORKFLOW_TASK,
     status: task.status,
@@ -442,13 +442,13 @@ function mapWorkflowPriority(priority?: string): ActivityPriority {
  */
 function generateWorkflowTaskActions(task: any): ActivityAction[] {
   const actions: ActivityAction[] = [
-    { id: 'view', label: 'View Details' }
+    { id: 'view', label: 'View details' }
   ];
 
   // Add actions based on task state
   if (task.status !== 'completed' && task.status !== 'cancelled') {
     if (task.form_id) {
-      actions.push({ id: 'complete', label: 'Complete Task' });
+      actions.push({ id: 'complete', label: 'Complete task' });
     }
     
     if (task.can_reassign) {

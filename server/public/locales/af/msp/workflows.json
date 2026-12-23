@@ -556,9 +556,9 @@
     },
     "filters": {
       "eventNameLabel": "Gebeurtenisnaam",
-      "eventNamePlaceholder": "workflow.event",
+      "eventNamePlaceholder": "Gebeurtenisnaam…",
       "correlationKeyLabel": "Korrelasiesleutel",
-      "correlationKeyPlaceholder": "corr-123",
+      "correlationKeyPlaceholder": "Korrelasiesleutel…",
       "statusLabel": "Status",
       "fromLabel": "Vanaf",
       "toLabel": "Tot",
@@ -1119,7 +1119,7 @@
           "description": "Gaan deur elke item"
         },
         "control.tryCatch": {
-          "label": "Probeer/Vang op",
+          "label": "Probeer/vang op",
           "description": "Hanteer foute"
         },
         "control.callWorkflow": {
@@ -2022,7 +2022,7 @@
     "askAi": {
       "ariaLabel": "Vra AI vir hulp met transformasie",
       "title": "Vra AI",
-      "shortcutHint": "Maak Quick Ask oop vir leiding oor transformasie"
+      "shortcutHint": "Maak Quick ask oop vir leiding oor transformasie"
     },
     "applySuggestions": "Pas voorstelle toe ({{count}})",
     "applySuggestionTitle": "Pas voorstel toe: {{sourcePath}}",
@@ -2366,7 +2366,7 @@
       "action": "Aksie: {{actionId}}",
       "ifCondition": "As-voorwaarde",
       "forEach": "Vir elkeen",
-      "tryCatch": "Probeer/Vang op",
+      "tryCatch": "Probeer/vang op",
       "waitForEvent": "Wag vir gebeurtenis",
       "waitForTime": "Wag tot die vasgestelde tyd",
       "humanTask": "Taak vir ’n persoon",

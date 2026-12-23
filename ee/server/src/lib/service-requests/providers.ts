@@ -157,7 +157,7 @@ async function executeWorkflowSubmission(input: {
 
 const workflowOnlyExecutionProvider: ServiceRequestExecutionProvider = {
   key: 'workflow-only',
-  displayName: 'Workflow Only',
+  displayName: 'Workflow only',
   executionMode: SERVICE_REQUEST_EXECUTION_MODES.WORKFLOW_ONLY,
   validateConfig: (config) => validateWorkflowConfig(getWorkflowConfig(config)),
   async execute(context) {
@@ -270,7 +270,7 @@ const enterpriseTemplateProvider: ServiceRequestTemplateProvider = {
 
 const licenseOrderTemplateProvider: ServiceRequestTemplateProvider = {
   key: 'appliance-license',
-  displayName: 'Appliance License',
+  displayName: 'Appliance license',
   listTemplates: () => [
     {
       id: 'appliance-license-order',
@@ -338,7 +338,7 @@ const licenseOrderTemplateProvider: ServiceRequestTemplateProvider = {
  */
 const licenseOrderExecutionProvider: ServiceRequestExecutionProvider = {
   key: 'license-order-stripe',
-  displayName: 'License Order (Stripe)',
+  displayName: 'License order (Stripe)',
   executionMode: SERVICE_REQUEST_EXECUTION_MODES.WORKFLOW_ONLY,
   validateConfig: () => ({ isValid: true }),
   async execute(context): Promise<ServiceRequestExecutionResult> {

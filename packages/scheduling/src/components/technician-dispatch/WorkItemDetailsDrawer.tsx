@@ -313,7 +313,7 @@ export function WorkItemDetailsDrawer({
                     return (
                         <div className="h-full p-4">
                             <h2 className="text-2xl font-bold mb-4">
-                                {t('details.appointmentRequest.title', { defaultValue: 'Appointment Request Details' })}
+                                {t('details.appointmentRequest.title', { defaultValue: 'Appointment request details' })}
                             </h2>
                             <div className="space-y-4">
                                 <div className="grid grid-cols-2 gap-4 text-sm">
@@ -376,13 +376,13 @@ export function WorkItemDetailsDrawer({
                                     )}
                                     <div>
                                         <div className="font-semibold text-gray-700">
-                                            {t('details.fields.requestedDate', { defaultValue: 'Requested Date' })}
+                                            {t('details.fields.requestedDate', { defaultValue: 'Requested date' })}
                                         </div>
                                         <div>{formatDateValue(appointmentRequest.requested_date)}</div>
                                     </div>
                                     <div>
                                         <div className="font-semibold text-gray-700">
-                                            {t('details.fields.requestedTime', { defaultValue: 'Requested Time' })}
+                                            {t('details.fields.requestedTime', { defaultValue: 'Requested time' })}
                                         </div>
                                         <div>{formatTime(appointmentRequest.requested_time)}</div>
                                     </div>
@@ -398,7 +398,7 @@ export function WorkItemDetailsDrawer({
                                     {appointmentRequest.preferred_technician_first_name && (
                                         <div>
                                             <div className="font-semibold text-gray-700">
-                                                {t('details.fields.preferredTechnician', { defaultValue: 'Preferred Technician' })}
+                                                {t('details.fields.preferredTechnician', { defaultValue: 'Preferred technician' })}
                                             </div>
                                             <div>{appointmentRequest.preferred_technician_first_name} {appointmentRequest.preferred_technician_last_name}</div>
                                         </div>
@@ -415,7 +415,7 @@ export function WorkItemDetailsDrawer({
                                 {appointmentRequest.declined_reason && (
                                     <div>
                                         <div className="font-semibold text-gray-700 mb-1">
-                                            {t('details.fields.declineReason', { defaultValue: 'Decline Reason' })}
+                                            {t('details.fields.declineReason', { defaultValue: 'Decline reason' })}
                                         </div>
                                         <div className="text-sm bg-red-50 dark:bg-red-900/20 p-3 rounded border border-red-200 dark:border-red-800 text-red-900 dark:text-red-300">{String(appointmentRequest.declined_reason)}</div>
                                     </div>
@@ -423,7 +423,7 @@ export function WorkItemDetailsDrawer({
                                 {appointmentRequest.approved_by_user_id && (
                                     <div className="border-t pt-4">
                                         <div className="font-semibold text-gray-700 mb-2">
-                                            {t('details.sections.approvalInformation', { defaultValue: 'Approval Information' })}
+                                            {t('details.sections.approvalInformation', { defaultValue: 'Approval information' })}
                                         </div>
                                         <div className="text-sm space-y-1">
                                             <div>

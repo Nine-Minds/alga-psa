@@ -25,7 +25,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
     console.error('[generateMetadata] Failed to fetch contact title:', error);
   }
   return {
-    title: t('msp.contacts.detail.activity.fallbackTitle', { defaultValue: 'Contact Activity' }),
+    title: t('msp.contacts.detail.activity.fallbackTitle', { defaultValue: 'Contact activity' }),
   };
 }
 

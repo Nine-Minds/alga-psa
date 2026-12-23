@@ -212,7 +212,7 @@ function ShareLandingContent() {
             <div className="space-y-2">
               <label className="text-sm font-medium flex items-center gap-2">
                 <Lock className="w-4 h-4" />
-                Password Required
+                Password required
               </label>
               <Input
                 type="password"

@@ -81,7 +81,7 @@ export function ScheduleSection({ limit = 5, onViewAll, noCard = false, filters,
             void handleAddAdHoc();
           }
         }}
-        placeholder={t('table.adHoc.addPlaceholder', { defaultValue: 'Add Activity' })}
+        placeholder={t('table.adHoc.addPlaceholder', { defaultValue: 'Add activity' })}
         className="h-9 max-w-sm text-sm"
         disabled={isAddingAdHoc}
       />
@@ -117,7 +117,7 @@ export function ScheduleSection({ limit = 5, onViewAll, noCard = false, filters,
           size="sm"
           onClick={onViewAll}
         >
-          {t('sections.schedule.actions.viewAll', { defaultValue: 'View All' })}
+          {t('sections.schedule.actions.viewAll', { defaultValue: 'View all' })}
         </Button>
       </div>
     </div>
@@ -182,7 +182,7 @@ export function ScheduleSection({ limit = 5, onViewAll, noCard = false, filters,
             size="sm"
             onClick={onViewAll}
           >
-            {t('sections.schedule.actions.viewAll', { defaultValue: 'View All' })}
+            {t('sections.schedule.actions.viewAll', { defaultValue: 'View all' })}
           </Button>
         </div>
       </CardHeader>

@@ -77,7 +77,7 @@ export function AppointmentRequestDetailsPage() {
     {
       title:
         appointment?.service_name ||
-        t('details.title', 'Appointment Details'),
+        t('details.title', 'Appointment details'),
     },
     [appointment?.service_name, t],
   );
@@ -130,7 +130,7 @@ export function AppointmentRequestDetailsPage() {
 
   const getStatusBadge = (status: AppointmentRequestDetails['status']) => {
     const variants: Record<AppointmentRequestDetails['status'], { variant: 'default' | 'primary' | 'success' | 'warning' | 'error'; label: string }> = {
-      pending: { variant: 'warning', label: t('status.pending', 'Pending Approval') },
+      pending: { variant: 'warning', label: t('status.pending', 'Pending approval') },
       approved: { variant: 'success', label: t('status.approved', 'Confirmed') },
       declined: { variant: 'error', label: t('status.declined', 'Declined') },
       cancelled: { variant: 'default', label: t('status.cancelled', 'Cancelled') }
@@ -288,7 +288,7 @@ export function AppointmentRequestDetailsPage() {
                 <Calendar className="h-5 w-5 text-gray-500 mt-0.5" />
                 <div className="flex-1">
                   <div className="text-sm font-medium text-gray-700">
-                    {t('details.dateTime', 'Date & Time')}
+                    {t('details.dateTime', 'Date & time')}
                   </div>
                   <div className="text-sm text-gray-900">
                     {formatRequestedDateTime(appointment.requested_date, appointment.requested_time, appointment.requester_timezone)}
@@ -305,7 +305,7 @@ export function AppointmentRequestDetailsPage() {
                   <ExternalLink className="h-5 w-5 text-gray-500 mt-0.5" />
                   <div className="flex-1">
                     <div className="text-sm font-medium text-gray-700">
-                      {t('details.teamsMeeting', 'Teams Meeting')}
+                      {t('details.teamsMeeting', 'Teams meeting')}
                     </div>
                     <Button
                       id="join-teams-meeting-client-portal"
@@ -314,7 +314,7 @@ export function AppointmentRequestDetailsPage() {
                       className="mt-2"
                     >
                       <ExternalLink className="h-4 w-4 mr-2" />
-                      {t('details.joinTeamsMeeting', 'Join Teams Meeting')}
+                      {t('details.joinTeamsMeeting', 'Join Teams meeting')}
                     </Button>
                     {renderOnlineMeetingArtifacts()}
                   </div>
@@ -326,7 +326,7 @@ export function AppointmentRequestDetailsPage() {
                   <User className="h-5 w-5 text-gray-500 mt-0.5" />
                   <div className="flex-1">
                     <div className="text-sm font-medium text-gray-700">
-                      {t('details.technician', 'Assigned Technician')}
+                      {t('details.technician', 'Assigned technician')}
                     </div>
                     <div className="text-sm text-gray-900">
                       {preferredTechnicianName}
@@ -340,7 +340,7 @@ export function AppointmentRequestDetailsPage() {
                   <FileText className="h-5 w-5 text-gray-500 mt-0.5" />
                   <div className="flex-1">
                     <div className="text-sm font-medium text-gray-700">
-                      {t('details.linkedTicket', 'Linked Ticket')}
+                      {t('details.linkedTicket', 'Linked ticket')}
                     </div>
                     <div className="text-sm text-gray-900">{appointment.ticket_title}</div>
                   </div>
@@ -400,7 +400,7 @@ export function AppointmentRequestDetailsPage() {
                   variant="destructive"
                   onClick={() => setShowCancelConfirmation(true)}
                 >
-                  {t('details.cancelButton', 'Cancel Appointment')}
+                  {t('details.cancelButton', 'Cancel appointment')}
                 </Button>
               </div>
             )}
@@ -413,11 +413,11 @@ export function AppointmentRequestDetailsPage() {
         isOpen={showCancelConfirmation}
         onClose={() => setShowCancelConfirmation(false)}
         onConfirm={handleCancelAppointment}
-        title={t('cancel.title', 'Cancel Appointment')}
+        title={t('cancel.title', 'Cancel appointment')}
         message={appointment.online_meeting_url
           ? t('cancel.messageWithTeamsWarning', 'Are you sure you want to cancel this appointment request? This action cannot be undone. This will also delete the Microsoft Teams meeting.')
           : t('cancel.message', 'Are you sure you want to cancel this appointment request? This action cannot be undone.')}
-        confirmLabel={t('cancel.confirm', 'Yes, Cancel')}
+        confirmLabel={t('cancel.confirm', 'Yes, cancel')}
         cancelLabel={tCommon('common.cancel', 'Cancel')}
       />
     </div>

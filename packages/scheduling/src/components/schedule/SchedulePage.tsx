@@ -131,7 +131,7 @@ export default function SchedulePage() {
               >
                 <Settings className="h-4 w-4 mr-2" />
                 {t('page.actions.configureAvailability', {
-                  defaultValue: 'Configure Availability',
+                  defaultValue: 'Configure availability',
                 })}
               </Button>
             )}
@@ -143,7 +143,7 @@ export default function SchedulePage() {
             >
               <Calendar className="h-4 w-4 mr-2" />
               {t('page.actions.appointmentRequests', {
-                defaultValue: 'Appointment Requests',
+                defaultValue: 'Appointment requests',
               })}
               {pendingCount > 0 && (
                 <Badge variant="error" className="absolute -top-2 -right-2 px-2 py-0.5">
