@@ -239,6 +239,7 @@ const EntryPopup: React.FC<EntryPopupProps> = ({
   // the stale virtual occurrence id it was opened with.
   const [materializedEntryId, setMaterializedEntryId] = useState<string | null>(null);
   const { t } = useTranslation('msp/schedule');
+  const { t: tTimeEntry } = useTranslation('msp/time-entry');
   const getWorkItemLabel = useScheduleWorkItemLabel();
   const { formatDate } = useFormatters();
 
@@ -561,6 +562,12 @@ const EntryPopup: React.FC<EntryPopupProps> = ({
       ...prev,
       [name]: name === 'scheduled_start' || name === 'scheduled_end' ? new Date(value) : value,
     }));
+  };
+
+  const handleEditWorkItem = (event?: React.MouseEvent) => {
+    event?.preventDefault();
+    event?.stopPropagation();
+    setIsEditingWorkItem(true);
   };
 
   const handleWorkItemSelect = (workItem: IWorkItem | null) => {
@@ -1493,16 +1500,21 @@ const EntryPopup: React.FC<EntryPopupProps> = ({
             ) : (
               <div className="flex items-start gap-3">
                 <div className="min-w-0 flex-1">
-                  <SelectedWorkItem
-                    workItem={selectedWorkItem}
-                    onEdit={(e?: React.MouseEvent) => {
-                      if (e) {
-                        e.preventDefault();
-                        e.stopPropagation();
-                      }
-                      setIsEditingWorkItem(true);
-                    }}
-                  />
+                  {selectedWorkItem ? (
+                    <div className="flex justify-between items-center p-2">
+                      <div>
+                        <div className="font-medium">{selectedWorkItem.name}</div>
+                        <div className="text-sm text-[rgb(var(--color-text-500))]">
+                          {getWorkItemLabel(selectedWorkItem.type)}
+                        </div>
+                      </div>
+                      <Button onClick={handleEditWorkItem} variant="outline" size="sm" id="edit-work-item-button">
+                        {tTimeEntry('common.actions.change', { defaultValue: 'Change' })}
+                      </Button>
+                    </div>
+                  ) : (
+                    <SelectedWorkItem workItem={null} onEdit={handleEditWorkItem} />
+                  )}
                 </div>
                 {showDetailsButton && event && <OpenDrawerButton event={event} />}
               </div>

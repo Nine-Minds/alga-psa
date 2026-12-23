@@ -177,10 +177,6 @@ vi.mock('@alga-psa/ui/components/UserPicker', () => ({
   },
 }));
 
-vi.mock('@alga-psa/scheduling/components/time-management/time-entry/time-sheet/SelectedWorkItem', () => ({
-  default: () => null,
-}));
-
 vi.mock('@alga-psa/ui/components/DateTimePicker', () => ({
   DateTimePicker: ({ id, value, onChange, disabled }: any) => (
     <input
@@ -305,6 +301,25 @@ describe('EntryPopup assignee options', () => {
       screen.getByTestId('user-picker-options').querySelectorAll('li')
     ).toHaveLength(3);
     expect(pickerValue()).toBe('Tin Woodman');
+  });
+
+  it.each([
+    ['project_task', 'Project task'],
+    ['non_billable_category', 'Categoria não faturável'],
+  ])('uses the legend label for an editable %s after loading the work item', async (type, expected) => {
+    const workItem = { type, work_item_id: 'item-1', name: 'Server Maintenance', description: '' };
+    getWorkItemById.mockResolvedValue(workItem);
+    render(
+      <EntryPopup
+        {...baseProps}
+        event={entry({ can_edit: true, work_item_type: type, work_item_id: workItem.work_item_id })}
+        users={[VIEWER, TIN]}
+      />
+    );
+
+    expect(await screen.findByRole('button', { name: 'Change' })).toBeInTheDocument();
+    expect(screen.getByText(workItem.name)).toBeInTheDocument();
+    expect(screen.getByText(expected).closest('.capitalize')).toBeNull();
   });
 
   it('shows the translated legend label for a locked work item', async () => {
