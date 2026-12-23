@@ -737,7 +737,7 @@ export const PALETTE_BASELINE = new Map<string, number>([
   ['server/src/components/co-managed/CoManagedHandoffHistoryDrawer.tsx', 6],
   ['server/src/components/co-managed/CoManagedTicketSection.tsx', 6],
   ['server/src/components/dashboard/MobileAppCard.tsx', 8],
-  ['server/src/components/layout/Header.tsx', 23],
+  ['server/src/components/layout/Header.tsx', 20],
   ['server/src/components/layout/PaymentFailedBanner.tsx', 8],
   ['server/src/components/layout/RightSidebar.tsx', 7],
   ['server/src/components/layout/SidebarMenuItem.tsx', 1],

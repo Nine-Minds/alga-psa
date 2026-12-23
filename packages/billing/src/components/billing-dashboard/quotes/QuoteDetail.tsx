@@ -7,6 +7,7 @@ import { Card } from '@alga-psa/ui/components/Card';
 import { Alert, AlertDescription, AlertTitle } from '@alga-psa/ui/components/Alert';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import BackNav, { type BackToKey } from '@alga-psa/ui/components/BackNav';
+import { useRecordCrumb } from '@alga-psa/ui/components/RecordCrumb';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@alga-psa/ui/components/Dialog';
 import LoadingIndicator from '@alga-psa/ui/components/LoadingIndicator';
@@ -172,6 +173,7 @@ const QuoteDetail: React.FC<QuoteDetailProps> = ({ quoteId, onBack, backTo = 'qu
   const { formatCurrency, formatDate, formatCalendarDate } = useFormatters();
   const router = useRouter();
   const [quote, setQuote] = useState<IQuote | null>(null);
+  useRecordCrumb(quote && (quote.is_template ? quote.title : formatQuoteNumber(quote, quote.title)));
   const [clientLocations, setClientLocations] = useState<BillingLocationSummary[]>([]);
   const [versions, setVersions] = useState<IQuote[]>([]);
   const [contacts, setContacts] = useState<IContact[]>([]);

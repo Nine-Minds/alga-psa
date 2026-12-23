@@ -421,6 +421,8 @@ export default function KBArticleEditor({
     );
   }
 
+  const articleName = title || t('editor.header.untitled', { defaultValue: 'Untitled Article' });
+
   return (
     <div className="flex flex-col lg:flex-row gap-6">
       {/* Main Editor */}
@@ -428,7 +430,8 @@ export default function KBArticleEditor({
         <PageHeader
           className="mb-4"
           back={onBack && <BackNav id="kb-editor-back-nav" onBack={onBack} backTo="knowledgeBase" />}
-          title={title || t('editor.header.untitled', { defaultValue: 'Untitled Article' })}
+          title={articleName}
+          crumb={articleName}
           badges={
             <>
               <Badge className={STATUS_COLORS[article.status]}>

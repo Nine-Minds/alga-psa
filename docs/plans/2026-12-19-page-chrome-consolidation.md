@@ -17,7 +17,7 @@ decisions behind each control are in the [leverage ledger](./leverage-ledger.md)
 | 2 | Revise `BackNav`: it owns the arrow, takes `href` or `onBack` plus a `backTo` key, and drops `variant` and `size`. Migrate back navigation package by package, billing first. | In review |
 | 3 | `PageHeader` with back slot, title, subtitle and actions; `ListPageHeading` becomes a caller. Migrate list pages, then detail pages. | In review |
 | 4 | `FormActions`, where `mode="create" \| "edit"` picks the label. Consolidate labels across the 10 locales. | In review |
-| 5 | Render the header breadcrumb through the shared `Breadcrumbs`. | Not started |
+| 5 | Render the header breadcrumb through the shared `Breadcrumbs`. | In review |
 
 Every later card updates this table and lowers the baselines it affects:
 
@@ -183,3 +183,82 @@ unchanged too. The dialogs-and-forms cards move them.
 | `AnswerMappingSection` rule form | "Save rule" |
 | `ClientPortalDomainSettings` | "Save Domain" / "Update Domain" |
 | `AddStatusColumnControls` | "Add Status" |
+
+## After card 5
+
+The lint and label baselines did not change: no lint rule or label class counts
+breadcrumbs. The raw palette class ceiling for `Header.tsx` in
+`themeContract.paletteBaseline.ts` went from 23 to 20. The MSP top bar renders its
+trail through `Breadcrumbs`. The last crumb is the open page or record. Each crumb
+before it is a link, unless a later crumb opens the same page or the install does not
+have the page.
+
+### Two crumbs that open the same list
+
+Changed on 2026-12-22, after the operator's review of the ticket page. The first
+version linked both "Tickets" and "All Tickets" to `/msp/tickets` and never named the
+ticket. With the back arrow, that made three ways to one place. The trail now ends at the
+record, "All Tickets" is the link to the list, and "Tickets" is plain text.
+
+This narrows the first rule, "every crumb except the current page is a link". A group
+whose first page is not in the rest of the trail is still a link: "Documents" on a
+Knowledge Base article opens All Documents.
+
+### Record pages that name their record
+
+| Page | Label | How |
+|---|---|---|
+| Ticket, also a shared customer ticket | Number, "#TIC001047" | `useRecordCrumb` |
+| Client, contact, project, opportunity | Name or title | `useRecordCrumb` |
+| Contract, contract template | Name | `useRecordCrumb` |
+| Quote, quote template | Number, or the template's title | `useRecordCrumb` |
+| Knowledge base article, contact activity, report, workflow, workflow run, co-managed archive record | Name | `crumb` on `PageHeader` |
+| Asset, license, site audit, service request, recurring ticket, ticket template, canned response, project template, extension | Name | `PageHeader` title, no change on the page |
+
+Contracts and quotes open under `/msp/billing`, which matches no menu entry. Their
+trail is Home > record, without a list to step back to, until Billing has a name
+(see below).
+
+### Record pages without a label yet
+
+Their trail still ends at the list, or at "Dashboard" where the menu names no page.
+
+| Page | Component |
+|---|---|
+| Time sheet | `TimeSheetHeader` |
+| Equipment sheet of a contact or user | `HolderEquipmentSheet` |
+| Service request form builder | `ServiceRequestFormBuilderPage` |
+| Platform update | `PlatformUpdateDetail` |
+| Survey response, survey template form | `/msp/surveys/responses/[id]`, `/msp/surveys/settings/[templateId]/form` |
+| Invoice, tax rate, contract line preset | Billing tabs |
+| Invoice, quote and document layouts | `InvoiceTemplateEditor`, `QuoteDocumentTemplateEditor`, `DocumentTemplateEditor` |
+| Records inside a settings page: boards, webhooks, migrations, exports, policies | Their settings components |
+
+"Edit asset" and project staging show the page's title as the last crumb, not the
+record's name.
+
+### Trails left outside `Breadcrumbs`
+
+| Trail | Why it stays |
+|---|---|
+| Workflow run screen (`RunStudioShell`) | Part of the page, below the top bar. |
+| Documents folder path (`FolderBreadcrumb`) | Moves between folders inside one page. |
+| Invoice designer hierarchy (`DesignerShell`) | Selects a layout element; it does not navigate. |
+| Client portal top bar (`ClientPortalTopBar`) | The portal has its own frame. |
+
+### Pages the trail names "Dashboard"
+
+Some pages match no menu entry, so the top bar calls them "Dashboard": `/msp/billing`,
+`/msp/account`, `/msp/search`, `/msp/platform-updates`, `/msp/quote-approvals` and
+`/msp/surveys/responses`. Each needs a name of its own. Card 5 changed links, not names.
+
+### Narrow screens
+
+The trail follows the width of the top bar, not of the screen. On the ticket page:
+
+| Screen | Sidebar | Trail |
+|---|---|---|
+| 1440 px | Open | Home > Tickets > All Tickets > #TIC001047 |
+| 1280 px | Open | Home > All Tickets > #TIC001047 |
+| 390 px | Collapsed | Home > All Tickets > #TIC001047 |
+| 390 px | Open | #TIC001047 |

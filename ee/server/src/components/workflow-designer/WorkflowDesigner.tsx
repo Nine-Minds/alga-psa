@@ -5948,6 +5948,7 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
             />
           )}
           title={pageTitle}
+          crumb={isEditorDesignerMode ? activeWorkflowRecord?.name : null}
           subtitle={pageDescription}
           actions={
             isControlPanelMode ? (

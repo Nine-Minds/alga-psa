@@ -214,8 +214,37 @@ takes the labels from `common:actions.*`.
 - **A row `FormActions` cannot hold** (icons, a "\*" for unsaved changes, more than one
   primary action) keeps its own buttons and uses `common:actions.*` for the labels.
 
-**Breadcrumbs.** Every crumb except the current page is a link. A nav group with
-no page of its own links to the group's first page.
+**Breadcrumbs.** The last crumb is the page you are on, as bold text. On a record
+page it is the record: Home > Tickets > All Tickets > **#TIC001047**. Every crumb
+before it is a link, with two exceptions that stay plain text:
+
+- A crumb never links to the page a later crumb names, or to the open page. "Tickets"
+  and "All Tickets" open the same list, so only "All Tickets" is a link (changed on
+  2026-12-22, after the operator's review).
+- A crumb never links to a page the install does not have (License on hosted AlgaPSA).
+
+A nav group with no page of its own links to its first page that the user's product
+and edition include.
+
+The top bar builds the trail from the menu. A page adds only its own name:
+
+- **A page with `PageHeader` needs no change.** A text title is handed to the top bar.
+  It is used only below the pages the menu names, so a list page does not repeat itself.
+- **Pass `crumb` to `PageHeader`** when the title is not plain text, when it is a
+  sentence ("Activity Feed for …"), or when the record opens on its list's URL
+  (`?article=…`).
+- **A record page with its own header** calls `useRecordCrumb(label)`
+  (`@alga-psa/ui/components/RecordCrumb`).
+
+Use the record's number or short name, and pass nothing while it loads. The name
+follows the record and clears when the page is left. Inside a `Drawer` or `Dialog`
+both do nothing, so a quick view never changes the trail of the page under it.
+
+Render a trail with `Breadcrumbs` (`@alga-psa/ui/components/Breadcrumbs`). Its `items`
+list the crumbs in order, and `iconOnly` shows a crumb's `icon` alone with its label
+kept for screen readers. The trail fits the width of its parent and stays on one line.
+As it narrows, the group goes first, then the list name is cut, and at the narrowest
+only the last crumb is left. The full text of a cut crumb shows on hover.
 
 ### How the rules are enforced
 
@@ -242,14 +271,6 @@ rules skip `packages/ui`, `packages/ui-kit`, tests and stories.
   title. Raise that file's ceiling with the same command and say why in the pull
   request, where the reviewer sees it. Comments that switch these rules off are
   rejected by `npm run lint:ui-chrome:check`.
-
-### Known gaps
-
-The shared controls do not meet every rule yet. The series in
-[the consolidation plan](../plans/2026-12-19-page-chrome-consolidation.md) closes
-this gap:
-
-- The header renders nav-group breadcrumbs as plain text. Card 5.
 
 ## Voice and microcopy
 

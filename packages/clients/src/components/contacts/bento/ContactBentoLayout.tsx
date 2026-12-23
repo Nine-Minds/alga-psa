@@ -19,6 +19,7 @@ import type { IClient, IContact, IDocument, IInteraction, ITag } from '@alga-psa
 import { Button } from '@alga-psa/ui/components/Button';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import BackNav from '@alga-psa/ui/components/BackNav';
+import { useRecordCrumb } from '@alga-psa/ui/components/RecordCrumb';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import { CallLink } from '@alga-psa/ui/components/CallLink';
@@ -274,6 +275,7 @@ export function ContactBentoLayout({
   // navigation when no provider is mounted.
   const openTicketDetails = useOptionalClientCrossFeature()?.openTicketDetails ?? null;
   const [contact, setContact] = useState(initialContact);
+  useRecordCrumb(contact.full_name);
   const [roleDraft, setRoleDraft] = useState(contact.role ?? '');
   const [isEditingRole, setIsEditingRole] = useState(false);
   const [notesDraft, setNotesDraft] = useState(contact.notes ?? '');
