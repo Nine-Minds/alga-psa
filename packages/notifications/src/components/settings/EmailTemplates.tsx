@@ -5,6 +5,7 @@ import { useState, useEffect, useCallback, useLayoutEffect, useMemo, useRef } fr
 import { createPortal } from "react-dom";
 import { useSession } from "next-auth/react";
 import { Button } from "@alga-psa/ui/components/Button";
+import { FormActions } from "@alga-psa/ui/components/FormActions";
 import { Dialog, DialogContent } from "@alga-psa/ui/components/Dialog";
 import { Input } from "@alga-psa/ui/components/Input";
 import { Label } from "@alga-psa/ui/components/Label";
@@ -996,7 +997,15 @@ function EditTemplateDialog({
   };
 
   const footer = (
-    <div className="flex justify-end space-x-2">
+    <FormActions
+      id="email-template"
+      cancelId="cancel-edit-dialog-btn"
+      saveId="save-template-btn"
+      mode="edit"
+      isSaving={isSaving}
+      onCancel={onClose}
+      onSave={() => (document.getElementById('edit-template-form') as HTMLFormElement | null)?.requestSubmit()}
+    >
       <Button
         id="send-test-email-edit-btn"
         type="button"
@@ -1008,18 +1017,7 @@ function EditTemplateDialog({
         <Send className="h-4 w-4" />
         {sendingTest ? t('notifications.emailTemplatesUi.actions.sending', 'Sending...') : t('notifications.emailTemplatesUi.actions.sendTest', 'Send Test Email')}
       </Button>
-      <Button id="cancel-edit-dialog-btn" type="button" onClick={onClose} variant="outline">
-        {t('notifications.emailTemplatesUi.actions.cancel', 'Cancel')}
-      </Button>
-      <Button
-        id="save-template-btn"
-        type="button"
-        disabled={isSaving}
-        onClick={() => (document.getElementById('edit-template-form') as HTMLFormElement | null)?.requestSubmit()}
-      >
-        {isSaving ? t('notifications.emailTemplatesUi.actions.saving', 'Saving...') : t('notifications.emailTemplatesUi.actions.save', 'Save')}
-      </Button>
-    </div>
+    </FormActions>
   );
 
   return (

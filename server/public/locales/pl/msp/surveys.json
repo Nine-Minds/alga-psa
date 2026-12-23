@@ -92,7 +92,6 @@
       },
       "actions": {
         "create": "Utwórz szablon",
-        "save": "Zapisz zmiany",
         "delete": "Usuń szablon"
       },
       "delete": {
@@ -176,7 +175,6 @@
       },
       "actions": {
         "create": "Utwórz wyzwalacz",
-        "save": "Zapisz zmiany",
         "delete": "Usuń wyzwalacz"
       },
       "noTemplates": "Utwórz szablon ankiety przed dodaniem wyzwalaczy.",

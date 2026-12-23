@@ -5,6 +5,7 @@ import Drawer from '@alga-psa/ui/components/Drawer';
 import { PhoneText } from '@alga-psa/ui/components/PhoneText';
 import { Card, CardContent, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { Badge } from '@alga-psa/ui/components/Badge';
+import BackNav from '@alga-psa/ui/components/BackNav';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
@@ -613,15 +614,12 @@ export default function AppointmentRequestsPanel({
         ) : (
           <>
             {/* Detail View */}
-            <div className="mb-4">
-              <Button
+            <div className="mb-4 flex items-center gap-3">
+              <BackNav
                 id="back-to-list"
-                variant="ghost"
-                onClick={() => setSelectedRequest(null)}
-                className="mb-2"
-              >
-                {t('requests.detail.back', { defaultValue: '← Back to List' })}
-              </Button>
+                onBack={() => setSelectedRequest(null)}
+                backTo="appointmentRequests"
+              />
               <h2 className="text-2xl font-bold">{t('requests.detail.title', { defaultValue: 'Request Details' })}</h2>
             </div>
 

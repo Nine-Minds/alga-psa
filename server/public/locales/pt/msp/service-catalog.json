@@ -90,9 +90,6 @@
     }
   },
   "taxRateDetail": {
-    "actions": {
-      "back": "Voltar para Taxas de Imposto"
-    },
     "subtitle": "{{regionCode}} - {{percentage}}%",
     "tabs": {
       "details": "Detalhes",
@@ -286,8 +283,7 @@
     },
     "actions": {
       "cancel": "Cancelar",
-      "save": "Salvar configuração",
-      "saving": "Salvando..."
+      "save": "Salvar configuração"
     }
   },
   "fixedConfig": {
@@ -469,8 +465,7 @@
     },
     "actions": {
       "addTier": "Adicionar nível",
-      "save": "Salvar níveis de taxas",
-      "saving": "Salvando..."
+      "save": "Salvar níveis de taxas"
     }
   },
   "serviceTaxSettings": {
@@ -492,8 +487,7 @@
       "save": "Falha ao salvar as configurações fiscais"
     },
     "actions": {
-      "save": "Salvar configurações fiscais",
-      "saving": "Salvando..."
+      "save": "Salvar configurações fiscais"
     }
   },
   "serviceDetail": {

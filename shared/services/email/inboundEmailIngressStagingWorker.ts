@@ -31,6 +31,7 @@ import {
 } from './inboundEmailDurableStore';
 import { stageInboundSourceMime } from './inboundEmailSourceStager';
 import { maybeExtractRawMimeFromEmailData } from './inboundEmailArtifactHelpers';
+import { readMailboxOriginEvidence } from '../../lib/email/mailboxOrigin';
 import { buildIngressKey } from './inboundEmailIdentity';
 import { enqueueInboundEmailDurableJob } from './unifiedInboundEmailQueueV2';
 import { GmailAdapter } from './providers/GmailAdapter';
@@ -437,6 +438,7 @@ async function persistStagedInbox(
     mailbox: typeof ingress.provider_pointer?.mailbox === 'string' ? ingress.provider_pointer.mailbox : null,
     uidValidity: typeof ingress.provider_pointer?.uidValidity === 'string' ? ingress.provider_pointer.uidValidity : null,
     uid: (ingress.provider_pointer?.uid as string | number | null | undefined) ?? null,
+    mailboxOrigin: readMailboxOriginEvidence(emailData?.mailboxOrigin ?? ingress.provider_pointer?.mailboxOrigin),
   });
 
   const staged = await stageInboundSourceMime({
@@ -477,6 +479,7 @@ function buildEnvelope(emailData: any): Record<string, unknown> {
     inReplyTo: emailData.inReplyTo ?? null,
     references: emailData.references ?? [],
     attachmentCount: Array.isArray(emailData.attachments) ? emailData.attachments.length : 0,
+    ...(emailData.mailboxOrigin ? { mailboxOrigin: emailData.mailboxOrigin } : {}),
   };
 }
 

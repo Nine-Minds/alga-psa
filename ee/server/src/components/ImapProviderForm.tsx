@@ -466,7 +466,7 @@ export function ImapProviderForm({
           {t('imapForm.actions.cancel')}
         </Button>
         <Button id="imap-submit-btn" type="submit" disabled={loading}>
-          {loading ? t('imapForm.actions.saving') : isEditing ? t('imapForm.actions.updateProvider') : t('imapForm.actions.createProvider')}
+          {loading ? t('common:actions.saving') : isEditing ? t('imapForm.actions.updateProvider') : t('imapForm.actions.createProvider')}
         </Button>
       </div>
     </form>

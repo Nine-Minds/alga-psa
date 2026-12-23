@@ -161,7 +161,7 @@ const ClientTaxRates: React.FC<ClientTaxRatesProps> = ({
                                     onClick={handleSaveChangesClick}
                                     disabled={!selectedRateToChange || selectedRateToChange === clientTaxRate?.tax_rate_id || isSavingChange}
                                 >
-                                    {isSavingChange ? t('clientTaxRates.saving', { defaultValue: 'Saving...' }) : t('clientTaxRates.saveChange', { defaultValue: 'Save Change' })}
+                                    {isSavingChange ? t('common:actions.saving') : t('clientTaxRates.saveChange', { defaultValue: 'Save Change' })}
                                 </Button>
                             </div>
                         </div>

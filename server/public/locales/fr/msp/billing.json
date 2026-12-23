@@ -17,8 +17,6 @@
     "refresh": "Rafraîchir",
     "remove": "Retirer",
     "reset": "Réinitialiser",
-    "save": "Enregistrer",
-    "saving": "Enregistrement...",
     "success": "Succès",
     "update": "Mise à jour",
     "yes": "Oui",
@@ -32,7 +30,6 @@
       "description": "Notre système de facturation remanié est actuellement en version bêta. Vous pouvez rencontrer des problèmes ou des fonctionnalités incomplètes. Nous apprécions votre patience alors que nous continuons à améliorer l’expérience."
     },
     "errorPrefix": "Erreur:",
-    "backToPresets": "Retour à la liste des préréglages de ligne de contrat",
     "quoteTemplatesHeading": "Modèles de devis",
     "tabs": {
       "quotes": "Devis",
@@ -374,9 +371,6 @@
       "remove": "Retirer",
       "addSelectedServices": "Ajouter les services sélectionnés",
       "addSelectedServicesWithCount": "Ajouter les services sélectionnés ({{count}})",
-      "saveChanges": "Enregistrer les modifications",
-      "saveChangesDirty": "Enregistrer les modifications *",
-      "saving": "Enregistrement...",
       "reset": "Réinitialiser"
     },
     "navigationDialog": {
@@ -574,8 +568,7 @@
     },
     "actions": {
       "cancel": "Annuler",
-      "saveQuantity": "Enregistrer la quantité",
-      "saving": "Enregistrement..."
+      "saveQuantity": "Enregistrer la quantité"
     },
     "errors": {
       "saveFailed": "Échec de la mise à jour de la quantité. Veuillez réessayer."
@@ -1201,7 +1194,6 @@
       "resolveDialogBody": "Consignez comment ce conflit a été examiné et résolu. L’historique antérieur et les écritures comptables restent immuables.",
       "resolveNoteLabel": "Note de résolution",
       "resolveNotePlaceholder": "ex. Remboursement du paiement dans une mauvaise devise vérifié dans la console marchand",
-      "resolving": "Enregistrement...",
       "confirmResolve": "Marquer comme résolu",
       "filters": {
         "open": "Ouverts",

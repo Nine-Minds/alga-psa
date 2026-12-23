@@ -570,8 +570,7 @@
       "exportCsv": "CSV exportieren",
       "exportJson": "JSON exportieren",
       "close": "Schließen",
-      "viewRunDetails": "Ausführungsdetails anzeigen",
-      "backToEvents": "Zurück zu Ereignissen"
+      "viewRunDetails": "Ausführungsdetails anzeigen"
     },
     "table": {
       "schemaConflict": "Katalog ≠ Einreichung",
@@ -633,8 +632,7 @@
     },
     "actions": {
       "refresh": "Aktualisieren",
-      "loadMore": "Mehr laden",
-      "backToList": "Zurück zur Dead-Letter-Liste"
+      "loadMore": "Mehr laden"
     },
     "table": {
       "columns": {
@@ -724,10 +722,8 @@
       }
     },
     "toolbar": {
-      "backToList": "Zurück zu Workflows",
       "newWorkflow": "Neuer Workflow",
       "saveDraft": "Entwurf speichern",
-      "saving": "Wird gespeichert...",
       "publish": "Veröffentlichen",
       "publishing": "Wird veröffentlicht...",
       "run": "Ausführen",
@@ -841,7 +837,6 @@
       "statusAgeRepeatEvery": "Wiederholen alle (Tage)",
       "statusAgeNoActivity": "Nur wenn in dieser Zeit keine Aktivität (Kommentare oder Änderungen durch Personen) stattgefunden hat",
       "statusAgeSummary": "Läuft täglich um {{time}} ({{timezone}}) für jedes Ticket, das die festgelegte Anzahl von Tagen im gewählten Status war",
-      "saving": "Wird gespeichert...",
       "saveSettings": "Einstellungen speichern"
     },
     "stepPanel": {
@@ -1842,7 +1837,6 @@
   },
   "taskInbox": {
     "title": "Aufgaben-Posteingang",
-    "backToList": "← Zurück zur Aufgabenliste",
     "tabs": {
       "pending": "Ausstehend",
       "claimed": "Übernommen",
@@ -1937,8 +1931,7 @@
   },
   "embeddedTaskInbox": {
     "title": "Meine Aufgaben",
-    "viewAll": "Alle anzeigen",
-    "backToTasks": "← Zurück zu den Aufgaben"
+    "viewAll": "Alle anzeigen"
   },
   "actionButton": {
     "processing": "Wird verarbeitet...",
@@ -2369,7 +2362,6 @@
     },
     "actions": {
       "replay": "Wiederholen",
-      "cancel": "Abbrechen",
       "refresh": "Aktualisieren"
     },
     "status": {
@@ -2540,8 +2532,7 @@
       "workflows": "Workflows",
       "runs": "Ausführungen",
       "currentRunOf": "Ausführung von {{workflow}}",
-      "currentRun": "Ausführung {{id}}",
-      "backToWorkflow": "Zurück zum Workflow"
+      "currentRun": "Ausführung {{id}}"
     },
     "title": "Workflow-Ausführungsstudio",
     "communityEdition": {
@@ -2567,8 +2558,6 @@
       "resume": "Fortsetzen",
       "delete": "Löschen",
       "cancel": "Abbrechen",
-      "saving": "Wird gespeichert…",
-      "saveChanges": "Änderungen speichern",
       "create": "Zeitplan erstellen",
       "rowMenu": "Zeitplan-Aktionen für {{name}}"
     },

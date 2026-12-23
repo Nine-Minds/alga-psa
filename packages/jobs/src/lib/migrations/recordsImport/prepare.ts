@@ -89,7 +89,8 @@ export async function prepareRecordsImport(
   const cancelled = await claimed().whereNotNull('cancel_requested_at')
     .update({ state: 'cancelled', completed_at: knex.fn.now(), updated_at: knex.fn.now() });
   if (cancelled) return;
-  await claimed().update({ state: 'ready', updated_at: knex.fn.now() });
+  // The sweep may have given the import up while the file was read.
+  if (!await claimed().update({ state: 'ready', updated_at: knex.fn.now() })) return;
   logger.info('[records_import] staged', { tenant, migrationJobId, recordType: profile.recordType, rows: total });
   await startRecordsImportApply(knex, tenant, migrationJobId, job.owner_user_id);
 }
@@ -112,7 +113,8 @@ export async function startRecordsImportApply(knex: Knex, tenant: string, migrat
   } catch (error) {
     logger.warn('[records_import] could not queue the import; it will be tried again', { tenant, migrationJobId, error });
     await tenantDb(knex, tenant).table('migration_jobs')
-      .where({ migration_job_id: migrationJobId, state: 'failed' }).whereNull('job_id').whereNull('started_at')
+      // A failed dispatch sets no end; an import that was given up has one, and stays ended.
+      .where({ migration_job_id: migrationJobId, state: 'failed' }).whereNull('job_id').whereNull('started_at').whereNull('completed_at')
       .update({ state: 'ready', error: null, updated_at: knex.fn.now() });
   }
 }

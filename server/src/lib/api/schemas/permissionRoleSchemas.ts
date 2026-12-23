@@ -83,7 +83,7 @@ export const roleSchema = z.object({
 
 // Create role schema
 export const createRoleSchema = z.object({
-  role_name: z.string().min(1, 'Role name is required').max(100),
+  role_name: z.string().trim().min(1, 'Role name is required').max(100),
   description: z.string().max(500).optional(),
   permissions: z.array(uuidSchema).optional().default([]),
   copy_from_role_id: uuidSchema.optional(), // For role cloning

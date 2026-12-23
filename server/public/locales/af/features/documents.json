@@ -175,7 +175,6 @@
     "searchPlaceholder": "Soek dokumente...",
     "foldersLabel": "Vouers",
     "folderHint": "in die vouer “{{folder}}”",
-    "saving": "Word gestoor...",
     "selectDocument": "Kies dokument",
     "associateSelected": "Koppel gekose dokumente",
     "errors": {
@@ -243,7 +242,6 @@
     "loadError": "Die artikels kon nie gelaai word nie. Probeer weer.",
     "noContent": "Geen inhoud beskikbaar nie",
     "articleNotFound": "Artikel nie gevind nie",
-    "backToArticles": "Terug na artikels",
     "views": "keer bekyk",
     "wasHelpful": "Was hierdie artikel nuttig?",
     "yes": "Ja",
@@ -305,8 +303,6 @@
   },
   "ticketDocuments": "Dokumente vir die ondersteuningskaartjie",
   "actions": {
-    "save": "Stoor",
-    "saving": "Word gestoor...",
     "cancel": "Kanselleer",
     "markdown": "Markdown",
     "print": "Druk",

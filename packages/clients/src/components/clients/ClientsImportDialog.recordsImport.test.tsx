@@ -1,0 +1,220 @@
+/**
+ * @vitest-environment jsdom
+ *
+ * The Clients import dialog around a background import: what it uploads, the progress and results it shows,
+ * and finding a running or finished import again after the dialog or the browser was closed.
+ */
+import '@testing-library/jest-dom/vitest';
+import React from 'react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+const actions = vi.hoisted(() => ({ checkExistingClients: vi.fn(), generateClientCSVTemplate: vi.fn() }));
+const client = vi.hoisted(() => ({
+  upload: vi.fn(), start: vi.fn(), status: vi.fn(), latest: vi.fn(), results: vi.fn(), cancel: vi.fn(), dismiss: vi.fn(),
+}));
+vi.mock('@alga-psa/clients/actions', () => actions);
+vi.mock('@alga-psa/ui/lib/i18n/client', () => {
+  const t = (_key: string, options?: Record<string, any>) =>
+    String(options?.defaultValue ?? _key).replace(/{{(\w+)}}/g, (_match, name) => String(options?.[name]));
+  return { useTranslation: () => ({ t }) };
+});
+vi.mock('@alga-psa/ui/components/Dialog', () => ({
+  Dialog: ({ isOpen, children, footer }: any) => (isOpen ? <div>{children}{footer}</div> : null),
+  DialogContent: ({ children }: any) => <div>{children}</div>,
+}));
+vi.mock('@alga-psa/ui/components/Button', () => ({ Button: ({ children, variant: _v, ...props }: any) => <button type="button" {...props}>{children}</button> }));
+vi.mock('@alga-psa/ui/components/Input', () => ({ Input: (props: any) => <input data-testid="csv-file" {...props} /> }));
+vi.mock('@alga-psa/ui/components/CustomSelect', () => ({ default: () => null }));
+vi.mock('@alga-psa/ui/components/DataTable', () => ({
+  DataTable: ({ id, data, columns }: any) => (
+    <table id={id}><tbody>{data.map((row: any, index: number) => (
+      <tr key={index}>{columns.map((column: any) => <td key={column.title}>{column.render ? column.render(row[column.dataIndex], row) : String(row[column.dataIndex])}</td>)}</tr>
+    ))}</tbody></table>
+  ),
+}));
+vi.mock('@alga-psa/ui/components/Switch', () => ({ Switch: ({ id, checked, onCheckedChange }: any) => <input type="checkbox" id={id} checked={checked} onChange={(event) => onCheckedChange(event.target.checked)} /> }));
+vi.mock('@alga-psa/ui/components/Progress', () => ({ Progress: ({ value, max }: any) => <progress value={value} max={max} /> }));
+vi.mock('@alga-psa/ui/components/ConfirmationDialog', () => ({ ConfirmationDialog: () => null }));
+vi.mock('@alga-psa/ui/components/Tooltip', () => ({ Tooltip: ({ children }: any) => <>{children}</> }));
+vi.mock('@alga-psa/ui/components/Alert', () => ({ Alert: ({ children }: any) => <div>{children}</div>, AlertDescription: ({ children }: any) => <div>{children}</div> }));
+
+import { RecordsImportClientProvider } from '@alga-psa/ui/context/RecordsImportContext';
+import ClientsImportDialog from './ClientsImportDialog';
+
+/** jsdom files can only be read through a FileReader. */
+const readFile = (file: File) => new Promise<string>((resolve) => {
+  const reader = new FileReader();
+  reader.onload = () => resolve(String(reader.result));
+  reader.readAsText(file);
+});
+const status = (overrides: object = {}) => ({
+  migrationJobId: 'run-1', recordType: 'clients', fileName: 'clients.csv', state: 'running', existing: 'skip', total: 200, processed: 50, created: 50, updated: 0,
+  skipped: 0, failed: 0, notProcessed: 0, cancelRequested: false, dismissed: false, resultsAvailable: true,
+  failureCode: null, createdAt: '', finishedAt: null, ...overrides,
+});
+const click = async (id: string) => act(async () => { fireEvent.click(document.getElementById(id)!); });
+
+describe('ClientsImportDialog with a background import', () => {
+  const onImportComplete = vi.fn();
+  const onClose = vi.fn();
+  const open = (isOpen = true) => (
+    <RecordsImportClientProvider client={client}>
+      <ClientsImportDialog isOpen={isOpen} onClose={onClose} onImportComplete={onImportComplete} />
+    </RecordsImportClientProvider>
+  );
+
+  beforeEach(() => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    onImportComplete.mockReset();
+    onClose.mockReset();
+    for (const mock of [...Object.values(actions), ...Object.values(client)]) mock.mockReset();
+    actions.checkExistingClients.mockResolvedValue([]);
+    client.latest.mockResolvedValue(null);
+    client.upload.mockResolvedValue({ fileId: 'file-1' });
+    client.start.mockResolvedValue({ migrationJobId: 'run-1' });
+    client.status.mockResolvedValue(status());
+    client.results.mockResolvedValue({ rows: [], total: 0 });
+    client.dismiss.mockResolvedValue(undefined);
+  });
+  afterEach(() => { vi.useRealTimers(); });
+
+  async function importCsv(csv: string) {
+    render(open());
+    await act(async () => { fireEvent.change(screen.getByTestId('csv-file'), { target: { files: [{ name: 'clients.csv', text: async () => csv }] } }); });
+    await waitFor(() => expect(document.getElementById('mapping-preview-btn')).toBeInTheDocument());
+    await click('mapping-preview-btn');
+    await waitFor(() => expect(document.getElementById('preview-import-btn')).toBeInTheDocument());
+    await click('preview-import-btn');
+  }
+
+  const poll = () => act(async () => { await vi.advanceTimersByTimeAsync(2_100); });
+  const uploaded = async () => {
+    const [file] = client.upload.mock.calls[0] as [File];
+    return (await readFile(file)).split('\r\n');
+  };
+
+  it('uploads the cleaned file, leaves unmapped columns out, and follows the import to its end', async () => {
+    await importCsv('client_name,notes\nAcme,n\n"Bravo, Inc",n\n');
+    expect(client.upload).toHaveBeenCalledWith(expect.any(File), 'clients', expect.any(Function));
+    // Sent as false, unmapped flags used to clear the tax exemption and reactivate the client on every update.
+    expect(await uploaded()).toEqual(['"client_name","notes","__row"', '"Acme","n","2"', '"Bravo, Inc","n","3"', '']);
+    expect(client.start).toHaveBeenCalledWith({ recordType: 'clients', fileId: 'file-1', fileName: 'clients.csv', existing: 'skip' });
+    expect(screen.getByText('Reading the file...')).toBeInTheDocument();
+    expect(onImportComplete).not.toHaveBeenCalled();
+
+    await poll();
+    expect(screen.getByText('Importing: 50 of 200 rows')).toBeInTheDocument();
+    expect(screen.getByText(/50 created, 0 updated/)).toBeInTheDocument();
+
+    client.status.mockResolvedValue(status({ state: 'completed', processed: 200, created: 198, failed: 2 }));
+    client.results.mockResolvedValue({
+      total: 1,
+      rows: [{
+        rowNumber: 3, outcome: 'failed', name: null, detail: null, recordId: null, message: 'Unknown country: Narnia', warnings: ['Careful'],
+        values: { client_name: 'From the file' },
+      }],
+    });
+    await poll();
+    expect(screen.getByText('Import completed with errors')).toBeInTheDocument();
+    expect(screen.getByText(/198 created, 0 updated, 0 already existed, 2 failed/)).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByText('Unknown country: Narnia')).toBeInTheDocument());
+    expect(screen.getByText('From the file')).toBeInTheDocument();
+    expect(screen.getByText('Careful')).toBeInTheDocument();
+    expect(client.results).toHaveBeenLastCalledWith('run-1', { page: 1, pageSize: 10, onlyProblems: true });
+    await click('clients-import-only-problems');
+    expect(client.results).toHaveBeenLastCalledWith('run-1', { page: 1, pageSize: 10, onlyProblems: false });
+    expect(onImportComplete).toHaveBeenCalledTimes(1);
+  });
+
+  it('tells a cell that a short row lacks from a blank one, so an update does not clear it', async () => {
+    await importCsv('client_name,website,client_since,client_type,is_inactive,notes\nAcme,acme.example,2015-03-01,company,true,n\nBeta\nGamma,,,,,\n');
+    expect(await uploaded()).toEqual([
+      '"client_name","website","client_type","client_since","is_inactive","notes","__row"',
+      '"Acme","acme.example","company","2015-03-01","true","n","2"',
+      '"Beta",,,,,,"3"',
+      '"Gamma","","","","false","","4"',
+      '',
+    ]);
+  });
+
+  it('marks a name that differs only in case as existing, and asks about large files in parts', async () => {
+    actions.checkExistingClients.mockImplementation(async (names: string[]) => (names.includes('ACME 0') ? ['Acme 0'] : []));
+    render(open());
+    const csv = `client_name\n${Array.from({ length: 1200 }, (_, index) => `ACME ${index}`).join('\n')}\n`;
+    await act(async () => { fireEvent.change(screen.getByTestId('csv-file'), { target: { files: [{ name: 'c.csv', text: async () => csv }] } }); });
+    await waitFor(() => expect(document.getElementById('mapping-preview-btn')).toBeInTheDocument());
+    await click('mapping-preview-btn');
+    await waitFor(() => expect(document.getElementById('preview-import-btn')).toBeInTheDocument());
+    expect(actions.checkExistingClients.mock.calls.map(([names]) => names.length)).toEqual([1000, 200]);
+  });
+
+  it('can be closed while the import runs, and shows it again after the page was reloaded', async () => {
+    client.latest.mockResolvedValue(status({ processed: 120 }));
+    render(open());
+    expect(await screen.findByText('Importing: 120 of 200 rows')).toBeInTheDocument();
+    expect(screen.queryByTestId('csv-file')).not.toBeInTheDocument();
+    await click('clients-import-close-btn');
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(client.cancel).not.toHaveBeenCalled();
+    expect(client.dismiss).not.toHaveBeenCalled();
+    client.cancel.mockResolvedValue(status({ processed: 120, cancelRequested: true }));
+    await click('clients-import-stop-btn');
+    expect(screen.getByText('Stopping...')).toBeInTheDocument();
+    expect(document.getElementById('clients-import-stop-btn')).toBeDisabled();
+  });
+
+  it('shows why an import ended early, then offers a new file and the old results', async () => {
+    client.latest.mockResolvedValue(status({ state: 'failed', failureCode: 'permission_denied', notProcessed: 150 }));
+    render(open());
+    expect(await screen.findByText(/no longer has permission to import/)).toBeInTheDocument();
+    expect(screen.getByText(/Rows not processed: 150/)).toBeInTheDocument();
+    await click('clients-import-another-btn');
+    expect(client.dismiss).toHaveBeenCalledWith('run-1');
+    expect(screen.getByTestId('csv-file')).toBeInTheDocument();
+    await click('clients-import-previous-btn');
+    expect(screen.getByText(/Rows not processed: 150/)).toBeInTheDocument();
+  });
+
+  it('offers a file chooser, not the imported file, after "Import another file"', async () => {
+    client.status.mockResolvedValue(status({ state: 'completed', processed: 200, created: 200 }));
+    await importCsv('client_name\nAcme\n');
+    await poll();
+    await click('clients-import-another-btn');
+    expect(screen.getByTestId('csv-file')).toBeInTheDocument();
+    expect(document.getElementById('preview-import-btn')).not.toBeInTheDocument();
+    expect(document.getElementById('clients-import-previous-btn')).toBeInTheDocument();
+  });
+
+  it('takes no file before the last import was looked up', async () => {
+    let answer!: (value: null) => void;
+    client.latest.mockReturnValue(new Promise((resolve) => { answer = resolve; }));
+    render(open());
+    expect(screen.getByTestId('csv-file')).toBeDisabled();
+    await act(async () => { answer(null); });
+    expect(screen.getByTestId('csv-file')).toBeEnabled();
+  });
+
+  it('keeps asking when the progress cannot be loaded, and says so', async () => {
+    client.latest.mockResolvedValue(status());
+    client.status.mockRejectedValueOnce(new Error('offline'));
+    render(open());
+    await screen.findByText('Importing: 50 of 200 rows');
+    await poll();
+    expect(screen.getByText(/The import itself is not affected/)).toBeInTheDocument();
+    client.status.mockResolvedValue(status({ processed: 180 }));
+    await act(async () => { await vi.advanceTimersByTimeAsync(10_100); });
+    expect(screen.getByText('Importing: 180 of 200 rows')).toBeInTheDocument();
+    expect(screen.queryByText(/The import itself is not affected/)).not.toBeInTheDocument();
+  });
+
+  it('reports a refused start or upload and stays on the preview', async () => {
+    client.start.mockResolvedValue({ actionError: 'Another import of this kind is still running.' });
+    await importCsv('client_name\nAcme\n');
+    expect(screen.getByText('Another import of this kind is still running.')).toBeInTheDocument();
+    client.upload.mockRejectedValue(Object.assign(new Error('403'), { reason: 'permissionDenied' }));
+    await click('preview-import-btn');
+    expect(screen.getByText('You do not have permission to import these records.')).toBeInTheDocument();
+    expect(document.getElementById('preview-import-btn')).toBeInTheDocument();
+  });
+});

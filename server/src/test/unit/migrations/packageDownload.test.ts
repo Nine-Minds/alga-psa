@@ -55,7 +55,7 @@ describe('export handler response framing', () => {
     }));
     vi.doMock('@alga-psa/user-composition/actions', () => ({ getCurrentUser: async () => ({ tenant: 't', user_type: 'internal' }) }));
     vi.doMock('server/src/lib/co-managed/browserActor', () => ({ coManagedBrowserActor: async () => ({}) }));
-    vi.doMock('server/src/lib/migrations/AmpExportService', () => ({
+    vi.doMock('@alga-psa/jobs/lib/migrations/AmpExportService', () => ({
       AmpExportService: class { async exportWorkspace() { return { path: artifact.path, size: bytes.length, dispose: artifact.dispose, manifest: { package_id: 'pkg-1' } }; } },
     }));
     const { handleCoManagedAmpExport } = await import('../../../../../ee/server/src/lib/co-managed/ampExportHandler');

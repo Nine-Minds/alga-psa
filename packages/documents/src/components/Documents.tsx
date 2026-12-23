@@ -13,6 +13,7 @@ import DocumentsPagination from './DocumentsPagination';
 import { DocumentsGridSkeleton } from './DocumentsPageSkeleton';
 import { DocumentCredentialsSection } from './DocumentCredentialsSection';
 import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { BulkActionBar } from '@alga-psa/ui/components/BulkActionBar';
 import { CollapseToggleButton } from '@alga-psa/ui/components/CollapseToggleButton';
 import Drawer from '@alga-psa/ui/components/Drawer';
@@ -1657,26 +1658,24 @@ const Documents = ({
           </div>
         </div>
 
-        <div className="flex justify-end space-x-2">
-          <Button
-            id={`${id}-cancel-btn`}
-            onClick={handleDrawerClose}
-            variant="outline"
-          >
-            {tDoc('actions.cancel', 'Cancel')}
-          </Button>
-          {(isCreatingNew || isEditModeInDrawer) && (
-            <Button
-              id={`${id}-save-btn`}
-              onClick={getSaveHandler()}
-              disabled={isSaveDisabled}
-              variant="default"
-              className={isCreatingNew && !newDocumentName.trim() ? 'opacity-50' : ''}
-            >
-              {isSaving ? tDoc('actions.saving', 'Saving...') : tDoc('actions.save', 'Save')}
+        {isCreatingNew || isEditModeInDrawer ? (
+          <FormActions
+            id={id}
+            cancelId={`${id}-cancel-btn`}
+            saveId={`${id}-save-btn`}
+            mode={isCreatingNew ? 'create' : 'edit'}
+            isSaving={isSaving}
+            saveDisabled={isSaveDisabled}
+            onCancel={handleDrawerClose}
+            onSave={getSaveHandler()}
+          />
+        ) : (
+          <div className="flex justify-end">
+            <Button id={`${id}-cancel-btn`} onClick={handleDrawerClose} variant="outline">
+              {tDoc('actions.cancel', 'Cancel')}
             </Button>
-          )}
-        </div>
+          </div>
+        )}
       </div>
     </div>
   );

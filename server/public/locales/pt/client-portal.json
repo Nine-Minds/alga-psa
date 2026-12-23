@@ -182,8 +182,7 @@
       "commentPlaceholder": "Diga ao seu provedor por que está recusando (opcional)",
       "confirmAccept": "Aceitar equipamento",
       "confirmDecline": "Recusar equipamento",
-      "cancel": "Cancelar",
-      "saving": "Salvando…"
+      "cancel": "Cancelar"
     },
     "toast": {
       "accepted": "Obrigado, você aceitou este equipamento.",
@@ -824,8 +823,6 @@
       "unreadCount_many": "Notificações não lidas {{count}}"
     },
     "actions": {
-      "save": "Salvar alterações",
-      "cancel": "Cancelar",
       "edit": "Editar perfil",
       "uploadPhoto": "Carregar foto",
       "removePhoto": "Remover foto"
@@ -1002,7 +999,6 @@
       }
     },
     "messages": {
-      "saveChanges": "Salvar alterações",
       "failedToLoad": "Falha ao carregar informações da conta",
       "updateSuccess": "Configurações do cliente atualizadas com sucesso",
       "userAdded": "Usuário adicionado com sucesso",
@@ -1458,7 +1454,6 @@
       "truncated": "Exibindo {{count}} dispositivos, primeiro os ausentes e os inesperados; as contagens acima abrangem toda a auditoria.",
       "noLocation": "Todos os locais",
       "auditedOn": "Auditado em {{date}}",
-      "backToList": "Voltar para as auditorias no local",
       "unavailable": "Esta auditoria no local não está mais disponível.",
       "sectionEmpty": "Nada nesta lista.",
       "redactedDevice": "Um dispositivo que não faz parte do seu inventário",

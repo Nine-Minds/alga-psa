@@ -9,6 +9,7 @@ import {
 } from '@alga-psa/ui/lib/errorHandling';
 import { Alert, AlertDescription, AlertTitle } from '@alga-psa/ui/components/Alert';
 import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import LoadingIndicator from '@alga-psa/ui/components/LoadingIndicator';
 import { Switch } from '@alga-psa/ui/components/Switch';
@@ -152,15 +153,15 @@ export default function ExperimentalFeaturesSettings(): React.JSX.Element {
             />
           </div>
         ))}
-        <div className="flex justify-end pt-2">
-          <Button
-            id="save-experimental-features"
-            onClick={handleSave}
-            disabled={!hasChanges || saving}
-          >
-            {saving ? t('experimentalFeatures.actions.saving') : t('experimentalFeatures.actions.save')}
-          </Button>
-        </div>
+        <FormActions
+          id="experimental-features"
+          saveId="save-experimental-features"
+          mode="edit"
+          isSaving={saving}
+          saveDisabled={!hasChanges}
+          onSave={handleSave}
+          className="pt-2"
+        />
       </CardContent>
     </Card>
   );

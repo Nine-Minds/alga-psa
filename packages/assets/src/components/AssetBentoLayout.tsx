@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import Drawer from '@alga-psa/ui/components/Drawer';
 import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { ContentCardVariantProvider } from '@alga-psa/ui/components';
 import {
   BentoChip,
@@ -275,22 +276,13 @@ export function AssetBentoLayout({
         />
       ),
       footer: (
-        <>
-          <Button
-            id="asset-bento-focus-cancel"
-            variant="outline"
-            disabled={editSaving}
-            onClick={() => onFocusChange(null)}
-          >
-            {t('common.actions.cancel', { defaultValue: 'Cancel' })}
-          </Button>
-          {/* Submits the form it names, from outside it. */}
-          <Button id="asset-bento-focus-save" type="submit" form="asset-edit-form" disabled={editSaving}>
-            {editSaving
-              ? t('common.actions.saving', { defaultValue: 'Saving...' })
-              : t('assetForm.actions.saveChanges', { defaultValue: 'Save Changes' })}
-          </Button>
-        </>
+        <FormActions
+          id="asset-bento-focus"
+          mode="edit"
+          isSaving={editSaving}
+          onCancel={() => onFocusChange(null)}
+          form="asset-edit-form"
+        />
       ),
     },
     { id: 'service-history', label: t('assetDetailTabs.tabs.serviceHistory', { defaultValue: 'Service history' }), icon: Activity, content: <ServiceHistoryTab asset={asset} /> },

@@ -90,9 +90,6 @@
     }
   },
   "taxRateDetail": {
-    "actions": {
-      "back": "Back to Tax Rates"
-    },
     "subtitle": "{{regionCode}} - {{percentage}}%",
     "tabs": {
       "details": "Details",
@@ -286,8 +283,7 @@
     },
     "actions": {
       "cancel": "Cancel",
-      "save": "Save Configuration",
-      "saving": "Saving..."
+      "save": "Save Configuration"
     }
   },
   "fixedConfig": {
@@ -469,8 +465,7 @@
     },
     "actions": {
       "addTier": "Add Tier",
-      "save": "Save Rate Tiers",
-      "saving": "Saving..."
+      "save": "Save Rate Tiers"
     }
   },
   "serviceTaxSettings": {
@@ -492,8 +487,7 @@
       "save": "Failed to save tax settings"
     },
     "actions": {
-      "save": "Save Tax Settings",
-      "saving": "Saving..."
+      "save": "Save Tax Settings"
     }
   },
   "serviceDetail": {

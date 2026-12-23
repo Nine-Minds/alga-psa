@@ -273,7 +273,6 @@
       "openJobCenter": "Job-Center öffnen"
     },
     "breadcrumb": {
-      "label": "Navigationspfad",
       "dashboard": "Dashboard",
       "home": "Startseite"
     },
@@ -494,7 +493,6 @@
   "marketing": {
     "dialogs": {
       "cancel": "Abbrechen",
-      "save": "Speichern",
       "create": "Erstellen"
     },
     "actions": {
@@ -967,7 +965,6 @@
       "assignedTo": "Zugewiesen an",
       "timeMinutes": "Zu erfassende Zeit (Minuten)",
       "timeFromCall": "Aus dem Anruf vorbelegt. 0 eintragen, um keine Zeit zu erfassen.",
-      "save": "Speichern",
       "saveAndClose": "Speichern und schließen",
       "saveFailed": "Der Anruf konnte nicht gespeichert werden.",
       "ticketExists": "Ticket {{number}} ist gespeichert – zum Abschließen erneut auf Speichern klicken.",

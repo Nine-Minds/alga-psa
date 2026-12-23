@@ -21,6 +21,20 @@ export { getConnection, withTransaction, createTenantKnex, runWithTenant, runWit
 export { isTenantScopedQuery } from './lib/tenantScopedQuery';
 export type { TenantScopedQuery } from './lib/tenantScopedQuery';
 export { tenantDb } from './lib/tenantDb';
+export { ALGAPAY_ADJUSTMENT_TABLES, algapayAdjustmentTables } from './lib/algapayAdjustmentLedger';
+export type {
+  AlgapayAdjustmentAttemptRow,
+  AlgapayAdjustmentComponentAllocationRow,
+  AlgapayAdjustmentComponentRow,
+  AlgapayAdjustmentEffectKind,
+  AlgapayAdjustmentEffectRow,
+  AlgapayAdjustmentLegRow,
+  AlgapayAdjustmentMode,
+  AlgapayAdjustmentRow,
+  AlgapayAdjustmentState,
+  AlgapayRefundCreditOriginRow,
+  AlgapayRefundCreditProvenance,
+} from './lib/algapayAdjustmentLedger';
 export { ALGAPAY_TABLES, algapayTables } from './lib/algapayPersistence';
 export type {
   AlgapayActiveDisputeJson,
@@ -141,6 +155,7 @@ export {
 export {
   LAST_MSP_ADMIN_MESSAGE,
   LAST_ROLE_MESSAGE,
+  MSP_ADMIN_SYSTEM_ROLE_KEY,
   USER_ROLE_FLOOR_LOCK_NAMESPACE,
   UserRoleFloorError,
   assertUserRoleFloor,

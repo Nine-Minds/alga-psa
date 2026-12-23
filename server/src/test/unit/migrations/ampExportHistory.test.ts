@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { tenantDb } from '@alga-psa/db';
-import { AmpExportService } from '@/lib/migrations/AmpExportService';
+import { AmpExportService } from '@alga-psa/jobs/lib/migrations/AmpExportService';
 import { compareHistoricalTimestamps } from '@alga-psa/shared/lib/tickets/historicalTimestamp';
 import { itilSqliteKnex } from '../../../../../shared/test-utils/itilSqliteKnex';
 

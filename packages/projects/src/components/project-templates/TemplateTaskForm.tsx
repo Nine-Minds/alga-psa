@@ -709,7 +709,7 @@ export function TemplateTaskForm({
         onClick={() => (document.getElementById('template-task-form') as HTMLFormElement | null)?.requestSubmit()}
       >
         {isSubmitting
-          ? t('templates.taskForm.saving', 'Saving...')
+          ? t('common:actions.saving')
           : task
             ? t('templates.taskForm.updateAction', 'Update Task')
             : t('templates.taskForm.addAction', 'Add Task')}

@@ -18,6 +18,7 @@ const getServicesMock = vi.hoisted(() => vi.fn());
 const updateServiceMock = vi.hoisted(() => vi.fn());
 const deleteServiceMock = vi.hoisted(() => vi.fn());
 const getServiceContractUsageMock = vi.hoisted(() => vi.fn());
+const getServiceContractUsageBatchMock = vi.hoisted(() => vi.fn());
 
 const toastMock = vi.hoisted(() => {
   const fn = vi.fn() as unknown as {
@@ -67,6 +68,7 @@ vi.mock('../../../actions/serviceActions', () => ({
 
 vi.mock('../../../actions/servicePriceRolloutActions', () => ({
   getServiceContractUsage: (...args: unknown[]) => getServiceContractUsageMock(...args),
+  getServiceContractUsageBatch: (...args: unknown[]) => getServiceContractUsageBatchMock(...args),
   applyServicePriceChange: vi.fn(async () => ({ success: true })),
   previewServicePriceChange: vi.fn(),
 }));
@@ -271,11 +273,15 @@ beforeEach(() => {
     page: 1,
     pageSize: 10,
   });
-  getServiceContractUsageMock.mockResolvedValue({
+  const emptyUsage = {
     contractCount: 0,
     lineCount: 0,
     byProvenance: { inherited: 0, custom: 0, unreviewed: 0 },
-  });
+  };
+  getServiceContractUsageMock.mockResolvedValue(emptyUsage);
+  getServiceContractUsageBatchMock.mockImplementation(async (ids: string[]) =>
+    Object.fromEntries((ids ?? []).map((id) => [id, emptyUsage])),
+  );
   updateServiceMock.mockResolvedValue({ service_id: 'svc-1' });
   deleteServiceMock.mockResolvedValue({ success: true, deleted: true, canDelete: true });
 });

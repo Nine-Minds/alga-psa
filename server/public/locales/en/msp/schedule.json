@@ -197,7 +197,6 @@
       }
     },
     "detail": {
-      "back": "← Back to List",
       "title": "Request Details",
       "section": {
         "requestInformation": "Request Information"
@@ -412,8 +411,7 @@
       },
       "actions": {
         "save": "Save User Hours",
-        "retry": "Retry",
-        "saving": "Saving..."
+        "retry": "Retry"
       },
       "feedback": {
         "selectUserError": "Please select a user",
@@ -573,8 +571,6 @@
         "placeholder": "00000000-0000-0000-0000-000000000000"
       },
       "actions": {
-        "save": "Save",
-        "saving": "Saving...",
         "verify": "Verify",
         "verifying": "Verifying...",
         "openRunbook": "Open setup runbook"
@@ -640,7 +636,6 @@
     "actions": {
       "cancel": "Cancel",
       "close": "Close",
-      "save": "Save",
       "delete": "Delete Entry"
     },
     "workItem": {
@@ -841,9 +836,7 @@
       "description": "Free/busy shows only when you are busy. View details shows your entries, except private ones. Edit also lets them add and change entries for you."
     },
     "actions": {
-      "cancel": "Cancel",
-      "saving": "Saving...",
-      "save": "Save"
+      "cancel": "Cancel"
     },
     "settings": {
       "title": "Calendar sharing",

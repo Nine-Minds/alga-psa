@@ -318,7 +318,7 @@ const HourlyContractLinePresetServicesList: React.FC<HourlyContractLinePresetSer
         <Alert variant="warning" className="mb-4">
           <AlertDescription>
             {t('services.hourlyPreset.unsavedChanges.banner', {
-              defaultValue: 'You have unsaved changes. Click "Save Changes" to apply them.',
+              defaultValue: 'You have unsaved changes. Click "Save changes" to apply them.',
             })}
           </AlertDescription>
         </Alert>
@@ -524,10 +524,10 @@ const HourlyContractLinePresetServicesList: React.FC<HourlyContractLinePresetSer
             >
               <span className={hasUnsavedChanges ? 'font-bold' : ''}>
                 {isSaving
-                  ? t('common.actions.saving', { defaultValue: 'Saving...' })
+                  ? t('common:actions.saving')
                   : hasUnsavedChanges
-                    ? t('common.actions.saveChangesDirty', { defaultValue: 'Save Changes *' })
-                    : t('common.actions.saveChanges', { defaultValue: 'Save Changes' })}
+                    ? `${t('common:actions.saveChanges')} *`
+                    : t('common:actions.saveChanges')}
               </span>
               {!isSaving && <Save className="ml-2 h-4 w-4" />}
             </Button>

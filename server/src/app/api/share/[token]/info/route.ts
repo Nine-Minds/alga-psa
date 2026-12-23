@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getConnection } from '@/lib/db/db';
 import { tenantDb } from '@alga-psa/db';
+import { isProductArtifact } from '@alga-psa/storage/productArtifacts';
 import {
   validateShareToken,
   logShareAccess,
@@ -65,7 +66,7 @@ export async function GET(
         .where({ file_id: share.file_id, is_deleted: false })
         .first();
 
-      if (!fileRecord) {
+      if (!fileRecord || isProductArtifact(fileRecord)) {
         return NextResponse.json({ error: 'File not found' }, { status: 404 });
       }
       mimeType = fileRecord.mime_type || mimeType;

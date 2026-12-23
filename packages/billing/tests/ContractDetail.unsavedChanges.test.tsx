@@ -224,7 +224,7 @@ if (!HTMLElement.prototype.hasPointerCapture) {
   HTMLElement.prototype.scrollIntoView = () => {};
 }
 
-const BANNER = /You have unsaved changes\. Click "Save Changes"/;
+const BANNER = /You have unsaved changes\. Click "Save changes"/;
 
 const baseContract = {
   contract_id: "contract-1",

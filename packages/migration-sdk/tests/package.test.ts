@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { createHash } from 'node:crypto';
 import { afterAll, describe, expect, it } from 'vitest';
 import AdmZip from 'adm-zip';
-import { AMP_ENTITY_TABLES, AMP_LIMITS } from '@alga-psa/migration-spec';
+import { AMP_BILLING_TABLES, AMP_ENTITY_TABLES, AMP_LIMITS } from '@alga-psa/migration-spec';
 import { canonicalAttachmentsSha256 } from '../src/builder';
 import {
   AmpPackageBuilder,
@@ -55,7 +55,7 @@ describe('AMP package round trip', () => {
     new AmpPackageBuilder(path).write(sampleManifest(), rows);
     const result = validateAmpPackage(path);
     expect(result.diagnostics).toEqual([]);
-    expect(result.manifest?.format_version).toBe('2.3.0');
+    expect(result.manifest?.format_version).toBe('2.7.0');
     const reader = new AmpSqliteReader(path);
     try {
       expect(reader.allRows('contracts')[0]).toMatchObject(rows.contracts[0]);
@@ -278,6 +278,11 @@ describe('AMP validator attacks', () => {
     };
   }
 
+  // A package from before 2.7 has none of the billing tables.
+  function dropBilling(db: { exec(sql: string): void }) {
+    for (const table of AMP_BILLING_TABLES) db.exec(`DROP TABLE ${table}`);
+  }
+
   it('rejects a file that is not SQLite', () => {
     const path = nextPath();
     writeFileSync(path, 'name,external_id\nrouter,1\n');
@@ -295,6 +300,7 @@ describe('AMP validator attacks', () => {
     const result = buildWith(path => {
       const db = rawDb(path);
       db.exec("UPDATE amp_manifest SET format_version = '2.2.0'; DROP TABLE contracts; DROP TABLE time_entries");
+      dropBilling(db);
       db.close();
     });
     expect(result.diagnostics).toEqual([]);
@@ -310,6 +316,7 @@ describe('AMP validator attacks', () => {
       const db = rawDb(path);
       db.prepare('UPDATE amp_manifest SET format_version = ?').run(version);
       db.exec(`DROP TABLE ${other}`);
+      dropBilling(db);
       db.close();
     });
     expect(result.valid).toBe(false);
@@ -328,7 +335,7 @@ describe('AMP validator attacks', () => {
   it('reports a newer version before the unfamiliar tables it introduces', () => {
     const result = buildWith(path => {
       const db = rawDb(path);
-      db.exec("UPDATE amp_manifest SET format_version = '2.4.0'; CREATE TABLE future_entity (name TEXT)");
+      db.exec("UPDATE amp_manifest SET format_version = '2.8.0'; CREATE TABLE future_entity (name TEXT)");
       db.close();
     });
     expect(result.valid).toBe(false);
@@ -474,6 +481,71 @@ describe('AMP validator attacks', () => {
     }
   });
 
+  // The shape ConnectWise and MSP Manager imports wrote under 2.3.
+  it('accepts a 2.3 package with contracts and time entries', () => {
+    const path = nextPath();
+    const rows = sampleEntityRows();
+    const identity = { source_record_id: '12', external_identifier_namespace: 'connectwise:acme' };
+    rows.contracts = [{ ...identity, package_record_id: 'agreement', organization_package_record_id: 'org-acme',
+      name: 'Support', status: 'Active', starts_on: '2026-01-01', ends_on: '2026-12-31', billing_frequency: 'monthly', currency: 'USD' }];
+    rows.time_entries = [{ ...identity, package_record_id: 'work', ticket_package_record_id: 'ticket-1001',
+      technician_email: 'staff@example.org', starts_at: '2026-01-01T10:00:00Z', duration_minutes: 15, billable: 1 }];
+    new AmpPackageBuilder(path).write(sampleManifest({ format_version: '2.3.0', source_system: 'connectwise-psa' }), rows);
+    const db = rawDb(path);
+    const added = {
+      people: ['principal_type', 'contact_package_record_id', 'inactive'],
+      services: ['billing_method', 'default_rate', 'tax_rate_package_record_id', 'category_package_record_id',
+        'available_from_package_record_id', 'available_from', 'available_requested_active'],
+      time_records: ['billing_mode', 'invoiced', 'contract_line_source', 'billable_minutes', 'service_package_record_id',
+        'contract_line_package_record_id', 'tax_region', 'tax_rate_package_record_id', 'work_item_kind',
+        'calendar_entry_package_record_id', 'interaction_package_record_id'],
+    };
+    for (const [table, columns] of Object.entries(added)) {
+      for (const column of columns) db.exec(`ALTER TABLE ${table} DROP COLUMN ${column}`);
+    }
+    db.close();
+    const result = validateAmpPackage(path);
+    expect(result).toMatchObject({ valid: true, diagnostics: [], rowCounts: { contracts: 1, time_entries: 1 } });
+    const reader = new AmpSqliteReader(path);
+    try {
+      expect(reader.tableNames()).not.toEqual(expect.arrayContaining(['billing_contracts']));
+      expect([...reader.columnNames('contracts')].sort()).toEqual([
+        'billing_frequency', 'created_at', 'currency', 'description', 'ends_on', 'extension_json', 'external_identifier_namespace',
+        'name', 'organization_package_record_id', 'package_record_id', 'source_record_id', 'starts_on', 'status', 'updated_at',
+      ]);
+      expect(reader.allRows('contracts')[0]).toMatchObject(rows.contracts[0]);
+    } finally { reader.close(); }
+  });
+
+  it.each(['2.2.0', '2.3.0', '2.6.0'])('rejects an empty billing table in a %s package', version => {
+    const result = buildWith(path => {
+      const db = rawDb(path);
+      db.prepare('UPDATE amp_manifest SET format_version = ?').run(version);
+      for (const table of AMP_BILLING_TABLES) if (table !== 'billing_contracts') db.exec(`DROP TABLE ${table}`);
+      if (version === '2.2.0') db.exec('DROP TABLE contracts; DROP TABLE time_entries');
+      db.close();
+    });
+    expect(result.valid).toBe(false);
+    expect(result.diagnostics).toEqual([expect.objectContaining({
+      code: 'AMP_INVALID_MANIFEST', messageCode: 'AMP_27_REQUIRED', table: 'billing_contracts', field: 'format_version',
+    })]);
+  });
+
+  it('refuses to discard billing rows when building a 2.3 package', () => {
+    expect(() => new AmpPackageBuilder(nextPath()).write(sampleManifest({ format_version: '2.3.0' }), {
+      billing_contracts: [{ package_record_id: 'c', source_record_id: 'c', external_identifier_namespace: 'alga:source', name: 'Support' }],
+    })).toThrow(/billing_contracts.*2.7.0/);
+  });
+
+  it('reads one billing schema: a 2.7 table missing a column is refused', () => {
+    const result = buildWith(path => {
+      const db = rawDb(path);
+      db.exec('ALTER TABLE service_prices DROP COLUMN price_book_package_record_id');
+      db.close();
+    });
+    expect(result.diagnostics).toContainEqual(expect.objectContaining({ code: 'AMP_SCHEMA_MISMATCH', table: 'service_prices' }));
+  });
+
   it('round-trips assets carrying asset_tag through builder, validator, and reader', () => {
     const path = nextPath();
     const rows = sampleEntityRows();
@@ -507,16 +579,37 @@ describe('AMP validator attacks', () => {
       tickets: [
         {
           ...(rows.tickets![0] as object),
-          description: 'x'.repeat(AMP_LIMITS.textBytes + 1),
+          status_name: 'x'.repeat(AMP_LIMITS.textBytes + 1),
         } as never,
       ],
     });
     const result = validateAmpPackage(path);
     expect(result.valid).toBe(false);
     expect(
-      result.diagnostics.some((d) => d.code === 'AMP_LIMIT_EXCEEDED' && d.field === 'description')
+      result.diagnostics.some((d) => d.code === 'AMP_LIMIT_EXCEEDED' && d.field === 'status_name')
     ).toBe(true);
   });
+
+  it('carries authored content well past the plain-text limit, and refuses it past the content limit', () => {
+    const rows = sampleEntityRows();
+    const within = nextPath();
+    new AmpPackageBuilder(within).write(sampleManifest(), {
+      ...rows,
+      tickets: [{ ...(rows.tickets![0] as object), description: 'x'.repeat(AMP_LIMITS.textBytes + 1) } as never],
+    });
+    expect(validateAmpPackage(within)).toMatchObject({ valid: true });
+
+    const over = nextPath();
+    new AmpPackageBuilder(over).write(sampleManifest(), {
+      ...rows,
+      tickets: [{ ...(rows.tickets![0] as object), description: 'x'.repeat(AMP_LIMITS.contentBytes + 1) } as never],
+    });
+    const result = validateAmpPackage(over);
+    expect(result.valid).toBe(false);
+    expect(
+      result.diagnostics.some((d) => d.code === 'AMP_LIMIT_EXCEEDED' && d.field === 'description')
+    ).toBe(true);
+  }, 60_000);
 
   it('rejects invalid and duplicate custom field values', () => {
     const path = nextPath();

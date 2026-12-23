@@ -175,7 +175,6 @@
     "searchPlaceholder": "Documenten zoeken...",
     "foldersLabel": "Mappen",
     "folderHint": "in map \"{{folder}}\"",
-    "saving": "Bezig met opslaan...",
     "selectDocument": "Document selecteren",
     "associateSelected": "Selectie koppelen",
     "errors": {
@@ -243,7 +242,6 @@
     "loadError": "Laden van artikelen mislukt. Probeer het opnieuw.",
     "noContent": "Geen inhoud beschikbaar",
     "articleNotFound": "Artikel niet gevonden",
-    "backToArticles": "Terug naar artikelen",
     "views": "weergaven",
     "wasHelpful": "Was dit artikel nuttig?",
     "yes": "Ja",
@@ -310,8 +308,6 @@
     "edit": "Bewerken",
     "upload": "Uploaden",
     "closePreview": "Voorbeeld sluiten",
-    "save": "Opslaan",
-    "saving": "Opslaan...",
     "cancel": "Annuleren"
   },
   "card": {

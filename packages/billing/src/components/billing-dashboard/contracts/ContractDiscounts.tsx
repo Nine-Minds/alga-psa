@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Card } from '@alga-psa/ui/components/Card';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
@@ -378,21 +379,15 @@ function ContractDiscountDialog({
         : t('contractDiscounts.dialog.createTitle', { defaultValue: 'Add discount' })}
       className="max-w-lg"
       footer={(
-        <div className="flex justify-end space-x-2">
-          <Button id="cancel-contract-discount-button" type="button" variant="secondary" onClick={onClose} disabled={isSaving}>
-            {t('contractDiscounts.actions.cancel', { defaultValue: 'Cancel' })}
-          </Button>
-          <Button
-            id="save-contract-discount-button"
-            type="button"
-            disabled={isSaving}
-            onClick={() => (document.getElementById('contract-discount-form') as HTMLFormElement | null)?.requestSubmit()}
-          >
-            {isSaving
-              ? t('contractDiscounts.actions.saving', { defaultValue: 'Saving…' })
-              : t('contractDiscounts.actions.save', { defaultValue: 'Save' })}
-          </Button>
-        </div>
+        <FormActions
+          id="contract-discount"
+          cancelId="cancel-contract-discount-button"
+          saveId="save-contract-discount-button"
+          mode={editing ? 'edit' : 'create'}
+          isSaving={isSaving}
+          onCancel={onClose}
+          onSave={() => (document.getElementById('contract-discount-form') as HTMLFormElement | null)?.requestSubmit()}
+        />
       )}
     >
       <DialogContent>

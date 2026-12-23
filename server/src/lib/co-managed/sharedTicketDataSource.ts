@@ -192,7 +192,7 @@ export function createCoManagedSharedTicketDataSource(summary: CoManagedSharedWo
   // LEVERAGE: friction shared-ticket-readonly — `readOnly` conflates "no field edits" with "no composer/reply"; an editable shared screen has to unfreeze fields one by one.
   const editable = (edit?.editableFields ?? []) as readonly string[];
   const screen = {
-    readOnly: !edit && !writable, backHref,
+    readOnly: !edit && !writable, backHref, backTo: 'customerTickets' as const,
     liveConversationAuthors: Boolean(conversation),
     ...(edit || writable ? { frozenFields: TICKET_SCREEN_FIELDS.filter(field => !editable.includes(field)) } : {}),
     refresh: () => { if (typeof window !== 'undefined') window.location.reload(); },

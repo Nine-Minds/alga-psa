@@ -604,9 +604,7 @@ export function OnboardingWizard({
       finishLabel={t('onboardingWizard.actions.finish', {
         defaultValue: 'Finish Setup'
       })}
-      savingLabel={t('onboardingWizard.actions.saving', {
-        defaultValue: 'Saving...'
-      })}
+      savingLabel={t('common:actions.saving')}
       completingLabel={t('onboardingWizard.actions.completing', {
         defaultValue: 'Completing...'
       })}

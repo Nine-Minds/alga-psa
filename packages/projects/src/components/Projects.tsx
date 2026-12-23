@@ -38,6 +38,7 @@ import { IContact } from '@alga-psa/types';
 import { IUser } from '@shared/interfaces/user.interfaces';
 import { getAllUsersBasic, getUserAvatarUrlsBatchAction } from '@alga-psa/user-composition/actions';
 import Drawer from '@alga-psa/ui/components/Drawer';
+import { PageHeader } from '@alga-psa/ui/components/PageHeader';
 import { ApplyTemplateDialog } from './project-templates/ApplyTemplateDialog';
 import { useClientIntegration } from '../context/ClientIntegrationContext';
 import { useTranslation } from 'react-i18next';
@@ -1093,22 +1094,25 @@ export default function Projects({ initialProjects, initialFilters, initialProje
 
   return (
     <div>
-      <div className="flex justify-between items-center mb-6">
-        <h1 className="text-2xl font-bold">{t('title', 'Projects')}</h1>
-        {canCreateProjects && <div className="flex items-center gap-3">
-          <Button
-            id='create-from-template-button'
-            onClick={() => setShowApplyTemplate(true)}
-            variant="outline"
-          >
-            <FileText className="h-4 w-4 mr-2" />
-            {projectListT('createFromTemplate', 'Create from Template')}
-          </Button>
-          <Button id='add-project-button' onClick={openProjectQuickAdd}>
-            {projectListT('addProject', 'Add Project')}
-          </Button>
-        </div>}
-      </div>
+      <PageHeader
+        className="mb-6"
+        title={t('title', 'Projects')}
+        actions={canCreateProjects && (
+          <>
+            <Button
+              id='create-from-template-button'
+              onClick={() => setShowApplyTemplate(true)}
+              variant="outline"
+            >
+              <FileText className="h-4 w-4 mr-2" />
+              {projectListT('createFromTemplate', 'Create from Template')}
+            </Button>
+            <Button id='add-project-button' onClick={openProjectQuickAdd}>
+              {projectListT('addProject', 'Add Project')}
+            </Button>
+          </>
+        )}
+      />
 
       {/* Filter section */}
       <div className="mb-6 flex flex-wrap items-center gap-2">

@@ -107,7 +107,7 @@ describe('manual invoice editor taxability label', () => {
       expect(serviceSelect).toBeTruthy();
     });
     fireEvent.change(serviceSelect!, { target: { value: 'svc-1' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
+    fireEvent.click(screen.getByRole('button', { name: 'common:actions.saveChanges' }));
     await waitFor(() => expect(mocks.update).toHaveBeenCalledTimes(1));
     const [added] = mocks.update.mock.calls[0][1].newItems;
     expect(added).toMatchObject({ service_id: 'svc-1' });
