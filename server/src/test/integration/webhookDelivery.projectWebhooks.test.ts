@@ -53,7 +53,6 @@ vi.mock('@/lib/db/db', () => ({
 vi.mock('@/lib/eventBus/subscribers/webhook/webhookTicketPayload', () => ({
   buildTicketWebhookPayload: (...args: unknown[]) =>
     ticketPayloadState.buildTicketWebhookPayloadMock(...args),
-  clearTicketWebhookPayloadCache: vi.fn(),
   fetchTicketCommentsForWebhook: (...args: unknown[]) =>
     ticketPayloadState.fetchTicketCommentsForWebhookMock(...args),
 }));

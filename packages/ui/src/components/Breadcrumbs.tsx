@@ -23,13 +23,13 @@ export interface BreadcrumbsProps {
   maxItems?: number;
 }
 
-const CRUMB_CLASS = 'inline-flex shrink-0 items-center text-base text-muted-foreground';
+const CRUMB_CLASS = 'truncate text-base text-muted-foreground';
 const CRUMB_HOVER_CLASS = 'transition-colors hover:text-[rgb(var(--color-text-800))]';
-const LAST_CRUMB_CLASS = 'truncate text-xl font-semibold text-[rgb(var(--color-text-800))]';
+const LAST_CRUMB_CLASS = 'truncate text-base @[14rem]:text-xl font-semibold text-[rgb(var(--color-text-800))]';
 const LAST_CRUMB_HOVER_CLASS = 'underline-offset-4 hover:underline';
 
 function DefaultSeparator() {
-  return <ChevronRight aria-hidden="true" className="mx-2 h-4 w-4 shrink-0 text-[rgb(var(--color-text-400))]" />;
+  return <ChevronRight className="mx-1 h-4 w-4 shrink-0 @sm:mx-2 text-[rgb(var(--color-text-400))]" />;
 }
 
 function Crumb({ item, isLast }: { item: BreadcrumbItem; isLast: boolean }) {
@@ -47,8 +47,8 @@ function Crumb({ item, isLast }: { item: BreadcrumbItem; isLast: boolean }) {
       isLast ? LAST_CRUMB_CLASS : CRUMB_CLASS,
       interactive && (isLast ? LAST_CRUMB_HOVER_CLASS : CRUMB_HOVER_CLASS),
     ),
-    // The last crumb is the one that truncates, so its full text stays available on hover.
-    title: isLast && typeof item.label === 'string' ? item.label : undefined,
+    // Any crumb may be cut off, so its full text stays available on hover.
+    title: !item.iconOnly && typeof item.label === 'string' ? item.label : undefined,
   };
 
   if (item.onClick) {
@@ -61,8 +61,11 @@ function Crumb({ item, isLast }: { item: BreadcrumbItem; isLast: boolean }) {
 }
 
 /**
- * The one breadcrumb trail. It stays on one line and truncates the last crumb, which is the current
- * page unless it has an `href` or `onClick` (a record page whose trail ends at its list).
+ * The one breadcrumb trail. The last crumb is the current page unless it has an `href` or `onClick`
+ * (a record page that does not name its record). The trail stays on one line and fits the width its
+ * parent gives it, not the screen, because an open sidebar can take most of a phone. The crumbs before
+ * the last give way first: a narrow trail keeps only the first, the last and the one before it, and a
+ * very narrow one only the last.
  */
 function Breadcrumbs({ items, separator, className, maxItems }: BreadcrumbsProps) {
   const { t } = useTranslation('common');
@@ -78,16 +81,24 @@ function Breadcrumbs({ items, separator, className, maxItems }: BreadcrumbsProps
   }
 
   return (
-    <nav aria-label={t('breadcrumbs.ariaLabel')} className={cn('flex min-w-0 items-center', className)}>
-      <ol className="flex min-w-0 items-center space-x-2">
+    <nav aria-label={t('breadcrumbs.ariaLabel')} className={cn('@container w-full min-w-0', className)}>
+      <ol className="flex min-w-0 items-center @sm:space-x-2">
         {displayItems.map((item, index) => {
           const isLast = index === displayItems.length - 1;
+          const isEarlyMiddle = index > 0 && index < displayItems.length - 2;
           return (
             <li
               key={`${item.href ?? ''}-${index}`}
-              className={cn('flex items-center whitespace-nowrap', isLast ? 'min-w-0' : 'shrink-0')}
+              className={cn(
+                'flex items-center whitespace-nowrap',
+                isLast && 'min-w-0',
+                !isLast && (isEarlyMiddle ? 'hidden @sm:flex' : 'hidden @[14rem]:flex'),
+                !isLast && (index === 0 ? 'shrink-0' : 'min-w-16 shrink-[50]'),
+              )}
             >
-              {index > 0 && resolvedSeparator}
+              {index > 0 && (
+                <span aria-hidden="true" className="hidden shrink-0 items-center @[14rem]:flex">{resolvedSeparator}</span>
+              )}
               <Crumb item={item} isLast={isLast} />
             </li>
           );

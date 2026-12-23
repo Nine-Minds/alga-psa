@@ -45,6 +45,7 @@ import { PrintButton } from '@alga-psa/ui/components/PrintButton';
 import { PrintableDetailHeader, type PrintableDetailField } from '@alga-psa/ui/components/PrintableDetailHeader';
 import { ClipboardPlus, ExternalLink, Merge, Pencil, RefreshCw, Trash2 } from 'lucide-react';
 import BackNav from '@alga-psa/ui/components/BackNav';
+import { useRecordCrumb } from '@alga-psa/ui/components/RecordCrumb';
 import { IInteraction } from '@alga-psa/types';
 import { useDrawer } from "@alga-psa/ui";
 import TimezonePicker from '@alga-psa/ui/components/TimezonePicker';
@@ -320,6 +321,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
     ...client,
     client_type: client.client_type || 'company',
   }));
+  useRecordCrumb(editedClient.client_name);
   // `client` is a prop and does not advance after this component saves. Keep
   // the comparison baseline current so a later save is compared to last save.
   const savedClientRef = useRef(client);
@@ -2145,37 +2147,29 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
     return (
     <ReflectionContainer id={id} label={t('clientDetails.title', { defaultValue: 'Client details' })}>
       <div className="mb-4 pt-1 flex flex-col gap-2.5">
-        {(!quickView || isInDrawer) && (
-          <div
-            className={`flex items-center justify-between gap-2 ${isInDrawer ? 'mr-8' : ''}`}
-            data-print-hide
-          >
-            {!quickView ? (
-              <div className="-ml-2 shrink-0">
-                <BackNav href="/msp/clients" backTo={isInDrawer ? 'previous' : 'clients'} />
-              </div>
-            ) : (
-              <div />
-            )}
-
-            {isInDrawer && (
-              <Button
-                id={`${id}-open-in-new-tab-button`}
-                onClick={() => window.open(`/msp/clients/${editedClient.client_id}`, '_blank')}
-                variant="soft"
-                size="sm"
-                className="gap-1.5 whitespace-nowrap shrink-0"
-              >
-                <ExternalLink className="h-4 w-4 shrink-0" aria-hidden="true" />
-                {t('clientDetails.openInNewTab', { defaultValue: 'Open in new tab' })}
-              </Button>
-            )}
+        {isInDrawer && (
+          <div className="mr-8 flex justify-end" data-print-hide>
+            <Button
+              id={`${id}-open-in-new-tab-button`}
+              onClick={() => window.open(`/msp/clients/${editedClient.client_id}`, '_blank')}
+              variant="soft"
+              size="sm"
+              className="gap-1.5 whitespace-nowrap shrink-0"
+            >
+              <ExternalLink className="h-4 w-4 shrink-0" aria-hidden="true" />
+              {t('clientDetails.openInNewTab', { defaultValue: 'Open in new tab' })}
+            </Button>
           </div>
         )}
 
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
           {/* Logo Display and Edit Container */}
           <div className="flex items-center gap-3 min-w-[min(100%,18rem)] flex-1">
+            {!quickView && (
+              <div className="shrink-0" data-print-hide>
+                <BackNav href="/msp/clients" backTo={isInDrawer ? 'previous' : 'clients'} />
+              </div>
+            )}
             <div className="flex items-center shrink-0">
               <EntityImageUpload
                 entityType="client"

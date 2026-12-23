@@ -163,7 +163,8 @@ describe('LicenseDetail', () => {
     renderDetail();
     await waitFor(() => expect(document.getElementById('license-checkout-seat-button')).not.toBeNull());
     expect(document.getElementById('license-checkout-seat-button')).toBeDisabled();
-    expect(screen.getByTestId('tooltip').getAttribute('data-content')).toMatch(/All seats are checked out/);
+    const checkoutTooltip = document.getElementById('license-checkout-seat-button')!.closest('[data-testid="tooltip"]');
+    expect(checkoutTooltip?.getAttribute('data-content')).toMatch(/All seats are checked out/);
   });
 
   it('calls checkOutLicenseSeat with the chosen holder and surfaces engine errors to the dialog', async () => {

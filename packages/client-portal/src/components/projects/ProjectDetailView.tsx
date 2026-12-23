@@ -20,6 +20,8 @@ import { LayoutGrid, List } from 'lucide-react';
 
 interface ProjectDetailViewProps {
   project: IProject;
+  /** The back control of the page, first in the title row. */
+  back?: React.ReactNode;
 }
 
 type ViewMode = 'kanban' | 'list';
@@ -70,7 +72,7 @@ interface TaskDependency {
 
 const VIEW_MODE_STORAGE_KEY = 'client-portal-project-view-mode';
 
-export default function ProjectDetailView({ project }: ProjectDetailViewProps) {
+export default function ProjectDetailView({ project, back }: ProjectDetailViewProps) {
   const { t, i18n } = useTranslation('features/projects');
   const { t: tCommon } = useTranslation('common');
   const dateLocale = getDateFnsLocale(i18n.language);
@@ -234,7 +236,10 @@ export default function ProjectDetailView({ project }: ProjectDetailViewProps) {
     <div className="space-y-6">
       {/* Project Header Card */}
       <div className="p-6 bg-white rounded-lg shadow">
-        <h2 className="text-2xl font-bold mb-2">{project.project_name}</h2>
+        <div className="mb-2 flex items-start gap-3">
+          {back}
+          <h2 className="min-w-0 text-2xl font-bold">{project.project_name}</h2>
+        </div>
         <p className="text-gray-600 mb-6">
           {project.description || t('messages.noDescription', 'No description provided')}
         </p>

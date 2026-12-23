@@ -46,9 +46,14 @@ export function PlatformUpdateDetail({
 
   return (
     <div className="max-w-3xl mx-auto py-6 px-4">
-      <BackNav id="platform-update-back" backTo="previous" className="mb-4" />
-
       <div className="bg-[rgb(var(--color-card))] rounded-lg border border-[rgb(var(--color-border-200))] p-6">
+        <div className="mb-4 flex items-start gap-3">
+          <BackNav id="platform-update-back" backTo="previous" />
+          <h1 className="min-w-0 text-2xl font-semibold text-[rgb(var(--color-text-900))]">
+            {title}
+          </h1>
+        </div>
+
         <Alert variant={variant} className="mb-4">
           <AlertDescription>
             <div className="flex items-center gap-2">
@@ -59,10 +64,6 @@ export function PlatformUpdateDetail({
             </div>
           </AlertDescription>
         </Alert>
-
-        <h1 className="text-2xl font-semibold text-[rgb(var(--color-text-900))] mb-4">
-          {title}
-        </h1>
 
         <div
           className="prose prose-sm dark:prose-invert max-w-none text-[rgb(var(--color-text-700))]"

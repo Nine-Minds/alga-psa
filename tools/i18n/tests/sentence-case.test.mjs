@@ -262,6 +262,8 @@ test('preserves Dutch language names and Polish references to named options', ()
     ['clientTaxRates.selectChange', 'Wybierz opcję Nowa stawka domyślna'],
     ['clientTaxRates.selectNewDefaultRate', 'Wybierz opcję Nowa stawka domyślna'],
     ['clientsList.selectClient', 'Wybierz opcję Klient'],
+    ['description', 'Poza Twoim obszarem roboczym'],
+    ['error', 'Nie udało się załadować Twoich subskrypcji zdarzeń.'],
     ['other', 'Wybierz Klient'],
   ]) };
   assert.deepEqual(findTitleCaseValues(pl, compileNames(names, 'pl')).map(({ rewrite }) => rewrite), ['Wybierz klient']);

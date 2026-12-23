@@ -17,15 +17,15 @@ const linkTargets = () => screen.getAllByRole('link').map((link) => link.getAttr
 
 describe('Breadcrumbs', () => {
   it('links every crumb except the current page', () => {
-    render(<Breadcrumbs items={[home, group, { label: 'All Tickets' }]} />);
+    render(<Breadcrumbs items={[home, group, { label: 'All tickets' }]} />);
     expect(linkTargets()).toEqual(['/', '/msp/tickets']);
-    expect(screen.getByText('All Tickets')).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByText('All tickets')).toHaveAttribute('aria-current', 'page');
     expect(within(screen.getByRole('navigation')).getAllByRole('listitem')).toHaveLength(3);
   });
 
   it('links the last crumb when it leads somewhere else', () => {
-    const { container } = render(<Breadcrumbs items={[home, group, { label: 'All Tickets', href: '/msp/tickets' }]} />);
-    expect(screen.getByRole('link', { name: 'All Tickets' })).toHaveAttribute('href', '/msp/tickets');
+    const { container } = render(<Breadcrumbs items={[home, group, { label: 'All tickets', href: '/msp/tickets' }]} />);
+    expect(screen.getByRole('link', { name: 'All tickets' })).toHaveAttribute('href', '/msp/tickets');
     expect(container.querySelector('[aria-current]')).toBeNull();
   });
 
@@ -37,6 +37,17 @@ describe('Breadcrumbs', () => {
   it('keeps the full text of the last crumb, which may be cut off', () => {
     render(<Breadcrumbs items={[home, { label: 'A very long record name' }]} />);
     expect(screen.getByTitle('A very long record name')).toHaveClass('truncate');
+  });
+
+  it('gives the last crumb the room when the trail is narrow', () => {
+    render(<Breadcrumbs items={[home, { label: 'Tickets' }, { label: 'All tickets', href: '/msp/tickets' }, { label: '#TIC001047' }]} />);
+    const [homeCrumb, tickets, allTickets, record] = screen.getAllByRole('listitem');
+    // Container widths, not screen widths: the group goes first, then home and the list, never the record.
+    expect(tickets).toHaveClass('hidden', '@sm:flex');
+    [homeCrumb, allTickets].forEach((crumb) => expect(crumb).toHaveClass('hidden', '@[14rem]:flex'));
+    expect(record).not.toHaveClass('hidden');
+    expect(allTickets).toHaveClass('shrink-[50]');
+    expect(screen.getByRole('link', { name: 'All tickets' })).toHaveAttribute('title', 'All tickets');
   });
 
   it('runs onClick crumbs as buttons', () => {

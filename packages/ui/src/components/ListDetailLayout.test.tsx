@@ -32,7 +32,7 @@ describe('ListDetailLayout', () => {
     const { container } = renderLayout(null);
     expect(screen.getByText('the list')).toBeTruthy();
     expect(container.querySelector('#demo-detail')).toBeNull();
-    expect(screen.queryByText('Back to tasks')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Back to tasks' })).toBeNull();
     expect(container.querySelector('#demo-list')!.className).not.toContain('hidden');
   });
 
@@ -49,7 +49,7 @@ describe('ListDetailLayout', () => {
   it('calls onBack when Back is clicked', () => {
     const onBack = vi.fn();
     renderLayout(<div>the detail</div>, onBack);
-    fireEvent.click(screen.getByText('Back to tasks'));
+    fireEvent.click(screen.getByRole('button', { name: 'Back to tasks' }));
     expect(onBack).toHaveBeenCalledTimes(1);
   });
 

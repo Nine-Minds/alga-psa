@@ -95,20 +95,40 @@ Page chrome is the frame around a screen's content: the back control, the page
 header, the save actions and the breadcrumbs. It looks and reads the same on
 every screen.
 
-**Back control.** Top-left, above the page title, with one look. The arrow icon
-belongs to the control; callers never add one or type "←". The label is "Back to
-\<destination\>": "Back to tickets", "Back to contracts". Each destination is one
-full string under `common:backTo.*`. Never interpolate "Back to {{name}}":
-Polish and German decline the noun.
+**Back control.** An arrow-only button, the first item of the title row: before
+the title, and before the avatar or icon when there is one. It never has a row of
+its own. The arrow icon belongs to the control; callers never add one or type "←".
 
-Use `BackNav` from `@alga-psa/ui/components/BackNav`. It is a small
-button in the `soft` variant (tinted fill, neutral text) on every screen.
+The full label, "Back to \<destination\>", is the button's accessible name and its
+tooltip, on hover and on keyboard focus. It is never visible text on the page. Each
+destination is one full string under `common:backTo.*`: "Back to tickets", "Back to
+contracts". Never interpolate "Back to {{name}}": Polish and German decline the noun.
+
+Use `BackNav` from `@alga-psa/ui/components/BackNav`. It is a 32 px square button in
+the `soft` variant (tinted fill, neutral arrow) on every screen.
 
 ```tsx
 <BackNav href="/msp/billing?tab=quotes" backTo="quotes" />
 <BackNav id="board-editor-back" onBack={closeEditor} backTo="boards" />
 <BackNav backTo="previous" />
 ```
+
+Pass it to the `back` slot of `PageHeader`. A record page with its own header puts it
+first in its title row, outside the part that wraps, so a long title wraps beside the
+arrow and not under it:
+
+```tsx
+<div className="flex items-start gap-3">
+  <BackNav href="/msp/billing?tab=client-contracts" backTo="contracts" />
+  <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+    <h1>{contract.contract_name}</h1>
+    <Badge>{status}</Badge>
+  </div>
+</div>
+```
+
+A screen without a title, such as "not found", puts the arrow first in the row of its
+message.
 
 | Prop | Meaning |
 |---|---|
@@ -125,8 +145,8 @@ and a string in `common.json` of every locale.
 purchase, platform notices, the equipment sheet. Without `href` or `onBack` it
 goes one step back in the browser history.
 
-**Page header.** Title on the left, optional subtitle under it, actions
-right-aligned in the same row with the primary action last. On a narrow screen the
+**Page header.** Back control, then the title with an optional subtitle under it,
+and the actions right-aligned in the same row with the primary action last. On a narrow screen the
 actions drop under the title.
 
 Use `PageHeader` from `@alga-psa/ui/components/PageHeader`. It renders the page's
@@ -145,7 +165,7 @@ only `<h1>`, in one size on every screen.
 
 | Prop | Meaning |
 |---|---|
-| `back` | The `BackNav` of the page, shown above the title. |
+| `back` | The `BackNav` of the page, first in the title row. It stays beside the title when the actions wrap. |
 | `title` | The text of the `<h1>`. No icon beside it. |
 | `badges` | Status badges beside the title. They stay outside the `<h1>`, so they are not part of the page's name. |
 | `subtitle` | One grey line under the title. Rendered inside a `<p>`, so pass text and inline elements only. |
@@ -194,17 +214,37 @@ takes the labels from `common:actions.*`.
 - **A row `FormActions` cannot hold** (icons, a "\*" for unsaved changes, more than one
   primary action) keeps its own buttons and uses `common:actions.*` for the labels.
 
-**Breadcrumbs.** Every crumb except the current page is a link. A nav group with
-no page of its own links to the group's first page that the user's product and
-edition include. A crumb whose page the install does not have (License on hosted
-AlgaPSA) stays plain text. Render the trail with `Breadcrumbs`
-(`@alga-psa/ui/components/Breadcrumbs`).
+**Breadcrumbs.** The last crumb is the page you are on, as bold text. On a record
+page it is the record: Home > Tickets > All tickets > **#TIC001047**. Every crumb
+before it is a link, with two exceptions that stay plain text:
 
-- `items` lists the crumbs in order. Give each one an `href`, and leave it out on the
-  current page. On a record page the trail ends at the record's list, so that last crumb
-  keeps its `href`.
-- `iconOnly` shows a crumb's `icon` alone and keeps its label for screen readers.
-- The trail stays on one line, and the last crumb is cut off when space runs out.
+- A crumb never links to the page a later crumb names, or to the open page. "Tickets"
+  and "All tickets" open the same list, so only "All tickets" is a link (changed on
+  2026-12-22, after the operator's review).
+- A crumb never links to a page the install does not have (License on hosted AlgaPSA).
+
+A nav group with no page of its own links to its first page that the user's product
+and edition include.
+
+The top bar builds the trail from the menu. A page adds only its own name:
+
+- **A page with `PageHeader` needs no change.** A text title is handed to the top bar.
+  It is used only below the pages the menu names, so a list page does not repeat itself.
+- **Pass `crumb` to `PageHeader`** when the title is not plain text, when it is a
+  sentence ("Activity Feed for …"), or when the record opens on its list's URL
+  (`?article=…`).
+- **A record page with its own header** calls `useRecordCrumb(label)`
+  (`@alga-psa/ui/components/RecordCrumb`).
+
+Use the record's number or short name, and pass nothing while it loads. The name
+follows the record and clears when the page is left. Inside a `Drawer` or `Dialog`
+both do nothing, so a quick view never changes the trail of the page under it.
+
+Render a trail with `Breadcrumbs` (`@alga-psa/ui/components/Breadcrumbs`). Its `items`
+list the crumbs in order, and `iconOnly` shows a crumb's `icon` alone with its label
+kept for screen readers. The trail fits the width of its parent and stays on one line.
+As it narrows, the group goes first, then the list name is cut, and at the narrowest
+only the last crumb is left. The full text of a cut crumb shows on hover.
 
 ### How the rules are enforced
 

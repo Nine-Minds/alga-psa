@@ -7,7 +7,7 @@ import '@testing-library/jest-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import Header from '../../../components/layout/Header';
-import { useSetPageBreadcrumbLeaf } from '../../../components/layout/pageBreadcrumbLeaf';
+import { useRecordCrumb } from '@alga-psa/ui/components/RecordCrumb';
 import { QuickAskProvider } from '../../../components/layout/QuickAskContext';
 
 const routerPush = vi.fn();
@@ -415,16 +415,18 @@ describe('Header i18n wiring', () => {
     };
 
     expect(renderTrail('/msp/tickets')).toEqual({
-      links: [['Accueil fil', '/'], ['Tickets traduits', '/msp/tickets']],
+      links: [['Accueil fil', '/']],
       current: 'Tous les tickets traduits',
     });
     expect(renderTrail('/msp/tickets/ticket-1')).toEqual({
-      links: [['Accueil fil', '/'], ['Tickets traduits', '/msp/tickets'], ['Tous les tickets traduits', '/msp/tickets']],
+      links: [['Accueil fil', '/'], ['Tous les tickets traduits', '/msp/tickets']],
       current: null,
     });
 
+    expect(renderTrail('/msp/knowledge-base').links).toEqual([['Accueil fil', '/'], ['Documents', '/msp/documents']]);
+    // AlgaDesk has no All Documents page: the group lands on the open page, so it is not a link.
     isAlgaDeskProduct = true;
-    expect(renderTrail('/msp/knowledge-base').links).toEqual([['Accueil fil', '/'], ['Documents', '/msp/knowledge-base']]);
+    expect(renderTrail('/msp/knowledge-base').links).toEqual([['Accueil fil', '/']]);
   });
 
   it.each([
@@ -446,12 +448,12 @@ describe('Header i18n wiring', () => {
     expect(within(trail).getByText('License').closest('a')?.getAttribute('href') ?? null).toBe(href);
   });
 
-  it('puts a page-supplied leaf last and links the route it belongs to', () => {
+  it('puts the open record last and links the page it belongs to', () => {
     pathname = '/msp/co-managed/archive';
-    const Leaf = () => { useSetPageBreadcrumbLeaf(pathname, 'Emerald City'); return null; };
+    const Page = () => { useRecordCrumb('Emerald City'); return null; };
     render(
       <>
-        <Leaf />
+        <Page />
         <Header
           sidebarOpen={true}
           setSidebarOpen={vi.fn()}

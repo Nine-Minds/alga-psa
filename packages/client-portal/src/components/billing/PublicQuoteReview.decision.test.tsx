@@ -46,6 +46,9 @@ function fill() {
   fireEvent.click(document.getElementById('quote-link-agree')!);
 }
 
+// The title block and the status badge share the document card's header band.
+const headerText = () => document.querySelector('h1')!.closest('.border-b')!.textContent;
+
 describe('PublicQuoteReview decision panel', () => {
   it('accept stays disabled until name + agreement, then posts the exact decision path with the selection', async () => {
     fetchMock.mockResolvedValue({ json: async () => ({ status: 'decided', decision: 'accepted', decidedAt: '2026-10-31T00:00:00Z' }) });
@@ -118,8 +121,8 @@ describe('PublicQuoteReview decision panel', () => {
     fill();
     fireEvent.click(document.getElementById('quote-link-accept')!);
     await waitFor(() => expect(document.getElementById('quote-link-decided')).toBeTruthy());
-    expect(document.querySelector('h1')!.parentElement!.parentElement!.textContent).toContain('rejected');
-    expect(document.querySelector('h1')!.parentElement!.parentElement!.textContent).not.toContain('sent');
+    expect(headerText()).toContain('rejected');
+    expect(headerText()).not.toContain('sent');
   });
 
   it('badge becomes accepted after a decided accept; a changed result leaves it as sent', async () => {
@@ -128,7 +131,7 @@ describe('PublicQuoteReview decision panel', () => {
     fill();
     fireEvent.click(document.getElementById('quote-link-accept')!);
     await waitFor(() => expect(document.getElementById('quote-link-decided')).toBeTruthy());
-    expect(document.querySelector('h1')!.parentElement!.parentElement!.textContent).toContain('accepted');
+    expect(headerText()).toContain('accepted');
 
     cleanup();
     fetchMock.mockResolvedValue({ json: async () => ({ status: 'changed' }) });
@@ -136,7 +139,7 @@ describe('PublicQuoteReview decision panel', () => {
     fill();
     fireEvent.click(document.getElementById('quote-link-accept')!);
     await waitFor(() => expect(document.getElementById('quote-link-changed')).toBeTruthy());
-    expect(document.querySelector('h1')!.parentElement!.parentElement!.textContent).toContain('sent');
+    expect(headerText()).toContain('sent');
   });
 
   describe('totals after a settled decision', () => {
