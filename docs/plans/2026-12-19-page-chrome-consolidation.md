@@ -508,3 +508,114 @@ glossary and excluding nouns, nominalised verbs and formal pronouns.
 
 Browser tab titles come from `metadata`, so a converted screen still has a
 title-case tab name until part 2.
+
+## After card 11
+
+Settings now shows “Default time zone” and onboarding shows “Add new board”
+and “Import standard categories”. Accounting mappings use “Add client mapping”
+and “QuickBooks customer”. Setup instructions keep the labels users look for
+in other products, including “Sales Tax Liability” and “APIs & Services”.
+
+### Values changed by namespace
+
+All twelve namespaces have zero title-case findings in all nine languages.
+The counts below compare the locale values with `5c29c6abdf`. The final
+column counts English defaults whose wording differs from the displayed
+text. All 85 remain unchanged.
+
+| Namespace | en | af | es | fr | it | nl | pl | pt | sv | Defaults left |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `msp/integrations` | 376 | 6 | 33 | 41 | 36 | 38 | 44 | 44 | 0 | 17 |
+| `msp/settings` | 509 | 5 | 26 | 26 | 38 | 23 | 27 | 60 | 9 | 12 |
+| `msp/email-providers` | 170 | 0 | 8 | 2 | 3 | 5 | 0 | 4 | 0 | 4 |
+| `msp/onboarding` | 147 | 0 | 5 | 4 | 5 | 5 | 4 | 24 | 0 | 10 |
+| `msp/admin` | 63 | 1 | 1 | 2 | 3 | 1 | 4 | 4 | 0 | 4 |
+| `msp/profile` | 83 | 0 | 0 | 0 | 1 | 0 | 0 | 5 | 0 | 0 |
+| `msp/account` | 61 | 1 | 6 | 2 | 54 | 2 | 55 | 11 | 0 | 0 |
+| `msp/extensions` | 56 | 1 | 0 | 0 | 1 | 1 | 1 | 2 | 1 | 0 |
+| `msp/licensing` | 48 | 1 | 2 | 2 | 2 | 2 | 1 | 5 | 1 | 34 |
+| `msp/auth` | 34 | 0 | 0 | 0 | 3 | 0 | 0 | 2 | 0 | 4 |
+| `msp/jobs` | 17 | 0 | 1 | 0 | 0 | 0 | 0 | 3 | 0 | 0 |
+| `msp/credentials` | 4 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| Total | 1,568 | 15 | 82 | 79 | 146 | 77 | 136 | 164 | 11 | 85 |
+
+### Whole-tree totals
+
+“English matches before” counts shared findings from `--locales` before this
+pass. Each baseline counts that language independently. Shared names and
+units such as Outlook Calendar and French Mo also lowered counts outside
+these twelve namespaces. No other locale files changed.
+
+Of 2,043 English candidates, 476 kept their capitals. “Maintenance windows”
+needed a separate edit because Windows is also a product. Microsoft Teams,
+Level, Resend, Stripe Payments and AI Assistant keep their names. References
+to our own controls use the first capital, as in “Click Sync companies”.
+The marketplace and seat labels use ordinary sentence case.
+
+| Language | English matches before | Baseline before | Baseline after |
+|---|---:|---:|---:|
+| English | — | 3,502 | 1,449 |
+| Afrikaans | 404 | 293 | 34 |
+| Spanish | 587 | 527 | 100 |
+| French | 537 | 499 | 98 |
+| Italian | 633 | 586 | 99 |
+| Dutch | 552 | 496 | 98 |
+| Polish | 585 | 604 | 73 |
+| Portuguese | 716 | 714 | 211 |
+| Swedish | 469 | 413 | 63 |
+| German | 2,053 | Manual review | Unchanged |
+
+### German labels for human review
+
+German files are unchanged. After checking the German glossary, these
+adjectives and participles merit review. Nouns and nominalised verbs keep
+their capitals.
+
+| Keys | Text to review | Reason |
+|---|---|---|
+| `msp/integrations` under `integrations.entra.settings.actions`, `reviewRemap` and `hideReviewRemap` | Prüfen / Neu zuordnen | Check whether “Neu” starts a separate command after the slash. |
+| `msp/integrations` under `integrations.rmm`, NinjaOne sync toasts and the Tactical, Datto and Tanium success messages | Erstellt, Aktualisiert, Gelöscht, Installiert/Aktualisiert, Fehlgeschlagen | Check the participles after commas and the slash in the sync counts. |
+| `msp/settings` under `ticketing.boards.itilInfo.priorityMatrix.urgencyHeaderLine1` and `msp/onboarding` under `ticketingConfigStep.itil.matrix.urgency` | Mittel-Hoch, Mittel-Niedrig | Check the second adjective in each urgency heading. |
+| `msp/settings` under `ticketing.boards.itilInfo.priorityMatrix.impact` | Mittel-Hohe Auswirkung (2), Mittel-Niedrige Auswirkung (4) | Check the adjective following the hyphen. |
+
+### Wording for human review
+
+- Portuguese uses “Microsoft Entrada” for Microsoft Entra, “Nível” for Level,
+  “Tânio” for Tanium and “Equipes” for Teams in `msp/integrations`. It also
+  uses “Reenviar” for Resend in `msp/email-providers` and “X-Chave de
+  Idempotência” in the header example in `msp/profile`.
+- `integrations.providersWorkbench.title` in Spanish, French, Italian, Dutch,
+  Polish and Portuguese still reads “Provider credentials”. English now
+  refers to Google or Microsoft setup. The wording is unchanged in each pack.
+- The examples “Finance Reviewer West”, “Acme Support” and “Client Onboarding
+  Call” were treated as names. The standard onboarding categories, priority
+  names, migration file names and CSV headers retain their spelling.
+
+### Namespaces left for the final sentence-case card
+
+| Namespace | English title case |
+|---|---:|
+| `msp/assets` | 253 |
+| `msp/workflows` | 239 |
+| `client-portal` | 192 |
+| `metadata` | 133 |
+| `msp/schedule` | 125 |
+| `msp/service-requests` | 81 |
+| `msp/reports` | 63 |
+| `features/documents` | 61 |
+| `msp/surveys` | 55 |
+| `msp/user-activities` | 48 |
+| `msp/calendar` | 44 |
+| `msp/knowledge-base` | 41 |
+| `documents` | 34 |
+| `features/appointments` | 31 |
+| `msp/dispatch` | 21 |
+| `msp/chat` | 9 |
+| `msp/opportunities` | 8 |
+| `client-portal/service-requests` | 7 |
+| `msp/hour-blocks` | 2 |
+| `msp/keyboard-shortcuts` | 2 |
+
+Browser tab titles from `metadata` stay in title case until the next card.
+The purchase layouts already use `msp/licensing` for their titles, so they
+follow the licensing labels.
