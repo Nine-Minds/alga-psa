@@ -300,7 +300,7 @@ describeDb('AlgaPay adjustment quote (T006)', () => {
       status: outcome, amount_minor: amount, currency_code: currency, reason: 'fixture',
       resolved_at: date, resolution_transaction_id: transactionId, resolution_allocation_id: allocationId,
     });
-    return { disputeId, transactionId, amount };
+    return { disputeId, transactionId, allocationId, amount };
   }
 
   function request(mode: 'refund' | 'credit' | 'split' | 'repayment', gross: number, cash: number, itemId: string): AdjustmentQuoteRequest {
@@ -1794,6 +1794,95 @@ describeDb('AlgaPay adjustment quote (T006)', () => {
     } else {
       expect(result).toMatchObject({ kind: 'unavailable', code: 'unresolved_evidence' });
     }
+  });
+
+  function expectUnresolvedEvidence(result: AdjustmentQuoteResult) {
+    expect.soft(result.kind).toBe('unavailable');
+    expect.soft(result).toHaveProperty('code', 'unresolved_evidence');
+    expect.soft(result).not.toHaveProperty('quote');
+  }
+
+  async function recordLateOpening(
+    f: Awaited<ReturnType<typeof fixture>>, disputeId: string, amount: number,
+  ) {
+    const transactionId = randomUUID();
+    const allocationId = randomUUID();
+    await recordDisputeIdentity(f, disputeId, 'opened', transactionId, amount);
+    await f.db.table('algapay_reconciliation_discrepancies').insert({
+      tenant: f.tenant, connection_id: f.ids.connectionId, original_transaction_id: f.ids.transactionId,
+      transaction_id: transactionId, allocation_id: allocationId, actual_amount_minor: amount, actual_currency: currency,
+      dedupe_key: `dispute:${disputeId}`, conflict_kind: 'dispute_opened', detail: 'Late opening', status: 'open',
+    });
+    return { transactionId, allocationId };
+  }
+
+  it.each(['won', 'lost'] as const)('matches quarantined events solely by late-opening allocation after %s', async outcome => {
+    const f = await fixture();
+    const otherConnection = await addUnappliedConnection(f);
+    const { disputeId, amount } = await recordResolution(f, outcome);
+    const { allocationId } = await recordLateOpening(f, disputeId, amount);
+    const quote = () => f.quote(request('credit', 1000, 0, f.itemId));
+    const before = success(await quote());
+    expect(before.capacity.payment.remaining).toBe(outcome === 'won' ? 50000 : 45000);
+
+    const eventId = randomUUID();
+    await f.db.table('algapay_event_inbox').insert({
+      tenant: f.tenant, connection_id: otherConnection, event_id: eventId, event_type: 'dispute.opened',
+      status: 'quarantined', sequence: 1, schema_version: 1, occurred_at: date,
+      request_id: null, external_reference: null, payload: { allocation_id: allocationId },
+    });
+    expect(success(await quote())).toEqual(before);
+    const event = f.db.table('algapay_event_inbox').where({ event_id: eventId });
+    await event.clone().update({ connection_id: f.ids.connectionId });
+    expectUnresolvedEvidence(await quote());
+    // Resolving the opening does not resolve this separate inbox event.
+    const opening = f.db.table('algapay_reconciliation_discrepancies')
+      .where({ connection_id: f.ids.connectionId, dedupe_key: `dispute:${disputeId}` });
+    await opening.clone().update({ status: 'resolved', resolved_at: date });
+    expectUnresolvedEvidence(await quote());
+    await opening.clone().update({ actual_amount_minor: amount + 1 });
+    expect(success(await quote())).toEqual(before);
+    await opening.update({ actual_amount_minor: amount });
+    await event.update({ status: 'applied' });
+    expect(success(await quote())).toEqual(before);
+  });
+
+  it.each([
+    'opening transaction', 'win transaction', 'opening allocation', 'win allocation',
+    'late opening allocation', 'late opening transaction',
+  ] as const)('blocks an identity discrepancy matching only the %s', async identity => {
+    const f = await fixture();
+    const otherConnection = await addUnappliedConnection(f);
+    const win = await recordResolution(f, 'won');
+    const opening = identity.startsWith('late')
+      ? await recordLateOpening(f, win.disputeId, win.amount)
+      : { transactionId: randomUUID(), allocationId: randomUUID() };
+    if (!identity.startsWith('late')) {
+      await recordDisputeIdentity(f, win.disputeId, 'opened', opening.transactionId, win.amount);
+      await f.db.table('algapay_disputes').where({ connection_id: f.ids.connectionId, dispute_id: win.disputeId })
+        .update({ transaction_id: opening.transactionId, allocation_id: opening.allocationId, opened_at: date });
+    }
+    const quote = () => f.quote(request('credit', 1000, 0, f.itemId));
+    const before = success(await quote());
+    expect(before.capacity.payment.remaining).toBe(50000);
+
+    const matching = identity.startsWith('win') ? win : opening;
+    const transactionId = identity.endsWith('transaction') ? matching.transactionId : randomUUID();
+    const allocationId = identity.endsWith('allocation') ? matching.allocationId : randomUUID();
+    const dedupeKey = `reversal_identity_conflict:${transactionId}`;
+    await f.db.table('algapay_reconciliation_discrepancies').insert({
+      tenant: f.tenant, connection_id: f.ids.connectionId, invoice_id: null, delegation_id: null,
+      transaction_id: transactionId, allocation_id: allocationId, original_transaction_id: randomUUID(),
+      dedupe_key: dedupeKey, conflict_kind: 'identity', detail: 'Conflicting original transaction', status: 'open',
+    });
+    expectUnresolvedEvidence(await quote());
+    const conflict = f.db.table('algapay_reconciliation_discrepancies').where({ dedupe_key: dedupeKey });
+    await conflict.clone().update({ status: 'resolved', resolved_at: date });
+    expect(success(await quote())).toEqual(before);
+    await conflict.clone().update({ status: 'open', resolved_at: null, connection_id: otherConnection });
+    expect(success(await quote())).toEqual(before);
+    await conflict.update({ connection_id: f.ids.connectionId, transaction_id: randomUUID(), allocation_id: randomUUID() });
+    expect(success(await quote())).toEqual(before);
   });
 
   it.each(['won', 'lost'] as const)('checks the delegation of a %s resolution transaction', async outcome => {

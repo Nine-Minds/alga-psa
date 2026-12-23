@@ -1,6 +1,7 @@
 import type { Knex } from 'knex';
 import {
-  algapayTables, tenantDb, type AlgapayCommandOutboxRow, type AlgapayTransactionIdentityRow,
+  algapayTables, tenantDb, type AlgapayCommandOutboxRow, type AlgapayReconciliationDiscrepancyRow,
+  type AlgapayTransactionIdentityRow,
 } from '@alga-psa/db';
 import { isSupportedCurrency } from '@alga-psa/core/formatters';
 import { AlgaPayConfigurationError } from '@alga-psa/shared/lib/algapay';
@@ -512,16 +513,10 @@ async function loadQuoteState(trx: Knex.Transaction, tenant: string, ids: Adjust
   const settlementsByConnection = new Map(connectionIds.map(connectionId => [
     connectionId, sources.filter(row => row.connectionId === connectionId),
   ]));
-  const [disputes, discrepancies, commands, ledger, lines, policy] = await Promise.all([
+  const [disputes, commands, ledger, lines, policy] = await Promise.all([
     pay.disputes().andWhere(query => query.where({ invoice_id: invoiceId })
       .orWhereIn(['connection_id', 'delegation_id'], delegationKeys)
       .orWhereIn(['connection_id', 'original_transaction_id'], transactionKeys)),
-    pay.reconciliationDiscrepancies()
-      .andWhere(query => query.where({ invoice_id: invoiceId })
-        .orWhereIn(['connection_id', 'delegation_id'], delegationKeys)
-        .orWhereIn(['connection_id', 'transaction_id'], transactionKeys)
-        .orWhereIn(['connection_id', 'original_transaction_id'], transactionKeys)
-        .orWhereIn(['connection_id', 'allocation_id'], allocationKeys)),
     pay.commandOutbox().where({ operation: ALGAPAY_OPERATION_REFUND_CREATE }).whereIn('status', REFUND_COMMAND_STATES)
       .andWhere(query => {
         query.whereIn(['connection_id', 'delegation_id'], delegationKeys).orWhereRaw("payload->>'invoice_id' = ?", [invoiceId]);
@@ -580,8 +575,8 @@ async function loadQuoteState(trx: Knex.Transaction, tenant: string, ids: Adjust
   }
   requireEvidence(disputes.every(dispute => verifiedResolutions.has(dispute)),
     'Reconcile the missing resolution transaction for a closed dispute.');
-  requireEvidence(discrepancies.every(row => {
-    if (row.status === 'resolved' || row.conflict_kind === 'payout_failed') return true;
+
+  function matchesVerifiedOpening(row: AlgapayReconciliationDiscrepancyRow) {
     if (row.conflict_kind !== 'dispute_opened') return false;
     const dispute = disputes.find(dispute => dispute.connection_id === row.connection_id
       && row.dedupe_key === `dispute:${dispute.dispute_id}`);
@@ -598,8 +593,7 @@ async function loadQuoteState(trx: Knex.Transaction, tenant: string, ids: Adjust
         && (row.delegation_id == null || row.delegation_id === loss.original.delegationId)
         && (row.original_transaction_id == null || row.original_transaction_id === loss.original.transactionId)
         && (row.actual_currency == null || row.actual_currency === loss.transaction.currency_code)
-        && (row.actual_amount_minor == null
-          || minor(row.actual_amount_minor, 'dispute discrepancy', 1) === minor(loss.transaction.amount_minor, 'posted dispute loss', 1));
+        && (row.actual_amount_minor == null || Number(row.actual_amount_minor) === Number(loss.transaction.amount_minor));
     }
 
     // A resolution-first win can acquire a discrepancy when its opening
@@ -612,7 +606,42 @@ async function loadQuoteState(trx: Knex.Transaction, tenant: string, ids: Adjust
       && opening.original_transaction_id === row.original_transaction_id
       && row.actual_currency === opening.currency_code
       && Number(row.actual_amount_minor) === Number(opening.amount_minor);
-  }), 'Resolve the outstanding AlgaPay financial discrepancy before quoting.');
+  }
+
+  // Openings and wins need not have invoice allocations. Keep their remote
+  // identities paired with the connection for both discrepancy and inbox reads.
+  const disputeTransactionKeys = verifiedDisputeTransactions.map(row => [row.connection_id, row.transaction_id]);
+  const disputeAllocationKeys: [string, string][] = [];
+  for (const row of disputes) {
+    disputeAllocationKeys.push([row.connection_id, row.allocation_id]);
+    if (row.resolution_allocation_id && row.resolution_allocation_id !== row.allocation_id) {
+      disputeAllocationKeys.push([row.connection_id, row.resolution_allocation_id]);
+    }
+  }
+  // A resolution-first dispute retains the resolution IDs. Only its verified
+  // opening discrepancy can supply the separate opening allocation. Resolving
+  // that discrepancy does not clear other events that reference the allocation.
+  const lateOpeningKeys = disputes.filter(row => !row.opened_at)
+    .map(row => [row.connection_id, `dispute:${row.dispute_id}`]);
+  if (lateOpeningKeys.length) {
+    const openings = await pay.reconciliationDiscrepancies()
+      .where({ conflict_kind: 'dispute_opened' }).whereNotNull('allocation_id')
+      .whereIn(['connection_id', 'dedupe_key'], lateOpeningKeys);
+    for (const row of openings) {
+      if (row.allocation_id && matchesVerifiedOpening(row)) {
+        disputeAllocationKeys.push([row.connection_id, row.allocation_id]);
+      }
+    }
+  }
+  const evidenceTransactionKeys = [...transactionKeys, ...disputeTransactionKeys];
+  const discrepancies = await pay.reconciliationDiscrepancies()
+    .andWhere(query => query.where({ invoice_id: invoiceId })
+      .orWhereIn(['connection_id', 'delegation_id'], delegationKeys)
+      .orWhereIn(['connection_id', 'transaction_id'], evidenceTransactionKeys)
+      .orWhereIn(['connection_id', 'original_transaction_id'], evidenceTransactionKeys)
+      .orWhereIn(['connection_id', 'allocation_id'], [...allocationKeys, ...disputeAllocationKeys]));
+  requireEvidence(discrepancies.every(row => row.status === 'resolved' || row.conflict_kind === 'payout_failed'
+    || matchesVerifiedOpening(row)), 'Resolve the outstanding AlgaPay financial discrepancy before quoting.');
   requireEvidence(delegations.every(row => !row.coordination_state?.reconciliation_required
     || !row.coordination_state.blocked_reason && !row.coordination_state.outside_settlement_mismatches?.length
       && (disputes.some(dispute => dispute.status !== 'opened' && dispute.delegation_id === row.delegation_id)
@@ -690,13 +719,12 @@ async function loadQuoteState(trx: Knex.Transaction, tenant: string, ids: Adjust
           const allocationIds = [
             ...settlements.map(row => row.allocationId),
             ...connectionReversals.map(row => row.allocationId),
-            ...connectionDisputes.map(row => row.allocation_id),
-            ...connectionDisputes.flatMap(row => row.resolution_allocation_id ?? []),
+            ...disputeAllocationKeys.filter(([connection]) => connection === connection_id).map(([, id]) => id),
           ];
           const settlementIds = settlements.map(row => row.transactionId);
           const inboxTransactionIds = [
             ...settlementIds,
-            ...verifiedDisputeTransactions.filter(row => row.connection_id === connection_id).map(row => row.transaction_id),
+            ...disputeTransactionKeys.filter(([connection]) => connection === connection_id).map(([, id]) => id),
             ...connectionReversals.map(row => row.transactionId),
             ...commandReferences.flatMap(row => row.transactionId ?? []),
             ...failures.filter(row => row.transaction_id.trim()).map(row => row.transaction_id),
