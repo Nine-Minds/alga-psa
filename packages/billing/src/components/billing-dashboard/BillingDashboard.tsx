@@ -327,12 +327,10 @@ const BillingDashboard: React.FC<BillingDashboardProps> = ({
 
         <Tabs.Content value="contract-lines">
           {searchParams?.get('presetId') ? (
-            <>
-              <BackNav href="/msp/billing?tab=contract-lines" backTo="contractLinePresets" />
-              <div className="mt-4">
-                <ContractLinePresetTypeRouter presetId={searchParams.get('presetId')!} />
-              </div>
-            </>
+            <ContractLinePresetTypeRouter
+              presetId={searchParams.get('presetId')!}
+              back={<BackNav href="/msp/billing?tab=contract-lines" backTo="contractLinePresets" />}
+            />
           ) : (
             <ContractLinesOverview />
           )}

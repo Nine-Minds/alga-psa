@@ -6,6 +6,7 @@ import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { Card } from '@alga-psa/ui/components/Card';
 import { Alert, AlertDescription, AlertTitle } from '@alga-psa/ui/components/Alert';
 import BackNav, { type BackToKey } from '@alga-psa/ui/components/BackNav';
+import { useRecordCrumb } from '@alga-psa/ui/components/RecordCrumb';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Input } from '@alga-psa/ui/components/Input';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
@@ -307,6 +308,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
 
   // Workflow state — sourced from the persisted quote for status-based actions
   const [quote, setQuote] = useState<IQuote | null>(null);
+  useRecordCrumb(quote && (quote.is_template ? quote.title : quote.quote_number));
   const [isWorking, setIsWorking] = useState(false);
   const [approvalRequired, setApprovalRequired] = useState(false);
   // Current user is the tenant's only possible approver (may approve own quotes).
@@ -1715,12 +1717,6 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
   return (
     <Card>
       <div className="p-4 space-y-6">
-        <BackNav
-          id="quote-form-back-to-list"
-          onBack={onCancel}
-          backTo={backTo ?? (isTemplate ? 'quoteTemplates' : 'quotes')}
-        />
-
         {/* ============ TOP HEADER BAR ============ */}
         <header className="flex flex-col gap-3 border-b border-border pb-4 md:flex-row md:items-start md:justify-between">
           <div className="min-w-0 flex-1 space-y-2">
@@ -1732,18 +1728,25 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
                 </span>
               ))}
             </nav>
-            <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-xl font-semibold text-foreground">{headerTitle}</h2>
-              {isEditMode && quote && !isTemplate && (
-                <>
-                  <QuoteStatusBadge status={quoteStatus} />
-                  {quote.version > 1 && (
-                    <span className="text-xs text-muted-foreground">
-                      {t('quoteForm.header.version', { defaultValue: 'v{{version}}', version: quote.version })}
-                    </span>
-                  )}
-                </>
-              )}
+            <div className="flex items-start gap-3">
+              <BackNav
+                id="quote-form-back-to-list"
+                onBack={onCancel}
+                backTo={backTo ?? (isTemplate ? 'quoteTemplates' : 'quotes')}
+              />
+              <div className="flex min-h-8 min-w-0 flex-1 flex-wrap items-center gap-2">
+                <h2 className="min-w-0 text-xl font-semibold text-foreground">{headerTitle}</h2>
+                {isEditMode && quote && !isTemplate && (
+                  <>
+                    <QuoteStatusBadge status={quoteStatus} />
+                    {quote.version > 1 && (
+                      <span className="text-xs text-muted-foreground">
+                        {t('quoteForm.header.version', { defaultValue: 'v{{version}}', version: quote.version })}
+                      </span>
+                    )}
+                  </>
+                )}
+              </div>
             </div>
             {subtitleLine && (
               <p className="text-sm text-muted-foreground">{subtitleLine}</p>

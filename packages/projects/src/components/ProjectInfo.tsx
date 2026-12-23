@@ -8,6 +8,7 @@ import { calculateProjectCompletion } from '@alga-psa/projects/lib/projectUtils'
 import { projectScreenOffers } from '../lib/projectSurface';
 import { Download, Edit2, Mail, Package, Printer, Save, Settings2 } from 'lucide-react';
 import BackNav from '@alga-psa/ui/components/BackNav';
+import { useRecordCrumb } from '@alga-psa/ui/components/RecordCrumb';
 import { Button } from '@alga-psa/ui/components/Button';
 import { ShareActionsMenu, type ShareAction } from '@alga-psa/ui/components/ShareActionsMenu';
 import { useDrawer } from "@alga-psa/ui";
@@ -88,6 +89,7 @@ export default function ProjectInfo({
   const selectedTaskCount = selectedTaskIds.size;
 
   const [currentProject, setCurrentProject] = useState(project);
+  useRecordCrumb(currentProject.project_name);
   const [showTemplateDialog, setShowTemplateDialog] = useState(false);
   const [showExportDialog, setShowExportDialog] = useState(false);
   const [showStatusUpdateDialog, setShowStatusUpdateDialog] = useState(false);

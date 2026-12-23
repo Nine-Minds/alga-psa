@@ -410,16 +410,18 @@ export default function KBArticleEditor({
 
   if (!article) {
     return (
-      <div>
+      <div className="flex items-start gap-3">
         {onBack && (
           <BackNav id="kb-editor-back" onBack={onBack} backTo="knowledgeBase" />
         )}
-        <div className="text-center py-12">
+        <div className="flex-1 text-center py-12">
           <p className="text-muted-foreground">{t('editor.feedback.notFound', { defaultValue: 'Article not found' })}</p>
         </div>
       </div>
     );
   }
+
+  const articleName = title || t('editor.header.untitled', { defaultValue: 'Untitled Article' });
 
   return (
     <div className="flex flex-col lg:flex-row gap-6">
@@ -428,7 +430,8 @@ export default function KBArticleEditor({
         <PageHeader
           className="mb-4"
           back={onBack && <BackNav id="kb-editor-back-nav" onBack={onBack} backTo="knowledgeBase" />}
-          title={title || t('editor.header.untitled', { defaultValue: 'Untitled Article' })}
+          title={articleName}
+          crumb={articleName}
           badges={
             <>
               <Badge className={STATUS_COLORS[article.status]}>

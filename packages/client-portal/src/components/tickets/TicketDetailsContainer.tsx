@@ -33,9 +33,8 @@ export default function TicketDetailsContainer({ ticketId, ticketData, statuses,
 
   return (
     <div className="w-full">
-      <BackNav id="back-to-tickets-button" onBack={handleClose} backTo="tickets" className="mb-2" />
-
       <TicketDetails
+        back={<BackNav id="back-to-tickets-button" onBack={handleClose} backTo="tickets" />}
         ticketId={ticketData.ticket_id ?? ticketId}
         isOpen={true}
         onClose={handleClose}

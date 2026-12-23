@@ -37,6 +37,7 @@ const isReturnedActionError = (value: unknown) =>
 
 interface FixedPresetConfigurationProps {
   presetId: string;
+  back?: React.ReactNode;
   className?: string;
 }
 
@@ -56,6 +57,7 @@ const BILLING_TIMING_OPTIONS = [
 
 export function FixedPresetConfiguration({
   presetId,
+  back,
   className = '',
 }: FixedPresetConfigurationProps) {
   const { t } = useTranslation('msp/contract-lines');
@@ -233,16 +235,20 @@ export function FixedPresetConfiguration({
 
   if (error) {
     return (
-      <Alert variant="destructive" className={`m-4 ${className}`}>
-        <AlertCircle className="h-4 w-4" />
-        <AlertDescription>{error}</AlertDescription>
-      </Alert>
+      <div className={`m-4 flex items-start gap-3 ${className}`}>
+        {back}
+        <Alert variant="destructive" className="min-w-0 flex-1">
+          <AlertCircle className="h-4 w-4" />
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      </div>
     );
   }
 
   if (!plan) {
       return (
-        <div className="p-4">
+        <div className="flex items-center gap-3 p-4">
+          {back}
           {t('preset.fixed.errors.contractLineNotFoundOrInvalidType', {
             defaultValue: 'Contract line not found or invalid type.',
           })}
@@ -254,12 +260,15 @@ export function FixedPresetConfiguration({
     <div className={`space-y-6 ${className}`}>
       <Card>
         <CardHeader>
-          <CardTitle>
-            {t('preset.fixed.cardTitle', {
-              defaultValue: 'Edit Contract Line Preset: {{name}} (Fixed)',
-              name: plan?.preset_name || '...',
-            })}
-          </CardTitle>
+          <div className="flex items-center gap-3">
+            {back}
+            <CardTitle>
+              {t('preset.fixed.cardTitle', {
+                defaultValue: 'Edit Contract Line Preset: {{name}} (Fixed)',
+                name: plan?.preset_name || '...',
+              })}
+            </CardTitle>
+          </div>
         </CardHeader>
         <CardContent className="space-y-6">
           {validationErrors.length > 0 && (
