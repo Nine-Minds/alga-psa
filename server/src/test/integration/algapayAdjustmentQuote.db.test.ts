@@ -794,6 +794,81 @@ describeDb('AlgaPay adjustment quote (T006)', () => {
     },
   );
 
+  it('checks a transaction-only claim for a different amount', async () => {
+    const a = await fixture();
+    const b = await fixture(50000, false, a.ids.connectionId, a.tenant);
+    const refund = await b.settle(3000, 'refund', b.ids);
+    await linkRepayment(b, refund, 3000);
+    const commandId = await a.command(3100, 'succeeded', { remote_transaction_id: randomUUID() });
+    const command = a.db.table('algapay_command_outbox').where({ command_id: commandId });
+    const { payload } = await command.clone().first();
+    const quoteA = () => a.quote(request('credit', 46900, 0, a.itemId));
+    const quoteB = () => b.quote(request('credit', 47000, 0, b.itemId));
+    const beforeA = success(await quoteA());
+    const beforeB = success(await quoteB());
+    expect(beforeA.capacity.payment).toMatchObject({ original: 50000, reversed: 0, pending: 3100, remaining: 46900 });
+    expect(beforeB.capacity.payment).toMatchObject({ original: 50000, reversed: 3000, pending: 0, remaining: 47000 });
+
+    await command.clone().update({ payload: { ...payload, remote_transaction_id: ` ${refund.transactionId}\t` } });
+    expectUnresolvedEvidence(await quoteA());
+    expectUnresolvedEvidence(await quoteB());
+    await command.update({ payload });
+    expect(success(await quoteA())).toEqual(beforeA);
+    expect(success(await quoteB())).toEqual(beforeB);
+
+    for (const other of [await fixture(50000, false, undefined, a.tenant), await fixture(50000, false, a.ids.connectionId)]) {
+      await other.command(3100, 'succeeded', { remote_transaction_id: refund.transactionId });
+      await other.command(3100, 'succeeded', { remote_transaction_id: payload.remote_transaction_id });
+      expect(success(await quoteA())).toEqual(beforeA);
+      expect(success(await quoteB())).toEqual(beforeB);
+    }
+  });
+
+  it.each(['remote_refund_id', 'remote_transaction_id'] as const)(
+    'checks unposted acknowledgments sharing %s', async field => {
+      const a = await fixture();
+      const b = await fixture(50000, false, a.ids.connectionId, a.tenant);
+      const ids = { remote_refund_id: 'Refund-A', remote_transaction_id: 'Transaction-B' };
+      await b.command(3000, 'succeeded', ids);
+      const commandId = await a.command(3000, 'succeeded', {
+        remote_refund_id: ids.remote_refund_id.toLowerCase(),
+        remote_transaction_id: ids.remote_transaction_id.toLowerCase(),
+      });
+      const command = a.db.table('algapay_command_outbox').where({ command_id: commandId });
+      const { payload } = await command.clone().first();
+      const quoteA = () => a.quote(request('credit', 47000, 0, a.itemId));
+      const quoteB = () => b.quote(request('credit', 47000, 0, b.itemId));
+      const beforeA = success(await quoteA());
+      const beforeB = success(await quoteB());
+      for (const quote of [beforeA, beforeB]) {
+        expect(quote.capacity.payment).toMatchObject({ original: 50000, reversed: 0, pending: 3000, remaining: 47000 });
+      }
+
+      // Equal text in opposite identifier fields does not establish shared ownership.
+      await command.clone().update({ payload: {
+        ...payload, remote_refund_id: ids.remote_transaction_id, remote_transaction_id: ids.remote_refund_id,
+      } });
+      expect(success(await quoteA()).capacity).toEqual(beforeA.capacity);
+      expect(success(await quoteB())).toEqual(beforeB);
+
+      await command.clone().update({ payload: { ...payload, [field]: `\u00a0${ids[field]}\t` } });
+      expectUnresolvedEvidence(await quoteB());
+      expectUnresolvedEvidence(await quoteA());
+      await command.update({ payload });
+      expect(success(await quoteA())).toEqual(beforeA);
+      expect(success(await quoteB())).toEqual(beforeB);
+
+      for (const other of [await fixture(50000, false, undefined, a.tenant), await fixture(50000, false, a.ids.connectionId)]) {
+        await other.command(3000, 'succeeded', ids);
+        await other.command(3000, 'succeeded', {
+          remote_refund_id: payload.remote_refund_id, remote_transaction_id: payload.remote_transaction_id,
+        });
+        expect(success(await quoteA())).toEqual(beforeA);
+        expect(success(await quoteB())).toEqual(beforeB);
+      }
+    },
+  );
+
   it('blocks both invoices despite an earlier same-amount failure owned by a different command', async () => {
     const a = await fixture();
     const b = await fixture(50000, false, a.ids.connectionId, a.tenant);

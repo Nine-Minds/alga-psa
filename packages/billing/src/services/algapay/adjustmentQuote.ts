@@ -142,15 +142,22 @@ function matchRefundOutcomeCommands(
     });
 }
 
-// Look back from each verified posting to acknowledgments on other invoices.
+// Check ownership even before a reversal posts. A transaction collision alone
+// contradicts ownership, but never establishes monetary reconciliation.
 // A refund ID may come from a posting, its billing record or a verified command alias.
 async function hasForeignRefundCommand(
   db: ReturnType<typeof tenantDb>,
   invoiceId: string,
   postings: readonly AlgapayTransactionIdentityRow[],
   refundIds: ReadonlyMap<AlgapayTransactionIdentityRow, string>,
+  pendingRefundIds: ReadonlyMap<string, string[]>,
+  claimedTransactions: readonly [string, string][],
 ) {
-  if (!postings.length) return false;
+  if (!postings.length && !pendingRefundIds.size && !claimedTransactions.length) return false;
+  const transactionIds = new Map<string, string[]>();
+  for (const posting of postings) addRefundId(transactionIds, posting.connection_id, posting.transaction_id);
+  for (const [connectionId, transactionId] of claimedTransactions) addRefundId(transactionIds, connectionId, transactionId);
+
   const commands = db.table('algapay_command_outbox as command');
   db.tenantJoin(commands, 'algapay_transaction_identities as original', 'command.connection_id', 'original.connection_id');
   // A failure already reconciled by its exact transaction cannot explain a
@@ -177,18 +184,24 @@ async function hasForeignRefundCommand(
   const conflict = await matchRefundCommandSettlement(db, commands)
     .whereNot('settled.invoice_id', invoiceId)
     .andWhere(query => {
+      for (const [connectionId, ids] of transactionIds) {
+        query.orWhere(match => match.where('command.connection_id', connectionId)
+          .andWhere(id => addRefundReferenceMatches(id, 'command.payload', ids, ['remote_transaction_id'])));
+      }
+      for (const [connectionId, ids] of pendingRefundIds) {
+        query.orWhere(match => match.where('command.connection_id', connectionId)
+          .andWhere(id => addRefundReferenceMatches(id, 'command.payload', ids, ['remote_refund_id'])));
+      }
+      // A posting's refund-only alias still requires matching financial evidence.
       for (const posting of postings) {
         const refundId = refundIds.get(posting);
+        if (!refundId) continue;
         query.orWhere(match => match.where('command.connection_id', posting.connection_id)
           .where('original.currency_code', posting.currency_code)
           .whereRaw("ltrim(split_part(command.payload->>'amount', '.', 1), '0') = ?", [String(posting.amount_minor)])
-          .andWhere(reference => {
-            addRefundReferenceMatches(reference, 'command.payload', [posting.transaction_id], ['remote_transaction_id']);
-            if (refundId) reference.orWhere(alias => alias
-              .where(id => addRefundReferenceMatches(id, 'command.payload', [refundId], ['remote_refund_id']))
-              .andWhere(transaction => transaction.whereRaw("command.payload->>'remote_transaction_id' IS NULL")
-                .orWhereNotExists(unidentifiedFailure)));
-          }));
+          .andWhere(id => addRefundReferenceMatches(id, 'command.payload', [refundId], ['remote_refund_id']))
+          .andWhere(transaction => transaction.whereRaw("command.payload->>'remote_transaction_id' IS NULL")
+            .orWhereNotExists(unidentifiedFailure)));
       }
     }).first('command.command_id');
   return Boolean(conflict);
@@ -389,6 +402,7 @@ function readPendingRefunds(
   }
   const commitments: SettlementCommitment[] = [];
   const reconciledTransactions = new Set<string>();
+  const pendingRefundIds = new Map<string, string[]>();
   const verifiedRefundIds = new Map(postedRefundIds);
   const failureIdsByConnection = new Map<string, string[]>();
   for (const { commitment, outcome, entitlements, aliases, commandRefundId } of groups) {
@@ -419,12 +433,15 @@ function readPendingRefunds(
     } else {
       requireEvidence(entitlements.every(item => item.canAwaitIngestion),
         'Resolve an outstanding refund command on a fulfilled or replaced entitlement.');
+      // Only unresolved groups claim a refund ID directly. Reconciled aliases
+      // follow their posting or failure, including aliases learned from retries.
+      if (commandRefundId) addRefundId(pendingRefundIds, source.connectionId, commandRefundId);
       // Live commands without an outcome still reserve capacity, including
       // successful acknowledgments that omitted both remote identifiers.
       if (!entitlements.length) commitments.push(commitment);
     }
   }
-  return { commitments, reconciledTransactions, commandReferences, verifiedRefundIds, failureIdsByConnection };
+  return { commitments, reconciledTransactions, commandReferences, pendingRefundIds, verifiedRefundIds, failureIdsByConnection };
 }
 
 async function requireUniquePaymentOwnership(
@@ -773,7 +790,7 @@ async function loadQuoteState(trx: Knex.Transaction, tenant: string, ids: Adjust
     if (transactionId) claimedTransactions.push([connectionId, transactionId]);
   }
   requireEvidence(!await hasRefundPostingConflict(db, claimedIds, verifiedPostingKeys, claimedTransactions)
-    && !await hasForeignRefundCommand(db, invoiceId, postings, legacy.verifiedRefundIds),
+    && !await hasForeignRefundCommand(db, invoiceId, postings, legacy.verifiedRefundIds, legacy.pendingRefundIds, claimedTransactions),
     'Reconcile conflicting ownership of an AlgaPay refund.');
   // The failure is evidence once applied to a verified source, even when no
   // local command created it. Include any additional aliases learned from commands.
