@@ -362,6 +362,38 @@ function readPendingRefunds(
   return { commitments, reconciledTransactions, commandReferences, verifiedRefundIds, failureIdsByConnection };
 }
 
+async function requireUniquePaymentOwnership(
+  db: ReturnType<typeof tenantDb>,
+  settlementsByConnection: ReadonlyMap<string, SettlementSource[]>,
+  reversals: ReadonlyMap<string, PostedReversal>,
+) {
+  // Only the validated settlements and their verified reversals may claim these
+  // remote payments. A foreign posting can name one on either persisted record.
+  const verified = [
+    ...Array.from(settlementsByConnection.values()).flat().map(row => [row.connectionId, row.transactionId]),
+    ...Array.from(reversals.values(), row => [row.source.connectionId, row.transactionId]),
+  ];
+  const claims = db.table('algapay_transaction_identities as posting')
+    .whereNotNull('posting.applied_at')
+    .whereIn('posting.transaction_kind', ['payment', ...REVERSALS])
+    .whereNotIn(['posting.connection_id', 'posting.transaction_id'], verified);
+  db.tenantJoin(claims, 'algapay_allocation_identities as allocation', 'posting.transaction_id', 'allocation.transaction_id', {
+    type: 'left', on: join => join.andOn('posting.connection_id', '=', 'allocation.connection_id'),
+  });
+  db.tenantJoin(claims, 'invoice_payments as payment', 'allocation.alga_payment_id', 'payment.payment_id', { type: 'left' });
+
+  const conflict = await claims.andWhere(query => {
+    for (const [connectionId, settlements] of settlementsByConnection) {
+      if (!settlements.length) continue;
+      const ids = settlements.map(row => row.remotePaymentId);
+      query.orWhere(match => match.where('posting.connection_id', connectionId).andWhere(remote => remote
+        .whereRaw("posting.metadata->>'payment_id' = ANY(?::text[])", [ids])
+        .orWhereRaw("payment.metadata->>'algapay_payment_id' = ANY(?::text[])", [ids])));
+    }
+  }).first('posting.transaction_id');
+  requireEvidence(!conflict, 'Reconcile conflicting ownership of an AlgaPay payment across invoices.');
+}
+
 async function loadQuoteState(trx: Knex.Transaction, tenant: string, ids: AdjustmentQuoteSourceIds) {
   const db = tenantDb(trx, tenant);
   const pay = algapayTables(trx, tenant);
@@ -513,6 +545,7 @@ async function loadQuoteState(trx: Knex.Transaction, tenant: string, ids: Adjust
   const settlementsByConnection = new Map(connectionIds.map(connectionId => [
     connectionId, sources.filter(row => row.connectionId === connectionId),
   ]));
+  await requireUniquePaymentOwnership(db, settlementsByConnection, reversals);
   const paymentKeys = sources.map(row => [row.connectionId, row.remotePaymentId]);
   const [disputes, commands, ledger, lines, policy] = await Promise.all([
     pay.disputes().andWhere(query => query.where({ invoice_id: invoiceId })

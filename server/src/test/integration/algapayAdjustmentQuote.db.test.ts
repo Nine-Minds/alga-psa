@@ -745,6 +745,72 @@ describeDb('AlgaPay adjustment quote (T006)', () => {
     expect(await f.quote(req)).toMatchObject({ kind: 'unavailable', code: 'unresolved_evidence' });
   });
 
+  async function setRemotePayment(
+    owner: Awaited<ReturnType<typeof fixture>>, posting: FixtureSettlement, remoteId: string,
+    evidence: 'both' | 'transaction' | 'invoice payment' = 'both',
+  ) {
+    if (evidence !== 'invoice payment') {
+      const transaction = owner.db.table('algapay_transaction_identities')
+        .where({ connection_id: posting.connectionId, transaction_id: posting.transactionId });
+      const { metadata } = await transaction.clone().first();
+      await transaction.update({ metadata: { ...metadata, payment_id: remoteId } });
+    }
+    if (evidence !== 'transaction') {
+      const payment = owner.db.table('invoice_payments').where({ payment_id: posting.paymentId });
+      const { metadata } = await payment.clone().first();
+      await payment.update({ metadata: { ...metadata, algapay_payment_id: remoteId } });
+    }
+  }
+
+  it.each([
+    ['settlement', 'both'], ['settlement', 'transaction'], ['settlement', 'invoice payment'],
+    ['return', 'both'], ['return', 'transaction'], ['return', 'invoice payment'],
+  ] as const)('blocks both invoices when a %s claims the other remote payment via %s', async (kind, evidence) => {
+    const a = await fixture();
+    const b = await fixture(50000, false, a.ids.connectionId, a.tenant);
+    const posting = kind === 'return' ? await b.settle(4000, 'payment_return', b.ids) : b.ids;
+    const quoteA = () => a.quote(request('credit', 50000, 0, a.itemId));
+    const quoteB = () => b.quote(request('credit', 46000, 0, b.itemId));
+    const beforeA = success(await quoteA());
+    const beforeB = success(await quoteB());
+    expect(beforeA.capacity.payment).toMatchObject({ reversed: 0, remaining: 50000 });
+    expect(beforeB.capacity.payment).toMatchObject(kind === 'return'
+      ? { reversed: 4000, remaining: 46000 } : { reversed: 0, remaining: 50000 });
+
+    await setRemotePayment(b, posting, a.ids.remotePaymentId, evidence);
+    for (const [side, result] of [['A', await quoteA()], ['B', await quoteB()]] as const) {
+      expect.soft(result, side).toMatchObject({ kind: 'unavailable', code: 'unresolved_evidence' });
+      expect.soft(result, side).not.toHaveProperty('quote');
+    }
+    await setRemotePayment(b, posting, b.ids.remotePaymentId, evidence);
+    expect(success(await quoteA())).toEqual(beforeA);
+    expect(success(await quoteB())).toEqual(beforeB);
+  });
+
+  it.each(['connection', 'tenant'])('isolates settlement and return payment IDs by %s', async scope => {
+    const a = await fixture();
+    const b = scope === 'connection' ? await fixture(50000, false, undefined, a.tenant)
+      : await fixture(50000, false, a.ids.connectionId);
+    const quoteA = () => a.quote(request('credit', 50000, 0, a.itemId));
+    const quoteB = () => b.quote(request('credit', 46000, 0, b.itemId));
+    const beforeA = success(await quoteA());
+    expect(beforeA.capacity.payment.remaining).toBe(50000);
+
+    // Capture B's versions with A temporarily using an unrelated identity.
+    await setRemotePayment(a, a.ids, randomUUID());
+    const shared = { ...b.ids, remotePaymentId: a.ids.remotePaymentId };
+    await setRemotePayment(b, b.ids, shared.remotePaymentId);
+    for (const reversed of [0, 4000]) {
+      if (reversed) await b.settle(4000, 'payment_return', shared);
+      const beforeB = success(await quoteB());
+      expect(beforeB.capacity.payment).toMatchObject({ reversed, remaining: 50000 - reversed });
+      await setRemotePayment(a, a.ids, a.ids.remotePaymentId);
+      expect(success(await quoteA())).toEqual(beforeA);
+      expect(success(await quoteB())).toEqual(beforeB);
+      await setRemotePayment(a, a.ids, randomUUID());
+    }
+  });
+
   it('rejects a ledger-linked refund whose transaction names another settlement without a command', async () => {
     const f = await fixture();
     const other = await f.payment(5000);
