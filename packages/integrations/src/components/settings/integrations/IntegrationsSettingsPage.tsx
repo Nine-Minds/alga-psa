@@ -527,6 +527,13 @@ const IntegrationsSettingsPage: React.FC<IntegrationsSettingsPageProps> = ({
       : <React.Fragment key={integration.id}>{integration.content}</React.Fragment>;
   };
 
+  const categoryHeading = (label: string) => {
+    const heading = t('integrations.categoryHeading', { label });
+    // Some translations put the tab label mid-heading. Preserve initials like IT and RMM.
+    if (heading.startsWith(label) || !/^\p{Lu}\p{Ll}/u.test(label)) return heading;
+    return heading.replace(label, label.charAt(0).toLowerCase() + label.slice(1));
+  };
+
   // Build tab content
   const tabContent: TabContent[] = visibleCategories.map(category => ({
     id: category.id,
@@ -540,7 +547,7 @@ const IntegrationsSettingsPage: React.FC<IntegrationsSettingsPageProps> = ({
               <category.icon className="mt-0.5 h-5 w-5 shrink-0 text-primary" />
               <div className="space-y-1">
                 <h2 className="text-xl font-semibold tracking-tight">
-                  {t('integrations.categoryHeading', { label: category.label })}
+                  {categoryHeading(category.label)}
                 </h2>
                 <p className="text-sm text-muted-foreground">{category.description}</p>
               </div>
