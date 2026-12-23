@@ -138,7 +138,7 @@ export class MigrationPlanner {
         .update({ planned_outcome: 'skipped' });
       if (deferred) issues.push({
         severity: 'warning', code: 'CATALOG_PRICES_DEFERRED', entityType: 'catalog_prices', recordCount: Number(deferred),
-        message: 'Download the staged prices and import them through Price Books to review their effective date. This job skips price changes.',
+        message: 'Download the staged prices and import them through Price books to review their effective date. This job skips price changes.',
       });
     } else if (!migrationTargetPolicies(job) && ((stagedCounts.services ?? 0) > 0 || (stagedCounts.catalog_prices ?? 0) > 0)) {
       const priceChecks = await this.checkCatalogPriceConfiguration(migrationJobId, configuration, stagedCounts);
