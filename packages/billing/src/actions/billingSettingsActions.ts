@@ -22,6 +22,11 @@ import {
   InvalidDefaultTimeEntryServiceError,
 } from '@shared/billingClients/defaultTimeEntryServiceValidation';
 import { assertPaymentTermAssignment, InvalidPaymentTermError } from '@alga-psa/shared/billingClients/paymentTermValidation';
+import { lockTenantBilling } from '@alga-psa/shared/billingClients/billingMutationLock';
+import {
+  normalizeBillingCurrencyCode,
+  syncSystemManagedDefaultContractCurrency,
+} from '@alga-psa/shared/billingClients/defaultContract';
 import { paymentTermDefinitionSchema, paymentTermIdSchema, type PaymentTermRule } from '@shared/billingClients/paymentTermRules';
 import { isPaymentTerms } from '@shared/billingClients/paymentPreferences';
 import {
@@ -66,10 +71,8 @@ const requireBillingSettingsUpdatePermission = async (user: unknown): Promise<Ac
  * normalized before it is compared or persisted so whitespace/casing cannot
  * trigger a spurious client-default propagation.
  */
-const normalizeCurrencyCode = (value: string | null | undefined): string => {
-  const normalized = typeof value === 'string' ? value.trim().toUpperCase() : '';
-  return normalized || 'USD';
-};
+const normalizeCurrencyCode = (value: string | null | undefined): string =>
+  normalizeBillingCurrencyCode(value);
 
 export interface DefaultBillingSettingsUpdateResult {
   success: boolean;
@@ -255,22 +258,110 @@ export const updateDefaultBillingSettings = withAuth(async (
 
       let propagatedClientCount = 0;
       let preservedClientCount = 0;
+      let billingLockAcquired = false;
+      const evaluatedClientIds = new Set<string>();
+      let allClients: Array<{ client_id: string; default_currency_code?: string | null }> | null = null;
+
       if (currencyChanged) {
-        const totalClientsRow = await tenantScopedTable(trx, tenant, 'clients')
-          .count({ count: '*' })
-          .first();
-        const totalClients = Number(
-          (totalClientsRow as { count?: string | number } | undefined)?.count ?? 0
+        allClients = (await tenantScopedTable(trx, tenant, 'clients')
+          .select('client_id', 'default_currency_code')) as Array<{
+          client_id: string;
+          default_currency_code?: string | null;
+        }>;
+        const totalClients = allClients.length;
+        const candidateClients = allClients.filter(
+          (client) => normalizeCurrencyCode(client.default_currency_code) === previousCurrencyCode
         );
 
-        propagatedClientCount = await tenantScopedTable(trx, tenant, 'clients')
-          .where({ default_currency_code: previousCurrencyCode })
-          .update({
-            default_currency_code: requestedCurrencyCode,
-            updated_at: trx.fn.now(),
-          });
+        const eligibleClientIds: string[] = [];
+        if (candidateClients.length > 0) {
+          await lockTenantBilling(trx, tenant);
+          billingLockAcquired = true;
+
+          for (const client of candidateClients) {
+            evaluatedClientIds.add(client.client_id);
+            const syncResult = await syncSystemManagedDefaultContractCurrency(trx, {
+              tenant,
+              clientId: client.client_id,
+              targetCurrencyCode: requestedCurrencyCode,
+              onBlocked: 'skip',
+              billingLockHeld: true,
+            });
+            if (syncResult.status !== 'blocked') {
+              eligibleClientIds.push(client.client_id);
+            }
+          }
+        }
+
+        if (eligibleClientIds.length > 0) {
+          propagatedClientCount = await tenantScopedTable(trx, tenant, 'clients')
+            .whereIn('client_id', eligibleClientIds)
+            .update({
+              default_currency_code: requestedCurrencyCode,
+              updated_at: trx.fn.now(),
+            });
+        }
 
         preservedClientCount = Math.max(0, totalClients - propagatedClientCount);
+      }
+
+      if (currencySupplied) {
+        const defaultContracts = (await tenantScopedTable(trx, tenant, 'contracts')
+          .where({ is_system_managed_default: true })
+          .select('owner_client_id', 'currency_code', 'is_template')) as Array<{
+          owner_client_id?: string | null;
+          currency_code?: string | null;
+          is_template?: boolean | null;
+        }>;
+        const mismatchedOwnerIds = [
+          ...new Set(
+            defaultContracts
+              .filter(
+                (row) =>
+                  row.is_template !== true &&
+                  typeof row.owner_client_id === 'string' &&
+                  row.owner_client_id.length > 0 &&
+                  !evaluatedClientIds.has(row.owner_client_id) &&
+                  normalizeCurrencyCode(row.currency_code) !== requestedCurrencyCode
+              )
+              .map((row) => row.owner_client_id as string)
+          ),
+        ];
+
+        if (mismatchedOwnerIds.length > 0) {
+          const targetClients = allClients
+            ? allClients.filter(
+                (client) =>
+                  mismatchedOwnerIds.includes(client.client_id) &&
+                  normalizeCurrencyCode(client.default_currency_code) === requestedCurrencyCode
+              )
+            : (
+                (await tenantScopedTable(trx, tenant, 'clients')
+                  .whereIn('client_id', mismatchedOwnerIds)
+                  .select('client_id', 'default_currency_code')) as Array<{
+                  client_id: string;
+                  default_currency_code?: string | null;
+                }>
+              ).filter(
+                (client) => normalizeCurrencyCode(client.default_currency_code) === requestedCurrencyCode
+              );
+
+          if (targetClients.length > 0) {
+            if (!billingLockAcquired) {
+              await lockTenantBilling(trx, tenant);
+              billingLockAcquired = true;
+            }
+            for (const client of targetClients) {
+              await syncSystemManagedDefaultContractCurrency(trx, {
+                tenant,
+                clientId: client.client_id,
+                targetCurrencyCode: requestedCurrencyCode,
+                onBlocked: 'skip',
+                billingLockHeld: true,
+              });
+            }
+          }
+        }
       }
 
       if (has('renewalTicketBoardId') || has('renewalTicketStatusId')) {
