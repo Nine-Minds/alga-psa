@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'fs';
 import path from 'path';
 
-const read = (relative: string) => readFileSync(path.resolve(__dirname, relative), 'utf8');
+const read = (relative: string) => readFileSync(path.resolve(__dirname, relative), 'utf8').replace(/\r\n/g, '\n');
 
 /**
  * Every place a recurring billing frequency is authored has to go through the
@@ -93,7 +93,7 @@ describe('client-cadence frequency: every write path is wired', () => {
 
   it('the line editor can send a frequency, and a frequency change reshapes periods', () => {
     const source = read('../src/actions/contractLineSaveAction.ts');
-    expect(source).toContain("'billing_timing', 'cadence_owner', 'billing_frequency'");
+    expect(source).toMatch(/'billing_timing',\s*'cadence_owner',\s*'billing_frequency',\s*'cadence_anchor'/);
     expect(source).toContain('before.billing_frequency !== after.billing_frequency');
   });
 
@@ -372,7 +372,8 @@ describe('client-cadence frequency: the authoring screens', () => {
     const customLine = read('../src/components/billing-dashboard/contracts/CreateCustomContractLineDialog.tsx');
     expect(customLine).toContain('<ClientCadenceFrequencyNotice');
     expect(customLine).toContain('pointerTarget="cadence-above"');
-    expect(customLine).toContain('cadence_owner: cadenceOwner');
+    expect(customLine).toContain("cadence_owner: followsClientSchedule ? 'client' : 'contract'");
+    expect(customLine).toContain("cadence_anchor: cadenceSchedule === 'contract_line' ? 'line' : 'assignment'");
   });
 
   it('the contract header states the billed cycle instead of offering a frequency', () => {
