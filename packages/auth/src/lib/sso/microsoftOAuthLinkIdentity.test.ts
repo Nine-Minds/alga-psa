@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  MICROSOFT_PROVIDER_ACCOUNT_ID_MATCH_SQL,
   isLegacyMicrosoftPlaceholderAccountId,
   resolveEffectiveMicrosoftProviderAccountId,
 } from './microsoftOAuthLinkIdentity';
@@ -51,10 +52,33 @@ describe('microsoftOAuthLinkIdentity', () => {
     expect(
       resolveEffectiveMicrosoftProviderAccountId(`  ${VALID_OID_A.toUpperCase()}  `, 'user-123'),
     ).toBe(VALID_OID_A.toUpperCase());
+    expect(
+      resolveEffectiveMicrosoftProviderAccountId(`\t${VALID_OID_A.toUpperCase()}\n`, 'user-123'),
+    ).toBe(VALID_OID_A.toUpperCase());
+    expect(
+      resolveEffectiveMicrosoftProviderAccountId(`\u00a0${VALID_OID_A}\ufeff`, VALID_OID_B),
+    ).toBe(VALID_OID_A);
+    expect(
+      isLegacyMicrosoftPlaceholderAccountId(`\t${VALID_OID_A.toUpperCase()}\n`, VALID_OID_A),
+    ).toBe(true);
     expect(isLegacyMicrosoftPlaceholderAccountId(VALID_OID_A, undefined)).toBe(false);
     expect(resolveEffectiveMicrosoftProviderAccountId(VALID_OID_A, undefined)).toBe(
       VALID_OID_A,
     );
+  });
+
+  it('exports a PostgreSQL whitespace-normalizing SQL predicate aligned with JS trim()', () => {
+    expect(MICROSOFT_PROVIDER_ACCOUNT_ID_MATCH_SQL).toContain('trim(both E');
+    expect(MICROSOFT_PROVIDER_ACCOUNT_ID_MATCH_SQL).toContain('\\t');
+    expect(MICROSOFT_PROVIDER_ACCOUNT_ID_MATCH_SQL).toContain('\\n');
+    expect(MICROSOFT_PROVIDER_ACCOUNT_ID_MATCH_SQL).toContain('\\r');
+    expect(MICROSOFT_PROVIDER_ACCOUNT_ID_MATCH_SQL).toContain('\\f');
+    expect(MICROSOFT_PROVIDER_ACCOUNT_ID_MATCH_SQL).toContain('\\u000b');
+    expect(MICROSOFT_PROVIDER_ACCOUNT_ID_MATCH_SQL).toContain('\\u00a0');
+    expect(MICROSOFT_PROVIDER_ACCOUNT_ID_MATCH_SQL).toContain('\\ufeff');
+    // PostgreSQL E'...' treats \v as literal 'v', so it must never appear.
+    expect(MICROSOFT_PROVIDER_ACCOUNT_ID_MATCH_SQL).not.toContain('\\v');
+    expect(MICROSOFT_PROVIDER_ACCOUNT_ID_MATCH_SQL).toMatch(/= \?$/);
   });
 
   it('treats empty or non-string provider_account_id values as unlinked', () => {

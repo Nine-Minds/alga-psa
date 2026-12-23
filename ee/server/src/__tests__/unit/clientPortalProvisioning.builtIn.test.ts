@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { MICROSOFT_PROVIDER_ACCOUNT_ID_MATCH_SQL } from '@alga-psa/auth/lib/sso/microsoftOAuthLinkIdentity';
 import type { EntraSyncUser } from '@ee/lib/integrations/entra/sync/types';
 
 const createTenantKnexMock = vi.fn();
@@ -890,12 +891,12 @@ describe('clientPortalProvisioning built-in mutations', () => {
         contactNameId: 'contact-alpha',
         defaultRoleName: 'User',
       },
-      buildUser({ entraObjectId: 'ENTRA-OBJ-MIXED-CASE', email: 'mixed@example.com' })
+      buildUser({ entraObjectId: '\tENTRA-OBJ-MIXED-CASE\n', email: 'mixed@example.com' })
     );
 
     expect(result).toEqual({ outcome: 'skipped_conflict', reason: 'oauth_link_conflict' });
     expect(harness.userAuthAccountsRawFilters).toContainEqual({
-      sql: 'lower(trim(provider_account_id)) = ?',
+      sql: MICROSOFT_PROVIDER_ACCOUNT_ID_MATCH_SQL,
       bindings: ['entra-obj-mixed-case'],
     });
     expect(harness.inserts).toEqual([]);

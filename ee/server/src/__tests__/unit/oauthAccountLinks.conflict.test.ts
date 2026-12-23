@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { MICROSOFT_PROVIDER_ACCOUNT_ID_MATCH_SQL } from '@alga-psa/auth/lib/sso/microsoftOAuthLinkIdentity';
 import { withTenantScope } from '../utils/tenantScopedBuilderDouble';
 
 const getAdminConnectionMock = vi.fn();
@@ -81,7 +82,7 @@ function buildFindHarness(records: Array<Record<string, unknown>>) {
         return chain;
       }),
       andWhereRaw: vi.fn((sql: string, bindings: unknown[]) => {
-        if (sql.includes('lower(trim(provider_account_id))') && typeof bindings?.[0] === 'string') {
+        if (sql === MICROSOFT_PROVIDER_ACCOUNT_ID_MATCH_SQL && typeof bindings?.[0] === 'string') {
           lowerProviderAccountId = bindings[0];
         }
         return chain;
@@ -228,7 +229,7 @@ describe('upsertOAuthAccountLink conflict detection', () => {
       ['oauth_account_link', 'tenant-1:microsoft:entra-object-mixed']
     );
     expect(harness.reverseRawFilters).toContainEqual({
-      sql: 'lower(trim(provider_account_id)) = ?',
+      sql: MICROSOFT_PROVIDER_ACCOUNT_ID_MATCH_SQL,
       bindings: ['entra-object-mixed'],
     });
 
@@ -545,11 +546,12 @@ describe('upsertOAuthAccountLink conflict detection', () => {
       })
     );
     expect(writeHarness.reverseRawFilters).toContainEqual({
-      sql: 'lower(trim(provider_account_id)) = ?',
+      sql: MICROSOFT_PROVIDER_ACCOUNT_ID_MATCH_SQL,
       bindings: [canonicalOid],
     });
 
-    // 2. Reverse conflict catches padded incoming OID with trimmed+lowercased SQL predicate.
+    // 2. Reverse conflict catches padded incoming OID (including tab/newline padding) with full whitespace SQL predicate.
+    const tabNewlineMixedOid = `\t${canonicalOid.toUpperCase()}\n`;
     const conflictHarness = buildKnexHarness('different-owner');
     getAdminConnectionMock.mockResolvedValue(conflictHarness.knex);
 
@@ -558,22 +560,22 @@ describe('upsertOAuthAccountLink conflict detection', () => {
         tenant: 'tenant-1',
         userId: 'target-user',
         provider: 'microsoft',
-        providerAccountId: paddedMixedOid,
+        providerAccountId: tabNewlineMixedOid,
       })
     ).rejects.toBeInstanceOf(OAuthAccountLinkConflictError);
     expect(conflictHarness.reverseRawFilters).toContainEqual({
-      sql: 'lower(trim(provider_account_id)) = ?',
+      sql: MICROSOFT_PROVIDER_ACCOUNT_ID_MATCH_SQL,
       bindings: [canonicalOid],
     });
     expect(conflictHarness.insertMock).not.toHaveBeenCalled();
 
-    // 3. findOAuthAccountLink matches a whitespace-padded mixed-case stored Microsoft OID.
+    // 3. findOAuthAccountLink matches a tab/newline-padded mixed-case stored Microsoft OID.
     const findHarness = buildFindHarness([
       {
         tenant: 'tenant-1',
         user_id: 'padded-owner-user',
         provider: 'microsoft',
-        provider_account_id: paddedMixedOid,
+        provider_account_id: tabNewlineMixedOid,
       },
     ]);
     getAdminConnectionMock.mockResolvedValue(findHarness.knex);

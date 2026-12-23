@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { MICROSOFT_PROVIDER_ACCOUNT_ID_MATCH_SQL } from '@alga-psa/auth/lib/sso/microsoftOAuthLinkIdentity';
 
 const findUserByEmailMock = vi.fn();
 const findUsersByEmailAndTypeMock = vi.fn();
@@ -16,6 +17,7 @@ const dbState = vi.hoisted(() => ({
   entraClientMappingsRows: [] as Array<Record<string, unknown>>,
   managedTenantRow: undefined as Record<string, unknown> | undefined,
   tenantSettingsRow: undefined as Record<string, unknown> | undefined,
+  userAuthAccountsRawFilters: [] as Array<{ sql: string; bindings: unknown[] }>,
   throwOnTable: undefined as string | undefined,
 }));
 
@@ -30,7 +32,12 @@ vi.mock('@alga-psa/db/admin', () => ({
       const chain: any = {
         select: () => chain,
         whereRaw: () => chain,
-        andWhereRaw: () => chain,
+        andWhereRaw: (sql: string, bindings?: unknown[]) => {
+          if (table === 'user_auth_accounts') {
+            dbState.userAuthAccountsRawFilters.push({ sql, bindings: bindings ?? [] });
+          }
+          return chain;
+        },
         where: (arg: unknown) => {
           if (arg && typeof arg === 'object') {
             Object.assign(filters, arg);
@@ -118,6 +125,7 @@ describe('OAuth profile mapping user boundaries', () => {
     dbState.entraClientMappingsRows = [];
     dbState.managedTenantRow = undefined;
     dbState.tenantSettingsRow = undefined;
+    dbState.userAuthAccountsRawFilters = [];
     dbState.throwOnTable = undefined;
   });
 
@@ -1399,12 +1407,16 @@ describe('OAuth profile mapping user boundaries', () => {
       provider: 'microsoft',
       email: 'alice@contoso.com',
       profile: {
-        oid: '99999999-8888-4777-8666-555555555555',
+        oid: '\t99999999-8888-4777-8666-555555555555\n',
         tid: 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee',
       },
     });
     expect(isOAuthMappingFailure(reverseBlocked)).toBe(true);
     expect(reverseBlocked.authFailure?.code).toBe('no_matching_user');
+    expect(dbState.userAuthAccountsRawFilters).toContainEqual({
+      sql: MICROSOFT_PROVIDER_ACCOUNT_ID_MATCH_SQL,
+      bindings: ['99999999-8888-4777-8666-555555555555'],
+    });
 
     // Mapped client-portal user holding an email placeholder still fails Option B continuity closed.
     const { canUseUnmappedMicrosoftClientPortalContinuity } = await import(

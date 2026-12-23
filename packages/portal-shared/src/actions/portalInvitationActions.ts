@@ -18,7 +18,10 @@ import { getTenantSlugForTenant } from '@alga-psa/db';
 import { getTenantPortalBaseUrl, resolveTenantAppBase } from '@alga-psa/tenancy/server';
 import { getSystemEmailService, TenantEmailService, sendPortalInvitationEmail } from '@alga-psa/email';
 import { hasPermission, withAuth, type AuthContext } from '@alga-psa/auth';
-import { resolveEffectiveMicrosoftProviderAccountId } from '@alga-psa/auth/lib/sso/microsoftOAuthLinkIdentity';
+import {
+  MICROSOFT_PROVIDER_ACCOUNT_ID_MATCH_SQL,
+  resolveEffectiveMicrosoftProviderAccountId,
+} from '@alga-psa/auth/lib/sso/microsoftOAuthLinkIdentity';
 import { createClientScopeContext, type ClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
 import { isValidEmail } from '@alga-psa/core';
 import { assertContactIsNotSharedMailbox, isSharedMailboxContact } from '@alga-psa/shared/models/contactModel';
@@ -1583,7 +1586,7 @@ export async function completePortalSetup(
           .where({ provider: 'microsoft' });
         if (typeof (existingProviderAccountQuery as any).andWhereRaw === 'function') {
           (existingProviderAccountQuery as any).andWhereRaw(
-            'lower(trim(provider_account_id)) = ?',
+            MICROSOFT_PROVIDER_ACCOUNT_ID_MATCH_SQL,
             [normalizedProviderAccountId]
           );
         } else {

@@ -1,6 +1,9 @@
 import { Buffer } from 'node:buffer';
 import logger from '@alga-psa/core/logger';
-import { resolveEffectiveMicrosoftProviderAccountId } from '@alga-psa/auth/lib/sso/microsoftOAuthLinkIdentity';
+import {
+  MICROSOFT_PROVIDER_ACCOUNT_ID_MATCH_SQL,
+  resolveEffectiveMicrosoftProviderAccountId,
+} from '@alga-psa/auth/lib/sso/microsoftOAuthLinkIdentity';
 import { isClientUserType } from '@alga-psa/types';
 import type { IUser } from 'server/src/interfaces/auth.interfaces';
 import { buildTenantPortalSlug, isValidTenantSlug, getSlugParts } from '@shared/utils/tenantSlug';
@@ -587,7 +590,7 @@ async function validateMicrosoftSignInEvidence(params: {
     const conflictingOwner = await tenantDb(knex, tenantId)
       .table('user_auth_accounts')
       .where({ provider: 'microsoft' })
-      .andWhereRaw('lower(trim(provider_account_id)) = ?', [microsoftObjectId])
+      .andWhereRaw(MICROSOFT_PROVIDER_ACCOUNT_ID_MATCH_SQL, [microsoftObjectId])
       .whereRaw('user_id <> ?', [user.user_id])
       .select(['user_id', 'provider_account_id'])
       .first();

@@ -3587,8 +3587,142 @@ describe('Entra portal policy, Microsoft sign-in validation, and conflict isolat
       reason: 'oauth_link_conflict',
     });
 
-    // 3. Writing a whitespace-padded, mixed-case genuine Microsoft OID via `upsertOAuthAccountLink`
-    //    stores the trimmed+lowercased value in PostgreSQL (both on initial insert and on conflict merge).
+    // 2e. Seed a second legacy owner holding a tab+newline-padded mixed-case genuine Microsoft OID
+    //     (`\t<OID>\n`). PostgreSQL's bare `trim(text)` only strips ASCII spaces (U+0020), so this
+    //     proves on real PostgreSQL that all 5 reverse/lookup SQL predicates strip non-space whitespace.
+    const tabNewlineOwnerId = randomUUID();
+    const tabNewlineOwnerEmail = 'owner-tab-newline@padded-oid.test';
+    const tabNewlineOid = randomUUID();
+    const tabNewlinePaddedUpperOid = `\t${tabNewlineOid.toUpperCase()}\n`;
+
+    await db('users').insert({
+      tenant: tenantId,
+      user_id: tabNewlineOwnerId,
+      username: tabNewlineOwnerEmail,
+      email: tabNewlineOwnerEmail,
+      hashed_password: 'hashed-password',
+      first_name: 'Owner',
+      last_name: 'TabNewline',
+      user_type: 'internal',
+      is_inactive: false,
+    });
+    await db('user_roles').insert({
+      tenant: tenantId,
+      user_id: tabNewlineOwnerId,
+      role_id: internalTechRoleId,
+    });
+    await db('user_auth_accounts').insert({
+      tenant: tenantId,
+      user_id: tabNewlineOwnerId,
+      provider: 'microsoft',
+      provider_account_id: tabNewlinePaddedUpperOid,
+      provider_email: tabNewlineOwnerEmail,
+      metadata: JSON.stringify({ source: 'legacy-tab-newline-row' }),
+    });
+
+    // 2e-i. upsertOAuthAccountLink rejects assigning the tab/newline-padded OID to another user.
+    await expect(
+      upsertOAuthAccountLink(
+        {
+          tenant: tenantId,
+          userId: otherUserId,
+          provider: 'microsoft',
+          providerAccountId: tabNewlineOid,
+          providerEmail: otherEmail,
+        },
+        db
+      )
+    ).rejects.toBeInstanceOf(OAuthAccountLinkConflictError);
+
+    // 2e-ii. findOAuthAccountLink resolves the existing owner despite stored tab+newline + uppercase.
+    const resolvedTabNewlineOwner = await findOAuthAccountLink('microsoft', tabNewlineOid, tenantId);
+    expect(resolvedTabNewlineOwner?.user_id).toBe(tabNewlineOwnerId);
+
+    // 2e-iii. Microsoft sign-in validation (`ssoProviders.ts`) rejects and queues `oauth_link_conflict`.
+    const tabNewlineSignInConflict = await mapOAuthProfileToExtendedUser({
+      provider: 'microsoft',
+      email: otherEmail,
+      profile: { oid: tabNewlineOid, tid: entraTenantId },
+      tenantHint: tenantId,
+      userTypeHint: 'client',
+    });
+    expect(isOAuthMappingFailure(tabNewlineSignInConflict)).toBe(true);
+    expect(tabNewlineSignInConflict.authFailure?.code).toBe('no_matching_user');
+
+    const tabNewlineConflictQueueRows = await db('entra_contact_reconciliation_queue')
+      .where({
+        tenant: tenantId,
+        client_id: clientA,
+        entra_object_id: tabNewlineOid.toLowerCase(),
+        status: 'open',
+      })
+      .select('*');
+    expect(tabNewlineConflictQueueRows).toHaveLength(1);
+    expect(tabNewlineConflictQueueRows[0].payload).toMatchObject({
+      reason: ENTRA_PORTAL_CONFLICT_REASON,
+      conflictType: 'oauth_link_conflict',
+      source: 'microsoft_sign_in',
+    });
+
+    // 2e-iv. Built-in portal provisioning detects the tab/newline-padded OID conflict.
+    const tabNewlineProvisioningConflict = await handleEligibleClientPortalProvisioning(
+      {
+        tenantId,
+        clientId: clientA,
+        managedTenantId,
+        mappingId: mappingA,
+        contactNameId: provisionTargetContactId,
+        defaultRoleName: 'User',
+      },
+      {
+        ...buildSnapshotUser(entraTenantId, tabNewlineOid, provisionTargetEmail),
+        clientPortalEntitlement: {
+          groupId: 'grp-padded-oid',
+          membershipMode: 'transitive',
+          isMember: true,
+        },
+      }
+    );
+    expect(tabNewlineProvisioningConflict).toEqual({
+      outcome: 'skipped_conflict',
+      reason: 'oauth_link_conflict',
+    });
+
+    // 2e-v. Portal invitation completion (`portalInvitationActions.ts`) rejects linking the
+    //       tab/newline-padded OID to another portal user and leaves no user or used token behind.
+    const tabNewlineInviteToken = `t014-tab-newline-conflict-${randomUUID()}`;
+    await db('portal_invitations').insert({
+      tenant: tenantId,
+      invitation_id: randomUUID(),
+      contact_id: provisionTargetContactId,
+      token: tabNewlineInviteToken,
+      email: provisionTargetEmail,
+      expires_at: new Date(Date.now() + 24 * 60 * 60 * 1000),
+      metadata: JSON.stringify({
+        entraPrelink: {
+          provider: 'microsoft',
+          providerAccountId: `\t${tabNewlineOid.toUpperCase()}\n`,
+        },
+      }),
+    });
+    const tabNewlineInviteResult = await completePortalSetup(tabNewlineInviteToken);
+    expect(tabNewlineInviteResult).toEqual({
+      success: false,
+      error: 'This Microsoft account is already linked to another portal user',
+      errorCode: 'SETUP_FAILED',
+    });
+    const tabNewlineInviteUsersAfter = await db('users')
+      .where({ tenant: tenantId, contact_id: provisionTargetContactId })
+      .select('user_id');
+    expect(tabNewlineInviteUsersAfter).toHaveLength(0);
+    const tabNewlineInviteAfter = await db('portal_invitations')
+      .where({ tenant: tenantId, token: tabNewlineInviteToken })
+      .first();
+    expect(tabNewlineInviteAfter?.used_at).toBeNull();
+
+    // 3. Writing whitespace-padded (space and tab/newline), mixed-case genuine Microsoft OIDs
+    //    via `upsertOAuthAccountLink` stores the trimmed+lowercased value in PostgreSQL
+    //    (both on initial insert and on conflict merge).
     const freshOid = randomUUID();
     const paddedFreshOid = `  ${freshOid.toUpperCase()}  `;
     await upsertOAuthAccountLink(
@@ -3612,7 +3746,7 @@ describe('Entra portal policy, Microsoft sign-in validation, and conflict isolat
         tenant: tenantId,
         userId: otherUserId,
         provider: 'microsoft',
-        providerAccountId: `   ${freshOid.toUpperCase()}   `,
+        providerAccountId: `\t${freshOid.toUpperCase()}\n`,
         providerEmail: otherEmail,
         metadata: { linkMode: 'login' },
       },
@@ -3623,5 +3757,37 @@ describe('Entra portal policy, Microsoft sign-in validation, and conflict isolat
       .first();
     expect(mergedRow?.provider_account_id).toBe(freshOid.toLowerCase());
     expect(mergedRow?.metadata).toMatchObject({ linkMode: 'login' });
+
+    // Also prove tab/newline normalization on initial insert (not only merge).
+    const freshTabNewlineUserId = randomUUID();
+    const freshTabNewlineEmail = 'fresh-tab-newline@padded-oid.test';
+    const freshTabNewlineOid = randomUUID();
+    await db('users').insert({
+      tenant: tenantId,
+      user_id: freshTabNewlineUserId,
+      username: freshTabNewlineEmail,
+      email: freshTabNewlineEmail,
+      hashed_password: 'hashed-password',
+      first_name: 'Fresh',
+      last_name: 'TabNewline',
+      user_type: 'internal',
+      is_inactive: false,
+    });
+    await upsertOAuthAccountLink(
+      {
+        tenant: tenantId,
+        userId: freshTabNewlineUserId,
+        provider: 'microsoft',
+        providerAccountId: `\t${freshTabNewlineOid.toUpperCase()}\n`,
+        providerEmail: freshTabNewlineEmail,
+        metadata: { linkMode: 'link' },
+      },
+      db
+    );
+    const insertedTabNewlineRow = await db('user_auth_accounts')
+      .where({ tenant: tenantId, user_id: freshTabNewlineUserId, provider: 'microsoft' })
+      .first();
+    expect(insertedTabNewlineRow?.provider_account_id).toBe(freshTabNewlineOid.toLowerCase());
+    expect(insertedTabNewlineRow?.metadata).toMatchObject({ linkMode: 'link' });
   }, 60_000);
 });

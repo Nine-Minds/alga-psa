@@ -15,6 +15,22 @@
 const CANONICAL_GUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+/**
+ * PostgreSQL + Citus-safe (`IMMUTABLE`, locale-independent) SQL predicate that
+ * normalizes `user_auth_accounts.provider_account_id` consistently with
+ * JavaScript's `String.prototype.trim().toLowerCase()`.
+ *
+ * Bare PostgreSQL `trim(text)` strips only ASCII space (`U+0020`), so a legacy
+ * `provider_account_id` padded with `\t`, `\n`, `\r`, `\f`, `\v` (`\u000b`),
+ * NBSP (`\u00a0`), BOM (`\ufeff`), or other Unicode whitespace would count as a
+ * genuine Entra OID in JS while escaping SQL reverse-ownership checks.
+ *
+ * PostgreSQL `E'...'` escape strings treat `\v` as literal `'v'`, so vertical
+ * tab is explicitly encoded as `\u000b`.
+ */
+export const MICROSOFT_PROVIDER_ACCOUNT_ID_MATCH_SQL =
+  "lower(trim(both E' \\t\\n\\r\\f\\u000b\\u00a0\\u1680\\u2000\\u2001\\u2002\\u2003\\u2004\\u2005\\u2006\\u2007\\u2008\\u2009\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff' from provider_account_id)) = ?";
+
 function toTrimmedNonEmptyString(value: unknown): string | undefined {
   if (typeof value !== 'string') {
     return undefined;

@@ -1,6 +1,9 @@
 import type { EntraSyncUser } from './types';
 import { randomBytes } from 'node:crypto';
-import { resolveEffectiveMicrosoftProviderAccountId } from '@alga-psa/auth/lib/sso/microsoftOAuthLinkIdentity';
+import {
+  MICROSOFT_PROVIDER_ACCOUNT_ID_MATCH_SQL,
+  resolveEffectiveMicrosoftProviderAccountId,
+} from '@alga-psa/auth/lib/sso/microsoftOAuthLinkIdentity';
 import { hashPassword } from '@alga-psa/core/encryption';
 import { createTenantKnex, runWithTenant } from '@/lib/db';
 import {
@@ -443,7 +446,7 @@ export async function handleEligibleClientPortalProvisioning(
           normalizedExpectedObjectId &&
           typeof existingMicrosoftLinkQuery.andWhereRaw === 'function'
         ) {
-          existingMicrosoftLinkQuery.andWhereRaw('lower(trim(provider_account_id)) = ?', [
+          existingMicrosoftLinkQuery.andWhereRaw(MICROSOFT_PROVIDER_ACCOUNT_ID_MATCH_SQL, [
             normalizedExpectedObjectId,
           ]);
         } else {

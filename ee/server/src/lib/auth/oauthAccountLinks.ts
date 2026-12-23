@@ -1,5 +1,8 @@
 import logger from '@alga-psa/core/logger';
-import { resolveEffectiveMicrosoftProviderAccountId } from '@alga-psa/auth/lib/sso/microsoftOAuthLinkIdentity';
+import {
+  MICROSOFT_PROVIDER_ACCOUNT_ID_MATCH_SQL,
+  resolveEffectiveMicrosoftProviderAccountId,
+} from '@alga-psa/auth/lib/sso/microsoftOAuthLinkIdentity';
 import { tenantDb } from '@alga-psa/db';
 import { getAdminConnection } from '@alga-psa/db/admin';
 
@@ -100,7 +103,7 @@ async function assertProviderAccountAvailableForUser(
     .where({ provider: input.provider });
 
   if (input.provider === 'microsoft' && typeof (reverseQuery as any).andWhereRaw === 'function') {
-    (reverseQuery as any).andWhereRaw('lower(trim(provider_account_id)) = ?', [normalizedAccountId]);
+    (reverseQuery as any).andWhereRaw(MICROSOFT_PROVIDER_ACCOUNT_ID_MATCH_SQL, [normalizedAccountId]);
   } else {
     reverseQuery.where({ provider_account_id: normalizedAccountId });
   }
@@ -262,7 +265,7 @@ export async function findOAuthAccountLink(
   const normalizedAccountId = normalizeProviderAccountIdForLookup(provider, providerAccountId);
   const filteredQuery = query.where({ provider });
   if (provider === 'microsoft' && typeof (filteredQuery as any).andWhereRaw === 'function') {
-    (filteredQuery as any).andWhereRaw('lower(trim(provider_account_id)) = ?', [normalizedAccountId]);
+    (filteredQuery as any).andWhereRaw(MICROSOFT_PROVIDER_ACCOUNT_ID_MATCH_SQL, [normalizedAccountId]);
   } else {
     filteredQuery.where({ provider_account_id: normalizedAccountId });
   }

@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { MICROSOFT_PROVIDER_ACCOUNT_ID_MATCH_SQL } from '@alga-psa/auth/lib/sso/microsoftOAuthLinkIdentity';
 
 const createTenantKnexMock = vi.fn();
 const runWithTenantMock = vi.fn();
@@ -171,7 +172,7 @@ function buildKnexHarness(params: {
         }),
         andWhereRaw: vi.fn((sql: string, bindings: unknown[]) => {
           oauthReverseRawFilters.push({ sql, bindings });
-          if (sql.includes('lower(trim(provider_account_id))') && typeof bindings?.[0] === 'string') {
+          if (sql === MICROSOFT_PROVIDER_ACCOUNT_ID_MATCH_SQL && typeof bindings?.[0] === 'string') {
             lowerProviderAccountId = bindings[0];
           }
           return chain;
@@ -638,7 +639,7 @@ describe('completePortalSetup', () => {
         {
           user_id: 'other-user-owner',
           provider: 'microsoft',
-          provider_account_id: '  OID-OWNED-BY-OTHER  ',
+          provider_account_id: '\tOID-OWNED-BY-OTHER\n',
         },
       ],
     });
@@ -655,7 +656,7 @@ describe('completePortalSetup', () => {
         metadata: {
           entraPrelink: {
             provider: 'microsoft',
-            providerAccountId: '  OID-OWNED-BY-OTHER  ',
+            providerAccountId: '\tOID-OWNED-BY-OTHER\n',
           },
         },
       },
@@ -672,7 +673,7 @@ describe('completePortalSetup', () => {
       errorCode: 'SETUP_FAILED',
     });
     expect(harness.oauthReverseRawFilters).toContainEqual({
-      sql: 'lower(trim(provider_account_id)) = ?',
+      sql: MICROSOFT_PROVIDER_ACCOUNT_ID_MATCH_SQL,
       bindings: ['oid-owned-by-other'],
     });
     expect(harness.operationLog).toEqual([
@@ -732,7 +733,7 @@ describe('completePortalSetup', () => {
       'lock:oauth_account_link:tenant-1:microsoft:oid-taken-new',
     ]);
     expect(conflictHarness.oauthReverseRawFilters).toContainEqual({
-      sql: 'lower(trim(provider_account_id)) = ?',
+      sql: MICROSOFT_PROVIDER_ACCOUNT_ID_MATCH_SQL,
       bindings: ['oid-taken-new'],
     });
     expect(portalRoleFixture.roleWrites).toEqual([]);
