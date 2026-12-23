@@ -13,6 +13,7 @@ import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import { Label } from '@alga-psa/ui/components/Label';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import { Badge } from '@alga-psa/ui/components/Badge';
+import { PageHeader } from '@alga-psa/ui/components/PageHeader';
 import { useTranslation, translate } from '@alga-psa/ui/lib/i18n/client';
 import { interpolateFallback } from '@alga-psa/ui/lib/i18n/interpolateFallback';
 import { useAssetCrossFeature } from '../context/AssetCrossFeatureContext';
@@ -233,8 +234,17 @@ export function MaintenanceCommandCenter() {
   const openCount = allOccurrences.filter((o) => o.status === 'open').length;
   const closedCount = allOccurrences.filter((o) => o.status === 'completed' || o.status === 'skipped').length;
   return <div className="h-full min-h-0 overflow-auto bg-[rgb(var(--color-background))] p-4 md:p-6" data-automation-id="maintenance-command-center">
-    <div className="mb-5 flex flex-wrap items-end justify-between gap-3"><div><h1 className="text-2xl font-semibold text-[rgb(var(--color-text-900))]">{t('maintenanceCommandCenter.title', { defaultValue: 'Maintenance' })}</h1><p className="text-sm text-[rgb(var(--color-text-600))]">{t('maintenanceCommandCenter.description', { defaultValue: 'Command center — asset maintenance schedules across all clients.' })}</p></div>
-      <div className="flex items-center gap-2"><Button id="maintenance-refresh" size="sm" variant="ghost" onClick={refresh}>{t('maintenanceCommandCenter.actions.refresh', { defaultValue: 'Refresh' })}</Button><Button id="maintenance-new-plan-btn" size="sm" onClick={() => setNewPlanOpen(true)}><Plus className="mr-1 h-4 w-4" />{t('maintenanceCommandCenter.actions.newPlan', { defaultValue: 'New maintenance plan' })}</Button></div></div>
+    <PageHeader
+      className="mb-5"
+      title={t('maintenanceCommandCenter.title', { defaultValue: 'Maintenance' })}
+      subtitle={t('maintenanceCommandCenter.description', { defaultValue: 'Command center — asset maintenance schedules across all clients.' })}
+      actions={
+        <>
+          <Button id="maintenance-refresh" size="sm" variant="ghost" onClick={refresh}>{t('maintenanceCommandCenter.actions.refresh', { defaultValue: 'Refresh' })}</Button>
+          <Button id="maintenance-new-plan-btn" size="sm" onClick={() => setNewPlanOpen(true)}><Plus className="mr-1 h-4 w-4" />{t('maintenanceCommandCenter.actions.newPlan', { defaultValue: 'New maintenance plan' })}</Button>
+        </>
+      }
+    />
     <div className="mb-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-5">{([
       { key: 'overdue', label: t('maintenanceCommandCenter.kpi.overdue', { defaultValue: 'Overdue' }), value: aggregates?.overdue ?? 0, accent: aggregates?.overdue ? 'border-[rgb(var(--badge-error-border))]' : 'border-[rgb(var(--badge-success-border))]', num: aggregates?.overdue ? 'font-bold text-[rgb(var(--badge-error-text))]' : 'text-[rgb(var(--badge-success-text))]', hint: aggregates?.overdue ? t('maintenanceCommandCenter.kpi.clickToFilter', { defaultValue: 'click to filter' }) : t('maintenanceCommandCenter.kpi.allClear', { defaultValue: 'all clear' }), win:'overdue' as const },
       { key: 'due-today', label: t('maintenanceCommandCenter.kpi.dueToday', { defaultValue: 'Due today' }), value: aggregates?.due_today ?? 0, accent: aggregates?.due_today ? 'border-[rgb(var(--badge-warning-border))]' : 'border-[rgb(var(--badge-success-border))]', num: aggregates?.due_today ? 'font-bold text-[rgb(var(--badge-warning-text))]' : 'text-[rgb(var(--badge-success-text))]', hint: aggregates?.due_today ? t('maintenanceCommandCenter.kpi.clickToFilter', { defaultValue: 'click to filter' }) : t('maintenanceCommandCenter.kpi.allClear', { defaultValue: 'all clear' }), win:'today' as const },

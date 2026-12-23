@@ -10,6 +10,7 @@ export default defineConfig({
     'lib/email/sanitizeEmailHtml': 'lib/email/sanitizeEmailHtml.ts',
     'workflow/streams/domainEventBuilders/quoteEventBuilders': 'workflow/streams/domainEventBuilders/quoteEventBuilders.ts',
     'lib/quotes/quoteLifecycleEvents': 'lib/quotes/quoteLifecycleEvents.ts',
+    'lib/quotes/quoteLineImages': 'lib/quotes/quoteLineImages.ts',
     'lib/ticketQuery/ticketQuerySchema': 'lib/ticketQuery/ticketQuerySchema.ts',
     'lib/ticketQuery/ticketSlaSql': 'lib/ticketQuery/ticketSlaSql.ts',
     'lib/ticketCommentAttachments': 'lib/ticketCommentAttachments.ts',
@@ -140,6 +141,7 @@ export default defineConfig({
     'billingClients/quoteConversionDiscounts': 'billingClients/quoteConversionDiscounts.ts',
     'billingClients/quoteToContractLines': 'billingClients/quoteToContractLines.ts',
     'billingClients/serviceTaxTreatment': 'billingClients/serviceTaxTreatment.ts',
+    'billingClients/invoiceDisplayStatus': 'billingClients/invoiceDisplayStatus.ts',
     'billingClients/billingSettingsDefaults': 'billingClients/billingSettingsDefaults.ts',
     'billingClients/index': 'billingClients/index.ts',
     // packages/jobs runs vitest from its own root, so this resolves through the

@@ -1,5 +1,6 @@
 'use client'
 
+import { invoiceDisplayStatus } from '@alga-psa/shared/billingClients/invoiceDisplayStatus';
 import React, { useState, useEffect, useRef } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Panel, PanelGroup, PanelResizeHandle } from 'react-resizable-panels';
@@ -485,15 +486,21 @@ const FinalizedTab: React.FC<FinalizedTabProps> = ({
       id: 'finalized_status',
       dataIndex: 'status',
       sortable: false,
-      // The real invoice status, not a hard-coded "Finalized": a Stripe- or
-      // manually-paid invoice has to read as Paid here, otherwise the MSP
-      // concludes nothing synced (alga-2026-0003329).
       render: (_: unknown, record: DbInvoiceViewModel) => (
-        <Badge variant={invoiceStatusBadgeVariant(record.status)}>
-          {record.status
-            ? formatInvoiceStatus(record.status)
-            : t('finalizedTab.status.finalized', { defaultValue: 'Finalized' })}
-        </Badge>
+        invoiceDisplayStatus(record) === 'voided' ? (
+          <Badge variant="secondary">
+            {t('finalizedTab.status.voided', { defaultValue: 'Voided' })}
+          </Badge>
+        ) : (
+          // The real invoice status, not a hard-coded "Finalized": a Stripe- or
+          // manually-paid invoice has to read as Paid here, otherwise the MSP
+          // concludes nothing synced (alga-2026-0003329).
+          <Badge variant={invoiceStatusBadgeVariant(record.status)}>
+            {record.status
+              ? formatInvoiceStatus(record.status)
+              : t('finalizedTab.status.finalized', { defaultValue: 'Finalized' })}
+          </Badge>
+        )
       ),
     },
     {

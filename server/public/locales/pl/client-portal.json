@@ -197,8 +197,7 @@
       "commentPlaceholder": "Napisz dostawcy, dlaczego odrzucasz (opcjonalnie)",
       "confirmAccept": "Akceptuj sprzęt",
       "confirmDecline": "Odrzuć sprzęt",
-      "cancel": "Anuluj",
-      "saving": "Zapisywanie…"
+      "cancel": "Anuluj"
     },
     "toast": {
       "accepted": "Dziękujemy, zaakceptowano ten sprzęt.",
@@ -843,8 +842,6 @@
       "unreadCount_many": "{{count}} nieprzeczytanych powiadomień"
     },
     "actions": {
-      "save": "Zapisz zmiany",
-      "cancel": "Anuluj",
       "edit": "Edytuj profil",
       "uploadPhoto": "Prześlij zdjęcie",
       "removePhoto": "Usuń zdjęcie"
@@ -1021,7 +1018,6 @@
       }
     },
     "messages": {
-      "saveChanges": "Zapisz zmiany",
       "failedToLoad": "Nie udało się wczytać informacji o koncie",
       "updateSuccess": "Ustawienia klienta zaktualizowane pomyślnie",
       "userAdded": "Użytkownik dodany pomyślnie",
@@ -1470,7 +1466,6 @@
       "truncated": "Wyświetlono {{count}} urządzeń, najpierw brakujące i nieoczekiwane; liczby powyżej obejmują cały audyt.",
       "noLocation": "Wszystkie lokalizacje",
       "auditedOn": "Audyt z {{date}}",
-      "backToList": "Powrót do audytów lokalizacji",
       "unavailable": "Ten audyt lokalizacji nie jest już dostępny.",
       "sectionEmpty": "Ta lista jest pusta.",
       "redactedDevice": "Urządzenie, które nie należy do tego inwentarza",

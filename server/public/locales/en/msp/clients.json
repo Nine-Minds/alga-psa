@@ -14,8 +14,6 @@
       "import": "Import",
       "remove": "Remove",
       "retry": "Retry",
-      "save": "Save",
-      "saving": "Saving...",
       "search": "Search",
       "select": "Select",
       "update": "Update",
@@ -203,7 +201,6 @@
     "clientSinceHelper": "When the relationship started. Leave it empty to use the date this client was added here.",
     "clientSincePlaceholder": "Date this client was added",
     "title": "Client Details",
-    "backToClients": "Back to Clients",
     "openInNewTab": "Open in new tab",
     "addTicket": "Add ticket",
     "details": "Details",
@@ -371,7 +368,6 @@
     "taxSettings": "Tax Settings",
     "additionalInfo": "Additional Info",
     "tickets": "Tickets",
-    "saveChanges": "Save",
     "requiredFields": "Please fill in all required fields",
     "syncEntraNow": "Sync Entra Now",
     "deactivateClient": "Deactivate Client",
@@ -1063,7 +1059,6 @@
     "clientSpecificEnabled": "Client-specific credit expiration settings enabled.",
     "notificationsUpdatedSuccess": "Notification days have been updated.",
     "periodUpdatedSuccess": "Credit expiration period has been updated.",
-    "save": "Save",
     "updatedSuccess": "Credit expiration settings have been updated.",
     "updateError": "Failed to update settings",
     "useDefaultSuccess": "Client will now use default credit expiration settings."
@@ -1108,7 +1103,6 @@
     "enableHelp": "For customers whose credit balance lives in QuickBooks (e.g. paid ahead by check). Shows a notice on their portal billing page so open invoices are not mistaken for delinquency.",
     "note": "Note shown to the customer",
     "notePlaceholder": "e.g., Paid through December 2026",
-    "save": "Save",
     "loadError": "Failed to load settings",
     "saveError": "Failed to save settings",
     "updatedSuccess": "External credit setting updated.",
@@ -1204,7 +1198,6 @@
     "na": "N/A",
     "noDefaultAssigned": "No default tax rate assigned.",
     "noDescription": "No Description",
-    "saving": "Saving...",
     "selectNewDefaultRate": "Select New Default Rate",
     "selectRateToAssign": "Select Tax Rate to Assign",
     "taxRateCreatedSuccess": "Tax rate created successfully.",
@@ -1251,7 +1244,6 @@
     "mapFieldsTitle": "Map Client Fields to CSV Columns",
     "mapFieldsDescription": "Select which CSV column contains the data for each client field. Fields marked with * are required.",
     "previewTitle": "Preview Import",
-    "importComplete": "Import Complete",
     "downloadTemplate": "Download CSV Template",
     "replaceExisting": "Replace data for existing clients",
     "skipInvalidRecords": "Skip invalid records",
@@ -1282,16 +1274,27 @@
     "exists": "Exists",
     "email": "Email",
     "clientName": "Client Name",
-    "importCompleteMessage": "Successfully imported {{count}} clients",
-    "importCompleteWithErrors": "Import Completed with Errors",
-    "importResultSummary": "{{created}} created, {{updated}} updated, {{skipped}} skipped, {{failed}} failed",
-    "skippedExistingMessage": "{{count}} clients were skipped because they already exist. Enable \"Update existing clients\" to overwrite them.",
-    "error": "Error",
     "updateExistingTitle": "Update Existing Clients",
     "updateExistingMessage": "{{count}} clients already exist. Do you want to update them with the new data?",
     "invalidRowsBlocked": "Fix {{count}} invalid rows or enable \"Skip invalid records\" before importing.",
     "noValidRows": "There are no valid client rows to import.",
-    "serverFailures": "{{failed}} of {{total}} clients failed to import. Review the row issues below."
+    "rows": {
+      "nameRequired": "Client name is required",
+      "nameAmbiguous": "Several clients are named {{name}} with different capitals",
+      "alreadyExists": "Client with name {{name}} already exists",
+      "created": "Client created",
+      "updated": "Client updated",
+      "phoneInvalid": "Please enter a valid phone number",
+      "extensionInvalid": "Please enter a valid phone extension",
+      "unknownCountry": "Unknown country: {{value}}",
+      "clientSinceInvalid": "Client since must be a date in YYYY-MM-DD form",
+      "clientTypeInvalid": "Client type must be 'company' or 'individual'",
+      "nameTaken": "This client name is already in use",
+      "nameTooLong": "Client name must be {{max}} characters or less",
+      "emailTooLong": "Email address must be {{max}} characters or less",
+      "websiteTooLong": "Website URL must be {{max}} characters or less",
+      "invalidData": "This row contains a value that cannot be saved"
+    }
   },
   "clientsList": {
     "name": "Name",
@@ -1325,7 +1328,6 @@
     "startDate": "Start Date",
     "endDate": "End Date",
     "ongoing": "Ongoing",
-    "cancel": "Cancel",
     "title": "Select a Contract Line"
   },
   "contractLines": {
@@ -1413,7 +1415,6 @@
     "reverseChargeApplicable": "Apply reverse charge",
     "reverseChargeHelp": "Reverse charge shifts tax liability to the buyer (common in B2B cross-border transactions).",
     "noSettings": "No tax settings found for this client.",
-    "save": "Save",
     "saveSuccess": "Tax settings updated successfully",
     "defaultCreatedSuccess": "Default tax settings created successfully",
     "taxExemptSuccess": "Tax exempt status updated successfully",
@@ -1428,8 +1429,6 @@
     "fetchError": "Error fetching tax settings",
     "reverseCharge": "Apply reverse charge",
     "reverseChargeTooltip": "Reverse charge shifts tax liability to the buyer (common in B2B cross-border transactions).",
-    "saveTaxSettings": "Save",
-    "saving": "Saving...",
     "taxCalculationDescription": "Configure how taxes are calculated for this client.",
     "taxCalculationSettings": "Tax calculation",
     "taxExemptDescription": "Mark this client as tax exempt and optionally store a certificate number.",
@@ -1444,7 +1443,6 @@
     "title": "Notes",
     "initialNote": "Initial Note",
     "lastUpdated": "Last updated: {{value}}",
-    "save": "Save",
     "retry": "Retry",
     "loadError": "Notes failed to load",
     "unknownError": "Unknown error",
@@ -1587,7 +1585,6 @@
   },
   "status": {
     "error": "Error",
-    "saving": "Saving...",
     "success": "Success"
   },
   "notes": {
@@ -1855,10 +1852,6 @@
           "label": "Delete Interaction",
           "helper": "Delete this interaction permanently"
         },
-        "back": {
-          "label": "Back",
-          "helper": "Go back to previous view"
-        },
         "addTicket": {
           "label": "Add Ticket",
           "helper": "Create a new ticket related to this interaction"
@@ -2108,7 +2101,6 @@
     "replenishmentMinutesError": "Enter a positive whole number of minutes",
     "replenishmentHorizon": "Skip top-ups within this many days of contract end",
     "replenishmentHorizonError": "Enter a number of days from 0 to 3650",
-    "save": "Save",
     "saveSuccess": "Prepaid balance alert settings saved",
     "saveError": "Failed to save prepaid balance alert settings",
     "loadError": "Failed to load prepaid balance alert settings",

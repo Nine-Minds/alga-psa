@@ -23,6 +23,7 @@ import {
   Lock,
   Phone,
   BookOpen,
+  ShoppingCart,
   Store,
 } from 'lucide-react';
 import { FeatureUpgradeNotice } from '@alga-psa/ui/components/tier-gating/FeatureUpgradeNotice';
@@ -82,6 +83,17 @@ const HuduIntegrationSettings = dynamic(
   {
     loading: () => (
       <IntegrationLoadingCard i18nKey="integrations.loading.hudu" defaultValue="Loading Hudu integration settings..." />
+    ),
+    ssr: false,
+  }
+);
+
+// Salesbuildr (EE feature), loaded through the same edition-swapped alias.
+const SalesbuildrIntegrationSettings = dynamic(
+  () => import('@enterprise/components/settings/integrations/SalesbuildrIntegrationSettings'),
+  {
+    loading: () => (
+      <IntegrationLoadingCard i18nKey="integrations.loading.salesbuildr" defaultValue="Loading Salesbuildr settings..." />
     ),
     ssr: false,
   }
@@ -397,6 +409,21 @@ const IntegrationsSettingsPage: React.FC<IntegrationsSettingsPageProps> = ({
           name: t('integrations.items.calendarSync.name'),
           description: t('integrations.items.calendarSync.description'),
           content: <CalendarEnterpriseIntegrationSettings />,
+        },
+      ],
+    }] : []),
+    ...(isEEAvailable ? [{
+      id: 'sales-quoting',
+      label: t('integrations.categories.salesQuoting.label'),
+      description: t('integrations.categories.salesQuoting.description'),
+      icon: ShoppingCart,
+      integrations: [
+        {
+          id: 'salesbuildr',
+          name: t('integrations.items.salesbuildr.name'),
+          description: t('integrations.items.salesbuildr.description'),
+          content: <SalesbuildrIntegrationSettings />,
+          isEE: true,
         },
       ],
     }] : []),

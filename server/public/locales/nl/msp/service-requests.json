@@ -30,7 +30,6 @@
     "templateOption": "{{templateName}} ({{providerDisplayName}})"
   },
   "editor": {
-    "backNav": "Terug naar Serviceaanvragen",
     "loading": "Definitie-editor laden…",
     "notFound": "Serviceaanvraagdefinitie niet gevonden.",
     "currentState": "Huidige status: {{state}}",

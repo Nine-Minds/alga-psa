@@ -135,17 +135,14 @@
   },
   "editor": {
     "header": {
-      "untitled": "Artikel ohne Titel",
-      "back": "Zurück"
+      "untitled": "Artikel ohne Titel"
     },
     "actions": {
       "submitForReview": "Zur Überprüfung einreichen",
       "publish": "Veröffentlichen",
       "archive": "Archivieren",
       "saveMetadata": "Metadaten speichern",
-      "saving": "Speichern...",
-      "delete": "Endgültig löschen",
-      "saveContent": "Speichern"
+      "delete": "Endgültig löschen"
     },
     "feedback": {
       "permissionDenied": "Zugriff verweigert",

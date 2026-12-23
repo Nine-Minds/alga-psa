@@ -3,8 +3,9 @@
 
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { checkCurrentUserPermissions } from '@alga-psa/auth/actions/permissionActions';
+import BackNav from '@alga-psa/ui/components/BackNav';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Plus, MoreVertical, HelpCircle, ChevronDown, ArrowLeft, AlertTriangle, CheckCircle2, Settings2, Users, ListChecks, Mail, Zap, Clock, Inbox, Star, LayoutGrid, EyeOff, Bell } from "lucide-react";
+import { Plus, MoreVertical, HelpCircle, ChevronDown, AlertTriangle, CheckCircle2, Settings2, Users, ListChecks, Mail, Zap, Clock, Inbox, Star, LayoutGrid, EyeOff, Bell } from "lucide-react";
 import { IBoard, ITeam, ITicketCategory, CategoryType, PriorityType, IPriority, IUser, DeletionValidationResult, DeletionDependency, isSenderActionFailure, type SenderActionFailure } from '@alga-psa/types';
 import {
   getAllBoards,
@@ -2222,9 +2223,7 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
       {showAddEditDialog && (
       <div>
         <div className="mb-4 flex items-center gap-3">
-          <Button id="board-editor-back" variant="soft" size="sm" onClick={closeEditor}>
-            <ArrowLeft className="h-4 w-4 mr-2" />{t('ticketing.boards.actions.back', 'Back to Boards')}
-          </Button>
+          <BackNav id="board-editor-back" onBack={closeEditor} backTo="boards" />
           <h3 className="text-lg font-semibold text-gray-800">
             {editingBoard ? editingBoard.board_name : t('ticketing.boards.dialog.addBoard')}
           </h3>
@@ -2243,7 +2242,7 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
         {anyDirty && (
           <Alert variant="warning" className="mb-4">
             <AlertDescription>
-              {t('ticketing.boards.editor.unsavedBanner', 'You have unsaved changes. Click "Save Changes" to apply them.')}
+              {t('ticketing.boards.editor.unsavedBanner', 'You have unsaved changes. Click "Save changes" to apply them.')}
             </AlertDescription>
           </Alert>
         )}
@@ -2259,7 +2258,7 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
             dirty={isSectionDirty('general')}
             onToggle={() => toggleSection('general')}
             onSave={handleSaveBoard}
-            saveLabel={t('ticketing.boards.editor.saveChanges', 'Save Changes')}
+            saveLabel={t('common:actions.saveChanges')}
             unsavedLabel={t('ticketing.boards.editor.unsaved', 'Unsaved')}
             saveDisabled={saveDisabled}
           >
@@ -2339,7 +2338,7 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
             dirty={isSectionDirty('appearance')}
             onToggle={() => toggleSection('appearance')}
             onSave={handleSaveBoard}
-            saveLabel={t('ticketing.boards.editor.saveChanges', 'Save Changes')}
+            saveLabel={t('common:actions.saveChanges')}
             unsavedLabel={t('ticketing.boards.editor.unsaved', 'Unsaved')}
             saveDisabled={saveDisabled}
           >
@@ -2461,7 +2460,7 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
             dirty={isSectionDirty('assignment')}
             onToggle={() => toggleSection('assignment')}
             onSave={handleSaveBoard}
-            saveLabel={t('ticketing.boards.editor.saveChanges', 'Save Changes')}
+            saveLabel={t('common:actions.saveChanges')}
             unsavedLabel={t('ticketing.boards.editor.unsaved', 'Unsaved')}
             saveDisabled={saveDisabled}
           >
@@ -2543,7 +2542,7 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
             dirty={isSectionDirty('notifications')}
             onToggle={() => toggleSection('notifications')}
             onSave={handleSaveBoard}
-            saveLabel={t('ticketing.boards.editor.saveChanges', 'Save Changes')}
+            saveLabel={t('common:actions.saveChanges')}
             unsavedLabel={t('ticketing.boards.editor.unsaved', 'Unsaved')}
             saveDisabled={saveDisabled}
           >
@@ -2640,7 +2639,7 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
             dirty={isSectionDirty('inbound')}
             onToggle={() => toggleSection('inbound')}
             onSave={handleSaveBoard}
-            saveLabel={t('ticketing.boards.editor.saveChanges', 'Save Changes')}
+            saveLabel={t('common:actions.saveChanges')}
             unsavedLabel={t('ticketing.boards.editor.unsaved', 'Unsaved')}
             saveDisabled={saveDisabled}
           >
@@ -2725,7 +2724,7 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
                   <Label htmlFor="board-ticket-email-sender-name">{t('ticketing.boards.emailSender.displayName', 'Display name override (optional)')}</Label>
                   <Input id="board-ticket-email-sender-name" value={ticketSenderName} onChange={(event) => setTicketSenderName(event.target.value)} />
                   <Button id="board-ticket-email-sender-save" type="button" variant="outline" disabled={ticketSenderSaving} onClick={() => void saveTicketSenderRoute()}>
-                    {ticketSenderSaving ? t('common.saving', 'Saving...') : t('ticketing.boards.emailSender.save', 'Save sender')}
+                    {ticketSenderSaving ? t('common:actions.saving') : t('ticketing.boards.emailSender.save', 'Save sender')}
                   </Button>
                 </div>
               )}
@@ -2760,7 +2759,7 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
                 dirty={isSectionDirty('close')}
                 onToggle={() => toggleSection('close')}
                 onSave={handleSaveBoard}
-                saveLabel={t('ticketing.boards.editor.saveChanges', 'Save Changes')}
+                saveLabel={t('common:actions.saveChanges')}
                 unsavedLabel={t('ticketing.boards.editor.unsaved', 'Unsaved')}
                 saveDisabled={saveDisabled}
               >
@@ -2849,7 +2848,7 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
                 dirty={isSectionDirty('automation')}
                 onToggle={() => toggleSection('automation')}
                 onSave={handleSaveBoard}
-                saveLabel={t('ticketing.boards.editor.saveChanges', 'Save Changes')}
+                saveLabel={t('common:actions.saveChanges')}
                 unsavedLabel={t('ticketing.boards.editor.unsaved', 'Unsaved')}
                 saveDisabled={saveDisabled}
               >
@@ -3025,7 +3024,7 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
             dirty={isSectionDirty('statuses')}
             onToggle={() => toggleSection('statuses')}
             onSave={handleSaveBoard}
-            saveLabel={t('ticketing.boards.editor.saveChanges', 'Save Changes')}
+            saveLabel={t('common:actions.saveChanges')}
             unsavedLabel={t('ticketing.boards.editor.unsaved', 'Unsaved')}
             saveDisabled={saveDisabled}
           >
@@ -3264,7 +3263,7 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
             dirty={isSectionDirty('display')}
             onToggle={() => toggleSection('display')}
             onSave={handleSaveBoard}
-            saveLabel={t('ticketing.boards.editor.saveChanges', 'Save Changes')}
+            saveLabel={t('common:actions.saveChanges')}
             unsavedLabel={t('ticketing.boards.editor.unsaved', 'Unsaved')}
             saveDisabled={saveDisabled}
           >
@@ -3391,8 +3390,8 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
                 <span className={anyDirty ? 'font-bold' : ''}>
                   {editingBoard
                     ? (anyDirty
-                        ? `${t('ticketing.boards.editor.saveChanges', 'Save Changes')} *`
-                        : t('ticketing.boards.editor.saveChanges', 'Save Changes'))
+                        ? `${t('common:actions.saveChanges')} *`
+                        : t('common:actions.saveChanges'))
                     : t('ticketing.boards.actions.create')}
                 </span>
               </Button>

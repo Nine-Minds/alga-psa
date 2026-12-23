@@ -221,6 +221,9 @@
       "typeNotAllowed": "Este tipo de arquivo não é permitido.",
       "contentMismatch": "O conteúdo deste arquivo não corresponde ao tipo de arquivo, por isso ele não foi enviado. Verifique se escolheu o arquivo correto.",
       "sessionRequired": "Sua sessão é necessária para enviar documentos. Entre novamente."
+    },
+    "productImage": {
+      "notAnImage": "Somente uma imagem JPEG, PNG ou outra imagem legível pode ser a imagem do produto."
     }
   },
   "time": {

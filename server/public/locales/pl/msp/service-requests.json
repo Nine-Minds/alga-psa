@@ -30,7 +30,6 @@
     "templateOption": "{{templateName}} ({{providerDisplayName}})"
   },
   "editor": {
-    "backNav": "Powrót do zgłoszeń serwisowych",
     "loading": "Ładowanie edytora definicji…",
     "notFound": "Nie znaleziono definicji zgłoszenia serwisowego.",
     "currentState": "Aktualny stan: {{state}}",

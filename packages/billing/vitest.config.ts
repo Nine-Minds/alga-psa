@@ -89,11 +89,13 @@ export default defineConfig({
       // coverage run that globs ../packages/**.
       'src/components/settings/billing/ServiceCatalogManager.rollout.contract.test.tsx',
       'src/components/settings/billing/DefaultTimeEntryServiceSettings.test.tsx',
+      'src/components/settings/billing/ProductDocumentsSection.test.tsx',
       'src/components/settings/billing/DefaultPaymentTermsSettings.test.tsx',
       // The Billing → General tab reads the tenant settings once and shares the
       // result with its eight cards; listed here for the same reason as its
       // sibling card suites above.
       'src/components/settings/billing/DefaultBillingSettingsProvider.test.tsx',
+      'src/components/settings/billing/QuickAddService.taxSelection.test.tsx',
       'src/components/settings/billing/PriceChangeRolloutDialog.contract.test.tsx',
       // Multi-select bulk actions on the catalog and product lists — listed for
       // the same reason as the suites above.
@@ -170,6 +172,7 @@ export default defineConfig({
       // move/delete choice, and the create-from-template item override.
       'src/components/billing-dashboard/quotes/QuoteForm.locations.test.tsx',
       'src/components/billing-dashboard/quotes/QuoteDecisionLine.test.tsx',
+      'src/components/billing-dashboard/quotes/QuoteLineImage.test.tsx',
       'src/components/billing-dashboard/quotes/QuoteExternalSourceLine.test.tsx',
       // The quote page users open from the list (QuotesTab -> QuoteForm) for an imported quote.
       'src/components/billing-dashboard/quotes/QuotesTab.externalOrder.test.tsx',
@@ -189,6 +192,9 @@ export default defineConfig({
       // Margins that repeat per page, and print scaling, likewise only exist on
       // paper: this one prints and measures where the ink landed.
       'src/lib/invoice-template-ast/printGeometry.pdf.test.ts',
+      // Document pictures on paper: embedded, or left out without their alt text.
+      'src/services/pdfDocumentImages.pdf.test.ts',
+      'src/services/quoteProductPages.pdf.test.ts',
       'src/lib/invoiceBundleComponents/**/*.test.ts',
       'src/lib/invoice-template-ast/react-renderer.test.tsx',
       // Template value wording (alga-2026-0003138): the shared formatter, the author's

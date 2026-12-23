@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
+import { PageHeader } from '@alga-psa/ui/components/PageHeader';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { listCoManagedAdministrationWorkspacesAction } from '@/lib/actions/coManagedDelegatedActions';
 import CoManagedDelegatedAdministration from './CoManagedDelegatedAdministration';
@@ -33,11 +34,10 @@ export default function CoManagedAdministration({ initialRelationshipId }: { ini
   const current = workspaces?.find(w => w.relationshipId === selected);
 
   return <div id="co-managed-administration" className="min-w-0 space-y-4">
-    <header>
-      <h1 className="text-3xl font-bold text-[rgb(var(--color-text-900))]">{t('coManaged.administration.heading', { defaultValue: 'Co-Managed Administration' })}</h1>
-      <p className="mt-1 text-sm text-[rgb(var(--color-text-500))]">
-        {t('coManaged.administration.description', { defaultValue: 'See who can access what, and manage delegated administration.' })}</p>
-    </header>
+    <PageHeader
+      title={t('coManaged.administration.heading', { defaultValue: 'Co-Managed Administration' })}
+      subtitle={t('coManaged.administration.description', { defaultValue: 'See who can access what, and manage delegated administration.' })}
+    />
     {error && <Alert variant="destructive"><AlertDescription id="co-managed-administration-error">
       {t('coManaged.administration.loadError', { defaultValue: 'Could not load co-managed workspaces.' })}</AlertDescription></Alert>}
     {workspaces && workspaces.length === 0 && <p id="co-managed-administration-empty">

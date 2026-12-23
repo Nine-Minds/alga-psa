@@ -3,9 +3,7 @@
     "back": "Indietro",
     "cancel": "Annulla",
     "delete": "Elimina",
-    "edit": "Modifica",
-    "save": "Salva",
-    "saveChanges": "Salva modifiche"
+    "edit": "Modifica"
   },
   "opportunities": {
     "board": {
@@ -72,7 +70,6 @@
     },
     "detail": {
       "addDocument": "Allega un documento",
-      "backToList": "Torna alle opportunità",
       "confidence": "La tua fiducia",
       "confidenceNote": "La fiducia la decide il responsabile. La fase deriva dalle prove. Le due cose restano affiancate, mai unite.",
       "createQuote": "Crea preventivo",
@@ -586,7 +583,6 @@
       "sourcesLoading": "Caricamento delle fonti…",
       "addSource": "Aggiungi una fonte",
       "noSourcesAvailable": "Nessun'altra interazione o documento su questa opportunità",
-      "save": "Salva",
       "editEvidence": "Modifica evidenze",
       "addEvidence": "Aggiungi evidenza"
     }

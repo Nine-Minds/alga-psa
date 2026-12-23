@@ -1152,7 +1152,7 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
               }
             >
               {submittingReason
-                ? 'Saving...'
+                ? t('common:actions.saving')
                 : reasonDialog?.mode === 'acknowledge'
                   ? 'Confirm Acknowledgement'
                   : 'Confirm Resolution'}

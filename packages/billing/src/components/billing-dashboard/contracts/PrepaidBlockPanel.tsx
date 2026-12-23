@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { AlertTriangle, Pencil, Trash2 } from 'lucide-react';
 import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { describeRollover, isCadenceBlock } from './prepaidBlockLabels';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
@@ -275,14 +276,14 @@ export const PrepaidBlockPanel: React.FC<PrepaidBlockPanelProps> = ({
             disabled={busy}
             errors={draftErrors}
           />
-          <div className="flex justify-end gap-2">
-            <Button id={`${idPrefix}-edit-cancel`} type="button" variant="outline" size="sm" disabled={busy} onClick={() => setEditing(false)}>
-              {t('prepaidBlock.actions.cancel', { defaultValue: 'Cancel' })}
-            </Button>
-            <Button id={`${idPrefix}-edit-save`} type="button" size="sm" disabled={busy} onClick={save}>
-              {t('prepaidBlock.actions.save', { defaultValue: 'Save' })}
-            </Button>
-          </div>
+          <FormActions
+            id={`${idPrefix}-edit`}
+            mode="edit"
+            isSaving={busy}
+            onCancel={() => setEditing(false)}
+            onSave={save}
+            size="sm"
+          />
         </div>
       ) : (
         <dl id={`${idPrefix}-config`} className="grid gap-x-6 gap-y-2 text-sm md:grid-cols-3">

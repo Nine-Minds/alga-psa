@@ -30,7 +30,6 @@
     "templateOption": "{{templateName}} ({{providerDisplayName}})"
   },
   "editor": {
-    "backNav": "Tillbaka till tjänsteförfrågningar",
     "loading": "Läser in definitionsredigeraren…",
     "notFound": "Definitionen av tjänsteförfrågan hittades inte.",
     "currentState": "Aktuell status: {{state}}",

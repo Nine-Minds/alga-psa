@@ -131,7 +131,7 @@ describe('internal user seat lock', () => {
     await seedUser(tenant, 'existing@example.test');
     const ids: string[] = [];
     for (let i = 0; i < 4; i++) {
-      const email = `dormant${i}@example.test`;
+      const email = `dormant${i}-${tenant}@example.test`;
       await seedUser(tenant, email, true);
       ids.push((await db('users').where({ tenant, email }).first('user_id')).user_id);
     }
@@ -147,7 +147,8 @@ describe('internal user seat lock', () => {
   it('serializes concurrent partial updates to an inactive client at the seat limit', async () => {
     const tenant = await seedTenant({ limit: 1 });
     await seedUser(tenant, 'owner@example.test');
-    const email = 'inactive-client@example.test';
+    // Per tenant: an internal address may be active in one tenant only.
+    const email = `inactive-client-${tenant}@example.test`;
     await db('users').insert({
       tenant, user_id: randomUUID(), username: email, email, first_name: 'T', last_name: 'U',
       user_type: 'client', hashed_password: 'unused', is_inactive: true,
@@ -209,7 +210,8 @@ describe('internal user seat lock', () => {
   ] as const)('composes partial updates at capacity (%s)', async (_label, order) => {
     const tenant = await seedTenant({ limit: 1 });
     await seedUser(tenant, 'owner@example.test');
-    const email = 'inactive-client@example.test';
+    // Per tenant: an internal address may be active in one tenant only.
+    const email = `inactive-client-${tenant}@example.test`;
     await db('users').insert({
       tenant, user_id: randomUUID(), username: email, email, first_name: 'T', last_name: 'U',
       user_type: 'client', hashed_password: 'unused', is_inactive: true,
@@ -248,7 +250,8 @@ describe('internal user seat lock', () => {
   ] as const)('allows both partial updates when one seat is available (%s)', async (_label, order) => {
     const tenant = await seedTenant({ limit: 2 });
     await seedUser(tenant, 'owner@example.test');
-    const email = 'inactive-client@example.test';
+    // Per tenant: an internal address may be active in one tenant only.
+    const email = `inactive-client-${tenant}@example.test`;
     await db('users').insert({
       tenant, user_id: randomUUID(), username: email, email, first_name: 'T', last_name: 'U',
       user_type: 'client', hashed_password: 'unused', is_inactive: true,

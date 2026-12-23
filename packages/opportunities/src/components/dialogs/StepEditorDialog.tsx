@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { Dialog } from '@alga-psa/ui/components/Dialog';
-import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Switch } from '@alga-psa/ui/components/Switch';
 import { Label } from '@alga-psa/ui/components/Label';
@@ -97,14 +97,15 @@ export function StepEditorDialog({
   };
 
   const footer = (
-    <div className="flex justify-end gap-2">
-      <Button id="opportunity-step-editor-cancel" variant="ghost" size="sm" onClick={onClose} disabled={saving}>
-        {t('common.cancel', 'Cancel')}
-      </Button>
-      <Button id="opportunity-step-editor-save" size="sm" onClick={submit} disabled={!valid || saving}>
-        {t('common.save', 'Save')}
-      </Button>
-    </div>
+    <FormActions
+      id="opportunity-step-editor"
+      mode={step ? 'edit' : 'create'}
+      isSaving={saving}
+      saveDisabled={!valid}
+      onCancel={onClose}
+      onSave={submit}
+      size="sm"
+    />
   );
 
   return (

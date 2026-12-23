@@ -117,7 +117,7 @@
     "duplicate": "Dupliseer",
     "openMenu": "Maak kieslys oop",
     "confirmDeletion": "Bevestig skrapping",
-    "saving": "Word gestoor...",
+    "saving": "Stoor tans…",
     "print": "Druk",
     "printSelected_one": "Druk seleksie ({{count}})",
     "printSelected_other": "Druk seleksie ({{count}})",
@@ -206,7 +206,6 @@
   },
   "status": {
     "loading": "Word gelaai...",
-    "saving": "Word gestoor...",
     "processing": "Word verwerk...",
     "success": "Sukses",
     "error": "Fout",
@@ -915,7 +914,6 @@
       "searchPlaceholder": "Soek dokumente...",
       "foldersLabel": "Vouers",
       "folderHint": "in vouer “{{folder}}”",
-      "saving": "Word gestoor...",
       "selectDocument": "Kies dokument",
       "associateSelected": "Koppel gekose dokumente",
       "errors": {
@@ -1043,9 +1041,7 @@
       "edit": "Wysig",
       "upload": "Laai op",
       "closePreview": "Sluit voorskou",
-      "cancel": "Kanselleer",
-      "save": "Stoor",
-      "saving": "Word gestoor..."
+      "cancel": "Kanselleer"
     },
     "viewMode": {
       "grid": "Rooster",
@@ -1056,6 +1052,12 @@
       "message": "Is u seker u wil kanselleer? As u kanselleer, verloor u alle wysigings wat nog nie gestoor is nie.",
       "confirm": "Verwerp wysigings",
       "cancel": "Gaan voort met redigering"
+    },
+    "productImage": {
+      "current": "Produkbeeld",
+      "deleteMessage": "Is u seker u wil “{{name}}” skrap? Hierdie aksie kan nie ongedaan gemaak word nie. Kwotasies wat reeds hierdie beeld gebruik, sal dit steeds wys.",
+      "use": "Gebruik as produkbeeld",
+      "setFailed": "Kon nie die produkbeeld stel nie"
     }
   },
   "surveys": {
@@ -1128,7 +1130,6 @@
         },
         "actions": {
           "create": "Skep sjabloon",
-          "save": "Stoor wysigings",
           "delete": "Skrap sjabloon"
         }
       },
@@ -1190,7 +1191,6 @@
         },
         "actions": {
           "create": "Skep sneller",
-          "save": "Stoor wysigings",
           "delete": "Skrap sneller"
         },
         "triggerTypes": {
@@ -1361,7 +1361,6 @@
     "loading": "Word gelaai...",
     "uploading": "Word opgelaai...",
     "error": "’n Fout het voorgekom.",
-    "save": "Stoor",
     "cancel": "Kanselleer",
     "delete": "Skrap",
     "edit": "Wysig",
@@ -1399,8 +1398,7 @@
     "deleteCommentConfirmation": "Is u seker u wil hierdie opmerking skrap? Hierdie aksie kan nie ongedaan gemaak word nie.",
     "update": "Werk by",
     "create": "Skep",
-    "replyComment": "Antwoord op opmerking",
-    "saving": "Word gestoor..."
+    "replyComment": "Antwoord op opmerking"
   },
   "sessionManagement": {
     "title": "Aktiewe sessies",
@@ -2020,7 +2018,6 @@
       "setDefault": "Stel as my verstekaansig",
       "clearDefault": "Verwyder my verstekkeuse",
       "copyLink": "Kopieer skakel",
-      "saveChanges": "Stoor wysigings",
       "saveChangesTo": "Stoor wysigings aan “{{name}}”",
       "saveAsNew": "Stoor as nuwe aansig…",
       "discardChanges": "Verwerp wysigings"
@@ -2373,5 +2370,124 @@
       "enter": "Fokusmodus",
       "exit": "Verlaat fokusmodus"
     }
+  },
+  "recordsImport": {
+    "rowFailed": "Hierdie ry kon weens 'n onverwagte fout nie ingevoer word nie.",
+    "rowNotPermitted": "U het nie toestemming om hierdie ry in te voer nie.",
+    "rowNotProcessed": "Nie ingevoer nie: die invoer het voor hierdie ry geëindig.",
+    "tagsNotPermitted": "U het nie toestemming om hierdie merkers te verander nie. Die ry is nie ingevoer nie.",
+    "tagsNotSaved": "Die merkers kon nie gestoor word nie.",
+    "startFailed": "Die invoer kon nie begin word nie. Probeer weer.",
+    "stopFailed": "Die invoer kon nie gestop word nie. Probeer asseblief weer.",
+    "statusUnavailable": "Die vordering kon nie gelaai word nie. Dit raak nie die invoer self nie.",
+    "resultsUnavailable": "Die resultate kon nie gelaai word nie. Probeer weer.",
+    "uploading": "Laai tans die lêer op...",
+    "uploadingHint": "Hou hierdie bladsy oop totdat die lêer opgelaai is.",
+    "preparing": "Lees tans die lêer...",
+    "queued": "Wag om te begin: {{total}} rye",
+    "running": "Voer tans in: {{done}} van {{total}} rye",
+    "stopping": "Stop tans...",
+    "backgroundHint": "U kan hierdie venster toemaak of die bladsy verlaat. Die invoer gaan voort, en wanneer u hierdie venster weer oopmaak, sien u die vordering.",
+    "stop": "Stop invoer",
+    "completed": "Invoer voltooi",
+    "completedWithErrors": "Invoer met foute voltooi",
+    "cancelled": "Invoer gestop",
+    "failed": "Die invoer kon nie voltooi word nie",
+    "summary": "{{created}} geskep, {{updated}} bygewerk, {{skipped}} het reeds bestaan, {{failed}} het misluk",
+    "notProcessed": "Rye nie verwerk nie: {{rows}}",
+    "skippedHint": "Rekords wat reeds bestaan, is nie verander nie. Om dit te verander, voer die lêer weer in met die bywerking van bestaande rekords geaktiveer.",
+    "resultsExpired": "Die rybesonderhede van hierdie invoer word nie meer gestoor nie.",
+    "another": "Voer nog 'n lêer in",
+    "showPrevious": "Wys die resultate van die laaste invoer",
+    "onlyProblems": "Wys slegs rye wat aandag nodig het",
+    "noRows": "Geen rye om te wys nie.",
+    "failure": {
+      "requester_unavailable": "Die gebruiker wat dit begin het, is nie meer aktief nie.",
+      "permission_denied": "Die gebruiker wat dit begin het, het nie meer toestemming om hierdie rekords in te voer nie.",
+      "interrupted": "Dit is te veel keer onderbreek. Voer die oorblywende rye weer in.",
+      "unsupported": "Hierdie soort invoer word nie ondersteun nie.",
+      "file_unreadable": "Die lêer kon nie gelees word nie.",
+      "too_many_rows": "'n Lêer kan hoogstens 100 000 rye bevat.",
+      "row_too_large": "'n Ry in hierdie lêer is te groot om in te voer."
+    },
+    "errors": {
+      "permission": "U het nie toestemming om hierdie rekords in te voer nie.",
+      "not_found": "Hierdie invoer bestaan nie meer nie.",
+      "already_running": "'n Ander invoer van hierdie soort loop nog. Wag totdat dit klaar is.",
+      "file_too_large": "Hierdie lêer is te groot om in te voer. Verdeel dit in kleiner lêers."
+    },
+    "table": {
+      "row": "Ry",
+      "status": "Status",
+      "imported": "Ingevoer",
+      "notImported": "Nie ingevoer nie",
+      "message": "Boodskap"
+    }
+  },
+  "backTo": {
+    "previous": "Terug",
+    "tickets": "Terug na ondersteuningskaartjies",
+    "cannedResponses": "Terug na standaardantwoorde",
+    "ticketTemplates": "Terug na sjablone vir ondersteuningskaartjies",
+    "recurringTickets": "Terug na herhalende ondersteuningskaartjies",
+    "customerTickets": "Terug na kliënte se ondersteuningskaartjies",
+    "boards": "Terug na borde",
+    "clients": "Terug na kliënte",
+    "contacts": "Terug na kontakpersone",
+    "assets": "Terug na bates",
+    "siteAudits": "Terug na vestigingsoudits",
+    "licenses": "Terug na lisensies",
+    "projects": "Terug na projekte",
+    "project": "Terug na projek",
+    "sharedTasks": "Terug na gedeelde take",
+    "projectTemplates": "Terug na projeksjablone",
+    "contracts": "Terug na kontrakte",
+    "contractTemplates": "Terug na kontraksjablone",
+    "contractLinePresets": "Terug na voorafinstellings vir kontrakreëls",
+    "invoiceLayouts": "Terug na faktuuruitlegte",
+    "quoteLayouts": "Terug na kwotasie-uitlegte",
+    "salesOrderLayouts": "Terug na uitlegte vir verkoopsbestellings",
+    "packingSlipLayouts": "Terug na uitlegte vir pakstrokies",
+    "pickListLayouts": "Terug na uitlegte vir versamellyste",
+    "workTagLayouts": "Terug na uitlegte vir werketikette",
+    "rmaReturnSlipLayouts": "Terug na uitlegte vir RMA-terugsendingsbewyse",
+    "packingManifestLayouts": "Terug na uitlegte vir pakmanifeste",
+    "documentLayouts": "Terug na dokumentuitlegte",
+    "quotes": "Terug na kwotasies",
+    "portalQuotes": "Terug na kwotasies",
+    "quoteTemplates": "Terug na kwotasiesjablone",
+    "quoteApprovals": "Terug na kwotasiegoedkeurings",
+    "taxRates": "Terug na belastingtariewe",
+    "quickBooksSettings": "Terug na QuickBooks-instellings",
+    "serviceRequests": "Terug na diensversoeke",
+    "myRequests": "Terug na my versoeke",
+    "knowledgeBase": "Terug na kennisbasis",
+    "articles": "Terug na artikels",
+    "appointments": "Terug na afsprake",
+    "appointmentRequests": "Terug na afspraakversoeke",
+    "timeEntry": "Terug na tydinskrywing",
+    "opportunities": "Terug na verkoopsgeleenthede",
+    "opportunity": "Terug na verkoopsgeleentheid",
+    "notification": "Terug na kennisgewing",
+    "dashboard": "Terug na die kontrolepaneel",
+    "integrations": "Terug na integrasies",
+    "rmmIntegrations": "Terug na RMM-integrasies",
+    "emailSettings": "Terug na e-posinstellings",
+    "extensions": "Terug na uitbreidings",
+    "extension": "Terug na uitbreiding",
+    "credentials": "Terug na wagwoorde",
+    "authorizationBundles": "Terug na magtigingsbundels",
+    "slaPolicies": "Terug na SLA-beleide",
+    "webhooks": "Terug na webhooks",
+    "inboundWebhooks": "Terug na inkomende webhooks",
+    "migrations": "Terug na migrasies",
+    "exports": "Terug na uitvoere",
+    "coManaged": "Terug na gesamentlike IT-bestuur",
+    "archives": "Terug na argiewe",
+    "workflows": "Terug na werkvloeie",
+    "workflow": "Terug na werkvloei",
+    "workflowEvents": "Terug na gebeurtenisse",
+    "deadLetter": "Terug na mislukte uitvoerings",
+    "tasks": "Terug na take"
   }
 }

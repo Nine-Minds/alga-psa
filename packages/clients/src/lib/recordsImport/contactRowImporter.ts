@@ -5,7 +5,7 @@ import { queueContactUpdated } from '@alga-psa/shared/lib/contacts/contactEvents
 import { assertContactCreateAllowed, createContactAs, isContactEmailInUseError } from '@alga-psa/shared/models/contactCreateCommand';
 import { ContactModel, type CreateContactInput, type UpdateContactInput } from '@alga-psa/shared/models/contactModel';
 import { writeTagCell } from '@alga-psa/tags/lib/tagWriteCore';
-import type { ContactEmailAddressInput, ContactLocationInput, IContact } from '@alga-psa/types';
+import { CONTACT_WORK_ARRANGEMENTS, type ContactEmailAddressInput, type ContactLocationInput, type IContact } from '@alga-psa/types';
 import { isContactLocationClientMismatch, replaceContactLocations } from '../../models/contactLocation';
 import { isValidContactCsvEmailValue, normalizeContactCsvEmailList, normalizeContactCsvEmailValue } from '../contactCsvEmailFields';
 import type { ContactCsvImportData } from '../contactCsvImportPayload';
@@ -34,10 +34,31 @@ const fail = (key: string, text: string, params?: RecordsImportMessage['params']
   throw new RecordsImportRowError(contactMessage(key, text, params));
 };
 
+const EMAIL_REQUIRED: RecordsImportMessage = {
+  text: 'Email is required',
+  key: 'msp/contacts:contactsImportDialog.errors.emailRequired',
+};
+
 const EMAIL_IN_USE = contactMessage('emailInUse', 'This email address is already in use');
 
 function optionalText(value: string | null | undefined): string | undefined {
   return value?.trim() || undefined;
+}
+
+/** Cells the preview lets through and the contact model refuses, in English only. */
+function assertModelAccepts(row: ContactRow): void {
+  if (row.work_arrangement && !CONTACT_WORK_ARRANGEMENTS.includes(row.work_arrangement)) {
+    fail('importWorkArrangementInvalid', "Work arrangement must be 'on_site', 'hybrid' or 'remote'");
+  }
+  const labels = new Set<string>();
+  for (const { custom_type } of row.additional_email_addresses ?? []) {
+    const label = custom_type?.trim().replace(/\s+/g, ' ');
+    if (!label) continue;
+    if (labels.has(label.toLowerCase())) {
+      fail('importEmailLabelRepeated', `The email label "${label}" is used more than once in this row`, { label });
+    }
+    labels.add(label.toLowerCase());
+  }
 }
 
 /**
@@ -224,6 +245,7 @@ export function createContactRowImporter(): RecordsImportRowImporter {
       if (row.email && !isValidContactCsvEmailValue(row.email)) {
         fail('importEmailInvalid', `Invalid email format for contact: ${row.full_name}`, { name: row.full_name! });
       }
+      assertModelAccepts(row);
 
       const access = await createRowAccess(context);
       const clientId = await resolveClientId(context, access, row);
@@ -263,6 +285,7 @@ export function createContactRowImporter(): RecordsImportRowImporter {
       }
 
       const locations = await resolveLocations(context, access, row, clientId ?? existing?.client_id);
+      if (!existing && !row.email) throw new RecordsImportRowError(EMAIL_REQUIRED);
       const values = { clientId, phoneNumbers, locations };
       const saved = existing
         ? await updateContact(context, existing, row, values)
@@ -299,12 +322,10 @@ export function createContactRowImporter(): RecordsImportRowImporter {
       }
       const text = error instanceof Error ? error.message : '';
       if (text.startsWith('EMAIL_EXISTS:')) return EMAIL_IN_USE;
-      if (/^(VALIDATION_ERROR|FOREIGN_KEY_ERROR):/.test(text)) {
-        return { text: text.replace(/^[A-Z_]+:\s*/, '') };
-      }
       const { code } = (error ?? {}) as { code?: string };
       if (code === '23505') return EMAIL_IN_USE;
-      if (code?.startsWith('22') || code?.startsWith('23')) {
+      // The model's own sentences are English and name fields by path. The ones a file can cause are caught earlier.
+      if (/^(VALIDATION_ERROR|FOREIGN_KEY_ERROR):/.test(text) || code?.startsWith('22') || code?.startsWith('23')) {
         return contactMessage('importRowFailed', 'Could not import this contact. Check required fields and client references.');
       }
       return null;

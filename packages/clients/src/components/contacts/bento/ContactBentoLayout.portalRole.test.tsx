@@ -42,6 +42,9 @@ vi.mock('@alga-psa/clients/actions', () => ({
   updateContact: vi.fn(),
   getInteractionsForEntity: vi.fn().mockResolvedValue([]),
 }));
+vi.mock('@alga-psa/auth/actions', () => ({
+  checkCurrentUserPermission: vi.fn().mockResolvedValue(true),
+}));
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), back: vi.fn(), prefetch: vi.fn() }),
   useSearchParams: () => new URLSearchParams(),
@@ -68,6 +71,7 @@ vi.mock('../ContactPortalTab', () => ({
   ),
 }));
 vi.mock('../ContactCredentialsSection', () => ({ ContactCredentialsSection: () => null }));
+vi.mock('../ContactAvatarUpload', () => ({ default: () => null }));
 vi.mock('../ContactDetailsEdit', () => ({ default: () => null }));
 
 const contact: any = {

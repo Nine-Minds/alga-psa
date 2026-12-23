@@ -90,9 +90,6 @@
     }
   },
   "taxRateDetail": {
-    "actions": {
-      "back": "⟦Ɓȧƈķ ŧȯ Ŧȧẋ Řȧŧḗş⟧"
-    },
     "subtitle": "⟦{{regionCode}} - {{percentage}}%⟧",
     "tabs": {
       "details": "⟦Ḓḗŧȧīŀş⟧",
@@ -286,8 +283,7 @@
     },
     "actions": {
       "cancel": "⟦Ƈȧƞƈḗŀ⟧",
-      "save": "⟦Şȧṽḗ Ƈȯƞƒīɠŭřȧŧīȯƞ⟧",
-      "saving": "⟦Şȧṽīƞɠ...⟧"
+      "save": "⟦Şȧṽḗ Ƈȯƞƒīɠŭřȧŧīȯƞ⟧"
     }
   },
   "fixedConfig": {
@@ -469,8 +465,7 @@
     },
     "actions": {
       "addTier": "⟦Ȧḓḓ Ŧīḗř⟧",
-      "save": "⟦Şȧṽḗ Řȧŧḗ Ŧīḗřş⟧",
-      "saving": "⟦Şȧṽīƞɠ...⟧"
+      "save": "⟦Şȧṽḗ Řȧŧḗ Ŧīḗřş⟧"
     }
   },
   "serviceTaxSettings": {
@@ -492,8 +487,7 @@
       "save": "⟦Ƒȧīŀḗḓ ŧȯ şȧṽḗ ŧȧẋ şḗŧŧīƞɠş⟧"
     },
     "actions": {
-      "save": "⟦Şȧṽḗ Ŧȧẋ Şḗŧŧīƞɠş⟧",
-      "saving": "⟦Şȧṽīƞɠ...⟧"
+      "save": "⟦Şȧṽḗ Ŧȧẋ Şḗŧŧīƞɠş⟧"
     }
   },
   "serviceDetail": {

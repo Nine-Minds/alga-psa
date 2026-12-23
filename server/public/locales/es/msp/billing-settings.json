@@ -81,9 +81,6 @@
           "help": "Días antes del vencimiento para enviar notificaciones (separados por comas)"
         }
       },
-      "actions": {
-        "save": "Guardar"
-      },
       "toast": {
         "updated": "Se actualizó la configuración de vencimiento de crédito."
       },
@@ -157,10 +154,6 @@
       "states": {
         "unnamedBoard": "Tablero sin nombre"
       },
-      "actions": {
-        "save": "Guardar",
-        "saving": "Guardando..."
-      },
       "toast": {
         "updated": "Se han actualizado las configuraciones de automatización de renovación."
       },
@@ -193,9 +186,6 @@
           "help": "Las nuevas cotizaciones son válidas durante este número de días."
         }
       },
-      "actions": {
-        "save": "Guardar"
-      },
       "toast": {
         "updated": "Se actualizaron los ajustes de cotizaciones."
       },
@@ -213,9 +203,6 @@
           "label": "Condiciones de pago",
           "help": "Se aplica solo a las facturas nuevas. Las facturas existentes y los clientes con condiciones propias las conservan."
         }
-      },
-      "actions": {
-        "save": "Guardar"
       },
       "toast": {
         "updated": "Se han actualizado las condiciones de pago predeterminadas."
@@ -253,8 +240,7 @@
       },
       "help": "Si no se establece, los nuevos elementos no serán imponibles y los clientes usarán la tasa activa más antigua si existe.",
       "actions": {
-        "save": "Guardar valor predeterminado",
-        "saving": "Guardando..."
+        "save": "Guardar valor predeterminado"
       },
       "toast": {
         "saved": "Tasa predeterminada guardada."
@@ -324,8 +310,7 @@
       "loading": "Cargando configuración...",
       "actions": {
         "cancel": "Cancelar",
-        "save": "Guardar configuración",
-        "saving": "Guardando..."
+        "save": "Guardar configuración"
       },
       "toast": {
         "saved": "La configuración de la fuente de impuestos se guardó correctamente."
@@ -360,10 +345,7 @@
         "add": "Agregar región fiscal",
         "edit": "Editar",
         "activate": "Activar",
-        "deactivate": "Desactivar",
-        "cancel": "Cancelar",
-        "save": "Guardar cambios",
-        "saving": "Guardando..."
+        "deactivate": "Desactivar"
       },
       "toast": {
         "created": "Región fiscal creada correctamente.",
@@ -478,8 +460,6 @@
         "edit": "Editar",
         "delete": "Borrar",
         "cancel": "Cancelar",
-        "save": "Guardar",
-        "saving": "Guardando...",
         "deleting": "Eliminando..."
       },
       "delete": {
@@ -548,8 +528,6 @@
         "edit": "Editar",
         "delete": "Borrar",
         "cancel": "Cancelar",
-        "save": "Guardar",
-        "saving": "Guardando...",
         "deleting": "Eliminando..."
       },
       "delete": {
@@ -600,8 +578,6 @@
         "edit": "Editar",
         "delete": "Borrar",
         "cancel": "Cancelar",
-        "save": "Guardar",
-        "saving": "Guardando...",
         "deleting": "Eliminando..."
       },
       "delete": {
@@ -763,7 +739,6 @@
     "actions": {
       "add": "Agregar tipo personalizado",
       "importFromStandard": "Importar desde tipos de servicios estándar",
-      "save": "Guardar",
       "close": "Cerca"
     },
     "validation": {
@@ -881,8 +856,7 @@
       "delete": "Borrar",
       "addCurrency": "+ Agregar moneda",
       "remove": "Eliminar",
-      "cancel": "Cancelar",
-      "saveChanges": "Guardar cambios"
+      "cancel": "Cancelar"
     },
     "bulk": {
       "selectedCount": "{{count}} seleccionados",
@@ -1102,6 +1076,7 @@
       "summary": "Corrija los siguientes errores:",
       "serviceNameRequired": "El nombre del servicio es obligatorio.",
       "serviceTypeRequired": "Se requiere tipo de servicio",
+      "currencyRequired": "Selecciona una moneda o espera a que se cargue la moneda predeterminada.",
       "priceRequired": "Se requiere al menos un precio",
       "billingMethodRequired": "Se requiere método de facturación",
       "skuRequiredForHardware": "Se requiere SKU para hardware",
@@ -1124,8 +1099,7 @@
       "addCurrency": "+ Agregar moneda",
       "remove": "Eliminar",
       "cancel": "Cancelar",
-      "create": "Crear",
-      "save": "Guardar"
+      "create": "Crear"
     },
     "fields": {
       "productName": {
@@ -1223,6 +1197,11 @@
       },
       "barcode": {
         "label": "Código de barras (UPC/EAN)"
+      },
+      "documents": {
+        "label": "Imágenes y archivos",
+        "help": "Solo para uso interno. Use un JPEG o PNG como imagen del producto; los archivos HEIC no se pueden mostrar.",
+        "saveFirst": "Para añadir imágenes y archivos, cree primero el producto y después edítelo."
       }
     },
     "options": {
@@ -1292,8 +1271,7 @@
       },
       "actions": {
         "cancel": "Cancelar",
-        "save": "Guardar estado de exención de impuestos",
-        "saving": "Guardando..."
+        "save": "Guardar estado de exención de impuestos"
       }
     },
     "advanced": {
@@ -1346,7 +1324,6 @@
       "importWithResolutions": "Importar con resoluciones",
       "remove": "Eliminar",
       "reset": "Reiniciar",
-      "save": "Guardar",
       "update": "Actualizar"
     },
     "columns": {
@@ -1491,10 +1468,6 @@
         "label": "Vista previa del próximo número",
         "help": "Este es el número que se asignará al próximo registro."
       }
-    },
-    "actions": {
-      "save": "Guardar cambios",
-      "cancel": "Cancelar"
     },
     "dialog": {
       "title": "Actualizar configuración de numeración",
@@ -1661,8 +1634,7 @@
         "description": "Cuánto tiempo funciona el enlace de pago de los correos de factura (de 1 hora a 30 días). Cada clic abre un pago seguro nuevo mientras la factura siga sin pagar."
       },
       "actions": {
-        "save": "Guardar configuración",
-        "saving": "Guardando..."
+        "save": "Guardar configuración"
       },
       "autopay": {
         "label": "Permitir el pago automático",
@@ -1769,8 +1741,6 @@
       "edit": "Editar",
       "delete": "Eliminar",
       "cancel": "Cancelar",
-      "save": "Guardar",
-      "saving": "Guardando...",
       "continue": "Continuar"
     },
     "warning": {
@@ -1807,7 +1777,6 @@
     "previewFailed": "No se pudo cargar la vista previa del cambio de precio.",
     "skip": "Solo guardar el precio",
     "apply": "Aplicar a las líneas heredadas",
-    "applying": "Guardando…",
     "effectiveDate": "Fecha de vigencia",
     "effectiveDateHint": "Por defecto, el próximo límite del período de facturación.",
     "willChange": "Cambiará",

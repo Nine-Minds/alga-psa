@@ -13,8 +13,6 @@
       "reactivate": "Reactivate",
       "remove": "Remove",
       "retry": "Retry",
-      "save": "Save",
-      "saving": "Saving...",
       "search": "Search",
       "select": "Select",
       "update": "Update",
@@ -100,11 +98,9 @@
   "contactDetails": {
     "title": "Contact Details",
     "description": "Contact detail view with tabs, inline editing, portal access, tags, and notes",
-    "backToContacts": "Back to Contacts",
     "inactiveBadge": "inactive",
     "actions": {
-      "goToContact": "Go to contact",
-      "saveChanges": "Save Changes"
+      "goToContact": "Go to contact"
     },
     "tabs": {
       "details": "Details",
@@ -201,8 +197,7 @@
       "nameRequired": "Name is required",
       "emailRequired": "Email is required",
       "invalidEmail": "Invalid email format",
-      "processingCsv": "Error processing CSV data",
-      "importFailed": "Import failed"
+      "processingCsv": "Error processing CSV data"
     },
     "importOptions": {
       "updateExisting": {
@@ -215,20 +210,16 @@
       }
     },
     "results": {
-      "title": "Import Results",
       "downloadFailedRecords": "Download Failed Records"
     },
     "table": {
       "status": "Status",
       "name": "Name",
       "email": "Email",
-      "message": "Message",
       "exists": "Exists",
       "issues": "Issues"
     },
     "tooltips": {
-      "importSuccessful": "Import successful",
-      "importFailed": "Import failed",
       "validReady": "Valid - Ready to import",
       "invalidHasErrors": "Invalid - Has errors"
     },
@@ -262,15 +253,6 @@
       "totalRecords": "Total records:",
       "valid": "Valid:",
       "invalid": "Invalid:"
-    },
-    "importing": {
-      "title": "Importing Contacts",
-      "processing": "Processing: {{current}} of {{total}}",
-      "currentItem": "Currently processing: {{item}}"
-    },
-    "complete": {
-      "title": "Import Complete",
-      "successMessage": "Successfully imported {{count}} contacts"
     },
     "confirmUpdate": {
       "title": "Update Existing Contacts",
@@ -993,6 +975,7 @@
       "boardsInvalid": "One or more boards are invalid for this tenant",
       "importEmailInvalid": "Invalid email format for contact: {{name}}",
       "importClientMissing": "Client not found for contact: {{name}}",
+      "importClientAmbiguous": "Several clients are named {{name}} with different capitals",
       "invalidEmailValue": "Invalid email format: {{email}}",
       "invalidData": "Invalid contact data",
       "phoneExtensionInvalid": "Phone {{index}}: Please enter a valid phone extension",
@@ -1027,6 +1010,8 @@
       "locationClientMismatch": "That location belongs to another client.",
       "importLocationUnknown": "Cannot import {{name}}: the location \"{{location}}\" does not exist for that client",
       "importLocationNoClient": "Cannot import {{name}}: locations need a client on the same row",
+      "importWorkArrangementInvalid": "Work arrangement must be 'on_site', 'hybrid' or 'remote'",
+      "importEmailLabelRepeated": "The email label \"{{label}}\" is used more than once in this row",
       "emailInUse": "This email address is already in use."
     }
   },

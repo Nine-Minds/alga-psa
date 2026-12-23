@@ -30,7 +30,6 @@
     "templateOption": "{{templateName}} ({{providerDisplayName}})"
   },
   "editor": {
-    "backNav": "Terug na diensversoeke",
     "loading": "Definisieredigeerder word gelaai…",
     "notFound": "Die definisie van die diensversoek is nie gevind nie.",
     "currentState": "Huidige toestand: {{state}}",

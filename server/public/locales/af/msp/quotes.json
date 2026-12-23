@@ -19,7 +19,6 @@
       "requestChanges": "Versoek wysigings",
       "resend": "Stuur weer",
       "revise": "Hersien",
-      "save": "Stoor",
       "saveQuote": "Stoor kwotasie",
       "saveTemplate": "Stoor sjabloon",
       "send": "Stuur",
@@ -71,7 +70,6 @@
     "states": {
       "generating": "Word gegenereer...",
       "loading": "Word gelaai...",
-      "saving": "Word gestoor...",
       "sending": "Word gestuur..."
     }
   },
@@ -140,7 +138,6 @@
       "convertToInvoice": "Skakel om na faktuur",
       "createNewRevision": "Skep nuwe weergawe",
       "sendQuote": "Stuur kwotasie",
-      "saving": "Word gestoor…",
       "saveTemplate": "Stoor sjabloon",
       "saveQuote": "Stoor kwotasie",
       "requestApproval": "Versoek goedkeuring",
@@ -156,8 +153,6 @@
       "moreActions": "Meer aksies",
       "cancel": "Kanselleer",
       "previewPdf": "Bekyk PDF-voorskou",
-      "backToQuotes": "Terug na kwotasies",
-      "backToTemplates": "Terug na kwotasiesjablone",
       "convertToSalesOrder": "Skakel om na verkoopsbestelling",
       "convert": "Skakel om na…",
       "markAccepted": "Merk as aanvaar"
@@ -262,7 +257,8 @@
       "resent": "Die kwotasie is weer gestuur.",
       "sent": "Die kwotasie is aan die kliënt gestuur.",
       "submittedForApproval": "Die kwotasie is vir interne goedkeuring ingedien.",
-      "markedAccepted": "Die kwotasie is as aanvaar gemerk."
+      "markedAccepted": "Die kwotasie is as aanvaar gemerk.",
+      "imagesLeftOut": "Die kwotasie is sonder beeld gestuur vir: {{lines}}"
     },
     "readOnlyNotice": "U kan hierdie kwotasie slegs lees. Skep ’n nuwe weergawe om wysigings aan te bring.",
     "validation": {
@@ -363,7 +359,6 @@
     },
     "footer": {
       "savedAgo": "Wysigings gestoor · {{ago}}",
-      "saving": "Word gestoor…",
       "unsaved": "Wysigings wat nog nie gestoor is nie"
     },
     "sidebar": {
@@ -407,7 +402,6 @@
       "openConvertedInvoice": "Maak omgeskakelde faktuur oop",
       "preview": "Bekyk voorskou",
       "saveAsTemplate": "Stoor as sjabloon",
-      "back": "Terug",
       "openConvertedSalesOrder": "Omgeskakel na {{number}}"
     },
     "sections": {
@@ -607,6 +601,11 @@
       "needMoreLocations": "Hierdie kliënt het net een aktiewe ligging. Voeg ’n tweede ligging in die kliëntinstellings by om kwotasies vir meer as een ligging te kan opstel.",
       "allLocationsInUse": "Elke aktiewe ligging van hierdie kliënt het reeds ’n groep op hierdie kwotasie.",
       "emptyGroup": "Nog geen items vir hierdie ligging nie."
+    },
+    "image": {
+      "afterSave": "Die huidige produkbeeld word ná stoor gebruik.",
+      "none": "Geen beeld",
+      "useProduct": "Gebruik huidige produkbeeld"
     }
   },
   "quoteRecipients": {
@@ -714,9 +713,6 @@
   "quoteApproval": {
     "title": "Kwotasiegoedkeurings",
     "description": "Gaan kwotasies na wat op ’n bestuurder se goedkeuring wag voordat dit aan kliënte gestuur kan word.",
-    "actions": {
-      "backToQuotes": "Terug na kwotasies"
-    },
     "settings": {
       "label": "Goedkeuring vereis voor versending",
       "enabled": "Konsepkwotasies moet goedgekeur word voordat dit gestuur word.",
@@ -797,7 +793,6 @@
   },
   "templateEditor": {
     "actions": {
-      "back": "Terug na kwotasie-uitlegte",
       "rerun": "Voer weer uit",
       "saveLayout": "Stoor uitleg"
     },

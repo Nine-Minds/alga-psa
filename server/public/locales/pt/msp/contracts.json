@@ -11,10 +11,6 @@
       "refresh": "Atualizar",
       "remove": "Remover",
       "retry": "Tentar novamente",
-      "save": "Salvar",
-      "saveChanges": "Salvar alterações",
-      "saveChangesDirty": "Salvar alterações *",
-      "saving": "Salvando...",
       "view": "Visualizar",
       "openMenu": "Abrir menu"
     },
@@ -113,7 +109,6 @@
     "loadFailed": "Falha ao carregar o contrato",
     "invoicesLoadFailed": "Falha ao carregar as faturas desta atribuição de contrato.",
     "deleteFailed": "Falha ao excluir o contrato",
-    "backToContracts": "Voltar aos contratos",
     "viewSourceQuote": "Ver cotação de origem",
     "clientDrawer": {
       "loading": "Carregando…",
@@ -213,7 +208,6 @@
     },
     "dialogs": {
       "delete": {
-        "cancel": "Cancelar",
         "confirm": "Excluir contrato",
         "deleting": "Excluindo…",
         "description": "Tem certeza de que deseja excluir este contrato? Esta ação não pode ser desfeita.",
@@ -573,10 +567,6 @@
     }
   },
   "contractForm": {
-    "actions": {
-      "saveChanges": "Salvar alterações",
-      "saving": "Salvando..."
-    },
     "errors": {
       "failedToUpdateContract": "Falha ao atualizar o contrato"
     },
@@ -814,11 +804,6 @@
     }
   },
   "contractLineEdit": {
-    "actions": {
-      "cancel": "Cancelar",
-      "saveChanges": "Salvar alterações",
-      "saving": "Salvando..."
-    },
     "errors": {
       "failedToSaveChanges": "Falha ao salvar as alterações"
     },
@@ -1086,7 +1071,6 @@
       "actions": {
         "addSchedule": "Adicionar agendamento",
         "cancel": "Cancelar",
-        "saving": "Salvando...",
         "updateSchedule": "Cronograma de atualização"
       },
       "durationUnits": {
@@ -1408,8 +1392,6 @@
     }
   },
   "templateDetail": {
-    "backToTemplates": "Voltar aos modelos",
-    "backToTemplatesArrow": "← Voltar para Modelos",
     "composition": {
       "addContractLinesBeforeManaging": "Adicione linhas de contrato a este modelo antes de gerenciar serviços.",
       "additionalPlans": "Planos Adicionais",
@@ -1717,7 +1699,6 @@
       "skip": "Pular",
       "finish": "Concluir configuração",
       "saveDraft": "Salvar como rascunho",
-      "saving": "Salvando...",
       "completing": "Concluindo..."
     },
     "simulation": {
@@ -3075,9 +3056,7 @@
       "detach": "Desassociar deste contrato",
       "toggleActive": "Alterar estado do desconto",
       "add": "Adicionar desconto",
-      "cancel": "Cancelar",
-      "save": "Salvar",
-      "saving": "Salvando…"
+      "cancel": "Cancelar"
     },
     "attachment": {
       "shared": "Associação ao contrato",
@@ -3158,8 +3137,6 @@
     "actions": {
       "edit": "Editar",
       "remove": "Remover configuração do bloco",
-      "cancel": "Cancelar",
-      "save": "Guardar",
       "issueNext": "Emitir próximo bloco"
     },
     "warnings": {

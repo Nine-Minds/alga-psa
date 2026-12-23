@@ -25,6 +25,7 @@ import { getErrorMessage, isActionMessageError, isActionPermissionError } from '
 import { MoreVertical, Edit, Send, Copy, Download, Trash2, RefreshCw, Bell, FileText, XCircle, FilePenLine } from 'lucide-react';
 import { REVISABLE_QUOTE_STATUSES, type ColumnDefinition, type IQuoteDocumentTemplate, type IQuoteListItem, type QuoteStatus } from '@alga-psa/types';
 import { listQuotes, downloadQuotePdf, deleteQuote, duplicateQuote, sendQuote, resendQuote, sendQuoteReminder, createQuoteRevision } from '../../../actions/quoteActions';
+import { warnAboutImagesLeftOut } from './quoteImagesLeftOut';
 import { getQuoteDocumentTemplates } from '../../../actions/quoteDocumentTemplates';
 import QuoteApprovalDashboard from './QuoteApprovalDashboard';
 import QuoteForm from './QuoteForm';
@@ -437,6 +438,7 @@ const QuotesTab: React.FC = () => {
       if (isReturnedActionError(result)) {
         setError(getErrorMessage(result));
       } else {
+        warnAboutImagesLeftOut(result, t);
         void loadData();
       }
       setSendDialogState({ isOpen: false, quoteId: null, clientId: null });
@@ -589,6 +591,7 @@ const QuotesTab: React.FC = () => {
           : isTemplateParam
             ? router.push('/msp/billing?tab=quote-business-templates')
             : router.push('/msp/billing?tab=quotes')}
+        backTo={opportunityId ? 'opportunity' : isTemplateParam ? 'quoteTemplates' : 'quotes'}
         onSaved={(savedQuoteId) => {
           // Reload the list when it is shown again. Starting server actions here
           // can interrupt this navigation and remount a blank new-quote form.

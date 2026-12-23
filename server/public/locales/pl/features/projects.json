@@ -62,11 +62,9 @@
     "endDate": "Data zakończenia",
     "endDatePlaceholder": "Data zakończenia",
     "cancelEditing": "Anuluj edycję",
-    "saveChanges": "Zapisz zmiany",
     "editPhase": "Edytuj fazę",
     "deletePhase": "Usuń fazę",
     "cancel": "Anuluj",
-    "save": "Zapisz",
     "taskCount_other": "{{count}} zadań",
     "startLabel": "Początek",
     "dueLabel": "Termin",
@@ -187,12 +185,10 @@
     "updateError": "Nie udało się zaktualizować projektu",
     "unsavedTitle": "Niezapisane zmiany",
     "unsavedMessage": "Masz niezapisane zmiany. Czy na pewno chcesz anulować?",
-    "saveTitle": "Zapisz zmiany",
     "saveMessage": "Czy na pewno chcesz zapisać zmiany i zamknąć szufladę?",
     "continueEditing": "Kontynuuj edycję",
     "discardChanges": "Odrzuć zmiany",
     "saveAndClose": "Zapisz i zamknij",
-    "saving": "Zapisywanie...",
     "serviceLabel": "Domyślna usługa (dla wpisów czasu)",
     "noService": "Brak usługi",
     "servicePlaceholder": "Wybierz domyślną usługę",
@@ -434,10 +430,6 @@
     "deleteTicketsLabel": "Usuń zgłoszenia",
     "keepTicketsLabel": "Zachowaj zgłoszenia",
     "deleting": "Usuwanie…",
-    "save": "Zapisz",
-    "update": "Aktualizuj",
-    "adding": "Dodawanie...",
-    "updating": "Aktualizowanie...",
     "deletedSuccess": "Zadanie zostało pomyślnie usunięte",
     "movedSuccess": "Zadanie zostało pomyślnie przeniesione",
     "duplicatedSuccess": "Zadanie „{{taskName}}” zostało pomyślnie zduplikowane!",
@@ -505,8 +497,6 @@
     "editDocumentTitle": "Edytuj dokument",
     "viewDocumentTitle": "Zobacz dokument",
     "pdfLabel": "PDF",
-    "save": "Zapisz",
-    "saving": "Zapisywanie...",
     "downloadFile": "Pobierz plik",
     "selectFolderTitle": "Wybierz folder dla nowego dokumentu",
     "selectFolderDescription": "Wybierz, gdzie zapisać ten nowy dokument"
@@ -1257,7 +1247,6 @@
       "editTitle": "Edytuj zadanie",
       "addAction": "Dodaj zadanie",
       "updateAction": "Zaktualizuj zadanie",
-      "saving": "Zapisywanie…",
       "saveFailed": "Nie udało się zapisać zadania",
       "taskNameRequired": "Nazwa zadania jest wymagana",
       "taskNamePlaceholder": "Wpisz nazwę zadania",
@@ -1474,7 +1463,6 @@
     "errorWithMessage": "Błąd: {{message}}",
     "notFoundOrNoAccess": "Nie znaleziono projektu lub nie masz do niego dostępu."
   },
-  "backToProjects": "Wróć do projektów",
   "invalidProjectData": "Nieprawidłowe dane projektu",
   "viewDetails": "Zobacz szczegóły →",
   "details": "Szczegóły",
@@ -1673,8 +1661,7 @@
     "cancel": "Anuluj",
     "delete": "Usuń",
     "done": "Gotowe",
-    "edit": "Edytuj",
-    "save": "Zapisz"
+    "edit": "Edytuj"
   },
   "loadError": "Nie udało się wczytać projektów",
   "billingView": "Rozliczenia",
@@ -1831,7 +1818,6 @@
       "date": "Data wyzwolenia",
       "datePlaceholder": "Wybierz datę",
       "add": "Dodaj pozycję",
-      "saving": "Zapisywanie...",
       "created": "Dodano pozycję harmonogramu",
       "updated": "Zaktualizowano pozycję harmonogramu",
       "errorDescription": "Opis jest wymagany",
@@ -1855,7 +1841,6 @@
       "thresholdsHint": "Procenty limitu rozdzielone przecinkami.",
       "noCap": "Bez limitu",
       "saved": "Limit budżetu zaktualizowany",
-      "saving": "Zapisywanie...",
       "errorAmount": "Wprowadź limit większy od zera"
     },
     "generateProjectInvoice": "Wygeneruj fakturę projektu",
@@ -1878,7 +1863,6 @@
       "noRemap": "Bez ponownego przypisania",
       "saved": "Nadpisanie stawki zapisane",
       "deleted": "Nadpisanie stawki usunięte",
-      "saving": "Zapisywanie...",
       "errorPhase": "Wybierz fazę",
       "errorRate": "Wprowadź prawidłową stawkę",
       "errorRequirement": "Ustaw stawkę lub usługę zastępczą"
@@ -2113,7 +2097,6 @@
     "actionFailed": "To się nie powiodło. Spróbuj ponownie.",
     "installed": "Zainstalowano {{count}} elementów. Są teraz materiałami projektu.",
     "installFailed": "Instalacja nie powiodła się.",
-    "backToProject": "← Wróć do projektu",
     "title": "Przygotowanie",
     "heading": "Przygotowanie",
     "intro": "Zarezerwuj i przygotuj sprzęt przed instalacją, zapakuj go do oznaczonych kartonów, a następnie zainstaluj. Zapas jest zużywany i staje się rozliczany tylko wtedy, gdy element zostanie zainstalowany.",
@@ -2276,6 +2259,5 @@
         "inventoryStock": "Potrzebujesz dostępu do magazynu, aby zobaczyć stany zapasów."
       }
     }
-  },
-  "backToSharedTasks": "← Wróć do udostępnionych zadań"
+  }
 }

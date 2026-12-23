@@ -175,7 +175,6 @@
     "searchPlaceholder": "Pesquisar documentos...",
     "foldersLabel": "Pastas",
     "folderHint": "na pasta \"{{folder}}\"",
-    "saving": "Salvando...",
     "selectDocument": "Selecione o documento",
     "associateSelected": "Associado selecionado",
     "errors": {
@@ -243,7 +242,6 @@
     "loadError": "Falha ao carregar artigos. Por favor, tente novamente.",
     "noContent": "Nenhum conteúdo disponível",
     "articleNotFound": "Artigo não encontrado",
-    "backToArticles": "Voltar aos artigos",
     "views": "visualizações",
     "wasHelpful": "Este artigo foi útil?",
     "yes": "Sim",
@@ -310,8 +308,6 @@
     "edit": "Editar",
     "upload": "Enviar",
     "closePreview": "Fechar prévia",
-    "save": "Salvar",
-    "saving": "Salvando...",
     "cancel": "Cancelar"
   },
   "card": {

@@ -1094,9 +1094,9 @@ export default function WorkflowScheduleDialog({
         disabled={!canSave || isSaving || dialogBusy}
       >
         {isSaving
-          ? t('schedules.actions.saving', { defaultValue: 'Saving…' })
+          ? t('common:actions.saving')
           : mode === 'edit'
-            ? t('schedules.actions.saveChanges', { defaultValue: 'Save Changes' })
+            ? t('common:actions.saveChanges')
             : t('schedules.actions.create', { defaultValue: 'Create Schedule' })}
       </Button>
     </div>

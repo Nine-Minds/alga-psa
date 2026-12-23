@@ -1,0 +1,506 @@
+[
+  {
+    "id": "T001",
+    "type": "DB",
+    "description": "Migrate a populated billing schema. Read legacy commands and credits unchanged, insert a split with both legs and component links, and verify cross-tenant references and duplicate posting keys fail.",
+    "featureIds": [
+      "F001",
+      "F002",
+      "F003",
+      "F004",
+      "F005",
+      "F006"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "T002",
+    "type": "DB",
+    "description": "Attempt direct edit, generic void and delete of linked corrections. Check no consumed amount becomes spendable and a valid consuming invoice void still restores exactly its own draw.",
+    "featureIds": [
+      "F005",
+      "F007",
+      "F032",
+      "F037"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "T003",
+    "type": "Access",
+    "description": "Exercise staff with neither, each and both rights, an authenticated client and a revoked role. Attempt direct submits, retries and conversion with forged sources. Verify no data leakage or side effects.",
+    "featureIds": [
+      "F008",
+      "F009",
+      "F010",
+      "F011",
+      "F012",
+      "F023"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "T004",
+    "type": "Integration",
+    "description": "Run settled card and supported ACH through the emulator. Reject pending ACH, invalid invoice types, missing grant, stale writer, unsupported cash method and open dispute before dispatch.",
+    "featureIds": [
+      "F013",
+      "F014",
+      "F015",
+      "F038"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "T005",
+    "type": "Unit",
+    "description": "Table-test fractional quantities, discounted taxable and exempt lines, mixed tax, inclusive pricing, equal remainders, final penny and invalid currency precision. Assert per-leg sums equal the original component totals after repeated partial corrections.",
+    "featureIds": [
+      "F016",
+      "F019",
+      "F020",
+      "F021",
+      "F022"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "T006",
+    "type": "Unit",
+    "description": "Quote a custom mapped amount and verify projected balances and remaining line caps. Reject unresolved mixed tax, zero, negative, mismatched currency and invalid splits.",
+    "featureIds": [
+      "F016",
+      "F018",
+      "F020",
+      "F021",
+      "F022"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "T007",
+    "type": "DB",
+    "description": "Use two settlements on one invoice with prior return, used future credit, legacy pending command and a consumed offset. Enforce exact remaining payment and line limits without double counting. Reject bypass via old action.",
+    "featureIds": [
+      "F015",
+      "F017",
+      "F018",
+      "F023",
+      "F026"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "T008",
+    "type": "DB",
+    "description": "Race two staff submissions against the last available amount. Accept one, reject the stale quote, replay the winning request and reject a changed payload with the same key. Assert a single reserved amount and outbox command.",
+    "featureIds": [
+      "F017",
+      "F018",
+      "F023",
+      "F024",
+      "F025"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "T009",
+    "type": "DB",
+    "description": "Inject a transaction failure after reservation and before commit. Observe no partial records, external call or notice. Replay and verify one durable submission.",
+    "featureIds": [
+      "F001",
+      "F002",
+      "F003",
+      "F004",
+      "F005",
+      "F025",
+      "F027",
+      "F038"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "T010",
+    "type": "DB",
+    "description": "Issue $150 credit-only under tenant and client expiry defaults. Verify a single numbered source, one $150 balance, original payment intact and no processor call. Run both expiry jobs after advancing time and reject manual edits and transfers. Test an ordinary expiring credit as control.",
+    "featureIds": [
+      "F027",
+      "F028",
+      "F029",
+      "F030",
+      "F031",
+      "F034"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "T011",
+    "type": "DB",
+    "description": "Change the default profile, present a sibling profile, wrong currency, archived source and unresolved legacy profile. Attempt preview, manual and automatic application. Prove no cross-use or forfeiture and no change to unrelated legacy credits.",
+    "featureIds": [
+      "F028",
+      "F032",
+      "F033",
+      "F034"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "T012",
+    "type": "DB",
+    "description": "Apply $30 from $50 across eligible and excluded services alongside another credit. Check policy order, $20 residual and one restoration after duplicate void events. Reapply after changing expiry settings.",
+    "featureIds": [
+      "F032",
+      "F034",
+      "F035",
+      "F036",
+      "F037"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "T013",
+    "type": "DB",
+    "description": "Test unset, tenant-disabled, client-enabled and client-disabled policy combinations. With auto-apply off finalize at gross, then manually apply with appropriate rights. Race two invoices for the same remaining credit.",
+    "featureIds": [
+      "F033",
+      "F034",
+      "F035",
+      "F036",
+      "F056"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "T014",
+    "type": "DB",
+    "description": "Execute full and partial ordinary refunds on fresh paid invoices and a partial refund on a partly paid invoice. Verify the PRD matrix, reversal, consumed offset, unchanged unrelated credit, timeline and original payment. Replay success and snapshot.",
+    "featureIds": [
+      "F038",
+      "F039",
+      "F040",
+      "F041",
+      "F042",
+      "F043",
+      "F044",
+      "F053"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "T015",
+    "type": "DB",
+    "description": "Fail local persistence after external success between reversal and offset. Roll back both, then recover by snapshot with one pair, accounting intent and customer notice and no further cash command.",
+    "featureIds": [
+      "F039",
+      "F041",
+      "F042",
+      "F053",
+      "F064"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "T016",
+    "type": "Integration",
+    "description": "Submit the $100 cash plus $50 split. Fail cash, retain $50 available, show partial completion, then retry only cash. Verify $400 net, $0 due and exactly $50 future credit.",
+    "featureIds": [
+      "F040",
+      "F045",
+      "F046",
+      "F047",
+      "F048",
+      "F049",
+      "F053"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "T017",
+    "type": "DB",
+    "description": "Race retry and conversion after definitive cash failure. Only one replacement wins. In the conversion branch verify $150 protected credit, $500 retained cash, no receivable and no repeated issuance on replay.",
+    "featureIds": [
+      "F027",
+      "F029",
+      "F045",
+      "F046",
+      "F047",
+      "F048",
+      "F049",
+      "F050"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "T018",
+    "type": "DB",
+    "description": "Interrupt credit issuance after cash success. Verify $100 returned, no available credit and $0 due. Retry credit alone and reach $50 available with one external refund.",
+    "featureIds": [
+      "F045",
+      "F046",
+      "F047",
+      "F048",
+      "F053"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "T019",
+    "type": "Integration",
+    "description": "Deliver HTTP acknowledgment, timeout, worker restart, disconnection, late event before command response, duplicate snapshot and conflicting final evidence. Refuse fresh payouts, release or conversion on unknown results. Require review for conflicts and proof before abandonment.",
+    "featureIds": [
+      "F039",
+      "F040",
+      "F047",
+      "F048",
+      "F049",
+      "F051",
+      "F052",
+      "F053"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "T020",
+    "type": "Integration",
+    "description": "Replay legacy refunds, failed payments, ACH returns, lost disputes and unmatched external refunds. Preserve true reversals, hold ambiguous cases, and flag a return exceeding remaining headroom without silent credit changes.",
+    "featureIds": [
+      "F015",
+      "F017",
+      "F052",
+      "F054",
+      "F055",
+      "F063"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "T021",
+    "type": "Integration",
+    "description": "Run $75 and $500 repayment cases. Assert restored due, zero offset, no conversion, no new automatic debit, no auto-credit and no stale request. Require release and accept a deliberate replacement payment.",
+    "featureIds": [
+      "F043",
+      "F044",
+      "F050",
+      "F061",
+      "F062",
+      "F063"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "T022",
+    "type": "Integration",
+    "description": "Force publish and autopay workers to run before credit resolution on a $500 invoice with $50 credit. Interrupt auto-apply and recover. Observe only $450 collectible across checkout, reminders and confirmation.",
+    "featureIds": [
+      "F034",
+      "F056",
+      "F057",
+      "F058",
+      "F059",
+      "F060"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "T023",
+    "type": "Integration",
+    "description": "Cover a fully credited invoice, a previously issued payment link, manual application racing with checkout, and reversal of an allocation. Assert no zero-due charge, rejection of stale attempts and correct refreshed net.",
+    "featureIds": [
+      "F036",
+      "F056",
+      "F058",
+      "F059",
+      "F060",
+      "F063"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "T024",
+    "type": "DB",
+    "description": "Run identical corrections in CE, disconnected EE and connected EE. Test prior sync, delayed invoice and payment mappings, pre-integration exclusion and organization switch. Verify no dropped effects, unauthorized exports or rerouting.",
+    "featureIds": [
+      "F064",
+      "F065",
+      "F066",
+      "F067",
+      "F068"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "T025",
+    "type": "DB",
+    "description": "Crash after remote acceptance and before local mapping. Recover the existing effect by reference, retry concurrently and import the echo. Prove one remote effect, no new processor or credit operation and no false synced state.",
+    "featureIds": [
+      "F064",
+      "F066",
+      "F070",
+      "F071",
+      "F072",
+      "F073",
+      "F074"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "T026",
+    "type": "Provider",
+    "description": "In a QBO sandbox run a taxable split and draw $50 on the next $500 invoice. Verify $100 recorded outside-processor refund, $50 memo, net $400 cash before fees, $0 original due and $450 later due. Reverse allocation once and detect unsolicited auto-application.",
+    "featureIds": [
+      "F069",
+      "F070",
+      "F071",
+      "F075",
+      "F076",
+      "F077"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "T027",
+    "type": "Provider",
+    "description": "Verify QBO repayment restores $75 without changing sale or tax. For an unsupported configuration or locked period assert an explicit exception, authorized evidence-based resolution and reopening after drift.",
+    "featureIds": [
+      "F069",
+      "F073",
+      "F074",
+      "F078"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "T028",
+    "type": "Provider",
+    "description": "In a Xero demo organization run the same split. Stop after the cash note and resume the refund payment only. Verify a consumed $100 note, $50 spendable note, later allocation and reversal, unchanged fees and no second cash movement.",
+    "featureIds": [
+      "F069",
+      "F070",
+      "F071",
+      "F072",
+      "F079",
+      "F080",
+      "F081"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "T029",
+    "type": "Provider",
+    "description": "Verify Xero repayment against the original receivable or an explicit unsupported state. Check incorrect account, currency and tax mappings block export and incomplete evidence cannot close an exception.",
+    "featureIds": [
+      "F069",
+      "F073",
+      "F074",
+      "F082"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "T030",
+    "type": "Provider",
+    "description": "For each connector sync a split with only one successful leg. Repair or convert the failed leg and verify only outstanding effects export. Confirm converted credit totals $150 and no cash correction posts in the conversion case.",
+    "featureIds": [
+      "F064",
+      "F069",
+      "F070",
+      "F072",
+      "F075",
+      "F076",
+      "F079",
+      "F080"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "T031",
+    "type": "Browser",
+    "description": "From both staff entry points exercise each mode, disabled reasons, line and custom selection, preview, repayment warning, stale quote and double confirm. Reload the receipt. Verify keyboard navigation, screen-reader announcements and a second locale.",
+    "featureIds": [
+      "F008",
+      "F011",
+      "F022",
+      "F083",
+      "F084",
+      "F085",
+      "F086",
+      "F087",
+      "F088",
+      "F098"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "T032",
+    "type": "Browser",
+    "description": "Filter staff history and review by partial outcome and provider exception. Verify gross, net, fees, remaining credit and due. Recover the failed leg, then resolve accounting without another refund. Check actor and evidence links.",
+    "featureIds": [
+      "F046",
+      "F073",
+      "F074",
+      "F089",
+      "F090",
+      "F091"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "T033",
+    "type": "Browser",
+    "description": "Use two profiles, two currencies, restricted and full portal contacts and paged history. Compare source and destination invoice views, application and restoration, no-expiry labeling and automatic versus manual wording. Deny unauthorized document URLs and client writes.",
+    "featureIds": [
+      "F028",
+      "F033",
+      "F092",
+      "F093",
+      "F094",
+      "F097"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "T034",
+    "type": "Integration",
+    "description": "Capture notices for a split, failure, retry or conversion, later use, restoration and repayment. Duplicate events and fail delivery. Assert one safe localized message per material change and authorized recipient, no message on rollback and no generic duplicate.",
+    "featureIds": [
+      "F045",
+      "F046",
+      "F095",
+      "F096",
+      "F097",
+      "F098"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "T035",
+    "type": "End-to-end",
+    "description": "Run the $500 paid → $100 refund plus $50 credit → $450 next collection sequence across both editions. Disable new entry between acceptance and settlement. Prove recovery, permanent credit and existing history still work, and legacy behavior is preserved.",
+    "featureIds": [
+      "F027",
+      "F038",
+      "F042",
+      "F045",
+      "F056",
+      "F058",
+      "F064",
+      "F065",
+      "F089",
+      "F093",
+      "F099"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "T036",
+    "type": "Review",
+    "description": "Follow the support guide against synthetic pending, failed, ambiguous and accounting-only incidents. Verify every action, release guard and escalation path in the application without a live payment.",
+    "featureIds": [
+      "F091",
+      "F099",
+      "F100"
+    ],
+    "implemented": false
+  }
+]

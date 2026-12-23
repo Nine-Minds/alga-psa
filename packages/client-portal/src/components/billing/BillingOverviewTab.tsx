@@ -6,12 +6,9 @@ import { Button } from '@alga-psa/ui/components/Button';
 import { Card } from '@alga-psa/ui/components/Card';
 import { Package, FileText, AlertCircle, ScrollText } from 'lucide-react';
 import BucketUsageChart from './BucketUsageChart';
-import type {
-  IClientContractLine,
-  IQuoteWithClient,
-} from '@alga-psa/types';
+import type { IClientContractLine } from '@alga-psa/types';
 import type { InvoiceViewModel } from '@alga-psa/types';
-import type { ClientBucketUsageResult } from '@alga-psa/client-portal/actions';
+import type { ClientBucketUsageResult, ClientQuoteListItem } from '@alga-psa/client-portal/actions';
 import { Skeleton } from '@alga-psa/ui/components/Skeleton';
 import PlanDetailsDialog from './PlanDetailsDialog';
 import CreditsSummaryCard from './CreditsSummaryCard';
@@ -26,7 +23,7 @@ const SHOW_USAGE_FEATURES = true;
 interface BillingOverviewTabProps {
   contractLine: IClientContractLine | null;
   invoices: InvoiceViewModel[];
-  quotes: IQuoteWithClient[];
+  quotes: ClientQuoteListItem[];
   bucketUsage: ClientBucketUsageResult[];
   isBucketUsageLoading: boolean;
   /** The viewer may not see client-wide usage, so the card is left out. */

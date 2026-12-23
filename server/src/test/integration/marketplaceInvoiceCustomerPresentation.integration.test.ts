@@ -52,6 +52,7 @@ vi.mock('../../../../packages/billing/src/services/browserPoolService', () => ({
           setContent: async (html: string) => {
             activeCtx.capturedPdfHtml.push(html);
           },
+          evaluate: async () => [],
           pdf: async () =>
             Buffer.from(`%PDF-1.4\n${activeCtx.capturedPdfHtml.at(-1) ?? ''}`),
           close: async () => undefined,

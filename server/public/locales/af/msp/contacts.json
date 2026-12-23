@@ -13,8 +13,6 @@
       "reactivate": "Heraktiveer",
       "remove": "Verwyder",
       "retry": "Probeer weer",
-      "save": "Stoor",
-      "saving": "Word gestoor...",
       "search": "Soek",
       "select": "Kies",
       "update": "Werk by",
@@ -98,11 +96,9 @@
   "contactDetails": {
     "title": "Kontakpersoon se besonderhede",
     "description": "Aansig van die kontakpersoon se besonderhede met oortjies, direkte redigering, portaaltoegang, etikette en notas",
-    "backToContacts": "Terug na kontakpersone",
     "inactiveBadge": "onaktief",
     "actions": {
-      "goToContact": "Gaan na kontakpersoon",
-      "saveChanges": "Stoor wysigings"
+      "goToContact": "Gaan na kontakpersoon"
     },
     "tabs": {
       "details": "Besonderhede",
@@ -199,8 +195,7 @@
       "nameRequired": "’n Naam word vereis.",
       "emailRequired": "’n E-posadres word vereis.",
       "invalidEmail": "Ongeldige e-posadresformaat",
-      "processingCsv": "Fout met die verwerking van CSV-data",
-      "importFailed": "Invoer het misluk"
+      "processingCsv": "Fout met die verwerking van CSV-data"
     },
     "importOptions": {
       "updateExisting": {
@@ -213,20 +208,16 @@
       }
     },
     "results": {
-      "title": "Invoerresultate",
       "downloadFailedRecords": "Laai rekords met invoerfoute af"
     },
     "table": {
       "status": "Status",
       "name": "Naam",
       "email": "E-pos",
-      "message": "Boodskap",
       "exists": "Bestaan",
       "issues": "Probleme"
     },
     "tooltips": {
-      "importSuccessful": "Invoer suksesvol",
-      "importFailed": "Invoer het misluk",
       "validReady": "Geldig – gereed vir invoer",
       "invalidHasErrors": "Ongeldig – bevat foute"
     },
@@ -260,15 +251,6 @@
       "totalRecords": "Totale aantal rekords:",
       "valid": "Geldig:",
       "invalid": "Ongeldig:"
-    },
-    "importing": {
-      "title": "Kontakpersone word ingevoer",
-      "processing": "Word verwerk: {{current}} van {{total}}",
-      "currentItem": "Word tans verwerk: {{item}}"
-    },
-    "complete": {
-      "title": "Invoer voltooi",
-      "successMessage": "Kontakpersone suksesvol ingevoer: {{count}}"
     },
     "confirmUpdate": {
       "title": "Werk bestaande kontakpersone by",
@@ -989,6 +971,7 @@
       "boardsInvalid": "Een of meer borde is ongeldig vir hierdie huurder.",
       "importEmailInvalid": "Ongeldige e-posadresformaat vir kontakpersoon: {{name}}",
       "importClientMissing": "Geen kliënt is vir die kontakpersoon “{{name}}” gevind nie.",
+      "importClientAmbiguous": "Verskeie kliënte heet {{name}} met verskillende hoofletters",
       "invalidEmailValue": "Ongeldige e-posadresformaat: {{email}}",
       "invalidData": "Ongeldige kontakbesonderhede",
       "phoneExtensionInvalid": "Telefoonnommer {{index}}: Voer ’n geldige bynommer in.",
@@ -1023,6 +1006,8 @@
       "locationClientMismatch": "Daardie ligging behoort aan ’n ander kliënt.",
       "importLocationUnknown": "{{name}} kan nie ingevoer word nie. Die ligging “{{location}}” bestaan nie vir daardie kliënt nie.",
       "importLocationNoClient": "{{name}} kan nie ingevoer word nie. As u liggings invoer, moet u ook ’n kliënt in dieselfde ry spesifiseer.",
+      "importWorkArrangementInvalid": "Die werkreëling moet “on_site”, “hybrid” of “remote” wees",
+      "importEmailLabelRepeated": "Die e-postipe “{{label}}” word meer as een keer in hierdie ry gebruik",
       "emailInUse": "Hierdie e-posadres is reeds in gebruik."
     }
   },

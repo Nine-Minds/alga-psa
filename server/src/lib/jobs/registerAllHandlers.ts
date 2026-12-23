@@ -5,6 +5,9 @@ import { JobHandlerRegistry } from './jobHandlerRegistry';
 import { BaseJobData } from './interfaces';
 import { StorageService } from '@alga-psa/storage/StorageService';
 import { JobService } from '../../services/job.service';
+// Reserves the seat role's name in the process that runs migration_prepare, so a package using it is
+// refused. The Temporal worker gets this from its co-managed activities.
+import '@alga-psa/co-managed/seatRole';
 
 // Import all job handlers
 import { generateInvoiceHandler, GenerateInvoiceData } from './handlers/generateInvoiceHandler';
@@ -30,6 +33,8 @@ import {
 } from '@alga-psa/jobs/handlers/migrationPullHandler';
 import { MIGRATION_PREPARE_JOB, MIGRATION_PULL_JOB } from '@alga-psa/jobs/lib/migrations/migrationJobNames';
 import { startPullRunnerAddressReporting } from '@alga-psa/jobs/lib/migrations/pullRunnerAddress';
+import { handleTenantExportJob, type TenantExportJobData } from '@alga-psa/jobs/handlers/tenantExportHandler';
+import { TENANT_EXPORT_JOB_NAME } from '@alga-psa/jobs/lib/migrations/types';
 import {
   KB_ARTICLE_IMPORT_JOB,
   kbArticleImportHandler,
@@ -638,6 +643,24 @@ export async function registerAllJobHandlers(
     registerOpts
   );
 
+  // Self-serve tenant data export. Community runs it here, under pg-boss;
+  // Enterprise runs the same handler in the Temporal worker and reads only the
+  // budgets below. Not retried by pg-boss: a failed attempt has recorded its
+  // reason and freed the per-tenant slot, and a server that died under an
+  // export is reported to the admin, who runs it again.
+  JobHandlerRegistry.register<TenantExportJobData & BaseJobData>(
+    {
+      name: TENANT_EXPORT_JOB_NAME,
+      handler: async (jobId, data) => {
+        await handleTenantExportJob({ id: jobId, data } as any);
+      },
+      retry: { maxAttempts: 1 },
+      timeoutMs: 2 * 60 * 60 * 1000, // a whole book of business with files
+      workflowExecutionTimeoutMs: 7 * 60 * 60 * 1000, // three two-hour activities plus retry backoff
+    },
+    registerOpts
+  );
+
   // KB article import handler — parses staged markdown/HTML off the web
   // request. Retries are safe: kb_import_files rows are consumed only while
   // they are still 'pending'.
@@ -1162,6 +1185,21 @@ export async function registerAllJobHandlers(
   // ============================================================================
 
   if (includeEnterprise) {
+    // Salesbuildr sync runs natively in the Temporal worker. This entry only
+    // gives its workflow room for the activity's two attempts; the web app must
+    // never do the work, so a runner that calls the handler here is told so.
+    JobHandlerRegistry.register<BaseJobData>(
+      {
+        name: 'salesbuildr-sync',
+        handler: async () => {
+          throw new Error('salesbuildr-sync runs in the Temporal worker; this server uses a job runner that cannot execute it');
+        },
+        retry: { maxAttempts: 1 },
+        workflowExecutionTimeoutMs: 65 * 60 * 1000,
+      },
+      registerOpts
+    );
+
     JobHandlerRegistry.register<WorkflowQuotaResumeScanJobData & BaseJobData>(
       {
         name: 'workflow-quota-resume-scan',

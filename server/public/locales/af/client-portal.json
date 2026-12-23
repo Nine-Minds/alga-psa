@@ -197,8 +197,7 @@
       "commentPlaceholder": "Sê vir u verskaffer waarom u weier (opsioneel)",
       "confirmAccept": "Aanvaar toerusting",
       "confirmDecline": "Weier toerusting",
-      "cancel": "Kanselleer",
-      "saving": "Stoor tans…"
+      "cancel": "Kanselleer"
     },
     "toast": {
       "accepted": "Dankie, u het hierdie toerusting aanvaar.",
@@ -839,8 +838,6 @@
       "unreadCount_many": "{{count}} ongelese kennisgewings"
     },
     "actions": {
-      "save": "Stoor wysigings",
-      "cancel": "Kanselleer",
       "edit": "Wysig profiel",
       "uploadPhoto": "Laai foto op",
       "removePhoto": "Verwyder foto"
@@ -1017,7 +1014,6 @@
       }
     },
     "messages": {
-      "saveChanges": "Stoor wysigings",
       "failedToLoad": "Die rekeningbesonderhede kon nie gelaai word nie.",
       "updateSuccess": "Die kliëntinstellings is suksesvol bygewerk.",
       "userAdded": "Die gebruiker is suksesvol bygevoeg.",
@@ -1466,7 +1462,6 @@
       "truncated": "{{count}} toestelle word gewys, met enige ontbrekende of onverwagte toestelle eerste; die getalle hierbo dek die hele oudit.",
       "noLocation": "Alle liggings",
       "auditedOn": "Geoudit op {{date}}",
-      "backToList": "Terug na vestigingsoudits",
       "unavailable": "Hierdie vestigingsoudit is nie meer beskikbaar nie.",
       "sectionEmpty": "Niks in hierdie lys nie.",
       "redactedDevice": "’n Toestel wat nie in u batelys is nie",

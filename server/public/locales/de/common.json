@@ -117,7 +117,7 @@
     "duplicate": "Duplizieren",
     "openMenu": "Menü öffnen",
     "confirmDeletion": "Löschung bestätigen",
-    "saving": "Speichern...",
+    "saving": "Wird gespeichert…",
     "print": "Drucken",
     "printSelected_one": "Auswahl drucken ({{count}})",
     "printSelected_other": "Auswahl drucken ({{count}})",
@@ -148,7 +148,6 @@
   },
   "status": {
     "loading": "Wird geladen...",
-    "saving": "Wird gespeichert...",
     "success": "Erfolg",
     "error": "Fehler",
     "warning": "Warnung",
@@ -738,7 +737,6 @@
       "searchPlaceholder": "Dokumente durchsuchen...",
       "foldersLabel": "Ordner",
       "folderHint": "im Ordner \"{{folder}}\"",
-      "saving": "Wird gespeichert...",
       "selectDocument": "Dokument auswählen",
       "associateSelected": "Auswahl verknüpfen",
       "errors": {
@@ -866,9 +864,7 @@
       "edit": "Bearbeiten",
       "upload": "Hochladen",
       "closePreview": "Vorschau schließen",
-      "cancel": "Abbrechen",
-      "save": "Speichern",
-      "saving": "Wird gespeichert..."
+      "cancel": "Abbrechen"
     },
     "viewMode": {
       "grid": "Raster",
@@ -879,6 +875,12 @@
       "message": "Möchten Sie wirklich abbrechen? Alle ungespeicherten Änderungen gehen verloren.",
       "confirm": "Änderungen verwerfen",
       "cancel": "Weiter bearbeiten"
+    },
+    "productImage": {
+      "current": "Produktbild",
+      "deleteMessage": "Möchten Sie \"{{name}}\" wirklich löschen? Dieser Vorgang kann nicht rückgängig gemacht werden. Angebote, die dieses Bild bereits verwenden, zeigen es weiterhin an.",
+      "use": "Als Produktbild verwenden",
+      "setFailed": "Das Produktbild konnte nicht festgelegt werden"
     }
   },
   "fields": {
@@ -1070,7 +1072,6 @@
         },
         "actions": {
           "create": "Vorlage erstellen",
-          "save": "Änderungen speichern",
           "delete": "Vorlage löschen"
         }
       },
@@ -1132,7 +1133,6 @@
         },
         "actions": {
           "create": "Auslöser erstellen",
-          "save": "Änderungen speichern",
           "delete": "Auslöser löschen"
         },
         "triggerTypes": {
@@ -1380,7 +1380,6 @@
     "inactive": "Inaktiv",
     "loading": "Wird geladen...",
     "error": "Ein Fehler ist aufgetreten",
-    "save": "Speichern",
     "cancel": "Abbrechen",
     "delete": "Löschen",
     "edit": "Bearbeiten",
@@ -1419,8 +1418,7 @@
     "deleteCommentConfirmation": "Möchten Sie diesen Kommentar wirklich löschen? Diese Aktion kann nicht rückgängig gemacht werden.",
     "update": "Aktualisieren",
     "create": "Erstellen",
-    "replyComment": "Auf Kommentar antworten",
-    "saving": "Wird gespeichert..."
+    "replyComment": "Auf Kommentar antworten"
   },
   "enums": {
     "locale": {
@@ -2018,7 +2016,6 @@
       "setDefault": "Als meinen Standard festlegen",
       "clearDefault": "Meinen Standard entfernen",
       "copyLink": "Link kopieren",
-      "saveChanges": "Änderungen speichern",
       "saveChangesTo": "Änderungen in „{{name}}“ speichern",
       "saveAsNew": "Als neue Ansicht speichern…",
       "discardChanges": "Änderungen verwerfen"
@@ -2371,5 +2368,124 @@
       "enter": "Fokusmodus",
       "exit": "Fokusmodus beenden"
     }
+  },
+  "recordsImport": {
+    "rowFailed": "Diese Zeile konnte wegen eines unerwarteten Fehlers nicht importiert werden.",
+    "rowNotPermitted": "Sie sind nicht berechtigt, diese Zeile zu importieren.",
+    "rowNotProcessed": "Nicht importiert: Der Import endete vor dieser Zeile.",
+    "tagsNotPermitted": "Sie sind nicht berechtigt, diese Tags zu ändern. Die Zeile wurde nicht importiert.",
+    "tagsNotSaved": "Die Tags konnten nicht gespeichert werden.",
+    "startFailed": "Der Import konnte nicht gestartet werden. Bitte versuchen Sie es erneut.",
+    "stopFailed": "Der Import konnte nicht gestoppt werden. Bitte versuchen Sie es erneut.",
+    "statusUnavailable": "Der Fortschritt konnte nicht geladen werden. Der Import selbst ist davon nicht betroffen.",
+    "resultsUnavailable": "Die Ergebnisse konnten nicht geladen werden. Bitte versuchen Sie es erneut.",
+    "uploading": "Datei wird hochgeladen...",
+    "uploadingHint": "Lassen Sie diese Seite geöffnet, bis die Datei hochgeladen ist.",
+    "preparing": "Datei wird gelesen...",
+    "queued": "Wartet auf den Start: {{total}} Zeilen",
+    "running": "Import läuft: {{done}} von {{total}} Zeilen",
+    "stopping": "Wird gestoppt...",
+    "backgroundHint": "Sie können dieses Fenster schließen oder die Seite verlassen. Der Import läuft weiter, und beim erneuten Öffnen dieses Fensters sehen Sie den Fortschritt.",
+    "stop": "Import stoppen",
+    "completed": "Import abgeschlossen",
+    "completedWithErrors": "Import mit Fehlern abgeschlossen",
+    "cancelled": "Import gestoppt",
+    "failed": "Der Import konnte nicht abgeschlossen werden",
+    "summary": "{{created}} erstellt, {{updated}} aktualisiert, {{skipped}} bereits vorhanden, {{failed}} fehlgeschlagen",
+    "notProcessed": "Nicht verarbeitete Zeilen: {{rows}}",
+    "skippedHint": "Bereits vorhandene Datensätze wurden nicht geändert. Um sie zu ändern, importieren Sie die Datei erneut und aktivieren Sie die Aktualisierung vorhandener Datensätze.",
+    "resultsExpired": "Die Zeilendetails dieses Imports sind nicht mehr gespeichert.",
+    "another": "Weitere Datei importieren",
+    "showPrevious": "Ergebnisse des letzten Imports anzeigen",
+    "onlyProblems": "Nur Zeilen anzeigen, die Aufmerksamkeit erfordern",
+    "noRows": "Keine Zeilen vorhanden.",
+    "failure": {
+      "requester_unavailable": "Der Benutzer, der ihn gestartet hat, ist nicht mehr aktiv.",
+      "permission_denied": "Der Benutzer, der ihn gestartet hat, darf diese Datensätze nicht mehr importieren.",
+      "interrupted": "Er wurde zu oft unterbrochen. Importieren Sie die verbleibenden Zeilen erneut.",
+      "unsupported": "Diese Art von Import wird nicht unterstützt.",
+      "file_unreadable": "Die Datei konnte nicht gelesen werden.",
+      "too_many_rows": "Eine Datei darf höchstens 100.000 Zeilen enthalten.",
+      "row_too_large": "Eine Zeile in dieser Datei ist zu groß für den Import."
+    },
+    "errors": {
+      "permission": "Sie sind nicht berechtigt, diese Datensätze zu importieren.",
+      "not_found": "Dieser Import ist nicht mehr vorhanden.",
+      "already_running": "Ein anderer Import dieser Art läuft noch. Bitte warten Sie, bis er abgeschlossen ist.",
+      "file_too_large": "Diese Datei ist für den Import zu groß. Teilen Sie sie in kleinere Dateien auf."
+    },
+    "table": {
+      "row": "Zeile",
+      "status": "Status",
+      "imported": "Importiert",
+      "notImported": "Nicht importiert",
+      "message": "Meldung"
+    }
+  },
+  "backTo": {
+    "previous": "Zurück",
+    "tickets": "Zurück zu den Tickets",
+    "cannedResponses": "Zurück zu den Textbausteinen",
+    "ticketTemplates": "Zurück zu den Ticket-Vorlagen",
+    "recurringTickets": "Zurück zu den wiederkehrenden Tickets",
+    "customerTickets": "Zurück zu den Kundentickets",
+    "boards": "Zurück zu den Boards",
+    "clients": "Zurück zu den Kunden",
+    "contacts": "Zurück zu den Kontakten",
+    "assets": "Zurück zu den Vermögenswerten",
+    "siteAudits": "Zurück zu den Standortinventuren",
+    "licenses": "Zurück zu den Lizenzen",
+    "projects": "Zurück zu den Projekten",
+    "project": "Zurück zum Projekt",
+    "sharedTasks": "Zurück zu den geteilten Aufgaben",
+    "projectTemplates": "Zurück zu den Projektvorlagen",
+    "contracts": "Zurück zu den Verträgen",
+    "contractTemplates": "Zurück zu den Vertragsvorlagen",
+    "contractLinePresets": "Zurück zu den Voreinstellungen für Vertragszeilen",
+    "invoiceLayouts": "Zurück zu den Rechnungslayouts",
+    "quoteLayouts": "Zurück zu den Angebotslayouts",
+    "salesOrderLayouts": "Zurück zu den Verkaufsauftragslayouts",
+    "packingSlipLayouts": "Zurück zu den Lieferscheinlayouts",
+    "pickListLayouts": "Zurück zu den Kommissionierlistenlayouts",
+    "workTagLayouts": "Zurück zu den Arbeitsetikettenlayouts",
+    "rmaReturnSlipLayouts": "Zurück zu den RMA-Rücksendescheinlayouts",
+    "packingManifestLayouts": "Zurück zu den Packlistenlayouts",
+    "documentLayouts": "Zurück zu den Dokumentlayouts",
+    "quotes": "Zurück zu den Angeboten",
+    "portalQuotes": "Zurück zu den Angeboten",
+    "quoteTemplates": "Zurück zu den Angebotsvorlagen",
+    "quoteApprovals": "Zurück zu den Angebotsfreigaben",
+    "taxRates": "Zurück zu den Steuersätzen",
+    "quickBooksSettings": "Zurück zu den QuickBooks-Einstellungen",
+    "serviceRequests": "Zurück zu den Serviceanfragen",
+    "myRequests": "Zurück zu Meine Anfragen",
+    "knowledgeBase": "Zurück zur Wissensdatenbank",
+    "articles": "Zurück zu den Artikeln",
+    "appointments": "Zurück zu den Terminen",
+    "appointmentRequests": "Zurück zu den Terminanfragen",
+    "timeEntry": "Zurück zur Zeiterfassung",
+    "opportunities": "Zurück zu den Verkaufschancen",
+    "opportunity": "Zurück zur Verkaufschance",
+    "notification": "Zurück zur Benachrichtigung",
+    "dashboard": "Zurück zum Dashboard",
+    "integrations": "Zurück zu den Integrationen",
+    "rmmIntegrations": "Zurück zu den RMM-Integrationen",
+    "emailSettings": "Zurück zu den E-Mail-Einstellungen",
+    "extensions": "Zurück zu den Erweiterungen",
+    "extension": "Zurück zur Erweiterung",
+    "credentials": "Zurück zu den Passwörtern",
+    "authorizationBundles": "Zurück zu den Autorisierungspaketen",
+    "slaPolicies": "Zurück zu den SLA-Richtlinien",
+    "webhooks": "Zurück zu den Webhooks",
+    "inboundWebhooks": "Zurück zu den eingehenden Webhooks",
+    "migrations": "Zurück zu den Migrationen",
+    "exports": "Zurück zu den Exporten",
+    "coManaged": "Zurück zur gemeinsam verwalteten IT",
+    "archives": "Zurück zu den Archiven",
+    "workflows": "Zurück zu den Workflows",
+    "workflow": "Zurück zum Workflow",
+    "workflowEvents": "Zurück zu den Ereignissen",
+    "deadLetter": "Zurück zur Dead-Letter-Liste",
+    "tasks": "Zurück zu den Aufgaben"
   }
 }

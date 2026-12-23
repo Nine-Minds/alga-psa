@@ -14,8 +14,6 @@
       "import": "Importieren",
       "remove": "Entfernen",
       "retry": "Wiederholen",
-      "save": "Speichern",
-      "saving": "Speichern...",
       "search": "Suchen",
       "select": "Auswählen",
       "update": "Aktualisieren",
@@ -203,7 +201,6 @@
     "clientSinceHelper": "Beginn der Geschäftsbeziehung. Bleibt das Feld leer, wird das Datum verwendet, an dem dieser Kunde hier angelegt wurde.",
     "clientSincePlaceholder": "Anlagedatum dieses Kunden",
     "title": "Kundendaten",
-    "backToClients": "Zurück zu Kunden",
     "openInNewTab": "In neuem Tab öffnen",
     "addTicket": "Ticket hinzufügen",
     "details": "Details",
@@ -371,7 +368,6 @@
     "taxSettings": "Steuereinstellungen",
     "additionalInfo": "Zusätzliche Informationen",
     "tickets": "Tickets",
-    "saveChanges": "Änderungen speichern",
     "requiredFields": "Bitte füllen Sie alle erforderlichen Felder aus",
     "syncEntraNow": "Entra jetzt synchronisieren",
     "deactivateClient": "Client deaktivieren",
@@ -1063,7 +1059,6 @@
     "clientSpecificEnabled": "Kundenspezifische Einstellungen für den Ablauf des Guthabens aktiviert.",
     "notificationsUpdatedSuccess": "Die Benachrichtigungstage wurden aktualisiert.",
     "periodUpdatedSuccess": "Die Ablauffrist des Guthabens wurde aktualisiert.",
-    "save": "Speichern",
     "updatedSuccess": "Die Einstellungen für den Ablauf des Guthabens wurden aktualisiert.",
     "updateError": "Die Einstellungen konnten nicht aktualisiert werden",
     "useDefaultSuccess": "Der Kunde verwendet nun die Standardeinstellungen für den Ablauf des Guthabens."
@@ -1108,7 +1103,6 @@
     "enableHelp": "Für Kunden, deren Guthaben in QuickBooks geführt wird (z. B. per Scheck im Voraus bezahlt). Zeigt einen Hinweis auf der Abrechnungsseite des Kundenportals, damit offene Rechnungen nicht als Zahlungsverzug missverstanden werden.",
     "note": "Für den Kunden sichtbarer Hinweis",
     "notePlaceholder": "z. B. bezahlt bis Dezember 2026",
-    "save": "Speichern",
     "loadError": "Die Einstellungen konnten nicht geladen werden",
     "saveError": "Einstellungen konnten nicht gespeichert werden",
     "updatedSuccess": "Die Einstellung für externes Guthaben wurde aktualisiert.",
@@ -1204,7 +1198,6 @@
     "na": "n. z.",
     "noDefaultAssigned": "Kein Standardsteuersatz zugewiesen.",
     "noDescription": "Keine Beschreibung",
-    "saving": "Speichern...",
     "selectNewDefaultRate": "Neuen Standardtarif auswählen",
     "selectRateToAssign": "Zuzuordnenden Steuersatz auswählen",
     "taxRateCreatedSuccess": "Steuersatz erfolgreich erstellt.",
@@ -1251,7 +1244,6 @@
     "mapFieldsTitle": "Ordnen Sie Clientfelder CSV-Spalten zu",
     "mapFieldsDescription": "Wählen Sie aus, welche CSV-Spalte die Daten für jedes Kundenfeld enthält. Mit * gekennzeichnete Felder sind Pflichtfelder.",
     "previewTitle": "Vorschau des Imports",
-    "importComplete": "Import abgeschlossen",
     "downloadTemplate": "CSV-Vorlage herunterladen",
     "replaceExisting": "Daten für bestehende Kunden ersetzen",
     "skipInvalidRecords": "Ungültige Datensätze überspringen",
@@ -1282,16 +1274,27 @@
     "exists": "Existiert",
     "email": "E-Mail",
     "clientName": "Kundenname",
-    "importCompleteMessage": "{{count}}-Clients wurden erfolgreich importiert",
-    "importCompleteWithErrors": "Import mit Fehlern abgeschlossen",
-    "importResultSummary": "{{created}} erstellt, {{updated}} aktualisiert, {{skipped}} übersprungen, {{failed}} fehlgeschlagen",
-    "skippedExistingMessage": "{{count}} Clients wurden übersprungen, da sie bereits existieren. Aktivieren Sie „Bestehende Clients aktualisieren“, um sie zu überschreiben.",
-    "error": "Fehler",
     "updateExistingTitle": "Bestehende Clients aktualisieren",
     "updateExistingMessage": "{{count}} Clients sind bereits vorhanden. Möchten Sie sie mit den neuen Daten aktualisieren?",
     "invalidRowsBlocked": "Korrigieren Sie {{count}} ungültige Zeilen oder aktivieren Sie „Ungültige Datensätze überspringen“, bevor Sie importieren.",
     "noValidRows": "Es sind keine gültigen Kundenzeilen zum Importieren vorhanden.",
-    "serverFailures": "{{failed}} von {{total}} Kunden konnten nicht importiert werden. Prüfen Sie die nachstehenden Zeilenprobleme."
+    "rows": {
+      "nameRequired": "Der Kundenname ist erforderlich",
+      "nameAmbiguous": "Mehrere Kunden heißen {{name}}, nur mit anderer Groß- und Kleinschreibung",
+      "alreadyExists": "Ein Kunde mit dem Namen {{name}} ist bereits vorhanden",
+      "created": "Kunde erstellt",
+      "updated": "Kunde aktualisiert",
+      "phoneInvalid": "Bitte geben Sie eine gültige Telefonnummer ein",
+      "extensionInvalid": "Bitte geben Sie eine gültige Durchwahl ein",
+      "unknownCountry": "Unbekanntes Land: {{value}}",
+      "clientSinceInvalid": "„Kunde seit“ muss ein Datum im Format JJJJ-MM-TT sein",
+      "clientTypeInvalid": "Der Kundentyp muss „company“ oder „individual“ sein",
+      "nameTaken": "Dieser Kundenname wird bereits verwendet",
+      "nameTooLong": "Der Kundenname darf höchstens {{max}} Zeichen lang sein",
+      "emailTooLong": "Die E-Mail-Adresse darf höchstens {{max}} Zeichen lang sein",
+      "websiteTooLong": "Die Website-URL darf höchstens {{max}} Zeichen lang sein",
+      "invalidData": "Diese Zeile enthält einen Wert, der nicht gespeichert werden kann"
+    }
   },
   "clientsList": {
     "name": "Name",
@@ -1325,7 +1328,6 @@
     "startDate": "Startdatum",
     "endDate": "Enddatum",
     "ongoing": "Laufend",
-    "cancel": "Abbrechen",
     "title": "Wählen Sie eine Vertragszeile aus"
   },
   "contractLines": {
@@ -1413,7 +1415,6 @@
     "reverseChargeApplicable": "Es gilt die Umkehrung der Steuerschuldnerschaft",
     "reverseChargeHelp": "Bei der Umkehrung der Steuerschuldnerschaft geht die Steuerschuld auf den Käufer über (üblich bei grenzüberschreitenden B2B-Transaktionen).",
     "noSettings": "Für diesen Kunden wurden keine Steuereinstellungen gefunden.",
-    "save": "Steuereinstellungen speichern",
     "saveSuccess": "Steuereinstellungen erfolgreich aktualisiert",
     "defaultCreatedSuccess": "Standardsteuereinstellungen erfolgreich erstellt",
     "taxExemptSuccess": "Der Steuerbefreiungsstatus wurde erfolgreich aktualisiert",
@@ -1428,8 +1429,6 @@
     "fetchError": "Fehler beim Abrufen der Steuereinstellungen",
     "reverseCharge": "Es gilt die Umkehrung der Steuerschuldnerschaft",
     "reverseChargeTooltip": "Bei der Umkehrung der Steuerschuldnerschaft geht die Steuerschuld auf den Käufer über (üblich bei grenzüberschreitenden B2B-Transaktionen).",
-    "saveTaxSettings": "Steuereinstellungen speichern",
-    "saving": "Speichern...",
     "taxCalculationDescription": "Konfigurieren Sie, wie Steuern für diesen Kunden berechnet werden.",
     "taxCalculationSettings": "Einstellungen zur Steuerberechnung",
     "taxExemptDescription": "Markieren Sie diesen Mandanten als steuerbefreit und hinterlegen Sie optional eine Zertifikatsnummer.",
@@ -1444,7 +1443,6 @@
     "title": "Notizen",
     "initialNote": "Erste Anmerkung",
     "lastUpdated": "Letzte Aktualisierung: {{value}}",
-    "save": "Speichern",
     "retry": "Wiederholen",
     "loadError": "Notizen konnten nicht geladen werden",
     "unknownError": "Unbekannter Fehler",
@@ -1587,7 +1585,6 @@
   },
   "status": {
     "error": "Fehler",
-    "saving": "Speichern...",
     "success": "Erfolg"
   },
   "notes": {
@@ -1855,10 +1852,6 @@
           "label": "Interaktion löschen",
           "helper": "Diese Interaktion dauerhaft löschen"
         },
-        "back": {
-          "label": "Zurück",
-          "helper": "Zur vorherigen Ansicht zurückkehren"
-        },
         "addTicket": {
           "label": "Ticket hinzufügen",
           "helper": "Ein neues Ticket zu dieser Interaktion erstellen"
@@ -2108,7 +2101,6 @@
     "replenishmentMinutesError": "Geben Sie eine positive ganze Zahl an Minuten ein",
     "replenishmentHorizon": "Auffüllung in diesen Tagen vor Vertragsende überspringen",
     "replenishmentHorizonError": "Geben Sie eine Anzahl von Tagen von 0 bis 3650 ein",
-    "save": "Speichern",
     "saveSuccess": "Prepaid-Saldo-Warnungseinstellungen gespeichert",
     "saveError": "Prepaid-Saldo-Warnungseinstellungen konnten nicht gespeichert werden",
     "loadError": "Prepaid-Saldo-Warnungseinstellungen konnten nicht geladen werden",

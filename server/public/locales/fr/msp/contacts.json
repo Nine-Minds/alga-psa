@@ -13,8 +13,6 @@
       "reactivate": "Réactiver",
       "remove": "Retirer",
       "retry": "Réessayer",
-      "save": "Enregistrer",
-      "saving": "Enregistrement...",
       "search": "Rechercher",
       "select": "Sélectionner",
       "update": "Mettre à jour",
@@ -100,11 +98,9 @@
   "contactDetails": {
     "title": "Détails du contact",
     "description": "Vue détaillée du contact avec onglets, modification inline, accès portail, étiquettes et notes",
-    "backToContacts": "Retour aux contacts",
     "inactiveBadge": "inactif",
     "actions": {
-      "goToContact": "Aller au contact",
-      "saveChanges": "Enregistrer les modifications"
+      "goToContact": "Aller au contact"
     },
     "tabs": {
       "details": "Détails",
@@ -201,8 +197,7 @@
       "nameRequired": "Le nom est requis",
       "emailRequired": "L’e-mail est requis",
       "invalidEmail": "Format d’e-mail invalide",
-      "processingCsv": "Erreur lors du traitement des données CSV",
-      "importFailed": "L’import a échoué"
+      "processingCsv": "Erreur lors du traitement des données CSV"
     },
     "importOptions": {
       "updateExisting": {
@@ -215,20 +210,16 @@
       }
     },
     "results": {
-      "title": "Résultats de l’import",
       "downloadFailedRecords": "Télécharger les enregistrements en échec"
     },
     "table": {
       "status": "Statut",
       "name": "Nom",
       "email": "E-mail",
-      "message": "Message",
       "exists": "Existe",
       "issues": "Problèmes"
     },
     "tooltips": {
-      "importSuccessful": "Import réussi",
-      "importFailed": "Import échoué",
       "validReady": "Valide - prêt à importer",
       "invalidHasErrors": "Invalide - contient des erreurs"
     },
@@ -262,15 +253,6 @@
       "totalRecords": "Nombre total d’enregistrements :",
       "valid": "Valides :",
       "invalid": "Invalides :"
-    },
-    "importing": {
-      "title": "Importation des contacts",
-      "processing": "Traitement : {{current}} sur {{total}}",
-      "currentItem": "Traitement en cours : {{item}}"
-    },
-    "complete": {
-      "title": "Importation terminée",
-      "successMessage": "{{count}} contacts importés avec succès"
     },
     "confirmUpdate": {
       "title": "Mettre à jour les contacts existants",
@@ -993,6 +975,7 @@
       "boardsInvalid": "Un ou plusieurs tableaux ne sont pas valides pour ce locataire",
       "importEmailInvalid": "Format d’e-mail invalide pour le contact : {{name}}",
       "importClientMissing": "Client introuvable pour le contact : {{name}}",
+      "importClientAmbiguous": "Plusieurs clients portent le nom {{name}} avec des majuscules différentes",
       "invalidEmailValue": "Format d’e-mail invalide : {{email}}",
       "invalidData": "Données de contact invalides",
       "phoneExtensionInvalid": "Téléphone {{index}} : veuillez saisir un numéro de poste valide",
@@ -1027,6 +1010,8 @@
       "locationClientMismatch": "Ce site appartient à un autre client.",
       "importLocationUnknown": "Impossible d’importer {{name}} : le site « {{location}} » n’existe pas pour ce client",
       "importLocationNoClient": "Impossible d’importer {{name}} : les sites exigent un client sur la même ligne",
+      "importWorkArrangementInvalid": "L’organisation du travail doit être « on_site », « hybrid » ou « remote »",
+      "importEmailLabelRepeated": "Le type d’e-mail « {{label}} » apparaît plusieurs fois dans cette ligne",
       "emailInUse": "Cette adresse e-mail est déjà utilisée."
     }
   },

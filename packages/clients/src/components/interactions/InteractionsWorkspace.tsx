@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import type { IContact } from '@alga-psa/types';
 import type { IUser } from '@shared/interfaces/user.interfaces';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@alga-psa/ui/components/Tabs';
+import { PageHeader } from '@alga-psa/ui/components/PageHeader';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import OverallInteractionsFeed from './OverallInteractionsFeed';
 
@@ -26,9 +27,7 @@ export default function InteractionsWorkspace({
 
   return (
     <div className="space-y-6" id="interactions-workspace">
-      <h1 className="text-2xl font-bold">
-        {tCore('nav.interactions', { defaultValue: 'Interactions' })}
-      </h1>
+      <PageHeader title={tCore('nav.interactions', { defaultValue: 'Interactions' })} />
 
       <Tabs value={activeTab} onValueChange={setActiveTab}>
         <TabsList>

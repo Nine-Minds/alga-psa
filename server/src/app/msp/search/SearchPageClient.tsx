@@ -6,6 +6,7 @@ import { Clock, Search } from 'lucide-react';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import ViewSwitcher, { type ViewSwitcherOption } from '@alga-psa/ui/components/ViewSwitcher';
+import { PageHeader } from '@alga-psa/ui/components/PageHeader';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
 import type { SearchAppResult } from '@/lib/actions/searchActions';
@@ -252,10 +253,8 @@ export default function SearchPageClient({
       data-search-sort={initialSort}
       data-search-cursor={initialCursor}
     >
-      <header>
-        <h1 className="text-2xl font-semibold text-gray-900">
-          {t('search.pageTitle')}
-        </h1>
+      <div>
+        <PageHeader title={t('search.pageTitle')} />
         <div className="relative mt-4 max-w-2xl">
           <SearchInput
             id="app-search-page-input"
@@ -276,7 +275,7 @@ export default function SearchPageClient({
             })
             : t('search.helperText')}
         </p>
-      </header>
+      </div>
 
       <div className="flex flex-col gap-3">
         <nav className="flex flex-wrap gap-2" aria-label={t('search.filtersLabel')}>

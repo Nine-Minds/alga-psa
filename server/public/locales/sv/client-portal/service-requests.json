@@ -61,7 +61,6 @@
     "noTicket": "Inget ärende"
   },
   "submissionDetail": {
-    "backToMyRequests": "Tillbaka till mina förfrågningar",
     "statusSection": "Status",
     "submittedAt": "Inskickad: {{date}}",
     "submittedAnswersTitle": "Inskickade svar",

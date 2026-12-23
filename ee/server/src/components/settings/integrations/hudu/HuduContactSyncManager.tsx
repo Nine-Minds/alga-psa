@@ -564,7 +564,7 @@ export default function HuduContactSyncManager() {
           <Button id="hudu-contact-sync-save-btn" size="sm" onClick={handleSave} disabled={busy}>
             <Save className="mr-2 h-4 w-4" />
             {isSaving
-              ? t('integrations.hudu.contactSync.buttons.saving', { defaultValue: 'Saving...' })
+              ? t('common:actions.saving')
               : t('integrations.hudu.contactSync.buttons.save', { defaultValue: 'Save contact sync' })}
           </Button>
         </div>

@@ -81,9 +81,6 @@
           "help": "Jours avant l'expiration pour envoyer des notifications (séparées par des virgules)"
         }
       },
-      "actions": {
-        "save": "Sauvegarder"
-      },
       "toast": {
         "updated": "Les paramètres d'expiration du crédit ont été mis à jour."
       },
@@ -157,10 +154,6 @@
       "states": {
         "unnamedBoard": "Tableau sans nom"
       },
-      "actions": {
-        "save": "Sauvegarder",
-        "saving": "Enregistrement..."
-      },
       "toast": {
         "updated": "Les paramètres d'automatisation du renouvellement ont été mis à jour."
       },
@@ -193,9 +186,6 @@
           "help": "Les nouveaux devis sont valides pendant ce nombre de jours."
         }
       },
-      "actions": {
-        "save": "Enregistrer"
-      },
       "toast": {
         "updated": "Les paramètres de devis ont été mis à jour."
       },
@@ -213,9 +203,6 @@
           "label": "Conditions de paiement",
           "help": "S’applique uniquement aux nouvelles factures. Les factures existantes et les clients ayant leurs propres conditions les conservent."
         }
-      },
-      "actions": {
-        "save": "Enregistrer"
       },
       "toast": {
         "updated": "Les conditions de paiement par défaut ont été mises à jour."
@@ -253,8 +240,7 @@
       },
       "help": "Sans taux par défaut, les nouveaux articles restent non imposables et les clients utilisent le plus ancien taux actif, s'il existe.",
       "actions": {
-        "save": "Enregistrer le taux",
-        "saving": "Enregistrement..."
+        "save": "Enregistrer le taux"
       },
       "toast": {
         "saved": "Taux par défaut enregistré."
@@ -324,8 +310,7 @@
       "loading": "Chargement des paramètres...",
       "actions": {
         "cancel": "Annuler",
-        "save": "Enregistrer les paramètres",
-        "saving": "Enregistrement..."
+        "save": "Enregistrer les paramètres"
       },
       "toast": {
         "saved": "Paramètres de source de taxe enregistrés avec succès."
@@ -360,10 +345,7 @@
         "add": "Ajouter une région fiscale",
         "edit": "Modifier",
         "activate": "Activer",
-        "deactivate": "Désactiver",
-        "cancel": "Annuler",
-        "save": "Enregistrer les modifications",
-        "saving": "Enregistrement..."
+        "deactivate": "Désactiver"
       },
       "toast": {
         "created": "Région fiscale créée avec succès.",
@@ -478,8 +460,6 @@
         "edit": "Modifier",
         "delete": "Supprimer",
         "cancel": "Annuler",
-        "save": "Sauvegarder",
-        "saving": "Enregistrement...",
         "deleting": "Suppression..."
       },
       "delete": {
@@ -548,8 +528,6 @@
         "edit": "Modifier",
         "delete": "Supprimer",
         "cancel": "Annuler",
-        "save": "Sauvegarder",
-        "saving": "Enregistrement...",
         "deleting": "Suppression..."
       },
       "delete": {
@@ -600,8 +578,6 @@
         "edit": "Modifier",
         "delete": "Supprimer",
         "cancel": "Annuler",
-        "save": "Sauvegarder",
-        "saving": "Enregistrement...",
         "deleting": "Suppression..."
       },
       "delete": {
@@ -763,7 +739,6 @@
     "actions": {
       "add": "Ajouter un type personnalisé",
       "importFromStandard": "Importer à partir de types de services standard",
-      "save": "Sauvegarder",
       "close": "Fermer"
     },
     "validation": {
@@ -881,8 +856,7 @@
       "delete": "Supprimer",
       "addCurrency": "+ Ajouter une devise",
       "remove": "Retirer",
-      "cancel": "Annuler",
-      "saveChanges": "Enregistrer les modifications"
+      "cancel": "Annuler"
     },
     "bulk": {
       "selectedCount": "{{count}} sélectionnés",
@@ -1102,6 +1076,7 @@
       "summary": "Veuillez corriger les erreurs suivantes :",
       "serviceNameRequired": "Le nom du service est requis",
       "serviceTypeRequired": "Le type de service est requis",
+      "currencyRequired": "Sélectionnez une devise ou attendez le chargement de la devise par défaut.",
       "priceRequired": "Au moins un prix est requis",
       "billingMethodRequired": "La méthode de facturation est requise",
       "skuRequiredForHardware": "Le SKU est requis pour le matériel",
@@ -1124,8 +1099,7 @@
       "addCurrency": "+ Ajouter une devise",
       "remove": "Retirer",
       "cancel": "Annuler",
-      "create": "Créer",
-      "save": "Sauvegarder"
+      "create": "Créer"
     },
     "fields": {
       "productName": {
@@ -1223,6 +1197,11 @@
       },
       "barcode": {
         "label": "Code-barres (UPC/EAN)"
+      },
+      "documents": {
+        "label": "Images et fichiers",
+        "help": "Usage interne uniquement. Utilisez un fichier JPEG ou PNG pour l’image du produit ; les fichiers HEIC ne peuvent pas être affichés.",
+        "saveFirst": "Pour ajouter des images et des fichiers, créez d’abord le produit, puis modifiez-le."
       }
     },
     "options": {
@@ -1292,8 +1271,7 @@
       },
       "actions": {
         "cancel": "Annuler",
-        "save": "Enregistrer le statut d'exonération fiscale",
-        "saving": "Enregistrement..."
+        "save": "Enregistrer le statut d'exonération fiscale"
       }
     },
     "advanced": {
@@ -1346,7 +1324,6 @@
       "importWithResolutions": "Importer avec des résolutions",
       "remove": "Retirer",
       "reset": "Réinitialiser",
-      "save": "Sauvegarder",
       "update": "Mise à jour"
     },
     "columns": {
@@ -1491,10 +1468,6 @@
         "label": "Aperçu du prochain numéro",
         "help": "Il s'agit du numéro qui sera attribué au prochain enregistrement."
       }
-    },
-    "actions": {
-      "save": "Enregistrer les modifications",
-      "cancel": "Annuler"
     },
     "dialog": {
       "title": "Mettre à jour les paramètres de numérotation",
@@ -1661,8 +1634,7 @@
         "description": "Durée de validité du lien de paiement des e-mails de facture (de 1 heure à 30 jours). Chaque clic ouvre un nouveau paiement sécurisé tant que la facture reste impayée."
       },
       "actions": {
-        "save": "Enregistrer les paramètres",
-        "saving": "Enregistrement..."
+        "save": "Enregistrer les paramètres"
       },
       "autopay": {
         "label": "Autoriser le prélèvement automatique",
@@ -1769,8 +1741,6 @@
       "edit": "Modifier",
       "delete": "Supprimer",
       "cancel": "Annuler",
-      "save": "Enregistrer",
-      "saving": "Enregistrement...",
       "continue": "Continuer"
     },
     "warning": {
@@ -1807,7 +1777,6 @@
     "previewFailed": "Impossible de charger l'aperçu du changement de prix.",
     "skip": "Enregistrer le prix uniquement",
     "apply": "Appliquer aux lignes héritées",
-    "applying": "Enregistrement…",
     "effectiveDate": "Date d'effet",
     "effectiveDateHint": "Par défaut, la prochaine limite de période de facturation.",
     "willChange": "Va changer",

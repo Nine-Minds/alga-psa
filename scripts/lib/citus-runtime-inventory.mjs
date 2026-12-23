@@ -7,6 +7,7 @@ export const citusRuntimeFiles = Object.freeze([
   'server/src/test/integration/invoiceTicketImmutable.integration.test.ts',
   'server/src/test/integration/remainingBucketUnits.integration.test.ts',
   'server/src/test/integration/orderedQuoteImport.integration.test.ts',
+  'server/src/test/integration/quoteLineImages.integration.test.ts',
   'server/src/test/integration/emailOAuthGrants.citus.integration.test.ts',
   'server/src/test/integration/ampMigrationLedger.integration.test.ts',
   'server/src/test/integration/migrationPreflightResolution.integration.test.ts',
@@ -21,6 +22,7 @@ export const citusRuntimeFiles = Object.freeze([
   'server/src/test/integration/zoomPhone.integration.test.ts',
   'server/src/test/integration/recordsImport/clientsRecordsImport.integration.test.ts',
   'server/src/test/integration/recordsImport/contactsRecordsImport.integration.test.ts',
+  'server/src/test/integration/recordsImport/recordsImportActions.integration.test.ts',
   'server/src/test/integration/recordsImport/recordsImportEngine.integration.test.ts',
   'server/src/test/integration/recordsImport/recordsImportRecovery.integration.test.ts',
   'server/src/test/integration/authorization/recordsImportScope.integration.test.ts',
@@ -30,6 +32,7 @@ export const citusRuntimeFiles = Object.freeze([
   'server/migrations/__tests__/collapseRecurringServicePeriodObligationTypeMigration.integration.test.ts',
   'server/migrations/__tests__/coManagedMeetingCreationOperationsMigration.integration.test.ts',
   'server/migrations/__tests__/coManagedSeatTrialTicketWorkMigration.integration.test.ts',
+  'server/migrations/__tests__/salesbuildrIntegrationsMigration.integration.test.ts',
   'server/migrations/__tests__/stripeCatalogAccountBackfill.integration.test.ts',
   'server/migrations/__tests__/timeSheetUniquenessMigrationDistribution.integration.test.ts',
 ]);

@@ -28,7 +28,7 @@ interface DocumentUploadProps {
     id: string; // Made required since it's needed for reflection registration
     userId: string;
     entityId?: string;
-    entityType?: 'ticket' | 'client' | 'contact' | 'asset' | 'project_task' | 'contract' | 'opportunity';
+    entityType?: 'ticket' | 'client' | 'contact' | 'asset' | 'project_task' | 'contract' | 'opportunity' | 'product';
     folderPath?: string | null;
     onUploadComplete: (result: { success: boolean; document: IDocument }) => void | Promise<void>;
     /**
@@ -50,6 +50,7 @@ const UPLOAD_ASSOCIATION_ENTITY_TYPES: PickerAssociationEntityType[] = [
     'project_task',
     'contract',
     'opportunity',
+    'product',
 ];
 
 export default function DocumentUpload({
