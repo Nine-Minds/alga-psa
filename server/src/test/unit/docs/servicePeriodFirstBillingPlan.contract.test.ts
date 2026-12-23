@@ -194,6 +194,9 @@ const billingCycleAlignmentPostInventoryRemovals = new Set([
 // pass-0 inventory snapshot was taken (recurring service-period ledger work
 // landed after the inventory was captured).
 const servicePeriodPostInventoryRefs = new Set([
+  // alga-2026-0003661: marketplace fixed-text guard renders the contract panel with a
+  // pricing preview fixture that carries service-period bounds.
+  'server/src/test/unit/components/integrations/marketplaceHardcodedText.test.tsx',
   // Hot-path budget clock regression evaluates the calendar month-end close policy
   // against an arrears window carrying service-period bounds.
   'server/src/test/contract/hotPathQueryBudget.db.test.ts',
