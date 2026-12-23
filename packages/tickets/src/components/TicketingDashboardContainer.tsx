@@ -35,6 +35,7 @@ import {
   shouldApplyBoardDefaultView,
   type BoardArrivalTrigger,
   TICKETS_LAST_ACTIVE_BOARD_SETTING,
+  boardScopeWasCleared,
 } from '../lib/boardTabs';
 import { shouldWriteTicketListUrl, TICKET_LIST_PATHNAME } from '../lib/ticketListUrlSync';
 import { foldLegacyClientId, normalizeAssignedToIds } from '../lib/ticketFilterUtils';
@@ -75,6 +76,12 @@ const ALLOWED_RESPONSE_STATES = new Set(['all', 'awaiting_client', 'awaiting_int
 const ALLOWED_SLA_STATUS_FILTERS = new Set(['all', 'has_sla', 'no_sla', 'on_track', 'breached', 'paused']);
 const ALLOWED_BOARD_FILTER_STATES = new Set(['active', 'inactive', 'all']);
 const ALLOWED_BUNDLE_VIEWS = new Set(['bundled', 'individual']);
+
+/** Selected boards, honouring the legacy single `boardId` field when no array is set. */
+function boardScopeOf(filters: Partial<ITicketListFilters>): string[] {
+  if (filters.boardIds && filters.boardIds.length > 0) return filters.boardIds;
+  return filters.boardId ? [filters.boardId] : [];
+}
 
 function isReturnedActionError(value: unknown): value is { actionError: string } | { permissionError: string } {
   return isActionMessageError(value) || isActionPermissionError(value);
@@ -397,7 +404,10 @@ export default function TicketingDashboardContainer({
       // "unset", so returning to All is remembered like any other tab.
       defaultValue: '',
       localStorageKey: TICKETS_LAST_ACTIVE_BOARD_SETTING,
-      debounceMs: 500,
+      // Written on discrete clicks, so there is nothing to coalesce. The hook's
+      // unmount cleanup cancels a pending debounce timer, so a 500ms delay would
+      // drop the write when the user clears the board and leaves immediately.
+      debounceMs: 0,
       userId: currentUser?.user_id,
       ...(initialLastActiveBoardPreference !== undefined
         ? { initialValue: initialLastActiveBoardPreference ?? '' }
@@ -1011,6 +1021,9 @@ export default function TicketingDashboardContainer({
     await fetchTickets(activeFilters, 1, newPageSize);
   }, [fetchTickets, activeFilters, updateURLWithFilters, setStoredPageSize]);
 
+  // Id of the named saved view on screen, or null for Default view.
+  const activeNamedViewIdRef = useRef<string | null>(initialAppliedListView?.view_id ?? null);
+
   const handleFilterChange = useCallback((
     update: Partial<ITicketListFilters>,
     options?: TicketFilterChangeOptions,
@@ -1065,6 +1078,9 @@ export default function TicketingDashboardContainer({
       }
     }
 
+    // Captured before the ref is overwritten below.
+    const previousBoardScope = boardScopeOf(activeFiltersRef.current);
+
     setActiveFilters(mergedFilters);
     // Update ref immediately so rapid back-to-back calls merge with fresh state
     activeFiltersRef.current = mergedFilters;
@@ -1075,6 +1091,22 @@ export default function TicketingDashboardContainer({
     // truthiness: null is the "All tickets" tab, not an absent value.
     if (options && 'activeBoardTab' in options) {
       setStoredActiveBoard(options.activeBoardTab ?? '');
+    } else if (
+      ('boardIds' in update || 'boardId' in update) &&
+      boardScopeWasCleared(previousBoardScope, boardScopeOf(mergedFilters)) &&
+      !activeNamedViewIdRef.current
+    ) {
+      // Removing the board chip, Reset, or widening to several boards on the
+      // Default view leaves the remembered board behind, and the server page
+      // would put it straight back on the next visit. These edits are not tab
+      // arrivals (no `activeBoardTab`), so they must not run arrival presentation;
+      // forgetting the board is all that is needed. A named view owns its own
+      // board scope (the server skips the preference when one applies), so its
+      // edits leave the preference alone. The active view is tracked in a ref
+      // seeded from the server-applied view (including a personal default) and
+      // updated on every apply — not read from the address bar, which the
+      // arrival logic treats as the app's own echo.
+      setStoredActiveBoard('');
     }
 
     // Debounce the fetch: cancel any pending debounced fetch and schedule a new one.
@@ -1254,6 +1286,7 @@ export default function TicketingDashboardContainer({
     // into the address bar together. The hook's own `?view=` write is disabled
     // (ownsUrl below) so there is never a second, competing history write for
     // the server action to race.
+    activeNamedViewIdRef.current = meta.viewId;
     updateURLWithFilters(next.filters, 1, next.pageSize, 'replace', meta.viewId);
     void fetchTicketsRef.current(next.filters, 1, next.pageSize, {
       sortBy: nextSortBy,
