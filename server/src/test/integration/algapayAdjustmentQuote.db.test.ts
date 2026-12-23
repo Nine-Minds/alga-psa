@@ -1802,6 +1802,85 @@ describeDb('AlgaPay adjustment quote (T006)', () => {
     expect.soft(result).not.toHaveProperty('quote');
   }
 
+  it('blocks both invoices when an open dispute names another settlement by remote payment ID', async () => {
+    const a = await fixture();
+    const b = await fixture(50000, false, a.ids.connectionId, a.tenant);
+    const otherConnection = await addUnappliedConnection(a);
+    const quoteA = () => a.quote(request('credit', 1000, 0, a.itemId));
+    const quoteB = () => b.quote(request('credit', 1000, 0, b.itemId));
+    const beforeA = success(await quoteA());
+    const beforeB = success(await quoteB());
+    expect(beforeB.capacity.payment.remaining).toBe(50000);
+    const disputeId = randomUUID();
+    const dispute = {
+      tenant: b.tenant, connection_id: b.ids.connectionId, invoice_id: b.ids.invoiceId, delegation_id: b.delegation,
+      dispute_id: disputeId, payment_id: a.ids.remotePaymentId, original_transaction_id: b.ids.transactionId,
+      transaction_id: randomUUID(), allocation_id: randomUUID(), status: 'opened',
+      amount_minor: 3000, currency_code: currency, reason: 'Fixture dispute',
+    };
+    await b.db.table('algapay_disputes').insert(dispute);
+    function expectBlocked(result: AdjustmentQuoteResult) {
+      expect.soft(result).toMatchObject({ kind: 'unavailable', code: 'open_dispute' });
+      expect.soft(result).not.toHaveProperty('quote');
+    }
+    expectBlocked(await quoteA());
+    expectBlocked(await quoteB());
+
+    await b.db.table('algapay_disputes').where({ connection_id: b.ids.connectionId, dispute_id: disputeId })
+      .update({ payment_id: b.ids.remotePaymentId });
+    expect(success(await quoteA())).toEqual(beforeA);
+    expectBlocked(await quoteB());
+
+    await b.db.table('algapay_disputes').insert({
+      ...dispute, connection_id: otherConnection, delegation_id: null, invoice_id: null,
+    });
+    expect(success(await quoteA())).toEqual(beforeA);
+  });
+
+  it.each(['acknowledgment', 'applied failure'] as const)(
+    'blocks a discrepancy identified only by the refund transaction from an %s', async state => {
+      const f = await fixture();
+      const other = await fixture(50000, false, f.ids.connectionId, f.tenant);
+      const otherConnection = await addUnappliedConnection(f);
+      const transactionId = randomUUID();
+      const refundId = randomUUID();
+      const quote = () => f.quote(request('credit', 1000, 0, f.itemId));
+      const unrelatedQuote = () => other.quote(request('credit', 1000, 0, other.itemId));
+      const unrelatedBefore = success(await unrelatedQuote());
+      if (state === 'applied failure') {
+        // Only the failure supplies the transaction ID. The command matches by refund ID.
+        await f.command(3000, 'succeeded', { remote_refund_id: refundId });
+        expect(success(await quote()).capacity.payment.remaining).toBe(47000);
+        await f.db.table('algapay_transaction_identities').insert({
+          tenant: f.tenant, connection_id: f.ids.connectionId, delegation_id: f.delegation,
+          transaction_id: transactionId, original_transaction_id: f.ids.transactionId,
+          transaction_kind: 'refund_failed', amount_minor: 3000, currency_code: currency, applied_at: date,
+          metadata: { refund_id: refundId, payment_id: f.ids.remotePaymentId, status: 'failed' },
+        });
+      } else {
+        await f.command(3000, 'succeeded', { remote_transaction_id: transactionId });
+      }
+      const before = success(await quote());
+      expect(before.capacity.payment.remaining).toBe(state === 'applied failure' ? 50000 : 47000);
+      expect(await f.db.table('algapay_event_inbox').first()).toBeUndefined();
+      const key = randomUUID();
+      const discrepancy = f.db.table('algapay_reconciliation_discrepancies').where({ dedupe_key: key });
+      await f.db.table('algapay_reconciliation_discrepancies').insert({
+        tenant: f.tenant, connection_id: otherConnection, transaction_id: transactionId,
+        original_transaction_id: randomUUID(), dedupe_key: key, conflict_kind: 'identity',
+        detail: 'Unknown original transaction', status: 'open',
+      });
+      expect(success(await quote())).toEqual(before);
+      await discrepancy.clone().update({ connection_id: f.ids.connectionId, transaction_id: randomUUID() });
+      expect(success(await quote())).toEqual(before);
+      await discrepancy.clone().update({ transaction_id: transactionId });
+      expectUnresolvedEvidence(await quote());
+      expect(success(await unrelatedQuote())).toEqual(unrelatedBefore);
+      await discrepancy.update({ status: 'resolved', resolved_at: date });
+      expect(success(await quote())).toEqual(before);
+    },
+  );
+
   async function recordLateOpening(
     f: Awaited<ReturnType<typeof fixture>>, disputeId: string, amount: number,
   ) {

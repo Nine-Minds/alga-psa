@@ -513,9 +513,11 @@ async function loadQuoteState(trx: Knex.Transaction, tenant: string, ids: Adjust
   const settlementsByConnection = new Map(connectionIds.map(connectionId => [
     connectionId, sources.filter(row => row.connectionId === connectionId),
   ]));
+  const paymentKeys = sources.map(row => [row.connectionId, row.remotePaymentId]);
   const [disputes, commands, ledger, lines, policy] = await Promise.all([
     pay.disputes().andWhere(query => query.where({ invoice_id: invoiceId })
       .orWhereIn(['connection_id', 'delegation_id'], delegationKeys)
+      .orWhereIn(['connection_id', 'payment_id'], paymentKeys)
       .orWhereIn(['connection_id', 'original_transaction_id'], transactionKeys)),
     pay.commandOutbox().where({ operation: ALGAPAY_OPERATION_REFUND_CREATE }).whereIn('status', REFUND_COMMAND_STATES)
       .andWhere(query => {
@@ -633,15 +635,6 @@ async function loadQuoteState(trx: Knex.Transaction, tenant: string, ids: Adjust
       }
     }
   }
-  const evidenceTransactionKeys = [...transactionKeys, ...disputeTransactionKeys];
-  const discrepancies = await pay.reconciliationDiscrepancies()
-    .andWhere(query => query.where({ invoice_id: invoiceId })
-      .orWhereIn(['connection_id', 'delegation_id'], delegationKeys)
-      .orWhereIn(['connection_id', 'transaction_id'], evidenceTransactionKeys)
-      .orWhereIn(['connection_id', 'original_transaction_id'], evidenceTransactionKeys)
-      .orWhereIn(['connection_id', 'allocation_id'], [...allocationKeys, ...disputeAllocationKeys]));
-  requireEvidence(discrepancies.every(row => row.status === 'resolved' || row.conflict_kind === 'payout_failed'
-    || matchesVerifiedOpening(row)), 'Resolve the outstanding AlgaPay financial discrepancy before quoting.');
   requireEvidence(delegations.every(row => !row.coordination_state?.reconciliation_required
     || !row.coordination_state.blocked_reason && !row.coordination_state.outside_settlement_mismatches?.length
       && (disputes.some(dispute => dispute.status !== 'opened' && dispute.delegation_id === row.delegation_id)
@@ -690,6 +683,22 @@ async function loadQuoteState(trx: Knex.Transaction, tenant: string, ids: Adjust
     && !await hasRefundPostingConflict(db, legacy.failureIdsByConnection),
     'Reconcile a posted refund with a conflicting failure.');
 
+  // An acknowledgment or applied failure can identify a refund before any
+  // allocation exists. Use the same connection-scoped evidence for both reads.
+  const refundTransactionKeys = [
+    ...legacy.commandReferences.flatMap(row => row.transactionId ? [[row.connectionId, row.transactionId]] : []),
+    ...refundFailures.filter(row => row.transaction_id.trim()).map(row => [row.connection_id, row.transaction_id]),
+  ];
+  const evidenceTransactionKeys = [...transactionKeys, ...disputeTransactionKeys, ...refundTransactionKeys];
+  const discrepancies = await pay.reconciliationDiscrepancies()
+    .andWhere(query => query.where({ invoice_id: invoiceId })
+      .orWhereIn(['connection_id', 'delegation_id'], delegationKeys)
+      .orWhereIn(['connection_id', 'transaction_id'], evidenceTransactionKeys)
+      .orWhereIn(['connection_id', 'original_transaction_id'], evidenceTransactionKeys)
+      .orWhereIn(['connection_id', 'allocation_id'], [...allocationKeys, ...disputeAllocationKeys]));
+  requireEvidence(discrepancies.every(row => row.status === 'resolved' || row.conflict_kind === 'payout_failed'
+    || matchesVerifiedOpening(row)), 'Resolve the outstanding AlgaPay financial discrepancy before quoting.');
+
   const opaqueInvoiceRef = currentInvoiceReference(tenant, invoiceId);
   const publishedReferences = pay.commandOutbox()
     .where({ operation: ALGAPAY_OPERATION_PAYMENT_REQUEST_PUBLISH, status: 'succeeded' })
@@ -707,7 +716,6 @@ async function loadQuoteState(trx: Knex.Transaction, tenant: string, ids: Adjust
           const requestIds = delegations.filter(row => row.connection_id === connection_id)
             .flatMap(row => row.remote_request_id ?? []);
           const commandReferences = legacy.commandReferences.filter(row => row.connectionId === connection_id);
-          const failures = refundFailures.filter(row => row.connection_id === connection_id);
           const refundIds = [
             ...(refundIdsByConnection.get(connection_id) ?? []),
             ...commandReferences.flatMap(row => row.refundId ?? []),
@@ -726,8 +734,7 @@ async function loadQuoteState(trx: Knex.Transaction, tenant: string, ids: Adjust
             ...settlementIds,
             ...disputeTransactionKeys.filter(([connection]) => connection === connection_id).map(([, id]) => id),
             ...connectionReversals.map(row => row.transactionId),
-            ...commandReferences.flatMap(row => row.transactionId ?? []),
-            ...failures.filter(row => row.transaction_id.trim()).map(row => row.transaction_id),
+            ...refundTransactionKeys.filter(([connection]) => connection === connection_id).map(([, id]) => id),
           ];
           query.orWhere(onConnection => onConnection.where({ connection_id }).andWhere(match => match
             .whereIn('request_id', requestIds)
