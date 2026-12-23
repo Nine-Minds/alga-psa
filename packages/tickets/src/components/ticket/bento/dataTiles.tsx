@@ -510,7 +510,7 @@ export function BillingSummary({
               </span>
             </div>
           ) : null}
-          {rollup.contractName ? (
+          {rollup.hasTimeCoverage ? (
             <p className="text-xs text-green-700 dark:text-green-400">{t('bento.tiles.coveredByContract', 'Covered by contract')}</p>
           ) : null}
         </div>

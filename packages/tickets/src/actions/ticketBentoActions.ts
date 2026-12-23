@@ -8,6 +8,7 @@ import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { workedMinutes } from '@alga-psa/core';
 import { isCommercialTimeEntry } from '@alga-psa/types';
 import type { IUserWithRoles } from '@alga-psa/types';
+import { hasClientTimeCoverage } from '@alga-psa/shared/billingClients/hourBlockService';
 import {
   buildSlaDeadlineExplanation,
   type SlaDeadlineExplanation,
@@ -50,9 +51,10 @@ export interface TicketBillingRollup {
   entryCount: number;
   uninvoicedBillableMinutes: number;
   contractName: string | null;
+  hasTimeCoverage: boolean;
 }
 
-type TicketBillingRollupTotals = Omit<TicketBillingRollup, 'contractName'>;
+type TicketBillingRollupTotals = Omit<TicketBillingRollup, 'contractName' | 'hasTimeCoverage'>;
 
 interface TicketTimeEntryDurationRow {
   entry_id: string;
@@ -355,6 +357,7 @@ export const getTicketBillingRollup = withAuth(
       );
 
       let contractName: string | null = null;
+      let hasTimeCoverage = false;
       if (ticket.client_id) {
         const contractQuery = tenantScopedTable(trx, 'client_contracts as cc', tenant)
           .where({
@@ -371,11 +374,15 @@ export const getTicketBillingRollup = withAuth(
 
         const activeContract = await contractQuery as { contract_name?: string | null } | undefined;
         contractName = activeContract?.contract_name ?? null;
+        if (rollup.entryCount > 0) {
+          hasTimeCoverage = await hasClientTimeCoverage(trx, tenant, ticket.client_id);
+        }
       }
 
       return {
         ...rollup,
         contractName,
+        hasTimeCoverage,
       };
     });
     } catch (error) {

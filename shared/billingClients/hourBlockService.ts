@@ -210,12 +210,27 @@ export async function getEligibleContractLineIdsForServiceAtDate(
   return rows.map((row: any) => row.contract_line_id as string);
 }
 
+function assignedContractLinesQuery(
+  db: ReturnType<typeof tenantDb>,
+  clientId: string,
+  { from, to }: { from: string; to: string },
+): Knex.QueryBuilder {
+  const query = db.table('client_contracts as cc');
+  db.tenantJoin(query, 'contracts as c', 'c.contract_id', 'cc.contract_id');
+  db.tenantJoin(query, 'contract_lines as cl', 'cl.contract_id', 'c.contract_id');
+  return query
+    .where({ 'cc.client_id': clientId, 'cc.is_active': true })
+    .where('cc.start_date', '<=', to)
+    .where(function (this: Knex.QueryBuilder) {
+      this.whereNull('cc.end_date').orWhere('cc.end_date', '>=', from);
+    });
+}
+
 /**
- * The one definition of "a contract line covers a service": client_contracts
- * (client, is_active) → contracts → contract_lines → contract_line_services,
- * where the client_contracts date range overlaps [from, to]. With from = to =
- * a work date this is the point-in-time predicate the burn uses. Do not add
- * extra status filters here for one caller; that would fork the rule.
+ * The one definition of "a contract line covers a service": active assignments
+ * overlapping [from, to] joined to their line services. With from = to this is
+ * the point-in-time predicate the burn uses. Do not add extra status filters
+ * here for one caller; that would fork the rule.
  * `serviceIds` null/omitted means no service filter.
  */
 function coveringContractLinesQuery(
@@ -223,19 +238,10 @@ function coveringContractLinesQuery(
   clientId: string,
   { serviceIds, from, to }: { serviceIds?: string[] | null; from: string; to: string },
 ): Knex.QueryBuilder {
-  const query = db.table('client_contracts as cc');
-  db.tenantJoin(query, 'contracts as c', 'c.contract_id', 'cc.contract_id');
-  db.tenantJoin(query, 'contract_lines as cl', 'cl.contract_id', 'c.contract_id');
+  const query = assignedContractLinesQuery(db, clientId, { from, to });
   db.tenantJoin(query, 'contract_line_services as cls', 'cls.contract_line_id', 'cl.contract_line_id');
-  query.where({ 'cc.client_id': clientId, 'cc.is_active': true });
-  if (serviceIds) {
-    query.whereIn('cls.service_id', serviceIds);
-  }
-  return query
-    .where('cc.start_date', '<=', to)
-    .where(function (this: Knex.QueryBuilder) {
-      this.whereNull('cc.end_date').orWhere('cc.end_date', '>=', from);
-    });
+  if (serviceIds) query.whereIn('cls.service_id', serviceIds);
+  return query;
 }
 
 /**
@@ -252,6 +258,38 @@ export async function getEligibleContractLineCountForServiceAtDate(
   workDate: string,
 ): Promise<number> {
   return (await getEligibleContractLineIdsForServiceAtDate(trx, tenant, clientId, serviceId, workDate)).length;
+}
+
+export async function hasClientTimeCoverage(
+  trx: Knex.Transaction,
+  tenant: string,
+  clientId: string,
+): Promise<boolean> {
+  const timeZone = await resolveEffectiveTimeZone(trx, tenant);
+  const today = toCalendarDateStringInTimeZone(new Date(), timeZone);
+  const db = tenantDb(trx, tenant);
+  const lines = assignedContractLinesQuery(db, clientId, { from: today, to: today });
+  db.tenantJoin(lines, 'contract_line_buckets as cb', 'cb.contract_line_id', 'cl.contract_line_id', { type: 'left' });
+  db.tenantJoin(lines, 'bucket_usage as bu', 'bu.bucket_id', 'cb.bucket_id', {
+    type: 'left',
+    on: (join) => {
+      join.andOn('bu.client_id', '=', 'cc.client_id');
+      join.andOn('bu.period_start', '<=', trx.raw('?', [today]));
+      join.andOn('bu.period_end', '>=', trx.raw('?', [today]));
+    },
+  });
+  const openLine = await lines
+    .where('c.status', 'active')
+    .andWhere(function () {
+      this.where('cl.contract_line_type', 'Hourly').orWhereRaw(
+        '?? + coalesce(??, 0) > coalesce(??, 0)',
+        ['cb.total_minutes', 'bu.rolled_over_minutes', 'bu.minutes_used'],
+      );
+    })
+    .first('cl.contract_line_id');
+  if (openLine) return true;
+
+  return (await getAvailableHourBlockMinutes(trx, tenant, clientId)) > 0;
 }
 
 /** Where an entry's minutes may be drawn from. */
