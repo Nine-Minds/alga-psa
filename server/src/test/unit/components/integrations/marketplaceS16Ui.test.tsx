@@ -18,8 +18,11 @@ vi.mock('next/navigation', () => ({
 
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
   useTranslation: () => ({
-    t: (key: string, opts?: { defaultValue?: string; [k: string]: unknown }) => {
-      const raw = opts?.defaultValue ?? key;
+    t: (
+      key: string,
+      opts?: { defaultValue?: string; defaultValue_one?: string; [k: string]: unknown }
+    ) => {
+      const raw = (opts?.count === 1 ? opts.defaultValue_one : undefined) ?? opts?.defaultValue ?? key;
       return raw.replace(/\{\{(\w+)\}\}/g, (_, k) =>
         opts && opts[k] !== undefined ? String(opts[k]) : `{{${k}}}`
       );
@@ -573,7 +576,7 @@ describe('S16 T016 Interactive UI Flows (Sync Health & Billing Issue Queue)', ()
     });
     expect(screen.getByText(/No marketplace provider adapters are registered yet/i)).toBeInTheDocument();
     expect(screen.getByText('Distributor Subscriptions')).toBeInTheDocument();
-    expect(screen.getByText('partial')).toBeInTheDocument();
+    expect(screen.getByText('Partial')).toBeInTheDocument();
     expect(screen.getByText('Stale')).toBeInTheDocument();
     expect(screen.getByText(/1 failed\/aborted page/i)).toBeInTheDocument();
 
@@ -597,8 +600,8 @@ describe('S16 T016 Interactive UI Flows (Sync Health & Billing Issue Queue)', ()
     // Retry the failed page
     fireEvent.click(screen.getByRole('button', { name: /Retry page/i }));
     await waitFor(() => {
-      expect(screen.getByText(/Retry finished with status "completed"/i)).toBeInTheDocument();
-      expect(screen.getAllByText('complete').length).toBeGreaterThanOrEqual(1);
+      expect(screen.getByText(/Retry finished with status "Completed"/)).toBeInTheDocument();
+      expect(screen.getAllByText('Complete').length).toBeGreaterThanOrEqual(1);
       expect(screen.getByText('Fresh')).toBeInTheDocument();
     });
 
@@ -1134,7 +1137,7 @@ describe('S16 T016 Interactive UI Flows (Sync Health & Billing Issue Queue)', ()
         screen.getByText('Primary Distributor Feed — Distributor Subscriptions')
       ).toBeInTheDocument();
     });
-    expect(screen.getByText('1 failed/aborted page(s)')).toHaveClass('text-destructive');
+    expect(screen.getByText('1 failed/aborted page')).toHaveClass('text-destructive');
     expect(fetchMock).toHaveBeenCalledWith(
       expect.stringContaining(`/connections/${CONN_UUID}/sources/${SOURCE_UUID}`),
       expect.anything()
