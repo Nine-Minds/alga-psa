@@ -1,13 +1,20 @@
+import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
-import { designer } from '../../../../server/public/locales/en/msp/workflows.json';
 import { registerAiActionsV2 } from '../actions/registerAiActions';
 import { buildWorkflowDesignerActionCatalog } from '../designer/actionCatalog';
 import { initializeWorkflowRuntimeV2 } from '../init';
 import { getActionRegistryV2 } from '../registries/actionRegistry';
 import { getNodeTypeRegistry } from '../registries/nodeTypeRegistry';
 
+type Labels = Record<string, { label: string }>;
+
 // The designer builds these translation keys at runtime, outside the static fallback check.
 it('uses the English designer labels as group, action and node defaults', () => {
+  // A static locale import would make Nx add a dependency from shared to server.
+  const localeFile = new URL('../../../../server/public/locales/en/msp/workflows.json', import.meta.url);
+  const designer: { actions: Labels; palette: { groups: Labels; nodes: Labels } } =
+    JSON.parse(readFileSync(localeFile, 'utf8')).designer;
+
   initializeWorkflowRuntimeV2();
   const actions = getActionRegistryV2();
   if (!actions.get('ai.infer', 1)) registerAiActionsV2();
