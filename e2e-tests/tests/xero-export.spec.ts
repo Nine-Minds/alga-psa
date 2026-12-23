@@ -74,7 +74,7 @@ if (process.env.E2E_EDITION !== 'enterprise') {
     await page.locator('#accounting-export-client-search').fill(tenant.clients.primary.name);
     await page.locator('#accounting-export-statuses').fill('sent');
     await page.locator('#accounting-export-create-submit').click();
-    await expect(page.getByRole('dialog', { name: 'Accounting Export Batch', exact: true })).toBeVisible();
+    await expect(page.getByRole('dialog', { name: 'Accounting export batch', exact: true })).toBeVisible();
     const batches = await database('accounting_export_batches').where({ ...scope, adapter_type: 'xero' });
     expect(batches).toHaveLength(1);
     const batch = batches[0];

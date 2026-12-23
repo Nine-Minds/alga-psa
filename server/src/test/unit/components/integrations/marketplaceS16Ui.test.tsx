@@ -269,11 +269,11 @@ describe('S16 Feature-Flag & Edition Gating (Integration Settings & Billing Dash
       )
     ).default;
     const { unmount } = render(React.createElement(actualSettingsStub));
-    expect(screen.getByText(/Enterprise Edition Feature/i)).toBeInTheDocument();
+    expect(screen.getByText(/Enterprise Edition feature/i)).toBeInTheDocument();
     unmount();
 
     render(<CeMarketplaceBillingStub />);
-    expect(screen.getByText(/Enterprise Edition Feature/i)).toBeInTheDocument();
+    expect(screen.getByText(/Enterprise Edition feature/i)).toBeInTheDocument();
   });
 });
 
@@ -851,8 +851,8 @@ describe('S16 T016 Interactive UI Flows (Sync Health & Billing Issue Queue)', ()
     // Human-readable names & deep links rendered; raw UUIDs never appear in visible text
     expect(screen.getByText('Acme Managed IT 2026')).toBeInTheDocument();
     expect(screen.getByText(/Draft INV-DRAFT-1001/i)).toBeInTheDocument();
-    expect(screen.getByText(/Held Derived Charge/i)).toBeInTheDocument();
-    expect(screen.getByText(/Unused Pool Capacity: 4 seat/i)).toBeInTheDocument();
+    expect(screen.getByText(/Held derived charge/i)).toBeInTheDocument();
+    expect(screen.getByText(/Unused pool capacity: 4 seat/i)).toBeInTheDocument();
     expect(container.textContent).not.toContain(CLIENT_UUID);
     expect(container.textContent).not.toContain(CONTRACT_UUID);
     expect(container.textContent).not.toContain(ISSUE_UUID);
@@ -870,7 +870,7 @@ describe('S16 T016 Interactive UI Flows (Sync Health & Billing Issue Queue)', ()
     fireEvent.change(screen.getByLabelText(/Reason \(required\)/i), {
       target: { value: 'Awaiting updated distributor cost sheet' },
     });
-    fireEvent.click(screen.getByRole('button', { name: /Confirm Acknowledgement/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Confirm acknowledgement/i }));
     await waitFor(() => {
       expect(fetchMock).toHaveBeenCalledWith(
         expect.stringContaining(`/issues/${ISSUE_UUID}/acknowledge`),
@@ -880,7 +880,7 @@ describe('S16 T016 Interactive UI Flows (Sync Health & Billing Issue Queue)', ()
 
     // Map unmapped subject review
     fireEvent.click(screen.getByRole('button', { name: /^Map$/i }));
-    fireEvent.click(screen.getByRole('button', { name: /Save Mapping & Re-evaluate/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Save mapping & re-evaluate/i }));
     await waitFor(() => {
       expect(fetchMock).toHaveBeenCalledWith(
         '/api/billing/marketplace/issues/map',
@@ -1274,8 +1274,8 @@ describe('S16 T016 Interactive UI Flows (Sync Health & Billing Issue Queue)', ()
     expect(mapBtn).toBeInTheDocument();
     fireEvent.click(mapBtn!);
 
-    expect(screen.getByText(/Map Subject — Shared M365 Pool/i)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: /Save Mapping & Re-evaluate/i }));
+    expect(screen.getByText(/Map subject — Shared M365 Pool/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Save mapping & re-evaluate/i }));
 
     await waitFor(() => {
       expect(fetchMock).toHaveBeenCalledWith(

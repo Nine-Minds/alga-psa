@@ -39,7 +39,7 @@ test('recurring usage generates one draft, finalizes and downloads the correct i
   await expect(dueRow).toHaveCount(1);
   await dueRow.getByRole('checkbox').check();
   await page.locator('#preview-selected-button').click();
-  const preview = page.getByRole('dialog', { name: 'Invoice Preview', exact: true });
+  const preview = page.getByRole('dialog', { name: 'Invoice preview', exact: true });
   await expect(preview).toContainText('$40.00');
   expect(await database('invoices').where(scope)).toEqual([]);
   const [generateRequest] = await Promise.all([
@@ -100,11 +100,11 @@ test('a manual invoice preserves its entered number, finalizes and downloads wit
   await signIn(page, { email: operator.email, password: credentials.password });
   await page.goto('/msp/billing?tab=invoicing&subtab=generate');
   await page.getByRole('combobox').filter({ hasText: 'Automatic Invoice' }).click();
-  await page.getByRole('option', { name: 'Manual Invoice', exact: true }).click();
+  await page.getByRole('option', { name: 'Manual invoice', exact: true }).click();
   await page.locator('#client-picker-trigger').click();
   await page.locator(`#client-picker-option-${client.id}`).click();
   await page.locator('#new-invoice-number-input').fill(invoiceNumber);
-  await page.getByText('Select Service', { exact: true }).click();
+  await page.getByText('Select service', { exact: true }).click();
   const serviceSelect = page.locator('button[role="combobox"][id^="service-select-"]');
   await expect(serviceSelect).toHaveCount(1);
   await serviceSelect.click();

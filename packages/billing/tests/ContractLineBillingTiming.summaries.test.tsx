@@ -236,16 +236,16 @@ describe('effective billing timing on summary rows', () => {
       overviewOf(overviewLine('line-fixed', 'Fixed', 'advance'), overviewLine('line-hourly', 'Hourly', 'advance')),
     );
     render(<ContractOverview contractId="contract-1" />);
-    expect((await screen.findByTestId('overview-line-billing-timing-line-fixed')).textContent).toBe('In Advance');
-    expect(screen.getByTestId('overview-line-billing-timing-line-hourly').textContent).toBe('In Arrears');
+    expect((await screen.findByTestId('overview-line-billing-timing-line-fixed')).textContent).toBe('In advance');
+    expect(screen.getByTestId('overview-line-billing-timing-line-hourly').textContent).toBe('In arrears');
     // currency rendering is untouched
     expect(screen.getByText('AUD 1200.00')).toBeTruthy();
   });
 
   it('collapsed Contract Lines rows show the effective timing', async () => {
     render(<ContractLines contract={contract} />);
-    expect((await screen.findByTestId('contract-line-billing-timing-line-fixed')).textContent).toContain('In Advance');
-    expect(screen.getByTestId('contract-line-billing-timing-line-hourly').textContent).toContain('In Arrears');
+    expect((await screen.findByTestId('contract-line-billing-timing-line-fixed')).textContent).toContain('In advance');
+    expect(screen.getByTestId('contract-line-billing-timing-line-hourly').textContent).toContain('In arrears');
   });
 });
 
@@ -261,7 +261,7 @@ describe('Overview Edit deep link, through the real ContractDetail', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Edit Fixed line' }));
 
     expect(await screen.findByTestId('tab-panel-lines')).toBeTruthy();
-    expect(screen.getByRole('tab', { name: 'Contract Lines' }).getAttribute('aria-selected')).toBe('true');
+    expect(screen.getByRole('tab', { name: 'Contract lines' }).getAttribute('aria-selected')).toBe('true');
     expect(await screen.findByTestId('timing-editor-billing-timing-line-fixed')).toBeTruthy();
     expect(editorOf('line-hourly')).toBeNull();
     expect(screen.getAllByTestId(/^timing-editor-/)).toHaveLength(1);

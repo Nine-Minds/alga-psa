@@ -34,8 +34,8 @@ describe('recurring timing terminology cleanup', () => {
       actionCommentsSource,
     ].join('\n');
 
-    expect(combined).toContain('Adjust for Partial Periods');
-    expect(combined).toContain('Partial-Period Adjustment');
+    expect(combined).toContain('Adjust for partial periods');
+    expect(combined).toContain('Partial-period adjustment');
     expect(combined).toContain('partial-period charge adjustments');
     expect(combined).toContain('legacy partial-period compatibility');
 

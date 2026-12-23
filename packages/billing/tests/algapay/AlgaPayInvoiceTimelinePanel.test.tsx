@@ -260,7 +260,7 @@ describe('S14: AlgaPayInvoiceTimelinePanel', () => {
     );
 
     const panel = await screen.findByTestId('algapay-invoice-timeline-panel');
-    expect(panel).toHaveTextContent('AlgaPay Payment Activity & Timeline');
+    expect(panel).toHaveTextContent('AlgaPay payment activity & timeline');
     expect(panel).toHaveTextContent('€29.00'); // Separate AlgaPay fees
     expect(panel).toHaveTextContent('po_42');
     expect(panel).toHaveTextContent('€971.00');

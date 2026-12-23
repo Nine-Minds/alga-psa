@@ -19,6 +19,7 @@ decisions behind each control are in the [leverage ledger](./leverage-ledger.md)
 | 4 | `FormActions`, where `mode="create" \| "edit"` picks the label. Consolidate labels across the 10 locales. | In review |
 | 5 | Render the header breadcrumb through the shared `Breadcrumbs`. | In review |
 | 8 | Sentence case, part 1: the written rule, `tools/i18n/sentence-case.cjs` with a CI check, and the most-used screens converted. | In review |
+| 9 | Sentence case for billing, contracts, invoicing, quotes, inventory and client portal billing. | Implemented |
 
 Every later card updates this table and lowers the baselines it affects:
 
@@ -300,62 +301,11 @@ Three more English values in `msp/settings:dashboardWelcome` quote the dashboard
 heading. The Appearance help and both previews now match the default and branded
 headings. The rest of Settings stays in part 2.
 
-### Namespaces left for part 2
-
-| Namespace | Title case |
-|---|---|
-| `msp/integrations` | 654 |
-| `msp/settings` | 567 |
-| `msp/contracts` | 466 |
-| `msp/invoicing` | 320 |
-| `msp/assets` | 254 |
-| `msp/workflows` | 239 |
-| `msp/billing-settings` | 229 |
-| `msp/email-providers` | 211 |
-| `client-portal` | 193 |
-| `msp/contract-lines` | 191 |
-| `msp/onboarding` | 183 |
-| `metadata` | 133 |
-| `msp/quotes` | 133 |
-| `msp/billing` | 126 |
-| `msp/schedule` | 125 |
-| `msp/service-catalog` | 95 |
-| `msp/admin` | 89 |
-| `msp/profile` | 89 |
-| `msp/service-requests` | 83 |
-| `msp/account` | 81 |
-| `features/billing` | 80 |
-| `features/inventory` | 73 |
-| `msp/reports` | 63 |
-| `features/documents` | 61 |
-| `msp/extensions` | 57 |
-| `msp/surveys` | 55 |
-| `msp/licensing` | 54 |
-| `msp/calendar` | 50 |
-| `msp/user-activities` | 48 |
-| `msp/knowledge-base` | 41 |
-| `msp/credits` | 40 |
-| `documents` | 34 |
-| `msp/auth` | 34 |
-| `features/appointments` | 31 |
-| `msp/dispatch` | 21 |
-| `msp/jobs` | 19 |
-| `msp/chat` | 9 |
-| `msp/opportunities` | 8 |
-| `client-portal/service-requests` | 7 |
-| `msp/credentials` | 5 |
-| `msp/hour-blocks` | 2 |
-| `msp/keyboard-shortcuts` | 2 |
-
-Browser tab titles come from `metadata`, so a converted screen still has a
-title-case tab name until part 2.
-
 ### Things part 2 should know
 
 - Check references to menu labels when converting the remaining
   namespaces. Examples include "Billing → Accounting Exports" in
-  `msp/integrations`, "Settings > Client Portal" in `msp/onboarding` and
-  "Usage Tracking" in `msp/contracts` and `msp/service-catalog`.
+  `msp/integrations` and "Settings > Client Portal" in `msp/onboarding`.
 - "Go to team settings" describes the destination. The tab is called "Teams"
   and its heading is "Team Management". The client and contact messages
   refer to the "General settings" heading by name.
@@ -441,3 +391,116 @@ verbs and need no change.
 4. Run `node scripts/validate-translations.cjs`, `node tools/i18n/audit-all.cjs`,
    `node scripts/find-missing-i18n-keys.cjs` and the i18n self-tests. Review the
    changes from `--write-baseline`, run `--check`, and record counts by language.
+
+## After card 9
+
+Billing screens now use “Create contract”, “Billing frequency” and “Line items”.
+A reference to a control keeps its first capital, as in “Contract lines tab” or
+“Save as template”. Merchant Console keeps both capitals.
+
+### Values changed by namespace
+
+The table counts case edits after reviewing names and references. All ten
+namespaces have zero title-case findings in all nine languages. The last column
+counts English defaults with different wording, left for a separate decision.
+
+| Namespace | en | af | es | fr | it | nl | pl | pt | sv | Defaults left |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `msp/contracts` | 460 | 1 | 4 | 4 | 12 | 10 | 8 | 41 | 0 | 29 |
+| `msp/invoicing` | 307 | 4 | 14 | 7 | 7 | 7 | 11 | 20 | 4 | 13 |
+| `msp/billing-settings` | 221 | 4 | 9 | 11 | 7 | 4 | 7 | 25 | 3 | 26 |
+| `msp/contract-lines` | 190 | 0 | 3 | 4 | 4 | 7 | 2 | 26 | 0 | 2 |
+| `msp/quotes` | 127 | 1 | 3 | 3 | 3 | 3 | 5 | 12 | 0 | 9 |
+| `msp/billing` | 120 | 2 | 8 | 3 | 4 | 4 | 4 | 21 | 4 | 0 |
+| `msp/service-catalog` | 94 | 0 | 1 | 0 | 3 | 4 | 1 | 13 | 0 | 0 |
+| `features/billing` | 77 | 0 | 1 | 1 | 1 | 1 | 1 | 5 | 0 | 5 |
+| `features/inventory` | 38 | 0 | 1 | 0 | 0 | 0 | 0 | 31 | 0 | 5 |
+| `msp/credits` | 40 | 0 | 0 | 0 | 0 | 0 | 0 | 3 | 0 | 3 |
+| Total | 1,674 | 12 | 44 | 33 | 41 | 40 | 39 | 197 | 11 | 92 |
+
+### Whole-tree totals
+
+The first column of counts records `--locales` at `2a67a91b6f`, before the
+English pass. It counts matches to English title case. The baseline columns
+count each language independently. Review excluded 79 English and 409
+translated candidates from rewriting, including keyboard keys, examples,
+named controls and saved text.
+
+| Language | English matches before | Baseline before | Baseline after |
+|---|---:|---:|---:|
+| English | — | 5,255 | 3,502 |
+| Afrikaans | 437 | 325 | 293 |
+| Spanish | 681 | 627 | 527 |
+| French | 609 | 591 | 499 |
+| Italian | 712 | 676 | 586 |
+| Dutch | 642 | 589 | 496 |
+| Polish | 662 | 699 | 604 |
+| Portuguese | 966 | 975 | 714 |
+| Swedish | 527 | 476 | 413 |
+| German | 2,829 | Manual review | Unchanged |
+
+The new printed column header, saved copy suffix and default quote template
+name keep their original case. The ghost usage and margin CSV section titles
+follow their screens. Their column headers are unchanged.
+
+### German labels for human review
+
+German files are unchanged. These are candidates after checking the German
+glossary and excluding nouns, nominalised verbs and formal pronouns.
+
+| Keys | Text to review | Reason |
+|---|---|---|
+| `msp/contracts:quickStart.steps.reviewCreate.title`, `msp/contracts:wizard.steps.reviewCreate` | Überprüfen & Erstellen | Check the second verb after the conjunction. |
+| `msp/contracts:templateWizard.steps.reviewPublish` | Überprüfen & Veröffentlichen | Same coordinated verbs. |
+| `msp/invoicing:purchaseOrder.labels.remaining` | PO Verbleibend | The participle follows the abbreviation. |
+| `msp/billing-settings:clientTaxSettings.advanced.taxSourceOverride.effective.pendingExternal` | Ausstehend Extern | Check whether the second adjective names a separate status. |
+| `msp/service-catalog:taxRateDetail.fields.isActive` | Ist Aktiv | The adjective follows the verb. |
+| `msp/billing:payments.status.offline` | Getrennt (Offline) | Check whether the parenthesis names a status. |
+
+### Wording for human review
+
+- French uses “Algue PSA” in `msp/billing-settings:tax.source.options.internal.label`
+  and `msp/invoicing:externalTax.reconciliationView.summary.internal`.
+- Polish uses “Algi” and Swedish uses “Algas” in
+  `msp/billing-settings:clientTaxSettings.advanced.taxSourceOverride.tooltip`.
+  Confirm the intended product spelling with a native speaker.
+
+### Namespaces left for part 2
+
+| Namespace | Title case |
+|---|---|
+| `msp/integrations` | 654 |
+| `msp/settings` | 567 |
+| `msp/assets` | 254 |
+| `msp/workflows` | 239 |
+| `msp/email-providers` | 211 |
+| `client-portal` | 193 |
+| `msp/onboarding` | 183 |
+| `metadata` | 133 |
+| `msp/schedule` | 125 |
+| `msp/admin` | 89 |
+| `msp/profile` | 89 |
+| `msp/service-requests` | 83 |
+| `msp/account` | 81 |
+| `msp/reports` | 63 |
+| `features/documents` | 61 |
+| `msp/extensions` | 57 |
+| `msp/surveys` | 55 |
+| `msp/licensing` | 54 |
+| `msp/calendar` | 50 |
+| `msp/user-activities` | 48 |
+| `msp/knowledge-base` | 41 |
+| `documents` | 34 |
+| `msp/auth` | 34 |
+| `features/appointments` | 31 |
+| `msp/dispatch` | 21 |
+| `msp/jobs` | 19 |
+| `msp/chat` | 9 |
+| `msp/opportunities` | 8 |
+| `client-portal/service-requests` | 7 |
+| `msp/credentials` | 5 |
+| `msp/hour-blocks` | 2 |
+| `msp/keyboard-shortcuts` | 2 |
+
+Browser tab titles come from `metadata`, so a converted screen still has a
+title-case tab name until part 2.

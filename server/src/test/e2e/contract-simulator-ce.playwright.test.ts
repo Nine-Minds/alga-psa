@@ -73,7 +73,7 @@ test("CE contract and wizard simulator entries render the upgrade placeholder", 
     await expect(simulatorTab).toBeVisible({ timeout: 60_000 });
     await simulatorTab.click();
     await expect(
-      page.getByRole("heading", { name: "Contract Simulator requires Pro" }),
+      page.getByRole("heading", { name: "Contract simulator requires Pro" }),
     ).toBeVisible({ timeout: 30_000 });
     await expect(page.getByRole("link", { name: "View plans" })).toBeVisible();
 
@@ -81,16 +81,16 @@ test("CE contract and wizard simulator entries render the upgrade placeholder", 
       `${getBaseUrl()}/msp/billing?tab=contracts&tenantId=${tenantId}`,
       { waitUntil: "domcontentloaded" },
     );
-    const createContractButton = page.getByRole("button", { name: "Create Contract" });
+    const createContractButton = page.getByRole("button", { name: "Create contract" });
     await expect(createContractButton).toBeVisible({ timeout: 60_000 });
     await createContractButton.click();
-    await expect(page.getByRole("heading", { name: "Contract Basics" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Contract basics" })).toBeVisible();
     await page.getByRole("button", { name: "Select a client" }).click();
     await page
       .getByRole("option", { name: tenantData.client!.clientName })
       .click();
     await page
-      .getByRole("textbox", { name: "Contract Name *" })
+      .getByRole("textbox", { name: "Contract name *" })
       .fill(`CE unsaved simulator draft ${uuidv4().slice(0, 6)}`);
     await page.getByRole("button", { name: "Select date" }).first().click();
     await page.getByRole("gridcell", { name: /\d/ }).first().click();
@@ -108,7 +108,7 @@ test("CE contract and wizard simulator entries render the upgrade placeholder", 
       timeout: 30_000,
     });
     await expect(
-      page.getByRole("heading", { name: "Contract Simulator requires Pro" }),
+      page.getByRole("heading", { name: "Contract simulator requires Pro" }),
     ).toBeVisible();
   } finally {
     await db.destroy().catch(() => undefined);

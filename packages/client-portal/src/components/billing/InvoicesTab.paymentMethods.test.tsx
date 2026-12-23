@@ -85,14 +85,14 @@ describe('InvoicesTab Pay Now controls by invoice payment method', () => {
   it.each(['check', 'bank_transfer'])('omits Pay Now from the invoice menu and details for %s', async (method) => {
     await renderInvoice(method);
 
-    expect(screen.queryByText('Pay Now')).not.toBeInTheDocument();
+    expect(screen.queryByText('Pay now')).not.toBeInTheDocument();
     expect(document.querySelector('[id^="pay-invoice-"]')).toBeNull();
   });
 
   it('retains Pay Now for Credit Card invoices in the menu and details', async () => {
     await renderInvoice('credit_card');
 
-    await waitFor(() => expect(screen.getAllByText('Pay Now')).toHaveLength(2));
+    await waitFor(() => expect(screen.getAllByText('Pay now')).toHaveLength(2));
     expect(document.querySelector('#pay-invoice-INV-001')).toBeInTheDocument();
     expect(document.querySelector('#pay-invoice-INV-001-menu-item')).toBeInTheDocument();
   });
@@ -100,6 +100,6 @@ describe('InvoicesTab Pay Now controls by invoice payment method', () => {
   it('preserves Pay Now for invoices with no payment-method snapshot', async () => {
     await renderInvoice(null);
 
-    await waitFor(() => expect(screen.getAllByText('Pay Now')).toHaveLength(2));
+    await waitFor(() => expect(screen.getAllByText('Pay now')).toHaveLength(2));
   });
 });

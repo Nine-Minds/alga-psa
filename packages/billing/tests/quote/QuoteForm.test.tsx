@@ -350,16 +350,16 @@ describe('QuoteForm template instantiation', () => {
     });
     const view = renderForm({ quoteId: 'quote-1' });
     fireEvent.click((await screen.findAllByText('Convert to…'))[0]);
-    fireEvent.click(await screen.findByText('Create Draft Invoice'));
+    fireEvent.click(await screen.findByText('Create draft invoice'));
     await waitFor(() => expect(toastMock.success).toHaveBeenCalled());
-    expect(screen.getByRole('link', { name: 'Open Converted Invoice' }).getAttribute('href'))
+    expect(screen.getByRole('link', { name: 'Open converted invoice' }).getAttribute('href'))
       .toBe('/msp/billing?tab=invoicing&subtab=drafts&invoiceId=invoice-1');
     expect(screen.queryByText('Convert to…')).toBeNull();
 
     view.unmount();
     actions.getQuote.mockResolvedValue(convertedQuote);
     renderForm({ quoteId: 'quote-1' });
-    await screen.findByRole('link', { name: 'Open Converted Invoice' });
+    await screen.findByRole('link', { name: 'Open converted invoice' });
     expect(screen.queryByText('Convert to…')).toBeNull();
   });
 
@@ -371,10 +371,10 @@ describe('QuoteForm template instantiation', () => {
     actions.convertQuoteToInvoice.mockRejectedValue(new Error('Invoice creation failed'));
     renderForm({ quoteId: 'quote-1' });
     fireEvent.click((await screen.findAllByText('Convert to…'))[0]);
-    fireEvent.click(await screen.findByText('Create Draft Invoice'));
+    fireEvent.click(await screen.findByText('Create draft invoice'));
     await waitFor(() => expect(toastMock.error).toHaveBeenCalledWith('Invoice creation failed'));
-    expect(screen.getByText('Create Draft Invoice').hasAttribute('disabled')).toBe(false);
-    expect(screen.queryByRole('link', { name: 'Open Converted Invoice' })).toBeNull();
+    expect(screen.getByText('Create draft invoice').hasAttribute('disabled')).toBe(false);
+    expect(screen.queryByRole('link', { name: 'Open converted invoice' })).toBeNull();
   });
 
   it('T002: deep link prefills terms, notes, description, PO number, currency and line items', async () => {

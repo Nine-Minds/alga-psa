@@ -98,7 +98,7 @@ test('ticket time requires submission and approval before invoicing and cannot b
 
   await selectDuePeriod(finance, billing);
   await finance.locator('#preview-selected-button').click();
-  const preview = finance.getByRole('dialog', { name: 'Invoice Preview', exact: true });
+  const preview = finance.getByRole('dialog', { name: 'Invoice preview', exact: true });
   await expect(preview).toContainText('$250.00');
   const [generationRequest] = await Promise.all([
     finance.waitForRequest(request => request.method() === 'POST' && Boolean(request.headers()['next-action'])
