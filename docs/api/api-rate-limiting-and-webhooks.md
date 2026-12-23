@@ -1213,6 +1213,29 @@ When a delivery is blocked by SSRF protection, the delivery record is marked `fa
 
 **Escape hatch (self-hosted).** On-premise deployments may set the environment variable `WEBHOOK_SSRF_ALLOW_PRIVATE=true` to disable private-range blocking. Do not set this in production environments that face the public internet.
 
+### Webhooks Owned by MCP Clients
+
+On Enterprise Edition, MCP clients can subscribe to ticket events through the remote MCP server. Each subscription is
+a `webhooks` row owned by the MCP client (`owner_kind` other than `tenant`), so it shares fan-out, retries and the
+delivery log with ordinary webhooks. Its deliveries use the `mcp_events` delivery profile: ids-only payloads,
+Standard Webhooks signing and at most 3 attempts. See [MCP event subscriptions](../mcp-events.md).
+
+- `GET /api/v1/webhooks` and `GET /api/v1/webhooks/analytics` leave these rows out unless `owner_kind` (or, on the
+  list, `owner_user_id`) asks for them, so existing integrations see only the webhooks the workspace created.
+- Webhook records carry the read-only fields `owner_kind`, `owner_user_id`, `expires_at` and `delivery_profile`.
+- A row not owned by the tenant can only be paused or resumed (an update that changes only `is_active`) or deleted.
+  Any other update, a test delivery or a retry returns `409` with `WEBHOOK_MANAGED_BY_MCP`.
+- The owner's access is checked before every delivery. A delivery the owner may no longer receive, or one for an
+  expired subscription, is not sent and is recorded with the status `skipped_access`, with the reason in
+  `error_message`.
+
+### Suspended Workspaces
+
+While a workspace is suspended, for example a cancelled workspace or one held while a full tenant import is applied,
+outbound deliveries are dropped rather than queued for later. Inbound webhooks return `503` with
+`{"error": "temporarily_unavailable"}` and `Retry-After: 3600`, and run nothing; inbound tests and replays are recorded
+as failed with response status `503`.
+
 ### Subscriptions with Retired Event Names
 
 The webhook API no longer offers `time.entry.*`, `invoice.*`, unregistered `asset.*` names (such as `asset.retired`), `system.*`, `workflow.*`, or `custom.event`. Alga never delivered these events. Pre-existing rows storing now-supported `asset.*` names stay inert until an admin explicitly re-saves the webhook's `event_types`.
