@@ -1274,7 +1274,7 @@ describe('AutomaticInvoices grouped parent rows', () => {
     expect(screen.getByTestId('automatic-invoices-due-work-region')).toHaveAttribute('aria-busy', 'false');
     expect(screen.getByRole('status')).not.toHaveTextContent('Loading invoice candidates.');
     expect(screen.getByText('Permission denied: billing read required')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
   });
   async function openSelectedPreview() {
     render(<AutomaticInvoices onGenerateSuccess={() => undefined} />);
