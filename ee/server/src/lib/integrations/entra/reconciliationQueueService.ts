@@ -17,9 +17,39 @@ import {
 
 export const ENTRA_OWNERSHIP_CONFLICT_REASON = 'ownership_conflict' as const;
 export const ENTRA_OWNERSHIP_RESOLVED_ACTION = 'ownership_resolved' as const;
+export const ENTRA_PORTAL_CONFLICT_REASON = 'portal_identity_conflict' as const;
 export const ENTRA_EXCLUDED_CONTACT_RETAINED_REASON = 'excluded_contact_retained' as const;
 export const ENTRA_EXCLUDED_CONTACT_DISCREPANCY_RESOLVED_ACTION =
   'excluded_discrepancy_cleared' as const;
+
+export type EntraPortalConflictType =
+  | 'contact_conflict'
+  | 'email_conflict'
+  | 'oauth_link_conflict'
+  | 'role_conflict'
+  | 'sign_in_conflict';
+
+export interface QueueEntraPortalConflictInput {
+  tenantId: string;
+  managedTenantId?: string | null;
+  clientId?: string | null;
+  mappingId?: string | null;
+  contactNameId?: string | null;
+  entraTenantId: string;
+  entraObjectId: string;
+  userPrincipalName?: string | null;
+  displayName?: string | null;
+  email?: string | null;
+  conflictType: EntraPortalConflictType;
+  source: 'entra_sync' | 'microsoft_sign_in';
+  message?: string | null;
+  evidence?: Record<string, unknown>;
+}
+
+export interface QueueEntraPortalConflictResult {
+  queueItemId: string;
+  action: 'inserted' | 'updated';
+}
 
 export type EntraReconciliationQueueErrorCode =
   | 'QUEUE_ITEM_NOT_FOUND'
@@ -1096,11 +1126,14 @@ function assertManualContactResolutionAllowed(queueRow: QueueRow): void {
   const reason = parsePayloadObject(queueRow.payload).reason;
   if (
     reason === ENTRA_EXCLUDED_CONTACT_RETAINED_REASON ||
-    reason === ENTRA_OWNERSHIP_CONFLICT_REASON
+    reason === ENTRA_OWNERSHIP_CONFLICT_REASON ||
+    reason === ENTRA_PORTAL_CONFLICT_REASON
   ) {
     throw new EntraReconciliationQueueError(
       'UNSUPPORTED_QUEUE_ITEM_REASON',
-      `Reconciliation queue items with reason "${reason}" cannot be resolved by linking or creating a contact.`,
+      reason === ENTRA_PORTAL_CONFLICT_REASON
+        ? 'Portal identity conflict queue items cannot be resolved through contact-match resolution.'
+        : `Reconciliation queue items with reason "${reason}" cannot be resolved by linking or creating a contact.`,
       409
     );
   }
@@ -1695,6 +1728,154 @@ export async function reconcileEntraOwnershipConflictQueue(
   return runWithTenant(input.tenantId, async () => {
     const { knex } = await createTenantKnex();
     return reconcileEntraOwnershipConflictQueueWithDb(knex, input);
+  });
+}
+
+function buildPortalConflictPayload(
+  input: QueueEntraPortalConflictInput
+): Record<string, unknown> {
+  const mappingId =
+    typeof input.mappingId === 'string' && input.mappingId.trim().length > 0
+      ? input.mappingId.trim()
+      : null;
+  const contactNameId =
+    typeof input.contactNameId === 'string' && input.contactNameId.trim().length > 0
+      ? input.contactNameId.trim()
+      : null;
+  return {
+    reason: ENTRA_PORTAL_CONFLICT_REASON,
+    conflictType: input.conflictType,
+    source: input.source,
+    ...(mappingId ? { mappingId } : {}),
+    ...(contactNameId ? { contactNameId } : {}),
+    ...(input.message ? { message: input.message } : {}),
+    ...(input.evidence ? { evidence: input.evidence } : {}),
+  };
+}
+
+/**
+ * Persists or updates a deduplicated open review item in `entra_contact_reconciliation_queue`
+ * for portal provisioning or Microsoft sign-in identity conflicts (email, OAuth link,
+ * contact, role, or sign-in evidence mismatch). Scoped to
+ * `(tenant, managed_tenant_id, client_id, entra_tenant_id, entra_object_id)` so it
+ * never collides with `multiple_email_matches`, `ownership_conflict`, or
+ * `excluded_contact_retained` rows.
+ */
+export async function queueEntraPortalConflictWithDb(
+  knex: Knex,
+  input: QueueEntraPortalConflictInput
+): Promise<QueueEntraPortalConflictResult> {
+  const db = tenantDb(knex, input.tenantId);
+  const managedTenantId =
+    typeof input.managedTenantId === 'string' && input.managedTenantId.trim().length > 0
+      ? input.managedTenantId.trim()
+      : null;
+  const clientId =
+    typeof input.clientId === 'string' && input.clientId.trim().length > 0
+      ? input.clientId.trim()
+      : null;
+  const entraTenantId = normalizeEntraId(input.entraTenantId);
+  if (!entraTenantId) {
+    throw new Error('entraTenantId is required to queue an Entra portal identity conflict');
+  }
+  const entraObjectId = normalizeEntraId(input.entraObjectId);
+  if (!entraObjectId) {
+    throw new Error('entraObjectId is required to queue an Entra portal identity conflict');
+  }
+
+  const runUpsert = async (conn: Knex): Promise<QueueEntraPortalConflictResult> => {
+    const scopedDb = tenantDb(conn, input.tenantId);
+    if (typeof conn.raw === 'function') {
+      const lockKey = `${input.tenantId}:${managedTenantId || 'none'}:${clientId || 'none'}:${entraTenantId}:${entraObjectId}`;
+      await conn.raw('select pg_advisory_xact_lock(hashtext(?), hashtext(?))', [
+        'entra_portal_conflict',
+        lockKey,
+      ]);
+    }
+
+    const query = scopedDb
+      .table('entra_contact_reconciliation_queue')
+      .where({
+        status: 'open',
+      })
+      .andWhereRaw('lower(entra_tenant_id) = ?', [entraTenantId])
+      .andWhereRaw('lower(entra_object_id) = ?', [entraObjectId])
+      .andWhereRaw("payload->>'reason' = ?", [ENTRA_PORTAL_CONFLICT_REASON]);
+
+    if (managedTenantId) {
+      query.andWhere('managed_tenant_id', managedTenantId);
+    } else if (typeof query.whereNull === 'function') {
+      query.whereNull('managed_tenant_id');
+    }
+
+    if (clientId) {
+      query.andWhere('client_id', clientId);
+    } else if (typeof query.whereNull === 'function') {
+      query.whereNull('client_id');
+    }
+
+    const existing = await query.first(['queue_item_id', 'payload']);
+    const now = new Date();
+    const payload = buildPortalConflictPayload(input);
+
+    if (existing?.queue_item_id) {
+      const existingPayload = parsePayloadObject(existing.payload);
+      const mergedPayload = {
+        ...existingPayload,
+        ...payload,
+        evidence: {
+          ...parsePayloadObject(existingPayload.evidence),
+          ...parsePayloadObject(payload.evidence),
+        },
+      };
+      await scopedDb
+        .table('entra_contact_reconciliation_queue')
+        .where({ queue_item_id: existing.queue_item_id })
+        .update({
+          user_principal_name: input.userPrincipalName ?? null,
+          display_name: input.displayName ?? null,
+          email: input.email ?? null,
+          payload: conn.raw('?::jsonb', [JSON.stringify(mergedPayload)]),
+          updated_at: now,
+        });
+      return { queueItemId: String(existing.queue_item_id), action: 'updated' };
+    }
+
+    const queueItemId = randomUUID();
+    await scopedDb.table('entra_contact_reconciliation_queue').insert({
+      tenant: input.tenantId,
+      queue_item_id: queueItemId,
+      managed_tenant_id: managedTenantId,
+      client_id: clientId,
+      entra_tenant_id: entraTenantId,
+      entra_object_id: entraObjectId,
+      user_principal_name: input.userPrincipalName ?? null,
+      display_name: input.displayName ?? null,
+      email: input.email ?? null,
+      candidate_contacts: conn.raw("'[]'::jsonb"),
+      status: 'open',
+      payload: conn.raw('?::jsonb', [JSON.stringify(payload)]),
+      created_at: now,
+      updated_at: now,
+    });
+
+    return { queueItemId, action: 'inserted' };
+  };
+
+  // Validate tenant scope up front even if we open a transaction below.
+  void db;
+  if (!(knex as Knex & { isTransaction?: boolean }).isTransaction && typeof knex.transaction === 'function') {
+    return withTransaction(knex, (trx) => runUpsert(trx));
+  }
+  return runUpsert(knex);
+}
+
+export async function queueEntraPortalConflict(
+  input: QueueEntraPortalConflictInput
+): Promise<QueueEntraPortalConflictResult> {
+  return runWithTenant(input.tenantId, async () => {
+    const { knex } = await createTenantKnex();
+    return queueEntraPortalConflictWithDb(knex, input);
   });
 }
 
