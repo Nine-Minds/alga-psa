@@ -745,6 +745,118 @@ describeDb('AlgaPay adjustment quote (T006)', () => {
     expect(await f.quote(req)).toMatchObject({ kind: 'unavailable', code: 'unresolved_evidence' });
   });
 
+  it.each(['both', 'refund only', 'transaction only', 'distinct', 'other connection', 'other tenant'] as const)(
+    'checks acknowledgment ownership against another invoice’s posted refund (%s)', async evidence => {
+      const a = await fixture();
+      const b = await fixture(50000, false, evidence === 'other connection' ? undefined : a.ids.connectionId,
+        evidence === 'other tenant' ? undefined : a.tenant);
+      const refund = await b.settle(3000, 'refund', b.ids);
+      await linkRepayment(b, refund, 3000);
+      const quoteA = () => a.quote(request('credit', 47000, 0, a.itemId));
+      const quoteB = () => b.quote(request('credit', 47000, 0, b.itemId));
+      const beforeB = success(await quoteB());
+      expect(beforeB.capacity.payment).toMatchObject({ reversed: 3000, pending: 0, remaining: 47000 });
+      const collision = ['both', 'refund only', 'transaction only'].includes(evidence);
+      const refundId = evidence === 'distinct' ? randomUUID() : refund.refundId;
+      const transactionId = evidence === 'distinct' ? randomUUID() : refund.transactionId;
+      const commandId = await a.command(3000, 'succeeded', {
+        remote_refund_id: collision ? refundId.toUpperCase() : refundId,
+        remote_transaction_id: collision ? transactionId.toUpperCase() : transactionId,
+      });
+      const beforeA = success(await quoteA());
+      expect(beforeA.capacity.payment).toMatchObject({ reversed: 0, pending: 3000, remaining: 47000 });
+      expect(success(await quoteB())).toEqual(beforeB);
+
+      const command = a.db.table('algapay_command_outbox').where({ command_id: commandId });
+      const { payload } = await command.clone().first();
+      await command.clone().update({ payload: {
+        ...payload,
+        remote_refund_id: evidence === 'transaction only' ? undefined : ` ${refundId}\t`,
+        remote_transaction_id: evidence === 'refund only' ? undefined : ` ${transactionId}\t`,
+      } });
+      if (collision) {
+        expectUnresolvedEvidence(await quoteA());
+        expectUnresolvedEvidence(await quoteB());
+        // A second, distinct reference cannot disprove the matching one.
+        if (evidence !== 'both') {
+          await command.clone().update({ payload: {
+            ...payload,
+            remote_refund_id: evidence === 'refund only' ? refundId : randomUUID(),
+            remote_transaction_id: evidence === 'transaction only' ? transactionId : randomUUID(),
+          } });
+          expectUnresolvedEvidence(await quoteA());
+          expectUnresolvedEvidence(await quoteB());
+        }
+        await command.update({ payload });
+      }
+      expect(success(await quoteA())).toEqual(beforeA);
+      expect(success(await quoteB())).toEqual(beforeB);
+    },
+  );
+
+  it.each(['acknowledged', 'posted'])('preserves the complete %s quote for uppercase legacy invoice UUIDs', async stage => {
+    const f = await fixture();
+    const posted = stage === 'posted';
+    const refund = posted ? await f.settle(3000, 'refund', f.ids) : undefined;
+    const commandId = await f.command(3000, 'succeeded', {
+      remote_refund_id: refund?.refundId ?? randomUUID(), remote_transaction_id: refund?.transactionId ?? randomUUID(),
+    });
+    const quote = () => f.quote(request('credit', 47000, 0, f.itemId));
+    const before = success(await quote());
+    expect(before.capacity.payment).toMatchObject({
+      pending: posted ? 0 : 3000, reversed: posted ? 3000 : 0, remaining: 47000,
+    });
+    const command = f.db.table('algapay_command_outbox').where({ command_id: commandId });
+    const { payload } = await command.clone().first();
+    for (const invoice_id of [randomUUID(), 'malformed', 42]) {
+      await command.clone().update({ payload: { ...payload, invoice_id } });
+      expectUnresolvedEvidence(await quote());
+    }
+    await command.update({ payload: { ...payload, invoice_id: f.ids.invoiceId.toUpperCase() } });
+    expect(success(await quote())).toEqual(before);
+  });
+
+  it('discovers a conflicting command by uppercase invoice UUID alone', async () => {
+    const a = await fixture();
+    const b = await fixture(50000, false, a.ids.connectionId, a.tenant);
+    await b.command(3000, 'succeeded', { invoice_id: a.ids.invoiceId.toUpperCase() });
+    expectUnresolvedEvidence(await a.quote(request('credit', 1000, 0, a.itemId)));
+    expectUnresolvedEvidence(await b.quote(request('credit', 1000, 0, b.itemId)));
+  });
+
+  it.each(['win', 'late opening'])('checks foreign payment claims on a dispute %s without a posting', async kind => {
+    const a = await fixture();
+    const b = await fixture(50000, false, a.ids.connectionId, a.tenant);
+    const separate = await fixture(50000, false, undefined, a.tenant);
+    const quote = (f: typeof a) => f.quote(request('credit', 50000, 0, f.itemId));
+    const beforeA = success(await quote(a));
+    const isolated = success(await quote(separate));
+    const win = await recordResolution(b, 'won');
+    let target = win.transactionId;
+    if (kind === 'late opening') {
+      target = (await recordLateOpening(b, win.disputeId, win.amount)).transactionId;
+    } else {
+      const opening = randomUUID();
+      await recordDisputeIdentity(b, win.disputeId, 'opened', opening, win.amount);
+      await b.db.table('algapay_disputes').where({ connection_id: b.ids.connectionId, dispute_id: win.disputeId })
+        .update({ transaction_id: opening, allocation_id: randomUUID(), opened_at: date });
+    }
+    const beforeB = success(await quote(b));
+    expect(beforeB.capacity.payment.remaining).toBe(50000);
+    expect(success(await quote(a))).toEqual(beforeA);
+    const txn = b.db.table('algapay_transaction_identities').where({ connection_id: b.ids.connectionId, transaction_id: target });
+    const { metadata } = await txn.clone().first();
+    await txn.clone().update({ metadata: { ...metadata, payment_id: a.ids.remotePaymentId } });
+    expectUnresolvedEvidence(await quote(a));
+    expectUnresolvedEvidence(await quote(b));
+    await txn.clone().update({ metadata: { ...metadata, payment_id: separate.ids.remotePaymentId } });
+    expect(success(await quote(separate))).toEqual(isolated);
+    expect(success(await quote(a))).toEqual(beforeA);
+    await txn.update({ metadata });
+    expect(success(await quote(a))).toEqual(beforeA);
+    expect(success(await quote(b))).toEqual(beforeB);
+  });
+
   async function setRemotePayment(
     owner: Awaited<ReturnType<typeof fixture>>, posting: FixtureSettlement, remoteId: string,
     evidence: 'both' | 'transaction' | 'invoice payment' = 'both',
@@ -1034,7 +1146,7 @@ describeDb('AlgaPay adjustment quote (T006)', () => {
     },
   );
 
-  it.each(['stored', 'command alias'] as const)(
+  it.each(['stored', 'command alias', 'uppercase command alias'] as const)(
     'rejects a duplicate successful refund across invoices on the same connection (%s)', async identity => {
       const f = await fixture();
       const other = await fixture(50000, false, f.ids.connectionId, f.tenant);
@@ -1061,10 +1173,11 @@ describeDb('AlgaPay adjustment quote (T006)', () => {
         await posting.clone().update({ metadata: { ...metadata, algapay_refund_id: id } });
         await billing.clone().update({ metadata: { ...otherBilling.metadata, algapay_refund_id: id } });
       };
-      if (identity === 'command alias') {
+      if (identity !== 'stored') {
         await posting.update({ metadata: { ...metadata, algapay_refund_id: undefined } });
         await billing.update({ metadata: { ...otherBilling.metadata, algapay_refund_id: undefined } });
         const commandId = await other.command(3000, 'succeeded', {
+          invoice_id: identity === 'uppercase command alias' ? other.ids.invoiceId.toUpperCase() : other.ids.invoiceId,
           remote_transaction_id: otherRefund.transactionId, remote_refund_id: otherRefund.refundId,
         });
         const command = other.db.table('algapay_command_outbox').where({ command_id: commandId });
