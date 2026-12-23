@@ -2812,13 +2812,18 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
       { enabled: false, outcome: 'paid unposted', posted: 0, remainder: 0 },
       { enabled: false, outcome: 'partial posting', posted: 15_000, remainder: 30_000 },
       { enabled: false, outcome: 'full posting', posted: 45_000, remainder: 0 },
+      { enabled: false, outcome: 'exact cancellation', posted: 0, remainder: 45_000, observer: 'invoice status' },
+      { enabled: false, outcome: 'omission after matching webhook', posted: 15_000, remainder: 30_000, observer: 'invoice status' },
+      { enabled: false, outcome: 'omission after matching webhook', posted: 45_000, remainder: 0, observer: 'invoice status' },
+      { enabled: false, outcome: 'omission after unrelated webhook', posted: 15_000, remainder: 0, observer: 'invoice status' },
+      { enabled: false, outcome: 'unrelated cancellation', posted: 0, remainder: 0, observer: 'invoice status' },
       { enabled: true, outcome: 'omission after matching webhook', posted: 15_000, remainder: 30_000 },
       { enabled: false, outcome: 'omission after matching webhook', posted: 15_000, remainder: 30_000 },
       { enabled: true, outcome: 'omission after unrelated webhook', posted: 15_000, remainder: 0 },
       { enabled: false, outcome: 'omission after unrelated webhook', posted: 15_000, remainder: 0 },
       { enabled: true, outcome: 'omission after matching webhook', posted: 45_000, remainder: 0 },
       { enabled: false, outcome: 'omission after matching webhook', posted: 45_000, remainder: 0 },
-    ])('T022 retains active Checkout processing evidence through $outcome (flag $enabled, posted $posted cents)', async ({ enabled, outcome, posted, remainder }) => {
+    ].map((row) => ({ observer: 'active verification', ...row })))('T022 retains Checkout processing evidence from $observer through $outcome (flag $enabled, posted $posted cents)', async ({ enabled, outcome, posted, remainder, observer }) => {
       const { PaymentService } = await import('../../../../ee/server/src/lib/payments/PaymentService');
       const { tenant, invoiceId, service, autopay, attemptId, remoteConnectionId } = await recoveredCheckoutFixture();
       const { externalLinkId, link } = await seedCheckout(tenant, invoiceId);
@@ -2833,7 +2838,14 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
         ...open, paymentId: intent, status: 'processing',
         checkout: { ...checkout, status: 'complete', intentStatus: 'processing' },
       });
-      expect(await service.getActivePaymentLink(invoiceId)).toBeNull();
+      if (observer === 'invoice status') {
+        const status = await service.getInvoicePaymentStatus(invoiceId);
+        expect(status).toMatchObject({ paymentId: intent, status: 'processing', amount: 45_000 });
+        expect(status).not.toHaveProperty('checkout');
+        expect(status).not.toHaveProperty('url');
+      } else {
+        expect(await service.getActivePaymentLink(invoiceId)).toBeNull();
+      }
       expect.soft(await db('payment_webhook_events').where({ tenant, invoice_id: invoiceId, provider_type: 'stripe' })
         .whereJsonSupersetOf('event_data', { data: { object: {
           id: externalLinkId, payment_intent: intent, metadata: checkout.metadata,
@@ -3516,6 +3528,20 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
           metadata: { tenant_id: tenant, invoice_id: invoiceId },
         },
       });
+      // An intentless read cannot retire an unfinished expiration. The
+      // exact signed expiry lets the next read corroborate the unused session.
+      await expect(autopay.executeAttempt(attempt.attemptId)).rejects.toThrow(/Checkout/);
+      expect(directPayment.charge).not.toHaveBeenCalled();
+      const { PaymentService } = await import('../../../../ee/server/src/lib/payments/PaymentService');
+      const service = await PaymentService.create(tenant);
+      expect(await service.processWebhookEvent({
+        eventId: 'evt_unused_after_expiration_retry', eventType: 'checkout.session.expired',
+        provider: 'stripe', invoiceId, externalLinkId, status: 'cancelled',
+        payload: { data: { object: {
+          id: externalLinkId, status: 'expired', payment_status: 'unpaid', payment_intent: null,
+          metadata: { tenant_id: tenant, invoice_id: invoiceId },
+        } } },
+      })).toMatchObject({ retryDelivery: true });
       expect(await autopay.executeAttempt(attempt.attemptId)).toEqual({ status: 'succeeded' });
       expect(await link()).toMatchObject({ status: 'expired' });
       expect(await autopay.executeAttempt(attempt.attemptId)).toEqual({ status: 'succeeded' });

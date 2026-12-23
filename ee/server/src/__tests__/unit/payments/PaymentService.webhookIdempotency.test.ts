@@ -178,7 +178,8 @@ const recordExternalPayment = vi.hoisted(() => vi.fn(async (_knex: unknown, _ten
 }));
 
 vi.mock('@alga-psa/billing/services/accountingSync/recordExternalPayment', () => ({ recordExternalPayment }));
-vi.mock('@alga-psa/billing/services/accountingSync/invoiceTerminalStatusHandlers', () => ({
+vi.mock('@alga-psa/billing/services/accountingSync/invoiceTerminalStatusHandlers', async (importOriginal) => ({
+  ...await importOriginal(),
   registerInvoiceTerminalStatusHandler: vi.fn(),
   listActiveInvoicePaymentLinks: vi.fn(async () => []),
   listPendingInvoicePaymentLinks: vi.fn(async () => []),
