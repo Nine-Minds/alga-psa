@@ -1457,9 +1457,9 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
 
   if (error || !contract) {
     return (
-      <div className="p-4 space-y-4">
+      <div className="flex items-start gap-3 p-4">
         <BackNav id="back-to-contracts-error" href={contractsListUrl} backTo="contracts" />
-        <Alert variant="destructive">
+        <Alert variant="destructive" className="min-w-0 flex-1">
           <AlertCircle className="h-4 w-4" />
           <AlertDescription>
             {error || t('contractDetail.notFound', { defaultValue: 'Contract not found' })}
@@ -1472,13 +1472,14 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
   return (
     <div className="space-y-6">
       <div className="flex flex-col gap-4">
-        <BackNav
-          id="back-to-contracts"
-          href={contractsListUrl}
-          backTo={contract.is_template ? 'contractTemplates' : 'contracts'}
-          className="self-start"
-        />
         <ContractHeader
+          back={
+            <BackNav
+              id="back-to-contracts"
+              href={contractsListUrl}
+              backTo={contract.is_template ? 'contractTemplates' : 'contracts'}
+            />
+          }
           contract={contract}
           summary={summary}
           liveStatus={primaryAssignmentStatus}

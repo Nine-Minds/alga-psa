@@ -388,12 +388,12 @@ const ContactDetailsView: React.FC<ContactDetailsViewProps> = ({
             <AlertDescription>{error}</AlertDescription>
           </Alert>
         )}
-        {(!quickView || isInDrawer) && (
-          <BackNav id={`${id}-back-button`} onBack={goBack} backTo="previous" className="mb-2" />
-        )}
         <div className="mb-6">
           <div className="flex justify-between items-center mb-4">
             <div className="flex items-center">
+              {(!quickView || isInDrawer) && (
+                <BackNav id={`${id}-back-button`} onBack={goBack} backTo="previous" className="mr-3" />
+              )}
               {/* Contact Avatar */}
               {userId && (
                 <div className="mr-4">

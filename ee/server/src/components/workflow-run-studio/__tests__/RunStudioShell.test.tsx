@@ -63,7 +63,7 @@ describe('RunStudioShell navigation', () => {
     });
     fireEvent.click(back);
     expect(pushMock).toHaveBeenCalledWith('/msp/workflow-editor/wf%2F1');
-    expect(back).toHaveTextContent('backTo.workflow');
+    expect(back).toHaveAccessibleName('backTo.workflow');
 
     const breadcrumb = document.getElementById('workflow-run-studio-breadcrumb')!;
     expect(document.getElementById('workflow-run-studio-breadcrumb-workflows')).toHaveAttribute('href', '/msp/workflow-editor');

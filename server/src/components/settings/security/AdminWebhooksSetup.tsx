@@ -1264,18 +1264,20 @@ function InboundWebhooksListView() {
         </>
       ) : (
         <Card className="p-6">
-          <BackNav id="inbound-webhook-deliveries-back" onBack={handleBackToInboundList} backTo="inboundWebhooks" className="mb-2" />
           <div className="mb-4 flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
-            <div>
-              <h2 className="text-xl font-semibold">
-                {t('security.webhooks.inbound.deliveryLog.title')}
-              </h2>
-              <p className="mt-1 text-sm text-gray-600">
-                {viewingWebhook?.name ?? ''}
-              </p>
-              {viewingWebhook ? (
-                <p className="mt-1 font-mono text-xs text-gray-500">{viewingWebhook.slug}</p>
-              ) : null}
+            <div className="flex min-w-0 items-start gap-3">
+              <BackNav id="inbound-webhook-deliveries-back" onBack={handleBackToInboundList} backTo="inboundWebhooks" />
+              <div className="min-w-0">
+                <h2 className="text-xl font-semibold">
+                  {t('security.webhooks.inbound.deliveryLog.title')}
+                </h2>
+                <p className="mt-1 text-sm text-gray-600">
+                  {viewingWebhook?.name ?? ''}
+                </p>
+                {viewingWebhook ? (
+                  <p className="mt-1 font-mono text-xs text-gray-500">{viewingWebhook.slug}</p>
+                ) : null}
+              </div>
             </div>
             <div className="max-w-xs">
               <CustomSelect
@@ -2811,8 +2813,6 @@ function OutboundWebhooksSetup() {
       </>
       ) : (
         <Card className="p-6">
-          <BackNav id="webhook-back-to-list" onBack={handleBackToList} backTo="webhooks" className="mb-4" />
-
           {statusMessage ? (
             <div className="mb-4 rounded-lg border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-900">
               {statusMessage}
@@ -2826,6 +2826,7 @@ function OutboundWebhooksSetup() {
           ) : null}
 
           <DeliveriesTabBody
+            back={<BackNav id="webhook-back-to-list" onBack={handleBackToList} backTo="webhooks" />}
             selectedWebhook={selectedWebhook}
             deliveries={deliveries}
             deliveryPage={deliveryPage}
@@ -3168,6 +3169,7 @@ function deliveryMessage(delivery: WebhookDeliveryView, t: TFunc): string | null
 }
 
 function DeliveriesTabBody(props: {
+  back: React.ReactNode;
   selectedWebhook: WebhookSettingsView | null;
   deliveries: WebhookDeliveryPage | null;
   deliveryPage: number;
@@ -3188,7 +3190,7 @@ function DeliveriesTabBody(props: {
   t: TFunc;
 }) {
   const {
-    selectedWebhook, deliveries, deliveryPage, totalDeliveryPages,
+    back, selectedWebhook, deliveries, deliveryPage, totalDeliveryPages,
     testing, rotating, saving, retryingFailed, neverLabel, noResponseCodeLabel,
     onSendTest, onRotateSecret, onToggleActive, onDelete, onRetry, onRetryFailed, onLoadDeliveries, t,
   } = props;
@@ -3198,21 +3200,24 @@ function DeliveriesTabBody(props: {
     (delivery) => !delivery.isTest && ['failed', 'abandoned', 'wait_expired'].includes(delivery.status),
   );
 
-  if (!selectedWebhook) return null;
+  if (!selectedWebhook) return <>{back}</>;
 
   return (
     <div>
       <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
-        <div>
-          <h3 className="text-lg font-semibold">{selectedWebhook.name}</h3>
-          <p className="mt-1 break-all text-sm text-gray-600">{selectedWebhook.url}</p>
-          <p className="mt-2 text-sm text-gray-600">
-            {t('security.webhooks.detail.summary', {
-              total: selectedWebhook.totalDeliveries,
-              successful: selectedWebhook.successfulDeliveries,
-              failed: selectedWebhook.failedDeliveries,
-            })}
-          </p>
+        <div className="flex min-w-0 items-start gap-3">
+          {back}
+          <div className="min-w-0">
+            <h3 className="text-lg font-semibold">{selectedWebhook.name}</h3>
+            <p className="mt-1 break-all text-sm text-gray-600">{selectedWebhook.url}</p>
+            <p className="mt-2 text-sm text-gray-600">
+              {t('security.webhooks.detail.summary', {
+                total: selectedWebhook.totalDeliveries,
+                successful: selectedWebhook.successfulDeliveries,
+                failed: selectedWebhook.failedDeliveries,
+              })}
+            </p>
+          </div>
         </div>
         <div className="flex flex-wrap gap-2">
           {!selectedWebhook.isMcpManaged && (

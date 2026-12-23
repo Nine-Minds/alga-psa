@@ -1008,9 +1008,9 @@ const QuoteDetail: React.FC<QuoteDetailProps> = ({ quoteId, onBack, backTo = 'qu
   if (error || !quote) {
     return (
       <Card>
-        <div className="p-4 space-y-4">
+        <div className="flex items-start gap-3 p-4">
           <BackNav id="quote-detail-back-error" onBack={onBack} backTo={backTo} />
-          <Alert variant="destructive">
+          <Alert variant="destructive" className="min-w-0 flex-1">
             <AlertTitle>{t('quoteDetail.title', { defaultValue: 'Quote Detail' })}</AlertTitle>
             <AlertDescription>{error || t('quoteDetail.errors.notFound', { defaultValue: 'Quote not found' })}</AlertDescription>
           </Alert>
@@ -1027,12 +1027,13 @@ const QuoteDetail: React.FC<QuoteDetailProps> = ({ quoteId, onBack, backTo = 'qu
   return (
     <Card>
       <div className="p-4 space-y-6">
-        <BackNav id="quote-detail-back" onBack={onBack} backTo={backTo} />
-
         <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
           <div className="space-y-1">
             <div className="text-sm text-muted-foreground">{formatQuoteNumber(quote, t('quoteDetail.labels.templateQuote', { defaultValue: 'Template quote' }))}</div>
-            <h2 className="text-2xl font-semibold text-foreground">{quote.title}</h2>
+            <div className="flex items-start gap-3">
+              <BackNav id="quote-detail-back" onBack={onBack} backTo={backTo} />
+              <h2 className="min-w-0 text-2xl font-semibold text-foreground">{quote.title}</h2>
+            </div>
             <div>
               <QuoteStatusBadge status={quote.status || 'draft'} />
             </div>

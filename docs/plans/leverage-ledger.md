@@ -227,7 +227,9 @@ Inline markers are the per-site ledger; `grep -rn "LEVERAGE:"` is the count.
   new sites meanwhile.
 - **Status:** landed in card 2. `BackNav` owns the arrow and the label. 13 controls in 11 files
   remain, each listed with its reason in `docs/plans/2026-12-19-page-chrome-consolidation.md`
-  ("Back controls left, and why"). `BackButton.tsx` still serves the two legal pages.
+  ("Back controls left, and why"). `BackButton.tsx` still serves the two legal pages. Card 3 made
+  it an arrow-only button at the start of the title row, with the label as tooltip and accessible
+  name; no caller changed its props.
 
 ---
 
@@ -244,7 +246,9 @@ Inline markers are the per-site ledger; `grep -rn "LEVERAGE:"` is the count.
   then migrate list pages followed by detail pages.
 - **Status:** landed in card 3 of `docs/plans/2026-12-19-page-chrome-consolidation.md`:
   `packages/ui/src/components/PageHeader.tsx`. 77 `<h1>` in 67 files remain, each with its reason in
-  that plan. About 50 MSP screens whose title is an `<h2>` are still open.
+  that plan. About 50 MSP screens whose title is an `<h2>` are still open. The `back` slot is the
+  first item of the title row. Record headers that keep their own title take a `back` prop
+  (`ContractHeader`, `OpportunityDetailView`) and place it the same way.
 
 ---
 

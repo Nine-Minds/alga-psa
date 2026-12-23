@@ -105,6 +105,31 @@ title.
 | Developer and example pages: `msp/test/*`, extension debug console, workflow form examples, `TaskInbox` | 9 | Not customer screens. |
 | `master_terms`, `privacy_policy` | 2 | Legal documents. |
 
+## After the back control change
+
+Decided on 2026-12-22, after the first look at card 3 in the browser, and done in the
+same pull request: a back button on its own row wastes height, and a full "Back to
+Contacts" button beside a name crowds it. `BackNav` is now an arrow-only button at the
+start of the title row. "Back to \<destination\>" is its tooltip and accessible name.
+This replaces the first rule, "top-left, above the page title".
+
+`PageHeader` moved its `back` slot into the title row, which covers its callers. Every
+`BackNav` placed by hand was checked:
+
+| Screens | Position of the arrow |
+|---|---|
+| Client, contact | Before the logo or avatar. In the client drawer "Open in new tab" keeps its row. |
+| Contract, contract template, opportunity, quote, quote form, preset, authorization bundle | First in the title row. The template's badges moved beside its name. |
+| Site audit | Moved to `PageHeader`: the client name is the title and the statuses are badges. |
+| Export, migration job, webhook deliveries, QuickBooks wizard, RMM provider, provider credentials, Entra | First in the title row of the panel or card. |
+| Portal: project, quote, appointment, knowledge base article, site audit, request | First in the title row. "Download PDF" of a quote moved into the same row. |
+| Portal ticket | First in the row with the ticket number and dates, like the MSP ticket page. |
+| Platform notice | First in the title row; the title now comes before the notice banner. |
+| Appointment request, interaction and contact drawers; document opened from a notification | First in the title row of the drawer's content. |
+| Ticket, project, timesheet, board editor, SLA policy, credentials, layout editors, equipment sheet | Already first in the row; only the look changed. |
+| Ticket or task opened from a notification; `ListDetailLayout` on a narrow screen | At the left edge of the content, level with its first row. The content brings its own header. |
+| Error and "not found" states | First in the row of the message. |
+
 ### Open for the burn-down card
 
 About 50 MSP screens write their page title as an `<h2>`, which `ui-page-heading`

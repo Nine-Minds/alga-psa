@@ -150,9 +150,9 @@ export default function CoManagedArchive() {
     ? <BackNav id="co-managed-archive-back" href={listHref} backTo="archives" />
     : <BackNav id="co-managed-archive-overview" href="/msp/co-managed" backTo="coManaged" />;
   const header = showingRecord && !open
-    ? <div className="space-y-2">
+    ? <div className="flex items-start gap-3">
         {back}
-        <div aria-hidden className="space-y-2 pt-1"><div className="h-8 w-64 animate-pulse rounded bg-[rgb(var(--color-border-200))]" />
+        <div aria-hidden className="space-y-2"><div className="h-8 w-64 animate-pulse rounded bg-[rgb(var(--color-border-200))]" />
           <div className="h-4 w-80 animate-pulse rounded bg-[rgb(var(--color-border-100))]" /></div>
       </div>
     : <PageHeader
