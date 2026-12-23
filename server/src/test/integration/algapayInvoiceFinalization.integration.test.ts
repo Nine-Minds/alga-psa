@@ -3663,6 +3663,11 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
       { status: 'active', outcome: 'unpaid' },
       { status: 'active', outcome: 'unpaid after interrupted intent write' },
       { status: 'active', outcome: 'unpaid after interrupted recovery record' },
+      { status: 'expire_pending', outcome: 'partial after interrupted recovery record' },
+      { status: 'cancelled', outcome: 'full after interrupted recovery record' },
+      { status: 'active', outcome: 'unpaid after lost observation' },
+      { status: 'expire_pending', outcome: 'unpaid after lost observation' },
+      { status: 'cancelled', outcome: 'unpaid after lost observation' },
       { status: 'expire_pending', outcome: 'partial after interrupted intent write' },
       { status: 'cancelled', outcome: 'full after interrupted intent write' },
       { status: 'active', outcome: 'unpaid with concurrent expiration' },
@@ -3690,6 +3695,8 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
         const concurrentExpiration = outcome.endsWith('concurrent expiration');
         const interruptedWrite = outcome.endsWith('interrupted intent write');
         const interruptedJournal = outcome.endsWith('interrupted recovery record');
+        const lostObservation = outcome.endsWith('lost observation');
+        const interrupted = interruptedWrite || interruptedJournal || lostObservation;
         const amount = outcome.startsWith('partial') ? 15_000 : 50_000;
         const intentId = 'pi_t022_scheduled_backfill';
         await linkRow().update({
@@ -3783,17 +3790,23 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
           }
           return processingEvidence;
         });
-        if (interruptedWrite || interruptedJournal) {
-          const faultTable = interruptedJournal ? 'payment_webhook_events' : 'invoice_payment_links';
-          const observation = interruptedJournal
-            ? "NEW.event_data #>> '{data,object,payment_intent}'"
-            : "COALESCE(NEW.metadata->>'payment_intent', NEW.credit_recovery_checkout->>'payment_intent')";
+        if (interrupted) {
+          // Fail either write independently or both writes in the same pass.
+          // Only the reservation preceding the Stripe lookup survives both faults.
+          const faults = [
+            { table: 'payment_webhook_events', enabled: interruptedJournal || lostObservation,
+              observation: "NEW.event_data #>> '{data,object,payment_intent}'" },
+            { table: 'invoice_payment_links', enabled: interruptedWrite || lostObservation,
+              observation: "COALESCE(NEW.metadata->>'payment_intent', NEW.credit_recovery_checkout->>'payment_intent')" },
+          ].filter((fault) => fault.enabled);
           await db.raw(`
             CREATE FUNCTION fail_scheduled_checkout_intent() RETURNS trigger LANGUAGE plpgsql AS $$
             BEGIN RAISE EXCEPTION 'interrupted scheduled Checkout intent write'; END; $$;
-            CREATE TRIGGER fail_scheduled_checkout_intent AFTER UPDATE ON ${faultTable}
-            FOR EACH ROW WHEN ((${observation}) = 'pi_t022_scheduled_backfill')
-            EXECUTE FUNCTION fail_scheduled_checkout_intent();
+            ${faults.map(({ table, observation }) => `
+              CREATE TRIGGER fail_scheduled_checkout_intent AFTER UPDATE ON ${table}
+              FOR EACH ROW WHEN ((${observation}) = 'pi_t022_scheduled_backfill')
+              EXECUTE FUNCTION fail_scheduled_checkout_intent();
+            `).join('')}
           `);
           try {
             await syncDue();
@@ -3801,7 +3814,7 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
               last_error_code: 'automatic_credit_resolution_failed',
             });
           } finally {
-            await db.raw(`DROP TRIGGER fail_scheduled_checkout_intent ON ${faultTable}; DROP FUNCTION fail_scheduled_checkout_intent()`);
+            await db.raw('DROP FUNCTION fail_scheduled_checkout_intent() CASCADE');
           }
         } else {
           await syncDue();
@@ -3820,7 +3833,7 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
         };
         if (status !== 'completed') {
           // Check the hold on a fresh pass even if the first worker dropped the observation.
-          if (!concurrentExpiration && !interruptedWrite && !interruptedJournal) await expectObserved();
+          if (!interruptedWrite && !lostObservation) await expectObserved();
           directPayment.linkStatus.mockResolvedValue({
             ...evidence, paymentId: externalLinkId, status: 'cancelled',
             checkout: { ...checkout, status: 'expired', paymentStatus: 'unpaid', intentStatus: undefined },
@@ -3829,23 +3842,23 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
           for (let pass = 0; pass < 2; pass++) {
             await syncDue();
             await expectHeld();
-            if (!interruptedWrite && !interruptedJournal) await expectObserved();
+            if (!interruptedWrite && !lostObservation) await expectObserved();
           }
-          if (interruptedJournal) {
-            // The unfinished read prevents omission from closing the session
-            // even though the exact observation could not yet be recorded.
-            directPayment.linkStatus.mockResolvedValueOnce(processingEvidence);
-            await syncDue();
-            await expectHeld();
-            await expectObserved();
-          }
+          // A cancellation cannot supply its own proof of the original intent.
           directPayment.linkStatus.mockResolvedValue({
             ...evidence, paymentId: 'pi_other', status: 'cancelled',
             checkout: { ...checkout, status: 'expired', paymentStatus: 'unpaid', intentStatus: 'canceled' },
           });
           await syncDue();
           await expectHeld();
-          if (!interruptedWrite) await expectObserved();
+          if (lostObservation) {
+            directPayment.linkStatus.mockResolvedValueOnce(processingEvidence);
+            await syncDue();
+            await expectHeld();
+            await expectObserved();
+          } else if (!interruptedWrite) {
+            await expectObserved();
+          }
         }
         expect(await payments()).toEqual([]);
 
@@ -3855,7 +3868,7 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
             await trx('invoices').where({ tenant, invoice_id: invoiceId }).forUpdate().noWait().first();
           });
           acquiredInvoiceLock = true;
-          if (paid && interruptedWrite) {
+          if (paid && interrupted) {
             return {
               ...evidence, paymentId: externalLinkId, status: 'cancelled',
               checkout: { ...checkout, status: 'expired', paymentStatus: 'unpaid', intentStatus: undefined },
@@ -3868,7 +3881,7 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
         await syncDue();
         const unrelated = outcome === 'partial with unrelated invoice payment' ? 1_000 : 0;
         if (paid) {
-          if (!interruptedWrite) {
+          if (!interrupted) {
             expect(await link()).toMatchObject({
               status: 'completed', external_link_id: externalLinkId,
               ...(legacy ? { completed_at: expect.any(Date) } : {}),
@@ -3895,9 +3908,9 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
           }
           expect(await service.processWebhookEvent({
             eventId: `evt_${intentId}`,
-            eventType: interruptedWrite ? 'payment_intent.succeeded' : 'checkout.session.completed',
+            eventType: interrupted ? 'payment_intent.succeeded' : 'checkout.session.completed',
             provider: 'stripe', payload: {}, invoiceId,
-            ...(interruptedWrite ? {} : { externalLinkId }),
+            ...(interrupted ? {} : { externalLinkId }),
             paymentIntentId: intentId, amount, currency: 'USD', status: 'succeeded',
           })).toMatchObject({ success: true, paymentRecorded: true });
         } else {

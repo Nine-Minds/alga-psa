@@ -581,7 +581,7 @@ export class PaymentService {
     await this.recoverExpiredCheckoutCreations(invoiceId);
   }
 
-  private async readScheduledStripeCheckout(link: IInvoicePaymentLink) {
+  private async readScheduledStripeCheckout(link: IInvoicePaymentLink, obligation?: CreditRecoveryCheckout) {
     if (link.metadata?.payment_intent) return this.verifiedStripeCheckout(link);
 
     const externalEventId = `psa:checkout-read:${randomUUID()}`;
@@ -607,13 +607,28 @@ export class PaymentService {
     if (payment && (this.isProcessingCheckout(payment) || this.isPaidCheckout(payment))) {
       // Save the exact observation independently of the link update. A failed
       // link write can be retried or reconciled against this evidence.
-      const recorded = await rows.where(event).update({
-        event_data: { data: { object: { ...session, payment_intent: payment.paymentId } } },
-        processed: true,
-        processing_status: 'completed',
-        processed_at: this.knex.fn.now(),
-      });
-      if (!recorded) throw new Error('Stripe Checkout recovery read could not be recorded');
+      try {
+        const recorded = await rows.clone().where(event).update({
+          event_data: { data: { object: { ...session, payment_intent: payment.paymentId } } },
+          processed: true,
+          processing_status: 'completed',
+          processed_at: this.knex.fn.now(),
+        });
+        if (!recorded) throw new Error('Stripe Checkout recovery read could not be recorded');
+      } catch (error) {
+        // Keep the exact intent on the session if the receipt write failed.
+        // Move the reservation to the link atomically so a second interruption
+        // cannot leave a known intent blocked by its own unfinished read.
+        await this.knex.transaction(async (trx) => {
+          const write = obligation
+            ? this.observeLegacyCheckoutIntent(link, obligation, payment.paymentId)
+            : this.observeCheckoutIntent(link, payment.paymentId);
+          if (await write.transacting(trx)) {
+            await rows.transacting(trx).where(event).where({ processed: false }).delete();
+          }
+        });
+        throw error;
+      }
     } else {
       await rows.where(event).delete();
     }
@@ -661,14 +676,39 @@ export class PaymentService {
     sessionId: string,
     intent?: string,
   ) {
-    // Recheck receipts in the same statement as the update. An unfinished
-    // scheduled read prevents an omitted intent from establishing closure.
+    // Recheck in the closing statement. Without an intent, any receipt blocks.
+    // With receipts, at least one must identify the intent and none may disagree.
+    // bool_and ignores unfinished reads and returns NULL if all are unfinished.
     const receipts = this.checkoutIntentReceipts(link, sessionId).select(this.knex.raw('1'));
-    if (intent) receipts.whereRaw(`${EXPIRATION_RECEIPT_INTENT} <> ?`, [intent]);
+    if (intent) {
+      receipts.havingRaw(`count(*) > 0 AND bool_and(${EXPIRATION_RECEIPT_INTENT} = ?) IS NOT TRUE`, [intent]);
+    }
     return row.whereNotExists(receipts);
   }
 
-  private observeLegacyCheckoutIntent(link: CreditRecoveryLink, obligation: CreditRecoveryCheckout, intent: string) {
+  private observeCheckoutIntent(link: IInvoicePaymentLink, intent: string) {
+    // Expiration can move the same session to expire_pending during the read.
+    // Merge the observation into either protected state, preserving any
+    // conflicting link evidence and leaving a replacement session alone.
+    return this.checkoutLinkRow(link)
+      .whereIn('status', ['active', 'expire_pending'])
+      .whereRaw("(metadata->>'payment_intent' IS NULL OR metadata->>'payment_intent' = ?)", [intent])
+      .whereRaw(`(
+        credit_recovery_checkout->>'session_id' IS DISTINCT FROM ?
+        OR credit_recovery_checkout->>'payment_intent' IS NULL
+        OR credit_recovery_checkout->>'payment_intent' = ?
+      )`, [link.external_link_id, intent])
+      .update({
+        status: 'expire_pending',
+        metadata: this.knex.raw(
+          `COALESCE(metadata, '{}'::jsonb) || jsonb_build_object(
+            'expire_state', 'awaiting_checkout_outcome', 'payment_intent', ?::text
+          )`, [intent],
+        ),
+      });
+  }
+
+  private observeLegacyCheckoutIntent(link: IInvoicePaymentLink, obligation: CreditRecoveryCheckout, intent: string) {
     // The obligation can still record evidence for its own session after the
     // current link has moved on to a replacement.
     return this.tenantTable<CreditRecoveryLink>('invoice_payment_links')
@@ -712,7 +752,9 @@ export class PaymentService {
       external_link_id: obligation.session_id,
       metadata: { payment_intent: intent },
     };
-    const payment = scheduled ? await this.readScheduledStripeCheckout(sessionLink) : await this.verifiedStripeCheckout(sessionLink);
+    const payment = scheduled
+      ? await this.readScheduledStripeCheckout(sessionLink, obligation)
+      : await this.verifiedStripeCheckout(sessionLink);
     if (!payment) return;
 
     if (this.isProcessingCheckout(payment)) {
@@ -2032,25 +2074,7 @@ export class PaymentService {
 
     const payment = evidence === null ? null : await this.verifiedStripeCheckout(link, evidence);
     if (creditProtected && payment && this.isProcessingCheckout(payment) && !storedIntent) {
-      // Expiration can move the same session to expire_pending during the read.
-      // Merge the observation into either protected state, preserving any
-      // conflicting link evidence and leaving a replacement session alone.
-      await this.checkoutLinkRow(link)
-        .whereIn('status', ['active', 'expire_pending'])
-        .whereRaw("(metadata->>'payment_intent' IS NULL OR metadata->>'payment_intent' = ?)", [payment.paymentId])
-        .whereRaw(`(
-          credit_recovery_checkout->>'session_id' IS DISTINCT FROM ?
-          OR credit_recovery_checkout->>'payment_intent' IS NULL
-          OR credit_recovery_checkout->>'payment_intent' = ?
-        )`, [link.external_link_id, payment.paymentId])
-        .update({
-          status: 'expire_pending',
-          metadata: this.knex.raw(
-            `COALESCE(metadata, '{}'::jsonb) || jsonb_build_object(
-              'expire_state', 'awaiting_checkout_outcome', 'payment_intent', ?::text
-            )`, [payment.paymentId],
-          ),
-        });
+      await this.observeCheckoutIntent(link, payment.paymentId);
       return false;
     }
     let intent = typeof storedIntent === 'string' ? storedIntent : undefined;

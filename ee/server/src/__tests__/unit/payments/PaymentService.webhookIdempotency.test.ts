@@ -88,6 +88,12 @@ function makeBuilder(table: string) {
       predicates.push((row) => row.metadata?.payment_intent == null || row.metadata.payment_intent === intent);
       return builder;
     },
+    havingRaw() {
+      if (table !== 'payment_webhook_events' || matched().length) {
+        throw new Error('Receipt aggregation requires the migrated PostgreSQL fixture');
+      }
+      return builder;
+    },
     select: () => builder,
     orderBy: () => builder,
     forUpdate: () => builder,
