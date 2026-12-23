@@ -1266,7 +1266,7 @@
       "resolvedOnly": "Résolues uniquement",
       "allStatuses": "Tous les statuts",
       "allSeverities": "Toutes les gravités",
-      "blockingHolds": "Blocages bloquants",
+      "blockingHolds": "Blocages de facturation",
       "warnings": "Avertissements"
     },
     "history": {
@@ -1418,7 +1418,7 @@
     },
     "summary": {
       "openExceptions": "Exceptions ouvertes",
-      "blockingHolds": "Blocages de facturation bloquants",
+      "blockingHolds": "Blocages de facturation",
       "acknowledgedHeld": "Acquittées (bloquées)",
       "unmappedSubjects": "Éléments non mappés / ambigus",
       "expectedUnusedCapacity": "Capacité inutilisée attendue"

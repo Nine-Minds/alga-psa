@@ -17,7 +17,7 @@ import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
 import Spinner from '@alga-psa/ui/components/Spinner';
-import { useI18n, useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -51,23 +51,6 @@ interface InspectionApiResponse {
     permissions?: { canRead: boolean; canUpdate: boolean };
   };
   error?: string;
-}
-
-function formatDateTime(value: string | null | undefined, fallback: string): string {
-  if (!value) return fallback;
-  const parsed = Date.parse(value);
-  if (Number.isNaN(parsed)) return value;
-  return new Date(parsed).toLocaleString();
-}
-
-function formatWindowRange(start: string | null, end: string | null, fallback: string): string {
-  if (!start && !end) return fallback;
-  const fmt = (iso: string | null) => {
-    if (!iso) return '—';
-    const d = new Date(iso);
-    return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString();
-  };
-  return `${fmt(start)} – ${fmt(end)}`;
 }
 
 function formatDecimalAmount(
@@ -318,7 +301,23 @@ function dateBasisLabel(t: TFunction, value: string): string {
 
 const MarketplaceIntegrationSettings: React.FC = () => {
   const { t } = useTranslation('msp/settings');
-  const { locale } = useI18n();
+  const { locale, formatDate, formatCalendarDate } = useFormatters();
+
+  const formatDateTime = (value: string | null | undefined, fallback: string): string => {
+    if (!value) return fallback;
+    return Number.isNaN(Date.parse(value))
+      ? value
+      : formatDate(value, { dateStyle: 'medium', timeStyle: 'short' });
+  };
+  // Window bounds are stored as midnight UTC and name a day, so they must not shift with the viewer.
+  const formatWindowRange = (start: string | null, end: string | null, fallback: string): string => {
+    if (!start && !end) return fallback;
+    const formatDay = (iso: string | null) => {
+      if (!iso) return '—';
+      return Number.isNaN(Date.parse(iso)) ? iso : formatCalendarDate(iso);
+    };
+    return `${formatDay(start)} – ${formatDay(end)}`;
+  };
   const searchParams = useSearchParams();
 
   const [loading, setLoading] = useState(true);

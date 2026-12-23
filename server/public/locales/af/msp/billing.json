@@ -1266,7 +1266,7 @@
       "resolvedOnly": "Slegs opgelos",
       "allStatuses": "Alle statusse",
       "allSeverities": "Alle ernsvlakke",
-      "blockingHolds": "Blokkerende blokkasies",
+      "blockingHolds": "Faktureringsblokkasies",
       "warnings": "Waarskuwings"
     },
     "history": {
@@ -1418,7 +1418,7 @@
     },
     "summary": {
       "openExceptions": "Oop uitsonderings",
-      "blockingHolds": "Blokkerende faktureringsblokkasies",
+      "blockingHolds": "Faktureringsblokkasies",
       "acknowledgedHeld": "Erken (geblokkeer)",
       "unmappedSubjects": "Ongekoppelde / dubbelsinnige onderwerpe",
       "expectedUnusedCapacity": "Verwagte ongebruikte kapasiteit"

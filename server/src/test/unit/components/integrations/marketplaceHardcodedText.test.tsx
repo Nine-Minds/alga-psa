@@ -3,9 +3,10 @@
  *
  * Every word on the marketplace screens has to come from t(). The mocked t() wraps its result in
  * markers, so whatever stays outside them is either data from the fixture or hard-coded English.
+ * Dates run in German for a German tenant, so one written in the browser's language stands out.
  */
 import React from 'react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { CurrencyFormatProvider } from '@alga-psa/ui/lib/currency/useCurrencyFormat';
 
@@ -19,10 +20,22 @@ vi.mock('@alga-psa/ui/lib/i18n/client', async (importOriginal) => {
     const template = String(options.defaultValue ?? key);
     return `⟦${template.replace(/\{\{(\w+)\}\}/g, (_m, name) => String(options[name] ?? ''))}⟧`;
   };
+  const { formatCalendarDateValue, formatDateValue } = await import('@alga-psa/ui/lib/i18n/formatDateValue');
+  const { countryDateFormat } = await import('@alga-psa/core/i18n/countryDateFormat');
+  const dateFormat = countryDateFormat('DE');
+  const formatters = {
+    locale: 'de',
+    dateFormat,
+    formatDate: (date: Date | string, options?: Intl.DateTimeFormatOptions) =>
+      formatDateValue(date, 'de', options, dateFormat),
+    formatCalendarDate: (date: Date | string, options?: Intl.DateTimeFormatOptions) =>
+      formatCalendarDateValue(date, 'de', options, dateFormat),
+  };
   return {
     ...(await importOriginal<typeof import('@alga-psa/ui/lib/i18n/client')>()),
-    useTranslation: () => ({ t, i18n: { language: 'en' } }),
-    useI18n: () => ({ locale: 'en' }),
+    useTranslation: () => ({ t, i18n: { language: 'de' } }),
+    useI18n: () => ({ locale: 'de' }),
+    useFormatters: () => formatters,
     useOptionalI18n: () => null,
   };
 });
@@ -58,6 +71,15 @@ import MarketplaceBillingIssueQueueTab from '@ee/components/billing/MarketplaceB
 import MarketplaceIntegrationSettings from '@ee/components/settings/integrations/MarketplaceIntegrationSettings';
 import ContractItemMarketplacePanel from '@ee/components/marketplace/ContractItemMarketplacePanel';
 
+// West of UTC a day stored as midnight UTC shows as the day before unless it is read as a day.
+const originalTimeZone = process.env.TZ;
+beforeAll(() => {
+  process.env.TZ = 'America/New_York';
+});
+afterAll(() => {
+  process.env.TZ = originalTimeZone;
+});
+
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
@@ -80,7 +102,7 @@ const DATA = {
 };
 /** The format of a secret reference name, the same in every language. */
 const SECRET_REF = /^secret-ref:\S+$/;
-const DATE_PARTS = /\b(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec|AM|PM|EUR)\b/g;
+const CURRENCY_CODE = /\bEUR\b/g;
 const START = '2026-12-01T00:00:00.000Z';
 const END = '2027-01-01T00:00:00.000Z';
 
@@ -104,7 +126,7 @@ function hardCodedText(): string[] {
       let rest = text;
       while (/⟦[^⟦⟧]*⟧/.test(rest)) rest = rest.replace(/⟦[^⟦⟧]*⟧/g, '');
       for (const value of Object.values(DATA)) rest = rest.split(value).join('');
-      return rest.replace(DATE_PARTS, '').replace(SECRET_REF, '').trim();
+      return rest.replace(CURRENCY_CODE, '').replace(SECRET_REF, '').trim();
     })
     .filter((rest) => /\p{L}{2,}/u.test(rest));
 }
@@ -114,10 +136,18 @@ function rawCodes(): string[] {
   return visibleText().flatMap((text) => text.match(/\b[a-z]+(?:_[a-z]+)+\b/g) ?? []);
 }
 
+/** Dates in the browser's format instead of the app's: 12/23/2026, Dec 23, 2026, 3:30 PM. */
+function browserDates(): string[] {
+  return visibleText().filter((text) =>
+    /\d\/\d{1,2}\/\d|\b(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \d|\d\s[AP]M\b/.test(text)
+  );
+}
+
 function expectOnlyTranslatedText() {
   expect(document.body.textContent).toContain('⟦');
   expect(hardCodedText()).toEqual([]);
   expect(rawCodes()).toEqual([]);
+  expect(browserDates()).toEqual([]);
 }
 
 function mockFetch(routes: Array<[fragment: string, data: unknown]>) {
@@ -296,6 +326,9 @@ describe('marketplace screens show no hard-coded English', () => {
     renderWithCurrency(<MarketplaceBillingIssueQueueTab />);
     await waitFor(() => expect(screen.getAllByText(DATA.message).length).toBeGreaterThan(0));
     expectOnlyTranslatedText();
+    expect(screen.getAllByText('⟦Period: 01.12.2026 – 01.01.2027⟧')).toHaveLength(issues.length);
+    // A moment follows the viewer's clock: midnight UTC is 19:00 the day before in New York.
+    expect(document.body.textContent).toMatch(/by ⟦?[^⟦⟧]*⟧? on 30\.11\.2026, 19:00/);
 
     fireEvent.click(screen.getAllByRole('button', { name: /History \(/ })[0]);
     await screen.findByText(/#1 ⟦Opened⟧/);
@@ -472,6 +505,8 @@ describe('marketplace screens show no hard-coded English', () => {
     fireEvent.click(screen.getByRole('button', { name: /Inspect/ }));
     await screen.findByText('⟦Retry page⟧');
     expect(screen.getByText('⟦Explicit zero⟧')).toBeTruthy();
+    expect(screen.getByText('01.12.2026 – 01.01.2027')).toBeTruthy();
+    expect(screen.getByText('⟦Observed: 30.11.2026, 19:00⟧')).toBeTruthy();
     expectOnlyTranslatedText();
 
     fireEvent.click(screen.getByRole('button', { name: /Add connection/ }));

@@ -30,6 +30,11 @@ vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
     i18n: { language: 'en' },
   }),
   useI18n: () => ({ locale: 'en' }),
+  useFormatters: () => ({
+    locale: 'en',
+    formatDate: (value: string) => value,
+    formatCalendarDate: (value: string) => value.slice(0, 10),
+  }),
 }));
 
 vi.mock('@alga-psa/ui/hooks', async () => {

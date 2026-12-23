@@ -18,7 +18,7 @@ import { Label } from '@alga-psa/ui/components/Label';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import Spinner from '@alga-psa/ui/components/Spinner';
 import { formatCurrencyFromMinorUnits } from '@alga-psa/core/formatters';
-import { useI18n, useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -51,18 +51,6 @@ interface IssueDetailApiResponse {
     permissions?: { canRead: boolean; canMutate: boolean };
   };
   error?: string;
-}
-
-function formatDate(value: string | null | undefined): string {
-  if (!value) return '—';
-  const d = new Date(value);
-  return Number.isNaN(d.getTime()) ? value : d.toLocaleDateString();
-}
-
-function formatDateTime(value: string | null | undefined): string {
-  if (!value) return '—';
-  const d = new Date(value);
-  return Number.isNaN(d.getTime()) ? value : d.toLocaleString();
 }
 
 function formatMoneyMinor(
@@ -248,7 +236,19 @@ function getIssueStatusBadgeVariant(
 
 const MarketplaceBillingIssueQueueTab: React.FC = () => {
   const { t } = useTranslation('msp/billing');
-  const { locale } = useI18n();
+  const { locale, formatDate, formatCalendarDate } = useFormatters();
+
+  // Periods are stored as midnight UTC and name a day, so they must not shift with the viewer.
+  const formatPeriodDay = (value: string | null | undefined): string => {
+    if (!value) return '—';
+    return Number.isNaN(Date.parse(value)) ? value : formatCalendarDate(value);
+  };
+  const formatDateTime = (value: string | null | undefined): string => {
+    if (!value) return '—';
+    return Number.isNaN(Date.parse(value))
+      ? value
+      : formatDate(value, { dateStyle: 'medium', timeStyle: 'short' });
+  };
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -892,8 +892,8 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
                       <div>
                         {t('marketplaceIssues.issue.period', {
                           defaultValue: 'Period: {{start}} – {{end}}',
-                          start: formatDate(issue.periodStart),
-                          end: formatDate(issue.periodEnd),
+                          start: formatPeriodDay(issue.periodStart),
+                          end: formatPeriodDay(issue.periodEnd),
                         })}
                       </div>
                       <div>
@@ -1394,7 +1394,7 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
                         )}
                       </td>
                       <td className="py-3 pr-4 text-xs text-muted-foreground">
-                        {formatDate(ev.periodStart)} – {formatDate(ev.periodEnd)}
+                        {formatPeriodDay(ev.periodStart)} – {formatPeriodDay(ev.periodEnd)}
                       </td>
                       <td className="py-3 text-right text-xs">
                         <a
