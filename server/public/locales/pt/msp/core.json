@@ -539,7 +539,7 @@
     "quickAsk": {
       "ariaLabel": "Pergunte à IA sobre este fluxo de trabalho",
       "title": "Pergunte à IA",
-      "shortcutHint": "Abra o Quick ask para obter orientação sobre o fluxo de trabalho"
+      "shortcutHint": "Abra a \"Pergunta rápida\" para obter orientação sobre o fluxo de trabalho"
     },
     "quickCreate": {
       "ariaLabel": "Abra a criação rápida",

@@ -2022,7 +2022,7 @@
     "askAi": {
       "ariaLabel": "Vra AI vir hulp met transformasie",
       "title": "Vra AI",
-      "shortcutHint": "Maak Quick ask oop vir leiding oor transformasie"
+      "shortcutHint": "Maak “Vinnige vraag” oop vir leiding oor transformasie"
     },
     "applySuggestions": "Pas voorstelle toe ({{count}})",
     "applySuggestionTitle": "Pas voorstel toe: {{sourcePath}}",

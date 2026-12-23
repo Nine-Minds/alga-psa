@@ -2144,7 +2144,7 @@
     "askAi": {
       "ariaLabel": "KI um Transformationshilfe bitten",
       "title": "KI fragen",
-      "shortcutHint": "Quick Ask für Transformationshilfe öffnen"
+      "shortcutHint": "„Schnelle Frage“ für Transformationshilfe öffnen"
     },
     "applySuggestions": "Vorschläge anwenden ({{count}})",
     "applySuggestionTitle": "Vorschlag anwenden: {{sourcePath}}",

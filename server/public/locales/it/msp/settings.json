@@ -138,7 +138,7 @@
     "features": {
       "aiAssistant": {
         "name": "Assistente IA",
-        "description": "Abilita Quick ask e barra laterale Chat basati sull'intelligenza artificiale.",
+        "description": "Abilita la domanda rapida e la barra laterale Chat basate sull'intelligenza artificiale.",
         "restriction": "Disponibile solo per il tenant di fatturazione principale."
       }
     },

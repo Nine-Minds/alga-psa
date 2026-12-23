@@ -3793,6 +3793,10 @@ const handleClose = () => {
         }
     }, [ticket.ticket_id, ticket.client_id, addChildTicketNumber, selectedChildTicket, beginAddChildToBundle]);
 
+    const bundleModeLabel = bundle?.mode === 'link_only'
+        ? t('details.bundle.modes.link_only', 'Link only')
+        : t('details.bundle.modes.sync_updates', 'Sync updates');
+
     const bundleHasMultipleClients = useMemo(() => {
         if (!bundle?.isBundleMaster || !Array.isArray(bundle.children)) return false;
         const ids = new Set<string>();
@@ -4022,7 +4026,7 @@ const handleClose = () => {
                                     <div className="mb-3 rounded-lg border border-indigo-200 dark:border-indigo-700 bg-indigo-50 dark:bg-indigo-900/30 px-4 py-2 text-sm text-indigo-900 dark:text-indigo-200" id="ticket-bundle-master-banner">
                                         {t('details.bundle.masterBanner', 'This ticket is the master of a bundle ({{count}} children). Mode: {{mode}}.', {
                                             count: Array.isArray(bundle.children) ? bundle.children.length : 0,
-                                            mode: (bundle.mode || 'sync_updates').split('_').map((word: string) => word.charAt(0).toUpperCase() + word.slice(1)).join(' '),
+                                            mode: bundleModeLabel,
                                         })}
                                         {bundleHasMultipleClients ? (
                                             <span className="ml-2 inline-flex items-center rounded bg-amber-100 dark:bg-amber-900/30 px-2 py-0.5 text-[11px] font-medium text-amber-900 dark:text-amber-200">
@@ -4052,7 +4056,7 @@ const handleClose = () => {
                                                     onClick={handleToggleBundleMode}
                                                     disabled={isUpdatingBundleSettings}
                                                 >
-                                                    {t('details.bundle.mode', 'Mode: {{mode}}', { mode: (bundle.mode || 'sync_updates').split('_').map((word: string) => word.charAt(0).toUpperCase() + word.slice(1)).join(' ') })}
+                                                    {t('details.bundle.mode', 'Mode: {{mode}}', { mode: bundleModeLabel })}
                                                 </Button>
                                                 <Button
                                                     id="ticket-bundle-unbundle-button"

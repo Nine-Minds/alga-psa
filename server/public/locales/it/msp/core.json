@@ -290,7 +290,7 @@
     "quickAsk": {
       "ariaLabel": "Chiedi all’IA informazioni su questo workflow",
       "title": "Chiedi all’IA",
-      "shortcutHint": "Apri Quick ask per la guida sul workflow"
+      "shortcutHint": "Apri \"Domanda rapida\" per la guida sul workflow"
     },
     "stopwatch": {
       "untitled": "Senza titolo",

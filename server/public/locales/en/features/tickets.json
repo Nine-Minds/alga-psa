@@ -2087,7 +2087,11 @@
       "applyResolutionSwitchLabel": "Switch and apply the master's resolution to open children",
       "applyResolutionSwitchHelp": "Closes each open child with status {{status}} and posts the master's resolution to it as a public comment.",
       "applyResolutionSwitchHelpNoComment": "Closes each open child with status {{status}}. The master has no public resolution comment to post.",
-      "reopenMasterSwitchLabel": "Switch and reopen master"
+      "reopenMasterSwitchLabel": "Switch and reopen master",
+      "modes": {
+        "sync_updates": "Sync updates",
+        "link_only": "Link only"
+      }
     },
     "autoClose": "Will close automatically on {{date}} unless there's new activity.",
     "autoCloseWarned": "The customer has been warned.",

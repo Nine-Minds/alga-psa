@@ -2022,7 +2022,7 @@
     "askAi": {
       "ariaLabel": "Peça ajuda à IA para transformar",
       "title": "Pergunte à IA",
-      "shortcutHint": "Abra o Quick ask para orientação de transformação"
+      "shortcutHint": "Abra a \"Pergunta rápida\" para orientação de transformação"
     },
     "applySuggestions": "Aplicar sugestões ({{count}})",
     "applySuggestionTitle": "Aplicar sugestão: {{sourcePath}}",

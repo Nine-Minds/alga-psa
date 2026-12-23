@@ -75,9 +75,13 @@ describe('ticket bundle status propagation copy contract', () => {
         expect(json.bulk.bundleSyncUpdatesHelp).not.toBe(english.bulk.bundleSyncUpdatesHelp);
         expect(json.bulk.bundle.syncUpdatesHelp).not.toBe(english.bulk.bundle.syncUpdatesHelp);
         expect(json.details.bundle.childrenDescription).not.toBe(english.details.bundle.childrenDescription);
-        // The panel names both modes. German keeps its existing spelling.
-        expect(json.details.bundle.childrenDescription).toContain(locale === 'de' ? 'Sync Updates' : 'Sync updates');
-        expect(json.details.bundle.childrenDescription).toContain(locale === 'de' ? 'Link Only' : 'Link only');
+        // Every sentence that names a mode uses the name the badge and the button show.
+        const { sync_updates: syncName, link_only: linkName } = json.details.bundle.modes;
+        expect(json.details.bundle.childrenDescription, locale).toContain(syncName);
+        expect(json.details.bundle.childrenDescription, locale).toContain(linkName);
+        expect(json.details.bundle.modeSwitchDialogIntro, locale).toContain(syncName);
+        expect(json.details.bundle.modeSwitchConfirm, locale).toContain(syncName);
+        expect(JSON.stringify([json.details.bundle, json.bulk.bundle]), locale).not.toMatch(/Sync updates|Link only/i);
       }
     }
   });

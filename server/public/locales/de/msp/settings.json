@@ -138,7 +138,7 @@
     "features": {
       "aiAssistant": {
         "name": "KI-Assistent",
-        "description": "Aktivieren Sie den KI-gestützten Schnellzugriff und die Chat-Seitenleiste.",
+        "description": "Aktivieren Sie die KI-gestützte Schnelle Frage und die Chat-Seitenleiste.",
         "restriction": "Nur für den Hauptabrechnungsmandanten verfügbar."
       }
     },

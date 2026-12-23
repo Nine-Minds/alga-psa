@@ -290,7 +290,7 @@
     "quickAsk": {
       "ariaLabel": "KI zu diesem Workflow fragen",
       "title": "KI fragen",
-      "shortcutHint": "Quick Ask für Workflow-Hilfe öffnen"
+      "shortcutHint": "„Schnelle Frage“ für Workflow-Hilfe öffnen"
     },
     "stopwatch": {
       "untitled": "Ohne Titel",

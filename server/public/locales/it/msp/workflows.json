@@ -2144,7 +2144,7 @@
     "askAi": {
       "ariaLabel": "Chiedi aiuto all’IA per le trasformazioni",
       "title": "Chiedi all’IA",
-      "shortcutHint": "Apri Quick ask per la guida sulle trasformazioni"
+      "shortcutHint": "Apri \"Domanda rapida\" per la guida sulle trasformazioni"
     },
     "applySuggestions": "Applica suggerimenti ({{count}})",
     "applySuggestionTitle": "Applica suggerimento: {{sourcePath}}",

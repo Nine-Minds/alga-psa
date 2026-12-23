@@ -2087,7 +2087,11 @@
       "applyResolutionSwitchLabel": "⟦Şẇīŧƈħ ȧƞḓ ȧƥƥŀẏ ŧħḗ ḿȧşŧḗř'ş řḗşȯŀŭŧīȯƞ ŧȯ ȯƥḗƞ ƈħīŀḓřḗƞ⟧",
       "applyResolutionSwitchHelp": "⟦Ƈŀȯşḗş ḗȧƈħ ȯƥḗƞ ƈħīŀḓ ẇīŧħ şŧȧŧŭş {{status}} ȧƞḓ ƥȯşŧş ŧħḗ ḿȧşŧḗř'ş řḗşȯŀŭŧīȯƞ ŧȯ īŧ ȧş ȧ ƥŭƀŀīƈ ƈȯḿḿḗƞŧ.⟧",
       "applyResolutionSwitchHelpNoComment": "⟦Ƈŀȯşḗş ḗȧƈħ ȯƥḗƞ ƈħīŀḓ ẇīŧħ şŧȧŧŭş {{status}}. Ŧħḗ ḿȧşŧḗř ħȧş ƞȯ ƥŭƀŀīƈ řḗşȯŀŭŧīȯƞ ƈȯḿḿḗƞŧ ŧȯ ƥȯşŧ.⟧",
-      "reopenMasterSwitchLabel": "⟦Şẇīŧƈħ ȧƞḓ řḗȯƥḗƞ ḿȧşŧḗř⟧"
+      "reopenMasterSwitchLabel": "⟦Şẇīŧƈħ ȧƞḓ řḗȯƥḗƞ ḿȧşŧḗř⟧",
+      "modes": {
+        "sync_updates": "⟦Şẏƞƈ ŭƥḓȧŧḗş⟧",
+        "link_only": "⟦Ŀīƞķ ȯƞŀẏ⟧"
+      }
     },
     "autoClose": "⟦Ẇīŀŀ ƈŀȯşḗ ȧŭŧȯḿȧŧīƈȧŀŀẏ ȯƞ {{date}} ŭƞŀḗşş ŧħḗřḗ'ş ƞḗẇ ȧƈŧīṽīŧẏ.⟧",
     "autoCloseWarned": "⟦Ŧħḗ ƈŭşŧȯḿḗř ħȧş ƀḗḗƞ ẇȧřƞḗḓ.⟧",

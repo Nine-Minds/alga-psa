@@ -138,7 +138,7 @@
     "features": {
       "aiAssistant": {
         "name": "AI-assistent",
-        "description": "Aktiveer die sybalk met die AI-funksies Quick ask en Chat.",
+        "description": "Aktiveer die sybalk met die AI-funksies “Vinnige vraag” en Chat.",
         "restriction": "Slegs beskikbaar vir goedgekeurde huurders."
       }
     },

@@ -2144,7 +2144,7 @@
     "askAi": {
       "ariaLabel": "Vraag AI om hulp bij transformaties",
       "title": "Vraag AI",
-      "shortcutHint": "Open Quick ask voor transformatiehulp"
+      "shortcutHint": "Open \"Snel vragen\" voor transformatiehulp"
     },
     "applySuggestions": "Suggesties toepassen ({{count}})",
     "applySuggestionTitle": "Suggestie toepassen: {{sourcePath}}",

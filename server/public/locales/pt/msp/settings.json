@@ -138,7 +138,7 @@
     "features": {
       "aiAssistant": {
         "name": "Assistente de IA",
-        "description": "Ative a barra lateral Quick ask e Chat com tecnologia de IA.",
+        "description": "Ative a pergunta rápida e a barra lateral de chat com tecnologia de IA.",
         "restriction": "Disponível apenas para locatários na lista de permissões."
       }
     },

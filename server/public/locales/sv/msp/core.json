@@ -539,7 +539,7 @@
     "quickAsk": {
       "ariaLabel": "Fråga AI om det här arbetsflödet",
       "title": "Fråga AI",
-      "shortcutHint": "Öppna Fråga AI för vägledning om arbetsflöden"
+      "shortcutHint": "Öppna snabbfråga för vägledning om arbetsflöden"
     },
     "quickCreate": {
       "ariaLabel": "Öppna snabbregistrering",
