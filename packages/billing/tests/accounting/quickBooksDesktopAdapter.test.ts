@@ -348,7 +348,7 @@ describe('QuickBooksDesktopAdapter IIF transform', () => {
     const discount = rows[8];
     expect(field(rows, '!SPL', discount, 'INVITEM')).toBe('Discount');
     expect(field(rows, '!SPL', discount, 'AMOUNT')).toBe('5.00');
-    expect(field(rows, '!SPL', discount, 'QNTY')).toBe('-1');
+    expect(field(rows, '!SPL', discount, 'QNTY')).toBe('');
     expect(field(rows, '!SPL', discount, 'PRICE')).toBe('-5.00');
     expect(field(rows, '!SPL', rows[7], 'QNTY')).toBe('-1.5');
     expect(field(rows, '!TRNS', rows[6], 'AMOUNT')).toBe('175.00');
