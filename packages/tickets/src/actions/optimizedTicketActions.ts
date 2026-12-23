@@ -284,7 +284,7 @@ function captureAnalytics(_event: string, _properties?: Record<string, any>, _us
 }
 
 function formatLiveUpdateDisplayName(user: Pick<IUserWithRoles, 'first_name' | 'last_name' | 'username'>): string {
-  return `${user.first_name || ''} ${user.last_name || ''}`.trim() || user.username || 'Unknown user';
+  return `${user.first_name || ''} ${user.last_name || ''}`.trim() || user.username || 'Unknown User';
 }
 
 function toIsoTimestamp(value: unknown, fallback: string): string {

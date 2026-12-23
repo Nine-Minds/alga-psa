@@ -8,7 +8,7 @@ import { resolveReactionTargets } from '../../lib/commentReactionAccess';
 import { publishTicketUpdate } from '../../lib/liveUpdates';
 
 function formatLiveUpdateDisplayName(user: any): string {
-  return `${user?.first_name || ''} ${user?.last_name || ''}`.trim() || user?.username || 'Unknown user';
+  return `${user?.first_name || ''} ${user?.last_name || ''}`.trim() || user?.username || 'Unknown User';
 }
 
 /**
