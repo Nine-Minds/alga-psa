@@ -393,13 +393,14 @@ async function loadQuoteState(trx: Knex.Transaction, tenant: string, ids: Adjust
     throw new AdjustmentQuoteError('ineligible_settlement', 'Choose a settled AlgaPay payment allocation on this invoice.');
   }
 
-  const delegationIds = delegations.map(row => row.delegation_id);
+  const delegationKeys = delegations.map(row => [row.connection_id, row.delegation_id]);
   const transactionKeys = invoiceAllocations.map(row => [row.connection_id, row.transaction_id]);
   const allocationKeys = invoiceAllocations.map(row => [row.connection_id, row.allocation_id]);
   const connectionIds = [...new Set(invoiceAllocations.map(row => row.connection_id))];
   const [transactions, connections, relatedAllocations] = await Promise.all([
     pay.transactionIdentities().whereIn('connection_id', connectionIds).andWhere(query => query
-      .whereIn('delegation_id', delegationIds).orWhereIn(['connection_id', 'transaction_id'], transactionKeys)
+      .whereIn(['connection_id', 'delegation_id'], delegationKeys)
+      .orWhereIn(['connection_id', 'transaction_id'], transactionKeys)
       .orWhereIn(['connection_id', 'original_transaction_id'], transactionKeys)),
     pay.connections().whereIn('connection_id', connectionIds).select('connection_id'),
     pay.allocationIdentities().whereIn(['connection_id', 'transaction_id'], transactionKeys),
@@ -512,16 +513,18 @@ async function loadQuoteState(trx: Knex.Transaction, tenant: string, ids: Adjust
     connectionId, sources.filter(row => row.connectionId === connectionId),
   ]));
   const [disputes, discrepancies, commands, ledger, lines, policy] = await Promise.all([
-    pay.disputes().andWhere(query => query.where({ invoice_id: invoiceId }).orWhereIn('delegation_id', delegationIds)
+    pay.disputes().andWhere(query => query.where({ invoice_id: invoiceId })
+      .orWhereIn(['connection_id', 'delegation_id'], delegationKeys)
       .orWhereIn(['connection_id', 'original_transaction_id'], transactionKeys)),
     pay.reconciliationDiscrepancies()
-      .andWhere(query => query.where({ invoice_id: invoiceId }).orWhereIn('delegation_id', delegationIds)
+      .andWhere(query => query.where({ invoice_id: invoiceId })
+        .orWhereIn(['connection_id', 'delegation_id'], delegationKeys)
         .orWhereIn(['connection_id', 'transaction_id'], transactionKeys)
         .orWhereIn(['connection_id', 'original_transaction_id'], transactionKeys)
         .orWhereIn(['connection_id', 'allocation_id'], allocationKeys)),
     pay.commandOutbox().where({ operation: ALGAPAY_OPERATION_REFUND_CREATE }).whereIn('status', REFUND_COMMAND_STATES)
       .andWhere(query => {
-        query.whereIn('delegation_id', delegationIds).orWhereRaw("payload->>'invoice_id' = ?", [invoiceId]);
+        query.whereIn(['connection_id', 'delegation_id'], delegationKeys).orWhereRaw("payload->>'invoice_id' = ?", [invoiceId]);
         for (const [connection_id, settlements] of settlementsByConnection) {
           if (!settlements.length) continue;
           query.orWhere(match => match.where({ connection_id }).andWhere(remote => remote

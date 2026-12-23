@@ -41,7 +41,9 @@ describeDb('AlgaPay adjustment quote (T006)', () => {
   });
   afterAll(async () => { await conn?.destroy(); });
 
-  async function fixture(paid = 50000, taxed = false, connectionId = randomUUID(), existingTenant?: string) {
+  async function fixture(
+    paid = 50000, taxed = false, connectionId = randomUUID(), existingTenant?: string, delegation = randomUUID(),
+  ) {
     const tenant = existingTenant ?? await createTenant(trx, 'Adjustment quote fixture');
     const db = tenantDb(trx, tenant);
     const invoiceId = randomUUID();
@@ -51,7 +53,6 @@ describeDb('AlgaPay adjustment quote (T006)', () => {
     }).returning('billing_profile_id');
     const itemId = randomUUID();
     const secondItemId = randomUUID();
-    const delegation = randomUUID();
     const mapping = randomUUID();
     await db.table('invoices').insert({ tenant,
       invoice_id: invoiceId, client_id: clientId, billing_profile_id: profile, invoice_number: invoiceId,
@@ -1173,6 +1174,84 @@ describeDb('AlgaPay adjustment quote (T006)', () => {
     const conflict = await f.quote(req);
     expect(conflict).toMatchObject({ kind: 'unavailable', code: 'unresolved_evidence' });
     expect(conflict).not.toHaveProperty('quote');
+  });
+
+  async function sharedDelegationFixture() {
+    const f = await fixture();
+    // The unapplied allocation brings B into the invoice's connection filter.
+    // B's delegation and settled payment still belong to a different invoice.
+    const otherConnection = await addUnappliedConnection(f);
+    const other = await fixture(50000, false, otherConnection, f.tenant, f.delegation);
+    const req = request('credit', 1000, 0, f.itemId);
+    const quote = () => f.quote(req);
+    const before = success(await quote());
+    return { f, other, quote, before };
+  }
+
+  it('scopes open discrepancies to the connection owning the shared delegation ID', async () => {
+    const { f, other, quote, before } = await sharedDelegationFixture();
+    async function insertDiscrepancy(connectionId: string) {
+      await f.db.table('algapay_reconciliation_discrepancies').insert({
+        tenant: f.tenant, connection_id: connectionId, delegation_id: f.delegation,
+        dedupe_key: randomUUID(), conflict_kind: 'identity', detail: 'Fixture discrepancy', status: 'open',
+      });
+    }
+
+    await insertDiscrepancy(other.ids.connectionId);
+    expect.soft(await quote()).toEqual({ kind: 'quoted', quote: before });
+
+    await insertDiscrepancy(f.ids.connectionId);
+    expect(await quote()).toMatchObject({ kind: 'unavailable', code: 'unresolved_evidence' });
+  });
+
+  it('scopes open disputes to the connection owning the shared delegation ID', async () => {
+    const { f, other, quote, before } = await sharedDelegationFixture();
+    async function insertDispute(connectionId: string) {
+      await f.db.table('algapay_disputes').insert({
+        tenant: f.tenant, connection_id: connectionId, delegation_id: f.delegation, dispute_id: randomUUID(),
+        payment_id: other.ids.remotePaymentId, original_transaction_id: other.ids.transactionId,
+        transaction_id: randomUUID(), allocation_id: randomUUID(), status: 'opened',
+        amount_minor: 3000, currency_code: currency, reason: 'Fixture dispute',
+      });
+    }
+
+    await insertDispute(other.ids.connectionId);
+    expect.soft(await quote()).toEqual({ kind: 'quoted', quote: before });
+
+    await insertDispute(f.ids.connectionId);
+    expect(await quote()).toMatchObject({ kind: 'unavailable', code: 'open_dispute' });
+  });
+
+  it('scopes transaction evidence to the connection owning the shared delegation ID', async () => {
+    const { f, other, quote, before } = await sharedDelegationFixture();
+    await other.settle(3000, 'refund', other.ids);
+    expect.soft(await quote()).toEqual({ kind: 'quoted', quote: before });
+
+    // An uncorrelated reversal on A is still evidence via its delegation.
+    await f.db.table('algapay_transaction_identities').insert({
+      tenant: f.tenant, connection_id: f.ids.connectionId, delegation_id: f.delegation,
+      transaction_id: randomUUID(), transaction_kind: 'refund', amount_minor: 3000, currency_code: currency,
+    });
+    expect(await quote()).toMatchObject({ kind: 'unavailable', code: 'unresolved_evidence' });
+  });
+
+  it('scopes pending refund commands to the connection owning the shared delegation ID', async () => {
+    const { f, other, quote, before } = await sharedDelegationFixture();
+    const otherCommand = await other.command(3000);
+    expect.soft(await quote()).toEqual({ kind: 'quoted', quote: before });
+    await f.db.table('algapay_command_outbox').where({ connection_id: other.ids.connectionId, command_id: otherCommand }).delete();
+
+    // The malformed command is visible through A's delegation alone.
+    const uncorrelated = await f.command(3000, 'pending', {
+      invoice_id: other.ids.invoiceId, payment_id: other.ids.remotePaymentId, original_transaction_id: other.ids.transactionId,
+    });
+    expect(await quote()).toMatchObject({ kind: 'unavailable', code: 'unresolved_evidence' });
+    await f.db.table('algapay_command_outbox').where({ connection_id: f.ids.connectionId, command_id: uncorrelated }).delete();
+
+    await f.command(3000);
+    const pending = success(await quote());
+    expect(pending.capacity.payment).toMatchObject({ legacyPending: 3000, remaining: 47000 });
+    expect(pending.version).not.toBe(before.version);
   });
 
   it.each([
