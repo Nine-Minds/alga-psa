@@ -896,11 +896,11 @@ export default function ContractItemMarketplacePanel({
                   disabled={disabled || busy}
                   options={[
                     {
-                  value: NONE_VALUE,
-                  label: t('marketplaceBinding.quantitySection.offerAuto', {
-                    defaultValue: 'Auto / inherit from product',
-                  }),
-                },
+                      value: NONE_VALUE,
+                      label: t('marketplaceBinding.quantitySection.offerAuto', {
+                        defaultValue: 'Auto / inherit from product',
+                      }),
+                    },
                     ...ctx.availableSupplierOffers.map((o) => ({
                       value: o.supplierOfferId,
                       label: o.label,

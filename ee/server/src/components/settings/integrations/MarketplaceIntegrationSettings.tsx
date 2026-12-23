@@ -1801,8 +1801,8 @@ const MarketplaceIntegrationSettings: React.FC = () => {
                 </p>
                 <div className="space-y-1">
                   <Label htmlFor="marketplace-initial-stream-select">
-                {t('integrations.marketplace.sourceFields.stream', { defaultValue: 'Stream' })}
-              </Label>
+                    {t('integrations.marketplace.sourceFields.stream', { defaultValue: 'Stream' })}
+                  </Label>
                   <select
                     id="marketplace-initial-stream-select"
                     value={initialStreamKey}
@@ -1819,10 +1819,10 @@ const MarketplaceIntegrationSettings: React.FC = () => {
                 <div className="grid grid-cols-2 gap-2">
                   <div className="space-y-1">
                     <Label htmlFor="marketplace-initial-account-scope">
-                {t('integrations.marketplace.sourceFields.accountScope', {
-                  defaultValue: 'Account scope',
-                })}
-              </Label>
+                      {t('integrations.marketplace.sourceFields.accountScope', {
+                        defaultValue: 'Account scope',
+                      })}
+                    </Label>
                     <Input
                       id="marketplace-initial-account-scope"
                       value={initialAccountScope}
@@ -1835,10 +1835,10 @@ const MarketplaceIntegrationSettings: React.FC = () => {
                   </div>
                   <div className="space-y-1">
                     <Label htmlFor="marketplace-initial-namespace">
-                {t('integrations.marketplace.sourceFields.providerNamespace', {
-                  defaultValue: 'Provider namespace',
-                })}
-              </Label>
+                      {t('integrations.marketplace.sourceFields.providerNamespace', {
+                        defaultValue: 'Provider namespace',
+                      })}
+                    </Label>
                     <Input
                       id="marketplace-initial-namespace"
                       value={initialNamespace}
