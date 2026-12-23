@@ -74,7 +74,7 @@ export function registerAiActionsV2(): void {
     sideEffectful: false,
     idempotency: { mode: 'engineProvided' },
     ui: {
-      label: 'Infer Structured Output',
+      label: 'Infer structured output',
       category: 'AI',
       description: 'Generate structured workflow data from a prompt using the configured AI provider.',
       icon: 'ai',

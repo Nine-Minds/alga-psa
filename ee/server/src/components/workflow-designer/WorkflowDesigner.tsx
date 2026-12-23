@@ -125,7 +125,7 @@ import {
   getGroupedActionCatalogRecordForStep,
 } from './groupedActionStep';
 import { GroupedActionConfigSection } from './GroupedActionConfigSection';
-import { applyCatalogActionChoiceToStep } from './groupedActionSelection';
+import { applyCatalogActionChoiceToStep, getGroupedActionLabels, getDefaultStepLabel } from './groupedActionSelection';
 import { readWorkflowIdFromEditorPath, replaceEditorAddress } from './workflowEditorRoute';
 import {
   collectSaveAsNames,
@@ -1044,19 +1044,12 @@ const getStepLabel = (
   const registryItem = nodeRegistry[step.type];
   const name = (step as NodeStep).name?.trim();
 
-  // action.call → use the designer catalog's group label (translated via designer.palette.groups.<groupKey>.label)
   const groupedRecord = designerActionCatalog
     ? getGroupedActionCatalogRecordForStep(step, designerActionCatalog)
     : undefined;
   if (groupedRecord) {
-    const groupLabelKey = `designer.palette.groups.${groupedRecord.groupKey}.label`;
-    const translatedGroupLabel = translate(groupLabelKey, groupedRecord.label);
-    // If the user never renamed the step (or named it the default English/translated group label),
-    // render the translated group label so the pipeline card stays localized.
-    if (!name || name === groupedRecord.label || name === translatedGroupLabel) {
-      return translatedGroupLabel;
-    }
-    return name;
+    const labels = getGroupedActionLabels(step as NodeStep, groupedRecord, t);
+    return getDefaultStepLabel(name, labels) ?? name ?? labels.displayedGroupLabel;
   }
 
   if (name) return name;
@@ -7135,11 +7128,10 @@ export const StepConfigPanel: React.FC<{
     onChange(applyCatalogActionChoiceToStep(step as NodeStep, nextAction, {
       generateSaveAsName,
       takenSaveAsNames: collectSaveAsNames((definition.steps ?? []) as Step[], { excludeStepId: step.id }),
-      currentGroupLabel: groupedActionRecord.label,
-      currentActionLabel: selectedAction?.ui?.label ?? selectedAction?.id,
+      ...getGroupedActionLabels(step as NodeStep, groupedActionRecord, t),
       nextGroupLabel: groupedActionRecord.label,
     }));
-  }, [definition.steps, groupedActionRecord, onChange, selectedAction, step]);
+  }, [definition.steps, groupedActionRecord, onChange, step, t]);
 
   // §16.2 - Enhanced field options with step outputs
   const effectivePayloadSchema = dataContext.payloadSchema ?? payloadSchema;
