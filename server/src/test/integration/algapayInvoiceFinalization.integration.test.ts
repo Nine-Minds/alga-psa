@@ -16,7 +16,7 @@ import {
 import { featureFlags } from '@alga-psa/core/server';
 import { destroyTenantConnection, runWithTenant, type AlgapayPreferencesJson } from '@alga-psa/db';
 import { publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
-import type { ChargeSavedPaymentMethodRequest, PaymentDetails, SavedPaymentMethodChargeResult } from '@alga-psa/types';
+import type { ChargeSavedPaymentMethodRequest, PaymentDetails, PaymentProvider, SavedPaymentMethodChargeResult } from '@alga-psa/types';
 
 const authContext = vi.hoisted(() => ({
   tenant: '',
@@ -82,7 +82,7 @@ const directPayment = vi.hoisted(() => ({
   retrieveIntent: vi.fn(),
   createLink: vi.fn(),
   reserveLink: vi.fn(),
-  expireLink: vi.fn<(id: string) => Promise<void>>(),
+  expireLink: vi.fn<NonNullable<PaymentProvider['expirePaymentLink']>>(),
   linkStatus: vi.fn<(id: string) => Promise<PaymentDetails | null>>(),
 }));
 
@@ -2376,9 +2376,12 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
       { path: 'lost gross response', enabled: false, posted: 15_000 },
       { path: 'lost gross response', enabled: false, posted: 50_000 },
       { path: 'webhook', enabled: false, posted: 0 },
+      { path: 'provider expiration', enabled: true, posted: 0 },
     ])('T022 blocks competing collection for an expired processing Checkout ($path, flag $enabled, posted $posted)', async ({ path, enabled, posted }) => {
       const { PaymentService } = await import('../../../../ee/server/src/lib/payments/PaymentService');
       const fromWebhook = path === 'webhook';
+      const fromExpiration = path === 'provider expiration';
+      const hasSession = fromWebhook || fromExpiration;
       const held = path !== 'lost response';
       const fixture = held ? await seedHeldDirectInvoice() : await recoveredCheckoutFixture();
       vi.stubEnv('EDITION', 'enterprise');
@@ -2394,8 +2397,8 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
       const sessionId = 'cs_t022_expired_processing';
       const intentId = 'pi_t022_expired_processing';
       if (held) {
-        const link = await seedCheckout(tenant, invoiceId, fromWebhook ? 'active' : 'creating');
-        if (fromWebhook) {
+        const link = await seedCheckout(tenant, invoiceId, hasSession ? 'active' : 'creating');
+        if (hasSession) {
           await links().update({ external_link_id: sessionId, amount });
         } else {
           const { link_id: linkId } = await link.link();
@@ -2447,6 +2450,15 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
           expect(await service.processWebhookEvent(expiration)).toMatchObject({ success: false, retryDelivery: true });
           expect(await eventRows()).toHaveLength(1);
         }
+      } else if (fromExpiration) {
+        directPayment.expireLink.mockResolvedValueOnce({ paymentIntentId: intentId });
+        expect(await service.expireStaleLinksForBalance(invoiceId, 45_000)).toEqual({ retired: 0, pending: 1 });
+        featureFlags.setOverride(ALGAPAY_FEATURE_FLAG, false);
+        expect(await service.expireActiveLinksForInvoice(invoiceId)).toEqual({ retired: 0, pending: 0 });
+        expect(await links().first()).toMatchObject({ status: 'expire_pending', metadata: {
+          expire_state: 'awaiting_checkout_outcome', payment_intent: intentId,
+        } });
+        expect(directPayment.expireLink).toHaveBeenCalledExactlyOnceWith(sessionId, { requirePaymentVerification: true });
       } else {
         directPayment.reserveLink.mockResolvedValueOnce(session);
         if (held) await syncDueCredit();
@@ -2483,7 +2495,7 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
         expect.soft(checkout).toBeNull();
         expect.soft(directPayment.charge).not.toHaveBeenCalled();
         expect.soft(directPayment.createLink).not.toHaveBeenCalled();
-        expect.soft(directPayment.reserveLink).toHaveBeenCalledTimes(fromWebhook ? 0 : held ? 1 : 2);
+        expect.soft(directPayment.reserveLink).toHaveBeenCalledTimes(hasSession ? 0 : held ? 1 : 2);
         expect.soft(await readRequests(remoteConnectionId)).toHaveLength(0);
       };
       acquiredInvoiceLock = false;
@@ -2685,12 +2697,18 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
         expect(await db('invoice_autopay_attempts').where({ tenant, attempt_id: attempt.attemptId }).first())
           .toMatchObject({ status: 'scheduled', payment_intent_id: null });
         expect(directPayment.expireLink).toHaveBeenCalledTimes(retry + 1);
-        expect(directPayment.expireLink).toHaveBeenLastCalledWith(externalLinkId);
+        expect(directPayment.expireLink).toHaveBeenLastCalledWith(externalLinkId, {
+          requirePaymentVerification: true,
+        });
         expect(directPayment.charge).not.toHaveBeenCalled();
       }
       await expectCheckoutLedger(tenant, invoiceId, []);
       directPayment.linkStatus.mockResolvedValue({
         paymentId: externalLinkId, status: 'cancelled', amount: 45_000, currency: 'USD', createdAt: new Date(),
+        checkout: {
+          sessionId: externalLinkId, status: 'expired', paymentStatus: 'unpaid',
+          metadata: { tenant_id: tenant, invoice_id: invoiceId },
+        },
       });
       expect(await autopay.executeAttempt(attempt.attemptId)).toEqual({ status: 'succeeded' });
       expect(await link()).toMatchObject({ status: 'expired' });
@@ -2817,7 +2835,9 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
       expect(await newer.link()).toMatchObject({ status: 'active' });
       await expect(autopay.executeAttempt(attempt.attemptId)).rejects.toThrow(/Checkout/);
       expect(await newer.link()).toMatchObject({ status: 'expire_pending' });
-      expect(directPayment.expireLink).toHaveBeenCalledExactlyOnceWith(newer.externalLinkId);
+      expect(directPayment.expireLink).toHaveBeenCalledExactlyOnceWith(newer.externalLinkId, {
+        requirePaymentVerification: true,
+      });
       expect(directPayment.charge).not.toHaveBeenCalled();
       expect(await db('invoice_autopay_attempts').where({ tenant, attempt_id: attempt.attemptId }).first())
         .toMatchObject({ status: 'scheduled', payment_intent_id: null });

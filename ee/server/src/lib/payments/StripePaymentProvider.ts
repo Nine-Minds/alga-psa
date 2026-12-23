@@ -13,6 +13,7 @@
 
 import Stripe from 'stripe';
 import { Knex } from 'knex';
+import type { PaymentLinkExpirationOptions, PaymentLinkExpirationResult } from '@alga-psa/types';
 import { tenantDb } from '@alga-psa/db';
 import { getConnection } from '@alga-psa/db';
 import logger from '@alga-psa/core/logger';
@@ -579,12 +580,21 @@ export class StripePaymentProvider implements PaymentProvider {
   /**
    * Expires a Checkout Session that no longer matches the invoice balance.
    */
-  async expirePaymentLink(externalLinkId: string): Promise<void> {
+  async expirePaymentLink(
+    externalLinkId: string,
+    options?: PaymentLinkExpirationOptions,
+  ): Promise<PaymentLinkExpirationResult | void> {
     const stripe = await this.getStripe();
     const session = await stripe.checkout.sessions.expire(externalLinkId);
-    // Session closure alone does not establish that an associated payment cannot settle.
-    if (session.id !== externalLinkId || session.status !== 'expired' || session.payment_status !== 'unpaid' || session.payment_intent) {
-      throw new Error('Stripe Checkout expiration requires payment verification');
+    if (session.id !== externalLinkId || session.status !== 'expired') {
+      throw new Error('Stripe did not confirm expiration of the requested Checkout session');
+    }
+    // A protected collection must establish the outcome of any associated payment.
+    if (options?.requirePaymentVerification &&
+        (session.payment_status !== 'unpaid' || session.payment_intent || options.expectedPaymentIntentId)) {
+      return {
+        paymentIntentId: typeof session.payment_intent === 'string' ? session.payment_intent : session.payment_intent?.id,
+      };
     }
   }
 

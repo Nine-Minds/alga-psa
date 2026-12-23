@@ -233,6 +233,16 @@ export interface PaymentCustomer {
 // Payment Provider Interface
 // =============================================================================
 
+export interface PaymentLinkExpirationOptions {
+  requirePaymentVerification: true;
+  expectedPaymentIntentId?: string;
+}
+
+/** The provider closed the link, and the associated payment still needs verification. */
+export interface PaymentLinkExpirationResult {
+  paymentIntentId?: string;
+}
+
 /**
  * Abstract interface for payment providers.
  *
@@ -279,7 +289,10 @@ export interface PaymentProvider {
    * Expires an existing hosted payment link when the provider supports it.
    * Used before replacing a link whose payable amount is no longer current.
    */
-  expirePaymentLink?(externalLinkId: string): Promise<void>;
+  expirePaymentLink?(
+    externalLinkId: string,
+    options?: PaymentLinkExpirationOptions,
+  ): Promise<PaymentLinkExpirationResult | void>;
 
   /**
    * Verifies the signature of a webhook payload.

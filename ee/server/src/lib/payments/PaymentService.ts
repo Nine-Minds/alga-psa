@@ -12,6 +12,7 @@
 import { randomUUID } from 'node:crypto';
 import { Knex } from 'knex';
 import type Stripe from 'stripe';
+import type { PaymentLinkExpirationResult } from '@alga-psa/types';
 import { mergePaymentSettings } from '@alga-psa/types';
 import { getConnection, tenantDb } from '@alga-psa/db';
 import logger from '@alga-psa/core/logger';
@@ -1662,7 +1663,10 @@ export class PaymentService {
    * session may still be open, the error is rethrown so the row stays
    * `expire_pending` for a later retry and nothing is created on top.
    */
-  private async confirmProviderExpiration(link: IInvoicePaymentLink): Promise<void> {
+  private async confirmProviderExpiration(candidate: IInvoicePaymentLink): Promise<void> {
+    const link = await this.checkoutLinkRow(candidate).where({ status: 'expire_pending' }).first();
+    if (!link) return;
+
     if (link.metadata?.expire_state === 'awaiting_checkout_outcome') {
       if (!await this.reconcileCheckoutExpiration(link)) throw new Error('Checkout payment outcome is still uncertain');
       return;
@@ -1670,31 +1674,65 @@ export class PaymentService {
     if (!this.provider?.expirePaymentLink || this.provider.providerType !== link.provider_type) {
       throw new Error('Checkout provider is unavailable for expiration');
     }
+    const recovery = link.credit_recovery_checkout?.session_id === link.external_link_id
+      ? link.credit_recovery_checkout : undefined;
+    const creditProtected = link.provider_type === 'stripe' &&
+      (Boolean(recovery) || await this.hasProtectedCheckoutOwner(link.invoice_id));
+    const storedIntent = link.metadata?.payment_intent;
+    if (storedIntent && recovery?.payment_intent && storedIntent !== recovery.payment_intent) {
+      throw new Error('Checkout expiration refers to a different payment intent');
+    }
+    const expectedPaymentIntentId = storedIntent ?? recovery?.payment_intent ?? undefined;
+    let expiration: PaymentLinkExpirationResult | void;
     try {
-      await this.provider.expirePaymentLink(link.external_link_id);
+      expiration = await this.provider.expirePaymentLink(link.external_link_id, creditProtected
+        ? { requirePaymentVerification: true, expectedPaymentIntentId }
+        : undefined);
     } catch (error) {
       const payment = await this.providerSessionStatus(link.external_link_id);
-      if (payment?.checkout?.status === 'expired' && payment.checkout.intentStatus) {
+      if (creditProtected) {
+        const checkout = payment && await this.verifiedStripeCheckout(link, payment);
+        if (checkout && (!expectedPaymentIntentId || checkout.paymentId === expectedPaymentIntentId) &&
+            (checkout.checkout.status === 'expired' || checkout.checkout.status === 'complete')) {
+          const intent = checkout.checkout.intentStatus ? checkout.paymentId : expectedPaymentIntentId;
+          if (await this.holdAndReconcileCheckoutExpiration(link, intent, checkout)) return;
+        }
+      } else if (payment?.checkout?.status === 'expired' && payment.checkout.intentStatus) {
         if (await this.holdAndReconcileCheckoutExpiration(link, payment.paymentId, payment)) return;
         throw error;
-      }
-      if (payment?.status === 'succeeded' && payment.paymentId) {
+      } else if (payment?.status === 'succeeded' && payment.paymentId) {
         await this.finalizeCompleted(link, payment.paymentId);
         return;
+      } else if (payment?.status === 'cancelled' || payment?.status === 'refunded') {
+        await this.finalizeExpired(link);
+        return;
       }
-      if (payment?.status !== 'cancelled' && payment?.status !== 'refunded') {
-        logger.error('[PaymentService] Failed to expire provider payment link', {
-          tenantId: this.tenantId,
-          invoiceId: link.invoice_id,
-          linkId: link.link_id,
-          externalLinkId: link.external_link_id,
-          error,
-        });
-        throw error;
-      }
+      logger.error('[PaymentService] Failed to expire provider payment link', {
+        tenantId: this.tenantId,
+        invoiceId: link.invoice_id,
+        linkId: link.link_id,
+        externalLinkId: link.external_link_id,
+        error,
+      });
+      throw error;
     }
 
-    await this.finalizeExpired(link);
+    if (expiration) {
+      const intent = expiration.paymentIntentId;
+      if (expectedPaymentIntentId && intent && intent !== expectedPaymentIntentId) {
+        throw new Error('Checkout expiration refers to a different payment intent');
+      }
+      // Persist the intent from the expiration response before any provider read.
+      if (!await this.holdAndReconcileCheckoutExpiration(link, expectedPaymentIntentId ?? intent)) {
+        throw new Error('Checkout payment outcome is still uncertain');
+      }
+      return;
+    }
+    if (creditProtected) {
+      await this.checkoutLinkSnapshot(link).update({ status: 'expired' });
+    } else {
+      await this.finalizeExpired(link);
+    }
   }
 
   /**

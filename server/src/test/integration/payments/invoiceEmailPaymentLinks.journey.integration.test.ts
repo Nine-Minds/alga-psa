@@ -26,7 +26,7 @@
  * `ee/server/src` implementation, matching the production webpack alias).
  */
 
-import { beforeAll, afterAll, describe, expect, it, vi } from 'vitest';
+import { beforeAll, afterAll, describe, expect, it, onTestFinished, vi } from 'vitest';
 import type { Knex } from 'knex';
 import knex from 'knex';
 import path from 'node:path';
@@ -551,8 +551,11 @@ describe('journey: invoice email payment links against the Stripe emulator', () 
       expect(await emulatorState('checkout-sessions')).toHaveLength(1);
     }, HOOK_TIMEOUT);
 
-    it('expires and replaces an active Checkout session when credits and prior payments reduce the balance', async () => {
+    it.each([false, true])('replaces ordinary Checkout with a PaymentIntent after a balance change (AlgaPay flag %s)', async (enabled) => {
       await resetSharedState();
+      const { featureFlags } = await import('@alga-psa/core/server');
+      featureFlags.setOverride('alga-pay', enabled);
+      onTestFinished(() => featureFlags.clearOverride('alga-pay'));
       const clientId = uuidv4();
       const invoiceId = uuidv4();
       await seedClientWithBillingContact(db, tenantId, clientId, `balance-${uuidv4().slice(0, 8)}@acme.test`);
@@ -575,6 +578,21 @@ describe('journey: invoice email payment links against the Stripe emulator', () 
       expect(originalSession.amount_total).toBe(32000);
       expect(originalSession.status).toBe('open');
 
+      // A declined attempt leaves the session open with an associated intent.
+      await controlPost('actions/fail-session', { sessionId: originalSession.id });
+      const [attemptedSession] = await emulatorState('checkout-sessions');
+      expect(attemptedSession).toMatchObject({ status: 'open', payment_intent: expect.stringMatching(/^pi_/) });
+      const { StripePaymentProvider } = await import('@ee/lib/payments');
+      const lookup = vi.spyOn(StripePaymentProvider.prototype, 'getPaymentLinkStatus');
+      onTestFinished(() => { lookup.mockRestore(); });
+      await controlPost('faults/operation-fault/arm', {
+        operation: 'checkout.sessions.retrieve',
+        status: 400,
+        code: 'api_error',
+        message: 'Checkout outcome lookup unavailable',
+        remaining: 5,
+      });
+
       // The current payable amount becomes 32,000 - 3,000 credit - 5,000
       // prior payment = 24,000 cents while the first link is still active.
       await tenantTable(db, tenantId, 'invoices')
@@ -596,19 +614,19 @@ describe('journey: invoice email payment links against the Stripe emulator', () 
       const secondClick = await clickEmailedPayLink(1);
 
       const sessions = await emulatorState('checkout-sessions');
-      expect(sessions).toHaveLength(2);
       const expiredSession = sessions.find((session) => session.id === originalSession.id);
       const replacementSession = sessions.find((session) => session.id !== originalSession.id);
-      expect(expiredSession?.status).toBe('expired');
-      expect(replacementSession?.status).toBe('open');
-      expect(replacementSession?.amount_total).toBe(24000);
+      expect(expiredSession).toMatchObject({ status: 'expired', payment_intent: attemptedSession.payment_intent });
 
       const links = await tenantTable(db, tenantId, 'invoice_payment_links')
         .where({ invoice_id: invoiceId });
-      expect(links).toHaveLength(2);
       const staleLink = links.find((link) => link.external_link_id === originalSession.id);
       const replacementLink = links.find((link) => link.external_link_id === replacementSession?.id);
       expect(staleLink?.status).toBe('expired');
+      expect(lookup).not.toHaveBeenCalled();
+      expect(sessions).toHaveLength(2);
+      expect(links).toHaveLength(2);
+      expect(replacementSession).toMatchObject({ status: 'open', amount_total: 24000 });
       expect(staleLink?.metadata).toMatchObject({
         stale_balance: true,
         stored_amount: 32000,
