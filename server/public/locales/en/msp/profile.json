@@ -736,6 +736,10 @@
           "ticket_refused": "The owner cannot read this ticket.",
           "comment_refused": "The owner cannot read this comment.",
           "subscription_expired": "The subscription had expired."
+        },
+        "waitReasons": {
+          "rate_limited": "The webhook stayed over its per-minute limit for too long, so the event was not sent.",
+          "lease_held": "Another delivery of the same event held it for too long, so this one was given up."
         }
       },
       "messages": {
@@ -778,7 +782,8 @@
         "pending": "pending",
         "failed": "failed",
         "rejected": "rejected",
-        "skipped_access": "skipped, no access"
+        "skipped_access": "skipped, no access",
+        "wait_expired": "not sent, waited too long"
       },
       "mcp": {
         "title": "MCP subscriptions",

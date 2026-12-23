@@ -236,6 +236,7 @@
     "entra_contact_link_transitions",
     "entra_contact_links",
     "entra_contact_reconciliation_queue",
+    "entra_legacy_co_managed_seat_reviews",
     "entra_managed_tenant_user_filters",
     "entra_managed_tenants",
     "entra_partner_connections",

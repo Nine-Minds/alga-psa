@@ -298,6 +298,25 @@ function createLinkRepoTrxHarness(options: HarnessOptions = {}) {
         return scoped;
       }
 
+      if (table === 'co_managed_seat_assignments as a') {
+        const chain: any = {
+          where: vi.fn(() => chain),
+          whereNot: vi.fn(() => chain),
+          whereNull: vi.fn(() => chain),
+          whereNotNull: vi.fn(() => chain),
+          whereIn: vi.fn(() => chain),
+          andWhere: vi.fn(() => chain),
+          whereRaw: vi.fn(() => chain),
+          orWhereRaw: vi.fn(() => chain),
+          join: vi.fn(() => chain),
+          leftJoin: vi.fn(() => chain),
+          select: vi.fn(() => chain),
+          orderBy: vi.fn(() => chain),
+          then: (resolve: (v: unknown) => unknown) => Promise.resolve([]).then(resolve),
+        };
+        return withTenantScope(chain);
+      }
+
       throw new Error(`Unexpected table ${table}`);
     }),
     {

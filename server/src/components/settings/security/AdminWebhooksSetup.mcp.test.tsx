@@ -145,6 +145,19 @@ describe('MCP subscriptions on the Webhooks screen', () => {
     expect(byId('mcp-subscription-summary')).not.toBeInTheDocument();
   });
 
+  it('offers a retry for a delivery that waited too long and says why it was not sent', async () => {
+    actions.listWebhookDeliveries.mockResolvedValue({
+      data: [{ ...delivery, status: 'wait_expired', errorMessage: 'rate_limited' }], page: 1, limit: 10, total: 1,
+    });
+    render(<AdminWebhooksSetup />);
+    await openDetail('own');
+
+    expect(await screen.findByText('not sent, waited too long')).toBeInTheDocument();
+    expect(screen.getByText(en.security.webhooks.deliveries.waitReasons.rate_limited)).toBeInTheDocument();
+    expect(byId('retry-delivery-d1')).toBeInTheDocument();
+    expect(byId('webhook-retry-failed')).toBeEnabled();
+  });
+
   it('has a plain text for every reason a delivery can be skipped for', async () => {
     const { readFileSync } = await import('node:fs');
     const source = readFileSync('src/lib/webhooks/ownerAccess.ts', 'utf8');

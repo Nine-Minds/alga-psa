@@ -46,7 +46,7 @@ function fill() {
   fireEvent.click(document.getElementById('quote-link-agree')!);
 }
 
-// The title block and the status badge share the document card's header band.
+// The title row and status badge share the header block above the card body.
 const headerText = () => document.querySelector('h1')!.closest('.border-b')!.textContent;
 
 describe('PublicQuoteReview decision panel', () => {

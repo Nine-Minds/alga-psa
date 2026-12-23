@@ -16,7 +16,7 @@
 import { createHash } from 'node:crypto';
 import { simpleParser } from 'mailparser';
 import { INBOUND_MIME_PARSE_OPTIONS } from './inboundMimeParseOptions';
-import type { EmailMessageDetails } from '../../interfaces/inbound-email.interfaces';
+import type { EmailMessageDetails, MailboxOriginEvidence } from '../../interfaces/inbound-email.interfaces';
 import { buildInboundSourceObjectKey, normalizeInboundMessageIdentity } from './inboundEmailIdentity';
 import { deriveReplyIdentity, repairUtf8Mojibake } from './inboundEmailMimeHelpers';
 import type { InboundProviderType } from '../../interfaces/inbound-email.interfaces';
@@ -122,6 +122,8 @@ export async function parseStagedMimeIntoEmailDetails(params: {
   uid?: string | number | null;
   /** IMAP only: authserv-ids the mailbox configuration vouches for. Empty = trust nothing. */
   imapTrustedAuthservIds?: ReadonlyArray<string>;
+  /** Evidence recorded when the message was fetched; it cannot be rebuilt from the MIME alone. */
+  mailboxOrigin?: MailboxOriginEvidence;
 }): Promise<ParsedStagedMime> {
   const parsed: any = await simpleParser(params.rawMime, INBOUND_MIME_PARSE_OPTIONS);
   const rfcMessageId = typeof parsed?.messageId === 'string' ? parsed.messageId : null;
@@ -214,6 +216,7 @@ export async function parseStagedMimeIntoEmailDetails(params: {
       fromEmail: resolved.from.email,
       imapTrustedAuthservIds: params.imapTrustedAuthservIds,
     }),
+    mailboxOrigin: params.mailboxOrigin,
     headers: resolved.headers,
   };
 

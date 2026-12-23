@@ -82,6 +82,50 @@ When no trusted result is present on an IMAP mailbox:
   DNS or parse errors. DKIM evidence is never used for internal-user
   attribution.
 
+## Replies sent from the connected mailbox
+
+When the owner of the connected mailbox answers a ticket email from their own
+mail program, the sent copy can appear in the monitored folder. On Gmail this
+happens when the folder is a label that the conversation carries. AlgaPSA
+records that reply on the ticket as a public comment by the internal user with
+that address. If no active internal user has the address (a shared mailbox),
+the comment is named after the mailbox instead.
+
+This works only on servers that support Gmail's IMAP extension
+(`X-GM-EXT-1`), because the reply needs proof that the mailbox itself sent it:
+
+- Gmail returns its `\Sent` system label for the message, **and**
+- the message has none of the headers that Gmail adds to delivered mail
+  (`Authentication-Results`, `ARC-Authentication-Results`, `Received-SPF`,
+  `Delivered-To`, `X-Received`).
+
+Other IMAP servers offer no such proof, so their messages stay skipped.
+`trusted_authserv_ids` does not change this.
+
+What happens to the ticket:
+
+- People who were in To or Cc of the original email are not mailed again, also
+  not at another address of the same contact. Other contacts, watchers and
+  assigned staff get the normal new-comment email.
+- If nobody in To or Cc is on the client side of the ticket (its contact,
+  another contact of its client, a watcher, or someone copied on a comment), the
+  reply is stored as an internal note. The client is not mailed and cannot see
+  the note or its attachments, and the response state does not change.
+- A reply to an internal note is stored as an internal note.
+- The comment shows the team who the reply was sent to.
+- A closed ticket stays closed.
+- The message never creates a ticket and never adds watchers.
+
+These messages from the mailbox address are still skipped as
+`self_notification`: automated mail, forwards, mail without a reply subject
+prefix such as `Re:`, and replies that match no ticket. The skip reason is
+stored in `email_processed_messages.metadata.ownerReply.failedGate`.
+
+A reply can be fetched before the message that opens its ticket, for example
+when a conversation gets the monitored Gmail label. A reply that matches no
+ticket is therefore checked again after 30 seconds and once more 3 minutes
+later. If there is still no ticket, it stays skipped (`no_ticket_match`).
+
 ## Private mail servers
 
 IMAP connections are checked against an outbound-target policy before any

@@ -193,7 +193,7 @@
       "F039"
     ],
     "description": "Run overlap, join and return with a legacy seat lacking a contact link. Verify review instead of email-based changes, no restored grants and no mutation of unrelated seats, MSP accounts or workspaces.",
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "T017",

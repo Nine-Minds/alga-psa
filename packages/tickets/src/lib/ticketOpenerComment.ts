@@ -28,3 +28,15 @@ export function getTicketOpenerAttachmentCount(comment: { metadata?: unknown } |
   const count = readMetadata(comment?.metadata)?.attachmentCount;
   return typeof count === 'number' && Number.isFinite(count) && count > 0 ? Math.floor(count) : null;
 }
+
+/**
+ * True for a thread group that holds nothing but the ticket-opening email: the root is the opener
+ * and so is every comment in the thread. Such a group renders (collapsed) but is not a "comment"
+ * for counting purposes. An opener root with a real reply is NOT opener-only.
+ */
+export function isOpenerOnlyThreadGroup(group: {
+  root: { metadata?: unknown } | null | undefined;
+  comments: ReadonlyArray<{ metadata?: unknown } | null | undefined>;
+}): boolean {
+  return isTicketOpenerComment(group.root) && group.comments.every((comment) => isTicketOpenerComment(comment));
+}
