@@ -4777,6 +4777,13 @@
     }
   },
   "sla": {
+    "tabs": {
+      "dashboard": "Kontrolepaneel",
+      "policies": "Beleide",
+      "businessHours": "Besigheidsure",
+      "pauseRules": "Onderbrekingsreëls",
+      "escalation": "Eskalasie"
+    },
     "messages": {
       "scheduleNotFound": "Skedule nie gevind nie.",
       "scheduleUpdated": "Skedule suksesvol bygewerk.",

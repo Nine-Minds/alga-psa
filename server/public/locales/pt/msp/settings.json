@@ -4777,6 +4777,13 @@
     }
   },
   "sla": {
+    "tabs": {
+      "dashboard": "Painel",
+      "policies": "Políticas",
+      "businessHours": "Horário comercial",
+      "pauseRules": "Regras de pausa",
+      "escalation": "Escalonamento"
+    },
     "messages": {
       "scheduleNotFound": "Agenda não encontrada",
       "scheduleUpdated": "Agenda atualizada com sucesso",

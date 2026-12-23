@@ -22,6 +22,7 @@ const SLA_TAB_IDS = ['dashboard', 'policies', 'business-hours', 'pause-rules', '
 
 export default function SlaSettingsPage() {
   const { t } = useTranslation('common');
+  const { t: tSettings } = useTranslation('msp/settings');
   const searchParams = useSearchParams();
   const tabParam = searchParams?.get('tab');
 
@@ -156,17 +157,17 @@ export default function SlaSettingsPage() {
   const tabs = [
     {
       id: 'dashboard',
-      label: 'Dashboard',
+      label: tSettings('sla.tabs.dashboard', { defaultValue: 'Dashboard' }),
       content: <SlaDashboardView />,
     },
     {
       id: 'policies',
-      label: 'Policies',
+      label: tSettings('sla.tabs.policies', { defaultValue: 'Policies' }),
       content: renderPoliciesContent(),
     },
     {
       id: 'business-hours',
-      label: 'Business Hours',
+      label: tSettings('sla.tabs.businessHours', { defaultValue: 'Business Hours' }),
       content: (
         <Suspense fallback={
           <div className="flex items-center justify-center py-8">
@@ -183,7 +184,7 @@ export default function SlaSettingsPage() {
     },
     {
       id: 'pause-rules',
-      label: 'Pause Rules',
+      label: tSettings('sla.tabs.pauseRules', { defaultValue: 'Pause Rules' }),
       content: (
         <Suspense fallback={
           <div className="flex items-center justify-center py-8">
@@ -200,7 +201,7 @@ export default function SlaSettingsPage() {
     },
     {
       id: 'escalation',
-      label: 'Escalation',
+      label: tSettings('sla.tabs.escalation', { defaultValue: 'Escalation' }),
       content: (
         <Suspense fallback={
           <div className="flex items-center justify-center py-8">

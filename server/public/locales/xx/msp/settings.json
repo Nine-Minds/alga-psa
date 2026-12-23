@@ -4777,6 +4777,13 @@
     }
   },
   "sla": {
+    "tabs": {
+      "dashboard": "⟦Ḓȧşħƀȯȧřḓ⟧",
+      "policies": "⟦Ƥȯŀīƈīḗş⟧",
+      "businessHours": "⟦Ɓŭşīƞḗşş Ħȯŭřş⟧",
+      "pauseRules": "⟦Ƥȧŭşḗ Řŭŀḗş⟧",
+      "escalation": "⟦Ḗşƈȧŀȧŧīȯƞ⟧"
+    },
     "messages": {
       "scheduleNotFound": "⟦Şƈħḗḓŭŀḗ ƞȯŧ ƒȯŭƞḓ⟧",
       "scheduleUpdated": "⟦Şƈħḗḓŭŀḗ ŭƥḓȧŧḗḓ şŭƈƈḗşşƒŭŀŀẏ⟧",
