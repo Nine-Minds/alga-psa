@@ -72,21 +72,21 @@ const InvoicingHub: React.FC<InvoicingHubProps> = ({ initialServices }) => {
     const options = [
       {
         value: 'automatic',
-        textValue: t('generateTab.types.automatic', { defaultValue: 'Automatic Invoices' }),
+        textValue: t('generateTab.types.automatic', { defaultValue: 'Automatic invoices' }),
         label: (
           <div className="flex items-center gap-2">
             <Receipt className="h-4 w-4" />
-            <span>{t('generateTab.types.automatic', { defaultValue: 'Automatic Invoices' })}</span>
+            <span>{t('generateTab.types.automatic', { defaultValue: 'Automatic invoices' })}</span>
           </div>
         ),
       },
       {
         value: 'manual',
-        textValue: t('generateTab.types.manual', { defaultValue: 'Manual Invoice' }),
+        textValue: t('generateTab.types.manual', { defaultValue: 'Manual invoice' }),
         label: (
           <div className="flex items-center gap-2">
             <FileText className="h-4 w-4" />
-            <span>{t('generateTab.types.manual', { defaultValue: 'Manual Invoice' })}</span>
+            <span>{t('generateTab.types.manual', { defaultValue: 'Manual invoice' })}</span>
           </div>
         ),
       },
@@ -137,7 +137,7 @@ const InvoicingHub: React.FC<InvoicingHubProps> = ({ initialServices }) => {
     generate: t('hub.tabs.generate', { defaultValue: 'Generate' }),
     drafts: t('hub.tabs.drafts', { defaultValue: 'Drafts' }),
     finalized: t('hub.tabs.finalized', { defaultValue: 'Finalized' }),
-    'project-billing': t('hub.tabs.projectBilling', { defaultValue: 'Project Billing' }),
+    'project-billing': t('hub.tabs.projectBilling', { defaultValue: 'Project billing' }),
   };
   useTabCrumb(tabLabels[activeSubTab]);
 

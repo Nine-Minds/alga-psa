@@ -176,7 +176,7 @@ function ninjaOneActionErrorMessage(error: unknown, fallback: string): string {
     return 'You do not have permission to perform this NinjaOne action.';
   }
 
-  if (message === 'Client ID is required' || message === 'Client Secret is required') {
+  if (message === 'Client ID is required' || message === 'Client secret is required') {
     return message;
   }
 
@@ -260,7 +260,7 @@ export const saveNinjaOneCredentials = withAdvancedAssetsAccess(async (
       throw new Error('Client ID is required');
     }
     if (!clientSecret || !clientSecret.trim()) {
-      throw new Error('Client Secret is required');
+      throw new Error('Client secret is required');
     }
 
     // Store credentials in tenant secrets

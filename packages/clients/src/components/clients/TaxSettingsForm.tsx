@@ -204,7 +204,7 @@ const TaxSettingsForm: React.FC<TaxSettingsFormProps> = ({ clientId }) => {
         <AlertDescription>
           {error}
           <Button id="client-tax-create-default-settings-error" variant="outline" onClick={handleCreateDefaultSettings} className="mt-4">
-            {t('taxSettingsForm.createDefaultSettings', { defaultValue: 'Create Default Tax Settings' })}
+            {t('taxSettingsForm.createDefaultSettings', { defaultValue: 'Create default tax settings' })}
           </Button>
         </AlertDescription>
       </Alert>
@@ -217,7 +217,7 @@ const TaxSettingsForm: React.FC<TaxSettingsFormProps> = ({ clientId }) => {
         <AlertDescription>
           {t('taxSettingsForm.noSettings', { defaultValue: 'No tax settings found for this client.' })}
           <Button id="client-tax-create-default-settings-empty" variant="outline" onClick={handleCreateDefaultSettings} className="mt-4">
-            {t('taxSettingsForm.createDefaultSettings', { defaultValue: 'Create Default Tax Settings' })}
+            {t('taxSettingsForm.createDefaultSettings', { defaultValue: 'Create default tax settings' })}
           </Button>
         </AlertDescription>
       </Alert>
@@ -261,7 +261,7 @@ const TaxSettingsForm: React.FC<TaxSettingsFormProps> = ({ clientId }) => {
               ) : (
                 <ShieldOff className="h-5 w-5 text-gray-400" />
               )}
-              <span className="font-medium">{t('taxSettingsForm.taxExempt', { defaultValue: 'Tax Exempt' })}</span>
+              <span className="font-medium">{t('taxSettingsForm.taxExempt', { defaultValue: 'Tax exempt' })}</span>
               <Tooltip content={t('taxSettingsForm.taxExemptTooltip', { defaultValue: 'When enabled, taxes will not be applied to invoices for this client.' })}>
                 <Info className="h-4 w-4 text-gray-500" />
               </Tooltip>
@@ -304,7 +304,7 @@ const TaxSettingsForm: React.FC<TaxSettingsFormProps> = ({ clientId }) => {
 
           {canOverrideTaxSource && (
             <div className="space-y-2">
-              <label className="text-sm font-medium">{t('taxSettingsForm.taxSource', { defaultValue: 'Tax Source' })}</label>
+              <label className="text-sm font-medium">{t('taxSettingsForm.taxSource', { defaultValue: 'Tax source' })}</label>
               <CustomSelect
                 value={taxSettings.tax_source_override ?? effectiveTaxSource}
                 onValueChange={handleTaxSourceOverrideChange}
@@ -314,7 +314,10 @@ const TaxSettingsForm: React.FC<TaxSettingsFormProps> = ({ clientId }) => {
                 ]}
               />
               <div className="text-sm text-gray-500">
-                {t('taxSettingsForm.effectiveTaxSource', { defaultValue: 'Effective tax source: {{source}}', source: effectiveTaxSource })}
+                {t('taxSettingsForm.effectiveTaxSource', { defaultValue: 'Effective tax source:' })}{' '}
+                {effectiveTaxSource === 'internal'
+                  ? t('taxSettingsForm.taxSourceInternal', { defaultValue: 'Internal' })
+                  : t('taxSettingsForm.taxSourceExternal', { defaultValue: 'External' })}
               </div>
             </div>
           )}

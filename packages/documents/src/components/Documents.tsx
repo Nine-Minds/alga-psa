@@ -625,10 +625,10 @@ const Documents = ({
   // Page size options for grid view (list view uses DataTable defaults)
   const gridPageSizeOptions = useMemo(
     () => [
-      { value: '9', label: tDoc('pagination.perPage', { count: 9, defaultValue: '9 per page' }) },
-      { value: '18', label: tDoc('pagination.perPage', { count: 18, defaultValue: '18 per page' }) },
-      { value: '27', label: tDoc('pagination.perPage', { count: 27, defaultValue: '27 per page' }) },
-      { value: '36', label: tDoc('pagination.perPage', { count: 36, defaultValue: '36 per page' }) }
+      { value: '9', label: tDoc('pagination.perPage', { count: 9, defaultValue: '{{count}} per page' }) },
+      { value: '18', label: tDoc('pagination.perPage', { count: 18, defaultValue: '{{count}} per page' }) },
+      { value: '27', label: tDoc('pagination.perPage', { count: 27, defaultValue: '{{count}} per page' }) },
+      { value: '36', label: tDoc('pagination.perPage', { count: 36, defaultValue: '{{count}} per page' }) }
     ],
     [t]
   );

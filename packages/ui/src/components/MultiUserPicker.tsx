@@ -315,7 +315,7 @@ const MultiUserPicker = ({
               size="xs"
             />
             <span className="truncate max-w-[120px]">
-              {`${user.first_name || ''} ${user.last_name || ''}`.trim() || 'Unnamed User'}
+              {`${user.first_name || ''} ${user.last_name || ''}`.trim() || 'Unnamed user'}
             </span>
           </div>
         );
@@ -395,7 +395,7 @@ const MultiUserPicker = ({
                 avatarUrl={avatarUrls[user.user_id] || null}
                 size="xs"
               />
-              <span>{`${user.first_name || ''} ${user.last_name || ''}`.trim() || 'Unnamed User'}</span>
+              <span>{`${user.first_name || ''} ${user.last_name || ''}`.trim() || 'Unnamed user'}</span>
             </div>
             <div
               role="button"
@@ -513,7 +513,7 @@ const MultiUserPicker = ({
                 <>
                   {filteredUsers.map((user): React.JSX.Element => {
                     const isSelected = values.includes(user.user_id);
-                    const userName = `${user.first_name || ''} ${user.last_name || ''}`.trim() || 'Unnamed User';
+                    const userName = `${user.first_name || ''} ${user.last_name || ''}`.trim() || 'Unnamed user';
 
                     return (
                       <div

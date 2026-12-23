@@ -33,8 +33,8 @@ describe('Contracts i18n wiring contract', () => {
 
     const tabKeyExpectations: Array<[string, string]> = [
       ['contractDetail.tabs.overview', 'Overview'],
-      ['contractDetail.tabs.lines', 'Contract Lines'],
-      ['contractDetail.tabs.pricing', 'Pricing Schedules'],
+      ['contractDetail.tabs.lines', 'Contract lines'],
+      ['contractDetail.tabs.pricing', 'Pricing schedules'],
       ['contractDetail.tabs.documents', 'Documents'],
       ['contractDetail.tabs.invoices', 'Invoices'],
     ];

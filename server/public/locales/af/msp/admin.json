@@ -891,7 +891,7 @@
           "notClientPortal": "Nie ’n gebruiker van die kliënteportaal nie",
           "edition": "Enterprise Edition",
           "integrationsTier": "Vlak vir integrasies",
-          "entraSyncTier": "Vlak vir Entra Sync (Pro)",
+          "entraSyncTier": "Vlak vir Entra sync (Pro)",
           "systemSettingsRead": "Leestoegang tot system_settings"
         },
         "states": {

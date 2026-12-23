@@ -656,7 +656,7 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
 
   // The form's own label for a payload field ("Ticket › Message"), so problems name what people see.
   const labelForPayloadPath = (path: Array<string | number>): string => {
-    if (!path.length) return t('runDialog.payload.payloadLabel', { defaultValue: 'Payload' });
+    if (!path.length) return t('runDialog.payload.payloadLabel', { defaultValue: 'payload' });
     return labelRunPayloadPath(
       path,
       (key, parentPath) => {
@@ -1509,7 +1509,7 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
     const fieldKey = path[path.length - 1];
     const label = resolved.title ?? (typeof fieldKey === 'string'
       ? t(`runDialog.fieldLabels.${fieldKey}`, { defaultValue: humanizeRunDialogFieldLabel(fieldKey) })
-      : t('runDialog.payload.payloadLabel', { defaultValue: 'Payload' }));
+      : t('runDialog.payload.payloadLabel', { defaultValue: 'payload' }));
     const isRequired = typeof fieldKey === 'string' && requiredSet.has(fieldKey);
     const fieldPath = pathToString(path);
     if (isImplicitRunContextFieldPath(path)) {

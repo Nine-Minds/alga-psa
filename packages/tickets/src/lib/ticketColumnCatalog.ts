@@ -42,7 +42,7 @@ export interface TicketColumnSpec {
 }
 
 export const TICKET_COLUMNS = [
-  { key: 'ticket_number', dataIndex: 'ticket_number',    kind: 'folded',   defaultVisible: false, titleKey: 'fields.ticketNumber', titleFallback: 'Ticket Number' },
+  { key: 'ticket_number', dataIndex: 'ticket_number',    kind: 'folded',   defaultVisible: false, titleKey: 'fields.ticketNumber', titleFallback: 'Ticket number' },
   { key: 'title',         dataIndex: 'title',            kind: 'fixed',    defaultVisible: true,  titleKey: 'fields.title',        titleFallback: 'Title' },
   { key: 'status',        dataIndex: 'status_name',      kind: 'optional', defaultVisible: true,  titleKey: 'fields.status',       titleFallback: 'Status' },
   { key: 'priority',      dataIndex: 'priority_name',    kind: 'optional', defaultVisible: true,  titleKey: 'fields.priority',     titleFallback: 'Priority' },
@@ -53,11 +53,11 @@ export const TICKET_COLUMNS = [
   // OQ2: available in the column picker, off by default — the list already shows the client, and
   // most tenants are single-site.
   { key: 'location',      dataIndex: 'ticket_location_name', kind: 'optional', defaultVisible: false, titleKey: 'fields.location',   titleFallback: 'Location' },
-  { key: 'assigned_to',   dataIndex: 'assigned_to_name', kind: 'optional', defaultVisible: true,  titleKey: 'fields.assignedTo',   titleFallback: 'Assigned To' },
-  { key: 'due_date',      dataIndex: 'due_date',         kind: 'optional', defaultVisible: true,  titleKey: 'fields.dueDate',      titleFallback: 'Due Date' },
+  { key: 'assigned_to',   dataIndex: 'assigned_to_name', kind: 'optional', defaultVisible: true,  titleKey: 'fields.assignedTo',   titleFallback: 'Assigned to' },
+  { key: 'due_date',      dataIndex: 'due_date',         kind: 'optional', defaultVisible: true,  titleKey: 'fields.dueDate',      titleFallback: 'Due date' },
   { key: 'created',       dataIndex: 'entered_at',       kind: 'optional', defaultVisible: false, titleKey: 'fields.created',      titleFallback: 'Created' },
-  { key: 'created_by',    dataIndex: 'entered_by_name',  kind: 'optional', defaultVisible: false, titleKey: 'fields.createdBy',    titleFallback: 'Created By' },
-  { key: 'last_activity', dataIndex: 'latest_activity_at', kind: 'optional', defaultVisible: false, titleKey: 'fields.lastActivity', titleFallback: 'Last Activity' },
+  { key: 'created_by',    dataIndex: 'entered_by_name',  kind: 'optional', defaultVisible: false, titleKey: 'fields.createdBy',    titleFallback: 'Created by' },
+  { key: 'last_activity', dataIndex: 'latest_activity_at', kind: 'optional', defaultVisible: false, titleKey: 'fields.lastActivity', titleFallback: 'Last activity' },
   { key: 'tags',          dataIndex: 'tags',             kind: 'tags',     defaultVisible: true,  titleKey: 'fields.tags',         titleFallback: 'Tags' },
 ] as const satisfies readonly TicketColumnSpec[];
 

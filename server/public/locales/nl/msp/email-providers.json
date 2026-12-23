@@ -153,7 +153,7 @@
       "testConnection": "Verbinding testen",
       "refreshWatch": "Vernieuw Pub/Sub en kijk",
       "retryRenewal": "Probeer de verlenging opnieuw",
-      "runDiagnostics": "Voer Microsoft 365 Diagnostics uit",
+      "runDiagnostics": "Voer Microsoft 365 diagnostics uit",
       "reconnectOauth": "Maak opnieuw verbinding met OAuth",
       "resyncing": "Opnieuw synchroniseren…",
       "resyncMailbox": "Postbus opnieuw synchroniseren",
@@ -434,7 +434,7 @@
         "passwordOption": "Wachtwoord",
         "oauth2Option": "OAuth2 (XOAUTH2)",
         "username": "Gebruikersnaam",
-        "password": "Wachtwoord / App-wachtwoord",
+        "password": "Wachtwoord / app-wachtwoord",
         "passwordHelp": "Wachtwoorden worden veilig opgeslagen en worden niet weergegeven. Laat dit leeg om het bestaande wachtwoord te behouden.",
         "oauthStatus": "OAuth-status",
         "connected": "Aangesloten",
@@ -497,7 +497,7 @@
       },
       "board": {
         "label": "Bord *",
-        "placeholder": "Selecteer Bord"
+        "placeholder": "Selecteer bord"
       },
       "status": {
         "label": "Status *",
@@ -511,7 +511,7 @@
       },
       "client": {
         "label": "Klant *",
-        "placeholder": "Selecteer Klant",
+        "placeholder": "Selecteer klant",
         "help": "Vereist: gebruikt als verzamelpunt als er geen klant uit de e-mail kan worden gematcht."
       },
       "category": {
@@ -570,7 +570,7 @@
       "allowStarttls": "Sta STARTTLS-upgrade toe",
       "authenticationType": "Authenticatietype",
       "username": "Gebruikersnaam",
-      "passwordLabel": "Wachtwoord / App-wachtwoord",
+      "passwordLabel": "Wachtwoord / app-wachtwoord",
       "authorizeUrl": "Autoriseer URL",
       "tokenUrl": "Token-URL",
       "oauthClientId": "OAuth-client-ID",

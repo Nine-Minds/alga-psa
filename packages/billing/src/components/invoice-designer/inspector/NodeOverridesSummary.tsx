@@ -20,8 +20,8 @@ const SIZE_SUMMARY_FIELDS: Array<{ key: 'width' | 'height' | 'minWidth' | 'maxWi
 const CONTAINER_LAYOUT_SUMMARY_FIELDS: Array<{ key: 'display' | 'flexDirection' | 'alignItems' | 'justifyContent'; label: string }> = [
   { key: 'display', label: 'Mode' },
   { key: 'flexDirection', label: 'Direction' },
-  { key: 'alignItems', label: 'Align Items' },
-  { key: 'justifyContent', label: 'Justify Content' },
+  { key: 'alignItems', label: 'Align items' },
+  { key: 'justifyContent', label: 'Justify content' },
 ];
 
 const formatSummaryValue = (value: unknown): string => {

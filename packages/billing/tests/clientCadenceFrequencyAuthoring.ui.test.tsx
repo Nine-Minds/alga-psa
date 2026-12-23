@@ -103,7 +103,7 @@ describe('ClientCadenceFrequencyNotice', () => {
   it('names the Cadence Owner select when it sits above the notice', () => {
     render(<ClientCadenceFrequencyNotice clientBillingCycle="monthly" pointerTarget="cadence-above" />);
     expect(
-      screen.getByText('To bill on a different frequency, set Cadence Owner above to "Contract anniversary".'),
+      screen.getByText('To bill on a different frequency, set Cadence owner above to "Contract anniversary".'),
     ).toBeTruthy();
   });
 
@@ -111,7 +111,7 @@ describe('ClientCadenceFrequencyNotice', () => {
     render(<ClientCadenceFrequencyNotice clientBillingCycle="monthly" pointerTarget="contract-lines-tab" />);
     expect(
       screen.getByText(
-        'To bill on a different frequency, open the Contract Lines tab, set the line to "Contract anniversary" and choose the frequency there.',
+        'To bill on a different frequency, open the Contract lines tab, set the line to "Contract anniversary" and choose the frequency there.',
       ),
     ).toBeTruthy();
   });
@@ -124,7 +124,7 @@ describe('ContractCadenceFrequencyNotice', () => {
     render(<ContractCadenceFrequencyNotice billedFrequency="quarterly" />);
     expect(screen.getByText("Lines bill quarterly on the contract's own schedule.")).toBeTruthy();
     expect(
-      screen.getByText('To change it, open the Contract Lines tab and set the frequency on the line.'),
+      screen.getByText('To change it, open the Contract lines tab and set the frequency on the line.'),
     ).toBeTruthy();
   });
 

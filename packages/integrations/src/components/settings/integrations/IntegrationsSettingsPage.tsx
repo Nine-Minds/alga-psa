@@ -380,7 +380,7 @@ const IntegrationsSettingsPage: React.FC<IntegrationsSettingsPageProps> = ({
           id: 'telephony',
           name: t('integrations.items.telephony.name', { defaultValue: 'Telephony' }),
           description: t('integrations.items.telephony.description', {
-            defaultValue: 'Journal calls as interactions, recognise callers, and turn a call into a ticket.',
+            defaultValue: 'Journal calls as interactions, recognise callers, and turn a call into a ticket',
           }),
           content: <TelephonyEnterpriseIntegrationSettings />,
           isEE: true,
@@ -464,7 +464,7 @@ const IntegrationsSettingsPage: React.FC<IntegrationsSettingsPageProps> = ({
                   featureName={t('integrations.items.entra.name')}
                   addOn={ADD_ONS.ENTERPRISE}
                   addOnName="Enterprise"
-                  description={t('integrations.addOnRequired.entraDescription', { defaultValue: 'Purchase the Enterprise add-on to activate Microsoft Entra Sync, including tenant discovery, client mapping, contact sync, and reconciliation workflows.' })}
+                  description={t('integrations.addOnRequired.entraDescription', { defaultValue: 'Purchase the Enterprise add-on to activate Microsoft Entra sync, including tenant discovery, client mapping, contact sync, and reconciliation workflows.' })}
                 />
               ),
           isEE: true,
@@ -498,7 +498,7 @@ const IntegrationsSettingsPage: React.FC<IntegrationsSettingsPageProps> = ({
         {
           id: 'marketplace-sync-health',
           name: t('integrations.items.marketplace.name', {
-            defaultValue: 'Marketplace Source Sync Health',
+            defaultValue: 'Marketplace source sync health',
           }),
           description: t('integrations.items.marketplace.description', {
             defaultValue:
@@ -529,6 +529,13 @@ const IntegrationsSettingsPage: React.FC<IntegrationsSettingsPageProps> = ({
       : <React.Fragment key={integration.id}>{integration.content}</React.Fragment>;
   };
 
+  const categoryHeading = (label: string) => {
+    const heading = t('integrations.categoryHeading', { label });
+    // Some translations put the tab label mid-heading. Preserve initials like IT and RMM.
+    if (heading.startsWith(label) || !/^\p{Lu}\p{Ll}/u.test(label)) return heading;
+    return heading.replace(label, label.charAt(0).toLowerCase() + label.slice(1));
+  };
+
   // Build tab content
   const tabContent: TabContent[] = visibleCategories.map(category => ({
     id: category.id,
@@ -542,7 +549,7 @@ const IntegrationsSettingsPage: React.FC<IntegrationsSettingsPageProps> = ({
               <category.icon className="mt-0.5 h-5 w-5 shrink-0 text-primary" />
               <div className="space-y-1">
                 <h2 className="text-xl font-semibold tracking-tight">
-                  {t('integrations.categoryHeading', { label: category.label })}
+                  {categoryHeading(category.label)}
                 </h2>
                 <p className="text-sm text-muted-foreground">{category.description}</p>
               </div>

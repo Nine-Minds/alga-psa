@@ -644,7 +644,7 @@ export const INVOICE_STATUS_LABEL_DEFAULTS: Record<InvoiceStatus, string> = {
   cancelled: 'Cancelled',
   pending: 'Pending',
   prepayment: 'Prepayment',
-  partially_applied: 'Partially Applied',
+  partially_applied: 'Partially applied',
 };
 
 export const INVOICE_STATUS_DESCRIPTION_DEFAULTS: Record<InvoiceStatus, string> = {

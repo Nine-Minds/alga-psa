@@ -107,7 +107,7 @@ export const DeadlineFilter: React.FC<DeadlineFilterProps> = ({
             <div className="space-y-4">
               <div>
                 <label className="text-sm font-medium text-gray-700 mb-1 block">
-                  {t('filters.deadline.filterTypeLabel', 'Filter Type')}
+                  {t('filters.deadline.filterTypeLabel', 'Filter type')}
                 </label>
                 <CustomSelect
                   options={filterTypeOptions}
@@ -120,7 +120,7 @@ export const DeadlineFilter: React.FC<DeadlineFilterProps> = ({
               <div>
                 <label className="text-sm font-medium text-gray-700 mb-1 block">
                   {filterType === 'between'
-                    ? t('filters.deadline.startDate', 'Start Date')
+                    ? t('filters.deadline.startDate', 'Start date')
                     : t('filters.deadline.date', 'Date')}
                 </label>
                 <Calendar
@@ -134,7 +134,7 @@ export const DeadlineFilter: React.FC<DeadlineFilterProps> = ({
               {filterType === 'between' && (
                 <div>
                   <label className="text-sm font-medium text-gray-700 mb-1 block">
-                    {t('filters.deadline.endDate', 'End Date')}
+                    {t('filters.deadline.endDate', 'End date')}
                   </label>
                   <Calendar
                     mode="single"
@@ -163,7 +163,7 @@ export const DeadlineFilter: React.FC<DeadlineFilterProps> = ({
                   onClick={handleApply}
                   disabled={!selectedDate || (filterType === 'between' && !selectedEndDate)}
                 >
-                  {t('filters.deadline.apply', 'Apply Filter')}
+                  {t('filters.deadline.apply', 'Apply filter')}
                 </Button>
               </div>
             </div>

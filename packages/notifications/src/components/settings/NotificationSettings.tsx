@@ -89,7 +89,7 @@ function NotificationSettingsForm({
           <div className="flex items-center justify-between">
             <div>
               <Label htmlFor="notifications-enabled" className="text-base font-medium">
-                {t('notifications.settingsForm.enable.label', 'Enable Notifications')}
+                {t('notifications.settingsForm.enable.label', 'Enable notifications')}
               </Label>
               <p className="text-sm text-gray-500">
                 {t('notifications.settingsForm.enable.description', 'Toggle all notifications on or off for this tenant')}

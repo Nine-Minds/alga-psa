@@ -78,7 +78,7 @@
       "confirmDelete": "Excluir esta programação?"
     },
     "secrets": {
-      "title": "Valores Secretos",
+      "title": "Valores secretos",
       "descriptionPrefix": "Os segredos são criptografados em repouso.",
       "descriptionHasStored": "Deixe um campo em branco para manter o segredo existente.",
       "descriptionNoStored": "Forneça valores para os segredos necessários antes de salvar.",
@@ -290,7 +290,7 @@
     "description": "Escolha um pacote assinado e instale-o.",
     "bundleLabel": "Pacote de extensão (.tar.zst)",
     "bundleHint": "O manifesto será extraído automaticamente do pacote.",
-    "advancedOptions": "Opções Avançadas",
+    "advancedOptions": "Opções avançadas",
     "customManifestLabel": "Manifesto personalizado (substituição opcional)",
     "customManifestPlaceholder": "Deixe em branco para usar o manifesto do pacote ou cole o manifest.json personalizado aqui",
     "manifestJsonLabel": "Manifesto JSON",

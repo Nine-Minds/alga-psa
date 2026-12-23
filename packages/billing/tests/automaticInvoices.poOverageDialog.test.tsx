@@ -247,7 +247,7 @@ async function selectParentAndClickGenerate() {
   }, { timeout: 5000 });
   fireEvent.click(parentCheckbox);
 
-  const generateButton = await screen.findByText('Generate Invoices (2)');
+  const generateButton = await screen.findByText('Generate invoices (2)');
   fireEvent.click(generateButton);
 }
 
@@ -263,7 +263,7 @@ async function selectParentAndClickPreview() {
   }, { timeout: 5000 });
   fireEvent.click(parentCheckbox);
 
-  const previewButton = await screen.findByText('Preview Selected');
+  const previewButton = await screen.findByText('Preview selected');
   fireEvent.click(previewButton);
 }
 
@@ -314,7 +314,7 @@ async function selectSingleChildAndOpenPreview(previewResponse: unknown = buildS
   fireEvent.click(childCheckbox);
 
   mockPreviewGroupedInvoicesForSelectionInputs.mockResolvedValueOnce(previewResponse);
-  const previewButton = await screen.findByText('Preview Selected');
+  const previewButton = await screen.findByText('Preview selected');
   fireEvent.click(previewButton);
 
   await waitFor(() => {
@@ -383,7 +383,7 @@ describe('AutomaticInvoices PO overage dialog', () => {
     });
     // The preview still rendered and the invoice can be generated.
     expect(screen.getByText('Managed services')).toBeInTheDocument();
-    const generateButton = screen.getByRole('button', { name: 'Generate Invoice' });
+    const generateButton = screen.getByRole('button', { name: 'Generate invoice' });
     expect(generateButton).not.toBeDisabled();
   });
 
@@ -625,7 +625,7 @@ describe('AutomaticInvoices PO overage dialog', () => {
 
       await selectSingleChildAndOpenPreview();
 
-      const generateButton = await screen.findByText('Generate Invoice');
+      const generateButton = await screen.findByText('Generate invoice');
       fireEvent.click(generateButton);
 
       await waitFor(() => {
@@ -656,10 +656,10 @@ describe('AutomaticInvoices PO overage dialog', () => {
 
       await selectSingleChildAndOpenPreview();
 
-      const generateButton = await screen.findByText('Generate Invoice');
+      const generateButton = await screen.findByText('Generate invoice');
       fireEvent.click(generateButton);
 
-      const proceedButton = await screen.findByText('Proceed Anyway');
+      const proceedButton = await screen.findByText('Proceed anyway');
       fireEvent.click(proceedButton);
 
       await waitFor(() => {

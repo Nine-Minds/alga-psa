@@ -89,12 +89,12 @@ const ContractLineDetailsDialog: React.FC<ContractLineDetailsDialogProps> = Reac
             </Badge>
           </div>
           <div>
-            <p className="text-sm font-medium text-gray-500">{t('contractLine.cadenceOwner', 'Cadence Owner')}</p>
+            <p className="text-sm font-medium text-gray-500">{t('contractLine.cadenceOwner', 'Cadence owner')}</p>
             <p className="mt-1">{cadenceOwnerLabel}</p>
           </div>
           {billingTimingLabel ? (
             <div>
-              <p className="text-sm font-medium text-gray-500">{t('contractLine.billingTiming', 'Billing Timing')}</p>
+              <p className="text-sm font-medium text-gray-500">{t('contractLine.billingTiming', 'Billing timing')}</p>
               <p className="mt-1">{billingTimingLabel}</p>
             </div>
           ) : null}

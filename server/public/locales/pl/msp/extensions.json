@@ -23,7 +23,7 @@
     },
     "links": {
       "needLogs": "Potrzebujesz logów rozszerzenia?",
-      "debugConsole": "Otwórz konsolę debugowania Service Proxy Demo"
+      "debugConsole": "Otwórz konsolę debugowania Service proxy demo"
     },
     "loading": {
       "extensions": "Ładowanie rozszerzeń...",

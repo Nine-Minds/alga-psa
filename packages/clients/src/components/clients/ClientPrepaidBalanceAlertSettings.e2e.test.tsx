@@ -128,10 +128,10 @@ describe('ClientPrepaidBalanceAlertSettings e2e journey (Billing > General)', ()
 
   it('renders the prepaid card after credit expiration and before external credit settings', async () => {
     render(<BillingConfiguration client={client as never} onSave={vi.fn()} />);
-    await waitFor(() => expect(screen.getByText('Credit Expiration Settings')).toBeDefined());
-    const prepaid = screen.getByText('Prepaid Balance Alerts');
-    const external = screen.getByText('External Credit on File');
-    const credit = screen.getByText('Credit Expiration Settings');
+    await waitFor(() => expect(screen.getByText('Credit expiration settings')).toBeDefined());
+    const prepaid = screen.getByText('Prepaid balance alerts');
+    const external = screen.getByText('External credit on file');
+    const credit = screen.getByText('Credit expiration settings');
 
     expect(prepaid.compareDocumentPosition(external) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(credit.compareDocumentPosition(prepaid) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();

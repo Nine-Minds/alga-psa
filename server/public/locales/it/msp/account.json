@@ -1,6 +1,6 @@
 {
   "messages": {
-    "noPermissionAccount": "Non hai il permesso di accedere alla Gestione Account",
+    "noPermissionAccount": "Non hai il permesso di accedere alla Gestione account",
     "noPermissionPayment": "Non hai il permesso di aggiornare i metodi di pagamento",
     "noPermissionCancel": "Non hai il permesso di annullare l'abbonamento",
     "noPermissionLicenses": "Non hai il permesso di gestire le licenze",
@@ -50,24 +50,24 @@
     "clientServiceSummary": "Riepilogo dei servizi del cliente",
     "integrations": "Integrazioni — collega calendario, Teams, Entra e altri servizi esterni",
     "extensions": "Estensioni — installa e gestisci le estensioni del marketplace per il tuo spazio di lavoro",
-    "sso": "Single Sign-On — configura SSO e provider di identità OAuth per il tuo team",
-    "advancedAssets": "Asset Avanzati — sblocca la scoperta di asset collegati a RMM e controlli più avanzati sugli asset",
-    "clientPortalAdmin": "Amministrazione Portale Cliente — gestisci il branding avanzato e l'amministrazione del portale cliente",
-    "workflowDesigner": "Designer Workflow — crea e gestisci automazioni workflow personalizzate",
-    "mobileAccess": "Accesso Mobile — accedi dall'app mobile AlgaPSA",
-    "entraSync": "Microsoft Entra Sync — scoperta automatica dei tenant e sincronizzazione dei contatti da Entra ID",
+    "sso": "Single sign-on — configura SSO e provider di identità OAuth per il tuo team",
+    "advancedAssets": "Asset avanzati — sblocca la scoperta di asset collegati a RMM e controlli più avanzati sugli asset",
+    "clientPortalAdmin": "Amministrazione portale cliente — gestisci il branding avanzato e l'amministrazione del portale cliente",
+    "workflowDesigner": "Designer workflow — crea e gestisci automazioni workflow personalizzate",
+    "mobileAccess": "Accesso mobile — accedi dall'app mobile AlgaPSA",
+    "entraSync": "Microsoft Entra sync — scoperta automatica dei tenant e sincronizzazione dei contatti da Entra ID",
     "cipp": "Integrazione CIPP — collega la tua istanza CIPP per la gestione multi-tenant di Entra",
     "teamsIntegration": "Microsoft Teams — integrazione delle riunioni e bot Teams per notifiche ticket",
-    "advancedAuthorizationBundles": "Bundle di Autorizzazione Avanzata — crea e gestisci bundle ABAC riutilizzabili di restringimento",
+    "advancedAuthorizationBundles": "Bundle di autorizzazione avanzata — crea e gestisci bundle ABAC riutilizzabili di restringimento",
     "scimProvisioning": "Provisioning utenti SCIM — sincronizza l'attivazione degli utenti dal tuo provider di identità",
     "pbxTelephony": "Telefonia PBX — collega un PBX 3CX per il riconoscimento dei chiamanti e la registrazione delle chiamate"
   },
   "summary": {
-    "licensesUsed": "Licenze Utilizzate",
+    "licensesUsed": "Licenze utilizzate",
     "perYear": "All'Anno",
-    "perMonth": "Al Mese",
+    "perMonth": "Al mese",
     "status": "Stato",
-    "nextBilling": "Prossima Fatturazione"
+    "nextBilling": "Prossima fatturazione"
   },
   "iapBanner": {
     "upgradePendingTitle": "Il tuo upgrade è in sospeso",
@@ -78,9 +78,9 @@
     "appleManagedBody": "Il tuo abbonamento è gestito da Apple. Il periodo di fatturazione corrente termina il {{date}}. Puoi fare l'upgrade a un piano più grande in qualsiasi momento — allineeremo la nuova fatturazione al tuo periodo Apple in modo che tu non paghi mai per entrambi contemporaneamente."
   },
   "paymentFailure": {
-    "title": "Pagamento Non Riuscito",
+    "title": "Pagamento non riuscito",
     "body": "L'ultimo pagamento non è andato a buon fine. Aggiorna il tuo metodo di pagamento per evitare interruzioni del servizio.",
-    "updatePaymentMethod": "Aggiorna Metodo di Pagamento"
+    "updatePaymentMethod": "Aggiorna metodo di pagamento"
   },
   "soloProTrial": {
     "title": "Prova Pro",
@@ -88,18 +88,18 @@
     "trialEnds": "La prova termina il {{date}}",
     "proFeaturesActive": "Le funzionalità Pro sono attive",
     "billingBody": "Sei ancora fatturato su Solo durante questa prova. Passa a Pro a pagamento prima del {{date}} per mantenere l'accesso Pro dopo la scadenza della prova.",
-    "switchToPaidPro": "Passa a Pro a Pagamento"
+    "switchToPaidPro": "Passa a Pro a pagamento"
   },
   "trialStatus": {
-    "title": "Stato della Prova",
+    "title": "Stato della prova",
     "trialStarted": "Prova iniziata",
     "trialEnds": "La prova termina il {{date}}",
     "proTrial": "Prova Pro",
     "cardChargeBody": "La tua carta verrà addebitata il {{date}}. Puoi annullare in qualsiasi momento prima di quella data."
   },
   "planTier": {
-    "sectionTitle": "Piano e Livello",
-    "currentTier": "Livello Attuale",
+    "sectionTitle": "Piano e livello",
+    "currentTier": "Livello attuale",
     "tierDescription": "Il tuo livello di abbonamento determina quali funzionalità sono disponibili",
     "soloNotice": "Il tuo piano Solo include le funzionalità PSA principali, il designer di workflow e l'accesso mobile. Passa a Pro per integrazioni avanzate e collaborazione di team.",
     "misconfigured": "Il tuo piano non è configurato correttamente. Contatta il supporto.",
@@ -146,7 +146,7 @@
     "addButton": "Aggiungi AI Assistant"
   },
   "scheduledChanges": {
-    "title": "Modifica Licenze Programmata",
+    "title": "Modifica licenze programmata",
     "body": "Il numero di licenze cambierà da <strong>{{current}}</strong> a <strong>{{scheduled}}</strong> il <strong>{{date}}</strong>.",
     "currentMonthlyCost": "Costo mensile attuale:",
     "newMonthlyCost": "Nuovo costo mensile:",
@@ -155,53 +155,53 @@
   "primaryActions": {
     "needMoreUsersTitle": "Servono più utenti?",
     "needMoreUsersBody": "Solo è un piano per singolo utente. Passa a Pro per aggiungere membri del team e gestire le licenze.",
-    "addLicenses": "Aggiungi Licenze",
-    "removeLicenses": "Rimuovi Licenze"
+    "addLicenses": "Aggiungi licenze",
+    "removeLicenses": "Rimuovi licenze"
   },
   "licenseDetails": {
-    "sectionTitle": "Dettagli Licenza",
-    "currentPlan": "Piano Attuale",
+    "sectionTitle": "Dettagli licenza",
+    "currentPlan": "Piano attuale",
     "planLabel": "Piano {{plan}}",
-    "totalLicenses": "Licenze Totali",
+    "totalLicenses": "Licenze totali",
     "unlimited": "Illimitate",
-    "activeUsers": "Utenti Attivi",
+    "activeUsers": "Utenti attivi",
     "available": "Disponibili",
-    "pricePerLicense": "Prezzo per Licenza",
+    "pricePerLicense": "Prezzo per licenza",
     "pricePerMonth": "${{amount}}/mese",
-    "currentMonthlyTotal": "Totale Mensile Attuale",
-    "contactSales": "Contatta le Vendite"
+    "currentMonthlyTotal": "Totale mensile attuale",
+    "contactSales": "Contatta le vendite"
   },
   "paymentInfo": {
-    "sectionTitle": "Informazioni di Pagamento",
-    "currentPaymentMethod": "Metodo di Pagamento Attuale",
+    "sectionTitle": "Informazioni di pagamento",
+    "currentPaymentMethod": "Metodo di pagamento attuale",
     "expires": "Scade {{month}}/{{year}}",
-    "billingEmail": "Email di Fatturazione",
-    "updatePaymentMethod": "Aggiorna Metodo di Pagamento"
+    "billingEmail": "Email di fatturazione",
+    "updatePaymentMethod": "Aggiorna metodo di pagamento"
   },
   "subscriptionDetails": {
-    "sectionTitle": "Dettagli Abbonamento",
-    "subscriptionStatus": "Stato Abbonamento",
-    "billingCycle": "Ciclo di Fatturazione",
+    "sectionTitle": "Dettagli abbonamento",
+    "subscriptionStatus": "Stato abbonamento",
+    "billingCycle": "Ciclo di fatturazione",
     "annual": "Annuale",
     "monthly": "Mensile",
-    "switchToMonthly": "Passa a Mensile",
-    "switchToAnnual": "Passa ad Annuale",
-    "currentPeriod": "Periodo Attuale",
-    "nextBillingDate": "Prossima Data di Fatturazione",
-    "annualAmount": "Importo Annuale",
-    "monthlyAmount": "Importo Mensile"
+    "switchToMonthly": "Passa a mensile",
+    "switchToAnnual": "Passa ad annuale",
+    "currentPeriod": "Periodo attuale",
+    "nextBillingDate": "Prossima data di fatturazione",
+    "annualAmount": "Importo annuale",
+    "monthlyAmount": "Importo mensile"
   },
   "invoices": {
-    "sectionTitle": "Fatture Recenti",
+    "sectionTitle": "Fatture recenti",
     "paidOn": "Pagata il {{date}}",
     "statusLine": "Stato: {{status}}",
     "viewPdf": "Visualizza PDF",
     "noInvoices": "Nessuna fattura trovata"
   },
   "dangerZone": {
-    "title": "Zona Pericolosa",
+    "title": "Zona pericolosa",
     "body": "L'annullamento dell'abbonamento disabiliterà l'accesso per tutti gli utenti alla fine del periodo di fatturazione corrente.",
-    "cancelSubscription": "Annulla Abbonamento",
+    "cancelSubscription": "Annulla abbonamento",
     "scheduledBody": "L'abbonamento terminerà il {{date}}. Fino ad allora, tutti potranno continuare a usare AlgaPSA."
   },
   "aiCheckoutDialog": {
@@ -235,10 +235,10 @@
     "body2": "Se vuoi continuare l'upgrade più tardi, puoi avviarlo di nuovo in qualsiasi momento."
   },
   "intervalSwitchDialog": {
-    "titleAnnual": "Passa alla Fatturazione Annuale",
-    "titleMonthly": "Passa alla Fatturazione Mensile",
+    "titleAnnual": "Passa alla fatturazione annuale",
+    "titleMonthly": "Passa alla fatturazione mensile",
     "switching": "Cambio in corso...",
-    "confirm": "Conferma Passaggio",
+    "confirm": "Conferma passaggio",
     "toAnnualIntro": "Passa alla fatturazione annuale e risparmia sul tuo abbonamento.",
     "currentMonthlyTotal": "Totale mensile attuale",
     "annualTotal": "Totale annuale",
@@ -256,14 +256,14 @@
   "cancelAiDialog": {
     "title": "Annulla AI Assistant",
     "cancelling": "Annullamento in corso...",
-    "confirm": "Conferma Annullamento",
+    "confirm": "Conferma annullamento",
     "body1": "Stai per annullare il componente aggiuntivo <strong>AI Assistant</strong>.",
     "body2": "La chat AI, l'assistenza per documenti e altre funzionalità AI esclusive del componente aggiuntivo saranno disabilitate una volta rimosso il componente aggiuntivo dal tuo abbonamento."
   },
   "upgradeDialog": {
     "title": "Passa a {{tier}}",
     "upgrading": "Upgrade in corso...",
-    "confirm": "Conferma Upgrade",
+    "confirm": "Conferma upgrade",
     "intro": "Stai per passare al piano <strong>{{tier}}</strong>.",
     "currentMonthlyTotal": "Totale mensile attuale",
     "baseFee": "Tariffa base {{tier}}",
@@ -294,7 +294,7 @@
     "dueTodayLabel": "Importo proporzionale dovuto oggi",
     "dueTodayUnknown": "Mostrato alla conferma",
     "prorationFallback": "L’importo proporzionale esatto verrà mostrato alla conferma in Stripe.",
-    "confirm": "Conferma Upgrade",
+    "confirm": "Conferma upgrade",
     "confirming": "Avvio dell’upgrade...",
     "cancel": "Annulla",
     "inProgressTitle": "Upgrade ad AlgaPSA in corso...",
@@ -317,7 +317,7 @@
   "downgradeDialog": {
     "title": "Declassa a Solo",
     "downgrading": "Declassamento in corso...",
-    "confirm": "Conferma Declassamento",
+    "confirm": "Conferma declassamento",
     "intro": "Stai per declassare al piano <strong>Solo</strong>.",
     "currentActiveUsers": "Utenti attivi attuali",
     "targetTier": "Livello di destinazione",
@@ -327,9 +327,9 @@
     "footer": "Integrazioni, email gestita, progettazione workflow e accesso mobile non saranno più disponibili dopo il declassamento."
   },
   "soloProTrialDialog": {
-    "title": "Inizia Prova Pro di 30 Giorni",
+    "title": "Inizia prova Pro di 30 giorni",
     "starting": "Avvio in corso...",
-    "confirm": "Inizia Prova Pro",
+    "confirm": "Inizia prova Pro",
     "intro": "Stai per iniziare una <strong>prova gratuita di 30 giorni</strong> delle funzionalità Pro.",
     "trialPeriod": "Periodo di prova",
     "thirtyDays": "30 giorni",
@@ -340,8 +340,8 @@
     "infoBox": "Le funzionalità esclusive di Pro si sbloccano immediatamente. Questa prova è disponibile solo dopo il termine della tua prova Solo iniziale."
   },
   "cancellationModal": {
-    "title": "Annulla Abbonamento",
-    "keepSubscription": "Mantieni Abbonamento",
+    "title": "Annulla abbonamento",
+    "keepSubscription": "Mantieni abbonamento",
     "canceling": "Annullamento...",
     "beforeYouCancelBody": "L'abbonamento terminerà il {{date}}. Fino ad allora, tutti potranno continuare a usare AlgaPSA.",
     "currentBillingPeriod": "la fine del periodo di fatturazione corrente",

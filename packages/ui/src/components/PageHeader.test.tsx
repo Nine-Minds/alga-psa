@@ -25,7 +25,7 @@ describe('PageHeader', () => {
   it('renders back, title, badges, subtitle and actions in reading order', () => {
     render(
       <PageHeader
-        back={<button>Back to Licenses</button>}
+        back={<button>Back to licenses</button>}
         title="Office suite"
         badges={<span data-testid="badge">Active</span>}
         subtitle="Contoso"
@@ -36,7 +36,7 @@ describe('PageHeader', () => {
     expect(screen.getAllByRole('heading')).toHaveLength(1);
 
     const order = [
-      screen.getByRole('button', { name: 'Back to Licenses' }),
+      screen.getByRole('button', { name: 'Back to licenses' }),
       heading,
       screen.getByTestId('badge'),
       screen.getByText('Contoso'),

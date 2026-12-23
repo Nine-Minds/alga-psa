@@ -513,12 +513,12 @@ export default function ProjectMaterialsDrawer({
   };
 
   return (
-    <ReflectionContainer id={id} label={materialsT('title', 'Project Materials')}>
+    <ReflectionContainer id={id} label={materialsT('title', 'Project materials')}>
       <div {...withDataAutomationId({ id })} className="space-y-4">
         <div className="flex items-center justify-between">
           <h2 className="text-lg font-semibold flex items-center gap-2">
             <Package className="w-5 h-5" />
-            {materialsT('title', 'Project Materials')}
+            {materialsT('title', 'Project materials')}
           </h2>
           <div className="flex items-center gap-2">
             {billingIntegration && materials.some((material) => !material.is_billed && material.billing_destination === 'separate') && (
@@ -739,7 +739,7 @@ export default function ProjectMaterialsDrawer({
                     {materialsT('adding', 'Adding...')}
                   </>
                 ) : (
-                  materialsT('addMaterial', 'Add Material')
+                  materialsT('addMaterial', 'Add material')
                 )}
               </Button>
             </div>
@@ -775,7 +775,7 @@ export default function ProjectMaterialsDrawer({
                     <tr key={material.project_material_id} className="border-b last:border-0">
                       <td className="py-2">
                         <div>
-                          <span className="font-medium">{material.service_name || materialsT('unknownProduct', 'Unknown Product')}</span>
+                          <span className="font-medium">{material.service_name || materialsT('unknownProduct', 'Unknown product')}</span>
                           {material.sku && (
                             <span className="text-gray-500 ml-1">({material.sku})</span>
                           )}

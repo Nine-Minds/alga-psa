@@ -742,7 +742,7 @@ export const deleteUser = withAuth(async (
         success: false,
         canDelete: false,
         code: 'DEPENDENCIES_EXIST',
-        message: 'Cannot delete user: Assigned as Account Manager to one or more clients. Please reassign first.',
+        message: 'Cannot delete user: Assigned as account manager to one or more clients. Please reassign first.',
         dependencies: [],
         alternatives: []
       };

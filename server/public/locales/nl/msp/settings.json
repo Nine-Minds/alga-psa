@@ -23,7 +23,7 @@
     "timeEntry": "Tijdregistratie",
     "billing": "Facturatie",
     "secrets": "Geheimen",
-    "importExport": "Importeren/Exporteren",
+    "importExport": "Importeren/exporteren",
     "email": "E-mail",
     "integrations": "Integraties",
     "extensions": "Extensies",
@@ -138,7 +138,7 @@
     "features": {
       "aiAssistant": {
         "name": "AI-assistent",
-        "description": "Schakel AI-gestuurde Snel Vragen en Chat-zijbalk in.",
+        "description": "Schakel AI-gestuurde Snel vragen en Chat-zijbalk in.",
         "restriction": "Alleen beschikbaar voor de hoofd-facturatietenant."
       }
     },
@@ -413,7 +413,7 @@
     },
     "dialog": {
       "setPassword": {
-        "title": "Gebruikerswachtwoord instellen (Beheerder)"
+        "title": "Gebruikerswachtwoord instellen (beheerder)"
       }
     },
     "messages": {
@@ -2551,7 +2551,7 @@
     }
   },
   "importExport": {
-    "title": "Import & Export werkruimte",
+    "title": "Import & export werkruimte",
     "description": "Configureer imports en exports van de gegevens van deze tenant vanuit één centraal punt.",
     "history": {
       "title": "Import- & exportgeschiedenis",
@@ -2624,7 +2624,7 @@
     "export": {
       "home": {
         "title": "Exports",
-        "description": "Exporteer de records en bestanden van deze werkruimte als AMP-pakket, CSV-ZIP of beide. Downloads verlopen na zeven dagen. Geheimen zijn uitgesloten. Neem voor een verhuizing naar een nieuwe werkruimte de bestanden mee en upload het AMP {{version}}-pakket daar onder Instellingen > Importeren/Exporteren.",
+        "description": "Exporteer de records en bestanden van deze werkruimte als AMP-pakket, CSV-ZIP of beide. Downloads verlopen na zeven dagen. Geheimen zijn uitgesloten. Neem voor een verhuizing naar een nieuwe werkruimte de bestanden mee en upload het AMP {{version}}-pakket daar onder Instellingen > Importeren/exporteren.",
         "activeExplanation": "Er loopt één export tegelijk. Wacht tot de huidige klaar is of annuleer die.",
         "progress": "{{entity}} · {{rows}} records · {{files}} bestanden",
         "empty": {
@@ -2839,7 +2839,7 @@
         "tooLarge": "Deze export heeft ongeveer {{required}} geheugen nodig, meer dan de {{available}} die deze installatie aan exports toewijst. {{entity}} is het grootste deel. Vraag uw beheerder de geheugengrens voor exports te verhogen.",
         "runnerLost": "De worker die deze export uitvoerde meldde een fout. Er is niets opgeslagen; voer de export opnieuw uit.",
         "noProgress": "Deze export meldde langer dan {{minutes}} minuten geen voortgang en is als mislukt gemarkeerd. Voer hem opnieuw uit.",
-        "tenantImportActive": "Een volledige import in deze werkruimte is nog niet klaar, dus er kan geen export worden uitgevoerd. Hervat of bevestig die import onder Instellingen > Importeren/Exporteren > Imports en start daarna de export opnieuw.",
+        "tenantImportActive": "Een volledige import in deze werkruimte is nog niet klaar, dus er kan geen export worden uitgevoerd. Hervat of bevestig die import onder Instellingen > Importeren/exporteren > Imports en start daarna de export opnieuw.",
         "unknown": "De export is mislukt voordat hij kon worden geschreven. Probeer het opnieuw; als het blijft mislukken, neem dan contact op met support."
       },
       "errors": {
@@ -2970,7 +2970,7 @@
         "snipeItPullFailed": "Kon geen gegevens ophalen uit Snipe-IT. Controleer de basis-URL, verbinding en het API-token.",
         "recordTypeInvalid": "Kies recordtypen die voor deze bron beschikbaar zijn.",
         "recordTypeRequired": "Een vereist recordtype kan niet worden uitgesloten.",
-        "tenantImportActive": "Een volledige import in deze werkruimte is nog niet klaar. Open deze onder Instellingen > Importeren/Exporteren > Imports om hem te hervatten of te bevestigen, en start daarna een andere import."
+        "tenantImportActive": "Een volledige import in deze werkruimte is nog niet klaar. Open deze onder Instellingen > Importeren/exporteren > Imports om hem te hervatten of te bevestigen, en start daarna een andere import."
       },
       "carried": {
         "title": "Behouden geschiedenis",
@@ -3076,9 +3076,9 @@
           "phone": "Telefoon",
           "client_since": "Klant sinds",
           "address_line2": "Adresregel 2",
-          "state_province": "Provincie / Regio",
+          "state_province": "Provincie / regio",
           "postal_code": "Postcode",
-          "role": "Functie / Rol",
+          "role": "Functie / rol",
           "work_phone": "Werktelefoon",
           "mobile_phone": "Mobiele telefoon",
           "customAttribute": "Aangepast veld: {{name}}"
@@ -4063,7 +4063,7 @@
         "TENANT_SUSPENDED": "Deze werkruimte staat in de wacht, of een andere volledige import is nog niet klaar. Open die import in de lijst om hem te hervatten of te bevestigen.",
         "SOURCE_ALREADY_IMPORTED": "Deze werkruimte heeft bij een eerdere import al records uit dezelfde bron ontvangen. Een tweede import uit die bron kan hier niet worden voltooid, ook niet als die records zijn verwijderd. Maak een andere nieuwe werkruimte en importeer het pakket daar.",
         "TENANT_PRODUCT_UNSUPPORTED": "Deze werkruimte gebruikt AlgaDesk. Voor een volledige import is een werkruimte met AlgaPSA nodig.",
-        "TRANSFER_SOURCE_UNSUPPORTED": "Het pakket komt niet uit de export van een Alga-werkruimte. Exporteer de werkruimte opnieuw onder Instellingen > Importeren/Exporteren > Exports.",
+        "TRANSFER_SOURCE_UNSUPPORTED": "Het pakket komt niet uit de export van een Alga-werkruimte. Exporteer de werkruimte opnieuw onder Instellingen > Importeren/exporteren > Exports.",
         "TRANSFER_SOURCE_EQUALS_TARGET": "Het pakket is uit deze zelfde werkruimte geëxporteerd. Meld u aan bij de nieuwe werkruimte en upload het daar.",
         "TRANSFER_CAPABILITY_MISSING": "Het pakket is met een oudere versie gemaakt en mist wat een volledige import nodig heeft. Werk de geëxporteerde installatie bij en exporteer opnieuw.",
         "TRANSFER_DEFAULTS_MISSING": "Factureringsinstellingen van klanten, locaties of contacten ontbreken in het pakket of zijn beschadigd. Exporteer de werkruimte opnieuw.",
@@ -4124,7 +4124,7 @@
     },
     "links": {
       "needLogs": "Extensielogs nodig?",
-      "debugConsole": "Service Proxy Demo Debug Console openen"
+      "debugConsole": "Service proxy demo debug console openen"
     },
     "loading": {
       "extensions": "Extensies laden...",
@@ -4317,7 +4317,7 @@
       "toggleLabel": "Automatische SSO-matching in-/uitschakelen"
     },
     "bulk": {
-      "title": "Bulk Single sign-on-toewijzing",
+      "title": "Bulk single sign-on-toewijzing",
       "description": "Selecteer interne gebruikers uit de onderstaande lijst en koppel ze aan een geconfigureerde Google- of Microsoft-provider. Gebruik voorbeeld om de impact te dubbelchecken voordat u uitvoert.",
       "noProviders": "Er zijn nog geen SSO-providers geconfigureerd. Voeg OAuth-inloggegevens toe om door te gaan met bulktoewijzingen."
     },
@@ -4514,7 +4514,7 @@
       "payments": "Betalingsinstellingen laden...",
       "hudu": "Instellingen voor de Hudu-integratie laden...",
       "salesbuildr": "Salesbuildr-instellingen laden...",
-      "marketplace": "Synchronisatiestatus van Marketplace laden..."
+      "marketplace": "Synchronisatiestatus van marketplace laden..."
     },
     "categories": {
       "accounting": {
@@ -4626,7 +4626,7 @@
     "addOnRequired": {
       "heading": "{{featureName}} vereist de add-on {{addOnName}}",
       "manageAddOns": "Add-ons beheren",
-      "entraDescription": "Schaf de Enterprise-add-on aan om Microsoft Entra Sync te activeren, inclusief tenantdetectie, klantkoppeling, contactsynchronisatie en afstemmingsworkflows."
+      "entraDescription": "Schaf de Enterprise-add-on aan om Microsoft Entra sync te activeren, inclusief tenantdetectie, klantkoppeling, contactsynchronisatie en afstemmingsworkflows."
     },
     "marketplace": {
       "actions": {
@@ -4645,10 +4645,10 @@
         "stale": "Verouderd"
       },
       "description": "Configureer distributie- en verbruikslezers met tenant-gebonden geheimverwijzingen, bewaak dekking en veroudering, herhaal mislukte pagina’s en inspecteer waarnemingen.",
-      "emptyConnections": "Er zijn geen Marketplace-verbindingen geconfigureerd voor deze werkruimte.",
+      "emptyConnections": "Er zijn geen marketplace-verbindingen geconfigureerd voor deze werkruimte.",
       "errors": {
-        "inspectFailed": "Kon details van de Marketplace-bron niet inspecteren.",
-        "loadFailed": "Kon synchronisatiestatus van Marketplace niet laden."
+        "inspectFailed": "Kon details van de marketplace-bron niet inspecteren.",
+        "loadFailed": "Kon synchronisatiestatus van marketplace niet laden."
       },
       "inspection": {
         "affectedBindings": "Betrokken contractkoppelingen",
@@ -4663,10 +4663,10 @@
         "title": "Inspectie van bronuitvoering"
       },
       "lastSync": "Laatste geslaagde synchronisatie: {{time}}",
-      "loading": "Synchronisatiestatus van Marketplace-bronnen laden...",
+      "loading": "Synchronisatiestatus van marketplace-bronnen laden...",
       "noProviders": {
         "description": "Nieuwe verbindingen kunnen worden gemaakt zodra een inkoop- of verbruiksadapter is geregistreerd in het Enterprise-providerregister. Bestaande verbindingen en historisch bewijs blijven hieronder inzichtelijk.",
-        "title": "Er zijn nog geen Marketplace-provideradapters geregistreerd"
+        "title": "Er zijn nog geen marketplace-provideradapters geregistreerd"
       },
       "noSources": "Geen opnamebronnen geconfigureerd op deze verbinding.",
       "notices": {
@@ -4682,7 +4682,7 @@
         "title": "Enterprise Edition-functie"
       },
       "providerUnregistered": "Adapter niet geladen",
-      "readOnlyNotice": "U heeft alleen-lezen toegang tot de Marketplace-synchronisatiestatus. Neem contact op met een beheerder met rechten voor instellingen om verbindingen te configureren of uitvoeringen te herhalen.",
+      "readOnlyNotice": "U heeft alleen-lezen toegang tot de marketplace-synchronisatiestatus. Neem contact op met een beheerder met rechten voor instellingen om verbindingen te configureren of uitvoeringen te herhalen.",
       "secretRefsLabel": "Geheimverwijzingen: {{slots}}",
       "setupDialog": {
         "title": "Marketplace-verbinding toevoegen"
@@ -4701,9 +4701,9 @@
         "coverage": "Dekking en periode",
         "health": "Status en fouten",
         "lastSync": "Laatste geslaagde synchronisatie",
-        "source": "Bron / Stroom"
+        "source": "Bron / stroom"
       },
-      "title": "Synchronisatiestatus van Marketplace-bronnen"
+      "title": "Synchronisatiestatus van marketplace-bronnen"
     }
   },
   "orgChart": {
@@ -5246,7 +5246,7 @@
           "date": "Datum",
           "select": "Selectie",
           "url": "URL",
-          "boolean": "Ja / Nee"
+          "boolean": "Ja / nee"
         },
         "errors": {
           "invalidKey": "De sleutel moet beginnen met een kleine letter en mag alleen kleine letters, cijfers en underscores bevatten.",

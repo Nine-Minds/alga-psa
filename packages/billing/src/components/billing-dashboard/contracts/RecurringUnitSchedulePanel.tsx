@@ -640,7 +640,7 @@ export const RecurringUnitSchedulePanel: React.FC<RecurringUnitSchedulePanelProp
 
         <div>
           <Label htmlFor={`recurring-rate-${configId}`} className="text-xs uppercase tracking-wide text-muted-foreground">
-            {t('contractLines.services.unitRate', { defaultValue: 'Unit Rate' })}
+            {t('contractLines.services.unitRate', { defaultValue: 'Unit rate' })}
           </Label>
           <Input
             id={`recurring-rate-${configId}`}

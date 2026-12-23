@@ -138,7 +138,7 @@
     "features": {
       "aiAssistant": {
         "name": "AI-assistent",
-        "description": "Aktiveer die sybalk met die AI-funksies Quick Ask en Chat.",
+        "description": "Aktiveer die sybalk met die AI-funksies Quick ask en Chat.",
         "restriction": "Slegs beskikbaar vir goedgekeurde huurders."
       }
     },
@@ -4124,7 +4124,7 @@
     },
     "links": {
       "needLogs": "Het u uitbreidingslogboeke nodig?",
-      "debugConsole": "Maak die ontfoutingskonsole vir Service Proxy Demo oop"
+      "debugConsole": "Maak die ontfoutingskonsole vir Service proxy demo oop"
     },
     "loading": {
       "extensions": "Laai uitbreidings…",
@@ -4626,7 +4626,7 @@
     "addOnRequired": {
       "heading": "{{featureName}} vereis die byvoeging {{addOnName}}",
       "manageAddOns": "Bestuur byvoegings",
-      "entraDescription": "Koop die Enterprise-byvoeging om Microsoft Entra Sync te aktiveer, insluitend die opsporing van huurders, kliëntkartering, sinchronisasie van kontakpersone en werkvloeie vir rekonsiliasie."
+      "entraDescription": "Koop die Enterprise-byvoeging om Microsoft Entra sync te aktiveer, insluitend die opsporing van huurders, kliëntkartering, sinchronisasie van kontakpersone en werkvloeie vir rekonsiliasie."
     },
     "marketplace": {
       "actions": {
@@ -4701,7 +4701,7 @@
         "coverage": "Dekking en tydperk",
         "health": "Gesondheid en mislukkings",
         "lastSync": "Laaste suksesvolle sinkronisasie",
-        "source": "Bron / Stroom"
+        "source": "Bron / stroom"
       },
       "title": "Markplekbron-sinkronisasiegesondheid"
     }
@@ -5246,7 +5246,7 @@
           "date": "Datum",
           "select": "Keuselys",
           "url": "URL",
-          "boolean": "Ja / Nee"
+          "boolean": "Ja / nee"
         },
         "errors": {
           "invalidKey": "Die sleutel moet met ’n kleinletter begin en mag slegs kleinletters, syfers en onderstrepe bevat.",

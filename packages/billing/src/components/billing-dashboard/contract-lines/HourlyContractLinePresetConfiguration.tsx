@@ -235,7 +235,7 @@ export function HourlyPresetConfiguration({
                       {back}
                       <CardTitle>
                         {t('preset.hourly.basics.cardTitle', {
-                          defaultValue: 'Edit Contract Line Preset: {{name}} (Hourly)',
+                          defaultValue: 'Edit contract line preset: {{name}} (hourly)',
                           name: plan?.preset_name || '...',
                         })}
                       </CardTitle>
@@ -263,7 +263,7 @@ export function HourlyPresetConfiguration({
                         <div>
                             <h3 className="text-lg font-semibold">
                               {t('preset.hourly.basics.heading', {
-                                defaultValue: 'Contract Line Preset Basics',
+                                defaultValue: 'Contract line preset basics',
                               })}
                             </h3>
                             <p className="text-sm text-muted-foreground">
@@ -277,7 +277,7 @@ export function HourlyPresetConfiguration({
                             <div>
                                 <Label htmlFor="hourly-name">
                                   {t('preset.hourly.basics.nameLabel', {
-                                    defaultValue: 'Contract Line Preset Name *',
+                                    defaultValue: 'Contract line preset name *',
                                   })}
                                 </Label>
                                 <Input
@@ -288,7 +288,7 @@ export function HourlyPresetConfiguration({
                                         markBasicsDirty();
                                     }}
                                     placeholder={t('preset.hourly.basics.namePlaceholder', {
-                                      defaultValue: 'e.g. Time & Materials Support',
+                                      defaultValue: 'e.g. Time & materials support',
                                     })}
                                     required
                                 />
@@ -296,7 +296,7 @@ export function HourlyPresetConfiguration({
                             <div>
                                 <Label htmlFor="hourly-frequency">
                                   {t('preset.hourly.basics.billingFrequencyLabel', {
-                                    defaultValue: 'Billing Frequency *',
+                                    defaultValue: 'Billing frequency *',
                                   })}
                                 </Label>
                                 <CustomSelect
@@ -318,7 +318,7 @@ export function HourlyPresetConfiguration({
                             <div>
                                 <Label htmlFor="minimum-billable-time">
                                   {t('preset.hourly.basics.minimumBillableTimeLabel', {
-                                    defaultValue: 'Minimum Billable Time (minutes)',
+                                    defaultValue: 'Minimum billable time (minutes)',
                                   })}
                                 </Label>
                                 <Input
@@ -344,7 +344,7 @@ export function HourlyPresetConfiguration({
                             <div>
                                 <Label htmlFor="round-up-to-nearest">
                                   {t('preset.hourly.basics.roundUpToNearestLabel', {
-                                    defaultValue: 'Round Up To Nearest (minutes)',
+                                    defaultValue: 'Round up to nearest (minutes)',
                                   })}
                                 </Label>
                                 <Input
@@ -397,7 +397,7 @@ export function HourlyPresetConfiguration({
                 <CardHeader>
                     <CardTitle>
                       {t('preset.hourly.services.manageCardTitle', {
-                        defaultValue: 'Manage Contract Line Preset Services',
+                        defaultValue: 'Manage contract line preset services',
                       })}
                     </CardTitle>
                 </CardHeader>

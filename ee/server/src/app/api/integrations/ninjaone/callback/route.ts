@@ -222,7 +222,7 @@ export async function GET(request: NextRequest) {
     if (!clientId || !clientSecret) {
       console.error(`[NinjaOne Callback] Missing NinjaOne credentials for tenant ${tenantId}.`);
       return failureRedirect('credentials_not_configured',
-        'NinjaOne API credentials are not configured. Please save your Client ID and Client Secret in settings before connecting.');
+        'NinjaOne API credentials are not configured. Please save your Client ID and Client secret in settings before connecting.');
     }
 
     // 3. Exchange authorization code for tokens

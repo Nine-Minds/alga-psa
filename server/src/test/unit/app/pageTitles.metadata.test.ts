@@ -355,7 +355,7 @@ describe('route title metadata coverage', () => {
   it('T017: survey response metadata returns a string title for the root template', () => {
     const content = read('server/src/app/surveys/respond/[token]/page.tsx');
     expect(content).toMatch(/generateMetadata/);
-    expect(content).toContain("title: t('surveys.response.pageTitle', 'Customer Satisfaction Survey')");
+    expect(content).toContain("title: t('surveys.response.pageTitle', 'Customer satisfaction survey')");
   });
 
   it('T020: page routes do not use client-side document.title mutations', () => {
@@ -404,10 +404,10 @@ describe('route title metadata coverage', () => {
   it('T024b: license purchase layouts translate their title via generateMetadata', () => {
     // CE and EE share the same license purchase layouts, which localize the browser
     // title through getServerTranslation and pass the English copy as `defaultValue`.
-    expectTranslatedTitle('server/src/app/msp/licenses/purchase/layout.tsx', 'Purchase Licenses');
-    expectTranslatedTitle('server/src/app/msp/licenses/purchase/success/layout.tsx', 'Purchase Success');
-    expectTranslatedTitle('ee/server/src/app/msp/licenses/purchase/layout.tsx', 'Purchase Licenses');
-    expectTranslatedTitle('ee/server/src/app/msp/licenses/purchase/success/layout.tsx', 'Purchase Success');
+    expectTranslatedTitle('server/src/app/msp/licenses/purchase/layout.tsx', 'Purchase licenses');
+    expectTranslatedTitle('server/src/app/msp/licenses/purchase/success/layout.tsx', 'Purchase success');
+    expectTranslatedTitle('ee/server/src/app/msp/licenses/purchase/layout.tsx', 'Purchase licenses');
+    expectTranslatedTitle('ee/server/src/app/msp/licenses/purchase/success/layout.tsx', 'Purchase success');
   });
 
   it('T025: EE Client Portal extension route translates its title', () => {

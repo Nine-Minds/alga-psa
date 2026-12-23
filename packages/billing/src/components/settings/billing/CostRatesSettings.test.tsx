@@ -177,7 +177,7 @@ describe('CostRatesSettings', () => {
 
     expect(await screen.findByText('No default rates yet.')).toBeInTheDocument();
     expect(screen.getByText('No user-specific rates.')).toBeInTheDocument();
-    expect(screen.getAllByRole('button', { name: 'Add Rate' })).toHaveLength(1);
+    expect(screen.getAllByRole('button', { name: 'Add rate' })).toHaveLength(1);
     expect(screen.getByText('No tenant default is configured. Users without overrides will be uncosted.')).toBeInTheDocument();
   });
 
@@ -186,7 +186,7 @@ describe('CostRatesSettings', () => {
     render(<CostRatesSettings />);
 
     await screen.findAllByText('Alice A');
-    fireEvent.click(screen.getByRole('button', { name: 'Add Rate' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add rate' }));
     fireEvent.change(document.querySelector('input[type="number"]') as HTMLInputElement, { target: { value: '62.50' } });
     fireEvent.change(document.getElementById('cost-rate-effective-from') as HTMLInputElement, { target: { value: '2026-02-01' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));

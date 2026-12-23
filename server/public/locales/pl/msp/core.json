@@ -166,7 +166,7 @@
       "timeEntry": "Ewidencja czasu",
       "billing": "Rozliczenia",
       "secrets": "Sekrety",
-      "importExport": "Import/Eksport",
+      "importExport": "Import/eksport",
       "email": "E-mail",
       "integrations": "Integracje",
       "extensions": "Rozszerzenia",
@@ -836,7 +836,7 @@
     "boundary": {
       "disabledTitle": "Marketing nie jest włączony",
       "disabledDescription": "Moduł marketingu nie jest włączony dla tego konta.",
-      "permissionTitle": "Brak dostępu do Marketingu",
+      "permissionTitle": "Brak dostępu do marketingu",
       "permissionDescription": "Nie masz uprawnień do wyświetlania marketingu. Poproś administratora o uprawnienie odczytu marketingu.",
       "backToDashboard": "Przejdź do pulpitu"
     }

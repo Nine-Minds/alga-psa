@@ -172,9 +172,9 @@ const UserAndTeamPicker = ({
     .sort((a, b) => (a.team_name || '').localeCompare(b.team_name || ''));
 
   const selectedLabel = currentUser
-    ? `${currentUser.first_name || ''} ${currentUser.last_name || ''}`.trim() || t('pickers.unnamedUser', 'Unnamed User')
+    ? `${currentUser.first_name || ''} ${currentUser.last_name || ''}`.trim() || t('pickers.unnamedUser', 'Unnamed user')
     : currentTeam
-      ? currentTeam.team_name || t('pickers.unnamedTeam', 'Unnamed Team')
+      ? currentTeam.team_name || t('pickers.unnamedTeam', 'Unnamed team')
       : resolvedPlaceholder;
   const hasSelection = Boolean(currentUser || currentTeam);
 
@@ -431,7 +431,7 @@ const UserAndTeamPicker = ({
   };
 
   const renderUserOption = (user: IUser): React.JSX.Element => {
-    const userName = `${user.first_name || ''} ${user.last_name || ''}`.trim() || t('pickers.unnamedUser', 'Unnamed User');
+    const userName = `${user.first_name || ''} ${user.last_name || ''}`.trim() || t('pickers.unnamedUser', 'Unnamed user');
     return (
       <OptionButton
         key={user.user_id}
@@ -564,7 +564,7 @@ const UserAndTeamPicker = ({
               <OptionButton
                 key={team.team_id}
                 id={`${pickerId}-team-option-${team.team_id}`}
-                label={team.team_name || t('pickers.unnamedTeam', 'Unnamed Team')}
+                label={team.team_name || t('pickers.unnamedTeam', 'Unnamed team')}
                 onClick={() => void handleSelectTeam(team.team_id)}
                 className="relative flex items-center px-3 py-2 text-sm rounded cursor-pointer hover:bg-[rgb(var(--color-primary-500)/0.08)] focus:bg-[rgb(var(--color-primary-500)/0.08)] text-gray-900"
                 parentId={pickerId}
@@ -572,12 +572,12 @@ const UserAndTeamPicker = ({
                 <div className="flex items-center gap-2 w-full min-w-0">
                   <TeamAvatar
                     teamId={team.team_id}
-                    teamName={team.team_name || t('pickers.unnamedTeam', 'Unnamed Team')}
+                    teamName={team.team_name || t('pickers.unnamedTeam', 'Unnamed team')}
                     avatarUrl={resolveTeamAvatar(team.team_id)}
                     size="sm"
                   />
                   <div className="flex flex-col flex-1 min-w-0">
-                    <span>{team.team_name || t('pickers.unnamedTeam', 'Unnamed Team')}</span>
+                    <span>{team.team_name || t('pickers.unnamedTeam', 'Unnamed team')}</span>
                     <span className="text-xs text-gray-500">{memberCount} members · Lead: {leadName}</span>
                     {team.description && (
                       <span className="text-xs text-gray-500 truncate" title={team.description}>
@@ -644,7 +644,7 @@ const UserAndTeamPicker = ({
           {currentTeam && (
             <TeamAvatar
               teamId={currentTeam.team_id}
-              teamName={currentTeam.team_name || t('pickers.unnamedTeam', 'Unnamed Team')}
+              teamName={currentTeam.team_name || t('pickers.unnamedTeam', 'Unnamed team')}
               avatarUrl={resolveTeamAvatar(currentTeam.team_id)}
               size={size === 'xs' ? 'xs' : 'sm'}
             />
@@ -668,18 +668,18 @@ function getTeamLeadName(team: ITeam): string {
   if (team.members && team.members.length > 0) {
     const lead = team.members.find(member => member.role === 'lead' || member.user_id === team.manager_id);
     if (lead) {
-      return `${lead.first_name || ''} ${lead.last_name || ''}`.trim() || 'Unknown Lead';
+      return `${lead.first_name || ''} ${lead.last_name || ''}`.trim() || 'Unknown lead';
     }
   }
 
   if (team.manager_id) {
     const manager = team.members?.find(member => member.user_id === team.manager_id);
     if (manager) {
-      return `${manager.first_name || ''} ${manager.last_name || ''}`.trim() || 'Unknown Lead';
+      return `${manager.first_name || ''} ${manager.last_name || ''}`.trim() || 'Unknown lead';
     }
   }
 
-  return 'Unknown Lead';
+  return 'Unknown lead';
 }
 
 export default UserAndTeamPicker;

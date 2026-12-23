@@ -280,7 +280,7 @@
   },
   "tickets": {
     "responseSource": {
-      "clientPortal": "Recibido vía Portal de Cliente",
+      "clientPortal": "Recibido vía portal de cliente",
       "inboundEmail": "Recibido vía correo electrónico"
     },
     "origin": {
@@ -391,7 +391,7 @@
       "cleared": "Preferencia de idioma eliminada. Usando el idioma predeterminado...",
       "updating": "Actualizando preferencia de idioma...",
       "notSet": "Sin definir",
-      "notSetWithSource": "Sin definir (Usa {{source}}: {{languageName}} - {{locale}})",
+      "notSetWithSource": "Sin definir (usa {{source}}: {{languageName}} - {{locale}})",
       "source": {
         "client": "predeterminado de la empresa",
         "tenant": "predeterminado del inquilino",
@@ -477,7 +477,7 @@
         "addressLine3": "Dirección línea 3",
         "city": "Ciudad",
         "cityHelper": "Nombre de la ciudad (obligatorio)",
-        "stateProvince": "Estado/Provincia",
+        "stateProvince": "Estado/provincia",
         "stateProvinceHelper": "Nombre del estado o provincia",
         "postalCode": "Código postal",
         "postalCodeHelper": "Código postal o ZIP",
@@ -1362,9 +1362,9 @@
     "task": {
       "comments": {
         "title": "Comentarios",
-        "internal_only": "Solo Interno",
+        "internal_only": "Solo interno",
         "placeholder": "Agregar un comentario... Use @ para mencionar compañeros",
-        "add_comment": "Agregar Comentario",
+        "add_comment": "Agregar comentario",
         "no_comments": "Aún no hay comentarios. ¡Sé el primero en comentar!",
         "edited": "Editado",
         "error_creating": "No se pudo crear el comentario. Inténtelo de nuevo.",

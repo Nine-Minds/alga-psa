@@ -23,13 +23,13 @@
     "timeEntry": "Entrada de tempo",
     "billing": "Cobrança",
     "secrets": "Segredos",
-    "importExport": "Importar/Exportar",
+    "importExport": "Importar/exportar",
     "email": "E-mail",
     "integrations": "Integrações",
     "extensions": "Extensões",
     "ticketingSettings": "Configurações de tickets",
     "loadingTicketing": "Carregando configuração de ticket...",
-    "teamManagement": "Gestão de Equipe",
+    "teamManagement": "Gestão de equipe",
     "loadingTeam": "Carregando configuração da equipe...",
     "loadingExperimental": "Carregando configuração de recurso experimental...",
     "loadingInteractions": "Carregando configurações de interação...",
@@ -44,7 +44,7 @@
     "message": "Você tem alterações não salvas. Tem certeza de que deseja sair? Suas alterações serão perdidas."
   },
   "general": {
-    "title": "Configurações Gerais",
+    "title": "Configurações gerais",
     "description": "Gerencie o nome da sua organização e escolha qual registro de cliente representa sua própria empresa. Os dados desse cliente aparecem em faturas, orçamentos e comunicações com clientes.",
     "fields": {
       "organizationName": {
@@ -138,7 +138,7 @@
     "features": {
       "aiAssistant": {
         "name": "Assistente de IA",
-        "description": "Ative a barra lateral Quick Ask e Chat com tecnologia de IA.",
+        "description": "Ative a barra lateral Quick ask e Chat com tecnologia de IA.",
         "restriction": "Disponível apenas para locatários na lista de permissões."
       }
     },
@@ -294,7 +294,7 @@
         "contactInactive": "Este contato está inativo. Reative o contato antes de convidá-lo para o portal do cliente.",
         "invitationRateLimited": "Muitas tentativas de convite para este contato. Tente novamente mais tarde.",
         "invalidEmail": "Por favor, insira um endereço de e-mail válido",
-        "noDefaultClient": "Nenhum cliente padrão configurado para este locatário. Defina um cliente padrão nas Configurações Gerais.",
+        "noDefaultClient": "Nenhum cliente padrão configurado para este locatário. Defina um cliente padrão nas Configurações gerais.",
         "noDefaultLocation": "O cliente padrão deve ter um local padrão configurado para enviar convites do portal.",
         "noLocationEmail": "A localização padrão do cliente deve ter um email de contato configurado.",
         "noBaseUrl": "O URL base não está configurado para convites do portal.",
@@ -398,7 +398,7 @@
       "roles": "Funções",
       "status": "Status",
       "statusHelp": "Definir o status da conta do usuário",
-      "newPassword": "Nova Senha"
+      "newPassword": "Nova senha"
     },
     "status": {
       "active": "Ativo",
@@ -413,7 +413,7 @@
     },
     "dialog": {
       "setPassword": {
-        "title": "Definir senha do usuário (Admin)"
+        "title": "Definir senha do usuário (admin)"
       }
     },
     "messages": {
@@ -445,7 +445,7 @@
     "loading": "Carregando detalhes do usuário..."
   },
   "teams": {
-    "title": "Gestão de Equipe",
+    "title": "Gestão de equipe",
     "description": "Crie e gerencie equipes, atribua líderes de equipe e organize membros em sua organização",
     "loading": "Carregando equipes...",
     "emptyState": "Selecione uma equipe para gerenciar os membros",
@@ -535,11 +535,11 @@
           "help": "Prefixo opcional para números de tickets. Deixe em branco para não ter prefixo ou insira um prefixo personalizado (por exemplo, 'TK-')"
         },
         "minimumDigits": {
-          "label": "Dígitos Mínimos",
+          "label": "Dígitos mínimos",
           "help": "Número mínimo de dígitos para o número sequencial. Por exemplo, 6 faz com que '1' se torne '000001'"
         },
         "initialValue": {
-          "label": "Valor Inicial",
+          "label": "Valor inicial",
           "placeholder": "Insira o valor",
           "help": "Defina o número inicial da sequência. Isso só pode ser definido uma vez."
         },
@@ -618,7 +618,7 @@
         "default": "Padrão",
         "defaultAgent": "Agente padrão",
         "defaultPriority": "Prioridade padrão",
-        "boardManager": "Gerente do Quadro",
+        "boardManager": "Gerente do quadro",
         "order": "Ordem",
         "itilBoard": "Quadro ITIL",
         "actions": "Ações",
@@ -648,7 +648,7 @@
       },
       "fields": {
         "boardName": {
-          "label": "Nome do Quadro",
+          "label": "Nome do quadro",
           "placeholder": "Digite o nome do quadro"
         },
         "description": {
@@ -664,7 +664,7 @@
         "itilCompliant": "Compatível com ITIL",
         "boardConfiguration": "Configuração do quadro",
         "boardManager": {
-          "label": "Gerente do Quadro",
+          "label": "Gerente do quadro",
           "placeholder": "Selecione um gerente do quadro",
           "help": "O usuário responsável por gerenciar este fórum"
         },
@@ -785,7 +785,7 @@
         "title": "Informações ITIL",
         "tooltip": "Este quadro segue as melhores práticas do ITIL",
         "categoriesTitle": "Categorias ITIL",
-        "priorityMatrixTitle": "Matriz Prioritária",
+        "priorityMatrixTitle": "Matriz prioritária",
         "impactDescription": "Os níveis de impacto definem o escopo do problema",
         "urgencyDescription": "Os níveis de urgência definem a rapidez com que o problema precisa ser resolvido",
         "priorityDescription": "A prioridade é calculada a partir do impacto e da urgência",
@@ -797,7 +797,7 @@
             "high": "Alto",
             "mediumHigh": "Médio-alto",
             "medium": "Médio",
-            "mediumLow": "Médio-Baixo",
+            "mediumLow": "Médio-baixo",
             "low": "Baixo"
           },
           "urgencyHeaderLine2": {
@@ -808,11 +808,11 @@
             "low": "Urgência (5)"
           },
           "impact": {
-            "high": "Alto Impacto (1)",
-            "mediumHigh": "Impacto Médio-Alto (2)",
-            "medium": "Impacto Médio (3)",
-            "mediumLow": "Impacto Médio-Baixo (4)",
-            "low": "Baixo Impacto (5)"
+            "high": "Alto impacto (1)",
+            "mediumHigh": "Impacto médio-alto (2)",
+            "medium": "Impacto médio (3)",
+            "mediumLow": "Impacto médio-baixo (4)",
+            "low": "Baixo impacto (5)"
           },
           "priority": {
             "critical": "Crítico (1)",
@@ -1082,7 +1082,7 @@
       },
       "itemTypes": {
         "ticket": "Ticket",
-        "projectTask": "Tarefa do Projeto"
+        "projectTask": "Tarefa do projeto"
       },
       "actions": {
         "addPriority": "Adicionar prioridade",
@@ -1437,7 +1437,7 @@
       },
       "actions": {
         "addStatus": "Adicionar status",
-        "importStandard": "Importar do Padrão",
+        "importStandard": "Importar do padrão",
         "edit": "Editar",
         "delete": "Excluir"
       },
@@ -1536,8 +1536,8 @@
         "companyLogoWide": "Logotipo largo (opcional)",
         "companyLogoWideDark": "Logotipo largo para fundos escuros (opcional)",
         "colorPalette": "Paleta de cores",
-        "primaryColor": "Cor Primária",
-        "secondaryColor": "Cor Secundária",
+        "primaryColor": "Cor primária",
+        "secondaryColor": "Cor secundária",
         "supportEmail": "E-mail de suporte",
         "supportPhone": "Telefone de suporte",
         "supportContactDisplay": "Mostrar no portal do cliente",
@@ -1578,8 +1578,8 @@
       },
       "sidebarStyle": {
         "default": "Padrão (ardósia escura)",
-        "primary": "Cor Primária",
-        "secondary": "Cor Secundária",
+        "primary": "Cor primária",
+        "secondary": "Cor secundária",
         "custom": "Cor personalizada"
       },
       "preview": "Visualização",
@@ -1598,11 +1598,11 @@
       }
     },
     "dashboardPreview": {
-      "title": "Seu Portal do Cliente",
+      "title": "Seu portal do cliente",
       "welcome": "Bem vindo de volta!",
       "subtitle": "Esta é uma visão geral da atividade da sua conta",
       "openTickets": "Tickets abertos",
-      "activeProjects": "Projetos Ativos",
+      "activeProjects": "Projetos ativos",
       "invoices": "Faturas",
       "urgent": "{{count}} urgente",
       "nearDeadline": "{{count}} perto do prazo",
@@ -1616,7 +1616,7 @@
       "createTicket": "Criar ticket",
       "viewProjects": "Ver projetos",
       "activeDevices": "Dispositivos ativos",
-      "basicSupport": "Suporte Básico",
+      "basicSupport": "Suporte básico",
       "dashboardTitle": "Painel",
       "greeting": "Bom dia, Alex 👋",
       "navAppointments": "Compromissos",
@@ -1666,7 +1666,7 @@
       }
     },
     "domain": {
-      "title": "Domínio Personalizado",
+      "title": "Domínio personalizado",
       "description": "Configure um nome de host de marca para seu portal do cliente.",
       "currentStatus": "Estado atual",
       "noDomainConfigured": "Nenhum domínio personalizado configurado",
@@ -1718,8 +1718,8 @@
         "pending_dns": "DNS pendente",
         "verifying_dns": "Verificando DNS",
         "dns_failed": "Falha no DNS",
-        "pending_certificate": "Certificado Pendente",
-        "certificate_issuing": "Emitindo Certificado",
+        "pending_certificate": "Certificado pendente",
+        "certificate_issuing": "Emitindo certificado",
         "certificate_failed": "Falha no certificado",
         "deploying": "Implantando",
         "active": "Ativo",
@@ -1978,7 +1978,7 @@
         "description": "Gerenciar categorias e tipos de notificação interna"
       },
       "telemetry": {
-        "title": "Telemetria e Análise",
+        "title": "Telemetria e análise",
         "description": "Gerencie suas preferências de telemetria e análise"
       }
     },
@@ -2624,7 +2624,7 @@
     "export": {
       "home": {
         "title": "Exportações",
-        "description": "Exporte os registros e arquivos deste espaço de trabalho como pacote AMP, ZIP de CSV ou ambos. Os downloads expiram após sete dias. Os segredos são excluídos. Para mudar para um novo espaço de trabalho, inclua os arquivos e envie lá o pacote AMP {{version}} em Configurações > Importar/Exportar.",
+        "description": "Exporte os registros e arquivos deste espaço de trabalho como pacote AMP, ZIP de CSV ou ambos. Os downloads expiram após sete dias. Os segredos são excluídos. Para mudar para um novo espaço de trabalho, inclua os arquivos e envie lá o pacote AMP {{version}} em Configurações > Importar/exportar.",
         "activeExplanation": "Apenas uma exportação roda por vez. Aguarde a atual terminar ou cancele-a.",
         "progress": "{{entity}} · {{rows}} registros · {{files}} arquivos",
         "empty": {
@@ -2839,7 +2839,7 @@
         "tooLarge": "Esta exportação precisa de cerca de {{required}} de memória, mais do que os {{available}} que esta instalação reserva para exportações. {{entity}} é a maior parte. Peça ao seu administrador para aumentar o limite de memória das exportações.",
         "runnerLost": "O worker que executava esta exportação informou um erro. Nada foi guardado; execute a exportação novamente.",
         "noProgress": "Esta exportação parou de informar progresso por mais de {{minutes}} minutos e foi marcada como falha. Execute-a novamente.",
-        "tenantImportActive": "Uma importação completa neste espaço de trabalho não foi concluída, portanto nenhuma exportação pode ser executada. Retome ou confirme essa importação em Configurações > Importar/Exportar > Importações e, depois, inicie a exportação novamente.",
+        "tenantImportActive": "Uma importação completa neste espaço de trabalho não foi concluída, portanto nenhuma exportação pode ser executada. Retome ou confirme essa importação em Configurações > Importar/exportar > Importações e, depois, inicie a exportação novamente.",
         "unknown": "A exportação falhou antes de poder ser gravada. Tente novamente; se continuar falhando, entre em contato com o suporte."
       },
       "errors": {
@@ -2970,7 +2970,7 @@
         "snipeItPullFailed": "Não foi possível buscar dados do Snipe-IT. Verifique a URL base, a conectividade e o token de API.",
         "recordTypeInvalid": "Escolha os tipos de registro disponíveis para esta origem.",
         "recordTypeRequired": "Não é possível excluir um tipo de registro obrigatório.",
-        "tenantImportActive": "Uma importação completa neste espaço de trabalho não foi concluída. Abra-a em Configurações > Importar/Exportar > Importações para retomá-la ou confirmá-la e, depois, inicie outra importação."
+        "tenantImportActive": "Uma importação completa neste espaço de trabalho não foi concluída. Abra-a em Configurações > Importar/exportar > Importações para retomá-la ou confirmá-la e, depois, inicie outra importação."
       },
       "carried": {
         "title": "Histórico mantido",
@@ -3076,9 +3076,9 @@
           "phone": "Telefone",
           "client_since": "Cliente desde",
           "address_line2": "Endereço linha 2",
-          "state_province": "Estado / Província",
-          "postal_code": "CEP / Código postal",
-          "role": "Função / Cargo",
+          "state_province": "Estado / província",
+          "postal_code": "CEP / código postal",
+          "role": "Função / cargo",
           "work_phone": "Telefone comercial",
           "mobile_phone": "Telefone celular",
           "customAttribute": "Campo personalizado: {{name}}"
@@ -4063,7 +4063,7 @@
         "TENANT_SUSPENDED": "Este espaço de trabalho está em espera, ou outra importação completa não foi concluída. Abra essa importação na lista para retomá-la ou confirmá-la.",
         "SOURCE_ALREADY_IMPORTED": "Este espaço de trabalho já recebeu registros da mesma origem em uma importação anterior. Uma segunda importação dessa origem não pode ser concluída aqui, mesmo que esses registros tenham sido excluídos. Crie outro espaço de trabalho novo e importe o pacote nele.",
         "TENANT_PRODUCT_UNSUPPORTED": "Este espaço de trabalho usa o AlgaDesk. Uma importação completa precisa de um espaço de trabalho com o AlgaPSA.",
-        "TRANSFER_SOURCE_UNSUPPORTED": "O pacote não foi criado pela exportação de um espaço de trabalho do Alga. Exporte o espaço de trabalho novamente em Configurações > Importar/Exportar > Exportações.",
+        "TRANSFER_SOURCE_UNSUPPORTED": "O pacote não foi criado pela exportação de um espaço de trabalho do Alga. Exporte o espaço de trabalho novamente em Configurações > Importar/exportar > Exportações.",
         "TRANSFER_SOURCE_EQUALS_TARGET": "O pacote foi exportado deste mesmo espaço de trabalho. Entre no novo espaço de trabalho e envie-o lá.",
         "TRANSFER_CAPABILITY_MISSING": "O pacote foi criado por uma versão mais antiga e não tem o que uma importação completa precisa. Atualize a instalação exportada e exporte novamente.",
         "TRANSFER_DEFAULTS_MISSING": "Configurações de faturamento de clientes, locais ou contatos estão ausentes ou danificadas no pacote. Exporte o espaço de trabalho novamente.",
@@ -4213,7 +4213,7 @@
       "title": "Atribuir funções aos usuários",
       "description": {
         "msp": "Gerenciar atribuições de funções de usuário para usuários MSP",
-        "client": "Gerenciar atribuições de função de usuário para usuários do Portal do Cliente"
+        "client": "Gerenciar atribuições de função de usuário para usuários do portal do cliente"
       },
       "viewSwitcher": {
         "msp": "MSP",
@@ -4442,7 +4442,7 @@
       "calendar": "Calendário"
     },
     "basicInfo": {
-      "title": "Informações Básicas"
+      "title": "Informações básicas"
     },
     "fields": {
       "firstName": {
@@ -4491,7 +4491,7 @@
     "changePassword": "Alterar a senha",
     "fields": {
       "currentPassword": "Senha atual",
-      "newPassword": "Nova Senha",
+      "newPassword": "Nova senha",
       "confirmNewPassword": "Confirme a nova senha"
     },
     "messages": {
@@ -4514,7 +4514,7 @@
       "payments": "Carregando configurações de pagamento...",
       "hudu": "Carregando configurações da integração com o Hudu...",
       "salesbuildr": "Carregando as configurações do Salesbuildr...",
-      "marketplace": "Carregando saúde de sincronização do Marketplace..."
+      "marketplace": "Carregando saúde de sincronização do marketplace..."
     },
     "categories": {
       "accounting": {
@@ -4619,14 +4619,14 @@
         "description": "Mantenha empresas, contatos, produtos e estoque do Salesbuildr atualizados a partir do AlgaPSA."
       },
       "marketplace": {
-        "name": "Integrações do Marketplace",
+        "name": "Integrações do marketplace",
         "description": "Conecte leitores de distribuição e consumo, monitore a saúde e a cobertura de sincronização e repita execuções com falha."
       }
     },
     "addOnRequired": {
       "heading": "{{featureName}} requer o complemento {{addOnName}}",
       "manageAddOns": "Gerenciar complementos",
-      "entraDescription": "Adquira o complemento Enterprise para ativar o Microsoft Entra Sync, incluindo descoberta de tenants, mapeamento de clientes, sincronização de contatos e fluxos de trabalho de reconciliação."
+      "entraDescription": "Adquira o complemento Enterprise para ativar o Microsoft Entra sync, incluindo descoberta de tenants, mapeamento de clientes, sincronização de contatos e fluxos de trabalho de reconciliação."
     },
     "marketplace": {
       "actions": {
@@ -4645,10 +4645,10 @@
         "stale": "Desatualizado"
       },
       "description": "Configure leitores de distribuição e consumo com referências de segredos por locatário, monitore cobertura e desatualização, repita páginas com falha e inspecione observações.",
-      "emptyConnections": "Nenhuma conexão do Marketplace configurada para este espaço de trabalho.",
+      "emptyConnections": "Nenhuma conexão do marketplace configurada para este espaço de trabalho.",
       "errors": {
-        "inspectFailed": "Falha ao inspecionar detalhes da origem do Marketplace.",
-        "loadFailed": "Falha ao carregar a saúde de sincronização do Marketplace."
+        "inspectFailed": "Falha ao inspecionar detalhes da origem do marketplace.",
+        "loadFailed": "Falha ao carregar a saúde de sincronização do marketplace."
       },
       "inspection": {
         "affectedBindings": "Vínculos de contrato afetados",
@@ -4663,14 +4663,14 @@
         "title": "Inspeção de execução da origem"
       },
       "lastSync": "Última sincronização bem-sucedida: {{time}}",
-      "loading": "Carregando saúde de sincronização das origens do Marketplace...",
+      "loading": "Carregando saúde de sincronização das origens do marketplace...",
       "noProviders": {
         "description": "Novas conexões podem ser criadas assim que um adaptador de provedor de aquisição ou consumo for registrado no registro Enterprise. Conexões existentes e evidências históricas permanecem inspecionáveis abaixo.",
-        "title": "Nenhum adaptador de provedor do Marketplace registrado ainda"
+        "title": "Nenhum adaptador de provedor do marketplace registrado ainda"
       },
       "noSources": "Nenhuma origem de ingestão configurada nesta conexão.",
       "notices": {
-        "connectionCreated": "Conexão do Marketplace criada.",
+        "connectionCreated": "Conexão do marketplace criada.",
         "connectionDisabled": "Conexão desativada. Evidências e histórico retidos foram preservados.",
         "connectionEnabled": "Conexão ativada.",
         "retryCompleted": "Nova tentativa concluída com status \"{{status}}\" ({{accepted}} registros aceitos).",
@@ -4678,14 +4678,14 @@
       },
       "openIssuesLabel": "{{count}} ocorrências abertas",
       "proFeature": {
-        "description": "A saúde de sincronização de origens do Marketplace e os feeds de assinatura requerem o Alga PSA Pro.",
+        "description": "A saúde de sincronização de origens do marketplace e os feeds de assinatura requerem o Alga PSA Pro.",
         "title": "Recurso Enterprise Edition"
       },
       "providerUnregistered": "Adaptador não carregado",
-      "readOnlyNotice": "Você tem acesso somente leitura à saúde de sincronização do Marketplace. Contate um administrador com permissões de atualização de configurações para configurar conexões ou repetir execuções.",
+      "readOnlyNotice": "Você tem acesso somente leitura à saúde de sincronização do marketplace. Contate um administrador com permissões de atualização de configurações para configurar conexões ou repetir execuções.",
       "secretRefsLabel": "Referências de segredos: {{slots}}",
       "setupDialog": {
-        "title": "Adicionar conexão do Marketplace"
+        "title": "Adicionar conexão do marketplace"
       },
       "summary": {
         "activeConnections": "Conexões ativas",
@@ -4701,16 +4701,16 @@
         "coverage": "Cobertura e período",
         "health": "Saúde e falhas",
         "lastSync": "Última sincronização bem-sucedida",
-        "source": "Origem / Fluxo"
+        "source": "Origem / fluxo"
       },
-      "title": "Saúde de sincronização das origens do Marketplace"
+      "title": "Saúde de sincronização das origens do marketplace"
     }
   },
   "orgChart": {
     "emptyState": "Nenhum usuário disponível.",
     "roles": {
       "client": "Usuário cliente",
-      "internal": "Usuário Interno",
+      "internal": "Usuário interno",
       "service": "Conta de serviço"
     },
     "badge": {
@@ -5152,7 +5152,7 @@
     }
   },
   "clientPortalLanguage": {
-    "title": "Idioma do Portal do Cliente",
+    "title": "Idioma do portal do cliente",
     "description": "Substitua o idioma padrão somente para usuários do portal do cliente. A equipe do MSP mantém o padrão da organização.",
     "fields": {
       "defaultLanguage": "Idioma padrão"
@@ -5246,7 +5246,7 @@
           "date": "Data",
           "select": "Selecione",
           "url": "URL",
-          "boolean": "Sim / Não"
+          "boolean": "Sim / não"
         },
         "errors": {
           "invalidKey": "A chave deve começar com uma letra minúscula e usar apenas letras minúsculas, números e sublinhados.",

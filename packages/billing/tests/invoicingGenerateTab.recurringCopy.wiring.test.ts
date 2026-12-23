@@ -37,7 +37,7 @@ describe('invoicing generate tab recurring copy wiring', () => {
       'Each parent row groups due obligations by client and invoice window. Child obligations remain the atomic execution units.'
     );
     expect(manualSource).toContain(
-      'Use manual invoices for one-off or adjustment lines. They coexist with recurring invoices without redefining recurring service periods.'
+      'Create a manual invoice and optionally include automated recurring items.'
     );
     expect(manualSource).toContain(
       'Manual edits stay periodless by default, while recurring detail-backed lines keep their canonical service periods.'

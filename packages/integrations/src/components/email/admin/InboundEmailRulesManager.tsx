@@ -103,8 +103,8 @@ export function InboundEmailRulesManager({ onRulesChange }: InboundEmailRulesMan
         return t('inboundRules.summary.skip', { defaultValue: 'Skip email (no ticket)' });
       case 'extract_assign_client': {
         const source = (rule.action_config as any)?.source === 'body_text'
-          ? t('inboundRules.fields.bodyText', { defaultValue: 'body text' })
-          : t('inboundRules.fields.subject', { defaultValue: 'subject' });
+          ? t('inboundRules.fields.bodyText', { defaultValue: 'Body text' })
+          : t('inboundRules.fields.subject', { defaultValue: 'Subject' });
         const configuredTargets = (rule.action_config as any)?.match_by;
         const targets: string[] = Array.isArray(configuredTargets) ? configuredTargets : ['client_name'];
         const targetLabels = targets.filter((target) => ['client_name', 'contact_email', 'asset_name'].includes(target))
@@ -215,7 +215,7 @@ export function InboundEmailRulesManager({ onRulesChange }: InboundEmailRulesMan
       <div className="flex items-center justify-between">
         <div>
           <h3 className="text-lg font-semibold">
-            {t('inboundRules.header.title', { defaultValue: 'Inbound Email Rules' })}
+            {t('inboundRules.header.title', { defaultValue: 'Inbound email rules' })}
           </h3>
           <p className="text-sm text-muted-foreground">
             {t('inboundRules.header.description', {
@@ -230,7 +230,7 @@ export function InboundEmailRulesManager({ onRulesChange }: InboundEmailRulesMan
           disabled={showForm || !!editingRule}
         >
           <Plus className="h-4 w-4 mr-2" />
-          {t('inboundRules.actions.addRule', { defaultValue: 'Add Rule' })}
+          {t('inboundRules.actions.addRule', { defaultValue: 'Add rule' })}
         </Button>
       </div>
 
@@ -245,8 +245,8 @@ export function InboundEmailRulesManager({ onRulesChange }: InboundEmailRulesMan
           <CardHeader>
             <CardTitle>
               {editingRule
-                ? t('inboundRules.form.editTitle', { defaultValue: 'Edit Inbound Rule' })
-                : t('inboundRules.form.createTitle', { defaultValue: 'Create Inbound Rule' })}
+                ? t('inboundRules.form.editTitle', { defaultValue: 'Edit inbound rule' })
+                : t('inboundRules.form.createTitle', { defaultValue: 'Create inbound rule' })}
             </CardTitle>
             <CardDescription>
               {t('inboundRules.form.description', {
@@ -382,7 +382,7 @@ export function InboundEmailRulesManager({ onRulesChange }: InboundEmailRulesMan
       <Card>
         <CardHeader>
           <CardTitle className="text-base">
-            {t('inboundRules.help.title', { defaultValue: 'How It Works' })}
+            {t('inboundRules.help.title', { defaultValue: 'How it works' })}
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-2 text-sm text-muted-foreground">

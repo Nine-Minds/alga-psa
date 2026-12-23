@@ -197,7 +197,7 @@ export function buildCsv(report: EmployeeUtilizationReport, t: TranslateFn): Csv
             report.summary.overallUtilizationPercent ?? empty,
           ],
           [
-            t('reportsPage.metrics.usersWithoutCapacity', { defaultValue: 'Users without capacity' }),
+            t('msp/reports:reportsPage.metrics.usersWithoutCapacity', { defaultValue: 'Missing capacity' }),
             report.summary.usersWithoutCapacity,
           ],
         ],

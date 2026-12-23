@@ -45,7 +45,7 @@ function ConnectSsoLoading() {
 
   return (
     <SettingsTabSkeleton
-      title={t('profile.loadingStates.sso.title', { defaultValue: 'Single Sign-On' })}
+      title={t('profile.loadingStates.sso.title', { defaultValue: 'Single sign-on' })}
       description={t('profile.loadingStates.sso.description', { defaultValue: 'Loading SSO settings...' })}
     />
   );
@@ -509,12 +509,12 @@ export default function UserProfile({ userId }: UserProfileProps) {
     },
     {
       id: 'single-sign-on',
-      label: t('profile.tabs.sso', { defaultValue: 'Single Sign-On' }),
+      label: t('profile.tabs.sso', { defaultValue: 'Single sign-on' }),
       content: <ConnectSsoWrapper />,
     },
     {
       id: 'api-keys',
-      label: t('profile.tabs.apiKeys', { defaultValue: 'API Keys' }),
+      label: t('profile.tabs.apiKeys', { defaultValue: 'API keys' }),
       content: <ApiKeysSetup />,
     },
     {
@@ -547,7 +547,7 @@ export default function UserProfile({ userId }: UserProfileProps) {
     },
     {
       id: 'keyboard-shortcuts',
-      label: t('profile.tabs.keyboardShortcuts', { defaultValue: 'Keyboard Shortcuts' }),
+      label: t('profile.tabs.keyboardShortcuts', { defaultValue: 'Keyboard shortcuts' }),
       content: <KeyboardShortcutsPanel />,
     },
     ...(isCalendarTabAvailable ? [{

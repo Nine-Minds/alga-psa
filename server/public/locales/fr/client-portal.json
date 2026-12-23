@@ -1216,7 +1216,7 @@
         "status": "Statut",
         "date": "Date"
       },
-      "draftQuote": "Devis provisoire {{count}}",
+      "draftQuote": "Devis provisoire {{quoteId}}",
       "empty": "Aucun devis trouvé",
       "errors": {
         "loadFailed": "Échec du chargement des devis"

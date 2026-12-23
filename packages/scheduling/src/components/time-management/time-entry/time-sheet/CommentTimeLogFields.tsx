@@ -147,8 +147,8 @@ export function CommentTimeLogFields({ idPrefix, ticketId, onChange, disabled, s
             : null);
 
   const timeFields = [
-    { type: 'start' as const, at: range.start, label: t('timeEntryForm.labels.startTime', { defaultValue: 'Start Time' }) },
-    { type: 'end' as const, at: range.end, label: t('timeEntryForm.labels.endTime', { defaultValue: 'End Time' }) },
+    { type: 'start' as const, at: range.start, label: t('timeEntryForm.labels.startTime', { defaultValue: 'Start time' }) },
+    { type: 'end' as const, at: range.end, label: t('timeEntryForm.labels.endTime', { defaultValue: 'End time' }) },
   ];
 
   return (

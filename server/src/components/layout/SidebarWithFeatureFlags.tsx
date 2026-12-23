@@ -318,7 +318,7 @@ export default function SidebarWithFeatureFlags({ directoryShell, ...props }: Si
         .map((item) => {
         if (item.name === 'Workflows') {
           const filteredSubItems = item.subItems?.filter((subItem) => {
-            if (subItem.name !== 'Dead Letter') return true;
+            if (subItem.name !== 'Dead letter') return true;
             return canWorkflowAdmin;
           });
           return { ...item, subItems: filteredSubItems };
@@ -419,7 +419,7 @@ export default function SidebarWithFeatureFlags({ directoryShell, ...props }: Si
       appDisplayName={isAlgaDesk ? 'AlgaDesk' : 'AlgaPSA'}
       appLogoAlt={t('sidebar.appLogoAlt', {
         appName: isAlgaDesk ? 'AlgaDesk' : 'AlgaPSA',
-        defaultValue: '{{appName}} Logo',
+        defaultValue: '{{appName}} logo',
       })}
       settingsSectionsOverride={settingsSections}
       billingSectionsOverride={billingSections}

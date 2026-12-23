@@ -1220,7 +1220,7 @@
         "status": "Status",
         "date": "Data"
       },
-      "draftQuote": "Wersja robocza oferty {{count}}",
+      "draftQuote": "Wersja robocza oferty {{quoteId}}",
       "empty": "Nie znaleziono ofert",
       "errors": {
         "loadFailed": "Nie udało się wczytać ofert"

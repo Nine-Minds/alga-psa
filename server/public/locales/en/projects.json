@@ -4,11 +4,11 @@
       "fields": {
         "assignee": "Assignee",
         "description": "Description",
-        "dueDate": "Due Date",
-        "estimatedHours": "Estimated Hours",
+        "dueDate": "Due date",
+        "estimatedHours": "Estimated hours",
         "phase": "Phase",
         "status": "Status",
-        "wbsCode": "WBS Code"
+        "wbsCode": "WBS code"
       }
     }
   },

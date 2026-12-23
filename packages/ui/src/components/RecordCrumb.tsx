@@ -53,7 +53,7 @@ function usePublishCrumb({ record, under, title, tab }: PageCrumb) {
 }
 
 /**
- * Names the open record in the top bar: "Home > Tickets > All Tickets > #TIC001047". Call it from a
+ * Names the open record in the top bar: "Home > Tickets > All tickets > #TIC001047". Call it from a
  * record page that keeps its own header; a page with `PageHeader` passes `crumb` instead. Pass the
  * record's number or short name, or nothing while it loads. `under` is the menu link of the record's
  * list, for a record that opens on another list's address.

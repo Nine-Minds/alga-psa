@@ -237,7 +237,7 @@ export function MaintenanceCommandCenter() {
     <PageHeader
       className="mb-5"
       title={t('maintenanceCommandCenter.title', { defaultValue: 'Maintenance' })}
-      subtitle={t('maintenanceCommandCenter.description', { defaultValue: 'Command center — asset maintenance schedules across all clients.' })}
+      subtitle={t('maintenanceCommandCenter.description', { defaultValue: 'Command center for preventive work across all client assets.' })}
       actions={
         <>
           <Button id="maintenance-refresh" size="sm" variant="ghost" onClick={refresh}>{t('maintenanceCommandCenter.actions.refresh', { defaultValue: 'Refresh' })}</Button>

@@ -32,7 +32,7 @@
     },
     "toggles": {
       "enableTelemetry": {
-        "title": "Habilitar Telemetria",
+        "title": "Habilitar telemetria",
         "description": "Permitir a coleta de dados de uso anônimos para melhorar a plataforma (habilitado por padrão)"
       },
       "allowUserOptOut": {
@@ -53,7 +53,7 @@
           "description": "Colete dados como estão (não recomendado)"
         },
         "partial": {
-          "title": "Anonimização Parcial",
+          "title": "Anonimização parcial",
           "description": "Remova PII, mantenha os IDs de correlação"
         },
         "full": {
@@ -63,7 +63,7 @@
       }
     },
     "compliance": {
-      "title": "Notas de Conformidade"
+      "title": "Notas de conformidade"
     },
     "privacy": {
       "collectTitle": "O que coletamos",
@@ -178,7 +178,7 @@
       "requiredDnsRecords": "Registros DNS necessários:"
     },
     "general": {
-      "title": "Configurações Gerais",
+      "title": "Configurações gerais",
       "trackingEnabled": "Habilitar rastreamento de e-mail",
       "dailyLimit": "Limite diário de e-mail"
     },

@@ -226,7 +226,7 @@ export function ContractDiscountsPanel({
         <Button id="add-wizard-discount-button" type="button" onClick={save}>
           {editingKey
             ? t('common:actions.saveChanges')
-            : t('contractDiscounts.actions.add', { defaultValue: 'Add Discount' })}
+            : t('contractDiscounts.actions.add', { defaultValue: 'Add discount' })}
         </Button>
       </div>
     </section>
