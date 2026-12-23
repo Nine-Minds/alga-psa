@@ -587,7 +587,7 @@ async function validateMicrosoftSignInEvidence(params: {
     const conflictingOwner = await tenantDb(knex, tenantId)
       .table('user_auth_accounts')
       .where({ provider: 'microsoft' })
-      .andWhereRaw('lower(provider_account_id) = ?', [microsoftObjectId])
+      .andWhereRaw('lower(trim(provider_account_id)) = ?', [microsoftObjectId])
       .whereRaw('user_id <> ?', [user.user_id])
       .select(['user_id', 'provider_account_id'])
       .first();

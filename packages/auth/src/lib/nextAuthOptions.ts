@@ -1530,11 +1530,27 @@ async function ensureOAuthAccountLink(
         providerAccountId,
         user.tenant,
     );
-    const existingLinkMatchesUser = existingLink?.user_id === user.id;
+    const existingLinkOwnedByUser = existingLink?.user_id === user.id;
+    const existingLinkMatchesUser =
+        normalizedProvider === 'microsoft'
+            ? existingLinkOwnedByUser &&
+              Boolean(
+                  resolveEffectiveMicrosoftProviderAccountId(
+                      existingLink?.provider_account_id,
+                      existingLink?.user_id ?? user.id,
+                  ),
+              ) &&
+              Boolean(
+                  resolveEffectiveMicrosoftProviderAccountId(
+                      providerAccountId,
+                      linkUserId,
+                  ),
+              )
+            : existingLinkOwnedByUser;
     const existingLinkConflictsWithUser =
         Boolean(existingLink?.user_id) &&
         existingLink?.tenant === user.tenant &&
-        !existingLinkMatchesUser;
+        !existingLinkOwnedByUser;
     if (existingLinkConflictsWithUser) {
         console.warn('[oauth] account already linked to another user', {
             providerId,

@@ -3431,4 +3431,197 @@ describe('Entra portal policy, Microsoft sign-in validation, and conflict isolat
       linkMode: 'link',
     });
   }, 60_000);
+
+  it('T014 (Defect 2): catches whitespace-padded mixed-case genuine Microsoft OIDs across all reverse checks and normalizes persisted OIDs on PostgreSQL', async () => {
+    const fixture = await seedTenantFixture();
+    const { tenantId, internalTechRoleId } = fixture;
+    const entraTenantId = randomUUID();
+    const managedTenantId = await seedManagedDirectory(
+      tenantId,
+      entraTenantId,
+      'Whitespace OID Corp'
+    );
+    const clientA = await seedClient(tenantId, 'Whitespace OID Client');
+    const mappingA = await seedMapping({
+      tenantId,
+      managedTenantId,
+      clientId: clientA,
+      partitionCriteria: { version: 1, emailDomains: ['padded-oid.test'] },
+      provisioningMode: 'built_in',
+      entitlementGroupId: 'grp-padded-oid',
+      defaultRoleName: 'User',
+    });
+
+    // 1. Seed an existing user holding a whitespace-padded, mixed-case genuine Microsoft GUID OID.
+    const existingOwnerId = randomUUID();
+    const existingOwnerEmail = 'owner-padded@padded-oid.test';
+    const existingOid = randomUUID();
+    const paddedUpperOid = `  ${existingOid.toUpperCase()}  `;
+
+    await db('users').insert({
+      tenant: tenantId,
+      user_id: existingOwnerId,
+      username: existingOwnerEmail,
+      email: existingOwnerEmail,
+      hashed_password: 'hashed-password',
+      first_name: 'Owner',
+      last_name: 'Padded',
+      user_type: 'internal',
+      is_inactive: false,
+    });
+    await db('user_roles').insert({
+      tenant: tenantId,
+      user_id: existingOwnerId,
+      role_id: internalTechRoleId,
+    });
+    await db('user_auth_accounts').insert({
+      tenant: tenantId,
+      user_id: existingOwnerId,
+      provider: 'microsoft',
+      provider_account_id: paddedUpperOid,
+      provider_email: existingOwnerEmail,
+      metadata: JSON.stringify({ source: 'legacy-padded-row' }),
+    });
+
+    // Seed a second user (client portal user) and an unlinked contact for conflict checks.
+    const otherContactId = randomUUID();
+    const otherUserId = randomUUID();
+    const otherEmail = 'second-user@padded-oid.test';
+    await db('contacts').insert({
+      tenant: tenantId,
+      contact_name_id: otherContactId,
+      client_id: clientA,
+      full_name: 'Second User',
+      email: otherEmail,
+      is_inactive: false,
+    });
+    await db('users').insert({
+      tenant: tenantId,
+      user_id: otherUserId,
+      username: otherEmail,
+      email: otherEmail,
+      hashed_password: 'hashed-password',
+      first_name: 'Second',
+      last_name: 'User',
+      user_type: 'client',
+      contact_id: otherContactId,
+      is_inactive: false,
+    });
+
+    const provisionTargetContactId = randomUUID();
+    const provisionTargetEmail = 'provision-target@padded-oid.test';
+    await db('contacts').insert({
+      tenant: tenantId,
+      contact_name_id: provisionTargetContactId,
+      client_id: clientA,
+      full_name: 'Provision Target',
+      email: provisionTargetEmail,
+      is_inactive: false,
+    });
+
+    // 2a. upsertOAuthAccountLink rejects assigning the same OID to another user.
+    await expect(
+      upsertOAuthAccountLink(
+        {
+          tenant: tenantId,
+          userId: otherUserId,
+          provider: 'microsoft',
+          providerAccountId: existingOid,
+          providerEmail: otherEmail,
+        },
+        db
+      )
+    ).rejects.toBeInstanceOf(OAuthAccountLinkConflictError);
+
+    // 2b. findOAuthAccountLink resolves the existing owner despite stored whitespace + uppercase.
+    const resolvedOwner = await findOAuthAccountLink('microsoft', existingOid, tenantId);
+    expect(resolvedOwner?.user_id).toBe(existingOwnerId);
+
+    // 2c. Microsoft sign-in validation (`ssoProviders.ts`) rejects and routes an `oauth_link_conflict` to the queue.
+    const signInConflict = await mapOAuthProfileToExtendedUser({
+      provider: 'microsoft',
+      email: otherEmail,
+      profile: { oid: existingOid, tid: entraTenantId },
+      tenantHint: tenantId,
+      userTypeHint: 'client',
+    });
+    expect(isOAuthMappingFailure(signInConflict)).toBe(true);
+    expect(signInConflict.authFailure?.code).toBe('no_matching_user');
+
+    const conflictQueueRows = await db('entra_contact_reconciliation_queue')
+      .where({
+        tenant: tenantId,
+        client_id: clientA,
+        entra_object_id: existingOid.toLowerCase(),
+        status: 'open',
+      })
+      .select('*');
+    expect(conflictQueueRows).toHaveLength(1);
+    expect(conflictQueueRows[0].payload).toMatchObject({
+      reason: ENTRA_PORTAL_CONFLICT_REASON,
+      conflictType: 'oauth_link_conflict',
+      source: 'microsoft_sign_in',
+    });
+
+    // 2d. Built-in portal provisioning detects the conflict and returns `skipped_conflict` / `oauth_link_conflict`.
+    const provisioningConflict = await handleEligibleClientPortalProvisioning(
+      {
+        tenantId,
+        clientId: clientA,
+        managedTenantId,
+        mappingId: mappingA,
+        contactNameId: provisionTargetContactId,
+        defaultRoleName: 'User',
+      },
+      {
+        ...buildSnapshotUser(entraTenantId, existingOid, provisionTargetEmail),
+        clientPortalEntitlement: {
+          groupId: 'grp-padded-oid',
+          membershipMode: 'transitive',
+          isMember: true,
+        },
+      }
+    );
+    expect(provisioningConflict).toEqual({
+      outcome: 'skipped_conflict',
+      reason: 'oauth_link_conflict',
+    });
+
+    // 3. Writing a whitespace-padded, mixed-case genuine Microsoft OID via `upsertOAuthAccountLink`
+    //    stores the trimmed+lowercased value in PostgreSQL (both on initial insert and on conflict merge).
+    const freshOid = randomUUID();
+    const paddedFreshOid = `  ${freshOid.toUpperCase()}  `;
+    await upsertOAuthAccountLink(
+      {
+        tenant: tenantId,
+        userId: otherUserId,
+        provider: 'microsoft',
+        providerAccountId: paddedFreshOid,
+        providerEmail: otherEmail,
+        metadata: { linkMode: 'auto-link' },
+      },
+      db
+    );
+    const insertedRow = await db('user_auth_accounts')
+      .where({ tenant: tenantId, user_id: otherUserId, provider: 'microsoft' })
+      .first();
+    expect(insertedRow?.provider_account_id).toBe(freshOid.toLowerCase());
+
+    await upsertOAuthAccountLink(
+      {
+        tenant: tenantId,
+        userId: otherUserId,
+        provider: 'microsoft',
+        providerAccountId: `   ${freshOid.toUpperCase()}   `,
+        providerEmail: otherEmail,
+        metadata: { linkMode: 'login' },
+      },
+      db
+    );
+    const mergedRow = await db('user_auth_accounts')
+      .where({ tenant: tenantId, user_id: otherUserId, provider: 'microsoft' })
+      .first();
+    expect(mergedRow?.provider_account_id).toBe(freshOid.toLowerCase());
+    expect(mergedRow?.metadata).toMatchObject({ linkMode: 'login' });
+  }, 60_000);
 });

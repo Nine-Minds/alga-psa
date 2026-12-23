@@ -221,12 +221,13 @@ describe('NextAuth S9 Microsoft client-portal OAuth linking guards and scope', (
   });
 
   it('S9: preserves existing OAuth ownership metadata (clientId, mappingId, etc.) on subsequent Microsoft sign-in', async () => {
-    decodeOAuthJwtPayloadMock.mockReturnValue({ oid: 'oid-alice', tid: 'entra-tid-1' });
+    const aliceOid = 'a11ce000-1111-4222-8333-444444444444';
+    decodeOAuthJwtPayloadMock.mockReturnValue({ oid: aliceOid, tid: 'entra-tid-1' });
     findOAuthAccountLinkMock.mockResolvedValueOnce({
       tenant: 'tenant-1',
       user_id: 'portal-user-1',
       provider: 'microsoft',
-      provider_account_id: 'oid-alice',
+      provider_account_id: aliceOid,
       provider_email: 'alice@alpha.test',
       metadata: {
         source: 'entra_sync',
@@ -243,7 +244,7 @@ describe('NextAuth S9 Microsoft client-portal OAuth linking guards and scope', (
         tenant: 'tenant-1',
         user_id: 'portal-user-1',
         provider: 'microsoft',
-        provider_account_id: 'oid-alice',
+        provider_account_id: aliceOid,
       },
     ]);
 
@@ -269,7 +270,7 @@ describe('NextAuth S9 Microsoft client-portal OAuth linking guards and scope', (
         tenant: 'tenant-1',
         userId: 'portal-user-1',
         provider: 'microsoft',
-        providerAccountId: 'oid-alice',
+        providerAccountId: aliceOid,
         metadata: expect.objectContaining({
           source: 'entra_sync',
           clientId: 'client-alpha',
@@ -1000,6 +1001,106 @@ describe('NextAuth S9 Microsoft client-portal OAuth linking guards and scope', (
       }
     );
     expect(reverseConflict).toBe(false);
+    expect(upsertOAuthAccountLinkMock).not.toHaveBeenCalled();
+  });
+
+  it('S9/raw-placeholder-match: does not authorize a callback write when an internal Microsoft callback lacks oid and matches a same-user placeholder row, while still blocking other-owner conflicts', async () => {
+    // 1. Pairwise `sub` fallback matching the user's own stored placeholder row (auto-link OFF, no explicit link) -> succeeds with 0 writes.
+    decodeOAuthJwtPayloadMock.mockReturnValue({
+      sub: 'pairwise-sub-internal-1',
+      tid: 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee',
+    });
+    findOAuthAccountLinkMock.mockResolvedValueOnce({
+      tenant: 'tenant-1',
+      user_id: 'internal-sub-placeholder',
+      provider: 'microsoft',
+      provider_account_id: 'pairwise-sub-internal-1',
+    });
+    listOAuthAccountLinksForUserMock.mockResolvedValueOnce([
+      {
+        tenant: 'tenant-1',
+        user_id: 'internal-sub-placeholder',
+        provider: 'microsoft',
+        provider_account_id: 'pairwise-sub-internal-1',
+      },
+    ]);
+    isAutoLinkEnabledForTenantMock.mockResolvedValueOnce(false);
+
+    const sameUserSubFallback = await invokeSignIn(
+      {
+        id: 'internal-sub-placeholder',
+        email: 'sub-user@contoso.com',
+        tenant: 'tenant-1',
+        user_type: 'internal',
+      },
+      {
+        provider: 'azure-ad',
+        providerAccountId: 'internal-sub-placeholder',
+        id_token: 'mock-id-token-sub-only',
+      }
+    );
+    expect(sameUserSubFallback).toBe(true);
+    expect(upsertOAuthAccountLinkMock).not.toHaveBeenCalled();
+
+    // 2. NextAuth `account.providerAccountId` (`user.id`) fallback matching the user's own stored legacy placeholder row (auto-link OFF) -> succeeds with 0 writes.
+    decodeOAuthJwtPayloadMock.mockReturnValue(undefined);
+    findOAuthAccountLinkMock.mockResolvedValueOnce({
+      tenant: 'tenant-1',
+      user_id: 'internal-userid-placeholder',
+      provider: 'microsoft',
+      provider_account_id: 'internal-userid-placeholder',
+    });
+    listOAuthAccountLinksForUserMock.mockResolvedValueOnce([
+      {
+        tenant: 'tenant-1',
+        user_id: 'internal-userid-placeholder',
+        provider: 'microsoft',
+        provider_account_id: 'internal-userid-placeholder',
+      },
+    ]);
+    isAutoLinkEnabledForTenantMock.mockResolvedValueOnce(false);
+
+    const sameUserIdFallback = await invokeSignIn(
+      {
+        id: 'internal-userid-placeholder',
+        email: 'legacy-user@contoso.com',
+        tenant: 'tenant-1',
+        user_type: 'internal',
+      },
+      {
+        provider: 'azure-ad',
+        providerAccountId: 'internal-userid-placeholder',
+      }
+    );
+    expect(sameUserIdFallback).toBe(true);
+    expect(upsertOAuthAccountLinkMock).not.toHaveBeenCalled();
+
+    // 3. Same non-OID identifier owned by a DIFFERENT user -> still rejected (`false`) with 0 writes.
+    decodeOAuthJwtPayloadMock.mockReturnValue({
+      sub: 'pairwise-sub-internal-1',
+      tid: 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee',
+    });
+    findOAuthAccountLinkMock.mockResolvedValueOnce({
+      tenant: 'tenant-1',
+      user_id: 'different-internal-owner',
+      provider: 'microsoft',
+      provider_account_id: 'pairwise-sub-internal-1',
+    });
+
+    const otherOwnerSubConflict = await invokeSignIn(
+      {
+        id: 'internal-sub-placeholder',
+        email: 'sub-user@contoso.com',
+        tenant: 'tenant-1',
+        user_type: 'internal',
+      },
+      {
+        provider: 'azure-ad',
+        providerAccountId: 'internal-sub-placeholder',
+        id_token: 'mock-id-token-sub-only',
+      }
+    );
+    expect(otherOwnerSubConflict).toBe(false);
     expect(upsertOAuthAccountLinkMock).not.toHaveBeenCalled();
   });
 

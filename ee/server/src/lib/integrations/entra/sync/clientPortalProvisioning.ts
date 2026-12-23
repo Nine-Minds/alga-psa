@@ -443,7 +443,7 @@ export async function handleEligibleClientPortalProvisioning(
           normalizedExpectedObjectId &&
           typeof existingMicrosoftLinkQuery.andWhereRaw === 'function'
         ) {
-          existingMicrosoftLinkQuery.andWhereRaw('lower(provider_account_id) = ?', [
+          existingMicrosoftLinkQuery.andWhereRaw('lower(trim(provider_account_id)) = ?', [
             normalizedExpectedObjectId,
           ]);
         } else {

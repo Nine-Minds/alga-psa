@@ -100,9 +100,9 @@ async function assertProviderAccountAvailableForUser(
     .where({ provider: input.provider });
 
   if (input.provider === 'microsoft' && typeof (reverseQuery as any).andWhereRaw === 'function') {
-    (reverseQuery as any).andWhereRaw('lower(provider_account_id) = ?', [normalizedAccountId]);
+    (reverseQuery as any).andWhereRaw('lower(trim(provider_account_id)) = ?', [normalizedAccountId]);
   } else {
-    reverseQuery.where({ provider_account_id: input.providerAccountId });
+    reverseQuery.where({ provider_account_id: normalizedAccountId });
   }
 
   const conflictingLink = await reverseQuery
@@ -191,6 +191,10 @@ export async function upsertOAuthAccountLink(
     const writeLink = async (trx: KnexLike) => {
       const existingMetadata = await assertProviderAccountAvailableForUser(trx, input);
       const mergedMetadata = mergeOAuthAccountMetadata(existingMetadata, input.metadata);
+      const normalizedAccountId = normalizeProviderAccountIdForLookup(
+        input.provider,
+        input.providerAccountId,
+      );
 
       await tenantDb(trx, input.tenant)
         .table(TABLE_NAME)
@@ -198,14 +202,14 @@ export async function upsertOAuthAccountLink(
           tenant: input.tenant,
           user_id: input.userId,
           provider: input.provider,
-          provider_account_id: input.providerAccountId,
+          provider_account_id: normalizedAccountId,
           provider_email: providerEmail,
           metadata: mergedMetadata,
           last_used_at: input.lastUsedAt ?? trx.fn.now(),
         })
         .onConflict(['tenant', 'user_id', 'provider'])
         .merge({
-          provider_account_id: input.providerAccountId,
+          provider_account_id: normalizedAccountId,
           provider_email: providerEmail,
           metadata: mergedMetadata,
           last_used_at: input.lastUsedAt ?? new Date().toISOString(),
@@ -258,9 +262,9 @@ export async function findOAuthAccountLink(
   const normalizedAccountId = normalizeProviderAccountIdForLookup(provider, providerAccountId);
   const filteredQuery = query.where({ provider });
   if (provider === 'microsoft' && typeof (filteredQuery as any).andWhereRaw === 'function') {
-    (filteredQuery as any).andWhereRaw('lower(provider_account_id) = ?', [normalizedAccountId]);
+    (filteredQuery as any).andWhereRaw('lower(trim(provider_account_id)) = ?', [normalizedAccountId]);
   } else {
-    filteredQuery.where({ provider_account_id: providerAccountId });
+    filteredQuery.where({ provider_account_id: normalizedAccountId });
   }
 
   const record = await filteredQuery

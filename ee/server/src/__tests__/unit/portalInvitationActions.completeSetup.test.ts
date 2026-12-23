@@ -171,7 +171,7 @@ function buildKnexHarness(params: {
         }),
         andWhereRaw: vi.fn((sql: string, bindings: unknown[]) => {
           oauthReverseRawFilters.push({ sql, bindings });
-          if (sql.includes('lower(provider_account_id)') && typeof bindings?.[0] === 'string') {
+          if (sql.includes('lower(trim(provider_account_id))') && typeof bindings?.[0] === 'string') {
             lowerProviderAccountId = bindings[0];
           }
           return chain;
@@ -197,7 +197,7 @@ function buildKnexHarness(params: {
             }
             if (
               lowerProviderAccountId !== null &&
-              row.provider_account_id.toLowerCase() !== lowerProviderAccountId
+              row.provider_account_id.trim().toLowerCase() !== lowerProviderAccountId
             ) {
               return false;
             }
@@ -568,12 +568,12 @@ describe('completePortalSetup', () => {
         tenant: 'tenant-1',
         user_id: 'existing-user-legacy',
         provider: 'microsoft',
-        provider_account_id: 'Oid-Real-New',
+        provider_account_id: 'oid-real-new',
       })
     );
     expect(harness.oauthMergeMock).toHaveBeenCalledWith(
       expect.objectContaining({
-        provider_account_id: 'Oid-Real-New',
+        provider_account_id: 'oid-real-new',
       })
     );
     expect(harness.oauthMergeMock.mock.calls[0][0]).not.toHaveProperty('metadata');
@@ -625,7 +625,7 @@ describe('completePortalSetup', () => {
     ]);
     expect(harness.oauthMergeMock).toHaveBeenCalledWith(
       expect.objectContaining({
-        provider_account_id: 'OID-SAME-CASE',
+        provider_account_id: 'oid-same-case',
       })
     );
     expect(markTokenAsUsedMock).toHaveBeenCalledWith('token-same-oid');
@@ -638,7 +638,7 @@ describe('completePortalSetup', () => {
         {
           user_id: 'other-user-owner',
           provider: 'microsoft',
-          provider_account_id: 'oid-owned-by-other',
+          provider_account_id: '  OID-OWNED-BY-OTHER  ',
         },
       ],
     });
@@ -672,7 +672,7 @@ describe('completePortalSetup', () => {
       errorCode: 'SETUP_FAILED',
     });
     expect(harness.oauthReverseRawFilters).toContainEqual({
-      sql: 'lower(provider_account_id) = ?',
+      sql: 'lower(trim(provider_account_id)) = ?',
       bindings: ['oid-owned-by-other'],
     });
     expect(harness.operationLog).toEqual([
@@ -732,7 +732,7 @@ describe('completePortalSetup', () => {
       'lock:oauth_account_link:tenant-1:microsoft:oid-taken-new',
     ]);
     expect(conflictHarness.oauthReverseRawFilters).toContainEqual({
-      sql: 'lower(provider_account_id) = ?',
+      sql: 'lower(trim(provider_account_id)) = ?',
       bindings: ['oid-taken-new'],
     });
     expect(portalRoleFixture.roleWrites).toEqual([]);
@@ -784,7 +784,7 @@ describe('completePortalSetup', () => {
       expect.objectContaining({
         user_id: 'New-User-Success',
         provider: 'microsoft',
-        provider_account_id: 'Oid-Fresh-New',
+        provider_account_id: 'oid-fresh-new',
       })
     );
     expect(markTokenAsUsedMock).toHaveBeenCalledWith('token-fresh-new');

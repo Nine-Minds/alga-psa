@@ -1576,19 +1576,19 @@ export async function completePortalSetup(
         if (!prelinkedMicrosoft) {
           return;
         }
-        const { trimmedProviderAccountId, normalizedProviderAccountId } = prelinkedMicrosoft;
+        const { normalizedProviderAccountId } = prelinkedMicrosoft;
 
         const existingProviderAccountQuery = tenantDb(db, tenant)
           .table('user_auth_accounts')
           .where({ provider: 'microsoft' });
         if (typeof (existingProviderAccountQuery as any).andWhereRaw === 'function') {
           (existingProviderAccountQuery as any).andWhereRaw(
-            'lower(provider_account_id) = ?',
+            'lower(trim(provider_account_id)) = ?',
             [normalizedProviderAccountId]
           );
         } else {
           existingProviderAccountQuery.where({
-            provider_account_id: trimmedProviderAccountId,
+            provider_account_id: normalizedProviderAccountId,
           });
         }
 
@@ -1656,7 +1656,7 @@ export async function completePortalSetup(
         if (!prelinkedMicrosoft) {
           return;
         }
-        const { trimmedProviderAccountId } = prelinkedMicrosoft;
+        const { normalizedProviderAccountId } = prelinkedMicrosoft;
 
         try {
           await tenantDb(trx, tenant).table('user_auth_accounts')
@@ -1664,7 +1664,7 @@ export async function completePortalSetup(
               tenant,
               user_id: userId,
               provider: 'microsoft',
-              provider_account_id: trimmedProviderAccountId,
+              provider_account_id: normalizedProviderAccountId,
               metadata: {},
               created_at: trx.raw('now()'),
               updated_at: trx.raw('now()')
@@ -1673,7 +1673,7 @@ export async function completePortalSetup(
             // Citus rejects STABLE functions (now() → CURRENT_TIMESTAMP) inside
             // ON CONFLICT DO UPDATE SET on distributed tables — must pass a literal.
             .merge({
-              provider_account_id: trimmedProviderAccountId,
+              provider_account_id: normalizedProviderAccountId,
               updated_at: new Date().toISOString()
             });
         } catch (error) {

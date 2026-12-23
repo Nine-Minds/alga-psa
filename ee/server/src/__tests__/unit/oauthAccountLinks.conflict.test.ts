@@ -81,7 +81,7 @@ function buildFindHarness(records: Array<Record<string, unknown>>) {
         return chain;
       }),
       andWhereRaw: vi.fn((sql: string, bindings: unknown[]) => {
-        if (sql.includes('lower(provider_account_id)') && typeof bindings?.[0] === 'string') {
+        if (sql.includes('lower(trim(provider_account_id))') && typeof bindings?.[0] === 'string') {
           lowerProviderAccountId = bindings[0];
         }
         return chain;
@@ -95,7 +95,7 @@ function buildFindHarness(records: Array<Record<string, unknown>>) {
             (chain.scopedTenant === null || record.tenant === chain.scopedTenant) &&
             Object.entries(filters).every(([key, value]) => record[key] === value) &&
             (lowerProviderAccountId === null ||
-              String(record.provider_account_id ?? '').toLowerCase() === lowerProviderAccountId)
+              String(record.provider_account_id ?? '').trim().toLowerCase() === lowerProviderAccountId)
         )
       ),
     };
@@ -228,7 +228,7 @@ describe('upsertOAuthAccountLink conflict detection', () => {
       ['oauth_account_link', 'tenant-1:microsoft:entra-object-mixed']
     );
     expect(harness.reverseRawFilters).toContainEqual({
-      sql: 'lower(provider_account_id) = ?',
+      sql: 'lower(trim(provider_account_id)) = ?',
       bindings: ['entra-object-mixed'],
     });
 
@@ -512,5 +512,79 @@ describe('upsertOAuthAccountLink conflict detection', () => {
         ['oauth_account_link', 'tenant-1:microsoft:oid-real-2'],
       ],
     ]);
+  });
+
+  it('S9/whitespace-oid: persists trimmed and lowercased Microsoft OIDs and catches whitespace-padded stored/incoming reverse conflicts', async () => {
+    const canonicalOid = '11111111-2222-4333-8444-555555555555';
+    const paddedMixedOid = `  ${canonicalOid.toUpperCase()}  `;
+
+    // 1. Persistence normalizes padded mixed-case Microsoft OIDs in both insert and merge.
+    const writeHarness = buildKnexHarness(null, null);
+    getAdminConnectionMock.mockResolvedValue(writeHarness.knex);
+
+    const { upsertOAuthAccountLink, findOAuthAccountLink, OAuthAccountLinkConflictError } =
+      await import('@ee/lib/auth/oauthAccountLinks');
+
+    await upsertOAuthAccountLink({
+      tenant: 'tenant-1',
+      userId: 'target-user',
+      provider: 'microsoft',
+      providerAccountId: paddedMixedOid,
+      providerEmail: 'alice@contoso.com',
+    });
+
+    expect(writeHarness.insertMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        provider: 'microsoft',
+        provider_account_id: canonicalOid,
+      })
+    );
+    expect(writeHarness.mergeMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        provider_account_id: canonicalOid,
+      })
+    );
+    expect(writeHarness.reverseRawFilters).toContainEqual({
+      sql: 'lower(trim(provider_account_id)) = ?',
+      bindings: [canonicalOid],
+    });
+
+    // 2. Reverse conflict catches padded incoming OID with trimmed+lowercased SQL predicate.
+    const conflictHarness = buildKnexHarness('different-owner');
+    getAdminConnectionMock.mockResolvedValue(conflictHarness.knex);
+
+    await expect(
+      upsertOAuthAccountLink({
+        tenant: 'tenant-1',
+        userId: 'target-user',
+        provider: 'microsoft',
+        providerAccountId: paddedMixedOid,
+      })
+    ).rejects.toBeInstanceOf(OAuthAccountLinkConflictError);
+    expect(conflictHarness.reverseRawFilters).toContainEqual({
+      sql: 'lower(trim(provider_account_id)) = ?',
+      bindings: [canonicalOid],
+    });
+    expect(conflictHarness.insertMock).not.toHaveBeenCalled();
+
+    // 3. findOAuthAccountLink matches a whitespace-padded mixed-case stored Microsoft OID.
+    const findHarness = buildFindHarness([
+      {
+        tenant: 'tenant-1',
+        user_id: 'padded-owner-user',
+        provider: 'microsoft',
+        provider_account_id: paddedMixedOid,
+      },
+    ]);
+    getAdminConnectionMock.mockResolvedValue(findHarness.knex);
+
+    await expect(
+      findOAuthAccountLink('microsoft', canonicalOid, 'tenant-1')
+    ).resolves.toEqual(
+      expect.objectContaining({
+        tenant: 'tenant-1',
+        user_id: 'padded-owner-user',
+      })
+    );
   });
 });

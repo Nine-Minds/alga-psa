@@ -37,10 +37,10 @@ vi.mock('./sso/registry', () => ({
     applyOAuthAccountHints: (...args: unknown[]) => applyOAuthAccountHintsMock(...args),
     mapOAuthProfileToExtendedUser: vi.fn(),
     decodeOAuthJwtPayload: vi.fn((token?: unknown) =>
-      token === 'mock-id-token' ? { oid: 'oid-1' } : null
+      token === 'mock-id-token' ? { oid: '11111111-2222-4333-8444-555555555555' } : null
     ),
     findOAuthAccountLink: vi.fn(async (provider: string, providerAccountId: string, tenant?: string) =>
-      provider === 'microsoft' && providerAccountId === 'oid-1'
+      provider === 'microsoft' && providerAccountId === '11111111-2222-4333-8444-555555555555'
         ? {
             tenant: tenant ?? 'tenant-1',
             user_id: 'user-1',

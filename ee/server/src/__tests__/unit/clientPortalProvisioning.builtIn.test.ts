@@ -895,7 +895,7 @@ describe('clientPortalProvisioning built-in mutations', () => {
 
     expect(result).toEqual({ outcome: 'skipped_conflict', reason: 'oauth_link_conflict' });
     expect(harness.userAuthAccountsRawFilters).toContainEqual({
-      sql: 'lower(provider_account_id) = ?',
+      sql: 'lower(trim(provider_account_id)) = ?',
       bindings: ['entra-obj-mixed-case'],
     });
     expect(harness.inserts).toEqual([]);
