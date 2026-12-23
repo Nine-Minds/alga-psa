@@ -268,7 +268,8 @@ const extractActionInputFields = (schema: JsonSchema | undefined, root?: JsonSch
       explicitChoice,
       examples: Array.isArray(resolvedProp.examples) ? resolvedProp.examples : undefined,
       editor,
-      enum: resolvedProp.enum,
+      // A yes/no the author must answer is offered as two options, so nothing is pre-chosen for them.
+      enum: resolvedProp.enum ?? (explicitChoice && type === 'boolean' ? [true, false] : undefined),
       // Plain-language option labels and the "fail when nothing is found" marker (schema metadata).
       optionLabels: readOptionLabels(resolvedProp['x-workflow-option-labels'] ?? (propSchema as JsonSchema)['x-workflow-option-labels']),
       failurePolicy: readFailurePolicy(resolvedProp['x-workflow-failure-policy'] ?? (propSchema as JsonSchema)['x-workflow-failure-policy']),

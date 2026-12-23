@@ -210,6 +210,18 @@ export const WORKFLOW_COMMENT_VISIBILITY_LABELS: Record<string, string> = {
   public: 'Public: the customer can see it',
 };
 
+/** Option labels for the yes/no "tell the customer this ticket was created" choice. */
+export const WORKFLOW_CUSTOMER_NOTIFY_LABELS: Record<string, string> = {
+  true: 'Yes: email and notify the customer',
+  false: "No: don't tell the customer",
+};
+
+/** Option labels for the yes/no "tell the assignee or dispatch team this ticket was created" choice. */
+export const WORKFLOW_TEAM_NOTIFY_LABELS: Record<string, string> = {
+  true: 'Yes: notify the assignee or dispatch team',
+  false: "No: don't notify the team",
+};
+
 const JSON_SCHEMA_DRAFT_07 = 'http://json-schema.org/draft-07/schema#';
 
 type JsonSchemaNode = Record<string, unknown>;
