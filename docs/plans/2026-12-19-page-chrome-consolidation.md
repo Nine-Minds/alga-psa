@@ -275,7 +275,9 @@ letter case changed: no wording, key or layout.
 | English values in title case | 6,948 in 51 namespaces | 5,255 in 42 namespaces |
 | In-code defaults that differ from the English value | 416 | 385 |
 
-CI checks each language and namespace separately. English also has a ceiling for defaults.
+CI checks each language and namespace separately, except for German, which
+gets [human review](#german-labels-for-human-review). English also has a ceiling
+for defaults.
 
 ### Namespaces converted
 
@@ -350,6 +352,15 @@ title-case tab name until part 2.
 
 ### Things part 2 should know
 
+- Check references to menu labels when converting the remaining
+  namespaces. Examples include "Billing → Accounting Exports" in
+  `msp/integrations`, "Settings > Client Portal" in `msp/onboarding` and
+  "Usage Tracking" in `msp/contracts` and `msp/service-catalog`.
+- "Go to team settings" describes the destination. The tab is called "Teams"
+  and its heading is "Team Management". The client and contact messages
+  refer to the "General settings" heading by name.
+- Ticket activity and live updates keep the existing "Unknown User" author
+  value. The UI uses "Unknown user" when it needs a label for a missing name.
 - `Windows` is on the list of names, so the tool misses "Maintenance Windows" in
   `msp/integrations`.
 - 'Mark as Inactive' in `deletionValidation.ts` is a token that
@@ -360,9 +371,10 @@ title-case tab name until part 2.
 
 ### Languages after review
 
-On 2026-12-22 the operator extended the same nine namespaces to every
-translation. Eight languages received case changes. German stays unchanged
-and has a separate review list below.
+The operator’s 2026-12-22 plan approval extended the English-only brief to
+the same nine namespaces in every translation. The subsequent correction
+reserved German for manual review. The eight other translations received
+case changes.
 
 The original `--locales` count compared each translation to the English at
 `fa064f5b9c` across the whole tree. It included proper names, quoted references
