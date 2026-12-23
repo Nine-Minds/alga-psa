@@ -64,7 +64,7 @@ function normalizeScheduledPublication(comment: Omit<IComment, 'tenant'>): void 
 }
 
 function formatLiveUpdateDisplayName(user: any): string {
-  return `${user?.first_name || ''} ${user?.last_name || ''}`.trim() || user?.username || 'Unknown user';
+  return `${user?.first_name || ''} ${user?.last_name || ''}`.trim() || user?.username || 'Unknown User';
 }
 
 function tenantScopedTable<Row extends object = Record<string, unknown>>(
@@ -432,7 +432,7 @@ export const createComment = withAuth(async (
           .where({ user_id: comment.user_id })
           .first();
 
-        const authorName = user ? `${user.first_name} ${user.last_name}` : 'Unknown user';
+        const authorName = user ? `${user.first_name} ${user.last_name}` : 'Unknown User';
 
         // Publish TICKET_COMMENT_ADDED event for mention notifications
         // Persist notification intent with the comment; failed intent writes must roll back.
@@ -537,7 +537,7 @@ export const createComment = withAuth(async (
               thread_id: scheduledComment?.thread_id,
               parent_comment_id: scheduledComment?.parent_comment_id ?? null,
               is_reply: Boolean(scheduledComment?.parent_comment_id),
-              comment: { content: comment.note!, author: 'Unknown user', isInternal: effectiveIsInternal, authorType: comment.author_type },
+              comment: { content: comment.note!, author: 'Unknown User', isInternal: effectiveIsInternal, authorType: comment.author_type },
               collaboration_audience: labelledAudience as 'requester' | 'shared_it' | 'organization_private',
             }),
             commentId,
@@ -783,7 +783,7 @@ export const updateComment = withAuth(async (user, { tenant }, id: string, reque
         .select('first_name', 'last_name')
         .where({ user_id: existingComment.user_id })
         .first();
-      const oldAuthorName = oldAuthor ? `${oldAuthor.first_name} ${oldAuthor.last_name}` : 'Unknown user';
+      const oldAuthorName = oldAuthor ? `${oldAuthor.first_name} ${oldAuthor.last_name}` : 'Unknown User';
 
       await assertMayChangeComment(trx, user, existingComment, commentTenant, 'update');
       // Only the text and its two flags are editable; authorship, timestamps,
