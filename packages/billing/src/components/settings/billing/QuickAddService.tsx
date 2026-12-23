@@ -287,7 +287,7 @@ export function QuickAddService({ onServiceAdded, allServiceTypes, onServiceType
         }))
       }
       if (serviceData.billing_method === 'usage' && !serviceData.unit_of_measure.trim()) {
-        errors.push(t('quickAddService.validation.unitOfMeasureRequired', { defaultValue: 'Usage services require a unit.' }));
+        errors.push(t('quickAddService.validation.unitOfMeasureRequired', { defaultValue: 'Unit of measure is required' }));
       }
       
       if (errors.length > 0) {

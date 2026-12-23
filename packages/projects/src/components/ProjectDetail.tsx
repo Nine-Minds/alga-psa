@@ -3539,7 +3539,11 @@ export default function ProjectDetail({
         setTasksSelected(result.failed.map(f => f.taskId), true);
         if (result.updatedIds.length > 0) {
           toast.success(
-            t('projectDetail.bulkTagsSuccess', 'Tags added to {{count}} task(s)', { count: result.updatedIds.length }),
+            t('projectDetail.bulkTagsSuccess', {
+              count: result.updatedIds.length,
+              defaultValue_one: 'Tags added to {{count}} task',
+              defaultValue_other: 'Tags added to {{count}} tasks',
+            }),
           );
         }
         toast.error(
@@ -3548,7 +3552,11 @@ export default function ProjectDetail({
       } else {
         if (result.updatedIds.length > 0) {
           toast.success(
-            t('projectDetail.bulkTagsSuccess', 'Tags added to {{count}} task(s)', { count: result.updatedIds.length }),
+            t('projectDetail.bulkTagsSuccess', {
+              count: result.updatedIds.length,
+              defaultValue_one: 'Tags added to {{count}} task',
+              defaultValue_other: 'Tags added to {{count}} tasks',
+            }),
           );
         }
         // Keep selection so user can run more bulk actions on the same tasks.

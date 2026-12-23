@@ -319,7 +319,7 @@ export function ClientInfoStep({ data, updateData, isRevisit = false }: ClientIn
           <p className="text-xs text-gray-500">
             {t('clientInfoStep.fields.language.help', {
               defaultValue:
-                'This sets the default language for your workspace. You can change it later in settings.',
+                'Becomes the organization default for everyone: MSP staff and client portal users. Individual users and clients can override it later.',
             })}
           </p>
         </div>
@@ -353,7 +353,7 @@ export function ClientInfoStep({ data, updateData, isRevisit = false }: ClientIn
         </h2>
         <p className="text-sm text-gray-600">
           {t('clientInfoStep.header.description', {
-            defaultValue: 'Let\'s start with your MSP\'s own company details and your admin login — not a client you support.'
+            defaultValue: 'Let\'s start with your MSP\'s own company details and your admin login, not a client you support.'
           })}
         </p>
       </div>
@@ -429,7 +429,7 @@ export function ClientInfoStep({ data, updateData, isRevisit = false }: ClientIn
         <p className="text-xs text-gray-500">
           {t('clientInfoStep.fields.language.help', {
             defaultValue:
-              'Becomes the organization default for everyone — MSP staff and client portal users. Individual users and clients can override it later.',
+              'Becomes the organization default for everyone: MSP staff and client portal users. Individual users and clients can override it later.',
           })}
         </p>
       </div>

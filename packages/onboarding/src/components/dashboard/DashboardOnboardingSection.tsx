@@ -175,7 +175,7 @@ function DismissSectionButton({ t, pending, onClick }: { t: DashboardTranslator;
   return (
     <Button {...automationIdProps} id="hide-completed-onboarding-section" variant="ghost" size="sm" onClick={onClick} disabled={pending}>
       <EyeOff className="mr-1.5 h-4 w-4" />
-      {pending ? t('onboarding.cta.hidingSection', { defaultValue: 'Hiding...' }) : t('onboarding.cta.hideSection', { defaultValue: 'Hide section' })}
+      {pending ? t('msp/dashboard:onboarding.cta.hidingSection', { defaultValue: 'Hiding section…' }) : t('onboarding.cta.hideSection', { defaultValue: 'Hide section' })}
     </Button>
   );
 }

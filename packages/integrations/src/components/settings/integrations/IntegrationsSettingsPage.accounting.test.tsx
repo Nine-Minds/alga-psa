@@ -83,7 +83,7 @@ describe('accounting settings across parent refreshes', () => {
     fireEvent.change(await screen.findByLabelText('Client ID'), { target: { value: 'browser-xero-client' } });
     fireEvent.change(screen.getByLabelText('Client secret'), { target: { value: 'browser-xero-secret' } });
     actions.status.mockResolvedValue(status(true));
-    fireEvent.click(screen.getByRole('button', { name: 'Save credentials' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save Xero credentials' }));
     const confirmation = 'Xero credentials saved. You can now start the live Xero OAuth flow.';
     expect(await screen.findByText(confirmation)).toBeVisible();
     await waitFor(() => expect(screen.getByRole('button', { name: 'Connect Xero' })).toBeEnabled());

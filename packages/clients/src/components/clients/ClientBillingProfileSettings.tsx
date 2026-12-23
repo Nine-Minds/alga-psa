@@ -228,7 +228,7 @@ export function ClientBillingProfileSettings({
                 defaultValue: ', exp {{month}}/{{year}}',
               })
             : '',
-        defaultValue: '{{type}} •••• {{last4}}{{expiry}}',
+        defaultValue: '{{type}} ending in {{last4}}{{expiry}}',
       })
     : t('clientBillingProfileSettings.noCardOnFile', { defaultValue: 'No card on file' });
 

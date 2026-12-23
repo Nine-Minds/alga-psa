@@ -174,9 +174,10 @@ const ContactsImportDialog: React.FC<ContactsImportDialogProps> = ({
 
       setColumnMappings(autoMappings);
       setStep('mapping');
-    } catch {
+    } catch (error) {
       setErrors([t('contactsImportDialog.errors.readingCsv', {
-        defaultValue: 'Error reading CSV file. Please check the file and try again.',
+        defaultValue: 'Error reading CSV file: {{message}}',
+        message: error instanceof Error ? error.message : String(error),
       })]);
     }
   };

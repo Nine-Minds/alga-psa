@@ -196,7 +196,7 @@ export function BillingSetupStep({ data, updateData, attemptedToProceed = false 
         />
         <p className="text-sm text-gray-600">
           {t('billingSetupStep.fields.defaultCurrency.description', {
-            defaultValue: 'This currency will be used as the default across all billing — services, contracts, quotes, and invoices. You can override it per client later.'
+            defaultValue: 'This currency will be used as the default across all billing: services, contracts, quotes, and invoices. You can override it per client later.'
           })}
         </p>
       </div>
@@ -284,7 +284,7 @@ export function BillingSetupStep({ data, updateData, attemptedToProceed = false 
           {serviceTypeOptions.length === 0 && !isLoadingTypes && (
             <p className="text-xs text-gray-600">
               {t('billingSetupStep.fields.serviceType.emptyHelp', {
-                defaultValue: 'Confirm a suggested service type below, or add your own — nothing else here is set in stone.'
+                defaultValue: 'Confirm a suggested service type below, or add your own. You can change these later.'
               })}
             </p>
           )}
@@ -521,7 +521,7 @@ export function BillingSetupStep({ data, updateData, attemptedToProceed = false 
 
                 <p className="text-sm text-gray-600">
                   {t('billingSetupStep.serviceTypes.import.description', {
-                    defaultValue: 'These are standard for most MSPs. Uncheck any you don\'t want, then confirm to add the rest — you can rename or remove them anytime later.'
+                    defaultValue: 'These are standard for most MSPs. Uncheck any you don\'t want, then confirm to add the rest. You can rename or remove them later.'
                   })}
                 </p>
 

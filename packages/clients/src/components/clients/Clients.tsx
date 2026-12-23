@@ -1516,9 +1516,9 @@ const Clients: React.FC<{ initial?: ClientsPageData; loadPageAction?: ClientPage
                   setCurrentPage(1);
                 }}
                 options={[
-                  { value: 'active', label: t('clientLifecycle.active', { defaultValue: 'Active clients' }) },
-                  { value: 'prospect', label: t('clientLifecycle.prospect', { defaultValue: 'Prospects' }) },
-                  { value: 'former', label: t('clientLifecycle.former', { defaultValue: 'Former clients' }) },
+                  { value: 'active', label: t('clientLifecycle.active', { defaultValue: 'Active client' }) },
+                  { value: 'prospect', label: t('clientLifecycle.prospect', { defaultValue: 'Prospect' }) },
+                  { value: 'former', label: t('clientLifecycle.former', { defaultValue: 'Former client' }) },
                   { value: 'all', label: t('clientLifecycle.all', { defaultValue: 'All lifecycle stages' }) }
                 ]}
                 placeholder={t('clientsPage.filterByLifecycle', { defaultValue: 'Filter by lifecycle' })}

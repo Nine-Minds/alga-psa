@@ -349,7 +349,7 @@ function PoolCard({
       setRuleError(null);
       onSetRule(multiplier, effectiveScheduleId);
     } else {
-      setRuleError(t('bucketPools.errors.invalidAfterHoursRule', { defaultValue: 'Enter a multiplier greater than zero and select a business hours schedule.' }));
+      setRuleError(t('bucketPools.errors.invalidAfterHoursRule', { defaultValue: 'Enter a valid after-hours rule.' }));
     }
   };
 
@@ -414,7 +414,7 @@ function PoolCard({
         />
         {!defaultSchedule && (
           <p className="text-xs text-[rgb(var(--color-text-500))]">
-            {t('bucketPools.errors.scheduleRequired', { defaultValue: 'Create a business hours schedule in settings before enabling this rule.' })}
+            {t('bucketPools.errors.scheduleRequired', { defaultValue: 'Select a business hours schedule before applying this rule.' })}
           </p>
         )}
         {ruleEnabled && (
@@ -507,7 +507,7 @@ function PoolCard({
               className="w-20"
               value={newMultiplier}
               onChange={(e) => setNewMultiplier(e.target.value)}
-              aria-label={t('bucketPools.labels.multiplier', { defaultValue: 'Multiplier' })}
+              aria-label={t('bucketPools.labels.multiplier', { defaultValue: '×' })}
             />
             <Button
               id="add-pool-member-button"
@@ -593,7 +593,7 @@ function CreatePoolForm({
   return (
     <div className="p-4 border border-dashed border-[rgb(var(--color-border-300))] rounded-md space-y-3">
       <Label className="text-sm font-semibold">
-        {t('bucketPools.actions.addPool', { defaultValue: 'New bucket pool' })}
+        {t('bucketPools.actions.addPool', { defaultValue: 'Add pool' })}
       </Label>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
@@ -697,7 +697,7 @@ function CreatePoolForm({
         />
         {!defaultSchedule && (
           <p className="text-xs text-[rgb(var(--color-text-500))]">
-            {t('bucketPools.errors.scheduleRequired', { defaultValue: 'Create a business hours schedule in settings before enabling this rule.' })}
+            {t('bucketPools.errors.scheduleRequired', { defaultValue: 'Select a business hours schedule before applying this rule.' })}
           </p>
         )}
         {afterHoursMultiplier !== '' && (

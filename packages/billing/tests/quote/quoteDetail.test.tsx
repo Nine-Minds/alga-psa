@@ -175,6 +175,7 @@ describe('QuoteDetail accepted optional item review state', () => {
         {
           quote_item_id: 'item-selected',
           description: 'Optional security bundle',
+          phase: 'Design',
           quantity: 1,
           unit_price: 5000,
           total_price: 5000,
@@ -238,6 +239,7 @@ describe('QuoteDetail accepted optional item review state', () => {
     expect(screen.getByText('Client selected this optional item')).toBeTruthy();
     expect(screen.getByText('Client declined this optional item')).toBeTruthy();
     expect(screen.getByText('Optional security bundle')).toBeTruthy();
+    expect(screen.getByText(/ • Phase: Design • Optional$/)).toBeTruthy();
     expect(screen.getByText('Optional onboarding workshop')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Revise' })).toBeTruthy();
   });

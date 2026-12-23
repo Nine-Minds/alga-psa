@@ -280,7 +280,7 @@ describe("contract simulator ScenarioPanel", () => {
     expect(screen.getByText("Bill in arrears")).toBeInTheDocument();
     // The frequency is editable only once the line bills on the contract's own
     // schedule: on the client's schedule the simulation uses the client cycle.
-    fireEvent.change(screen.getByLabelText("Cadence owner"), {
+    fireEvent.change(screen.getByLabelText("Billing schedule"), {
       target: { value: "contract" },
     });
     fireEvent.change(screen.getByLabelText("Billing frequency"), {
@@ -304,7 +304,7 @@ describe("contract simulator ScenarioPanel", () => {
       target: { value: "product-1" },
     });
     expect(screen.getByText("Security license")).toBeInTheDocument();
-    expect(screen.getAllByLabelText("Configuration type")[1]).toBeDisabled();
+    expect(screen.getAllByLabelText("Service billing method")[1]).toBeDisabled();
     expect(screen.queryByLabelText("Service quantity")).not.toBeInTheDocument();
     expect(
       screen.getByLabelText("License or product quantity"),
@@ -353,7 +353,7 @@ describe("contract simulator ScenarioPanel", () => {
     render(<Harness clientBillingCycle={cycle} initialLines={[{ ...initialLine, billing_frequency: cycle }]}
       onLines={lines => seen.push(structuredClone(lines))} />);
     fireEvent.click(screen.getByText("Edit rules"));
-    fireEvent.change(screen.getByLabelText("Cadence owner"), { target: { value: "contract" } });
+    fireEvent.change(screen.getByLabelText("Billing schedule"), { target: { value: "contract" } });
     expect(seen.at(-1)![0]).toMatchObject({ cadence_owner: "contract", billing_frequency: "monthly" });
     const select = screen.getByLabelText("Billing frequency") as HTMLSelectElement;
     expect(Array.from(select.options).map(option => option.value)).toEqual(["monthly", "quarterly", "semi-annually", "annually"]);
@@ -384,7 +384,7 @@ describe("contract simulator ScenarioPanel", () => {
     ).toBeInTheDocument();
 
     // Moving the line onto the contract's own schedule hands the frequency back.
-    fireEvent.change(screen.getByLabelText("Cadence owner"), {
+    fireEvent.change(screen.getByLabelText("Billing schedule"), {
       target: { value: "contract" },
     });
     expect(screen.getByLabelText("Billing frequency")).toBeInTheDocument();
@@ -394,7 +394,7 @@ describe("contract simulator ScenarioPanel", () => {
     expect(seen.at(-1)![0].billing_frequency).toBe("annually");
 
     // Moving it back stores the client's cycle, like the contract line editor.
-    fireEvent.change(screen.getByLabelText("Cadence owner"), {
+    fireEvent.change(screen.getByLabelText("Billing schedule"), {
       target: { value: "client" },
     });
     expect(seen.at(-1)![0]).toMatchObject({

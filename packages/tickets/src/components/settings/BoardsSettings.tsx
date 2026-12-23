@@ -704,13 +704,13 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
         toast.error(result.error);
         return;
       }
-      toast.success(t('ticketing.boards.emailSender.saved', 'Ticket sender saved'));
+      toast.success(t('ticketing.boards.emailSender.saved', 'Sender saved'));
     } catch (error) {
       const code = (error as any)?.code ?? (error as any)?.cause?.code;
       const message = error instanceof Error ? error.message : String(error);
       toast.error(code === '23505' || /unique constraint|duplicate key|already exists/i.test(message)
         ? t('ticketing.boards.emailSender.duplicateRoute', 'That sender route already exists.')
-        : t('ticketing.boards.emailSender.saveFailed', 'Could not save ticket sender. Please try again.'));
+        : t('ticketing.boards.emailSender.saveFailed', 'Could not save sender routing. Please try again.'));
     } finally {
       setTicketSenderSaving(false);
     }
@@ -1923,7 +1923,7 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
       },
     },
     {
-      title: t('ticketing.boards.fields.slaPolicy.label', 'SLA'),
+      title: t('ticketing.boards.fields.slaPolicy.label', 'SLA policy'),
       dataIndex: 'sla_policy_id',
       sortable: false,
       render: (_value: string, board: IBoard) => {
@@ -2332,7 +2332,7 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
             id="appearance"
             error={sectionErrors['appearance']}
             title={t('ticketing.boards.editor.sections.appearance', 'Appearance & defaults')}
-            description={t('ticketing.boards.editor.sections.appearanceHelp', 'Tab pinning and the board\u2019s default list view')}
+            description={t('ticketing.boards.editor.sections.appearanceHelp', 'Tab pinning and the board\'s default list view')}
             icon={<LayoutGrid className="h-4 w-4" />}
             open={!collapsedSections.has('appearance')}
             dirty={isSectionDirty('appearance')}
@@ -2713,15 +2713,15 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
 
               {editingBoard && listEmailSenders && setEmailSenderRoute && clearEmailSenderRoute && (
                 <div className="space-y-2 border-t border-border pt-4">
-                  <Label htmlFor="board-ticket-email-sender">{t('ticketing.boards.emailSender.label', 'Send ticket email from')}</Label>
-                  <p className="text-xs text-muted-foreground">{t('ticketing.boards.emailSender.inboundWarning', 'Changing this From address does not change where inbound replies are received.')}</p>
+                  <Label htmlFor="board-ticket-email-sender">{t('ticketing.boards.emailSender.label', 'Outbound sender')}</Label>
+                  <p className="text-xs text-muted-foreground">{t('ticketing.boards.emailSender.inboundWarning', 'This sender is used for outbound ticket email. Inbound mail settings are unchanged.')}</p>
                   <CustomSelect
                     id="board-ticket-email-sender"
                     value={ticketSenderId}
                     onValueChange={setTicketSenderId}
                     options={[{ value: '', label: t('ticketing.boards.emailSender.useDefault', 'Use ticket default') + (ticketDefaultAddress ? ` (${ticketDefaultAddress})` : '') }, ...ticketSenderOptions]}
                   />
-                  <Label htmlFor="board-ticket-email-sender-name">{t('ticketing.boards.emailSender.displayName', 'Display name override (optional)')}</Label>
+                  <Label htmlFor="board-ticket-email-sender-name">{t('ticketing.boards.emailSender.displayName', 'Display name')}</Label>
                   <Input id="board-ticket-email-sender-name" value={ticketSenderName} onChange={(event) => setTicketSenderName(event.target.value)} />
                   <Button id="board-ticket-email-sender-save" type="button" variant="outline" disabled={ticketSenderSaving} onClick={() => void saveTicketSenderRoute()}>
                     {ticketSenderSaving ? t('common:actions.saving') : t('ticketing.boards.emailSender.save', 'Save sender')}

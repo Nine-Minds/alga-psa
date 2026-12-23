@@ -127,7 +127,7 @@ describe('XeroIntegrationSettings contracts', () => {
     render(<XeroIntegrationSettings />);
 
     expect(await screen.findByText('Credentials required')).toBeInTheDocument();
-    expect(screen.getByText('No live Xero organisation is connected yet. Save credentials, then click Connect Xero.')).toBeInTheDocument();
+    expect(screen.getAllByText('No live Xero organisation is connected yet. Save credentials, then click Connect Xero.')).toHaveLength(2);
     // fdce19500a: the raw status.error alert is reserved for connection-level issues
     // (expired tokens); when no connection exists it must not echo the disconnected state.
     expect(screen.queryByText('Add a Xero client ID and client secret before connecting live Xero.')).not.toBeInTheDocument();
@@ -141,7 +141,7 @@ describe('XeroIntegrationSettings contracts', () => {
 
     render(<XeroIntegrationSettings />);
 
-    expect(await screen.findByText(/Prefer a file-based workflow\?/)).toBeInTheDocument();
+    expect(await screen.findByText(/If you prefer a manual workflow, keep using/)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Use Xero CSV' })).toHaveAttribute('href', '/msp/settings/integrations?category=accounting&accounting_integration=xero_csv');
   });
 
@@ -335,7 +335,7 @@ describe('XeroIntegrationSettings contracts', () => {
     const clientSecretInput = screen.getByPlaceholderText('Paste the Client Secret from Xero');
     fireEvent.change(clientIdInput, { target: { value: 'xero-client-id' } });
     fireEvent.change(clientSecretInput, { target: { value: 'xero-client-secret' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save credentials' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save Xero credentials' }));
 
     await waitFor(() => {
       expect(saveXeroCredentialsMock).toHaveBeenCalledWith({

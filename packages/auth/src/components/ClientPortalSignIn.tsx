@@ -79,7 +79,7 @@ export default function ClientPortalSignIn({ branding, portalDomain, tenantSlug:
       setAlertInfo({
         type: 'error',
         title: t('auth.configurationTitle', 'Sign-in failed'),
-        message: t('auth.configurationMessage', 'Sign-in failed. Please try again or contact support.')
+        message: t('auth.configurationMessage', 'Sign-in failed. Please try again or contact your service provider.')
       });
       setIsAlertOpen(true);
     } else if (error === 'SessionRevoked') {

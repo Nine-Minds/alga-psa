@@ -603,7 +603,7 @@ export function TicketDetails({
       setTicket(prevTicket => ({ ...prevTicket, status_id: newStatusId, status_name: newStatusName }));
 
     } catch (error) {
-      handleError(error, t('messages.statusUpdateError', 'Failed to update ticket status.'));
+      handleError(error, t('messages.statusUpdateError', 'Failed to update ticket status'));
     } finally {
       setTicketToUpdateStatus(null);
     }

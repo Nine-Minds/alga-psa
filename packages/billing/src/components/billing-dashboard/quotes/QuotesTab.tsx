@@ -525,7 +525,7 @@ const QuotesTab: React.FC = () => {
       setError(
         err instanceof Error
           ? err.message
-          : t('quoteDetail.errors.revise', { defaultValue: 'Failed to create quote revision.' }),
+          : t('quoteDetail.errors.revise', { defaultValue: 'Failed to create quote revision' }),
       );
     }
   };
@@ -733,7 +733,7 @@ const QuotesTab: React.FC = () => {
         onConfirm={handleDeleteQuote}
         title={t('quotesTab.dialogs.delete.title', { defaultValue: 'Delete quote' })}
         message={t('quotesTab.dialogs.delete.description', {
-          defaultValue: 'Are you sure you want to delete this quote? This action cannot be undone.',
+          defaultValue: 'This action cannot be undone.',
         })}
         confirmLabel={t('common.actions.delete', { defaultValue: 'Delete' })}
         cancelLabel={t('common.actions.cancel', { defaultValue: 'Cancel' })}

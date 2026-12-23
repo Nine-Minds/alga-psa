@@ -334,7 +334,7 @@ export default function AccountingIntegrationsSetup({ canUseLiveIntegrations = t
           <h3 className="text-base font-semibold">
             {selectedOption
               ? t('integrations.accounting.setup.settingsTitle', { defaultValue: '{{title}} settings', title: selectedOption.title })
-              : t('integrations.accounting.setup.activeConfiguration', { defaultValue: 'Integration settings' })}
+              : t('integrations.accounting.setup.activeConfiguration', { defaultValue: 'Active configuration' })}
           </h3>
         </div> : null}
 

@@ -175,7 +175,7 @@ describe('pool editor: first co-managed purchase', () => {
     fireEvent.change(await screen.findByLabelText('coManaged.howMany'), { target: { value: '2' } });
     fireEvent.click(screen.getByRole('button', { name: 'coManaged.reviewPurchase' }));
     fireEvent.click(await screen.findByText('coManaged.confirmPurchase'));
-    expect(await screen.findByText('The checkout session expired. Review the purchase again.')).toBeInTheDocument();
+    expect(await screen.findByText('This checkout expired. Start a new purchase to continue.')).toBeInTheDocument();
     expect(screen.getByLabelText('coManaged.howMany')).toBeEnabled();
   });
 });

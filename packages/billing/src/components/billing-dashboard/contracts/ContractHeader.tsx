@@ -70,7 +70,7 @@ const ContractHeader: React.FC<ContractHeaderProps> = ({
   // A client cycle is read from the cycle namespace: it has spellings
   // (bi-weekly, semi-annually) the line-frequency enum does not carry.
   const formatClientBillingCycleLabel = useFormatClientBillingCycleLabel();
-  const emptyLabel = t('common.notAvailable', { defaultValue: '—' });
+  const emptyLabel = t('common.notAvailable', { defaultValue: '-' });
   const status = liveStatus ?? contract.status;
   const billedFrequencyLabel = billedCadenceMixed
     ? t('contractHeader.values.mixedFrequency', { defaultValue: 'Mixed' })

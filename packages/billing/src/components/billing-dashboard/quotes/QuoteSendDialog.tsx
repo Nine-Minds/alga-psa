@@ -149,7 +149,7 @@ export function QuoteSendDialog({
                 options={buildSenderOptions(
                   senders,
                   effectiveSenderAddress,
-                  t('quoteForm.dialogs.send.useDefault', { defaultValue: 'Use default' })
+                  t('quoteForm.dialogs.send.useDefault', { defaultValue: 'Use default sender' })
                 )}
                 disabled={isSending}
               />

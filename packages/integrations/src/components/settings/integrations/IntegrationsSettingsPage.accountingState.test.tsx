@@ -73,7 +73,7 @@ it('preserves Xero credential drafts and save confirmation when injected panels 
   expect(await screen.findByLabelText('Client ID')).toHaveValue('browser-xero-client');
   expect(screen.getByLabelText('Client secret')).toHaveValue('browser-xero-secret');
 
-  fireEvent.click(screen.getByRole('button', { name: 'Save credentials' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Save Xero credentials' }));
   expect(saveCredentials).toHaveBeenCalledWith({ clientId: 'browser-xero-client', clientSecret: 'browser-xero-secret' });
   getStatus.mockResolvedValue({ ...status, credentials: { ready: true, clientIdConfigured: true, clientSecretConfigured: true } });
   rerender(<IntegrationsSettingsPage xeroSyncHealthSlot={<span>Health after revalidation</span>} />);

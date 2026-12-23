@@ -146,7 +146,7 @@ export function TemplateHourlyServicesStep({
             </strong>{' '}
             {t('templateHourly.info.description', {
               defaultValue:
-                "These services are billed based on actual time tracked. Each time entry will be multiplied by the service's hourly rate to calculate the invoice amount.",
+                "These services are billed based on actual time tracked. Each time entry is multiplied by the service's hourly rate to calculate the invoice amount.",
             })}
           </p>
         </div>

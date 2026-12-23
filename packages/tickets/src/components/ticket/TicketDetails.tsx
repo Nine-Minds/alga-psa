@@ -773,7 +773,7 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
             setTicket((prev: any) => ({ ...prev, status_id: closeBlockedDialog.statusId, response_state: null }));
             setCloseBlockedDialog({ isOpen: false, statusId: null, failures: [], canOverride: false, suppression: null });
             setCloseOverrideReason('');
-            toast.success(t('messages.ticketClosed', 'Ticket closed'));
+            toast.success(t('messages.ticketClosed', 'Ticket closed successfully'));
             onSaved?.();
         } catch (error) {
             handleTicketActionError(error, t('messages.closeFailed', 'Failed to close ticket'));
@@ -1901,7 +1901,7 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
     const handleClientClick = async () => {
         if (!client?.client_id) return;
 
-        openDrawer(<div className="p-4 text-sm text-gray-600">{t('info.loading', 'Loading…')}</div>, undefined, undefined, '900px');
+        openDrawer(<div className="p-4 text-sm text-gray-600">{t('info.loading', 'Loading...')}</div>, undefined, undefined, '900px');
         try {
             const fullClient = await getClientById(client.client_id);
             if (!fullClient) {
@@ -1944,7 +1944,7 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
             return;
         }
 
-        openDrawer(<div className="p-4 text-sm text-gray-600">{t('info.loading', 'Loading…')}</div>, undefined, undefined, '900px');
+        openDrawer(<div className="p-4 text-sm text-gray-600">{t('info.loading', 'Loading...')}</div>, undefined, undefined, '900px');
         try {
             const contact = await getContactByContactNameId(contactNameId);
             if (!contact) {
@@ -3477,7 +3477,7 @@ const handleClose = () => {
             }));
             setUpdatedByUser(localActor);
             setActivityLogRefreshKey((value) => value + 1);
-            toast.success(t('messages.ticketClosed', 'Ticket closed'));
+            toast.success(t('messages.ticketClosed', 'Ticket closed successfully'));
             return true;
         } catch (error) {
             handleTicketActionError(error, t('messages.closeFailed', 'Failed to close ticket'));
@@ -3998,7 +3998,7 @@ const handleClose = () => {
     }));
 
     const connectionStatusLabel = ticketLive.connectionStatus === 'reconnecting'
-        ? t('liveUpdates.connection.reconnecting', 'Live updates offline — reconnecting…')
+        ? t('liveUpdates.connection.reconnecting', 'Live updates offline - reconnecting...')
         : ticketLive.connectionStatus === 'unavailable'
             ? t('liveUpdates.connection.unavailable', 'Live updates unavailable')
             : null;

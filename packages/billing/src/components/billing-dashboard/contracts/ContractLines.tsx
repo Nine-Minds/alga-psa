@@ -2156,7 +2156,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                             )}
                             {pricingOnly && editingLineId === line.contract_line_id && (
                               <p className="text-sm text-[rgb(var(--color-text-600))]">
-                                {t('contractLines.configuration.billedEditExplanation', { defaultValue: 'After a line has billed, invoice text and line dates remain editable. Dates cannot exclude service periods already billed or claimed; rates and quantities use prospective changes.' })}
+                                {t('contractLines.configuration.billedEditExplanation', { defaultValue: 'After a line has billed, invoice text and line dates remain editable. Start and end dates cannot exclude service periods already billed or claimed; rates and quantities use prospective changes.' })}
                               </p>
                             )}
 

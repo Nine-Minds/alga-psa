@@ -2570,7 +2570,7 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
 
     selectedAssignees.forEach((userId) => {
       const u = userId === TICKET_ASSIGNEE_ME ? undefined : initialUsers.find((x) => x.user_id === userId);
-      const name = userId === TICKET_ASSIGNEE_ME ? t('filters.me', 'Me') : u ? `${u.first_name ?? ''} ${u.last_name ?? ''}`.trim() || t('fields.assignedTo', 'Assignee') : t('fields.assignedTo', 'Assignee');
+      const name = userId === TICKET_ASSIGNEE_ME ? t('filters.me', 'Me') : u ? `${u.first_name ?? ''} ${u.last_name ?? ''}`.trim() || t('fields.assignedTo', 'Assigned to') : t('fields.assignedTo', 'Assigned to');
       chips.push({
         key: `assignee:${userId}`,
         label: name,

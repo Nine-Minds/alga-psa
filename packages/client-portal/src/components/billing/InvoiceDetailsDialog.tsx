@@ -288,7 +288,7 @@ const InvoiceDetailsDialog: React.FC<InvoiceDetailsDialogProps> = React.memo(({
       if (result.success && triggerInvoicePdfDownload(result)) {
         toast.success(t('invoice.downloadComplete', 'PDF downloaded successfully.'));
       } else {
-        toast.error(result.error || t('invoice.downloadFailed', 'Failed to download PDF.'));
+        toast.error(result.error || t('invoice.downloadFailed', 'Failed to download PDF. Please try again.'));
       }
     } catch (error) {
       handleError(error, t('invoice.downloadFailed', 'Failed to download PDF. Please try again.'));
@@ -315,7 +315,7 @@ const InvoiceDetailsDialog: React.FC<InvoiceDetailsDialogProps> = React.memo(({
       if (result.success) {
         toast.success(t('invoice.emailSent', 'Invoice email sent successfully.'));
       } else {
-        toast.error(result.error || t('invoice.sendEmailFailed', 'Failed to send email.'));
+        toast.error(result.error || t('invoice.sendEmailFailed', 'Failed to send invoice email. Please try again.'));
       }
     } catch (error) {
       handleError(error, t('invoice.sendEmailFailed', 'Failed to send invoice email. Please try again.'));
@@ -471,7 +471,7 @@ const InvoiceDetailsDialog: React.FC<InvoiceDetailsDialogProps> = React.memo(({
         <div className="space-y-4">
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <p className="text-sm font-medium text-gray-500">{t('invoice.number', 'Invoice number')}</p>
+              <p className="text-sm font-medium text-gray-500">{t('invoice.number', 'Invoice #')}</p>
               <p className="mt-1 inline-flex items-center gap-2">
                 {invoice.invoice_number}
                 {(invoice.invoice_type === 'credit_note' || invoice.total < 0) && (

@@ -1372,7 +1372,7 @@ export function BentoHero({
         onClose={() => setShowCancelConfirm(false)}
         onConfirm={resetPendingChanges}
         title={t('info.discardChangesTitle', 'Discard changes')}
-        message={t('info.discardChangesMessage', 'Are you sure you want to discard your unsaved changes?')}
+        message={t('info.discardChangesMessage', 'You have unsaved changes. Are you sure you want to discard them?')}
         confirmLabel={t('info.discardChanges', 'Discard changes')}
         cancelLabel={t('actions.cancel', 'Cancel')}
       />

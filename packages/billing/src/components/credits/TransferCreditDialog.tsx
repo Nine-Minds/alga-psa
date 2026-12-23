@@ -125,8 +125,8 @@ export default function TransferCreditDialog({ credit, onClose }: TransferCredit
                   const targetCurrency = targetClient.default_currency_code || 'USD';
                   return <p className="mt-1 text-xs text-[rgb(var(--color-text-500))]">
                     {targetCurrency === creditCurrency
-                      ? t('transferDialog.hints.currencyMatch', { defaultValue: 'Target client currency: {{currency}}', currency: targetCurrency })
-                      : t('transferDialog.hints.currencyMismatch', { defaultValue: 'Target client uses {{currency}}; credits can only be transferred to a {{sourceCurrency}} client.', currency: targetCurrency, sourceCurrency: creditCurrency })}
+                      ? t('transferDialog.hints.currencyMatch', { defaultValue: 'The selected client uses the same currency.' })
+                      : t('transferDialog.hints.currencyMismatch', { defaultValue: 'The selected client uses a different currency; conversion may apply.' })}
                   </p>;
                 })()}
               </div>

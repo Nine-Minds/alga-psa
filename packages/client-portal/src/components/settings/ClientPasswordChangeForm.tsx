@@ -54,21 +54,21 @@ export default function ClientPasswordChangeForm({ onSuccess, className }: Clien
     }
 
     if (newPassword.length < 8) {
-      setPasswordError(t('profile.changePassword.requirements', 'Password must be at least 8 characters long'));
+      setPasswordError(t('profile.changePassword.requirements', 'Password must be at least 8 characters'));
       return;
     }
 
     try {
       const result = await changeOwnPassword(currentPassword, newPassword);
       if (result.success) {
-        setPasswordSuccess(t('profile.changePassword.success', 'Password changed successfully'));
+        setPasswordSuccess(t('profile.changePassword.success', 'Password updated successfully'));
         setCurrentPassword('');
         setNewPassword('');
         setConfirmPassword('');
         setNeedsPasswordReset(false);
         onSuccess?.();
       } else {
-        setPasswordError(result.error || t('profile.changePassword.error', 'Failed to change password'));
+        setPasswordError(result.error || t('profile.changePassword.error', 'Failed to update password'));
       }
     } catch (err) {
       setPasswordError(t('profile.changePassword.unknownError', 'An error occurred while changing password'));

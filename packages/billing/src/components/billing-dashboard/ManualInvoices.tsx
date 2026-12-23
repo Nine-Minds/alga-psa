@@ -244,7 +244,7 @@ const AutomatedItemsTable: React.FC<{
   return (
     <div className="mb-6">
       <h3 className="text-sm font-medium mb-2">
-        {t('manualInvoices.automatedItems.title', { defaultValue: 'Generated line items' })}
+        {t('manualInvoices.automatedItems.title', { defaultValue: 'Automated line items' })}
       </h3>
       <table className="w-full">
         <thead className="text-sm text-muted-foreground">
@@ -1249,7 +1249,7 @@ const ManualInvoicesContent: React.FC<ManualInvoicesProps> = ({
           && updateResult.params.overlapItemIds) {
           const overlapIds = updateResult.params.overlapItemIds.split(',').filter(Boolean);
           if (!window.confirm(t('manualInvoices.partialPeriod.overlapConfirm', {
-            defaultValue: 'A companion contract-change adjustment now overlaps this partial-period change. Save both adjustments?',
+            defaultValue: 'An automatic contract change adjustment already overlaps this period. Add this separate manual adjustment anyway?',
           }))) {
             setError(translateManualInvoiceError(updateResult));
             return;
@@ -1644,7 +1644,7 @@ const ManualInvoicesContent: React.FC<ManualInvoicesProps> = ({
                         defaultValue: 'Manual edits stay periodless by default, while recurring detail-backed lines keep their canonical service periods.',
                       })
                       : t('manualInvoices.description', {
-                        defaultValue: 'Use manual invoices for one-off or adjustment lines. They coexist with recurring invoices without redefining recurring service periods.',
+                        defaultValue: 'Create a manual invoice and optionally include automated recurring items.',
                       })}
                 </p>
               </div>
@@ -1720,7 +1720,7 @@ const ManualInvoicesContent: React.FC<ManualInvoicesProps> = ({
             {(readAuthenticationExpired || attributionAuthenticationExpired) && (
               <Alert variant="warning" className="mb-4">
                 <AlertDescription>
-                  {t('draftInvoiceAdjustments.sessionExpired', { defaultValue: 'Your session expired while loading invoice details. Your current edits remain here. Sign in again, then retry loading.' })}
+                  {t('draftInvoiceAdjustments.sessionExpired', { defaultValue: 'Your session expired while loading invoice adjustments. Sign in again, then retry loading this invoice.' })}
                   <span className="ml-3 inline-flex gap-3">
                     <a id="manual-invoice-read-sign-in" href="/auth/msp/signin" target="_blank" rel="noreferrer" className="underline">{t('draftInvoiceAdjustments.signIn', { defaultValue: 'Sign in' })}</a>
                     <Button id="manual-invoice-read-retry" type="button" variant="secondary" onClick={() => setReadRetry((value) => value + 1)}>{t('draftInvoiceAdjustments.retry', { defaultValue: 'Retry loading' })}</Button>

@@ -2904,7 +2904,7 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
                             // surprising values (e.g. typing "1" but the saved
                             // status showing order 60).
                             toast(t('ticketingConfigStep.statuses.addForm.fields.displayOrder.reassigned', {
-                              defaultValue: 'Display order {{requested}} is already used on this board — used {{assigned}} instead.',
+                              defaultValue: 'Display order {{requested}} is already used on this board, so {{assigned}} was used instead.',
                               requested: requestedOrder,
                               assigned: orderNumber
                             }), { icon: '⚠️', duration: 5000 });

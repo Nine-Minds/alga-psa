@@ -643,7 +643,7 @@ export default function MarketplacePricingPoliciesPanel(): React.JSX.Element {
                     options={[
                       {
                         value: COST_AUTHORITY_NONE,
-                        label: t('marketplace.policies.authority.inheritOffer', { defaultValue: 'Use offer policy' }),
+                        label: t('marketplace.policies.authority.inheritOffer', { defaultValue: 'From offer' }),
                       },
                       { value: 'provider_api', label: 'Provider API' },
                       { value: 'csv_import', label: 'CSV / XLSX import' },

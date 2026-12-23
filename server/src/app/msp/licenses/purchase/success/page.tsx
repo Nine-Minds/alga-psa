@@ -194,7 +194,7 @@ export default function LicensePurchaseSuccessPage() {
                   <CheckCircle className="h-5 w-5 text-green-600 mt-0.5 flex-shrink-0" />
                   <span className="text-sm text-muted-foreground">
                     {t('purchaseSuccess.updatedSteps.invoiceProrated', {
-                      defaultValue: 'Your next invoice will include any partial-period charge adjustments',
+                      defaultValue: 'Your next invoice will include the prorated charges',
                     })}
                   </span>
                 </li>

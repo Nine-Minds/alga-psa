@@ -336,7 +336,7 @@ export default function XeroIntegrationSettings({ syncHealthSlot }: { syncHealth
         setError(
           result.error ??
             t('integrations.xero.settings.errors.disconnect', {
-              defaultValue: 'Failed to finalize the Xero disconnect.'
+              defaultValue: 'Failed to disconnect Xero.'
             })
         );
         return;
@@ -449,7 +449,7 @@ export default function XeroIntegrationSettings({ syncHealthSlot }: { syncHealth
           {loading ? (
             <div className="text-sm text-muted-foreground">
               {t('integrations.xero.settings.loading', {
-                defaultValue: 'Checking the Xero connection…'
+                defaultValue: 'Loading Xero settings…'
               })}
             </div>
           ) : null}
@@ -709,7 +709,7 @@ export default function XeroIntegrationSettings({ syncHealthSlot }: { syncHealth
                       <AlertTitle>{t('integrations.xero.settings.badges.credentialsRequired', { defaultValue: 'Credentials required' })}</AlertTitle>
                       <AlertDescription>
                         {t('integrations.xero.settings.connection.notConnected', {
-                          defaultValue: 'Add credentials from your Xero app before connecting an organisation.'
+                          defaultValue: 'No live Xero organisation is connected yet. Save credentials, then click Connect Xero.'
                         })}
                       </AlertDescription>
                     </Alert>
@@ -765,7 +765,7 @@ export default function XeroIntegrationSettings({ syncHealthSlot }: { syncHealth
                     <Button id="xero-settings-save" type="button" onClick={() => void handleSave()} disabled={!readyToSave || saving || !canManageConnections}>
                       {saving
                         ? t('common:actions.saving')
-                        : t('integrations.xero.settings.actions.saveCredentials', { defaultValue: 'Save credentials' })}
+                        : t('integrations.xero.settings.actions.saveCredentials', { defaultValue: 'Save Xero credentials' })}
                     </Button>
                   </div>
                 </div>
@@ -825,7 +825,7 @@ export default function XeroIntegrationSettings({ syncHealthSlot }: { syncHealth
 
               <p className="text-sm text-muted-foreground">
                 {t('integrations.xero.settings.csvAvailablePrefix', {
-                  defaultValue: 'Prefer a file-based workflow?'
+                  defaultValue: 'If you prefer a manual workflow, keep using'
                 })}{' '}
                 <Link href="/msp/settings/integrations?category=accounting&accounting_integration=xero_csv" className="font-medium text-foreground underline underline-offset-4">
                   {t('integrations.xero.settings.xeroCsv', {

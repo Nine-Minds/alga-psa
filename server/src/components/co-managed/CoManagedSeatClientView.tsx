@@ -38,7 +38,7 @@ export default function CoManagedSeatClientView({ state, clientName, idPrefix, o
                 : t('coManaged.client.notEnabled', { defaultValue: 'Co-managed IT not enabled' })}</h3>
           </div>
           <Button id={`${idPrefix}-refresh`} variant="outline" size="sm" onClick={() => void onReload()}>
-            {t('coManaged.provisioning.refresh', { defaultValue: 'Refresh' })}
+            {t('coManaged.provisioning.refresh', { defaultValue: 'Refresh workspaces' })}
           </Button>
         </CardContent>
       </Card>

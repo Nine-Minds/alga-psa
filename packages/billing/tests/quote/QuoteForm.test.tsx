@@ -510,7 +510,7 @@ describe('QuoteForm template instantiation', () => {
     expect(payload.title).toBe('Opportunity Title');
   });
 
-  it('T007: the "+ From template" picker still prefills after the rename', async () => {
+  it('T007: the "Create from template" picker still prefills after the rename', async () => {
     actions.getQuote.mockResolvedValue(template);
     renderForm({ initialContext: { clientId: 'client-1' } });
 
@@ -727,7 +727,7 @@ describe('QuoteForm quote status change callback', () => {
     fireEvent.click(document.getElementById('quote-form-send') as HTMLButtonElement);
     const senderSelect = await screen.findByLabelText('From') as HTMLSelectElement;
     expect(senderSelect.value).toBe('__default__');
-    expect(screen.getByRole('option', { name: 'Use default (provider@example.test)' })).not.toBeNull();
+    expect(screen.getByRole('option', { name: 'Use default sender (provider@example.test)' })).not.toBeNull();
     await waitFor(() => expect(document.getElementById('quote-form-send-confirm')).not.toBeNull());
     fireEvent.click(document.getElementById('quote-form-send-confirm') as HTMLButtonElement);
 

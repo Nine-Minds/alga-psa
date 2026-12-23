@@ -288,7 +288,7 @@ export default function QboIntegrationSettings({ syncHealthSlot, onboardingSlot 
     try {
       const result = await forceFinalizeQboDisconnect({ reason: reason.trim() });
       if (!result.success) {
-        setError(result.error ?? t('integrations.qbo.settings.errors.disconnect', { defaultValue: 'Failed to finalize the QuickBooks disconnect.' }));
+        setError(result.error ?? t('integrations.qbo.settings.errors.disconnect', { defaultValue: 'Failed to disconnect QuickBooks.' }));
         return;
       }
       setSuccessMessage(t('integrations.qbo.settings.disconnectForceFinalized', { defaultValue: 'The QuickBooks disconnect was force-finalized. Provider cleanup could not be confirmed, so the credentials were removed locally with an audit record.' }));
@@ -399,7 +399,7 @@ export default function QboIntegrationSettings({ syncHealthSlot, onboardingSlot 
           <Alert variant="info" id="qbo-integration-manual-alternative-alert">
             <AlertTitle>{t('integrations.qbo.settings.csvAvailableTitle', { defaultValue: 'QuickBooks CSV remains available' })}</AlertTitle>
             <AlertDescription>
-              {t('integrations.qbo.settings.csvAvailablePrefix', { defaultValue: 'If you prefer a manual workflow, keep using' })}{' '}
+              {t('integrations.qbo.settings.csvAvailablePrefix', { defaultValue: 'Prefer a file-based workflow?' })}{' '}
               <strong>{t('integrations.qbo.settings.quickbooksCsv', { defaultValue: 'QuickBooks CSV' })}</strong>{' '}
               {t('integrations.qbo.settings.csvAvailableMiddle', { defaultValue: 'in this same Accounting section and manage exports from' })}{' '}
               <Link href="/msp/billing?tab=accounting-exports" className="font-medium underline underline-offset-4">

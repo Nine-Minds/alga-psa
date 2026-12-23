@@ -207,7 +207,7 @@ export const ProjectPhases: React.FC<ProjectPhasesProps> = ({
             size="sm"
             disabled={!selectedPhase || isAddingTask}
           >
-            {isAddingTask ? t('projectPhases.adding', 'Adding...') : t('projectPhases.addTask', '+ Add task')}
+            {isAddingTask ? t('projectPhases.adding', 'Adding...') : t('projectPhases.addTask', 'Add task')}
           </Button>}
           {viewMode !== 'billing' && !createHidden && (
             <Button
@@ -215,7 +215,7 @@ export const ProjectPhases: React.FC<ProjectPhasesProps> = ({
               onClick={onAddPhase}
               size="sm"
             >
-              {t('projectPhases.addPhase', '+ Add phase')}
+              {t('projectPhases.addPhase', 'Add phase')}
             </Button>
           )}
           {viewMode !== 'billing' && !createHidden && onImport && (

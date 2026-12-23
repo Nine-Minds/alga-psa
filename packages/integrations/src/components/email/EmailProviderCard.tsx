@@ -414,7 +414,7 @@ export function EmailProviderCard({
                   </strong>
                   <p className="mt-1">
                     {t('providerCard.authFailure.description', {
-                      defaultValue: 'Inbound email for {{mailbox}} is paused because its credentials no longer work. Messages are not lost — they remain in the source mailbox.',
+                      defaultValue: 'Inbound email for {{mailbox}} is paused because its credentials no longer work. Messages are not lost — they remain in the source mailbox and will be imported after you reconnect.',
                       mailbox: provider.mailbox,
                     })}
                   </p>

@@ -179,7 +179,7 @@ export function VendorBillsManager({
         toast.success(t('vendorBills.exportQueued', 'Export queued.'));
       }
     } catch (e: any) {
-      toast.error(e?.message || t('vendorBills.exportError', "Couldn't retry the export."));
+      toast.error(e?.message || t('vendorBills.exportError', "Couldn't export the bill."));
     } finally {
       setExporting(null);
     }

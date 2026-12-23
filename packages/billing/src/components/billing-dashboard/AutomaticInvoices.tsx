@@ -2394,7 +2394,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
                   setInvoicedCurrentPage(1);
                 }}
               >
-                {t('common.actions.retry', { defaultValue: 'Retry' })}
+                {t('common.actions.retry', { defaultValue: 'Try again' })}
               </Button>
             </AlertDescription>
           </Alert>
@@ -2622,7 +2622,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
                     <DateRangePicker
                       id="billing-period-date-range"
                       label={t('automaticInvoices.ready.dateRange', {
-                        defaultValue: 'Service period start date range',
+                        defaultValue: 'Invoice window',
                       })}
                       value={pendingDateRange}
                       onChange={(range) => setPendingDateRange(range)}
@@ -4130,7 +4130,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
         onConfirm={handleCalendarMonthEndClose}
         title={t('automaticInvoices.monthEndClose.title', {
           servicePeriod: monthEndCloseGroup?.parentSummary.servicePeriodLabel ?? '',
-          defaultValue: 'Close this period at month end?',
+          defaultValue: 'Close {{servicePeriod}} at month end?',
         })}
         message={
           <div className="space-y-2" data-testid="calendar-month-end-close-warning">

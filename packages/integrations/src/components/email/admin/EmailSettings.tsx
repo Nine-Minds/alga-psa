@@ -583,7 +583,7 @@ export const EmailSettings: React.FC<EmailSettingsProps> = () => {
         <>
             <div className="text-sm text-muted-foreground mb-4">
               {t('email.descriptions.outbound', {
-                defaultValue: 'Choose SMTP, Resend, or a connected Microsoft 365 mailbox for outbound email'
+                defaultValue: 'Configure SMTP or API settings for sending emails from your application'
               })}
             </div>
 
@@ -719,7 +719,7 @@ export const EmailSettings: React.FC<EmailSettingsProps> = () => {
               <CardContent className="space-y-4">
                 <p className="text-sm text-muted-foreground">
                   {t('email.test.description', {
-                    defaultValue: 'Runs the saved provider through a structured diagnostics checklist. A test message is only sent when you explicitly enable it in the dialog.'
+                    defaultValue: 'Saves the current settings, then verifies the provider connection. Enter an address to also send a test message.'
                   })}
                 </p>
                 <Button

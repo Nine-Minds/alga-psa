@@ -1336,7 +1336,7 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
           <TabsContent value="exceptions" className="space-y-4 mt-4">
             {isManager && managedTeams.length > 1 && (
               <div>
-                <Label>{t('availabilitySettings.common.teamSelect.label', { defaultValue: 'Select Team' })}</Label>
+                <Label>{t('availabilitySettings.common.teamSelect.label', { defaultValue: 'Filter technicians by team' })}</Label>
                 <SearchableSelect
                   id="team-selector-exceptions"
                   options={managedTeams.map(team => ({
@@ -1345,7 +1345,7 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
                   }))}
                   value={selectedTeamId}
                   onChange={setSelectedTeamId}
-                  placeholder={t('availabilitySettings.common.teamSelect.placeholder', { defaultValue: 'Select a team' })}
+                  placeholder={t('availabilitySettings.common.teamSelect.placeholder', { defaultValue: 'All authorized technicians' })}
                   dropdownMode="overlay"
                 />
               </div>

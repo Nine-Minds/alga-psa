@@ -135,7 +135,7 @@ export default function MspLoginForm({
         onError({
           type: 'error',
           title: t('signIn.errors.ssoRequiredTitle', 'Single sign-on required'),
-          message: t('signIn.errors.ssoRequiredMessage', 'Your organization requires single sign-on. Use one of the single sign-on options below to sign in.')
+          message: t('signIn.errors.ssoRequiredMessage', 'Your organization requires single sign-on. Use one of the single sign-on options to sign in.')
         });
       } else if (result?.code === 'CAPTCHA_REQUIRED') {
         await captcha.requireCaptcha();

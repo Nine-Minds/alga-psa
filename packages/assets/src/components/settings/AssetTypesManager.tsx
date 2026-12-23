@@ -465,7 +465,7 @@ const AssetTypesManager: React.FC = () => {
       <p className="text-sm text-muted-foreground mb-4">
         {t('settings.assetTypes.description', {
           defaultValue:
-            'Manage the asset types available in your asset module. Custom types carry a field schema that drives their create/edit forms.',
+            'Custom types use a field schema for their forms; built-in types also support additional fields.',
         })}
       </p>
       {listError && (

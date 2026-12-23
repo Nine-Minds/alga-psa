@@ -842,7 +842,7 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                         aria-label={t(
                           "contractSimulator.scenario.fields.cadenceOwner",
                           {
-                            defaultValue: "Cadence owner",
+                            defaultValue: "Billing schedule",
                           },
                         )}
                         className={fieldClass}
@@ -1016,7 +1016,7 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                         <input
                           aria-label={t(
                             "contractSimulator.scenario.fields.overtimeThreshold",
-                            { defaultValue: "Overtime threshold hours" },
+                            { defaultValue: "Overtime threshold (hours)" },
                           )}
                           type="number"
                           className={fieldClass}
@@ -1182,7 +1182,7 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                             <select
                               aria-label={t(
                                 "contractSimulator.scenario.fields.configurationType",
-                                { defaultValue: "Configuration type" },
+                                { defaultValue: "Service billing method" },
                               )}
                               disabled={service.item_kind === "product"}
                               className={fieldClass}
@@ -1288,7 +1288,7 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                               <input
                                 aria-label={t(
                                   "contractSimulator.scenario.fields.roundUpMinutes",
-                                  { defaultValue: "Round up minutes" },
+                                  { defaultValue: "Round up to minutes" },
                                 )}
                                 type="number"
                                 className={fieldClass}

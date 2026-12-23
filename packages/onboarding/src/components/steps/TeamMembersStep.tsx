@@ -668,7 +668,7 @@ export function TeamMembersStep({ data, updateData }: StepProps) {
             })}
           </span>{' '}
           {t('teamMembersStep.optional.description', {
-            defaultValue: 'Nothing here is final — you can skip this step and invite, remove, or change team members anytime from Settings > Users.'
+            defaultValue: 'You can skip this step and invite or manage team members anytime from Settings > Users.'
           })}
         </AlertDescription>
       </Alert>

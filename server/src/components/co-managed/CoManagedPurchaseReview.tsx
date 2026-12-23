@@ -26,12 +26,12 @@ export function coManagedPurchaseErrorMessage(error: string | null, t: Translate
     const { key, fallback } = blockedMessages[error];
     return t(`coManaged.${key}`, { defaultValue: fallback });
   }
-  return error === 'expired' ? t('coManaged.checkoutExpired', { defaultValue: 'The checkout session expired. Review the purchase again.' })
+  return error === 'expired' ? t('msp/licensing:coManaged.checkoutExpired', { defaultValue: 'This checkout expired. Start a new purchase to continue.' })
     : error === 'checkoutUnavailable' ? t('coManaged.checkoutUnavailable', { defaultValue: 'Embedded checkout is unavailable. Retry after the payment setup is repaired.' })
       : error === 'termsChanged' ? t('coManaged.termsChanged', { defaultValue: 'The price changed after you reviewed it. Review the updated terms before confirming.' })
       : error === 'offerUnavailable' ? t('coManaged.offerUnavailable', { defaultValue: 'New seat purchases are temporarily unavailable. Nothing was charged.' })
       : error === 'preview' ? t('coManaged.previewError', { defaultValue: 'Could not price this change. Refresh and try again.' })
-        : error === 'purchase' ? t('coManaged.purchaseError', { defaultValue: 'The purchase could not be completed. Recover the same operation.' })
+        : error === 'purchase' ? t('msp/licensing:coManaged.purchaseError', { defaultValue: 'Could not complete the seat purchase. You can resume it safely.' })
           : error;
 }
 

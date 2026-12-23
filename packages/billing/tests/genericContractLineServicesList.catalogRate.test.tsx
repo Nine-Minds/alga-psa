@@ -221,7 +221,7 @@ describe('GenericContractLineServicesList catalog rate resolution', () => {
     renderList();
 
     expect(await screen.findByText('Unpriced service')).not.toBeNull();
-    expect(screen.getByText(/No usable USD catalog rate/)).not.toBeNull();
+    expect(screen.getByText(/No USD price/)).not.toBeNull();
 
     fireEvent.click(document.getElementById('add-generic-service-unpriced')!);
     fireEvent.click(screen.getByRole('button', { name: /Add selected \(1\) services/ }));

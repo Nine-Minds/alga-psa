@@ -624,7 +624,7 @@ export function InboundEmailRuleForm({ rule, onSuccess, onCancel }: InboundEmail
             {extractionType === 'regex' && (
               <div>
                 <Label htmlFor="rule-extraction-pattern">
-                  {t('inboundRules.form.pattern', { defaultValue: 'Pattern (capture group 1 is the value to match)' })}
+                  {t('inboundRules.form.pattern', { defaultValue: 'Pattern (capture group 1 is the client name)' })}
                 </Label>
                 <Input
                   id="rule-extraction-pattern"

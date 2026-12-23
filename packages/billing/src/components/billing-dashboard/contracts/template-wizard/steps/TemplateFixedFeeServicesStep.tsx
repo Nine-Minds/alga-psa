@@ -431,7 +431,7 @@ export function TemplateFixedFeeServicesStep({
                   <p className="text-xs text-[rgb(var(--color-text-400))]" id={`template-fixed-unit-rate-help-${index}`}>
                     {t('templateFixed.help.unitRateOptional', {
                       defaultValue:
-                        "Optional. The unit rate is in the template's base currency. Leave it empty to use this service's catalog price in that currency.",
+                        "Optional. Leave the unit rate empty to use this service's catalog price in the client's currency when a contract is created.",
                     })}
                   </p>
                 )}

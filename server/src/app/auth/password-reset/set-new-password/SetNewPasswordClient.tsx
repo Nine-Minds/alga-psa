@@ -175,14 +175,14 @@ const SetNewPasswordClient: React.FC<SetNewPasswordClientProps> = ({ branding, p
             <>
               <img
                 src={branding.logoUrl}
-                alt={branding.clientName || t('passwordReset.confirmation.logoAlt', 'Client logo')}
+                alt={branding.clientName || t('passwordReset.confirmation.logoAlt', 'Logo')}
                 width={60}
                 height={60}
                 className="mx-auto mb-6 h-[60px] w-[60px] rounded-full object-contain dark:hidden"
               />
               <img
                 src={branding.logoDarkUrl}
-                alt={branding.clientName || t('passwordReset.confirmation.logoAlt', 'Client logo')}
+                alt={branding.clientName || t('passwordReset.confirmation.logoAlt', 'Logo')}
                 width={60}
                 height={60}
                 className="mx-auto mb-6 h-[60px] w-[60px] rounded-full object-contain hidden dark:block"
@@ -191,7 +191,7 @@ const SetNewPasswordClient: React.FC<SetNewPasswordClientProps> = ({ branding, p
           ) : branding?.logoUrl ? (
             <img
               src={branding.logoUrl}
-              alt={branding.clientName || t('passwordReset.confirmation.logoAlt', 'Client logo')}
+              alt={branding.clientName || t('passwordReset.confirmation.logoAlt', 'Logo')}
               width={60}
               height={60}
               className="mx-auto mb-6 h-[60px] w-[60px] rounded-full object-contain"

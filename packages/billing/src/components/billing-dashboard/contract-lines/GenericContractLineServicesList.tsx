@@ -196,7 +196,7 @@ const GenericPlanServicesList: React.FC<GenericPlanServicesListProps> = ({ contr
         const customRate = customRates[serviceId];
         if (!customRate || parseFloat(customRate) <= 0) {
           setError(t('services.generic.errors.enterRateForService', {
-            defaultValue: 'Please enter a rate for "{{serviceName}}" (no usable {{currency}} catalog rate configured)',
+            defaultValue: 'Please enter a rate for "{{serviceName}}" (no {{currency}} price configured)',
             serviceName: service.service_name,
             currency: contractCurrency,
           }));
@@ -538,7 +538,7 @@ const GenericPlanServicesList: React.FC<GenericPlanServicesListProps> = ({ contr
                               amount: formattedRateAmount,
                             })
                         : t('services.generic.serviceToAdd.noCurrencyPrice', {
-                            defaultValue: 'No usable {{currency}} catalog rate',
+                            defaultValue: 'No {{currency}} price',
                             currency: contractCurrency,
                           });
 

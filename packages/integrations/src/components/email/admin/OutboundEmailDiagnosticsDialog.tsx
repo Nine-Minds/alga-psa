@@ -89,14 +89,14 @@ export function OutboundEmailDiagnosticsDialog({
       if (!result.success || !result.report) {
         setError(withLiveSend
           ? t('outboundDiagnostics.liveSend.unconfirmed', { defaultValue: 'We could not confirm whether the test email was sent. Check the recipient’s inbox before trying again.' })
-          : result.error || t('outboundDiagnostics.states.failed', { defaultValue: 'Could not check email settings. Try again.' }));
+          : result.error || t('outboundDiagnostics.states.failed', { defaultValue: 'Diagnostics failed' }));
         return;
       }
       setReport(result.report);
     } catch {
       setError(withLiveSend
         ? t('outboundDiagnostics.liveSend.unconfirmed', { defaultValue: 'We could not confirm whether the test email was sent. Check the recipient’s inbox before trying again.' })
-        : t('outboundDiagnostics.states.failed', { defaultValue: 'Could not check email settings. Try again.' }));
+        : t('outboundDiagnostics.states.failed', { defaultValue: 'Diagnostics failed' }));
     } finally {
       setLoading(false);
     }

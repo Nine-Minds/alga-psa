@@ -509,7 +509,7 @@ export function MicrosoftProviderForm({
         <CardHeader>
           <CardTitle>{t('forms.microsoft.basic.title', { defaultValue: 'Basic configuration' })}</CardTitle>
           <CardDescription>
-            {t('forms.microsoft.basic.description', { defaultValue: 'Connect a Microsoft 365 mailbox for inbound tickets and optional outbound sending' })}
+            {t('forms.microsoft.basic.description', { defaultValue: 'Basic settings for your Microsoft 365 email provider' })}
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -802,7 +802,7 @@ export function MicrosoftProviderForm({
               disabled={issuerOptionsLoading || !selectedIssuer || oauthStatus === 'authorizing'}
             >
               {oauthStatus === 'authorizing' && t('forms.microsoft.oauth.signingIn', { defaultValue: 'Signing in…' })}
-              {oauthStatus === 'success' && <><CheckCircle className="mr-2 h-4 w-4" />{t('forms.common.oauth.authorized', { defaultValue: 'Connected' })}</>}
+              {oauthStatus === 'success' && <><CheckCircle className="mr-2 h-4 w-4" />{t('forms.common.oauth.authorized', { defaultValue: 'Authorized' })}</>}
               {(oauthStatus === 'idle' || oauthStatus === 'error') && t('forms.microsoft.oauth.signIn', { defaultValue: 'Sign in with Microsoft' })}
             </Button>
           </div>

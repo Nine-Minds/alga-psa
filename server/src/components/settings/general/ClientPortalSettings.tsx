@@ -872,7 +872,7 @@ const ClientPortalSettings = () => {
               <p className="text-sm text-gray-500">
                 {t('clientPortalLanguage.help.defaultLanguage', {
                   defaultValue:
-                    'When set, client portal users see this language unless their individual preference or their client’s default overrides it.',
+                    'When set, client portal users see this language unless their individual preference or their client\'s default overrides it.',
                 })}
               </p>
             </div>

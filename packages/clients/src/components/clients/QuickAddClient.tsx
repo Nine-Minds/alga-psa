@@ -717,7 +717,7 @@ const QuickAddClient: React.FC<QuickAddClientProps> = ({
       >
         {isSubmitting
           ? t('quickAddClient.creating', { defaultValue: 'Creating...' })
-          : t('quickAddClient.createClient', { defaultValue: 'Create' })}
+          : t('quickAddClient.createClient', { defaultValue: 'Create client' })}
       </Button>
     </div>
   );
@@ -1048,7 +1048,7 @@ const QuickAddClient: React.FC<QuickAddClientProps> = ({
               {expandedSections.contact && (<div className="space-y-4">
               <div>
                 <Label htmlFor="contact-name" className="block text-sm font-medium text-gray-700 mb-1">
-                  {t('quickAddClient.contactName', { defaultValue: 'Name' })}{hasAnyContactData(contactData) ? ' *' : ''}
+                  {t('quickAddClient.contactName', { defaultValue: 'Contact name' })}{hasAnyContactData(contactData) ? ' *' : ''}
                 </Label>
                 <Input
                   id="contact-name"

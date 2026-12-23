@@ -1098,7 +1098,7 @@ export function TeamsIntegrationSettings() {
         return (
           <div className="flex flex-wrap items-center gap-3">
             <span className="text-xs text-muted-foreground">
-              {t('integrations.teams.settings.wizard.step.sideload.body', { defaultValue: 'Upload the downloaded package to the Teams admin center (Manage apps → Upload new app) or sideload it from the Teams client.' })}
+              {t('integrations.teams.settings.wizard.step.sideload.body', { defaultValue: 'Upload the downloaded package to the Teams admin center (Manage apps then Upload new app) or sideload it from the Teams client.' })}
             </span>
             <RunbookLink id="teams-wizard-runbook-sideload" section="package" label={viewGuideLabel} />
           </div>
@@ -1107,7 +1107,7 @@ export function TeamsIntegrationSettings() {
         return (
           <div className="flex flex-wrap items-center gap-3">
             <span className="text-xs text-muted-foreground">
-              {t('integrations.teams.settings.wizard.step.verify.hint', { defaultValue: 'Use the Diagnostics & Test Message card below to verify the setup end-to-end.' })}
+              {t('integrations.teams.settings.wizard.step.verify.hint', { defaultValue: 'Use the Diagnostics & test message card below to verify the setup end to end.' })}
             </span>
             <RunbookLink id="teams-wizard-runbook-verify" section="verify" label={viewGuideLabel} />
           </div>

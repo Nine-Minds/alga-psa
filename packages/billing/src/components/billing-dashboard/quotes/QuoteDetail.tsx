@@ -127,7 +127,7 @@ function renderQuoteDetailRow(
         <div className="text-xs text-muted-foreground">
           {item.service_name || t('quoteDetail.labels.customItem', { defaultValue: 'Custom item' })}
           {item.service_sku ? ` • ${item.service_sku}` : ''}
-          {item.phase ? ` • ${t('quoteDetail.labels.phase', { defaultValue: 'Phase' })}: ${item.phase}` : ''}
+          {item.phase ? ` • ${t('msp/quotes:quoteDetail.labels.phase', { defaultValue: 'Phase: {{phase}}', phase: item.phase })}` : ''}
           {item.is_optional ? ` • ${t('quoteDetail.labels.optional', { defaultValue: 'Optional' })}` : ''}
           {item.is_recurring ? ` • ${t('quoteDetail.labels.recurring', { defaultValue: 'Recurring' })}${item.billing_frequency ? ` (${item.billing_frequency})` : ''}` : ''}
         </div>

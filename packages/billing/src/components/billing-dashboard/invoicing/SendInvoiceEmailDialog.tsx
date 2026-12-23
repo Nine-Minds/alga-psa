@@ -210,7 +210,7 @@ export const SendInvoiceEmailDialog: React.FC<SendInvoiceEmailDialogProps> = ({
     if (validInvoiceIds.length === 0) return;
 
     setSending(true);
-    const toastId = toast.loading(t('sendEmail.actions.scheduling', { defaultValue: 'Scheduling invoice email...' }));
+    const toastId = toast.loading(t('sendEmail.actions.scheduling', { defaultValue: 'Scheduling...' }));
     try {
       const result = algaPayEnabled
         ? await scheduleInvoiceEmailAction(validInvoiceIds, senderIdForSend(senderId), {
@@ -320,7 +320,7 @@ export const SendInvoiceEmailDialog: React.FC<SendInvoiceEmailDialogProps> = ({
                 id="invoice-email-sender-select"
                 value={senderId}
                 onValueChange={setSenderId}
-                options={buildSenderOptions(senders, effectiveSenderAddress, t('sendEmail.fields.useDefault', { defaultValue: 'Use default' }))}
+                options={buildSenderOptions(senders, effectiveSenderAddress, t('sendEmail.fields.useDefault', { defaultValue: 'Use default sender' }))}
               />
             </div>
           )}

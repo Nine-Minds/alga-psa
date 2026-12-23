@@ -95,7 +95,7 @@ export default function ExpireCreditDialog({ credit, onClose }: ExpireCreditDial
                 id="expire-credit-reason"
                 value={reason}
                 onChange={(e) => setReason(e.target.value)}
-                placeholder={t('expireDialog.reasonPlaceholder', { defaultValue: 'Why are you expiring this credit?' })}
+                placeholder={t('expireDialog.reasonPlaceholder', { defaultValue: 'Explain why this credit is being expired...' })}
                 className="w-full mt-1"
                 rows={3}
               />

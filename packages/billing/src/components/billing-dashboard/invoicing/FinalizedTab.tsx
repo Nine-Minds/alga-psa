@@ -705,7 +705,7 @@ const FinalizedTab: React.FC<FinalizedTabProps> = ({
             </h3>
             <p className="text-muted-foreground mb-4">
               {t('finalizedTab.empty.description', {
-                defaultValue: "Finalized invoices will appear here once you've approved and finalized your drafts.",
+                defaultValue: "Finalize draft invoices to see them here.",
               })}
             </p>
             <Button id="finalized-empty-view-drafts" onClick={() => router.push('/msp/billing?tab=invoicing&subtab=drafts')} className="flex items-center gap-2">

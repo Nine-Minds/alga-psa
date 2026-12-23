@@ -251,7 +251,7 @@ export default function HuduIntegrationSettings() {
         result.data.instanceChanged
           ? t('integrations.hudu.settings.success.connectedNewInstance', {
               defaultValue:
-                'Connected to Hudu. This is a different Hudu instance, so the asset layout map, the cached company list, the contact layout picks and the last run report were cleared — they named records in the previous instance. Sync directions, policies and the contact field map were kept.',
+                'Connected to Hudu. This is a different Hudu instance, so the asset layout map, the cached client list, the contact layout picks and the last run report were cleared — they named records in the previous instance. Sync directions, policies and the contact field map were kept.',
             })
           : t('integrations.hudu.settings.success.connected', { defaultValue: 'Connected to Hudu.' })
       );

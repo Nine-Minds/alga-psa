@@ -323,7 +323,8 @@ function TemplateLinesBody({
               {line.bucket_pool_count > 0 && (
                 <span className="text-xs text-muted-foreground">
                   {t('wizardTemplateLines.bucketPools', {
-                    defaultValue: '{{count}} bucket pool(s) copied from the template',
+                    defaultValue_one: '{{count}} bucket pool copied from the template',
+                    defaultValue_other: '{{count}} bucket pools copied from the template',
                     count: line.bucket_pool_count,
                   })}
                 </span>

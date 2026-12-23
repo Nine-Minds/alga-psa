@@ -379,7 +379,7 @@ const IntegrationsSettingsPage: React.FC<IntegrationsSettingsPageProps> = ({
           id: 'telephony',
           name: t('integrations.items.telephony.name', { defaultValue: 'Telephony' }),
           description: t('integrations.items.telephony.description', {
-            defaultValue: 'Journal calls as interactions, recognise callers, and turn a call into a ticket.',
+            defaultValue: 'Journal calls as interactions, recognise callers, and turn a call into a ticket',
           }),
           content: <TelephonyEnterpriseIntegrationSettings />,
           isEE: true,
