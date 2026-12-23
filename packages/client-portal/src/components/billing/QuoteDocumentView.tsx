@@ -423,15 +423,15 @@ export const QuoteDocumentView: React.FC<QuoteDocumentViewProps> = ({
 
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <div>
-            <p className="text-xs font-medium uppercase text-muted-foreground">{t('quotes.detail.quoteDate', { defaultValue: 'Quote Date' })}</p>
+            <p className="text-xs font-medium uppercase text-muted-foreground">{t('quotes.detail.quoteDate', { defaultValue: 'Quote date' })}</p>
             <p className="mt-1 text-sm">{formatDateOnly(quote.quote_date)}</p>
           </div>
           <div>
-            <p className="text-xs font-medium uppercase text-muted-foreground">{t('quotes.detail.validUntil', { defaultValue: 'Valid Until' })}</p>
+            <p className="text-xs font-medium uppercase text-muted-foreground">{t('quotes.detail.validUntil', { defaultValue: 'Valid until' })}</p>
             <p className="mt-1 text-sm">{formatDateOnly(quote.valid_until)}</p>
           </div>
           <div>
-            <p className="text-xs font-medium uppercase text-muted-foreground">{t('quotes.detail.poNumber', { defaultValue: 'PO Number' })}</p>
+            <p className="text-xs font-medium uppercase text-muted-foreground">{t('quotes.detail.poNumber', { defaultValue: 'PO number' })}</p>
             <p className="mt-1 text-sm">{quote.po_number || '—'}</p>
           </div>
           <div>
@@ -444,7 +444,7 @@ export const QuoteDocumentView: React.FC<QuoteDocumentViewProps> = ({
 
         {quote.description && (
           <div>
-            <h3 className="mb-2 text-sm font-semibold">{t('quotes.detail.scopeOfWork', { defaultValue: 'Scope of Work' })}</h3>
+            <h3 className="mb-2 text-sm font-semibold">{t('quotes.detail.scopeOfWork', { defaultValue: 'Scope of work' })}</h3>
             <p className="text-sm text-muted-foreground whitespace-pre-wrap">{quote.description}</p>
           </div>
         )}
@@ -458,7 +458,7 @@ export const QuoteDocumentView: React.FC<QuoteDocumentViewProps> = ({
 
         {/* Line Items */}
         <div>
-          <h3 className="mb-2 text-sm font-semibold">{t('quotes.detail.lineItems', { defaultValue: 'Line Items' })}</h3>
+          <h3 className="mb-2 text-sm font-semibold">{t('quotes.detail.lineItems', { defaultValue: 'Line items' })}</h3>
           {hasOptionalItems && onToggle && (
             <p className="mb-3 text-sm text-muted-foreground">
               {canEditSelections
@@ -502,7 +502,7 @@ export const QuoteDocumentView: React.FC<QuoteDocumentViewProps> = ({
 
         {hasQuoteTermsContent(quote.terms_and_conditions_block, quote.terms_and_conditions) && (
           <div>
-            <h3 className="mb-2 text-sm font-semibold">{t('quotes.detail.termsAndConditions', { defaultValue: 'Terms & Conditions' })}</h3>
+            <h3 className="mb-2 text-sm font-semibold">{t('quotes.detail.termsAndConditions', { defaultValue: 'Terms & conditions' })}</h3>
             <QuoteTermsContent
               id={termsId}
               block={quote.terms_and_conditions_block}

@@ -186,7 +186,7 @@ export default function MarketplacePriceBookPreviewPanel({
       },
       {
         title: t('priceBooks.import.marketplace.columns.wholesale', {
-          defaultValue: 'Wholesale cost (Offer)',
+          defaultValue: 'Wholesale cost (offer)',
         }),
         dataIndex: 'wholesaleCost',
         render: (_: unknown, row) =>
@@ -196,7 +196,7 @@ export default function MarketplacePriceBookPreviewPanel({
       },
       {
         title: t('priceBooks.import.marketplace.columns.msrp', {
-          defaultValue: 'Suggested retail (Ref only)',
+          defaultValue: 'Suggested retail (ref only)',
         }),
         dataIndex: 'suggestedRetail',
         render: (_: unknown, row) =>
@@ -206,7 +206,7 @@ export default function MarketplacePriceBookPreviewPanel({
       },
       {
         title: t('priceBooks.import.marketplace.columns.sell', {
-          defaultValue: 'MSP sell price (Catalogue)',
+          defaultValue: 'MSP sell price (catalogue)',
         }),
         dataIndex: 'sellPrices',
         sortable: false,
@@ -254,7 +254,7 @@ export default function MarketplacePriceBookPreviewPanel({
                     })}
                     options={[
                       { value: 'provider_api', label: 'Provider API governs' },
-                      { value: 'csv_import', label: 'CSV Import governs' },
+                      { value: 'csv_import', label: 'CSV import governs' },
                       { value: 'statement', label: 'Statement governs' },
                       { value: 'manual', label: 'Manual governs' },
                     ]}
@@ -307,7 +307,7 @@ export default function MarketplacePriceBookPreviewPanel({
                   })}
                   options={[
                     { value: 'provider_api', label: 'Provider API governs (retain CSV for reconciliation)' },
-                    { value: 'csv_import', label: 'CSV Import governs (retain API for reconciliation)' },
+                    { value: 'csv_import', label: 'CSV import governs (retain API for reconciliation)' },
                     { value: 'statement', label: 'Statement governs' },
                     { value: 'manual', label: 'Manual cost governs' },
                   ]}

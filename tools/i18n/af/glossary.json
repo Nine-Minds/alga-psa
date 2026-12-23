@@ -3338,6 +3338,7 @@
       "{{name}}: {{reason}}",
       "Stripe Payments",
       "Stripe Dashboard → API Keys",
+      "Stripe Dashboard → API keys",
       "{{start}} - {{end}}",
       "{{current}} → {{next}} / {{unit}} · {{source}}",
       "T&M",

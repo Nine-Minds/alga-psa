@@ -352,9 +352,9 @@ const QuoteLineItemsEditor: React.FC<QuoteLineItemsEditorProps> = ({
       case 'hourly':
         return t('quoteLineItems.billingMethods.hourly', { defaultValue: 'Hourly' });
       case 'usage':
-        return t('quoteLineItems.billingMethods.usage', { defaultValue: 'Usage Based' });
+        return t('quoteLineItems.billingMethods.usage', { defaultValue: 'Usage based' });
       case 'per_unit':
-        return t('quoteLineItems.billingMethods.perUnit', { defaultValue: 'Per Unit' });
+        return t('quoteLineItems.billingMethods.perUnit', { defaultValue: 'Per unit' });
       default:
         return billingMethod ?? '—';
     }
@@ -580,7 +580,7 @@ const QuoteLineItemsEditor: React.FC<QuoteLineItemsEditorProps> = ({
             {!isDiscount && (
               <div className="space-y-1">
                 <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                  {t('quoteLineItems.labels.phaseSection', { defaultValue: 'Phase / Section' })}
+                  {t('quoteLineItems.labels.phaseSection', { defaultValue: 'Phase / section' })}
                 </div>
                 <PhaseSectionInput
                   id={`quote-line-phase-${item.local_id}`}
@@ -805,7 +805,7 @@ const QuoteLineItemsEditor: React.FC<QuoteLineItemsEditorProps> = ({
                       <th className="px-3 py-2 font-medium">{t('quoteLineItems.columns.billing', { defaultValue: 'Billing' })}</th>
                       <th className="px-3 py-2 font-medium">{t('quoteLineItems.columns.flags', { defaultValue: 'Flags' })}</th>
                       <th className="px-3 py-2 font-medium">{t('quoteLineItems.columns.quantity', { defaultValue: 'Qty' })}</th>
-                      <th className="px-3 py-2 font-medium">{t('quoteLineItems.columns.unitPrice', { defaultValue: 'Unit Price' })}</th>
+                      <th className="px-3 py-2 font-medium">{t('quoteLineItems.columns.unitPrice', { defaultValue: 'Unit price' })}</th>
                       <th className="px-3 py-2 font-medium">{t('quoteLineItems.columns.total', { defaultValue: 'Total' })}</th>
                       <th className="px-3 py-2 font-medium">{t('quoteLineItems.columns.actions', { defaultValue: 'Actions' })}</th>
                     </tr>
@@ -938,7 +938,7 @@ const QuoteLineItemsEditor: React.FC<QuoteLineItemsEditorProps> = ({
   return (
     <section className="space-y-4 rounded-lg border border-border bg-background/40 p-4">
       <div className="space-y-3">
-        <h3 className="text-base font-semibold">{t('quoteLineItems.title', { defaultValue: 'Line Items' })}</h3>
+        <h3 className="text-base font-semibold">{t('quoteLineItems.title', { defaultValue: 'Line items' })}</h3>
         {!showLocationGroups && renderServicePicker(defaultLocation?.location_id ?? null, 'root')}
         <div className="flex flex-wrap items-center gap-2">
           <Button
@@ -950,8 +950,8 @@ const QuoteLineItemsEditor: React.FC<QuoteLineItemsEditorProps> = ({
             disabled={disabled}
           >
             {isDiscountOpen
-              ? t('quoteLineItems.actions.hideDiscount', { defaultValue: 'Hide Discount' })
-              : t('quoteLineItems.actions.addDiscount', { defaultValue: 'Add Discount' })}
+              ? t('quoteLineItems.actions.hideDiscount', { defaultValue: 'Hide discount' })
+              : t('quoteLineItems.actions.addDiscount', { defaultValue: 'Add discount' })}
           </Button>
           {onAddLocationGroup ? (
             <Button
@@ -1062,7 +1062,7 @@ const QuoteLineItemsEditor: React.FC<QuoteLineItemsEditorProps> = ({
             </div>
           )}
           <Button id="quote-line-add-discount" type="button" onClick={() => { handleAddDiscount(); setIsDiscountOpen(false); }} disabled={disabled}>
-            {t('quoteLineItems.actions.addDiscount', { defaultValue: 'Add Discount' })}
+            {t('quoteLineItems.actions.addDiscount', { defaultValue: 'Add discount' })}
           </Button>
         </div>
       )}

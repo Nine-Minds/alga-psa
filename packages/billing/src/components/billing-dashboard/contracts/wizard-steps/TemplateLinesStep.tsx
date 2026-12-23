@@ -262,7 +262,7 @@ function TemplateLinesBody({
     <div className="space-y-6">
       <div>
         <h3 className="text-lg font-semibold">
-          {t('wizardTemplateLines.title', { defaultValue: 'Template Lines' })}
+          {t('wizardTemplateLines.title', { defaultValue: 'Template lines' })}
         </h3>
         <p className="text-sm text-muted-foreground">
           {t('wizardTemplateLines.description', {
@@ -456,7 +456,7 @@ function TemplateLinesBody({
               )}
               <div className="space-y-2">
                 <Label htmlFor={`tpl-line-timing-${lineId}`}>
-                  {t('wizardBasics.billingTiming.label', { defaultValue: 'Billing Timing' })}
+                  {t('wizardBasics.billingTiming.label', { defaultValue: 'Billing timing' })}
                 </Label>
                 <p id={`tpl-line-timing-${lineId}`} className="text-sm">
                   {formatTiming(line)}

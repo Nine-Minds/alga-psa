@@ -2417,7 +2417,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
             <div className="mb-6 rounded-md border border-warning/40 bg-warning/5 p-4" data-testid="needs-approval-section">
               <h2 className="text-lg font-semibold">
                 {t('automaticInvoices.ready.needsApproval.title', {
-                  defaultValue: 'Needs Approval',
+                  defaultValue: 'Needs approval',
                 })}
               </h2>
               <p className="mt-1 text-sm text-muted-foreground">
@@ -2467,7 +2467,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
                           className="inline-flex items-center rounded-md border px-3 py-2 text-sm font-medium hover:bg-muted"
                         >
                           {t('automaticInvoices.ready.needsApproval.actions.reviewApprovals', {
-                            defaultValue: 'Review Approvals',
+                            defaultValue: 'Review approvals',
                           })}
                         </a>
                       </div>
@@ -2758,7 +2758,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
                                 className="inline-flex items-center rounded-md border px-3 py-2 text-sm font-medium hover:bg-muted"
                               >
                                 {t('automaticInvoices.materializationGap.reviewLink', {
-                                  defaultValue: 'Review Service Periods',
+                                  defaultValue: 'Review service periods',
                                 })}
                               </a>
                               <span className="text-xs text-muted-foreground">
@@ -2866,7 +2866,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
                     <Eye className="mr-2 h-4 w-4" />
                     {isPreviewLoading
                       ? t('common.actions.loading', { defaultValue: 'Loading...' })
-                      : t('automaticInvoices.actions.previewSelected', { defaultValue: 'Preview Selected' })}
+                      : t('automaticInvoices.actions.previewSelected', { defaultValue: 'Preview selected' })}
                   </Button>
                   <Button
                     id="generate-invoices-button"
@@ -2880,7 +2880,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
                       ? t('manualInvoices.actions.processing', { defaultValue: 'Processing...' })
                       : t('automaticInvoices.actions.generateSelected', {
                           count: selectedExecutionRows.length,
-                          defaultValue: `Generate Invoices (${selectedExecutionRows.length})`,
+                          defaultValue: `Generate invoices (${selectedExecutionRows.length})`,
                         })}
                   </Button>
                 </div>
@@ -2972,7 +2972,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
                 },
               },
               {
-                title: t('automaticInvoices.ready.columns.group', { defaultValue: 'Client / Group' }),
+                title: t('automaticInvoices.ready.columns.group', { defaultValue: 'Client / group' }),
                 dataIndex: 'title',
                 width: '34%',
                 sortable: false,
@@ -3199,7 +3199,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
                 },
               },
               {
-                title: t('automaticInvoices.ready.columns.servicePeriod', { defaultValue: 'Service Period' }),
+                title: t('automaticInvoices.ready.columns.servicePeriod', { defaultValue: 'Service period' }),
                 dataIndex: 'servicePeriod',
                 width: '128px',
                 sortable: false,
@@ -3264,7 +3264,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
           <div className="flex justify-between items-center mb-4">
             <h2 className="text-lg font-semibold">
               {t('automaticInvoices.history.title', {
-                defaultValue: 'Recurring Invoice History',
+                defaultValue: 'Recurring invoice history',
               })}
             </h2>
             <SearchInput
@@ -3299,7 +3299,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
               },
               {
                 title: t('automaticInvoices.history.columns.assignmentScope', {
-                  defaultValue: 'Assignment Scope',
+                  defaultValue: 'Assignment scope',
                 }),
                 dataIndex: 'assignmentSummary',
                 render: (_: unknown, record: InvoicedPeriod) => (
@@ -3317,7 +3317,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
               },
               {
                 title: t('automaticInvoices.history.columns.cadenceSource', {
-                  defaultValue: 'Cadence Source',
+                  defaultValue: 'Cadence source',
                 }),
                 dataIndex: 'cadenceSource',
                 render: (_: unknown, record: InvoicedPeriod) => (
@@ -3337,13 +3337,13 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
               },
               {
                 title: t('automaticInvoices.history.columns.servicePeriod', {
-                  defaultValue: 'Service Period',
+                  defaultValue: 'Service period',
                 }),
                 dataIndex: 'servicePeriodLabel',
               },
               {
                 title: t('automaticInvoices.history.columns.invoiceWindow', {
-                  defaultValue: 'Invoice Window',
+                  defaultValue: 'Invoice window',
                 }),
                 dataIndex: 'invoiceWindowLabel',
               },
@@ -3394,7 +3394,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
                             setShowReverseDialog(true);
                           }}
                         >
-                          {t('automaticInvoices.actions.reverseInvoice', { defaultValue: 'Reverse Invoice' })}
+                          {t('automaticInvoices.actions.reverseInvoice', { defaultValue: 'Reverse invoice' })}
                         </DropdownMenuItem>
                         <DropdownMenuSeparator />
                         <DropdownMenuItem
@@ -3413,7 +3413,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
                             setShowDeleteDialog(true);
                           }}
                         >
-                          {t('automaticInvoices.actions.deleteInvoice', { defaultValue: 'Delete Invoice' })}
+                          {t('automaticInvoices.actions.deleteInvoice', { defaultValue: 'Delete invoice' })}
                         </DropdownMenuItem>
                       </DropdownMenuContent>
                     </DropdownMenu>
@@ -3436,7 +3436,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
         isOpen={showReverseDialog}
         onClose={() => setShowReverseDialog(false)}
         title={t('automaticInvoices.dialogs.reverse.title', {
-          defaultValue: 'Reverse Recurring Invoice',
+          defaultValue: 'Reverse recurring invoice',
         })}
         footer={(
           <div className="flex justify-end space-x-2">
@@ -3456,7 +3456,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
               {isReversing
                 ? t('automaticInvoices.dialogs.reverse.reversing', { defaultValue: 'Reversing...' })
                 : t('automaticInvoices.dialogs.reverse.confirm', {
-                  defaultValue: 'Yes, Reverse Invoice',
+                  defaultValue: 'Yes, reverse invoice',
                 })}
             </Button>
           </div>
@@ -3467,7 +3467,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
             <AlertTriangle className="h-5 w-5" />
             <span className="font-semibold">
               {t('automaticInvoices.dialogs.reverse.warningTitle', {
-                defaultValue: 'Warning: Reverse Recurring Invoice',
+                defaultValue: 'Warning: Reverse recurring invoice',
               })}
             </span>
           </div>
@@ -3542,7 +3542,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
           setPreviewFailureUsageStatuses([]);
         }}
         title={t('automaticInvoices.dialogs.preview.title', {
-          defaultValue: 'Invoice Preview',
+          defaultValue: 'Invoice preview',
         })}
         footer={(
           <div className="flex justify-end space-x-2">
@@ -3566,7 +3566,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
               }}
               disabled={isGeneratingFromPreview} // Disable while generating
             >
-              {t('automaticInvoices.actions.closePreview', { defaultValue: 'Close Preview' })}
+              {t('automaticInvoices.actions.closePreview', { defaultValue: 'Close preview' })}
             </Button>
             {/* Add Generate Invoice button */}
             <Button
@@ -3582,7 +3582,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
             >
               {isGeneratingFromPreview
                 ? t('automaticInvoices.dialogs.preview.generating', { defaultValue: 'Generating...' })
-                : t('automaticInvoices.actions.generateInvoice', { defaultValue: 'Generate Invoice' })}
+                : t('automaticInvoices.actions.generateInvoice', { defaultValue: 'Generate invoice' })}
             </Button>
           </div>
         )}
@@ -3675,7 +3675,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
                     value={previewEntry.billingProfileId}
                     onChange={() => {}}
                     disabled
-                    label={t('manualInvoices.fields.billingProfile', { defaultValue: 'Billing Profile' })}
+                    label={t('manualInvoices.fields.billingProfile', { defaultValue: 'Billing profile' })}
                     unassignedLabel={t('automaticInvoices.billingProfile.automatic', { defaultValue: 'Use the profile assigned to the selected work' })}
                   />
                   {previewEntry.billingEmailWarning && (
@@ -3846,7 +3846,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
                   <div className="border-b pb-4">
                     <h4 className="font-semibold">
                       {t('automaticInvoices.dialogs.preview.sections.clientDetails', {
-                        defaultValue: 'Client Details',
+                        defaultValue: 'Client details',
                       })}
                     </h4>
                     <p>{previewEntry.data.customer?.name}</p>
@@ -3855,13 +3855,13 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
                   <div className="border-b pb-4">
                     <h4 className="font-semibold">
                       {t('automaticInvoices.dialogs.preview.sections.invoiceDetails', {
-                        defaultValue: 'Invoice Details',
+                        defaultValue: 'Invoice details',
                       })}
                     </h4>
                     <div className="grid grid-cols-2 gap-4">
                       <div>
                         <p className="text-sm text-muted-foreground">
-                          {t('common.labels.invoiceNumber', { defaultValue: 'Invoice Number' })}
+                          {t('common.labels.invoiceNumber', { defaultValue: 'Invoice number' })}
                         </p>
                         <p>{previewEntry.data.invoiceNumber}</p>
                       </div>
@@ -3873,7 +3873,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
                       </div>
                       <div>
                         <p className="text-sm text-muted-foreground">
-                          {t('common.labels.dueDate', { defaultValue: 'Due Date' })}
+                          {t('common.labels.dueDate', { defaultValue: 'Due date' })}
                         </p>
                         <p>{toPlainDate(previewEntry.data.dueDate).toLocaleString()}</p>
                       </div>
@@ -3882,7 +3882,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
                   <div>
                     <h4 className="font-semibold mb-2">
                       {t('automaticInvoices.dialogs.preview.sections.lineItems', {
-                        defaultValue: 'Line Items',
+                        defaultValue: 'Line items',
                       })}
                     </h4>
                     <table className="min-w-full">
@@ -3957,7 +3957,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
         }}
         onConfirm={handleDeleteRecurringInvoice}
         title={t('automaticInvoices.dialogs.delete.title', {
-          defaultValue: 'Permanently Delete Recurring Invoice?',
+          defaultValue: 'Permanently delete recurring invoice?',
         })}
         message={t('automaticInvoices.dialogs.delete.message', {
           client: selectedCycleToDelete?.client ?? '',
@@ -3982,7 +3982,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
         confirmLabel={isDeleting
           ? t('automaticInvoices.dialogs.delete.deleting', { defaultValue: 'Deleting...' })
           : t('automaticInvoices.dialogs.delete.confirm', {
-            defaultValue: 'Yes, Delete Permanently',
+            defaultValue: 'Yes, delete permanently',
           })}
         isConfirming={isDeleting}
         id="delete-recurring-invoice-confirmation"
@@ -4038,13 +4038,13 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
           setPoOverageDialogState({ isOpen: false, executionIdentityKeys: [], overageByExecutionIdentityKey: {} })
         }
         title={t('automaticInvoices.dialogs.poOverage.title', {
-          defaultValue: 'Purchase Order Limit Overages',
+          defaultValue: 'Purchase order limit overages',
         })}
         message={
           <div className="space-y-2">
             <p>
               {t('automaticInvoices.dialogs.poOverage.batchDescription', {
-                defaultValue: 'One or more invoices would exceed a Purchase Order authorized amount. What do you want to do?',
+                defaultValue: 'One or more invoices would exceed a purchase order authorized amount. What do you want to do?',
               })}
             </p>
             <ul className="list-disc pl-5">
@@ -4095,7 +4095,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
           })
         }
         title={t('automaticInvoices.dialogs.poOverage.title', {
-          defaultValue: 'Purchase Order Limit Overages',
+          defaultValue: 'Purchase order limit overages',
         })}
         message={
           <div className="space-y-2">
@@ -4103,18 +4103,18 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
               {t('automaticInvoices.dialogs.poOverage.singleDescription', {
                 amount: money(poOverageSingleConfirm.overageCents, poOverageSingleConfirm.currencyCode ?? undefined),
                 defaultValue:
-                  `This invoice would exceed the Purchase Order authorized amount by ${money(poOverageSingleConfirm.overageCents, poOverageSingleConfirm.currencyCode ?? undefined)}.`,
+                  `This invoice would exceed the purchase order authorized amount by ${money(poOverageSingleConfirm.overageCents, poOverageSingleConfirm.currencyCode ?? undefined)}.`,
               })}
             </p>
             {poOverageSingleConfirm.poNumber && (
               <p>
-                {t('purchaseOrder.labels.number', { defaultValue: 'PO Number' })}: {poOverageSingleConfirm.poNumber}
+                {t('purchaseOrder.labels.number', { defaultValue: 'PO number' })}: {poOverageSingleConfirm.poNumber}
               </p>
             )}
             <p>{t('automaticInvoices.dialogs.poOverage.proceedAnyway', { defaultValue: 'Proceed anyway?' })}</p>
           </div>
         }
-        confirmLabel={t('automaticInvoices.dialogs.poOverage.proceedConfirm', { defaultValue: 'Proceed Anyway' })}
+        confirmLabel={t('automaticInvoices.dialogs.poOverage.proceedConfirm', { defaultValue: 'Proceed anyway' })}
         cancelLabel={t('common.actions.cancel', { defaultValue: 'Cancel' })}
         onConfirm={handlePoOverageSingleConfirm}
       />

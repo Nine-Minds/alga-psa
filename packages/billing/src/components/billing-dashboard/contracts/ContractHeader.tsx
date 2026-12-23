@@ -83,7 +83,7 @@ const ContractHeader: React.FC<ContractHeaderProps> = ({
           : emptyLabel;
   const stats: SummaryStat[] = [
     {
-      label: t('contractHeader.labels.billingFrequency', { defaultValue: 'Billing Frequency' }),
+      label: t('contractHeader.labels.billingFrequency', { defaultValue: 'Billing frequency' }),
       value: billedFrequencyLabel,
       icon: Calendar,
     },
@@ -93,12 +93,12 @@ const ContractHeader: React.FC<ContractHeaderProps> = ({
       icon: Coins,
     },
     {
-      label: t('contractHeader.labels.contractLines', { defaultValue: 'Contract Lines' }),
+      label: t('contractHeader.labels.contractLines', { defaultValue: 'Contract lines' }),
       value: summary ? formatNumber(locale, summary.contractLineCount, emptyLabel) : emptyLabel,
       icon: Layers3,
     },
     {
-      label: t('contractHeader.labels.startDate', { defaultValue: 'Start Date' }),
+      label: t('contractHeader.labels.startDate', { defaultValue: 'Start date' }),
       value: summary?.earliestStartDate
         ? formatCalendarDate(summary.earliestStartDate, emptyLabel)
         : summary
@@ -107,7 +107,7 @@ const ContractHeader: React.FC<ContractHeaderProps> = ({
       icon: Calendar,
     },
     {
-      label: t('contractHeader.labels.endDate', { defaultValue: 'End Date' }),
+      label: t('contractHeader.labels.endDate', { defaultValue: 'End date' }),
       value: summary
         ? summary.latestEndDate
           ? formatCalendarDate(summary.latestEndDate, emptyLabel)
@@ -118,7 +118,7 @@ const ContractHeader: React.FC<ContractHeaderProps> = ({
       icon: CalendarClock,
     },
     {
-      label: t('contractHeader.labels.lastUpdated', { defaultValue: 'Last Updated' }),
+      label: t('contractHeader.labels.lastUpdated', { defaultValue: 'Last updated' }),
       value: contract.updated_at ? formatDate(contract.updated_at, { dateStyle: 'medium' }) : emptyLabel,
       icon: CalendarClock,
     },

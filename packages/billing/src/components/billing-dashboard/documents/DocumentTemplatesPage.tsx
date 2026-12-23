@@ -235,7 +235,7 @@ const DocumentTemplatesPage: React.FC<DocumentTemplatesPageProps> = ({ documentT
           {record.source === 'standard' ? (
             <>
               <FileTextIcon className="w-4 h-4 shrink-0" /> {t('documentTemplates.values.nameWithStandardSuffix', {
-                defaultValue: '{{name}} (Standard)',
+                defaultValue: '{{name}} (standard)',
                 name: record.name,
               })}
             </>
@@ -306,7 +306,7 @@ const DocumentTemplatesPage: React.FC<DocumentTemplatesPageProps> = ({ documentT
               }}
             >
               {record.source === 'standard'
-                ? t('templates.actions.editAsCopy', { defaultValue: 'Edit as Copy' })
+                ? t('templates.actions.editAsCopy', { defaultValue: 'Edit as copy' })
                 : t('templates.actions.edit', { defaultValue: 'Edit' })}
             </DropdownMenuItem>
             <DropdownMenuItem
@@ -328,12 +328,12 @@ const DocumentTemplatesPage: React.FC<DocumentTemplatesPageProps> = ({ documentT
             >
               {documentType === 'work-tag' && record.labelClass
                 ? t('documentTemplates.actions.setDefaultForClass', {
-                    defaultValue: 'Set as Default for {{class}}',
+                    defaultValue: 'Set as default for {{class}}',
                     class: t(`documentTemplates.labelClasses.${record.labelClass}`, {
                       defaultValue: LABEL_CLASS_DEFAULT_LABELS[record.labelClass],
                     }),
                   })
-                : t('templates.actions.setDefault', { defaultValue: 'Set as Default' })}
+                : t('templates.actions.setDefault', { defaultValue: 'Set as default' })}
             </DropdownMenuItem>
             <DropdownMenuItem
               id="delete-document-template-menu-item"
@@ -368,14 +368,14 @@ const DocumentTemplatesPage: React.FC<DocumentTemplatesPageProps> = ({ documentT
   return (
     <div className="p-6 space-y-4" id="document-templates-page">
       <PageHeader
-        title={t('documentTemplates.title', { defaultValue: '{{type}} Layouts', type: typeLabel })}
+        title={t('documentTemplates.title', { defaultValue: '{{type}} layouts', type: typeLabel })}
         subtitle={t('documentTemplates.description', {
           defaultValue: 'Design the layouts used to render {{type}} PDFs and previews.',
           type: typeLabel,
         })}
         actions={
           <Button id="document-templates-new" onClick={openNewTemplate} disabled={!registryEntry}>
-            {t('documentTemplates.actions.newLayout', { defaultValue: 'New Layout' })}
+            {t('documentTemplates.actions.newLayout', { defaultValue: 'New layout' })}
           </Button>
         }
       />
@@ -396,7 +396,7 @@ const DocumentTemplatesPage: React.FC<DocumentTemplatesPageProps> = ({ documentT
 
       {error ? (
         <Alert variant="destructive">
-          <AlertTitle>{t('documentTemplates.title', { defaultValue: '{{type}} Layouts', type: typeLabel })}</AlertTitle>
+          <AlertTitle>{t('documentTemplates.title', { defaultValue: '{{type}} layouts', type: typeLabel })}</AlertTitle>
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       ) : null}
@@ -418,7 +418,7 @@ const DocumentTemplatesPage: React.FC<DocumentTemplatesPageProps> = ({ documentT
             void handleDeleteTemplate(templateToDelete);
           }
         }}
-        title={t('documentTemplates.deleteDialog.title', { defaultValue: 'Delete {{type}} Layout', type: typeLabel })}
+        title={t('documentTemplates.deleteDialog.title', { defaultValue: 'Delete {{type}} layout', type: typeLabel })}
         message={
           templateToDelete
             ? t('documentTemplates.deleteDialog.message', {

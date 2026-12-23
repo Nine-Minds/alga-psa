@@ -435,7 +435,7 @@
         "clientSearch": "Soek kliënt",
         "invoiceStatuses": "Faktuurstatusse",
         "notes": "Notas",
-        "realm": "Teikenmaatskappy (Realm)"
+        "realm": "Teikenmaatskappy (realm)"
       },
       "placeholders": {
         "clientSearch": "Kliëntnaam (opsioneel)",
@@ -1172,7 +1172,7 @@
       "columns": {
         "reference": "Uitbetaling",
         "status": "Status",
-        "arrival": "Aankoms / Betaal",
+        "arrival": "Aankoms / betaal",
         "gross": "Bruto",
         "fees": "Fooie",
         "net": "Netto",

@@ -115,7 +115,7 @@ export function QuoteSendDialog({
       id={`${idPrefix}-dialog`}
       isOpen={isOpen}
       onClose={onClose}
-      title={t('quoteForm.dialogs.send.title', { defaultValue: 'Send Quote to Client' })}
+      title={t('quoteForm.dialogs.send.title', { defaultValue: 'Send quote to client' })}
       footer={(
         <div className="flex justify-end space-x-2">
           <Button id={`${idPrefix}-cancel`} variant="outline" onClick={onClose} disabled={isSending}>
@@ -124,7 +124,7 @@ export function QuoteSendDialog({
           <Button id={`${idPrefix}-confirm`} onClick={handleConfirm} disabled={isSending}>
             {isSending
               ? t('common.states.sending', { defaultValue: 'Sending...' })
-              : t('quoteForm.actions.sendQuote', { defaultValue: 'Send Quote' })}
+              : t('quoteForm.actions.sendQuote', { defaultValue: 'Send quote' })}
           </Button>
         </div>
       )}

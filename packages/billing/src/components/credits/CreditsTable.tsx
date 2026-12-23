@@ -245,7 +245,7 @@ export default function CreditsTable() {
             onFilterStateChange={setClientFilterState}
             clientTypeFilter={clientTypeFilter}
             onClientTypeFilterChange={setClientTypeFilter}
-            placeholder={t('filters.allClients', { defaultValue: 'All Clients' })}
+            placeholder={t('filters.allClients', { defaultValue: 'All clients' })}
             className="w-64"
           />
           {selectedClient && (
@@ -258,7 +258,7 @@ export default function CreditsTable() {
                 setPage(1);
               }}
             >
-              {t('filters.allClients', { defaultValue: 'All Clients' })}
+              {t('filters.allClients', { defaultValue: 'All clients' })}
             </Button>
           )}
         </div>
@@ -266,7 +266,7 @@ export default function CreditsTable() {
           id="credits-status-filter"
           options={[
             { value: 'active', label: t('status.active', { defaultValue: 'Active' }) },
-            { value: 'expiring_soon', label: t('status.expiringSoonShort', { defaultValue: 'Expiring Soon' }) },
+            { value: 'expiring_soon', label: t('status.expiringSoonShort', { defaultValue: 'Expiring soon' }) },
             { value: 'depleted', label: t('status.depleted', { defaultValue: 'Depleted' }) },
             { value: 'expired', label: t('status.expired', { defaultValue: 'Expired' }) },
           ]}
@@ -275,7 +275,7 @@ export default function CreditsTable() {
             setSelectedStatus(value as CreditStatusFilter | '');
             setPage(1);
           }}
-          placeholder={t('filters.allStatuses', { defaultValue: 'All Statuses' })}
+          placeholder={t('filters.allStatuses', { defaultValue: 'All statuses' })}
           allowClear
           className="w-48"
         />

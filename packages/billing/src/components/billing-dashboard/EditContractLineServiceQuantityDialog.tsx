@@ -122,7 +122,7 @@ export function EditContractLineServiceQuantityDialog({
       id="edit-contract-line-service-quantity-dialog" 
       className="sm:max-w-[425px]" 
       title={t('editQuantityDialog.title', {
-        defaultValue: 'Edit Quantity for {{serviceName}}',
+        defaultValue: 'Edit quantity for {{serviceName}}',
         serviceName,
       })}
     >
@@ -180,7 +180,7 @@ export function EditContractLineServiceQuantityDialog({
                 />
               </>
             ) : (
-              t('editQuantityDialog.actions.saveQuantity', { defaultValue: 'Save Quantity' })
+              t('editQuantityDialog.actions.saveQuantity', { defaultValue: 'Save quantity' })
             )}
           </Button>
         </DialogFooter>

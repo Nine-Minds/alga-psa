@@ -89,7 +89,7 @@ export function BucketPoolDraftEditor({
           onClick={() => setShowCreate(!showCreate)}
         >
           <Plus className="h-4 w-4 mr-2" />
-          {t('bucketPools.actions.addPool', { defaultValue: 'Add Pool' })}
+          {t('bucketPools.actions.addPool', { defaultValue: 'Add pool' })}
         </Button>
       </div>
 
@@ -257,7 +257,7 @@ function DraftPoolCard({
           <p className="text-xs text-[rgb(var(--color-text-500))]">
             {scheduleLoadError
               ? t('bucketPools.errors.scheduleLoadFailed', { defaultValue: 'Business hours schedules could not be loaded. Try again before enabling this rule.' })
-              : t('bucketPools.errors.scheduleRequired', { defaultValue: 'Create a business hours schedule in Settings before enabling this rule.' })}
+              : t('bucketPools.errors.scheduleRequired', { defaultValue: 'Create a business hours schedule in settings before enabling this rule.' })}
           </p>
         )}
         {ruleEnabled && (
@@ -560,7 +560,7 @@ function CreateDraftPoolForm({
           <p className="text-xs text-[rgb(var(--color-text-500))]">
             {scheduleLoadError
               ? t('bucketPools.errors.scheduleLoadFailed', { defaultValue: 'Business hours schedules could not be loaded. Try again before enabling this rule.' })
-              : t('bucketPools.errors.scheduleRequired', { defaultValue: 'Create a business hours schedule in Settings before enabling this rule.' })}
+              : t('bucketPools.errors.scheduleRequired', { defaultValue: 'Create a business hours schedule in settings before enabling this rule.' })}
           </p>
         )}
         {afterHoursMultiplier !== '' && (

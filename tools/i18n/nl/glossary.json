@@ -2218,6 +2218,7 @@
   ],
   "identicalAllowlist": {
     "exact": [
+      "Best practices",
       ".",
       "{{amount}} MRR",
       "{{amount}} NRR",

@@ -59,18 +59,18 @@ export const SendInvoiceEmailDialog: React.FC<SendInvoiceEmailDialogProps> = ({
       case 'profile_billing_contact':
       case 'profile_billing_email':
       case 'profile_location':
-        return t('sendEmail.recipients.billingProfile', { defaultValue: 'Billing Profile' });
+        return t('sendEmail.recipients.billingProfile', { defaultValue: 'Billing profile' });
       case 'billing_contact':
-        return t('sendEmail.recipients.billingContact', { defaultValue: 'Billing Contact' });
+        return t('sendEmail.recipients.billingContact', { defaultValue: 'Billing contact' });
       case 'billing_email':
-        return t('sendEmail.recipients.billingEmail', { defaultValue: 'Billing Email' });
+        return t('sendEmail.recipients.billingEmail', { defaultValue: 'Billing email' });
       case 'billing_location':
       case 'default_location':
       case 'client_email':
-        return t('sendEmail.recipients.clientEmail', { defaultValue: 'Client Email' });
+        return t('sendEmail.recipients.clientEmail', { defaultValue: 'Client email' });
       case 'none':
       default:
-        return t('sendEmail.recipients.noEmailFound', { defaultValue: 'No Email Found' });
+        return t('sendEmail.recipients.noEmailFound', { defaultValue: 'No email found' });
     }
   };
 
@@ -247,7 +247,7 @@ export const SendInvoiceEmailDialog: React.FC<SendInvoiceEmailDialogProps> = ({
     <Dialog
       isOpen={isOpen}
       onClose={onClose}
-      title={t('sendEmail.title', { defaultValue: 'Send Invoice Email' })}
+      title={t('sendEmail.title', { defaultValue: 'Send invoice email' })}
       id="send-invoice-email-dialog"
       className="max-w-2xl"
       footer={(
@@ -295,7 +295,7 @@ export const SendInvoiceEmailDialog: React.FC<SendInvoiceEmailDialogProps> = ({
                           ? `Send ${validRecipientCount} Email`
                           : `Send ${validRecipientCount} Emails`,
                     })
-                  : t('sendEmail.actions.sendFallback', { defaultValue: 'Send Email' })}
+                  : t('sendEmail.actions.sendFallback', { defaultValue: 'Send email' })}
               </>
             )}
           </Button>
@@ -328,7 +328,7 @@ export const SendInvoiceEmailDialog: React.FC<SendInvoiceEmailDialogProps> = ({
             <div className="space-y-3">
               <div className="space-y-2">
                 <label htmlFor="invoice-email-delivery-mode-select" className="text-sm font-medium">
-                  {t('sendEmail.deliveryMode.label', { defaultValue: 'Delivery Method' })}
+                  {t('sendEmail.deliveryMode.label', { defaultValue: 'Delivery method' })}
                 </label>
                 <CustomSelect
                   id="invoice-email-delivery-mode-select"
@@ -567,7 +567,7 @@ export const SendInvoiceEmailDialog: React.FC<SendInvoiceEmailDialogProps> = ({
           {/* Custom Message (Optional) */}
           <div className="space-y-2">
             <label className="text-sm font-medium text-[rgb(var(--color-text-700))]">
-              {t('sendEmail.fields.additionalMessage', { defaultValue: 'Additional Message' })}
+              {t('sendEmail.fields.additionalMessage', { defaultValue: 'Additional message' })}
             </label>
             <textarea
               value={customMessage}

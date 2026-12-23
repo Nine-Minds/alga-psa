@@ -1,6 +1,6 @@
 {
   "page": {
-    "title": "Gestão de Crédito"
+    "title": "Gestão de crédito"
   },
   "columns": {
     "creditId": "ID de crédito",
@@ -62,7 +62,7 @@
     "totalCreditsExpired": "Total de créditos expirados"
   },
   "management": {
-    "title": "Gestão de Crédito",
+    "title": "Gestão de crédito",
     "noCreditsFound": "Nenhum crédito encontrado",
     "noMatchingCredits": "Nenhum crédito corresponde a estes filtros",
     "loadFailed": "Falha ao carregar créditos. Tente novamente."
@@ -84,7 +84,7 @@
     "failedToApply": "Falha ao aplicar crédito"
   },
   "expiration": {
-    "appliedCredits": "Créditos Aplicados",
+    "appliedCredits": "Créditos aplicados",
     "creditsAppliedToInvoice": "Créditos aplicados a esta fatura: {{amount}}",
     "creditAmount": "Valor do crédito:",
     "created": "Criado:",

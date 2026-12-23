@@ -23,7 +23,7 @@
       "saveTemplate": "Zapisz szablon",
       "send": "Wysłać",
       "sendReminder": "Wyślij przypomnienie",
-      "sendToClient": "Wyślij do Klienta",
+      "sendToClient": "Wyślij do klienta",
       "setAsDefault": "Ustaw jako domyślny",
       "submitForApproval": "Prześlij do zatwierdzenia",
       "done": "Gotowe",
@@ -54,7 +54,7 @@
       "client": "Klient",
       "contact": "Kontakt",
       "currency": "Waluta",
-      "description": "Opis/Zakres",
+      "description": "Opis/zakres",
       "discounts": "Rabaty",
       "lineItems": "Elementy zamówienia",
       "poNumber": "Numer zamówienia",
@@ -127,7 +127,7 @@
       "open": "Otwarte",
       "resend": "Wyślij ponownie",
       "sendReminder": "Wyślij przypomnienie",
-      "sendToClient": "Wyślij do Klienta"
+      "sendToClient": "Wyślij do klienta"
     }
   },
   "quoteForm": {
@@ -169,7 +169,7 @@
     },
     "fields": {
       "additionalEmails": "Dodatkowe adresy e-mail (oddzielone przecinkami)",
-      "clientNotes": "Uwagi dla Klienta",
+      "clientNotes": "Uwagi dla klienta",
       "createFromTemplate": "Utwórz z szablonu",
       "messageOptional": "Wiadomość (opcjonalnie)",
       "quoteLayoutHelp": "Wybierz układ PDF dla tej wyceny. Pozostaw puste, aby użyć domyślnego.",
@@ -300,7 +300,7 @@
       "title": "Podstawy",
       "subtitle": "Widoczne dla klienta w dokumencie oferty.",
       "titleField": "Tytuł",
-      "descriptionField": "Opis / Zakres",
+      "descriptionField": "Opis / zakres",
       "descriptionHelp": "Krótki akapit wyświetlany tuż pod tytułem na PDF.",
       "client": "Klient",
       "clientPlaceholder": "Wybierz klienta",

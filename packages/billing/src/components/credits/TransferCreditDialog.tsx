@@ -99,7 +99,7 @@ export default function TransferCreditDialog({ credit, onClose }: TransferCredit
     <Dialog isOpen={Boolean(credit)} onClose={onClose}>
       <DialogContent>
         <h2 className="text-xl font-semibold mb-2">
-          {t('transferDialog.title', { defaultValue: 'Transfer Credit' })}
+          {t('transferDialog.title', { defaultValue: 'Transfer credit' })}
         </h2>
         <p className="text-sm text-[rgb(var(--color-text-500))] mb-4">
           {t('transferDialog.description', { defaultValue: 'Move credit from this client to another.' })}
@@ -109,7 +109,7 @@ export default function TransferCreditDialog({ credit, onClose }: TransferCredit
           <div className="space-y-4">
             <div>
               <Label className="text-sm font-medium">
-                {t('transferDialog.fields.targetClient', { defaultValue: 'To Client' })}{' '}
+                {t('transferDialog.fields.targetClient', { defaultValue: 'To client' })}{' '}
                 <span className="text-[rgb(var(--color-destructive))]">*</span>
               </Label>
               <div className="mt-1">
@@ -166,11 +166,11 @@ export default function TransferCreditDialog({ credit, onClose }: TransferCredit
             <div className="bg-[rgb(var(--color-border-100))] p-4 rounded-md">
               <div className="grid grid-cols-2 gap-2 text-sm">
                 <span className="text-[rgb(var(--color-text-500))]">
-                  {t('transferDialog.impact.current', { defaultValue: 'Current Remaining' })}:
+                  {t('transferDialog.impact.current', { defaultValue: 'Current remaining' })}:
                 </span>
                 <span className="font-medium text-right">{formatCurrencyFromMinorUnits(remaining, undefined, creditCurrency)}</span>
                 <span className="text-[rgb(var(--color-text-500))]">
-                  {t('transferDialog.impact.after', { defaultValue: 'Remaining After Transfer' })}:
+                  {t('transferDialog.impact.after', { defaultValue: 'Remaining after transfer' })}:
                 </span>
                 <span className="font-medium text-right">{formatCurrencyFromMinorUnits(Math.max(0, newRemaining), undefined, creditCurrency)}</span>
               </div>
@@ -195,7 +195,7 @@ export default function TransferCreditDialog({ credit, onClose }: TransferCredit
           >
             {isSubmitting
               ? t('transferDialog.transferring', { defaultValue: 'Transferring...' })
-              : t('transferDialog.confirm', { defaultValue: 'Transfer Credit' })}
+              : t('transferDialog.confirm', { defaultValue: 'Transfer credit' })}
           </Button>
         </DialogFooter>
       </DialogContent>

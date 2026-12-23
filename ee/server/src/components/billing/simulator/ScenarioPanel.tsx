@@ -1733,8 +1733,8 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
             </p>}
             {pricingSchedules.length > 0 && (
               <div className="mt-2 grid grid-cols-[1fr_1fr_1fr_auto] gap-1 text-[9px] text-[rgb(var(--color-text-400))]">
-                <span>{t("pricingSchedules.list.columns.effectiveDate", { defaultValue: "Effective Date" })}</span>
-                <span>{t("pricingSchedules.list.columns.endDate", { defaultValue: "End Date" })}</span>
+                <span>{t("pricingSchedules.list.columns.effectiveDate", { defaultValue: "Effective date" })}</span>
+                <span>{t("pricingSchedules.list.columns.endDate", { defaultValue: "End date" })}</span>
                 <span>{t("pricingSchedules.dialog.fields.lineFee", { defaultValue: "Fee per billing period" })}</span>
                 <span className="w-3" />
               </div>
@@ -1746,7 +1746,7 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
               >
                 <div className="col-span-4">
                   <select
-                    aria-label={t("pricingSchedules.list.columns.appliesTo", { defaultValue: "Applies To" })}
+                    aria-label={t("pricingSchedules.list.columns.appliesTo", { defaultValue: "Applies to" })}
                     className={fieldClass}
                     value={schedule.contract_line_key ?? ""}
                     onChange={(event) => onPricingSchedulesChange(pricingSchedules.map((candidate, candidateIndex) =>

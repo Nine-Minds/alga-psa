@@ -160,7 +160,7 @@
       "basics": {
         "billingFrequencyLabel": "Frecuencia de facturación *",
         "billingFrequencyPlaceholder": "Seleccione la frecuencia de facturación",
-        "cardTitle": "Editar línea de contrato: {{name}} (Uso)",
+        "cardTitle": "Editar línea de contrato: {{name}} (uso)",
         "description": "Asigne un nombre a la línea del contrato y elija cómo se debe facturar de forma predeterminada.",
         "heading": "Conceptos básicos de la línea de contrato",
         "nameLabel": "Nombre de la línea de contrato *",
@@ -281,7 +281,7 @@
       "addHourlyService": "Agregar servicio por horas",
       "alertBody": "Estos servicios se facturan en función del tiempo real registrado. Cada entrada de tiempo se multiplicará por la tarifa por hora para calcular el monto de la factura.",
       "alertTitle": "¿Qué son los servicios por horas?",
-      "description": "Configure los servicios que se facturan según el tiempo registrado. Perfecto para trabajos T&M (Tiempo y Materiales).",
+      "description": "Configure los servicios que se facturan según el tiempo registrado. Perfecto para trabajos T&M (tiempo y materiales).",
       "emptyState": "Aún no se han agregado servicios por horas. Haga clic en \"Agregar servicio por horas\" arriba para comenzar.",
       "enterHourlyRate": "Introduzca la tarifa por hora",
       "heading": "Servicios por horas",
@@ -625,7 +625,7 @@
       "basics": {
         "billingFrequencyLabel": "Frecuencia de facturación *",
         "billingFrequencyPlaceholder": "Seleccione la frecuencia de facturación",
-        "cardTitle": "Editar valor preestablecido de línea de contrato: {{name}} (Uso)",
+        "cardTitle": "Editar valor preestablecido de línea de contrato: {{name}} (uso)",
         "description": "Asigne un nombre a la línea de contrato preestablecida y elija cómo se debe facturar de forma predeterminada.",
         "heading": "Conceptos básicos de la línea de contrato preestablecida",
         "nameLabel": "Nombre preestablecido de línea de contrato *",

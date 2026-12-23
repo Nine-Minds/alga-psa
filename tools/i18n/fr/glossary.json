@@ -2081,6 +2081,7 @@
   ],
   "identicalAllowlist": {
     "exact": [
+      "{{name}} (standard)",
       "true",
       "A4",
       "minutes",
@@ -2518,7 +2519,7 @@
       "^\\(Client\\)$",
       "^\\(?Standard\\)?$",
       "^1 service$",
-      "^Phase / Section$",
+      "^Phase / section$",
       "^Client \\*$",
       "^• (?:VPN|Wi-Fi)$"
     ],

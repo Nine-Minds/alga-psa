@@ -1651,7 +1651,7 @@
       "layoutMode": {
         "flex": {
           "label": "Stapel",
-          "tooltip": "Stapel (Flex)"
+          "tooltip": "Stapel (flex)"
         },
         "grid": {
           "label": "Rutnät",
@@ -2124,7 +2124,7 @@
             },
             "display": {
               "options": {
-                "flex": "Stapel (Flex)",
+                "flex": "Stapel (flex)",
                 "grid": "Rutnät"
               }
             }
@@ -3020,7 +3020,7 @@
       "labelClass": "Klass"
     },
     "values": {
-      "nameWithStandardSuffix": "{{name}} (Standard)",
+      "nameWithStandardSuffix": "{{name}} (standard)",
       "copyName": "{{name}} (Kopia)"
     },
     "toasts": {
@@ -3086,7 +3086,7 @@
       "salesOrder": "Försäljningsorder",
       "packingSlip": "Följesedel",
       "pickList": "Plocklista",
-      "workTag": "Arbetsetikett / Etikett",
+      "workTag": "Arbetsetikett / etikett",
       "stagingManifest": "Packlista",
       "rmaReturnSlip": "RMA-returfölje"
     },

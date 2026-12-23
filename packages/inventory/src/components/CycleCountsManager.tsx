@@ -292,7 +292,7 @@ export function CycleCountsManager({
   return (
     <div className="p-6 space-y-4" id="cycle-counts-page">
       <PageHeader
-        title={t('counts.title', 'Cycle Counts')}
+        title={t('counts.title', 'Cycle counts')}
         subtitle={t('counts.subtitle', 'Blind per-location stock takes — variances apply through the movement ledger on approval.')}
         actions={
           <Button id="cycle-counts-start-button" onClick={openStart}>

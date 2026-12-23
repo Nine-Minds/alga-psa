@@ -127,7 +127,7 @@ export function DefaultTaxRateSettings({
     return (
       <Card id="default-tax-rate-settings-card">
         <CardHeader>
-          <CardTitle>{t('tax.defaultRate.title', { defaultValue: 'Default Tax Rate' })}</CardTitle>
+          <CardTitle>{t('tax.defaultRate.title', { defaultValue: 'Default tax rate' })}</CardTitle>
         </CardHeader>
         <CardContent>
           <div className="text-center p-4 text-muted-foreground">
@@ -142,7 +142,7 @@ export function DefaultTaxRateSettings({
     <Card id="default-tax-rate-settings-card">
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
-          {t('tax.defaultRate.title', { defaultValue: 'Default Tax Rate' })}
+          {t('tax.defaultRate.title', { defaultValue: 'Default tax rate' })}
           <Tooltip
             content={t('tax.defaultRate.tooltip', {
               defaultValue:
@@ -210,7 +210,7 @@ export function DefaultTaxRateSettings({
             >
               {isSaving
                 ? t('common:actions.saving')
-                : t('tax.defaultRate.actions.save', { defaultValue: 'Save Default Rate' })}
+                : t('tax.defaultRate.actions.save', { defaultValue: 'Save default rate' })}
             </Button>
           </div>
         )}

@@ -121,11 +121,11 @@
       "unsavedChanges": "Tiene cambios sin guardar. Haga clic en \"Guardar cambios\" para aplicarlos."
     },
     "cards": {
-      "assignment": "Asignación de Cliente",
+      "assignment": "Asignación de cliente",
       "clientOwnership": "Propiedad del cliente",
       "contractDetails": "Detalles del contrato",
       "header": "Encabezado del contrato",
-      "quickActions": "Acciones Rápidas",
+      "quickActions": "Acciones rápidas",
       "renewalHandling": "Manejo de renovación"
     },
     "clientAssignment": {
@@ -1948,7 +1948,7 @@
       "addHourlyService": "Agregar servicio por hora"
     },
     "alternateFrequencyLabel": "Frecuencia de facturación alternativa (opcional)",
-    "description": "Configure servicios que se facturan según el tiempo registrado. Perfecto para trabajo T&M (Tiempo y Materiales).",
+    "description": "Configure servicios que se facturan según el tiempo registrado. Perfecto para trabajo T&M (tiempo y materiales).",
     "emptyState": "Aún no se han agregado servicios por hora. Haga clic en “Agregar servicio por hora” arriba u “Omitir” si no necesita facturación por tiempo y materiales.",
     "explainer": {
       "description": "Estos servicios se facturan según el tiempo real registrado. Cada entrada de tiempo se multiplicará por la tarifa por hora para calcular el importe de la factura.",
@@ -2096,7 +2096,7 @@
       "disabled": "Deshabilitado",
       "bucketLabel": "Bloque:",
       "billingFrequencyOverrideLabel": "Anulación de frecuencia de facturación:",
-      "serviceQuantityRow": "{{serviceName}} (Cant.: {{quantity}})",
+      "serviceQuantityRow": "{{serviceName}} (cant.: {{quantity}})",
       "unitSingular": "unidad",
       "unitsFallback": "unidades",
       "hourSingular": "hora"

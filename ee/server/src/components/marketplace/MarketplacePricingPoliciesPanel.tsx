@@ -418,7 +418,7 @@ export default function MarketplacePricingPoliciesPanel(): React.JSX.Element {
     <Card>
       <CardHeader className="flex flex-row items-start justify-between gap-4">
         <div>
-          <CardTitle>{t('marketplace.policies.title', { defaultValue: 'Marketplace Pricing Policies' })}</CardTitle>
+          <CardTitle>{t('marketplace.policies.title', { defaultValue: 'Marketplace pricing policies' })}</CardTitle>
           <CardDescription>
             {t('marketplace.policies.description', {
               defaultValue:
@@ -646,9 +646,9 @@ export default function MarketplacePricingPoliciesPanel(): React.JSX.Element {
                         label: t('marketplace.policies.authority.inheritOffer', { defaultValue: 'Use offer policy' }),
                       },
                       { value: 'provider_api', label: 'Provider API' },
-                      { value: 'csv_import', label: 'CSV / XLSX Import' },
-                      { value: 'statement', label: 'Billing Statement' },
-                      { value: 'manual', label: 'Manual Cost' },
+                      { value: 'csv_import', label: 'CSV / XLSX import' },
+                      { value: 'statement', label: 'Billing statement' },
+                      { value: 'manual', label: 'Manual cost' },
                     ]}
                   />
                 </div>

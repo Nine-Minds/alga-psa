@@ -207,7 +207,7 @@ export function BucketPoolEditor({
       <div className="flex items-center justify-between">
         <Label className="flex items-center gap-2 font-semibold">
           <Layers className="h-4 w-4" />
-          {t('bucketPools.heading', { defaultValue: 'Bucket Pools' })}
+          {t('bucketPools.heading', { defaultValue: 'Bucket pools' })}
         </Label>
         <Button
           type="button"
@@ -217,7 +217,7 @@ export function BucketPoolEditor({
           id="add-bucket-pool-button"
         >
           <Plus className="h-4 w-4 mr-2" />
-          {t('bucketPools.actions.addPool', { defaultValue: 'Add Pool' })}
+          {t('bucketPools.actions.addPool', { defaultValue: 'Add pool' })}
         </Button>
       </div>
 
@@ -414,7 +414,7 @@ function PoolCard({
         />
         {!defaultSchedule && (
           <p className="text-xs text-[rgb(var(--color-text-500))]">
-            {t('bucketPools.errors.scheduleRequired', { defaultValue: 'Create a business hours schedule in Settings before enabling this rule.' })}
+            {t('bucketPools.errors.scheduleRequired', { defaultValue: 'Create a business hours schedule in settings before enabling this rule.' })}
           </p>
         )}
         {ruleEnabled && (
@@ -697,7 +697,7 @@ function CreatePoolForm({
         />
         {!defaultSchedule && (
           <p className="text-xs text-[rgb(var(--color-text-500))]">
-            {t('bucketPools.errors.scheduleRequired', { defaultValue: 'Create a business hours schedule in Settings before enabling this rule.' })}
+            {t('bucketPools.errors.scheduleRequired', { defaultValue: 'Create a business hours schedule in settings before enabling this rule.' })}
           </p>
         )}
         {afterHoursMultiplier !== '' && (

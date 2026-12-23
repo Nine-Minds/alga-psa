@@ -168,7 +168,7 @@ const QuoteSubTabContent: React.FC<QuoteSubTabContentProps> = ({
                     id={`send-quote-${record.quote_id}-menu-item`}
                   >
                     <Send className="h-4 w-4" />
-                    {t('common.actions.sendToClient', { defaultValue: 'Send to Client' })}
+                    {t('common.actions.sendToClient', { defaultValue: 'Send to client' })}
                   </DropdownMenuItem>
                 )}
                 {status === 'sent' && (
@@ -188,7 +188,7 @@ const QuoteSubTabContent: React.FC<QuoteSubTabContentProps> = ({
                     id={`remind-quote-${record.quote_id}-menu-item`}
                   >
                     <Bell className="h-4 w-4" />
-                    {t('common.actions.sendReminder', { defaultValue: 'Send Reminder' })}
+                    {t('common.actions.sendReminder', { defaultValue: 'Send reminder' })}
                   </DropdownMenuItem>
                 )}
                 <DropdownMenuItem
@@ -633,7 +633,7 @@ const QuotesTab: React.FC = () => {
         <h2 className="text-2xl font-bold">{t('quotesTab.title', { defaultValue: 'Quotes' })}</h2>
         <div className="flex flex-wrap gap-2">
           <Button id="quotes-new-quote" onClick={() => router.push('/msp/billing?tab=quotes&quoteId=new')}>
-            {t('common.actions.newQuote', { defaultValue: 'New Quote' })}
+            {t('common.actions.newQuote', { defaultValue: 'New quote' })}
           </Button>
         </div>
       </div>
@@ -718,7 +718,7 @@ const QuotesTab: React.FC = () => {
             },
             {
               id: 'approval',
-              label: t('quotesTab.tabs.approval', { defaultValue: 'Approval Queue' }),
+              label: t('quotesTab.tabs.approval', { defaultValue: 'Approval queue' }),
               content: <QuoteApprovalDashboard embedded />,
             },
           ]}
@@ -731,7 +731,7 @@ const QuotesTab: React.FC = () => {
         isOpen={deleteDialogState.isOpen}
         onClose={() => setDeleteDialogState({ isOpen: false, quoteId: null })}
         onConfirm={handleDeleteQuote}
-        title={t('quotesTab.dialogs.delete.title', { defaultValue: 'Delete Quote' })}
+        title={t('quotesTab.dialogs.delete.title', { defaultValue: 'Delete quote' })}
         message={t('quotesTab.dialogs.delete.description', {
           defaultValue: 'Are you sure you want to delete this quote? This action cannot be undone.',
         })}

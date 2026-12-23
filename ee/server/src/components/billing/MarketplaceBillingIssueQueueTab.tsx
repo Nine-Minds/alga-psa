@@ -469,7 +469,7 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
             <CardTitle className="flex items-center gap-2">
               <ShieldAlert className="h-5 w-5 text-primary" />
               {t('marketplaceIssues.title', {
-                defaultValue: 'Marketplace Billing Issue Queue',
+                defaultValue: 'Marketplace billing issue queue',
               })}
             </CardTitle>
             <CardDescription>
@@ -522,23 +522,23 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
               id="marketplace-issues-summary"
             >
               <div className="rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-3">
-                <p className="text-xs text-muted-foreground">Open Exceptions</p>
+                <p className="text-xs text-muted-foreground">Open exceptions</p>
                 <p className="mt-1 text-xl font-semibold">{summary.openIssuesCount}</p>
               </div>
               <div className="rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-3">
-                <p className="text-xs text-muted-foreground">Blocking Billing Holds</p>
+                <p className="text-xs text-muted-foreground">Blocking billing holds</p>
                 <p className="mt-1 text-xl font-semibold">{summary.blockingHoldsCount}</p>
               </div>
               <div className="rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-3">
-                <p className="text-xs text-muted-foreground">Acknowledged (Held)</p>
+                <p className="text-xs text-muted-foreground">Acknowledged (held)</p>
                 <p className="mt-1 text-xl font-semibold">{summary.acknowledgedIssuesCount}</p>
               </div>
               <div className="rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-3">
-                <p className="text-xs text-muted-foreground">Unmapped / Ambiguous Subjects</p>
+                <p className="text-xs text-muted-foreground">Unmapped / ambiguous subjects</p>
                 <p className="mt-1 text-xl font-semibold">{summary.openMappingReviewsCount}</p>
               </div>
               <div className="rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-3">
-                <p className="text-xs text-muted-foreground">Expected Unused Capacity</p>
+                <p className="text-xs text-muted-foreground">Expected unused capacity</p>
                 <p className="mt-1 text-xl font-semibold">{summary.expectedVariancesCount}</p>
               </div>
             </div>
@@ -565,7 +565,7 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
               }
               className="rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-3 py-2 text-sm"
             >
-              <option value="active">Open &amp; Acknowledged</option>
+              <option value="active">Open &amp; acknowledged</option>
               <option value="open">Open only</option>
               <option value="acknowledged">Acknowledged only</option>
               <option value="resolved">Resolved only</option>
@@ -594,7 +594,7 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
           <CardTitle className="flex items-center gap-2 text-lg">
             <AlertTriangle className="h-4 w-4 text-[rgb(var(--color-accent-700))]" />
             {t('marketplaceIssues.sections.actionable', {
-              defaultValue: 'Actionable Billing Exceptions',
+              defaultValue: 'Actionable billing exceptions',
             })}
           </CardTitle>
           <CardDescription>
@@ -631,14 +631,14 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
                           variant={issue.severity === 'blocking' ? 'error' : 'warning'}
                           size="sm"
                         >
-                          {issue.blocksBilling ? 'Billing Hold' : issue.severity}
+                          {issue.blocksBilling ? 'Billing hold' : issue.severity}
                         </Badge>
                         <Badge variant="outline" size="sm">
                           {humanizeCode(issue.issueCode)}
                         </Badge>
                         {issue.affectsDerivedCharge && issue.blocksBilling && (
                           <Badge variant="error" size="sm">
-                            Held Derived Charge
+                            Held derived charge
                           </Badge>
                         )}
                         {issue.reopenCount > 0 && (
@@ -673,7 +673,7 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
                       </div>
                     </div>
                     <div>
-                      <span className="text-muted-foreground">Assigned / Usage</span>
+                      <span className="text-muted-foreground">Assigned / usage</span>
                       <div className="font-medium">
                         {issue.quantities.assigned !== null
                           ? `${issue.quantities.assigned} ${issue.quantities.unitOfMeasure}`
@@ -697,7 +697,7 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
                       </div>
                     </div>
                     <div>
-                      <span className="text-muted-foreground">Derived Rate</span>
+                      <span className="text-muted-foreground">Derived rate</span>
                       <div className="font-medium">
                         {formatMoneyMinor(
                           issue.pricing.sellUnitRateMinorUnits,
@@ -745,7 +745,7 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
                         className="inline-flex items-center gap-1 text-primary underline"
                       >
                         <Link2 className="h-3.5 w-3.5" />
-                        Source Evidence ({issue.connectionDisplayName || issue.providerDisplayName || 'Source'})
+                        Source evidence ({issue.connectionDisplayName || issue.providerDisplayName || 'Source'})
                       </a>
                     )}
 
@@ -845,7 +845,7 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
         <CardHeader>
           <CardTitle className="text-lg">
             {t('marketplaceIssues.sections.mappingReviews', {
-              defaultValue: 'Unmapped & Ambiguous Subjects',
+              defaultValue: 'Unmapped & ambiguous subjects',
             })}
           </CardTitle>
           <CardDescription>
@@ -863,9 +863,9 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
                 <thead className="border-b border-[rgb(var(--color-border-200))] text-xs uppercase text-muted-foreground">
                   <tr>
                     <th className="py-2 pr-4">Subject</th>
-                    <th className="py-2 pr-4">Kind / Status</th>
-                    <th className="py-2 pr-4">Source &amp; Reason</th>
-                    <th className="py-2 pr-4">Affected Contracts &amp; Drafts</th>
+                    <th className="py-2 pr-4">Kind / status</th>
+                    <th className="py-2 pr-4">Source &amp; reason</th>
+                    <th className="py-2 pr-4">Affected contracts &amp; drafts</th>
                     <th className="py-2 text-right">Action</th>
                   </tr>
                 </thead>
@@ -912,7 +912,7 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
                               href={review.sourceEvidenceHref}
                               className="text-primary underline"
                             >
-                              Inspect Source
+                              Inspect source
                             </a>
                           )}
                         </div>
@@ -979,7 +979,7 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
           <CardTitle className="flex items-center gap-2 text-lg">
             <Info className="h-4 w-4 text-[rgb(var(--color-primary-700))]" />
             {t('marketplaceIssues.sections.expectedVariances', {
-              defaultValue: 'Expected Variances & Normal Unused Pool Capacity',
+              defaultValue: 'Expected variances & normal unused pool capacity',
             })}
           </CardTitle>
           <CardDescription>
@@ -996,9 +996,9 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
               <table className="w-full text-left text-sm">
                 <thead className="border-b border-[rgb(var(--color-border-200))] text-xs uppercase text-muted-foreground">
                   <tr>
-                    <th className="py-2 pr-4">Client / Contract / Product</th>
+                    <th className="py-2 pr-4">Client / contract / product</th>
                     <th className="py-2 pr-4">Classification</th>
-                    <th className="py-2 pr-4">Procured vs. Assigned / Residual</th>
+                    <th className="py-2 pr-4">Procured vs. assigned / residual</th>
                     <th className="py-2 pr-4">Period</th>
                     <th className="py-2 text-right">Contract</th>
                   </tr>
@@ -1023,7 +1023,7 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
                         <div>Assigned: {ev.assignedQuantity ?? '—'} {ev.unitOfMeasure}</div>
                         {ev.poolResidualQuantity !== null && (
                           <div className="font-medium">
-                            Unused Pool Capacity: {ev.poolResidualQuantity} {ev.unitOfMeasure}
+                            Unused pool capacity: {ev.poolResidualQuantity} {ev.unitOfMeasure}
                           </div>
                         )}
                       </td>
@@ -1036,7 +1036,7 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
                           href={ev.contractHref}
                           className="text-primary underline"
                         >
-                          Open Contract
+                          Open contract
                         </a>
                       </td>
                     </tr>
@@ -1055,8 +1055,8 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
             <div>
               <CardTitle className="text-base">
                 {issueDetail
-                  ? `Issue History — ${issueDetail.issue.clientName} · ${issueDetail.issue.serviceName}`
-                  : 'Issue History'}
+                  ? `Issue history — ${issueDetail.issue.clientName} · ${issueDetail.issue.serviceName}`
+                  : 'Issue history'}
               </CardTitle>
               {issueDetail && (
                 <CardDescription>
@@ -1127,8 +1127,8 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
         onClose={() => setReasonDialog(null)}
         title={
           reasonDialog?.mode === 'acknowledge'
-            ? 'Acknowledge Billing Issue'
-            : 'Resolve Billing Issue'
+            ? 'Acknowledge billing issue'
+            : 'Resolve billing issue'
         }
         className="max-w-lg"
         footer={
@@ -1154,8 +1154,8 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
               {submittingReason
                 ? t('common:actions.saving')
                 : reasonDialog?.mode === 'acknowledge'
-                  ? 'Confirm Acknowledgement'
-                  : 'Confirm Resolution'}
+                  ? 'Confirm acknowledgement'
+                  : 'Confirm resolution'}
             </Button>
           </div>
         }
@@ -1197,12 +1197,12 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
         onClose={() => setMapDialog(null)}
         title={
           mapDialog?.review
-            ? `Map Subject — ${mapDialog.review.subjectDisplayName}`
+            ? `Map subject — ${mapDialog.review.subjectDisplayName}`
             : mapDialog?.issue
               ? mapDialog.issue.supplierOfferId
-                ? `Map Offer — ${mapDialog.issue.offerDisplayName || mapDialog.issue.serviceName}`
-                : `Map Subject — ${mapDialog.issue.subjectDisplayName || mapDialog.issue.serviceName}`
-              : 'Map Subject'
+                ? `Map offer — ${mapDialog.issue.offerDisplayName || mapDialog.issue.serviceName}`
+                : `Map subject — ${mapDialog.issue.subjectDisplayName || mapDialog.issue.serviceName}`
+              : 'Map subject'
         }
         className="max-w-lg"
         footer={
@@ -1225,7 +1225,7 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
                 )?.requestSubmit()
               }
             >
-              {submittingMap ? 'Applying...' : 'Save Mapping & Re-evaluate'}
+              {submittingMap ? 'Applying...' : 'Save mapping & re-evaluate'}
             </Button>
           </div>
         }
@@ -1236,7 +1236,7 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
               (!mapDialog?.issue?.supplierOfferId &&
                 mapDialog?.issue?.subjectFamily === 'subscription_term')) && (
               <div className="space-y-1.5">
-                <Label htmlFor="marketplace-map-target-kind">Mapping Target Type</Label>
+                <Label htmlFor="marketplace-map-target-kind">Mapping target type</Label>
                 <select
                   id="marketplace-map-target-kind"
                   value={mapTargetKind}
@@ -1258,13 +1258,13 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
                   {mapDialog?.review?.subjectKind === 'account' ? (
                     <>
                       <option value="client">Client</option>
-                      <option value="shared_pool">Shared Licence Pool</option>
+                      <option value="shared_pool">Shared licence pool</option>
                     </>
                   ) : mapDialog?.review?.subjectKind === 'subscription_term' ||
                     mapDialog?.issue?.subjectFamily === 'subscription_term' ? (
                     <>
                       <option value="product">Product</option>
-                      <option value="supplier_offer">Supplier Offer</option>
+                      <option value="supplier_offer">Supplier offer</option>
                     </>
                   ) : (
                     <option value="product">Product</option>
@@ -1277,10 +1277,10 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
               <div className="space-y-1.5">
                 <Label htmlFor="marketplace-map-target-select">
                   {mapTargetKind === 'client'
-                    ? 'Target Client'
+                    ? 'Target client'
                     : mapTargetKind === 'supplier_offer'
-                      ? 'Target Supplier Offer'
-                      : 'Target Product'}
+                      ? 'Target supplier offer'
+                      : 'Target product'}
                 </Label>
                 <select
                   id="marketplace-map-target-select"
@@ -1314,7 +1314,7 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
             )}
 
             <div className="space-y-1.5">
-              <Label htmlFor="marketplace-map-note-textarea">Resolution Note (optional)</Label>
+              <Label htmlFor="marketplace-map-note-textarea">Resolution note (optional)</Label>
               <TextArea
                 id="marketplace-map-note-textarea"
                 value={mapNote}

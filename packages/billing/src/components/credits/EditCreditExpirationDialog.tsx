@@ -74,7 +74,7 @@ export default function EditCreditExpirationDialog({ credit, onClose }: EditCred
     <Dialog isOpen={Boolean(credit)} onClose={onClose}>
       <DialogContent>
         <h2 className="text-xl font-semibold mb-4">
-          {t('expirationDialog.title', { defaultValue: 'Edit Expiration Date' })}
+          {t('expirationDialog.title', { defaultValue: 'Edit expiration date' })}
         </h2>
 
         {credit && (
@@ -89,7 +89,7 @@ export default function EditCreditExpirationDialog({ credit, onClose }: EditCred
               </span>
               <span className="font-medium text-right">{formatCurrencyFromMinorUnits(Number(credit.remaining_amount), undefined, creditCurrency)}</span>
               <span className="text-[rgb(var(--color-text-500))]">
-                {t('expirationDialog.currentExpiration', { defaultValue: 'Current Expiration' })}
+                {t('expirationDialog.currentExpiration', { defaultValue: 'Current expiration' })}
               </span>
               <span className="font-medium text-right">
                 {credit.expiration_date
@@ -102,7 +102,7 @@ export default function EditCreditExpirationDialog({ credit, onClose }: EditCred
               <div className="mt-1">
                 <DatePicker
                   id="edit-credit-expiration-date"
-                  label={t('expirationDialog.newExpirationDate', { defaultValue: 'New Expiration Date' })}
+                  label={t('expirationDialog.newExpirationDate', { defaultValue: 'New expiration date' })}
                   placeholder={t('addCredit.placeholders.expirationDate', { defaultValue: 'Select expiration date' })}
                   clearable
                   value={expirationDate}

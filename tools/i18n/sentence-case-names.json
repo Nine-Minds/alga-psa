@@ -1,5 +1,6 @@
 {
   "names": [
+    "Acme Corp",
     "AI Assistant add-on",
     "Alga",
     "Alt",
@@ -24,6 +25,7 @@
     "Community Edition",
     "Ctrl",
     "Datto",
+    "Delete key",
     "Enterprise Edition",
     "Entra",
     "Essentials",
@@ -49,6 +51,7 @@
     "Keycloak",
     "Linux",
     "Markdown",
+    "Merchant Console",
     "Microsoft",
     "Microsoft 365 Lighthouse",
     "Microsoft Edge",
@@ -170,19 +173,124 @@
     },
     "projects": {
       "errors.statusUpdate.emailNotConfigured": ["Settings"]
+    },
+    "features/billing": {
+      "namedTerms.system": ["Net"],
+      "invoices.locations.needMoreLocations": ["Client"],
+      "quotes.locations.needMoreLocations": ["Client"]
+    },
+    "features/inventory": {
+      "errors.loaners.missingDefaultCompany": ["Settings"],
+      "errors.loaners.sharedMailboxContact": ["Contact"],
+      "ghostUsage.loadError": ["Refresh"],
+      "kits.create.noServiceTypes": ["Billing"],
+      "rma.warranty.claim.stockHint": ["Open"],
+      "salesOrders.allocationModeHelp": ["Hard"],
+      "salesOrders.emailDialog.message": ["Order"],
+      "salesOrders.invoiceModeHelp": ["Manual"],
+      "stock.empty.noProductsDescription": ["Billing"],
+      "stock.linkedProductNotTracked": ["Billing"],
+      "stockUnits.loadFailed": ["Refresh"],
+      "stockUnits.restock.doneFeeFailed": ["Create"],
+      "errors.loaners.cannotLoanOutStatus.*": ["Allocated", "Delivered", "In", "On", "Retired", "Returned"],
+      "errors.loaners.notOnLoanStatus.*": ["Allocated", "Delivered", "In", "On", "Retired", "Returned"],
+      "errors.restock.cannotRestockStatus.*": ["Allocated", "Delivered", "In", "On", "Retired", "Returned"]
+    },
+    "msp/billing-settings": {
+      "tax.source.workflow.warning": ["Draft"],
+      "tax.components.fields.name.placeholder": ["State"],
+      "tax.holidays.fields.description.placeholder": ["Government"],
+      "tax.delegation.nudge.description": ["Billing"],
+      "tax.delegation.nudge.toast.enabled": ["Billing"],
+      "serviceCategories.description": ["Category", "Products", "Service"],
+      "products.permanentDelete.archiveInstead": ["Archive"],
+      "quickAddService.validation.licenseTermRequired": ["Software"],
+      "numbering.fields.prefix.help": ["Date"],
+      "numbering.fields.dateFormat.tokensHint": ["Settings"],
+      "priceBooks.import.config.required": ["Update"],
+      "priceBooks.import.errors.applyFailed": ["Check"],
+      "payment.messages.connectPartialSuccess": ["Dashboard"],
+      "payment.stripe.cardTitle": ["Payments"],
+      "payment.stripe.connectForm.secretKeyHelpLink": ["Dashboard"]
+    },
+    "msp/billing": {
+      "payments.pendingAuthorization.awaitingBody": ["Check"],
+      "marketplaceIssues.accessDeniedDescription": ["Marketplace"],
+      "marketplaceIssues.proFeature.description": ["Marketplace"]
+    },
+    "msp/contract-lines": {
+      "configuration.hourly.planWideSettings.afterHours.tooltip": ["Business"],
+      "configuration.hourly.services.nonHourlyServiceMessage": ["Billing"],
+      "forms.usageConfig.tooltips.unitOfMeasure": ["User", "Device"]
+    },
+    "msp/contracts": {
+      "contractOverview.legacyTransition.recurringSeats.explanation": ["Fixed", "Usage"],
+      "contractOverview.legacyTransition.recurringSeats.nextStep": ["Contract", "Fixed", "Usage"],
+      "contractOverview.legacyTransition.recurringSeats.manualHandoff": ["Contract", "Fixed", "Usage"],
+      "contractOverview.legacyTransition.periodCount.nextStep": ["Usage"],
+      "contractDialog.presetDetails.usageRecordDrivenNote": ["Usage"],
+      "addLines.usageConfig.recordDrivenNote": ["Usage"],
+      "contractLines.location.pendingEmptyHint": ["Edit"],
+      "templateDetail.form.templateNamePlaceholder": ["Premium"],
+      "wizardBasics.contractName.placeholder": ["Premium"],
+      "templateBasics.placeholders.templateName": ["Premium"],
+      "quickStart.steps.createContract.requiredFields": ["Contract", "Start"],
+      "wizard.discounts.draftDialog.message": ["Discounts"],
+      "contractSimulator.errors.unsupportedLineType": ["Fixed", "Hourly", "Usage"],
+      "contractSimulator.errors.unsupportedServiceConfiguration": ["Fixed", "Hourly", "Usage", "Bucket"],
+      "errors.wizard.standingTerms": ["Lines", "Discounts"],
+      "errors.renewals.activation.assignmentActivationRequired": ["Set"],
+      "sellHourBlockNote.text": ["Prepaid"],
+      "arrearsFirstInvoiceHint.message": ["In"],
+      "clientCadenceFrequency.pointerCadenceAbove": ["Cadence"],
+      "clientCadenceFrequency.clientUnassigned": ["Cadence"],
+      "clientCadenceFrequency.contractCadenceFrequencyUnsupported": ["Cadence"],
+      "clientCadenceFrequency.pointerContractLines": ["Contract"],
+      "clientCadenceFrequency.pointerContractLineFrequency": ["Contract"]
+    },
+    "msp/service-catalog": {
+      "usageConfig.recordDrivenNote": ["Usage"],
+      "usageConfig.fields.unitOfMeasure.help": ["User", "Device"]
+    },
+    "msp/invoicing": {
+      "manualInvoices.errors.RECURRING_PERIODS_NOT_MATERIALIZED": ["Fix", "Automatic", "Billing"],
+      "invoicePreview.syncFeedback.failedNoReason": ["Errored"],
+      "invoicePreview.syncFeedback.cycleFailed": ["The"],
+      "templateEditor.alerts.codeReadonly": ["Visual"],
+      "designer.shell.displayFormat.onlyDataField": ["Data"],
+      "designer.presets.modern-invoice-complete.description": ["Header", "Billing", "Items", "Footer"],
+      "designer.canvas.localeChip": ["Preview"],
+      "designer.feedback.sectionFittedFixed": ["Fixed"],
+      "designer.dragPreview.cancelled": ["Outline"],
+      "projectBilling.emptyTimeHint": ["Generate"],
+      "documentTemplates.editor.fields.worksheetPageHint": ["Letter", "Legal"],
+      "errors.jobs.emailNotConfigured": ["Settings"],
+      "sendEmail.values.defaultCompanyName": "*",
+      "invoiceDesigner.tableEditor.columns.newColumnHeader": "*",
+      "documentTemplates.values.copyName": "*"
+    },
+    "msp/quotes": {
+      "quoteForm.dialogs.markAccepted.description": ["Accepted"],
+      "quoteForm.sectionTitles.description": ["Standard"],
+      "quoteLineItems.placeholders.phaseSection": ["Rollout", "Ongoing"],
+      "quoteLineItems.locations.needMoreLocations": ["Client"],
+      "quoteApproval.soleApprover.pendingDescription": ["Approve"],
+      "quoteTemplates.empty.description": ["Save"],
+      "templateEditor.codeReadonly": ["Visual"],
+      "templateEditor.defaults.standardTemplate": "*"
     }
   },
   "localizedNames": {
     "en": ["Afrikaans", "April", "August", "December", "Dutch", "English", "February", "French", "Fri", "Friday", "German", "Italian", "January", "July", "June", "March", "May", "Mon", "Monday", "November", "October", "Polish", "Portuguese", "Saturday", "September", "Spanish", "Sunday", "Swedish", "Thursday", "Tuesday", "Wednesday"],
-    "all": ["AI Assistant", "AlgaPSA Mobile", "Enter", "Outlook Calendar", "Teams"],
+    "all": ["AI Assistant", "AlgaPSA Mobile", "Black Friday", "Enter", "Outlook Calendar", "Teams"],
     "af": ["Afrikaans", "April", "Augustus", "Australiese", "Boole", "Brasiliaanse", "Brasilië", "Britse", "Desember", "Dinsdag", "Donderdag", "Duits", "Duitse", "Edge", "Engels", "Februarie", "Frans", "Franse", "Indiese", "Italiaans", "Italiaanse", "Januarie", "Japannese", "Julie", "Junie", "Kalifornië", "Kanadese", "Kanbanbord", "Maandag", "Maart", "Mei", "Nederlands", "Nederlandse", "November", "Oktober", "Pools", "Portugees", "Saterdag", "September", "Sondag", "Spaans", "Spaanse", "Sweeds", "Switserse", "Vrydag", "Woensdag"],
-    "es": ["Brasil", "California", "Cco", "Mayús"],
+    "es": ["Brasil", "California", "Cco", "Mayús", "Nueva York"],
     "fr": ["Brésil", "Californie", "Cci", "Enterprise", "Maj", "États-Unis"],
     "it": ["Brasile", "California", "Ccn", "Maiusc", "Mln"],
     "nl": ["Afrikaans", "Australische", "Braziliaanse", "Brazilië", "Britse", "Californië", "Canadese", "Duits", "Duitse", "Engels", "Frans", "Franse", "Indiase", "Italiaans", "Italiaanse", "Japanse", "Nederlands", "Nederlandse", "Pools", "Portugees", "Spaans", "Spaanse", "Zweeds", "Zwitserse"],
-    "pl": ["Brazylia", "Ciebie", "Cię", "Dw", "Kalifornii", "Kanbana", "Twoja", "Twoje", "Twojego", "Twojej", "Twoją", "Twoich", "Twoim", "Ty", "Udw"],
-    "pt": ["Brasil", "Califórnia", "Cco"],
-    "sv": ["Brasilien", "Kalifornien", "Skift"]
+    "pl": ["Brazylia", "Ciebie", "Cię", "Dw", "Kalifornii", "Kanbana", "Nowy Jork", "Twoich", "Twoim", "Twoja", "Twoje", "Twojego", "Twojej", "Twoją", "Ty", "Udw"],
+    "pt": ["Brasil", "Califórnia", "Cco", "Nova York"],
+    "sv": ["Brasilien", "Kalifornien", "Skift", "Storbritannien"]
   },
   "translationKeep": {
     "common": {
@@ -199,6 +307,14 @@
     },
     "msp/contacts": {
       "csvTemplate.*": "*"
+    },
+    "msp/invoicing": {
+      "sendEmail.values.defaultCompanyName": "*",
+      "invoiceDesigner.tableEditor.columns.newColumnHeader": "*",
+      "documentTemplates.values.copyName": "*"
+    },
+    "msp/quotes": {
+      "templateEditor.defaults.standardTemplate": "*"
     }
   },
   "localizedKeep": {
@@ -234,6 +350,38 @@
       },
       "msp/time-entry": {
         "launch.noPeriods": ["Instellings"]
+      },
+      "features/billing": {
+        "namedTerms.system": ["Netto"]
+      },
+      "features/inventory": {
+        "errors.loaners.missingDefaultCompany": ["Instellings"],
+        "errors.loaners.sharedMailboxContact": ["Kontakpersoon"],
+        "errors.stockLocations.clientOnlyForClientSite": ["Kliëntvestiging"],
+        "kits.create.noServiceTypes": ["Rekeningadministrasie"],
+        "stock.empty.noProductsDescription": ["Rekeningadministrasie"],
+        "stock.linkedProductNotTracked": ["Rekeningadministrasie"],
+        "stockUnits.restock.doneFeeFailed": ["Skep"]
+      },
+      "msp/billing-settings": {
+        "payment.messages.connectPartialSuccess": ["Dashboard"],
+        "payment.stripe.cardTitle": ["Payments"],
+        "payment.stripe.connectForm.secretKeyHelpLink": ["Dashboard"],
+        "tax.delegation.nudge.description": ["Rekeningadministrasie"],
+        "tax.regions.fields.name.placeholder": ["Verenigde", "Koninkryk"]
+      },
+      "msp/billing": {
+        "marketplaceIssues.accessDeniedDescription": ["Markplek"],
+        "marketplaceIssues.proFeature.description": ["Markplek"]
+      },
+      "msp/invoicing": {
+        "designer.arrange.deleteHint": ["Delete"],
+        "designer.shell.flexPreset.fixed.description": ["Flexbox"],
+        "documentTemplates.editor.fields.worksheetPageHint": ["Letter", "Legal"],
+        "invoicePreview.syncFeedback.cycleFailed": ["Die"]
+      },
+      "msp/quotes": {
+        "quoteLineItems.placeholders.phaseSection": ["Uitrol", "Deurlopend"]
       }
     },
     "es": {
@@ -303,6 +451,77 @@
       },
       "projects": {
         "errors.statusUpdate.emailNotConfigured": ["Configuración"]
+      },
+      "features/inventory": {
+        "errors.ghostUsage.aiRequiresEe": ["Asistente"],
+        "errors.loaners.missingDefaultCompany": ["Configuración"],
+        "errors.loaners.sharedMailboxContact": ["Contacto"],
+        "ghostUsage.ai.requiresEnterprise": ["Asistente"],
+        "ghostUsage.loadError": ["Actualizar"],
+        "kits.create.noServiceTypes": ["Facturación"],
+        "rma.warranty.claim.stockHint": ["Abrir"],
+        "salesOrders.allocationModeHelp": ["Firme"],
+        "salesOrders.emailDialog.message": ["Confirmación"],
+        "salesOrders.invoiceModeHelp": ["Manual"],
+        "stock.empty.noProductsDescription": ["Facturación"],
+        "stock.linkedProductNotTracked": ["Facturación"],
+        "stockUnits.restock.doneFeeFailed": ["Créelo"]
+      },
+      "msp/billing-settings": {
+        "numbering.fields.dateFormat.tokensHint": ["Configuración"],
+        "numbering.fields.prefix.help": ["Formato"],
+        "priceBooks.import.config.required": ["Actualizar"],
+        "products.permanentDelete.archiveInstead": ["Archivo"],
+        "serviceCategories.description": ["Categoría", "Productos", "Tipos"],
+        "tax.delegation.nudge.description": ["Facturación"],
+        "tax.regions.fields.name.placeholder": ["Nueva", "York", "Reino", "Unido"],
+        "tax.source.workflow.warning": ["Borrador"]
+      },
+      "msp/billing": {
+        "marketplaceIssues.accessDeniedDescription": ["Marketplace"],
+        "marketplaceIssues.proFeature.description": ["Marketplace"],
+        "payments.pendingAuthorization.awaitingBody": ["Comprobar"]
+      },
+      "msp/invoicing": {
+        "designer.arrange.deleteHint": ["Supr"],
+        "designer.canvas.localeChip": ["Idioma"],
+        "designer.dragPreview.cancelled": ["Esquema"],
+        "documentTemplates.editor.fields.worksheetPageHint": ["Carta", "Oficio"],
+        "errors.jobs.emailNotConfigured": ["Configuración"],
+        "invoicePreview.syncFeedback.cycleFailed": ["La"],
+        "manualInvoices.errors.RECURRING_PERIODS_NOT_MATERIALIZED": ["Corregir", "Facturación"],
+        "projectBilling.emptyTimeHint": ["Generar"]
+      },
+      "msp/contract-lines": {
+        "configuration.hourly.planWideSettings.afterHours.tooltip": ["Horario"],
+        "configuration.hourly.services.nonHourlyServiceMessage": ["Método"],
+        "forms.usageConfig.tooltips.unitOfMeasure": ["Usuario", "Dispositivo"]
+      },
+      "msp/contracts": {
+        "arrearsFirstInvoiceHint.message": ["Por"],
+        "clientCadenceFrequency.contractCadenceFrequencyUnsupported": ["Responsable"],
+        "clientCadenceFrequency.pointerContractLineFrequency": ["Líneas"],
+        "clientCadenceFrequency.pointerContractLines": ["Líneas"],
+        "contractOverview.legacyTransition.periodCount.nextStep": ["Seguimiento"],
+        "contractOverview.legacyTransition.recurringSeats.manualHandoff": ["Líneas", "Tarifa"],
+        "contractOverview.legacyTransition.recurringSeats.nextStep": ["Líneas"],
+        "contractSimulator.errors.unsupportedLineType": ["Fija", "Por", "De"],
+        "contractSimulator.errors.unsupportedServiceConfiguration": ["Fijo", "Por", "De", "Bolsa"],
+        "errors.wizard.standingTerms": ["Líneas", "Descuentos"],
+        "sellHourBlockNote.text": ["Bloque"],
+        "wizard.discounts.draftDialog.message": ["Descuentos"],
+        "wizardBasics.contractName.placeholder": ["Paquete"]
+      },
+      "msp/credits": {
+        "settings.editInSettings": ["Configuración"]
+      },
+      "msp/quotes": {
+        "quoteApproval.soleApprover.pendingDescription": ["Aprobar"],
+        "quoteForm.dialogs.markAccepted.description": ["Aceptada"],
+        "quoteTemplates.empty.description": ["Guardar"]
+      },
+      "msp/service-catalog": {
+        "usageConfig.fields.unitOfMeasure.help": ["Usuario", "Dispositivo"]
       }
     },
     "fr": {
@@ -366,6 +585,79 @@
         "launch.noPeriods": ["Paramètres"],
         "suggestions.description": ["Saisir"],
         "timeSheetClient.reopen.message": ["Modifications"]
+      },
+      "features/inventory": {
+        "errors.ghostUsage.aiRequiresEe": ["Assistant"],
+        "errors.loaners.missingDefaultCompany": ["Paramètres"],
+        "errors.loaners.sharedMailboxContact": ["Contact"],
+        "ghostUsage.loadError": ["Actualiser"],
+        "kits.create.noServiceTypes": ["Facturation"],
+        "rma.warranty.claim.stockHint": ["Ouvrir"],
+        "salesOrders.allocationModeHelp": ["Ferme"],
+        "salesOrders.invoiceModeHelp": ["Manuel"],
+        "stock.empty.noProductsDescription": ["Facturation"],
+        "stock.linkedProductNotTracked": ["Facturation"],
+        "stockUnits.restock.doneFeeFailed": ["Créez"]
+      },
+      "msp/billing-settings": {
+        "numbering.fields.dateFormat.tokensHint": ["Paramètres"],
+        "numbering.fields.prefix.help": ["Format"],
+        "payment.stripe.webhook.failedDescription": ["Réessayer"],
+        "priceBooks.import.config.required": ["Actualiser"],
+        "products.permanentDelete.archiveInstead": ["Archive"],
+        "quickAddService.fields.unitOfMeasure.help": ["Go"],
+        "quickAddService.fields.unitOfMeasure.placeholder": ["Go"],
+        "serviceCatalog.fields.unitOfMeasure.help": ["Go"],
+        "serviceCatalog.fields.unitOfMeasure.placeholder": ["Go"],
+        "serviceCategories.description": ["Catégorie", "Produits", "Types"],
+        "tax.delegation.nudge.description": ["Facturation"],
+        "tax.regions.fields.code.placeholder": ["Royaume", "Uni"],
+        "tax.regions.fields.name.placeholder": ["Royaume", "Uni"],
+        "tax.source.options.internal.label": ["Algue"],
+        "tax.source.workflow.warning": ["Brouillon"]
+      },
+      "msp/billing": {
+        "marketplaceIssues.accessDeniedDescription": ["Marketplace"],
+        "marketplaceIssues.proFeature.description": ["Marketplace"],
+        "payments.pendingAuthorization.awaitingBody": ["Vérifier"]
+      },
+      "msp/invoicing": {
+        "designer.arrange.deleteHint": ["Suppr"],
+        "designer.canvas.localeChip": ["Langue"],
+        "designer.dragPreview.cancelled": ["Plan"],
+        "documentTemplates.editor.fields.worksheetPageHint": ["Lettre", "Légal"],
+        "externalTax.reconciliationView.summary.internal": ["Algue"],
+        "invoicePreview.syncFeedback.cycleFailed": ["La"],
+        "manualInvoices.errors.RECURRING_PERIODS_NOT_MATERIALIZED": ["Tout", "Facturation"],
+        "projectBilling.emptyTimeHint": ["Générer"],
+        "projectBilling.holdDialog.description": ["En"],
+        "templateEditor.alerts.codeReadonly": ["Code", "Visual"]
+      },
+      "msp/contract-lines": {
+        "dialog.usage.unitOfMeasureHelp": ["Go"],
+        "dialog.usage.unitOfMeasurePlaceholder": ["Go"],
+        "forms.usageConfig.tooltips.unitOfMeasure": ["Go"],
+        "services.usagePreset.unitPlaceholder": ["Go"]
+      },
+      "msp/contracts": {
+        "clientCadenceFrequency.contractCadenceFrequencyUnsupported": ["Responsable"],
+        "clientCadenceFrequency.pointerContractLineFrequency": ["Lignes"],
+        "clientCadenceFrequency.pointerContractLines": ["Lignes"],
+        "contractOverview.legacyTransition.recurringSeats.manualHandoff": ["Lignes", "Fixe"],
+        "contractSimulator.errors.unsupportedLineType": ["Forfait", "Horaire", "Utilisation"],
+        "contractSimulator.errors.unsupportedServiceConfiguration": ["Forfait", "Horaire", "Utilisation", "Enveloppe"],
+        "errors.wizard.standingTerms": ["Lignes", "Remises"],
+        "sellHourBlockNote.text": ["Bloc"],
+        "wizard.discounts.draftDialog.message": ["Remises"]
+      },
+      "msp/quotes": {
+        "quoteApproval.soleApprover.pendingDescription": ["Approuver"],
+        "quoteForm.dialogs.markAccepted.description": ["Accepté"],
+        "quoteTemplates.empty.description": ["Enregistrer"],
+        "templateEditor.codeReadonly": ["Code", "Visual"]
+      },
+      "msp/service-catalog": {
+        "usageConfig.fields.unitOfMeasure.help": ["Go"]
       }
     },
     "it": {
@@ -438,6 +730,75 @@
       },
       "projects": {
         "errors.statusUpdate.emailNotConfigured": ["Impostazioni"]
+      },
+      "features/inventory": {
+        "errors.ghostUsage.aiRequiresEe": ["Assistente"],
+        "errors.loaners.missingDefaultCompany": ["Impostazioni"],
+        "errors.loaners.sharedMailboxContact": ["Contatto"],
+        "kits.create.noServiceTypes": ["Fatturazione"],
+        "rma.warranty.claim.stockHint": ["Apri"],
+        "stock.empty.noProductsDescription": ["Fatturazione"],
+        "stock.linkedProductNotTracked": ["Fatturazione"],
+        "stockUnits.restock.doneFeeFailed": ["Crealo"]
+      },
+      "msp/billing-settings": {
+        "numbering.fields.dateFormat.tokensHint": ["Impostazioni"],
+        "numbering.fields.prefix.help": ["Formato"],
+        "payment.stripe.webhook.failedDescription": ["Riprova"],
+        "priceBooks.import.config.required": ["Aggiorna"],
+        "serviceCategories.description": ["Categoria", "Prodotti", "Tipi"],
+        "serviceTypes.fields.name.placeholder": ["Livello"],
+        "tax.delegation.nudge.description": ["Fatturazione"],
+        "tax.regions.fields.code.placeholder": ["Regno", "Unito"],
+        "tax.regions.fields.name.placeholder": ["Regno", "Unito"],
+        "tax.source.workflow.warning": ["Bozza"]
+      },
+      "msp/billing": {
+        "marketplaceIssues.accessDeniedDescription": ["Marketplace"],
+        "marketplaceIssues.proFeature.description": ["Marketplace"],
+        "payments.pendingAuthorization.awaitingBody": ["Verifica"]
+      },
+      "msp/invoicing": {
+        "designer.arrange.deleteHint": ["Canc"],
+        "designer.canvas.localeChip": ["Lingua"],
+        "designer.dragPreview.cancelled": ["Struttura"],
+        "designer.shell.displayFormat.onlyDataField": ["Campo"],
+        "documentTemplates.editor.fields.worksheetPageHint": ["Lettera", "Legale"],
+        "errors.jobs.emailNotConfigured": ["Impostazioni"],
+        "invoicePreview.syncFeedback.cycleFailed": ["La"],
+        "manualInvoices.errors.RECURRING_PERIODS_NOT_MATERIALIZED": ["Correggi", "Fatturazione"],
+        "projectBilling.emptyTimeHint": ["Genera"]
+      },
+      "msp/contract-lines": {
+        "forms.usageConfig.tooltips.unitOfMeasure": ["Utente", "Dispositivo"]
+      },
+      "msp/contracts": {
+        "arrearsFirstInvoiceHint.message": ["Anticipata"],
+        "clientCadenceFrequency.contractCadenceFrequencyUnsupported": ["Titolare"],
+        "clientCadenceFrequency.pointerContractLineFrequency": ["Righe"],
+        "clientCadenceFrequency.pointerContractLines": ["Righe"],
+        "contractOverview.legacyTransition.periodCount.nextStep": ["Monitoraggio"],
+        "contractOverview.legacyTransition.recurringSeats.manualHandoff": ["Linee", "Tariffa"],
+        "contractSimulator.errors.unsupportedLineType": ["Fisso", "Orario", "Utilizzo"],
+        "contractSimulator.errors.unsupportedServiceConfiguration": ["Fisso", "Orario", "Utilizzo", "Pacchetto"],
+        "errors.wizard.standingTerms": ["Righe", "Sconti"],
+        "quickStart.steps.createContract.requiredFields": ["Nome", "Data"],
+        "sellHourBlockNote.text": ["Blocco"],
+        "templateBasics.placeholders.templateName": ["Premium"],
+        "templateDetail.form.templateNamePlaceholder": ["Premium"],
+        "wizard.discounts.draftDialog.message": ["Sconti"],
+        "wizardBasics.contractName.placeholder": ["Premium"]
+      },
+      "msp/credits": {
+        "settings.editInSettings": ["Impostazioni"]
+      },
+      "msp/quotes": {
+        "quoteApproval.soleApprover.pendingDescription": ["Approva"],
+        "quoteForm.dialogs.markAccepted.description": ["Accettato"],
+        "quoteTemplates.empty.description": ["Salva"]
+      },
+      "msp/service-catalog": {
+        "usageConfig.fields.unitOfMeasure.help": ["Utente", "Dispositivo"]
       }
     },
     "nl": {
@@ -503,6 +864,76 @@
       },
       "projects": {
         "errors.statusUpdate.emailNotConfigured": ["Instellingen"]
+      },
+      "features/inventory": {
+        "errors.loaners.missingDefaultCompany": ["Instellingen"],
+        "errors.loaners.sharedMailboxContact": ["Contactpersoon"],
+        "ghostUsage.loadError": ["Vernieuwen"],
+        "kits.create.noServiceTypes": ["Facturatie"],
+        "salesOrders.allocationModeHelp": ["Hard"],
+        "salesOrders.invoiceModeHelp": ["Handmatig"],
+        "stock.empty.noProductsDescription": ["Facturatie"],
+        "stock.linkedProductNotTracked": ["Facturatie"],
+        "stockUnits.restock.doneFeeFailed": ["Maak"]
+      },
+      "msp/billing-settings": {
+        "numbering.fields.dateFormat.tokensHint": ["Instellingen"],
+        "numbering.fields.prefix.help": ["Datumnotatie"],
+        "payment.stripe.connectForm.secretKeyHelpLink": ["Dashboard"],
+        "priceBooks.import.config.required": ["Voorbeeld"],
+        "products.permanentDelete.archiveInstead": ["Archief"],
+        "serviceCategories.description": ["Categorie", "Producten", "Servicetypen"],
+        "tax.delegation.nudge.description": ["Facturatie"],
+        "tax.regions.fields.name.placeholder": ["Verenigd", "Koninkrijk"],
+        "tax.source.workflow.warning": ["Concept"]
+      },
+      "msp/billing": {
+        "marketplaceIssues.accessDeniedDescription": ["Marketplace"],
+        "marketplaceIssues.proFeature.description": ["Marketplace"],
+        "payments.pendingAuthorization.awaitingBody": ["Status"]
+      },
+      "msp/invoicing": {
+        "designer.arrange.deleteHint": ["Delete"],
+        "designer.canvas.localeChip": ["Voorvertoningstaal"],
+        "designer.dragPreview.cancelled": ["Overzicht"],
+        "documentTemplates.editor.fields.worksheetPageHint": ["Letter", "Legal"],
+        "errors.jobs.emailNotConfigured": ["Instellingen"],
+        "invoicePreview.syncFeedback.cycleFailed": ["De"],
+        "manualInvoices.errors.RECURRING_PERIODS_NOT_MATERIALIZED": ["Alles", "Automatische", "Facturatie"],
+        "projectBilling.emptyTimeHint": ["Projectfactuur"],
+        "projectBilling.holdDialog.description": ["In"]
+      },
+      "msp/contract-lines": {
+        "configuration.hourly.planWideSettings.afterHours.tooltip": ["Kantooruren"],
+        "forms.usageConfig.tooltips.unitOfMeasure": ["Gebruiker", "Apparaat"]
+      },
+      "msp/contracts": {
+        "addLines.usageConfig.recordDrivenNote": ["Verbruiksregistratie"],
+        "arrearsFirstInvoiceHint.message": ["Vooraf"],
+        "clientCadenceFrequency.contractCadenceFrequencyUnsupported": ["Cadanse"],
+        "clientCadenceFrequency.pointerContractLineFrequency": ["Contractregels"],
+        "clientCadenceFrequency.pointerContractLines": ["Contractregels"],
+        "contractDialog.presetDetails.usageRecordDrivenNote": ["Verbruiksregistratie"],
+        "contractOverview.legacyTransition.periodCount.nextStep": ["Verbruiksregistratie"],
+        "contractOverview.legacyTransition.recurringSeats.manualHandoff": ["Contractregels", "Vaste"],
+        "contractOverview.legacyTransition.recurringSeats.nextStep": ["Contractregels"],
+        "contractSimulator.errors.unsupportedLineType": ["Vast", "Per", "Gebruik"],
+        "contractSimulator.errors.unsupportedServiceConfiguration": ["Vast", "Per", "Gebruik", "Bundel"],
+        "errors.wizard.standingTerms": ["Regels", "Kortingen"],
+        "sellHourBlockNote.text": ["Prepaid"],
+        "templateBasics.placeholders.templateName": ["Premium"],
+        "templateDetail.form.templateNamePlaceholder": ["Premium"],
+        "wizard.discounts.draftDialog.message": ["Kortingen"],
+        "wizardBasics.contractName.placeholder": ["Premium"]
+      },
+      "msp/quotes": {
+        "quoteApproval.soleApprover.pendingDescription": ["Goedkeuren"],
+        "quoteForm.dialogs.markAccepted.description": ["Geaccepteerd"],
+        "quoteTemplates.empty.description": ["Opslaan"]
+      },
+      "msp/service-catalog": {
+        "usageConfig.fields.unitOfMeasure.help": ["Gebruiker", "Apparaat"],
+        "usageConfig.recordDrivenNote": ["Verbruiksregistratie"]
       }
     },
     "pl": {
@@ -570,6 +1001,78 @@
       },
       "projects": {
         "errors.statusUpdate.emailNotConfigured": ["Ustawieniach"]
+      },
+      "features/inventory": {
+        "errors.ghostUsage.aiRequiresEe": ["Asystent"],
+        "errors.loaners.missingDefaultCompany": ["Ustawieniach"],
+        "errors.loaners.sharedMailboxContact": ["Kontakt"],
+        "kits.create.noServiceTypes": ["Rozliczeniach"],
+        "rma.warranty.claim.stockHint": ["Otwórz"],
+        "salesOrders.invoiceModeHelp": ["Tobie"],
+        "stock.empty.noProductsDescription": ["Rozliczenia"],
+        "stock.linkedProductNotTracked": ["Rozliczenia"],
+        "stockUnits.restock.doneFeeFailed": ["Utwórz"]
+      },
+      "msp/billing-settings": {
+        "clientTaxSettings.advanced.taxSourceOverride.tooltip": ["Algi"],
+        "numbering.fields.dateFormat.tokensHint": ["Ustawieniach"],
+        "numbering.fields.prefix.help": ["Format"],
+        "payments.description": ["Twoimi"],
+        "priceBooks.import.config.required": ["Odśwież"],
+        "products.permanentDelete.archiveInstead": ["Archiwum"],
+        "quickAddService.validation.licenseTermRequired": ["Licencji"],
+        "serviceCategories.description": ["Kategoria", "Produkty", "Typów"],
+        "tax.delegation.nudge.description": ["Rozliczenia"],
+        "tax.holidays.fields.description.placeholder": ["Czarnego", "Piątku"],
+        "tax.regions.fields.name.placeholder": ["Nowy", "Jork", "Wielka", "Brytania"],
+        "tax.source.options.external.description": ["Twój"],
+        "tax.source.workflow.warning": ["Wersja"]
+      },
+      "msp/billing": {
+        "marketplaceIssues.accessDeniedDescription": ["Marketplace"],
+        "marketplaceIssues.proFeature.description": ["Marketplace"],
+        "payments.pendingAuthorization.awaitingBody": ["Sprawdź"]
+      },
+      "msp/invoicing": {
+        "designer.arrange.deleteHint": ["Delete"],
+        "designer.canvas.localeChip": ["Język"],
+        "designer.canvas.translatableHint": ["Twój"],
+        "designer.dragPreview.cancelled": ["Strukturą"],
+        "designer.shell.displayFormat.onlyDataField": ["Pole"],
+        "documentTemplates.editor.fields.worksheetPageHint": ["Letter", "Legal"],
+        "errors.jobs.emailNotConfigured": ["Ustawieniach"],
+        "externalTax.helpText": ["Twój"],
+        "invoicePreview.syncFeedback.cycleFailed": ["Faktura"],
+        "manualInvoices.errors.RECURRING_PERIODS_NOT_MATERIALIZED": ["Napraw", "Faktury", "Rozliczenia"],
+        "projectBilling.emptyTimeHint": ["Wygeneruj"],
+        "templateEditor.alerts.codeReadonly": ["Visual"]
+      },
+      "msp/contract-lines": {
+        "configuration.hourly.planWideSettings.afterHours.tooltip": ["Godzin"],
+        "forms.usageConfig.tooltips.unitOfMeasure": ["Użytkownik", "Urządzenie"]
+      },
+      "msp/contracts": {
+        "clientCadenceFrequency.contractCadenceFrequencyUnsupported": ["Właściciela"],
+        "clientCadenceFrequency.pointerContractLineFrequency": ["Pozycje"],
+        "clientCadenceFrequency.pointerContractLines": ["Pozycje"],
+        "contractOverview.legacyTransition.recurringSeats.manualHandoff": ["Linie", "Opłata"],
+        "contractSimulator.errors.unsupportedLineType": ["Ryczałt", "Godzinową", "Zużycie"],
+        "contractSimulator.errors.unsupportedServiceConfiguration": ["Ryczałt", "Godzinową", "Zużycie", "Pakiet"],
+        "errors.contract.lineClientScopeDenied": ["Twój"],
+        "errors.wizard.standingTerms": ["Pozycje", "Rabaty"],
+        "sellHourBlockNote.text": ["Blok"],
+        "templateBasics.placeholders.templateName": ["Premium"],
+        "templateDetail.form.templateNamePlaceholder": ["Premium"],
+        "wizard.discounts.draftDialog.message": ["Rabaty"]
+      },
+      "msp/quotes": {
+        "quoteApproval.soleApprover.pendingDescription": ["Zatwierdź"],
+        "quoteForm.dialogs.markAccepted.description": ["Zaakceptowana"],
+        "quoteTemplates.empty.description": ["Zapisz"],
+        "templateEditor.codeReadonly": ["Visual"]
+      },
+      "features/billing": {
+        "quotes.detail.rejectPrompt": ["Ci"]
       }
     },
     "pt": {
@@ -634,6 +1137,92 @@
       },
       "projects": {
         "errors.statusUpdate.emailNotConfigured": ["Configurações"]
+      },
+      "features/inventory": {
+        "errors.ghostUsage.aiRequiresEe": ["Assistente"],
+        "errors.loaners.missingDefaultCompany": ["Configurações"],
+        "errors.loaners.sharedMailboxContact": ["Contato"],
+        "ghostUsage.ai.requiresEnterprise": ["Assistente"],
+        "ghostUsage.loadError": ["Atualizar"],
+        "kits.create.noServiceTypes": ["Faturamento"],
+        "rma.warranty.claim.stockHint": ["Abrir"],
+        "salesOrders.emailDialog.message": ["Confirmação"],
+        "salesOrders.invoiceModeHelp": ["Manual"],
+        "stock.empty.noProductsDescription": ["Faturamento"],
+        "stock.linkedProductNotTracked": ["Faturamento"],
+        "stockUnits.restock.doneFeeFailed": ["Crie"]
+      },
+      "msp/billing-settings": {
+        "numbering.fields.dateFormat.tokensHint": ["Configurações"],
+        "numbering.fields.prefix.help": ["Formato"],
+        "payment.messages.connectPartialSuccess": ["Dashboard"],
+        "priceBooks.import.config.required": ["Atualizar"],
+        "products.permanentDelete.archiveInstead": ["Arquivar"],
+        "serviceCategories.description": ["Categoria", "Produtos", "Tipos"],
+        "tax.delegation.nudge.description": ["Faturamento"],
+        "tax.regions.fields.name.placeholder": ["Nova", "York", "Reino", "Unido"],
+        "tax.source.workflow.warning": ["Rascunho"]
+      },
+      "msp/billing": {
+        "marketplaceIssues.accessDeniedDescription": ["Marketplace"],
+        "marketplaceIssues.proFeature.description": ["Marketplace"],
+        "payments.pendingAuthorization.awaitingBody": ["Verificar"]
+      },
+      "msp/invoicing": {
+        "designer.arrange.deleteHint": ["Delete"],
+        "designer.blocks.action-button.description": ["Pague"],
+        "designer.canvas.localeChip": ["Idioma"],
+        "designer.dragPreview.cancelled": ["Estrutura"],
+        "designer.presets.modern-invoice-complete.description": ["Cabeçalho", "Informações", "Tabela", "Rodapé"],
+        "designer.shell.displayFormat.onlyDataField": ["Campo"],
+        "documentTemplates.editor.fields.worksheetPageHint": ["Letter", "Legal"],
+        "errors.jobs.emailNotConfigured": ["Configurações"],
+        "manualInvoices.errors.RECURRING_PERIODS_NOT_MATERIALIZED": ["Corrigir", "Faturação"],
+        "projectBilling.emptyTimeHint": ["Gerar"],
+        "templateEditor.alerts.codeReadonly": ["Visual"]
+      },
+      "msp/quotes": {
+        "quoteApproval.soleApprover.pendingDescription": ["Aprovar"],
+        "quoteForm.dialogs.markAccepted.description": ["Aceita"],
+        "quoteLineItems.placeholders.phaseSection": ["Descoberta"],
+        "quoteTemplates.empty.description": ["Salvar"],
+        "templateEditor.codeReadonly": ["Visual"]
+      },
+      "msp/contract-lines": {
+        "configuration.fixed.basics.invoiceLineDescriptionPlaceholder": ["Manutenção"],
+        "configuration.fixed.basics.namePlaceholder": ["Suporte"],
+        "configuration.hourly.basics.namePlaceholder": ["Suporte"],
+        "configuration.hourly.services.nonHourlyServiceMessage": ["Método"],
+        "configuration.usage.basics.namePlaceholder": ["Serviços"],
+        "dialog.basics.namePlaceholder": ["Suporte"],
+        "preset.fixed.basics.namePlaceholder": ["Suporte"],
+        "preset.hourly.basics.namePlaceholder": ["Suporte"],
+        "preset.usage.basics.namePlaceholder": ["Serviços"]
+      },
+      "msp/contracts": {
+        "addLines.usageConfig.recordDrivenNote": ["Rastreamento"],
+        "arrearsFirstInvoiceHint.message": ["Antecipado"],
+        "clientCadenceFrequency.contractCadenceFrequencyUnsupported": ["Responsável"],
+        "clientCadenceFrequency.pointerContractLineFrequency": ["Linhas"],
+        "clientCadenceFrequency.pointerContractLines": ["Linhas"],
+        "contractDialog.presetDetails.usageRecordDrivenNote": ["Rastreamento"],
+        "contractLines.location.pendingEmptyHint": ["Editar"],
+        "contractOverview.legacyTransition.periodCount.nextStep": ["Rastreamento"],
+        "contractOverview.legacyTransition.recurringSeats.manualHandoff": ["Linhas", "Taxa", "Fixa"],
+        "contractOverview.legacyTransition.recurringSeats.nextStep": ["Linhas"],
+        "contractSimulator.errors.unsupportedLineType": ["Fixa", "Por", "Uso"],
+        "contractSimulator.errors.unsupportedServiceConfiguration": ["Fixo", "Por", "Uso", "Pacote"],
+        "createCustomLine.contractLineNamePlaceholder": ["Suporte"],
+        "errors.wizard.standingTerms": ["Linhas", "Descontos"],
+        "quickStart.steps.createContract.requiredFields": ["Nome", "Contrato", "Data", "Início"],
+        "sellHourBlockNote.text": ["Bloco"],
+        "wizard.discounts.draftDialog.message": ["Descontos"]
+      },
+      "msp/credits": {
+        "settings.editInSettings": ["Configurações"]
+      },
+      "msp/service-catalog": {
+        "usageConfig.recordDrivenNote": ["Rastreamento"]
       }
     },
     "sv": {
@@ -681,6 +1270,68 @@
       },
       "projects": {
         "errors.statusUpdate.emailNotConfigured": ["Inställningar"]
+      },
+      "features/inventory": {
+        "errors.loaners.missingDefaultCompany": ["Inställningar"],
+        "errors.loaners.sharedMailboxContact": ["Kontakt"],
+        "ghostUsage.loadError": ["Uppdatera"],
+        "kits.create.noServiceTypes": ["Fakturering"],
+        "rma.warranty.claim.stockHint": ["Öppna"],
+        "salesOrders.invoiceModeHelp": ["Manuell"],
+        "stock.empty.noProductsDescription": ["Fakturering"],
+        "stock.linkedProductNotTracked": ["Fakturering"],
+        "stockUnits.loadFailed": ["Uppdatera"],
+        "stockUnits.restock.doneFeeFailed": ["Skapa"]
+      },
+      "msp/billing-settings": {
+        "clientTaxSettings.advanced.taxSourceOverride.tooltip": ["Algas"],
+        "numbering.fields.dateFormat.tokensHint": ["Inställningar"],
+        "numbering.fields.prefix.help": ["Datumformat"],
+        "payment.messages.connectPartialSuccess": ["Dashboard"],
+        "payment.stripe.connectForm.secretKeyHelpLink": ["Dashboard"],
+        "payment.stripe.webhook.failedDescription": ["Försök"],
+        "priceBooks.import.config.required": ["Uppdatera"],
+        "products.permanentDelete.archiveInstead": ["Arkivera"],
+        "serviceCategories.description": ["Kategori", "Produkter"],
+        "tax.delegation.nudge.description": ["Fakturering"]
+      },
+      "msp/billing": {
+        "marketplaceIssues.accessDeniedDescription": ["Marketplace"],
+        "marketplaceIssues.proFeature.description": ["Marketplace"],
+        "payments.pendingAuthorization.awaitingBody": ["Kontrollera"]
+      },
+      "msp/invoicing": {
+        "designer.arrange.deleteHint": ["Delete"],
+        "designer.dragPreview.cancelled": ["Dispositionen"],
+        "documentTemplates.editor.fields.worksheetPageHint": ["Letter", "Legal"],
+        "errors.jobs.emailNotConfigured": ["Inställningar"],
+        "invoicePreview.syncFeedback.cycleFailed": ["Fakturan"],
+        "manualInvoices.errors.RECURRING_PERIODS_NOT_MATERIALIZED": ["Åtgärda", "Automatiska", "Fakturering"],
+        "projectBilling.emptyTimeHint": ["Skapa"]
+      },
+      "msp/quotes": {
+        "quoteApproval.soleApprover.pendingDescription": ["Godkänn"],
+        "quoteForm.dialogs.markAccepted.description": ["Accepterad"],
+        "quoteForm.sectionTitles.description": ["Standardoffert"],
+        "quoteLineItems.placeholders.phaseSection": ["Utrullning", "Löpande"]
+      },
+      "msp/contracts": {
+        "addLines.usageConfig.recordDrivenNote": ["Förbrukningsregistrering"],
+        "clientCadenceFrequency.contractCadenceFrequencyUnsupported": ["Kadensägare"],
+        "clientCadenceFrequency.pointerContractLineFrequency": ["Avtalsrader"],
+        "clientCadenceFrequency.pointerContractLines": ["Avtalsrader"],
+        "contractDialog.presetDetails.usageRecordDrivenNote": ["Förbrukningsregistrering"],
+        "contractOverview.legacyTransition.periodCount.nextStep": ["Förbrukningsregistrering"],
+        "contractOverview.legacyTransition.recurringSeats.manualHandoff": ["Avtalsrader", "Fast"],
+        "contractOverview.legacyTransition.recurringSeats.nextStep": ["Avtalsrader"],
+        "contractSimulator.errors.unsupportedLineType": ["Fast", "Timbaserad", "Användning"],
+        "contractSimulator.errors.unsupportedServiceConfiguration": ["Fast", "Timbaserad", "Användning", "Paket"],
+        "errors.wizard.standingTerms": ["Rader", "Rabatter"],
+        "sellHourBlockNote.text": ["Förbetalt"],
+        "wizard.discounts.draftDialog.message": ["Rabatter"]
+      },
+      "msp/service-catalog": {
+        "usageConfig.recordDrivenNote": ["Förbrukningsuppföljning"]
       }
     }
   }

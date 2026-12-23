@@ -26,32 +26,32 @@
   "dashboard": {
     "title": "Billing",
     "beta": {
-      "title": "Beta Release",
+      "title": "Beta release",
       "description": "Our revamped billing system is currently in beta. You may encounter issues or incomplete features. We appreciate your patience as we continue to improve the experience."
     },
     "errorPrefix": "Error:",
-    "quoteTemplatesHeading": "Quote Templates",
+    "quoteTemplatesHeading": "Quote templates",
     "tabs": {
       "quotes": "Quotes",
-      "quoteLayouts": "Quote Layouts",
-      "quoteTemplates": "Quote Templates",
-      "clientContracts": "Client Contracts",
-      "accountingExports": "Accounting Exports",
-      "contractTemplates": "Contract Templates",
+      "quoteLayouts": "Quote layouts",
+      "quoteTemplates": "Quote templates",
+      "clientContracts": "Client contracts",
+      "accountingExports": "Accounting exports",
+      "contractTemplates": "Contract templates",
       "invoicing": "Invoicing",
-      "invoiceLayouts": "Invoice Layouts",
+      "invoiceLayouts": "Invoice layouts",
       "taxRates": "Tax",
-      "contractLinePresets": "Contract Line Presets",
-      "billingCycles": "Billing Cycles",
-      "servicePeriods": "Service Periods",
-      "usageTracking": "Usage Tracking",
+      "contractLinePresets": "Contract line presets",
+      "billingCycles": "Billing cycles",
+      "servicePeriods": "Service periods",
+      "usageTracking": "Usage tracking",
       "reports": "Reports",
-      "serviceTypes": "Service Types",
-      "serviceCategories": "Service Categories",
+      "serviceTypes": "Service types",
+      "serviceCategories": "Service categories",
       "serviceCatalog": "Services",
       "products": "Products",
       "payments": "Payments",
-      "marketplaceIssues": "Issue Queue"
+      "marketplaceIssues": "Issue queue"
     }
   },
   "overview": {
@@ -61,32 +61,32 @@
     },
     "metrics": {
       "activeContractLines": {
-        "title": "Active Contract Lines",
-        "subtitle": "Active Contract Lines"
+        "title": "Active contract lines",
+        "subtitle": "Active contract lines"
       },
       "billingClients": {
-        "title": "Billing Clients",
-        "subtitle": "Total Clients"
+        "title": "Billing clients",
+        "subtitle": "Total clients"
       },
       "monthlyRevenue": {
-        "title": "Monthly Revenue",
-        "subtitle": "Current Month"
+        "title": "Monthly revenue",
+        "subtitle": "Current month"
       },
       "activeServices": {
-        "title": "Active Services",
-        "subtitle": "In Catalog"
+        "title": "Active services",
+        "subtitle": "In catalog"
       },
       "outstandingAmount": {
-        "title": "Outstanding Amount",
-        "subtitle": "Unpaid Invoices"
+        "title": "Outstanding amount",
+        "subtitle": "Unpaid invoices"
       },
       "creditBalance": {
-        "title": "Credit Balance",
-        "subtitle": "Total Credits"
+        "title": "Credit balance",
+        "subtitle": "Total credits"
       },
       "pendingApprovals": {
-        "title": "Pending Approvals",
-        "subtitle": "Time Entries"
+        "title": "Pending approvals",
+        "subtitle": "Time entries"
       }
     },
     "states": {
@@ -97,39 +97,39 @@
     },
     "sections": {
       "monthlyActivity": {
-        "title": "Monthly Activity",
+        "title": "Monthly activity",
         "subtitle": "Billable hours this month"
       },
       "serviceCatalog": {
-        "title": "Service Catalog Management",
+        "title": "Service catalog management",
         "description": "Manage your service offerings, pricing, and billing configurations",
-        "activeServicesLabel": "Active Services",
-        "button": "Manage Service Catalog"
+        "activeServicesLabel": "Active services",
+        "button": "Manage service catalog"
       }
     },
     "features": {
       "paymentProcessing": {
-        "title": "Payment Processing",
+        "title": "Payment processing",
         "description": "Track and manage client payments, process refunds, and handle payment disputes"
       },
       "billingCycles": {
-        "title": "Billing Cycles",
+        "title": "Billing cycles",
         "description": "Manage client billing schedules, cadence defaults, and invoice frequency settings"
       },
       "servicePeriods": {
-        "title": "Service Periods",
+        "title": "Service periods",
         "description": "Review recurring service periods and understand how invoice windows group them"
       },
       "invoiceManagement": {
-        "title": "Invoice Management",
+        "title": "Invoice management",
         "description": "Generate invoice windows for recurring service periods and create manual or prepayment documents when financial handling differs from recurring coverage"
       },
       "overduePayments": {
-        "title": "Overdue Payments",
+        "title": "Overdue payments",
         "description": "Monitor and follow up on overdue payments and payment reminders"
       },
       "serviceCatalog": {
-        "title": "Service Catalog",
+        "title": "Service catalog",
         "description": "Manage your service offerings, pricing, and contracts"
       }
     },
@@ -142,11 +142,11 @@
   "usage": {
     "bucketLoadError": "Bucket balances could not be loaded. Retry to see the current balances.",
     "retryBucketBalances": "Retry bucket balances",
-    "bucketHoursOverview": "Bucket Hours Overview",
-    "usageRecords": "Usage Records",
+    "bucketHoursOverview": "Bucket hours overview",
+    "usageRecords": "Usage records",
     "actions": {
-      "addUsage": "Add Usage",
-      "updateUsage": "Update Usage",
+      "addUsage": "Add usage",
+      "updateUsage": "Update usage",
       "edit": "Edit",
       "delete": "Delete",
       "resetFilters": "Reset"
@@ -156,33 +156,33 @@
       "service": "Service",
       "clientPlaceholder": "Filter by client",
       "servicePlaceholder": "Filter by service",
-      "allClients": "All Clients",
-      "allServices": "All Services"
+      "allClients": "All clients",
+      "allServices": "All services"
     },
     "table": {
       "client": "Client",
       "service": "Service",
       "quantity": "Quantity",
-      "usageDate": "Usage Date",
-      "contractLine": "Contract Line",
+      "usageDate": "Usage date",
+      "contractLine": "Contract line",
       "actions": "Actions",
-      "defaultContractLine": "Default Contract Line",
-      "contractLineLabel": "Contract Line: {{id}}..."
+      "defaultContractLine": "Default contract line",
+      "contractLineLabel": "Contract line: {{id}}..."
     },
     "states": {
       "loadingRecords": "Loading usage records",
       "noActiveBucketPlans": "No active bucket plans found."
     },
     "dialog": {
-      "addTitle": "Add Usage Record",
-      "editTitle": "Edit Usage Record",
+      "addTitle": "Add usage record",
+      "editTitle": "Edit usage record",
       "fields": {
         "client": "Client",
         "service": "Service",
         "quantity": "Quantity",
-        "usageDate": "Usage Date",
-        "comments": "Comments (Optional)",
-        "contractLine": "Contract Line"
+        "usageDate": "Usage date",
+        "comments": "Comments (optional)",
+        "contractLine": "Contract line"
       },
       "servicePlaceholder": "Select service"
     },
@@ -201,7 +201,7 @@
       "noEligibleNotice": "No eligible contract lines found for this service."
     },
     "deleteDialog": {
-      "title": "Delete Usage Record",
+      "title": "Delete usage record",
       "message": "Are you sure you want to delete this usage record? This action cannot be undone."
     },
     "toast": {
@@ -223,12 +223,12 @@
   },
   "lineItem": {
     "collapsed": {
-      "itemDiscount": "Item Discount",
-      "invoiceDiscount": "Invoice Discount",
+      "itemDiscount": "Item discount",
+      "invoiceDiscount": "Invoice discount",
       "appliedTo": "Applied to: {{description}}",
-      "selectService": "Select Service",
+      "selectService": "Select service",
       "taxable": "(Taxable)",
-      "nonTaxable": "(Non-Taxable)",
+      "nonTaxable": "(Non-taxable)",
       "calculatedOnSave": "(calculated on save)",
       "credit": "Credit"
     },
@@ -241,12 +241,12 @@
     "fields": {
       "service": "Service",
       "quantity": "Quantity",
-      "discountType": "Discount Type",
+      "discountType": "Discount type",
       "percentage": "Percentage",
       "amount": "Amount ({{currencySymbol}})",
-      "discountDescription": "Discount Description",
-      "applyDiscountTo": "Apply Discount To",
-      "entireInvoice": "Entire Invoice",
+      "discountDescription": "Discount description",
+      "applyDiscountTo": "Apply discount to",
+      "entireInvoice": "Entire invoice",
       "rate": "Rate ({{currencySymbol}})",
       "description": "Description",
       "creditUnit": "Unit credit ({{currencySymbol}})",
@@ -259,7 +259,7 @@
       "clientDefaultProfile": "Client default"
     },
     "placeholders": {
-      "discountDescription": "e.g., Early Payment Discount",
+      "discountDescription": "e.g., Early payment discount",
       "creditDescription": "e.g., Goodwill credit"
     },
     "actions": {
@@ -271,8 +271,8 @@
       "removed": "This item will be removed when you save changes"
     },
     "summary": {
-      "percentageDiscount": "Percentage Discount",
-      "fixedDiscount": "Fixed Discount",
+      "percentageDiscount": "Percentage discount",
+      "fixedDiscount": "Fixed discount",
       "itemTotal": "{{percentage}}% of item total",
       "invoiceTotal": "{{percentage}}% of invoice total",
       "amount": "Amount: -{{currencySymbol}}{{amount}}",
@@ -282,7 +282,7 @@
     },
     "options": {
       "percentage": "Percentage",
-      "fixedAmount": "Fixed Amount"
+      "fixedAmount": "Fixed amount"
     },
     "errors": {
       "serviceRequired": "Assign a service to this charge before saving.",
@@ -291,17 +291,17 @@
   },
   "contractLineServices": {
     "table": {
-      "serviceName": "Service Name",
+      "serviceName": "Service name",
       "category": "Category",
-      "billingMethod": "Billing Method",
+      "billingMethod": "Billing method",
       "quantity": "Quantity",
-      "defaultRate": "Default Rate",
+      "defaultRate": "Default rate",
       "actions": "Actions"
     },
     "billingMethods": {
-      "fixed": "Fixed Price",
+      "fixed": "Fixed price",
       "hourly": "Hourly",
-      "usageBased": "Usage Based",
+      "usageBased": "Usage based",
       "usage": "Usage"
     },
     "badges": {
@@ -309,10 +309,10 @@
       "service": "Service"
     },
     "actions": {
-      "editQuantity": "Edit Quantity",
+      "editQuantity": "Edit quantity",
       "remove": "Remove",
-      "addSelectedServices": "Add Selected Services",
-      "addSelectedServicesWithCount": "Add Selected Services ({{count}})"
+      "addSelectedServices": "Add selected services",
+      "addSelectedServicesWithCount": "Add selected services ({{count}})"
     },
     "tooltip": {
       "defaultRate": "Service's standard rate, used for internal value allocation and reporting within the fixed plan total. Not directly editable here."
@@ -324,8 +324,8 @@
       "missingPrice": "Missing {{currency}} price"
     },
     "addSection": {
-      "title": "Add Services to Contract Line",
-      "serviceType": "Service Type: {{value}}",
+      "title": "Add services to contract line",
+      "serviceType": "Service type: {{value}}",
       "method": "Method: {{value}}",
       "rate": "Rate: {{value}}",
       "catalogPrice": "{{currency}} price: {{value}}",
@@ -338,18 +338,18 @@
       "addServices": "Failed to add services",
       "removeService": "Failed to remove service"
     },
-    "unknownService": "Unknown Service"
+    "unknownService": "Unknown service"
   },
   "presetServices": {
     "warnings": {
       "unsavedChanges": "You have unsaved changes. Click \"Save changes\" to apply them."
     },
     "table": {
-      "serviceName": "Service Name",
+      "serviceName": "Service name",
       "category": "Category",
-      "billingMethod": "Billing Method",
+      "billingMethod": "Billing method",
       "quantity": "Quantity",
-      "defaultRate": "Default Rate",
+      "defaultRate": "Default rate",
       "actions": "Actions",
       "pricing": "Pricing"
     },
@@ -362,28 +362,28 @@
       "emptyAvailable": "All available services are already associated with this contract line."
     },
     "addSection": {
-      "title": "Add Services to Contract Line",
-      "serviceType": "Service Type: {{value}}",
+      "title": "Add services to contract line",
+      "serviceType": "Service type: {{value}}",
       "method": "Method: {{value}}",
       "rate": "Rate: ${{value}}"
     },
     "actions": {
       "remove": "Remove",
-      "addSelectedServices": "Add Selected Services",
-      "addSelectedServicesWithCount": "Add Selected Services ({{count}})",
+      "addSelectedServices": "Add selected services",
+      "addSelectedServicesWithCount": "Add selected services ({{count}})",
       "reset": "Reset"
     },
     "navigationDialog": {
-      "title": "Unsaved Changes",
+      "title": "Unsaved changes",
       "message": "You have unsaved changes. Are you sure you want to leave this page? All changes will be lost.",
-      "confirmLabel": "Leave Page",
-      "cancelLabel": "Stay on Page"
+      "confirmLabel": "Leave page",
+      "cancelLabel": "Stay on page"
     },
     "toast": {
       "saveSuccess": "Contract line preset services saved successfully",
       "saveError": "Failed to save services"
     },
-    "unknownService": "Unknown Service",
+    "unknownService": "Unknown service",
     "pricing": {
       "product": "Billed by unit quantity",
       "bundle": "Part of the line total",
@@ -396,7 +396,7 @@
     }
   },
   "accountingExports": {
-    "title": "Accounting Exports",
+    "title": "Accounting exports",
     "description": "Create export batches, validate mappings, and deliver files for manual import into your accounting system.",
     "table": {
       "batch": "Batch",
@@ -408,12 +408,12 @@
     },
     "actions": {
       "refresh": "Refresh",
-      "newExport": "New Export",
+      "newExport": "New export",
       "open": "Open",
       "execute": "Execute",
-      "createBatch": "Create Batch",
+      "createBatch": "Create batch",
       "creating": "Creating...",
-      "cancelBatch": "Cancel Batch",
+      "cancelBatch": "Cancel batch",
       "retry": "Retry",
       "resolveUnmapped": "Resolve unmapped items"
     },
@@ -427,15 +427,15 @@
       "accessDeniedDescription": "You do not have permission to access accounting exports."
     },
     "createDialog": {
-      "title": "New Accounting Export",
+      "title": "New accounting export",
       "fields": {
         "adapter": "Adapter",
-        "startDate": "Start Date",
-        "endDate": "End Date",
-        "clientSearch": "Client Search",
-        "invoiceStatuses": "Invoice Statuses",
+        "startDate": "Start date",
+        "endDate": "End date",
+        "clientSearch": "Client search",
+        "invoiceStatuses": "Invoice statuses",
         "notes": "Notes",
-        "realm": "Target Company (Realm)"
+        "realm": "Target company (realm)"
       },
       "placeholders": {
         "clientSearch": "Optional client name filter",
@@ -450,7 +450,7 @@
       "noQboConnection": "No QuickBooks Online connection is available. Connect it in accounting settings to export."
     },
     "detailDialog": {
-      "title": "Accounting Export Batch",
+      "title": "Accounting export batch",
       "fields": {
         "batchId": "Batch ID",
         "adapter": "Adapter",
@@ -461,7 +461,7 @@
         "delivered": "Delivered",
         "notes": "Notes"
       },
-      "errorDetails": "Error Details"
+      "errorDetails": "Error details"
     },
     "toast": {
       "created": "Accounting export batch created",
@@ -483,7 +483,7 @@
       "posted": "Posted",
       "failed": "Failed",
       "cancelled": "Cancelled",
-      "needsAttention": "Needs Attention"
+      "needsAttention": "Needs attention"
     },
     "artifacts": {
       "title": "Delivered files",
@@ -531,34 +531,34 @@
     "propertyEditor": {
       "selectField": "Select a field",
       "content": "Content",
-      "dataField": "Data Field",
+      "dataField": "Data field",
       "width": "Width",
       "height": "Height",
-      "fontSize": "Font Size",
+      "fontSize": "Font size",
       "color": "Color",
       "columns": "{{count}} column(s)",
       "rows": "{{count}} row(s)"
     },
     "conditionalRules": {
-      "title": "Conditional Display Rules",
-      "selectAction": "Select Action",
+      "title": "Conditional display rules",
+      "selectAction": "Select action",
       "show": "Show",
       "hide": "Hide",
       "format": "Format",
       "conditionPlaceholder": "Condition",
       "targetPlaceholder": "Target",
-      "addRule": "Add Rule"
+      "addRule": "Add rule"
     }
   },
   "contractsHub": {
     "title": "Contracts",
     "tabs": {
       "templates": "Templates",
-      "clientContracts": "Client Contracts"
+      "clientContracts": "Client contracts"
     }
   },
   "editQuantityDialog": {
-    "title": "Edit Quantity for {{serviceName}}",
+    "title": "Edit quantity for {{serviceName}}",
     "fields": {
       "quantity": "Quantity"
     },
@@ -568,7 +568,7 @@
     },
     "actions": {
       "cancel": "Cancel",
-      "saveQuantity": "Save Quantity"
+      "saveQuantity": "Save quantity"
     },
     "errors": {
       "saveFailed": "Failed to update quantity. Please try again."
@@ -833,7 +833,7 @@
     "tabs": {
       "collections": "Collections",
       "payouts": "Payouts",
-      "reviewQueue": "Review Queue",
+      "reviewQueue": "Review queue",
       "connection": "Connection"
     },
     "states": {
@@ -1132,9 +1132,9 @@
         "lost": "Dispute lost"
       },
       "columns": {
-        "invoice": "Invoice & Client",
+        "invoice": "Invoice & client",
         "status": "Status",
-        "method": "Method & Ref",
+        "method": "Method & ref",
         "amount": "Amount",
         "fees": "Fees",
         "updated": "Timestamp",
@@ -1172,7 +1172,7 @@
       "columns": {
         "reference": "Payout",
         "status": "Status",
-        "arrival": "Arrival / Paid",
+        "arrival": "Arrival / paid",
         "gross": "Gross",
         "fees": "Fees",
         "net": "Net",
@@ -1230,7 +1230,7 @@
     }
   },
   "marketplaceIssues": {
-    "accessDeniedDescription": "You do not have permission to view the Marketplace Billing Issue Queue.",
+    "accessDeniedDescription": "You do not have permission to view the Marketplace billing issue queue.",
     "actions": {
       "refresh": "Refresh"
     },
@@ -1248,14 +1248,14 @@
     },
     "proFeature": {
       "description": "The Marketplace billing issue queue requires Alga PSA Pro.",
-      "title": "Enterprise Edition Feature"
+      "title": "Enterprise Edition feature"
     },
     "readOnlyNotice": "Read-only view: you can inspect issues, evidence links, and audit history, but billing update permissions are required to map, retry, acknowledge, or resolve exceptions.",
     "sections": {
-      "actionable": "Actionable Billing Exceptions",
-      "expectedVariances": "Expected Variances & Normal Unused Pool Capacity",
-      "mappingReviews": "Unmapped & Ambiguous Subjects"
+      "actionable": "Actionable billing exceptions",
+      "expectedVariances": "Expected variances & normal unused pool capacity",
+      "mappingReviews": "Unmapped & ambiguous subjects"
     },
-    "title": "Marketplace Billing Issue Queue"
+    "title": "Marketplace billing issue queue"
   }
 }

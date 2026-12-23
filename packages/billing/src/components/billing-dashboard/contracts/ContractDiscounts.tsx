@@ -171,7 +171,7 @@ export function ContractDiscounts({ contractId, clientContractId, isReadOnly = f
             onClick={() => { setEditing(null); setDialogOpen(true); }}
           >
             <Plus className="h-4 w-4 mr-2" />
-            {t('contractDiscounts.actions.add', { defaultValue: 'Add Discount' })}
+            {t('contractDiscounts.actions.add', { defaultValue: 'Add discount' })}
           </Button>
           </div>
         )}
