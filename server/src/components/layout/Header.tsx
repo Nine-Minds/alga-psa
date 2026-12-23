@@ -261,21 +261,23 @@ const TenantIdCopyBlock: React.FC<{ tenant: string }> = ({ tenant }) => {
   const { t } = useTranslation('msp/core');
   const [copied, setCopied] = useState(false);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const containerRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => () => {
     if (timerRef.current) clearTimeout(timerRef.current);
   }, []);
 
   const handleCopy = async () => {
-    // Falls back to execCommand on plain-http origins, where navigator.clipboard is absent.
-    if (!(await copyTextToClipboard(tenant))) return;
+    // Falls back to execCommand on plain-http origins, where navigator.clipboard is absent. The fallback
+    // textarea goes inside the open menu so Radix's focus trap does not pull focus away from it.
+    if (!(await copyTextToClipboard(tenant, containerRef.current))) return;
     setCopied(true);
     if (timerRef.current) clearTimeout(timerRef.current);
     timerRef.current = setTimeout(() => setCopied(false), 2000);
   };
 
   return (
-    <div className="px-3 py-2">
+    <div ref={containerRef} className="px-3 py-2">
       <p className="text-xs text-[rgb(var(--color-text-500))]">
         {t('header.tenantId.label', { defaultValue: 'Tenant ID' })}
       </p>
