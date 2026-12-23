@@ -92,17 +92,21 @@ function matchRefundCommandSettlement(db: ReturnType<typeof tenantDb>, commands:
     on: join => join.andOn('original.connection_id', '=', 'settled.connection_id'),
   });
 
-  return commands
-    .where('command.operation', ALGAPAY_OPERATION_REFUND_CREATE)
-    .whereIn('command.status', REFUND_COMMAND_STATES)
+  return matchRefundCommandSource(commands)
     .where('original.transaction_kind', 'payment').whereNotNull('original.applied_at')
     .whereNull('original.original_transaction_id').whereNotNull('settled.applied_at')
     .whereRaw("original.metadata->>'status' = 'succeeded'")
     .whereRaw("original.metadata->>'alga_payment_id' = settled.alga_payment_id::text")
+    .whereRaw("settled.currency_code = original.currency_code");
+}
+
+function matchRefundCommandSource(commands: Knex.QueryBuilder) {
+  return commands
+    .where('command.operation', ALGAPAY_OPERATION_REFUND_CREATE)
+    .whereIn('command.status', REFUND_COMMAND_STATES)
     .whereRaw("lower(command.payload->>'invoice_id') = settled.invoice_id::text")
     .whereRaw("command.payload->>'currency' = original.currency_code")
     .whereRaw("(command.delegation_id IS NULL OR command.delegation_id = original.delegation_id)")
-    .whereRaw("settled.currency_code = original.currency_code")
     .whereRaw("command.payload->>'amount' ~ ?", ['^[0-9]+([.]0+)?$'])
     .whereRaw(`(
       command.payload->>'payment_id' = original.metadata->>'payment_id'
@@ -149,9 +153,15 @@ async function hasForeignRefundCommand(
   if (!postings.length) return false;
   const commands = db.table('algapay_command_outbox as command');
   db.tenantJoin(commands, 'algapay_transaction_identities as original', 'command.connection_id', 'original.connection_id');
-  // An applied failure without a refund ID can only acquire one through its
-  // exact transaction (hasRefundFailureConflict). Don't turn a mismatched
-  // transaction into a failure alias just because the refund ID agrees.
+  // A failure already reconciled by its exact transaction cannot explain a
+  // different acknowledgment on the same settlement, even for the same amount.
+  // The inner command must own the same original payment and allocation.
+  const failureOwner = matchRefundCommandSource(db.table('algapay_command_outbox as command'))
+    .whereRaw('command.tenant = failure.tenant')
+    .whereRaw('command.connection_id = failure.connection_id')
+    .whereRaw("jsonb_typeof(command.payload->'remote_transaction_id') = 'string'")
+    .whereRaw("btrim(command.payload->>'remote_transaction_id', ?) = failure.transaction_id", [REFUND_REFERENCE_WHITESPACE])
+    .whereRaw("ltrim(split_part(command.payload->>'amount', '.', 1), '0') = failure.amount_minor::text");
   const unidentifiedFailure = db.table('algapay_transaction_identities as failure')
     .whereRaw('failure.tenant = original.tenant')
     .whereRaw('failure.connection_id = original.connection_id')
@@ -162,7 +172,8 @@ async function hasForeignRefundCommand(
     .whereRaw("(failure.metadata->'status' IS NULL OR failure.metadata->>'status' = 'failed')")
     .whereRaw("COALESCE(NULLIF(failure.metadata->>'payment_id', ''), original.metadata->>'payment_id') = original.metadata->>'payment_id'")
     .whereRaw("failure.amount_minor::text = ltrim(split_part(command.payload->>'amount', '.', 1), '0')")
-    .andWhere(query => requireAbsentRefundReferences(query, 'failure.metadata'));
+    .andWhere(query => requireAbsentRefundReferences(query, 'failure.metadata'))
+    .whereNotExists(failureOwner);
   const conflict = await matchRefundCommandSettlement(db, commands)
     .whereNot('settled.invoice_id', invoiceId)
     .andWhere(query => {

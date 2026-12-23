@@ -794,6 +794,40 @@ describeDb('AlgaPay adjustment quote (T006)', () => {
     },
   );
 
+  it('blocks both invoices despite an earlier same-amount failure owned by a different command', async () => {
+    const a = await fixture();
+    const b = await fixture(50000, false, a.ids.connectionId, a.tenant);
+    const refund = await b.settle(3000, 'refund', b.ids);
+    await linkRepayment(b, refund, 3000);
+    const quoteA = () => a.quote(request('credit', 47000, 0, a.itemId));
+    const quoteB = () => b.quote(request('credit', 47000, 0, b.itemId));
+    const beforeA = success(await quoteA());
+    const beforeB = success(await quoteB());
+    expect(beforeB.capacity.payment).toMatchObject({ reversed: 3000, remaining: 47000 });
+
+    const failureId = randomUUID();
+    await a.db.table('algapay_transaction_identities').insert({
+      tenant: a.tenant, connection_id: a.ids.connectionId, delegation_id: a.delegation,
+      transaction_id: failureId, original_transaction_id: a.ids.transactionId,
+      transaction_kind: 'refund_failed', amount_minor: 3000, currency_code: currency, applied_at: date,
+      metadata: { payment_id: a.ids.remotePaymentId, status: 'failed' },
+    });
+    await a.command(3000, 'succeeded', {
+      invoice_id: a.ids.invoiceId.toUpperCase(), remote_transaction_id: ` ${failureId}\t`, remote_refund_id: randomUUID(),
+    });
+    expect(success(await quoteA())).toEqual(beforeA);
+    expect(success(await quoteB())).toEqual(beforeB);
+
+    const second = await a.command(3000, 'succeeded', {
+      remote_refund_id: refund.refundId, remote_transaction_id: randomUUID(),
+    });
+    expectUnresolvedEvidence(await quoteA());
+    expectUnresolvedEvidence(await quoteB());
+    await a.db.table('algapay_command_outbox').where({ command_id: second }).delete();
+    expect(success(await quoteA())).toEqual(beforeA);
+    expect(success(await quoteB())).toEqual(beforeB);
+  });
+
   it.each(['acknowledged', 'posted'])('preserves the complete %s quote for uppercase legacy invoice UUIDs', async stage => {
     const f = await fixture();
     const posted = stage === 'posted';
