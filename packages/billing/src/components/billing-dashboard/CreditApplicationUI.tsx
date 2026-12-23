@@ -83,13 +83,14 @@ const CreditApplicationUI: React.FC<CreditApplicationUIProps> = ({
         setLoading(true);
         
         // Fetch real credits from the server using the server action
-        const result = await listClientCredits(clientId, false, page, pageSize);
+        const result = await listClientCredits(clientId, false, page, pageSize, undefined, invoiceId);
         const returnedError = getReturnedActionError(result);
         if (returnedError) {
           setError(returnedError);
           setAvailableCredits([]);
           setTotalPages(1);
           setTotalCredits(0);
+          setLoading(false);
           return;
         }
         
@@ -115,7 +116,7 @@ const CreditApplicationUI: React.FC<CreditApplicationUIProps> = ({
     };
     
     fetchCredits();
-  }, [clientId, invoiceAmount, page, pageSize, selectedCreditId]);
+  }, [clientId, invoiceId, invoiceAmount, page, pageSize, selectedCreditId]);
 
   const handleCreditSelection = (creditId: string) => {
     setSelectedCreditId(creditId);

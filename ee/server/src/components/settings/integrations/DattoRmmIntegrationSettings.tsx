@@ -995,8 +995,8 @@ export function DattoRmmIntegrationSettings() {
             >
               <Save className="h-4 w-4 mr-2" />
               {saving
-                ? t('integrations.rmm.datto.actions.saving', { defaultValue: 'Saving...' })
-                : t('integrations.rmm.datto.actions.save', { defaultValue: 'Save' })}
+                ? t('common:actions.saving')
+                : t('common:actions.saveChanges')}
             </Button>
 
             <Button
@@ -1445,7 +1445,7 @@ export function DattoRmmIntegrationSettings() {
                   disabled={optionsLocked || savingOptions || busy || rebootComponentUid.trim() === savedRebootComponentUid}
                 >
                   <Save className="h-4 w-4 mr-2" />
-                  {t('integrations.rmm.datto.actions.save', { defaultValue: 'Save' })}
+                  {t('common:actions.save')}
                 </Button>
               </div>
               {!components && isConnected && (

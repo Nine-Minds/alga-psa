@@ -109,9 +109,6 @@
       "inactive": "Inactief",
       "composite": "Composiet"
     },
-    "actions": {
-      "back": "Terug naar Belastingtarieven"
-    },
     "subtitle": "{{regionCode}} - {{percentage}}%",
     "tabs": {
       "details": "Details",
@@ -267,7 +264,6 @@
     },
     "actions": {
       "cancel": "Annuleren",
-      "saving": "Opslaan...",
       "save": "Configuratie opslaan"
     },
     "title": "Serviceconfiguratie",
@@ -396,7 +392,6 @@
       "unlimited": "Onbeperkt"
     },
     "actions": {
-      "saving": "Opslaan...",
       "addTier": "Niveau toevoegen",
       "save": "Tariefniveaus opslaan"
     },
@@ -431,7 +426,6 @@
       "save": "Kan belastinginstellingen niet opslaan"
     },
     "actions": {
-      "saving": "Opslaan...",
       "save": "Belastinginstellingen opslaan"
     },
     "title": "Belastinginstellingen",

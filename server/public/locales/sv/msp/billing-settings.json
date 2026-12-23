@@ -95,9 +95,6 @@
           "help": "Dagar före utgångsdatum då aviseringar ska skickas (kommaseparerade)"
         }
       },
-      "actions": {
-        "save": "Spara"
-      },
       "toast": {
         "updated": "Inställningarna för tillgodohavandens giltighetstid har uppdaterats."
       },
@@ -171,10 +168,6 @@
       "states": {
         "unnamedBoard": "Tavla utan namn"
       },
-      "actions": {
-        "save": "Spara",
-        "saving": "Sparar…"
-      },
       "toast": {
         "updated": "Inställningarna för automatisering av förnyelser har uppdaterats."
       },
@@ -193,9 +186,6 @@
           "help": "Nya offerter är giltiga i så många dagar."
         }
       },
-      "actions": {
-        "save": "Spara"
-      },
       "toast": {
         "updated": "Offertinställningarna har uppdaterats."
       },
@@ -213,9 +203,6 @@
           "label": "Betalningsvillkor",
           "help": "Gäller endast nya fakturor. Befintliga fakturor och kunder med egna villkor behåller sina."
         }
-      },
-      "actions": {
-        "save": "Spara"
       },
       "toast": {
         "updated": "Standardbetalningsvillkoren har uppdaterats."
@@ -253,8 +240,7 @@
       },
       "help": "När ingen standard är angiven förblir nya katalogposter skattefria och nya kunder får den äldsta aktiva skattesatsen om det finns någon.",
       "actions": {
-        "save": "Spara standard",
-        "saving": "Sparar…"
+        "save": "Spara standard"
       },
       "toast": {
         "saved": "Standardskattesatsen har sparats."
@@ -324,8 +310,7 @@
       "loading": "Läser in inställningar…",
       "actions": {
         "cancel": "Avbryt",
-        "save": "Spara inställningar",
-        "saving": "Sparar…"
+        "save": "Spara inställningar"
       },
       "toast": {
         "saved": "Inställningarna för skatteberäkningskälla har sparats."
@@ -360,10 +345,7 @@
         "add": "Lägg till skatteregion",
         "edit": "Redigera",
         "activate": "Aktivera",
-        "deactivate": "Inaktivera",
-        "cancel": "Avbryt",
-        "save": "Spara ändringar",
-        "saving": "Sparar…"
+        "deactivate": "Inaktivera"
       },
       "toast": {
         "created": "Skatteregionen har skapats.",
@@ -478,8 +460,6 @@
         "edit": "Redigera",
         "delete": "Radera",
         "cancel": "Avbryt",
-        "save": "Spara",
-        "saving": "Sparar…",
         "deleting": "Raderar…"
       },
       "delete": {
@@ -548,8 +528,6 @@
         "edit": "Redigera",
         "delete": "Radera",
         "cancel": "Avbryt",
-        "save": "Spara",
-        "saving": "Sparar…",
         "deleting": "Raderar…"
       },
       "delete": {
@@ -600,8 +578,6 @@
         "edit": "Redigera",
         "delete": "Radera",
         "cancel": "Avbryt",
-        "save": "Spara",
-        "saving": "Sparar…",
         "deleting": "Raderar…"
       },
       "delete": {
@@ -763,7 +739,6 @@
     "actions": {
       "add": "Lägg till anpassad typ",
       "importFromStandard": "Importera från standardtjänstetyper",
-      "save": "Spara",
       "close": "Stäng"
     },
     "validation": {
@@ -881,8 +856,7 @@
       "delete": "Radera",
       "addCurrency": "+ Lägg till valuta",
       "remove": "Ta bort",
-      "cancel": "Avbryt",
-      "saveChanges": "Spara ändringar"
+      "cancel": "Avbryt"
     },
     "bulk": {
       "selectedCount": "Markerade: {{count}}",
@@ -1102,6 +1076,7 @@
       "summary": "Åtgärda följande fel:",
       "serviceNameRequired": "Tjänstenamn krävs",
       "serviceTypeRequired": "Tjänstetyp krävs",
+      "currencyRequired": "Välj en valuta eller vänta tills standardvalutan har lästs in.",
       "priceRequired": "Minst ett pris krävs",
       "billingMethodRequired": "Debiteringsmetod krävs",
       "skuRequiredForHardware": "SKU krävs för maskinvara",
@@ -1124,8 +1099,7 @@
       "addCurrency": "+ Lägg till valuta",
       "remove": "Ta bort",
       "cancel": "Avbryt",
-      "create": "Skapa",
-      "save": "Spara"
+      "create": "Skapa"
     },
     "fields": {
       "productName": {
@@ -1297,8 +1271,7 @@
       },
       "actions": {
         "cancel": "Avbryt",
-        "save": "Spara skattebefrielsestatus",
-        "saving": "Sparar…"
+        "save": "Spara skattebefrielsestatus"
       }
     },
     "advanced": {
@@ -1351,7 +1324,6 @@
       "importWithResolutions": "Importera med valda lösningar",
       "remove": "Ta bort",
       "reset": "Återställ",
-      "save": "Spara",
       "update": "Uppdatera"
     },
     "columns": {
@@ -1496,10 +1468,6 @@
         "label": "Förhandsgranskning av nästa nummer",
         "help": "Det här numret tilldelas nästa post."
       }
-    },
-    "actions": {
-      "save": "Spara ändringar",
-      "cancel": "Avbryt"
     },
     "dialog": {
       "title": "Uppdatera numreringsinställningar",
@@ -1666,8 +1634,7 @@
         "description": "Hur länge betalningslänken i fakturamejl fungerar (1 timme till 30 dagar). Varje klick öppnar en ny säker betalning så länge fakturan är obetald."
       },
       "actions": {
-        "save": "Spara inställningar",
-        "saving": "Sparar…"
+        "save": "Spara inställningar"
       },
       "autopay": {
         "label": "Tillåt automatisk betalning",
@@ -1774,8 +1741,6 @@
       "edit": "Redigera",
       "delete": "Radera",
       "cancel": "Avbryt",
-      "save": "Spara",
-      "saving": "Sparar…",
       "continue": "Fortsätt"
     },
     "warning": {
@@ -1812,7 +1777,6 @@
     "previewFailed": "Det gick inte att läsa in förhandsgranskningen av prisändringen.",
     "skip": "Spara endast priset",
     "apply": "Tillämpa på rader med ärvd taxa",
-    "applying": "Sparar…",
     "effectiveDate": "Giltighetsdatum",
     "effectiveDateHint": "Nästa faktureringsperiods startdatum används som standard.",
     "willChange": "Kommer att ändras",

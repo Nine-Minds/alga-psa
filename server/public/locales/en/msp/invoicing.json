@@ -381,7 +381,6 @@
       "addCharge": "Add Charge",
       "addDiscount": "Add Discount",
       "generate": "Generate Invoice",
-      "saveChanges": "Save Changes",
       "processing": "Processing...",
       "generateSalesOrderInvoice": "Generate Sales Order Invoice",
       "clearSalesOrderSource": "Clear sales order source",
@@ -624,7 +623,8 @@
       "viewPayments": "Payments"
     },
     "status": {
-      "finalized": "Finalized"
+      "finalized": "Finalized",
+      "voided": "Voided"
     },
     "empty": {
       "title": "No Finalized Invoices",
@@ -988,7 +988,6 @@
       "refreshing": "Refreshing...",
       "statusRefreshed": "AlgaPay status refresh queued.",
       "markReconciled": "Mark Reconciled",
-      "reconciling": "Saving...",
       "reconciled": "AlgaPay discrepancy marked reconciled.",
       "renewAuthority": "Renew Authority",
       "renewing": "Renewing...",
@@ -1022,10 +1021,7 @@
   },
   "templateEditor": {
     "actions": {
-      "back": "Back to Invoice Layouts",
-      "cancel": "Cancel",
       "save": "Save Template",
-      "saving": "Saving...",
       "close": "Close"
     },
     "titles": {
@@ -1445,7 +1441,6 @@
       "openMenu": "Open menu",
       "refresh": "Refresh",
       "retry": "Try again",
-      "save": "Save",
       "search": "Search"
     },
     "labels": {
@@ -2998,9 +2993,6 @@
     "sessionExpired": "Your session expired while loading invoice details. Sign in again, then retry loading.",
     "title": "Invoice Details",
     "description": "Edit draft invoice metadata before finalizing.",
-    "actions": {
-      "saving": "Saving..."
-    },
     "errors": {
       "invoiceNumberRequired": "Invoice number is required.",
       "invoiceDateRequired": "Invoice date is required."
@@ -3066,7 +3058,6 @@
         "templateName": "{{type}} Template"
       },
       "actions": {
-        "back": "Back to {{type}} Layouts",
         "labelSettings": "Label settings",
         "save": "Save Layout"
       },
@@ -3228,9 +3219,7 @@
     "correct": "Correct the reported count of {{quantity}} for {{service}} ({{periodStart}} to {{periodEnd}})",
     "report": "Report a period count for {{service}} ({{periodStart}} to {{periodEnd}})",
     "quantityLabel": "Period count for {{service}}",
-    "saving": "Saving…",
-    "saveCorrection": "Save correction",
-    "save": "Save"
+    "saveCorrection": "Save correction"
   },
   "draftInvoiceAdjustments": {
     "sessionExpired": "Your session expired while loading invoice adjustments. Sign in again, then retry loading this invoice.",

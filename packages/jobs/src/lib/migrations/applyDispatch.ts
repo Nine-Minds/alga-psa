@@ -3,6 +3,8 @@ import { tenantDb } from '@alga-psa/db';
 import type { IJobRunner } from '../jobs/interfaces';
 import { getJobRunner } from '../jobRunnerAccessor';
 import { MIGRATION_APPLY_JOB } from './migrationJobNames';
+import { refuseWhileHeld } from './tenantHold';
+import { isTenantImportJob } from './types';
 
 export interface MigrationApplyDispatch {
   migrationJobId: string;
@@ -38,15 +40,20 @@ export async function dispatchMigrationApply(
   // `queued_at` timestamp (microsecond precision) as this attempt's compare-
   // and-swap token so a slow or failing dispatch cannot overwrite a newer
   // reservation or a concurrent cancellation.
-  const reservation = db.table('migration_jobs')
-    .where({ migration_job_id: migrationJobId, state: 'ready' })
-    .whereNull('job_id')
-    .whereNull('cancel_requested_at');
-  if (reviewedFingerprint !== undefined) reservation.where({ reviewed_preview_fingerprint: reviewedFingerprint });
   const reservedQueuedAt = await databaseTimestampToken(knex);
-  const reserved = await reservation
-    .update({ state: 'queued', queued_at: reservedQueuedAt, started_at: null, completed_at: null, error: null, updated_at: knex.fn.now() })
-    .returning('migration_job_id');
+  const reserved = await knex.transaction(async (trx): Promise<unknown[]> => {
+    const own = tenantDb(trx, tenant);
+    const job = await own.table('migration_jobs').where({ migration_job_id: migrationJobId }).first('source_type', 'entity_type', 'created_target');
+    if (job && !isTenantImportJob(job)) await refuseWhileHeld(trx, tenant);
+    const reservation = own.table('migration_jobs')
+      .where({ migration_job_id: migrationJobId, state: 'ready' })
+      .whereNull('job_id')
+      .whereNull('cancel_requested_at');
+    if (reviewedFingerprint !== undefined) reservation.where({ reviewed_preview_fingerprint: reviewedFingerprint });
+    return reservation
+      .update({ state: 'queued', queued_at: reservedQueuedAt, started_at: null, completed_at: null, error: null, updated_at: trx.fn.now() })
+      .returning('migration_job_id');
+  });
   if (reserved.length === 0) throw new Error('The migration job changed while dispatch was starting. Check its saved status before retrying.');
 
   const markDispatchFailure = async (errorMessage: string): Promise<void> => {

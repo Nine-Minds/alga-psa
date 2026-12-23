@@ -6,6 +6,7 @@ import { createTenantKnex, tenantDb } from '@alga-psa/db';
 import logger from '@alga-psa/core/logger';
 import { TIER_FEATURES, type IUserWithRoles } from '@alga-psa/types';
 import { assertTierAccess, TierAccessError } from 'server/src/lib/tier-gating/assertTierAccess';
+import { deleteMcpWebhooksForOwner } from 'server/src/lib/webhooks/ownerLifecycle';
 
 import { writeScimAudit } from './audit';
 import { generateScimToken } from './credentials';
@@ -414,7 +415,7 @@ export const resolveScimIdentity = withAuth(guardScimAction('resolveScimIdentity
   confirmEmailMismatch: boolean
 ): Promise<void> => {
   const knex = await requireScimPermission(user, tenant, 'update');
-  await knex.transaction(async (trx) => {
+  const deactivated = await knex.transaction(async (trx): Promise<boolean> => {
     const db = tenantDb(trx, tenant);
     const unresolved = await db.table('scim_unresolved_identities')
       .where({ unresolved_id: unresolvedId, resolution_state: 'open' })
@@ -499,5 +500,7 @@ export const resolveScimIdentity = withAuth(guardScimAction('resolveScimIdentity
       userId: targetUserId,
       emailMismatchConfirmed: mismatch,
     });
+    return !unresolved.observed_active;
   });
+  if (deactivated) await deleteMcpWebhooksForOwner(tenant, { ownerUserId: targetUserId });
 }));

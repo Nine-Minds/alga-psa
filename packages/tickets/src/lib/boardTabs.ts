@@ -63,6 +63,18 @@ export function resolveActiveBoardId(selectedBoards: readonly string[]): string 
     : null;
 }
 
+/**
+ * True when a board filter change moves the view from "on a single board" to
+ * "on no single board" (cleared, several boards, or only the no-board sentinel).
+ * That is the transition that leaves a remembered last-active board stale.
+ */
+export function boardScopeWasCleared(
+  previousBoards: readonly string[],
+  nextBoards: readonly string[],
+): boolean {
+  return resolveActiveBoardId(previousBoards) !== null && resolveActiveBoardId(nextBoards) === null;
+}
+
 /** Board-filter selection produced by clicking a tab. */
 export function boardTabSelection(boardId: string | null): {
   selectedBoards: string[];

@@ -13,8 +13,6 @@
       "refresh": "Actualizar",
       "remove": "Quitar",
       "retry": "Reintentar",
-      "save": "Guardar",
-      "saving": "Guardando...",
       "search": "Buscar",
       "select": "Seleccionar",
       "update": "Actualizar",
@@ -516,7 +514,6 @@
   "assetDetailHeader": {
     "title": "Encabezado de detalle de activo",
     "description": "Encabezado cromado para la experiencia detallada de los activos, incluidas identidades, insignias y acciones de actualización",
-    "backToAssets": "Volver a Activos",
     "assetTag": "Etiqueta de activo: {{tag}}",
     "actions": {
       "createTicket": "Crear ticket",
@@ -693,7 +690,6 @@
     "actions": {
       "viewClient": "Ver cliente",
       "manageClientLocations": "Administrar ubicaciones de clientes",
-      "saveChanges": "Guardar cambios",
       "createVendor": "Crear proveedor",
       "clearHolder": "Quitar titular"
     },
@@ -935,7 +931,6 @@
       "addTitle": "Agregar enlace de acceso remoto",
       "editTitle": "Editar enlace de acceso remoto",
       "cancel": "Cancelar",
-      "save": "Guardar",
       "label": "Etiqueta del botón",
       "template": "Plantilla de URL",
       "ninjaExample": "Ejemplo del panel de dispositivo de NinjaOne: https://app.ninjarmm.com/#/deviceDashboard/{asset.rmm_device_id}/overview. Sustituya app en el host por su región de NinjaOne: app, eu, ca, oc o us2.",
@@ -1827,8 +1822,6 @@
     "dialog": {
       "addTitle": "Agregar software",
       "editTitle": "Editar software",
-      "cancel": "Cancelar",
-      "save": "Guardar",
       "clear": "Borrar",
       "clearHint": "Un campo vacío borra el valor almacenado para este dispositivo.",
       "installDatePlaceholder": "Seleccione una fecha",
@@ -2323,7 +2316,6 @@
     },
     "actions": {
       "cancel": "Cancelar",
-      "saving": "Guardando...",
       "move": "Mover",
       "handOff": "Traspasar",
       "ship": "Enviar al proveedor",
@@ -2363,8 +2355,7 @@
       "collectedBy": "Recogido por (opcional)"
     },
     "edit": {
-      "title": "Editar detalles de custodia",
-      "submit": "Guardar"
+      "title": "Editar detalles de custodia"
     },
     "open": {
       "title": "Recibir en custodia",
@@ -2609,8 +2600,7 @@
   },
   "fullIntake": {
     "title": "Añadir activo",
-    "description": "Elija un número del inquilino o conserve una etiqueta ya impresa.",
-    "back": "Volver a activos"
+    "description": "Elija un número del inquilino o conserve una etiqueta ya impresa."
   },
   "labelFirstIntake": {
     "start": "Recepción con etiqueta previa",
@@ -2677,8 +2667,6 @@
       "title": "Editar devolución prevista",
       "dateLabel": "Fecha prevista de devolución",
       "heldBy": "En poder de:",
-      "submit": "Guardar",
-      "submitting": "Guardando...",
       "success": "Fecha prevista de devolución actualizada",
       "errors": {
         "dateRequired": "Elija una fecha prevista de devolución.",
@@ -2794,7 +2782,6 @@
       "notePlaceholder": "¿Cómo aceptó el titular? Por ejemplo, de palabra en el sitio.",
       "noteRequired": "Escriba una nota que explique cómo aceptó el titular.",
       "markAcceptedSubmit": "Marcar como aceptado",
-      "markAcceptedSubmitting": "Guardando...",
       "markAcceptedSuccess": "Salida marcada como aceptada",
       "markAcceptedFailed": "No se pudo marcar la salida como aceptada."
     }
@@ -2830,7 +2817,6 @@
     "sheet": {
       "title": "Equipamiento en posesión — {{name}}",
       "fallbackTitle": "Equipamiento en posesión",
-      "back": "Volver",
       "previewCaption": "Resumen imprimible de equipamiento en posesión",
       "direct": "Directo",
       "holderKinds": {
@@ -2880,7 +2866,6 @@
     "title": "Licencias",
     "mspInternal": "Interna del MSP",
     "loading": "Cargando licencia...",
-    "backToList": "Todas las licencias",
     "search": "Buscar licencias",
     "empty": "No se encontraron licencias.",
     "noExpiry": "Sin caducidad",
@@ -2929,8 +2914,6 @@
       "createTitle": "Crear licencia",
       "editTitle": "Editar licencia",
       "create": "Crear licencia",
-      "save": "Guardar cambios",
-      "saving": "Guardando...",
       "name": "Nombre de la licencia",
       "client": "Cliente",
       "clientPlaceholder": "Interna del MSP (sin cliente)",

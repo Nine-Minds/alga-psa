@@ -1297,7 +1297,7 @@ describe('AutomaticInvoices grouped parent rows', () => {
     await user.clear(quantity);
     await user.type(quantity, '12');
     expect(quantity).toHaveValue(12);
-    await user.click(screen.getByRole('button', {name: 'Save'}));
+    await user.click(screen.getByRole('button', {name: 'common:actions.save'}));
     await waitFor(() => expect(mockUpsertUsagePeriodTotal).toHaveBeenCalledWith(expect.objectContaining({
       client_id: 'client-1', client_contract_line_id: 'line-1', config_id: 'config-1', quantity: 12, request_id: expect.any(String),
       period_start: '2026-02-01', period_end: '2026-02-28',

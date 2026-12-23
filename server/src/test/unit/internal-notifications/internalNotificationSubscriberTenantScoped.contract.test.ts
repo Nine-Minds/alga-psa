@@ -7,6 +7,12 @@ const source = readFileSync(
   path.join(repoRoot, 'server/src/lib/eventBus/subscribers/internalNotificationSubscriber.ts'),
   'utf8'
 );
+// @everyone resolution now lives in its own module, shared with the email
+// subscriber; the contract follows the code to where it lives.
+const mentionRecipientsSource = readFileSync(
+  path.join(repoRoot, 'server/src/lib/notifications/mentionRecipients.ts'),
+  'utf8'
+);
 
 function sectionBetween(startMarker: string, endMarker: string): string {
   const start = source.indexOf(startMarker);
@@ -30,7 +36,9 @@ describe('internal notification subscriber tenant-scoped query contract', () => 
     const taskAdditionalAgentSection = sectionBetween('async function handleProjectTaskAdditionalAgentAssigned', 'async function handleTicketUpdated');
     const ticketUpdatedSection = sectionBetween('async function handleTicketUpdated', 'async function handleTicketClosed');
     const ticketClosedSection = sectionBetween('async function handleTicketClosed', 'function truncateText');
-    const everyoneMentionSection = sectionBetween('async function resolveEveryoneMention', 'function extractMentions');
+    const everyoneMentionStart = mentionRecipientsSource.indexOf('export async function resolveEveryoneMention');
+    expect(everyoneMentionStart).toBeGreaterThanOrEqual(0);
+    const everyoneMentionSection = mentionRecipientsSource.slice(everyoneMentionStart);
     const mentionedUsersSection = sectionBetween('async function findMentionedUsers', 'async function handleTaskCommentAdded');
     const taskCommentAddedSection = sectionBetween('async function handleTaskCommentAdded', 'async function handleTaskCommentUpdated');
     const taskCommentUpdatedSection = sectionBetween('async function handleTaskCommentUpdated', 'async function handleTicketCommentAdded');
@@ -100,8 +108,11 @@ describe('internal notification subscriber tenant-scoped query contract', () => 
     expect(ticketClosedSection).not.toContain('.where({ user_id: userId, tenant: tenantId })');
     expect(ticketClosedSection).not.toContain('tenant: tenantId,\n          user_type:');
 
-    expect(everyoneMentionSection).toContain("tenantScopedTable(db, 'users', tenantId)");
-    expect(everyoneMentionSection).not.toContain(".where({ tenant: tenantId, user_type: 'internal', is_inactive: false })");
+    // mentionRecipients.ts scopes via tenantDb(), which wraps the query in a
+    // tenant-isolated schema search path — equivalent structural scoping.
+    expect(everyoneMentionSection).toContain("tenantDb(db, tenantId).table('users')");
+    expect(everyoneMentionSection).not.toContain('.where({ tenant:');
+    expect(everyoneMentionSection).not.toContain("'tenant', tenantId");
 
     expect(mentionedUsersSection).toContain("tenantScopedTable(db, 'users', tenantId)");
     expect(mentionedUsersSection).not.toContain(".where('tenant', tenantId)");

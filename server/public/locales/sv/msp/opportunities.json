@@ -3,9 +3,7 @@
     "back": "Tillbaka",
     "cancel": "Avbryt",
     "delete": "Radera",
-    "edit": "Redigera",
-    "save": "Spara",
-    "saveChanges": "Spara ändringar"
+    "edit": "Redigera"
   },
   "opportunities": {
     "board": {
@@ -77,7 +75,6 @@
       "manageDocuments": "Lägg till eller hantera dokument",
       "noDocuments": "Inga dokument ännu. Bifoga offertförfrågan, anteckningar om omfattningen eller undertecknade handlingar här.",
       "viewAllDocuments": "Visa alla {{count}}",
-      "backToList": "Tillbaka till affärsmöjligheter",
       "confidence": "Din sannolikhetsbedömning",
       "confidenceNote": "Sannolikheten bedöms av den ansvariga. Stadiet grundas på underlag. De visas sida vid sida och slås aldrig ihop.",
       "createQuote": "Skapa offert",
@@ -586,7 +583,6 @@
       "sourcesLoading": "Läser in källor…",
       "addSource": "Lägg till en källa",
       "noSourcesAvailable": "Inga fler interaktioner eller dokument på den här affären",
-      "save": "Spara",
       "editEvidence": "Redigera underlag",
       "addEvidence": "Lägg till underlag"
     }

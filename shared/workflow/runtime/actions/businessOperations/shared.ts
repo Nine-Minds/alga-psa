@@ -486,7 +486,8 @@ export async function attachDocumentToTicket(
   let unclaimedObject: { delete(path: string): Promise<void>; path: string } | null = null;
   if (input.source.file_id) {
     fileRecord = await db.table('external_files').where({ file_id: input.source.file_id, is_deleted: false }).first();
-    if (!fileRecord) {
+    const { productArtifactFileIds } = await import('@alga-psa/storage/productArtifacts');
+    if (!fileRecord || (await productArtifactFileIds(tx.trx, tx.tenantId, [fileRecord.file_id])).size > 0) {
       throwActionError(ctx, { category: 'ActionError', code: 'NOT_FOUND', message: 'File not found', details: { file_id: input.source.file_id } });
     }
     if (typeof fileRecord.file_size === 'number' && fileRecord.file_size > getMaxAttachmentBytes()) {

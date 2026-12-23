@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Card, CardContent, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { SearchInput } from '@alga-psa/ui/components/SearchInput';
@@ -127,10 +128,9 @@ function SaveBar({ idPrefix, state, onReload }: { idPrefix: string; state: Retur
       {t('coManaged.policy.conflict', { defaultValue: 'This changed since you opened it. Reload to see the latest, then make your change again.' })}</AlertDescription></Alert>}
     {state.failure && <Alert variant="destructive"><AlertDescription id={`${idPrefix}-save-error`}>{failureText(state.failure)}</AlertDescription></Alert>}
     {state.saved && <p role="status" id={`${idPrefix}-saved`}>{t('coManaged.policy.saved', { defaultValue: 'Saved.' })}</p>}
-    <div className="flex gap-2">
-      <Button id={`${idPrefix}-save`} disabled={state.busy || state.conflict} onClick={() => void state.save()}>{t('coManaged.policy.save', { defaultValue: 'Save' })}</Button>
+    <FormActions id={idPrefix} mode="edit" isSaving={state.busy} saveDisabled={state.conflict} onSave={() => void state.save()} className="justify-start">
       <Button id={`${idPrefix}-reload`} variant="outline" disabled={state.busy} onClick={onReload}>{t('coManaged.policy.reload', { defaultValue: 'Reload' })}</Button>
-    </div>
+    </FormActions>
   </div>;
 }
 

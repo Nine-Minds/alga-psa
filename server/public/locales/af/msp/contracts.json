@@ -11,10 +11,6 @@
       "refresh": "Verfris",
       "remove": "Verwyder",
       "retry": "Probeer weer",
-      "save": "Stoor",
-      "saveChanges": "Stoor wysigings",
-      "saveChangesDirty": "Stoor wysigings *",
-      "saving": "Stoor tans...",
       "view": "Bekyk",
       "openMenu": "Maak kieslys oop"
     },
@@ -200,7 +196,6 @@
     },
     "dialogs": {
       "delete": {
-        "cancel": "Kanselleer",
         "confirm": "Skrap kontrak",
         "deleting": "Skrap tans…",
         "description": "Is u seker u wil hierdie kontrak skrap? Hierdie aksie kan nie ongedaan gemaak word nie.",
@@ -292,7 +287,6 @@
     "loadFailed": "Die kontrak kon nie gelaai word nie.",
     "invoicesLoadFailed": "Die fakture vir hierdie kontraktoewysing kon nie gelaai word nie.",
     "deleteFailed": "Die kontrak kon nie geskrap word nie.",
-    "backToContracts": "Terug na kontrakte",
     "viewSourceQuote": "Bekyk oorspronklike kwotasie",
     "clientDrawer": {
       "loading": "Laai tans…",
@@ -574,10 +568,6 @@
     }
   },
   "contractForm": {
-    "actions": {
-      "saveChanges": "Stoor wysigings",
-      "saving": "Stoor tans..."
-    },
     "errors": {
       "failedToUpdateContract": "Die kontrak kon nie bygewerk word nie."
     },
@@ -815,11 +805,6 @@
     }
   },
   "contractLineEdit": {
-    "actions": {
-      "cancel": "Kanselleer",
-      "saveChanges": "Stoor wysigings",
-      "saving": "Stoor tans..."
-    },
     "errors": {
       "failedToSaveChanges": "Die wysigings kon nie gestoor word nie."
     },
@@ -1087,7 +1072,6 @@
       "actions": {
         "addSchedule": "Voeg skedule by",
         "cancel": "Kanselleer",
-        "saving": "Stoor tans...",
         "updateSchedule": "Werk skedule by"
       },
       "durationUnits": {
@@ -1409,8 +1393,6 @@
     }
   },
   "templateDetail": {
-    "backToTemplates": "Terug na sjablone",
-    "backToTemplatesArrow": "← Terug na sjablone",
     "composition": {
       "addContractLinesBeforeManaging": "Voeg kontrakreëls by hierdie sjabloon voordat u dienste bestuur.",
       "additionalPlans": "Bykomende planne",
@@ -1718,7 +1700,6 @@
       "skip": "Slaan oor",
       "finish": "Voltooi opstelling",
       "saveDraft": "Stoor as konsep",
-      "saving": "Stoor tans...",
       "completing": "Voltooi tans..."
     },
     "simulation": {
@@ -3082,9 +3063,7 @@
       "detach": "Ontkoppel van hierdie kontrak",
       "toggleActive": "Verander afslagstatus",
       "pickShared": "Koppel bestaande afslag",
-      "cancel": "Kanselleer",
-      "save": "Stoor",
-      "saving": "Stoor tans…"
+      "cancel": "Kanselleer"
     },
     "columns": {
       "name": "Naam",
@@ -3159,8 +3138,6 @@
     "actions": {
       "edit": "Wysig",
       "remove": "Verwyder blokopstelling",
-      "cancel": "Kanselleer",
-      "save": "Stoor",
       "issueNext": "Reik volgende blok uit"
     },
     "warnings": {

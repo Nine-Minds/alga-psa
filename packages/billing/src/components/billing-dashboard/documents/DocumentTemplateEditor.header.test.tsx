@@ -10,6 +10,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const saveDocumentTemplateMock = vi.hoisted(() => vi.fn());
 
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), back: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(),
+}));
+
 vi.mock('@monaco-editor/react', () => ({
   Editor: () => <div data-automation-id="monaco-editor-mock" />,
 }));
@@ -160,7 +165,7 @@ describe('document layout editor header row', () => {
   it('names the document type in the back navigation and cancels with it', async () => {
     const { onCancel } = renderEditor({ documentType: 'sales-order' });
 
-    expect(byId('document-template-editor-back').textContent).toContain('Back to Sales Order Layouts');
+    expect(byId('document-template-editor-back').getAttribute('aria-label')).toBe('backTo.salesOrderLayouts');
 
     await userEvent.click(byId('document-template-editor-back'));
     expect(onCancel).toHaveBeenCalledTimes(1);

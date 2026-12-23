@@ -128,7 +128,6 @@
   "marketing": {
     "dialogs": {
       "cancel": "Avbryt",
-      "save": "Spara",
       "create": "Skapa"
     },
     "actions": {
@@ -630,7 +629,6 @@
       "openJobCenter": "Öppna jobbcentret"
     },
     "breadcrumb": {
-      "label": "Navigeringssökväg",
       "dashboard": "Översikt",
       "home": "Hem"
     },
@@ -967,7 +965,6 @@
       "assignedTo": "Tilldelad till",
       "timeMinutes": "Tid att logga (minuter)",
       "timeFromCall": "Förifyllt från samtalet. Ange 0 för att inte logga någon tid.",
-      "save": "Spara",
       "saveAndClose": "Spara och stäng",
       "saveFailed": "Samtalet kunde inte sparas.",
       "ticketExists": "Ärende {{number}} är sparat — tryck på Spara för att slutföra resten.",

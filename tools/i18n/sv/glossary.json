@@ -760,7 +760,9 @@
       "{{devices}}; {{contacts}}.",
       "Segment",
       "Action1",
-      "Region: {{region}}"
+      "Salesbuildr",
+      "Region: {{region}}",
+      "SHA-256"
     ],
     "caseInsensitive": [
       "adapter", "budget", "fax", "filter", "kanban", "layout", "offline", "online", "prefix", "router", "server", "status", "support", "team", "webhook"

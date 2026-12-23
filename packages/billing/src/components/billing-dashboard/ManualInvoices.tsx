@@ -1465,7 +1465,7 @@ const ManualInvoicesContent: React.FC<ManualInvoicesProps> = ({
     }
 
     return currentInvoiceData
-      ? t('manualInvoices.actions.saveChanges', { defaultValue: 'Save Changes' })
+      ? t('common:actions.saveChanges')
       : t('manualInvoices.actions.generate', { defaultValue: 'Generate Invoice' });
   };
 

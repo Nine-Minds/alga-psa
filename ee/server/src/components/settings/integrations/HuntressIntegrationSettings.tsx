@@ -514,7 +514,7 @@ const HuntressIntegrationSettings: React.FC = () => {
 
               <Button id="huntress-save-routing" onClick={handleSaveRouting} disabled={isPending}>
                 {isPending
-                  ? t('integrations.rmm.huntress.routing.saving', { defaultValue: 'Saving…' })
+                  ? t('common:actions.saving')
                   : t('integrations.rmm.huntress.routing.save', { defaultValue: 'Save routing configuration' })}
               </Button>
             </CardContent>

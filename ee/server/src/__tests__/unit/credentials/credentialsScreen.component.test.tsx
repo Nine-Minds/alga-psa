@@ -43,6 +43,11 @@ const {
   clipboardWriteMock: vi.fn(),
 }));
 
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), back: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(),
+}));
+
 vi.mock('server/src/context/TierContext', () => ({
   useTier: () => ({ hasFeature: hasTierFeatureMock }),
 }));

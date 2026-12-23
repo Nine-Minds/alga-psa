@@ -239,7 +239,6 @@
   },
   "managementPage": {
     "metaTitle": "Licença",
-    "eyebrow": "Licenciamento do appliance",
     "title": "Licença",
     "subtitle": "Gerencie o nível de recursos deste appliance auto-hospedado.",
     "notSelfHost": {
@@ -919,7 +918,6 @@
       "role": "Função",
       "saved": "Salvo.",
       "saveError": "Não foi possível salvar. Recarregue e tente novamente.",
-      "save": "Salvar",
       "search": "Pesquisar",
       "shareTitle": "O que você compartilha",
       "team": "equipe",
@@ -957,7 +955,6 @@
       "due": "Vencimento",
       "unassigned": "Não atribuída",
       "projectHeading": "Tarefas do projeto compartilhado",
-      "back": "Voltar para Tarefas compartilhadas",
       "search": "Pesquisar projetos compartilhados",
       "searchSubmit": "Pesquisar",
       "resultCount": "{{count}} resultados",
@@ -987,7 +984,6 @@
       "reloadLatest": "Recarregar a versão mais recente",
       "rejected": "Não foi possível salvar esta tarefa.",
       "saved": "Salvo.",
-      "save": "Salvar",
       "projectNotFound": "Este projeto não está disponível. Pode já não estar partilhado consigo."
     },
     "sla": {
@@ -1024,7 +1020,6 @@
       "note": "Nota de transferência",
       "noteAudience": "Visível para a equipe de TI autorizada de ambas as organizações. Esta nota não é enviada aos solicitantes.",
       "uncertain": "Não foi possível confirmar o resultado. Tente a mesma solicitação novamente ou recarregue o estado atual antes de outra alteração.",
-      "saving": "Salvando…",
       "retry": "Tentar novamente",
       "reload": "Recarregar estado atual",
       "cancel": "Cancelar",
@@ -1332,12 +1327,10 @@
       "label": "Quem precisa de um posto?",
       "answer": "Apenas os técnicos dos seus clientes. Quem só submete tickets não paga, e os seus próprios técnicos estão cobertos pelas suas licenças AlgaPSA."
     },
-    "backToOverview": "TI cogerida",
     "trialSeatsNote": "Seu lugar do teste gratuito é adicional e não é contado aqui."
   },
   "common": {
-    "cancel": "Cancelar",
-    "save": "Salvar"
+    "cancel": "Cancelar"
   },
   "billingErrors": {
     "customerUnverified": "Não foi possível verificar a conta de cobrança deste espaço de trabalho, então as alterações de cobrança estão pausadas. Tentar novamente não vai ajudar: nossa equipe de suporte precisa verificar e vincular a conta.",

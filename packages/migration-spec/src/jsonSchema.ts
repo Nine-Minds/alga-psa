@@ -1,4 +1,5 @@
 import { AMP_WORKSPACE_TABLES, workspaceFields } from './workspace';
+import { ampContentFields } from './content';
 import {
   AMP_ENTITY_TABLES,
   AMP_AUXILIARY_TABLES,
@@ -49,6 +50,12 @@ const EXTENSION_JSON = {
   maxLength: AMP_LIMITS.extensionJsonBytes,
 } as const;
 
+/** Tenant content: an editor document, a workflow graph, a long body. */
+const CONTENT_JSON = {
+  type: ['string', 'null'],
+  maxLength: AMP_LIMITS.contentBytes,
+} as const;
+
 const NULLABLE_OPAQUE_ID = {
   type: ['string', 'null'],
   minLength: 1,
@@ -77,8 +84,14 @@ const ENTITY_BASE_PROPERTIES = {
 
 const ENTITY_EXTRA_PROPERTIES: Record<AmpEntityType, Record<string, unknown>> = {
   ...Object.fromEntries(AMP_WORKSPACE_TABLES.map(table => [table, Object.fromEntries(Object.entries(workspaceFields(table)).map(([column, field]) => {
-    const types: Record<string, unknown> = { text: BOUNDED_TEXT, json: EXTENSION_JSON, timestamp: RFC3339_UTC, date: DATE_ONLY, reference: NULLABLE_OPAQUE_ID, flag: FLAG, integer: { type: ['integer', 'null'] }, number: { type: ['number', 'null'] } };
-    return [column, field.required ? { ...(types[field.kind] as object), type: field.kind === 'reference' || field.kind === 'text' ? 'string' : field.kind === 'integer' ? 'integer' : 'string', minLength: 1 } : types[field.kind]];
+    // `money` is signed: a credit or a discount line is a negative amount in minor units.
+    const types: Record<string, unknown> = { text: BOUNDED_TEXT, json: CONTENT_JSON, timestamp: RFC3339_UTC, date: DATE_ONLY, reference: NULLABLE_OPAQUE_ID, flag: FLAG, integer: { type: ['integer', 'null'] }, number: { type: ['number', 'null'] }, money: { type: ['integer', 'null'] }, currency: CURRENCY_CODE };
+    const requiredType = field.kind === 'reference' || field.kind === 'text' || field.kind === 'currency' ? 'string'
+      : field.kind === 'integer' || field.kind === 'money' ? 'integer'
+      : field.kind === 'number' ? 'number' : 'string';
+    const required: Record<string, unknown> = { ...(types[field.kind] as object), type: requiredType };
+    if (requiredType === 'string') required.minLength = 1;
+    return [column, field.required ? required : types[field.kind]];
   }))])) as Record<(typeof AMP_WORKSPACE_TABLES)[number], Record<string, unknown>>,
   organizations: {
     name: REQUIRED_TEXT,
@@ -267,11 +280,18 @@ function requiredColumns(table: AmpEntityType): string[] {
 }
 
 function entityRowSchema(table: AmpEntityType): Record<string, unknown> {
+  const properties: Record<string, unknown> = { ...ENTITY_BASE_PROPERTIES, ...ENTITY_EXTRA_PROPERTIES[table] };
+  // Authored content answers to the content limit, not the plain-text one: a
+  // knowledge article or a long comment is not an ordinary short field.
+  for (const column of ampContentFields(table)) {
+    const schema = properties[column] as { maxLength?: number } | undefined;
+    if (schema && typeof schema.maxLength === 'number') properties[column] = { ...schema, maxLength: AMP_LIMITS.contentBytes };
+  }
   return {
     $schema: 'https://json-schema.org/draft/2020-12/schema',
     $id: `https://spec.algapsa.com/amp/v2/${table}.json`,
     type: 'object',
-    properties: { ...ENTITY_BASE_PROPERTIES, ...ENTITY_EXTRA_PROPERTIES[table] },
+    properties,
     required: requiredColumns(table),
     additionalProperties: false,
   };

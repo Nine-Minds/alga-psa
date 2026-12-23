@@ -11,10 +11,6 @@
       "refresh": "Aktualisieren",
       "remove": "Entfernen",
       "retry": "Wiederholen",
-      "save": "Speichern",
-      "saveChanges": "Änderungen speichern",
-      "saveChangesDirty": "Änderungen speichern *",
-      "saving": "Speichern...",
       "view": "Sicht",
       "openMenu": "Menü öffnen"
     },
@@ -114,7 +110,6 @@
     "loadFailed": "Vertrag konnte nicht geladen werden",
     "invoicesLoadFailed": "Rechnungen für diese Vertragszuweisung konnten nicht geladen werden.",
     "deleteFailed": "Vertrag konnte nicht gelöscht werden",
-    "backToContracts": "Zurück zu Verträgen",
     "viewSourceQuote": "Ursprüngliches Angebot anzeigen",
     "clientDrawer": {
       "loading": "Wird geladen…",
@@ -214,7 +209,6 @@
     },
     "dialogs": {
       "delete": {
-        "cancel": "Abbrechen",
         "confirm": "Vertrag löschen",
         "deleting": "Wird gelöscht…",
         "description": "Sind Sie sicher, dass Sie diesen Vertrag löschen möchten? Diese Aktion kann nicht rückgängig gemacht werden.",
@@ -574,10 +568,6 @@
     }
   },
   "contractForm": {
-    "actions": {
-      "saveChanges": "Änderungen speichern",
-      "saving": "Wird gespeichert..."
-    },
     "errors": {
       "failedToUpdateContract": "Vertrag konnte nicht aktualisiert werden"
     },
@@ -815,11 +805,6 @@
     }
   },
   "contractLineEdit": {
-    "actions": {
-      "cancel": "Abbrechen",
-      "saveChanges": "Änderungen speichern",
-      "saving": "Wird gespeichert..."
-    },
     "errors": {
       "failedToSaveChanges": "Änderungen konnten nicht gespeichert werden"
     },
@@ -1087,7 +1072,6 @@
       "actions": {
         "addSchedule": "Plan hinzufügen",
         "cancel": "Abbrechen",
-        "saving": "Wird gespeichert...",
         "updateSchedule": "Plan aktualisieren"
       },
       "durationUnits": {
@@ -1409,8 +1393,6 @@
     }
   },
   "templateDetail": {
-    "backToTemplates": "Zurück zu Vorlagen",
-    "backToTemplatesArrow": "← Zurück zu Vorlagen",
     "composition": {
       "addContractLinesBeforeManaging": "Fügen Sie dieser Vorlage Vertragslinien hinzu, bevor Sie Services verwalten.",
       "additionalPlans": "Zusätzliche Pläne",
@@ -1718,7 +1700,6 @@
       "skip": "Überspringen",
       "finish": "Einrichtung abschließen",
       "saveDraft": "Als Entwurf speichern",
-      "saving": "Wird gespeichert...",
       "completing": "Wird abgeschlossen..."
     },
     "simulation": {
@@ -3076,9 +3057,7 @@
       "detach": "Von diesem Vertrag lösen",
       "toggleActive": "Rabattstatus ändern",
       "add": "Rabatt hinzufügen",
-      "cancel": "Abbrechen",
-      "save": "Speichern",
-      "saving": "Speichern…"
+      "cancel": "Abbrechen"
     },
     "attachment": {
       "shared": "Vertragszuordnung",
@@ -3159,8 +3138,6 @@
     "actions": {
       "edit": "Bearbeiten",
       "remove": "Blockkonfiguration entfernen",
-      "cancel": "Abbrechen",
-      "save": "Speichern",
       "issueNext": "Nächsten Block ausstellen"
     },
     "warnings": {

@@ -11,6 +11,7 @@ import { ClientPicker } from '@alga-psa/ui/components/ClientPicker';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { Input } from '@alga-psa/ui/components/Input';
+import { PageHeader } from '@alga-psa/ui/components/PageHeader';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { unwrapAssetActionResult } from '../../actions/assetActionErrors';
 import { deleteLicense, listLicenses } from '../../actions/licenseActions';
@@ -166,17 +167,15 @@ export function LicensesList() {
 
   return (
     <div id="licenses-page" className="space-y-4 p-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-semibold text-[rgb(var(--color-text-900))]">
-          {t('licenses.title', { defaultValue: 'Licenses' })}
-        </h1>
-        {canCreate ? (
+      <PageHeader
+        title={t('licenses.title', { defaultValue: 'Licenses' })}
+        actions={canCreate ? (
           <Button id="licenses-create-button" onClick={openCreate}>
             <Plus className="mr-2 h-4 w-4" />
             {t('licenses.actions.create', { defaultValue: 'Create License' })}
           </Button>
         ) : null}
-      </div>
+      />
 
       <div className="flex flex-wrap items-center gap-3">
         <div className="w-full max-w-xs">

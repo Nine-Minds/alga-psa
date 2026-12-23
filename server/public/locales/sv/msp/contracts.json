@@ -11,10 +11,6 @@
       "refresh": "Uppdatera",
       "remove": "Ta bort",
       "retry": "Försök igen",
-      "save": "Spara",
-      "saveChanges": "Spara ändringar",
-      "saveChangesDirty": "Spara ändringar *",
-      "saving": "Sparar…",
       "view": "Visa",
       "openMenu": "Öppna meny"
     },
@@ -114,7 +110,6 @@
     "loadFailed": "Det gick inte att läsa in avtalet",
     "invoicesLoadFailed": "Det gick inte att läsa in fakturorna för den här avtalstilldelningen.",
     "deleteFailed": "Det gick inte att radera avtalet",
-    "backToContracts": "Tillbaka till avtal",
     "viewSourceQuote": "Visa ursprunglig offert",
     "clientDrawer": {
       "loading": "Läser in…",
@@ -214,7 +209,6 @@
     },
     "dialogs": {
       "delete": {
-        "cancel": "Avbryt",
         "confirm": "Radera avtal",
         "deleting": "Raderar…",
         "description": "Vill du radera det här avtalet? Åtgärden kan inte ångras.",
@@ -574,10 +568,6 @@
     }
   },
   "contractForm": {
-    "actions": {
-      "saveChanges": "Spara ändringar",
-      "saving": "Sparar…"
-    },
     "errors": {
       "failedToUpdateContract": "Det gick inte att uppdatera avtalet"
     },
@@ -815,11 +805,6 @@
     }
   },
   "contractLineEdit": {
-    "actions": {
-      "cancel": "Avbryt",
-      "saveChanges": "Spara ändringar",
-      "saving": "Sparar…"
-    },
     "errors": {
       "failedToSaveChanges": "Det gick inte att spara ändringarna"
     },
@@ -1087,7 +1072,6 @@
       "actions": {
         "addSchedule": "Lägg till schema",
         "cancel": "Avbryt",
-        "saving": "Sparar…",
         "updateSchedule": "Uppdatera schema"
       },
       "durationUnits": {
@@ -1409,8 +1393,6 @@
     }
   },
   "templateDetail": {
-    "backToTemplates": "Tillbaka till mallar",
-    "backToTemplatesArrow": "← Tillbaka till mallar",
     "composition": {
       "addContractLinesBeforeManaging": "Lägg till avtalsrader i mallen innan du hanterar tjänster.",
       "additionalPlans": "Ytterligare avtalsrader",
@@ -1718,7 +1700,6 @@
       "skip": "Hoppa över",
       "finish": "Slutför konfiguration",
       "saveDraft": "Spara som utkast",
-      "saving": "Sparar…",
       "completing": "Slutför…"
     },
     "simulation": {
@@ -3076,9 +3057,7 @@
       "detach": "Koppla bort från det här avtalet",
       "toggleActive": "Ändra rabattstatus",
       "pickShared": "Koppla befintlig rabatt",
-      "cancel": "Avbryt",
-      "save": "Spara",
-      "saving": "Sparar…"
+      "cancel": "Avbryt"
     },
     "columns": {
       "name": "Namn",
@@ -3159,8 +3138,6 @@
     "actions": {
       "edit": "Redigera",
       "remove": "Ta bort blockkonfiguration",
-      "cancel": "Avbryt",
-      "save": "Spara",
       "issueNext": "Utfärda nästa block"
     },
     "warnings": {

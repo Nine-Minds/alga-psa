@@ -3,9 +3,7 @@
     "back": "Zurück",
     "cancel": "Abbrechen",
     "delete": "Löschen",
-    "edit": "Bearbeiten",
-    "save": "Speichern",
-    "saveChanges": "Änderungen speichern"
+    "edit": "Bearbeiten"
   },
   "opportunities": {
     "board": {
@@ -72,7 +70,6 @@
     },
     "detail": {
       "addDocument": "Dokument anhängen",
-      "backToList": "Zurück zu Verkaufschancen",
       "confidence": "Ihr Vertrauen",
       "confidenceNote": "Die Einschätzung trifft die zuständige Person. Die Phase ergibt sich aus Belegen. Beides steht nebeneinander und wird nie vermischt.",
       "createQuote": "Angebot erstellen",
@@ -586,7 +583,6 @@
       "sourcesLoading": "Quellen werden geladen…",
       "addSource": "Quelle hinzufügen",
       "noSourcesAvailable": "Keine weiteren Interaktionen oder Dokumente zu diesem Deal",
-      "save": "Speichern",
       "editEvidence": "Nachweise bearbeiten",
       "addEvidence": "Nachweis hinzufügen"
     }

@@ -2,7 +2,7 @@
 
 import React from 'react';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
-import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import toast from 'react-hot-toast';
 import { getErrorMessage, handleError, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -112,9 +112,14 @@ const DefaultPaymentTermsSettings = (): React.JSX.Element => {
           defaultValue: 'Applies to new invoices only. Existing invoices and clients that already have their own terms keep them.',
         })}
       </p>
-      <Button id="save-default-payment-terms" data-automation-id="save-default-payment-terms" onClick={save} disabled={loadError}>
-        {t('general.paymentTerms.actions.save', { defaultValue: 'Save' })}
-      </Button>
+      <FormActions
+        id="default-payment-terms"
+        saveId="save-default-payment-terms"
+        mode="edit"
+        saveDisabled={loadError}
+        onSave={save}
+        className="justify-start"
+      />
       {!loadError && <PaymentTermEditor catalog={catalog} onChange={setCatalog} />}
       {!loadError && (
         <LegacyPaymentTermsMapper

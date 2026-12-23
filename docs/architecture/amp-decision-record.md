@@ -91,7 +91,9 @@ six-entity roster above.
    (`created_target`, `target_policies`) can claim these policies; editable configuration cannot. A package is
    admitted only into a target it created, or into that same target on retry (package hash and target UUID bind
    the job). Cross-tenant and native identifiers are never trusted: references resolve through the target's
-   identity ledger only.
+   identity ledger only. Since 2026-12-21 a second admission lets the admin of an existing new tenant restore a
+   tenant-owner export into it from Settings (`existingTarget` with `admission: 'tenant_admin'`, suspension
+   reason `amp_tenant_import`); there, packaged settings are matched to the ones tenant creation made.
 9. **Neutral extended entities.** About a hundred workspace entities travel as opaque package identities with
    typed business fields. `AMP_WORKSPACE_FIELDS` and the conformance fixture are the semantic catalog; the
    Alga-schema mapping lives on the Alga side. Consumers without a native domain report the limitation instead

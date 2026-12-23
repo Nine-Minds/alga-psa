@@ -1873,26 +1873,6 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                               {editingLineId === line.contract_line_id ? (
                                 <div className="flex gap-2">
                                   <Button
-                                    id={`save-line-${line.contract_line_id}`}
-                                    type="button"
-                                    size="sm"
-                                    onClick={() => handleSaveContractLine(line.contract_line_id)}
-                                    className="gap-2"
-                                    disabled={isSavingLine || frequencyChoiceRequired || (requiresEffectiveBoundary && !effectiveBoundary)}
-                                  >
-                                    {isSavingLine ? (
-                                      <>
-                                        <Loader2 className="h-4 w-4 animate-spin" />
-                                        {t('common.actions.saving', { defaultValue: 'Saving...' })}
-                                      </>
-                                    ) : (
-                                      <>
-                                        <Check className="h-4 w-4" />
-                                        {t('common.actions.save', { defaultValue: 'Save' })}
-                                      </>
-                                    )}
-                                  </Button>
-                                  <Button
                                     id={`cancel-line-${line.contract_line_id}`}
                                     type="button"
                                     size="sm"
@@ -1903,6 +1883,26 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                                   >
                                     <X className="h-4 w-4" />
                                     {t('common.actions.cancel', { defaultValue: 'Cancel' })}
+                                  </Button>
+                                  <Button
+                                    id={`save-line-${line.contract_line_id}`}
+                                    type="button"
+                                    size="sm"
+                                    onClick={() => handleSaveContractLine(line.contract_line_id)}
+                                    className="gap-2"
+                                    disabled={isSavingLine || frequencyChoiceRequired || (requiresEffectiveBoundary && !effectiveBoundary)}
+                                  >
+                                    {isSavingLine ? (
+                                      <>
+                                        <Loader2 className="h-4 w-4 animate-spin" />
+                                        {t('common:actions.saving')}
+                                      </>
+                                    ) : (
+                                      <>
+                                        <Check className="h-4 w-4" />
+                                        {t('common:actions.save')}
+                                      </>
+                                    )}
                                   </Button>
                                 </div>
                               ) : null}

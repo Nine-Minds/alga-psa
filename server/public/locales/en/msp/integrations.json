@@ -95,7 +95,6 @@
         "noKindOptions": "No usable records of this type were found in the connected organisation.",
         "realmIdLabel": "Realm ID",
         "saveMapping": "Save Mapping",
-        "saving": "Saving…",
         "selectPlaceholder": "Select {{field}}..."
       },
       "manager": {
@@ -748,7 +747,6 @@
           "saveFailed": "Could not save the schedule.",
           "saved": "Schedule saved.",
           "savedPending": "Setting saved. The schedule itself will update when the worker next reconciles.",
-          "saving": "Saving…",
           "title": "Automatic sync"
         },
         "sideRail": {
@@ -873,7 +871,6 @@
           "runInitialSync": "Run Initial Sync",
           "runInitialSyncRunning": "Starting Initial Sync…",
           "saveFieldSync": "Save Field Sync Controls",
-          "savingFieldSync": "Saving…",
           "syncAll": "Sync All Tenants Now",
           "syncAllStarting": "Starting…"
         },
@@ -1001,7 +998,6 @@
           "save": "Save rules",
           "saveFailed": "Could not save the field rules.",
           "saved": "Field rules saved.",
-          "saving": "Saving…",
           "title": "Field rules"
         },
         "guidedStep": {
@@ -1214,7 +1210,6 @@
         "title": "Set up Microsoft Entra"
       },
       "summary": {
-        "backToIntegrations": "Back to integrations",
         "description": "Discover the tenants you manage, map them to clients, and keep contacts in step.",
         "open": "Open",
         "title": "Microsoft Entra"
@@ -1261,7 +1256,6 @@
       },
       "tenantMapping": {
         "actions": {
-          "cancel": "Cancel",
           "confirmSelected": "Confirm Selected Mappings",
           "confirming": "Confirming…",
           "import": "Import as new client",
@@ -1352,7 +1346,6 @@
         "invalidPattern": "Invalid regular expression.",
         "addPattern": "Add pattern",
         "remove": "Remove",
-        "saving": "Saving…",
         "saveFailed": "Could not save the import filter.",
         "broadGroupWarning": "This filter includes or excludes a broad group such as All Users. Check the impact before saving.",
         "deactivateExcludedContacts": "Deactivate linked contacts excluded by this filter",
@@ -1383,9 +1376,7 @@
           "disconnectProviders": "Disconnect Google providers",
           "refresh": "Refresh",
           "resetProviders": "Disconnect Google providers",
-          "resetting": "Resetting…",
-          "save": "Save",
-          "saving": "Saving…"
+          "resetting": "Resetting…"
         },
         "afterSaveNotice": "After saving, re-authorize Gmail and Calendar from their integration screens. Existing Google email and calendar connections are not migrated. Staff sign-in uses the saved Google OAuth client and secret.",
         "consoleLink": "Google Cloud Console",
@@ -1500,7 +1491,6 @@
           "import": "Import",
           "importing": "Importing...",
           "save": "Save mappings",
-          "saving": "Saving...",
           "discard": "Discard"
         },
         "counters": {
@@ -1601,7 +1591,6 @@
           "refresh": "Refresh Companies",
           "refreshing": "Refreshing...",
           "save": "Save mappings",
-          "saving": "Saving...",
           "discard": "Discard"
         },
         "counters": {
@@ -1677,8 +1666,7 @@
         },
         "excludeOption": "Don't import",
         "buttons": {
-          "save": "Save layout map",
-          "saving": "Saving..."
+          "save": "Save layout map"
         },
         "success": {
           "saved": "Asset layout map saved."
@@ -1813,7 +1801,6 @@
           "suggest": "Suggest from layout",
           "suggesting": "Suggesting...",
           "save": "Save contact sync",
-          "saving": "Saving...",
           "run": "Sync contacts now",
           "running": "Syncing...",
           "clear": "Unlink",
@@ -1871,7 +1858,6 @@
         },
         "buttons": {
           "save": "Save knowledge base sync",
-          "saving": "Saving...",
           "run": "Sync knowledge base now",
           "running": "Syncing...",
           "clear": "Unlink",
@@ -2032,7 +2018,6 @@
           "boundProfileLabel": "Microsoft app",
           "createFirst": "Create an app first",
           "needsAttention": "Needs setup",
-          "saving": "Saving…",
           "selectProfile": "Select an app",
           "unbound": "Unbound",
           "noCapablePlaceholder": "No enabled app"
@@ -2100,8 +2085,6 @@
           "displayName": "Display name",
           "displayNamePlaceholder": "Acme production app",
           "editTitle": "Edit Microsoft app registration",
-          "saveChanges": "Save Changes",
-          "saving": "Saving…",
           "setDefault": "Set this as the default Microsoft app",
           "setDefaultHelp": "Some setup flows still need a default app. Service choices above decide which app each service uses.",
           "storedSecretHint": "Stored secret: {{secret}}. Leave this field empty to keep it unchanged.",
@@ -2256,7 +2239,6 @@
           "reconnect": "Reconnect QuickBooks",
           "refresh": "Refresh",
           "saveCredentials": "Save QuickBooks Credentials",
-          "saving": "Saving…",
           "retryDisconnect": "Retry Disconnect",
           "forceFinalizeDisconnect": "Force Finalize"
         },
@@ -2421,7 +2403,6 @@
         "depositAccount": "Deposit Account",
         "makeDefault": "Make default",
         "noDefault": "No default",
-        "saving": "Saving…",
         "undepositedFunds": "Undeposited Funds (default)",
         "catalogLoadError": "Failed to load QuickBooks sync configuration options.",
         "healthCardTitleProvider": "{{provider}} sync activity",
@@ -2549,8 +2530,7 @@
           "moveUp": "Move up",
           "savePolling": "Save polling settings",
           "saveRule": "Save Rule",
-          "saveWindow": "Save Window",
-          "saving": "Saving…"
+          "saveWindow": "Save Window"
         },
         "days": {
           "sun": "Sun",
@@ -2773,7 +2753,6 @@
           "clientSecretPlaceholder": "Enter your NinjaOne Client Secret",
           "clientSecretUpdatePlaceholder": "Enter new secret to update",
           "secretMaskedLabel": "Secret",
-          "saving": "Saving...",
           "save": "Save Credentials"
         },
         "region": {
@@ -2868,7 +2847,6 @@
         "configure": "Configure Integration",
         "selected": "{{title}} selected",
         "title": "RMM Integrations",
-        "backToList": "All RMM integrations",
         "loadingProvider": "Loading {{title}} integration settings...",
         "status": {
           "connected": "Connected",
@@ -2885,8 +2863,6 @@
           "ingestSoftware": "Ingest Software",
           "ingesting": "Ingesting...",
           "refresh": "Refresh",
-          "save": "Save",
-          "saving": "Saving...",
           "syncAlerts": "Sync Alerts",
           "syncClients": "Sync Clients",
           "syncDevices": "Sync Devices",
@@ -3131,8 +3107,6 @@
         "actions": {
           "disconnect": "Disconnect",
           "refresh": "Refresh",
-          "saving": "Saving...",
-          "save": "Save",
           "testing": "Testing...",
           "testConnection": "Test Connection",
           "disconnecting": "Disconnecting...",
@@ -3599,8 +3573,7 @@
           "ingestEscalationsHelp": "Escalations use the same board, category, priority mapping and auto-close settings as incidents. An escalation that covers several organizations creates one ticket per organization.",
           "closedStatus": "Closed status",
           "selectStatus": "Select status",
-          "save": "Save routing configuration",
-          "saving": "Saving…"
+          "save": "Save routing configuration"
         },
         "messages": {
           "connected": "Connected to Huntress account \"{{account}}\". Complete the routing configuration below to start ticket creation.",
@@ -3666,8 +3639,7 @@
         "lastAnySyncNever": "No device sync of any kind has run yet.",
         "lastSyncError": "The last sync failed: {{error}}",
         "actions": {
-          "save": "Save sync schedule",
-          "saving": "Saving..."
+          "save": "Save sync schedule"
         },
         "success": {
           "saved": "Device sync schedule saved. The scheduler applies it within a few minutes."
@@ -3968,7 +3940,6 @@
           "resetChallenge": "Reset Challenge",
           "revoke": "Revoke",
           "saveDomains": "Save Domains",
-          "saving": "Saving…",
           "verify": "Verify"
         },
         "addDomainLabel": "Add login domain",
@@ -4056,9 +4027,7 @@
             "description": "Allow customer-visible reply quick actions.",
             "label": "Reply to contact"
           },
-          "saveChanges": "Save changes",
           "saveDraft": "Save draft",
-          "saving": "Saving...",
           "teamsActive": "Teams active",
           "changeStatus": {
             "label": "Change status",
@@ -4699,7 +4668,6 @@
           "reconnect": "Reconnect Xero",
           "refresh": "Refresh",
           "saveCredentials": "Save Xero Credentials",
-          "saving": "Saving…",
           "retryDisconnect": "Retry Disconnect",
           "forceFinalizeDisconnect": "Force Finalize",
           "replaceCredentials": "Replace credentials"
@@ -5170,6 +5138,173 @@
           "nonInventory": "Non-inventory Part",
           "inventory": "Inventory Part"
         }
+      }
+    },
+    "salesbuildr": {
+      "proFeature": {
+        "description": "The Salesbuildr integration is available in Enterprise Edition."
+      },
+      "title": "Salesbuildr",
+      "description": "AlgaPSA sends clients, contacts, products with prices, and stock levels to your Salesbuildr account. Nothing is read back beyond matching records.",
+      "loading": "Loading Salesbuildr settings...",
+      "connection": {
+        "active": "Connected",
+        "inactive": "Not connected",
+        "host": "Salesbuildr address",
+        "hostHelp": "Your Salesbuildr address, such as https://yourcompany.salesbuildr.com, or https://yourcompany.eu1-salesbuildr.com for EU accounts. You can also paste the API address ending in /public-api.",
+        "apiKey": "API key",
+        "apiKeyStored": "A key is saved. Enter a new one to replace it.",
+        "apiKeyHelp": "Create a public API key in Salesbuildr. It is saved as a secret and never shown again.",
+        "saved": "Connection saved. Test it to turn the integration on.",
+        "test": "Test connection",
+        "tested": "Connected. AlgaPSA is now looking for matching records.",
+        "disconnect": "Disconnect",
+        "disconnected": "Salesbuildr is disconnected.",
+        "disconnectTitle": "Disconnect Salesbuildr?",
+        "disconnectMessage": "The API key is deleted and syncing stops. Records in Salesbuildr stay as they are, and the links are kept in case you connect the same account again."
+      },
+      "phases": {
+        "client": "Companies",
+        "contact": "Contacts",
+        "service": "Products",
+        "stock": "Stock"
+      },
+      "status": {
+        "title": "Sync status",
+        "running": "A sync is running or about to start.",
+        "lastRun": "Last run {{time}}: {{result}}",
+        "never": "No sync has run yet.",
+        "syncNow": "Sync now",
+        "queued": "The sync will start in a moment.",
+        "partialHelp": "The last run stopped early, usually because of Salesbuildr's request limit. The next run continues where it stopped.",
+        "states": {
+          "idle": "not started",
+          "running": "running",
+          "completed": "completed",
+          "partial": "partly completed",
+          "failed": "failed"
+        },
+        "outcomes": {
+          "ok": "Completed",
+          "partial": "Partly completed",
+          "failed": "Failed",
+          "skipped": "Not run"
+        },
+        "columns": {
+          "type": "Type",
+          "result": "Result",
+          "checked": "Checked",
+          "sent": "Sent",
+          "attention": "Need attention",
+          "finished": "Finished"
+        }
+      },
+      "setup": {
+        "help": "Review the matches below first. Nothing is created or changed in Salesbuildr until you finish setup.",
+        "finish": "Finish setup",
+        "finished": "Setup is finished. The first full sync will start in a moment.",
+        "finishTitle": "Finish setup and start syncing?",
+        "finishMessage": "AlgaPSA will create new records in Salesbuildr ({{create}}) and update the ones you linked. Matches still waiting for review ({{review}}) are not sent until you decide."
+      },
+      "settings": {
+        "title": "Sync settings",
+        "description": "What is sent to Salesbuildr, and how often.",
+        "interval": "Sync every",
+        "intervalOption": "{{minutes}} minutes",
+        "defaultCategory": "Default Salesbuildr category",
+        "defaultCategoryHelp": "Salesbuildr needs a category for every new product. Load the list to choose one, and optionally a different one for each AlgaPSA category.",
+        "noCategory": "No default category",
+        "useDefault": "Use the default category",
+        "loadCategories": "Load categories",
+        "includeServices": "Send services too",
+        "includeServicesHelp": "Services are sent as products. Fixed-fee services are marked as monthly.",
+        "stock": "Send stock levels",
+        "stockHelp": "For products that track stock. Reserved and held stock is not counted, and neither is stock kept for a client.",
+        "mode": "How stock is sent",
+        "modeTotal": "One total for the selected locations",
+        "modePerLocation": "Separately for each location",
+        "locationIdsHelp": "Salesbuildr does not list its locations, so ask Salesbuildr for the ID of each one. Locations without an ID are not sent.",
+        "locationIdPlaceholder": "Salesbuildr location ID",
+        "save": "Save settings",
+        "saved": "Settings saved."
+      },
+      "records": {
+        "title": "Record mapping",
+        "description": "How AlgaPSA records are linked to Salesbuildr. Changes take effect on the next sync.",
+        "counts": "Linked: {{linked}} · Waiting to be sent: {{pending}} · To review: {{review}} · Problems: {{failed}} · Excluded: {{excluded}}",
+        "search": "Search by name",
+        "empty": "No records match.",
+        "companyNumberNote": "Salesbuildr requires a company number and does not show the current one. Linking a company replaces its number with one from AlgaPSA.",
+        "confirmAll": "Confirm all single matches",
+        "confirmedCount": "Matches confirmed: {{confirmed}}.",
+        "saved": "Saved. It takes effect on the next sync.",
+        "filters": {
+          "all": "All records",
+          "review": "To review",
+          "pending": "Waiting to be sent",
+          "linked": "Linked",
+          "attention": "Need attention",
+          "excluded": "Excluded"
+        },
+        "columns": {
+          "name": "AlgaPSA record",
+          "match": "Salesbuildr record",
+          "status": "Status",
+          "actions": "Actions"
+        },
+        "statuses": {
+          "proposed": "Review match",
+          "create": "Will be created",
+          "confirmed": "Will be linked",
+          "excluded": "Excluded",
+          "synced": "Synced",
+          "error": "Problem",
+          "inactive": "Inactive in Salesbuildr"
+        },
+        "actions": {
+          "confirm": "Confirm",
+          "create": "Create in Salesbuildr",
+          "exclude": "Exclude",
+          "include": "Include again",
+          "change": "Choose another",
+          "retry": "Retry"
+        },
+        "issues": {
+          "no_price": "No price applies today in your default currency, so the product is not offered.",
+          "no_category": "Choose a default Salesbuildr category before this product can be created."
+        },
+        "stockIssues": {
+          "no_cost": "Stock is not sent: the product has no cost in your default currency.",
+          "rejected": "Salesbuildr refused the stock update. It is tried again on the next sync."
+        },
+        "dialog": {
+          "title": "Link {{name}}",
+          "help": "Search Salesbuildr and pick the record this one should be linked to.",
+          "search": "Search Salesbuildr",
+          "noResults": "Nothing found.",
+          "select": "Link"
+        }
+      },
+      "errors": {
+        "not_configured": "Salesbuildr is not set up yet.",
+        "invalid_host": "Enter an address like https://yourcompany.salesbuildr.com or https://yourcompany.eu1-salesbuildr.com.",
+        "invalid_settings": "These settings are not valid. Check that at least one stock location is selected.",
+        "missing_api_key": "Enter the Salesbuildr API key. A different address needs its own key.",
+        "unauthorized": "Salesbuildr refused the API key.",
+        "forbidden": "You do not have permission to do this, or the API key lacks access.",
+        "not_found": "The record no longer exists in Salesbuildr.",
+        "rate_limited": "Salesbuildr is limiting requests. Try again in a few minutes.",
+        "rejected": "Salesbuildr refused the record.",
+        "unavailable": "Salesbuildr could not be reached.",
+        "address_refused": "The Salesbuildr address does not lead to a public internet address.",
+        "bad_response": "Salesbuildr sent an answer AlgaPSA could not read.",
+        "conflict": "This Salesbuildr record is already linked to another record.",
+        "already_running": "A sync is still running. Try again when it has finished.",
+        "configuration_changed": "The connection changed during the test. Test it again.",
+        "inactive": "Test the connection first.",
+        "tier": "Salesbuildr needs the Pro plan.",
+        "cancelled": "The request was cancelled.",
+        "internal": "Something went wrong. Try again."
       }
     }
   },

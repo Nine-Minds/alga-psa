@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Plus, MoreVertical, ExternalLink } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
@@ -207,14 +208,13 @@ const ExternalSystemsSettings: React.FC = () => {
   ];
 
   const dialogFooter = (
-    <div className="flex justify-end space-x-2">
-      <Button id="external-system-cancel" type="button" variant="ghost" onClick={() => setIsDialogOpen(false)} disabled={saving}>
-        {t('ticketing.externalSystems.actions.cancel')}
-      </Button>
-      <Button id="external-system-save" type="button" onClick={() => void handleSave()} disabled={saving}>
-        {t('ticketing.externalSystems.actions.save')}
-      </Button>
-    </div>
+    <FormActions
+      id="external-system"
+      mode={editingKey === null ? 'create' : 'edit'}
+      isSaving={saving}
+      onCancel={() => setIsDialogOpen(false)}
+      onSave={() => void handleSave()}
+    />
   );
 
   return (
