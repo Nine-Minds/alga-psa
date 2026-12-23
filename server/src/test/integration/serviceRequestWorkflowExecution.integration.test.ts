@@ -38,6 +38,19 @@ vi.mock('@alga-psa/workflows/lib/workflowRuntimeV2Temporal', async (importOrigin
   };
 });
 
+// Stripe is not reachable from the test harness either: the license-order provider is real,
+// only the Checkout Session it creates is stubbed.
+const checkout = vi.hoisted(() => ({ calls: [] as Array<{ submissionId: string }> }));
+vi.mock('../../../../ee/server/src/lib/actions/applianceLicenseActions', () => ({
+  createApplianceLicenseCheckout: vi.fn(async (input: { submissionId: string }) => {
+    checkout.calls.push({ submissionId: input.submissionId });
+    return {
+      checkoutUrl: 'https://checkout.stripe.com/c/pay/cs_test_review',
+      checkoutSessionId: 'cs_test_review',
+    };
+  }),
+}));
+
 type ColumnInfoMap = Record<string, unknown>;
 
 interface WorkflowFixture {
@@ -239,7 +252,7 @@ async function createPublishedDefinition(args: {
   tenant: string;
   definitionId: string;
   versionId: string;
-  executionProvider: 'workflow-only' | 'ticket-plus-workflow';
+  executionProvider: 'workflow-only' | 'ticket-plus-workflow' | 'license-order-stripe';
   executionConfig: Record<string, unknown>;
 }) {
   await tenantTable(args.tenant, 'service_request_definitions').insert({
@@ -771,6 +784,41 @@ describe('service request workflow execution providers', () => {
     expect(result.executionStatus).toBe('succeeded');
     expect(result.createdTicketId).toBeTruthy();
     expect(observed).toEqual([{ runVisible: true, submissionVisible: true, ticketCount: 1 }]);
+  });
+
+  it('license-order: the deferred execution still returns the checkout redirect and stores the session', async () => {
+    const fixture = await createWorkflowFixture();
+    const definitionId = uuidv4();
+    await createPublishedDefinition({
+      tenant: fixture.tenant,
+      definitionId,
+      versionId: uuidv4(),
+      executionProvider: 'license-order-stripe',
+      executionConfig: {},
+    });
+    checkout.calls.length = 0;
+
+    const { recorded, settle } = await submitLikeCaller(fixture, definitionId, {
+      request_title: 'Pro licence',
+      tier: 'pro',
+      seats: '5',
+      transport: 'online',
+    });
+    expect(recorded.executionStatus).toBe('pending');
+    expect(recorded.redirectUrl).toBeUndefined();
+    const result = await settle();
+
+    expect(result.executionStatus).toBe('succeeded');
+    expect(result.redirectUrl).toBe('https://checkout.stripe.com/c/pay/cs_test_review');
+    expect(checkout.calls).toEqual([{ submissionId: recorded.submissionId }]);
+    expect(engine.starts).toHaveLength(0);
+    const submission = await tenantTable(fixture.tenant, 'service_request_submissions')
+      .where({ submission_id: recorded.submissionId })
+      .first();
+    expect(submission).toMatchObject({
+      execution_status: 'succeeded',
+      workflow_execution_id: 'stripe_session_cs_test_review',
+    });
   });
 
   it('marks the submission failed when a duplicate launch finds a FAILED run', async () => {
