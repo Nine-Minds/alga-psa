@@ -283,7 +283,7 @@
           },
           "signatureHeader": "Cabeçalho de assinatura",
           "signatureHeaderPlaceholder": "Assinatura X-Alga",
-          "bearerToken": "Token do Portador",
+          "bearerToken": "Token do portador",
           "bearerTokenPlaceholder": "Cole o token ou deixe em branco para gerar um",
           "secretUnchangedPlaceholder": "Deixe em branco para manter o segredo atual",
           "ipCidrs": "IPs/CIDRs permitidos",

@@ -182,7 +182,7 @@ describe('providerSecrets', () => {
       store.data.clear();
       await expect(resolveProviderSecrets(TENANT, configs[0], store)).rejects.toMatchObject({
         errorCode: 'EMAIL_PROVIDER_SECRET_MISSING',
-        message: expect.stringContaining('re-enter it in Outbound Email settings'),
+        message: expect.stringContaining('re-enter it in Outbound email settings'),
       });
     });
 

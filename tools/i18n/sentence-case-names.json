@@ -611,6 +611,7 @@
       "ticketing.boards.appearance.pinHelp": ["All"],
       "ticketing.boards.editor.sections.notificationsDeliveryChannelsHelp": ["Email", "In"],
       "ticketing.boards.editor.sections.notificationsDeliveryPathRequired": ["Email", "In"],
+      "ticketing.boards.itilInfo.categories.serviceRequest": "*",
       "ticketing.checklistTemplates.fields.availableTo.help": ["All"],
       "ticketing.statuses.retiredAlert": ["Boards"],
       "timeEntry.timePeriods.help.firstSetting": ["End"],
@@ -630,7 +631,11 @@
       "teamSetup.goToSignIn": ["Sign"],
       "ticketingConfigStep.boards.tip": ["Default"],
       "ticketingConfigStep.categories.description": "*",
-      "ticketingConfigStep.itil.categories.*": "*",
+      "ticketingConfigStep.itil.categories.hardware.*": "*",
+      "ticketingConfigStep.itil.categories.network.*": "*",
+      "ticketingConfigStep.itil.categories.security.*": "*",
+      "ticketingConfigStep.itil.categories.serviceRequest.*": "*",
+      "ticketingConfigStep.itil.categories.software.*": "*",
       "ticketingConfigStep.priorities.description": "*",
       "ticketingConfigStep.statuses.description": ["Default"],
       "ticketingConfigStep.supportEmail.help": ["Need", "Settings"]
@@ -878,7 +883,11 @@
       "clientInfoStep.fields.companyName.placeholder": "*",
       "clientInfoStep.revisit.fields.companyName.placeholder": "*",
       "ticketingConfigStep.categories.description": "*",
-      "ticketingConfigStep.itil.categories.*": "*",
+      "ticketingConfigStep.itil.categories.hardware.*": "*",
+      "ticketingConfigStep.itil.categories.network.*": "*",
+      "ticketingConfigStep.itil.categories.security.*": "*",
+      "ticketingConfigStep.itil.categories.serviceRequest.*": "*",
+      "ticketingConfigStep.itil.categories.software.*": "*",
       "ticketingConfigStep.priorities.description": "*"
     },
     "msp/account": {
@@ -2008,7 +2017,6 @@
         "integrations.csv.settings.qbo.note": ["Facturatie"],
         "integrations.entra.cippDialog.errors.missingFields": ["Basis"],
         "integrations.entra.console.clients.*": ["Verbinding"],
-        "integrations.entra.settings.actions.hideReviewRemap": ["Opnieuw"],
         "integrations.entra.settings.connection.types.direct": ["Direct"],
         "integrations.entra.settings.wizard.connect.description": ["Direct"],
         "integrations.entra.setup.chooser.continueDirect": ["Direct"],
@@ -2726,8 +2734,7 @@
         "credentials.form.errors.huduUnmapped": ["Integrações"]
       },
       "msp/profile": {
-        "security.scim.setup.description": ["Bearer"],
-        "security.webhooks.inbound.auth.bearerToken": ["Portador"]
+        "security.scim.setup.description": ["Bearer"]
       }
     },
     "sv": {

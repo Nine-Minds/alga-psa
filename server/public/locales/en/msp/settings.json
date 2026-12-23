@@ -790,7 +790,7 @@
         "urgencyDescription": "Urgency levels define how quickly the issue needs resolution",
         "priorityDescription": "Priority is calculated from impact and urgency",
         "categories": {
-          "serviceRequest": "Service request"
+          "serviceRequest": "Service Request"
         },
         "priorityMatrix": {
           "urgencyHeaderLine1": {

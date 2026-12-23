@@ -858,7 +858,7 @@
         "actions": {
           "cancel": "Annuleren",
           "disconnect": "Verbinding verbreken",
-          "hideReviewRemap": "Controleren / Opnieuw toewijzen verbergen",
+          "hideReviewRemap": "Controleren / opnieuw toewijzen verbergen",
           "reconnect": "{{connectionType}} opnieuw verbinden",
           "reconnecting": "Opnieuw verbinden…",
           "refresh": "Vernieuwen",

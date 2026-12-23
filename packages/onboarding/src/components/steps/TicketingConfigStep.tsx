@@ -3719,7 +3719,7 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
             <div>
               <h3 className="text-lg font-semibold text-gray-800 mb-4">
                 {t('ticketingConfigStep.itil.categories.title', {
-                  defaultValue: 'ITIL Standard Categories and Subcategories'
+                  defaultValue: 'ITIL standard categories and subcategories'
                 })}
               </h3>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
