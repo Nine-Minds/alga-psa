@@ -436,6 +436,8 @@ export class PaymentService {
               && verifiedActiveLink.url === reusable.url
               && Number(verifiedActiveLink.amount) === Number(reusable.amount)
               && verifiedActiveLink.currency === reusable.currency;
+            if (verified && await this.checkoutIntentReceipts(reusable, reusable.external_link_id)
+              .transacting(trx).first('event_id')) return null;
             return { kind: verified ? 'return' as const : 'verify' as const, link: reusable };
           }
         }
@@ -470,23 +472,18 @@ export class PaymentService {
         case 'return':
           return decision.link;
         case 'verify': {
-          const payment = await this.providerSessionStatus(decision.link.external_link_id);
-          const session = payment?.checkout;
           const link = decision.link;
-          const metadata = session?.metadata;
-          if (!payment || !session || session.sessionId !== link.external_link_id ||
-              metadata?.tenant_id !== this.tenantId || metadata.invoice_id !== link.invoice_id ||
-              (metadata.payment_link_id !== undefined && metadata.payment_link_id !== link.link_id) ||
-              (metadata.psa_checkout_reservation !== undefined && metadata.psa_checkout_reservation !== link.link_id)) return null;
-
-          if (payment.status === 'succeeded' && session.status === 'complete' &&
-              session.paymentStatus === 'paid' && payment.paymentId) {
-            await this.finalizeCompleted(link, payment.paymentId, true);
+          const { payment, corroboratedReads } = await this.observeStripeCheckout(link, { activeVerification: true });
+          if (!payment) return null;
+          const session = payment.checkout;
+          if (this.isPaidCheckout(payment)) {
+            if (!await this.finalizeCompleted(link, payment.paymentId, true)) return null;
             break;
           }
-          if (session.status === 'expired') {
-            const intent = session.intentStatus ? payment.paymentId : undefined;
-            if (!await this.holdAndReconcileCheckoutExpiration(link, intent, true, payment)) return null;
+          if (session.status === 'expired' || this.isUnpaidClosedCheckout(link, payment)) {
+            // Check the original evidence before accepting any intent named by
+            // expiration. A different canceled intent cannot retire this session.
+            if (!await this.reconcileCheckoutExpiration(link, payment, true, corroboratedReads)) return null;
             break;
           }
           // Uncertain or mismatched evidence keeps the existing link in control.
@@ -592,7 +589,7 @@ export class PaymentService {
       if (link.credit_recovery_checkout) {
         await this.reconcileLegacyCheckoutForCredit(link, link.credit_recovery_checkout, { scheduled: true });
       } else {
-        const { payment, corroboratedReads } = await this.readScheduledStripeCheckout(link);
+        const { payment, corroboratedReads } = await this.observeStripeCheckout(link);
         await this.reconcileCheckoutExpiration(link, payment, true, corroboratedReads);
       }
     }
@@ -603,12 +600,15 @@ export class PaymentService {
     await this.recoverExpiredCheckoutCreations(invoiceId);
   }
 
-  private async readScheduledStripeCheckout(link: IInvoicePaymentLink, obligation?: CreditRecoveryCheckout) {
+  private async observeStripeCheckout(
+    link: IInvoicePaymentLink,
+    options?: { obligation?: CreditRecoveryCheckout; activeVerification?: boolean },
+  ) {
     const storedIntent = link.metadata?.payment_intent;
     const corroboratedReads = await this.fenceAbandonedCheckoutReads(
       link, link.external_link_id, typeof storedIntent === 'string' ? storedIntent : undefined,
     );
-    if (link.metadata?.payment_intent) {
+    if (link.metadata?.payment_intent && !options?.activeVerification) {
       return { payment: await this.verifiedStripeCheckout(link), corroboratedReads };
     }
 
@@ -638,7 +638,10 @@ export class PaymentService {
       const owned = await read.clone().transacting(trx).forUpdate().first('event_id');
       if (!owned) return { payment: null };
 
-      const payment = await this.verifiedStripeCheckout(link);
+      const current = options?.activeVerification
+        ? await this.checkoutLinkRow(link).whereIn('status', ['active', 'expire_pending']).transacting(trx).first()
+        : link;
+      const payment = current ? await this.verifiedStripeCheckout(current, undefined, options?.activeVerification) : null;
       if (payment && (this.isProcessingCheckout(payment) || this.isPaidCheckout(payment))) {
         const { paymentId, checkout } = payment;
         try {
@@ -656,8 +659,8 @@ export class PaymentService {
             if (!recorded) throw new Error('Stripe Checkout recovery read could not be recorded');
           });
         } catch (error) {
-          const write = obligation
-            ? this.observeLegacyCheckoutIntent(link, obligation, paymentId)
+          const write = options?.obligation
+            ? this.observeLegacyCheckoutIntent(link, options.obligation, paymentId)
             : this.observeCheckoutIntent(link, paymentId);
           if (await write.transacting(trx)) {
             await read.clone().transacting(trx).delete();
@@ -825,6 +828,8 @@ export class PaymentService {
     return this.checkoutLinkRow(link)
       .whereIn('status', ['active', 'expire_pending'])
       .whereRaw("(metadata->>'payment_intent' IS NULL OR metadata->>'payment_intent' = ?)", [intent])
+      .whereNotExists(this.checkoutIntentReceipts(link, link.external_link_id)
+        .whereRaw(`${EXPIRATION_RECEIPT_INTENT} <> ?`, [intent]).select(this.knex.raw('1')))
       .whereRaw(`(
         credit_recovery_checkout->>'session_id' IS DISTINCT FROM ?
         OR credit_recovery_checkout->>'payment_intent' IS NULL
@@ -887,7 +892,7 @@ export class PaymentService {
       metadata: { payment_intent: intent },
     };
     const { payment, corroboratedReads } = scheduled
-      ? await this.readScheduledStripeCheckout(sessionLink, obligation)
+      ? await this.observeStripeCheckout(sessionLink, { obligation })
       : { payment: await this.verifiedStripeCheckout(sessionLink) };
     if (!payment) return;
 
@@ -2051,8 +2056,13 @@ export class PaymentService {
     if (storedIntent && recovery?.payment_intent && storedIntent !== recovery.payment_intent) {
       throw new Error('Checkout expiration refers to a different payment intent');
     }
-    const expectedPaymentIntentId = typeof storedIntent === 'string'
+    let expectedPaymentIntentId = typeof storedIntent === 'string'
       ? storedIntent : recovery?.payment_intent ?? undefined;
+    if (creditProtected) {
+      const receipt = await this.readCheckoutReceiptIntent(link, link.external_link_id, expectedPaymentIntentId);
+      if (receipt.conflict) throw new Error('Conflicting Stripe Checkout receipts');
+      expectedPaymentIntentId = receipt.intent;
+    }
     let expiration: PaymentLinkExpirationResult | void;
     try {
       expiration = await this.provider.expirePaymentLink(link.external_link_id, creditProtected
@@ -2167,8 +2177,13 @@ export class PaymentService {
     evidence?: PaymentDetails,
   ): Promise<boolean> {
     const intent = observedIntent ?? link.metadata?.payment_intent ?? null;
-    const [pending] = await this.checkoutLinkRow(link).whereIn('status', ['active', 'expire_pending'])
-      .whereRaw("(metadata->>'payment_intent' IS NULL OR metadata->>'payment_intent' = ?)", [intent])
+    const row = this.checkoutLinkRow(link).whereIn('status', ['active', 'expire_pending'])
+      .whereRaw("(metadata->>'payment_intent' IS NULL OR metadata->>'payment_intent' = ?)", [intent]);
+    if (creditProtected && intent) {
+      row.whereNotExists(this.checkoutIntentReceipts(link, link.external_link_id)
+        .whereRaw(`${EXPIRATION_RECEIPT_INTENT} <> ?`, [intent]).select(this.knex.raw('1')));
+    }
+    const [pending] = await row
       .update({
         status: 'expire_pending',
         metadata: this.knex.raw("COALESCE(metadata, '{}'::jsonb) || ?::jsonb", [
@@ -2181,6 +2196,7 @@ export class PaymentService {
   private async verifiedStripeCheckout(
     link: IInvoicePaymentLink,
     evidence?: PaymentDetails,
+    recordConflictingIntent = false,
   ) {
     if (link.provider_type !== 'stripe' || this.provider?.providerType !== 'stripe') return null;
     const payment = evidence ?? await this.providerSessionStatus(link.external_link_id);
@@ -2188,7 +2204,8 @@ export class PaymentService {
     const intent = link.metadata?.payment_intent;
     if (!payment || !session || session.sessionId !== link.external_link_id ||
         !this.matchesCheckoutMetadata(link, session.metadata) ||
-        (intent && payment.paymentId !== intent)) return null;
+        (intent && payment.paymentId !== intent &&
+          !(recordConflictingIntent && (this.isProcessingCheckout(payment) || this.isPaidCheckout(payment))))) return null;
     return { ...payment, checkout: session };
   }
 
@@ -2221,10 +2238,6 @@ export class PaymentService {
     const storedIntent = typeof intentMetadata === 'string' ? intentMetadata : undefined;
 
     const payment = evidence === null ? null : await this.verifiedStripeCheckout(link, evidence);
-    if (creditProtected && payment && this.isProcessingCheckout(payment) && !storedIntent) {
-      await this.observeCheckoutIntent(link, payment.paymentId);
-      return false;
-    }
     let intent = storedIntent;
     if (creditProtected) {
       const receipt = await this.readCheckoutReceiptIntent(link, link.external_link_id, intent);
@@ -2238,6 +2251,10 @@ export class PaymentService {
       }
     }
     if (!payment || (intent && payment.paymentId !== intent)) return false;
+    if (creditProtected && this.isProcessingCheckout(payment) && !storedIntent) {
+      await this.observeCheckoutIntent(link, payment.paymentId);
+      return false;
+    }
     const row = this.checkoutLinkSnapshot(link);
     const unpaidClosed = (creditProtected || payment.checkout.status === 'expired') &&
       this.isUnpaidClosedCheckout(link, payment, intent);
@@ -2278,14 +2295,14 @@ export class PaymentService {
    * and any non-payment metadata (invoice_not_payable / stale_balance) recorded
    * by the blocking transition is stripped so a settled link is never mislabeled.
    */
-  private async finalizeCompleted(link: IInvoicePaymentLink, paymentIntentId: string, creditProtected = false): Promise<void> {
+  private async finalizeCompleted(link: IInvoicePaymentLink, paymentIntentId: string, creditProtected = false): Promise<boolean> {
     const row = this.checkoutLinkRow(link)
       .whereIn('status', creditProtected ? ['active', 'expire_pending'] : ['expire_pending'])
       .whereRaw("(metadata->>'payment_intent' IS NULL OR metadata->>'payment_intent' = ?)", [paymentIntentId]);
     if (creditProtected && link.provider_type === 'stripe') {
       this.guardCheckoutReceiptIntent(row, link, link.external_link_id, paymentIntentId);
     }
-    await this.completeCheckoutLink(row, paymentIntentId);
+    return await this.completeCheckoutLink(row, paymentIntentId) > 0;
   }
 
   private completeCheckoutLink(
