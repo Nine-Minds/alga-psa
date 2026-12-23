@@ -586,7 +586,7 @@ export function TaxRegionsAndRates() {
   const addRegionButton = (
     <Button id="add-tax-region-button" size="sm" onClick={() => setRegionDialog({ open: true, region: null })}>
       <PlusCircle className="mr-2 h-4 w-4" />
-      {t('tax.regions.actions.add', { defaultValue: 'Add Tax Region' })}
+      {t('tax.regions.actions.add', { defaultValue: 'Add tax region' })}
     </Button>
   );
 
@@ -594,7 +594,7 @@ export function TaxRegionsAndRates() {
     <Card id="tax-regions-and-rates-card">
       <CardHeader>
         <div className="flex items-center justify-between gap-4">
-          <CardTitle>{t('tax.regions.title', { defaultValue: 'Tax Regions and Rates' })}</CardTitle>
+          <CardTitle>{t('tax.regions.title', { defaultValue: 'Tax regions and rates' })}</CardTitle>
           {regions.length > 0 && addRegionButton}
         </div>
       </CardHeader>

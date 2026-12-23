@@ -13,7 +13,8 @@ const mocks = vi.hoisted(() => ({
   closedContext: vi.fn(),
   bundle: vi.fn(),
   translate: (key: string, fallback?: string | Record<string, unknown>) => {
-    const template = typeof fallback === 'string' ? fallback : fallback?.defaultValue;
+    const template = typeof fallback === 'string' ? fallback
+      : fallback?.[fallback.count === 1 ? 'defaultValue_one' : 'defaultValue_other'] ?? fallback?.defaultValue;
     if (typeof template !== 'string') return key;
     const values = typeof fallback === 'string' ? undefined : fallback;
     return template.replace(/\{\{(\w+)\}\}/g, (_match, name: string) => String(values?.[name] ?? `{{${name}}}`));
@@ -175,7 +176,7 @@ describe('BulkBundleDialog', () => {
   it('reports the count of selected tickets that could not be resolved', async () => {
     mocks.loadByIds.mockResolvedValue({ tickets: [] });
     renderDialog({ initialTicketIds: ['one', 'missing'], knownRows: [[ticket('one')]] });
-    expect(await screen.findByText('Could not load 1 selected ticket(s).')).toBeTruthy();
+    expect(await screen.findByText('Could not load 1 selected ticket.')).toBeTruthy();
   });
 
   it('adds a search result and submits the selected master and children', async () => {

@@ -222,7 +222,7 @@ const BillingConfiguration: React.FC<BillingConfigurationProps> = ({ client, onS
             setErrorMessage(null);
             toast.success(t('billingConfiguration.defaultTaxAssignedSuccess', { defaultValue: 'Default tax rate assigned successfully' }));
         } catch (error) {
-            const fallbackMessage = t('billingConfiguration.defaultTaxAssignError', { defaultValue: 'Failed to assign default tax rate. Please try again.' });
+            const fallbackMessage = t('billingConfiguration.defaultTaxAssignError', { defaultValue: 'Failed to assign default tax rate' });
             const errorMessage = getErrorMessage(error);
             const message = errorMessage === 'An unexpected error occurred' ? fallbackMessage : errorMessage;
             setErrorMessage(message);
@@ -248,7 +248,7 @@ const BillingConfiguration: React.FC<BillingConfigurationProps> = ({ client, onS
             setErrorMessage(null);
             toast.success(t('billingConfiguration.defaultTaxChangedSuccess', { defaultValue: 'Default tax rate changed successfully' }));
         } catch (error) {
-            const fallbackMessage = t('billingConfiguration.defaultTaxChangeError', { defaultValue: 'Failed to change default tax rate. Please try again.' });
+            const fallbackMessage = t('billingConfiguration.defaultTaxChangeError', { defaultValue: 'Failed to change default tax rate' });
             const errorMessage = getErrorMessage(error);
             const message = errorMessage === 'An unexpected error occurred' ? fallbackMessage : errorMessage;
             setErrorMessage(message);

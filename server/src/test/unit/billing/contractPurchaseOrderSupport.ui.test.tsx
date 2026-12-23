@@ -351,7 +351,7 @@ describe('Contract PO UI flows', () => {
     fireEvent.click(checkboxes[1]!);
 
     const generateButtons = screen.getAllByRole('button', {
-      name: /Generate Invoices \(2\)/i,
+      name: /Generate invoices \(2\)/i,
     });
     const generateButton = generateButtons.find((b) => !(b as HTMLButtonElement).disabled);
     expect(generateButton).toBeTruthy();
@@ -384,7 +384,7 @@ describe('Contract PO UI flows', () => {
       });
     });
 
-    expect(screen.queryByText('Purchase Order Limit Overages')).toBeNull();
+    expect(screen.queryByText('Purchase order limit overages')).toBeNull();
   });
 
   it('T008: batch invoicing prompts upfront when overage possible and can skip overage invoices', async () => {
@@ -409,14 +409,14 @@ describe('Contract PO UI flows', () => {
     fireEvent.click(checkboxes[1]!);
 
     const generateButtons = screen.getAllByRole('button', {
-      name: /Generate Invoices \(2\)/i,
+      name: /Generate invoices \(2\)/i,
     });
     const generateButton = generateButtons.find((b) => !(b as HTMLButtonElement).disabled);
     expect(generateButton).toBeTruthy();
     fireEvent.click(generateButton!);
 
     await waitFor(() => {
-      expect(screen.getByText('Purchase Order Limit Overages')).toBeInTheDocument();
+      expect(screen.getByText('Purchase order limit overages')).toBeInTheDocument();
       expect(screen.getByText(/over by/i)).toBeInTheDocument();
     });
 
@@ -491,23 +491,23 @@ describe('Contract PO UI flows', () => {
     const checkbox = within(readyTable).getAllByRole('checkbox')[0];
     fireEvent.click(checkbox!);
 
-    const previewButtons = screen.getAllByRole('button', { name: /Preview Selected/i });
+    const previewButtons = screen.getAllByRole('button', { name: /Preview selected/i });
     const previewButton = previewButtons.find((b) => !(b as HTMLButtonElement).disabled);
     expect(previewButton).toBeTruthy();
     fireEvent.click(previewButton!);
 
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: /^Generate Invoice$/i })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /^Generate invoice$/i })).toBeInTheDocument();
     });
 
-    fireEvent.click(screen.getByRole('button', { name: /^Generate Invoice$/i }));
+    fireEvent.click(screen.getByRole('button', { name: /^Generate invoice$/i }));
 
     await waitFor(() => {
       expect(getPurchaseOrderOverageForSelectionInputMock).toHaveBeenCalled();
-      expect(screen.getByRole('button', { name: /Proceed Anyway/i })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /Proceed anyway/i })).toBeInTheDocument();
     });
 
-    fireEvent.click(screen.getByRole('button', { name: /Proceed Anyway/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Proceed anyway/i }));
 
     await waitFor(() => {
       expect(getPurchaseOrderOverageForSelectionInputMock).toHaveBeenCalledTimes(1);
@@ -558,12 +558,12 @@ describe('Contract PO UI flows', () => {
     const checkbox = within(readyTable).getAllByRole('checkbox')[0];
     fireEvent.click(checkbox!);
     fireEvent.click(
-      screen.getByRole('button', { name: /Generate Invoices \(1\)/i }),
+      screen.getByRole('button', { name: /Generate invoices \(1\)/i }),
     );
 
     await waitFor(() => {
       expect(getPurchaseOrderOverageForSelectionInputMock).toHaveBeenCalledWith(contractRow.selectorInput);
-      expect(screen.getByText('Purchase Order Limit Overages')).toBeInTheDocument();
+      expect(screen.getByText('Purchase order limit overages')).toBeInTheDocument();
       expect(screen.getByText(/Zenith Health: over by/i)).toBeInTheDocument();
     });
   });
@@ -592,12 +592,12 @@ describe('Contract PO UI flows', () => {
     const readyTable = (await screen.findAllByTestId('automatic-invoices-table')).at(-1)!;
     fireEvent.click(within(readyTable).getAllByRole('checkbox')[0]!);
     fireEvent.click(
-      screen.getByRole('button', { name: /Generate Invoices \(1\)/i }),
+      screen.getByRole('button', { name: /Generate invoices \(1\)/i }),
     );
 
     await waitFor(() => {
       expect(getPurchaseOrderOverageForSelectionInputMock).toHaveBeenCalledWith(clientRow.selectorInput);
-      expect(screen.getByText('Purchase Order Limit Overages')).toBeInTheDocument();
+      expect(screen.getByText('Purchase order limit overages')).toBeInTheDocument();
       expect(screen.getByText(/Alpha Co: over by/i)).toBeInTheDocument();
     });
 
@@ -669,13 +669,13 @@ describe('Contract PO UI flows', () => {
     const readyTable = (await screen.findAllByTestId('automatic-invoices-table')).at(-1)!;
     const checkbox = within(readyTable).getAllByRole('checkbox')[0];
     fireEvent.click(checkbox!);
-    fireEvent.click(screen.getByRole('button', { name: /Preview Selected/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Preview selected/i }));
 
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: /^Generate Invoice$/i })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /^Generate invoice$/i })).toBeInTheDocument();
     });
 
-    fireEvent.click(screen.getByRole('button', { name: /Close Preview/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Close preview/i }));
 
     // The dialog close schedules a state update. Wait for that update before
     // starting the next preview so this test models a real reopen rather than
@@ -684,20 +684,20 @@ describe('Contract PO UI flows', () => {
       expect(screen.queryByTestId('dialog')).not.toBeInTheDocument();
     });
 
-    fireEvent.click(screen.getByRole('button', { name: /Preview Selected/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Preview selected/i }));
 
     await waitFor(() => {
       expect(previewGroupedInvoicesForSelectionInputsMock).toHaveBeenCalledTimes(2);
     });
 
-    fireEvent.click(screen.getByRole('button', { name: /^Generate Invoice$/i }));
+    fireEvent.click(screen.getByRole('button', { name: /^Generate invoice$/i }));
 
     await waitFor(() => {
       expect(getPurchaseOrderOverageForSelectionInputMock).toHaveBeenCalledWith(contractRow.selectorInput);
-      expect(screen.getByRole('button', { name: /Proceed Anyway/i })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /Proceed anyway/i })).toBeInTheDocument();
     });
 
-    fireEvent.click(screen.getByRole('button', { name: /Proceed Anyway/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Proceed anyway/i }));
 
     await waitFor(() => {
       expect(generateInvoicesAsRecurringBillingRunMock).toHaveBeenCalledWith({

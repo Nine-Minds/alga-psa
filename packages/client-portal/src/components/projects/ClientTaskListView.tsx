@@ -431,13 +431,13 @@ export default function ClientTaskListView({
                               {phase.start_date && (
                                 <span className="flex items-center gap-1">
                                   <Calendar className="w-3.5 h-3.5" />
-                                  {t('startDate', 'Start')}: {format(new Date(phase.start_date), 'PP', { locale: dateLocale })}
+                                  {t('startDate', 'Start date')}: {format(new Date(phase.start_date), 'PP', { locale: dateLocale })}
                                 </span>
                               )}
                               {phase.end_date && (
                                 <span className="flex items-center gap-1">
                                   <Calendar className="w-3.5 h-3.5" />
-                                  {t('endDate', 'End')}: {format(new Date(phase.end_date), 'PP', { locale: dateLocale })}
+                                  {t('endDate', 'End date')}: {format(new Date(phase.end_date), 'PP', { locale: dateLocale })}
                                 </span>
                               )}
                             </div>
@@ -750,7 +750,7 @@ export default function ClientTaskListView({
               {/* Empty state for phase */}
               {showTasks && isPhaseExpanded && totalTasks === 0 && (
                 <div className="py-4 text-center text-sm text-gray-400 bg-gray-50">
-                  {t('tasks.noTasks', 'No tasks in this phase')}
+                  {t('tasks.noTasks', 'No tasks to display')}
                 </div>
               )}
             </div>

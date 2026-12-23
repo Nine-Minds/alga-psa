@@ -116,7 +116,7 @@ const ClientTaxRates: React.FC<ClientTaxRatesProps> = ({
 
     const handleCreateError = (error: Error) => {
         console.error("Failed to create tax rate:", error);
-        toast.error(t('clientTaxRates.taxRateCreateError', { defaultValue: 'Failed to create tax rate. Please try again.' }));
+        toast.error(t('clientTaxRates.taxRateCreateError', { defaultValue: 'Failed to create tax rate: {{message}}', message: error.message }));
     };
 
     return (
@@ -150,7 +150,7 @@ const ClientTaxRates: React.FC<ClientTaxRatesProps> = ({
                             <div className="flex justify-end gap-2">
                                 {/* Removed DrawerTrigger wrapper */}
                                 <Button id="create-new-tax-rate-button-editing" variant="outline" size="sm" onClick={() => setIsCreateDrawerOpen(true)}>
-                                    {t('clientTaxRates.createNewRate', { defaultValue: 'Create new rate' })}
+                                    {t('clientTaxRates.createNewRate', { defaultValue: 'Create new tax rate' })}
                                 </Button>
                                 <Button id="cancel-change-tax-rate-button" variant="ghost" size="sm" onClick={() => setIsEditing(false)} disabled={isSavingChange}>
                                     {t('clientTaxRates.cancel', { defaultValue: 'Cancel' })}
@@ -208,7 +208,7 @@ const ClientTaxRates: React.FC<ClientTaxRatesProps> = ({
                         <div className="flex justify-start">
                              {/* Removed DrawerTrigger wrapper */}
                             <Button id="create-new-tax-rate-button-assigning" variant="outline" size="sm" onClick={() => setIsCreateDrawerOpen(true)}>
-                                {t('clientTaxRates.createNewRate', { defaultValue: 'Create new rate' })}
+                                {t('clientTaxRates.createNewRate', { defaultValue: 'Create new tax rate' })}
                             </Button>
                         </div>
                     </div>

@@ -759,7 +759,7 @@ export function ContactPortalTab({
   if (isLoading) {
     return (
       <SettingsTabSkeleton
-        title={t('contactPortalTab.title', { defaultValue: 'Client portal access' })}
+        title={t('contactPortalTab.title', { defaultValue: 'Portal access' })}
         description={t('contactPortalTab.loadingDescription', { defaultValue: 'Loading portal information...' })}
         showForm={true}
         showTable={false}
@@ -775,7 +775,7 @@ export function ContactPortalTab({
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <Shield className="h-5 w-5" />
-              {t('contactPortalTab.title', { defaultValue: 'Client portal access' })}
+              {t('contactPortalTab.title', { defaultValue: 'Portal access' })}
             </CardTitle>
             <CardDescription>
               {t('contactPortalTab.description', { defaultValue: 'Manage client portal access and permissions for this contact' })}
@@ -802,7 +802,7 @@ export function ContactPortalTab({
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <Shield className="h-5 w-5" />
-            {t('contactPortalTab.title', { defaultValue: 'Client portal access' })}
+            {t('contactPortalTab.title', { defaultValue: 'Portal access' })}
           </CardTitle>
           <CardDescription>
             {t('contactPortalTab.description', { defaultValue: 'Manage client portal access and permissions for this contact' })}

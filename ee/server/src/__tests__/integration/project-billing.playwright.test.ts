@@ -293,7 +293,7 @@ test('T032: Invoicing Hub bulk-approves ready entries and hides invoice-now for 
     timeout: 60_000,
   });
   await expect(page.locator('[data-automation-id="project-billing-review-table"]')).toBeVisible({ timeout: 60_000 });
-  await expect(page.getByRole('tab', { name: /Project Billing\s+2/ })).toBeVisible();
+  await expect(page.getByRole('tab', { name: /Project billing\s+2/ })).toBeVisible();
 
   await page.locator(`[data-automation-id="project-billing-row-actions-${firstId}"]`).click();
   await expect(page.locator(`[data-automation-id="project-billing-approve-invoice-${firstId}"]`)).toHaveCount(0);

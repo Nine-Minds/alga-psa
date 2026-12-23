@@ -134,7 +134,7 @@ const ProfitabilityReport: React.FC<HostedReportProps> = ({ hostedRange }) => {
   const formatCents = (cents: number): string => formatCurrency(cents / 100, currencyCode);
   const formatPercent = (value: number | null): string => (
     value === null
-      ? t('units.dash', { defaultValue: '-' })
+      ? t('units.dash', { defaultValue: '—' })
       : t('contractReports.profitability.formats.percent', { defaultValue: '{{value}}%', value: value.toFixed(1) })
   );
   const formatHours = (minutes: number): string => t('contractReports.profitability.formats.hours', {
@@ -143,7 +143,7 @@ const ProfitabilityReport: React.FC<HostedReportProps> = ({ hostedRange }) => {
   });
   const formatRate = (cents: number | null): string => (
     cents === null
-      ? t('units.dash', { defaultValue: '-' })
+      ? t('units.dash', { defaultValue: '—' })
       : t('contractReports.profitability.formats.hourlyRate', {
         defaultValue: '{{value}}/hr',
         value: formatCents(cents),

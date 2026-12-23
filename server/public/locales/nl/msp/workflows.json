@@ -2528,9 +2528,6 @@
     "lastRefreshed": "Laatst vernieuwd {{time}}",
     "navigation": {
       "backToRuns": "← Terug naar workflow-uitvoeringen",
-      "breadcrumbLabel": "Locatie van de uitvoering",
-      "workflows": "Workflows",
-      "runs": "Uitvoeringen",
       "currentRunOf": "Uitvoering van {{workflow}}",
       "currentRun": "Uitvoering {{id}}"
     },

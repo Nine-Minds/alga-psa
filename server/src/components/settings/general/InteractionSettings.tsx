@@ -4,6 +4,7 @@
 import React, { useState, useEffect } from 'react';
 import { useSearchParams } from 'next/navigation';
 import CustomTabs from '@alga-psa/ui/components/CustomTabs';
+import { useTabCrumb } from '@alga-psa/ui/components/RecordCrumb';
 import InteractionTypesSettings from './InteractionTypeSettings';
 import InteractionStatusSettings from './InteractionStatusSettings';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -47,6 +48,7 @@ const InteractionSettings = (): React.JSX.Element => {
       content: <InteractionStatusSettings />
     }
   ];
+  useTabCrumb(tabs.find((tab) => tab.id === activeTab)?.label);
 
   const updateURL = (tabId: string) => {
     // Build new URL with tab and section parameters

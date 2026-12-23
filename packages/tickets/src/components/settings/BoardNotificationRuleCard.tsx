@@ -1131,7 +1131,7 @@ export const BoardNotificationRuleCard: React.FC<BoardNotificationRuleCardProps>
               onChange={(e) => onUpdate({ deliver_email: (e.target as HTMLInputElement).checked })}
             />
             <Label htmlFor={`board-notification-rule-${index}-deliver-email`}>
-              {t('ticketing.boards.editor.sections.notificationsDeliverEmail', 'Send Email')}
+              {t('ticketing.boards.editor.sections.notificationsDeliverEmail', 'Send email')}
             </Label>
           </div>
           <div className="flex items-center gap-2">
@@ -1141,14 +1141,14 @@ export const BoardNotificationRuleCard: React.FC<BoardNotificationRuleCardProps>
               onChange={(e) => onUpdate({ deliver_in_app: (e.target as HTMLInputElement).checked })}
             />
             <Label htmlFor={`board-notification-rule-${index}-deliver-in-app`}>
-              {t('ticketing.boards.editor.sections.notificationsDeliverInApp', 'Send In-App & Mobile Push')}
+              {t('ticketing.boards.editor.sections.notificationsDeliverInApp', 'Send in-app & mobile push')}
             </Label>
           </div>
         </div>
         <p className="text-xs text-muted-foreground">
           {t(
             'ticketing.boards.editor.sections.notificationsDeliveryChannelsHelp',
-            'Unchecking Email while keeping In-App & Mobile Push enabled delivers native Alga Mobile push notifications without inbox clutter.'
+            'Unchecking Email while keeping In-app & mobile push enabled delivers native Alga Mobile push notifications without inbox clutter.'
           )}
         </p>
       </div>

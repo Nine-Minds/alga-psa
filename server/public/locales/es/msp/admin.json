@@ -696,7 +696,7 @@
       "endDate": "Fecha de fin",
       "status": "Estado",
       "recipient": "Destinatario",
-      "recipientPlaceholder": "Buscar Email…",
+      "recipientPlaceholder": "Buscar email…",
       "ticket": "Ticket",
       "ticketPlaceholder": "Ticket #…",
       "statusOptions": {

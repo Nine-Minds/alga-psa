@@ -55,6 +55,7 @@ Use [Capitalisation](../../docs/ui/design_guidelines.md#capitalisation) for labe
 node tools/i18n/sentence-case.cjs --check
 node tools/i18n/sentence-case.cjs --report [language] [namespace…]
 node tools/i18n/sentence-case.cjs --write [language] <namespace…>
+node tools/i18n/sentence-case.cjs --write-defaults [namespace…]
 node tools/i18n/sentence-case.cjs --write-baseline
 node tools/i18n/sentence-case.cjs --locales es,pt,it,fr
 ```
@@ -63,7 +64,7 @@ Omitting the language selects English. Use `--report es features/tickets` to pre
 
 `--check` compares `titleCase` per language and namespace with `sentence-case-baseline.json`. For English it also checks `defaults`, the number of in-code defaults that differ from the English value of their key. Missing ceilings default to zero. Higher counts fail. Lower counts require a reviewed `--write-baseline`.
 
-`--write` only changes letter case. English defaults with matching words take their key’s case. Other defaults retain their wording. Read the review list for sentences, standalone “A”s, differences in wording and unresolved defaults. Check tests, menu comparisons and names saved to records. After English edits run `npm run generate:pseudo-locales`. Validate every pass with `node scripts/validate-translations.cjs` and `node tools/i18n/audit-all.cjs`.
+`--write-defaults` copies current English labels into code without editing locale files. Omit namespaces to cover all of them. `--write` recases locale values first and also copies the resulting labels for English. Both commands leave mismatched variables and ambiguous plural forms for manual review. Read the review list for sentences, standalone “A”s, differences in wording and unresolved defaults. Check tests, menu comparisons and names saved to records. After English edits run `npm run generate:pseudo-locales`. Validate every pass with `node scripts/validate-translations.cjs` and `node tools/i18n/audit-all.cjs`.
 
 In `sentence-case-names.json`, `names` applies everywhere. `localizedNames` adds terms by language, with `all` for all translations. Phrases match whole words in exact case, longest first. For a single namespace and key or `prefix.*`, use `keep` for English, `translationKeep` for every translation, or `localizedKeep` for a language-specific override. Give the phrases to preserve, or `"*"` for a whole value such as a CSV example. A stale key or phrase fails the check.
 

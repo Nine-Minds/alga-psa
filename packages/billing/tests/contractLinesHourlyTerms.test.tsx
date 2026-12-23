@@ -365,7 +365,7 @@ describe('hourly terms shown on a template-cloned contract line', () => {
     renderContractLines();
     fireEvent.click(await screen.findByLabelText('Expand contract line'));
 
-    expect(await screen.findByText('Minimum Billable Time (minutes)')).not.toBeNull();
+    expect(await screen.findByText('Minimum billable time (minutes)')).not.toBeNull();
     expect(screen.queryByText('No minimum')).toBeNull();
     expect(screen.queryByText('No rounding')).toBeNull();
     expect(screen.queryByText('15 minutes')).toBeNull();

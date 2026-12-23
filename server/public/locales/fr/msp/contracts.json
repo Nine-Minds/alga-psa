@@ -800,7 +800,7 @@
     },
     "frequencyMismatch": "Saisie en {{frequency}} — facture à chaque période {{cycle}}",
     "marketplaceBinding": {
-      "openPanel": "Liaison Marketplace, règles tarifaires et aperçu d'impact"
+      "openPanel": "Liaison marketplace, règles tarifaires et aperçu d'impact"
     }
   },
   "contractLineEdit": {
@@ -2096,7 +2096,7 @@
       "disabled": "Désactivé",
       "bucketLabel": "Banque :",
       "billingFrequencyOverrideLabel": "Remplacement de la fréquence de facturation :",
-      "serviceQuantityRow": "{{serviceName}} (Qté : {{quantity}})",
+      "serviceQuantityRow": "{{serviceName}} (qté : {{quantity}})",
       "unitSingular": "unité",
       "unitsFallback": "unités",
       "hourSingular": "heure"
@@ -3292,9 +3292,9 @@
     "bundleRateScope": "Les tarifs du forfait excluent les services facturés à l’unité. Ces services sont facturés séparément selon le calendrier sélectionné."
   },
   "marketplaceBinding": {
-    "title": "Liaison de quantité Marketplace et règles tarifaires",
+    "title": "Liaison de quantité marketplace et règles tarifaires",
     "subtitle": "Strictement limité à cette affectation de contrat client ({{currency}}). L'autorité de quantité et la règle de tarification sont configurées indépendamment.",
-    "loading": "Chargement de la liaison Marketplace et des contrôles tarifaires...",
+    "loading": "Chargement de la liaison marketplace et des contrôles tarifaires...",
     "errors": {
       "subjectRequired": "Sélectionnez un pool ou un abonnement lié pour l'autorité de quantité acquise/attribuée.",
       "policyRequired": "Sélectionnez une règle de tarification réutilisable pour la dérogation de ligne de contrat.",

@@ -4847,8 +4847,8 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                                   </div>
                                 </div>
                                 <p className="text-xs text-[rgb(var(--color-text-500))]">{dateTrigger.source === 'ticket.status_age'
-                                  ? t('designer.form.statusAgeSummary', { defaultValue: 'Runs daily at {{time}} ({{timezone}}) for each ticket that has been in the chosen status for the set number of days', time: dateTrigger.localTime, timezone: dateTrigger.timezone || t('designer.form.tenantTimezoneDefault', { defaultValue: 'tenant timezone' }) })
-                                  : t('designer.form.dateTriggerSummary', { defaultValue: 'Runs {{days}} {{direction}} {{source}} at {{time}} ({{timezone}})', days: Math.abs(dateTrigger.offsetDays), direction: t(dateOffsetDirection === 'before' ? 'designer.form.daysBefore' : dateOffsetDirection === 'after' ? 'designer.form.daysAfter' : 'designer.form.onDate', { defaultValue: dateOffsetDirection === 'before' ? 'days before' : dateOffsetDirection === 'after' ? 'days after' : 'on' }), source: t(getDateTriggerSourceDefinition(dateTrigger.source)?.labelKey ?? '', { defaultValue: dateTrigger.source }), time: dateTrigger.localTime, timezone: dateTrigger.timezone || t('designer.form.tenantTimezoneDefault', { defaultValue: 'tenant timezone' }) })}</p>
+                                  ? t('designer.form.statusAgeSummary', { defaultValue: 'Runs daily at {{time}} ({{timezone}}) for each ticket that has been in the chosen status for the set number of days', time: dateTrigger.localTime, timezone: dateTrigger.timezone || t('designer.form.tenantTimezoneDefault', { defaultValue: 'Tenant timezone' }) })
+                                  : t('designer.form.dateTriggerSummary', { defaultValue: 'Runs {{days}} {{direction}} {{source}} at {{time}} ({{timezone}})', days: Math.abs(dateTrigger.offsetDays), direction: t(dateOffsetDirection === 'before' ? 'designer.form.daysBefore' : dateOffsetDirection === 'after' ? 'designer.form.daysAfter' : 'designer.form.onDate', { defaultValue: dateOffsetDirection === 'before' ? 'days before' : dateOffsetDirection === 'after' ? 'days after' : 'On the day' }), source: t(getDateTriggerSourceDefinition(dateTrigger.source)?.labelKey ?? '', { defaultValue: dateTrigger.source }), time: dateTrigger.localTime, timezone: dateTrigger.timezone || t('designer.form.tenantTimezoneDefault', { defaultValue: 'Tenant timezone' }) })}</p>
                               </div>
                             )}
 
@@ -5069,7 +5069,7 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                           })
                         ) : activeDefinition?.trigger?.type === 'date' ? (
                           <>
-                            {t('designer.form.inputDataDatePrefix', { defaultValue: 'This workflow receives the date source payload defined by' })}{' '}
+                            {t('designer.form.inputDataDatePrefix', { defaultValue: 'This workflow receives the payload defined by' })}{' '}
                             <span className="font-mono">{DATE_TRIGGER_PAYLOAD_SCHEMA_REFS[activeDefinition.trigger.source]}</span>.
                           </>
                         ) : isTimeTrigger(activeDefinition?.trigger) ? (

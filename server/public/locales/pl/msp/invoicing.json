@@ -220,13 +220,13 @@
       "poOverage": {
         "title": "Przekroczenie limitu zamówienia zakupu",
         "description": "Wybrana suma faktury kończy się o {{amount}}.",
-        "batchDescription": "Jedna lub więcej faktur przekracza kwotę zatwierdzoną w Zamówieniu zakupu. Co chcesz zrobić?",
+        "batchDescription": "Jedna lub więcej faktur przekracza kwotę zatwierdzoną w zamówieniu zakupu. Co chcesz zrobić?",
         "batchItem": "{{clientName}}: koniec przez {{amount}}",
         "poNumber": "Zamówienie {{number}}",
         "allowOverages": "Zezwalaj na nadwyżki (generuj wszystkie faktury)",
         "skipInvoices": "Pomiń faktury, które przekroczą ich PO",
         "continue": "Kontynuuj",
-        "singleDescription": "Ta faktura przekraczałaby kwotę zatwierdzoną w Zamówieniu zakupu przez {{amount}}.",
+        "singleDescription": "Ta faktura przekraczałaby kwotę zatwierdzoną w zamówieniu zakupu przez {{amount}}.",
         "proceedAnyway": "Kontynuować mimo to?",
         "proceedConfirm": "Kontynuuj mimo to",
         "skippedError": "Pominięte ze względu na nadmiar zamówienia ({{poLabel}}): przekroczone przez {{amount}}."
@@ -1257,14 +1257,14 @@
     "title": "Wyślij e-mail z fakturą",
     "loading": "Ładowanie informacji o odbiorcy...",
     "summary": {
-      "invoices_one": "{{count}} Faktura",
-      "invoices_other": "{{count}} Faktury",
+      "invoices_one": "{{count}} faktura",
+      "invoices_other": "{{count}} faktury",
       "readyToSend_one": "{{count}} gotowy do wysłania",
       "readyToSend_other": "{{count}} gotowy do wysłania",
       "missingEmail_one": "Brakujący e-mail {{count}}",
       "missingEmail_other": "Brakujący e-mail {{count}}",
-      "invoices_few": "{{count}} Faktury",
-      "invoices_many": "{{count}} Faktur",
+      "invoices_few": "{{count}} faktury",
+      "invoices_many": "{{count}} faktur",
       "missingEmail_few": "Brakujący e-mail {{count}}",
       "missingEmail_many": "Brakujący e-mail {{count}}",
       "readyToSend_few": "{{count}} gotowe do wysłania",
@@ -1404,7 +1404,7 @@
       "rate": "Stawka",
       "amount": "Kwota",
       "salesOrder": "Zamówienie sprzedaży",
-      "cogsMargin": "Koszt własny / Marża"
+      "cogsMargin": "Koszt własny / marża"
     },
     "labels": {
       "contractSubtotal": "Suma częściowa kontraktu:",
@@ -1482,7 +1482,7 @@
       "number": "Numer zamówienia",
       "authorized": "Autoryzowany PO",
       "consumed": "PO wykorzystane (sfinalizowane)",
-      "remaining": "PO Pozostało"
+      "remaining": "PO pozostało"
     }
   },
   "common": {
@@ -1705,7 +1705,7 @@
       "layoutMode": {
         "flex": {
           "label": "Stos",
-          "tooltip": "Stos (Flex)"
+          "tooltip": "Stos (flex)"
         },
         "grid": {
           "label": "Siatka",
@@ -2178,7 +2178,7 @@
             },
             "display": {
               "options": {
-                "flex": "Stos (Flex)",
+                "flex": "Stos (flex)",
                 "grid": "Siatka"
               }
             }
@@ -3140,7 +3140,7 @@
       "salesOrder": "Zamówienie sprzedaży",
       "packingSlip": "Dokument dostawy",
       "pickList": "Lista kompletacyjna",
-      "workTag": "Etykieta robocza / Etykieta",
+      "workTag": "Etykieta robocza / etykieta",
       "stagingManifest": "Lista pakowa",
       "rmaReturnSlip": "Dokument zwrotu RMA"
     },

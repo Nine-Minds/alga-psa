@@ -2207,6 +2207,9 @@
   ],
   "identicalAllowlist": {
     "exact": [
+      "Teams app ID URI",
+      "Entry point",
+      "{{name}} (standard)",
       "(record: {{recordId}})",
       "true",
       "Dead letter",

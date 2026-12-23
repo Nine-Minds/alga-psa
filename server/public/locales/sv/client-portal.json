@@ -1216,7 +1216,7 @@
         "status": "Status",
         "date": "Datum"
       },
-      "draftQuote": "Utkast {{count}}",
+      "draftQuote": "Utkast {{quoteId}}",
       "empty": "Inga offerter hittades",
       "errors": {
         "loadFailed": "Det gick inte att läsa in offerterna"

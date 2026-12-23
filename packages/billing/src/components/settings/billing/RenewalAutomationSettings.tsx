@@ -246,7 +246,7 @@ const RenewalAutomationSettings = (): React.JSX.Element => {
     <div className="space-y-4">
       <div className="space-y-2">
         <Label htmlFor="renewal-due-date-action-policy">
-          {t('general.renewal.fields.dueDateAction.label', { defaultValue: 'Due Date Action' })}
+          {t('general.renewal.fields.dueDateAction.label', { defaultValue: 'Due date action' })}
         </Label>
         <CustomSelect
           id="renewal-due-date-action-policy"
@@ -272,7 +272,7 @@ const RenewalAutomationSettings = (): React.JSX.Element => {
         <>
           <div className="space-y-2">
             <Label htmlFor="renewal-ticket-board">
-              {t('general.renewal.fields.ticketBoard.label', { defaultValue: 'Renewal Ticket Board' })}
+              {t('general.renewal.fields.ticketBoard.label', { defaultValue: 'Renewal ticket board' })}
             </Label>
             <CustomSelect
               id="renewal-ticket-board"
@@ -295,7 +295,7 @@ const RenewalAutomationSettings = (): React.JSX.Element => {
 
           <div className="space-y-2">
             <Label htmlFor="renewal-ticket-status">
-              {t('general.renewal.fields.ticketStatus.label', { defaultValue: 'Renewal Ticket Status' })}
+              {t('general.renewal.fields.ticketStatus.label', { defaultValue: 'Renewal ticket status' })}
             </Label>
             <CustomSelect
               id="renewal-ticket-status"

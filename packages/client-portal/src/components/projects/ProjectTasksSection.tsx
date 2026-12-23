@@ -234,7 +234,7 @@ export default function ProjectTasksSection({
                           {visibleFields.includes('actual_hours') && task.actual_hours != null && (
                             <div>
                               <span className="font-medium text-gray-700">
-                                {t('fields.hoursLogged', 'Actual hours')}:
+                                {t('fields.hoursLogged', 'Hours logged')}:
                               </span>{' '}
                               <span className="text-gray-600">{task.actual_hours}</span>
                             </div>
@@ -254,7 +254,7 @@ export default function ProjectTasksSection({
                           {showServices && task.service_name && (
                             <div>
                               <span className="font-medium text-gray-700">
-                                {t('tasks.services', 'Service')}:
+                                {t('tasks.services', 'Services')}:
                               </span>{' '}
                               <span className="text-gray-600">{task.service_name}</span>
                             </div>

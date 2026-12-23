@@ -29,8 +29,8 @@ export default function PortalSwitchPrompt({
 
   const portalName = (portal: 'msp' | 'client') =>
     portal === 'msp'
-      ? t('portalSwitch.mspPortal', 'MSP Portal')
-      : t('portalSwitch.clientPortal', 'Client Portal');
+      ? t('portalSwitch.mspPortal', 'MSP portal')
+      : t('portalSwitch.clientPortal', 'Client portal');
 
   const currentPortalName = portalName(currentPortal);
   const targetPortalName = portalName(targetPortal);
@@ -63,7 +63,7 @@ export default function PortalSwitchPrompt({
             </div>
           </div>
           <CardTitle className="text-2xl">
-            {t('portalSwitch.title', 'Portal Switch Required')}
+            {t('portalSwitch.title', 'Portal switch required')}
           </CardTitle>
           <CardDescription className="text-base mt-2">
             {/* The portal name is bold inside the sentence, so the sentence is
@@ -109,7 +109,7 @@ export default function PortalSwitchPrompt({
               <LogOut className="h-4 w-4 mr-2" />
               {isSwitching
                 ? t('portalSwitch.switching', 'Switching...')
-                : t('portalSwitch.signOutAndSwitch', 'Sign Out and Switch to {{portal}}', {
+                : t('portalSwitch.signOutAndSwitch', 'Sign out and switch to {{portal}}', {
                     portal: targetPortalName,
                   })}
             </Button>

@@ -641,7 +641,7 @@
       "Maximum",
       "+ Filter",
       "Operator",
-      "{{name}} (Standard)",
+      "{{name}} (standard)",
       "{{type}} {{qty}} × {{name}}",
       "T-{{days}}",
       "T+{{days}}",

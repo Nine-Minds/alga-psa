@@ -63,7 +63,7 @@ it('preserves Xero credential drafts and save confirmation when injected panels 
 
   const { rerender } = render(<IntegrationsSettingsPage xeroSyncHealthSlot={<span>Initial health</span>} />);
   const clientId = await screen.findByLabelText('Client ID');
-  const clientSecret = screen.getByLabelText('Client Secret');
+  const clientSecret = screen.getByLabelText('Client secret');
   fireEvent.change(clientId, { target: { value: 'browser-xero-client' } });
   fireEvent.change(clientSecret, { target: { value: 'browser-xero-secret' } });
 
@@ -71,9 +71,9 @@ it('preserves Xero credential drafts and save confirmation when injected panels 
   rerender(<IntegrationsSettingsPage xeroSyncHealthSlot={<span>Refreshed health</span>} />);
   expect(screen.getByText('Refreshed health')).toBeInTheDocument();
   expect(await screen.findByLabelText('Client ID')).toHaveValue('browser-xero-client');
-  expect(screen.getByLabelText('Client Secret')).toHaveValue('browser-xero-secret');
+  expect(screen.getByLabelText('Client secret')).toHaveValue('browser-xero-secret');
 
-  fireEvent.click(screen.getByRole('button', { name: 'Save credentials' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Save Xero credentials' }));
   expect(saveCredentials).toHaveBeenCalledWith({ clientId: 'browser-xero-client', clientSecret: 'browser-xero-secret' });
   getStatus.mockResolvedValue({ ...status, credentials: { ready: true, clientIdConfigured: true, clientSecretConfigured: true } });
   rerender(<IntegrationsSettingsPage xeroSyncHealthSlot={<span>Health after revalidation</span>} />);

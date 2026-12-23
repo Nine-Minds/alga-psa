@@ -314,7 +314,10 @@ const TaxSettingsForm: React.FC<TaxSettingsFormProps> = ({ clientId }) => {
                 ]}
               />
               <div className="text-sm text-gray-500">
-                {t('taxSettingsForm.effectiveTaxSource', { defaultValue: 'Effective tax source: {{source}}', source: effectiveTaxSource })}
+                {t('taxSettingsForm.effectiveTaxSource', { defaultValue: 'Effective tax source:' })}{' '}
+                {effectiveTaxSource === 'internal'
+                  ? t('taxSettingsForm.taxSourceInternal', { defaultValue: 'Internal' })
+                  : t('taxSettingsForm.taxSourceExternal', { defaultValue: 'External' })}
               </div>
             </div>
           )}

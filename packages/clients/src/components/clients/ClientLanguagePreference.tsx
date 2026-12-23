@@ -119,7 +119,7 @@ export function ClientLanguagePreference({
       <p className="mt-1 text-sm text-gray-500">
         {t('clientLanguagePreference.description', {
           defaultValue: 'Applies to every portal user from {{clientName}} unless they have set their own preference in their profile.',
-          clientName: clientName || t('clientLanguagePreference.thisClient', { defaultValue: 'this client' })
+          clientName: clientName || t('clientLanguagePreference.thisClient', { defaultValue: 'client' })
         })}
       </p>
       {isChanging && (
@@ -137,7 +137,7 @@ export function ClientLanguagePreference({
         <p className="text-sm text-gray-600 mb-4">
           {t('clientLanguagePreference.cardDescription', {
             defaultValue: 'Set the default language for all contacts in {{clientName}}.',
-            clientName: clientName || t('clientLanguagePreference.thisClient', { defaultValue: 'this client' })
+            clientName: clientName || t('clientLanguagePreference.thisClient', { defaultValue: 'client' })
           })}
         </p>
         {content}

@@ -50,7 +50,7 @@ test('an administrator authors a billed-time date sort and reopens its persisted
   await page.goto('/msp/billing?tab=invoice-templates&templateId=new');
   await page.locator('#templateName').fill(name);
   await openTransforms();
-  await choose('#invoice-designer-transforms-source-binding', /^Billed Time Entries(?: \(timeEntries\))?$/);
+  await choose('#invoice-designer-transforms-source-binding', /^Billed time entries(?: \(timeEntries\))?$/);
   await page.locator('#invoice-designer-transforms-output-binding').fill(outputBinding);
   await page.locator('#invoice-designer-transforms-output-binding').press('Tab');
   await page.getByRole('button', { name: '+ Sort', exact: true }).first().click();
@@ -62,7 +62,7 @@ test('an administrator authors a billed-time date sort and reopens its persisted
   // table so billed time does not replace the invoice's charge presentation.
   await page.locator('#designer-palette-add-table').click();
   await page.locator('#designer-palette-add-dynamic-table').click();
-  await choose('#designer-table-source-binding', `${outputBinding} (Transforms output)`);
+  await choose('#designer-table-source-binding', `${outputBinding} (transforms output)`);
   const removeColumns = page.locator('button[id^="designer-remove-column-"]');
   for (let remaining = await removeColumns.count(); remaining > 0; remaining--) {
     await removeColumns.first().click();
@@ -384,7 +384,7 @@ test('an administrator authors a billed-time date sort and reopens its persisted
       await expect(dueRow).toHaveCount(1);
       await dueRow.getByRole('checkbox').check();
       await page.locator('#preview-selected-button').click();
-      const preview = page.getByRole('dialog', { name: 'Invoice Preview', exact: true });
+      const preview = page.getByRole('dialog', { name: 'Invoice preview', exact: true });
       await expect(preview).toContainText('$1,127.50');
       await page.locator('#generate-invoice-from-preview-button').click();
       await expect(preview).toBeHidden();

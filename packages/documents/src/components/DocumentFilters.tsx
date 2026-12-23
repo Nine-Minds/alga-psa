@@ -281,7 +281,7 @@ export default function DocumentFilters({
             variant="outline"
             className="w-full"
           >
-            {t('documents.filters.clear', 'Reset')}
+            {t('documents.filters.clear', 'Clear filters')}
           </Button>
         </div>
       </div>

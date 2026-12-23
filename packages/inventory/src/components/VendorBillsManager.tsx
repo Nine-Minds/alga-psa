@@ -179,7 +179,7 @@ export function VendorBillsManager({
         toast.success(t('vendorBills.exportQueued', 'Export queued.'));
       }
     } catch (e: any) {
-      toast.error(e?.message || t('vendorBills.exportError', "Couldn't retry the export."));
+      toast.error(e?.message || t('vendorBills.exportError', "Couldn't export the bill."));
     } finally {
       setExporting(null);
     }
@@ -384,7 +384,7 @@ export function VendorBillsManager({
   return (
     <div className="p-6 space-y-4" id="vendor-bills-page">
       <PageHeader
-        title={t('vendorBills.title', 'Vendor Bills')}
+        title={t('vendorBills.title', 'Vendor bills')}
         subtitle={t('vendorBills.subtitle', 'Light AP: track what vendors invoiced against what you received. No GL — mark paid manually.')}
         actions={
           <Button id="vendor-bills-add-button" onClick={openCreate}>

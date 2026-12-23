@@ -169,7 +169,7 @@ export function InboundTicketDefaultsManager({ onDefaultsChange }: InboundTicket
       <div className="flex items-center justify-between">
         <div>
           <h3 className="text-lg font-semibold">
-            {t('inboundDefaults.header.title', { defaultValue: 'Inbound Ticket Defaults' })}
+            {t('inboundDefaults.header.title', { defaultValue: 'Inbound ticket defaults' })}
           </h3>
           <p className="text-sm text-muted-foreground">
             {t('inboundDefaults.header.description', {
@@ -183,7 +183,7 @@ export function InboundTicketDefaultsManager({ onDefaultsChange }: InboundTicket
           disabled={showForm || !!editingDefaults}
         >
           <Plus className="h-4 w-4 mr-2" />
-          {t('inboundDefaults.actions.addDefaults', { defaultValue: 'Add Defaults' })}
+          {t('inboundDefaults.actions.addDefaults', { defaultValue: 'Add defaults' })}
         </Button>
       </div>
 
@@ -200,8 +200,8 @@ export function InboundTicketDefaultsManager({ onDefaultsChange }: InboundTicket
           <CardHeader>
             <CardTitle>
               {editingDefaults
-                ? t('inboundDefaults.form.editTitle', { defaultValue: 'Edit Ticket Defaults' })
-                : t('inboundDefaults.form.createTitle', { defaultValue: 'Create Ticket Defaults' })}
+                ? t('inboundDefaults.form.editTitle', { defaultValue: 'Edit ticket defaults' })
+                : t('inboundDefaults.form.createTitle', { defaultValue: 'Create ticket defaults' })}
             </CardTitle>
             <CardDescription>
               {t('inboundDefaults.form.description', {
@@ -299,7 +299,7 @@ export function InboundTicketDefaultsManager({ onDefaultsChange }: InboundTicket
                       </div>
                       <div>
                         <span className="font-medium">
-                          {t('inboundDefaults.fields.enteredBy', { defaultValue: 'Entered By:' })}
+                          {t('inboundDefaults.fields.enteredBy', { defaultValue: 'Entered by:' })}
                         </span>{' '}
                         {userNameById(defaultConfig.entered_by)}
                       </div>
@@ -346,7 +346,7 @@ export function InboundTicketDefaultsManager({ onDefaultsChange }: InboundTicket
       <Card>
         <CardHeader>
           <CardTitle className="text-base">
-            {t('inboundDefaults.help.title', { defaultValue: 'How It Works' })}
+            {t('inboundDefaults.help.title', { defaultValue: 'How it works' })}
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-2 text-sm text-muted-foreground">

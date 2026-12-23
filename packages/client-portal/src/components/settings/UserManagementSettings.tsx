@@ -242,7 +242,7 @@ export function UserManagementSettings() {
       setDeleteValidation({
         canDelete: false,
         code: 'VALIDATION_FAILED',
-        message: tProfile('clientSettings.users.deleteError', 'Failed to validate user deletion'),
+        message: tProfile('clientSettings.users.deleteError', 'Failed to delete user'),
         dependencies: [],
         alternatives: []
       });
@@ -330,7 +330,7 @@ export function UserManagementSettings() {
       setError(
         tProfile(
           "clientSettings.users.deleteError",
-          "Failed to prepare user deactivation",
+          "Failed to delete user",
         ),
       );
     } finally {
@@ -395,7 +395,7 @@ export function UserManagementSettings() {
       setError(
         tProfile(
           "clientSettings.users.deleteError",
-          "Failed to deactivate user",
+          "Failed to delete user",
         ),
       );
     } finally {

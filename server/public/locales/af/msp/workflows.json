@@ -2406,9 +2406,6 @@
     "lastRefreshed": "Laas verfris {{time}}",
     "navigation": {
       "backToRuns": "← Terug na werkvloei-uitvoerings",
-      "breadcrumbLabel": "Uitvoeringsligging",
-      "workflows": "Werkvloeie",
-      "runs": "Uitvoerings",
       "currentRunOf": "Uitvoering van {{workflow}}",
       "currentRun": "Uitvoering {{id}}"
     },

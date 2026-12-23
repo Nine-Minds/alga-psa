@@ -217,7 +217,7 @@ export default function FolderTreeView({
               onClick={(e) => e.stopPropagation()}
               title={node.is_client_visible
                 ? t('documents.visibility.clientVisible', 'Client visible')
-                : t('documents.visibility.internalOnly', 'Internal only')}
+                : t('documents.visibility.internalOnly', 'Internal')}
             >
               <VisibilityToggle
                 id={`folder-visibility-indicator-${node.path.replace(/\//g, '-')}`}
@@ -299,7 +299,7 @@ export default function FolderTreeView({
           name: folderToDelete ?? '',
           defaultValue: `Are you sure you want to delete the folder "${folderToDelete}"? This will only work if the folder is empty.`
         })}
-        confirmLabel={t('documents.folders.deleteAction', 'Delete')}
+        confirmLabel={t('documents.folders.deleteAction', 'Delete folder')}
       />
 
       <ConfirmationDialog

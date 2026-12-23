@@ -82,11 +82,11 @@ const ZeroDollarInvoiceSettings = (): React.JSX.Element => {
   const handlingOptions = [
     {
       value: 'normal',
-      label: t('general.zeroDollar.options.draft', { defaultValue: 'Create as Draft' })
+      label: t('general.zeroDollar.options.draft', { defaultValue: 'Create as draft' })
     },
     {
       value: 'finalized',
-      label: t('general.zeroDollar.options.finalized', { defaultValue: 'Create and Finalize' })
+      label: t('general.zeroDollar.options.finalized', { defaultValue: 'Create and finalize' })
     }
   ];
 
@@ -102,7 +102,7 @@ const ZeroDollarInvoiceSettings = (): React.JSX.Element => {
             defaultValue: 'Select handling option'
           })}
           label={t('general.zeroDollar.fields.handling.label', {
-            defaultValue: 'Invoice Handling'
+            defaultValue: 'Invoice handling'
           })}
           className="!w-fit"
         />
@@ -121,7 +121,7 @@ const ZeroDollarInvoiceSettings = (): React.JSX.Element => {
         />
         <div className="space-y-1">
           <Label htmlFor="suppress">
-            {t('general.zeroDollar.fields.suppress.label', { defaultValue: 'Suppress Empty Invoices' })}
+            {t('general.zeroDollar.fields.suppress.label', { defaultValue: 'Suppress empty invoices' })}
           </Label>
           <p className="text-sm text-muted-foreground">
             {t('general.zeroDollar.fields.suppress.help', {

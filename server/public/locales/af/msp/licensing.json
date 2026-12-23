@@ -174,7 +174,7 @@
     "unavailable": "Die werkvloeiontwerper vereis Pro. Gradeer op om toegang tot hierdie funksie te kry."
   },
   "runStudio": {
-    "unavailable": "Workflow Run Studio is nie in hierdie uitgawe beskikbaar nie. (runId: {{runId}})"
+    "unavailable": "Workflow run studio is nie in hierdie uitgawe beskikbaar nie. (runId: {{runId}})"
   },
   "aiConsent": {
     "title": "Datadeling vir AI",

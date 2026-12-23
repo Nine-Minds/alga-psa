@@ -291,13 +291,13 @@ export default function ProjectPhaseTasksView({ projectId, config }: ProjectPhas
                             {phase.start_date && (
                               <span className="flex items-center gap-1">
                                 <Calendar className="w-3.5 h-3.5" />
-                                {t('startDate', 'Start')}: {format(new Date(phase.start_date), 'PP', { locale: dateLocale })}
+                                {t('startDate', 'Start date')}: {format(new Date(phase.start_date), 'PP', { locale: dateLocale })}
                               </span>
                             )}
                             {phase.end_date && (
                               <span className="flex items-center gap-1">
                                 <Calendar className="w-3.5 h-3.5" />
-                                {t('endDate', 'End')}: {format(new Date(phase.end_date), 'PP', { locale: dateLocale })}
+                                {t('endDate', 'End date')}: {format(new Date(phase.end_date), 'PP', { locale: dateLocale })}
                               </span>
                             )}
                           </div>
@@ -392,21 +392,21 @@ export default function ProjectPhaseTasksView({ projectId, config }: ProjectPhas
                           {visibleFields.includes('estimated_hours') && task.estimated_hours != null && (
                             <span className="flex items-center gap-1">
                               <Clock className="w-3.5 h-3.5 text-gray-400" />
-                              {t('tasks.estimatedHours', 'Est')}: {task.estimated_hours}h
+                              {t('tasks.estimatedHours', 'Estimated hours')}: {task.estimated_hours}h
                             </span>
                           )}
 
                           {visibleFields.includes('actual_hours') && task.actual_hours != null && (
                             <span className="flex items-center gap-1">
                               <Clock className="w-3.5 h-3.5 text-gray-400" />
-                              {t('fields.hoursLogged', 'Logged')}: {task.actual_hours}h
+                              {t('fields.hoursLogged', 'Hours logged')}: {task.actual_hours}h
                             </span>
                           )}
 
                           {/* Service */}
                           {showServices && task.service_name && (
                             <span className="text-gray-500">
-                              {t('tasks.services', 'Service')}: {task.service_name}
+                              {t('tasks.services', 'Services')}: {task.service_name}
                             </span>
                           )}
 

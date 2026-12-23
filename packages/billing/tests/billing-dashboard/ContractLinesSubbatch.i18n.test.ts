@@ -152,7 +152,7 @@ describe('MSP contract-lines sub-batch i18n wiring contract', () => {
   it('T013: UsageContractLineConfiguration basics section is translated with usage card title interpolation', () => {
     const source = read('../../src/components/billing-dashboard/contract-lines/UsageContractLineConfiguration.tsx');
     expectSourceHasKeys(source, ['configuration.usage.basics.cardTitle', 'configuration.usage.basics.heading', 'configuration.usage.basics.description']);
-    expect(getLeaf(EN, 'configuration.usage.basics.cardTitle')).toBe('Edit Contract Line: {{name}} (Usage)');
+    expect(getLeaf(EN, 'configuration.usage.basics.cardTitle')).toBe('Edit contract line: {{name}} (usage)');
   });
 
   it('T014: UsageContractLineConfiguration service summary text is translated', () => {
@@ -172,7 +172,7 @@ describe('MSP contract-lines sub-batch i18n wiring contract', () => {
   it('T016: UsageContractLinePresetConfiguration uses Contract Line Preset terminology in basics keys', () => {
     const source = read('../../src/components/billing-dashboard/contract-lines/UsageContractLinePresetConfiguration.tsx');
     expectSourceHasKeys(source, ['preset.usage.basics.heading', 'preset.usage.basics.nameLabel']);
-    expect(getLeaf(EN, 'preset.usage.basics.heading')).toBe('Contract Line Preset Basics');
+    expect(getLeaf(EN, 'preset.usage.basics.heading')).toBe('Contract line preset basics');
   });
 
   it('T017: UsageContractLinePresetConfiguration translated save/validation error messages exist', () => {
@@ -216,7 +216,7 @@ describe('MSP contract-lines sub-batch i18n wiring contract', () => {
   it('T021: UsageContractLinePresetServicesList add-service metadata interpolation is translated', () => {
     const source = read('../../src/components/billing-dashboard/contract-lines/UsageContractLinePresetServicesList.tsx');
     expectSourceHasKeys(source, ['services.usagePreset.serviceToAddMetadata', 'services.usagePreset.addSelectedServices']);
-    expect(getLeaf(EN, 'services.usagePreset.serviceToAddMetadata')).toBe('Service Type: {{type}} | Method: {{method}} | Default Rate: {{rate}} | Unit: {{unit}}');
+    expect(getLeaf(EN, 'services.usagePreset.serviceToAddMetadata')).toBe('Service type: {{type}} | Method: {{method}} | Default rate: {{rate}} | Unit: {{unit}}');
   });
 
   it('T022: HourlyContractLinePresetServicesList translated headers/actions wiring exists', () => {
@@ -331,7 +331,7 @@ describe('MSP contract-lines sub-batch i18n wiring contract', () => {
   it('T031: FixedContractLinePresetConfiguration basics uses Contract Line Preset terminology', () => {
     const source = read('../../src/components/billing-dashboard/contract-lines/FixedContractLinePresetConfiguration.tsx');
     expectSourceHasKeys(source, ['preset.fixed.basics.heading', 'preset.fixed.basics.nameLabel']);
-    expect(getLeaf(EN, 'preset.fixed.basics.heading')).toBe('Contract Line Preset Basics');
+    expect(getLeaf(EN, 'preset.fixed.basics.heading')).toBe('Contract line preset basics');
   });
 
   it('T032: FixedContractLinePresetConfiguration translated settings include optional base-rate and billing timing help', () => {
@@ -414,7 +414,7 @@ describe('MSP contract-lines sub-batch i18n wiring contract', () => {
       'forms.usageConfig.requiredFieldHint',
       'forms.usageConfig.labels.enableTieredPricing',
     ]);
-    expect(getLeaf(EN, 'forms.usageConfig.labels.enableTieredPricing')).toBe('Enable Tiered Pricing for {{serviceName}}');
+    expect(getLeaf(EN, 'forms.usageConfig.labels.enableTieredPricing')).toBe('Enable tiered pricing for {{serviceName}}');
   });
 
   it('T042: ServiceBucketConfigForm labels/tooltips/rollover text are translated', () => {
@@ -475,9 +475,9 @@ describe('MSP contract-lines sub-batch i18n wiring contract', () => {
   it('T048: english namespace exists with organized keys and expected baseline strings', () => {
     const allKeys = flattenLeafKeys(EN);
     expect(allKeys.length).toBeGreaterThan(400);
-    expect(getLeaf(EN, 'dialog.title.add')).toBe('Add Contract Line Preset');
-    expect(getLeaf(EN, 'overview.heading')).toBe('Contract Line Presets');
-    expect(getLeaf(EN, 'forms.tierEditor.cardTitle')).toBe('Pricing Tiers');
+    expect(getLeaf(EN, 'dialog.title.add')).toBe('Add contract line preset');
+    expect(getLeaf(EN, 'overview.heading')).toBe('Contract line presets');
+    expect(getLeaf(EN, 'forms.tierEditor.cardTitle')).toBe('Pricing tiers');
   });
 
   it('T049: production locale files contain every key from english namespace', () => {

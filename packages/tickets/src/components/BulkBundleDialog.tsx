@@ -100,7 +100,8 @@ export default function BulkBundleDialog({ id, isOpen, onClose, initialTicketIds
         if (unresolvedIds.length > 0) {
           setError(t('bulk.bundle.unresolvedSelectedTickets', {
             count: unresolvedIds.length,
-            defaultValue: 'Could not load {{count}} selected ticket(s).',
+            defaultValue_one: 'Could not load {{count}} selected ticket.',
+            defaultValue_other: 'Could not load {{count}} selected tickets.',
           }));
         }
       }).catch(loadError => {
@@ -375,7 +376,7 @@ export default function BulkBundleDialog({ id, isOpen, onClose, initialTicketIds
               </label>
             </div>
             <div className="text-xs text-[rgb(var(--color-text-500))]">
-              {t('bulk.bundle.syncUpdatesHelp', 'Child tickets keep their current status when bundled. With sync updates on, workflow fields are locked on children. With it off, children manage their own status, assignee and priority. Internal notes stay on the master.')}
+              {t('bulk.bundle.syncUpdatesHelp', 'Children keep their current status when bundled. With sync updates on, closing or reopening the master closes or reopens all children, status, assignee and priority changes on the master apply to them, and their workflow fields are locked. With it off, children manage their own status, assignee and priority. Internal notes stay on the master.')}
             </div>
 
             {needsClosedChoice && closedContext && (

@@ -169,7 +169,7 @@ describe('IntegrationsSettingsPage Entra placement', () => {
 
     expect(screen.getByTestId('custom-tabs-mock')).toBeInTheDocument();
     expect(screen.getByText('Identity')).toBeInTheDocument();
-    expect(screen.getByText('Identity Integrations')).toBeInTheDocument();
+    expect(screen.getByText('Identity integrations')).toBeInTheDocument();
     expect(screen.getByText('Loading Entra integration settings...')).toBeInTheDocument();
   });
 
@@ -179,7 +179,7 @@ describe('IntegrationsSettingsPage Entra placement', () => {
     render(<IntegrationsSettingsPage />);
 
     expect(screen.getByText('Identity')).toBeInTheDocument();
-    expect(screen.getByText('Identity Integrations')).toBeInTheDocument();
+    expect(screen.getByText('Identity integrations')).toBeInTheDocument();
     expect(screen.getByText('Loading Entra integration settings...')).toBeInTheDocument();
   });
 
@@ -189,7 +189,7 @@ describe('IntegrationsSettingsPage Entra placement', () => {
     render(<IntegrationsSettingsPage />);
 
     expect(screen.queryByText('Identity')).not.toBeInTheDocument();
-    expect(screen.queryByText('Identity Integrations')).not.toBeInTheDocument();
+    expect(screen.queryByText('Identity integrations')).not.toBeInTheDocument();
     expect(screen.queryByText('Loading Entra integration settings...')).not.toBeInTheDocument();
     expect(screen.getByTestId('custom-tabs-mock')).toBeInTheDocument();
   });
@@ -215,7 +215,7 @@ describe('IntegrationsSettingsPage Entra placement', () => {
 
     rerender(<IntegrationsSettingsPage canUseEntraSync={false} />);
 
-    expect(screen.getByText('Identity Integrations')).toBeInTheDocument();
+    expect(screen.getByText('Identity integrations')).toBeInTheDocument();
     expect(screen.getByText('Microsoft Entra requires the Enterprise add-on')).toBeInTheDocument();
     expect(screen.queryByTestId('entra-integration-settings-shell')).not.toBeInTheDocument();
   });

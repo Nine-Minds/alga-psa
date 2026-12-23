@@ -152,4 +152,49 @@ describe('clientPortalProvisioning lifecycle handling', () => {
     expect(result).toEqual({ outcome: 'none' });
     expect(harness.updates).toHaveLength(0);
   });
+
+  it('F032: never mutates a sibling client portal user when lifecycle runs for a different clientId or contactNameId', async () => {
+    const siblingClientHarness = setupLifecycleHarness({
+      user_id: 'managed-user-sibling',
+      is_inactive: false,
+      client_portal_entra_metadata: { managed: true, clientId: 'client-beta' },
+    });
+
+    const { handleIneligibleClientPortalLifecycle } = await import('@ee/lib/integrations/entra/sync/clientPortalProvisioning');
+    const clientMismatchResult = await handleIneligibleClientPortalLifecycle(
+      {
+        tenantId: 'tenant-304',
+        clientId: 'client-alpha',
+        managedTenantId: 'managed-shared',
+        contactNameId: 'contact-alpha',
+      },
+      buildUser(),
+      { eligible: false, reason: 'missing_entitlement' },
+      { deactivateOnEntitlementRemoval: true }
+    );
+
+    expect(clientMismatchResult).toEqual({ outcome: 'none' });
+    expect(siblingClientHarness.updates).toHaveLength(0);
+
+    const siblingContactHarness = setupLifecycleHarness({
+      user_id: 'managed-user-other-contact',
+      contact_id: 'contact-beta',
+      is_inactive: false,
+      client_portal_entra_metadata: { managed: true },
+    } as any);
+
+    const contactMismatchResult = await handleIneligibleClientPortalLifecycle(
+      {
+        tenantId: 'tenant-304',
+        clientId: 'client-alpha',
+        managedTenantId: 'managed-shared',
+        contactNameId: 'contact-alpha',
+      },
+      buildUser(),
+      { eligible: false, reason: 'account_disabled' }
+    );
+
+    expect(contactMismatchResult).toEqual({ outcome: 'none' });
+    expect(siblingContactHarness.updates).toHaveLength(0);
+  });
 });

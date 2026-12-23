@@ -421,7 +421,7 @@ function ProjectTasksShareMenu() {
     <ShareActionsMenu
       id="project-tasks-share-actions"
       triggerSize="sm"
-      tooltip={t('projectInfo.shareTooltip', { defaultValue: 'Print project tasks' })}
+      tooltip={t('projectInfo.shareTooltip', { defaultValue: 'Print, import and export' })}
       actions={actions}
     />
   );

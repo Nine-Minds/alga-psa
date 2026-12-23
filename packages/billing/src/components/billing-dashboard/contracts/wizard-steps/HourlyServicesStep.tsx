@@ -153,25 +153,25 @@ export function HourlyServicesStep({ data, updateData }: HourlyServicesStepProps
     <div className="space-y-6">
       <div className="mb-6">
         <h3 className="text-lg font-semibold mb-2">
-          {t('wizardHourly.heading', { defaultValue: 'Hourly Services' })}
+          {t('wizardHourly.heading', { defaultValue: 'Hourly services' })}
         </h3>
         <p className="text-sm text-[rgb(var(--color-text-500))]">
           {t('wizardHourly.description', {
-            defaultValue: 'Configure services that are billed based on time tracked. Perfect for T&M (Time & Materials) work.',
+            defaultValue: 'Configure services that are billed based on time tracked. Perfect for T&M (time & materials) work.',
           })}
         </p>
       </div>
 
       <div className="mb-6 space-y-1">
         <Label className="text-sm font-medium">
-          {t('wizardHourly.billingTimingLabel', { defaultValue: 'Billing Timing' })}
+          {t('wizardHourly.billingTimingLabel', { defaultValue: 'Billing timing' })}
         </Label>
         <BillingTimingField id="hourly-billing-timing" lineType="Hourly" value="arrears" onChange={() => undefined} />
       </div>
 
       <div className="p-4 bg-[rgb(var(--color-accent-50))] border border-[rgb(var(--color-accent-200))] rounded-md mb-6">
         <p className="text-sm text-[rgb(var(--color-accent-800))]">
-          <strong>{t('wizardHourly.explainer.title', { defaultValue: 'What are Hourly Services?' })}</strong>{' '}
+          <strong>{t('wizardHourly.explainer.title', { defaultValue: 'What are hourly services?' })}</strong>{' '}
           {t('wizardHourly.explainer.description', {
             defaultValue: 'These services are billed based on actual time tracked. Each time entry will be multiplied by the hourly rate to calculate the invoice amount.',
           })}
@@ -182,7 +182,7 @@ export function HourlyServicesStep({ data, updateData }: HourlyServicesStepProps
         <div className="space-y-2">
           <Label htmlFor="minimum-billable-time" className="flex items-center gap-2 font-semibold">
             <Clock className="h-4 w-4" />
-            {t('wizardHourly.minimumBillableTime.label', { defaultValue: 'Minimum Billable Time (minutes)' })}
+            {t('wizardHourly.minimumBillableTime.label', { defaultValue: 'Minimum billable time (minutes)' })}
           </Label>
           <Input
             id="minimum-billable-time"
@@ -205,7 +205,7 @@ export function HourlyServicesStep({ data, updateData }: HourlyServicesStepProps
         <div className="space-y-2">
           <Label htmlFor="round-up-to" className="flex items-center gap-2 font-semibold">
             <Clock className="h-4 w-4" />
-            {t('wizardHourly.roundUpToNearest.label', { defaultValue: 'Round Up To Nearest (minutes)' })}
+            {t('wizardHourly.roundUpToNearest.label', { defaultValue: 'Round up to nearest (minutes)' })}
           </Label>
           <Input
             id="round-up-to"
@@ -230,7 +230,7 @@ export function HourlyServicesStep({ data, updateData }: HourlyServicesStepProps
       <div className="space-y-4">
         <Label className="flex items-center gap-2 font-semibold">
           <Clock className="h-4 w-4" />
-          {t('wizardHourly.labels.hourlyServices', { defaultValue: 'Hourly Services' })}
+          {t('wizardHourly.labels.hourlyServices', { defaultValue: 'Hourly services' })}
         </Label>
 
         {data.hourly_services.map((service, index) => (
@@ -270,7 +270,7 @@ export function HourlyServicesStep({ data, updateData }: HourlyServicesStepProps
               <div className="space-y-2">
                 <Label htmlFor={`hourly-rate-${index}`} className="text-sm flex items-center gap-2">
                   <Coins className="h-3 w-3" />
-                  {t('wizardHourly.labels.hourlyRate', { defaultValue: 'Hourly Rate' })}
+                  {t('wizardHourly.labels.hourlyRate', { defaultValue: 'Hourly rate' })}
                 </Label>
                 <div className="relative">
                   <span className="absolute left-3 top-1/2 -translate-y-1/2 text-[rgb(var(--color-text-400))]">
@@ -356,7 +356,7 @@ export function HourlyServicesStep({ data, updateData }: HourlyServicesStepProps
           className="w-full"
         >
           <Plus className="h-4 w-4 mr-2" />
-          {t('wizardHourly.actions.addHourlyService', { defaultValue: 'Add Hourly Service' })}
+          {t('wizardHourly.actions.addHourlyService', { defaultValue: 'Add hourly service' })}
         </Button>
       </div>
 
@@ -364,7 +364,7 @@ export function HourlyServicesStep({ data, updateData }: HourlyServicesStepProps
         <div className="p-4 bg-[rgb(var(--color-border-50))] border border-[rgb(var(--color-border-200))] rounded-md">
           <p className="text-sm text-[rgb(var(--color-text-500))] text-center">
             {t('wizardHourly.emptyState', {
-              defaultValue: 'No hourly services added yet. Click “Add Hourly Service” above or “Skip” if you don’t need time & materials billing.',
+              defaultValue: 'No hourly services added yet. Click “Add hourly service” above or “Skip” if you don’t need time & materials billing.',
             })}
           </p>
         </div>
@@ -423,7 +423,7 @@ export function HourlyServicesStep({ data, updateData }: HourlyServicesStepProps
               ? { prepaid_block_drafts: applyAlternateLineFrequency(data.prepaid_block_drafts, value) }
               : {}),
           })}
-          label={t('wizardHourly.alternateFrequencyLabel', { defaultValue: 'Alternate Billing Frequency (Optional)' })}
+          label={t('wizardHourly.alternateFrequencyLabel', { defaultValue: 'Alternate billing frequency (optional)' })}
         />
       )}
 
@@ -431,7 +431,7 @@ export function HourlyServicesStep({ data, updateData }: HourlyServicesStepProps
         <Alert variant="info" className="mt-6">
           <AlertDescription>
             <h4 className="text-sm font-semibold mb-2">
-              {t('wizardHourly.summary.title', { defaultValue: 'Hourly Services Summary' })}
+              {t('wizardHourly.summary.title', { defaultValue: 'Hourly services summary' })}
             </h4>
             <div className="text-sm space-y-1">
               <p>
@@ -440,7 +440,7 @@ export function HourlyServicesStep({ data, updateData }: HourlyServicesStepProps
               </p>
               {/* An explicit 0 is "none", not "0 minutes": say what will bill. */}
               <p>
-                <strong>{t('wizardHourly.summary.labels.minimumTime', { defaultValue: 'Minimum Time:' })}</strong>{' '}
+                <strong>{t('wizardHourly.summary.labels.minimumTime', { defaultValue: 'Minimum time:' })}</strong>{' '}
                 {effectiveMinimumBillableTime === 0
                   ? t('wizardHourly.summary.values.noMinimum', { defaultValue: 'No minimum' })
                   : t('wizardHourly.summary.values.minutes', {
@@ -449,7 +449,7 @@ export function HourlyServicesStep({ data, updateData }: HourlyServicesStepProps
                     })}
               </p>
               <p>
-                <strong>{t('wizardHourly.summary.labels.roundUp', { defaultValue: 'Round Up:' })}</strong>{' '}
+                <strong>{t('wizardHourly.summary.labels.roundUp', { defaultValue: 'Round up:' })}</strong>{' '}
                 {effectiveRoundUpToNearest === 0
                   ? t('wizardHourly.summary.values.noRounding', { defaultValue: 'No rounding' })
                   : t('wizardHourly.summary.values.everyMinutes', {
@@ -461,7 +461,7 @@ export function HourlyServicesStep({ data, updateData }: HourlyServicesStepProps
                 <p>
                   <strong>
                     {t('wizardHourly.summary.labels.alternateFrequency', {
-                      defaultValue: 'Alternate Billing Frequency:',
+                      defaultValue: 'Alternate billing frequency:',
                     })}
                   </strong>{' '}
                   {formatBillingFrequency(alternateBillingFrequency)}

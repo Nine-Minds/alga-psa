@@ -394,7 +394,7 @@ export function TicketList() {
       // Refresh tickets by calling loadTickets
       loadTickets(); 
     } catch (error) {
-      handleError(error, t('messages.statusUpdateError', 'Failed to update ticket status.'));
+      handleError(error, t('messages.statusUpdateError', 'Failed to update ticket status'));
     } finally {
       setTicketToUpdateStatus(null);
     }
@@ -700,7 +700,7 @@ export function TicketList() {
                 { value: 'all', label: t('filters.allResponseStatuses', 'All response statuses') },
                 { value: 'awaiting_client', label: t('responseState.awaitingYourResponse', 'Awaiting your response') },
                 { value: 'awaiting_internal', label: t('responseState.awaitingSupportResponse', 'Awaiting support response') },
-                { value: 'none', label: t('responseState.none', 'No response pending') },
+                { value: 'none', label: t('responseState.none', 'No response state') },
               ]}
               value={selectedResponseStatus}
               onValueChange={(value) => {

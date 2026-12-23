@@ -1,6 +1,6 @@
 {
   "page": {
-    "title": "Credit Management"
+    "title": "Credit management"
   },
   "columns": {
     "creditId": "Credit ID",
@@ -10,18 +10,18 @@
     "created": "Created",
     "description": "Description",
     "context": "Context",
-    "originalAmount": "Original Amount",
+    "originalAmount": "Original amount",
     "remaining": "Remaining",
     "expires": "Expires",
     "status": "Status",
     "actions": "Actions",
-    "amountAvailable": "Amount Available",
+    "amountAvailable": "Amount available",
     "expiration": "Expiration",
     "select": "Select"
   },
   "filters": {
-    "allClients": "All Clients",
-    "allStatuses": "All Statuses"
+    "allClients": "All clients",
+    "allStatuses": "All statuses"
   },
   "status": {
     "active": "Active",
@@ -29,7 +29,7 @@
     "never": "Never",
     "na": "N/A",
     "depleted": "Depleted",
-    "expiringSoonShort": "Expiring Soon",
+    "expiringSoonShort": "Expiring soon",
     "expiringSoon_one": "Expires in {{count}} day",
     "expiringSoon_other": "Expires in {{count}} days"
   },
@@ -37,12 +37,12 @@
     "view": "View",
     "edit": "Edit",
     "expire": "Expire",
-    "addCredit": "Add Credit",
+    "addCredit": "Add credit",
     "cancel": "Cancel",
-    "viewAllCredits": "View All Credits",
+    "viewAllCredits": "View all credits",
     "running": "Running...",
     "reset": "Reset",
-    "applyCredit": "Apply Credit",
+    "applyCredit": "Apply credit",
     "applying": "Applying...",
     "select": "Select",
     "selected": "Selected",
@@ -53,16 +53,16 @@
     "captionEnabled": "Credit expiration: {{days}} days",
     "captionDisabled": "Credit expiration: off",
     "captionReminders": "reminders {{reminders}} days before",
-    "editInSettings": "Edit in Billing Settings"
+    "editInSettings": "Edit in billing settings"
   },
   "stats": {
-    "totalActiveCredits": "Total Active Credits",
-    "expiringIn30Days": "Expiring in 30 Days",
-    "totalCreditsApplied": "Total Credits Applied",
-    "totalCreditsExpired": "Total Credits Expired"
+    "totalActiveCredits": "Total active credits",
+    "expiringIn30Days": "Expiring in 30 days",
+    "totalCreditsApplied": "Total credits applied",
+    "totalCreditsExpired": "Total credits expired"
   },
   "management": {
-    "title": "Credit Management",
+    "title": "Credit management",
     "noCreditsFound": "No credits found",
     "noMatchingCredits": "No credits match these filters",
     "loadFailed": "Failed to load credits. Try again."
@@ -73,7 +73,7 @@
       "client": "Client",
       "amount": "Amount",
       "description": "Description (optional)",
-      "expirationDate": "Expiration Date (optional)"
+      "expirationDate": "Expiration date (optional)"
     },
     "placeholders": {
       "amount": "Enter amount",
@@ -93,13 +93,13 @@
     }
   },
   "application": {
-    "title": "Apply Credit",
+    "title": "Apply credit",
     "applyToInvoice": "Apply available credits to this invoice",
     "applyToBalance": "Apply credits to reduce customer balance",
-    "totalAvailableCredit": "Total Available Credit:",
-    "invoiceAmount": "Invoice Amount:",
-    "selectCreditToApply": "Select Credit to Apply",
-    "amountToApply": "Amount to Apply",
+    "totalAvailableCredit": "Total available credit:",
+    "invoiceAmount": "Invoice amount:",
+    "selectCreditToApply": "Select credit to apply",
+    "amountToApply": "Amount to apply",
     "creditOrderNoteExpirationFirst": "Credits are applied in order of expiration date (soonest first)",
     "creditOrderNoteOldestFirst": "Credits are applied in order of creation date (oldest first)",
     "creditOrderNoteNewestFirst": "Credits are applied in order of creation date (newest first)",
@@ -109,9 +109,9 @@
     "failedToApply": "Failed to apply credit"
   },
   "expiration": {
-    "appliedCredits": "Applied Credits",
+    "appliedCredits": "Applied credits",
     "creditsAppliedToInvoice": "Credits applied to this invoice: {{amount}}",
-    "creditAmount": "Credit Amount:",
+    "creditAmount": "Credit amount:",
     "created": "Created:",
     "expiration": "Expiration:",
     "noDetails": "No credit details available",
@@ -120,45 +120,45 @@
     "creditOrderNote": "Credits are applied in order of expiration date (oldest first)"
   },
   "expirationDialog": {
-    "title": "Edit Expiration Date",
+    "title": "Edit expiration date",
     "creditAmount": "Original",
     "remainingAmount": "Remaining",
     "created": "Created:",
-    "currentExpiration": "Current Expiration",
+    "currentExpiration": "Current expiration",
     "noExpiration": "No expiration",
-    "newExpirationDate": "New Expiration Date",
+    "newExpirationDate": "New expiration date",
     "pastDateError": "Expiration date cannot be in the past",
     "updateError": "An error occurred while updating the expiration date",
     "updateSuccess": "Credit expiration updated",
     "clearHint": "Clear the date to remove the expiration."
   },
   "viewDialog": {
-    "title": "Credit Details",
+    "title": "Credit details",
     "loadFailed": "Failed to load credit details.",
     "invoice": "Invoice",
-    "transactions": "Related Transactions",
+    "transactions": "Related transactions",
     "transactionType": "Type",
     "date": "Date",
     "amount": "Amount",
     "noTransactions": "No related transactions found."
   },
   "expireDialog": {
-    "title": "Expire Credit",
+    "title": "Expire credit",
     "reasonLabel": "Reason (optional)",
     "reasonPlaceholder": "Explain why this credit is being expired...",
     "success": "Credit expired",
     "error": "An error occurred while expiring the credit",
     "expiring": "Expiring...",
-    "confirm": "Expire Credit",
+    "confirm": "Expire credit",
     "creditAmount": "Original",
     "remainingAmount": "Remaining",
     "warning": "The client loses the remaining {{amount}}. You can't undo this."
   },
   "transferDialog": {
-    "title": "Transfer Credit",
+    "title": "Transfer credit",
     "description": "Move credit from this client to another.",
     "fields": {
-      "targetClient": "To Client",
+      "targetClient": "To client",
       "amount": "Amount",
       "reason": "Reason (optional)"
     },
@@ -171,8 +171,8 @@
       "currencyMismatch": "The selected client uses a different currency; conversion may apply."
     },
     "impact": {
-      "current": "Current Remaining",
-      "after": "Remaining After Transfer"
+      "current": "Current remaining",
+      "after": "Remaining after transfer"
     },
     "errors": {
       "selectClient": "Select a client to transfer to",
@@ -182,16 +182,16 @@
     "success": "Credit transferred",
     "error": "An error occurred while transferring the credit",
     "transferring": "Transferring...",
-    "confirm": "Transfer Credit"
+    "confirm": "Transfer credit"
   },
   "context": {
-    "lineageMissing": "Lineage Missing",
+    "lineageMissing": "Lineage missing",
     "lineageMissingDescription": "Source invoice metadata could not be recovered. Treat this as financial-date context until lineage is repaired.",
-    "transferredRecurringCredit": "Transferred Recurring Credit",
-    "recurringSource": "Recurring Source",
-    "servicePeriod": "Service Period: {{period}}",
+    "transferredRecurringCredit": "Transferred recurring credit",
+    "recurringSource": "Recurring source",
+    "servicePeriod": "Service period: {{period}}",
     "recurringLineagePreserved": "Recurring source lineage preserved",
-    "financialOnly": "Financial Only",
+    "financialOnly": "Financial only",
     "noRecurringServicePeriod": "No recurring service period"
   },
   "errors": {

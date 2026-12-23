@@ -62,7 +62,7 @@ export default function ExpireCreditDialog({ credit, onClose }: ExpireCreditDial
     <Dialog isOpen={Boolean(credit)} onClose={onClose}>
       <DialogContent>
         <h2 className="text-xl font-semibold mb-4">
-          {t('expireDialog.title', { defaultValue: 'Expire Credit' })}
+          {t('expireDialog.title', { defaultValue: 'Expire credit' })}
         </h2>
 
         {credit && (
@@ -95,7 +95,7 @@ export default function ExpireCreditDialog({ credit, onClose }: ExpireCreditDial
                 id="expire-credit-reason"
                 value={reason}
                 onChange={(e) => setReason(e.target.value)}
-                placeholder={t('expireDialog.reasonPlaceholder', { defaultValue: 'Why are you expiring this credit?' })}
+                placeholder={t('expireDialog.reasonPlaceholder', { defaultValue: 'Explain why this credit is being expired...' })}
                 className="w-full mt-1"
                 rows={3}
               />
@@ -121,7 +121,7 @@ export default function ExpireCreditDialog({ credit, onClose }: ExpireCreditDial
           >
             {isExpiring
               ? t('expireDialog.expiring', { defaultValue: 'Expiring...' })
-              : t('expireDialog.confirm', { defaultValue: 'Expire Credit' })}
+              : t('expireDialog.confirm', { defaultValue: 'Expire credit' })}
           </Button>
         </DialogFooter>
       </DialogContent>

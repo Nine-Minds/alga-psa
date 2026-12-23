@@ -163,12 +163,12 @@ const QuoteApprovalDashboard: React.FC<QuoteApprovalDashboardProps> = ({ embedde
       render: (value: string | null | undefined) => <QuoteStatusBadge status={(value || 'draft') as QuoteStatus} />,
     },
     {
-      title: t('common.columns.quoteDate', { defaultValue: 'Quote Date' }),
+      title: t('common.columns.quoteDate', { defaultValue: 'Quote date' }),
       dataIndex: 'quote_date',
       render: (value: string | null | undefined) => value ? formatCalendarDate(value) : '—',
     },
     {
-      title: t('common.columns.validUntil', { defaultValue: 'Valid Until' }),
+      title: t('common.columns.validUntil', { defaultValue: 'Valid until' }),
       dataIndex: 'valid_until',
       render: (value: string | null | undefined) => value ? formatCalendarDate(value) : '—',
     },
@@ -274,7 +274,7 @@ const QuoteApprovalDashboard: React.FC<QuoteApprovalDashboardProps> = ({ embedde
             options={[
               {
                 value: 'pending_approval',
-                label: t('quoteApproval.filters.pendingApproval', { defaultValue: 'Pending Approval' }),
+                label: t('quoteApproval.filters.pendingApproval', { defaultValue: 'Pending approval' }),
               },
               {
                 value: 'approved',
@@ -297,7 +297,7 @@ const QuoteApprovalDashboard: React.FC<QuoteApprovalDashboardProps> = ({ embedde
       ) : (
         <PageHeader
           back={<BackNav id="quote-approvals-back-billing" href="/msp/billing?tab=quotes" backTo="quotes" />}
-          title={t('quoteApproval.title', { defaultValue: 'Quote Approvals' })}
+          title={t('quoteApproval.title', { defaultValue: 'Quote approvals' })}
           subtitle={description}
           actions={approvalControls}
         />
@@ -309,7 +309,7 @@ const QuoteApprovalDashboard: React.FC<QuoteApprovalDashboardProps> = ({ embedde
 
       {error ? (
         <Alert variant="destructive">
-          <AlertTitle>{t('quoteApproval.title', { defaultValue: 'Quote Approvals' })}</AlertTitle>
+          <AlertTitle>{t('quoteApproval.title', { defaultValue: 'Quote approvals' })}</AlertTitle>
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       ) : isLoading ? (

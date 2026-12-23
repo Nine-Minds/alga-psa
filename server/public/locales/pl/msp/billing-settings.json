@@ -2013,9 +2013,9 @@
         "columns": {
           "product": "Produkt",
           "offer": "Oferta dostawcy",
-          "wholesale": "Koszt hurtowy (Oferta)",
-          "msrp": "Sugerowana cena detaliczna (Tylko ref.)",
-          "sell": "Cena sprzedaży MSP (Katalog)",
+          "wholesale": "Koszt hurtowy (oferta)",
+          "msrp": "Sugerowana cena detaliczna (tylko ref.)",
+          "sell": "Cena sprzedaży MSP (katalog)",
           "authority": "Źródło nadrzędne"
         },
         "competingBadge": "Konkurujące: {{sources}}",
@@ -2114,11 +2114,11 @@
   },
   "marketplace": {
     "errors": {
-      "notEnabled": "Rdzeń Marketplace nie jest włączony dla tego konta.",
+      "notEnabled": "Rdzeń marketplace nie jest włączony dla tego konta.",
       "permissionDenied": "Brak uprawnień do konfiguracji marketplace."
     },
     "policies": {
-      "title": "Zasady cenowe Marketplace",
+      "title": "Zasady cenowe marketplace",
       "description": "Wielokrotnego użytku reguły cenowe z historią wersji dla narzutu, docelowej marży brutto, stałej stawki lub publikacji w katalogu.",
       "showArchived": "Pokaż zarchiwizowane zasady",
       "loading": "Ładowanie zasad cenowych...",
@@ -2195,7 +2195,7 @@
       }
     },
     "product": {
-      "title": "Oferty dostawców i ceny Marketplace",
+      "title": "Oferty dostawców i ceny marketplace",
       "subtitle": "Przypisz wiele SKU i warunków dystrybutorów do tego produktu, wybierz źródło kosztu przy rozbieżnościach i sprawdź podgląd cen sprzedaży.",
       "loading": "Ładowanie ofert dostawców i reguł cenowych...",
       "actions": {
@@ -2226,7 +2226,7 @@
         "authorityPolicy": "Źródło nadrzędne",
         "authorityUnset": "Nie ustawiono",
         "recordManualCost": "Koszt ręczny",
-        "empty": "Do tego produktu nie powiązano jeszcze żadnych ofert dostawców Marketplace."
+        "empty": "Do tego produktu nie powiązano jeszcze żadnych ofert dostawców marketplace."
       },
       "policy": {
         "title": "Zasada cenowa produktu",

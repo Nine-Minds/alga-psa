@@ -198,7 +198,7 @@ const WelcomeDashboard = ({
     ? [
         {
           id: 'mobile-app',
-          title: t('mobileApp.restore', { defaultValue: 'Get the mobile app' }),
+          title: t('mobileApp.restore', { defaultValue: 'Get AlgaPSA mobile app' }),
           onRestore: handleRestoreMobileApp,
           isRestoring: isMobilePending,
         },

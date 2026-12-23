@@ -226,7 +226,14 @@ before it is a link, with two exceptions that stay plain text:
 A nav group with no page of its own links to its first page that the user's product
 and edition include.
 
-The top bar builds the trail from the menu. A page adds only its own name:
+The top bar builds the trail from the menu and the page's full address, `?tab=` included.
+Every billing, inventory, extensions and settings page starts with its area: Home >
+Settings > **Users**, Home > Billing > **Invoicing**. A section title in the sidebar
+("QUOTES") has no page and is not a crumb. A new menu entry needs no breadcrumb code:
+`Header.breadcrumb.test.ts` walks every entry and fails when one has no full trail. A page
+that no menu entry names shows its own heading.
+
+A page adds only its own name:
 
 - **A page with `PageHeader` needs no change.** A text title is handed to the top bar.
   It is used only below the pages the menu names, so a list page does not repeat itself.
@@ -235,10 +242,19 @@ The top bar builds the trail from the menu. A page adds only its own name:
   (`?article=…`).
 - **A record page with its own header** calls `useRecordCrumb(label)`
   (`@alga-psa/ui/components/RecordCrumb`).
+- **A record that opens on another list's address** also names its own list, as a menu
+  link: `useRecordCrumb(label, { under })`, or `crumbUnder` on `PageHeader`. A quote
+  template opens on the Quotes address and passes the Quote Templates link.
+- **A billing or settings page with tabs** calls `useTabCrumb(label)` with the open tab's
+  label: Home > Settings > Security > **Sessions**. Do this only for a tab kept in the
+  address, so that a reload or a shared link opens the same tab. The first tab is named
+  too. A page that returns early while it loads renders `<TabCrumb label={…} />` instead.
 
-Use the record's number or short name, and pass nothing while it loads. The name
-follows the record and clears when the page is left. Inside a `Drawer` or `Dialog`
-both do nothing, so a quick view never changes the trail of the page under it.
+Use the record's number or short name, and pass nothing while it loads. A new, unsaved
+record is named by what it is, in sentence case: "New quote". An open record is always
+the last crumb, so its tabs are not named. The name follows the record and clears when
+the page is left. Inside a `Drawer` or `Dialog` none of these do anything, so a quick
+view never changes the trail of the page under it.
 
 Render a trail with `Breadcrumbs` (`@alga-psa/ui/components/Breadcrumbs`). Its `items`
 list the crumbs in order, and `iconOnly` shows a crumb's `icon` alone with its label
@@ -258,7 +274,7 @@ ratchets' own tests.
 | `custom-rules/ui-page-heading` | `<h1>` | `PageHeader` | same file |
 | `custom-rules/ui-raw-button` | `<button>` | `Button` | same file |
 | `tools/i18n/check-chrome-labels.cjs` | English values outside `common.json` that read "Save", "Save changes", "Saving…" or "Cancel", start with the word "Back", or contain "←" (any letter case) | `common:actions.*` | per namespace, `tools/i18n/chrome-labels-baseline.json` |
-| `tools/i18n/sentence-case.cjs --check` | Title case in supported languages except German, and `t()` defaults that differ from the English value of their key | See [Capitalisation](#capitalisation) | per language and namespace, `tools/i18n/sentence-case-baseline.json` |
+| `tools/i18n/sentence-case.cjs --check` | Title case in supported languages except German, and code fallbacks that differ from their English labels | See [Capitalisation](#capitalisation) | per language and namespace, `tools/i18n/sentence-case-baseline.json` |
 
 A file or namespace that is not in its baseline has a ceiling of zero. The lint
 rules skip `packages/ui`, `packages/ui-kit`, tests and stories.
@@ -310,10 +326,13 @@ verbs take lower case within the label, as in "Änderungen speichern".
 
 `tools/i18n/sentence-case.cjs --check` checks each language except German, which
 needs human review. Shared names and language-specific exceptions live in
-`tools/i18n/sentence-case-names.json`. The `t('key', 'Default')` text in code
-must read like the English value of its key.
+`tools/i18n/sentence-case-names.json`. A fallback in code is a character-for-character
+copy of the English label in `server/public/locales/en`.
+`tools/i18n/sentence-case.cjs --check` enforces this rule, and
+`--write-defaults` copies labels into code without changing locale files.
 
 ```sh
+node tools/i18n/sentence-case.cjs --write-defaults msp/settings  # copy current English labels
 node tools/i18n/sentence-case.cjs --report es msp/settings  # Spanish preview
 node tools/i18n/sentence-case.cjs --write msp/settings    # change it, then read the review list
 npm run generate:pseudo-locales

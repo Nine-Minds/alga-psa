@@ -151,7 +151,7 @@ export default function ClientMarketplaceAllocationsPanel({
           [row.commitmentTerm, row.billingTerm].filter(Boolean).join(' / ') || '—',
       },
       {
-        title: t('marketplaceAllocations.columns.quantity', { defaultValue: 'Quantity' }),
+        title: t('marketplaceAllocations.columns.quantity', { defaultValue: 'Attributed quantity' }),
         dataIndex: 'quantity',
         render: (_: unknown, row) =>
           row.quantity !== null

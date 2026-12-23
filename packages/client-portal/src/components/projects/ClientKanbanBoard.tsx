@@ -340,7 +340,7 @@ function TaskCard({
         {visibleFields.includes('estimated_hours') && task.estimated_hours != null && (
           <div className="flex items-center gap-1.5">
             <Clock className="w-3 h-3 text-[rgb(var(--color-text-400))]" />
-            <span>{t('tasks.estimatedHours', 'Est')}: {(task.estimated_hours / 60).toFixed(1)}</span>
+            <span>{t('tasks.estimatedHours', 'Estimated hours')}: {(task.estimated_hours / 60).toFixed(1)}</span>
           </div>
         )}
 
@@ -348,7 +348,7 @@ function TaskCard({
         {visibleFields.includes('actual_hours') && task.actual_hours != null && (
           <div className="flex items-center gap-1.5">
             <Clock className="w-3 h-3 text-[rgb(var(--color-text-400))]" />
-            <span>{t('fields.hoursLogged', 'Logged')}: {(task.actual_hours / 60).toFixed(1)}</span>
+            <span>{t('fields.hoursLogged', 'Hours logged')}: {(task.actual_hours / 60).toFixed(1)}</span>
           </div>
         )}
       </div>
@@ -484,7 +484,7 @@ export default function ClientKanbanBoard({
       {showPhases && phases.length > 0 && (
         <div className="w-56 flex-shrink-0 space-y-2">
           <h4 className="text-xs font-medium text-[rgb(var(--color-text-500))] px-1 mb-3">
-            {t('phases.title', 'Phases')}
+            {t('phases.title', 'Project phases')}
           </h4>
           {phases.map((phase) => (
               <PhaseCard
@@ -546,7 +546,7 @@ export default function ClientKanbanBoard({
               <div className="px-2 pb-2 space-y-2 max-h-[calc(100vh-400px)] overflow-y-auto">
                 {statusTasks.length === 0 ? (
                   <div className="text-center py-4 text-xs text-[rgb(var(--color-text-400))]">
-                    {t('tasks.noTasks', 'No tasks')}
+                    {t('tasks.noTasks', 'No tasks to display')}
                   </div>
                 ) : (
                   statusTasks.map((task) => (

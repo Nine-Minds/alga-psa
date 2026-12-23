@@ -490,7 +490,7 @@
       "title": "Essenziali",
       "subtitle": "Mostrato al cliente nel documento del preventivo.",
       "titleField": "Titolo",
-      "descriptionField": "Descrizione / Ambito",
+      "descriptionField": "Descrizione / ambito",
       "descriptionHelp": "Un breve paragrafo che appare proprio sotto il titolo nel PDF.",
       "client": "Cliente",
       "clientPlaceholder": "Seleziona cliente",

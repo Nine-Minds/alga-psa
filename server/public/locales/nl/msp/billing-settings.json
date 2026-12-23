@@ -831,7 +831,7 @@
       },
       "taxRate": {
         "label": "Belastingtarief (optioneel)",
-        "placeholder": "Selecteer belastingtarief (of laat leeg voor Niet-belastbaar)",
+        "placeholder": "Selecteer belastingtarief (of laat leeg voor niet-belastbaar)",
         "loading": "Tarieven laden..."
       },
       "sku": {
@@ -2011,9 +2011,9 @@
         "columns": {
           "product": "Product",
           "offer": "Leveranciersaanbieding",
-          "wholesale": "Inkoopkosten (Aanbieding)",
-          "msrp": "Adviesprijs (Alleen referentie)",
-          "sell": "MSP-verkoopprijs (Catalogus)",
+          "wholesale": "Inkoopkosten (aanbieding)",
+          "msrp": "Adviesprijs (alleen referentie)",
+          "sell": "MSP-verkoopprijs (catalogus)",
           "authority": "Gezaghebbende bron"
         },
         "competingBadge": "Concurrerend: {{sources}}",

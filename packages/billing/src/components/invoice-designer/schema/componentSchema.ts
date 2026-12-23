@@ -107,7 +107,7 @@ const COMMON_INSPECTOR: DesignerInspectorSchema = {
           label: 'Mode',
           path: 'layout.display',
           options: [
-            { value: 'flex', label: 'Stack (Flex)' },
+            { value: 'flex', label: 'Stack (flex)' },
             { value: 'grid', label: 'Grid' },
           ],
         },
@@ -133,7 +133,7 @@ const COMMON_INSPECTOR: DesignerInspectorSchema = {
         {
           kind: 'enum',
           id: 'alignItems',
-          label: 'Align Items',
+          label: 'Align items',
           path: 'layout.alignItems',
           visibleWhen: { kind: 'pathEquals', path: 'layout.display', value: 'flex' },
           options: [
@@ -146,22 +146,22 @@ const COMMON_INSPECTOR: DesignerInspectorSchema = {
         {
           kind: 'enum',
           id: 'justifyContent',
-          label: 'Justify Content',
+          label: 'Justify content',
           path: 'layout.justifyContent',
           visibleWhen: { kind: 'pathEquals', path: 'layout.display', value: 'flex' },
           options: [
             { value: 'flex-start', label: 'Start' },
             { value: 'center', label: 'Center' },
             { value: 'flex-end', label: 'End' },
-            { value: 'space-between', label: 'Space Between' },
-            { value: 'space-around', label: 'Space Around' },
-            { value: 'space-evenly', label: 'Space Evenly' },
+            { value: 'space-between', label: 'Space between' },
+            { value: 'space-around', label: 'Space around' },
+            { value: 'space-evenly', label: 'Space evenly' },
           ],
         },
         {
           kind: 'enum',
           id: 'gridAutoFlow',
-          label: 'Auto Flow',
+          label: 'Auto flow',
           path: 'layout.gridAutoFlow',
           visibleWhen: { kind: 'pathEquals', path: 'layout.display', value: 'grid' },
           options: [
@@ -175,7 +175,7 @@ const COMMON_INSPECTOR: DesignerInspectorSchema = {
         {
           kind: 'string',
           id: 'gridTemplateColumns',
-          label: 'Template Columns',
+          label: 'Template columns',
           path: 'layout.gridTemplateColumns',
           visibleWhen: { kind: 'pathEquals', path: 'layout.display', value: 'grid' },
           placeholder: 'repeat(2, minmax(0, 1fr))',
@@ -183,7 +183,7 @@ const COMMON_INSPECTOR: DesignerInspectorSchema = {
         {
           kind: 'string',
           id: 'gridTemplateRows',
-          label: 'Template Rows',
+          label: 'Template rows',
           path: 'layout.gridTemplateRows',
           visibleWhen: { kind: 'pathEquals', path: 'layout.display', value: 'grid' },
           placeholder: 'auto',
@@ -335,7 +335,7 @@ const TYPOGRAPHY_INSPECTOR: DesignerInspectorSchema = {
 };
 
 const VALUE_TYPOGRAPHY_INSPECTOR: DesignerInspectorSchema = {
-  panels: [createTypographyPanel('value-typography', 'Value Text')],
+  panels: [createTypographyPanel('value-typography', 'Value text')],
 };
 
 /**
@@ -383,7 +383,7 @@ const SECTION_INSPECTOR: DesignerInspectorSchema = {
   panels: [
     {
       id: 'section-border',
-      title: 'Section Border',
+      title: 'Section border',
       tab: 'style',
       fields: [
         {
@@ -405,7 +405,7 @@ const SECTION_INSPECTOR: DesignerInspectorSchema = {
 
 const createLabelStylePanel = (): DesignerInspectorSchema['panels'][number] => ({
   id: 'label-style',
-  title: 'Label Style',
+  title: 'Label style',
   tab: 'style',
   fields: [
     {
@@ -487,7 +487,7 @@ const FIELD_INSPECTOR: DesignerInspectorSchema = {
   panels: [
     {
       id: 'field-binding',
-      title: 'Field Binding',
+      title: 'Field binding',
       fields: [
         {
           kind: 'string',
@@ -551,20 +551,20 @@ const FIELD_INSPECTOR: DesignerInspectorSchema = {
     createLabelStylePanel(),
     {
       id: 'field-layout',
-      title: 'Field Layout',
+      title: 'Field layout',
       tab: 'layout',
       fields: [
         {
           kind: 'icon-enum',
           id: 'fieldJustifyContent',
           domId: 'designer-field-justify-content',
-          label: 'Label / Value Alignment',
+          label: 'Label / value alignment',
           path: 'style.justifyContent',
           columns: 3,
           options: [
             {
               value: 'space-between',
-              label: 'Space Between',
+              label: 'Space between',
               tooltip: 'Push label and value to opposite edges',
               icon: AlignHorizontalSpaceBetween,
             },
@@ -588,13 +588,13 @@ const FIELD_INSPECTOR: DesignerInspectorSchema = {
             },
             {
               value: 'space-around',
-              label: 'Space Around',
+              label: 'Space around',
               tooltip: 'Distribute label and value with space around each',
               icon: AlignHorizontalSpaceAround,
             },
             {
               value: 'space-evenly',
-              label: 'Space Evenly',
+              label: 'Space evenly',
               tooltip: 'Distribute label and value with even spacing',
               icon: AlignHorizontalDistributeCenter,
             },
@@ -609,7 +609,7 @@ const TEXT_INSPECTOR: DesignerInspectorSchema = {
   panels: [
     {
       id: 'text-content',
-      title: 'Text Content',
+      title: 'Text content',
       fields: [
         {
           kind: 'textarea',
@@ -630,7 +630,7 @@ const LABEL_INSPECTOR: DesignerInspectorSchema = {
   panels: [
     {
       id: 'label-style',
-      title: 'Label Text',
+      title: 'Label text',
       fields: [
         {
           kind: 'string',
@@ -649,7 +649,7 @@ const TOTALS_ROW_INSPECTOR: DesignerInspectorSchema = {
   panels: [
     {
       id: 'totals-row',
-      title: 'Totals Row',
+      title: 'Totals row',
       fields: [
         {
           kind: 'string',
@@ -677,7 +677,7 @@ const CUSTOM_TOTAL_INSPECTOR: DesignerInspectorSchema = {
   panels: [
     {
       id: 'totals-row',
-      title: 'Totals Row',
+      title: 'Totals row',
       fields: [
         {
           kind: 'string',
@@ -747,7 +747,7 @@ const SIGNATURE_INSPECTOR: DesignerInspectorSchema = {
   panels: [
     {
       id: 'signature',
-      title: 'Signature Block',
+      title: 'Signature block',
       fields: [
         {
           kind: 'string',
@@ -783,7 +783,7 @@ const TABLE_INSPECTOR: DesignerInspectorSchema = {
     },
     {
       id: 'table-header-style',
-      title: 'Header Style',
+      title: 'Header style',
       tab: 'style',
       fields: [
         {
@@ -809,7 +809,7 @@ const TOTALS_ROWS_INSPECTOR: DesignerInspectorSchema = {
   panels: [
     {
       id: 'totals-rows',
-      title: 'Totals Rows',
+      title: 'Totals rows',
       fields: [
         {
           kind: 'widget',
@@ -1016,7 +1016,7 @@ const BASE_COMPONENT_SCHEMAS: Record<DesignerComponentType, DesignerComponentSch
   totals: {
     type: 'totals',
     label: 'Totals',
-    description: 'Subtotal/Tax/Grand total summary.',
+    description: 'Subtotal/tax/grand total summary.',
     category: 'Content',
     defaults: {
       size: { width: 360, height: 140 },
@@ -1317,7 +1317,7 @@ const BASE_COMPONENT_SCHEMAS: Record<DesignerComponentType, DesignerComponentSch
   'action-button': {
     type: 'action-button',
     label: 'Action Button',
-    description: 'Call-to-action button (e.g., Pay Now).',
+    description: 'Call-to-action button (e.g., Pay now).',
     category: 'Content',
     defaults: {
       size: { width: 200, height: 48 },
